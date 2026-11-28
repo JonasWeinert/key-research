@@ -76,6 +76,16 @@ pub fn dispatch(library: &Library, command: &str, args: &Json) -> Option<Result<
             for source in arg::<Option<Vec<Json>>>(args, "sources")?.unwrap_or_default().into_iter().take(500) {
                 items.push(csl_json::from_source(&loose_source(source)?));
             }
+            // CSL-JSON a document carries for works not in this library (a colleague's DOCX):
+            // the library's own record of a work wins.
+            for item in arg::<Option<Vec<Json>>>(args, "cslItems")?.unwrap_or_default().into_iter().take(5000) {
+                let id = item.get("id").and_then(|id| id.as_str().map(str::to_owned).or_else(|| id.as_i64().map(|n| n.to_string())));
+                if let Some(id) = id.filter(|id| wanted.binary_search(id).is_ok() && !items.iter().any(|i| i.get("id").and_then(Json::as_str) == Some(id))) {
+                    let mut item = item;
+                    item["id"] = Json::String(id);
+                    items.push(item);
+                }
+            }
             let request = RenderRequest { citations, bibliography, uncited: ids };
             let out = key_cite::render(&style, locale.as_deref(), &items, &request)?;
             let mut value = serde_json::to_value(out).map_err(|e| e.to_string())?;

@@ -84,6 +84,9 @@ export default function DocumentPane({ invoke, workspaceId, viewId, path, templa
     status.current = { dirty: editor.state.dirty, title: editor.state.title };
     setError("");
     report();
+    // Automated checks (scripts/smoke-docx.cjs) drive the editor through its controller.
+    const page = window as unknown as { key?: { automation?: boolean }; __keyDocx?: Record<string, EditorController> };
+    if (page.key?.automation) (page.__keyDocx ??= {})[viewId] = editor;
   };
 
   if (available === false)
