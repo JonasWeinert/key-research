@@ -36,3 +36,16 @@ describe("customized ribbon", () => {
     expect(parseLayout({ qat: [] })).toBeNull();
   });
 });
+
+describe("ribbon groups", () => {
+  it("stack at most three small controls in a column", async () => {
+    const { ALL_TABS } = await import("./tabs");
+    const tall: string[] = [];
+    const walk = (where: string, c: { type: string; items?: unknown[] }) => {
+      if (c.type === "stack" && (c.items?.length ?? 0) > 3) tall.push(where);
+      if (c.type === "row" || c.type === "stack") for (const x of c.items ?? []) walk(where, x as { type: string; items?: unknown[] });
+    };
+    for (const t of ALL_TABS) for (const g of t.groups) for (const c of g.controls) walk(`${t.name} › ${g.title}`, c);
+    expect(tall).toEqual([]);
+  });
+});

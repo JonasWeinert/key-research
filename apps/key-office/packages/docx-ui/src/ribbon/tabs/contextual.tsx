@@ -64,9 +64,10 @@ export const tableLayout: TabDef = {
         stack(
           menu("Select", [item("table.selectCell", "Select Cell", undefined, { icon: "selectCell" }), item("table.selectColumn", "Select Column", undefined, { icon: "selectColumn" }), item("table.selectRow", "Select Row", undefined, { icon: "selectRow" }), item("table.selectTable", "Select Table", undefined, { icon: "selectTable" })], { size: "small", icon: "selectTable", cmd: "table.selectTable", keytip: "K" }),
           toggle("table.viewGridlines", { size: "small", label: "View Gridlines", keytip: "TG" }),
-          toggle("table.rtl", { size: "small", label: "Right-to-Left Table" }),
           small("table.properties", { label: "Properties", cmd: "ui.dialog", params: { name: "tableProperties" }, icon: "tableProperties", keytip: "O" }),
         ),
+        // A column holds three small buttons; Right-to-Left Table gets its own.
+        stack(toggle("table.rtl", { size: "small", label: "Right-to-Left Table" })),
       ],
     },
     {
