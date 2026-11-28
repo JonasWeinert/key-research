@@ -60,3 +60,28 @@ It uses Playwright from `KEY_REPO`'s node_modules and the installed Google Chrom
 - The citations dev provider (`src/citations/dev-provider.ts`) is picked up automatically when it
   exists.
 - Tests: `npx vitest run` (tile maths, viewport, transport framing, input ordering).
+
+## UI sweep
+
+`dev/sweep.mjs` drives the real editor in headless Chrome and exercises every ribbon control (built-in
+and contextual tabs, their menus, galleries and palettes), every registered dialog (opened by its
+`ui.dialog` id in the context it needs, filled with typical values, OK, then undo), every pane and
+File page, and a few cross-part scenarios (nested dialogs, Customize Ribbon, Split Cells, Format
+Shape, Insert Pictures). Each action is checked against the host's `doc.digest` (which parts of the
+document changed, and that undo put them back), console errors, unhandled rejections, failed host
+calls and layout breakage (overflow, clipped text, overlapping labels), with light and dark
+screenshots.
+
+```sh
+npm run dev                                          # in one shell
+node dev/sweep.mjs                                   # new document, every part
+node dev/sweep.mjs --docs /abs/a.docx,/abs/b.docx    # also these (opened from copies; never saved)
+node dev/sweep.mjs --parts dialogs,panes --only font,paragraph --shots 0
+node dev/sweep.mjs --parts ribbon --tabs "Home,Table Design"
+```
+
+Parts: `scenarios`, `dialogs`, `panes`, `backstage`, `ribbon`, `layout` (ribbon tabs at 1024 and
+1440 px). Output (default `$TMPDIR/kdx-sweep`, `--out`): `summary.txt` (the pass / no-op / layout /
+fail / skip matrix and every failure), `results.json`, `shots/`. The ribbon is slow (every control
+and menu row, undone one by one): run tabs in parallel shards with `--tabs`. `SWEEP_URL` points it
+at another dev server.
