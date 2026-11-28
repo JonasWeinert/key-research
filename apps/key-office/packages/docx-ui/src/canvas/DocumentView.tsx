@@ -13,7 +13,7 @@ export function canvasOf(editor: EditorController): CanvasView | undefined {
 }
 
 /** The document: pages, caret, selection, rulers and keyboard input. */
-export function DocumentView({ editor, className, tiles }: { editor: EditorController; className?: string; tiles?: TileSurface }) {
+export function DocumentView({ editor, className, tiles, suspended }: { editor: EditorController; className?: string; tiles?: TileSurface; suspended?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const dark = useEditorState((s) => !!(s.view.darkPage ?? s.view.extra?.darkMode));
   useLayoutEffect(() => {
@@ -27,6 +27,11 @@ export function DocumentView({ editor, className, tiles }: { editor: EditorContr
     // The view follows `dark` itself (below); it is made once per editor.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editor]);
+  useLayoutEffect(() => {
+    const view = views.get(editor);
+    if (suspended) view?.suspend();
+    else view?.resume();
+  }, [editor, suspended]);
   useLayoutEffect(() => {
     views.get(editor)?.setDark(dark);
     ref.current?.classList.toggle("kdx-dark-pages", dark);

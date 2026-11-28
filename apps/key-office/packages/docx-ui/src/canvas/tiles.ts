@@ -2,7 +2,9 @@
 // they were drawn at; a tile older than its page's revision stays on screen while its
 // replacement renders (stale-while-refresh). Only tiles the view asks for are requested, nearest
 // first, a few at a time; a newer demand drops queued requests the view no longer needs.
+import type { RenderPrio } from "../engine/protocol";
 import { TILE, type TileKey } from "./geometry";
+import { perf } from "./perf";
 
 export interface TileEntry {
   key: string;
@@ -23,9 +25,14 @@ export interface TileEntry {
 export interface TileRequest extends TileKey {
   /** The page revision the tile must be drawn at, at least. */
   need: number;
+  /** Visible tiles first (the one under the caret before them), prefetch after. */
+  prio?: RenderPrio;
 }
 
-export type TileFetcher = (req: { page: number; scale: number; tx: number; ty: number; size: number }) => Promise<{ rev: number; w: number; h: number; binary?: Uint8Array }>;
+export type TileFetcher = (
+  req: { page: number; scale: number; tx: number; ty: number; size: number; prio: RenderPrio },
+  signal: AbortSignal,
+) => Promise<{ rev: number; w: number; h: number; binary?: Uint8Array }>;
 
 /** Wraps straight RGBA8 pixels in an uncompressed 32-bit BMP (BITMAPV4HEADER with RGBA channel
  *  masks, top-down): no encoding work, and the browser decodes it off the main thread. */
@@ -106,32 +113,70 @@ export interface TileStoreOptions {
   surface?: TileSurface;
   /** Concurrent render.tile requests. */
   maxInFlight?: number;
-  /** Tiles kept (each up to 1 MiB of pixels). */
-  maxTiles?: number;
+  /** Requests sent that the view no longer wants: the host drops them if they still wait. */
+  cancel?(tiles: { page: number; scale: number; tx: number; ty: number }[]): void;
+}
+
+const TILE_BYTES = TILE * TILE * 4;
+/** Every document canvas of this page shares one budget for tile pixels, as Key's PDF readers do
+ *  (`MAX_RENDER_BYTES` in its PDF tile controller): split between the canvases that are not
+ *  suspended, never below what one of them shows. The host app may set it (setTileBudget). */
+export const DEFAULT_TILE_BUDGET = 96 * 1024 * 1024;
+let sharedBudget = DEFAULT_TILE_BUDGET;
+const stores = new Set<TileStore>();
+
+/** Sets the bytes of tile pixels every document canvas of this page shares. */
+export function setTileBudget(bytes: number): void {
+  if (!(bytes > 0)) return;
+  sharedBudget = bytes;
+  TileStore.rebalance();
+}
+
+interface Asked {
+  need: number;
+  ctrl: AbortController;
+  scale: number;
+  req: TileRequest;
 }
 
 export class TileStore {
   readonly entries = new Map<string, TileEntry>();
-  /** key → page revisions asked for that are not answered yet. */
-  private inflight = new Map<string, number[]>();
+  /** key → requests sent that are not answered yet. */
+  private inflight = new Map<string, Asked[]>();
   private queue: { key: string; req: TileRequest; scale: number }[] = [];
+  /** The keys the view asked for last (kept over others when evicting). */
+  private desired = new Set<string>();
   private clock = 0;
   private readonly maxInFlight: number;
   private readonly surface: TileSurface;
-  private readonly maxTiles: number;
   private inflightCount = 0;
   private destroyed = false;
-  /** Statistics for the dev harness. */
-  stats = { requested: 0, received: 0, failed: 0, decodeMs: 0 };
+  private suspended = false;
+  private bytes = 0;
+  /** This store's share of the page's budget. */
+  budget = DEFAULT_TILE_BUDGET;
+  /** Bytes of the view's working set (what it asked for last): the budget never goes below it. */
+  private floor = 0;
+  /** Statistics for the dev harness and benchmarks. */
+  stats = { requested: 0, received: 0, failed: 0, cancelled: 0, evicted: 0, decodeMs: 0 };
+
+  static rebalance(): void {
+    const active = [...stores].filter((s) => !s.suspended);
+    for (const s of active) {
+      s.budget = Math.max(sharedBudget / Math.max(1, active.length), s.floor);
+      s.evict();
+    }
+  }
 
   constructor(
     private readonly fetch: TileFetcher,
     private readonly onTile: (entry: TileEntry, replaced: TileEntry | undefined) => void,
-    options: TileStoreOptions = {},
+    private readonly options: TileStoreOptions = {},
   ) {
     this.surface = options.surface ?? "canvas";
     this.maxInFlight = options.maxInFlight ?? 6;
-    this.maxTiles = options.maxTiles ?? 192;
+    stores.add(this);
+    TileStore.rebalance();
   }
 
   get(page: number, scale: number, tx: number, ty: number): TileEntry | undefined {
@@ -147,25 +192,49 @@ export class TileStore {
     return out;
   }
 
-  /** Replaces the wanted set: requests, in order, the tiles that are missing or older than `need`. */
+  /** Replaces the wanted set: requests, in order, the tiles that are missing or older than `need`.
+   *  Requests sent for tiles no longer wanted are cancelled (Key's PDF rule: a new viewport
+   *  replaces queued demand, it does not append to it). */
   demand(requests: TileRequest[], scale: number): void {
+    if (this.suspended || this.destroyed) return;
     const queue: typeof this.queue = [];
+    const desired = new Set<string>();
     for (const req of requests) {
       const key = tileKey(req.page, scale, req.tx, req.ty);
+      desired.add(key);
       const e = this.entries.get(key);
       if (e) e.used = ++this.clock;
       if (e && e.rev >= req.need) continue;
       const asked = this.inflight.get(key);
-      if (asked && asked.some((r) => r >= req.need)) continue;
+      if (asked && asked.some((a) => a.need >= req.need && !a.ctrl.signal.aborted)) continue;
       queue.push({ key, req, scale });
     }
+    this.desired = desired;
     this.queue = queue;
+    const floor = desired.size * TILE_BYTES;
+    if (floor > this.budget || Math.abs(floor - this.floor) > 8 * TILE_BYTES) {
+      this.floor = floor;
+      TileStore.rebalance();
+    }
+    this.cancelUnwanted();
     this.pump();
   }
 
-  /** Requests still waiting to be sent (0 = everything asked for is in flight or done). */
+  /** Requests still waiting to be sent or answered (0 = everything asked for is done). */
   get waiting(): number {
     return this.queue.length + this.inflightCount;
+  }
+
+  /** Tiles the view asked for last, and of those held, how many are on screen. */
+  get working(): { desired: number; attached: number } {
+    let attached = 0;
+    for (const e of this.entries.values()) if (e.el.isConnected) attached++;
+    return { desired: this.desired.size, attached };
+  }
+
+  /** Pixel bytes of the tiles held. */
+  get residentBytes(): number {
+    return this.bytes;
   }
 
   /** Forget tiles of other scales than `keep` that aren't shown (after a zoom settles). */
@@ -182,32 +251,81 @@ export class TileStore {
   clear(): void {
     for (const e of this.entries.values()) revoke(e.url);
     this.entries.clear();
+    this.bytes = 0;
     this.queue = [];
+    this.desired.clear();
+  }
+
+  /** Put away (a background tab): nothing more is asked for, what was asked is cancelled and the
+   *  tiles go; its share of the budget goes to the other canvases. `resume` undoes it. */
+  suspend(): void {
+    if (this.suspended) return;
+    this.suspended = true;
+    this.desired.clear();
+    this.queue = [];
+    this.cancelUnwanted();
+    this.clear();
+    this.floor = 0;
+    TileStore.rebalance();
+  }
+
+  resume(): void {
+    if (!this.suspended || this.destroyed) return;
+    this.suspended = false;
+    TileStore.rebalance();
+  }
+
+  get isSuspended(): boolean {
+    return this.suspended;
   }
 
   destroy(): void {
     this.destroyed = true;
+    this.queue = [];
+    this.desired.clear();
+    this.cancelUnwanted();
     this.clear();
+    stores.delete(this);
+    TileStore.rebalance();
+  }
+
+  /** Aborts the requests sent for tiles no longer wanted and tells the host which. */
+  private cancelUnwanted(): void {
+    const gone: { page: number; scale: number; tx: number; ty: number }[] = [];
+    for (const [key, list] of this.inflight) {
+      if (this.desired.has(key)) continue;
+      for (const a of list) {
+        if (a.ctrl.signal.aborted) continue;
+        a.ctrl.abort();
+        gone.push({ page: a.req.page, scale: a.scale, tx: a.req.tx, ty: a.req.ty });
+      }
+    }
+    if (gone.length) {
+      this.stats.cancelled += gone.length;
+      this.options.cancel?.(gone);
+    }
   }
 
   private pump(): void {
     while (this.inflightCount < this.maxInFlight && this.queue.length) {
       const { key, req, scale } = this.queue.shift()!;
       const asked = this.inflight.get(key) ?? [];
-      if (asked.some((r) => r >= req.need)) continue;
-      asked.push(req.need);
+      if (asked.some((a) => a.need >= req.need && !a.ctrl.signal.aborted)) continue;
+      const entry: Asked = { need: req.need, ctrl: new AbortController(), scale, req };
+      asked.push(entry);
       this.inflight.set(key, asked);
       this.inflightCount++;
       this.stats.requested++;
-      this.fetch({ page: req.page, scale, tx: req.tx, ty: req.ty, size: TILE })
+      perf.count("render.tile");
+      this.fetch({ page: req.page, scale, tx: req.tx, ty: req.ty, size: TILE, prio: req.prio ?? "visible" }, entry.ctrl.signal)
         .then((reply) => this.receive(key, req, scale, reply))
         .catch(() => {
-          this.stats.failed++;
+          if (!entry.ctrl.signal.aborted) this.stats.failed++;
         })
         .finally(() => {
           const list = this.inflight.get(key);
           if (list) {
-            const i = list.indexOf(req.need);
+            const i = list.indexOf(entry);
             if (i >= 0) list.splice(i, 1);
             if (!list.length) this.inflight.delete(key);
           }
@@ -218,7 +336,7 @@ export class TileStore {
   }
 
   private async receive(key: string, req: TileRequest, scale: number, reply: { rev: number; w: number; h: number; binary?: Uint8Array }): Promise<void> {
-    if (this.destroyed) return;
+    if (this.destroyed || this.suspended) return;
     const { w, h, binary, rev } = reply;
     const have = this.entries.get(key);
     if (have && have.rev > rev) return;
@@ -234,8 +352,9 @@ export class TileStore {
     } else {
       el = await rgbaCanvas(binary, w, h);
     }
-    if (this.destroyed) {
+    if (this.destroyed || this.suspended) {
       revoke(url);
+      if (el instanceof HTMLCanvasElement) el.width = el.height = 0;
       return;
     }
     this.store({ key, page: req.page, tx: req.tx, ty: req.ty, scale, rev, w, h, el, url, used: ++this.clock }, t0);
@@ -248,25 +367,42 @@ export class TileStore {
       return;
     }
     this.entries.set(entry.key, entry);
+    this.bytes += entry.w * entry.h * 4 - (now ? now.w * now.h * 4 : 0);
     this.stats.received++;
     this.stats.decodeMs += performance.now() - t0;
     this.onTile(entry, now);
     // The view swapped the old image out (or never showed it): its blob can go.
-    if (now && !now.el.isConnected) revoke(now.url);
+    if (now && !now.el.isConnected) release(now);
     this.evict();
   }
 
+  /** Over budget: tiles neither on screen nor asked for go, least recently used first. What the
+   *  view shows or asked for last is never evicted, whatever the budget says (Key's PDF rule:
+   *  evicting the working set only asks for it again). */
   private evict(): void {
-    if (this.entries.size <= this.maxTiles) return;
-    const list = [...this.entries.values()].filter((e) => !e.el.isConnected).sort((a, b) => a.used - b.used);
+    if (this.bytes <= this.budget) return;
+    const list = [...this.entries.values()].filter((e) => !e.el.isConnected && !this.desired.has(e.key)).sort((a, b) => a.used - b.used);
     for (const e of list) {
-      if (this.entries.size <= this.maxTiles) break;
+      if (this.bytes <= this.budget) break;
       this.drop(e);
+      this.stats.evicted++;
     }
   }
 
   private drop(e: TileEntry): void {
-    if (this.entries.get(e.key) === e) this.entries.delete(e.key);
-    revoke(e.url);
+    if (this.entries.get(e.key) === e) {
+      this.entries.delete(e.key);
+      this.bytes -= e.w * e.h * 4;
+    }
+    release(e);
+  }
+}
+
+/** Lets a tile's pixels go now (a canvas keeps its backing store until resized or collected). */
+function release(e: TileEntry): void {
+  revoke(e.url);
+  if (e.el instanceof HTMLCanvasElement && !e.el.isConnected) {
+    e.el.width = 0;
+    e.el.height = 0;
   }
 }

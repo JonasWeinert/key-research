@@ -243,9 +243,14 @@ export interface HostCommands {
 
   // Rendering
   /** Tile `size`×`size` px at `scale` px/pt; binary payload: straight RGBA8, row-major, `w`×`h`. */
-  "render.tile": { args: { doc: DocId; page: number; scale: number; tx: number; ty: number; size: number; dark?: boolean }; result: { rev: number; w: number; h: number } };
-  /** Page thumbnail fitting `maxW`×`maxH` px; binary RGBA8. */
-  "render.thumb": { args: { doc: DocId; page: number; maxW: number; maxH: number }; result: { rev: number; w: number; h: number } };
+  "render.tile": { args: { doc: DocId; page: number; scale: number; tx: number; ty: number; size: number; dark?: boolean; prio?: RenderPrio }; result: { rev: number; w: number; h: number } };
+  /** Page thumbnail fitting `maxW`×`maxH` px; binary RGBA8 (background priority). */
+  "render.thumb": { args: { doc: DocId; page: number; maxW: number; maxH: number; prio?: RenderPrio }; result: { rev: number; w: number; h: number } };
+  /** Waiting tiles the view no longer shows (all of the document's without `tiles`) answer "Cancelled". */
+  "render.cancel": { args: { doc: DocId; tiles?: { page: number; scale: number; tx: number; ty: number }[] }; result: { cancelled: number } };
+  /** The document is put away (a background tab): its waiting work and cached tiles go. */
+  "render.release": { args: { doc: DocId }; result: { cancelled: number } };
+  "render.stats": { args: {}; result: Record<string, number> };
 
   // Panes and queries the ribbon/dialogs need (host may add more `query.*` as needed)
   "query.styles": { args: { doc: DocId }; result: { name: string; kind: "paragraph" | "character" | "table" | "list" | "linked"; quick: boolean; builtIn: boolean; inUse: boolean }[] };
@@ -326,3 +331,7 @@ export type HostEvent =
 export type CommandName = keyof HostCommands;
 export type Args<C extends CommandName> = HostCommands[C]["args"];
 export type Result<C extends CommandName> = HostCommands[C]["result"];
+
+/** A render request's priority, best first: the tile under the caret, visible, prefetch, background. */
+export type RenderPrio = "caret" | "visible" | "prefetch" | "background";
+

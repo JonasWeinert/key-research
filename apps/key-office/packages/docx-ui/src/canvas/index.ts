@@ -5,6 +5,7 @@ import { canvasOf } from "./DocumentView";
 export { DocumentView, canvasOf } from "./DocumentView";
 export { CanvasView } from "./view";
 export { perf } from "./perf";
+export { setTileBudget, DEFAULT_TILE_BUDGET } from "./tiles";
 export { PX_PER_PT, MIN_ZOOM, MAX_ZOOM } from "./geometry";
 
 // File › Options › Advanced › Animation: the caret glides and fades, or jumps and blinks.

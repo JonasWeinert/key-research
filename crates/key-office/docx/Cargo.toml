@@ -28,6 +28,9 @@ base64 = { workspace = true }
 zip = { workspace = true }
 sha1 = { workspace = true }
 log = { workspace = true }
+# Cached tile pixels live in their own anonymous mappings: dropping one gives its memory back to
+# the system at once (malloc keeps freed megabyte buffers resident).
+memmap2 = "0.9"
 
 [dev-dependencies]
 wordcraft-doc = { workspace = true }
