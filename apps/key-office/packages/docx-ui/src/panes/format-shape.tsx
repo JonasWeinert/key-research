@@ -7,11 +7,12 @@ import "./format-shape.css";
 import { useRef, useState } from "react";
 import type { EditorController } from "../state/editor";
 import { useEditorState } from "../state/editor";
-import { Check, Choice, NumField, query, Radios, Row, type Option } from "../dialogs/b/kit";
+import { Check, Choice, NumField, Radios, Row, type Option } from "../dialogs/b/kit";
 import { ColorInput, DEFAULT_THEME, normalizeHex } from "../dialogs/shared";
 import { Glyph, Notice, pane, PaneButton, PaneSection, Placeholder, useLive } from "./kit";
+import { shapeFormat } from "./selected-object";
 
-// ── what the host reports (`query {name: "shape.format"}`) ──────────────
+// ── what the pane shows (host `query {name: "shape.format"}`, else ./selected-object) ──
 
 export interface GradStop {
   pos: number;
@@ -156,7 +157,7 @@ function fillParams(f: ShapeFill): Record<string, unknown> {
 function FormatShape({ editor }: { editor: EditorController }) {
   // The selection moves without a new revision: follow its handles too.
   const selectionKey = useEditorState((s) => JSON.stringify([s.selection.handles ?? null, s.selection.caret?.page, s.selection.caret?.y, s.selection.caret?.x]));
-  const { data, error, reload } = useLive<ShapeFormat | null>(editor, () => query<ShapeFormat | null>(editor, "shape.format"), [selectionKey]);
+  const { data, error, reload } = useLive<ShapeFormat | null>(editor, () => shapeFormat(editor), [selectionKey]);
   const [failure, setFailure] = useState<string | null>(null);
   const run = async (id: string, params: unknown) => {
     try {
@@ -423,7 +424,7 @@ const CAPS: Option<string>[] = [
 function PresetSelect({ value, options, mixed, custom, onChange }: { value: string; options: Option<string>[]; mixed?: boolean; custom?: string; onChange: (v: string) => void }) {
   const known = !mixed && options.some((o) => o.value === value);
   const shown = known ? value : "";
-  const all = known ? options : [{ value: "", label: mixed ? "Mixed" : custom ?? "Custom", disabled: true }, ...options];
+  const all = known ? options : [{ value: "", label: mixed ? "Mixed" : value === "" ? "—" : (custom ?? "Custom"), disabled: true }, ...options];
   return <Choice value={shown} options={all} onChange={(v) => v && v !== value && onChange(v)} />;
 }
 

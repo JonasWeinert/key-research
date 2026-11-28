@@ -6,13 +6,55 @@ import { useEffect, useRef, useState } from "react";
 import type { EditorController } from "../state/editor";
 import { useEditorState } from "../state/editor";
 import { query } from "../dialogs/b/kit";
-import { ColorInput, normalizeHex } from "../dialogs/shared";
+import { ColorInput, DEFAULT_THEME, normalizeHex } from "../dialogs/shared";
+import { themeColors } from "./selected-object";
 import { Notice, pane, PaneButton, Placeholder, useLive } from "./kit";
 
-/** What the host reports for the selected graphic (`query {name: "smartArt.selected"}`). */
+/** What the host reports for the selected graphic (`query {name: "smartArt.selected"}`); `styleColor` is added here. */
 export interface SmartArtItems {
   items: { text: string; level: number; color: string | null; styleColor?: string | null }[];
   layout?: string;
+  /** "accent1"…"accent6" or "colorful". */
+  colors?: string;
+}
+
+/** The theme accent (1–6) the graphic's style gives item `i`, or none (doc `SmartArtSpec::style_accent`). */
+function styleAccent(g: SmartArtItems, i: number): number | null {
+  const it = g.items[i];
+  if (!it) return null;
+  const accent = (n: number) => (g.colors === "colorful" ? (n % 6) + 1 : Number(/^accent([1-6])$/.exec(g.colors ?? "")?.[1] ?? 1));
+  const tops = () => g.items.slice(0, i).filter((o) => o.level === 0).length;
+  if (g.layout === "hierarchy") return accent(i);
+  if (g.layout === "radial") {
+    if (i === 0) return accent(0);
+    const parents: (number | null)[] = [];
+    const last: number[] = [];
+    g.items.forEach((o, j) => {
+      last.length = Math.min(last.length, o.level);
+      parents.push(o.level === 0 ? null : (last[last.length - 1] ?? null));
+      last.push(j);
+    });
+    const spoke = (j: number) => j > 0 && (parents[j] === 0 || parents[j] === null);
+    if (!spoke(i)) return null;
+    let n = 0;
+    for (let j = 1; j < i; j++) if (spoke(j)) n++;
+    return accent(n + 1);
+  }
+  return it.level === 0 ? accent(tops()) : null;
+}
+
+async function loadSmartArt(editor: EditorController): Promise<SmartArtItems | null> {
+  const g = await query<SmartArtItems | null>(editor, "smartArt.selected");
+  if (!g) return null;
+  const theme = await themeColors(editor);
+  return {
+    ...g,
+    items: g.items.map((it, i) => {
+      if (it.styleColor !== undefined) return it;
+      const n = styleAccent(g, i);
+      return { ...it, styleColor: n == null ? undefined : (theme[3 + n] ?? DEFAULT_THEME[3 + n] ?? "#4472C4").replace("#", "") };
+    }),
+  };
 }
 
 const MAX_ITEMS = 100;
@@ -28,7 +70,7 @@ const itemsParam = (items: SmartArtItems["items"]) => ({ items: items.map((it) =
 
 function SmartArtText({ editor }: { editor: EditorController }) {
   const selectionKey = useEditorState((s) => JSON.stringify(s.selection.handles ?? null));
-  const { data, error, reload } = useLive<SmartArtItems | null>(editor, () => query<SmartArtItems | null>(editor, "smartArt.selected"), [selectionKey]);
+  const { data, error, reload } = useLive<SmartArtItems | null>(editor, () => loadSmartArt(editor), [selectionKey]);
   const [current, setCurrent] = useState<number | null>(null);
   const [drafts, setDrafts] = useState<Record<number, string>>({});
   const [failure, setFailure] = useState<string | null>(null);
