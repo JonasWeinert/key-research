@@ -3,6 +3,7 @@ import { useState, type ReactNode } from "react";
 import type { EditorController } from "../state/editor";
 import { registeredUiCommands } from "../state/editor";
 import { engine, errorText } from "../dialogs/b/kit";
+import { flushCommentDrafts } from "../panes/comments";
 
 // ── recent documents (Key has no recent API for DOCX yet: kept per viewer) ───────────────────
 
@@ -140,6 +141,7 @@ export async function saveTo(editor: EditorController, path: string, format?: st
 
 /** Asks where to save, then saves; false when cancelled. */
 export async function saveAs(editor: EditorController, ext = "docx"): Promise<boolean> {
+  await flushCommentDrafts(editor);
   const files = editor.host.files;
   if (!files) throw new Error("Saving needs Key's file dialogs.");
   const info = await fileInfo(editor).catch(() => ({}) as FileInfo);
@@ -160,6 +162,7 @@ export async function saveAs(editor: EditorController, ext = "docx"): Promise<bo
 
 /** File › Save: to where it was opened, or Save As for a new document. False when cancelled. */
 export async function saveDocument(editor: EditorController): Promise<boolean> {
+  await flushCommentDrafts(editor);
   const info = await fileInfo(editor).catch(() => ({}) as FileInfo);
   if (!info.path) return saveAs(editor);
   const { patch } = await editor.client.run("doc.save", { doc: editor.state.doc });

@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { EditorController } from "../state/editor";
 import { registerUiCommand, useEditorState } from "../state/editor";
-import { engine, errorText, noSettings } from "../dialogs/b/kit";
+import { engine, errorText, noSettings, query } from "../dialogs/b/kit";
 import { Notice, PaneButton, PaneSection, pane, read, useLive } from "./kit";
 
 interface Protection {
@@ -37,8 +37,9 @@ const WHAT: Record<string, string> = {
 };
 
 function Restrict({ editor }: { editor: EditorController }) {
-  // `review.restrict` with nothing to change reports the protection state.
-  const state = useLive(editor, () => read<Protection>(editor, "review.restrict", {}));
+  // The host's `protection.state` query (engine `protect::state`); else `review.restrict` with
+  // nothing to change, which reports the same state.
+  const state = useLive(editor, () => query<Protection>(editor, "protection.state").catch(() => read<Protection>(editor, "review.restrict", {})));
   const styles = useLive(editor, () => read<StyleRow[]>(editor, "styles.manage", { sort: "alphabetical" }));
   const listed = useMemo(() => (styles.data ?? []).filter((s) => (s.type === "paragraph" || s.type === "character" || s.type === "linked") && !s.hidden).sort((a, b) => a.name.localeCompare(b.name)), [styles.data]);
   const [formatting, setFormatting] = useState(false);

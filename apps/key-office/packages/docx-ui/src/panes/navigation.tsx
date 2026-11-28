@@ -8,6 +8,7 @@ import { Glyph, Notice, PaneTabs, Placeholder, SearchBox, onEditor, pane, useLiv
 
 type Tab = "headings" | "pages" | "results";
 interface Heading {
+  /** Outline level, 0 = Heading 1. */
   level: number;
   text: string;
   page: number;
@@ -179,8 +180,8 @@ function Headings({ editor }: { editor: EditorController }) {
             aria-expanded={parent ? open : undefined}
             aria-current={i === current || undefined}
             className="kdxp-row"
-            style={{ paddingLeft: 4 + (Math.max(1, h.level) - 1) * 14 }}
-            onClick={() => void engine(editor, "caret.set", { pos: h.target }).catch(() => engine(editor, "edit.goto", { page: h.page + 1 }))}
+            style={{ paddingLeft: 4 + Math.max(0, h.level) * 14 }}
+            onClick={() => void engine(editor, "caret.set", h.target && typeof h.target === "object" && "pos" in h.target ? h.target : { pos: h.target }).catch(() => engine(editor, "edit.goto", { page: h.page + 1 }))}
             onKeyDown={(e) => {
               if (parent && (e.key === "ArrowRight" || e.key === "ArrowLeft")) {
                 e.preventDefault();
@@ -199,7 +200,7 @@ function Headings({ editor }: { editor: EditorController }) {
             >
               {parent && <Glyph name="chevron" size={9} />}
             </span>
-            <span className="kdxp-grow" style={{ fontWeight: h.level <= 1 ? 600 : 400 }}>
+            <span className="kdxp-grow" style={{ fontWeight: h.level <= 0 ? 600 : 400 }}>
               {h.text}
             </span>
           </button>

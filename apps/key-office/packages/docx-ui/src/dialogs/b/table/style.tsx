@@ -4,8 +4,10 @@
 //
 // Host query `tableStyles` → { current: id|null, look: TableLook, styles: [{ id, name, basedOn, regions: Region[13] }] }
 // (regions in PARTS order, each part resolved through the based-on chain, its text over the whole table's).
+// Hosts that leave out `regions` get them computed from `styles.get` (see ./regions.ts).
 import { useMemo, useState } from "react";
 import type { DialogComponent, EditorController } from "../../../state/editor";
+import { tableRegions } from "./regions";
 import { arr, bool, Btn, Choice, dialog, obj, query, Row, Section, Sheet, str, TextField, useAsync, useRun } from "../kit";
 
 export interface Line {
@@ -332,6 +334,8 @@ interface StyleInfo {
   name: string;
   basedOn: string;
   regions: Region[];
+  /** The host sent the regions itself. */
+  sent?: boolean;
 }
 
 async function loadStyles(editor: EditorController) {
@@ -339,8 +343,19 @@ async function loadStyles(editor: EditorController) {
   const styles: StyleInfo[] = arr(v.styles).map((s) => {
     const o = obj(s);
     const rs = arr(o.regions).map(region);
-    return { id: str(o.id), name: str(o.name, str(o.id)), basedOn: str(o.basedOn), regions: rs.length === PARTS.length ? rs : emptyRegions() };
+    return { id: str(o.id), name: str(o.name, str(o.id)), basedOn: str(o.basedOn), regions: rs.length === PARTS.length ? rs : emptyRegions(), sent: rs.length === PARTS.length };
   });
+  // A host that sends no regions: resolve each style's parts from the raw styles (`styles.get`).
+  const cache = new Map<string, Record<string, unknown>>();
+  for (const st of styles) {
+    if (st.sent) continue;
+    try {
+      const rs = await tableRegions(editor, st.id, cache);
+      if (rs.length === PARTS.length) st.regions = rs;
+    } catch {
+      /* keep the empty regions */
+    }
+  }
   const l = obj(v.look);
   const look: Look = { headerRow: bool(l.headerRow, true), totalRow: bool(l.totalRow), firstColumn: bool(l.firstColumn, true), lastColumn: bool(l.lastColumn), bandedRows: bool(l.bandedRows, true), bandedColumns: bool(l.bandedColumns) };
   const fonts = await editor.client.run("query.fonts", {}).then((f) => f.map((x) => x.family), () => [] as string[]);
