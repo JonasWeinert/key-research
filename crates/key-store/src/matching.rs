@@ -3,7 +3,8 @@
 // normalised (DOI, arXiv, PMID, PMCID, ISBN, OpenAlex); a link matches its normalised
 // address (no tracking parameters, no `www.`, a library proxy's rewriting undone); a title
 // matches only as "possibly" (same normalised title, years within one, first authors that
-// agree), and never when both sides name different DOIs.
+// agree), and never when both sides name different DOIs. A work that names a library source
+// itself — its Key id, or the Zotero item Key synced it from — is that source.
 use crate::{Result, Store, e};
 use serde::{Deserialize, Serialize};
 use serde_json::Value as Json;
@@ -34,6 +35,12 @@ pub struct MatchQuery {
     pub year: Option<i64>,
     #[serde(default)]
     pub first_author: Option<String>,
+    /// A Key source id the work claims to be (a document's citation of a library work).
+    #[serde(default)]
+    pub id: Option<String>,
+    /// The Zotero item it is: a URI (http://zotero.org/users/123/items/ABCD2345) or its key.
+    #[serde(default)]
+    pub zotero: Option<String>,
 }
 
 fn loose_year<'de, D: serde::Deserializer<'de>>(d: D) -> std::result::Result<Option<i64>, D::Error> {
@@ -51,7 +58,7 @@ pub struct MatchHit {
     pub key: String,
     pub source_id: String,
     pub title: String,
-    /// doi | arxiv | pmid | pmcid | isbn | openalex | url | title
+    /// id | zotero | doi | arxiv | pmid | pmcid | isbn | openalex | url | title
     pub kind: &'static str,
     /// False for a title match: shown as "Possibly in library", never blocks adding.
     pub certain: bool,
@@ -131,9 +138,45 @@ fn lookups(q: &MatchQuery) -> Vec<(&'static str, String)> {
     checks.into_iter().filter_map(|(kind, value)| Some((kind, value.filter(|v| !v.is_empty())?))).collect()
 }
 
+/// A Zotero item key from a Zotero URI (…/items/ABCD2345) or the key alone.
+pub fn zotero_key(text: &str) -> Option<String> {
+    let text = text.trim().trim_end_matches('/');
+    let key = text.rsplit_once("/items/").map_or(text, |(_, key)| key);
+    (key.len() == 8 && key.bytes().all(|b| b.is_ascii_uppercase() || b.is_ascii_digit())).then(|| key.to_string())
+}
+
+/// The source a query names itself: its Key id, or the Zotero item Key synced.
+fn named(db: &rusqlite::Connection, q: &MatchQuery) -> Result<Option<MatchHit>> {
+    use rusqlite::OptionalExtension;
+    let probes: [(&'static str, &str, Option<String>); 2] = [
+        // A merged source's id stands for the one it was merged into.
+        ("id", "s.id = (SELECT coalesce(merged_into, id) FROM sources WHERE id = ?1)", q.id.as_deref().map(str::trim).filter(|id| !id.is_empty() && !id.starts_with("doc:")).map(String::from)),
+        ("zotero", "s.origin = 'zotero' AND s.origin_key = ?1", q.zotero.as_deref().and_then(zotero_key)),
+    ];
+    for (kind, condition, value) in probes {
+        let Some(value) = value else { continue };
+        let row = db
+            .prepare_cached(&format!("SELECT s.id, s.title, s.file_path FROM sources s WHERE {condition} AND s.trashed_at IS NULL AND s.merged_into IS NULL"))
+            .map_err(e)?
+            .query_row([value], |r| {
+                let text = |i: usize| r.get::<_, Option<String>>(i).map(|v| v.filter(|v| !v.trim().is_empty()));
+                Ok(Row { id: r.get(0)?, title: text(1)?.unwrap_or_default(), has_file: text(2)?.is_some() })
+            })
+            .optional()
+            .map_err(e)?;
+        if let Some(row) = row {
+            return Ok(Some(hit(q, &row, kind)));
+        }
+    }
+    Ok(None)
+}
+
 /// The identifier match for one query: an index probe per identifier it has.
 fn find(db: &rusqlite::Connection, q: &MatchQuery) -> Result<Option<MatchHit>> {
     use rusqlite::OptionalExtension;
+    if let Some(found) = named(db, q)? {
+        return Ok(Some(found));
+    }
     let mut statement = db
         .prepare_cached(
             "SELECT s.id, s.title, s.file_path FROM source_match_keys k JOIN sources s ON s.id = k.source_id
@@ -280,6 +323,26 @@ mod tests {
                 ("k", doi.as_str(), "doi", true),
             ]
         );
+    }
+
+    #[test]
+    fn matches_a_source_by_its_key_id_or_the_zotero_item_it_was_synced_from() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path()).unwrap();
+        let synced = add(&store, json!({"kind": "reference", "title": "Synced from Zotero", "origin": "zotero", "originKey": "ABCD2345"}));
+        let own = add(&store, json!({"kind": "reference", "title": "Only in Key"}));
+        assert_eq!(zotero_key("http://zotero.org/users/123/items/ABCD2345").as_deref(), Some("ABCD2345"));
+        assert_eq!(zotero_key("ABCD2345").as_deref(), Some("ABCD2345"));
+        assert_eq!(zotero_key("http://zotero.org/users/123/items/"), None);
+        let hits = store
+            .match_identifiers(&[
+                query(json!({"key": "a", "zotero": "http://zotero.org/users/123/items/ABCD2345"})),
+                query(json!({"key": "b", "id": own})),
+                query(json!({"key": "c", "id": "doc:3f2a", "zotero": "http://zotero.org/groups/9/items/ZZZZ9999"})),
+            ])
+            .unwrap();
+        let got: Vec<(&str, &str, &str, bool)> = hits.iter().map(|h| (h.key.as_str(), h.source_id.as_str(), h.kind, h.certain)).collect();
+        assert_eq!(got, [("a", synced.as_str(), "zotero", true), ("b", own.as_str(), "id", true)]);
     }
 
     /// 20k sources: "Add to library"'s check and a duplicate lookup are index probes, and a
