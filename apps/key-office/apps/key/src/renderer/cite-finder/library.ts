@@ -35,6 +35,28 @@ export function workOf(source: Source): CitedWork {
   };
 }
 
+/** A work only a document has (its "doc:" id and CSL-JSON in the document's citation data). */
+export function cslWork(item: unknown): CitedWork | null {
+  const csl = (item ?? {}) as Record<string, unknown>;
+  const id = typeof csl.id === "string" ? csl.id : typeof csl.id === "number" ? String(csl.id) : "";
+  if (!id) return null;
+  type Name = { family?: string; given?: string; literal?: string };
+  const people = (Array.isArray(csl.author) ? csl.author : Array.isArray(csl.editor) ? csl.editor : []) as Name[];
+  const issued = csl.issued as { "date-parts"?: unknown[][]; raw?: string; literal?: string } | undefined;
+  const year = issued?.["date-parts"]?.[0]?.[0] ?? /\b\d{4}\b/.exec(issued?.raw ?? issued?.literal ?? "")?.[0];
+  const text = (value: unknown) => (typeof value === "string" && value.trim() ? value.trim() : undefined);
+  const container = text(csl["container-title"]) ?? text(csl.publisher);
+  return {
+    id,
+    title: text(csl.title) ?? "Untitled",
+    authors: shortCreators(people.map((p) => ({ family: p.family, given: p.given, literal: p.literal })) as Source["creators"]),
+    ...(year ? { year: String(year) } : {}),
+    ...(container ? { container } : {}),
+    ...(text(csl.type) ? { type: text(csl.type) } : {}),
+    flag: null,
+  };
+}
+
 // Described works per workspace, until the library changes.
 const described = new Map<string, Map<string, CitedWork>>();
 let watching = false;
@@ -117,13 +139,15 @@ export async function recentlyAdded(invoke: Invoke, workspaceId: string, limit =
 }
 
 /** One citation of these works as the document shows it (its style, or Settings'). */
-export async function previewCitation(invoke: Invoke, workspaceId: string, items: CiteItem[], options: { style?: string; locale?: string; note?: boolean } = {}) {
+export async function previewCitation(invoke: Invoke, workspaceId: string, items: CiteItem[], options: { style?: string; locale?: string; note?: boolean; documentItems?: unknown[] } = {}) {
   if (!items.length) return "";
   const out = await renderCitations(invoke, workspaceId, {
     citations: [{ items, ...(options.note ? { noteNumber: 1 } : {}) }],
     bibliography: false,
     ...(options.style ? { style: options.style } : {}),
     ...(options.locale ? { locale: options.locale } : {}),
+    // The document's own works ("doc:" ids), which the library doesn't have.
+    ...(options.documentItems?.length ? { cslItems: options.documentItems } : {}),
   });
   return out.citations[0]?.text ?? "";
 }

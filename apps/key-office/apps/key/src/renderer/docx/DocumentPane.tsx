@@ -159,6 +159,7 @@ function FinderFor({ request, invoke, workspaceId, onDone }: { request: PickRequ
       styleClass={options.styleClass}
       style={options.style}
       locale={options.locale}
+      documentItems={options.documentItems}
       onCommit={(items) => settle(items)}
       onCancel={() => settle(null)}
     />

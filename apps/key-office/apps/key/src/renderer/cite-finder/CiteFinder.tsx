@@ -25,7 +25,7 @@ import { findPdfAfterAdd } from "../find-pdf";
 import { libraryChanged } from "../library-nav";
 import { toast } from "../item-actions";
 import type { CiteItem } from "../cite";
-import { describeWorks, openWorkIds, previewCitation, recentWorkIds, recentlyAdded, rememberCited, workOf, type CitedWork } from "./library";
+import { cslWork, describeWorks, openWorkIds, previewCitation, recentWorkIds, recentlyAdded, rememberCited, workOf, type CitedWork } from "./library";
 import { LOCATOR_LABELS, cleanItem, locatorText, parseCiteQuery, type CiteQuery } from "./query";
 import "../palette.css";
 import "../search-popup.css";
@@ -49,6 +49,9 @@ export interface CiteFinderProps {
   /** The document's style and language for the preview (else Settings'). */
   style?: string;
   locale?: string;
+  /** CSL-JSON of the document-only works ("doc:" ids) among `cited` and `initial`: shown, kept
+   *  and previewed like library works. */
+  documentItems?: unknown[];
   /** The works in order; `[]` removes the citation (edit mode). Called once. */
   onCommit(items: CiteItem[]): void;
   onCancel(): void;
@@ -96,7 +99,7 @@ export function typeIcon(type?: string): IconName {
 const chipName = (work: CitedWork | undefined, id: string) => (work ? [work.authors || work.title, work.year].filter(Boolean).join(" ") : id.startsWith("doc:") ? "Work in this document only" : "Loading…");
 const ellipsis = (text: string, max: number, end: boolean) => (text.length <= max ? text : end ? `…${text.slice(-max).replace(/^\S*\s/, "")}` : `${text.slice(0, max).replace(/\s\S*$/, "")}…`);
 
-export function CiteFinderPanel({ invoke, workspaceId, mode = "insert", initial, query, cited, context, styleClass, style, locale, onCommit, onCancel }: CiteFinderProps) {
+export function CiteFinderPanel({ invoke, workspaceId, mode = "insert", initial, query, cited, context, styleClass, style, locale, documentItems, onCommit, onCancel }: CiteFinderProps) {
   const editing = mode === "edit";
   const [text, setText] = useState(query ?? "");
   const [filters, setFilters] = useState<SearchFilter[]>([]);
@@ -104,7 +107,8 @@ export function CiteFinderPanel({ invoke, workspaceId, mode = "insert", initial,
   /** The basket work whose details are open. */
   const [open, setOpen] = useState<string | null>(null);
   const [active, setActive] = useState(0);
-  const [works, setWorks] = useState<Record<string, CitedWork>>({});
+  // The document's own works are described by the document; the library describes the rest.
+  const [works, setWorks] = useState<Record<string, CitedWork>>(() => Object.fromEntries((documentItems ?? []).flatMap((item) => cslWork(item) ?? []).map((w) => [w.id, w])));
   const [webOnce, setWebOnce] = useState<string>();
   const [adding, setAdding] = useState<Record<string, boolean>>({});
   const [preview, setPreview] = useState<{ text: string; failed?: boolean }>({ text: "" });
@@ -220,7 +224,7 @@ export function CiteFinderPanel({ invoke, workspaceId, mode = "insert", initial,
     let live = true;
     const timer = window.setTimeout(
       () =>
-        void previewCitation(invoke, workspaceId, items, { style, locale, note: styleClass === "note" })
+        void previewCitation(invoke, workspaceId, items, { style, locale, note: styleClass === "note", documentItems })
           .then((formatted) => live && setPreview({ text: formatted }))
           .catch(() => live && setPreview({ text: "", failed: true })),
       160,

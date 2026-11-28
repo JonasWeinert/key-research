@@ -15,6 +15,7 @@ const SOURCES: Record<string, Record<string, unknown>> = {
   b: { id: "b", kind: "reference", itemType: "book", title: "Reading speed in adults", creators: [{ family: "Lee" }, { family: "Kim" }], year: 2019 },
 };
 const finds: string[] = [];
+const renders: any[] = [];
 const invoke = vi.fn(async (command: string, args: any = {}) => {
   switch (command) {
     case "store_sources":
@@ -22,6 +23,7 @@ const invoke = vi.fn(async (command: string, args: any = {}) => {
     case "store_cite_check":
       return { issues: [] };
     case "store_cite_render":
+      renders.push(args);
       return { citations: [{ text: `(${args.citations[0].items.map((i: any) => i.id + (i.locator ? ` p. ${i.locator}` : "")).join("; ")})`, html: "" }], missing: [], noteStyle: false };
     case "store_find":
       finds.push(args.text);
@@ -99,6 +101,30 @@ describe("CiteFinder", () => {
     // ⌘↩ commits the works in order.
     press(field(), "Enter", { metaKey: true });
     expect(onCommit).toHaveBeenCalledWith([{ id: "a", suppressAuthor: true }, { id: "b", locator: "4" }]);
+  });
+
+  it("shows, keeps and previews the document's own works", async () => {
+    const onCommit = vi.fn();
+    const own = { id: "doc:3f2a", type: "book", title: "A colleague's book", author: [{ family: "Rossi" }, { family: "Bianchi" }], issued: { "date-parts": [[2017]] }, publisher: "Elsewhere Press" };
+    root = createRoot(host);
+    act(() =>
+      root!.render(<CiteFinderPanel invoke={invoke} workspaceId="w" mode="edit" initial={[{ id: "doc:3f2a", locator: "9" }]} cited={[{ id: "doc:3f2a", count: 2 }, { id: "a", count: 1 }]} documentItems={[own]} onCommit={onCommit} onCancel={() => {}} />),
+    );
+    await settle();
+    expect(chips()).toEqual(["Rossi & Bianchi 2017p. 9"]);
+    const cited = host.querySelector('[aria-label="Cited in this document"]')!;
+    expect(cited.textContent).toContain("A colleague's book");
+    expect(cited.textContent).toContain("Rossi & Bianchi · 2017 · Elsewhere Press");
+    // The preview formats it from the document's copy.
+    expect(renders.at(-1).cslItems).toEqual([own]);
+    // Taken out and picked again from "Cited in this document".
+    press(field(), "Backspace");
+    expect(chips()).toEqual([]);
+    press(field(), "Enter");
+    await settle();
+    expect(chips()).toEqual(["Rossi & Bianchi 2017"]);
+    press(field(), "Enter", { metaKey: true });
+    expect(onCommit).toHaveBeenCalledWith([{ id: "doc:3f2a" }]);
   });
 
   it("removes the last work with ⌫ and the whole citation in edit mode", async () => {
