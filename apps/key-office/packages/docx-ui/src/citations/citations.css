@@ -15,9 +15,9 @@
   animation: kd-pop 0.14s var(--kx-ease);
 }
 @keyframes kd-pop {
+  /* Opacity only: a moving or scaling popover over the page tiles can leave tile pixels drawn over it (macOS compositing). */
   from {
     opacity: 0;
-    transform: translateY(-3px) scale(0.985);
   }
 }
 @media (prefers-reduced-motion: reduce) {

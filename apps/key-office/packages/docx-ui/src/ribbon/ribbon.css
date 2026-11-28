@@ -300,9 +300,9 @@
   animation: kd-drop 140ms var(--kx-ease);
 }
 @keyframes kd-drop {
+  /* Opacity only: a moving or scaling popover over the page tiles can leave tile pixels drawn over it (macOS compositing). */
   from {
     opacity: 0;
-    transform: translateY(-4px);
   }
 }
 .kd-ribbon-groups {
@@ -1153,14 +1153,14 @@
   outline: none;
   overflow: auto;
   overscroll-behavior: contain;
-  animation: kd-pop 120ms var(--kx-ease);
+  animation: kd-ribbon-pop 120ms var(--kx-ease);
   user-select: none;
   -webkit-user-select: none;
 }
-@keyframes kd-pop {
+@keyframes kd-ribbon-pop {
+  /* Opacity only: a moving or scaling popover over the page tiles can leave tile pixels drawn over it (macOS compositing). */
   from {
     opacity: 0;
-    transform: scale(0.985) translateY(-2px);
   }
 }
 .kd-menu-popover {
@@ -1384,7 +1384,7 @@
   background: var(--kx-bg-raised);
   box-shadow: var(--kx-shadow-pop), inset 0 0 0 0.5px var(--kx-line-strong);
   pointer-events: none;
-  animation: kd-pop 120ms var(--kx-ease);
+  animation: kd-ribbon-pop 120ms var(--kx-ease);
 }
 .kd-tooltip-title {
   display: flex;
@@ -1440,7 +1440,7 @@
   border-radius: 10px;
   background: var(--kx-bg-raised);
   box-shadow: var(--kx-shadow-pop), inset 0 0 0 0.5px var(--kx-line-strong);
-  animation: kd-pop 140ms var(--kx-ease);
+  animation: kd-ribbon-pop 140ms var(--kx-ease);
   user-select: none;
   -webkit-user-select: none;
 }

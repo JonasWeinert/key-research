@@ -286,10 +286,9 @@
   font-size: 11px;
 }
 @keyframes kdx-pop {
+  /* Opacity only: a moving or scaling popover over the page tiles can leave tile pixels drawn over it (macOS compositing). */
   from {
     opacity: 0;
-    transform-origin: top left;
-    scale: 0.97;
   }
 }
 @media (prefers-reduced-motion: reduce) {
