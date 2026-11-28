@@ -7,6 +7,8 @@ export interface CitationFormatResult {
   /** One per citation, in the order asked. */
   citations: { text: string; html: string }[];
   bibliography?: { entries: { id: string; html: string; text: string }[]; hangingIndent: boolean };
+  /** Ids neither the library nor `options.items` could format (the citations keep their text). */
+  missing?: string[];
 }
 
 export interface CitationProvider {
@@ -14,8 +16,10 @@ export interface CitationProvider {
   pick(options: { anchor: DOMRect; query?: string; initial?: CiteItemRef[] }): Promise<CiteItemRef[] | null>;
   /** Inline `@` suggestions while typing (Key's library search). */
   suggest(query: string): Promise<{ id: string; title: string; detail: string }[]>;
-  /** Formats every citation of a document in one call (numbering, ibid, disambiguation). */
-  format(citations: { items: CiteItemRef[]; noteIndex: number }[], options: { style?: string; locale?: string; bibliography: boolean }): Promise<CitationFormatResult>;
+  /** Formats every citation of a document in one call (numbering, ibid, disambiguation).
+   *  `options.items`: the CSL-JSON the document carries (`cite.getData`), for works not in this
+   *  library (a document from a colleague); library works win over them. */
+  format(citations: { items: CiteItemRef[]; noteIndex: number }[], options: { style?: string; locale?: string; bibliography: boolean; items?: unknown[] }): Promise<CitationFormatResult>;
   /** The link address Key uses for these works (same as in notes). */
   href(items: CiteItemRef[]): string;
   /** Parses a Key citation address back into works. */
@@ -25,6 +29,8 @@ export interface CitationProvider {
   /** Styles to choose from, and the current default. */
   styles(): Promise<{ id: string; title: string; class: "in-text" | "note" }[]>;
   defaultStyle(): string;
+  /** Citation languages to choose from (CSL locales); without it the style's default is used. */
+  locales?(): Promise<{ code: string; name: string }[]>;
   /** Opens a cited source in Key (click on a citation). */
   open(item: CiteItemRef): void;
   /** Reference checks (retracted, missing details, preprint with a published version). */

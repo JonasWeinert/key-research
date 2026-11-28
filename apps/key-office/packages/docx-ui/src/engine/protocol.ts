@@ -258,15 +258,26 @@ export interface HostCommands {
   "cite.remove": { args: { doc: DocId; id: string }; result: { patch: Patch } };
   /** The citation at the caret or around the selection, if any. */
   "cite.at": { args: { doc: DocId }; result: DocCitation | null };
-  /** Rewrites citation texts in one undo step (after a batch format), optionally their addresses. */
-  "cite.apply": { args: { doc: DocId; updates: { id: string; text: string; href?: string }[]; bibliography?: BibliographyUpdate }; result: { patch: Patch } };
+  /** Rewrites citation texts in one undo step (after a batch format), optionally their addresses.
+   *  `mergeUndo`: join the previous undo step (the insert or edit this render follows). */
+  "cite.apply": { args: { doc: DocId; updates: { id: string; text: string; href?: string }[]; bibliography?: BibliographyUpdate; mergeUndo?: boolean }; result: { patch: Patch } };
   /** Inserts the bibliography block at the selection (one per document; anchored by bookmark `_Key_Bibliography`). */
   "cite.insertBibliography": { args: { doc: DocId; entries: BibliographyEntry[]; hangingIndent: boolean }; result: { patch: Patch } };
   /** Replaces foreign citations with Key citations (ids from `cite.list`). */
   "cite.convert": { args: { doc: DocId; conversions: { id: string; href: string; text: string }[] }; result: { patch: Patch } };
   /** Stores Key's document citation data (style, locale, CSL-JSON of cited works) in a custom XML part. */
-  "cite.setData": { args: { doc: DocId; data: { style?: string; locale?: string; items?: unknown[] } }; result: {} };
-  "cite.getData": { args: { doc: DocId }; result: { style?: string; locale?: string; items?: unknown[] } | null };
+  "cite.setData": { args: { doc: DocId; data: CiteData }; result: {} };
+  "cite.getData": { args: { doc: DocId }; result: CiteData | null };
+}
+
+/** Key's citation data stored in the document. Unknown fields are kept as they are. */
+export interface CiteData {
+  style?: string;
+  locale?: string;
+  /** CSL-JSON of the works cited (so the document can be formatted without the library). */
+  items?: unknown[];
+  /** Fingerprint of the last render written to the document (skip rewriting it on open). */
+  rendered?: string;
 }
 
 export interface BibliographyEntry {

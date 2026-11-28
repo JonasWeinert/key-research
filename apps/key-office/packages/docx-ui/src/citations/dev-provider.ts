@@ -1,0 +1,172 @@
+// A stand-in for Key's CitationProvider in the dev harness and tests: a handful of works, three
+// styles (author-date, numeric, note) and a reference checker with one retracted paper. Key's
+// real provider formats with key-cite (hayagriva/CSL); this one only has to behave alike.
+import { createElement } from "react";
+import { createRoot } from "react-dom/client";
+import type { CiteItemRef } from "../engine/protocol";
+import type { CitationFormatResult, CitationProvider } from "../host/integration";
+import { citeHref, cslId, parseCiteHref } from "./model";
+import { CitationPicker } from "./ui/CitationPicker";
+
+interface Work {
+  id: string;
+  type: string;
+  title: string;
+  author: { family: string; given: string }[];
+  issued: { "date-parts": number[][] };
+  "container-title"?: string;
+  abstract?: string;
+  retracted?: boolean;
+}
+
+export const DEV_WORKS: Work[] = [
+  { id: "narang2021", type: "article-journal", title: "Do Transformer Modifications Transfer Across Implementations and Applications?", author: [{ family: "Narang", given: "Sharan" }, { family: "Chung", given: "Hyung Won" }, { family: "Tay", given: "Yi" }], issued: { "date-parts": [[2021]] }, "container-title": "EMNLP", abstract: "The research community has proposed copious modifications to the Transformer architecture since it was introduced over three years ago…" },
+  { id: "vaswani2017", type: "paper-conference", title: "Attention Is All You Need", author: [{ family: "Vaswani", given: "Ashish" }, { family: "Shazeer", given: "Noam" }], issued: { "date-parts": [[2017]] }, "container-title": "NeurIPS", abstract: "The dominant sequence transduction models are based on complex recurrent or convolutional neural networks…" },
+  { id: "palma2022", type: "article-journal", title: "Reading at Scale", author: [{ family: "Palma", given: "Ana" }, { family: "Okafor", given: "Chidi" }, { family: "Lind", given: "Erik" }], issued: { "date-parts": [[2022]] }, "container-title": "Journal of Documentation" },
+  { id: "doe2020", type: "book", title: "Notes on Method", author: [{ family: "Doe", given: "Jane" }], issued: { "date-parts": [[2020]] } },
+  { id: "smith2019", type: "article-journal", title: "A Result That Did Not Hold", author: [{ family: "Smith", given: "Ray" }], issued: { "date-parts": [[2019]] }, "container-title": "Science", retracted: true },
+];
+
+const STYLES = [
+  { id: "apa", title: "APA 7th edition", class: "in-text" as const },
+  { id: "ieee", title: "IEEE", class: "in-text" as const },
+  { id: "chicago-note", title: "Chicago (notes)", class: "note" as const },
+];
+
+const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const year = (w: Work) => String(w.issued["date-parts"][0]?.[0] ?? "n.d.");
+const authorShort = (w: Work) => (w.author.length > 2 ? `${w.author[0].family} et al.` : w.author.map((a) => a.family).join(" & "));
+const locatorText = (i: CiteItemRef) => (i.locator ? `${i.label && i.label !== "page" ? `${i.label} ` : "p. "}${i.locator}` : "");
+
+/** `importEmbedded` adds works here, as Key adds them to the library. */
+export function devCitationProvider(options: { works?: Work[]; delay?: number } = {}): CitationProvider & { works: Work[] } {
+  const works = [...(options.works ?? DEV_WORKS)];
+  const find = (id: string) => works.find((w) => w.id === id);
+  const wait = () => new Promise((r) => setTimeout(r, options.delay ?? 0));
+  const provider: CitationProvider & { works: Work[] } = {
+    works,
+    async pick({ anchor, initial }) {
+      // The harness has no Key picker: the same form the editor edits citations with.
+      const host = document.createElement("div");
+      document.body.appendChild(host);
+      const root = createRoot(host);
+      return new Promise<CiteItemRef[] | null>((resolve) => {
+        let done = false;
+        const finish = (items: CiteItemRef[] | null) => {
+          if (done) return;
+          done = true;
+          resolve(items);
+          setTimeout(() => {
+            root.unmount();
+            host.remove();
+          });
+        };
+        root.render(
+          createElement(CitationPicker, {
+            rect: anchor,
+            initial: initial ?? [],
+            search: (q: string) => provider.suggest(q),
+            resolve: async (id: string) => (find(id) ? { id, title: find(id)!.title } : null),
+            onSubmit: (items: CiteItemRef[]) => finish(items),
+            onClose: () => finish(null),
+          }),
+        );
+      });
+    },
+    async suggest(query) {
+      await wait();
+      const q = query.trim().toLowerCase();
+      return works
+        .filter((w) => !q || `${w.title} ${w.author.map((a) => a.family).join(" ")} ${year(w)}`.toLowerCase().includes(q))
+        .map((w) => ({ id: w.id, title: w.title, detail: `${authorShort(w)}, ${year(w)}${w["container-title"] ? ` · ${w["container-title"]}` : ""}` }));
+    },
+    async format(citations, { style = "apa", bibliography, items }): Promise<CitationFormatResult> {
+      await wait();
+      const lookup = (id: string): Work | undefined => find(id) ?? (items?.find((x) => cslId(x) === id) as Work | undefined);
+      const missing = new Set<string>();
+      const order: string[] = [];
+      for (const c of citations) for (const i of c.items) if (!order.includes(i.id) && lookup(i.id)) order.push(i.id);
+      const sorted = style === "ieee" ? order : [...order].sort((a, b) => authorShort(lookup(a)!).localeCompare(authorShort(lookup(b)!)));
+      let previous: string | null = null;
+      const out = citations.map((c) => {
+        const parts = c.items.map((i) => {
+          const w = lookup(i.id);
+          if (!w) {
+            missing.add(i.id);
+            return "?";
+          }
+          const loc = locatorText(i);
+          if (style === "ieee") return `${order.indexOf(i.id) + 1}${loc ? `, ${loc}` : ""}`;
+          if (style === "chicago-note") {
+            const ibid = previous === i.id;
+            return ibid ? `Ibid.${i.locator ? `, ${i.locator}` : ""}` : `${w.author.map((a) => `${a.given} ${a.family}`).join(", ")}, ${w.title} (${year(w)})${i.locator ? `, ${i.locator}` : ""}`;
+          }
+          const who = i.suppressAuthor ? "" : `${authorShort(w)}, `;
+          return `${i.prefix ? `${i.prefix} ` : ""}${who}${year(w)}${loc ? `, ${loc}` : ""}${i.suffix ? ` ${i.suffix}` : ""}`;
+        });
+        previous = c.items.length === 1 ? c.items[0].id : null;
+        const text = style === "ieee" ? `[${parts.join("], [")}]` : style === "chicago-note" ? `${parts.join("; ")}.` : `(${parts.join("; ")})`;
+        return { text, html: esc(text) };
+      });
+      const result: CitationFormatResult = { citations: out, missing: [...missing] };
+      if (bibliography)
+        result.bibliography = {
+          hangingIndent: style !== "ieee",
+          entries: sorted.map((id, n) => {
+            const w = lookup(id)!;
+            const names = w.author.map((a) => `${a.family}, ${a.given[0]}.`).join(", ");
+            const venue = w["container-title"] ?? "";
+            const text = style === "ieee" ? `[${n + 1}] ${names}, “${w.title},” ${venue} ${year(w)}.` : `${names} (${year(w)}). ${w.title}.${venue ? ` ${venue}.` : ""}`;
+            const html = style === "ieee" ? esc(`[${n + 1}] ${names}, “${w.title},” `) + `<i>${esc(venue)}</i> ${year(w)}.` : `${esc(`${names} (${year(w)}). `)}<i>${esc(w.title)}</i>.${venue ? ` ${esc(venue)}.` : ""}`;
+            return { id, text, html };
+          }),
+        };
+      return result;
+    },
+    href: (items) => citeHref(items),
+    parse: (href) => parseCiteHref(href),
+    async cslJson(ids) {
+      return ids.map(find).filter((w): w is Work => !!w).map(({ retracted: _r, ...csl }) => csl);
+    },
+    async styles() {
+      return STYLES;
+    },
+    defaultStyle: () => "apa",
+    async locales() {
+      return [
+        { code: "en-US", name: "English (US)" },
+        { code: "de-DE", name: "Deutsch" },
+      ];
+    },
+    open(item) {
+      console.info("[dev citations] open source", item.id);
+    },
+    async check(ids) {
+      await wait();
+      return ids.flatMap((id): { id: string; severity: "info" | "warning" | "error"; message: string }[] => {
+        const w = find(id);
+        if (!w) return [{ id, severity: "warning", message: `“${id}” isn’t in your library.` }];
+        if (w.retracted) return [{ id, severity: "error", message: `“${w.title}” was retracted.` }];
+        if (!w["container-title"] && w.type !== "book") return [{ id, severity: "info", message: `“${w.title}” has no journal or publisher.` }];
+        return [];
+      });
+    },
+    async importEmbedded(items) {
+      return items.map((item) => {
+        const csl = item as Partial<Work> & { DOI?: string };
+        const title = csl.title?.trim();
+        if (!title) return null;
+        const existing = works.find((w) => w.title.toLowerCase() === title.toLowerCase());
+        if (existing) return existing.id;
+        const id = `imported-${works.length + 1}`;
+        works.push({ id, type: csl.type ?? "article-journal", title, author: csl.author ?? [], issued: csl.issued ?? { "date-parts": [[0]] }, "container-title": csl["container-title"] });
+        return id;
+      });
+    },
+    async preview(item) {
+      const w = find(item.id);
+      return w ? { title: w.title, authors: w.author.map((a) => `${a.given} ${a.family}`).join(", "), year: year(w), journal: w["container-title"], abstract: w.abstract } : null;
+    },
+  };
+  return provider;
+}

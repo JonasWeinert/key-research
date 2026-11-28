@@ -1,5 +1,69 @@
-// Placeholder until the citations work lands; keep this export name.
-/** Citation behaviour layered on the editor: `@` trigger, hover cards, refresh after edits. */
-export function CitationLayer(): null {
-  return null;
+// Key-style referencing in the DOCX editor, as in Key's notes: `@` while typing or ⌃⌘C cites a
+// source from the library; a citation is a link `key://source/<id>?cite=<items>` whose text is
+// the formatted citation; every citation and the bibliography are formatted in one batch per
+// document whenever they or the style change. Other managers' citations stay as they are until
+// converted. Everything Key-specific comes through `HostIntegration.citations`.
+import { useEffect, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { registerDialog, registerPane, registerRibbonGroup, registerUiCommand, useEditor } from "../state/editor";
+import type { EditorController } from "../state/editor";
+import { CHECK_PANE, controllerFor, releaseController } from "./controller";
+import { useCiteState, useCiteUi } from "./ui/hooks";
+import { EditForm, flagsOf, ForeignBanner, HoverCard, SuggestMenu } from "./ui/overlays";
+import { CheckPane, CitationsGroup, CONVERT_DIALOG, ConvertDialog } from "./ui/panels";
+import "./citations.css";
+
+export { CitationSession, type CitationState, type CiteIssue } from "./session";
+export { controllerFor, CHECK_PANE } from "./controller";
+export { citeHref, parseCiteHref } from "./model";
+export type { CitationTarget } from "./model";
+
+registerRibbonGroup({ tab: "References", id: "key-citations", title: "Citations", after: "Footnotes", component: CitationsGroup });
+registerPane({ id: CHECK_PANE, title: "Check References", side: "right", component: CheckPane });
+registerDialog(CONVERT_DIALOG, ConvertDialog);
+
+const withController = (run: (c: NonNullable<ReturnType<typeof controllerFor>>, editor: EditorController, params?: unknown) => unknown) => (editor: EditorController, params?: unknown) => {
+  const c = controllerFor(editor);
+  if (!c) {
+    editor.host.notify?.("Citations need Key’s library.", "info");
+    return;
+  }
+  return void run(c, editor, params);
+};
+registerUiCommand("ui.cite.insert", withController((c) => c.insertCitation()));
+registerUiCommand("ui.cite.bibliography", withController((c) => c.session.insertBibliography()));
+registerUiCommand("ui.cite.refresh", withController((c) => c.session.refresh(true)));
+registerUiCommand("ui.cite.check", withController((_c, editor) => editor.togglePane(CHECK_PANE, true)));
+registerUiCommand("ui.cite.convert", withController((_c, editor) => editor.openDialog(CONVERT_DIALOG)));
+registerUiCommand(
+  "ui.cite.style",
+  withController((c, _e, params) => {
+    const style = (params as { value?: string } | undefined)?.value;
+    if (style) return c.session.setStyle(style);
+  }),
+);
+
+/** Citation behaviour layered on the editor: `@` trigger, hover cards, edit form, refresh after
+ *  edits, the banner for other managers' citations. Render it inside the document area. */
+export function CitationLayer(): ReactNode {
+  const editor = useEditor();
+  const c = controllerFor(editor);
+  useEffect(() => () => releaseController(editor), [editor]);
+  const state = useCiteState(c);
+  const ui = useCiteUi(c);
+  if (!c || !state || !ui) return null;
+  const flags = flagsOf(state);
+  return (
+    <>
+      <ForeignBanner c={c} state={state} />
+      {createPortal(
+        <div className="kd-cite-layer">
+          {ui.suggest && <SuggestMenu c={c} state={ui.suggest} />}
+          {ui.hover && !ui.editing && !ui.suggest && <HoverCard c={c} hover={ui.hover} flags={flags} />}
+          {ui.editing && <EditForm c={c} flags={flags} />}
+        </div>,
+        document.body,
+      )}
+    </>
+  );
 }
