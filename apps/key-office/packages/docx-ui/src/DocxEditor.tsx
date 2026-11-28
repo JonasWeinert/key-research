@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Backstage } from "./backstage";
 import { DocumentView } from "./canvas";
+import type { TileSurface } from "./canvas/tiles";
 import { CitationLayer } from "./citations";
 import "./dialogs";
 import type { EngineClient } from "./engine/client";
@@ -24,6 +25,8 @@ export interface DocxEditorProps {
   onReady?(editor: EditorController): void;
   onError?(message: string): void;
   className?: string;
+  /** How page tiles reach the screen: "image" (default; overlays always stay above the page) or "canvas". */
+  tiles?: TileSurface;
 }
 
 interface Shell {
@@ -79,7 +82,7 @@ async function openDoc(client: EngineClient, open: DocxOpen): Promise<DocInfo & 
   return client.run("doc.new", { template: open.template });
 }
 
-export function DocxEditor({ client, host, open, onReady, onError, className }: DocxEditorProps) {
+export function DocxEditor({ client, host, open, onReady, onError, className, tiles }: DocxEditorProps) {
   const [current, setCurrent] = useState<DocxOpen>(open);
   const [editor, setEditor] = useState<EditorController | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -133,10 +136,10 @@ export function DocxEditor({ client, host, open, onReady, onError, className }: 
 
   if (error) return <div className={`kdx-editor kdx-editor-error ${className ?? ""}`}>{`Couldn't open the document. ${error}`}</div>;
   if (!editor) return <div className={`kdx-editor kdx-editor-loading ${className ?? ""}`} aria-busy="true" />;
-  return <EditorShell key={editor.state.doc} editor={editor} className={className} onReplace={setCurrent} />;
+  return <EditorShell key={editor.state.doc} editor={editor} className={className} onReplace={setCurrent} tiles={tiles} />;
 }
 
-function EditorShell({ editor, className, onReplace }: { editor: EditorController; className?: string; onReplace(open: DocxOpen): void }) {
+function EditorShell({ editor, className, onReplace, tiles }: { editor: EditorController; className?: string; onReplace(open: DocxOpen): void; tiles?: TileSurface }) {
   const [backstage, setBackstage] = useState<{ open: boolean; page?: string; params?: Record<string, unknown> }>({ open: false });
   const [closed, setClosed] = useState(false);
   useLayoutEffect(() => {
@@ -190,7 +193,7 @@ function EditorShell({ editor, className, onReplace }: { editor: EditorControlle
         <div className="kdx-editor-body">
           <PaneColumn side="left" editor={editor} />
           <div className="kdx-editor-document">
-            <DocumentView editor={editor} className="kdx-editor-canvas" />
+            <DocumentView editor={editor} className="kdx-editor-canvas" tiles={tiles} />
             <CitationLayer />
             {closed && <div className="kdx-editor-closed">This document was closed.</div>}
           </div>

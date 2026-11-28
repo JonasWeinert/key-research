@@ -10,7 +10,7 @@ import { InputQueue, type Op } from "./input-queue";
 import { InputSink } from "./input-sink";
 import { perf } from "./perf";
 import { RulerView } from "./rulers";
-import { tileKey, TileStore, type TileEntry } from "./tiles";
+import { rgbaImage, tileKey, TileStore, type TileEntry, type TileSurface } from "./tiles";
 
 /** How far beyond the viewport tiles are fetched ahead (fraction of the viewport). */
 const PREFETCH = 0.75;
@@ -21,7 +21,7 @@ const AUTOSCROLL_EDGE = 24;
 
 interface PageEl {
   el: HTMLDivElement;
-  /** Attached tile canvases by tile key. */
+  /** Attached tile images by tile key. */
   tiles: Map<string, TileEntry>;
   layoutVersion: number;
 }
@@ -29,6 +29,8 @@ interface PageEl {
 export interface CanvasOptions {
   /** Dark page rendering (View › Switch Modes); paper is otherwise always white. */
   dark?: boolean;
+  /** How tiles reach the screen (default images; see TileSurface). */
+  tiles?: TileSurface;
 }
 
 const CURSORS: Record<string, string> = {
@@ -151,6 +153,7 @@ export class CanvasView {
         return { ...result, binary };
       },
       (entry, replaced) => this.tileArrived(entry, replaced),
+      { surface: options.tiles },
     );
     this.queue = new InputQueue((patch, op) => this.applyFromInput(patch, op));
     this.sink = new InputSink(this, editor);
@@ -541,14 +544,14 @@ export class CanvasView {
   }
 
   // ── thumbnails: a page's rough picture under its tiles while they render (fast scrolling) ──
-  private thumbs = new Map<number, { rev: number; canvas: HTMLCanvasElement }>();
+  private thumbs = new Map<number, { rev: number; img: HTMLImageElement; url: string }>();
   private thumbsInFlight = new Set<number>();
 
   private placeThumb(i: number, p: PageEl): void {
     const t = this.thumbs.get(i);
-    if (t && t.canvas.parentElement !== p.el) {
-      t.canvas.className = "kdx-thumb";
-      p.el.prepend(t.canvas);
+    if (t && t.img.parentElement !== p.el) {
+      t.img.className = "kdx-thumb";
+      p.el.prepend(t.img);
     }
     const need = this.state.pageRevs[i] ?? 0;
     if ((t && t.rev >= need) || this.thumbsInFlight.has(i) || this.thumbsInFlight.size >= 2) return;
@@ -561,17 +564,21 @@ export class CanvasView {
     const maxW = Math.round(Math.min(240, size.w * 0.4));
     void this.editor.client
       .call("render.thumb", { doc, page: i, maxW, maxH: Math.round((maxW * size.h) / size.w) })
-      .then(({ result, binary }) => {
+      .then(async ({ result, binary }) => {
         if (this.destroyed || !binary || !result.w || !result.h) return;
-        const canvas = document.createElement("canvas");
-        canvas.width = result.w;
-        canvas.height = result.h;
-        canvas.getContext("2d")?.putImageData(new ImageData(new Uint8ClampedArray(binary.buffer as ArrayBuffer, binary.byteOffset, result.w * result.h * 4), result.w, result.h), 0, 0);
-        this.thumbs.get(i)?.canvas.remove();
-        this.thumbs.set(i, { rev: result.rev, canvas });
+        const { img, url } = await rgbaImage(binary, result.w, result.h);
+        if (this.destroyed) return URL.revokeObjectURL(url);
+        const old = this.thumbs.get(i);
+        if (old) {
+          old.img.remove();
+          URL.revokeObjectURL(old.url);
+        }
+        this.thumbs.set(i, { rev: result.rev, img, url });
         if (this.thumbs.size > 400) {
           const first = this.thumbs.keys().next().value as number;
-          this.thumbs.get(first)?.canvas.remove();
+          const t = this.thumbs.get(first)!;
+          t.img.remove();
+          URL.revokeObjectURL(t.url);
           this.thumbs.delete(first);
         }
         this.schedule();
@@ -582,7 +589,7 @@ export class CanvasView {
 
   private positionTile(t: TileEntry): void {
     const s = this.layout.s;
-    const st = t.canvas.style;
+    const st = t.el.style;
     if (t.scale.toFixed(4) === this.layout.scale.toFixed(4)) {
       const d = this.layout.dpr;
       st.left = `${(t.tx * TILE) / d}px`;
@@ -630,7 +637,7 @@ export class CanvasView {
       for (const [key, t] of p.tiles) {
         if (shownKeys.has(key)) continue;
         if (t.scale.toFixed(4) === layout.scale.toFixed(4) || covered) {
-          t.canvas.remove();
+          t.el.remove();
           p.tiles.delete(key);
         }
       }
@@ -658,16 +665,16 @@ export class CanvasView {
 
   private attach(p: PageEl, e: TileEntry): void {
     const have = p.tiles.get(e.key);
-    if (have === e && e.canvas.parentElement === p.el) return;
-    if (have && have.canvas !== e.canvas) {
+    if (have === e && e.el.parentElement === p.el) return;
+    if (have && have.el !== e.el) {
       this.positionTile(e);
-      e.canvas.className = "kdx-tile";
-      if (have.canvas.parentElement === p.el) have.canvas.replaceWith(e.canvas);
-      else p.el.appendChild(e.canvas);
+      e.el.className = "kdx-tile";
+      if (have.el.parentElement === p.el) have.el.replaceWith(e.el);
+      else p.el.appendChild(e.el);
     } else {
-      e.canvas.className = "kdx-tile";
+      e.el.className = "kdx-tile";
       this.positionTile(e);
-      p.el.appendChild(e.canvas);
+      p.el.appendChild(e.el);
     }
     p.tiles.set(e.key, e);
   }

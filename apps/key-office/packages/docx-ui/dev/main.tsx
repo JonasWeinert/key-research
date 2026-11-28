@@ -129,7 +129,7 @@ function Harness() {
         </div>
       </header>
       <main className="kdx-harness-editor">
-        <DocxEditor client={conn.client} host={host} open={open} onReady={(e) => {
+        <DocxEditor client={conn.client} host={host} open={open} tiles={params.get("tiles") === "canvas" ? "canvas" : "image"} onReady={(e) => {
             setEditor(e);
             (window as unknown as { __kdxEditor: EditorController }).__kdxEditor = e;
           }} onError={(m) => setNotice(m)} />
