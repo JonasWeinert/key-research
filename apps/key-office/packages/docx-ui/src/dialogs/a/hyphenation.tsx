@@ -150,7 +150,7 @@ const ManualHyphenationDialog: DialogComponent = ({ editor, close }) => {
           await editor.run("text.optionalHyphen", {});
         }
         // Both answers go on after the word (and the soft hyphen Yes inserted).
-        const past = utf8Length(cand.word) + (yes ? utf8Length("­") : 0);
+        const past = utf8Length(cand.word) + (yes ? utf8Length("\u00ad") : 0);
         setCand(await nextWord(editor, withOff(cand.pos, off + past)));
       } catch (e) {
         setError(errorText(e));
