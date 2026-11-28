@@ -7,6 +7,7 @@ pub mod doc;
 pub mod host;
 pub mod ipc;
 pub mod keys;
+pub mod managers;
 pub mod package;
 pub mod pointer;
 pub mod protocol;

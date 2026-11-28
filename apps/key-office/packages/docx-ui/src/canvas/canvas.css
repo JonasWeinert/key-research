@@ -87,10 +87,15 @@
 .kdx-dark-pages .kdx-page {
   background: var(--kdx-paper-dark);
 }
-.kdx-tile {
+.kdx-tile,
+.kdx-thumb {
   position: absolute;
   display: block;
+  max-width: none;
   image-rendering: auto;
+  pointer-events: none;
+  -webkit-user-drag: none;
+  user-select: none;
 }
 
 /* Overlays (content space). */
@@ -103,7 +108,6 @@
   position: absolute;
   left: 0;
   top: 0;
-  will-change: transform;
 }
 .kdx-sel {
   background: color-mix(in srgb, var(--kx-accent) 26%, transparent);
@@ -326,5 +330,4 @@
   width: 100%;
   height: 100%;
   z-index: 0;
-  filter: blur(0.4px);
 }
