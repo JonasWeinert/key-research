@@ -10,14 +10,19 @@ import { InputQueue, type Op } from "./input-queue";
 import { InputSink } from "./input-sink";
 import { perf } from "./perf";
 import { RulerView } from "./rulers";
-import { rgbaImage, tileKey, TileStore, type TileEntry, type TileSurface } from "./tiles";
+import { rgbaImage, tileKey, TileStore, type TileEntry, type TileRequest, type TileSurface } from "./tiles";
 
 /** How far beyond the viewport tiles are fetched ahead (fraction of the viewport). */
 const PREFETCH = 0.75;
+/** Page thumbnails kept (each up to 240 px wide: about 0.3 MB of pixels). They stand in while a
+ *  page's tiles render; a page scrolled to again gets a new one at once. */
+const MAX_THUMBS = 48;
 /** Page elements kept around the visible ones. */
 const PAGE_SLACK = 1;
 const DOUBLE_CLICK_MS = 500;
 const AUTOSCROLL_EDGE = 24;
+/** A resize (or zoom) burst settles this long after its last step (as Key's PDF reader). */
+const RESIZE_SETTLE_MS = 150;
 
 interface PageEl {
   el: HTMLDivElement;
@@ -148,12 +153,15 @@ export class CanvasView {
     this.tooltip.style.display = "none";
 
     this.store = new TileStore(
-      async ({ page, scale, tx, ty, size }) => {
-        const { result, binary } = await editor.client.call("render.tile", { doc: this.state.doc, page, scale, tx, ty, size, dark: this.options.dark || undefined });
+      async ({ page, scale, tx, ty, size, prio }, signal) => {
+        const { result, binary } = await editor.client.call("render.tile", { doc: this.state.doc, page, scale, tx, ty, size, dark: this.options.dark || undefined, prio }, undefined, { signal });
         return { ...result, binary };
       },
       (entry, replaced) => this.tileArrived(entry, replaced),
-      { surface: options.tiles },
+      {
+        surface: options.tiles,
+        cancel: (tiles) => void editor.client.run("render.cancel", { doc: this.state.doc, tiles }).catch(() => {}),
+      },
     );
     this.queue = new InputQueue((patch, op) => this.applyFromInput(patch, op));
     this.sink = new InputSink(this, editor);
@@ -183,10 +191,7 @@ export class CanvasView {
     this.scroller.addEventListener("mousedown", (e) => e.preventDefault());
     // Safari's pinch (Electron/Chromium sends pinch as ctrl+wheel instead).
     this.scroller.addEventListener("gesturestart", (e) => e.preventDefault());
-    this.resizeObserver = new ResizeObserver(() => {
-      this.dirty.layout = true;
-      this.schedule();
-    });
+    this.resizeObserver = new ResizeObserver(() => this.resized());
     this.resizeObserver.observe(this.scroller);
     this.unsubs.push(
       perf.register({
@@ -286,6 +291,78 @@ export class CanvasView {
     }
   }
 
+  /** Puts the canvas away (its tab went to the background and out of the warm set): tiles,
+   *  thumbnails and page elements go here, the host drops the document's cached tiles and
+   *  waiting work. `resume` draws it again (the layout and the document stay). */
+  suspend(): void {
+    if (this.suspended || this.destroyed) return;
+    this.suspended = true;
+    cancelAnimationFrame(this.frameId);
+    this.frameId = 0;
+    this.store.suspend();
+    for (const p of this.pageEls.values()) p.el.remove();
+    this.pageEls.clear();
+    for (const t of this.thumbs.values()) {
+      t.img.remove();
+      URL.revokeObjectURL(t.url);
+    }
+    this.thumbs.clear();
+    void this.editor.client.run("render.release", { doc: this.state.doc }).catch(() => {});
+  }
+
+  resume(): void {
+    if (!this.suspended || this.destroyed) return;
+    this.suspended = false;
+    this.store.resume();
+    this.dirty.layout = this.dirty.tiles = this.dirty.overlay = this.dirty.caret = true;
+    this.layoutVersion++;
+    this.schedule();
+  }
+  private suspended = false;
+
+  get isSuspended(): boolean {
+    return this.suspended;
+  }
+
+  /** A drag is resizing the document area (a side pane's edge): until it ends, pages follow the
+   *  width with the tiles they have (scaled on the compositor), and nothing is asked of the host:
+   *  no tiles at each passing zoom, no shown-zoom reports. Ending it lays out and asks once. */
+  setLiveResize(on: boolean): void {
+    if (on) {
+      clearTimeout(this.live?.timer);
+      this.live = { explicit: true, timer: 0 };
+      this.store.demand([], this.layout?.scale ?? 1);
+      return;
+    }
+    if (!this.live) return;
+    clearTimeout(this.live.timer);
+    this.live = null;
+    // Lay out again even at the same size: the shown zoom is reported and tiles asked for now.
+    this.layoutKey = "";
+    this.dirty.layout = this.dirty.tiles = true;
+    this.schedule();
+  }
+
+  /** The scroller changed size. A single change lays out at once; a stream of them (a window or
+   *  divider dragged) is a live resize that settles RESIZE_SETTLE_MS after the last one. */
+  private resized(): void {
+    const now = performance.now();
+    if (!this.live && this.layout && now - this.lastResize < RESIZE_SETTLE_MS) {
+      this.live = { explicit: false, timer: 0 };
+      this.store.demand([], this.layout.scale);
+    }
+    this.lastResize = now;
+    if (this.live && !this.live.explicit) {
+      clearTimeout(this.live.timer);
+      this.live.timer = window.setTimeout(() => this.setLiveResize(false), RESIZE_SETTLE_MS);
+    }
+    if (this.layout) this.anchorAt();
+    this.dirty.layout = true;
+    this.schedule();
+  }
+  private live: { explicit: boolean; timer: number } | null = null;
+  private lastResize = -Infinity;
+
   setDark(dark: boolean): void {
     if (!!this.options.dark === dark) return;
     this.options.dark = dark;
@@ -299,6 +376,7 @@ export class CanvasView {
   destroy(): void {
     this.destroyed = true;
     cancelAnimationFrame(this.frameId);
+    clearTimeout(this.live?.timer);
     for (const u of this.unsubs) u();
     this.resizeObserver.disconnect();
     this.queue.close();
@@ -395,7 +473,7 @@ export class CanvasView {
 
   // ── frame ───────────────────────────────────────────────────────────
   schedule(): void {
-    if (this.frameId || this.destroyed) return;
+    if (this.frameId || this.destroyed || this.suspended) return;
     this.frameId = requestAnimationFrame(() => {
       this.frameId = 0;
       this.frame();
@@ -427,9 +505,12 @@ export class CanvasView {
   /** Recomputes the page layout when its inputs changed; true when it did. */
   private ensureLayout(): boolean {
     if (!this.dirty.layout && this.layout) return false;
-    this.dirty.layout = false;
     const vw = this.scroller.clientWidth;
     const vh = this.scroller.clientHeight;
+    // Not shown (a background tab, display: none): lay out when it shows again, never at zero
+    // width (a fit zoom of nothing would be reported to the host as the shown zoom).
+    if ((!vw || !vh) && this.layout) return false;
+    this.dirty.layout = false;
     const v = this.state.view;
     const fit = (v.extra?.fit as string | undefined) ?? "";
     const { arrangement, singleColumn, minColumns } = this.arrangement();
@@ -441,7 +522,10 @@ export class CanvasView {
     let zoom = this.zoomOverride?.zoom ?? auto ?? (fit ? (fitZoom(fit, this.state.pages, caretPage, vw, vh) ?? v.zoom) : v.zoom);
     zoom = clampZoom(zoom || 1);
     const key = [vw, vh, this.dpr, zoom, arrangement, singleColumn, minColumns, v.mode, this.state.pages.length, this.state.pages].join("|");
-    if (key === this.layoutKey && this.layout && this.state.pages === this.lastPages) return false;
+    if (key === this.layoutKey && this.layout && this.state.pages === this.lastPages) {
+      this.pendingAnchor = null;
+      return false;
+    }
     this.lastPages = this.state.pages;
     this.layoutKey = key;
     this.viewportW = vw;
@@ -456,7 +540,7 @@ export class CanvasView {
       this.gesture = null;
     }
     this.restoreAnchor(prev);
-    if ((fit || auto !== null) && !this.zoomOverride && Math.abs(zoom - this.reportedShownZoom) > 0.004 && Math.abs(zoom - v.zoom) > 0.004) {
+    if (!this.live && (fit || auto !== null) && !this.zoomOverride && Math.abs(zoom - this.reportedShownZoom) > 0.004 && Math.abs(zoom - v.zoom) > 0.004) {
       this.reportedShownZoom = Math.round(zoom * 1000) / 1000;
       this.reportedZooms = [...this.reportedZooms.slice(-15), this.reportedShownZoom];
       perf.count("view.shownZoom");
@@ -587,16 +671,16 @@ export class CanvasView {
     void this.editor.client
       .call("render.thumb", { doc, page: i, maxW, maxH: Math.round((maxW * size.h) / size.w) })
       .then(async ({ result, binary }) => {
-        if (this.destroyed || !binary || !result.w || !result.h) return;
+        if (this.destroyed || this.suspended || !binary || !result.w || !result.h) return;
         const { img, url } = await rgbaImage(binary, result.w, result.h);
-        if (this.destroyed) return URL.revokeObjectURL(url);
+        if (this.destroyed || this.suspended) return URL.revokeObjectURL(url);
         const old = this.thumbs.get(i);
         if (old) {
           old.img.remove();
           URL.revokeObjectURL(old.url);
         }
         this.thumbs.set(i, { rev: result.rev, img, url });
-        if (this.thumbs.size > 400) {
+        if (this.thumbs.size > MAX_THUMBS) {
           const first = this.thumbs.keys().next().value as number;
           const t = this.thumbs.get(first)!;
           t.img.remove();
@@ -704,16 +788,19 @@ export class CanvasView {
 
   /** Asks the store for visible tiles first, then the ones just outside, nearest first. */
   private demandTiles(): void {
-    if (!this.layout) return;
+    if (!this.layout || this.live) return;
     const layout = this.layout;
     const pages = this.state.pages;
     const revs = this.state.pageRevs;
     const v = this.visibleRect();
     const ahead = this.visibleRect(PREFETCH);
-    const inView: { page: number; tx: number; ty: number; need: number }[] = [];
-    const later: typeof inView = [];
+    const inView: TileRequest[] = [];
+    const later: TileRequest[] = [];
     for (const i of pagesIn(layout, ahead.left, ahead.top, ahead.right, ahead.bottom)) {
-      for (const k of tilesIn(layout, pages, i, ahead, v)) (k.inView ? inView : later).push({ page: i, tx: k.tx, ty: k.ty, need: revs[i] ?? 0 });
+      for (const k of tilesIn(layout, pages, i, ahead, v)) {
+        if (k.inView) inView.push({ page: i, tx: k.tx, ty: k.ty, need: revs[i] ?? 0, prio: "visible" });
+        else later.push({ page: i, tx: k.tx, ty: k.ty, need: revs[i] ?? 0, prio: "prefetch" });
+      }
     }
     // The tiles around the caret first: that is where the user looks while typing.
     const c = this.caretContentRect();
@@ -724,6 +811,7 @@ export class CanvasView {
         return (b.x + ((t.tx + 0.5) * TILE) / d - c.x) ** 2 + (b.y + ((t.ty + 0.5) * TILE) / d - c.y) ** 2;
       };
       inView.sort((a, b) => dist(a) - dist(b));
+      if (inView[0]) inView[0].prio = "caret";
       const ct = layout.boxes[this.state.selection.caret!.page];
       if (ct) this.caretTile = tileKey(this.state.selection.caret!.page, layout.scale, Math.floor(((c.x - ct.x) * d) / TILE), Math.floor(((c.y - ct.y) * d) / TILE));
     }

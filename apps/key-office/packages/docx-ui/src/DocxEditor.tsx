@@ -27,6 +27,10 @@ export interface DocxEditorProps {
   className?: string;
   /** How page tiles reach the screen: "canvas" (default, fastest) or "image" (plain images: no compositor layers per tile, slower to show changes). */
   tiles?: TileSurface;
+  /** The document is put away (a background tab the host app no longer keeps warm): its tiles,
+   *  thumbnails and the host's cached tiles go; the document, its undo and the UI stay. Showing
+   *  it again draws it from the host. */
+  suspended?: boolean;
 }
 
 interface Shell {
@@ -82,7 +86,7 @@ async function openDoc(client: EngineClient, open: DocxOpen): Promise<DocInfo & 
   return client.run("doc.new", { template: open.template });
 }
 
-export function DocxEditor({ client, host, open, onReady, onError, className, tiles }: DocxEditorProps) {
+export function DocxEditor({ client, host, open, onReady, onError, className, tiles, suspended }: DocxEditorProps) {
   const [current, setCurrent] = useState<DocxOpen>(open);
   const [editor, setEditor] = useState<EditorController | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -136,10 +140,10 @@ export function DocxEditor({ client, host, open, onReady, onError, className, ti
 
   if (error) return <div className={`kdx-editor kdx-editor-error ${className ?? ""}`}>{`Couldn't open the document. ${error}`}</div>;
   if (!editor) return <div className={`kdx-editor kdx-editor-loading ${className ?? ""}`} aria-busy="true" />;
-  return <EditorShell key={editor.state.doc} editor={editor} className={className} onReplace={setCurrent} tiles={tiles} />;
+  return <EditorShell key={editor.state.doc} editor={editor} className={className} onReplace={setCurrent} tiles={tiles} suspended={suspended} />;
 }
 
-function EditorShell({ editor, className, onReplace, tiles }: { editor: EditorController; className?: string; onReplace(open: DocxOpen): void; tiles?: TileSurface }) {
+function EditorShell({ editor, className, onReplace, tiles, suspended }: { editor: EditorController; className?: string; onReplace(open: DocxOpen): void; tiles?: TileSurface; suspended?: boolean }) {
   const [backstage, setBackstage] = useState<{ open: boolean; page?: string; params?: Record<string, unknown> }>({ open: false });
   const [closed, setClosed] = useState(false);
   useLayoutEffect(() => {
@@ -196,7 +200,7 @@ function EditorShell({ editor, className, onReplace, tiles }: { editor: EditorCo
               <Ribbon />
             </div>
             <div className="kdx-editor-document">
-              <DocumentView editor={editor} className="kdx-editor-canvas" tiles={tiles} />
+              <DocumentView editor={editor} className="kdx-editor-canvas" tiles={tiles} suspended={suspended} />
               <CitationLayer />
               {closed && <div className="kdx-editor-closed">This document was closed.</div>}
             </div>

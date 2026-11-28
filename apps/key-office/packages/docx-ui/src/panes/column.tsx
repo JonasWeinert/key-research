@@ -1,6 +1,7 @@
 // The open panes of one side, stacked in a column with Key's pane chrome: a title bar with
 // "move to the other side" and close, a resize edge toward the document, the width kept per side.
 import { useEffect, useRef, useState } from "react";
+import { canvasOf } from "../canvas/DocumentView";
 import type { EditorController } from "../state/editor";
 import { paneFor, useEditorState } from "../state/editor";
 import { closePane, Glyph, IconButton, paneSpec, syncPanes } from "./kit";
@@ -51,13 +52,28 @@ export function PaneColumn({ side, editor }: { side: "left" | "right"; editor: E
   const defaultWidth = Math.max(240, ...ids.map((id) => paneSpec(id)?.width ?? 260));
   const [width, setWidth] = useState(() => Number(store.get(`kdx.pane.width.${side}`)) || 0);
   const shown = Math.min(560, Math.max(200, width || defaultWidth));
-  const drag = useRef<{ x: number; w: number } | null>(null);
+  // A drag moves the column's edge without React: the width goes straight to the element once a
+  // frame, the canvas keeps its tiles (stretched) until the drag ends, and the width is stored then.
+  const column = useRef<HTMLElement>(null);
+  const drag = useRef<{ x: number; w: number; now: number; frame: number; id: number } | null>(null);
   const [dragging, setDragging] = useState(false);
+  const clamp = (w: number) => Math.min(560, Math.max(200, w));
+  const endDrag = () => {
+    const d = drag.current;
+    if (!d) return;
+    drag.current = null;
+    cancelAnimationFrame(d.frame);
+    if (column.current) column.current.style.width = `${d.now}px`;
+    setDragging(false);
+    setWidth(d.now);
+    store.set(`kdx.pane.width.${side}`, String(Math.round(d.now)));
+    canvasOf(editor)?.setLiveResize(false);
+  };
 
   const player = side === "right" ? <ReadAloudPlayer editor={editor} /> : null;
   if (!ids.length) return player ? <div className="kdxp-column" data-side="right" style={{ width: 0, border: 0 }}>{player}</div> : null;
   return (
-    <aside className="kdxp-column" data-side={side} style={{ width: shown }} aria-label={side === "left" ? "Left panes" : "Right panes"}>
+    <aside ref={column} className="kdxp-column" data-side={side} data-resizing={dragging || undefined} style={{ width: shown }} aria-label={side === "left" ? "Left panes" : "Right panes"}>
       {player}
       {ids.map((id) => {
         const def = paneFor(id)!;
@@ -87,20 +103,25 @@ export function PaneColumn({ side, editor }: { side: "left" | "right"; editor: E
         aria-orientation="vertical"
         aria-label="Resize panes"
         onPointerDown={(e) => {
+          if (e.button !== 0) return;
           (e.target as HTMLElement).setPointerCapture(e.pointerId);
-          drag.current = { x: e.clientX, w: shown };
+          drag.current = { x: e.clientX, w: shown, now: shown, frame: 0, id: e.pointerId };
+          canvasOf(editor)?.setLiveResize(true);
           setDragging(true);
         }}
         onPointerMove={(e) => {
-          if (!drag.current) return;
-          const dx = e.clientX - drag.current.x;
-          setWidth(Math.min(560, Math.max(200, drag.current.w + (side === "left" ? dx : -dx))));
+          const d = drag.current;
+          if (!d || e.pointerId !== d.id) return;
+          const dx = e.clientX - d.x;
+          d.now = clamp(d.w + (side === "left" ? dx : -dx));
+          d.frame ||= requestAnimationFrame(() => {
+            d.frame = 0;
+            if (drag.current === d && column.current) column.current.style.width = `${d.now}px`;
+          });
         }}
-        onPointerUp={() => {
-          drag.current = null;
-          setDragging(false);
-          store.set(`kdx.pane.width.${side}`, String(Math.round(shown)));
-        }}
+        onPointerUp={endDrag}
+        onPointerCancel={endDrag}
+        onLostPointerCapture={endDrag}
         onDoubleClick={() => {
           setWidth(0);
           store.set(`kdx.pane.width.${side}`, "");

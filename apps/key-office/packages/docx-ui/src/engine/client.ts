@@ -9,16 +9,22 @@ export interface Reply<T> {
   binary?: Uint8Array;
 }
 
+export interface CallOptions {
+  /** Aborting drops the request if the transport still holds it (it then rejects); one already
+   *  with the host is answered as usual. */
+  signal?: AbortSignal;
+}
+
 export interface Transport {
-  invoke(command: string, args: unknown, binary?: Uint8Array): Promise<{ result: unknown; binary?: Uint8Array }>;
+  invoke(command: string, args: unknown, binary?: Uint8Array, options?: CallOptions): Promise<{ result: unknown; binary?: Uint8Array }>;
   onEvent(listener: (event: HostEvent) => void): () => void;
 }
 
 export class EngineClient {
   constructor(private readonly transport: Transport) {}
 
-  async call<C extends CommandName>(command: C, args: Args<C>, binary?: Uint8Array): Promise<Reply<Result<C>>> {
-    const reply = await this.transport.invoke(command, args, binary);
+  async call<C extends CommandName>(command: C, args: Args<C>, binary?: Uint8Array, options?: CallOptions): Promise<Reply<Result<C>>> {
+    const reply = await this.transport.invoke(command, args, binary, options);
     return { result: reply.result as Result<C>, binary: reply.binary };
   }
 

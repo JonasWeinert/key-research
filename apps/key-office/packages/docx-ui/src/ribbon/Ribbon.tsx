@@ -275,7 +275,10 @@ function TabBody({ tab, version }: { tab: TabDef; version: number }) {
   const [fit, setFit] = useState<{ phase: FitPhase; levels: Level[]; extra: number }>({ phase: 0, levels: slots.map(() => 0), extra: 0 });
   const width = useRef(0);
   const refit = () => setFit({ phase: 0, levels: slots.map(() => 0), extra: 0 });
-  useLayoutEffect(refit, [tab, version]); // eslint-disable-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => {
+    widths.current = [];
+    refit();
+  }, [tab, version]); // eslint-disable-line react-hooks/exhaustive-deps
   useLayoutEffect(() => {
     const el = body.current;
     if (!el) return;
@@ -311,7 +314,14 @@ function TabBody({ tab, version }: { tab: TabDef; version: number }) {
     if (!el) return;
     const ro = new ResizeObserver(() => {
       const w = el.clientWidth;
-      if (Math.abs(w - width.current) > 1) refit();
+      if (Math.abs(w - width.current) > 1) {
+        // The groups' widths at each size don't depend on the room: once measured, a new width
+        // only chooses levels again (one render, not a measuring pass per size while a pane's
+        // edge or the window is dragged).
+        const known = widths.current.length === 3 && widths.current.every((row) => row?.length === slots.length);
+        if (known) setFit({ phase: "fit", levels: chooseLevels(widths.current, steps, w), extra: 0 });
+        else refit();
+      }
       width.current = w;
     });
     ro.observe(el);
