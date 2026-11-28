@@ -110,6 +110,7 @@ export const FOREIGN_NAMES: Record<Exclude<DocCitation["kind"], "key">, string> 
   endnote: "EndNote",
   citavi: "Citavi",
   word: "Word",
+  other: "Other",
 };
 
 /** "12 Zotero citations and 3 Mendeley citations". */
