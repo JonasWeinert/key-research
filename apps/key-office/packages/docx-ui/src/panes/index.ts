@@ -1,2 +1,2 @@
-// Panes: import each pane module here so it registers itself.
-export {};
+// Panes: each pane module registers itself; PaneColumn draws the open panes of one side.
+export { PaneColumn } from "./column";
