@@ -31,6 +31,10 @@ import "./table-tools";
 import "./picture-size";
 import "./simple-forms";
 import "./control-properties";
+import "./numbering";
+import "./properties";
+import "./format-picture";
+import "./text-box-link";
 
 // `ui.dialog {name, …}` (ribbon buttons, dialog launchers, menus) opens the dialog registered under
 // `name` with the rest as its props. Engine `{open: name}` requests arrive as `{kind: "dialog", id}`
