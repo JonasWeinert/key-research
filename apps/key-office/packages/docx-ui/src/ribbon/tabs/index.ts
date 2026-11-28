@@ -88,9 +88,9 @@ export function findCommand(id: string, tabs: TabDef[] = ALL_TABS): ControlHit[]
       const walk = (c: Control) => {
         if (c.type === "row" || c.type === "stack") return c.items.forEach(walk);
         if (c.type === "separator") return;
-        if (c.cmd === id) hits.push({ tab, group, label: c.label, params: c.params, direct: true });
+        if (c.cmd === id || c.about === id) hits.push({ tab, group, label: c.label, params: c.params, direct: true });
         const spec = c.type === "split" || c.type === "menu" ? c.menu : c.type === "gallery" ? c.footer : c.type === "color" ? c.extra : undefined;
-        for (const m of menuItems(spec)) if (m.cmd === id) hits.push({ tab, group, label: m.label, params: m.params, direct: false });
+        for (const m of menuItems(spec)) if (m.cmd === id || m.about === id) hits.push({ tab, group, label: m.label, params: m.params, direct: false });
       };
       group.controls.forEach(walk);
     }

@@ -14,6 +14,9 @@ export type Read<T> = (s: EditorSnapshot, editor: EditorController) => T;
 interface Common {
   /** Engine (or `ui.*`) command id. */
   cmd?: string;
+  /** The engine command this control stands for when `cmd` opens its dialog (`ui.dialog`):
+   * its state, label, icon and keytip apply, and the command search finds it. */
+  about?: string;
   params?: unknown;
   /** Label; defaults to the command's own label. `\n` breaks a large button's label. */
   label?: string;
@@ -164,6 +167,8 @@ export interface CommandItem {
   tip?: string;
   enabled?: Read<boolean>;
   when?: Read<boolean>;
+  /** The engine command this row stands for when `cmd` opens its dialog. */
+  about?: string;
   /** Runs this instead of the command (UI-only rows: QAT choices, ribbon settings). */
   action?: (editor: EditorController) => void;
 }
@@ -221,21 +226,26 @@ export interface TabDef {
 }
 
 // ── helpers for the tab files ─────────────────────────────────────────
-export const btn = (cmd: string, o: Partial<ButtonControl> = {}): ButtonControl => ({ type: "button", cmd, ...o });
-export const big = (cmd: string, o: Partial<ButtonControl> = {}): ButtonControl => ({ type: "button", cmd, size: "large", ...o });
-export const small = (cmd: string, o: Partial<ButtonControl> = {}): ButtonControl => ({ type: "button", cmd, size: "small", ...o });
-export const ico = (cmd: string, o: Partial<ButtonControl> = {}): ButtonControl => ({ type: "button", cmd, size: "icon", ...o });
-export const toggle = (cmd: string, o: Partial<ButtonControl> = {}): ButtonControl => ({ type: "button", cmd, size: "icon", toggle: true, ...o });
-export const split = (cmd: string, menu: MenuSpec, o: Partial<SplitControl> = {}): SplitControl => ({ type: "split", cmd, menu, ...o });
+/** `about` records the named command when the options run another (a `ui.dialog` for it). */
+const about = (cmd: string, o: { cmd?: string; about?: string }) => (o.cmd && o.cmd !== cmd && !o.about ? { about: cmd } : {});
+export const btn = (cmd: string, o: Partial<ButtonControl> = {}): ButtonControl => ({ type: "button", cmd, ...about(cmd, o), ...o });
+export const big = (cmd: string, o: Partial<ButtonControl> = {}): ButtonControl => ({ type: "button", cmd, size: "large", ...about(cmd, o), ...o });
+export const small = (cmd: string, o: Partial<ButtonControl> = {}): ButtonControl => ({ type: "button", cmd, size: "small", ...about(cmd, o), ...o });
+export const ico = (cmd: string, o: Partial<ButtonControl> = {}): ButtonControl => ({ type: "button", cmd, size: "icon", ...about(cmd, o), ...o });
+export const toggle = (cmd: string, o: Partial<ButtonControl> = {}): ButtonControl => ({ type: "button", cmd, size: "icon", toggle: true, ...about(cmd, o), ...o });
+export const split = (cmd: string, menu: MenuSpec, o: Partial<SplitControl> = {}): SplitControl => ({ type: "split", cmd, menu, ...about(cmd, o), ...o });
 export const menu = (label: string, menu: MenuSpec, o: Partial<MenuControl> = {}): MenuControl => ({ type: "menu", label, menu, ...o });
 export const row = (...items: Control[]): RowControl => ({ type: "row", items });
 export const stack = (...items: Control[]): StackControl => ({ type: "stack", items });
-export const item = (cmd: string, label?: string, params?: unknown, o: Partial<CommandItem> = {}): CommandItem => ({ cmd, label, params, ...o });
+export const item = (cmd: string, label?: string, params?: unknown, o: Partial<CommandItem> = {}): CommandItem => ({ cmd, label, params, ...(o.cmd && o.cmd !== cmd ? { about: cmd } : {}), ...o });
 export const sep: SeparatorItem = { kind: "separator" };
 export const heading = (label: string): HeadingItem => ({ kind: "heading", label });
 export const sub = (label: string, items: MenuSpec, o: Partial<SubmenuItem> = {}): SubmenuItem => ({ kind: "submenu", label, items, ...o });
 export const dialog = (name: string, label: string, extra: Record<string, unknown> = {}, o: Partial<CommandItem> = {}): CommandItem =>
   ({ cmd: "ui.dialog", params: { name, ...extra }, label, ...o });
+/** A row for an engine command whose dialog collects its parameters. */
+export const dialogFor = (cmd: string, name: string, label: string, extra: Record<string, unknown> = {}, o: Partial<CommandItem> = {}): CommandItem =>
+  ({ cmd: "ui.dialog", params: { name, ...extra }, label, about: cmd, ...o });
 /** Checked when the command's current value equals `v`. */
 export const valueIs = (cmd: string, v: unknown): Read<boolean> => (s) => s.commands[cmd]?.value === v;
 export const checkedOf = (cmd: string): Read<boolean> => (s) => !!s.commands[cmd]?.checked;
@@ -248,14 +258,15 @@ export function commandIds(tab: TabDef): string[] {
     if (!Array.isArray(spec)) return;
     for (const m of spec) {
       if (!m.kind || m.kind === "command") {
-        if (!(m as CommandItem).cmd.startsWith("ui.")) out.add((m as CommandItem).cmd);
+        const c = m as CommandItem;
+        for (const id of [c.cmd, c.about]) if (id && !id.startsWith("ui.")) out.add(id);
       } else if (m.kind === "submenu") items(m.items);
     }
   };
   const walk = (c: Control) => {
     if (c.type === "row" || c.type === "stack") return c.items.forEach(walk);
     if (c.type === "separator") return;
-    if (c.cmd && !c.cmd.startsWith("ui.")) out.add(c.cmd);
+    for (const id of [c.cmd, c.about]) if (id && !id.startsWith("ui.")) out.add(id);
     if (c.type === "split" || c.type === "menu") items(c.menu);
     if (c.type === "gallery") items(c.footer);
   };
