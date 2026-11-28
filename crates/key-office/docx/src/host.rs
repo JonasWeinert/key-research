@@ -262,6 +262,17 @@ impl Core {
                 if let Some(pw) = arg_str(a, "password") {
                     params["password"] = json!(pw);
                 }
+                // EndNote's field data moves into its field codes, where the engine keeps it.
+                if is_word_package(&name) {
+                    let prepared = if command == "doc.open" {
+                        std::fs::read(&name).ok().and_then(|b| crate::package::prepare(&b))
+                    } else {
+                        crate::package::prepare(bin)
+                    };
+                    if let Some(b) = prepared {
+                        params["data"] = json!(base64::engine::general_purpose::STANDARD.encode(b));
+                    }
+                }
                 let first = s.document_id();
                 s.run("file.open", &params).map_err(|e| open_error(e.to_string()))?;
                 if s.document_id() != first {
@@ -560,4 +571,10 @@ fn paste(s: &mut Session, a: &Value, bin: &[u8]) -> Result<(), String> {
     };
     s.run(id, &params).map_err(|e| e.to_string())?;
     Ok(())
+}
+
+/// A Word package (.docx and its macro and template kinds).
+fn is_word_package(name: &str) -> bool {
+    let n = name.to_ascii_lowercase();
+    [".docx", ".docm", ".dotx", ".dotm"].iter().any(|e| n.ends_with(e))
 }
