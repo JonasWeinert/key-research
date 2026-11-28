@@ -265,7 +265,7 @@ export interface HostCommands {
   /** Selects a citation's text (Check References › Show, the edit popover); reveals it. */
   "cite.select": { args: { doc: DocId; id: string }; result: { patch: Patch } };
   /** Removes a citation (and a note that held only it). */
-  "cite.remove": { args: { doc: DocId; id: string }; result: { patch: Patch } };
+  "cite.remove": { args: { doc: DocId; id: string; mergeUndo?: boolean }; result: { patch: Patch } };
   /** The citation at the caret or around the selection, if any. */
   "cite.at": { args: { doc: DocId }; result: DocCitation | null };
   /** Rewrites citation texts in one undo step (after a batch format), optionally their addresses.

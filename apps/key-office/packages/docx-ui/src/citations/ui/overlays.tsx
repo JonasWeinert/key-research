@@ -1,10 +1,10 @@
-// What the citation layer draws over the document: the `@` menu at the caret, the hover card,
-// the edit form and the banner for other managers' citations.
+// What the citation layer draws over the document: the `@` menu at the caret, the hover card
+// and the banner for other managers' citations (the bubble is in bubble.tsx).
 import { useEffect, useRef } from "react";
-import type { CitationController, HoverState, SuggestState } from "../controller";
-import { describeForeign } from "../model";
+import { managerOf, type CitationController, type HoverState, type SuggestState } from "../controller";
+import { describeForeign, locatorLabel } from "../model";
 import type { CitationState } from "../session";
-import { CitationPicker } from "./CitationPicker";
+import { describeCsl } from "./bubble";
 import { CONVERT_DIALOG } from "./panels";
 import { Icon } from "./icons";
 import { usePopoverPosition } from "./popover";
@@ -16,10 +16,12 @@ export function SuggestMenu({ c, state }: { c: CitationController; state: Sugges
     listRef.current?.querySelector<HTMLElement>(`[data-index="${state.index}"]`)?.scrollIntoView({ block: "nearest" });
   }, [state.index]);
   if (!state.rect) return null;
+  const adding = state.addTo ? c.find(state.addTo) : null;
+  const finderRow = state.items.length;
   return (
-    <div ref={ref} className="kd-popover kd-menu" style={style} role="listbox" aria-label="Cite a source" onMouseDown={(e) => e.preventDefault()}>
+    <div ref={ref} className="kd-popover kd-menu" style={style} role="listbox" aria-label={adding ? "Add a source to the citation" : "Cite a source"} onMouseDown={(e) => e.preventDefault()}>
       <div className="kd-menu-scroll" ref={listRef}>
-        <div className="kd-menu-heading">Cite a source</div>
+        <div className="kd-menu-heading">{adding ? `Add to ${adding.c.text || "the citation"}` : "Cite a source"}</div>
         {state.items.length === 0 ? (
           <div className="kd-menu-empty">{state.loading ? "Searching…" : state.query ? "Nothing matches" : "Type to search your library"}</div>
         ) : (
@@ -31,7 +33,7 @@ export function SuggestMenu({ c, state }: { c: CitationController; state: Sugges
               aria-selected={i === state.index}
               data-index={i}
               className={`kd-menu-item${i === state.index ? " is-active" : ""}`}
-              onMouseMove={() => i !== state.index && c.moveSuggest(i - state.index)}
+              onMouseMove={() => c.setSuggestIndex(i)}
               onClick={() => void c.chooseSuggestion(i)}
             >
               <span className="kd-menu-icon">
@@ -44,7 +46,25 @@ export function SuggestMenu({ c, state }: { c: CitationController; state: Sugges
             </button>
           ))
         )}
-        <div className="kd-menu-foot">Add “p. 12” to cite a page · ⌃⌘C for the full form</div>
+        <button
+          type="button"
+          role="option"
+          aria-selected={state.index === finderRow}
+          data-index={finderRow}
+          className={`kd-menu-item kd-menu-finder${state.index === finderRow ? " is-active" : ""}`}
+          onMouseMove={() => c.setSuggestIndex(finderRow)}
+          onClick={() => void c.finderFromSuggest()}
+        >
+          <span className="kd-menu-icon">
+            <Icon name="search" size={15} />
+          </span>
+          <span className="kd-menu-text">
+            <span className="kd-menu-label">{state.query ? `Find “${state.query}” in the finder…` : "Open finder…"}</span>
+            <span className="kd-menu-hint">Several sources, pages, prefixes</span>
+          </span>
+          <kbd className="kd-menu-kbd">⌘↩</kbd>
+        </button>
+        <div className="kd-menu-foot">{adding ? "Add “p. 12” to cite a page" : "Add “p. 12” to cite a page · then ; adds another source"}</div>
       </div>
     </div>
   );
@@ -52,6 +72,7 @@ export function SuggestMenu({ c, state }: { c: CitationController; state: Sugges
 
 export function HoverCard({ c, hover, flags }: { c: CitationController; hover: HoverState; flags: Map<string, string> }) {
   const { ref, style } = usePopoverPosition(hover.rect, [hover.previews?.length]);
+  const foreign = hover.foreign ? c.find(hover.citationId) : null;
   return (
     <div
       ref={ref}
@@ -64,62 +85,47 @@ export function HoverCard({ c, hover, flags }: { c: CitationController; hover: H
         c.hideHover(false);
       }}
     >
-      {hover.items.slice(0, 4).map((item, i) => {
-        const p = hover.previews?.[i];
-        const flag = flags.get(item.id);
-        return (
-          <div key={item.id} className="kd-cite-card-item">
-            <div className="kd-cite-card-title">{p?.title ?? (hover.previews ? item.id : "Loading…")}</div>
-            {p && (
-              <div className="kd-cite-card-meta">
-                {[p.authors, p.year, p.journal].filter(Boolean).join(" · ")}
-                {item.locator && <span> · {item.label && item.label !== "page" ? item.label : "p."} {item.locator}</span>}
+      {foreign?.foreign ? (
+        <div className="kd-cite-card-item">
+          <div className="kd-cite-card-title">{managerOf(foreign.c)} citation</div>
+          {(foreign.c.embedded ?? []).slice(0, 3).map((e, i) => {
+            const d = describeCsl(e);
+            return d ? (
+              <div key={i} className="kd-cite-card-meta">
+                {d}
               </div>
-            )}
-            {p?.abstract && <p className="kd-cite-card-abstract">{p.abstract}</p>}
-            {flag && (
-              <div className="kd-cite-card-flag">
-                <Icon name="warning" size={12} /> {flag}
+            ) : null;
+          })}
+          <div className="kd-cite-card-hint">Kept as {managerOf(foreign.c)} wrote it · click to convert it to a Key citation</div>
+        </div>
+      ) : (
+        <>
+          {hover.items.slice(0, 4).map((item, i) => {
+            const p = hover.previews?.[i];
+            const flag = flags.get(item.id);
+            return (
+              <div key={`${item.id}-${i}`} className="kd-cite-card-item">
+                <div className="kd-cite-card-title">{p?.title ?? c.works.get(item.id)?.title ?? (hover.previews ? item.id : "Loading…")}</div>
+                {p && (
+                  <div className="kd-cite-card-meta">
+                    {[p.authors, p.year, p.journal].filter(Boolean).join(" · ")}
+                    {item.locator && <span> · {locatorLabel(item)}</span>}
+                  </div>
+                )}
+                {p?.abstract && hover.items.length === 1 && <p className="kd-cite-card-abstract">{p.abstract}</p>}
+                {flag && (
+                  <div className="kd-cite-card-flag">
+                    <Icon name="warning" size={12} /> {flag}
+                  </div>
+                )}
               </div>
-            )}
-            <div className="kd-cite-card-actions">
-              <button type="button" onClick={() => c.openSource(item)}>
-                <Icon name="external" size={12} /> Open
-              </button>
-              {i === 0 && (
-                <button type="button" onClick={() => c.editCitation(hover.citationId, hover.items, hover.rect)}>
-                  Edit citation
-                </button>
-              )}
-            </div>
-          </div>
-        );
-      })}
-      {hover.items.length > 4 && <div className="kd-cite-card-more">and {hover.items.length - 4} more</div>}
-      <div className="kd-cite-card-hint">⌘-click opens the source</div>
+            );
+          })}
+          {hover.items.length > 4 && <div className="kd-cite-card-more">and {hover.items.length - 4} more</div>}
+          <div className="kd-cite-card-hint">Click to edit · ⌘-click opens the source</div>
+        </>
+      )}
     </div>
-  );
-}
-
-export function EditForm({ c, flags }: { c: CitationController; flags: Map<string, string> }) {
-  const editing = c.ui.editing;
-  if (!editing) return null;
-  return (
-    <CitationPicker
-      key={editing.citationId ?? "new"}
-      rect={editing.rect}
-      initial={editing.items}
-      flags={flags}
-      search={(q) => c.provider.suggest(q)}
-      resolve={async (id) => {
-        const p = await c.provider.preview?.({ id }).catch(() => null);
-        return p ? { id, title: p.title, detail: [p.authors, p.year].filter(Boolean).join(", ") } : null;
-      }}
-      onSubmit={(items) => c.closeEditor(items)}
-      onRemove={editing.citationId ? () => void c.removeEditing() : undefined}
-      onOpen={(id) => c.openSource(editing.items.find((i) => i.id === id) ?? { id })}
-      onClose={() => c.closeEditor(null)}
-    />
   );
 }
 

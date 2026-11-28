@@ -1,11 +1,11 @@
 // Citations in one open document: the session (refresh pipeline) plus the UI state the layer,
-// the ribbon group and the Check References pane share — the `@` menu, the edit form, hover
-// cards — and the editor wiring (patches, typed text, keys, pointer).
-import type { CiteItemRef, Hover, PageRect } from "../engine/protocol";
-import type { CitationProvider } from "../host/integration";
-import type { DocumentPointerEvent, EditorController } from "../state/editor";
+// the ribbon group and the panes share — the citation bubble, the `@` menu, hover cards, the
+// marks drawn over citations — and the editor wiring (patches, typed text, keys, pointer).
+import type { CiteItemRef, DocCitation, Hover, PageRect, Patch } from "../engine/protocol";
+import type { CitationPickOptions, CitationProvider, CitedWork } from "../host/integration";
+import type { Decoration, DocumentPointerEvent, EditorController } from "../state/editor";
 import { DocxCitationTarget } from "./docx-target";
-import { splitLocator } from "./model";
+import { citedCounts, FOREIGN_NAMES, locatorLabel, sameItems, sameText, splitLocator } from "./model";
 import { CitationSession, type KeyCitation } from "./session";
 
 export interface Suggestion {
@@ -18,31 +18,54 @@ export interface SuggestState {
   rect: DOMRect | null;
   items: Suggestion[];
   loading: boolean;
+  /** The active row; `items.length` is the “Open finder…” row. */
   index: number;
-}
-export interface EditState {
-  /** The citation edited; null for a new one (the dev picker). */
-  citationId: string | null;
-  items: CiteItemRef[];
-  rect: DOMRect | null;
-  resolve?: (items: CiteItemRef[] | null) => void;
+  /** What opened it: `@`, or `;`/`@` right after a citation (adds to that citation). */
+  trigger: string;
+  /** The citation the chosen work joins (`;` after a citation); null for a new citation. */
+  addTo: string | null;
 }
 export type Preview = Awaited<ReturnType<NonNullable<CitationProvider["preview"]>>>;
 export interface HoverState {
   citationId: string;
+  foreign: boolean;
   items: CiteItemRef[];
   rect: DOMRect;
   previews: Preview[] | null;
 }
+export interface BubbleState {
+  citationId: string;
+  foreign: boolean;
+  rect: DOMRect | null;
+  /** The work whose locator, prefix… the inline editor shows. */
+  editing: number | null;
+  /** Keyboard focus goes into the bubble (opened with Enter or ⌃⌘C). */
+  focus: boolean;
+  /** The finder is open over it. */
+  hidden?: boolean;
+}
 export interface UiState {
   suggest: SuggestState | null;
-  editing: EditState | null;
   hover: HoverState | null;
+  bubble: BubbleState | null;
+  /** The citation under the pointer (its mark lights up). */
+  hoverId: string | null;
   bannerDismissed: boolean;
+  /** The Citations pane's tab. */
+  paneTab: "text" | "sources";
+  /** The work whose citations the pane highlights, and which of them is current. */
+  source: { id: string; index: number } | null;
+  /** Bumped when `works` learned more. */
+  worksRev: number;
 }
 
+/** A citation of either kind, as the pane and the bubble show it. */
+export type AnyCitation = { foreign: false; c: KeyCitation } | { foreign: true; c: DocCitation };
+
 export const CHECK_PANE = "key-citations.check";
+export const CITATIONS_PANE = "key-citations.pane";
 const MAX_QUERY = 60;
+const DECORATIONS = "key-citations";
 
 const controllers = new WeakMap<EditorController, CitationController>();
 
@@ -62,18 +85,33 @@ export function releaseController(editor: EditorController): void {
   controllers.delete(editor);
 }
 
+const rectsOf = (c: { rects?: PageRect[]; where: PageRect | null }): PageRect[] => (c.rects?.length ? c.rects : c.where ? [c.where] : []);
+
 export class CitationController {
   readonly session: CitationSession;
   readonly target: DocxCitationTarget;
-  private uiState: UiState = { suggest: null, editing: null, hover: null, bannerDismissed: false };
+  private uiState: UiState = { suggest: null, hover: null, bubble: null, hoverId: null, bannerDismissed: false, paneTab: "text", source: null, worksRev: 0 };
   private listeners = new Set<() => void>();
   private stops: (() => void)[] = [];
   private lastRev: number;
   /** The character typed before the latest one (the `@` opens the menu after a space or bracket). */
   private before = " ";
+  /** The citation just made with `@`: a `;` or `@` typed right after it adds to it. */
+  private lastCited: string | null = null;
   private suggestSeq = 0;
   private hoverTimer: ReturnType<typeof setTimeout> | null = null;
   private hoverHideTimer: ReturnType<typeof setTimeout> | null = null;
+  private relistTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Citations whose marks are hidden until they are listed again (the text around them changed). */
+  private stale = new Set<string>();
+  private lastCitations: unknown = null;
+  /** The finder is open (the bubble stays). */
+  private finderOpen = false;
+  /** Bubble edits since it opened that share one undo step (key: citation and work). */
+  private editStep: string | null = null;
+  /** Works described so far (chips, pane, hover cards). */
+  readonly works = new Map<string, CitedWork>();
+  private describing = new Set<string>();
   /** The pointer is over the hover card (keeps it open). */
   overCard = false;
 
@@ -84,17 +122,22 @@ export class CitationController {
     this.target = new DocxCitationTarget(editor);
     this.session = new CitationSession(this.target, provider, { notify: (m, k) => editor.host.notify?.(m, k) });
     this.lastRev = editor.state.rev;
+    const onScroll = () => this.reposition(true);
+    document.addEventListener("scroll", onScroll, true);
+    window.addEventListener("resize", onScroll);
     this.stops.push(
-      editor.onPatch((patch) => {
-        if (patch.rev === this.lastRev) return;
-        this.lastRev = patch.rev;
-        this.session.documentChanged();
-      }),
+      editor.onPatch((patch) => this.patched(patch)),
       editor.onText((text) => this.typed(text)),
       editor.onKey((event) => this.key(event)),
       editor.onPointer((event) => this.pointer(event)),
+      this.session.subscribe(() => this.sessionChanged()),
+      () => document.removeEventListener("scroll", onScroll, true),
+      () => window.removeEventListener("resize", onScroll),
     );
-    const changed = provider.subscribe?.(() => this.session.schedule(true, 50));
+    const changed = provider.subscribe?.(() => {
+      this.works.clear();
+      this.session.schedule(true, 50);
+    });
     if (changed) this.stops.push(changed);
     void this.session.open().catch(() => undefined);
   }
@@ -102,8 +145,9 @@ export class CitationController {
   dispose(): void {
     for (const stop of this.stops) stop();
     this.stops = [];
+    if (this.relistTimer) clearTimeout(this.relistTimer);
     this.session.dispose();
-    this.uiState.editing?.resolve?.(null);
+    this.editor.setDecorations(DECORATIONS, null);
     this.listeners.clear();
   }
 
@@ -116,61 +160,341 @@ export class CitationController {
     return () => this.listeners.delete(listener);
   };
   setUi(patch: Partial<UiState>): void {
-    this.uiState = { ...this.uiState, ...patch };
+    const prev = this.uiState;
+    this.uiState = { ...prev, ...patch };
     for (const l of this.listeners) l();
+    if (prev.hoverId !== this.uiState.hoverId || prev.bubble?.citationId !== this.uiState.bubble?.citationId) this.decorate();
+  }
+
+  // ── the document's citations ─────────────────────────────────────────
+  /** Every citation, Key's and others', in document order. */
+  all(): AnyCitation[] {
+    const s = this.session.state;
+    const key = new Map(s.citations.map((c) => [c.id, c]));
+    const foreign = new Map(s.foreign.map((c) => [c.id, c]));
+    const out: AnyCitation[] = [];
+    for (const id of s.order) {
+      const k = key.get(id);
+      if (k) out.push({ foreign: false, c: k });
+      const f = foreign.get(id);
+      if (f) out.push({ foreign: true, c: f });
+    }
+    return out;
+  }
+  find(id: string): AnyCitation | null {
+    const s = this.session.state;
+    const k = s.citations.find((c) => c.id === id);
+    if (k) return { foreign: false, c: k };
+    const f = s.foreign.find((c) => c.id === id);
+    return f ? { foreign: true, c: f } : null;
+  }
+  /** Ids and counts of the works cited (the finder's “Cited in this document”). */
+  cited(): { id: string; count: number }[] {
+    return citedCounts(this.session.state.citations);
+  }
+
+  private sessionChanged(): void {
+    const s = this.session.state;
+    if (s.citations !== this.lastCitations) {
+      this.lastCitations = s.citations;
+      this.stale.clear();
+      void this.describe(s.citations.flatMap((c) => c.items.map((i) => i.id)));
+    }
+    const b = this.uiState.bubble;
+    if (b && !this.find(b.citationId) && !this.finderOpen) this.setUi({ bubble: null });
+    else this.reposition();
+    this.decorate();
+  }
+
+  private patched(patch: Patch): void {
+    if (patch.rev === this.lastRev) return;
+    this.lastRev = patch.rev;
+    this.session.documentChanged();
+    // Marks next to changed text may have moved: hidden until listed again.
+    const pages = patch.changedPages;
+    const changed = patch.changedRects;
+    if (pages) {
+      for (const a of this.all()) {
+        const rects = rectsOf(a.c);
+        const moved = rects.some((r) =>
+          changed?.length ? changed.some((x) => x.page === r.page && x.y < r.y + r.h && x.y + x.h > r.y) : pages === "all" || pages.includes(r.page),
+        );
+        if (moved) this.stale.add(a.c.id);
+      }
+      if (this.stale.size) this.decorate();
+    }
+    if (this.relistTimer) clearTimeout(this.relistTimer);
+    this.relistTimer = setTimeout(() => {
+      this.relistTimer = null;
+      void this.session.relist().then(() => {
+        if (this.stale.size) {
+          this.stale.clear();
+          this.decorate();
+        }
+      });
+    }, 220);
+  }
+
+  /** The marks the canvas draws over citations: a soft object treatment on hover and when one is
+   *  selected (the bubble), a dotted underline for other managers' citations. */
+  private decorate(): void {
+    const list: Decoration[] = [];
+    const hover = this.uiState.hoverId;
+    const focus = this.uiState.bubble?.citationId;
+    for (const a of this.all()) {
+      const id = a.c.id;
+      if (this.stale.has(id)) continue;
+      const state = id === focus ? " is-focus" : id === hover ? " is-hover" : "";
+      if (!a.foreign && !state) continue;
+      const cls = `kd-cite-mark${a.foreign ? " is-foreign" : ""}${state}`;
+      for (const rect of rectsOf(a.c)) list.push({ rect, className: cls });
+    }
+    this.editor.setDecorations(DECORATIONS, list);
+  }
+
+  /** The citation under a point on screen. */
+  hitTest(clientX: number, clientY: number): AnyCitation | null {
+    for (const a of this.all()) {
+      for (const r of rectsOf(a.c)) {
+        const box = this.editor.toClient(r);
+        if (box && clientX >= box.left - 1 && clientX <= box.right + 1 && clientY >= box.top - 1 && clientY <= box.bottom + 1) return a;
+      }
+    }
+    return null;
+  }
+  private clientRect(id: string): DOMRect | null {
+    const a = this.find(id);
+    return a ? this.editor.toClient(a.c.where) : null;
+  }
+  /** Keeps the bubble and hover card on their citations while the document scrolls or reflows. */
+  private reposition(scrolled = false): void {
+    const b = this.uiState.bubble;
+    const h = scrolled && this.uiState.hover;
+    const patch: Partial<UiState> = {};
+    if (b) {
+      const rect = this.clientRect(b.citationId);
+      if (rect && (!b.rect || rect.top !== b.rect.top || rect.left !== b.rect.left)) patch.bubble = { ...b, rect };
+    }
+    if (h) patch.hover = null;
+    if (Object.keys(patch).length) this.setUi(patch);
+  }
+
+  // ── works ────────────────────────────────────────────────────────────
+  /** Learns labels for these works (one call for all that are new). */
+  async describe(ids: string[]): Promise<void> {
+    const want = [...new Set(ids)].filter((id) => !this.works.has(id) && !this.describing.has(id));
+    if (!want.length) return;
+    for (const id of want) this.describing.add(id);
+    let found: CitedWork[] = [];
+    try {
+      if (this.provider.describe) found = await this.provider.describe(want);
+      else if (this.provider.preview) {
+        const previews = await Promise.all(want.map((id) => this.provider.preview!({ id }).catch(() => null)));
+        found = previews.flatMap((p, i) => (p ? [{ id: want[i], title: p.title, authors: shortAuthors(p.authors), year: p.year, container: p.journal }] : []));
+      }
+    } catch {
+      found = [];
+    }
+    for (const id of want) this.describing.delete(id);
+    for (const w of found) this.works.set(w.id, w);
+    if (found.length) this.setUi({ worksRev: this.uiState.worksRev + 1 });
+  }
+  /** "Doe 2020 · p. 12" for a work in a citation. */
+  chipLabel(item: CiteItemRef): string {
+    const w = this.works.get(item.id);
+    const name = w ? [w.authors || w.title, w.year].filter(Boolean).join(" ") : item.id;
+    const loc = locatorLabel(item);
+    return loc ? `${name} · ${loc}` : name;
+  }
+
+  // ── the citation bubble ──────────────────────────────────────────────
+  /** Selects the citation as one unit and shows its bubble. */
+  async openBubble(citationId: string, options: { focus?: boolean; select?: boolean } = {}): Promise<void> {
+    const a = this.find(citationId);
+    if (!a) return;
+    this.hideHover(true);
+    this.closeSuggest();
+    this.editStep = null;
+    if (options.select !== false) await this.target.select(citationId).catch(() => undefined);
+    if (!a.foreign) void this.describe(a.c.items.map((i) => i.id));
+    this.setUi({ bubble: { citationId, foreign: a.foreign, rect: this.clientRect(citationId), editing: null, focus: !!options.focus } });
+  }
+  closeBubble(refocus = false): void {
+    if (!this.uiState.bubble) return;
+    this.editStep = null;
+    this.setUi({ bubble: null });
+    if (refocus) this.editor.focus();
+  }
+  setBubble(patch: Partial<BubbleState>): void {
+    const b = this.uiState.bubble;
+    if (!b) return;
+    if ("editing" in patch && patch.editing !== b.editing) this.editStep = null;
+    this.setUi({ bubble: { ...b, ...patch } });
+  }
+  private bubbleCitation(): KeyCitation | null {
+    const b = this.uiState.bubble;
+    const a = b ? this.find(b.citationId) : null;
+    return a && !a.foreign ? a.c : null;
+  }
+  /** Changes one work's locator, prefix… (live from the bubble's editor: one undo step per
+   *  editor session). */
+  async updateItem(index: number, patch: Partial<CiteItemRef>): Promise<void> {
+    const c = this.bubbleCitation();
+    if (!c?.items[index]) return;
+    const items = c.items.map((it, i) => (i === index ? { ...it, ...patch } : it));
+    if (sameItems(items, c.items)) return;
+    const step = `${c.id}:${index}`;
+    const merge = this.editStep === step;
+    this.editStep = step;
+    await this.session.edit(c.id, items, { merge });
+  }
+  /** Takes a work out of the bubble's citation (the citation goes when it was the last). */
+  async removeItem(index: number): Promise<void> {
+    const c = this.bubbleCitation();
+    if (!c) return;
+    const items = c.items.filter((_, i) => i !== index);
+    this.editStep = null;
+    if (!items.length) {
+      this.closeBubble(true);
+      await this.session.remove(c.id);
+      return;
+    }
+    const b = this.uiState.bubble!;
+    this.setBubble({ editing: b.editing === null || b.editing === index ? null : b.editing > index ? b.editing - 1 : b.editing });
+    await this.session.edit(c.id, items);
+  }
+  /** The finder for the bubble's citation: add works (`add`) or change it (`edit`). */
+  async editInFinder(intent: "add" | "edit"): Promise<void> {
+    const c = this.bubbleCitation();
+    const b = this.uiState.bubble;
+    if (!c || !b) return;
+    this.setBubble({ hidden: true });
+    const items = await this.pick({ anchor: b.rect ?? this.fallbackAnchor(), mode: "edit", intent, initial: c.items });
+    if (!this.uiState.bubble) return;
+    if (items === null) {
+      this.setBubble({ hidden: false });
+      return;
+    }
+    if (!items.length) {
+      this.closeBubble(true);
+      await this.session.remove(c.id);
+      return;
+    }
+    this.setBubble({ hidden: false, editing: null });
+    if (!sameItems(items, c.items)) await this.session.edit(c.id, items);
+    await this.target.select(c.id).catch(() => undefined);
+  }
+  async removeBubbleCitation(): Promise<void> {
+    const b = this.uiState.bubble;
+    if (!b) return;
+    this.closeBubble(true);
+    await this.session.remove(b.citationId);
+  }
+  async convert(ids?: string[]): Promise<void> {
+    this.closeBubble(true);
+    await this.session.convert(ids);
   }
 
   // ── commands ─────────────────────────────────────────────────────────
-  /** Insert Citation (⌃⌘C, ribbon): edits the citation at the caret, else opens Key's picker. */
+  /** Insert Citation (⌃⌘C, ribbon): the bubble of the citation at the caret, else Key's finder. */
   async insertCitation(): Promise<void> {
     this.closeSuggest();
+    if (this.uiState.bubble && !this.uiState.bubble.foreign) return this.editInFinder("edit");
     const at = await this.target.at().catch(() => null);
-    if (at?.kind === "key") {
-      const known = this.session.state.citations.find((c) => c.id === at.id);
-      this.editCitation(at.id, known?.items ?? at.items ?? [], this.editor.toClient(at.where) ?? this.editor.caretRect());
-      return;
-    }
+    if (at && this.find(at.id)) return this.openBubble(at.id, { focus: true });
     // A selection stays: the citation goes after it (as in notes).
     if (!this.editor.state.selection.collapsed) await this.editor.run("caret.right", {});
-    const anchor = this.editor.caretRect() ?? new DOMRect(window.innerWidth / 2 - 190, 120, 0, 0);
-    // Key's picker answers [] for "Remove citation" (only offered when editing): nothing to insert.
-    const items = await this.provider.pick({ anchor }).catch(() => null);
-    if (items?.length) await this.session.insert(items);
+    const items = await this.pick({ anchor: this.editor.caretRect() ?? this.fallbackAnchor(), mode: "insert" });
+    // Key's finder answers [] for "Remove citation" (only offered when editing): nothing to insert.
+    if (items?.length) this.lastCited = await this.session.insert(items);
+  }
+  /** Cites a work at the caret again (the Citations pane). */
+  async citeAgain(id: string): Promise<void> {
+    this.closeBubble();
+    if (!this.editor.state.selection.collapsed) await this.editor.run("caret.right", {});
+    await this.session.insert([{ id }]);
+    this.editor.focus();
   }
 
-  editCitation(citationId: string, items: CiteItemRef[], rect: DOMRect | null): void {
-    this.hideHover(true);
-    this.setUi({ editing: { citationId, items, rect } });
+  /** Opens Key's finder with what it needs to know about this document. */
+  async pick(options: Omit<CitationPickOptions, "cited" | "context" | "styleClass">): Promise<CiteItemRef[] | null> {
+    const context = await this.target.context().catch(() => undefined);
+    this.finderOpen = true;
+    try {
+      return await this.provider.pick({ ...options, cited: this.cited(), context, styleClass: this.session.styleClass() }).catch(() => null);
+    } finally {
+      this.finderOpen = false;
+      this.editor.focus();
+    }
   }
-  /** The form for a new citation (the dev provider's picker). */
-  pickWithForm(rect: DOMRect | null, initial: CiteItemRef[] = []): Promise<CiteItemRef[] | null> {
-    return new Promise((resolve) => this.setUi({ editing: { citationId: null, items: initial, rect, resolve } }));
-  }
-  closeEditor(items: CiteItemRef[] | null): void {
-    const e = this.uiState.editing;
-    if (!e) return;
-    this.setUi({ editing: null });
-    if (e.resolve) e.resolve(items);
-    else if (items && e.citationId) void this.session.edit(e.citationId, items);
-  }
-  async removeEditing(): Promise<void> {
-    const e = this.uiState.editing;
-    this.setUi({ editing: null });
-    if (e?.citationId) await this.session.remove(e.citationId);
+  private fallbackAnchor(): DOMRect {
+    return new DOMRect(window.innerWidth / 2 - 190, 120, 0, 0);
   }
 
+  /** Selects a citation and shows its bubble (the pane, Check References). */
   async showCitation(citationId: string): Promise<void> {
-    await this.target.select(citationId).catch(() => undefined);
+    await this.openBubble(citationId, { focus: false });
+    this.editor.focus();
   }
-
   openSource(item: CiteItemRef): void {
     this.provider.open(item);
+  }
+
+  // ── works across the document (the Citations pane's Sources) ─────────
+  /** Highlights every citation of a work; again: the next one (scrolled to). */
+  focusSource(id: string, step = 1): void {
+    const hits = this.session.state.citations.filter((c) => c.items.some((i) => i.id === id));
+    if (!hits.length) return;
+    const prev = this.uiState.source;
+    const index = prev?.id === id ? (prev.index + step + hits.length) % hits.length : 0;
+    const rects: PageRect[] = [];
+    let current = 0;
+    hits.forEach((c, i) => {
+      if (i === index) current = rects.length;
+      rects.push(...rectsOf(c));
+    });
+    this.editor.setHighlights({ rects, current });
+    const r = rectsOf(hits[index])[0];
+    if (r) this.editor.reveal(r);
+    this.setUi({ source: { id, index } });
+  }
+  clearSource(): void {
+    if (!this.uiState.source) return;
+    this.editor.setHighlights(null);
+    this.setUi({ source: null });
+  }
+  /** Swaps a work for another one in every citation (locators and prefixes stay). */
+  async replaceWork(id: string, anchor: DOMRect | null): Promise<void> {
+    const picked = await this.pick({ anchor: anchor ?? this.fallbackAnchor(), mode: "insert", intent: "replace" });
+    const next = picked?.[0]?.id;
+    if (!next || next === id) return;
+    const changes = this.session.state.citations
+      .filter((c) => c.items.some((i) => i.id === id))
+      .map((c) => {
+        const items: CiteItemRef[] = [];
+        for (const it of c.items) {
+          const swapped = it.id === id ? { ...it, id: next } : it;
+          if (!items.some((x) => x.id === swapped.id)) items.push(swapped);
+        }
+        return { id: c.id, items };
+      });
+    this.clearSource();
+    await this.session.editMany(changes);
+  }
+  /** Takes a work out of every citation (citations left without works go). */
+  async removeWork(id: string): Promise<void> {
+    const changes = this.session.state.citations.filter((c) => c.items.some((i) => i.id === id)).map((c) => ({ id: c.id, items: c.items.filter((i) => i.id !== id) }));
+    this.clearSource();
+    this.closeBubble();
+    await this.session.editMany(changes);
   }
 
   // ── `@` suggestions ──────────────────────────────────────────────────
   private typed(text: string): void {
     const s = this.uiState.suggest;
     if (s) {
+      // `; ` after a citation is punctuation, not another work.
+      if (s.addTo && !s.query && /^\s/.test(text)) return this.closeSuggest();
       const query = s.query + text;
       if (query.length > MAX_QUERY || /\n/.test(text)) return this.closeSuggest();
       this.updateSuggest(query);
@@ -179,10 +503,20 @@ export class CitationController {
     const chars = [...text];
     const prev = chars.length > 1 ? chars[chars.length - 2] : this.before;
     this.before = chars[chars.length - 1] ?? this.before;
-    if (text.endsWith("@") && /[\s([{"“‘'—–-]/.test(prev)) {
-      this.setUi({ suggest: { query: "", rect: this.editor.caretRect(), items: [], loading: true, index: 0 } });
-      this.updateSuggest("");
+    const after = this.lastCited;
+    this.lastCited = null;
+    if (after && (text === ";" || text === "@") && this.find(after)) {
+      this.openSuggest(text, after);
+      return;
     }
+    if (text.endsWith("@") && /[\s([{"“‘'—–-]/.test(prev)) this.openSuggest("@", null);
+  }
+
+  private openSuggest(trigger: string, addTo: string | null): void {
+    this.closeBubble();
+    this.hideHover(true);
+    this.setUi({ suggest: { query: "", rect: this.editor.caretRect(), items: [], loading: true, index: 0, trigger, addTo } });
+    this.updateSuggest("");
   }
 
   private updateSuggest(query: string): void {
@@ -190,12 +524,13 @@ export class CitationController {
     const s = this.uiState.suggest;
     if (!s) return;
     this.setUi({ suggest: { ...s, query, loading: true, rect: this.editor.caretRect() ?? s.rect } });
+    const already = new Set(s.addTo ? (this.find(s.addTo)?.c.items ?? []).map((i) => i.id) : []);
     void this.provider
       .suggest(splitLocator(query).query)
       .catch(() => [] as Suggestion[])
       .then((items) => {
         if (seq !== this.suggestSeq || !this.uiState.suggest) return;
-        this.setUi({ suggest: { ...this.uiState.suggest, items: items.slice(0, 8), loading: false, index: 0 } });
+        this.setUi({ suggest: { ...this.uiState.suggest, items: items.filter((i) => !already.has(i.id)).slice(0, 8), loading: false, index: 0 } });
       });
   }
 
@@ -206,44 +541,125 @@ export class CitationController {
 
   moveSuggest(delta: number): void {
     const s = this.uiState.suggest;
-    if (!s || !s.items.length) return;
-    this.setUi({ suggest: { ...s, index: (s.index + delta + s.items.length) % s.items.length } });
+    if (!s) return;
+    const rows = s.items.length + 1;
+    this.setUi({ suggest: { ...s, index: (s.index + delta + rows) % rows } });
+  }
+  setSuggestIndex(index: number): void {
+    const s = this.uiState.suggest;
+    if (s && s.index !== index) this.setUi({ suggest: { ...s, index } });
   }
 
-  /** Replaces `@query` with a citation of the chosen work (and the locator typed after it). */
-  async chooseSuggestion(index = this.uiState.suggest?.index ?? 0): Promise<void> {
-    const s = this.uiState.suggest;
-    const item = s?.items[index];
-    this.closeSuggest();
-    if (!s || !item) return;
-    const { locator, label } = splitLocator(s.query);
-    const typed = `@${s.query}`;
-    // Select what was typed since the `@`, one caret step at a time.
+  /** Selects what was typed since the trigger; false when the text there isn't what was typed. */
+  private async selectTyped(s: SuggestState): Promise<boolean> {
+    const typed = `${s.trigger}${s.query}`;
     for (let i = 0; i < [...typed].length; i++) await this.editor.run("caret.left", { extend: true });
     const sel = this.editor.state.selection;
     if (sel.text !== undefined && sel.text !== typed) {
       // Not what we typed (the caret moved): keep the text, cite after it.
       await this.editor.run("caret.right", {});
+      return false;
     }
-    await this.session.insert([{ id: item.id, ...(locator ? { locator } : {}), ...(label ? { label } : {}) }]);
+    return true;
+  }
+
+  /** Replaces `@query` with a citation of the chosen work (and the locator typed after it), or
+   *  adds the work to the citation before (`;`). */
+  async chooseSuggestion(index = this.uiState.suggest?.index ?? 0): Promise<void> {
+    const s = this.uiState.suggest;
+    if (s && index >= s.items.length) return this.finderFromSuggest();
+    const item = s?.items[index];
+    this.closeSuggest();
+    if (!s || !item) return;
+    const { locator, label } = splitLocator(s.query);
+    const ref: CiteItemRef = { id: item.id, ...(locator ? { locator } : {}), ...(label ? { label } : {}) };
+    const selected = await this.selectTyped(s);
+    const into = s.addTo ? this.find(s.addTo) : null;
+    if (into && !into.foreign) {
+      if (selected) await this.editor.run("text.delete", {});
+      await this.session.edit(into.c.id, [...into.c.items, ref], { merge: selected });
+      this.lastCited = into.c.id;
+      return;
+    }
+    this.lastCited = await this.session.insert([ref]);
+  }
+
+  /** “Open finder…” (⌘Enter): the finder with what was typed, then the same as choosing. */
+  async finderFromSuggest(): Promise<void> {
+    const s = this.uiState.suggest;
+    this.closeSuggest();
+    if (!s) return;
+    const selected = await this.selectTyped(s);
+    const into = s.addTo ? this.find(s.addTo) : null;
+    const query = splitLocator(s.query).query;
+    const anchor = this.editor.caretRect() ?? this.fallbackAnchor();
+    if (into && !into.foreign) {
+      const items = await this.pick({ anchor, mode: "edit", intent: "add", initial: into.c.items, query });
+      if (items === null) {
+        if (selected) await this.editor.run("caret.right", {});
+        return;
+      }
+      if (selected) await this.editor.run("text.delete", {});
+      if (!items.length) await this.session.remove(into.c.id, { merge: selected });
+      else await this.session.edit(into.c.id, items, { merge: selected });
+      this.lastCited = items.length ? into.c.id : null;
+      return;
+    }
+    const items = await this.pick({ anchor, mode: "insert", query });
+    if (items?.length) this.lastCited = await this.session.insert(items);
+    else if (selected) await this.editor.run("caret.right", {});
   }
 
   // ── keys ─────────────────────────────────────────────────────────────
+  /** The citation the selection is exactly (selected as a unit). */
+  selectedCitation(): AnyCitation | null {
+    const sel = this.editor.state.selection;
+    if (sel.collapsed || !sel.text) return null;
+    const first = sel.rects[0];
+    for (const a of this.all()) {
+      if (!sameText(a.c.text, sel.text)) continue;
+      const r = rectsOf(a.c)[0];
+      if (!first || !r || (r.page === first.page && Math.abs(r.y - first.y) < 2 && Math.abs(r.x - first.x) < 2)) return a;
+    }
+    return null;
+  }
+
   private key(e: KeyboardEvent): boolean {
-    // ⌃⌘C: cite here, or change the citation the caret is in (as in notes; ⌘⇧C is Copy Formatting).
+    // ⌃⌘C: cite here, or the bubble of the citation the caret is in (as in notes; ⌘⇧C is Copy Formatting).
     if (e.code === "KeyC" && e.metaKey && e.ctrlKey && !e.altKey) {
       void this.insertCitation();
       return true;
     }
     const s = this.uiState.suggest;
-    if (!s) {
-      if (e.key.length > 1 && e.key !== "Shift" && e.key !== "Dead") this.before = " ";
+    if (s) return this.suggestKey(e, s);
+    const plain = !e.metaKey && !e.ctrlKey && !e.altKey;
+    if (e.key.length > 1 && e.key !== "Shift" && e.key !== "Dead") {
+      this.before = " ";
+      this.lastCited = null;
+    }
+    const b = this.uiState.bubble;
+    if (b) {
+      if (e.key === "Escape") return this.closeBubble(), true;
+      if (e.key === "Enter" && plain) return this.setBubble({ focus: true }), true;
+      if (e.key !== "Shift" && e.key !== "Alt" && e.key !== "Control" && e.key !== "Meta") this.closeBubble();
       return false;
     }
+    if (e.key === "Enter" && plain && !e.shiftKey) {
+      const a = this.selectedCitation();
+      if (a) {
+        void this.openBubble(a.c.id, { focus: true, select: false });
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private suggestKey(e: KeyboardEvent, s: SuggestState): boolean {
     if (e.key === "ArrowDown" || (e.key === "n" && e.ctrlKey)) return this.moveSuggest(1), true;
     if (e.key === "ArrowUp" || (e.key === "p" && e.ctrlKey)) return this.moveSuggest(-1), true;
+    if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) return void this.finderFromSuggest(), true;
     if (e.key === "Enter" || e.key === "Tab") {
-      if (s.items.length) {
+      if (s.items.length || s.index >= s.items.length) {
         void this.chooseSuggestion();
         return true;
       }
@@ -260,46 +676,69 @@ export class CitationController {
     return false;
   }
 
-  // ── pointer: hover cards, click to edit, ⌘-click to open ─────────────
-  private citationOf(hover: Hover | null): KeyCitation | null {
+  // ── pointer: marks, hover cards, click for the bubble, ⌘-click to open ─
+  private citationOf(hover: Hover | null): AnyCitation | null {
     if (!hover) return null;
-    const list = this.session.state.citations;
-    if (hover.citationId) return list.find((c) => c.id === hover.citationId) ?? null;
-    if (hover.kind === "link" && hover.href) return list.find((c) => c.href === hover.href) ?? null;
+    if (hover.citationId) return this.find(hover.citationId);
+    if (hover.kind === "link" || hover.kind === "citation") {
+      const c = hover.href ? this.session.state.citations.find((x) => x.href === hover.href) : undefined;
+      return c ? { foreign: false, c } : null;
+    }
     return null;
   }
 
+  /** The citation the pointer was last over (the context menu's Edit Citation…). */
+  hovered(): AnyCitation | null {
+    const id = this.uiState.hoverId;
+    return id ? this.find(id) : null;
+  }
+
   private pointer(e: DocumentPointerEvent): boolean {
-    const citation = this.citationOf(e.hover);
+    const hit = this.hitTest(e.clientX, e.clientY) ?? this.citationOf(e.hover);
     if (e.type === "hover") {
-      if (citation && e.hover) this.hoverCitation(citation, e.hover.rect);
+      const id = hit?.c.id ?? null;
+      if (id !== this.uiState.hoverId) this.setUi({ hoverId: id });
+      if (hit) this.hoverCitation(hit);
       else this.hideHover(false);
       return false;
     }
     this.closeSuggest();
     this.before = " ";
-    if (!citation || e.clicks !== 1) return false;
-    if (e.mods.meta || e.mods.ctrl) {
-      if (citation.items[0]) this.openSource(citation.items[0]);
-      return true;
+    this.lastCited = null;
+    if (!hit || e.clicks !== 1) {
+      this.closeBubble();
+      return false;
     }
-    this.editCitation(citation.id, citation.items, this.editor.toClient(e.hover?.rect ?? citation.where));
+    if (e.mods.meta || e.mods.ctrl) {
+      if (!hit.foreign && hit.c.items[0]) {
+        this.openSource(hit.c.items[0]);
+        return true;
+      }
+      return false;
+    }
+    // A drag that started on a citation selects text, as anywhere.
+    if (!this.editor.state.selection.collapsed && !this.selectedCitation()) {
+      this.closeBubble();
+      return false;
+    }
+    void this.openBubble(hit.c.id, { focus: false });
     return false;
   }
 
-  private hoverCitation(citation: KeyCitation, rect: PageRect): void {
+  private hoverCitation(a: AnyCitation): void {
     if (this.hoverHideTimer) clearTimeout(this.hoverHideTimer);
     this.hoverHideTimer = null;
-    if (this.uiState.hover?.citationId === citation.id || this.uiState.editing) return;
+    if (this.uiState.hover?.citationId === a.c.id || this.uiState.bubble || this.uiState.suggest) return;
     if (this.hoverTimer) clearTimeout(this.hoverTimer);
     this.hoverTimer = setTimeout(() => {
-      const client = this.editor.toClient(rect);
+      const client = this.editor.toClient(a.c.where);
       if (!client) return;
-      this.setUi({ hover: { citationId: citation.id, items: citation.items, rect: client, previews: null } });
+      const items = a.foreign ? [] : a.c.items;
+      this.setUi({ hover: { citationId: a.c.id, foreign: a.foreign, items, rect: client, previews: null } });
       const preview = this.provider.preview;
-      if (!preview) return;
-      void Promise.all(citation.items.slice(0, 4).map((i) => preview.call(this.provider, i).catch(() => null))).then((previews) => {
-        if (this.uiState.hover?.citationId === citation.id) this.setUi({ hover: { ...this.uiState.hover, previews } });
+      if (!preview || a.foreign) return;
+      void Promise.all(items.slice(0, 4).map((i) => preview.call(this.provider, i).catch(() => null))).then((previews) => {
+        if (this.uiState.hover?.citationId === a.c.id) this.setUi({ hover: { ...this.uiState.hover, previews } });
       });
     }, 350);
   }
@@ -319,3 +758,14 @@ export class CitationController {
     }, 200);
   }
 }
+
+/** "Doe, Jane; Lee, Ray" → "Doe & Lee" (hosts without `describe`). */
+function shortAuthors(authors: string): string {
+  const names = authors.split(/\s*[;,]\s*|\s+and\s+/).filter(Boolean);
+  const family = (n: string) => n.trim().split(/\s+/).pop() ?? n;
+  if (names.length > 2) return `${family(names[0])} et al.`;
+  return names.map(family).join(" & ");
+}
+
+/** "Zotero" for a foreign citation. */
+export const managerOf = (c: DocCitation) => (c.kind === "key" ? "Key" : FOREIGN_NAMES[c.kind]);

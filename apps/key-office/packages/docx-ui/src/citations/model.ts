@@ -15,15 +15,16 @@ export interface CitationTarget {
   /** Changes whenever the document changes; results computed at an older revision are dropped. */
   revision(): number;
   list(): Promise<DocCitation[]>;
-  /** Rewrites texts (and optionally addresses) and the bibliography in one undo step. */
-  apply(updates: { id: string; text: string; href?: string }[], bibliography?: BibliographyUpdate): Promise<void>;
+  /** Rewrites texts (and optionally addresses) and the bibliography in one undo step
+   *  (`merge`: joined to the previous one). */
+  apply(updates: { id: string; text: string; href?: string }[], bibliography?: BibliographyUpdate, options?: { merge?: boolean }): Promise<void>;
   insert(href: string, text: string, note: NotePlacement): Promise<string>;
   insertBibliography(bibliography: BibliographyUpdate): Promise<void>;
   convert(conversions: { id: string; href: string; text: string }[]): Promise<void>;
   /** Moves citations into notes (1 footnote, 2 endnote) or back into the text (0). */
   place(ids: string[], note: NotePlacement): Promise<void>;
   select(id: string): Promise<void>;
-  remove(id: string): Promise<void>;
+  remove(id: string, options?: { merge?: boolean }): Promise<void>;
   /** The citation at the caret, when the target can tell. */
   at(): Promise<DocCitation | null>;
   getData(): Promise<CitationData | null>;
@@ -124,3 +125,22 @@ export const cslId = (item: unknown): string | undefined => {
   const id = (item as { id?: unknown } | null)?.id;
   return typeof id === "string" ? id : typeof id === "number" ? String(id) : undefined;
 };
+
+/** How many citations cite each work, in order of first mention (the finder's “Cited in this document”). */
+export function citedCounts(citations: { items: CiteItemRef[] }[]): { id: string; count: number }[] {
+  const counts = new Map<string, number>();
+  for (const c of citations) for (const id of new Set(c.items.map((i) => i.id))) counts.set(id, (counts.get(id) ?? 0) + 1);
+  return [...counts].map(([id, count]) => ({ id, count }));
+}
+
+/** "p. 12", "ch. 3", "§ 4" for a work's locator. */
+export function locatorLabel(item: CiteItemRef): string {
+  if (!item.locator) return "";
+  const short: Record<string, string> = { page: "p.", chapter: "ch.", section: "§", paragraph: "para.", figure: "fig.", table: "tbl.", line: "l.", volume: "vol.", note: "n." };
+  return `${short[item.label ?? "page"] ?? item.label} ${item.locator}`;
+}
+
+/** Same works, locators, prefixes… (order matters). */
+export function sameItems(a: CiteItemRef[], b: CiteItemRef[]): boolean {
+  return JSON.stringify(a.map(compactItem)) === JSON.stringify(b.map(compactItem));
+}

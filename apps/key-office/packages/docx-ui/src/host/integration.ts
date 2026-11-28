@@ -20,6 +20,10 @@ export interface CitationPickOptions {
   initial?: CiteItemRef[];
   /** "insert" a new citation (default) or "edit" an existing one (offers Remove citation). */
   mode?: "insert" | "edit";
+  /** Why it opens: "add" works to the citation (the bubble's +, `;` after a citation: focus the
+   *  search), "edit" the citation (the bubble's Edit…), "replace" a work everywhere (the Citations
+   *  pane: one work is expected). Optional; the finder may treat them alike. */
+  intent?: "add" | "edit" | "replace";
   /** Works already cited in this document with their counts, offered first ("Cited in this document"). */
   cited?: { id: string; count: number }[];
   /** Text around the caret, for context in the modal's header. */

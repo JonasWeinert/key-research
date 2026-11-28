@@ -582,3 +582,560 @@
   gap: 6px;
   margin-top: 6px;
 }
+
+/* ── citations as objects: marks the canvas draws over them ───────────── */
+/* Key citations light up on hover and when selected (the bubble); other managers' citations
+   carry a dotted underline, always. UI chrome over the page, so tokens apply. */
+.kdx-deco.kd-cite-mark {
+  border-radius: 3px;
+  transition: background-color 120ms var(--kx-ease), box-shadow 120ms var(--kx-ease);
+}
+.kdx-deco.kd-cite-mark.is-hover {
+  background: color-mix(in srgb, var(--kx-accent) 10%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--kx-accent) 34%, transparent);
+}
+.kdx-deco.kd-cite-mark.is-focus {
+  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--kx-accent) 80%, transparent), 0 0 0 4px color-mix(in srgb, var(--kx-accent) 16%, transparent);
+}
+.kdx-deco.kd-cite-mark.is-foreign {
+  border-radius: 0;
+  background-image: linear-gradient(to right, color-mix(in srgb, var(--kx-amber) 85%, transparent) 50%, transparent 50%);
+  background-position: left bottom;
+  background-repeat: repeat-x;
+  background-size: 4px 1.5px;
+}
+.kdx-deco.kd-cite-mark.is-foreign.is-hover,
+.kdx-deco.kd-cite-mark.is-foreign.is-focus {
+  border-radius: 3px;
+  background-color: color-mix(in srgb, var(--kx-amber) 12%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--kx-amber) 40%, transparent);
+}
+@media (prefers-reduced-motion: reduce) {
+  .kdx-deco.kd-cite-mark {
+    transition: none;
+  }
+}
+
+/* ── the citation bubble ──────────────────────────────────────────────── */
+.kd-cite-bubble {
+  min-width: 220px;
+  max-width: min(420px, calc(100vw - 16px));
+  padding: 6px;
+}
+.kd-bubble-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.kd-chip {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  height: 24px;
+  border-radius: 6px;
+  background: var(--kx-accent-soft);
+  color: var(--kx-accent-text);
+}
+.kd-chip[data-active] {
+  box-shadow: inset 0 0 0 1.5px var(--kx-accent);
+}
+.kd-chip-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  height: 100%;
+  padding: 0 4px 0 8px;
+  border: 0;
+  border-radius: 6px 0 0 6px;
+  background: none;
+  color: inherit;
+  font: 500 12.5px var(--kx-font);
+  cursor: default;
+}
+.kd-chip-label:focus-visible,
+.kd-chip-x:focus-visible,
+.kd-chip-add:focus-visible,
+.kd-bubble-actions button:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--kx-accent);
+}
+.kd-chip[data-flag] .kd-chip-label > svg {
+  color: var(--kx-amber);
+}
+.kd-chip-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kd-chip-affix {
+  color: color-mix(in srgb, var(--kx-accent-text) 70%, transparent);
+  font-weight: 400;
+  font-style: italic;
+}
+.kd-chip-x {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0 6px 6px 0;
+  background: none;
+  color: color-mix(in srgb, var(--kx-accent-text) 65%, transparent);
+}
+.kd-chip-x:hover {
+  background: color-mix(in srgb, var(--kx-accent) 14%, transparent);
+  color: var(--kx-accent-text);
+}
+.kd-chip-add {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: var(--kx-fill);
+  color: var(--kx-text-2);
+}
+.kd-chip-add:hover {
+  background: var(--kx-fill-2);
+  color: var(--kx-text);
+}
+.kd-bubble-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 6px 0 0;
+  padding: 8px;
+  border-radius: 8px;
+  background: var(--kx-bg-sunken);
+}
+.kd-bubble-work {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--kx-text-2);
+  font-size: 12px;
+}
+.kd-bubble-work-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kd-bubble-row {
+  display: flex;
+  gap: 6px;
+}
+.kd-bubble-row > * {
+  flex: 1;
+  min-width: 0;
+}
+.kd-bubble-row select {
+  flex: 0 0 96px;
+}
+.kd-bubble-editor input:not([type="checkbox"]),
+.kd-bubble-editor select {
+  height: 24px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 5px;
+  outline: none;
+  background: var(--kx-bg-raised);
+  box-shadow: inset 0 0 0 0.5px var(--kx-line-strong);
+  color: var(--kx-text);
+  font: 12.5px var(--kx-font);
+}
+.kd-bubble-editor input:not([type="checkbox"]):focus,
+.kd-bubble-editor select:focus {
+  box-shadow: 0 0 0 3px var(--kx-accent-soft), inset 0 0 0 1px var(--kx-accent);
+}
+.kd-bubble-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-top: 6px;
+  padding-top: 5px;
+  border-top: 0.5px solid var(--kx-line);
+}
+.kd-bubble-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--kx-text-2);
+  font: 12px var(--kx-font);
+  white-space: nowrap;
+}
+.kd-bubble-actions button:hover:not(:disabled) {
+  background: var(--kx-fill);
+  color: var(--kx-text);
+}
+.kd-bubble-actions button:disabled {
+  opacity: 0.45;
+}
+.kd-bubble-actions button.is-danger:hover {
+  background: color-mix(in srgb, var(--kx-red) 12%, transparent);
+  color: var(--kx-red);
+}
+.kd-bubble-actions button.is-primary {
+  background: var(--kx-accent);
+  color: var(--kx-on-accent);
+  font-weight: 500;
+}
+.kd-bubble-actions button.is-primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--kx-accent) 88%, var(--kx-text));
+  color: var(--kx-on-accent);
+}
+.kd-bubble-foreign-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 4px;
+  font-weight: 600;
+}
+.kd-bubble-foreign-head > svg {
+  color: var(--kx-amber);
+}
+.kd-bubble-muted {
+  color: var(--kx-text-3);
+  font-weight: 400;
+}
+.kd-bubble-note {
+  margin: 4px 4px 0;
+  font-size: 12px;
+}
+.kd-bubble-foreign-works {
+  margin: 4px 0 0;
+  padding: 0 4px 0 24px;
+  color: var(--kx-text-2);
+  font-size: 12px;
+}
+.kd-bubble-foreign-works li {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── the `@` menu's finder row, the stand-in finder ───────────────────── */
+.kd-menu-finder {
+  margin-top: 2px;
+}
+.kd-menu-finder .kd-menu-icon {
+  background: var(--kx-fill);
+  box-shadow: none;
+}
+.kd-menu-kbd {
+  margin-left: auto;
+  padding: 0 4px;
+  color: var(--kx-text-3);
+  font: 11px var(--kx-font);
+}
+.kd-cite-context {
+  margin: 0 0 6px;
+  padding: 4px 8px;
+  overflow: hidden;
+  color: var(--kx-text-3);
+  font: italic 12px var(--kx-font-serif);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kd-cite-context-mark {
+  color: var(--kx-accent);
+  font-style: normal;
+  font-weight: 600;
+}
+.kd-cite-cited {
+  margin-left: auto;
+  padding: 0 6px;
+  border-radius: 8px;
+  background: var(--kx-fill);
+  color: var(--kx-text-2);
+  font-size: 11px;
+}
+
+/* ── the ribbon's Citations toggle ────────────────────────────────────── */
+.kd-cite-rb[aria-pressed="true"] {
+  background: var(--kx-fill-2);
+}
+.kd-cite-rb[data-badge-tone="count"] .kd-cite-rb-badge {
+  background: var(--kx-fill-2);
+  color: var(--kx-text-2);
+  box-shadow: 0 0 0 1.5px var(--kx-bg);
+}
+
+/* ── the Citations pane ───────────────────────────────────────────────── */
+.kd-cpane {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  color: var(--kx-text);
+  font: 12.5px/1.4 var(--kx-font);
+}
+.kd-cpane-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.kd-cpane-cite {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: default;
+}
+.kd-cpane-cite:hover {
+  background: var(--kx-fill);
+}
+.kd-cpane-cite[aria-current="true"] {
+  background: var(--kx-sidebar-selected);
+}
+.kd-cpane-cite-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.kd-cpane-cite-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--kx-accent-text);
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kd-cpane-cite[data-foreign] .kd-cpane-cite-text {
+  color: var(--kx-text);
+}
+.kd-cpane-badge {
+  flex: none;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--kx-amber) 16%, transparent);
+  color: var(--kx-text-2);
+  font-size: 10.5px;
+  font-weight: 600;
+}
+.kd-cpane-page {
+  flex: none;
+  color: var(--kx-text-3);
+  font-size: 11px;
+  white-space: nowrap;
+}
+.kd-cpane-snippet {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--kx-text-2);
+  font: 12px/1.4 var(--kx-font-serif);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.kd-cpane-snippet mark {
+  padding: 0 1px;
+  border-radius: 3px;
+  background: var(--kx-accent-soft);
+  color: var(--kx-accent-text);
+}
+.kd-cpane-cite[data-foreign] .kd-cpane-snippet mark {
+  background: color-mix(in srgb, var(--kx-amber) 16%, transparent);
+  color: var(--kx-text);
+}
+.kd-cpane-source {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  border-radius: 7px;
+}
+.kd-cpane-source:hover {
+  background: var(--kx-fill);
+}
+.kd-cpane-source[data-active] {
+  background: var(--kx-sidebar-selected);
+}
+.kd-cpane-source-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  padding: 6px 4px 6px 8px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: default;
+}
+.kd-cpane-source-title {
+  display: -webkit-box;
+  overflow: hidden;
+  font-weight: 500;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.kd-cpane-source-meta {
+  overflow: hidden;
+  color: var(--kx-text-3);
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kd-cpane-source-flag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--kx-text-2);
+  font-size: 11.5px;
+}
+.kd-cpane-source-flag.is-problem {
+  color: var(--kx-red);
+}
+.kd-cpane-source-side {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 1px;
+  padding: 5px 4px 0 0;
+}
+.kd-cpane-count {
+  min-width: 26px;
+  padding: 0 4px;
+  color: var(--kx-text-3);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.kd-cpane-steps {
+  display: flex;
+}
+.kd-cpane-actions {
+  display: flex;
+  flex-basis: 100%;
+  flex-direction: column;
+  margin: 0 6px 6px;
+  padding: 4px;
+  border-radius: 8px;
+  background: var(--kx-bg-raised);
+  box-shadow: var(--kx-shadow-card);
+}
+.kd-cpane-actions button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 26px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--kx-text);
+  font: 12.5px var(--kx-font);
+  text-align: left;
+}
+.kd-cpane-actions button:hover {
+  background: var(--kx-fill);
+}
+.kd-cpane-actions button > svg {
+  color: var(--kx-text-3);
+}
+.kd-cpane-actions button.is-danger,
+.kd-cpane-actions button.is-danger > svg {
+  color: var(--kx-red);
+}
+.kd-cpane-subhead {
+  margin: 14px 8px 4px;
+  color: var(--kx-text-2);
+  font-size: 11px;
+  font-weight: 600;
+}
+.kd-cpane-foreign ul {
+  margin: 0;
+  padding: 0 8px 0 24px;
+  color: var(--kx-text-2);
+  font-size: 12px;
+}
+.kd-cpane-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 28px 12px;
+  color: var(--kx-text-3);
+  text-align: center;
+}
+.kd-cpane-empty p {
+  margin: 4px 0 0;
+  color: var(--kx-text-2);
+}
+.kd-cpane-hint,
+.kd-cpane-empty .kd-cpane-hint {
+  padding: 4px 8px;
+  color: var(--kx-text-3);
+  font-size: 11.5px;
+}
+.kd-cpane-foot {
+  position: sticky;
+  bottom: -20px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: auto -10px -20px;
+  padding: 8px 10px 12px;
+  border-top: 0.5px solid var(--kx-line);
+  background: var(--kx-bg);
+}
+.kd-cpane-foot .kd-cite-style {
+  padding: 0;
+}
+.kd-cpane-foot .kd-cite-style select {
+  flex: 1;
+  max-width: none;
+}
+.kd-cpane-foot-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.kd-cpane-foot-row button {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--kx-fill);
+  color: var(--kx-text);
+  font: 12px var(--kx-font);
+  white-space: nowrap;
+}
+.kd-cpane-foot-row button:hover:not(:disabled) {
+  background: var(--kx-fill-2);
+}
+.kd-cpane-foot-row button:disabled {
+  opacity: 0.5;
+}
+.kd-cpane-foot-row button > svg {
+  color: var(--kx-text-2);
+}

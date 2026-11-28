@@ -2,8 +2,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { CSSProperties, RefObject } from "react";
 
-/** Places a popover under (or above) an anchor rect, kept inside the viewport. */
-export function usePopoverPosition(rect: DOMRect | null, deps: unknown[]) {
+/** Places a popover under (or above) an anchor rect, kept inside the viewport; `above` prefers
+ *  the space over the anchor (the citation bubble), centred on it. */
+export function usePopoverPosition(rect: DOMRect | null, deps: unknown[], above = false) {
   const ref = useRef<HTMLDivElement>(null);
   const [style, setStyle] = useState<CSSProperties>({ visibility: "hidden" });
   useLayoutEffect(() => {
@@ -13,11 +14,18 @@ export function usePopoverPosition(rect: DOMRect | null, deps: unknown[]) {
     const { offsetWidth: w, offsetHeight: h } = el;
     const vw = window.innerWidth;
     const vh = window.innerHeight;
-    let top = rect.bottom + gap;
-    if (top + h > vh - 8 && rect.top - gap - h > 8) top = rect.top - gap - h;
-    const left = Math.max(8, Math.min(rect.left, vw - w - 8));
+    let top: number;
+    if (above) {
+      top = rect.top - gap - h;
+      if (top < 8) top = rect.bottom + gap;
+    } else {
+      top = rect.bottom + gap;
+      if (top + h > vh - 8 && rect.top - gap - h > 8) top = rect.top - gap - h;
+    }
+    const want = above ? rect.left + rect.width / 2 - w / 2 : rect.left;
+    const left = Math.max(8, Math.min(want, vw - w - 8));
     setStyle({ top, left });
-  }, [rect?.top, rect?.left, rect?.bottom, ...deps]);
+  }, [rect?.top, rect?.left, rect?.bottom, rect?.width, ...deps]);
   return { ref, style };
 }
 

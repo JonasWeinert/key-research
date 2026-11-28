@@ -168,7 +168,14 @@ function buildMenu(s: EditorSnapshot, issue: Issue | null, synonyms: string[], h
     sep,
   );
   if (hover?.kind === "citation" || ctx.has("citation")) {
-    out.push(item("ui.citations.edit", "Edit Citation…", { id: hover?.citationId }, { icon: "citation" }), item("ui.citations.open", "Open Source in Key", { id: hover?.citationId }), item("caret.pastCitation", "Move Past Citation"), sep);
+    out.push(
+      item("ui.citations.edit", "Edit Citation…", { id: hover?.citationId }, { icon: "citation" }),
+      item("ui.citations.open", "Open Source in Key", { id: hover?.citationId }),
+      item("ui.citations.remove", "Remove Citation", { id: hover?.citationId }),
+      item("caret.pastCitation", "Move Past Citation"),
+      item("ui.cite.pane", "Show Citations Pane", { show: true }),
+      sep,
+    );
   } else if (hover?.kind === "link" || typeof s.format.extra?.link === "string") {
     out.push(
       dialog("link", "Edit Link…", {}, { icon: "link" }),

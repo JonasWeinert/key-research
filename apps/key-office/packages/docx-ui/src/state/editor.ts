@@ -28,6 +28,15 @@ export interface EditorSnapshot {
   contextMenu: ContextMenuRequest | null;
   /** Find/Replace highlights the canvas draws (the find UI sets them); `current` is the selected match. */
   highlights: { rects: PageRect[]; current: number | null } | null;
+  /** Marks other parts draw over the document (citations as objects), by owner; the canvas draws
+   *  them under the selection, each rectangle with its class (styled by the owner's CSS). */
+  decorations: Record<string, Decoration[]>;
+}
+
+/** A rectangle the canvas draws over the document for another part (`setDecorations`). */
+export interface Decoration {
+  rect: PageRect;
+  className: string;
 }
 
 /** Where and over what the user right-clicked the document. */
@@ -148,6 +157,7 @@ export class EditorController {
       pageRevs: (p.pages ?? initial.pages).map(() => p.rev),
       contextMenu: null,
       highlights: null,
+      decorations: {},
     };
   }
 
@@ -247,6 +257,14 @@ export class EditorController {
   /** Find highlights to draw (null clears them). */
   setHighlights(highlights: { rects: PageRect[]; current: number | null } | null): void {
     this.set({ highlights });
+  }
+  /** Replaces what `owner` draws over the document (null or [] clears it). */
+  setDecorations(owner: string, list: Decoration[] | null): void {
+    const next = { ...this.snapshot.decorations };
+    if (list?.length) next[owner] = list;
+    else if (owner in next) delete next[owner];
+    else return;
+    this.set({ decorations: next });
   }
 
   // ── acting ───────────────────────────────────────────────────────────

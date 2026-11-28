@@ -7,18 +7,21 @@ import { useEffect, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { registerDialog, registerPane, registerRibbonGroup, registerUiCommand, useEditor } from "../state/editor";
 import type { EditorController } from "../state/editor";
-import { CHECK_PANE, controllerFor, releaseController } from "./controller";
+import { CHECK_PANE, CITATIONS_PANE, controllerFor, releaseController } from "./controller";
+import { CitationBubble } from "./ui/bubble";
 import { useCiteState, useCiteUi } from "./ui/hooks";
-import { EditForm, flagsOf, ForeignBanner, HoverCard, SuggestMenu } from "./ui/overlays";
+import { flagsOf, ForeignBanner, HoverCard, SuggestMenu } from "./ui/overlays";
+import { CitationsPane } from "./ui/pane";
 import { CheckPane, CitationsGroup, CONVERT_DIALOG, ConvertDialog } from "./ui/panels";
 import "./citations.css";
 
 export { CitationSession, type CitationState, type CiteIssue } from "./session";
-export { controllerFor, CHECK_PANE } from "./controller";
+export { controllerFor, CHECK_PANE, CITATIONS_PANE } from "./controller";
 export { citeHref, parseCiteHref } from "./model";
 export type { CitationTarget } from "./model";
 
 registerRibbonGroup({ tab: "References", id: "key-citations", title: "Citations", after: "Footnotes", component: CitationsGroup });
+registerPane({ id: CITATIONS_PANE, title: "Citations", side: "right", component: CitationsPane });
 registerPane({ id: CHECK_PANE, title: "Check References", side: "right", component: CheckPane });
 registerDialog(CONVERT_DIALOG, ConvertDialog);
 
@@ -35,6 +38,36 @@ registerUiCommand("ui.cite.bibliography", withController((c) => c.session.insert
 registerUiCommand("ui.cite.refresh", withController((c) => c.session.refresh(true)));
 registerUiCommand("ui.cite.check", withController((_c, editor) => editor.togglePane(CHECK_PANE, true)));
 registerUiCommand("ui.cite.convert", withController((_c, editor) => editor.openDialog(CONVERT_DIALOG)));
+registerUiCommand("ui.cite.pane", withController((_c, editor, params) => editor.togglePane(CITATIONS_PANE, (params as { show?: boolean } | undefined)?.show)));
+/** The context menu's citation entries: the citation right-clicked (or at the caret). */
+const citationFor = async (c: NonNullable<ReturnType<typeof controllerFor>>, params: unknown) => {
+  const id = (params as { id?: string } | undefined)?.id;
+  const found = (id && c.find(id)) || c.hovered() || c.selectedCitation();
+  if (found) return found;
+  const at = await c.target.at().catch(() => null);
+  return at ? c.find(at.id) : null;
+};
+registerUiCommand(
+  "ui.citations.edit",
+  withController(async (c, _e, params) => {
+    const a = await citationFor(c, params);
+    if (a) await c.openBubble(a.c.id, { focus: true });
+  }),
+);
+registerUiCommand(
+  "ui.citations.open",
+  withController(async (c, _e, params) => {
+    const a = await citationFor(c, params);
+    if (a && !a.foreign && a.c.items[0]) c.openSource(a.c.items[0]);
+  }),
+);
+registerUiCommand(
+  "ui.citations.remove",
+  withController(async (c, _e, params) => {
+    const a = await citationFor(c, params);
+    if (a) await c.session.remove(a.c.id);
+  }),
+);
 registerUiCommand(
   "ui.cite.style",
   withController((c, _e, params) => {
@@ -43,8 +76,8 @@ registerUiCommand(
   }),
 );
 
-/** Citation behaviour layered on the editor: `@` trigger, hover cards, edit form, refresh after
- *  edits, the banner for other managers' citations. Render it inside the document area. */
+/** Citation behaviour layered on the editor: `@` trigger, hover cards, the citation bubble,
+ *  refresh after edits, the banner for other managers' citations. Render it inside the document area. */
 export function CitationLayer(): ReactNode {
   const editor = useEditor();
   const c = controllerFor(editor);
@@ -59,8 +92,8 @@ export function CitationLayer(): ReactNode {
       {createPortal(
         <div className="kd-cite-layer">
           {ui.suggest && <SuggestMenu c={c} state={ui.suggest} />}
-          {ui.hover && !ui.editing && !ui.suggest && <HoverCard c={c} hover={ui.hover} flags={flags} />}
-          {ui.editing && <EditForm c={c} flags={flags} />}
+          {ui.hover && !ui.bubble && !ui.suggest && <HoverCard c={c} hover={ui.hover} flags={flags} />}
+          {ui.bubble && <CitationBubble key={ui.bubble.citationId} c={c} bubble={ui.bubble} flags={flags} />}
         </div>,
         document.body,
       )}

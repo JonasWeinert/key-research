@@ -28,6 +28,9 @@ export interface KeyCitation {
   text: string;
   href?: string;
   where: DocCitation["where"];
+  rects?: DocCitation["rects"];
+  before?: string;
+  after?: string;
 }
 
 export interface CitationState {
@@ -35,6 +38,8 @@ export interface CitationState {
   citations: KeyCitation[];
   /** Other managers' citations, kept as they are until converted. */
   foreign: DocCitation[];
+  /** Every citation's id (Key's and others'), in document order. */
+  order: string[];
   style: string;
   locale?: string;
   styles: StyleInfo[];
@@ -90,7 +95,7 @@ export class CitationSession {
     private readonly options: SessionOptions = {},
   ) {
     this.setTimer = options.setTimer ?? defaultTimer;
-    this.current = { citations: [], foreign: [], style: provider.defaultStyle(), styles: [], locales: [], checking: false, rendering: false, missing: [], ready: false };
+    this.current = { citations: [], foreign: [], order: [], style: provider.defaultStyle(), styles: [], locales: [], checking: false, rendering: false, missing: [], ready: false };
   }
 
   // ── state ────────────────────────────────────────────────────────────
@@ -165,19 +170,31 @@ export class CitationSession {
     return this.running;
   }
 
-  private async listAll(): Promise<{ key: KeyCitation[]; foreign: DocCitation[] }> {
+  private async listAll(): Promise<{ key: KeyCitation[]; foreign: DocCitation[]; order: string[] }> {
     const list = await this.target.list();
     const key: KeyCitation[] = [];
     const foreign: DocCitation[] = [];
+    const order: string[] = [];
     for (const c of list) {
       if (c.kind !== "key") {
         foreign.push(c);
+        order.push(c.id);
         continue;
       }
       const items = itemsOf(c, (h) => this.provider.parse(h));
-      if (items.length) key.push({ id: c.id, items, noteIndex: c.noteIndex, text: c.text, href: c.href, where: c.where });
+      if (!items.length) continue;
+      key.push({ id: c.id, items, noteIndex: c.noteIndex, text: c.text, href: c.href, where: c.where, rects: c.rects, before: c.before, after: c.after });
+      order.push(c.id);
     }
-    return { key, foreign };
+    return { key, foreign, order };
+  }
+
+  /** Lists the citations again (where they are now) without formatting: after edits elsewhere
+   *  moved them. */
+  async relist(): Promise<void> {
+    if (this.disposed || this.running) return;
+    const { key, foreign, order } = await this.listAll().catch(() => ({ key: null, foreign: [], order: [] }));
+    if (key && !this.disposed) this.publish({ citations: key, foreign, order });
   }
 
   private renderKey(key: KeyCitation[]) {
@@ -187,10 +204,10 @@ export class CitationSession {
   private async pass(force: boolean): Promise<void> {
     if (this.disposed) return;
     const rev = this.target.revision();
-    let { key, foreign } = await this.listAll();
-    this.publish({ citations: key, foreign });
+    let { key, foreign, order } = await this.listAll();
+    this.publish({ citations: key, foreign, order });
     const renderKey = this.renderKey(key);
-    if (!force && renderKey === this.lastRenderKey) return;
+    if (!force && renderKey === this.lastRenderKey) return this.clearMerge();
     if (!key.length) {
       this.lastRenderKey = renderKey;
       const empty: BibliographyUpdate = { entries: [], hangingIndent: this.current.bibliography?.hangingIndent ?? true };
@@ -213,7 +230,7 @@ export class CitationSession {
     if (this.disposed) return;
     // The document changed while Key formatted: still valid if the citations are the same.
     if (this.target.revision() !== rev) {
-      ({ key, foreign } = await this.listAll());
+      ({ key, foreign, order } = await this.listAll());
       if (this.renderKey(key) !== renderKey) {
         this.publish({ rendering: false });
         this.schedule(true, 30);
@@ -230,6 +247,7 @@ export class CitationSession {
     // Nothing new since the last write (this session's, or the one stored in the document).
     const bibChanged = !!bibliography && written !== this.lastWritten;
     if (updates.length || bibChanged) await this.target.apply(updates, bibChanged ? bibliography : undefined);
+    else this.clearMerge();
     this.lastWritten = written;
     this.lastRenderKey = renderKey;
     this.publish({
@@ -239,6 +257,7 @@ export class CitationSession {
       missing: out.missing ?? [],
       citations: key.map((c, i) => (updates.some((u) => u.id === c.id) ? { ...c, text: out.citations[i].text.trim() } : c)),
       foreign,
+      order,
     });
     await this.storeData(citedIds(key), written);
     if (this.provider.check) void this.check();
@@ -278,21 +297,45 @@ export class CitationSession {
     this.schedule(true, 30);
     return id;
   }
-  /** Changes the works, locators, prefixes… of a citation. */
-  async edit(id: string, items: CiteItemRef[]): Promise<void> {
-    if (!items.length) return this.remove(id);
-    const citation = this.current.citations.find((c) => c.id === id);
-    await this.target.apply([{ id, text: citation?.text || PLACEHOLDER, href: this.provider.href(items) }]);
+  /** Changes the works, locators, prefixes… of a citation (`merge`: the same undo step as the
+   *  previous change, e.g. typing a page number in the citation bubble). */
+  async edit(id: string, items: CiteItemRef[], options: { merge?: boolean } = {}): Promise<void> {
+    if (!items.length) return this.remove(id, options);
+    await this.editMany([{ id, items }], options);
+  }
+  /** Changes several citations in one undo step; ones left without works are removed. */
+  async editMany(changes: { id: string; items: CiteItemRef[] }[], options: { merge?: boolean } = {}): Promise<void> {
+    const keep = changes.filter((c) => c.items.length);
+    const drop = changes.filter((c) => !c.items.length);
+    let merge = !!options.merge;
+    if (keep.length) {
+      const updates = keep.map(({ id, items }) => ({ id, text: this.current.citations.find((c) => c.id === id)?.text || PLACEHOLDER, href: this.provider.href(items) }));
+      await this.target.apply(updates, undefined, { merge });
+      merge = true;
+      // What the bubble and the pane show until the next listing.
+      this.publish({ citations: this.current.citations.map((c) => (keep.find((k) => k.id === c.id) ? { ...c, items: keep.find((k) => k.id === c.id)!.items, href: updates.find((u) => u.id === c.id)!.href } : c)) });
+    }
+    for (const { id } of drop) {
+      await this.target.remove(id, { merge });
+      merge = true;
+    }
     this.mergeNext();
     this.schedule(true, 30);
   }
-  async remove(id: string): Promise<void> {
-    await this.target.remove(id);
+  async remove(id: string, options: { merge?: boolean } = {}): Promise<void> {
+    await this.target.remove(id, options);
+    this.publish({ citations: this.current.citations.filter((c) => c.id !== id), order: this.current.order.filter((o) => o !== id) });
+    this.mergeNext();
     this.schedule(true, 30);
   }
   private mergeNext() {
     const t = this.target as { mergeNextApply?: boolean };
     if ("mergeNextApply" in t) t.mergeNextApply = true;
+  }
+  /** A render that wrote nothing: the next write is a step of its own again. */
+  private clearMerge() {
+    const t = this.target as { mergeNextApply?: boolean };
+    if ("mergeNextApply" in t) t.mergeNextApply = false;
   }
 
   /** The bibliography block at the selection (Key keeps one per document). */

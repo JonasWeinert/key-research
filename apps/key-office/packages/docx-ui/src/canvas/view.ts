@@ -78,6 +78,7 @@ export class CanvasView {
   private overlay: HTMLDivElement;
   private selLayer: HTMLDivElement;
   private findLayer: HTMLDivElement;
+  private decoLayer: HTMLDivElement;
   private handleLayer: HTMLDivElement;
   private guide: HTMLDivElement;
   private preedit: HTMLDivElement;
@@ -131,6 +132,7 @@ export class CanvasView {
     this.content = el("div", "kdx-content", this.scroller);
     this.pagesLayer = el("div", "kdx-pages", this.content);
     this.overlay = el("div", "kdx-overlay", this.content);
+    this.decoLayer = el("div", "kdx-decorations", this.overlay);
     this.findLayer = el("div", "kdx-find", this.overlay);
     this.selLayer = el("div", "kdx-selection", this.overlay);
     this.handleLayer = el("div", "kdx-handles", this.overlay);
@@ -320,7 +322,7 @@ export class CanvasView {
       this.dirty.tiles = true;
       this.prevRevs = prev.pageRevs;
     }
-    if (next.selection !== prev.selection || next.highlights !== prev.highlights) {
+    if (next.selection !== prev.selection || next.highlights !== prev.highlights || next.decorations !== prev.decorations) {
       this.dirty.overlay = true;
       this.dirty.caret = true;
     }
@@ -719,10 +721,23 @@ export class CanvasView {
     const v = this.visibleRect(0.5);
     const visible = new Set(pagesIn(layout, v.left, v.top, v.right, v.bottom));
     const key = `${this.layoutVersion}|${[...visible].join(",")}`;
-    if (key === this.overlayKey && this.lastSel === sel && this.lastHl === hl) return;
+    const deco = this.state.decorations;
+    if (key === this.overlayKey && this.lastSel === sel && this.lastHl === hl && this.lastDeco === deco) return;
     this.overlayKey = key;
     this.lastSel = sel;
     this.lastHl = hl;
+    this.lastDeco = deco;
+    const marks = Object.values(deco ?? {}).flat().filter((d) => visible.has(d.rect.page));
+    fillRects(
+      this.decoLayer,
+      "kdx-deco",
+      marks.map((d) => d.rect),
+      layout,
+      (node, n) => {
+        const cls = `kdx-deco ${marks[n].className}`;
+        if (node.className !== cls) node.className = cls;
+      },
+    );
     const selRects = sel.collapsed ? [] : sel.rects.filter((r) => visible.has(r.page));
     fillRects(this.selLayer, "kdx-sel", selRects, layout);
     const found = hl ? hl.rects.map((r, i) => ({ r, i })).filter(({ r }) => visible.has(r.page)) : [];
@@ -737,6 +752,7 @@ export class CanvasView {
   }
   private lastSel: unknown = null;
   private lastHl: unknown = null;
+  private lastDeco: unknown = null;
 
   private drawHandles(handles: Handle[], visible: Set<number>): void {
     const layout = this.layout;

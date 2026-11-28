@@ -1,16 +1,17 @@
 // References › Citations, the Check References pane and the Convert Citations sheet.
 import { useEffect, useState } from "react";
 import type { EditorController } from "../../state/editor";
-import { CHECK_PANE, type CitationController } from "../controller";
+import { CHECK_PANE, CITATIONS_PANE, type CitationController } from "../controller";
+import { useEditorState } from "../../state/editor";
 import { FOREIGN_NAMES } from "../model";
 import { Icon, type IconName } from "./icons";
 import { useCiteState, useController } from "./hooks";
 
 export const CONVERT_DIALOG = "key-citations.convert";
 
-function GroupButton({ icon, label, title, onClick, disabled, large, badge }: { icon: IconName; label: string; title?: string; onClick(): void; disabled?: boolean; large?: boolean; badge?: number }) {
+function GroupButton({ icon, label, title, onClick, disabled, large, badge, pressed, badgeTone }: { icon: IconName; label: string; title?: string; onClick(): void; disabled?: boolean; large?: boolean; badge?: number; pressed?: boolean; badgeTone?: "count" }) {
   return (
-    <button type="button" className={`kd-cite-rb${large ? " is-large" : ""}`} title={title ?? label} disabled={disabled} onClick={onClick}>
+    <button type="button" className={`kd-cite-rb${large ? " is-large" : ""}`} title={title ?? label} disabled={disabled} onClick={onClick} aria-pressed={pressed} data-badge-tone={badgeTone}>
       <span className="kd-cite-rb-icon">
         <Icon name={icon} size={large ? 22 : 14} />
         {!!badge && <span className="kd-cite-rb-badge">{badge}</span>}
@@ -23,13 +24,25 @@ function GroupButton({ icon, label, title, onClick, disabled, large, badge }: { 
 export function CitationsGroup({ editor }: { editor: EditorController }) {
   const c = useController(editor);
   const state = useCiteState(c);
+  const paneOpen = useEditorState((s) => s.panes.includes(CITATIONS_PANE));
   if (!c || !state) {
     return <div className="kd-cite-group kd-cite-group--off">Citations need Key’s library</div>;
   }
   const problems = (state.issues ?? []).filter((i) => i.severity !== "info").length;
+  const count = state.citations.length + state.foreign.length;
   return (
     <div className="kd-cite-group">
       <GroupButton large icon="quote" label="Insert Citation" title="Insert Citation (⌃⌘C), or type @ in the text" onClick={() => void c.insertCitation()} />
+      <GroupButton
+        large
+        icon="pane"
+        label="Citations"
+        title="Show every citation and source in this document"
+        badge={count}
+        badgeTone="count"
+        pressed={paneOpen}
+        onClick={() => editor.togglePane(CITATIONS_PANE)}
+      />
       <div className="kd-cite-group-col">
         <GroupButton icon="list" label="Bibliography" title="Insert the bibliography here (or update it)" onClick={() => void c.session.insertBibliography()} />
         <GroupButton icon="sync" label={state.rendering ? "Refreshing…" : "Refresh"} title="Format every citation and the bibliography again" disabled={state.rendering} onClick={() => void c.session.refresh(true)} />

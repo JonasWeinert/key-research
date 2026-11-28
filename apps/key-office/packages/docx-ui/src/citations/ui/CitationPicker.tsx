@@ -1,8 +1,7 @@
 // The citation form, as in Key's notes (note-editor/CitationPicker.tsx): search the library,
 // pick one or more sources, and say where in each (page, chapter…), what goes before and after
-// it, and whether the author is already named in the sentence. The DOCX editor opens it to edit
-// a citation; the dev provider also uses it as its picker. In Key, new citations come from Key's
-// own picker (`CitationProvider.pick`), which is this same form.
+// it, and whether the author is already named in the sentence. The dev provider's stand-in for
+// Key's finder (`CitationProvider.pick`); in Key, the finder is Key's own modal.
 import { useEffect, useRef, useState } from "react";
 import type { CiteItemRef } from "../../engine/protocol";
 import { LOCATOR_LABELS } from "../model";
@@ -33,11 +32,20 @@ export interface CitationPickerProps {
   onClose(): void;
   /** Problems the reference checker found, by work. */
   flags?: Map<string, string>;
+  /** Search text to start with (what followed `@`). */
+  initialQuery?: string;
+  /** Works this document cites, with counts: listed first. */
+  cited?: { id: string; count: number }[];
+  /** The sentence around the caret, shown as the header. */
+  context?: { before: string; after: string };
+  /** Editing an existing citation (offers Remove citation). */
+  editing?: boolean;
+  className?: string;
 }
 
-export function CitationPicker({ rect, initial, search, resolve, onSubmit, onRemove, onOpen, onClose, flags }: CitationPickerProps) {
-  const editing = initial.length > 0;
-  const [query, setQuery] = useState("");
+export function CitationPicker({ rect, initial, search, resolve, onSubmit, onRemove, onOpen, onClose, flags, initialQuery, cited, context, editing: editMode, className }: CitationPickerProps) {
+  const editing = editMode ?? initial.length > 0;
+  const [query, setQuery] = useState(initialQuery ?? "");
   const [results, setResults] = useState<PickerSource[]>([]);
   const [active, setActive] = useState(0);
   const [picked, setPicked] = useState<Picked[]>(() => initial.map((i) => ({ ...i, title: "" })));
@@ -63,7 +71,10 @@ export function CitationPicker({ rect, initial, search, resolve, onSubmit, onRem
         void search(query)
           .then((found) => {
             if (!live) return;
-            setResults(found.slice(0, 6));
+            // Works this document already cites come first.
+            const count = (id: string) => cited?.find((c) => c.id === id)?.count ?? 0;
+            const sorted = cited?.length ? [...found].sort((a, b) => Number(count(b.id) > 0) - Number(count(a.id) > 0)) : found;
+            setResults(sorted.slice(0, query ? 6 : 8));
             setActive(0);
           })
           .catch(() => live && setResults([])),
@@ -89,7 +100,14 @@ export function CitationPicker({ rect, initial, search, resolve, onSubmit, onRem
   };
 
   return (
-    <div ref={ref} className="kd-popover kd-cite-picker" style={style} role="dialog" aria-label={editing ? "Edit citation" : "Cite sources"} onKeyDown={(e) => e.stopPropagation()}>
+    <div ref={ref} className={`kd-popover kd-cite-picker${className ? ` ${className}` : ""}`} style={style} role="dialog" aria-label={editing ? "Edit citation" : "Cite sources"} onKeyDown={(e) => e.stopPropagation()}>
+      {context && (context.before || context.after) && (
+        <div className="kd-cite-context" title="Where the citation goes">
+          …{context.before.slice(-50)}
+          <span className="kd-cite-context-mark">{editing ? "▮" : "|"}</span>
+          {context.after.slice(0, 40)}…
+        </div>
+      )}
       <div className="kd-cite-search">
         <Icon name="search" size={14} />
         <input
@@ -136,6 +154,7 @@ export function CitationPicker({ rect, initial, search, resolve, onSubmit, onRem
                     <span className="kd-menu-label">{r.title}</span>
                     {r.detail && <span className="kd-menu-hint">{r.detail}</span>}
                   </span>
+                  {(cited?.find((c) => c.id === r.id)?.count ?? 0) > 0 && <span className="kd-cite-cited" title="Cited in this document">×{cited!.find((c) => c.id === r.id)!.count}</span>}
                 </button>
               );
             })

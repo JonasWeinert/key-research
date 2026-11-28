@@ -21,8 +21,8 @@ export class DocxCitationTarget implements CitationTarget {
   list(): Promise<DocCitation[]> {
     return this.editor.client.run("cite.list", { doc: this.doc });
   }
-  async apply(updates: { id: string; text: string; href?: string }[], bibliography?: BibliographyUpdate): Promise<void> {
-    const mergeUndo = this.mergeNextApply || undefined;
+  async apply(updates: { id: string; text: string; href?: string }[], bibliography?: BibliographyUpdate, options: { merge?: boolean } = {}): Promise<void> {
+    const mergeUndo = options.merge || this.mergeNextApply || undefined;
     this.mergeNextApply = false;
     const { patch } = await this.editor.client.run("cite.apply", { doc: this.doc, updates, bibliography, mergeUndo });
     this.editor.apply(patch);
@@ -76,9 +76,9 @@ export class DocxCitationTarget implements CitationTarget {
       this.editor.apply(patch);
     });
   }
-  async remove(id: string): Promise<void> {
+  async remove(id: string, options: { merge?: boolean } = {}): Promise<void> {
     const done = await this.optional("cite.remove", async () => {
-      const { patch } = await this.editor.client.run("cite.remove", { doc: this.doc, id });
+      const { patch } = await this.editor.client.run("cite.remove", { doc: this.doc, id, mergeUndo: options.merge || undefined });
       this.editor.apply(patch);
     });
     if (!done) {
@@ -98,6 +98,14 @@ export class DocxCitationTarget implements CitationTarget {
     if (!caret) return null;
     const list = await this.list();
     return list.find((c) => c.where && c.where.page === caret.page && caret.x >= c.where.x - 0.5 && caret.x <= c.where.x + c.where.w + 0.5 && caret.y + caret.h / 2 >= c.where.y && caret.y + caret.h / 2 <= c.where.y + c.where.h) ?? null;
+  }
+  /** Text around the selection (the finder's header); empty on an older host. */
+  async context(): Promise<{ before: string; after: string }> {
+    let out = { before: "", after: "" };
+    await this.optional("cite.context", async () => {
+      out = await this.editor.client.run("cite.context", { doc: this.doc });
+    }).catch(() => false);
+    return out;
   }
   getData(): Promise<CitationData | null> {
     return this.editor.client.run("cite.getData", { doc: this.doc });

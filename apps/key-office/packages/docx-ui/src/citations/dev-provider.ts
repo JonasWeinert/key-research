@@ -45,8 +45,8 @@ export function devCitationProvider(options: { works?: Work[]; delay?: number } 
   const wait = () => new Promise((r) => setTimeout(r, options.delay ?? 0));
   const provider: CitationProvider & { works: Work[] } = {
     works,
-    async pick({ anchor, initial }) {
-      // The harness has no Key picker: the same form the editor edits citations with.
+    async pick({ anchor, initial, query, mode, cited, context }) {
+      // The harness has no Key finder: a simple stand-in (search, several works, locators…).
       const host = document.createElement("div");
       document.body.appendChild(host);
       const root = createRoot(host);
@@ -64,13 +64,27 @@ export function devCitationProvider(options: { works?: Work[]; delay?: number } 
         root.render(
           createElement(CitationPicker, {
             rect: anchor,
+            className: "kd-cite-finder",
             initial: initial ?? [],
+            initialQuery: query,
+            cited,
+            context,
+            editing: mode === "edit",
             search: (q: string) => provider.suggest(q),
             resolve: async (id: string) => (find(id) ? { id, title: find(id)!.title } : null),
             onSubmit: (items: CiteItemRef[]) => finish(items),
+            onRemove: mode === "edit" ? () => finish([]) : undefined,
             onClose: () => finish(null),
           }),
         );
+      });
+    },
+    async describe(ids) {
+      await wait();
+      return ids.flatMap((id) => {
+        const w = find(id);
+        if (!w) return [];
+        return [{ id, title: w.title, authors: w.author.length > 2 ? `${w.author[0].family} et al.` : w.author.map((a) => a.family).join(" & "), year: year(w), container: w["container-title"], type: w.type, flag: w.retracted ? ("retracted" as const) : null }];
       });
     },
     async suggest(query) {
