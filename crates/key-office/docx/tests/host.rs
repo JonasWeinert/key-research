@@ -525,3 +525,15 @@ fn the_host_answers_an_autosave_once_from_its_writer() {
     assert_eq!(ids.iter().filter(|id| **id == 3).count(), 1);
     assert_eq!(ids.len(), 4, "{ids:?}");
 }
+
+/// The embedding app names the user (new comments and tracked changes) and itself (messages).
+#[test]
+fn embedding_app_names_author_and_itself() {
+    let (mut c, _) = core();
+    c.set_identity(Some("Ada Lovelace".into()), Some("Key".into()));
+    let d = call(&mut c, "doc.new", serde_json::json!({}))["doc"].as_u64().unwrap();
+    let props = call(&mut c, "query", serde_json::json!({"doc": d, "name": "session.props"}));
+    assert_eq!(props["author"], "Ada Lovelace");
+    let err = c.dispatch_safe("doc.open", &serde_json::json!({"path": "/nonexistent/key-docx-test.docx"}), &[]).err().unwrap_or_default();
+    assert!(!err.contains("WordCraft"), "{err}");
+}

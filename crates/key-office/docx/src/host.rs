@@ -41,6 +41,7 @@ impl Host {
         let commands = std::thread::Builder::new().name("key-docx-commands".into()).spawn(move || {
             let mut core = Core::new(snaps, r, out.clone());
             core.set_recovery_dir(recovery);
+            core.set_identity(std::env::var("KEY_DOCX_AUTHOR").ok(), std::env::var("KEY_DOCX_APP_NAME").ok());
             loop {
                 match rx.recv_timeout(std::time::Duration::from_millis(400)) {
                     Ok((env, bin)) => {
@@ -137,6 +138,10 @@ pub struct Core {
     events: Vec<Value>,
     /// Where recovery copies go (`KEY_DOCX_RECOVERY_DIR`); none: no copies.
     recovery_dir: Option<std::path::PathBuf>,
+    /// The embedding app's user (`KEY_DOCX_AUTHOR`): signs new comments and tracked changes.
+    author: Option<String>,
+    /// The embedding app's name (`KEY_DOCX_APP_NAME`): messages the engine words as "WordCraft" carry it.
+    app_name: Option<String>,
     /// A session of its own that lists, opens and discards copies an earlier run left.
     probe: Option<Session>,
     /// The background autosave writer (`doc.autosave`), started with the first autosave.
@@ -235,6 +240,8 @@ impl Core {
             sink,
             events: Vec::new(),
             recovery_dir: None,
+            author: None,
+            app_name: None,
             probe: None,
             saver: None,
         }
@@ -397,6 +404,13 @@ impl Core {
     }
 
     /// Runs a request; a panic anywhere in it becomes an error answer.
+    /// Who the embedding app's user is and what the app is called (blank values are ignored).
+    pub fn set_identity(&mut self, author: Option<String>, app_name: Option<String>) {
+        let clean = |v: Option<String>| v.map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
+        self.author = clean(author);
+        self.app_name = clean(app_name);
+    }
+
     pub fn dispatch_safe(&mut self, command: &str, args: &Value, bin: &[u8]) -> Result<Reply, String> {
         let t0 = std::time::Instant::now();
         let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.dispatch(command, args, bin)));
@@ -404,11 +418,11 @@ impl Core {
             eprintln!("{command}: {:?}", t0.elapsed());
         }
         match r {
-            Ok(r) => r,
+            Ok(r) => r.map_err(|e| self.branded(&e)),
             Err(p) => {
                 let msg = p.downcast_ref::<&str>().map(|s| s.to_string()).or_else(|| p.downcast_ref::<String>().cloned()).unwrap_or_default();
                 log::error!("{command} panicked: {msg}");
-                Err(format!("{command} failed inside the editor: {msg}"))
+                Err(self.branded(&format!("{command} failed inside the editor: {msg}")))
             }
         }
     }
@@ -425,6 +439,10 @@ impl Core {
     }
 
     fn add(&mut self, s: Session, format: &str) -> Value {
+        let mut s = s;
+        if let Some(name) = &self.author {
+            let _ = s.run("file.setAuthor", &json!({"name": name}));
+        }
         let id = self.next;
         self.next += 1;
         let mut e = DocEntry::new(id, s, format);
@@ -971,4 +989,15 @@ fn restore_sources_file(e: &DocEntry, path: &std::path::Path) -> Result<(), Stri
         let _ = std::fs::remove_file(&tmp);
         format!("saving Word's sources: {err}")
     })
+}
+
+
+impl Core {
+    /// A message with the engine's name replaced by the embedding app's.
+    fn branded(&self, message: &str) -> String {
+        match &self.app_name {
+            Some(name) if message.contains("WordCraft") => message.replace("WordCraft", name),
+            _ => message.to_string(),
+        }
+    }
 }
