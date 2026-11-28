@@ -1,0 +1,247 @@
+//! Serde types mirroring `packages/key-docx-ui/src/engine/protocol.ts` (camelCase). That file is
+//! the source of truth; keep these field for field.
+
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use std::collections::BTreeMap;
+
+pub type DocId = u64;
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+pub struct PageRect {
+    pub page: usize,
+    pub x: f32,
+    pub y: f32,
+    pub w: f32,
+    pub h: f32,
+}
+
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq)]
+pub struct PageSize {
+    pub w: f32,
+    pub h: f32,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+pub struct Caret {
+    pub page: usize,
+    pub x: f32,
+    pub y: f32,
+    pub h: f32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rtl: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub slant: Option<f32>,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+pub struct SelectionGeometry {
+    pub caret: Option<Caret>,
+    pub collapsed: bool,
+    pub rects: Vec<PageRect>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub handles: Option<Vec<Handle>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub text: Option<String>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+pub struct Handle {
+    /// "picture" | "shape" | "textBox" | "chart" | "equation" | "tableMove" | "tableResize" | "cell" | "column" | "crop"
+    pub kind: String,
+    pub rect: PageRect,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rotation: Option<f32>,
+}
+
+/// Formatting at the caret (`null` = mixed).
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct FormatState {
+    pub font: Option<String>,
+    pub size: Option<f32>,
+    pub bold: Option<bool>,
+    pub italic: Option<bool>,
+    pub underline: Option<String>,
+    pub strike: Option<bool>,
+    pub double_strike: Option<bool>,
+    pub superscript: Option<bool>,
+    pub subscript: Option<bool>,
+    pub small_caps: Option<bool>,
+    pub all_caps: Option<bool>,
+    pub color: Option<String>,
+    pub highlight: Option<String>,
+    pub style: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub char_style: Option<Option<String>>,
+    pub align: Option<String>,
+    pub line_spacing: Option<f32>,
+    pub list: Option<ListState>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lang: Option<Option<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub extra: Option<BTreeMap<String, Value>>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+pub struct ListState {
+    pub kind: String,
+    pub level: u32,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+pub struct CommandState {
+    pub enabled: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub checked: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub value: Option<Value>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(untagged)]
+pub enum ChangedPages {
+    List(Vec<usize>),
+    All(String),
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Patch {
+    pub doc: DocId,
+    pub rev: u64,
+    pub dirty: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pages: Option<Vec<PageSize>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub changed_pages: Option<ChangedPages>,
+    pub selection: SelectionGeometry,
+    pub format: FormatState,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub commands: Option<BTreeMap<String, CommandState>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ui_requests: Option<Vec<Value>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reveal: Option<PageRect>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub view: Option<ViewState>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct ViewState {
+    pub mode: String,
+    pub zoom: f32,
+    pub show_marks: bool,
+    pub rulers: bool,
+    pub gridlines: bool,
+    pub navigation_pane: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub page_movement: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub dark_page: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub extra: Option<BTreeMap<String, Value>>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct CommandInfo {
+    pub id: String,
+    pub label: String,
+    pub location: String,
+    pub shortcut: String,
+    pub params: String,
+    pub mutates: bool,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DocInfo {
+    pub doc: DocId,
+    pub title: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub path: Option<String>,
+    pub format: String,
+    pub read_only: bool,
+    pub pages: Vec<PageSize>,
+}
+
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Modifiers {
+    #[serde(default)]
+    pub shift: bool,
+    #[serde(default)]
+    pub alt: bool,
+    #[serde(default)]
+    pub ctrl: bool,
+    #[serde(default)]
+    pub meta: bool,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct CiteItemRef {
+    pub id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub locator: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub prefix: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub suffix: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub suppress_author: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub author_only: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub narrative: Option<bool>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DocCitation {
+    pub id: String,
+    pub kind: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub href: Option<String>,
+    pub text: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub items: Option<Vec<CiteItemRef>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub embedded: Option<Vec<Value>>,
+    pub note_index: u32,
+    #[serde(rename = "where")]
+    pub where_: Option<PageRect>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct BibliographyEntry {
+    pub id: String,
+    pub html: String,
+    pub text: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BibliographyUpdate {
+    pub entries: Vec<BibliographyEntry>,
+    #[serde(default)]
+    pub hanging_indent: bool,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Hover {
+    pub kind: String,
+    pub rect: PageRect,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub text: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub href: Option<String>,
+    #[serde(rename = "citationId", skip_serializing_if = "Option::is_none")]
+    pub citation_id: Option<String>,
+}
