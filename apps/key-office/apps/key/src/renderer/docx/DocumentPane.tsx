@@ -8,8 +8,13 @@
 // editor loses the focus and when the window goes to the background; closing and quitting
 // save what is left. A file another app changed reloads, or (with unsaved changes) asks; a
 // copy of unsaved changes the engine kept through a crash is offered back.
+//
+// The engine restarting (it crashed, or Key ended it while no window was open) is not the
+// tab's business: the document opens again by itself, from the recovery copy the engine kept
+// of it when it had unsaved changes (`doc.recovery` names it), and saves itself as usual. A
+// document that brings the engine down again at once gets the banner instead.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { DocxEditor, EngineClient, setTileBudget, type EditorController } from "@key/docx-ui";
+import { DocxEditor, EngineClient, setTileBudget, type DocxOpen, type EditorController } from "@key/docx-ui";
 import { MAX_RENDER_BYTES } from "@key-reader/performance/render-budget";
 import { Icon } from "../icons";
 import { bridge, type Invoke } from "../library-api";
@@ -19,6 +24,7 @@ import { hostIntegration, type PickRequest } from "./integration";
 import { DocumentWorkCard, WorkCards } from "./work-card";
 import { DOCUMENT_REVEAL_EVENT, revealInDocument, takeDocumentReveal, type DocumentPlace } from "./reveal";
 import { docxAvailable, docxTransport, onDocxEvent } from "./transport";
+import { setDocumentEditor } from "./editors";
 import "./docx.css";
 
 // Document canvases share the page-pixel budget PDF readers use (performance/render-budget.ts).
@@ -34,7 +40,12 @@ export interface DocumentPaneProps {
   /** Put away by the viewer residency policy (main/viewer-residency.ts): a background tab beyond
    *  the warm ones. Its tiles go; it draws again when shown. */
   suspended?: boolean;
+  /** A new document reopened from the copy the engine kept of it (`doc.recoverable` id). */
+  recovered?: string;
 }
+
+/** The engine stopping again this soon after the tab reopened its document: the banner asks. */
+const RESTART_WINDOW_MS = 30_000;
 
 /** A pause this long in the writing saves. */
 const IDLE_MS = 1500;
@@ -44,7 +55,7 @@ const MAX_WAIT_MS = 20_000;
 type AutosaveResult = { saved: boolean; reason?: string; conflict?: "changed" | "missing"; error?: string; path?: string };
 type Recovered = { id: string; name: string; savedAt: string };
 
-export default function DocumentPane({ invoke, workspaceId, viewId, path, template, suspended }: DocumentPaneProps) {
+export default function DocumentPane({ invoke, workspaceId, viewId, path, template, suspended, recovered: recoveredCopy }: DocumentPaneProps) {
   const [available, setAvailable] = useState<boolean | null>(null);
   /** Bumped to open the file again (after the engine stopped, or another app changed it). */
   const [epoch, setEpoch] = useState(0);
@@ -161,7 +172,16 @@ export default function DocumentPane({ invoke, workspaceId, viewId, path, templa
     [invoke, workspaceId, viewId, cards, saveNow],
   );
   const client = useMemo(() => new EngineClient(docxTransport), []);
-  const open = useMemo(() => (latestPath.current ? { path: latestPath.current } : { new: true as const, template }), [epoch]);
+  /** The record the engine keeps this document's recovery copy in (`doc.recovery`). */
+  const copyId = useRef<string | null>(null);
+  /** What the next opening opens instead of the file (a recovery copy), once. */
+  const reopen = useRef<DocxOpen | null>(recoveredCopy ? { recovered: recoveredCopy } : null);
+  const restartedAt = useRef(0);
+  const open = useMemo((): DocxOpen => {
+    const next = reopen.current;
+    reopen.current = null;
+    return next ?? (latestPath.current ? { path: latestPath.current } : { new: true as const, template });
+  }, [epoch]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     let live = true;
@@ -170,18 +190,34 @@ export default function DocumentPane({ invoke, workspaceId, viewId, path, templa
       live = false;
     };
   }, []);
-  // The engine stopped: its documents went with it (unsaved changes are in its recovery copies).
+  // The engine stopped: its documents went with it (unsaved changes are in its recovery
+  // copies). The document opens again by itself, from its copy when it had unsaved changes.
   useEffect(
     () =>
       onDocxEvent((event) => {
+        if (event.event === "doc.recovery") {
+          if (event.doc === doc.current) copyId.current = event.id;
+          return;
+        }
         if (event.event !== "host.exited" || doc.current === undefined) return;
+        const dirty = status.current.dirty;
+        const copy = copyId.current;
         doc.current = undefined;
+        editorRef.current = null;
+        setDocumentEditor(viewId, null);
         status.current = { ...status.current, dirty: false };
         report();
-        setStopped(event.message);
+        if (Date.now() - restartedAt.current < RESTART_WINDOW_MS) return setStopped(event.message);
+        restartedAt.current = Date.now();
+        // A copy older than the last save would undo it: only an unsaved document's is taken.
+        if (copy && (dirty || !latestPath.current)) reopen.current = { recovered: copy };
+        copyId.current = null;
+        setEpoch((n) => n + 1);
+        toast(reopen.current ? "The document engine restarted. This document reopened with the changes it had kept." : "The document engine restarted. This document reopened.");
       }),
     [viewId],
   );
+  useEffect(() => () => setDocumentEditor(viewId, null), [viewId]);
   // Another app changed the file (main/document-files.ts watches it): reload, or ask.
   useEffect(
     () =>
@@ -223,17 +259,23 @@ export default function DocumentPane({ invoke, workspaceId, viewId, path, templa
   const ready = (editor: EditorController) => {
     doc.current = editor.state.doc;
     editorRef.current = editor;
+    setDocumentEditor(viewId, editor);
     status.current = { dirty: editor.state.dirty, title: editor.state.title };
     saver.current.paused = false;
     setDisk(null);
     setError("");
     report();
-    // Each edit (a new revision with unsaved changes) puts the next save back.
+    // A reopened recovery copy has changes to save already.
+    if (editor.state.dirty) schedule();
+    // Each edit (a new revision with unsaved changes, or unsaved changes where there were none:
+    // a property set in the inspector draws nothing new) puts the next save back.
     let rev = editor.state.rev;
+    let dirty = editor.state.dirty;
     editor.onPatch((patch) => {
-      if (patch.rev === rev) return;
+      const edited = patch.rev !== rev || (patch.dirty && !dirty);
       rev = patch.rev;
-      if (patch.dirty) schedule();
+      dirty = patch.dirty;
+      if (edited && patch.dirty) schedule();
     });
     revealPending();
     // Unsaved changes kept through a crash.
@@ -245,6 +287,15 @@ export default function DocumentPane({ invoke, workspaceId, viewId, path, templa
     // Automated checks (scripts/smoke-docx.cjs) drive the editor through its controller.
     const page = window as unknown as { key?: { automation?: boolean }; __keyDocx?: Record<string, EditorController> };
     if (page.key?.automation) (page.__keyDocx ??= {})[viewId] = editor;
+  };
+
+  // A recovery copy that can't be opened (its write never finished): the file, or a new document.
+  const failed = (message: string) => {
+    if ("recovered" in open) {
+      setEpoch((n) => n + 1);
+      return;
+    }
+    setError(message);
   };
 
   const recover = async (action: "restore" | "discard") => {
@@ -277,6 +328,8 @@ export default function DocumentPane({ invoke, workspaceId, viewId, path, templa
           <span>The document engine stopped, and this document closed with it.</span>
           <button
             onClick={() => {
+              if (copyId.current) reopen.current = { recovered: copyId.current };
+              copyId.current = null;
               setStopped(null);
               setEpoch((n) => n + 1);
             }}
@@ -320,7 +373,7 @@ export default function DocumentPane({ invoke, workspaceId, viewId, path, templa
         </div>
       )}
       {!stopped && (
-        <DocxEditor key={epoch} className="kx-docx-editor" client={client} host={integration} open={open} onReady={ready} onError={setError} suspended={suspended} />
+        <DocxEditor key={epoch} className="kx-docx-editor" client={client} host={integration} open={open} onReady={ready} onError={failed} suspended={suspended} />
       )}
       <DocumentWorkCard cards={cards} invoke={invoke} workspaceId={workspaceId} />
       {pick && <FinderFor key={pickKey(pick)} request={pick} invoke={invoke} workspaceId={workspaceId} onDone={() => setPick((p) => (p === pick ? null : p))} />}

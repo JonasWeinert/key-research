@@ -3,7 +3,7 @@
 // details, a source's notes and highlights, and what links to it — without opening it.
 import { AnnotationText } from "./annotation-text";
 import { CreatorLink, TagLink, VenueLink } from "./entity-ui";
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, lazy, Suspense, useEffect, useState } from "react";
 import { FilterLink, FilterLinks, showInLibrary, sourceFilter } from "./filter-links";
 import { Icon } from "./icons";
 import { copyCitation, copyItemLink, highlightPage, openItemAt, type Highlight } from "./item-actions";
@@ -14,6 +14,9 @@ import { bridge, creatorName, type Invoke, type Note } from "./library-api";
 import { markdownToPlainText, type DraggedItem, type ItemLink } from "./note-editor";
 import { currentTheme, highlightColor } from "./canvas/canvas-colors";
 import "./inspector.css";
+
+// A document tab's Info (properties, statistics, protection), loaded with the first one shown.
+const DocumentInfo = lazy(() => import("./docx/DocumentInfo"));
 
 function SourceExtras({ invoke, workspaceId, sourceId, sourceTitle }: { invoke: Invoke; workspaceId: string; sourceId: string; sourceTitle: string }) {
   const [notes, setNotes] = useState<Note[]>([]);
@@ -116,7 +119,9 @@ function LinksTo({ invoke, workspaceId, item }: { invoke: Invoke; workspaceId: s
   );
 }
 
-export default function Inspector({ invoke, workspaceId, items, onClose }: { invoke: Invoke; workspaceId?: string; items: DraggedItem[]; onClose: () => void }) {
+/** `documentViewId`: the inspector shows a document tab (what it is, or nothing else selected):
+ *  its Info section comes with it, in place of the editor's File › Info page. */
+export default function Inspector({ invoke, workspaceId, items, onClose, documentViewId }: { invoke: Invoke; workspaceId?: string; items: DraggedItem[]; onClose: () => void; documentViewId?: string }) {
   const item = items[0];
   const info = useItemInfo(invoke, workspaceId, item);
   return (
@@ -127,7 +132,13 @@ export default function Inspector({ invoke, workspaceId, items, onClose }: { inv
           <Icon name="close" size={13} />
         </button>
       </div>
-      {!item || !workspaceId ? (
+      {!item && documentViewId ? (
+        <div className="kx-inspector-panel-scroll">
+          <Suspense fallback={<div className="kx-skeleton-line" />}>
+            <DocumentInfo viewId={documentViewId} />
+          </Suspense>
+        </div>
+      ) : !item || !workspaceId ? (
         <p className="kx-inspector-placeholder">Select a source, note, highlight or card to see it here.</p>
       ) : !info ? (
         <div className="kx-skeleton-line" />
@@ -208,6 +219,11 @@ export default function Inspector({ invoke, workspaceId, items, onClose }: { inv
                 )}
               </section>
             </FilterLinks.Provider>
+          )}
+          {documentViewId && (
+            <Suspense fallback={<div className="kx-skeleton-line" />}>
+              <DocumentInfo viewId={documentViewId} />
+            </Suspense>
           )}
           {info.source && !item.anchor && <SourceExtras invoke={invoke} workspaceId={workspaceId} sourceId={info.source.id} sourceTitle={info.source.title || "Untitled"} />}
           <LinksTo invoke={invoke} workspaceId={workspaceId} item={item} />

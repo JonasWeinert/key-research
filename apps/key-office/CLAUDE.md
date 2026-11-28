@@ -49,7 +49,14 @@ Show in Finder are in Key's File menu and the tab's menu), documents autosave in
 background and guard against other apps' changes (`main/document-files.ts`), new ones go to
 the workspace's built-in `Documents` linked folder, and documents in linked folders are
 indexed by heading (`key-docx-host --extract`, key-index) so search hits and `[[` links open
-them at a section (`key://file/<id>#heading:<slug>`, `renderer/docx/reveal.ts`). Citations are
+them at a section (`key://file/<id>#heading:<slug>`, `renderer/docx/reveal.ts`). A library
+source whose file is a document is that source in its tab (`key://source/<id>#heading:<slug>`,
+indexed by heading by key-index and read again once the writing pauses). A new document is
+named after its first line and its file follows it until the user names it. Print goes
+through the system's print panel (`main/document-print.ts`), Info is the inspector's Document
+section (`renderer/docx/DocumentInfo.tsx`). Quitting ends key-docx-host cleanly
+(`DocxHost.shutdown`); a crashed engine restarts and each tab reopens its document (from its
+recovery copy when it had unsaved changes). Citations are
 the notes' own pieces (`renderer/docx/integration.ts`). Change the editor in the fork, never in the submodule
 checkout here (`vendor/README.md`). Excel and PowerPoint files are listed and linked, preview
 with Quick Look and open in their default app.

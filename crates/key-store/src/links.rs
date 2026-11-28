@@ -356,6 +356,35 @@ impl Store {
                 });
             }
         }
+        // Headings of the library's documents (a source whose file is a Word, OpenDocument or
+        // RTF document): a link to the source at that section.
+        if wants(SOURCE) && !text.trim().is_empty() {
+            let mut statement = db
+                .prepare(
+                    "SELECT s.id, s.title, c.text, c.section, s.updated_at FROM chunks c INDEXED BY chunks_source_headings
+                     JOIN sources s ON s.id = c.source_id
+                     WHERE c.kind = 'heading' AND c.source_id IS NOT NULL AND c.section LIKE 'heading:%' AND s.trashed_at IS NULL AND c.text LIKE ?1 ESCAPE '\\'
+                     ORDER BY s.updated_at DESC, c.seq LIMIT ?2",
+                )
+                .map_err(e)?;
+            let rows = statement
+                .query_map(params![pattern, limit], |r| {
+                    Ok((r.get::<_, String>(0)?, r.get::<_, Option<String>>(1)?, r.get::<_, String>(2)?, r.get::<_, String>(3)?, r.get::<_, i64>(4)?))
+                })
+                .map_err(e)?;
+            for row in rows {
+                let (id, title, heading, anchor, updated_at) = row.map_err(e)?;
+                out.push(LinkTarget {
+                    item: ItemRef::new(SOURCE, &id, Some(&anchor)),
+                    title: heading,
+                    detail: Some("heading".into()),
+                    context: Some(or_untitled(title.as_deref().unwrap_or(""), "Untitled")),
+                    color: None,
+                    page: None,
+                    updated_at,
+                });
+            }
+        }
         // People, journals and topics by name; without text only when asked for by kind.
         for kind in [super::graph::PERSON, super::graph::VENUE, super::graph::TOPIC] {
             if !wants(kind) || (text.trim().is_empty() && !kinds.iter().any(|k| k == kind)) {
@@ -717,11 +746,13 @@ fn anchor_label(db: &Connection, item: &ItemRef) -> Result<(Option<String>, bool
     }
     if let Some(heading) = anchor.strip_prefix("heading:") {
         // A document's heading reads as it is written, once the document is indexed.
-        if item.kind == super::linked::FILE {
-            let text: Option<String> = db
-                .query_row("SELECT text FROM chunks INDEXED BY chunks_file_headings WHERE file_id = ?1 AND kind = 'heading' AND section = ?2 LIMIT 1", params![item.id, anchor], |r| r.get(0))
-                .optional()
-                .map_err(e)?;
+        let query = match item.kind.as_str() {
+            super::linked::FILE => Some("SELECT text FROM chunks INDEXED BY chunks_file_headings WHERE file_id = ?1 AND kind = 'heading' AND section = ?2 LIMIT 1"),
+            SOURCE => Some("SELECT text FROM chunks INDEXED BY chunks_source_headings WHERE source_id = ?1 AND kind = 'heading' AND source_id IS NOT NULL AND section = ?2 LIMIT 1"),
+            _ => None,
+        };
+        if let Some(query) = query {
+            let text: Option<String> = db.query_row(query, params![item.id, anchor], |r| r.get(0)).optional().map_err(e)?;
             if let Some(text) = text {
                 return Ok((Some(text), true));
             }

@@ -19,7 +19,7 @@ import {
 import { existsSync } from "node:fs";
 import { join, resolve, basename, dirname, extname } from "node:path";
 import { randomUUID } from "node:crypto";
-import { access, copyFile, mkdtemp, readFile, realpath, rename, rm, stat, writeFile } from "node:fs/promises";
+import { access, copyFile, mkdtemp, readdir, readFile, realpath, rename, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { AiService } from "./ai/service";
 import { secrets as secretStore } from "./services/setup";
@@ -36,6 +36,7 @@ import { Registry, type WorkspaceInfo } from "./workspaces";
 import { DocxHost, DOCUMENT_EXTENSIONS, isDocumentPath } from "./docx-host";
 import { coldViewers } from "./viewer-residency";
 import { DocumentFiles, READ_ONLY_DOCUMENT, type AutosaveResult } from "./document-files";
+import { printPdf } from "./document-print";
 import { Launcher, launcherEnabled, moveFolder } from "./launcher";
 import { fatal, installErrorHandlers, notify, serveNotices } from "./app-notices";
 import { serveStatusItems } from "./status-items";
@@ -149,6 +150,10 @@ type OwnedView = {
     docId?: number;
     /** An untitled document: the template it starts from. */
     template?: string;
+    /** A document Key named after its title at its first save (main/document-files.ts). */
+    autoNamed?: boolean;
+    /** A document reopened from a recovery copy (`doc.recoverable` id): its editor opens that. */
+    recovered?: string;
   };
   contentKey?: string;
   /** What this pane showed before a link was followed in place, and after going back. */
@@ -2039,12 +2044,14 @@ function createShell(
         frozen = false;
         launcher?.show();
         refreshMenu();
+        // No document is open any more: the engine goes (the next document starts it again).
+        void docxHost?.shutdown().catch(() => docxHost.close());
         return;
       }
       if (!liveShells().length) {
         await registry.close();
-        docxHost?.close();
         window.destroy();
+        // The document engine ends in will-quit, the clean way.
         app.quit();
         return;
       }
@@ -2308,7 +2315,7 @@ const DOCUMENT_FILTERS = [
 /** Opens a document file in a tab (or focuses its tab); without a path, a new untitled one.
  *  `anchor` (`heading:<slug>`, `bookmark:<name>`) or `text` is where it opens (a link or a
  *  search hit): the tab scrolls there once its editor is ready (renderer/docx/reveal.ts). */
-function openDocument(w: ShellWindow, p: { path?: string; workspaceId?: string; template?: string; title?: string; anchor?: string; text?: string } = {}) {
+function openDocument(w: ShellWindow, p: { path?: string; workspaceId?: string; template?: string; title?: string; anchor?: string; text?: string; recovered?: string } = {}) {
   if (!docxHost.available()) throw Error("The document editor isn't built in this copy of Key (npm run build:backend).");
   const path = p.path ? resolve(String(p.path)) : undefined;
   if (path && !isDocumentPath(path)) throw Error(`Key can't edit ${basename(path)}`);
@@ -2330,8 +2337,21 @@ function openDocument(w: ShellWindow, p: { path?: string; workspaceId?: string; 
     workspaceId: p.workspaceId ?? w.workspaceId,
     lastUsed: Date.now(),
     contentKey: key,
-    content: { section: "document", workspaceId: p.workspaceId ?? w.workspaceId, path, template: path ? undefined : p.template },
+    content: { section: "document", workspaceId: p.workspaceId ?? w.workspaceId, path, template: path ? undefined : p.template, recovered: path ? undefined : p.recovered },
   }, w);
+}
+/** New documents Key kept copies of when it (or its document engine) last ended unexpectedly,
+ *  before they were first saved: they open again as tabs of their own, with their changes, and
+ *  save themselves into the Documents folder as any new document does. Copies of documents
+ *  that have a file are offered by that document's tab when it opens (`document-recovery`). */
+async function reopenUnsavedDocuments(w: ShellWindow) {
+  const dir = join(app.getPath("userData"), "document-recovery");
+  // Nothing kept (the usual case): the engine isn't started for this.
+  if (!docxHost.available() || !(await readdir(dir).catch(() => [] as string[])).some((name) => !name.startsWith("."))) return;
+  const { result } = await docxHost.invoke("doc.recoverable", {});
+  const copies = ((result as { id: string; name: string; path?: string }[]) ?? []).filter((copy) => !copy.path);
+  for (const copy of copies) openDocument(w, { recovered: copy.id, title: "Recovered document" });
+  if (copies.length) notify("info", copies.length === 1 ? "Reopened a new document Key kept when it last closed unexpectedly" : `Reopened ${copies.length} new documents Key kept when it last closed unexpectedly`);
 }
 async function chooseDocument(w: ShellWindow) {
   const result = await dialog.showOpenDialog(w.window, {
@@ -2410,6 +2430,33 @@ async function exportDocument(w: ShellWindow, view: OwnedView, format: string): 
   }
   return path;
 }
+/** File › Print: the pages as a PDF from the engine, printed through the system's print panel
+ *  (main/document-print.ts). `pages` ("2-4, 6") or `range` ("current", "selection") prints only
+ *  those; otherwise every page, and the panel offers its own range. */
+async function printDocument(view: OwnedView, options: { pages?: string; range?: string } = {}): Promise<boolean> {
+  const content = view.content;
+  const doc = content?.docId;
+  if (content?.section !== "document" || doc === undefined || !docxHost.isOpen(doc)) throw Error(`“${view.title}” is not open any more. Reopen it from its file.`);
+  const dir = await mkdtemp(join(tmpdir(), "key-print-"));
+  try {
+    const name = (content.path ? basename(content.path, extname(content.path)) : view.title || "Document").replace(/[\/:]+/g, " ").slice(0, 120) || "Document";
+    const pdf = join(dir, `${name}.pdf`);
+    const range = options.pages?.trim() ? { pages: options.pages.trim().slice(0, 500) } : options.range && ["current", "selection"].includes(options.range) ? { range: options.range } : {};
+    const { result } = await docxHost.invoke("cmd.run", { doc, id: "file.printPdf", params: { path: pdf, ...range } });
+    const pages = Number((result as { value?: { pages?: unknown } })?.value?.pages) || undefined;
+    return await printPdf(pdf, name, { pages });
+  } finally {
+    void rm(dir, { recursive: true, force: true }).catch(() => undefined);
+  }
+}
+async function printDocumentReporting(w: ShellWindow, view: OwnedView, options: { pages?: string; range?: string } = {}) {
+  try {
+    return await printDocument(view, options);
+  } catch (error) {
+    await dialog.showMessageBox(w.window, { type: "warning", message: `“${view.title}” could not be printed`, detail: error instanceof Error ? error.message : String(error) });
+    return false;
+  }
+}
 async function exportDocumentReporting(w: ShellWindow, view: OwnedView, format: string) {
   try {
     const path = await exportDocument(w, view, format);
@@ -2418,11 +2465,13 @@ async function exportDocumentReporting(w: ShellWindow, view: OwnedView, format: 
     await dialog.showMessageBox(w.window, { type: "warning", message: `“${view.title}” could not be exported`, detail: error instanceof Error ? error.message : String(error) });
   }
 }
-/** A document was written to `path`: its tab shows that file now (Save As from the editor too). */
-function documentSaved(doc: number, path: string) {
+/** A document was written to `path`: its tab shows that file now (Save As from the editor too).
+ *  `keepName`: Key named it (a new document's first save, or following its title); otherwise
+ *  the user chose the name, and it stays. */
+function documentSaved(doc: number, path: string, keepName = false) {
   const view = [...views.values()].find((v) => v.content?.section === "document" && v.content.docId === doc);
   if (!view?.content) return;
-  Object.assign(view.content, { path, template: undefined });
+  Object.assign(view.content, { path, template: undefined, recovered: undefined, ...(keepName ? {} : { autoNamed: false }) });
   view.contentKey = documentKey(path);
   view.title = basename(path);
   const owner = shellOfView(view.id);
@@ -2833,6 +2882,15 @@ function baseMenu() {
             },
           },
           {
+            // ⌘P is Open Quickly in Key; the editor's own ⌘P prints when it has the focus.
+            label: "Print Document…",
+            click: () => {
+              const w = focusedShell();
+              const view = views.get(activeViewId(w) ?? "");
+              if (view?.content?.section === "document") void printDocumentReporting(w, view);
+            },
+          },
+          {
             label: "Export Document",
             submenu: EXPORT_FORMATS.map((f) => ({
               label: `${f.label}…`,
@@ -2976,10 +3034,19 @@ app.on("second-instance", () => {
     w.window.focus();
   }
 });
-// Hosts still running for the workspaces window's sake (a summary) end with the app.
-app.on("will-quit", () => {
+// Hosts still running for the workspaces window's sake (a summary) end with the app. The
+// document engine ends the clean way: its documents close (their recovery copies go) and it
+// exits by itself once it has written what it was writing; the app quits after.
+let docxStopped = false;
+app.on("will-quit", (event) => {
   if (!liveShells().length) registry?.close();
-  docxHost?.close();
+  if (docxStopped || !docxHost?.running()) return void docxHost?.close();
+  docxStopped = true;
+  event.preventDefault();
+  void docxHost
+    .shutdown({ final: true })
+    .catch(() => docxHost.close())
+    .finally(() => app.quit());
 });
 app.on("before-quit", () => {
   quitRequested = true;
@@ -3036,12 +3103,21 @@ else
         host: docxHost,
         documentsFolder: async (workspaceId) => ((await linkedFolders.handle("store_documents_folder", {}, workspaceId)) as { path: string }).path,
         fileId: async (workspaceId, path) => ((await registry.invoke<{ id?: string } | null>("store_document_file", { path }, workspaceId)) ?? undefined)?.id || undefined,
+        // A library source's file (opened from the library, a link or Finder) is that source.
+        sourceOf: async (workspaceId, path) => {
+          const source = await registry.invoke<{ id?: string; title?: string } | null>("store_document_source", { path }, workspaceId);
+          return source?.id ? { id: source.id, title: source.title ?? "" } : undefined;
+        },
+        // Read again for search and links; key-index waits until the writing pauses.
+        sourceSaved: (workspaceId, sourceId) =>
+          void registry.invoke("store_index_control", { action: "reindex", ids: [sourceId] }, workspaceId).catch(() => undefined),
+        fileMoved: async (workspaceId, from, to) => void (await registry.invoke("store_document_moved", { from, to }, workspaceId)),
         changed: (view) => {
           const owner = shellOfView(view.id);
           if (owner) tabsChanged(owner);
         },
         moved: (view, path) => {
-          if (view.content?.docId !== undefined) documentSaved(view.content.docId, path);
+          if (view.content?.docId !== undefined) documentSaved(view.content.docId, path, true);
         },
         tell: (view, message) => {
           const owner = shellOfView(view.id);
@@ -3964,6 +4040,7 @@ else
                 workspaceId: p.workspaceId,
                 template: p.template,
                 title: p.title,
+                recovered: typeof p.recovered === "string" ? p.recovered : undefined,
                 anchor: typeof p.anchor === "string" ? p.anchor : undefined,
                 text: typeof p.text === "string" ? p.text : undefined,
               }),
@@ -4018,6 +4095,12 @@ else
               else copies.push(copy);
             }
             return { copies };
+          }
+          // File › Print from the editor (its Print button, ⌘P inside it): the system's print panel.
+          case "print-document": {
+            const view = views.get(String(p.viewId));
+            if (view?.content?.section !== "document") return { printed: false };
+            return { printed: await printDocumentReporting(w, view, { pages: typeof p.pages === "string" ? p.pages : undefined, range: typeof p.range === "string" ? p.range : undefined }) };
           }
           // File › Export from the editor (its Share button): Key's menu of formats.
           case "export-document": {
@@ -4288,13 +4371,19 @@ else
             const document = viewed?.content?.section === "document" ? viewed : undefined;
             const documentPath = document?.content?.path;
             const documentFile = document?.content?.fileId;
+            const documentSource = document?.content?.sourceId;
             Menu.buildFromTemplate([
               ...(document
                 ? [
                     { label: "Export As", submenu: EXPORT_FORMATS.map((f) => ({ label: `${f.label}…`, click: () => void exportDocumentReporting(w, document, f.format) })) },
                     { label: "Save As…", click: () => void saveDocumentReporting(w, document, true) },
+                    { label: "Print…", click: () => void printDocumentReporting(w, document) },
                     ...(documentPath ? [{ label: "Show in Finder", click: () => systemShell.showItemInFolder(documentPath) }] : []),
-                    ...(documentFile ? [{ label: "Copy Link", click: () => clipboard.writeText(`key://file/${encodeURIComponent(documentFile)}`) }] : []),
+                    ...(documentSource
+                      ? [{ label: "Copy Link", click: () => clipboard.writeText(`key://source/${encodeURIComponent(documentSource)}`) }]
+                      : documentFile
+                        ? [{ label: "Copy Link", click: () => clipboard.writeText(`key://file/${encodeURIComponent(documentFile)}`) }]
+                        : []),
                     { type: "separator" as const },
                   ]
                 : []),
@@ -4419,6 +4508,9 @@ else
       layout(first);
       for (const saved of restoring.slice(1)) createShell({ saved });
       if (restoring.length > 1) first.window.focus();
+      void reopenUnsavedDocuments(first)
+        .then(() => layout(first))
+        .catch((error) => console.warn(`[key] unsaved documents could not be reopened: ${error instanceof Error ? error.message : error}`));
     })
     .catch((error) => {
       fatal("Key could not start", error);

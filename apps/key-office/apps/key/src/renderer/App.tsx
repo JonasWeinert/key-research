@@ -29,6 +29,7 @@ import type { DraggedItem } from "./note-editor";
 import WorkspaceContent, { type ContentSpec } from "./WorkspaceContent";
 // Documents opened at a heading or passage: announced before their (lazy) editor loads.
 import "./docx/open";
+import { SHOW_DOCUMENT_INFO } from "./docx/editors";
 import { ReaderPanel, type ReaderPanelTab } from "./ReaderPanel";
 import { WebReaderPanel, type WebPanelTab } from "./WebReaderPanel";
 import { BrowserBar, type WebBarState } from "./BrowserBar";
@@ -163,8 +164,9 @@ function paneItem(content?: ContentSpec, title?: string): DraggedItem | undefine
   if (content.section === "source" && content.sourceId) return { kind: "source", id: content.sourceId, title: name };
   if (content.section === "record" && content.record?.id) return { kind: "record", id: content.record.id, title: name };
   if (content.section === "file" && content.fileId) return { kind: "file", id: content.fileId, title: name };
-  // A document in a linked folder (the workspace's Documents folder too) is that file: the
-  // inspector shows what links to it.
+  // A document that is a library source's file is that source (its details, notes and what
+  // links to it); one in a linked folder (the workspace's Documents folder too) is that file.
+  if (content.section === "document" && content.sourceId) return { kind: "source", id: content.sourceId, title: name };
   if (content.section === "document" && content.fileId) return { kind: "file", id: content.fileId, title: name };
   if ((content.section === "person" || content.section === "venue" || content.section === "topic" || content.section === "tag") && content.entityId) return { kind: content.section, id: content.entityId, title: name };
   return undefined;
@@ -588,6 +590,23 @@ export default function App() {
     void api().tabAction("inspector-width", { width: inspectorWidth });
   }, [inspectorOpen, inspectorWidth]);
   useEffect(() => onShowInInspector(() => setInspectorOpen(true)), []);
+  // The editor's File › Info (and Key's Document Info): the inspector, on the document.
+  useEffect(() => {
+    const show = () => {
+      const own = paneItem(activeView?.content, activeView?.title?.replace(/ •$/, ""));
+      selectItems(own ? [own] : []);
+      setInspectorOpen(true);
+    };
+    window.addEventListener(SHOW_DOCUMENT_INFO, show);
+    return () => window.removeEventListener(SHOW_DOCUMENT_INFO, show);
+  }, [activeView]);
+  // The inspector shows a document tab's Info while it shows that tab (or nothing else).
+  const documentViewId = (() => {
+    if (activeView?.content?.section !== "document") return undefined;
+    const own = paneItem(activeView.content, activeView.title);
+    const first = selected[0];
+    return !first || (own && first.kind === own.kind && first.id === own.id && !first.anchor) ? activeView.id : undefined;
+  })();
   // The browser's quiet notes: a finished download, a PDF that could not be opened.
   useEffect(() => api().on("browser-notice", (value) => toast(String((value as { message?: string })?.message ?? ""))), []);
   useEffect(() => api().on("toggle-inspector", () => setInspectorOpen((open) => !open)), []);
@@ -1254,7 +1273,7 @@ export default function App() {
       </div>
       {inspectorOpen && (
         <div style={{ "--kx-inspector-width": `${INSPECTOR_WIDTH}px` } as React.CSSProperties}>
-          <Inspector invoke={invoke} workspaceId={workspaceId} items={selected} onClose={() => setInspectorOpen(false)} />
+          <Inspector invoke={invoke} workspaceId={workspaceId} items={selected} onClose={() => setInspectorOpen(false)} documentViewId={documentViewId} />
         </div>
       )}
       {/* Sashes between groups: drag to resize the two beside it, double-click to even all out. */}

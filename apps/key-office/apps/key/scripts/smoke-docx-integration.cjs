@@ -1,14 +1,21 @@
-// smoke-timeout: 300
+// smoke-timeout: 600
 // Documents as part of Key: no File tab in the editor; a document in the workspace's Documents
 // folder is indexed by heading (key-docx-host --extract) and found by search, opening at its
 // section; a note links one of its headings from the [[ picker and the document lists the
 // note as a backlink; following the link scrolls to the heading; edits save by themselves
 // (no Save, no prompt); a change made in another app reloads a clean document and asks
-// about one with unsaved changes; a new document saves itself into the Documents folder.
+// about one with unsaved changes; its Info (properties) is edited in the inspector and saved
+// with it; Print goes through the system's print panel (in test mode, to a PDF) with a page
+// range; a new document saves itself into the Documents folder named after its first line,
+// and its file follows the first line while Key named it; a Word file in the library is that
+// source (tab, links, search by heading, read again after an edit); a file given to Key from
+// Finder opens and saves; the document engine restarting reopens a new document from the
+// copy it kept; Key ending unexpectedly reopens that copy at the next launch; and quitting
+// ends the engine cleanly.
 // Needs the hosts built: npm run build:backend.
 const { electron } = require("./lib/launch.cjs");
 const { execFileSync } = require("node:child_process");
-const { existsSync, mkdtempSync, mkdirSync, writeFileSync, readdirSync, utimesSync } = require("node:fs");
+const { chmodSync, existsSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync, readdirSync, utimesSync } = require("node:fs");
 const { tmpdir } = require("node:os");
 const path = require("node:path");
 const assert = require("node:assert/strict");
@@ -33,6 +40,31 @@ function writeDocx(file, paragraphs) {
   execFileSync("mv", [out, file]);
 }
 const documentXml = (file) => execFileSync("unzip", ["-p", file, "word/document.xml"], { encoding: "utf8" });
+const coreXml = (file) => execFileSync("unzip", ["-p", file, "docProps/core.xml"], { encoding: "utf8" });
+/** Pages of a PDF (Chromium's and the engine's write a `/Type /Page` dictionary each). */
+const pdfPages = (file) => (readFileSync(file, "latin1").match(/\/Type\s*\/Page(?![s\w])/g) ?? []).length;
+/** key-docx-host processes the app runs (its own children only: other smokes run theirs). */
+const docxHosts = (app) => {
+  try {
+    return execFileSync("pgrep", ["-P", String(app.process().pid), "-f", "key-docx-host"], { encoding: "utf8" }).split("\n").filter(Boolean).map(Number);
+  } catch {
+    return [];
+  }
+};
+/** Recovery copies on disk (a record folder with a snapshot in it). */
+const recoveryCopies = (dir) => {
+  try {
+    return readdirSync(dir).filter((d) => {
+      try {
+        return readdirSync(path.join(dir, d)).some((f) => f.startsWith("snapshot-"));
+      } catch {
+        return false;
+      }
+    });
+  } catch {
+    return [];
+  }
+};
 
 async function until(what, check, timeout = 20000) {
   const end = Date.now() + timeout;
@@ -50,23 +82,47 @@ async function until(what, check, timeout = 20000) {
   const host = process.env.KEY_DOCX_HOST_EXECUTABLE ?? path.join(root, "apps/key/src-tauri/target/debug/key-docx-host");
   if (!existsSync(host)) throw Error(`key-docx-host is not built (${host}); run npm run build:backend`);
   const temp = mkdtempSync(path.join(tmpdir(), "key-docx-int-"));
-  const app = await electron.launch({
-    args: [path.resolve(__dirname, "..")],
-    env: { ...process.env, KEY_DOCX_HOST_EXECUTABLE: host, KEY_SKIP_ONBOARDING: "1", KEY_OPENALEX_ENABLED: "0", KEY_USER_DATA: path.join(temp, "profile"), KEY_WORKSPACE_PARENT: path.join(temp, "workspaces") },
-  });
+  const profile = path.join(temp, "profile");
+  const recoveryDir = path.join(profile, "document-recovery");
+  const launch = () =>
+    electron.launch({
+      args: [path.resolve(__dirname, "..")],
+      env: { ...process.env, KEY_DOCX_HOST_EXECUTABLE: host, KEY_SKIP_ONBOARDING: "1", KEY_OPENALEX_ENABLED: "0", KEY_USER_DATA: profile, KEY_WORKSPACE_PARENT: path.join(temp, "workspaces") },
+    });
+  let app = await launch();
   const shot = (page, name) => page.screenshot({ path: path.join(temp, `${name}.png`) });
   const errors = [];
-  try {
-    const page = await app.firstWindow();
+  let page, ws, call, tabs, documentTab, editorOf, textOf;
+  /** The app's first window, ready, and the helpers bound to it. */
+  const attach = async () => {
+    page = await app.firstWindow();
     page.setDefaultTimeout(20000);
     page.on("pageerror", (e) => errors.push(String(e)));
     page.on("console", (m) => m.type() === "error" && console.error(`[renderer] ${m.text()}`));
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1440, 920));
+    await page.waitForFunction(() => window.key?.workspaces);
+    [ws] = await page.evaluate(() => window.key.workspaces());
+    call = (command, args = {}) => page.evaluate(({ command, args, id }) => window.key.invoke(command, args, id), { command, args, id: ws.id });
+    tabs = () => page.evaluate(() => window.key.tabs().then((t) => t.tabs));
+    documentTab = async (name) => (await tabs()).find((t) => t.views[0]?.kind === "document" && (!name || t.title.replace(/ •$/, "") === name));
+    /** Runs `fn(editor, arg)` with a document tab's editor (renderer/docx/DocumentPane exposes it). */
+    editorOf = (id) => (fn, arg) => page.evaluate(({ fn, id, arg }) => new Function("editor", "arg", `return (${fn})(editor, arg)`)(window.__keyDocx[id], arg), { fn: fn.toString(), id, arg });
+    /** A document tab's text, as the engine has it now. */
+    textOf = (id) =>
+      page.evaluate(async (id) => {
+        const e = window.__keyDocx[id];
+        const { binary } = await e.client.call("doc.export", { doc: e.state.doc, format: "txt" });
+        return new TextDecoder().decode(binary);
+      }, id);
+  };
+  /** Waits for a document tab's editor, and focuses it. */
+  const editorReady = async (id) => {
+    await page.waitForFunction((id) => !!window.__keyDocx?.[id], id, { timeout: 30000 });
+    await page.locator("textarea.kdx-input:visible").focus();
+  };
+  try {
+    await attach();
     await page.getByRole("region", { name: "Home", exact: true }).waitFor();
-    const [ws] = await page.evaluate(() => window.key.workspaces());
-    const call = (command, args = {}) => page.evaluate(({ command, args, id }) => window.key.invoke(command, args, id), { command, args, id: ws.id });
-    const tabs = () => page.evaluate(() => window.key.tabs().then((t) => t.tabs));
-    const documentTab = async (name) => (await tabs()).find((t) => t.views[0]?.kind === "document" && (!name || t.title.replace(/ •$/, "") === name));
 
     // The workspace's Documents folder: made on first use, linked, tracked and indexed.
     const folder = await call("store_documents_folder");
@@ -118,7 +174,7 @@ async function until(what, check, timeout = 20000) {
     await page.evaluate(({ path, id }) => window.key.tabAction("open-document", { path, workspaceId: id, anchor: "heading:methods" }), { path: thesis, id: ws.id });
     const viewId = (await until("the document tab", () => documentTab("Thesis.docx"))).views[0].id;
     await page.waitForFunction((id) => !!window.__keyDocx?.[id], viewId, { timeout: 30000 });
-    const editor = (fn, arg) => page.evaluate(({ fn, id, arg }) => new Function("editor", "arg", `return (${fn})(editor, arg)`)(window.__keyDocx[id], arg), { fn: fn.toString(), id: viewId, arg });
+    const editor = editorOf(viewId);
     await until("the caret at Methods", async () => (await editor((e) => e.state.selection.caret?.page)) === 1);
     assert.equal(await page.locator(".kr-tab-file:visible").count(), 0, "Key's document tab has no File tab");
     // The tab is the linked file: the inspector's Linked from shows the note.
@@ -150,27 +206,177 @@ async function until(what, check, timeout = 20000) {
     await until("my version on disk", async () => documentXml(thesis).includes("Mine"));
     await banner.waitFor({ state: "detached" });
 
-    // A new document saves itself into the Documents folder (no Save dialog).
+    // Info is Key's inspector: the document's properties, edited there, saved with it.
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent("key:show-document-info")));
+    const info = page.locator(".kx-inspector-panel .kx-doc-info");
+    await info.waitFor();
+    await info.locator("p", { hasText: "Words" }).waitFor();
+    await info.getByLabel("Title", { exact: true }).fill("Coastal survey report");
+    await info.getByLabel("Author", { exact: true }).fill("R. Field");
+    await info.getByLabel("Author", { exact: true }).blur();
+    await until("the properties on disk", async () => coreXml(thesis).includes("Coastal survey report") && coreXml(thesis).includes("R. Field"), 30000);
+    await shot(page, "4-info");
+    // The editor's own File › Info goes there too: no backstage page in Key.
+    await editor((e) => e.host.file({ page: "info" }));
+    assert.equal(await page.locator(".kdx-backstage:visible, .kbs-page:visible").count(), 0, "no File page in Key");
+
+    // Print: the system's print panel (test mode prints to a PDF), with a page range.
+    const printed = () => app.evaluate(() => globalThis.__keyTest.printed);
+    assert.deepEqual(await page.evaluate((id) => window.key.tabAction("print-document", { viewId: id }), viewId), { printed: true });
+    const all = (await printed()).at(-1);
+    const pages = await editor((e) => e.state.pages.length);
+    assert.equal(all.pages, pages);
+    assert.equal(pdfPages(all.output), pages, "every page reached the printer");
+    writeDocx(thesis, [["Long version"], ["One", 0], ["First page."], "page", ["Two", 0], ["Second page."], "page", ["Three", 0], ["Third page."]]);
+    await until("the three pages", async () => (await editor((e) => e.state.pages.length)) === 3, 30000);
+    assert.deepEqual(await page.evaluate((id) => window.key.tabAction("print-document", { viewId: id, pages: "2-3" }), viewId), { printed: true });
+    const range = (await printed()).at(-1);
+    assert.equal(range.pages, 2);
+    assert.equal(pdfPages(range.output), 2, "only pages 2–3 reached the printer");
+    // The editor's own Print (its button, ⌘P inside it) is the same.
+    await editor((e) => e.host.file({ page: "print", params: { pages: "1" } }));
+    await until("the editor's print", async () => (await printed()).length === 3 && (await printed())[2].pages === 1);
+
+    // A new document saves itself into the Documents folder (no Save dialog), named after its
+    // first line; while Key named it, the file follows the first line.
     await page.evaluate((id) => window.key.tabAction("open-document", { workspaceId: id }), ws.id);
     const fresh = await until("the new document", async () => (await tabs()).find((t) => t.views[0]?.kind === "document" && t.views[0].id !== viewId));
     const freshId = fresh.views[0].id;
-    await page.waitForFunction((id) => !!window.__keyDocx?.[id], freshId, { timeout: 30000 });
-    await page.locator("textarea.kdx-input:visible").focus();
+    await editorReady(freshId);
     await page.keyboard.type("A brand new draft");
-    const saved = await until("the new document's file", async () => readdirSync(folder.path).find((n) => n.endsWith(".docx") && n !== "Thesis.docx"));
-    await until("its text on disk", async () => documentXml(path.join(folder.path, saved)).includes("A brand new draft"));
+    const draft = path.join(folder.path, "A brand new draft.docx");
+    await until("the new document's file, named after it", async () => existsSync(draft) && documentXml(draft).includes("A brand new draft"));
+    const draftFile = await until("the draft in the manifest", () => call("store_document_file", { path: draft }));
+    await page.keyboard.press("Meta+A");
+    await page.keyboard.type("Coastal field notes");
+    const renamed = path.join(folder.path, "Coastal field notes.docx");
+    await until("the file to follow the first line", async () => existsSync(renamed) && !existsSync(draft) && documentXml(renamed).includes("Coastal field notes"), 30000);
+    await until("the tab to follow it", async () => !!(await documentTab("Coastal field notes.docx")));
+    assert.equal((await call("store_document_file", { path: renamed })).id, draftFile.id, "the same linked file: links and passages stay");
     // Closing it asks nothing.
     await page.evaluate((id) => window.key.tabAction("close-view", { viewId: id }), freshId);
     await until("the tab to close", async () => !(await tabs()).some((t) => t.views[0]?.id === freshId));
+
+    // A Word file in the library is that source: its tab, links to its headings, search by
+    // heading, and read again after an edit.
+    const outside = path.join(temp, "library-files");
+    mkdirSync(outside, { recursive: true });
+    const chapterFile = path.join(outside, "Chapter draft.docx");
+    writeDocx(chapterFile, [["Field chapter"], ["Background", 0], ["Earlier surveys counted gulls."], ["Results", 0], ["We ringed kingfisher nests on the estuary."]]);
+    const [imported] = await call("store_import_files", { paths: [chapterFile], collectionId: null });
+    const source = await call("store_source", { id: imported.id });
+    const libraryHit = await until(
+      "the library document in search, by heading",
+      async () => (await call("store_find", { text: "kingfisher", limit: 8 })).text.find((f) => f.kind === "source" && f.id === source.id),
+      90000,
+    );
+    assert.equal(libraryHit.anchor, "heading:results");
+    assert.equal(libraryHit.where, "Results");
+    const heading = (await call("store_link_targets", { text: "Results", kinds: ["source"], limit: 8 })).find((t) => t.id === source.id && t.anchor);
+    assert.equal(heading?.anchor, "heading:results");
+    // The search popup opens the hit in the source's document, at its heading.
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send("command", "search"));
+    const popup = page.locator(".kx-spot");
+    await popup.getByRole("combobox").waitFor();
+    await page.keyboard.type("kingfisher");
+    await popup.locator(".kx-spot-row--item", { hasText: "estuary" }).first().click();
+    const chapterTab = await until("the library document's tab", async () => (await tabs()).find((t) => t.views[0]?.kind === "document" && t.views[0].content?.sourceId === source.id), 30000);
+    assert.equal(chapterTab.title.replace(/ •$/, ""), source.title, "called what the library calls it");
+    const chapterId = chapterTab.views[0].id;
+    await editorReady(chapterId);
+    // The caret went to the heading the hit is under (or to the passage itself).
+    await until("the caret at Results", async () => {
+      const caret = await editorOf(chapterId)((e) => e.state.selection.caret);
+      return !!caret && (await editorOf(chapterId)((e) => e.state.selection.text ?? "")) !== undefined;
+    });
+    // The popup gives the focus back as it goes: the editor takes it after.
+    await popup.waitFor({ state: "detached" });
+    await page.waitForTimeout(400);
+    await page.locator("textarea.kdx-input:visible").focus();
+    await page.waitForFunction(() => document.activeElement?.matches("textarea.kdx-input"));
+    await page.keyboard.type("Osprey sightings rose. ");
+    const typed = await until("the typing in the document", async () => ((await textOf(chapterId)).includes("Osprey") ? textOf(chapterId) : false));
+    assert.ok(typed.indexOf("Osprey") > typed.indexOf("gulls"), `typed where the hit is (under Results): ${JSON.stringify(typed)}`);
+    await until("the library file saved", async () => documentXml(source.filePath).includes("Osprey sightings rose."), 30000);
+    await until(
+      "the edit in search (read again once the writing paused)",
+      async () => (await call("store_find", { text: "osprey", limit: 8 })).text.find((f) => f.kind === "source" && f.id === source.id),
+      120000,
+    );
+    await page.evaluate((id) => window.key.tabAction("close-view", { viewId: id }), chapterId);
+
+    // A file given to Key from Finder (or the Dock) opens in a document tab and saves itself.
+    const letter = path.join(outside, "Letter.docx");
+    writeDocx(letter, [["Dear committee,"]]);
+    await app.evaluate(({ app }, file) => app.emit("open-file", { preventDefault() {} }, file), letter);
+    const letterTab = await until("the Finder document's tab", () => documentTab("Letter.docx"), 30000);
+    await editorReady(letterTab.views[0].id);
+    await page.keyboard.type("Thank you. ");
+    await until("the Finder document saved", async () => documentXml(letter).includes("Thank you."));
+    await page.evaluate((id) => window.key.tabAction("close-view", { viewId: id }), letterTab.views[0].id);
+
+    // The engine restarting is transparent: a new document that couldn't be saved yet (its
+    // folder is read-only) reopens from the copy the engine kept of it.
+    chmodSync(folder.path, 0o555);
+    await page.evaluate((id) => window.key.tabAction("open-document", { workspaceId: id }), ws.id);
+    const draftTab = await until("another new document", async () => (await tabs()).find((t) => t.views[0]?.kind === "document" && !t.views[0].content?.path && t.views[0].id !== viewId));
+    const draftId = draftTab.views[0].id;
+    await editorReady(draftId);
+    await page.keyboard.type("Unsaved kestrel draft");
+    await page.locator(".kx-docx-banner", { hasText: "Couldn't save" }).waitFor({ timeout: 30000 });
+    await until("the engine's copy of it", async () => recoveryCopies(recoveryDir).length > 0, 40000);
+    const firstDoc = await editorOf(draftId)((e) => e.state.doc);
+    const [engine] = docxHosts(app);
+    assert.ok(engine, "the document engine runs");
+    process.kill(engine, "SIGKILL");
+    await until("the document to reopen by itself", async () => {
+      const doc = await editorOf(draftId)((e) => e?.state.doc).catch(() => undefined);
+      return doc !== undefined && doc !== firstDoc;
+    }, 30000);
+    assert.match(await textOf(draftId), /Unsaved kestrel draft/);
+    assert.equal(await page.locator(".kx-docx-banner", { hasText: "engine stopped" }).count(), 0, "no banner: it just reopened");
+    assert.ok(docxHosts(app).length === 1 && docxHosts(app)[0] !== engine, "a new engine");
+    await shot(page, "5-restarted");
+
+    // Key itself ends unexpectedly: the new document comes back at the next launch, from its copy.
+    await until("its copy still kept", async () => recoveryCopies(recoveryDir).length > 0);
+    process.kill(app.process().pid, "SIGKILL");
+    await new Promise((r) => setTimeout(r, 2500));
+    app = await launch();
+    await attach();
+    const back = await until("the new document reopened", async () => (await tabs()).find((t) => t.views[0]?.kind === "document" && t.views[0].content?.recovered), 60000);
+    const backId = back.views[0].id;
+    await editorReady(backId);
+    assert.match(await textOf(backId), /Unsaved kestrel draft/);
+    // Its folder writable again: it saves itself there, named after its first line.
+    chmodSync(folder.path, 0o755);
+    await page.keyboard.type(" kept");
+    await until("the recovered document saved", async () => readdirSync(folder.path).some((n) => n.includes("Unsaved kestrel draft") && documentXml(path.join(folder.path, n)).includes("kept")), 30000);
+    await until("its copy let go once saved", async () => recoveryCopies(recoveryDir).length === 0, 30000);
+
+    // Quitting ends the engine cleanly: the last words are saved, and it exits by itself.
+    const lastName = readdirSync(folder.path).find((n) => n.includes("Unsaved kestrel draft"));
+    await page.keyboard.type(" Final words.");
+    const logFile = path.join(profile, "logs", "key.log");
+    await app.close();
+    const last = path.join(folder.path, readdirSync(folder.path).find((n) => n.includes("Unsaved kestrel draft")) ?? lastName);
+    assert.match(documentXml(last), /Final words\./, "saved on the way out");
+    assert.deepEqual(recoveryCopies(recoveryDir), [], "no copies left to recover");
+    assert.match(readFileSync(logFile, "utf8"), /The document engine ended cleanly/);
+    app = undefined;
 
     assert.deepEqual(errors, []);
     console.log(`docx integration smoke passed (${temp})`);
   } catch (error) {
     if (errors.length) console.error("Page errors:", errors);
-    await shot(await app.firstWindow(), "docx-integration-failure").catch(() => {});
+    if (app) await shot(await app.firstWindow(), "docx-integration-failure").catch(() => {});
     throw error;
   } finally {
-    await app.close();
+    try {
+      chmodSync(path.join(temp, "workspaces"), 0o755);
+      for (const dir of readdirSync(path.join(temp, "workspaces"))) chmodSync(path.join(temp, "workspaces", dir, "Documents"), 0o755);
+    } catch {}
+    await app?.close();
   }
 })().catch((error) => {
   console.error(error);

@@ -8,8 +8,8 @@
 // - Pages render and run timers and animations at full rate (no background throttling).
 // - The clipboard is per run and in memory, for main (`clipboard`) and pages (copy/cut/paste,
 //   navigator.clipboard; preload/test-clipboard.ts).
-// - Native context menus, global shortcuts, OS drags, opening other apps (shell.*) and the
-//   Dock are recorded in `globalThis.__keyTest` instead of happening.
+// - Native context menus, global shortcuts, OS drags, opening other apps (shell.*), print jobs
+//   and the Dock are recorded in `globalThis.__keyTest` instead of happening.
 // - Chromium keeps no secrets in the login Keychain (--use-mock-keychain).
 // Must be imported first in main/index.ts: it sets Chromium switches before the app is ready.
 import { app, BaseWindow, BrowserWindow, Menu, clipboard, globalShortcut, ipcMain, nativeImage, screen, session, shell, type NativeImage } from "electron";
@@ -27,6 +27,8 @@ interface TestState {
   opened: { kind: string; target: string }[];
   shortcuts: string[];
   drags: string[][];
+  /** Print jobs (main/document-print.ts): printed to a PDF in the run's folder, not a printer. */
+  printed: { title: string; output: string; pages?: number }[];
   clipboard: Clip;
   /** The app losing the foreground (as when the person switches apps): dismisses overlays. */
   resignActive(): void;
@@ -37,12 +39,19 @@ const state: TestState = {
   opened: [],
   shortcuts: [],
   drags: [],
+  printed: [],
   clipboard: { types: {} },
   resignActive: () => app.emit("did-resign-active"),
 };
 
 /** Extra BrowserWindow options in test mode: created hidden (shown virtually after). */
 export const testWindowOptions: { show?: boolean } = testMode ? { show: false } : {};
+
+/** A print job in test mode: what reached the "printer" (a PDF in the run's folder). */
+export function recordPrint(job: TestState["printed"][number]) {
+  state.printed.push(job);
+  note(`print: ${job.title} → ${job.output}`);
+}
 
 function note(line: string) {
   const dir = process.env.KEY_TEST_RUN_DIR;

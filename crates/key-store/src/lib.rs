@@ -100,6 +100,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("migrations/011_library_hygiene.sql"),
     include_str!("migrations/012_match_keys.sql"),
     include_str!("migrations/013_documents.sql"),
+    include_str!("migrations/014_library_documents.sql"),
 ];
 /// The migration after which existing sources are linked to the new people and venue tables.
 const GRAPH_MIGRATION: usize = 10;
@@ -711,6 +712,36 @@ impl Store {
             self.formula_ask_first(worked_out);
         }
         Ok(source)
+    }
+
+    /// The library source whose file is at `path` (its primary file, else one of its other full
+    /// texts), not in the Trash: a document opened from the library, or from Finder, is that
+    /// source's file.
+    pub fn source_for_file(&self, path: &Path) -> Result<Option<Source>> {
+        let given = path.to_string_lossy().to_string();
+        let real = std::fs::canonicalize(path).map(|p| p.to_string_lossy().to_string()).unwrap_or_else(|_| given.clone());
+        let id: Option<String> = {
+            let db = self.read()?;
+            let primary = db
+                .query_row("SELECT id FROM sources WHERE file_path IN (?1, ?2) AND trashed_at IS NULL ORDER BY added_at LIMIT 1", params![given, real], |r| r.get(0))
+                .optional()
+                .map_err(e)?;
+            match primary {
+                Some(id) => Some(id),
+                None => db
+                    .query_row(
+                        "SELECT f.source_id FROM source_full_texts f JOIN sources s ON s.id = f.source_id WHERE f.path IN (?1, ?2) AND s.trashed_at IS NULL LIMIT 1",
+                        params![given, real],
+                        |r| r.get(0),
+                    )
+                    .optional()
+                    .map_err(e)?,
+            }
+        };
+        match id {
+            Some(id) => self.source(&id),
+            None => Ok(None),
+        }
     }
 
     pub fn source_by_hash(&self, hash: &str) -> Result<Option<Source>> {

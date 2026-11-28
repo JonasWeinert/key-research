@@ -299,8 +299,10 @@ pub(crate) fn run(db: &Connection, query: &SearchQuery, vector: Option<&[f32]>) 
 
     let per_source = query.passages_per_source.unwrap_or(3).min(20);
     let mut text_of = db
-        .prepare("SELECT c.page, c.start_seconds, c.text, c.note_id, CASE WHEN c.file_id IS NOT NULL AND c.section LIKE 'heading:%' THEN c.section END,
-                  CASE WHEN c.file_id IS NOT NULL AND c.section LIKE 'heading:%' THEN (SELECT h.text FROM chunks h WHERE h.file_id = c.file_id AND h.kind = 'heading' AND h.section = c.section LIMIT 1) END
+        // A document's passage (a linked folder's or the library's) is under a heading: its anchor and text.
+        .prepare("SELECT c.page, c.start_seconds, c.text, c.note_id, CASE WHEN c.section LIKE 'heading:%' AND (c.file_id IS NOT NULL OR c.kind IN ('heading', 'paragraph')) THEN c.section END,
+                  CASE WHEN c.section LIKE 'heading:%' AND (c.file_id IS NOT NULL OR c.kind IN ('heading', 'paragraph')) THEN (SELECT h.text FROM chunks h WHERE h.kind = 'heading' AND h.section = c.section
+                    AND ((c.file_id IS NOT NULL AND h.file_id = c.file_id) OR (c.file_id IS NULL AND h.source_id = c.source_id)) LIMIT 1) END, c.kind
                   FROM chunks c WHERE c.id = ?")
         .map_err(e)?;
     // The best passages of one hit; `skip_abstract` when the abstract already shows as a field.
@@ -313,10 +315,11 @@ pub(crate) fn run(db: &Connection, query: &SearchQuery, vector: Option<&[f32]>) 
                 break;
             }
             #[allow(clippy::type_complexity)]
-            let (page, start_seconds, text, note_id, anchor, heading): (Option<i64>, Option<f64>, String, Option<String>, Option<String>, Option<String>) = text_of
-                .query_row([id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?)))
+            let (page, start_seconds, text, note_id, anchor, heading, kind): (Option<i64>, Option<f64>, String, Option<String>, Option<String>, Option<String>, Option<String>) = text_of
+                .query_row([id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?)))
                 .map_err(e)?;
-            if skip_abstract && note_id.is_none() && page.is_none() && start_seconds.is_none() {
+            // The abstract is the only passage with no place at all (a document's have a kind).
+            if skip_abstract && note_id.is_none() && page.is_none() && start_seconds.is_none() && kind.is_none() {
                 continue;
             }
             let related = candidate.snippet.is_none();

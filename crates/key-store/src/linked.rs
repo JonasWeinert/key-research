@@ -860,6 +860,46 @@ impl Store {
         self.linked_folder(&id)?.ok_or_else(|| "Linked folder not found".into())
     }
 
+    /// A file Key renamed or moved inside a linked folder (a new document named after its
+    /// title): the manifest follows at once, so the file keeps its id, links and passages.
+    /// Answers the file at its new place (`None` outside every linked folder).
+    pub fn linked_file_moved(&self, from: &Path, to: &Path) -> Result<Option<LinkedFile>> {
+        let Ok(real) = fs::canonicalize(to) else { return Ok(None) };
+        let folders: Vec<(String, String)> = {
+            let db = self.read()?;
+            let mut statement = db.prepare("SELECT id, path FROM linked_folders").map_err(e)?;
+            let rows = statement.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).map_err(e)?;
+            rows.collect::<std::result::Result<_, _>>().map_err(e)?
+        };
+        let Some((folder, root)) = folders.iter().filter(|(_, root)| real.starts_with(root)).max_by_key(|(_, root)| root.len()) else { return Ok(None) };
+        // The old path no longer resolves: it is taken as written, under the folder's root.
+        let from = from.parent().and_then(|dir| fs::canonicalize(dir).ok()).zip(from.file_name()).map(|(dir, name)| dir.join(name));
+        let rel = |p: &Path| p.strip_prefix(root).ok().map(|r| r.to_string_lossy().replace('\\', "/")).and_then(|r| clean_rel(&r)).filter(|r| !r.is_empty());
+        let (old, new) = (from.as_deref().and_then(rel), rel(&real));
+        // The row moves with the file: an atomic save gives the file a new inode each time, so
+        // a scan can't be relied on to see this as a move.
+        if let (Some(old), Some(new)) = (&old, &new) {
+            let db = self.db()?;
+            let tx = db.unchecked_transaction().map_err(e)?;
+            let id: Option<String> = tx.query_row("SELECT id FROM linked_files WHERE folder_id = ?1 AND path = ?2", params![folder, old], |r| r.get(0)).optional().map_err(e)?;
+            if let Some(id) = id {
+                // A row the folder's watcher made for the new name meanwhile is the same file.
+                let twin: Option<String> =
+                    tx.query_row("SELECT id FROM linked_files WHERE folder_id = ?1 AND path = ?2 AND id != ?3", params![folder, new, id], |r| r.get(0)).optional().map_err(e)?;
+                if let Some(twin) = twin {
+                    tx.execute("DELETE FROM chunks WHERE file_id = ?", [&twin]).map_err(e)?;
+                    tx.execute("DELETE FROM linked_files WHERE id = ?", [&twin]).map_err(e)?;
+                }
+                tx.execute("UPDATE linked_files SET path = ?2, name = ?3, missing_at = NULL WHERE id = ?1", params![id, new, name_of(new)]).map_err(e)?;
+                links::mend_links_to(&tx, FILE, &id)?;
+            }
+            tx.commit().map_err(e)?;
+        }
+        let scope: Vec<String> = [old, new].into_iter().flatten().collect();
+        self.sync_linked_folder(folder, &scope)?;
+        self.linked_file_for_path(&real)
+    }
+
     /// The linked file at an absolute path (given an id if its folder is not tracked), or
     /// `None` when no linked folder (the Documents folder included) holds it.
     pub fn linked_file_for_path(&self, path: &Path) -> Result<Option<LinkedFile>> {
