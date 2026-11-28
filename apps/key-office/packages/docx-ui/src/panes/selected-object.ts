@@ -175,8 +175,12 @@ export async function shapeFormat(editor: EditorController): Promise<ShapeFormat
 
   const float = (first.float ?? {}) as Record<string, unknown>;
   // A text box is a shape with its own story; its body settings (anchor, direction) live in the
-  // story's part, which no query reports: the selects start without a current value.
-  const textBox = shapes.some((o) => isShape(o) && o.story != null) ? { anchor: "", vert: "" } : null;
+  // story's part: the host's `textBox.body` reads them.
+  let textBox: { anchor: string; vert: string; anchorMixed?: boolean; vertMixed?: boolean } | null = null;
+  if (shapes.some((o) => isShape(o) && o.story != null)) {
+    const body = await query<{ anchor: string; vert: string; anchorMixed?: boolean; vertMixed?: boolean } | null>(editor, "textBox.body").catch(() => null);
+    textBox = body ? { anchor: body.anchor, vert: body.vert, anchorMixed: body.anchorMixed, vertMixed: body.vertMixed } : { anchor: "", vert: "" };
+  }
   const layout: ShapeFormat["layout"] = { width: Number(first.w ?? 0), height: Number(first.h ?? 0), rotation: norm(Number(float.rot ?? 0)), textBox };
 
   let theme: string[] | undefined;
