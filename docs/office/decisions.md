@@ -4,6 +4,12 @@ Made while the user was away; each can be revisited. Newest first.
 
 | Date | Decision / assumption | Why | Revisit if |
 |---|---|---|---|
+| 2026-11-28 | Documents and PDFs share Key's two "warm viewer" slots and one pixel budget (96 MiB); a cold document tab is suspended (tiles released, document and undo kept, ~340 ms to show again). An open document can push a PDF reader out of the warm set. | One resource budget across viewers, as asked. | You'd rather keep PDFs and documents warm separately. |
+| 2026-11-28 | Autosave: 1.5 s after typing pauses, at least every 20 s, on blur/background/close/quit; external changes reload (clean) or ask Reload / Keep Mine (unsaved). | Like notes; never blocks typing. | — |
+| 2026-11-28 | New documents are saved into a built-in, indexed `Documents` folder per workspace, named after their title (not renamed later). | Every document needs a file; Key owns files. | You want new documents elsewhere, or renamed with their title. |
+| 2026-11-28 | Indexing covers documents in linked folders and `Documents`, per heading, 20 s after the last edit, only changed passages re-embedded. Library-imported DOCX sources aren't indexed as documents yet. | Non-intrusive incremental indexing. | — |
+| 2026-11-28 | Clicking a citation in the Citations pane jumps to it in the text (as reader references jump into the PDF); the card shows on hover. | Matches the reader. | — |
+| 2026-11-28 | Print, Info and Options still open as single editor pages in Key (no Key equivalent yet). | Keep the functionality. | — |
 | 2026-11-28 | "No file panel" in Key = hide the Word-style File tab/backstage (New/Open/Save/Save As) in Key's embedding; Export/Print/Info move to Key-native places. Kept in the dev harness. | Key manages files and autosaves; a second file UI is redundant. | You meant a different panel (e.g. a linked-file details pane). |
 | 2026-11-28 | Documents autosave like notes (debounced, on blur/tab switch/quit); no unsaved-changes prompts in the normal flow. | Asked for autosave; matches notes. | You want explicit saves for some files (e.g. shared .docx on a server). |
 | 2026-11-28 | The editor's Citations panel is rendered by Key (shared reference sidebar with the PDF/web reader) through a host pane seam; the fork keeps a built-in fallback for the harness. | Asked to reuse the reader's sidebar/reference list instead of duplicating. | — |
