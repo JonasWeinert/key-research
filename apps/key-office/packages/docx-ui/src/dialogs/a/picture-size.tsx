@@ -58,9 +58,12 @@ async function read(editor: EditorController): Promise<SizeForm | null> {
     if (!handle) return null;
     [w, h] = [handle.rect.w, handle.rect.h];
   }
-  const original = pair(v.original);
-  const image = v.image === true || v.kind === "image" || (v.image === undefined && editor.state.selection.handles?.some((x) => x.kind === "picture"));
-  return { width: w, height: h, lock: !!image, relative: !!original, start: [w, h], original, uncropped: pair(v.uncropped), pixels: pair(v.pixels) };
+  // The host gives the image's pixels (`original` is a media key, not a size): its natural size is
+  // the pixels at 96 dpi, which Reset and "Relative to original" use.
+  const pixels = pair(v.pixels);
+  const original = pair(v.original) ?? (pixels ? ([pixels[0] * 0.75, pixels[1] * 0.75] as Pair) : null);
+  const image = v.image === true || typeof v.image === "string" || v.kind === "image" || (v.image === undefined && editor.state.selection.handles?.some((x) => x.kind === "picture"));
+  return { width: w, height: h, lock: !!image, relative: !!original, start: [w, h], original, uncropped: pair(v.uncropped), pixels };
 }
 
 const PictureSizeDialog: DialogComponent = ({ editor, close }) => {
