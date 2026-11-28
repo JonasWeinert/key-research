@@ -233,6 +233,13 @@ impl DocEntry {
             let text = s.selected_text();
             g.text = Some(text.chars().take(10_000).collect());
         }
+        if let Some((page, r, deg)) = self.pointer.live
+            && let Some(h) = handles.first_mut()
+            && matches!(h.kind.as_str(), "picture" | "shape" | "textBox" | "chart")
+        {
+            h.rect = PageRect { page, x: r.x, y: r.y, w: r.w, h: r.h };
+            h.rotation = (deg.abs() > 0.01).then_some(deg);
+        }
         if !handles.is_empty() {
             g.handles = Some(handles);
         }
