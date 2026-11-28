@@ -1,0 +1,263 @@
+//! key-docx-host's own tests: framing, the edit loop, tiles, citations, pointer and keys.
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
+use std::sync::Arc;
+
+use key_docx_host::host::Core;
+use key_docx_host::ipc::{self, Memory, Reply};
+use key_docx_host::render::{Job, Renderer, Snapshots};
+use serde_json::{Value, json};
+
+fn core() -> (Core, Arc<Renderer>) {
+    let snaps = Arc::new(Snapshots::default());
+    let sink = Arc::new(Memory::default());
+    let r = Renderer::start(snaps.clone(), sink.clone());
+    (Core::new(snaps, r.clone(), sink), r)
+}
+
+fn call(c: &mut Core, cmd: &str, args: Value) -> Value {
+    call_bin(c, cmd, args, &[]).result
+}
+
+fn call_bin(c: &mut Core, cmd: &str, args: Value, bin: &[u8]) -> Reply {
+    match c.dispatch_safe(cmd, &args, bin) {
+        Ok(r) => r,
+        Err(e) => panic!("{cmd}: {e}"),
+    }
+}
+
+fn new_doc(c: &mut Core) -> u64 {
+    call(c, "doc.new", json!({}))["doc"].as_u64().unwrap()
+}
+
+fn tmp(name: &str) -> std::path::PathBuf {
+    let dir = std::env::temp_dir().join(format!("key-docx-host-tests-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    dir.join(name)
+}
+
+#[test]
+fn frames_round_trip_and_large_answers_travel_as_the_body() {
+    let frame = ipc::encode_request(7, "doc.openBytes", &json!({"name": "a.docx"}), b"PK\x03\x04");
+    let (env, bin) = ipc::parse_frame(&frame).unwrap();
+    assert_eq!((env.id, env.command.as_str(), bin.as_slice()), (7, "doc.openBytes", &b"PK\x03\x04"[..]));
+    // A tile: JSON result and bytes together.
+    let out = ipc::encode_response(3, Ok(Reply::with_bytes(json!({"w": 1, "h": 1}), vec![1, 2, 3, 4])));
+    let (h, body) = ipc::read_frame(&mut out.as_slice()).unwrap().unwrap();
+    assert_eq!((h["ok"].as_bool(), h["result"]["w"].as_u64(), body.len()), (Some(true), Some(1), 4));
+    // Too big for the control frame: the JSON goes in the body.
+    let big = "x".repeat(ipc::MAX_JSON + 10);
+    let out = ipc::encode_response(4, Ok(Reply::json(json!({"text": big}))));
+    let (h, body) = ipc::read_frame(&mut out.as_slice()).unwrap().unwrap();
+    assert_eq!(h["json"], json!(true));
+    assert_eq!(serde_json::from_slice::<Value>(&body).unwrap()["text"].as_str().unwrap().len(), ipc::MAX_JSON + 10);
+    // Errors and events.
+    let out = ipc::encode_response(5, Err("nope".into()));
+    let (h, _) = ipc::read_frame(&mut out.as_slice()).unwrap().unwrap();
+    assert_eq!((h["ok"].as_bool(), h["error"].as_str()), (Some(false), Some("nope")));
+    let out = ipc::encode_event(&json!({"event": "log", "level": "info", "message": "hi"}));
+    let (h, _) = ipc::read_frame(&mut out.as_slice()).unwrap().unwrap();
+    assert_eq!((h["id"].as_u64(), h["event"].as_str(), h["result"]["message"].as_str()), (Some(0), Some("log"), Some("hi")));
+}
+
+#[test]
+fn open_edit_save_keeps_parts_the_engine_does_not_know() {
+    let (mut c, _) = core();
+    let d = new_doc(&mut c);
+    call(&mut c, "input.text", json!({"doc": d, "text": "Clay"}));
+    call(
+        &mut c,
+        "cite.setData",
+        json!({"doc": d, "data": {"style": "apa", "locale": "en-US", "items": [{"id": "abc", "title": "Kilns"}], "rendered": "f1"}}),
+    );
+    let path = tmp("roundtrip.docx");
+    let saved = call(&mut c, "doc.save", json!({"doc": d, "path": path.to_str().unwrap()}));
+    assert_eq!(saved["patch"]["dirty"], json!(false));
+    // The part is in the package, as a custom XML part of the document.
+    let bytes = std::fs::read(&path).unwrap();
+    // Zip entry names are stored as plain text.
+    let lower = String::from_utf8_lossy(&bytes).to_ascii_lowercase();
+    assert!(lower.contains("customxml/keycitations.xml"), "the custom XML part is in the package");
+    // Open, edit, save again: the part survives.
+    let o = call(&mut c, "doc.open", json!({"path": path.to_str().unwrap()}));
+    let d2 = o["doc"].as_u64().unwrap();
+    call(&mut c, "input.text", json!({"doc": d2, "text": " fire"}));
+    let path2 = tmp("roundtrip2.docx");
+    call(&mut c, "doc.save", json!({"doc": d2, "path": path2.to_str().unwrap()}));
+    let o = call(&mut c, "doc.open", json!({"path": path2.to_str().unwrap()}));
+    let d3 = o["doc"].as_u64().unwrap();
+    let data = call(&mut c, "cite.getData", json!({"doc": d3}));
+    assert_eq!(data["style"], json!("apa"));
+    assert_eq!(data["items"][0]["title"], json!("Kilns"));
+    assert_eq!(data["rendered"], json!("f1"));
+    let text = call(&mut c, "query", json!({"doc": d3, "name": "selection"}));
+    assert!(text.is_object());
+    // Bytes in, bytes out.
+    let exported = call_bin(&mut c, "doc.export", json!({"doc": d3, "format": "docx"}), &[]);
+    let bytes = exported.binary.unwrap();
+    let o = call_bin(&mut c, "doc.openBytes", json!({"name": "copy.docx"}), &bytes);
+    assert!(o.result["doc"].as_u64().is_some());
+}
+
+#[test]
+fn tiles_are_clipped_to_the_page() {
+    let (mut c, r) = core();
+    let d = new_doc(&mut c);
+    call(&mut c, "input.text", json!({"doc": d, "text": "Glaze"}));
+    let page = call(&mut c, "doc.state", json!({"doc": d}))["pages"][0].clone();
+    let (pw, ph) = (page["w"].as_f64().unwrap(), page["h"].as_f64().unwrap());
+    let scale = 1.5f32;
+    let full = r.run(&Job::Tile { doc: d, page: 0, scale, tx: 0, ty: 0, size: 512, dark: None }).unwrap();
+    assert_eq!((full.result["w"].as_u64(), full.result["h"].as_u64()), (Some(512), Some(512)));
+    assert_eq!(full.binary.as_ref().unwrap().len(), 512 * 512 * 4);
+    // The last column of tiles is narrower: the page is 612 pt × 1.5 = 918 px wide.
+    let last = r.run(&Job::Tile { doc: d, page: 0, scale, tx: 1, ty: 1, size: 512, dark: None }).unwrap();
+    let (w, h) = (last.result["w"].as_u64().unwrap(), last.result["h"].as_u64().unwrap());
+    assert_eq!(w, (pw * 1.5).ceil() as u64 - 512);
+    assert_eq!(h, ((ph * 1.5).ceil() as u64 - 512).min(512));
+    assert_eq!(last.binary.unwrap().len() as u64, w * h * 4);
+    // Some ink in the first tile (the text), white paper elsewhere.
+    let px = full.binary.unwrap();
+    assert!(px.chunks(4).any(|p| p[0] < 128), "the text is drawn");
+    assert!(r.run(&Job::Tile { doc: d, page: 0, scale, tx: 9, ty: 0, size: 512, dark: None }).is_err());
+}
+
+#[test]
+fn keys_and_pointer_edit_like_the_egui_canvas() {
+    let (mut c, _) = core();
+    let d = new_doc(&mut c);
+    call(&mut c, "input.text", json!({"doc": d, "text": "Kilns fire clay"}));
+    // Shift+word-left selects "clay".
+    let word = if cfg!(target_os = "macos") { json!({"shift": true, "alt": true}) } else { json!({"shift": true, "ctrl": true}) };
+    let r = call(&mut c, "input.key", json!({"doc": d, "key": "ArrowLeft", "code": "ArrowLeft", "mods": word}));
+    assert_eq!(r["handled"], json!(true));
+    assert_eq!(r["patch"]["selection"]["text"], json!("clay"));
+    // Mod+B is Bold, through the keymap.
+    let m = if cfg!(target_os = "macos") { json!({"meta": true}) } else { json!({"ctrl": true}) };
+    let r = call(&mut c, "input.key", json!({"doc": d, "key": "b", "code": "KeyB", "mods": m}));
+    assert_eq!(r["command"], json!("format.bold"));
+    assert_eq!(r["patch"]["format"]["bold"], json!(true));
+    assert_eq!(r["patch"]["commands"]["format.bold"]["checked"], json!(true));
+    // Undo.
+    let z = call(&mut c, "input.key", json!({"doc": d, "key": "z", "code": "KeyZ", "mods": m}));
+    assert_eq!(z["command"], json!("edit.undo"));
+    // A double-click on "Kilns" selects the word; a drag then grows by words.
+    let caret = call(&mut c, "doc.state", json!({"doc": d}))["selection"]["caret"].clone();
+    let y = caret["y"].as_f64().unwrap() + 5.0;
+    let r = call(&mut c, "pointer.down", json!({"doc": d, "page": 0, "x": 80.0, "y": y, "clicks": 2, "button": 0, "mods": {}}));
+    assert_eq!(r["capture"], json!(true));
+    assert_eq!(r["patch"]["selection"]["text"].as_str().map(str::trim), Some("Kilns"));
+    let r = call(&mut c, "pointer.move", json!({"doc": d, "page": 0, "x": 120.0, "y": y, "mods": {}, "buttons": 1}));
+    assert!(r["patch"]["selection"]["text"].as_str().unwrap().starts_with("Kilns fire"), "{r}");
+    call(&mut c, "pointer.up", json!({"doc": d, "page": 0, "x": 120.0, "y": y, "mods": {}}));
+    // Typing replaces the selection; Backspace deletes.
+    call(&mut c, "input.text", json!({"doc": d, "text": "Ovens "}));
+    let r = call(&mut c, "input.key", json!({"doc": d, "key": "Backspace", "code": "Backspace", "mods": {}}));
+    assert_eq!(r["handled"], json!(true));
+    let all = call(&mut c, "query", json!({"doc": d, "name": "document.inspect"}));
+    assert!(all.is_object() || all.is_array());
+    // Hover over plain text: an I-beam.
+    let r = call(&mut c, "pointer.move", json!({"doc": d, "page": 0, "x": 80.0, "y": y, "mods": {}, "buttons": 0}));
+    assert_eq!(r["cursor"], json!("text"));
+}
+
+#[test]
+fn citations_insert_list_apply_bibliography_and_data() {
+    let (mut c, _) = core();
+    let d = new_doc(&mut c);
+    call(&mut c, "input.text", json!({"doc": d, "text": "Kilns fire clay "}));
+    let href = "key://source/abc?cite=%5B%7B%22id%22%3A%22abc%22%2C%22locator%22%3A%224%22%7D%5D";
+    let r = call(&mut c, "cite.insert", json!({"doc": d, "href": href, "text": "(Doe, 2020)"}));
+    let id = r["id"].as_str().unwrap().to_string();
+    assert!(!id.is_empty());
+    // A rewrite with the caret right after the citation keeps it after it; typing there doesn't
+    // extend the link.
+    call(&mut c, "cite.apply", json!({"doc": d, "updates": [{"id": id, "text": "(Doe & Roe, 2020, p. 4)"}], "mergeUndo": true}));
+    call(&mut c, "input.text", json!({"doc": d, "text": ". More."}));
+    let list = call(&mut c, "cite.list", json!({"doc": d}));
+    assert_eq!(list[0]["text"], json!("(Doe & Roe, 2020, p. 4)"));
+    let body = c.docs.get(&d).unwrap().s.doc.plain_text(wordcraft_doc::StoryRef::Body);
+    assert!(body.contains("(Doe & Roe, 2020, p. 4). More."), "{body}");
+    // mergeUndo: one Undo takes back the citation and its formatting together.
+    call(&mut c, "cmd.run", json!({"doc": d, "id": "edit.undo"}));
+    call(&mut c, "cmd.run", json!({"doc": d, "id": "edit.undo"}));
+    let body = c.docs.get(&d).unwrap().s.doc.plain_text(wordcraft_doc::StoryRef::Body);
+    assert_eq!(body.trim_end(), "Kilns fire clay", "{body}");
+    call(&mut c, "cmd.run", json!({"doc": d, "id": "edit.redo"}));
+    call(&mut c, "cmd.run", json!({"doc": d, "id": "edit.redo"}));
+    let list = call(&mut c, "cite.list", json!({"doc": d}));
+    let id = list[0]["id"].as_str().unwrap().to_string();
+    call(&mut c, "cite.apply", json!({"doc": d, "updates": [{"id": id, "text": "(Doe, 2020)"}]}));
+    let list = call(&mut c, "cite.list", json!({"doc": d}));
+    assert_eq!(list.as_array().unwrap().len(), 1, "{list}");
+    let cite = &list[0];
+    assert_eq!((cite["id"].as_str(), cite["kind"].as_str(), cite["text"].as_str()), (Some(id.as_str()), Some("key"), Some("(Doe, 2020)")));
+    assert_eq!(cite["items"][0]["id"], json!("abc"));
+    assert_eq!(cite["items"][0]["locator"], json!("4"));
+    assert_eq!(cite["noteIndex"], json!(0));
+    assert!(cite["where"]["w"].as_f64().unwrap() > 10.0);
+    // The bibliography, then one batch rewrite of both in one undo step.
+    call(&mut c, "input.key", json!({"doc": d, "key": "Enter", "code": "Enter", "mods": {}}));
+    let entries = json!([{"id": "abc", "html": "Doe, J. (2020). <i>Kilns</i>. Clay Press.", "text": "Doe, J. (2020). Kilns. Clay Press."}]);
+    call(&mut c, "cite.insertBibliography", json!({"doc": d, "entries": entries, "hangingIndent": true}));
+    let before = call(&mut c, "query", json!({"doc": d, "name": "bookmarks.list"}));
+    assert!(before.as_array().unwrap().iter().any(|b| b["name"] == json!("_Key_Bibliography")));
+    let rev = call(&mut c, "doc.state", json!({"doc": d}))["rev"].as_u64().unwrap();
+    // The same texts change nothing.
+    call(&mut c, "cite.apply", json!({"doc": d, "updates": [{"id": id, "text": "(Doe, 2020)"}]}));
+    assert_eq!(call(&mut c, "doc.state", json!({"doc": d}))["rev"].as_u64().unwrap(), rev);
+    let entries2 = json!([{"id": "abc", "html": "Doe, J. (2020). <i>Kilns</i>.", "text": "Doe, J. (2020). Kilns."}, {"id": "xyz", "html": "Roe, R. (2019). <b>Glaze</b>.", "text": "Roe, R. (2019). Glaze."}]);
+    call(
+        &mut c,
+        "cite.apply",
+        json!({"doc": d, "updates": [{"id": id, "text": "[1]"}], "bibliography": {"entries": entries2, "hangingIndent": false}}),
+    );
+    let list = call(&mut c, "cite.list", json!({"doc": d}));
+    assert_eq!((list[0]["id"].as_str(), list[0]["text"].as_str()), (Some(id.as_str()), Some("[1]")));
+    let body = c.docs.get(&d).unwrap().s.doc.plain_text(wordcraft_doc::StoryRef::Body);
+    assert!(body.contains("Roe, R. (2019). Glaze.") && body.contains("[1]"), "{body}");
+    assert_eq!(body.matches("Doe, J. (2020)").count(), 1, "the block was replaced, not added to: {body}");
+    // One Undo takes back the whole batch.
+    call(&mut c, "cmd.run", json!({"doc": d, "id": "edit.undo"}));
+    let list = call(&mut c, "cite.list", json!({"doc": d}));
+    assert_eq!(list[0]["text"], json!("(Doe, 2020)"));
+    // Select and remove.
+    let r = call(&mut c, "cite.select", json!({"doc": d, "id": list[0]["id"]}));
+    assert_eq!(r["patch"]["selection"]["text"], json!("(Doe, 2020)"));
+    let at = call(&mut c, "cite.at", json!({"doc": d}));
+    assert_eq!(at["kind"], json!("key"));
+    call(&mut c, "cite.remove", json!({"doc": d, "id": list[0]["id"]}));
+    assert_eq!(call(&mut c, "cite.list", json!({"doc": d})).as_array().unwrap().len(), 0);
+}
+
+#[test]
+fn zotero_fields_are_listed_and_convert_to_key_citations() {
+    let (mut c, _) = core();
+    let d = new_doc(&mut c);
+    call(&mut c, "input.text", json!({"doc": d, "text": "Clay "}));
+    let code = r#"ADDIN ZOTERO_ITEM CSL_CITATION {"citationID":"x1","citationItems":[{"id":7,"uris":["http://zotero.org/users/1/items/ABCD"],"itemData":{"id":7,"type":"book","title":"Kilns"},"locator":"12"}],"properties":{"noteIndex":0}}"#;
+    // A Zotero field as the Zotero bridge inserts one: start marker, result, end marker.
+    {
+        use wordcraft_doc::{InlineObject, Path, StoryRef};
+        let s = &mut c.docs.get_mut(&d).unwrap().s;
+        let props = wordcraft_doc::CharProps::default();
+        let p = s.doc.para_mut(StoryRef::Body, &Path::top(0)).unwrap();
+        let off = p.text.len();
+        p.insert_object(off, InlineObject::FieldStart { instr: code.into(), locked: false, dirty: false }, &props).unwrap();
+        let n = p.insert_text(off + 3, "(Roe 2019)", &props).unwrap();
+        p.insert_object(off + 3 + n, InlineObject::FieldEnd, &props).unwrap();
+        p.touch();
+        s.touch();
+    }
+    let list = call(&mut c, "cite.list", json!({"doc": d}));
+    let z = list.as_array().unwrap().iter().find(|x| x["kind"] == json!("zotero"));
+    let Some(z) = z else { panic!("no zotero citation in {list}") };
+    assert_eq!(z["items"][0]["id"], json!("http://zotero.org/users/1/items/ABCD"));
+    assert_eq!(z["items"][0]["locator"], json!("12"));
+    assert_eq!(z["embedded"][0]["title"], json!("Kilns"));
+    let id = z["id"].as_str().unwrap();
+    call(&mut c, "cite.convert", json!({"doc": d, "conversions": [{"id": id, "href": "key://source/k1", "text": "(Roe, 2019)"}]}));
+    let list = call(&mut c, "cite.list", json!({"doc": d}));
+    assert_eq!(list.as_array().unwrap().len(), 1, "{list}");
+    assert_eq!((list[0]["kind"].as_str(), list[0]["text"].as_str()), (Some("key"), Some("(Roe, 2019)")));
+}

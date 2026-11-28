@@ -129,7 +129,10 @@ function Harness() {
         </div>
       </header>
       <main className="kdx-harness-editor">
-        <DocxEditor client={conn.client} host={host} open={open} onReady={setEditor} onError={(m) => setNotice(m)} />
+        <DocxEditor client={conn.client} host={host} open={open} onReady={(e) => {
+            setEditor(e);
+            (window as unknown as { __kdxEditor: EditorController }).__kdxEditor = e;
+          }} onError={(m) => setNotice(m)} />
       </main>
       {notice && <div className="kdx-harness-notice">{notice}</div>}
     </div>

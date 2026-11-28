@@ -80,6 +80,8 @@ export class CanvasView {
   private findLayer: HTMLDivElement;
   private handleLayer: HTMLDivElement;
   private guide: HTMLDivElement;
+  private preedit: HTMLDivElement;
+  private preeditKey = "";
   private tooltip: HTMLDivElement;
   readonly caret: CaretView;
   readonly queue: InputQueue;
@@ -122,6 +124,7 @@ export class CanvasView {
     this.root = root;
     this.state = editor.state;
     root.classList.add("kdx-docview");
+    root.setAttribute("data-kd-document", "");
     this.rulers = new RulerView(this, editor);
     this.scroller = el("div", "kdx-scroll", root);
     this.scroller.tabIndex = -1;
@@ -132,6 +135,8 @@ export class CanvasView {
     this.selLayer = el("div", "kdx-selection", this.overlay);
     this.handleLayer = el("div", "kdx-handles", this.overlay);
     this.guide = el("div", "kdx-guide", this.overlay);
+    this.preedit = el("div", "kdx-preedit", this.overlay);
+    this.preedit.style.display = "none";
     this.guide.style.display = "none";
     this.caret = new CaretView(this.overlay);
     this.tooltip = el("div", "kdx-tooltip", root);
@@ -393,10 +398,11 @@ export class CanvasView {
     perf.frame.add(performance.now() - t0);
   }
 
-  private arrangement(): { arrangement: Arrangement; singleColumn: boolean } {
+  private arrangement(): { arrangement: Arrangement; singleColumn: boolean; minColumns?: number } {
     const v = this.state.view;
     const extra = (v.extra ?? {}) as Record<string, unknown>;
-    if (extra.fit === "multiplePages") return { arrangement: "grid", singleColumn: false };
+    // The engine's Side to Side is Multiple Pages (two or more pages a row, like egui's min_columns: 2).
+    if (extra.fit === "multiplePages" || extra.multiPage) return { arrangement: "grid", singleColumn: false, minColumns: 2 };
     if (v.pageMovement === "sideToSide") return { arrangement: "sideToSide", singleColumn: false };
     return { arrangement: "vertical", singleColumn: !!extra.singleColumn || v.mode === "web" || v.mode === "draft" || v.mode === "outline" };
   }
@@ -409,18 +415,18 @@ export class CanvasView {
     const vh = this.scroller.clientHeight;
     const v = this.state.view;
     const fit = (v.extra?.fit as string | undefined) ?? "";
-    const { arrangement, singleColumn } = this.arrangement();
+    const { arrangement, singleColumn, minColumns } = this.arrangement();
     const caretPage = this.state.selection.caret?.page ?? this.currentPage();
     let zoom = this.zoomOverride?.zoom ?? (fit ? (fitZoom(fit, this.state.pages, caretPage, vw, vh) ?? v.zoom) : v.zoom);
     zoom = clampZoom(zoom || 1);
-    const key = [vw, vh, this.dpr, zoom, arrangement, singleColumn, v.mode, this.state.pages.length, this.state.pages].join("|");
+    const key = [vw, vh, this.dpr, zoom, arrangement, singleColumn, minColumns, v.mode, this.state.pages.length, this.state.pages].join("|");
     if (key === this.layoutKey && this.layout && this.state.pages === this.lastPages) return false;
     this.lastPages = this.state.pages;
     this.layoutKey = key;
     this.viewportW = vw;
     this.viewportH = vh;
     const prev = this.layout;
-    this.layout = layoutPages({ pages: this.state.pages, zoom, viewportW: vw, viewportH: vh, dpr: this.dpr, arrangement, singleColumn, gapless: v.mode === "web" });
+    this.layout = layoutPages({ pages: this.state.pages, zoom, viewportW: vw, viewportH: vh, dpr: this.dpr, arrangement, singleColumn, minColumns, gapless: v.mode === "web" });
     this.layoutVersion++;
     this.content.style.width = `${this.layout.width}px`;
     this.content.style.height = `${this.layout.height}px`;
@@ -515,6 +521,7 @@ export class CanvasView {
       if (!p) {
         p = { el: el("div", "kdx-page"), tiles: new Map(), layoutVersion: -1 };
         p.el.dataset.page = String(i);
+        p.el.dataset.kdPage = String(i);
         this.pagesLayer.appendChild(p.el);
         this.pageEls.set(i, p);
       }
@@ -526,8 +533,49 @@ export class CanvasView {
         for (const t of p.tiles.values()) this.positionTile(t);
         p.layoutVersion = this.layoutVersion;
       }
+      this.placeThumb(i, p);
     }
     this.placeTiles(visible);
+  }
+
+  // ── thumbnails: a page's rough picture under its tiles while they render (fast scrolling) ──
+  private thumbs = new Map<number, { rev: number; canvas: HTMLCanvasElement }>();
+  private thumbsInFlight = new Set<number>();
+
+  private placeThumb(i: number, p: PageEl): void {
+    const t = this.thumbs.get(i);
+    if (t && t.canvas.parentElement !== p.el) {
+      t.canvas.className = "kdx-thumb";
+      p.el.prepend(t.canvas);
+    }
+    const need = this.state.pageRevs[i] ?? 0;
+    if ((t && t.rev >= need) || this.thumbsInFlight.has(i) || this.thumbsInFlight.size >= 2) return;
+    // Only pages that have no tiles yet: an edited page keeps its stale tiles instead.
+    if (t && p.tiles.size) return;
+    const doc = this.state.doc;
+    const size = this.state.pages[i];
+    if (!size) return;
+    this.thumbsInFlight.add(i);
+    const maxW = Math.round(Math.min(240, size.w * 0.4));
+    void this.editor.client
+      .call("render.thumb", { doc, page: i, maxW, maxH: Math.round((maxW * size.h) / size.w) })
+      .then(({ result, binary }) => {
+        if (this.destroyed || !binary || !result.w || !result.h) return;
+        const canvas = document.createElement("canvas");
+        canvas.width = result.w;
+        canvas.height = result.h;
+        canvas.getContext("2d")?.putImageData(new ImageData(new Uint8ClampedArray(binary.buffer as ArrayBuffer, binary.byteOffset, result.w * result.h * 4), result.w, result.h), 0, 0);
+        this.thumbs.get(i)?.canvas.remove();
+        this.thumbs.set(i, { rev: result.rev, canvas });
+        if (this.thumbs.size > 400) {
+          const first = this.thumbs.keys().next().value as number;
+          this.thumbs.get(first)?.canvas.remove();
+          this.thumbs.delete(first);
+        }
+        this.schedule();
+      })
+      .catch(() => {})
+      .finally(() => this.thumbsInFlight.delete(i));
   }
 
   private positionTile(t: TileEntry): void {
@@ -715,10 +763,46 @@ export class CanvasView {
     }
   }
 
+  /** IME marked text: the host reports it (format.extra.composition) and the UI draws it at the caret, underlined. */
+  private drawPreedit(): boolean {
+    const comp = this.state.format.extra?.composition as { text?: string; cursor?: number; size?: number | null; baseline?: number | null; font?: string | null } | undefined;
+    const c = this.state.selection.caret;
+    const r = comp?.text && c ? toContent(this.layout, { page: c.page, x: c.x, y: c.y, w: 0, h: c.h }) : null;
+    if (!comp?.text || !c || !r) {
+      if (this.preeditKey) {
+        this.preedit.style.display = "none";
+        this.preedit.replaceChildren();
+        this.preeditKey = "";
+      }
+      return false;
+    }
+    const s = this.layout.s;
+    const size = (comp.size ?? c.h * 0.8) * s;
+    const key = `${comp.text}|${comp.cursor}|${size}|${comp.font}|${r.x}|${r.y}|${r.h}`;
+    if (key === this.preeditKey) return true;
+    this.preeditKey = key;
+    const chars = [...comp.text];
+    const at = Math.min(chars.length, Math.max(0, comp.cursor ?? chars.length));
+    const p = this.preedit;
+    p.replaceChildren();
+    el("span", "kdx-preedit-text", p).textContent = chars.slice(0, at).join("");
+    const bar = el("span", "kdx-preedit-caret", p);
+    bar.style.height = `${r.h}px`;
+    el("span", "kdx-preedit-text", p).textContent = chars.slice(at).join("");
+    p.style.display = "";
+    p.style.transform = `translate(${r.x}px, ${r.y}px)`;
+    p.style.height = `${r.h}px`;
+    p.style.lineHeight = `${r.h}px`;
+    p.style.fontSize = `${size}px`;
+    p.style.fontFamily = comp.font ? `"${comp.font}", var(--kx-font)` : "var(--kx-font)";
+    return true;
+  }
+
   private drawCaret(): void {
     const sel = this.state.selection;
     const c = sel.caret;
-    const show = this.focused && sel.collapsed && !!c && !(sel.handles?.length);
+    const composing = this.drawPreedit();
+    const show = this.focused && sel.collapsed && !!c && !(sel.handles?.length) && !composing;
     if (!show || !c) {
       this.caret.set(null, this.caretCause, this.viewRect());
       return;

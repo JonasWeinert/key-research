@@ -209,6 +209,8 @@ export interface HostCommands {
 
   // Commands
   "cmd.run": { args: { doc: DocId; id: string; params?: unknown }; result: { value: unknown; patch: Patch } };
+  /** Runs commands as one undo step, all or nothing (a dialog's OK): on an error nothing is applied. */
+  "cmd.runSteps": { args: { doc: DocId; commands: { id: string; params?: unknown }[] }; result: { values: unknown[]; patch: Patch } };
   /** States for these commands (ribbon tab shown, menu opened). */
   "cmd.states": { args: { doc: DocId; ids: string[] }; result: Record<string, CommandState> };
   /** Live preview (gallery hover): renders as if `id` ran, without changing the document. `null` id ends it. */
@@ -217,7 +219,7 @@ export interface HostCommands {
   // Input
   "input.text": { args: { doc: DocId; text: string }; result: { patch: Patch } };
   /** A key the UI did not handle itself, in `KeyboardEvent.code`/`key` terms; the host's keymap decides. */
-  "input.key": { args: { doc: DocId; key: string; code: string; mods: Modifiers; repeat?: boolean }; result: { handled: boolean; command?: string; patch: Patch } };
+  "input.key": { args: { doc: DocId; key: string; code: string; mods: Modifiers; repeat?: boolean }; result: { handled: boolean; command?: string; patch: Patch; /** Set when the key ran Copy or Cut: what to put on the system clipboard. */ clipboard?: { html: string; text: string; rtf?: string } } };
   /** IME preedit (marked text) and its caret; `text: ""` clears it. */
   "input.compose": { args: { doc: DocId; text: string; cursor: number }; result: { patch: Patch } };
   "input.commitComposition": { args: { doc: DocId; text: string }; result: { patch: Patch } };

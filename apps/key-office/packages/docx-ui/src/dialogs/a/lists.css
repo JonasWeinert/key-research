@@ -1,0 +1,29 @@
+/* Define New Bullet and Define New Multilevel List. Previews are document content (paper colours
+   from the shared --kdx-paper* properties); chrome uses --kx tokens only. */
+.kdx-bullet-current {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  background: var(--kdx-paper);
+  color: var(--kdx-paper-ink);
+  box-shadow: inset 0 0 0 0.5px var(--kx-line-strong);
+  font-size: 18px;
+}
+.kdx-bullet-preview { display: flex; flex-direction: column; justify-content: space-between; height: 100%; width: 100%; }
+.kdx-bullet-row { position: relative; display: flex; align-items: center; height: 14px; }
+.kdx-bullet-row > .kdx-grey { flex: 1; }
+.kdx-bullet-mark { position: absolute; left: 5.5%; top: 50%; line-height: 1; transform: translateY(-50%); }
+.kdx-bullet-mark[data-align="center"] { transform: translate(-50%, -50%); }
+.kdx-bullet-mark[data-align="right"] { transform: translate(-100%, -50%); }
+.kdx-bullet-text { position: absolute; left: 11%; right: 0; height: 4px; border-radius: 2px; background: var(--kdx-paper-ink); opacity: 0.5; }
+
+.kdx-list-preview { display: flex; flex-direction: column; justify-content: space-between; width: 100%; height: 100%; }
+.kdx-list-preview-row { position: relative; height: 18px; opacity: 0.45; font-size: 11px; line-height: 18px; }
+.kdx-list-preview-row[data-edited] { opacity: 1; }
+.kdx-list-number { position: absolute; top: 0; display: inline-flex; align-items: center; white-space: nowrap; color: var(--kdx-paper-ink); }
+.kdx-list-gap { display: inline-block; width: 3px; }
+.kdx-list-bar { position: absolute; right: 0; top: 7px; height: 4px; border-radius: 2px; background: var(--kdx-paper-ink); opacity: 0.45; }
+.kdx-list-bar-inline { position: static; display: inline-block; width: 400px; margin-left: 2px; }
+.kdx-list-preview-row { overflow: hidden; }

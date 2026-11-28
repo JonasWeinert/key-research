@@ -2,7 +2,7 @@
 // ribbon (top), the document between the left and right pane columns, the status bar, and over
 // them the dialog sheet, the backstage, the ribbon's overlays (mini toolbar, context menus) and the
 // citation layer.
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Backstage } from "./backstage";
 import { DocumentView } from "./canvas";
 import { CitationLayer } from "./citations";
@@ -10,9 +10,9 @@ import "./dialogs";
 import type { EngineClient } from "./engine/client";
 import type { DocInfo, Patch } from "./engine/protocol";
 import type { HostIntegration } from "./host/integration";
-import { PaneColumn } from "./panes";
+import { flushCommentDrafts, PaneColumn } from "./panes";
 import { Ribbon, RibbonOverlays, StatusBar } from "./ribbon";
-import { dialogFor, EditorContext, EditorController, registerUiCommand, useEditorState } from "./state/editor";
+import { dialogFor, EditorContext, EditorController, registeredUiCommands, registerUiCommand, useEditorState } from "./state/editor";
 import "./docx-editor.css";
 
 export type DocxOpen = { path: string } | { bytes: Uint8Array; name: string } | { new: true; template?: string } | { template?: string };
@@ -33,10 +33,13 @@ interface Shell {
 const shells = new WeakMap<EditorController, Shell>();
 
 // ── ui.* commands the shell implements ─────────────────────────────────
-registerUiCommand("ui.dialog", (editor, params) => {
-  const p = (params ?? {}) as { id?: string } & Record<string, unknown>;
-  if (p.id) editor.openDialog(p.id, p);
-});
+// Dialogs A registers ui.dialog itself; this is the fallback without it.
+if (!registeredUiCommands().includes("ui.dialog"))
+  registerUiCommand("ui.dialog", (editor, params) => {
+    const p = (params ?? {}) as { name?: string; id?: string } & Record<string, unknown>;
+    const id = p.name ?? p.id;
+    if (id) editor.openDialog(id, p);
+  });
 registerUiCommand("ui.backstage", (editor, params) => {
   const p = (params ?? {}) as { open?: boolean; page?: string } & Record<string, unknown>;
   shells.get(editor)?.setBackstage({ open: p.open ?? true, page: p.page, params: p });
@@ -46,10 +49,6 @@ registerUiCommand("ui.pane", (editor, params) => {
   if (p.id) editor.togglePane(p.id, p.show);
 });
 registerUiCommand("ui.focusDocument", (editor) => editor.focus());
-registerUiCommand("ui.contextMenu", (editor) => {
-  const r = editor.caretRect();
-  if (r) editor.openContextMenu({ clientX: r.left, clientY: r.bottom, hover: null, at: null });
-});
 registerUiCommand("ui.openDocument", (editor, params) => {
   const path = (params as { path?: string } | undefined)?.path;
   if (!path) return;
@@ -119,7 +118,15 @@ export function DocxEditor({ client, host, open, onReady, onError, className }: 
     });
     return () => {
       cancelled = true;
-      if (opened) void client.run("doc.close", { doc: opened.state.doc }).catch(() => {});
+      if (opened) {
+        const doc = opened.state.doc;
+        const ed = opened;
+        void Promise.resolve()
+          .then(() => flushCommentDrafts(ed))
+          .catch(() => {})
+          .then(() => client.run("doc.close", { doc }))
+          .catch(() => {});
+      }
       setEditor(null);
     };
   }, [client, host, current]);
@@ -194,63 +201,21 @@ function EditorShell({ editor, className, onReplace }: { editor: EditorControlle
         </div>
         <RibbonOverlays />
         <DialogHost editor={editor} />
-        <Backstage open={backstage.open} onClose={closeBackstage} page={backstage.page} />
+        <Backstage open={backstage.open} onClose={closeBackstage} page={backstage.page} params={backstage.params} />
       </div>
     </EditorContext.Provider>
   );
 }
 
-/** The open dialog as a Key sheet: modal, dropping from the top of the editor like a macOS sheet. */
+/** The open dialog. Each dialog draws its own Key sheet (dialogs/shared/Sheet: backdrop, Esc, focus);
+ *  this only mounts it and gives focus back to the document when it closes. */
 function DialogHost({ editor }: { editor: EditorController }) {
   const dialog = useEditorState((s) => s.dialog);
   const Component = dialog ? dialogFor(dialog.id) : undefined;
-  const sheet = useRef<HTMLDivElement>(null);
   const close = useCallback(() => {
     editor.closeDialog();
     editor.focus();
   }, [editor]);
-  useEffect(() => {
-    if (!Component) return;
-    const node = sheet.current;
-    const first = node?.querySelector<HTMLElement>("[autofocus], input, select, textarea, button, [tabindex]:not([tabindex='-1'])");
-    (first ?? node)?.focus({ preventScroll: true });
-  }, [Component, dialog]);
   if (!dialog || !Component) return null;
-  return (
-    <SheetFrame onClose={close} label={dialog.id} sheetRef={sheet}>
-      <Component editor={editor} props={dialog.props} close={close} />
-    </SheetFrame>
-  );
-}
-
-function SheetFrame({ children, onClose, label, sheetRef }: { children: ReactNode; onClose(): void; label: string; sheetRef: React.RefObject<HTMLDivElement | null> }) {
-  const onKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === "Escape" && !e.defaultPrevented) {
-      e.stopPropagation();
-      onClose();
-    }
-    if (e.key === "Tab") trapFocus(e, sheetRef.current);
-  };
-  return (
-    <div className="kdx-sheet-backdrop" onMouseDown={(e) => e.target === e.currentTarget && e.preventDefault()}>
-      <div className="kdx-sheet" role="dialog" aria-modal="true" aria-label={label} ref={sheetRef} tabIndex={-1} onKeyDown={onKeyDown}>
-        {children}
-      </div>
-    </div>
-  );
-}
-
-function trapFocus(e: React.KeyboardEvent, root: HTMLElement | null): void {
-  if (!root) return;
-  const items = [...root.querySelectorAll<HTMLElement>("a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex='-1'])")].filter((n) => n.offsetParent !== null);
-  if (!items.length) return;
-  const first = items[0];
-  const last = items[items.length - 1];
-  if (e.shiftKey && document.activeElement === first) {
-    e.preventDefault();
-    last.focus();
-  } else if (!e.shiftKey && document.activeElement === last) {
-    e.preventDefault();
-    first.focus();
-  }
+  return <Component key={dialog.id} editor={editor} props={dialog.props} close={close} />;
 }

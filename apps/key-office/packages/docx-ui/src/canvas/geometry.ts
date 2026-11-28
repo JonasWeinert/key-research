@@ -25,6 +25,8 @@ export interface LayoutInput {
   singleColumn: boolean;
   /** Web layout: pages touch, no room around them. */
   gapless?: boolean;
+  /** At least this many pages per row (Multiple Pages / the engine's side to side: 2). */
+  minColumns?: number;
 }
 
 export interface PageBox {
@@ -86,7 +88,7 @@ export function layoutPages(input: LayoutInput): Layout {
     let rowW = pages[i].w * s;
     let j = i + 1;
     if (!input.singleColumn) {
-      while (j < pages.length && rowW + gap + pages[j].w * s <= room) {
+      while (j < pages.length && (j - i < (input.minColumns ?? 1) || rowW + gap + pages[j].w * s <= room)) {
         rowW += gap + pages[j].w * s;
         j++;
       }

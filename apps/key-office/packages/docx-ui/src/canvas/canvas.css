@@ -296,3 +296,35 @@
     animation: none;
   }
 }
+
+/* IME marked text, drawn over the page at the caret until it is committed. */
+.kdx-preedit {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  align-items: center;
+  white-space: pre;
+  background: var(--kdx-paper);
+  color: var(--kdx-ink);
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 2px;
+}
+.kdx-preedit-caret {
+  display: inline-block;
+  width: 1px;
+  background: var(--kdx-ink);
+}
+.kdx-dark-pages .kdx-preedit {
+  background: var(--kdx-paper-dark);
+  color: var(--kdx-ink-dark);
+}
+.kdx-thumb {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  filter: blur(0.4px);
+}

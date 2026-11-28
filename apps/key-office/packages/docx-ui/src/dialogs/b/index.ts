@@ -1,2 +1,5 @@
-// Dialogs B: import each dialog module here so it registers itself.
-export {};
+import "./view";
+import "./mail";
+import "./table";
+import "./refs";
+import "./custom";

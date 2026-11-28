@@ -49,10 +49,26 @@ struct ObjDrag {
 
 #[derive(Clone, Debug)]
 enum Gesture {
-    Text { unit: Option<UnitDrag>, column_from: Option<(usize, f32, f32)> },
+    Text {
+        unit: Option<UnitDrag>,
+        column_from: Option<(usize, f32, f32)>,
+    },
     Object(ObjDrag),
-    TableSelect { page: usize, from: (f32, f32), sent: (f32, f32), reach: f32, extend: bool, handle: bool, movable: bool },
-    TableResize { page: usize, from: (f32, f32), shift: bool, ctrl: bool },
+    TableSelect {
+        page: usize,
+        from: (f32, f32),
+        sent: (f32, f32),
+        reach: f32,
+        extend: bool,
+        handle: bool,
+        movable: bool,
+    },
+    TableResize {
+        page: usize,
+        from: (f32, f32),
+        shift: bool,
+        ctrl: bool,
+    },
     /// A whole-document selection from a press: the release is not a click.
     Hold,
 }
@@ -255,6 +271,7 @@ fn grab_at(s: &Session, layout: &DocLayout, page: usize, x: f32, y: f32) -> Opti
     layout.object_at_in(page, x, y, e, active_story(s))
 }
 
+#[allow(clippy::too_many_arguments)]
 pub fn down(s: &mut Session, st: &mut PointerState, page: usize, x: f32, y: f32, clicks: u32, button: u8, mods: Modifiers) -> Outcome {
     let mut out = Outcome::default();
     st.gesture = None;
@@ -313,21 +330,32 @@ pub fn down(s: &mut Session, st: &mut PointerState, page: usize, x: f32, y: f32,
     if let Some(hit) = grab_at(s, &layout, page, x, y)
         && selectable_story(s, hit.story)
         && !(hit.behind() && layout.hit(page, x, y, story).is_some() && selected_object(s).is_none_or(|(p, _)| p != hit.pos()))
+        && press_object(s, st, &layout, hit, page, x, y, clicks, mods, &mut out)
     {
-        if press_object(s, st, &layout, hit, page, x, y, clicks, mods, &mut out) {
-            return out;
-        }
+        return out;
     }
     press_text(s, st, &layout, page, x, y, clicks, mods, &mut out);
     out
 }
 
 #[allow(clippy::too_many_arguments)]
-fn press_object(s: &mut Session, st: &mut PointerState, layout: &DocLayout, hit: ObjectHit, page: usize, x: f32, y: f32, clicks: u8, mods: Modifiers, out: &mut Outcome) -> bool {
+fn press_object(
+    s: &mut Session,
+    st: &mut PointerState,
+    layout: &DocLayout,
+    hit: ObjectHit,
+    page: usize,
+    x: f32,
+    y: f32,
+    clicks: u8,
+    mods: Modifiers,
+    out: &mut Outcome,
+) -> bool {
     let cmd = cmd_key(&mods);
     let pos = hit.pos();
     let Some(obj) = object_of(s, &hit).cloned() else { return false };
-    if cmd && !mods.shift
+    if cmd
+        && !mods.shift
         && let Some(link) = s.doc.para_at(&pos).and_then(|p| p.props_of_char(pos.off).link.clone()).filter(|l| !l.is_empty())
     {
         follow(s, &link, out);
@@ -395,7 +423,17 @@ fn press_object(s: &mut Session, st: &mut PointerState, layout: &DocLayout, hit:
 }
 
 #[allow(clippy::too_many_arguments)]
-fn press_text(s: &mut Session, st: &mut PointerState, layout: &DocLayout, page: usize, x: f32, y: f32, clicks: u8, mods: Modifiers, out: &mut Outcome) {
+fn press_text(
+    s: &mut Session,
+    st: &mut PointerState,
+    layout: &DocLayout,
+    page: usize,
+    x: f32,
+    y: f32,
+    clicks: u8,
+    mods: Modifiers,
+    out: &mut Outcome,
+) {
     let cmd = cmd_key(&mods);
     let current = s.sel.focus.story;
     let zone = hf_zone(s, layout, page, y);
@@ -610,7 +648,10 @@ pub fn moved(s: &mut Session, st: &mut PointerState, page: usize, x: f32, y: f32
                     && pos != d.last
                 {
                     d.last = pos.clone();
-                    let _ = s.run("select.dragUnit", &json!({"unit": d.unit, "start": pos_json(&d.start), "end": pos_json(&d.end), "pos": pos_json(&pos)}));
+                    let _ = s.run(
+                        "select.dragUnit",
+                        &json!({"unit": d.unit, "start": pos_json(&d.start), "end": pos_json(&d.end), "pos": pos_json(&pos)}),
+                    );
                     s.page_hint = page;
                     st.gesture = Some(Gesture::Text { unit: Some(d), column_from: None });
                     return (true, out);
@@ -698,7 +739,11 @@ fn live_frame(d: &ObjDrag, shift: bool) -> Option<(usize, wordcraft_geom::Rect, 
             if (d.keep_aspect || shift) && matches!(i, 0 | 2 | 4 | 6) && r.w > 0.0 && r.h > 0.0 {
                 let k = ((x1 - x0) / r.w).max((y1 - y0) / r.h);
                 let (w, h) = (r.w * k, r.h * k);
-                if matches!(i, 0 | 6) { x0 = x1 - w } else { x1 = x0 + w }
+                if matches!(i, 0 | 6) {
+                    x0 = x1 - w
+                } else {
+                    x1 = x0 + w
+                }
                 if matches!(i, 0 | 2) { y0 = y1 - h } else { y1 = y0 + h }
             }
             Some((d.obj.page, wordcraft_geom::Rect::new(x0, y0, x1 - x0, y1 - y0), d.obj.spin.deg))

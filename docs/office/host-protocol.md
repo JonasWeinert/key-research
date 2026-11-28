@@ -24,3 +24,42 @@ The commands, their arguments and results are defined in
 [`packages/key-docx-ui/src/engine/protocol.ts`](../../packages/key-docx-ui/src/engine/protocol.ts);
 the host's serde types mirror it. `--dev-ws <port>` (debug builds) serves the same frames over a
 WebSocket for the UI's dev harness, one binary WebSocket message per frame.
+
+## Host conventions (crates/key-host)
+
+- **Run**: `cargo build -p key-docx-host`; stdio by default, `key-docx-host --dev-ws <port>`
+  (default 8790) for the dev harness — each WebSocket connection gets its own documents.
+  `KEY_DOCX_TRACE=1` prints per-command and per-patch timings on stderr.
+- **Errors**: `ok: false` with a message. Opening an encrypted file without (or with a wrong)
+  password fails with a message starting `PASSWORD_REQUIRED:` (or `PASSWORD_WRONG:`).
+- **Events**: `{id: 0, ok: true, event: <name>, result: HostEvent}`. `doc.patch` is sent when the
+  host catches up while idle (word counts of long documents).
+- **Tiles**: `tx`/`ty` are tile indices; tiles at the page's right and bottom edges are clipped
+  (`w`/`h` smaller than `size`). A waiting tile request for the same place and scale answers
+  "Superseded". `changedRects` (with `changedPages` as a list) says which areas of the changed
+  pages differ; other tiles are still good.
+- **Command states**: `enabled`/`reason` from each spec's `enabled` through
+  `Session::why_disabled` (Restrict Editing included). `checked`/`value` are derived as the egui
+  ribbon does (`format::state`, the paragraph at the selection, view, settings): see
+  `crates/key-host/src/states.rs` for the list.
+- **UI requests**: engine `{open: X, …}` arrives as `{kind: "dialog", id: X, …}`; other requests
+  as `{kind: <their first key>, …}`. Pointer calls may add `{kind: "openUrl", url}` (Ctrl/⌘+click
+  on a web link) and `{kind: "citation", href}` (on a Key citation).
+- **Format extras** (`format.extra`): contexts (contextual tabs), stats `{words}`, page, story,
+  trackChanges, formatPainter, styleName, fontShownAs, composition (IME preedit with its font size
+  and baseline).
+- **View extras** (`view.extra`): fit, singleColumn, multiPage, readMode, focusMode, fullScreen,
+  hideWhiteSpace, fieldCodes, showMarkup, darkMode, tableGridlines, panes.
+- **Host commands through `cmd.run`**: `view.shownZoom {value: percent}` sets the shown zoom
+  keeping the fit mode. `cmd.runSteps` runs several commands as one undo step.
+- **Queries**: `query {name: "names"}` lists them: host names (`para.state`, `char.state`,
+  `styles.get`, `bookmarks.list`, `page.setup`, `fields.list`, `session.props`, `doc.props`,
+  `doc.settings`, `view`, `selection`, `ruler`, `protection.state`, `selection.altText`,
+  `find.results`, `references.field`, `references.captionLabels`, `math.symbols`, `tableStyles`,
+  `ribbonLayout`, `smartArt.selected`) and every pure engine command, run read-only
+  (selection, view and UI requests put back).
+- **Citations**: Key citations are links to `key://source/<id>?cite=<items>`; the bibliography is
+  the paragraphs between bookmark `_Key_Bibliography`'s ends (style "Bibliography"); citation
+  data lives in the custom XML part `customXml/keyCitations.xml` (namespace
+  `urn:key:citations:1`). Citation edits made by the host are one undo step each (`mergeUndo`
+  joins the previous one); they don't record tracked changes.

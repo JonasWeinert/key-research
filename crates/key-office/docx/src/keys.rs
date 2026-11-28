@@ -133,54 +133,14 @@ pub fn handle(keys: &mut Keys, s: &mut Session, key: &str, code: &str, m: Modifi
     {
         return o;
     }
-    // A selected object: arrows nudge a floating one, Enter goes into a text box.
-    if wordcraft_engine::cmd::objects::object_selection(s).is_some() {
-        let step = if m.ctrl || m.alt || m.meta { 1.0 } else { 7.2 };
-        let d = match name.as_str() {
-            "Left" => Some((-step, 0.0)),
-            "Right" => Some((step, 0.0)),
-            "Up" => Some((0.0, -step)),
-            "Down" => Some((0.0, step)),
-            _ => None,
-        };
-        if let Some((dx, dy)) = d
-            && s.run("arrange.nudge", &json!({"dx": dx, "dy": dy})).is_ok()
-        {
-            return KeyOutcome { handled: true, command: Some("arrange.nudge".into()), clipboard: None };
-        }
-        if name == "Enter" && !cmd && enter_text_box(s) {
-            return KeyOutcome { handled: true, command: Some("caret.set".into()), clipboard: None };
-        }
+    if let Some(o) = object_key(s, &name, m, cmd) {
+        return o;
     }
-    if nav && !(m.ctrl && mac) {
-        let extend = m.shift;
-        let id = match name.as_str() {
-            "Left" if cmd && mac => "caret.home",
-            "Right" if cmd && mac => "caret.end",
-            "Up" if cmd && mac => "caret.docStart",
-            "Down" if cmd && mac => "caret.docEnd",
-            "Left" if word => "caret.wordLeft",
-            "Right" if word => "caret.wordRight",
-            "Up" if word => "caret.paraUp",
-            "Down" if word => "caret.paraDown",
-            "Home" if cmd => "caret.docStart",
-            "End" if cmd => "caret.docEnd",
-            "Left" => "caret.left",
-            "Right" => "caret.right",
-            "Up" => "caret.up",
-            "Down" => "caret.down",
-            "Home" => "caret.home",
-            "End" => "caret.end",
-            "PageUp" if !cmd => "caret.pageUp",
-            "PageDown" if !cmd => "caret.pageDown",
-            _ => "",
-        };
-        if !id.is_empty() {
-            if s.column_mode {
-                return ran(s, id, json!({"extend": true}));
-            }
-            return ran(s, id, json!({"extend": extend}));
-        }
+    if nav
+        && !(m.ctrl && mac)
+        && let Some(o) = nav_key(s, &name, m, cmd, word)
+    {
+        return o;
     }
     if name == "Escape" && !cmd && !m.alt && !m.shift {
         return escape(s);
@@ -217,6 +177,64 @@ pub fn handle(keys: &mut Keys, s: &mut Session, key: &str, code: &str, m: Modifi
         return ran(s, id, json!({}));
     }
     not_handled()
+}
+
+/// A selected object: arrows nudge a floating one, Enter goes into a text box.
+fn object_key(s: &mut Session, name: &str, m: Modifiers, cmd: bool) -> Option<KeyOutcome> {
+    wordcraft_engine::cmd::objects::object_selection(s)?;
+    {
+        let step = if m.ctrl || m.alt || m.meta { 1.0 } else { 7.2 };
+        let d = match name {
+            "Left" => Some((-step, 0.0)),
+            "Right" => Some((step, 0.0)),
+            "Up" => Some((0.0, -step)),
+            "Down" => Some((0.0, step)),
+            _ => None,
+        };
+        if let Some((dx, dy)) = d
+            && s.run("arrange.nudge", &json!({"dx": dx, "dy": dy})).is_ok()
+        {
+            return Some(KeyOutcome { handled: true, command: Some("arrange.nudge".into()), clipboard: None });
+        }
+        if name == "Enter" && !cmd && enter_text_box(s) {
+            return Some(KeyOutcome { handled: true, command: Some("caret.set".into()), clipboard: None });
+        }
+    }
+    None
+}
+
+/// Arrows, Home, End, Page Up and Down as the platform's editor moves.
+fn nav_key(s: &mut Session, name: &str, m: Modifiers, cmd: bool, word: bool) -> Option<KeyOutcome> {
+    let mac = cfg!(target_os = "macos");
+    let extend = m.shift;
+    let id = match name {
+        "Left" if cmd && mac => "caret.home",
+        "Right" if cmd && mac => "caret.end",
+        "Up" if cmd && mac => "caret.docStart",
+        "Down" if cmd && mac => "caret.docEnd",
+        "Left" if word => "caret.wordLeft",
+        "Right" if word => "caret.wordRight",
+        "Up" if word => "caret.paraUp",
+        "Down" if word => "caret.paraDown",
+        "Home" if cmd => "caret.docStart",
+        "End" if cmd => "caret.docEnd",
+        "Left" => "caret.left",
+        "Right" => "caret.right",
+        "Up" => "caret.up",
+        "Down" => "caret.down",
+        "Home" => "caret.home",
+        "End" => "caret.end",
+        "PageUp" if !cmd => "caret.pageUp",
+        "PageDown" if !cmd => "caret.pageDown",
+        _ => "",
+    };
+    if !id.is_empty() {
+        if s.column_mode {
+            return Some(ran(s, id, json!({"extend": true})));
+        }
+        return Some(ran(s, id, json!({"extend": extend})));
+    }
+    None
 }
 
 fn lookup(keys: &mut Keys, s: &Session, text: &str) -> Option<String> {
@@ -267,7 +285,9 @@ fn equation_key(s: &mut Session, name: &str, m: Modifiers, word: bool) -> Option
 }
 
 pub fn enter_text_box(s: &mut Session) -> bool {
-    let Some((_, wordcraft_doc::InlineObject::Shape { story: Some(id), .. })) = wordcraft_engine::cmd::objects::object_selection(s).map(|(p, o)| (p, o.clone())) else {
+    let Some((_, wordcraft_doc::InlineObject::Shape { story: Some(id), .. })) =
+        wordcraft_engine::cmd::objects::object_selection(s).map(|(p, o)| (p, o.clone()))
+    else {
         return false;
     };
     if s.doc.parts.get(&id).is_none_or(|p| p.kind != PartKind::TextBox) {

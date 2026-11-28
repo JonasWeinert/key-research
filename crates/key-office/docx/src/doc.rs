@@ -30,6 +30,7 @@ struct Sent {
     title: String,
     sel: Option<Selection>,
     words: Option<(u64, usize)>,
+    words_at: Option<std::time::Instant>,
 }
 
 /// A live preview (gallery hover): the document as the command would leave it.
@@ -52,6 +53,8 @@ pub struct DocEntry {
     pub preedit: Option<(String, usize)>,
     pub pointer: crate::pointer::PointerState,
     pub cites: crate::cite::CiteIds,
+    /// The word count shown is older than the document: the idle tick counts again and sends it.
+    pub stats_pending: bool,
     sent: Sent,
 }
 
@@ -68,6 +71,7 @@ impl DocEntry {
             preedit: None,
             pointer: Default::default(),
             cites: Default::default(),
+            stats_pending: false,
             sent: Sent::default(),
         }
     }
@@ -91,7 +95,10 @@ impl DocEntry {
     /// Builds the patch for what changed since the last one. `full` sends every command state;
     /// `reveal` asks the UI to scroll to the caret when the selection moved.
     pub fn patch(&mut self, snaps: &Snapshots, full: bool, reveal: bool) -> Patch {
+        let trace = std::env::var_os("KEY_DOCX_TRACE").is_some();
+        let t0 = std::time::Instant::now();
         let layout = self.shown_layout();
+        let t_layout = t0.elapsed();
         let pages: Vec<PageSize> = layout.pages.iter().map(|p| PageSize { w: p.w, h: p.h }).collect();
         let prints: Vec<u64> = layout.pages.iter().map(page_print).collect();
         let opts = render_options(&self.s);
@@ -116,6 +123,20 @@ impl DocEntry {
                 None => self.s.doc.clone(),
             };
             snaps.put(self.id, RenderSnap { rev: self.rev, doc: Arc::new(doc), layout: layout.clone(), opts, page_revs: self.page_revs.clone() });
+            if !all {
+                let old = self.sent.layout.clone();
+                let mut rects = Vec::new();
+                for &i in &changed {
+                    let (Some(new_page), Some(old_page)) = (layout.pages.get(i), old.as_ref().and_then(|l| l.pages.get(i))) else {
+                        if let Some(p) = layout.pages.get(i) {
+                            rects.push(PageRect { page: i, x: 0.0, y: 0.0, w: p.w, h: p.h });
+                        }
+                        continue;
+                    };
+                    rects.extend(changed_rects(i, old_page, new_page));
+                }
+                patch.changed_rects = Some(rects);
+            }
             patch.changed_pages = Some(if all { ChangedPages::All("all".into()) } else { ChangedPages::List(changed) });
         }
         if pages_changed || full {
@@ -128,12 +149,26 @@ impl DocEntry {
         self.sent.render_key = render_key;
         patch.rev = self.rev;
         patch.dirty = self.s.dirty;
+        let t_pages = t0.elapsed();
         patch.selection = self.selection(&layout);
         patch.format = self.format_state(&layout);
+        let t_format = t0.elapsed();
         // Commands.
         let now = states::all(&mut self.s);
-        let diff: BTreeMap<String, CommandState> =
-            if full { now.clone() } else { now.iter().filter(|(k, v)| self.sent.commands.get(*k) != Some(*v)).map(|(k, v)| (k.clone(), v.clone())).collect() };
+        if trace {
+            eprintln!(
+                "patch: layout {:?} pages {:?} sel+format {:?} states {:?}",
+                t_layout,
+                t_pages - t_layout,
+                t_format - t_pages,
+                t0.elapsed() - t_format
+            );
+        }
+        let diff: BTreeMap<String, CommandState> = if full {
+            now.clone()
+        } else {
+            now.iter().filter(|(k, v)| self.sent.commands.get(*k) != Some(*v)).map(|(k, v)| (k.clone(), v.clone())).collect()
+        };
         self.sent.commands = now;
         if !diff.is_empty() {
             patch.commands = Some(diff);
@@ -155,7 +190,12 @@ impl DocEntry {
         self.sent.title = title;
         let sel = self.s.sel.clone();
         if reveal && self.sent.sel.as_ref() != Some(&sel) {
-            patch.reveal = patch.selection.caret.as_ref().map(|c| PageRect { page: c.page, x: c.x, y: c.y, w: 1.0, h: c.h }).or_else(|| patch.selection.rects.first().cloned());
+            patch.reveal = patch
+                .selection
+                .caret
+                .as_ref()
+                .map(|c| PageRect { page: c.page, x: c.x, y: c.y, w: 1.0, h: c.h })
+                .or_else(|| patch.selection.rects.first().cloned());
         }
         self.sent.sel = Some(sel);
         patch
@@ -176,7 +216,11 @@ impl DocEntry {
                 g.caret = Some(Caret { page: bx.page, x: bx.x + slot.x, y: bx.base - slot.y - slot.a, h: slot.a + slot.d, rtl: None, slant: None });
             }
             g.collapsed = true;
-            handles.push(Handle { kind: "equation".into(), rect: PageRect { page: bx.page, x: bx.x, y: bx.top, w: bx.math.width, h: bx.bottom - bx.top }, rotation: None });
+            handles.push(Handle {
+                kind: "equation".into(),
+                rect: PageRect { page: bx.page, x: bx.x, y: bx.top, w: bx.math.width, h: bx.bottom - bx.top },
+                rotation: None,
+            });
         } else if let Some(c) = layout.caret_on(&sel.focus, hint) {
             let rtl = doc.para_at(&sel.focus).and_then(|p| p.props.bidi).filter(|b| *b);
             g.caret = Some(Caret { page: c.page, x: c.x, y: c.top, h: c.height.max(c.width), rtl, slant: None });
@@ -208,7 +252,11 @@ impl DocEntry {
                     continue;
                 }
                 if let Some(hit) = layout.object(&other, hint) {
-                    handles.push(Handle { kind: "shape".into(), rect: PageRect { page: hit.page, x: hit.rect.x, y: hit.rect.y, w: hit.rect.w, h: hit.rect.h }, rotation: None });
+                    handles.push(Handle {
+                        kind: "shape".into(),
+                        rect: PageRect { page: hit.page, x: hit.rect.x, y: hit.rect.y, w: hit.rect.w, h: hit.rect.h },
+                        rotation: None,
+                    });
                 }
             }
         } else if let Some(range) = s.cell_range() {
@@ -246,6 +294,15 @@ impl DocEntry {
         g
     }
 
+    /// Counts the words now.
+    pub fn count_words(&mut self) -> usize {
+        let w = self.s.word_count();
+        self.sent.words = Some((self.s.rev(), w));
+        self.sent.words_at = Some(std::time::Instant::now());
+        self.stats_pending = false;
+        w
+    }
+
     fn format_state(&mut self, layout: &DocLayout) -> FormatState {
         let st = wordcraft_engine::cmd::format::state(&self.s);
         let b = |k: &str| st.get(k).and_then(Value::as_bool);
@@ -264,7 +321,14 @@ impl DocEntry {
             _ => None,
         };
         let list = rp.numbering.filter(|n| n.num != 0).map(|n| ListState {
-            kind: if lists.multilevel { "multilevel" } else if lists.bullets { "bullet" } else { "number" }.into(),
+            kind: if lists.multilevel {
+                "multilevel"
+            } else if lists.bullets {
+                "bullet"
+            } else {
+                "number"
+            }
+            .into(),
             level: u32::from(n.level),
         });
         let mut extra = BTreeMap::new();
@@ -274,16 +338,20 @@ impl DocEntry {
             }
         }
         extra.insert("contexts".into(), json!(contexts(&self.s)));
+        extra.insert("detectLanguage".into(), json!(self.s.prefs.detect_language));
+        extra.insert("inTable".into(), json!(self.s.sel.focus.path.0.len() >= 4));
         extra.insert("bidi".into(), json!(rp.bidi));
         extra.insert("lineSpacingRule".into(), serde_json::to_value(rp.line_spacing).unwrap_or(Value::Null));
         let rev = self.s.rev();
+        let recent = self.sent.words_at.is_some_and(|t| t.elapsed() < std::time::Duration::from_millis(1500));
         let words = match self.sent.words {
             Some((r, w)) if r == rev => w,
-            _ => {
-                let w = self.s.word_count();
-                self.sent.words = Some((rev, w));
+            // Counting a long document on every keystroke costs; the idle tick catches up.
+            Some((_, w)) if recent => {
+                self.stats_pending = true;
                 w
             }
+            _ => self.count_words(),
         };
         extra.insert("stats".into(), json!({"words": words}));
         extra.insert("page".into(), json!(layout.caret_on(&self.s.sel.focus, self.s.page_hint).map(|c| c.page)));
@@ -445,9 +513,13 @@ fn dark_page(s: &Session) -> bool {
 
 /// Render options for on-screen pages (egui's `page_render_options`).
 pub fn render_options(s: &Session) -> wordcraft_render::RenderOptions {
-    let mut opts = wordcraft_render::RenderOptions { text_darkening: cfg!(target_os = "macos"), hinting: cfg!(all(unix, not(target_os = "macos"))), ..Default::default() };
+    let mut opts = wordcraft_render::RenderOptions {
+        text_darkening: cfg!(target_os = "macos"),
+        hinting: cfg!(all(unix, not(target_os = "macos"))),
+        ..Default::default()
+    };
     opts.display.marks = s.view.marks;
-    opts.display.always = s.prefs.marks.clone();
+    opts.display.always = s.prefs.marks;
     opts.display.placeholders = true;
     opts.display.markup = s.view.show_markup;
     opts.display.hide_ink = s.view.hide_ink || s.view.draw.replay;
@@ -516,4 +588,93 @@ fn item_print(it: &Placed, h: &mut impl Hasher) {
         }
         other => format!("{other:?}").hash(h),
     }
+}
+
+fn item_hash(it: &Placed) -> u64 {
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    item_print(it, &mut h);
+    h.finish()
+}
+
+/// Where an item draws on its page (points), `None` when it can't tell (the whole page then).
+fn item_rect(it: &Placed, page: &Page) -> Option<(f32, f32, f32, f32)> {
+    let r = |r: &wordcraft_geom::Rect| Some((r.x, r.y, r.x + r.w, r.y + r.h));
+    match it {
+        Placed::Lines { para, l0, l1, y, turn, .. } => {
+            if format!("{turn:?}") != format!("{:?}", wordcraft_doc::props::TextDirection::default()) {
+                return None;
+            }
+            let first = para.lines.get(*l0)?;
+            let last = para.lines.get(l1.saturating_sub(1).max(*l0))?;
+            // Whole width: labels, marks and squiggles reach past the text.
+            Some((0.0, *y - 2.0, page.w, *y + (last.top + last.height - first.top) + 2.0))
+        }
+        Placed::Fill { rect, .. } | Placed::Cell { rect, .. } => r(rect),
+        Placed::Rule { x0, y0, x1, y1, .. } => Some((x0.min(*x1) - 3.0, y0.min(*y1) - 3.0, x0.max(*x1) + 3.0, y0.max(*y1) + 3.0)),
+        Placed::Image { rect, spin, .. }
+        | Placed::Shape { rect, spin, .. }
+        | Placed::Graphic { rect, spin, .. }
+        | Placed::Clip { rect, spin, .. } => {
+            if spin.deg.abs() > 0.01 {
+                let (cx, cy) = (rect.x + rect.w / 2.0, rect.y + rect.h / 2.0);
+                let d = (rect.w * rect.w + rect.h * rect.h).sqrt() / 2.0;
+                return Some((cx - d, cy - d, cx + d, cy + d));
+            }
+            // Shadows and glows reach a little past the frame.
+            Some((rect.x - 12.0, rect.y - 12.0, rect.x + rect.w + 12.0, rect.y + rect.h + 12.0))
+        }
+        _ => None,
+    }
+}
+
+/// The areas of a page that differ between two layouts of it: the items only one of them has.
+fn changed_rects(index: usize, old: &Page, new: &Page) -> Vec<PageRect> {
+    let whole = vec![PageRect { page: index, x: 0.0, y: 0.0, w: new.w, h: new.h }];
+    if old.w != new.w || old.h != new.h || old.number != new.number {
+        return whole;
+    }
+    let items = |p: &Page| -> Vec<(u64, Option<(f32, f32, f32, f32)>)> {
+        p.items.iter().chain(&p.header).chain(&p.footer).map(|it| (item_hash(it), item_rect(it, p))).collect()
+    };
+    let (a, b) = (items(old), items(new));
+    let mut counts: std::collections::HashMap<u64, i64> = std::collections::HashMap::new();
+    for (h, _) in &a {
+        *counts.entry(*h).or_default() += 1;
+    }
+    let mut out = Vec::new();
+    let mut seen_new: std::collections::HashMap<u64, i64> = std::collections::HashMap::new();
+    for (h, rect) in &b {
+        let c = counts.entry(*h).or_default();
+        if *c > 0 {
+            *c -= 1;
+            *seen_new.entry(*h).or_default() += 1;
+            continue;
+        }
+        match rect {
+            Some(r) => out.push(*r),
+            None => return whole,
+        }
+    }
+    for (h, rect) in &a {
+        let c = seen_new.entry(*h).or_default();
+        if *c > 0 {
+            *c -= 1;
+            continue;
+        }
+        match rect {
+            Some(r) => out.push(*r),
+            None => return whole,
+        }
+    }
+    if out.is_empty() || out.len() > 64 {
+        return whole;
+    }
+    out.into_iter()
+        .map(|(x0, y0, x1, y1)| {
+            let (x0, y0) = (x0.max(0.0), y0.max(0.0));
+            let (x1, y1) = (x1.min(new.w), y1.min(new.h));
+            PageRect { page: index, x: x0, y: y0, w: (x1 - x0).max(0.0), h: (y1 - y0).max(0.0) }
+        })
+        .filter(|r| r.w > 0.0 && r.h > 0.0)
+        .collect()
 }

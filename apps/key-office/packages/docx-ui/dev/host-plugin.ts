@@ -36,6 +36,11 @@ export function hostPlugin(): Plugin {
         start();
         server.httpServer?.on("close", () => child?.kill());
         process.on("exit", () => child?.kill());
+        for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"] as const)
+          process.once(sig, () => {
+            child?.kill();
+            process.exit(0);
+          });
       } else status = { ws: null, binary: null, log: [], error: "no key-docx-host binary (build it, or set KEY_DOCX_HOST / KEY_DOCX_WS); using the mock host" };
       server.middlewares.use("/__kdx/host", (_req, res) => {
         res.setHeader("content-type", "application/json");
