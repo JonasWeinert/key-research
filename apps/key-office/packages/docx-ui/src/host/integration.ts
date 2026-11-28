@@ -51,6 +51,14 @@ export interface HostIntegration {
   onStatus?(status: { dirty: boolean; title: string }): void;
   /** Key's toast/notice surface. */
   notify?(message: string, kind?: "info" | "warning" | "error"): void;
+  /** Opens a document elsewhere (Key: a new tab) for File › Open / New; without it the editor replaces its document. */
+  openDocument?(open: { path: string } | { new: true; template?: string }): void;
+  /** The system clipboard with RTF (Electron's clipboard); without it the editor uses the web clipboard (text and HTML). */
+  clipboard?: {
+    write(data: { text: string; html?: string; rtf?: string }): void;
+    /** RTF on the clipboard, if any (the paste event carries text and HTML only). */
+    readRtf?(): string | null;
+  };
 }
 
 export type { DocCitation };

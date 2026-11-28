@@ -1,0 +1,330 @@
+/* The document canvas. Chrome colours come from Key's --kx-* tokens; the page itself is document
+   content and keeps its real colours in both themes (paper white, caret black). */
+
+.kdx-docview {
+  /* Document content: never re-themed. */
+  --kdx-paper: #ffffff;
+  --kdx-ink: #000000;
+  --kdx-paper-dark: #1b1b1d;
+  --kdx-ink-dark: #ffffff;
+  --kdx-page-shadow: 0 0 0 0.5px rgb(16 22 28 / 0.1), 0 1px 2px rgb(16 22 28 / 0.12), 0 6px 18px rgb(16 22 28 / 0.1);
+  position: relative;
+  display: grid;
+  grid-template-columns: 0 minmax(0, 1fr);
+  grid-template-rows: 0 minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--kx-bg-sunken);
+  contain: strict;
+}
+:root[data-theme="dark"] .kdx-docview {
+  --kdx-page-shadow: 0 0 0 0.5px rgb(255 255 255 / 0.08), 0 1px 3px rgb(0 0 0 / 0.5), 0 8px 24px rgb(0 0 0 / 0.45);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .kdx-docview {
+    --kdx-page-shadow: 0 0 0 0.5px rgb(255 255 255 / 0.08), 0 1px 3px rgb(0 0 0 / 0.5), 0 8px 24px rgb(0 0 0 / 0.45);
+  }
+}
+.kdx-docview.kdx-has-hruler {
+  grid-template-rows: 20px minmax(0, 1fr);
+}
+.kdx-docview.kdx-has-vruler {
+  grid-template-columns: 20px minmax(0, 1fr);
+}
+
+.kdx-scroll {
+  grid-area: 2 / 2;
+  position: relative;
+  overflow: auto;
+  overscroll-behavior: contain;
+  outline: none;
+  cursor: text;
+  scrollbar-width: thin;
+  scrollbar-color: var(--kx-line-strong) transparent;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.kdx-scroll::-webkit-scrollbar {
+  width: 11px;
+  height: 11px;
+}
+.kdx-scroll::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background: var(--kx-line-strong);
+  background-clip: content-box;
+}
+.kdx-scroll::-webkit-scrollbar-thumb:hover {
+  background: var(--kx-text-3);
+  background-clip: content-box;
+}
+.kdx-scroll::-webkit-scrollbar-track,
+.kdx-scroll::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+.kdx-content {
+  position: relative;
+  transform-origin: 0 0;
+}
+.kdx-pages,
+.kdx-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.kdx-page {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: hidden;
+  background: var(--kdx-paper);
+  box-shadow: var(--kdx-page-shadow);
+  contain: strict;
+}
+.kdx-dark-pages .kdx-page {
+  background: var(--kdx-paper-dark);
+}
+.kdx-tile {
+  position: absolute;
+  display: block;
+  image-rendering: auto;
+}
+
+/* Overlays (content space). */
+.kdx-sel,
+.kdx-hit,
+.kdx-handle,
+.kdx-caret,
+.kdx-guide {
+  position: absolute;
+  left: 0;
+  top: 0;
+  will-change: transform;
+}
+.kdx-sel {
+  background: color-mix(in srgb, var(--kx-accent) 26%, transparent);
+  mix-blend-mode: multiply;
+}
+.kdx-docview:not(.kdx-focused) .kdx-sel {
+  background: color-mix(in srgb, var(--kx-text-3) 30%, transparent);
+}
+.kdx-hit {
+  background: color-mix(in srgb, var(--kx-amber) 40%, transparent);
+  mix-blend-mode: multiply;
+  border-radius: 1px;
+}
+.kdx-hit.kdx-hit-current {
+  background: color-mix(in srgb, var(--kx-amber) 70%, transparent);
+  box-shadow: 0 0 0 1.5px var(--kx-amber);
+}
+.kdx-caret {
+  background: var(--kdx-ink);
+  transform-origin: 0 100%;
+  pointer-events: none;
+}
+.kdx-dark-pages .kdx-caret {
+  background: var(--kdx-ink-dark);
+}
+
+.kdx-handle {
+  box-shadow: 0 0 0 1px var(--kx-accent);
+  transform-origin: 50% 50%;
+}
+.kdx-handle-cell,
+.kdx-handle-column {
+  box-shadow: none;
+  background: color-mix(in srgb, var(--kx-accent) 18%, transparent);
+  mix-blend-mode: multiply;
+}
+.kdx-handle-tableMove,
+.kdx-handle-tableResize {
+  box-shadow: none;
+}
+.kdx-grip {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  margin: -4.5px 0 0 -4.5px;
+  border-radius: 50%;
+  background: var(--kx-bg-raised);
+  box-shadow: 0 0 0 1px var(--kx-accent), var(--kx-shadow-sm);
+}
+.kdx-grip-nw { left: 0; top: 0; }
+.kdx-grip-n { left: 50%; top: 0; }
+.kdx-grip-ne { left: 100%; top: 0; }
+.kdx-grip-e { left: 100%; top: 50%; }
+.kdx-grip-se { left: 100%; top: 100%; }
+.kdx-grip-s { left: 50%; top: 100%; }
+.kdx-grip-sw { left: 0; top: 100%; }
+.kdx-grip-w { left: 0; top: 50%; }
+.kdx-grip-rotate {
+  left: 50%;
+  top: -22px;
+  width: 11px;
+  height: 11px;
+  margin: -5.5px 0 0 -5.5px;
+  background: var(--kx-accent);
+  box-shadow: 0 0 0 1.5px var(--kx-bg-raised), var(--kx-shadow-sm);
+}
+.kdx-crop {
+  position: absolute;
+  background: var(--kdx-ink);
+  box-shadow: 0 0 0 1px var(--kdx-paper);
+}
+.kdx-crop-nw, .kdx-crop-ne, .kdx-crop-se, .kdx-crop-sw { width: 12px; height: 12px; background: none; box-shadow: none; }
+.kdx-crop-nw { left: 0; top: 0; border-left: 3px solid var(--kdx-ink); border-top: 3px solid var(--kdx-ink); }
+.kdx-crop-ne { right: 0; top: 0; border-right: 3px solid var(--kdx-ink); border-top: 3px solid var(--kdx-ink); }
+.kdx-crop-se { right: 0; bottom: 0; border-right: 3px solid var(--kdx-ink); border-bottom: 3px solid var(--kdx-ink); }
+.kdx-crop-sw { left: 0; bottom: 0; border-left: 3px solid var(--kdx-ink); border-bottom: 3px solid var(--kdx-ink); }
+.kdx-crop-n, .kdx-crop-s { left: 50%; width: 14px; height: 3px; margin-left: -7px; }
+.kdx-crop-n { top: 0; }
+.kdx-crop-s { bottom: 0; }
+.kdx-crop-e, .kdx-crop-w { top: 50%; width: 3px; height: 14px; margin-top: -7px; }
+.kdx-crop-e { right: 0; }
+.kdx-crop-w { left: 0; }
+.kdx-table-move,
+.kdx-table-resize {
+  position: absolute;
+  width: 11px;
+  height: 11px;
+  border-radius: 2px;
+  background: var(--kx-bg-raised);
+  box-shadow: 0 0 0 1px var(--kx-line-strong), var(--kx-shadow-sm);
+}
+.kdx-table-move { left: -16px; top: -16px; }
+.kdx-table-resize { right: -8px; bottom: -8px; }
+
+.kdx-guide-v {
+  width: 0;
+  border-left: 1px dashed var(--kx-text-2);
+}
+.kdx-guide-h {
+  height: 0;
+  border-top: 1px dashed var(--kx-text-2);
+}
+
+/* The keyboard sink: invisible, at the caret so the IME window opens there. */
+.kdx-input {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 3;
+  width: 2px;
+  height: 16px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  resize: none;
+  overflow: hidden;
+  opacity: 0;
+  background: transparent;
+  color: transparent;
+  caret-color: transparent;
+  white-space: pre;
+  pointer-events: none;
+}
+
+/* Rulers. */
+.kdx-ruler-corner,
+.kdx-ruler {
+  display: none;
+  background: var(--kx-bg-sunken);
+}
+.kdx-has-hruler .kdx-ruler-h,
+.kdx-has-hruler.kdx-has-vruler .kdx-ruler-corner,
+.kdx-has-vruler .kdx-ruler-v {
+  display: block;
+}
+.kdx-ruler-corner {
+  grid-area: 1 / 1;
+  border-right: 0.5px solid var(--kx-line);
+  border-bottom: 0.5px solid var(--kx-line);
+}
+.kdx-ruler-h {
+  grid-area: 1 / 2;
+  width: 100%;
+  height: 100%;
+  border-bottom: 0.5px solid var(--kx-line);
+}
+.kdx-ruler-v {
+  grid-area: 2 / 1;
+  width: 100%;
+  height: 100%;
+  border-right: 0.5px solid var(--kx-line);
+}
+.kdx-docview:not(.kdx-has-hruler) .kdx-ruler-corner {
+  display: none;
+}
+
+/* Hover tooltip (links, comments, footnotes, revisions). */
+.kdx-tooltip {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 5;
+  max-width: 360px;
+  padding: 6px 9px;
+  border-radius: 8px;
+  background: var(--kx-bg-raised);
+  color: var(--kx-text);
+  box-shadow: var(--kx-shadow-pop);
+  font: 12px/1.35 var(--kx-font);
+  pointer-events: none;
+  animation: kdx-pop 120ms var(--kx-ease);
+}
+.kdx-tooltip-title {
+  overflow-wrap: anywhere;
+}
+.kdx-tooltip-hint {
+  margin-top: 2px;
+  color: var(--kx-text-2);
+  font-size: 11px;
+}
+@keyframes kdx-pop {
+  from {
+    opacity: 0;
+    transform-origin: top left;
+    scale: 0.97;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kdx-tooltip {
+    animation: none;
+  }
+}
+
+/* IME marked text, drawn over the page at the caret until it is committed. */
+.kdx-preedit {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  align-items: center;
+  white-space: pre;
+  background: var(--kdx-paper);
+  color: var(--kdx-ink);
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 2px;
+}
+.kdx-preedit-caret {
+  display: inline-block;
+  width: 1px;
+  background: var(--kdx-ink);
+}
+.kdx-dark-pages .kdx-preedit {
+  background: var(--kdx-paper-dark);
+  color: var(--kdx-ink-dark);
+}
+.kdx-thumb {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  filter: blur(0.4px);
+}

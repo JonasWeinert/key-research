@@ -99,6 +99,9 @@ export interface Patch {
   pages?: PageSize[];
   /** Pages whose picture changed (re-request their visible tiles). `"all"` after zoom-like changes. */
   changedPages?: number[] | "all";
+  /** What changed on `changedPages`, page points (optional): the UI re-requests only tiles these touch;
+   *  a changed page without a rect here is redrawn whole. */
+  changedRects?: PageRect[];
   selection: SelectionGeometry;
   format: FormatState;
   /** States that changed since the last patch (send all on `doc.state`). */
@@ -247,8 +250,19 @@ export interface HostCommands {
 
   // Citations (Key)
   "cite.list": { args: { doc: DocId }; result: DocCitation[] };
-  /** Inserts a Key citation at the selection (replacing it) and returns its id. */
-  "cite.insert": { args: { doc: DocId; href: string; text: string }; result: { id: string; patch: Patch } };
+  /** Inserts a Key citation at the selection (replacing it) and returns its id. `note` 1/2: in a new
+   *  footnote/endnote at the selection (note styles), one undo step. */
+  "cite.insert": { args: { doc: DocId; href: string; text: string; note?: 0 | 1 | 2 }; result: { id: string; patch: Patch } };
+  /** Moves citations into new footnotes (`note` 1) or endnotes (2) at their place, or back into the
+   *  text (0) at the note mark, removing a note that held only the citation (Zotero's style-class
+   *  switch). One undo step. */
+  "cite.place": { args: { doc: DocId; ids: string[]; note: 0 | 1 | 2 }; result: { patch: Patch } };
+  /** Selects a citation's text (Check References › Show, the edit popover); reveals it. */
+  "cite.select": { args: { doc: DocId; id: string }; result: { patch: Patch } };
+  /** Removes a citation (and a note that held only it). */
+  "cite.remove": { args: { doc: DocId; id: string }; result: { patch: Patch } };
+  /** The citation at the caret or around the selection, if any. */
+  "cite.at": { args: { doc: DocId }; result: DocCitation | null };
   /** Rewrites citation texts in one undo step (after a batch format), optionally their addresses. */
   "cite.apply": { args: { doc: DocId; updates: { id: string; text: string; href?: string }[]; bibliography?: BibliographyUpdate }; result: { patch: Patch } };
   /** Inserts the bibliography block at the selection (one per document; anchored by bookmark `_Key_Bibliography`). */
