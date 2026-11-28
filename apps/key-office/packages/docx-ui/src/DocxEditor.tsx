@@ -13,7 +13,7 @@ import type { DocInfo, Patch } from "./engine/protocol";
 import type { HostIntegration } from "./host/integration";
 import { flushCommentDrafts, PaneColumn } from "./panes";
 import { Ribbon, RibbonOverlays, StatusBar } from "./ribbon";
-import { dialogFor, EditorContext, EditorController, registeredUiCommands, registerUiCommand, useEditorState } from "./state/editor";
+import { dialogFor, EditorContext, EditorController, type OpenDialog, registeredUiCommands, registerUiCommand, useEditorState } from "./state/editor";
 import "./docx-editor.css";
 
 export type DocxOpen = { path: string } | { bytes: Uint8Array; name: string } | { new: true; template?: string } | { template?: string };
@@ -220,15 +220,26 @@ function EditorShell({ editor, className, onReplace, tiles, suspended }: { edito
   );
 }
 
-/** The open dialog. Each dialog draws its own Key sheet (dialogs/shared/Sheet: backdrop, Esc, focus);
- *  this only mounts it and gives focus back to the document when it closes. */
+/** The open dialogs, each over the one it was opened from. Each dialog draws its own Key sheet
+ *  (dialogs/shared/Sheet: backdrop, Esc, focus); this only mounts them and gives focus back to the
+ *  document when the last one closes. */
 function DialogHost({ editor }: { editor: EditorController }) {
-  const dialog = useEditorState((s) => s.dialog);
-  const Component = dialog ? dialogFor(dialog.id) : undefined;
+  const dialogs = useEditorState((s) => s.dialogs);
+  return (
+    <>
+      {dialogs.map((d) => (
+        <OpenDialogView key={d.key} editor={editor} entry={d} />
+      ))}
+    </>
+  );
+}
+
+function OpenDialogView({ editor, entry }: { editor: EditorController; entry: OpenDialog }) {
+  const Component = dialogFor(entry.id);
   const close = useCallback(() => {
-    editor.closeDialog();
-    editor.focus();
-  }, [editor]);
-  if (!dialog || !Component) return null;
-  return <Component key={dialog.id} editor={editor} props={dialog.props} close={close} />;
+    editor.closeDialog(entry.key);
+    if (!editor.state.dialogs.length) editor.focus();
+  }, [editor, entry.key]);
+  if (!Component) return null;
+  return <Component editor={editor} props={entry.props} close={close} />;
 }
