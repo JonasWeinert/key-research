@@ -19,7 +19,7 @@ export interface RulerData {
   indents: { left: number; firstLine: number; right: number };
   tabs: { pos: number; align: string; leader?: string }[];
   gutter?: number;
-  columns?: [number, number][];
+  columns?: unknown;
   tableBorders?: number[];
 }
 

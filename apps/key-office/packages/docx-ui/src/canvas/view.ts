@@ -533,8 +533,49 @@ export class CanvasView {
         for (const t of p.tiles.values()) this.positionTile(t);
         p.layoutVersion = this.layoutVersion;
       }
+      this.placeThumb(i, p);
     }
     this.placeTiles(visible);
+  }
+
+  // ── thumbnails: a page's rough picture under its tiles while they render (fast scrolling) ──
+  private thumbs = new Map<number, { rev: number; canvas: HTMLCanvasElement }>();
+  private thumbsInFlight = new Set<number>();
+
+  private placeThumb(i: number, p: PageEl): void {
+    const t = this.thumbs.get(i);
+    if (t && t.canvas.parentElement !== p.el) {
+      t.canvas.className = "kdx-thumb";
+      p.el.prepend(t.canvas);
+    }
+    const need = this.state.pageRevs[i] ?? 0;
+    if ((t && t.rev >= need) || this.thumbsInFlight.has(i) || this.thumbsInFlight.size >= 2) return;
+    // Only pages that have no tiles yet: an edited page keeps its stale tiles instead.
+    if (t && p.tiles.size) return;
+    const doc = this.state.doc;
+    const size = this.state.pages[i];
+    if (!size) return;
+    this.thumbsInFlight.add(i);
+    const maxW = Math.round(Math.min(240, size.w * 0.4));
+    void this.editor.client
+      .call("render.thumb", { doc, page: i, maxW, maxH: Math.round((maxW * size.h) / size.w) })
+      .then(({ result, binary }) => {
+        if (this.destroyed || !binary || !result.w || !result.h) return;
+        const canvas = document.createElement("canvas");
+        canvas.width = result.w;
+        canvas.height = result.h;
+        canvas.getContext("2d")?.putImageData(new ImageData(new Uint8ClampedArray(binary.buffer as ArrayBuffer, binary.byteOffset, result.w * result.h * 4), result.w, result.h), 0, 0);
+        this.thumbs.get(i)?.canvas.remove();
+        this.thumbs.set(i, { rev: result.rev, canvas });
+        if (this.thumbs.size > 400) {
+          const first = this.thumbs.keys().next().value as number;
+          this.thumbs.get(first)?.canvas.remove();
+          this.thumbs.delete(first);
+        }
+        this.schedule();
+      })
+      .catch(() => {})
+      .finally(() => this.thumbsInFlight.delete(i));
   }
 
   private positionTile(t: TileEntry): void {
