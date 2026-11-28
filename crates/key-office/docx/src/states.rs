@@ -125,6 +125,16 @@ fn derived(s: &Session) -> Vec<Derived> {
         ("references.citationStyle", None, Some(json!(s.bib_style))),
     ];
     d.push(("design.theme", None, Some(json!(settings.theme_name))));
+    d.push(("layout.hyphenation", Some(settings.auto_hyphenation), None));
+    d.push(("view.paperColor", None, serde_json::to_value(s.prefs.paper_color).ok()));
+    d.push(("equation.inputFormat", None, Some(json!(if s.math_latex { "latex" } else { "linear" }))));
+    d.push(("mailings.goToRecord", None, Some(json!(s.merge.record))));
+    d.push(("mailings.insertField", None, Some(json!(s.merge.headers))));
+    if let Some((_, o)) = wordcraft_engine::cmd::objects::object_selection(s)
+        && let Some((_, _, f)) = o.frame()
+    {
+        d.push(("arrange.wrap", None, serde_json::to_value(f.wrap).ok()));
+    }
     // The table at the caret.
     let path = &s.sel.focus.path.0;
     if path.len() >= 4
@@ -132,6 +142,20 @@ fn derived(s: &Session) -> Vec<Derived> {
     {
         d.push(("table.look", None, serde_json::to_value(t.props.look).ok()));
         d.push(("table.style", None, Some(json!(t.props.style))));
+        let (r, c) = (path[path.len() - 3] as usize, path[path.len() - 2] as usize);
+        if let Some(cell) = t.rows.get(r).and_then(|row| row.cells.get(c)) {
+            let v = match cell.props.valign.unwrap_or_default() {
+                wordcraft_doc::props::VAlign::Top => "top",
+                wordcraft_doc::props::VAlign::Center => "center",
+                wordcraft_doc::props::VAlign::Bottom => "bottom",
+            };
+            let h = match align {
+                Align::Center => "Center",
+                Align::Right => "Right",
+                _ => "Left",
+            };
+            d.push(("table.cellAlign", None, Some(json!(format!("{v}{h}")))));
+        }
     }
     // Section page setup at the caret.
     if let Some(sect) = section_at(s) {
@@ -169,7 +193,17 @@ fn derived(s: &Session) -> Vec<Derived> {
                 json!({"preset": preset, "top": sect.margin_top, "bottom": sect.margin_bottom, "left": sect.margin_left, "right": sect.margin_right}),
             ),
         ));
-        d.push(("layout.columns", None, Some(json!(sect.columns.count.max(1)))));
+        let cols = &sect.columns;
+        let preset = match (cols.count.max(1), cols.widths.as_slice()) {
+            (2, [a, b, ..]) if a.0 < b.0 - 1.0 => "left",
+            (2, [a, b, ..]) if a.0 > b.0 + 1.0 => "right",
+            (1, _) => "one",
+            (2, _) => "two",
+            (3, _) => "three",
+            _ => "more",
+        };
+        d.push(("layout.columns", None, Some(json!({"count": cols.count.max(1), "preset": preset}))));
+        d.push(("layout.lineNumbers", Some(sect.line_numbers.is_some()), serde_json::to_value(&sect.line_numbers).ok()));
     }
     d
 }
