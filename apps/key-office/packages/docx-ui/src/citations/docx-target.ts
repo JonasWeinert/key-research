@@ -28,6 +28,17 @@ export class DocxCitationTarget implements CitationTarget {
     this.editor.apply(patch);
   }
   async insert(href: string, text: string, note: NotePlacement): Promise<string> {
+    if (note) return this.insertCitation(href, text, note);
+    // As notes do: a space after a new citation in the text. Typed first (and stepped over after),
+    // so the citation and its formatted text stay the latest undo step: one ⌘Z removes them.
+    const space = await this.editor.client.run("input.text", { doc: this.doc, text: " " });
+    this.editor.apply(space.patch);
+    await this.editor.run("caret.left", {});
+    const id = await this.insertCitation(href, text, 0);
+    await this.editor.run("caret.right", {});
+    return id;
+  }
+  private async insertCitation(href: string, text: string, note: NotePlacement): Promise<string> {
     if (note && !this.unsupported.has("cite.insert.note")) {
       try {
         const { id, patch } = await this.editor.client.run("cite.insert", { doc: this.doc, href, text, note });

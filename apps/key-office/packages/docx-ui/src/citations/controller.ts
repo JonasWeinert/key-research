@@ -130,6 +130,8 @@ export class CitationController {
       this.editCitation(at.id, known?.items ?? at.items ?? [], this.editor.toClient(at.where) ?? this.editor.caretRect());
       return;
     }
+    // A selection stays: the citation goes after it (as in notes).
+    if (!this.editor.state.selection.collapsed) await this.editor.run("caret.right", {});
     const anchor = this.editor.caretRect() ?? new DOMRect(window.innerWidth / 2 - 190, 120, 0, 0);
     // Key's picker answers [] for "Remove citation" (only offered when editing): nothing to insert.
     const items = await this.provider.pick({ anchor }).catch(() => null);
