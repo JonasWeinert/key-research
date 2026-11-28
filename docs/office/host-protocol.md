@@ -54,7 +54,9 @@ WebSocket for the UI's dev harness, one binary WebSocket message per frame.
   keeping the fit mode. `cmd.runSteps` runs several commands as one undo step.
 - **Queries**: `query {name: "names"}` lists them: host names (`para.state`, `char.state`,
   `styles.get`, `bookmarks.list`, `page.setup`, `fields.list`, `session.props`, `doc.props`,
-  `doc.settings`, `view`, `selection`, `ruler`) and every pure engine command, run read-only
+  `doc.settings`, `view`, `selection`, `ruler`, `protection.state`, `selection.altText`,
+  `find.results`, `references.field`, `references.captionLabels`, `math.symbols`, `tableStyles`,
+  `ribbonLayout`, `smartArt.selected`) and every pure engine command, run read-only
   (selection, view and UI requests put back).
 - **Citations**: Key citations are links to `key://source/<id>?cite=<items>`; the bibliography is
   the paragraphs between bookmark `_Key_Bibliography`'s ends (style "Bibliography"); citation

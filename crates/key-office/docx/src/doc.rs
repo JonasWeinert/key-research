@@ -338,6 +338,8 @@ impl DocEntry {
             }
         }
         extra.insert("contexts".into(), json!(contexts(&self.s)));
+        extra.insert("detectLanguage".into(), json!(self.s.prefs.detect_language));
+        extra.insert("inTable".into(), json!(self.s.sel.focus.path.0.len() >= 4));
         extra.insert("bidi".into(), json!(rp.bidi));
         extra.insert("lineSpacingRule".into(), serde_json::to_value(rp.line_spacing).unwrap_or(Value::Null));
         let rev = self.s.rev();
