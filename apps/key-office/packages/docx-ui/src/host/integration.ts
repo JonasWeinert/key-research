@@ -26,6 +26,9 @@ export interface CitationPickOptions {
   context?: { before: string; after: string };
   /** The document's style class, so the modal can label locators/footnotes sensibly. */
   styleClass?: "in-text" | "note";
+  /** The document's citation style and locale ("" = Settings), for the finder's live preview. */
+  style?: string;
+  locale?: string;
 }
 
 export interface CitedWork {
