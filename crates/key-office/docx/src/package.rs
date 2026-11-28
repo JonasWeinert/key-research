@@ -81,10 +81,21 @@ fn escape(s: &str) -> String {
     s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
 }
 
+/// Base64 as Word add-ins write it: padding optional, and stray bits in the last character
+/// allowed (EndNote writes some).
+pub fn lenient_base64(s: &str) -> Option<Vec<u8>> {
+    use base64::engine::{DecodePaddingMode, GeneralPurpose, GeneralPurposeConfig};
+    const LENIENT: GeneralPurpose = GeneralPurpose::new(
+        &base64::alphabet::STANDARD,
+        GeneralPurposeConfig::new().with_decode_allow_trailing_bits(true).with_decode_padding_mode(DecodePaddingMode::Indifferent),
+    );
+    LENIENT.decode(s.as_bytes()).ok()
+}
+
 /// EndNote's XML from a `w:fldData` value (base64, often NUL-terminated).
 fn decode(data: &str) -> Option<String> {
     let clean: String = data.chars().filter(|c| !c.is_whitespace()).collect();
-    let bytes = base64::engine::general_purpose::STANDARD.decode(clean.as_bytes()).ok()?;
+    let bytes = lenient_base64(&clean)?;
     let s = String::from_utf8(bytes).ok()?;
     let s = s.trim_end_matches('\0').trim();
     (s.starts_with("<EndNote") && s.ends_with("</EndNote>")).then(|| s.to_string())
@@ -254,6 +265,8 @@ mod tests {
         assert_eq!(out.matches("fldCharType=\"begin\"").count(), 1);
         assert_eq!(out.matches("fldCharType=\"end\"").count(), 1);
         assert!(out.contains("<w:t>(Roe 2019)</w:t>"));
+        // EndNote's base64 can end in stray bits ("…PgB=" for "…>\0").
+        assert_eq!(lenient_base64("PgB=").as_deref(), Some(&b">\0"[..]));
         // Inline citations and other fields are left alone.
         let plain = r#"<w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText> ADDIN EN.CITE &lt;EndNote&gt;&lt;/EndNote&gt;</w:instrText></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>"#;
         assert!(inline_endnote_data(plain).is_none());

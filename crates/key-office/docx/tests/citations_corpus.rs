@@ -181,9 +181,8 @@ fn is_story(name: &str) -> bool {
 
 /// EndNote's XML from a `w:fldData` value (base64, NUL-terminated).
 fn endnote_data(data: &str) -> Option<String> {
-    use base64::Engine as _;
     let clean: String = data.chars().filter(|c| !c.is_whitespace()).collect();
-    let b = base64::engine::general_purpose::STANDARD.decode(clean.as_bytes()).ok()?;
+    let b = key_docx_host::package::lenient_base64(&clean)?;
     let s = String::from_utf8(b).ok()?;
     let s = s.trim_end_matches('\0').trim().to_string();
     s.starts_with("<EndNote").then_some(s)

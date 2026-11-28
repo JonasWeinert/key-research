@@ -593,13 +593,8 @@ fn drop_bookmark_code(doc: &mut Document, name: &str) {
 }
 
 fn decode_base64_json(b64: &str) -> Option<Value> {
-    use base64::Engine as _;
     let clean: String = b64.chars().filter(|c| !c.is_whitespace()).collect();
-    let bytes = base64::engine::general_purpose::STANDARD
-        .decode(clean.as_bytes())
-        .or_else(|_| base64::engine::general_purpose::STANDARD_NO_PAD.decode(clean.trim_end_matches('=').as_bytes()))
-        .ok()?;
-    serde_json::from_slice(&bytes).ok()
+    serde_json::from_slice(&crate::package::lenient_base64(&clean)?).ok()
 }
 
 /// Items of a Citavi placeholder (`ADDIN CitaviPlaceholder{<base64 JSON>}`): its entries' references.
