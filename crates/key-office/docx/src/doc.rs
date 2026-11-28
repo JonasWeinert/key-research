@@ -60,6 +60,8 @@ pub struct DocEntry {
     /// Word's sources part as the file had it, and the sources and citation style as they
     /// opened: saves put it back (see `package::restore_sources`).
     pub kept_sources: Option<(crate::package::KeptSources, Vec<wordcraft_doc::Source>, Option<String>)>,
+    /// The recovery record last announced (`doc.recovery`).
+    pub recovery_sent: Option<String>,
     sent: Sent,
 }
 
@@ -78,6 +80,7 @@ impl DocEntry {
             cites: Default::default(),
             stats_pending: false,
             kept_sources: None,
+            recovery_sent: None,
             sent: Sent::default(),
         }
     }

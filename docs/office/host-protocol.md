@@ -72,7 +72,15 @@ WebSocket for the UI's dev harness, one binary WebSocket message per frame.
   `doc.recoverable {}` → `[{id, name, savedAt, path?}]`, copies no running document holds (an
   earlier run's); `doc.openRecovered {id}` → the `doc.open` answer plus `recovered`, a new dirty
   document whose file is the original `path` when the copy has one; `doc.discardRecovered {id}`.
+  Event `doc.recovery {doc, id}` says which record a document's copy is kept in when that
+  changes (its first copy; `null` once it is saved or closed), so a host app that restarts the
+  host reopens that document's own copy (`doc.openRecovered`); the UI opens one with
+  `open: {recovered: id}`. Closing stdin is the clean shutdown: autosaves under way are
+  written, then copies are settled, then the process exits 0 (never kill it while it writes).
   `KEY_DOCX_TRACE=1` prints per-command and per-patch timings on stderr.
+- **Names** (`doc.nameHint {doc}` → `{name}`): what a new document would be called, its title
+  property else its first line (≤ 60 characters, cut at a word; `null` with neither). Key names
+  an untitled document's file after it, and renames that file while the user hasn't named it.
 - **Errors**: `ok: false` with a message. Opening an encrypted file without (or with a wrong)
   password fails with a message starting `PASSWORD_REQUIRED:` (or `PASSWORD_WRONG:`).
 - **Events**: `{id: 0, ok: true, event: <name>, result: HostEvent}`. `doc.patch` is sent when the
