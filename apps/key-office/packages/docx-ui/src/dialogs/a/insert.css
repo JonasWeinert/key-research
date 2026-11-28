@@ -30,7 +30,7 @@
   cursor: default;
   user-select: none;
 }
-.kdx-glyph[aria-selected="true"] { background: var(--kx-accent); color: var(--kx-on-accent, var(--kx-accent-ink)); }
+.kdx-glyph[aria-selected="true"] { background: var(--kx-accent); color: var(--kx-accent-ink); }
 .kdx-recent { display: flex; flex-wrap: wrap; gap: 3px; }
 .kdx-glyph-button {
   display: grid;
@@ -61,14 +61,14 @@
 .kdx-special-head, .kdx-special-row { display: grid; grid-template-columns: 36px 1fr 120px; align-items: center; gap: 8px; padding: 3px 8px; }
 .kdx-special-head { color: var(--kx-text-2); font-size: 11.5px; font-weight: 600; }
 .kdx-special-row { border-radius: 5px; cursor: default; user-select: none; }
-.kdx-special-row[aria-selected="true"] { background: var(--kx-accent); color: var(--kx-on-accent, var(--kx-accent-ink)); }
+.kdx-special-row[aria-selected="true"] { background: var(--kx-accent); color: var(--kx-accent-ink); }
 .kdx-special-glyph { text-align: center; font-size: 16px; }
 .kdx-special-row kbd { font: 12px var(--kx-font); color: inherit; opacity: 0.75; }
 
 /* Tiles (chart types, SmartArt layouts, drop cap positions, icons) */
-.kdx-tiles { display: flex; flex-wrap: wrap; gap: 8px; }
-.kdx-tiles-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.kdx-tile {
+.kdx-choices { display: flex; flex-wrap: wrap; gap: 8px; }
+.kdx-choices-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.kdx-choice {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -82,9 +82,9 @@
   font: 12.5px var(--kx-font);
   text-align: center;
 }
-.kdx-tile:hover { background: var(--kx-bg-raised); }
-.kdx-tile[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--kx-accent), var(--kx-shadow-card); }
-.kdx-tile:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--kx-accent-soft), 0 0 0 1px var(--kx-accent); }
+.kdx-choice:hover { background: var(--kx-bg-raised); }
+.kdx-choice[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--kx-accent), var(--kx-shadow-card); }
+.kdx-choice:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--kx-accent-soft), 0 0 0 1px var(--kx-accent); }
 .kdx-chart-sample, .kdx-diagram-sample { display: block; max-width: 100%; height: auto; }
 .kdx-chart-axis { stroke: var(--kx-text-2); stroke-width: 1; }
 .kdx-diagram-line { stroke: var(--kx-text-2); stroke-width: 1; fill: none; }
@@ -121,7 +121,7 @@
 .kdx-sheet-table table { border-collapse: collapse; width: 100%; }
 .kdx-sheet-table th, .kdx-sheet-table td { padding: 3px 4px; box-shadow: inset 0 -0.5px 0 var(--kx-line); text-align: left; }
 .kdx-sheet-table th { position: sticky; top: 0; z-index: 1; background: var(--kx-bg-raised); color: var(--kx-text-2); font-size: 11.5px; font-weight: 600; }
-.kdx-sheet-table .kdx-input { width: 100%; min-width: 72px; }
+.kdx-sheet-table .kdx-textbox { width: 100%; min-width: 72px; }
 .kdx-sheet-table .kdx-num { text-align: right; }
 .kdx-icon-button { display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--kx-text-2); font-size: 15px; line-height: 1; }
 .kdx-icon-button:hover:not(:disabled) { background: var(--kx-fill-2); color: var(--kx-text); }
@@ -135,12 +135,12 @@
 .kdx-sample-box { display: grid; place-items: center; border-radius: 8px; background: var(--kx-bg); box-shadow: inset 0 0 0 0.5px var(--kx-line-strong); }
 @media (max-width: 640px) {
   .kdx-smartart { grid-template-columns: 1fr; }
-  .kdx-tiles-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .kdx-choices-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 /* Icons */
 .kdx-icon-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 6px; max-height: 360px; overflow-y: auto; padding: 2px; }
-.kdx-icon-grid .kdx-tile { padding: 8px 4px 6px; font-size: 11px; }
+.kdx-icon-grid .kdx-choice { padding: 8px 4px 6px; font-size: 11px; }
 .kdx-icon-glyph { width: 32px; height: 32px; color: var(--kx-text); }
 .kdx-icon-glyph path, .kdx-icon-glyph polyline { stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; fill: none; }
 .kdx-icon-glyph [data-fill] { fill: currentColor; stroke: none; }

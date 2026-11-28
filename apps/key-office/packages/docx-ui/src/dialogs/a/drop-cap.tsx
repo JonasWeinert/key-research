@@ -10,7 +10,7 @@ type Position = "none" | "dropped" | "margin";
 function PositionTile({ kind, active, onPick }: { kind: Position; active: boolean; onPick: () => void }) {
   const label = kind === "none" ? "None" : kind === "dropped" ? "Dropped" : "In margin";
   return (
-    <button type="button" className="kdx-tile" aria-pressed={active} onClick={onPick}>
+    <button type="button" className="kdx-choice" aria-pressed={active} onClick={onPick}>
       <span className="kdx-dropcap" data-kind={kind} aria-hidden="true">
         {kind !== "none" && <b>W</b>}
         {[0, 1, 2, 3, 4].map((i) => (
@@ -70,7 +70,7 @@ const DropCapDialog: DialogComponent = ({ editor, close }) => {
     >
       {!enabled.enabled && <Note tone="warning">{enabled.reason ?? "This paragraph can't take a drop cap."}</Note>}
       <Section title="Position" plain>
-        <div className="kdx-tiles">
+        <div className="kdx-choices">
           {(["none", "dropped", "margin"] as Position[]).map((k) => (
             <PositionTile key={k} kind={k} active={position === k} onPick={() => setPosition(k)} />
           ))}

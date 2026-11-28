@@ -1,7 +1,7 @@
 // Helpers for the Insert dialogs (Date and Time, Field, Symbol, Columns, Drop Cap, Chart, SmartArt…).
 import { useEffect, useState } from "react";
 import type { EditorController } from "../../state/editor";
-import { arr, obj, query, str } from "../shared";
+import { arr, fromEngineColor, obj, query, str } from "../shared";
 import "./insert.css";
 
 // ── Date pictures (Word's `\@` switch), as the engine formats them (cmd/insert/items.rs) ─────────
@@ -161,18 +161,15 @@ export async function runForValue(editor: EditorController, id: string, params?:
   return value;
 }
 
-/** The document's theme accent colours 1–6 (`#RRGGBB`), from `doc.props` when the host gives them. */
+/** The document's theme accent colours 1–6 (`#RRGGBB`), from `doc.settings` themeColors. */
 export const OFFICE_ACCENTS = ["#4472C4", "#ED7D31", "#A5A5A5", "#FFC000", "#5B9BD5", "#70AD47"];
 export function useAccents(editor: EditorController): string[] {
   const [accents, setAccents] = useState(OFFICE_ACCENTS);
   useEffect(() => {
     let live = true;
-    query(editor, "doc.props")
+    query(editor, "doc.settings")
       .then((p) => {
-        const theme = arr(obj(p).themeColors).map((c) => {
-          const s = str(c);
-          return s ? (s.startsWith("#") ? s : "#" + s) : "";
-        });
+        const theme = arr(obj(p).themeColors).map((c) => fromEngineColor(c));
         if (live && theme.length >= 10 && theme.every(Boolean)) setAccents(theme.slice(4, 10));
       })
       .catch(() => undefined);

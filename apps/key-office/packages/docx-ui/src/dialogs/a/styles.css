@@ -32,7 +32,7 @@
   font: 13px var(--kx-font);
   text-align: left;
 }
-.kdx-menu > button:hover:not(:disabled) { background: var(--kx-accent); color: var(--kx-on-accent, var(--kx-accent-ink)); }
+.kdx-menu > button:hover:not(:disabled) { background: var(--kx-accent); color: var(--kx-accent-ink); }
 .kdx-menu > button:disabled { color: var(--kx-text-3); }
 .kdx-segmented button[role="checkbox"][aria-checked="true"] { background: var(--kx-bg); color: var(--kx-text); box-shadow: var(--kx-shadow-sm); }
 .kdx-segmented button[role="checkbox"] { min-width: 28px; padding: 0 8px; }

@@ -144,7 +144,7 @@ export function sampleStyle(f: FontForm, paperDark = false): CSSProperties {
   if (f.strike || f.doubleStrike) deco.push("line-through");
   if (f.hidden && f.underline === "none") deco.push("underline");
   const style: CSSProperties = {
-    fontFamily: f.font ? `"${f.font}", ${f.fontEa ? `"${f.fontEa}", ` : ""}serif` : undefined,
+    fontFamily: f.font ? [f.font, f.shownAs, f.fontEa].filter(Boolean).map((x) => `"${x}"`).join(", ") + ", sans-serif" : undefined,
     fontSize: `${Math.min(40, Math.max(6, f.size ?? 12))}pt`,
     fontWeight: f.bold ? 700 : 400,
     fontStyle: f.italic ? "italic" : "normal",

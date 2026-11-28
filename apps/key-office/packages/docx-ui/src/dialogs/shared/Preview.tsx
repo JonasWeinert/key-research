@@ -29,7 +29,7 @@ export function PageThumb({ w, h, margins, columns = 1, gap = 0, landscape, maxW
   const textW = Math.max(1, pw - m.left - m.right - gutter);
   const colW = columns > 1 ? (textW - gap * (columns - 1)) / columns : textW;
   return (
-    <div className="kdx-page" style={{ width: pw * s, height: ph * s }}>
+    <div className="kdx-sheetpage" style={{ width: pw * s, height: ph * s }}>
       {Array.from({ length: Math.max(1, columns) }, (_, i) => (
         <div
           key={i}

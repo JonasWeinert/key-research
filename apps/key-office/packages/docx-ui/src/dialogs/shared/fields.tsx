@@ -8,7 +8,7 @@ export function TextInput({ value, onChange, placeholder, disabled, id, autoFocu
   return (
     <input
       id={id}
-      className="kdx-input"
+      className="kdx-textbox"
       type="text"
       value={value}
       placeholder={placeholder}
@@ -25,11 +25,11 @@ export function TextInput({ value, onChange, placeholder, disabled, id, autoFocu
 }
 
 export function TextArea({ value, onChange, rows = 4, disabled, placeholder, label }: { value: string; onChange: (v: string) => void; rows?: number; disabled?: boolean; placeholder?: string; label?: string }) {
-  return <textarea className="kdx-input kdx-textarea" rows={rows} value={value} disabled={disabled} placeholder={placeholder} aria-label={label} onChange={(e) => onChange(e.target.value)} />;
+  return <textarea className="kdx-textbox kdx-textarea" rows={rows} value={value} disabled={disabled} placeholder={placeholder} aria-label={label} onChange={(e) => onChange(e.target.value)} />;
 }
 
 export function Password({ value, onChange, label, autoFocus }: { value: string; onChange: (v: string) => void; label?: string; autoFocus?: boolean }) {
-  return <input className="kdx-input" type="password" autoComplete="off" value={value} aria-label={label} data-autofocus={autoFocus || undefined} onChange={(e) => onChange(e.target.value)} />;
+  return <input className="kdx-textbox" type="password" autoComplete="off" value={value} aria-label={label} data-autofocus={autoFocus || undefined} onChange={(e) => onChange(e.target.value)} />;
 }
 
 /** A text field that commits a parsed value on blur, Enter or the stepper; shows `format(value)` otherwise. */
@@ -49,7 +49,7 @@ function Committing({ shown, parse, onCommit, step, disabled, width, label, suff
   return (
     <span className="kdx-number" data-disabled={disabled || undefined} style={width ? { width } : undefined}>
       <input
-        className="kdx-input"
+        className="kdx-textbox"
         type="text"
         inputMode="decimal"
         value={text}
@@ -162,7 +162,7 @@ export function Combo({ value, onChange, options, disabled, width, label, placeh
   const id = useId();
   return (
     <>
-      <input className="kdx-input" list={id} value={value} disabled={disabled} aria-label={label} placeholder={placeholder} spellCheck={false} style={width !== undefined ? { width } : undefined} onChange={(e) => onChange(e.target.value)} />
+      <input className="kdx-textbox" list={id} value={value} disabled={disabled} aria-label={label} placeholder={placeholder} spellCheck={false} style={width !== undefined ? { width } : undefined} onChange={(e) => onChange(e.target.value)} />
       <datalist id={id}>
         {options.map((o) => (
           <option key={o} value={o} />

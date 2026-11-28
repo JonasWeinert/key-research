@@ -48,12 +48,10 @@ export async function readSection(editor: EditorController): Promise<SectionProp
   };
 }
 
-/** The document's settings (engine `Settings`, camelCase) from the host's `doc.props`; tolerant of
- * `{settings: …}` or the settings at the top level. Empty when the host lacks it. */
+/** The document's settings (engine `Settings`, camelCase) from the host's `doc.settings`. Empty when the host lacks it. */
 export async function readSettings(editor: EditorController): Promise<Record<string, unknown>> {
   try {
-    const p = obj(await query(editor, "doc.props"));
-    return obj(p.settings ?? p);
+    return obj(await query(editor, "doc.settings"));
   } catch {
     return {};
   }
