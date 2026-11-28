@@ -37,7 +37,14 @@ pub fn run(e: &mut DocEntry, name: &str, params: &Value) -> Result<Value, String
         "styles.get" => {
             let name = params.get("name").or_else(|| params.get("id")).and_then(Value::as_str).ok_or("`name` is required")?;
             let st = s.doc.styles.styles.iter().find(|st| st.name == name || st.id == name).ok_or_else(|| format!("no style `{name}`"))?;
-            Ok(serde_json::to_value(st).unwrap_or(Value::Null))
+            let mut v = serde_json::to_value(st).unwrap_or(Value::Null);
+            let styles = &s.doc.styles;
+            let probe = wordcraft_doc::props::ParaProps { style: Some(st.id.clone()), ..Default::default() };
+            v["resolvedPara"] = serde_json::to_value(styles.resolve_para(&probe)).unwrap_or(Value::Null);
+            let para_style = matches!(st.kind, wordcraft_doc::styles::StyleKind::Paragraph).then_some(st.id.as_str());
+            let chr = if para_style.is_some() { wordcraft_doc::CharProps::default() } else { wordcraft_doc::CharProps { style: Some(st.id.clone()), ..Default::default() } };
+            v["resolvedChr"] = serde_json::to_value(styles.resolve_char(para_style, &chr)).unwrap_or(Value::Null);
+            Ok(v)
         }
         "bookmarks.list" => Ok(bookmarks(s)),
         "page.setup" => Ok(serde_json::to_value(crate::states::section_at(s)).unwrap_or(Value::Null)),
