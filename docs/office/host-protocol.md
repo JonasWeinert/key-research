@@ -18,6 +18,15 @@ Requests for one document are handled in order; tile renders may run on worker t
 out of order (match by `id`). A newer `render.tile` for the same `(doc, page, scale, tx, ty)`
 supersedes a waiting one.
 
+Render scheduling follows Key's PDF pipeline: `render.tile`/`render.thumb` take `prio`
+(`caret`, `visible`, `prefetch`, `background`; thumbnails default to background); workers take
+the best waiting job and documents take turns within a priority. `render.cancel {doc, tiles?}`
+answers the waiting tiles named (all the document's without `tiles`) "Cancelled";
+`render.release {doc}` also drops its cached tiles (a tab put away). Both, and `render.stats`,
+are answered at once on the reader thread. The tile cache is one byte budget for all documents
+(64 MiB, `KEY_DOCX_TILE_CACHE_MB`), least recently used out first, trimmed to 16 MiB once
+rendering has been idle for 20 s.
+
 ## Commands
 
 The commands, their arguments and results are defined in

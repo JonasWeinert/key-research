@@ -2,9 +2,17 @@
 //! patch (the session itself never leaves the command thread). Tiles are cached by the revision
 //! their page last changed at, so a page that didn't change keeps its tiles across edits; a newer
 //! request for the same tile supersedes one still waiting.
+//!
+//! Scheduling follows Key's PDF pipeline (`key-pdf-runtime`): each request has a priority
+//! (`prio`: the tile under the caret, visible, prefetch; thumbnails are background), workers take
+//! the best waiting one, documents take turns within a priority, and the UI cancels what it no
+//! longer shows (`render.cancel`) or everything of a document it put away (`render.release`).
+//! The tile cache is one byte budget for every document, least recently used out first, and
+//! shrinks once rendering has been idle a while.
 
-use std::collections::{HashMap, VecDeque};
+use std::collections::HashMap;
 use std::sync::{Arc, Condvar, Mutex};
+use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 use wordcraft_doc::Document;
@@ -47,7 +55,40 @@ pub enum Job {
     Thumb { doc: DocId, page: usize, max_w: u32, max_h: u32 },
 }
 
+/// How urgent a job is, best first (the `prio` argument; Key's `DemandPriority` classes).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Prio {
+    /// The tile the user is looking at while typing.
+    Caret = 0,
+    Visible = 1,
+    Prefetch = 2,
+    /// Thumbnails and anything nobody is waiting on.
+    Background = 3,
+}
+
+impl Prio {
+    pub fn parse(job: &Job, a: &Value) -> Prio {
+        match a.get("prio").and_then(Value::as_str) {
+            Some("caret") => Prio::Caret,
+            Some("visible") => Prio::Visible,
+            Some("prefetch") => Prio::Prefetch,
+            Some("background") => Prio::Background,
+            _ if matches!(job, Job::Thumb { .. }) => Prio::Background,
+            _ => Prio::Visible,
+        }
+    }
+}
+
+/// A tile's place: (doc, page, scale bits, tx, ty).
+pub type TilePlace = (DocId, usize, u32, u32, u32);
+
 impl Job {
+    pub fn doc(&self) -> DocId {
+        match self {
+            Job::Tile { doc, .. } | Job::Thumb { doc, .. } => *doc,
+        }
+    }
+
     pub fn parse(command: &str, a: &Value) -> Result<Job, String> {
         let n = |k: &str| a.get(k).and_then(Value::as_f64).ok_or_else(|| format!("`{k}` (number) is required"));
         let doc = n("doc")? as DocId;
@@ -76,7 +117,7 @@ impl Job {
             }
         }
     }
-    fn supersede_key(&self) -> Option<(DocId, usize, u32, u32, u32)> {
+    fn supersede_key(&self) -> Option<TilePlace> {
         match self {
             Job::Tile { doc, page, scale, tx, ty, .. } => Some((*doc, *page, scale.to_bits(), *tx, *ty)),
             Job::Thumb { .. } => None,
@@ -86,61 +127,126 @@ impl Job {
 
 type CacheKey = (DocId, usize, u64, u32, u32, u32, u32, bool);
 
-/// A byte-bounded tile cache (oldest out first).
-#[derive(Default)]
+type Pixels = (Arc<Vec<u8>>, u32, u32);
+
+/// The tile cache: one byte budget for every open document, least recently used out first. The
+/// UI keeps the tiles it shows itself; this is what makes a scroll back, an edit elsewhere on the
+/// page or a tab put away and shown again cheap, so it holds a couple of screens, not a document.
 struct Cache {
-    map: HashMap<CacheKey, (Arc<Vec<u8>>, u32, u32)>,
-    order: VecDeque<CacheKey>,
+    map: HashMap<CacheKey, (Pixels, u64)>,
+    clock: u64,
     bytes: usize,
+    budget: usize,
 }
 
-const CACHE_BYTES: usize = 256 * 1024 * 1024;
+/// The cache's budget while tiles are being asked for (`KEY_DOCX_TILE_CACHE_MB` overrides).
+pub const CACHE_BYTES: usize = 64 * 1024 * 1024;
+/// What it keeps once rendering has been idle for [`IDLE_TRIM_AFTER`].
+pub const IDLE_CACHE_BYTES: usize = 16 * 1024 * 1024;
+pub const IDLE_TRIM_AFTER: Duration = Duration::from_secs(20);
 
 impl Cache {
-    fn get(&self, k: &CacheKey) -> Option<(Arc<Vec<u8>>, u32, u32)> {
-        self.map.get(k).cloned()
+    fn new(budget: usize) -> Cache {
+        Cache { map: HashMap::new(), clock: 0, bytes: 0, budget }
     }
-    fn put(&mut self, k: CacheKey, v: (Arc<Vec<u8>>, u32, u32)) {
+    fn get(&mut self, k: &CacheKey) -> Option<Pixels> {
+        self.clock += 1;
+        let clock = self.clock;
+        self.map.get_mut(k).map(|(v, used)| {
+            *used = clock;
+            v.clone()
+        })
+    }
+    fn put(&mut self, k: CacheKey, v: Pixels) {
+        self.clock += 1;
         self.bytes += v.0.len();
-        if let Some(old) = self.map.insert(k, v) {
+        if let Some((old, _)) = self.map.insert(k, (v, self.clock)) {
             self.bytes -= old.0.len();
-        } else {
-            self.order.push_back(k);
         }
-        while self.bytes > CACHE_BYTES {
-            let Some(old) = self.order.pop_front() else { break };
-            if let Some(v) = self.map.remove(&old) {
+        self.trim(self.budget);
+    }
+    /// Least recently used out until at most `budget` bytes are held.
+    fn trim(&mut self, budget: usize) {
+        if self.bytes <= budget {
+            return;
+        }
+        let mut by_age: Vec<(u64, CacheKey)> = self.map.iter().map(|(k, (_, used))| (*used, *k)).collect();
+        by_age.sort_unstable_by_key(|(used, _)| *used);
+        for (_, k) in by_age {
+            if self.bytes <= budget {
+                break;
+            }
+            if let Some((v, _)) = self.map.remove(&k) {
                 self.bytes -= v.0.len();
             }
         }
+        self.map.shrink_to_fit();
     }
     fn drop_doc(&mut self, doc: DocId) {
-        self.order.retain(|k| k.0 != doc);
-        let map = std::mem::take(&mut self.map);
-        self.map = map.into_iter().filter(|(k, _)| k.0 != doc).collect();
-        self.bytes = self.map.values().map(|v| v.0.len()).sum();
+        self.map.retain(|k, _| k.0 != doc);
+        self.map.shrink_to_fit();
+        self.bytes = self.map.values().map(|(v, _)| v.0.len()).sum();
     }
 }
 
+struct Waiting {
+    id: u64,
+    job: Job,
+    prio: Prio,
+    seq: u64,
+}
+
 struct Queue {
-    jobs: VecDeque<(u64, Job)>,
+    jobs: Vec<Waiting>,
+    seq: u64,
+    /// The document that went last, so documents take turns within a priority.
+    last_doc: Option<DocId>,
     closed: bool,
+    /// When a worker last finished a job (idle trimming).
+    last_work: Instant,
+    trimmed: bool,
+}
+
+impl Queue {
+    /// The best waiting job: highest priority, then another document than the last one's, then
+    /// in order.
+    fn pop(&mut self) -> Option<Waiting> {
+        let best = self.jobs.iter().map(|w| w.prio).min()?;
+        let last = self.last_doc;
+        let pick = |rotate: bool| self.jobs.iter().enumerate().filter(|(_, w)| w.prio == best && (!rotate || Some(w.job.doc()) != last)).min_by_key(|(_, w)| w.seq).map(|(i, _)| i);
+        let i = pick(true).or_else(|| pick(false))?;
+        let w = self.jobs.swap_remove(i);
+        self.last_doc = Some(w.job.doc());
+        Some(w)
+    }
+}
+
+/// Counters for `render.stats` (benchmarks and the dev harness).
+#[derive(Default, Clone, Copy)]
+struct Stats {
+    rendered: u64,
+    cache_hits: u64,
+    cancelled: u64,
+    superseded: u64,
 }
 
 pub struct Renderer {
     queue: Mutex<Queue>,
     ready: Condvar,
     cache: Mutex<Cache>,
+    stats: Mutex<Stats>,
     pub snaps: Arc<Snapshots>,
     sink: Arc<dyn Sink>,
 }
 
 impl Renderer {
     pub fn start(snaps: Arc<Snapshots>, sink: Arc<dyn Sink>) -> Arc<Renderer> {
+        let budget = std::env::var("KEY_DOCX_TILE_CACHE_MB").ok().and_then(|v| v.parse::<usize>().ok()).map_or(CACHE_BYTES, |mb| mb * 1024 * 1024);
         let r = Arc::new(Renderer {
-            queue: Mutex::new(Queue { jobs: VecDeque::new(), closed: false }),
+            queue: Mutex::new(Queue { jobs: Vec::new(), seq: 0, last_doc: None, closed: false, last_work: Instant::now(), trimmed: true }),
             ready: Condvar::new(),
-            cache: Mutex::new(Cache::default()),
+            cache: Mutex::new(Cache::new(budget)),
+            stats: Mutex::new(Stats::default()),
             snaps,
             sink,
         });
@@ -152,23 +258,74 @@ impl Renderer {
         r
     }
 
-    /// Queues a job; a waiting tile with the same place and scale answers "Superseded" at once.
-    pub fn submit(&self, id: u64, job: Job) {
+    /// Queues a job at `prio`; a waiting tile with the same place and scale answers "Superseded"
+    /// at once.
+    pub fn submit(&self, id: u64, job: Job, prio: Prio) {
         let mut q = lock(&self.queue);
         if let Some(key) = job.supersede_key()
-            && let Some(i) = q.jobs.iter().position(|(_, j)| j.supersede_key() == Some(key))
-            && let Some((old, _)) = q.jobs.remove(i)
+            && let Some(i) = q.jobs.iter().position(|w| w.job.supersede_key() == Some(key))
         {
-            self.sink.send(encode_response(old, Err("Superseded by a newer request".into())));
+            let old = q.jobs.swap_remove(i);
+            lock(&self.stats).superseded += 1;
+            self.sink.send(encode_response(old.id, Err("Superseded by a newer request".into())));
         }
-        q.jobs.push_back((id, job));
+        q.seq += 1;
+        let seq = q.seq;
+        q.jobs.push(Waiting { id, job, prio, seq });
+        q.trimmed = false;
         drop(q);
         self.ready.notify_one();
     }
 
+    /// Drops the waiting jobs of `doc` at `places` (all of them when it is `None`):
+    /// each answers "Cancelled". A job a worker already runs finishes. Returns how many went.
+    pub fn cancel(&self, doc: DocId, places: Option<&[TilePlace]>) -> usize {
+        let mut q = lock(&self.queue);
+        let gone = |w: &Waiting| w.job.doc() == doc && places.is_none_or(|p| w.job.supersede_key().is_some_and(|k| p.contains(&k)));
+        let (out, keep): (Vec<Waiting>, Vec<Waiting>) = std::mem::take(&mut q.jobs).into_iter().partition(gone);
+        q.jobs = keep;
+        drop(q);
+        lock(&self.stats).cancelled += out.len() as u64;
+        for w in &out {
+            self.sink.send(encode_response(w.id, Err("Cancelled".into())));
+        }
+        out.len()
+    }
+
+    /// The UI put the document away (a tab in the background): its waiting work and cached tiles
+    /// go; its snapshot stays, so showing it again only renders.
+    pub fn release(&self, doc: DocId) -> usize {
+        let n = self.cancel(doc, None);
+        lock(&self.cache).drop_doc(doc);
+        n
+    }
+
     pub fn forget(&self, doc: DocId) {
+        self.cancel(doc, None);
         lock(&self.cache).drop_doc(doc);
         self.snaps.remove(doc);
+    }
+
+    /// Called from the command thread when it is idle: once no tile was asked for in a while,
+    /// the cache keeps only a screenful.
+    pub fn idle(&self) {
+        let mut q = lock(&self.queue);
+        if q.trimmed || !q.jobs.is_empty() || q.last_work.elapsed() < IDLE_TRIM_AFTER {
+            return;
+        }
+        q.trimmed = true;
+        drop(q);
+        lock(&self.cache).trim(IDLE_CACHE_BYTES);
+    }
+
+    pub fn stats(&self) -> Value {
+        let s = *lock(&self.stats);
+        let (bytes, tiles, budget) = {
+            let c = lock(&self.cache);
+            (c.bytes, c.map.len(), c.budget)
+        };
+        let waiting = lock(&self.queue).jobs.len();
+        json!({"rendered": s.rendered, "cacheHits": s.cache_hits, "cancelled": s.cancelled, "superseded": s.superseded, "cacheBytes": bytes, "cacheTiles": tiles, "cacheBudget": budget, "waiting": waiting})
     }
 
     pub fn close(&self) {
@@ -178,10 +335,10 @@ impl Renderer {
 
     fn work(&self) {
         loop {
-            let (id, job) = {
+            let Waiting { id, job, .. } = {
                 let mut q = lock(&self.queue);
                 loop {
-                    if let Some(j) = q.jobs.pop_front() {
+                    if let Some(j) = q.pop() {
                         break j;
                     }
                     if q.closed {
@@ -193,6 +350,7 @@ impl Renderer {
             let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.run(&job)))
                 .unwrap_or_else(|_| Err("the renderer failed on this page".into()));
             self.sink.send(encode_response(id, result));
+            lock(&self.queue).last_work = Instant::now();
         }
     }
 
@@ -206,9 +364,11 @@ impl Renderer {
                 let page_rev = snap.page_revs.get(*page).copied().unwrap_or(snap.rev);
                 let key: CacheKey = (*doc, *page, page_rev, scale.to_bits(), *tx, *ty, *size, dark);
                 if let Some((bytes, w, h)) = lock(&self.cache).get(&key) {
+                    lock(&self.stats).cache_hits += 1;
                     return Ok(Reply::with_bytes(json!({"rev": snap.rev, "w": w, "h": h}), bytes.as_ref().clone()));
                 }
                 let (bytes, w, h) = tile(&snap, pg, *scale, *tx, *ty, *size, dark)?;
+                lock(&self.stats).rendered += 1;
                 let bytes = Arc::new(bytes);
                 lock(&self.cache).put(key, (bytes.clone(), w, h));
                 Ok(Reply::with_bytes(json!({"rev": snap.rev, "w": w, "h": h}), Arc::try_unwrap(bytes).unwrap_or_else(|a| a.as_ref().clone())))
@@ -252,4 +412,94 @@ fn tile(snap: &RenderSnap, pg: &wordcraft_layout::Page, scale: f32, tx: u32, ty:
         out[dst..dst + cw * 4].copy_from_slice(&px[src..src + cw * 4]);
     }
     Ok((out, w, h))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn tile(doc: DocId, page: usize) -> Job {
+        Job::Tile { doc, page, scale: 2.0, tx: 0, ty: 0, size: 512, dark: None }
+    }
+
+    fn queue(jobs: &[(Job, Prio)]) -> Queue {
+        let mut q = Queue { jobs: Vec::new(), seq: 0, last_doc: None, closed: false, last_work: Instant::now(), trimmed: false };
+        for (i, (job, prio)) in jobs.iter().enumerate() {
+            q.seq += 1;
+            q.jobs.push(Waiting { id: i as u64 + 1, job: job.clone(), prio: *prio, seq: q.seq });
+        }
+        q
+    }
+
+    #[test]
+    fn workers_take_the_best_priority_first_and_documents_take_turns() {
+        let mut q = queue(&[
+            (tile(1, 9), Prio::Prefetch),
+            (Job::Thumb { doc: 1, page: 3, max_w: 100, max_h: 100 }, Prio::Background),
+            (tile(1, 1), Prio::Visible),
+            (tile(1, 2), Prio::Visible),
+            (tile(2, 1), Prio::Visible),
+            (tile(1, 4), Prio::Caret),
+        ]);
+        let order: Vec<u64> = std::iter::from_fn(|| q.pop().map(|w| w.id)).collect();
+        // The caret's tile, then visible tiles taking turns between the documents (the other one
+        // first: document 1 just went), then prefetch, then the thumbnail.
+        assert_eq!(order, vec![6, 5, 3, 4, 1, 2]);
+    }
+
+    #[test]
+    fn the_cache_keeps_its_budget_and_drops_the_least_recently_used() {
+        let mut c = Cache::new(3 * 100);
+        let px = || (Arc::new(vec![0u8; 100]), 5, 5);
+        let key = |page: usize| (1, page, 1, 0, 0, 0, 512, false);
+        c.put(key(1), px());
+        c.put(key(2), px());
+        c.put(key(3), px());
+        assert!(c.get(&key(1)).is_some());
+        c.put(key(4), px());
+        assert!(c.get(&key(2)).is_none(), "the least recently used tile went");
+        assert!(c.get(&key(1)).is_some() && c.get(&key(3)).is_some() && c.get(&key(4)).is_some());
+        assert_eq!(c.bytes, 300);
+        c.trim(100);
+        assert_eq!(c.map.len(), 1);
+        assert!(c.get(&key(4)).is_some() || c.get(&key(1)).is_some());
+        c.put((2, 1, 1, 0, 0, 0, 512, false), px());
+        c.drop_doc(1);
+        assert_eq!(c.map.len(), 1);
+        assert_eq!(c.bytes, 100);
+    }
+
+    #[derive(Default)]
+    struct Collect(Mutex<Vec<Vec<u8>>>);
+    impl Sink for Collect {
+        fn send(&self, frame: Vec<u8>) {
+            lock(&self.0).push(frame);
+        }
+    }
+
+    #[test]
+    fn cancel_and_release_answer_the_waiting_jobs_of_one_document() {
+        let sink = Arc::new(Collect::default());
+        // No workers: everything submitted waits.
+        let r = Renderer {
+            queue: Mutex::new(Queue { jobs: Vec::new(), seq: 0, last_doc: None, closed: false, last_work: Instant::now(), trimmed: false }),
+            ready: Condvar::new(),
+            cache: Mutex::new(Cache::new(CACHE_BYTES)),
+            stats: Mutex::new(Stats::default()),
+            snaps: Arc::new(Snapshots::default()),
+            sink: sink.clone(),
+        };
+        r.submit(1, tile(1, 1), Prio::Visible);
+        r.submit(2, tile(1, 2), Prio::Prefetch);
+        r.submit(3, tile(2, 1), Prio::Visible);
+        // The same place again supersedes the waiting one.
+        r.submit(4, tile(1, 1), Prio::Visible);
+        assert_eq!(lock(&sink.0).len(), 1);
+        assert_eq!(r.cancel(1, Some(&[(1, 2, 2.0f32.to_bits(), 0, 0)])), 1);
+        assert_eq!(r.release(1), 1);
+        assert_eq!(lock(&r.queue).jobs.len(), 1, "the other document's tile still waits");
+        // Superseded, cancelled, released.
+        assert_eq!(lock(&sink.0).len(), 3);
+        assert_eq!(r.stats()["cancelled"], 2);
+    }
 }

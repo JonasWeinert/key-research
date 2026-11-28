@@ -12,7 +12,7 @@ use wordcraft_engine::Session;
 use crate::doc::{DocEntry, Preview};
 use crate::ipc::{Envelope, Reply, Sink, encode_event, encode_response};
 use crate::protocol::{CommandInfo, DocId, DocInfo, Modifiers, Patch};
-use crate::render::{Job, Renderer, Snapshots};
+use crate::render::{Job, Prio, Renderer, Snapshots, TilePlace};
 
 /// Commands the host implements itself (not engine commands), runnable through `cmd.run`.
 pub const HOST_COMMANDS: &[&str] = &["view.shownZoom"];
@@ -55,9 +55,17 @@ impl Host {
     pub fn handle(&self, env: Envelope, bin: Vec<u8>) {
         match env.command.as_str() {
             "render.tile" | "render.thumb" => match Job::parse(&env.command, &env.args) {
-                Ok(job) => self.renderer.submit(env.id, job),
+                Ok(job) => {
+                    let prio = Prio::parse(&job, &env.args);
+                    self.renderer.submit(env.id, job, prio);
+                }
                 Err(e) => self.sink.send(encode_response(env.id, Err(e))),
             },
+            // Answered at once on this thread: they only change what the render workers do next.
+            "render.cancel" | "render.release" | "render.stats" => {
+                let result = self.render_control(&env.command, &env.args);
+                self.sink.send(encode_response(env.id, result));
+            }
             "host_priority_table" => self.sink.send(encode_response(env.id, Ok(Reply::json(priority_table())))),
             _ => {
                 let id = env.id;
@@ -71,12 +79,32 @@ impl Host {
     pub fn close(&self) {
         self.renderer.close();
     }
+
+    fn render_control(&self, command: &str, a: &Value) -> Result<Reply, String> {
+        if command == "render.stats" {
+            return Ok(Reply::json(self.renderer.stats()));
+        }
+        let doc = arg_doc(a)?;
+        if command == "render.release" {
+            return Ok(Reply::json(json!({"cancelled": self.renderer.release(doc)})));
+        }
+        // `tiles`: [{page, scale, tx, ty}] (none: every waiting job of the document).
+        let places: Option<Vec<TilePlace>> = a.get("tiles").and_then(Value::as_array).map(|list| {
+            list.iter()
+                .filter_map(|t| {
+                    let n = |k: &str| t.get(k).and_then(Value::as_f64);
+                    Some((doc, n("page")? as usize, (n("scale")? as f32).to_bits(), n("tx")? as u32, n("ty")? as u32))
+                })
+                .collect()
+        });
+        Ok(Reply::json(json!({"cancelled": self.renderer.cancel(doc, places.as_deref())})))
+    }
 }
 
 fn priority_table() -> Value {
     json!({
         "default": "interactive",
-        "classes": {"render.tile": "visible", "render.thumb": "background", "doc.open": "foreground", "doc.openBytes": "foreground", "doc.save": "foreground", "doc.export": "foreground"},
+        "classes": {"render.tile": "visible", "render.thumb": "background", "render.cancel": "interactive", "render.release": "interactive", "render.stats": "background", "doc.open": "foreground", "doc.openBytes": "foreground", "doc.save": "foreground", "doc.export": "foreground"},
         "slowPrefixes": ["doc.", "cite.list"],
         "quick": [],
     })
@@ -135,6 +163,7 @@ impl Core {
 
     /// Work left for a quiet moment: word counts behind the document. Sent as `doc.patch` events.
     pub fn idle(&mut self) {
+        self.renderer.idle();
         let snaps = self.snaps.clone();
         for e in self.docs.values_mut() {
             if e.stats_pending && !e.pointer.active() {
