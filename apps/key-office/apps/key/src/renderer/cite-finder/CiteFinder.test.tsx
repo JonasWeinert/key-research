@@ -83,7 +83,7 @@ describe("CiteFinder", () => {
     press(field(), " ");
     await settle();
     expect(chips()).toEqual(["Lee & Kim 2019p. 4", "Doe 2020"]);
-    expect(host.querySelector(".kx-cite-preview output")?.textContent).toBe("(b p. 4; a)");
+    expect(host.querySelector(".kx-cf-preview output")?.textContent).toBe("(b p. 4; a)");
 
     // ⌥← moves it first.
     press(host.querySelectorAll("[data-chip]")[1], "ArrowLeft", { altKey: true });
@@ -92,9 +92,9 @@ describe("CiteFinder", () => {
 
     // A chip's details: omit the author.
     act(() => (host.querySelectorAll<HTMLButtonElement>("[data-chip]")[0]).click());
-    const omit = host.querySelector<HTMLInputElement>('.kx-cite-editor input[type="checkbox"]')!;
+    const omit = host.querySelector<HTMLInputElement>('.kx-cf-editor input[type="checkbox"]')!;
     act(() => omit.click());
-    act(() => host.querySelector<HTMLButtonElement>(".kx-cite-editor [data-strong]")!.click());
+    act(() => host.querySelector<HTMLButtonElement>(".kx-cf-editor [data-strong]")!.click());
 
     // ⌘↩ commits the works in order.
     press(field(), "Enter", { metaKey: true });

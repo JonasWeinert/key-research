@@ -1,7 +1,8 @@
 // smoke-timeout: 240
 // The DOCX editor in a document tab: a .docx opens from its file (main/docx-host.ts starts
-// key-docx-host), typing reaches the engine, ⌃⌘C opens Key's own citation picker (the notes'
-// one), the citation is formatted by key-cite in the library's style, the tab shows unsaved
+// key-docx-host), typing reaches the engine, ⌃⌘C opens Key's citation finder, two works go
+// into one citation (the second at a page the query names), the citation is formatted by
+// key-cite in the library's style, the tab shows unsaved
 // changes, File › Save writes the file (the tab's dot goes) and the saved document.xml holds
 // the text and the `key://source/…?cite=` link. Needs the host built: npm run build:backend.
 const { electron } = require("./lib/launch.cjs");
@@ -47,6 +48,7 @@ const documentXml = (file) => execFileSync("unzip", ["-p", file, "word/document.
     const [ws] = await page.evaluate(() => window.key.workspaces());
     const call = (command, args = {}) => page.evaluate(({ command, args, id }) => window.key.invoke(command, args, id), { command, args, id: ws.id });
     await call("store_create", { source: { kind: "reference", itemType: "article", title: "Measuring attention in reading", creators: [{ family: "Doe", given: "Jane", role: "author" }], year: 2020, containerTitle: "Cognition", doi: "10.1016/j.cognition.2020.104118" } });
+    await call("store_create", { source: { kind: "reference", itemType: "book", title: "Reading speed in adults", creators: [{ family: "Lee", given: "Min", role: "author" }], year: 2019, publisher: "Academic Press" } });
 
     // The document opens in a tab of its own, from its file.
     await page.evaluate(({ path, id }) => window.key.tabAction("open-document", { path, workspaceId: id }), { path: file, id: ws.id });
@@ -64,23 +66,38 @@ const documentXml = (file) => execFileSync("unzip", ["-p", file, "word/document.
     await page.waitForFunction((id) => window.__keyDocx[id].state.dirty, viewId);
     await page.waitForFunction(() => window.key.tabs().then((t) => t.tabs.some((x) => x.views[0]?.kind === "document" && x.title.endsWith("•"))));
 
-    // ⌃⌘C: Key's citation picker, as in notes.
+    // ⌃⌘C: Key's citation finder. ↩ puts a work in the citation and clears the search; a
+    // page in the query ("p. 4") is that work's locator; Insert writes both, in order.
     await page.keyboard.press("Control+Meta+c");
-    const picker = page.getByRole("dialog", { name: "Cite sources" });
-    await picker.waitFor();
-    await picker.getByRole("textbox", { name: "Search the library" }).fill("Measuring attention");
-    await picker.getByRole("option", { name: /Measuring attention in reading/ }).click();
-    await picker.getByRole("button", { name: "Cite", exact: true }).click();
-    await picker.waitFor({ state: "detached" });
+    const finder = page.getByRole("dialog", { name: "Insert citation" });
+    await finder.waitFor();
+    const search = finder.getByRole("combobox", { name: "Search the library" });
+    await search.fill("Measuring attention");
+    await finder.getByRole("option", { name: /Measuring attention in reading/ }).waitFor();
+    await search.press("Enter");
+    await finder.getByRole("button", { name: /^Measuring attention in reading/ }).waitFor();
+    assert.equal(await search.inputValue(), "");
+    await search.fill("Reading speed p. 4");
+    await finder.getByText("Cites p. 4").waitFor();
+    await finder.getByRole("option", { name: /Reading speed in adults/ }).click();
+    await finder.getByRole("button", { name: /^Reading speed in adults, p\. 4/ }).waitFor();
+    await finder.locator(".kx-cf-preview output").filter({ hasText: /Doe.*Lee/ }).waitFor();
+    await shot(page, "docx-finder");
+    await finder.getByRole("button", { name: "Insert", exact: true }).click();
+    await finder.waitFor({ state: "detached" });
     // key-cite formats it in the library's style (one batch for the document).
     let cited;
     for (let i = 0; i < 100 && !cited; i++) {
       const list = await editor((e) => e.client.run("cite.list", { doc: e.state.doc }));
-      cited = list.find((c) => c.kind === "key" && /Doe/.test(c.text));
+      cited = list.find((c) => c.kind === "key" && /Doe/.test(c.text) && /Lee/.test(c.text));
       if (!cited) await page.waitForTimeout(100);
     }
     assert.ok(cited, "the citation was formatted");
     assert.match(cited.href, /^key:\/\/source\/[^?]+\?cite=/);
+    assert.deepEqual(
+      cited.items.map((i) => i.locator ?? null),
+      [null, "4"],
+    );
     await shot(page, "docx-cited");
 
     // File › Save: written in place, the tab's unsaved mark goes.

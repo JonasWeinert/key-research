@@ -369,7 +369,7 @@ export function CiteFinderPanel({ invoke, workspaceId, mode = "insert", initial,
 
   return (
     <div
-      className="kx-palette kx-cite"
+      className="kx-palette kx-cf"
       data-modal-view="cite-finder"
       onKeyDown={(e) => {
         if (e.key === "Enter" && e.metaKey && !e.defaultPrevented) {
@@ -378,22 +378,22 @@ export function CiteFinderPanel({ invoke, workspaceId, mode = "insert", initial,
         }
       }}
     >
-      <header className="kx-cite-head">
-        <span className="kx-cite-mode">
+      <header className="kx-cf-head">
+        <span className="kx-cf-mode">
           <Icon name="quote" size={13} />
           {editing ? "Edit citation" : "Insert citation"}
-          {styleClass === "note" && <span className="kx-cite-mode-note">Footnote</span>}
+          {styleClass === "note" && <span className="kx-cf-mode-note">Footnote</span>}
         </span>
         {context && (context.before.trim() || context.after.trim()) && (
-          <p className="kx-cite-context" title="Where the citation goes">
+          <p className="kx-cf-context" title="Where the citation goes">
             <span>{ellipsis(context.before, 80, true)}</span>
-            <span className="kx-cite-caret" aria-label="the citation" role="img" />
+            <span className="kx-cf-caret" aria-label="the citation" role="img" />
             <span>{ellipsis(context.after, 50, false)}</span>
           </p>
         )}
       </header>
       <div
-        className="kx-cite-field"
+        className="kx-cf-field"
         onKeyDownCapture={(e) => {
           // ⌫ in an empty field: the last work leaves the basket (after the field's filters).
           const field = e.target as HTMLTextAreaElement;
@@ -426,22 +426,22 @@ export function CiteFinderPanel({ invoke, workspaceId, mode = "insert", initial,
         />
       </div>
       {(parsed.locator || parsed.year) && (
-        <p className="kx-cite-read" aria-live="polite">
+        <p className="kx-cf-read" aria-live="polite">
           {parsed.year && (
-            <span className="kx-cite-token">
+            <span className="kx-cf-token">
               <span>Year</span> {parsed.year}
             </span>
           )}
           {parsed.locator && (
-            <span className="kx-cite-token" data-locator>
+            <span className="kx-cf-token" data-locator>
               <span>Cites</span> {locatorText(parsed.locator)}
             </span>
           )}
-          <span className="kx-cite-read-hint">{parsed.locator ? "of the work you pick" : "works from that year"}</span>
+          <span className="kx-cf-read-hint">{parsed.locator ? "of the work you pick" : "works from that year"}</span>
         </p>
       )}
-      <div className="kx-cite-basket-wrap">
-        <div ref={basketRef} className="kx-cite-basket" role="list" aria-label="Works in this citation">
+      <div className="kx-cf-basket-wrap">
+        <div ref={basketRef} className="kx-cf-basket" role="list" aria-label="Works in this citation">
           {basket.map((item, index) => {
             const work = works[item.id];
             const name = chipName(work);
@@ -450,7 +450,7 @@ export function CiteFinderPanel({ invoke, workspaceId, mode = "insert", initial,
               <div
                 key={item.id}
                 role="listitem"
-                className="kx-cite-chip"
+                className="kx-cf-chip"
                 data-open={open === item.id || undefined}
                 data-dragging={dragging === item.id || undefined}
                 data-flag={work?.flag || undefined}
@@ -471,7 +471,7 @@ export function CiteFinderPanel({ invoke, workspaceId, mode = "insert", initial,
                 <button
                   type="button"
                   data-chip
-                  className="kx-cite-chip-main"
+                  className="kx-cf-chip-main"
                   aria-expanded={open === item.id}
                   aria-controls={open === item.id ? editorId : undefined}
                   aria-label={`${work?.title ?? name}${where ? `, ${where}` : ""}${item.prefix ? `, prefix ${item.prefix}` : ""}${item.suffix ? `, suffix ${item.suffix}` : ""}${item.suppressAuthor ? ", author omitted" : ""}`}
@@ -479,26 +479,26 @@ export function CiteFinderPanel({ invoke, workspaceId, mode = "insert", initial,
                   onClick={() => setOpen(open === item.id ? null : item.id)}
                   onKeyDown={(e) => chipKey(e, item.id, index)}
                 >
-                  {work?.flag && <Icon name="warning" size={11} className="kx-cite-chip-flag" />}
-                  {item.prefix && <span className="kx-cite-chip-extra">{item.prefix}</span>}
-                  <span className="kx-cite-chip-name" data-omitted={item.suppressAuthor || undefined}>
+                  {work?.flag && <Icon name="warning" size={11} className="kx-cf-chip-flag" />}
+                  {item.prefix && <span className="kx-cf-chip-extra">{item.prefix}</span>}
+                  <span className="kx-cf-chip-name" data-omitted={item.suppressAuthor || undefined}>
                     {name}
                   </span>
-                  {where && <span className="kx-cite-chip-extra">{where}</span>}
-                  {item.suffix && <span className="kx-cite-chip-extra">{item.suffix}</span>}
+                  {where && <span className="kx-cf-chip-extra">{where}</span>}
+                  {item.suffix && <span className="kx-cf-chip-extra">{item.suffix}</span>}
                 </button>
-                <button type="button" className="kx-cite-chip-remove" tabIndex={-1} aria-label={`Remove ${work?.title ?? name}`} onClick={() => (remove(item.id), focusField())}>
+                <button type="button" className="kx-cf-chip-remove" tabIndex={-1} aria-label={`Remove ${work?.title ?? name}`} onClick={() => (remove(item.id), focusField())}>
                   <Icon name="close" size={10} />
                 </button>
               </div>
             );
           })}
-          {!basket.length && <span className="kx-cite-basket-empty">{editing ? "No works left: Update is off, Remove citation takes it out" : "Pick one or more works: ↩ adds, ⌘↩ inserts"}</span>}
+          {!basket.length && <span className="kx-cf-basket-empty">{editing ? "No works left: Update is off, Remove citation takes it out" : "Pick one or more works: ↩ adds, ⌘↩ inserts"}</span>}
         </div>
         {openItem && (
           <div
             id={editorId}
-            className="kx-cite-editor"
+            className="kx-cf-editor"
             role="group"
             aria-label={`Details for ${openWork?.title ?? "the work"}`}
             onKeyDown={(e) => {
@@ -514,12 +514,12 @@ export function CiteFinderPanel({ invoke, workspaceId, mode = "insert", initial,
               }
             }}
           >
-            <div className="kx-cite-editor-title">
+            <div className="kx-cf-editor-title">
               <Icon name={typeIcon(openWork?.type)} size={14} />
               <span className="kx-spot-name">{openWork?.title ?? "Loading…"}</span>
-              <span className="kx-cite-editor-by">{[openWork?.authors, openWork?.year].filter(Boolean).join(" · ")}</span>
+              <span className="kx-cf-editor-by">{[openWork?.authors, openWork?.year].filter(Boolean).join(" · ")}</span>
             </div>
-            <div className="kx-cite-editor-fields">
+            <div className="kx-cf-editor-fields">
               <select aria-label="Locator type" value={openItem.label || "page"} onChange={(e) => update(openItem.id, { label: e.target.value })}>
                 {LOCATOR_LABELS.map((l) => (
                   <option key={l} value={l}>
@@ -531,16 +531,18 @@ export function CiteFinderPanel({ invoke, workspaceId, mode = "insert", initial,
               <input aria-label="Prefix" placeholder="Prefix, e.g. see" value={openItem.prefix ?? ""} onChange={(e) => update(openItem.id, { prefix: e.target.value })} />
               <input aria-label="Suffix" placeholder="Suffix, e.g. emphasis added" value={openItem.suffix ?? ""} onChange={(e) => update(openItem.id, { suffix: e.target.value })} />
             </div>
-            <div className="kx-cite-editor-foot">
-              <label className="kx-cite-check">
+            <div className="kx-cf-editor-foot">
+              <label className="kx-cf-check">
                 <input type="checkbox" checked={!!openItem.suppressAuthor} onChange={(e) => update(openItem.id, { suppressAuthor: e.target.checked })} />
-                Omit author <span>(named in the sentence)</span>
+                <span>
+                  Omit author <span className="kx-cf-hint">(named in the sentence)</span>
+                </span>
               </label>
               <span className="kx-spacer" />
-              <button type="button" className="kx-cite-plain" onClick={() => (remove(openItem.id), focusField())}>
+              <button type="button" className="kx-cf-plain" onClick={() => (remove(openItem.id), focusField())}>
                 Remove from citation
               </button>
-              <button type="button" className="kx-cite-plain" data-strong onClick={() => (setOpen(null), focusField())}>
+              <button type="button" className="kx-cf-plain" data-strong onClick={() => (setOpen(null), focusField())}>
                 Done
               </button>
             </div>
@@ -549,7 +551,7 @@ export function CiteFinderPanel({ invoke, workspaceId, mode = "insert", initial,
       </div>
       <div
         ref={list}
-        className="kx-cite-list"
+        className="kx-cf-list"
         role="listbox"
         aria-label="Works"
         tabIndex={-1}
@@ -591,24 +593,24 @@ export function CiteFinderPanel({ invoke, workspaceId, mode = "insert", initial,
         {!groups.length && <p className="kx-found-empty">Search your library by title, author, year, DOI, journal or tag. Add a page with “p. 12”.</p>}
       </div>
       {basket.length > 0 && (
-        <div className="kx-cite-preview" data-failed={preview.failed || undefined}>
-          <span className="kx-cite-preview-label">{styleClass === "note" ? "Footnote" : "Preview"}</span>
+        <div className="kx-cf-preview" data-failed={preview.failed || undefined}>
+          <span className="kx-cf-preview-label">{styleClass === "note" ? "Footnote" : "Preview"}</span>
           <output aria-live="polite" aria-label="Formatted citation">
             {preview.failed ? "The citation could not be formatted" : preview.text || "…"}
           </output>
         </div>
       )}
-      <footer className="kx-palette-foot kx-cite-foot">
-        <span className="kx-cite-keys">
+      <footer className="kx-palette-foot kx-cf-foot">
+        <span className="kx-cf-keys">
           <kbd>↩</kbd> add · <kbd>␣</kbd> toggle · <kbd>⌘↩</kbd> {label.toLowerCase()} · <kbd>⌥←→</kbd> reorder
         </span>
         <span className="kx-spacer" />
         {editing && (
-          <button type="button" className="kx-cite-plain" data-danger onClick={() => onCommit([])}>
+          <button type="button" className="kx-cf-plain" data-danger onClick={() => onCommit([])}>
             Remove citation
           </button>
         )}
-        <button type="button" className="kx-cite-plain" onClick={onCancel}>
+        <button type="button" className="kx-cf-plain" onClick={onCancel}>
           Cancel
         </button>
         <button type="button" className="kx-button-primary" disabled={!basket.length} onClick={commit}>
@@ -666,7 +668,7 @@ function RowView({
   } as const;
   if (row.type === "ask-web")
     return (
-      <div {...common} className="kx-spot-row kx-cite-row">
+      <div {...common} className="kx-spot-row kx-cf-row">
         <Icon name="globe" size={15} />
         <span className="kx-spot-title">
           <span className="kx-spot-name">Search online for “{query}”</span>
@@ -678,7 +680,7 @@ function RowView({
   if (row.type === "web") {
     const hit = row.hit;
     return (
-      <div {...common} className="kx-spot-row kx-cite-row" data-chosen={chosen || undefined}>
+      <div {...common} className="kx-spot-row kx-cf-row" data-chosen={chosen || undefined}>
         <Icon name="globe" size={15} />
         <span className="kx-spot-title">
           <span className="kx-spot-name">
@@ -698,14 +700,14 @@ function RowView({
         ) : (
           selected && <span className="kx-spot-badge">↩ Add and cite</span>
         )}
-        {chosen && <Icon name="check" size={13} className="kx-cite-row-check" />}
+        {chosen && <Icon name="check" size={13} className="kx-cf-row-check" />}
       </div>
     );
   }
   const title = work?.title ?? row.title;
   const sub = work ? [work.authors, work.year, work.container].filter(Boolean).join(" · ") : row.byline;
   return (
-    <div {...common} className="kx-spot-row kx-cite-row" data-chosen={chosen || undefined}>
+    <div {...common} className="kx-spot-row kx-cf-row" data-chosen={chosen || undefined}>
       <Icon name={typeIcon(work?.type)} size={15} />
       <span className="kx-spot-title">
         <span className="kx-spot-name">{title ? <Highlight text={title} pattern={pattern} /> : "…"}</span>
@@ -716,12 +718,12 @@ function RowView({
         )}
       </span>
       {work?.flag && (
-        <span className="kx-spot-badge kx-cite-flag" data-flag={work.flag} title={FLAG_HINT[work.flag]}>
+        <span className="kx-spot-badge kx-cf-flag" data-flag={work.flag} title={FLAG_HINT[work.flag]}>
           {FLAG_LABEL[work.flag]}
         </span>
       )}
-      {!!count && <span className="kx-spot-badge kx-cite-count">Cited {count}× in this document</span>}
-      {chosen ? <Icon name="check" size={13} className="kx-cite-row-check" aria-label="In the citation" /> : selected && <kbd className="kx-palette-kbd">↩</kbd>}
+      {!!count && <span className="kx-spot-badge kx-cf-count">Cited {count}× in this document</span>}
+      {chosen ? <Icon name="check" size={13} className="kx-cf-row-check" aria-label="In the citation" /> : selected && <kbd className="kx-palette-kbd">↩</kbd>}
     </div>
   );
 }
