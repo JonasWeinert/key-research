@@ -199,10 +199,10 @@ function PerfHud({ editor }: { editor: EditorController }) {
     const view = canvasOf(editor);
     if (!view) return;
     setBusy(true);
-    for (let i = 0; i < 400; i++) {
-      await editor.client.run("input.text", { doc: editor.state.doc, text: `${i + 1}. ${LOREM.repeat(4)}` }).then((r) => editor.apply(r.patch));
-      await editor.client.run("input.key", { doc: editor.state.doc, key: "Enter", code: "Enter", mods: {} }).then((r) => editor.apply(r.patch));
-    }
+    const text = Array.from({ length: 400 }, (_, i) => `${i + 1}. ${LOREM.repeat(4)}`).join("\n") + "\n";
+    const html = text.split("\n").map((p) => `<p>${p}</p>`).join("");
+    const r = await editor.client.run("input.paste", { doc: editor.state.doc, text, html }).catch(() => null);
+    if (r) editor.apply(r.patch);
     setBusy(false);
   };
   return (

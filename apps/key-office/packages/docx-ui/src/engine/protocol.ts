@@ -99,6 +99,9 @@ export interface Patch {
   pages?: PageSize[];
   /** Pages whose picture changed (re-request their visible tiles). `"all"` after zoom-like changes. */
   changedPages?: number[] | "all";
+  /** What changed on `changedPages`, page points (optional): the UI re-requests only tiles these touch;
+   *  a changed page without a rect here is redrawn whole. */
+  changedRects?: PageRect[];
   selection: SelectionGeometry;
   format: FormatState;
   /** States that changed since the last patch (send all on `doc.state`). */

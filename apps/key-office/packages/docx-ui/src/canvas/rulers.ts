@@ -57,7 +57,7 @@ export class RulerView {
   private layout: Layout | null = null;
   private state: EditorSnapshot | null = null;
   private colors: Record<string, string> = {};
-  private colorsAt = 0;
+  private colorsAt = -Infinity;
 
   constructor(
     private readonly view: CanvasView,

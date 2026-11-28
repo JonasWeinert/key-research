@@ -10,7 +10,7 @@ import { InputQueue, type Op } from "./input-queue";
 import { InputSink } from "./input-sink";
 import { perf } from "./perf";
 import { RulerView } from "./rulers";
-import { TileStore, type TileEntry } from "./tiles";
+import { tileKey, TileStore, type TileEntry } from "./tiles";
 
 /** How far beyond the viewport tiles are fetched ahead (fraction of the viewport). */
 const PREFETCH = 0.75;
@@ -311,7 +311,10 @@ export class CanvasView {
       if (next.view.zoom !== prev.view.zoom || next.view.extra?.fit !== prev.view.extra?.fit) this.anchorAt();
       this.dirty.layout = true;
     }
-    if (next.pageRevs !== prev.pageRevs) this.dirty.tiles = true;
+    if (next.pageRevs !== prev.pageRevs) {
+      this.dirty.tiles = true;
+      this.prevRevs = prev.pageRevs;
+    }
     if (next.selection !== prev.selection || next.highlights !== prev.highlights) {
       this.dirty.overlay = true;
       this.dirty.caret = true;
@@ -331,10 +334,34 @@ export class CanvasView {
       const c = this.state.selection.caret;
       queueMicrotask(() => this.reveal({ page: c.page, x: c.x, y: c.y, w: 1, h: c.h }));
     }
+    if (patch.changedRects && Array.isArray(patch.changedPages)) this.keepUntouchedTiles(patch);
     // Ask for changed tiles now rather than on the next frame: they are the slowest part.
     if (patch.changedPages || patch.pages) {
       this.ensureLayout();
       this.demandTiles();
+    }
+  }
+
+  private prevRevs: number[] = [];
+
+  /** Tiles of a changed page that no changed rect touches are still right: carry them to the new revision. */
+  private keepUntouchedTiles(patch: Patch): void {
+    const rects = patch.changedRects!;
+    const byPage = new Map<number, PageRect[]>();
+    for (const r of rects) byPage.set(r.page, [...(byPage.get(r.page) ?? []), r]);
+    for (const page of patch.changedPages as number[]) {
+      const list = byPage.get(page);
+      const was = this.prevRevs[page];
+      if (!list || was === undefined) continue;
+      for (const e of this.store.entriesOf(page)) {
+        if (e.rev < was) continue;
+        const x0 = (e.tx * TILE) / e.scale;
+        const y0 = (e.ty * TILE) / e.scale;
+        const x1 = x0 + e.w / e.scale;
+        const y1 = y0 + e.h / e.scale;
+        const touched = list.some((r) => r.x < x1 + 1 && r.x + r.w > x0 - 1 && r.y < y1 + 1 && r.y + r.h > y0 - 1);
+        if (!touched) e.rev = Math.max(e.rev, patch.rev);
+      }
     }
   }
 
@@ -608,11 +635,26 @@ export class CanvasView {
     for (const i of pagesIn(layout, ahead.left, ahead.top, ahead.right, ahead.bottom)) {
       for (const k of tilesIn(layout, pages, i, ahead, v)) (k.inView ? inView : later).push({ page: i, tx: k.tx, ty: k.ty, need: revs[i] ?? 0 });
     }
+    // The tiles around the caret first: that is where the user looks while typing.
+    const c = this.caretContentRect();
+    if (c && c.x >= v.left && c.x <= v.right && c.y >= v.top && c.y <= v.bottom) {
+      const d = layout.dpr;
+      const dist = (t: { page: number; tx: number; ty: number }) => {
+        const b = layout.boxes[t.page];
+        return (b.x + ((t.tx + 0.5) * TILE) / d - c.x) ** 2 + (b.y + ((t.ty + 0.5) * TILE) / d - c.y) ** 2;
+      };
+      inView.sort((a, b) => dist(a) - dist(b));
+      const ct = layout.boxes[this.state.selection.caret!.page];
+      if (ct) this.caretTile = tileKey(this.state.selection.caret!.page, layout.scale, Math.floor(((c.x - ct.x) * d) / TILE), Math.floor(((c.y - ct.y) * d) / TILE));
+    }
     this.store.demand([...inView, ...later], layout.scale);
   }
 
+  private caretTile = "";
+
   private tileArrived(entry: TileEntry, replaced: TileEntry | undefined): void {
     if (entry.scale.toFixed(4) !== this.layout?.scale.toFixed(4)) return;
+    if (entry.key === this.caretTile) perf.caretTileFresh(entry.rev);
     const p = this.pageEls.get(entry.page);
     if (p && replaced && p.tiles.get(replaced.key) === replaced) {
       // Swap in place now: a typed character shows without waiting for the next frame.

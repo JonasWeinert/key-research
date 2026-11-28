@@ -32,6 +32,8 @@ export class Perf {
   readonly caret = new Samples();
   /** Key down → every visible changed tile painted at the new revision. */
   readonly tiles = new Samples();
+  /** Key down → the tile under the caret painted at the new revision (what the eye sees). */
+  readonly caretTile = new Samples();
   /** Main-thread time of one canvas frame (layout, tiles, overlays). */
   readonly frame = new Samples();
   /** Keystrokes waiting for their tiles: revision → time of the key. */
@@ -42,7 +44,22 @@ export class Perf {
     this.roundTrip.add(now - t0);
     // Painted on the next frame: the frame after the rAF that applies the DOM change.
     requestAnimationFrame(() => setTimeout(() => this.caret.add(performance.now() - t0), 0));
-    if (changed) this.waitingTiles.push({ rev, t0 });
+    if (changed) {
+      this.waitingTiles.push({ rev, t0 });
+      this.waitingCaretTile.push({ rev, t0 });
+    }
+  }
+  private waitingCaretTile: { rev: number; t0: number }[] = [];
+
+  /** The tile under the caret arrived drawn at `rev`. */
+  caretTileFresh(rev: number): void {
+    if (!this.waitingCaretTile.length) return;
+    const now = performance.now();
+    this.waitingCaretTile = this.waitingCaretTile.filter((w) => {
+      if (w.rev > rev) return true;
+      this.caretTile.add(now - w.t0);
+      return false;
+    });
   }
 
   /** The canvas drew all visible tiles of changed pages at `rev` or newer. */
@@ -62,15 +79,17 @@ export class Perf {
   }
 
   summary(): Record<string, Series> {
-    return { roundTrip: this.roundTrip.summary(), caret: this.caret.summary(), tiles: this.tiles.summary(), frame: this.frame.summary() };
+    return { roundTrip: this.roundTrip.summary(), caret: this.caret.summary(), caretTile: this.caretTile.summary(), tiles: this.tiles.summary(), frame: this.frame.summary() };
   }
 
   reset(): void {
     this.roundTrip.reset();
     this.caret.reset();
     this.tiles.reset();
+    this.caretTile.reset();
     this.frame.reset();
     this.waitingTiles = [];
+    this.waitingCaretTile = [];
   }
 }
 
