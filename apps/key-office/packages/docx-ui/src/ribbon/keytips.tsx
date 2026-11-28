@@ -25,7 +25,7 @@ function collect(root: HTMLElement, level: "tabs" | "controls"): Badge[] {
     const els = [...root.querySelectorAll<HTMLElement>("[data-tab-keytip], [data-qat-keytip]")].filter(visible);
     return els.map((el) => ({ key: (el.dataset.tabKeytip ?? el.dataset.qatKeytip)!, el, rect: el.getBoundingClientRect() }));
   }
-  const body = root.querySelector<HTMLElement>(".kd-ribbon-body");
+  const body = root.querySelector<HTMLElement>(".kr-ribbon-body");
   if (!body) return [];
   const els = [...body.querySelectorAll<HTMLElement>("[data-kt]")].filter(visible);
   const taken = new Set<string>();
@@ -157,11 +157,11 @@ export function useKeytips(root: RefObject<HTMLElement | null>, enabled: boolean
 function KeytipLayer({ badges, typed }: { badges: Badge[]; typed: string }) {
   if (!badges.length) return null;
   return createPortal(
-    <div className="kd-keytips" aria-hidden>
+    <div className="kr-keytips" aria-hidden>
       {badges
         .filter((b) => b.key.startsWith(typed))
         .map((b, i) => (
-          <span key={i} className="kd-keytip" style={{ left: b.rect.left + b.rect.width / 2, top: b.el.dataset.tabKeytip || b.el.dataset.qatKeytip ? b.rect.bottom - 4 : b.rect.bottom - 8 }}>
+          <span key={i} className="kr-keytip" style={{ left: b.rect.left + b.rect.width / 2, top: b.el.dataset.tabKeytip || b.el.dataset.qatKeytip ? b.rect.bottom - 4 : b.rect.bottom - 8 }}>
             <b>{typed}</b>
             {b.key.slice(typed.length)}
           </span>

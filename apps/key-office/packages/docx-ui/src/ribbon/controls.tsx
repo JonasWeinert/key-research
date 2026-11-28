@@ -55,20 +55,20 @@ function Face({ size, icon, label, caret, bar }: FaceProps) {
   if (size === "large") {
     return (
       <>
-        <span className="kd-btn-icon">{icon ? <Icon name={icon} size={24} bar={bar} /> : null}</span>
-        <span className="kd-btn-label">
+        <span className="kr-btn-icon">{icon ? <Icon name={icon} size={24} bar={bar} /> : null}</span>
+        <span className="kr-btn-label">
           {lines.length > 1 ? (
             <>
               <span>{lines[0]}</span>
               <span>
                 {lines.slice(1).join(" ")}
-                {caret ? <Icon name="chevronDown" size={9} className="kd-caret" /> : null}
+                {caret ? <Icon name="chevronDown" size={9} className="kr-caret" /> : null}
               </span>
             </>
           ) : (
             <span>
               {label}
-              {caret ? <Icon name="chevronDown" size={9} className="kd-caret" /> : null}
+              {caret ? <Icon name="chevronDown" size={9} className="kr-caret" /> : null}
             </span>
           )}
         </span>
@@ -78,8 +78,8 @@ function Face({ size, icon, label, caret, bar }: FaceProps) {
   return (
     <>
       {icon ? <Icon name={icon} size={16} bar={bar} /> : null}
-      {size === "small" || !icon ? <span className="kd-btn-label">{label.replace(/\n/g, " ")}</span> : null}
-      {caret ? <Icon name="chevronDown" size={9} className="kd-caret" /> : null}
+      {size === "small" || !icon ? <span className="kr-btn-label">{label.replace(/\n/g, " ")}</span> : null}
+      {caret ? <Icon name="chevronDown" size={9} className="kr-caret" /> : null}
     </>
   );
 }
@@ -98,7 +98,7 @@ export function CommandButton({ c, compact }: { c: ButtonControl; compact: boole
   return (
     <button
       type="button"
-      className={`kd-btn is-${size}${checked ? " is-on" : ""}`}
+      className={`kr-btn is-${size}${checked ? " is-on" : ""}`}
       disabled={!enabled}
       aria-pressed={c.toggle || c.checked ? checked : undefined}
       aria-label={label.replace(/\n/g, " ")}
@@ -148,10 +148,10 @@ export function SplitButton({ c, compact }: { c: SplitControl; compact: boolean 
   const wrap = useRef<HTMLSpanElement>(null);
   const [open, setOpen] = useState(false);
   return (
-    <span ref={wrap} className={`kd-split is-${size}${checked ? " is-on" : ""}${open ? " is-open" : ""}`}>
+    <span ref={wrap} className={`kr-split is-${size}${checked ? " is-on" : ""}${open ? " is-open" : ""}`}>
       <button
         type="button"
-        className="kd-split-main"
+        className="kr-split-main"
         disabled={!enabled}
         aria-pressed={c.toggle || c.checked ? checked : undefined}
         aria-label={label.replace(/\n/g, " ")}
@@ -163,12 +163,12 @@ export function SplitButton({ c, compact }: { c: SplitControl; compact: boolean 
         {...tipProps(tipFor(editor, c.about ?? c.cmd, label, c.tip, c.about ? {} : c.params))}
         onClick={() => c.cmd && void runCommand(editor, c.cmd, c.params)}
       >
-        {size === "large" ? <span className="kd-btn-icon"><Icon name={icon ?? "more"} size={24} bar={bar} /></span> : <Face size={size} icon={icon} label={label} bar={bar} />}
+        {size === "large" ? <span className="kr-btn-icon"><Icon name={icon ?? "more"} size={24} bar={bar} /></span> : <Face size={size} icon={icon} label={label} bar={bar} />}
       </button>
       <button
         ref={arrow}
         type="button"
-        className="kd-split-arrow"
+        className="kr-split-arrow"
         disabled={!enabled}
         aria-haspopup="menu"
         aria-expanded={open}
@@ -179,7 +179,7 @@ export function SplitButton({ c, compact }: { c: SplitControl; compact: boolean 
           setOpen((o) => !o);
         }}
       >
-        {size === "large" ? <span className="kd-btn-label"><span>{label.replace(/\n/g, " ")}<Icon name="chevronDown" size={9} className="kd-caret" /></span></span> : <Icon name="chevronDown" size={9} />}
+        {size === "large" ? <span className="kr-btn-label"><span>{label.replace(/\n/g, " ")}<Icon name="chevronDown" size={9} className="kr-caret" /></span></span> : <Icon name="chevronDown" size={9} />}
       </button>
       {open && <MenuPopover anchor={wrap.current} spec={c.menu} onClose={() => setOpen(false)} label={label} />}
     </span>
@@ -200,7 +200,7 @@ export function MenuButton({ c, compact }: { c: MenuControl; compact: boolean })
       <button
         ref={ref}
         type="button"
-        className={`kd-btn is-${size}${open ? " is-open" : ""}`}
+        className={`kr-btn is-${size}${open ? " is-open" : ""}`}
         disabled={!enabled}
         aria-haspopup="menu"
         aria-expanded={open}
@@ -243,10 +243,10 @@ export function ColorButton({ c, compact }: { c: ColorControl; compact: boolean 
     void editor.preview(c.cmd, c.apply(color)).catch(() => {});
   };
   return (
-    <span ref={wrap} className={`kd-split is-${size}${open ? " is-open" : ""}`}>
+    <span ref={wrap} className={`kr-split is-${size}${open ? " is-open" : ""}`}>
       <button
         type="button"
-        className="kd-split-main"
+        className="kr-split-main"
         disabled={!enabled}
         aria-label={label}
         data-kt={label}
@@ -255,11 +255,11 @@ export function ColorButton({ c, compact }: { c: ColorControl; compact: boolean 
         {...tipProps(tipFor(editor, c.cmd, label, c.tip, {}))}
         onClick={() => void runCommand(editor, c.cmd, c.apply(last))}
       >
-        {size === "large" ? <span className="kd-btn-icon"><Icon name={icon ?? "fontColor"} size={24} bar={shown} /></span> : <Face size={size} icon={icon} label={label} bar={shown} />}
+        {size === "large" ? <span className="kr-btn-icon"><Icon name={icon ?? "fontColor"} size={24} bar={shown} /></span> : <Face size={size} icon={icon} label={label} bar={shown} />}
       </button>
       <button
         type="button"
-        className="kd-split-arrow"
+        className="kr-split-arrow"
         disabled={!enabled}
         aria-haspopup="menu"
         aria-expanded={open}
@@ -270,7 +270,7 @@ export function ColorButton({ c, compact }: { c: ColorControl; compact: boolean 
           setOpen((o) => !o);
         }}
       >
-        {size === "large" ? <span className="kd-btn-label"><span>{label}<Icon name="chevronDown" size={9} className="kd-caret" /></span></span> : <Icon name="chevronDown" size={9} />}
+        {size === "large" ? <span className="kr-btn-label"><span>{label}<Icon name="chevronDown" size={9} className="kr-caret" /></span></span> : <Icon name="chevronDown" size={9} />}
       </button>
       {open && (
         <MenuPopover
@@ -367,7 +367,7 @@ export function Combo(props: {
     setActive(i);
   }, [open, shown, props.value]);
   useEffect(() => {
-    if (open && active >= 0) box.current?.ownerDocument.querySelector(`.kd-combo-list [data-i="${active}"]`)?.scrollIntoView({ block: "nearest" });
+    if (open && active >= 0) box.current?.ownerDocument.querySelector(`.kr-combo-list [data-i="${active}"]`)?.scrollIntoView({ block: "nearest" });
   }, [active, open]);
   const finish = (value: string | null) => {
     props.onPreview?.(null);
@@ -382,10 +382,10 @@ export function Combo(props: {
   };
   let section: string | undefined;
   return (
-    <div ref={box} className={`kd-combo${open ? " is-open" : ""}`} style={{ width: props.width }}>
+    <div ref={box} className={`kr-combo${open ? " is-open" : ""}`} style={{ width: props.width }}>
       <input
         ref={input}
-        className="kd-combo-input"
+        className="kr-combo-input"
         value={text}
         placeholder={props.placeholder}
         disabled={props.disabled}
@@ -435,14 +435,14 @@ export function Combo(props: {
           setText(props.value);
         }}
       />
-      <button type="button" className="kd-combo-arrow" tabIndex={-1} disabled={props.disabled} aria-label={`${props.label} list`} onMouseDown={keep} onClick={() => setOpen((o) => !o)}>
+      <button type="button" className="kr-combo-arrow" tabIndex={-1} disabled={props.disabled} aria-label={`${props.label} list`} onMouseDown={keep} onClick={() => setOpen((o) => !o)}>
         <Icon name="chevronDown" size={9} />
       </button>
       {open && (
-        <Popover anchor={box.current} onClose={() => finish(null)} keepFocus className="kd-menu-popover kd-combo-list" label={props.label}>
-          <div className="kd-menu" role="listbox">
+        <Popover anchor={box.current} onClose={() => finish(null)} keepFocus className="kr-menu-popover kr-combo-list" label={props.label}>
+          <div className="kr-menu" role="listbox">
             {shown.map((o, i) => {
-              const head = o.section && o.section !== section ? <div key={`h${i}`} className="kd-menu-heading">{o.section}</div> : null;
+              const head = o.section && o.section !== section ? <div key={`h${i}`} className="kr-menu-heading">{o.section}</div> : null;
               section = o.section;
               return (
                 <FragmentRow key={o.value + i} head={head}>
@@ -451,7 +451,7 @@ export function Combo(props: {
                     data-i={i}
                     role="option"
                     aria-selected={i === active}
-                    className={`kd-menu-row${i === active ? " is-active" : ""}`}
+                    className={`kr-menu-row${i === active ? " is-active" : ""}`}
                     onMouseEnter={() => {
                       setActive(i);
                       props.onPreview?.(o.value);
@@ -459,14 +459,14 @@ export function Combo(props: {
                     onMouseLeave={() => props.onPreview?.(null)}
                     onClick={() => finish(o.value)}
                   >
-                    <span className="kd-menu-check">{o.value === props.value ? <Icon name="check" size={12} /> : null}</span>
-                    <span className="kd-menu-label" style={o.font ? { fontFamily: `"${o.font}", var(--kx-font)`, fontSize: 14 } : undefined}>{o.label}</span>
-                    {o.hint ? <span className="kd-menu-shortcut">{o.hint}</span> : null}
+                    <span className="kr-menu-check">{o.value === props.value ? <Icon name="check" size={12} /> : null}</span>
+                    <span className="kr-menu-label" style={o.font ? { fontFamily: `"${o.font}", var(--kx-font)`, fontSize: 14 } : undefined}>{o.label}</span>
+                    {o.hint ? <span className="kr-menu-shortcut">{o.hint}</span> : null}
                   </button>
                 </FragmentRow>
               );
             })}
-            {!shown.length && <div className="kd-menu-loading">No matches</div>}
+            {!shown.length && <div className="kr-menu-loading">No matches</div>}
           </div>
         </Popover>
       )}
@@ -556,12 +556,12 @@ export function NumberField({ c }: { c: NumberControl }) {
   };
   const label = c.label ?? labelOf(editor, c.cmd);
   return (
-    <label className="kd-number" data-kt={label} {...tipProps({ title: label, body: c.tip })}>
+    <label className="kr-number" data-kt={label} {...tipProps({ title: label, body: c.tip })}>
       {c.icon ? <Icon name={c.icon} size={16} /> : null}
-      <span className="kd-number-label">{label}</span>
-      <span className="kd-number-box">
+      <span className="kr-number-label">{label}</span>
+      <span className="kr-number-box">
         <input
-          className="kd-number-input"
+          className="kr-number-input"
           style={{ width: c.width ?? 58 }}
           value={text}
           disabled={!enabled}
@@ -590,7 +590,7 @@ export function NumberField({ c }: { c: NumberControl }) {
             }
           }}
         />
-        <span className="kd-number-steps">
+        <span className="kr-number-steps">
           <button type="button" tabIndex={-1} disabled={!enabled} aria-label={`Increase ${label}`} onMouseDown={keep} onClick={() => commit((value ?? 0) + step)}>
             <Icon name="chevronUp" size={8} />
           </button>
@@ -609,14 +609,14 @@ export function CheckBox({ c }: { c: CheckControl }) {
   const enabled = useEditorState((s) => (c.enabled ? c.enabled(s, editor) : c.cmd ? (s.commands[c.cmd]?.enabled ?? true) : true));
   const label = labelOf(editor, c.about ?? c.cmd, c.label);
   return (
-    <label className={`kd-check${enabled ? "" : " is-disabled"}`} data-kt={label} data-keytip={c.keytip} onMouseDown={keep}>
+    <label className={`kr-check${enabled ? "" : " is-disabled"}`} data-kt={label} data-keytip={c.keytip} onMouseDown={keep}>
       <input
         type="checkbox"
         checked={checked}
         disabled={!enabled}
         onChange={(e) => c.cmd && void runCommand(editor, c.cmd, c.apply(e.currentTarget.checked))}
       />
-      <span className="kd-check-box">{checked ? <Icon name="check" size={10} /> : null}</span>
+      <span className="kr-check-box">{checked ? <Icon name="check" size={10} /> : null}</span>
       <span>{label}</span>
     </label>
   );
@@ -651,16 +651,16 @@ export function ControlView({ c, compact }: { c: Control; compact: boolean }) {
       return <C editor={editor} compact={compact} />;
     }
     case "separator":
-      return <span className="kd-vsep" />;
+      return <span className="kr-vsep" />;
     case "row":
       return (
-        <span className="kd-row">
+        <span className="kr-row">
           {c.items.map((x, i) => <ControlView key={i} c={x} compact={compact} />)}
         </span>
       );
     case "stack":
       return (
-        <span className="kd-stack">
+        <span className="kr-stack">
           {c.items.map((x, i) => <ControlView key={i} c={x} compact={compact} />)}
         </span>
       );

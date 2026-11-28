@@ -9,7 +9,7 @@ import { runCommand } from "./util";
 const sample = (draw: (w: number) => React.ReactNode, w = 72): ComponentType =>
   function Sample() {
     return (
-      <svg className="kd-sample" width={w} height="12" viewBox={`0 0 ${w} 12`} fill="none" stroke="currentColor" strokeLinecap="butt" aria-hidden>
+      <svg className="kr-sample" width={w} height="12" viewBox={`0 0 ${w} 12`} fill="none" stroke="currentColor" strokeLinecap="butt" aria-hidden>
         {draw(w)}
       </svg>
     );

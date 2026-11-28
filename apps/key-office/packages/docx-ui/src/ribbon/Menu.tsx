@@ -37,7 +37,7 @@ function visible(item: MenuItem, s: EditorSnapshot, editor: EditorController): b
 
 export function rowsOf(popover: HTMLElement | null): HTMLElement[] {
   if (!popover) return [];
-  return [...popover.querySelectorAll<HTMLElement>(":scope > .kd-menu > [data-row]:not([aria-disabled='true'])")];
+  return [...popover.querySelectorAll<HTMLElement>(":scope > .kr-menu > [data-row]:not([aria-disabled='true'])")];
 }
 
 export function menuKeys(e: KeyboardEvent<HTMLDivElement>, onBack?: () => void) {
@@ -68,20 +68,20 @@ export function MenuRows({ spec, close }: { spec: MenuSpec; close: () => void })
   const editor = useEditor();
   const items = useMenuItems(spec);
   const s = useEditorState((st) => st);
-  if (!items) return <div className="kd-menu"><div className="kd-menu-loading">Loading…</div></div>;
+  if (!items) return <div className="kr-menu"><div className="kr-menu-loading">Loading…</div></div>;
   const shown = items.filter((m) => visible(m, s, editor));
   // Separators never lead, trail or double up.
   const rows = shown.filter((m, i) => m.kind !== "separator" || (i > 0 && i < shown.length - 1 && shown[i - 1].kind !== "separator"));
   // Rows without an icon line up with those that have one.
   const iconSlot = rows.some((m) => (!m.kind || m.kind === "command" || m.kind === "submenu") && !!(m as { icon?: string }).icon);
   return (
-    <div className="kd-menu" role="menu">
+    <div className="kr-menu" role="menu">
       {rows.map((m, i) => {
         switch (m.kind) {
           case "separator":
-            return <div key={i} className="kd-menu-sep" role="separator" />;
+            return <div key={i} className="kr-menu-sep" role="separator" />;
           case "heading":
-            return <div key={i} className="kd-menu-heading">{m.label}</div>;
+            return <div key={i} className="kr-menu-heading">{m.label}</div>;
           case "submenu":
             return <SubmenuRow key={i} item={m} close={close} iconSlot={iconSlot} />;
           case "gallery":
@@ -123,7 +123,7 @@ function CommandRow({ item, close, iconSlot }: { item: CommandItem; close: () =>
       role={checked === undefined ? "menuitem" : "menuitemcheckbox"}
       aria-checked={checked === undefined ? undefined : !!checked}
       aria-disabled={!enabled}
-      className="kd-menu-row"
+      className="kr-menu-row"
       title={!enabled && state.reason ? state.reason : item.tip}
       onMouseEnter={(e) => {
         e.currentTarget.focus({ preventScroll: true });
@@ -141,11 +141,11 @@ function CommandRow({ item, close, iconSlot }: { item: CommandItem; close: () =>
         else void runCommand(editor, item.cmd, item.params);
       }}
     >
-      <span className="kd-menu-check">{checked ? <Icon name="check" size={12} /> : null}</span>
-      {item.icon ? <Icon name={item.icon} size={16} /> : iconSlot && !Sample ? <span className="kd-menu-icon-slot" /> : null}
-      {Sample ? <span className="kd-menu-sample"><Sample /></span> : null}
-      {label && !(Sample && !item.label) ? <span className="kd-menu-label">{label}</span> : null}
-      {shortcut ? <span className="kd-menu-shortcut">{shortcut}</span> : null}
+      <span className="kr-menu-check">{checked ? <Icon name="check" size={12} /> : null}</span>
+      {item.icon ? <Icon name={item.icon} size={16} /> : iconSlot && !Sample ? <span className="kr-menu-icon-slot" /> : null}
+      {Sample ? <span className="kr-menu-sample"><Sample /></span> : null}
+      {label && !(Sample && !item.label) ? <span className="kr-menu-label">{label}</span> : null}
+      {shortcut ? <span className="kr-menu-shortcut">{shortcut}</span> : null}
     </button>
   );
 }
@@ -165,7 +165,7 @@ function SubmenuRow({ item, close, iconSlot }: { item: SubmenuItem; close: () =>
         role="menuitem"
         aria-haspopup="menu"
         aria-expanded={open}
-        className={`kd-menu-row${open ? " is-open" : ""}`}
+        className={`kr-menu-row${open ? " is-open" : ""}`}
         onMouseEnter={(e) => {
           e.currentTarget.focus({ preventScroll: true });
           window.clearTimeout(timer.current);
@@ -174,10 +174,10 @@ function SubmenuRow({ item, close, iconSlot }: { item: SubmenuItem; close: () =>
         onMouseLeave={() => window.clearTimeout(timer.current)}
         onClick={() => setOpen(true)}
       >
-        <span className="kd-menu-check" />
-        {item.icon ? <Icon name={item.icon} size={16} /> : iconSlot ? <span className="kd-menu-icon-slot" /> : null}
-        <span className="kd-menu-label">{item.label}</span>
-        <Icon name="chevronRight" size={12} className="kd-menu-chevron" />
+        <span className="kr-menu-check" />
+        {item.icon ? <Icon name={item.icon} size={16} /> : iconSlot ? <span className="kr-menu-icon-slot" /> : null}
+        <span className="kr-menu-label">{item.label}</span>
+        <Icon name="chevronRight" size={12} className="kr-menu-chevron" />
       </button>
       {open && (
         <MenuPopover
@@ -218,7 +218,7 @@ export function MenuPopover(props: {
       onClose={props.onClose}
       inside={props.inside}
       label={props.label}
-      className={`kd-menu-popover${props.className ? ` ${props.className}` : ""}`}
+      className={`kr-menu-popover${props.className ? ` ${props.className}` : ""}`}
       onKeyDown={(e) => menuKeys(e, props.submenu ? props.onClose : undefined)}
     >
       {props.header}

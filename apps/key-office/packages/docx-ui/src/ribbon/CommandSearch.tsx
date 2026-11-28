@@ -79,7 +79,7 @@ export const CommandSearch = forwardRef<CommandSearchHandle, { compact?: boolean
   };
   const shortcutHint = isMac ? "⌃⌥Q" : "Alt+Q";
   return (
-    <div ref={box} className={`kd-search${compact ? " is-compact" : ""}${open && q ? " is-open" : ""}`}>
+    <div ref={box} className={`kr-search${compact ? " is-compact" : ""}${open && q ? " is-open" : ""}`}>
       <Icon name="search" size={14} />
       <input
         ref={input}
@@ -119,27 +119,27 @@ export const CommandSearch = forwardRef<CommandSearchHandle, { compact?: boolean
         onBlur={() => window.setTimeout(() => setOpen(false), 120)}
       />
       {open && q && (
-        <Popover anchor={box.current} onClose={() => setOpen(false)} keepFocus className="kd-menu-popover kd-search-results" label="Commands">
-          <div className="kd-menu" role="listbox">
+        <Popover anchor={box.current} onClose={() => setOpen(false)} keepFocus className="kr-menu-popover kr-search-results" label="Commands">
+          <div className="kr-menu" role="listbox">
             {hits.map((h, i) => (
               <button
                 key={`${h.cmd}${i}`}
                 type="button"
                 role="option"
                 aria-selected={i === active}
-                className={`kd-menu-row kd-search-row${i === active ? " is-active" : ""}`}
+                className={`kr-menu-row kr-search-row${i === active ? " is-active" : ""}`}
                 onMouseEnter={() => setActive(i)}
                 onClick={() => run(h)}
               >
-                <span className="kd-search-icon">{h.icon ? <Icon name={h.icon} size={16} /> : null}</span>
-                <span className="kd-search-text">
-                  <span className="kd-menu-label">{h.label}</span>
-                  <span className="kd-search-path">{h.path}</span>
+                <span className="kr-search-icon">{h.icon ? <Icon name={h.icon} size={16} /> : null}</span>
+                <span className="kr-search-text">
+                  <span className="kr-menu-label">{h.label}</span>
+                  <span className="kr-search-path">{h.path}</span>
                 </span>
-                {h.shortcut ? <span className="kd-menu-shortcut">{formatShortcut(h.shortcut)}</span> : null}
+                {h.shortcut ? <span className="kr-menu-shortcut">{formatShortcut(h.shortcut)}</span> : null}
               </button>
             ))}
-            {!hits.length && <div className="kd-menu-loading">No commands match “{q}”</div>}
+            {!hits.length && <div className="kr-menu-loading">No commands match “{q}”</div>}
           </div>
         </Popover>
       )}

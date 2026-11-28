@@ -66,13 +66,13 @@ export function TooltipLayer(): ReactNode {
   const left = Math.max(8, Math.min(rect.left, window.innerWidth - 280));
   const below = rect.bottom + 8 + 90 < window.innerHeight;
   return createPortal(
-    <div className="kd-tooltip" role="tooltip" style={below ? { left, top: rect.bottom + 6 } : { left, bottom: window.innerHeight - rect.top + 6 }}>
-      <div className="kd-tooltip-title">
+    <div className="kr-tooltip" role="tooltip" style={below ? { left, top: rect.bottom + 6 } : { left, bottom: window.innerHeight - rect.top + 6 }}>
+      <div className="kr-tooltip-title">
         <span>{tip.title}</span>
         {tip.shortcut ? <kbd>{tip.shortcut}</kbd> : null}
       </div>
-      {tip.body ? <div className="kd-tooltip-body">{tip.body}</div> : null}
-      {tip.disabled ? <div className="kd-tooltip-disabled">{tip.disabled}</div> : null}
+      {tip.body ? <div className="kr-tooltip-body">{tip.body}</div> : null}
+      {tip.disabled ? <div className="kr-tooltip-disabled">{tip.disabled}</div> : null}
     </div>,
     document.body,
   );

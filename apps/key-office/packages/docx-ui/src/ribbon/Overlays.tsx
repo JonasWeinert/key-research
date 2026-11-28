@@ -16,8 +16,8 @@ import { ask, runCommand } from "./util";
 // ── mini toolbar ─────────────────────────────────────────────────────
 function MiniBar({ editor }: { editor: EditorController }) {
   return (
-    <div className="kd-mini-rows">
-      <div className="kd-row">
+    <div className="kr-mini-rows">
+      <div className="kr-row">
         <FontBox width={120} />
         <SizeBox width={46} />
         <CommandButton c={{ type: "button", cmd: "format.growFont", size: "icon" }} compact={false} />
@@ -25,7 +25,7 @@ function MiniBar({ editor }: { editor: EditorController }) {
         <CommandButton c={{ type: "button", cmd: "edit.formatPainter", size: "icon", params: {}, doubleParams: { sticky: true }, checked: (s) => !!s.commands["edit.formatPainter"]?.checked }} compact={false} />
         <MenuButton c={{ type: "menu", label: "Styles", icon: "styles", size: "icon", menu: [{ kind: "gallery", gallery: "styles" }], wide: true }} compact={false} />
       </div>
-      <div className="kd-row">
+      <div className="kr-row">
         <CommandButton c={{ type: "button", cmd: "format.bold", size: "icon", toggle: true, checked: fmt("format.bold", "bold") }} compact={false} />
         <CommandButton c={{ type: "button", cmd: "format.italic", size: "icon", toggle: true, checked: fmt("format.italic", "italic") }} compact={false} />
         <CommandButton c={{ type: "button", cmd: "format.underline", size: "icon", toggle: true, checked: (s) => !!s.format.underline && s.format.underline !== "none" }} compact={false} />
@@ -72,7 +72,7 @@ function MiniToolbar({ at, menuOpen }: { at: { x: number; y: number } | null; me
   return createPortal(
     <div
       ref={ref}
-      className={`kd-mini${menuOpen ? " is-companion" : ""}`}
+      className={`kr-mini${menuOpen ? " is-companion" : ""}`}
       role="toolbar"
       aria-label="Formatting"
       style={pos ? { left: pos.left, top: pos.top } : { left: -9999, top: -9999 }}
@@ -109,8 +109,8 @@ function useMiniToolbar(editor: EditorController, suppressed: boolean) {
       if (r) setAt({ x: r.left, y: r.top });
     });
     const hide = (e: Event) => {
-      if (e.type === "keydown" && (e.target as HTMLElement).closest?.(".kd-mini, .kd-popover")) return;
-      if (e.type === "pointerdown" && (e.target as HTMLElement).closest?.(".kd-mini, .kd-popover")) return;
+      if (e.type === "keydown" && (e.target as HTMLElement).closest?.(".kr-mini, .kr-popover")) return;
+      if (e.type === "pointerdown" && (e.target as HTMLElement).closest?.(".kr-mini, .kr-popover")) return;
       setAt(null);
     };
     window.addEventListener("pointerup", up, true);
