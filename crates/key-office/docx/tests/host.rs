@@ -510,3 +510,39 @@ fn the_host_answers_an_autosave_once_from_its_writer() {
     assert_eq!(ids.iter().filter(|id| **id == 3).count(), 1);
     assert_eq!(ids.len(), 4, "{ids:?}");
 }
+
+#[test]
+fn dialog_queries_digest_split_cells_text_boxes_and_icons() {
+    let (mut c, _) = core();
+    let d = new_doc(&mut c);
+    let q = |c: &mut Core, name: &str| call(c, "query", json!({"doc": d, "name": name}));
+    // The digest tells what changed and that undo put it back.
+    let before = q(&mut c, "doc.digest");
+    call(&mut c, "input.text", json!({"doc": d, "text": "Kilns"}));
+    let typed = q(&mut c, "doc.digest");
+    assert_ne!(before["parts"]["body"], typed["parts"]["body"]);
+    assert_eq!(before["parts"]["styles"], typed["parts"]["styles"]);
+    call(&mut c, "cmd.run", json!({"doc": d, "id": "edit.undo"}));
+    assert_eq!(q(&mut c, "doc.digest")["all"], before["all"]);
+    // Split Cells follows the selection: one cell → twice its columns, one row.
+    call(&mut c, "cmd.run", json!({"doc": d, "id": "insert.table", "params": {"rows": 3, "cols": 3}}));
+    let split = &q(&mut c, "table.info")["split"];
+    assert_eq!((split["targets"].as_u64(), split["rows"].as_u64(), split["perRow"].as_u64()), (Some(1), Some(1), Some(1)));
+    call(&mut c, "cmd.run", json!({"doc": d, "id": "caret.right", "params": {"extend": true}}));
+    call(&mut c, "cmd.run", json!({"doc": d, "id": "caret.down", "params": {"extend": true}}));
+    let split = &q(&mut c, "table.info")["split"];
+    assert!(split["targets"].as_u64().unwrap() >= 2, "{split}");
+    // A text box's vertical alignment and direction, as the shape commands take them.
+    call(&mut c, "cmd.run", json!({"doc": d, "id": "caret.docEnd"}));
+    assert_eq!(q(&mut c, "textBox.body"), Value::Null);
+    call(&mut c, "cmd.run", json!({"doc": d, "id": "insert.textBox", "params": {"text": "Box"}}));
+    call(&mut c, "cmd.run", json!({"doc": d, "id": "select.objects", "params": {"index": 0}}));
+    call(&mut c, "cmd.run", json!({"doc": d, "id": "shape.alignText", "params": {"anchor": "ctr"}}));
+    call(&mut c, "cmd.run", json!({"doc": d, "id": "shape.textDirection", "params": {"dir": "vert270"}}));
+    let body = q(&mut c, "textBox.body");
+    assert_eq!((body["anchor"].as_str(), body["vert"].as_str(), body["anchorMixed"].as_bool()), (Some("ctr"), Some("vert270"), Some(false)));
+    // Insert › Icons draws previews from the library's geometry.
+    let icons = q(&mut c, "icons.list");
+    let sun = icons.as_array().unwrap().iter().find(|i| i["id"] == json!("sun")).expect("sun");
+    assert!(!sun["pieces"].as_array().unwrap().is_empty());
+}

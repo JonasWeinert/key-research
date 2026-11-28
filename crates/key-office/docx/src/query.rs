@@ -27,6 +27,7 @@ pub const NAMES: &[&str] = &[
     "references.field",
     "references.captionLabels",
     "math.symbols",
+    "icons.list",
     "tableStyles",
     "ribbonLayout",
     "smartArt.selected",
@@ -35,11 +36,13 @@ pub const NAMES: &[&str] = &[
     "dropCap.state",
     "chart.get",
     "table.info",
+    "textBox.body",
     "table.textLines",
     "picture.selected",
     "mailings.fields",
     "font.chars",
     "view",
+    "doc.digest",
     "names",
 ];
 
@@ -84,6 +87,7 @@ pub fn run(e: &mut DocEntry, name: &str, params: &Value) -> Result<Value, String
             "paragraphs": s.doc.paragraph_count(),
         })),
         "doc.settings" => Ok(serde_json::to_value(&s.doc.settings).unwrap_or(Value::Null)),
+        "doc.digest" => Ok(digest(&s.doc)),
         "view" => Ok(serde_json::to_value(&s.view).unwrap_or(Value::Null)),
         "selection" => Ok(
             json!({"anchor": s.sel.anchor, "focus": s.sel.focus, "text": s.selected_text().chars().take(100_000).collect::<String>(), "story": crate::doc::story_kind(s)}),
@@ -103,6 +107,7 @@ pub fn run(e: &mut DocEntry, name: &str, params: &Value) -> Result<Value, String
         }
         "chart.get" => Ok(wordcraft_engine::cmd::chart::selected_chart(s).map_or(Value::Null, |c| serde_json::to_value(&*c).unwrap_or(Value::Null))),
         "table.info" => Ok(table_info(s)),
+        "textBox.body" => Ok(text_box_body(s)),
         "table.textLines" => {
             let (a, b) = s.sel.ordered();
             let lines: Vec<String> = s.doc.paths_between(&a, &b).iter().filter_map(|p| s.doc.para(a.story, p)).map(|p| p.plain_text()).collect();
@@ -122,6 +127,7 @@ pub fn run(e: &mut DocEntry, name: &str, params: &Value) -> Result<Value, String
         "references.captionLabels" => Ok(caption_labels(s)),
         "math.symbols" => Ok(Value::Array(wordcraft_doc::math_symbols::SYMBOLS.iter().map(|(n, c)| json!([n, c.to_string()])).collect())),
         "tableStyles" => Ok(table_styles(s)),
+        "icons.list" => Ok(icons()),
         "ribbonLayout" => Ok(json!({
             "tabs": serde_json::to_value(s.ribbon.tabs()).unwrap_or(Value::Null),
             "qat": s.ribbon.qat(),
@@ -219,6 +225,24 @@ pub fn comments(s: &mut Session) -> Value {
 
 pub fn revisions(s: &mut Session) -> Value {
     serde_json::to_value(&s.doc.revisions).unwrap_or(Value::Null)
+}
+
+/// A hash of each part of the document (body, styles, sections…), so a caller can tell what a
+/// command changed and that undo put it back.
+fn digest(doc: &wordcraft_doc::Document) -> Value {
+    use std::hash::{Hash, Hasher};
+    fn h<T: serde::Serialize + ?Sized>(v: &T) -> String {
+        let mut st = std::collections::hash_map::DefaultHasher::new();
+        serde_json::to_vec(v).unwrap_or_default().hash(&mut st);
+        format!("{:016x}", st.finish())
+    }
+    let media: Vec<(&String, usize)> = doc.media.iter().map(|(k, v)| (k, v.len())).collect();
+    let parts = json!({
+        "body": h(&doc.body), "section": h(&doc.last_section), "parts": h(&doc.parts), "styles": h(&*doc.styles),
+        "numbering": h(&*doc.numbering), "comments": h(&doc.comments), "revisions": h(&doc.revisions), "settings": h(&doc.settings),
+        "core": h(&doc.core), "sources": h(&doc.sources), "custom": h(&doc.custom_props), "glossary": h(&doc.glossary), "media": h(&media),
+    });
+    json!({"all": h(&parts), "parts": parts})
 }
 
 fn bookmarks(s: &Session) -> Value {
@@ -352,6 +376,25 @@ fn caption_labels(s: &Session) -> Value {
     json!(labels)
 }
 
+/// Insert › Icons' library: each icon with its flattened geometry (24-unit grid) to draw a preview.
+fn icons() -> Value {
+    use wordcraft_render::icon_lib::ICONS;
+    let round = |v: f32| (v * 100.0).round() / 100.0;
+    Value::Array(
+        ICONS
+            .iter()
+            .map(|i| {
+                let pieces: Vec<Value> = i
+                    .pieces()
+                    .iter()
+                    .map(|p| json!({"points": p.points.iter().map(|[x, y]| [round(*x), round(*y)]).collect::<Vec<_>>(), "closed": p.closed, "fill": p.fill}))
+                    .collect();
+                json!({"id": i.id, "name": i.name, "category": i.category.name(), "keywords": i.keywords, "pieces": pieces})
+            })
+            .collect(),
+    )
+}
+
 /// Table styles with the caret's table's style and look (regions: not yet, see the report).
 fn table_styles(s: &Session) -> Value {
     let t = caret_table(s);
@@ -391,6 +434,54 @@ fn table_info(s: &Session) -> Value {
         "headerRow": t.rows.first().is_some_and(|r| r.props.header),
         "cellMargins": t.props.cell_margins.unwrap_or([0.0, 5.4, 0.0, 5.4]),
         "rows": t.rows.len(), "cols": t.grid.len(), "grid": t.grid,
+        "split": split_info(s, t),
+    })
+}
+
+/// What Split Cells' defaults follow (egui `SplitCellsForm::read`): the cells it would split (a
+/// vertically merged cell once), the selected rows, the most cells selected in one row, and for one
+/// cell its column span and the rows it covers.
+fn split_info(s: &Session, t: &wordcraft_doc::Table) -> Value {
+    let mut cells = wordcraft_engine::cmd::table::selected_cells(s);
+    cells.sort_unstable();
+    cells.dedup();
+    let mut rows: Vec<usize> = cells.iter().map(|&(r, _)| r).collect();
+    rows.dedup();
+    let per_row = rows.iter().map(|&r| cells.iter().filter(|c| c.0 == r).count()).max().unwrap_or(1);
+    let targets = wordcraft_engine::cmd::table::split_targets(s);
+    let (span, height) = match targets.as_slice() {
+        [(top, g)] => t
+            .cell_at_grid(*top, *g)
+            .map(|ci| (t.rows.get(*top).and_then(|row| row.cells.get(ci)).map_or(1, |c| c.span()), t.vertical_extent(*top, ci).map_or(1, |(_, k)| k)))
+            .unwrap_or((1, 1)),
+        _ => (1, 1),
+    };
+    json!({"targets": targets.len().max(1), "rows": rows.len().max(1), "perRow": per_row.max(1), "span": span, "height": height})
+}
+
+/// The selected text boxes' body (Format Shape › Text Box): the first one's vertical alignment
+/// and text direction as `shape.alignText` / `shape.textDirection` take them, and whether the
+/// others differ. Null when no text box is selected or being typed in.
+fn text_box_body(s: &Session) -> Value {
+    use wordcraft_doc::props::{TextVert, VAlign};
+    let bodies: Vec<wordcraft_doc::TextBody> =
+        wordcraft_engine::cmd::objects::text_box_targets(s).into_iter().filter_map(|(_, id)| s.doc.parts.get(&id).map(|p| p.body)).collect();
+    let Some(first) = bodies.first() else { return Value::Null };
+    let anchor = match first.anchor {
+        VAlign::Top => "t",
+        VAlign::Center => "ctr",
+        VAlign::Bottom => "b",
+    };
+    let vert = match first.vert {
+        TextVert::Horz => "horz",
+        TextVert::Vert => "vert",
+        TextVert::Vert270 => "vert270",
+        TextVert::Stacked => "wordArtVert",
+    };
+    json!({
+        "anchor": anchor, "vert": vert, "count": bodies.len(),
+        "anchorMixed": bodies.windows(2).any(|w| w[0].anchor != w[1].anchor),
+        "vertMixed": bodies.windows(2).any(|w| w[0].vert != w[1].vert),
     })
 }
 
