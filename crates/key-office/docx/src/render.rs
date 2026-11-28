@@ -127,7 +127,15 @@ impl Job {
 
 type CacheKey = (DocId, usize, u64, u32, u32, u32, u32, bool);
 
-type Pixels = (Arc<Vec<u8>>, u32, u32);
+/// Cached pixels: in an anonymous mapping of their own, so evicting or trimming a tile returns its
+/// memory to the system at once (freed megabyte-sized heap buffers stay resident).
+type Pixels = (Arc<memmap2::Mmap>, u32, u32);
+
+fn mapped(bytes: &[u8]) -> Option<Arc<memmap2::Mmap>> {
+    let mut m = memmap2::MmapMut::map_anon(bytes.len().max(1)).ok()?;
+    m[..bytes.len()].copy_from_slice(bytes);
+    m.make_read_only().ok().map(Arc::new)
+}
 
 /// The tile cache: one byte budget for every open document, least recently used out first. The
 /// UI keeps the tiles it shows itself; this is what makes a scroll back, an edit elsewhere on the
@@ -365,13 +373,14 @@ impl Renderer {
                 let key: CacheKey = (*doc, *page, page_rev, scale.to_bits(), *tx, *ty, *size, dark);
                 if let Some((bytes, w, h)) = lock(&self.cache).get(&key) {
                     lock(&self.stats).cache_hits += 1;
-                    return Ok(Reply::with_bytes(json!({"rev": snap.rev, "w": w, "h": h}), bytes.as_ref().clone()));
+                    return Ok(Reply::with_bytes(json!({"rev": snap.rev, "w": w, "h": h}), bytes[..(w * h * 4) as usize].to_vec()));
                 }
                 let (bytes, w, h) = tile(&snap, pg, *scale, *tx, *ty, *size, dark)?;
                 lock(&self.stats).rendered += 1;
-                let bytes = Arc::new(bytes);
-                lock(&self.cache).put(key, (bytes.clone(), w, h));
-                Ok(Reply::with_bytes(json!({"rev": snap.rev, "w": w, "h": h}), Arc::try_unwrap(bytes).unwrap_or_else(|a| a.as_ref().clone())))
+                if let Some(m) = mapped(&bytes) {
+                    lock(&self.cache).put(key, (m, w, h));
+                }
+                Ok(Reply::with_bytes(json!({"rev": snap.rev, "w": w, "h": h}), bytes))
             }
             Job::Thumb { doc, page, max_w, max_h } => {
                 let snap = self.snaps.get(*doc).ok_or("no such document")?;
@@ -450,7 +459,7 @@ mod tests {
     #[test]
     fn the_cache_keeps_its_budget_and_drops_the_least_recently_used() {
         let mut c = Cache::new(3 * 100);
-        let px = || (Arc::new(vec![0u8; 100]), 5, 5);
+        let px = || (mapped(&[0u8; 100]).unwrap(), 5, 5);
         let key = |page: usize| (1, page, 1, 0, 0, 0, 512, false);
         c.put(key(1), px());
         c.put(key(2), px());
