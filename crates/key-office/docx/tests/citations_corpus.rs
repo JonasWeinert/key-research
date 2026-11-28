@@ -680,6 +680,8 @@ fn part_diff(orig: &Pkg, saved: &Pkg) -> (usize, usize, Vec<String>) {
             Some(s) if s == b => same += 1,
             Some(_) => changed += 1,
             None if saved.values().any(|s| s == b) => same += 1,
+            // Word's leftovers from an interrupted save; not parts of the package.
+            None if k.starts_with("[trash]/") => {}
             None => missing.push(k.clone()),
         }
     }
@@ -829,19 +831,43 @@ fn run(path: &Path, out_dir: &Path) -> Row {
     row.validator_new = validator_errors(&keep_bytes).into_iter().filter(|e| !vo.contains(e)).collect();
     row.saved.push(keep.clone());
 
-    // Convert the first citation of each foreign kind, keeping its text.
+    // Convert the first citation of each foreign kind that shows text, keeping its text. A kind
+    // whose citations all lack text (EndNote fields without a result) is sent too: the host must
+    // leave it alone and say so.
     let mut conv = Vec::new();
-    let mut seen = BTreeSet::new();
-    for c in &mid {
-        let k = c["kind"].as_str().unwrap_or("");
-        if k != "key" && seen.insert(k.to_string()) {
-            let n = conv.len();
-            conv.push(json!({"id": c["id"], "href": format!("key://source/converted-{n}"), "text": c["text"]}));
-            *row.converted.entry(k.to_string()).or_insert(0) += 1;
+    let mut expect_skipped = Vec::new();
+    let foreign_kinds: BTreeSet<&str> = mid.iter().filter_map(|c| c["kind"].as_str()).filter(|k| *k != "key").collect();
+    for k in foreign_kinds {
+        let of_kind: Vec<&Value> = mid.iter().filter(|c| c["kind"] == json!(k)).collect();
+        let pick = of_kind.iter().find(|c| c["text"].as_str().is_some_and(|t| !t.trim().is_empty())).copied();
+        let n = conv.len();
+        match pick {
+            Some(c) => {
+                conv.push(json!({"id": c["id"], "href": format!("key://source/converted-{n}"), "text": c["text"]}));
+                *row.converted.entry(k.to_string()).or_insert(0) += 1;
+            }
+            None => {
+                conv.push(json!({"id": of_kind[0]["id"], "href": format!("key://source/converted-{n}")}));
+                expect_skipped.push(of_kind[0]["id"].clone());
+            }
         }
     }
-    if !conv.is_empty() {
-        step(&mut c, "cite.convert", json!({"doc": d, "conversions": conv}), &mut row.errors);
+    // And one without text in a kind that has some with text, when there is one.
+    if let Some(c) = mid
+        .iter()
+        .find(|c| c["kind"] != json!("key") && c["text"].as_str().is_some_and(|t| t.trim().is_empty()) && !expect_skipped.contains(&c["id"]))
+    {
+        conv.push(json!({"id": c["id"], "href": "key://source/converted-empty"}));
+        expect_skipped.push(c["id"].clone());
+    }
+    if !conv.is_empty()
+        && let Some(r) = step(&mut c, "cite.convert", json!({"doc": d, "conversions": conv}), &mut row.errors)
+    {
+        let skipped: Vec<Value> = r["skipped"].as_array().cloned().unwrap_or_default();
+        if skipped != expect_skipped {
+            row.errors.push(format!("convert skipped {skipped:?}, expected {expect_skipped:?}"));
+        }
+        conv.retain(|c| !expect_skipped.contains(&c["id"]));
     }
     let conv_path = out_dir.join(format!("{name}.convert.docx"));
     if let Err(e) = call(&mut c, "doc.save", json!({"doc": d, "path": conv_path.to_str().unwrap()})) {
@@ -1040,7 +1066,8 @@ fn expected(name: &str) -> Option<(&'static [&'static str], fn(&Row) -> Vec<Stri
         "zotero-bookmarks" => (&["zotero"], all_embedded),
         "mendeley-desktop" => (&["mendeley"], all_embedded),
         "mendeley-cite" => (&["mendeley"], all_embedded),
-        "endnote-inline" => (&["endnote"], all_embedded),
+        // The second has no result: no text, but its works and a place.
+        "endnote-inline" => (&["endnote", "endnote"], all_embedded),
         "endnote-flddata" => (&["endnote"], all_embedded),
         "citavi" => (&["citavi"], all_embedded),
         "word-citations" => (&["word", "word"], word),
@@ -1090,6 +1117,9 @@ fn synthetic_fixtures() {
         }
         if row.render != "ok" {
             f.push(format!("render: {}", row.render));
+        }
+        if row.rects != row.list.len() {
+            f.push(format!("{} of {} citations have a place on a page", row.rects, row.list.len()));
         }
         // What a conversion takes away with the citation, and what it leaves.
         if let Some(conv) = row.saved.get(1) {

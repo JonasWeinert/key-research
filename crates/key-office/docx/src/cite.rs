@@ -733,7 +733,11 @@ fn rect_of(e: &mut DocEntry, f: &Found) -> Option<PageRect> {
     } else {
         layout.selection_rects(&e.s.doc, a, b, e.s.page_hint)
     };
-    let page = rects.first()?.0;
+    // A citation without text (an EndNote field with no result): where it sits, as a caret.
+    let Some(page) = rects.first().map(|r| r.0) else {
+        let c = layout.caret_on(&f.whole.0, e.s.page_hint)?;
+        return Some(PageRect { page: c.page, x: c.x, y: c.top, w: c.width.max(1.0), h: c.height });
+    };
     let on: Vec<_> = rects.iter().filter(|(p, _)| *p == page).map(|(_, r)| *r).collect();
     let (mut x0, mut y0, mut x1, mut y1) = (f32::MAX, f32::MAX, f32::MIN, f32::MIN);
     for r in on {
@@ -1278,6 +1282,10 @@ pub fn dispatch(e: &mut DocEntry, snaps: &Snapshots, command: &str, a: &Value) -
                     Some((f.clone(), arg_str(c, "href")?.to_string(), arg_str(c, "text").map_or_else(|| f.text.clone(), str::to_string)))
                 })
                 .collect();
+            // A Key citation is its link's text: with no text it would be no citation at all, and
+            // the field it replaces would be lost. Those are left as they are and reported.
+            let skipped: Vec<String> = todo.iter().filter(|t| t.2.trim().is_empty()).map(|t| t.0.id.clone()).collect();
+            todo.retain(|t| !t.2.trim().is_empty());
             todo.sort_by(|x, y| y.0.whole.0.cmp(&x.0.whole.0));
             edit(&mut e.s, "Convert Citations", merge, |doc, sel| {
                 for (f, href, text) in &todo {
@@ -1302,7 +1310,7 @@ pub fn dispatch(e: &mut DocEntry, snaps: &Snapshots, command: &str, a: &Value) -
                 }
                 Ok(())
             })?;
-            Ok(json!({"patch": patch(e, false)}))
+            Ok(json!({"patch": patch(e, false), "skipped": skipped}))
         }
         "cite.select" => {
             let id = arg_str(a, "id").ok_or("`id` is required")?;

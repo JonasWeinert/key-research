@@ -61,5 +61,5 @@ WebSocket for the UI's dev harness, one binary WebSocket message per frame.
 - **Citations**: Key citations are links to `key://source/<id>?cite=<items>`; the bibliography is
   the paragraphs between bookmark `_Key_Bibliography`'s ends (style "Bibliography"); citation
   data lives in the custom XML part `customXml/keyCitations.xml` (namespace
-  `urn:key:citations:1`). Citation edits made by the host are one undo step each (`mergeUndo`
+  `urn:key:citations:1`). `cite.convert` leaves a citation it would give no text (an EndNote field without a result, with no `text` passed) as it is and lists its id in `skipped`. Mendeley Cite citations are content controls tagged `MENDELEY_CITATION_v3_…`, Zotero's bookmarks-mode ones bookmarks `ZOTERO_BREF_…` with their code in document properties (dropped on convert or remove), and a Citavi placeholder's content control goes with its field. EndNote's citation data in `w:fldData` moves into its field code as a Word file opens (the engine's reader doesn't keep `w:fldData`). Citation text leaves out tracked deletions. Citation edits made by the host are one undo step each (`mergeUndo`
   joins the previous one); they don't record tracked changes.

@@ -179,6 +179,11 @@ def endnote_inline():
     return field(" ADDIN EN.CITE " + endnote_xml(12, "Doe", 2020, "Kilns and Their Fires", "Journal of Ceramics", "12") + " ", t("(Doe, 2020)"))
 
 
+def endnote_unformatted():
+    # A citation field with no result at all, as EndNote leaves some (after a note mark, say).
+    return fld("begin") + instr(" ADDIN EN.CITE " + endnote_xml(14, "Poe", 2018, "Wheels", "Pottery Today") + " ") + fld("end")
+
+
 def endnote_flddata():
     data = base64.b64encode(endnote_xml(13, "Roe", 2019, "Glazes", "Clay Monthly").encode()).decode()
     # EndNote keeps long citations out of the field code: base64 in w:fldData of the field and of a
@@ -454,7 +459,7 @@ def main():
     )
     build(
         "endnote-inline",
-        p(t("Kilns fire clay "), endnote_inline(), t(".")) + "".join(p(r) for r in endnote_reflist()),
+        p(t("Kilns fire clay "), endnote_inline(), t(". Wheels turn."), endnote_unformatted()) + "".join(p(r) for r in endnote_reflist()),
     )
     build(
         "endnote-flddata",
