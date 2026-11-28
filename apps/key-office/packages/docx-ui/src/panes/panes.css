@@ -48,7 +48,7 @@
 .kdxp-icon:hover:not(:disabled) { background: var(--kx-fill); color: var(--kx-text); }
 .kdxp-icon:disabled { opacity: 0.4; }
 .kdxp-icon[aria-pressed="true"] { background: var(--kx-fill-2); color: var(--kx-text); }
-.kdxp-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 0 10px 20px; }
+.kdxp-scroll { flex: 1; min-height: 0; min-width: 0; overflow-x: hidden; overflow-y: auto; padding: 0 10px 20px; }
 .kdxp-resize {
   position: absolute;
   top: 0;
