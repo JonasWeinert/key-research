@@ -1,6 +1,6 @@
 // Helpers shared by the layout, table and simple-form dialogs (page setup, line numbers, table tools…).
 import type { EditorController } from "../../state/editor";
-import { arr, errorText, num, obj, query, runAll } from "../shared";
+import { arr, num, obj, query } from "../shared";
 
 /** The caret section's page setup as `layout.section` returns it (engine `SectionProps`, camelCase, points). */
 export interface SectionProps {
@@ -59,23 +59,8 @@ export async function readSettings(editor: EditorController): Promise<Record<str
   }
 }
 
-/** Runs a dialog's commands as one undo step when the host offers `cmd.runSteps` (all or nothing),
- * else one after another. */
-export async function runSteps(editor: EditorController, commands: [string, unknown?][]): Promise<void> {
-  if (commands.length === 0) return;
-  if (commands.length === 1) {
-    await editor.run(commands[0][0], commands[0][1]);
-    return;
-  }
-  try {
-    const run = editor.client.run as unknown as (c: string, a: unknown) => Promise<{ patch?: Parameters<EditorController["apply"]>[0] }>;
-    const r = await run.call(editor.client, "cmd.runSteps", { doc: editor.state.doc, commands: commands.map(([id, params]) => ({ id, params })) });
-    if (r?.patch) editor.apply(r.patch);
-  } catch (e) {
-    if (!/unknown|not found|unsupported|no such/i.test(errorText(e))) throw e;
-    await runAll(editor, commands);
-  }
-}
+/** One undo step for a dialog's commands (shared `runSteps`, `cmd.runSteps` on the host). */
+export { runSteps } from "../shared";
 
 /** UTF-8 length (engine positions count bytes). */
 export const utf8Length = (s: string) => new TextEncoder().encode(s).length;

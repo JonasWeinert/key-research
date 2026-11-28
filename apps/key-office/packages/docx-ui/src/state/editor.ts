@@ -59,6 +59,14 @@ export function ribbonGroupsFor(tab: string): RibbonGroupDefinition[] {
   return ribbonGroups.filter((g) => g.tab === tab);
 }
 
+/** Maps a user-run command lacking its input to the dialog that asks for it (egui's `input_dialog`):
+ * `editor.run("para.tabs")` opens Tabs, `editor.run("insert.symbol")` opens Symbol. */
+type InputDialog = (id: string, params: unknown) => string | null | undefined;
+const inputDialogs: InputDialog[] = [];
+export function registerInputDialog(map: InputDialog): void {
+  inputDialogs.push(map);
+}
+
 export function registerDialog(id: string, component: DialogComponent): void {
   dialogs.set(id, component);
 }
@@ -141,6 +149,13 @@ export class EditorController {
     if (ui) {
       await ui(this, params);
       return undefined;
+    }
+    for (const map of inputDialogs) {
+      const name = map(id, params);
+      if (name && dialogs.has(name)) {
+        this.openDialog(name, { ...((params as Record<string, unknown> | undefined) ?? {}), command: id });
+        return undefined;
+      }
     }
     const { value, patch } = await this.client.run("cmd.run", { doc: this.snapshot.doc, id, params });
     this.apply(patch);

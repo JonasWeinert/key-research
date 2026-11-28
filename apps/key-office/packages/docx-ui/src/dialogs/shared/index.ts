@@ -8,7 +8,7 @@ export { Sheet, Tabs, Section, Row, Field, Grid, Columns, Note, Button, type She
 export { TextInput, TextArea, Password, NumberInput, MeasureInput, Select, Combo, Check, Radios, Segmented, ListBox, type Option } from "./fields";
 export { ColorInput, fromEngineColor, bareHex, normalizeHex, isDark, tint, setThemeColors, STANDARD_COLORS, DEFAULT_THEME, type ColorValue } from "./color";
 export { Preview, GreyText, PageThumb } from "./Preview";
-export { query, runAll, useLoad, useQuery, errorText, changed, str, num, bool, obj, arr, type Loaded } from "./engine";
+export { query, runAll, runSteps, useLoad, useQuery, errorText, changed, str, num, bool, obj, arr, type Loaded } from "./engine";
 export { showPrompt, alert, confirm, choose, input, password } from "./prompt";
 export * from "./units";
 export { openChild, type ChildProps } from "./child";

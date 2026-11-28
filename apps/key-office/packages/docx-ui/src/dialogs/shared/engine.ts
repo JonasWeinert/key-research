@@ -13,6 +13,27 @@ export async function runAll(editor: EditorController, commands: [string, unknow
   for (const [id, params] of commands) await editor.run(id, params);
 }
 
+/** Runs a dialog's commands as one undo step, all or nothing (`cmd.runSteps`); one command runs plainly. Falls back
+ * to running them in order when the host lacks `cmd.runSteps`. Returns each command's value. */
+export async function runSteps(editor: EditorController, commands: [string, unknown?][]): Promise<unknown[]> {
+  if (commands.length === 0) return [];
+  if (commands.length === 1) return [await editor.run(commands[0][0], commands[0][1])];
+  if (!noSteps) {
+    try {
+      const r = await editor.client.run("cmd.runSteps", { doc: editor.state.doc, commands: commands.map(([id, params]) => ({ id, params })) });
+      editor.apply(r.patch);
+      return r.values;
+    } catch (e) {
+      if (!/unknown (host )?command|cmd\.runSteps/i.test(errorText(e))) throw e;
+      noSteps = true;
+    }
+  }
+  const values: unknown[] = [];
+  for (const [id, params] of commands) values.push(await editor.run(id, params));
+  return values;
+}
+let noSteps = false;
+
 export interface Loaded<T> {
   data?: T;
   error: string | null;

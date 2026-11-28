@@ -206,6 +206,8 @@ export interface HostCommands {
 
   // Commands
   "cmd.run": { args: { doc: DocId; id: string; params?: unknown }; result: { value: unknown; patch: Patch } };
+  /** Runs commands as one undo step, all or nothing (a dialog's OK): on an error nothing is applied. */
+  "cmd.runSteps": { args: { doc: DocId; commands: { id: string; params?: unknown }[] }; result: { values: unknown[]; patch: Patch } };
   /** States for these commands (ribbon tab shown, menu opened). */
   "cmd.states": { args: { doc: DocId; ids: string[] }; result: Record<string, CommandState> };
   /** Live preview (gallery hover): renders as if `id` ran, without changing the document. `null` id ends it. */
