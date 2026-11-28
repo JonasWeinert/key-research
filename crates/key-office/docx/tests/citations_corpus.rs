@@ -311,10 +311,10 @@ fn code_kind(code: &str) -> Option<&'static str> {
         Some("mendeley")
     } else if rest.starts_with("EN.CITE") && !rest.starts_with("EN.CITE.DATA") {
         Some("endnote")
-    } else if rest.starts_with("CITAVIPLACEHOLDER") {
+    } else if rest.starts_with("CITAVIPLACEHOLDER") || rest.starts_with("CITAVI.PLACEHOLDER") {
         Some("citavi")
     } else {
-        None
+        key_docx_host::managers::other_manager(code).map(|_| "other")
     }
 }
 
@@ -1036,6 +1036,74 @@ fn expected(name: &str) -> Option<(&'static [&'static str], fn(&Row) -> Vec<Stri
         );
         v
     }
+    /// Its citations' managers, and the first one's first work (DOI and locator) when given.
+    fn other(r: &Row, manager: &str, doi: bool, locator: Option<&str>) -> Vec<String> {
+        let mut v = Vec::new();
+        let c = &r.list[0];
+        if c["manager"] != json!(manager) {
+            v.push(format!("manager {} (expected {manager})", c["manager"]));
+        }
+        if doi && c["embedded"][0]["DOI"] != json!("10.1234/kilns.2020.12") {
+            v.push(format!("embedded {}", c["embedded"]));
+        }
+        if let Some(l) = locator
+            && c["items"][0]["locator"] != json!(l)
+        {
+            v.push(format!("items {}", c["items"]));
+        }
+        v
+    }
+    fn papers(r: &Row) -> Vec<String> {
+        let mut v = all_embedded(r);
+        v.extend(other(r, "Papers", true, None));
+        if r.list[0]["embedded"][0]["container-title"] != json!("Journal of Ceramics")
+            || r.list[0]["embedded"][0]["issued"]["date-parts"][0][0] != json!(2020)
+        {
+            v.push(format!("embedded {}", r.list[0]["embedded"]));
+        }
+        v
+    }
+    fn paperpile(r: &Row) -> Vec<String> {
+        // Works by id only: the add-in's field holds no bibliographic data.
+        let mut v = all_items(r);
+        v.extend(other(r, "Paperpile", false, Some("2")));
+        v
+    }
+    fn refworks(r: &Row) -> Vec<String> {
+        other(r, "RefWorks", false, None)
+    }
+    fn generic(r: &Row) -> Vec<String> {
+        let mut v = all_embedded(r);
+        v.extend(other(r, "ACME", true, Some("3")));
+        v
+    }
+    fn citavi5(r: &Row) -> Vec<String> {
+        let mut v = all_embedded(r);
+        let c = &r.list[0];
+        if c["embedded"][0]["DOI"] != json!("10.1234/kilns.2020.12")
+            || c["items"][0]["locator"] != json!("12")
+            || c["embedded"][0]["author"][0]["family"] != json!("Doe")
+        {
+            v.push(format!("citation {c}"));
+        }
+        v
+    }
+    fn endnote(r: &Row) -> Vec<String> {
+        let mut v = all_embedded(r);
+        let d = &r.list[0]["embedded"][0];
+        if d["DOI"] != json!("10.1234/rec.12") || d["PMID"] != json!("314112") || d["ISSN"] != json!("1234-5678") {
+            v.push(format!("identifiers {d}"));
+        }
+        v
+    }
+    fn mixed(r: &Row) -> Vec<String> {
+        let managers: Vec<&str> = r.list.iter().filter(|c| c["kind"] == json!("other")).map(|c| c["manager"].as_str().unwrap_or("")).collect();
+        let mut v: Vec<String> = all_items(r).into_iter().filter(|m| !m.contains("(Doe 2020)\"")).collect();
+        if managers != ["Papers", "Paperpile", "RefWorks", "ACME"] {
+            v.push(format!("managers {managers:?}"));
+        }
+        v
+    }
     fn notes(r: &Row) -> Vec<String> {
         let mut v = all_embedded(r);
         let idx: Vec<u64> = r.list.iter().map(|c| c["noteIndex"].as_u64().unwrap_or(0)).collect();
@@ -1100,7 +1168,7 @@ fn expected(name: &str) -> Option<(&'static [&'static str], fn(&Row) -> Vec<Stri
         "mendeley-desktop" => (&["mendeley"], all_embedded),
         "mendeley-cite" => (&["mendeley"], all_embedded),
         // The second has no result: no text, but its works and a place.
-        "endnote-inline" => (&["endnote", "endnote"], all_embedded),
+        "endnote-inline" => (&["endnote", "endnote"], endnote),
         "endnote-flddata" => (&["endnote"], all_embedded),
         "citavi" => (&["citavi"], all_embedded),
         "word-citations" => (&["word", "word"], word),
@@ -1108,7 +1176,14 @@ fn expected(name: &str) -> Option<(&'static [&'static str], fn(&Row) -> Vec<Stri
         // Body, footnote, table cell, text box, header.
         "placements" => (&["zotero", "zotero", "zotero", "zotero", "zotero"], placements),
         "tracked" => (&["zotero"], tracked),
-        "mixed" => (&["zotero", "mendeley", "mendeley", "endnote", "endnote", "citavi", "word", "key"], all_embedded),
+        "mixed" => {
+            (&["zotero", "mendeley", "mendeley", "endnote", "endnote", "citavi", "word", "key", "other", "other", "other", "other", "citavi"], mixed)
+        }
+        "papers" => (&["other"], papers),
+        "paperpile" => (&["other"], paperpile),
+        "refworks" => (&["other"], refworks),
+        "csl-generic" => (&["other"], generic),
+        "citavi5" => (&["citavi"], citavi5),
         _ => return None,
     })
 }
@@ -1292,6 +1367,30 @@ fn real_corpus() {
     let out = out_dir("real");
     let rows: Vec<Row> = docx_in(Path::new(&dir)).iter().flat_map(|p| [run(p, &out, false), run(p, &out, true)]).collect();
     print_matrix(&rows);
+    // What the library can match with certainty: distinct works with a DOI, PMID or ISBN in their
+    // embedded data, or a Zotero item URI as their id.
+    println!();
+    println!("| document | works | DOI | PMID | ISBN | Zotero URI | any |");
+    println!("|---|---|---|---|---|---|---|");
+    for r in rows.iter().filter(|r| !r.name.ends_with("(all)")) {
+        let mut works: BTreeMap<String, Value> = BTreeMap::new();
+        for c in r.list.iter().filter(|c| c["kind"] != json!("key")) {
+            let items = c["items"].as_array().cloned().unwrap_or_default();
+            let emb = c["embedded"].as_array().cloned().unwrap_or_default();
+            for (i, it) in items.iter().enumerate() {
+                let id = it["id"].as_str().unwrap_or("").to_string();
+                let d = if emb.len() == items.len() { emb[i].clone() } else { Value::Null };
+                works.entry(id).or_insert(d);
+            }
+        }
+        let has = |d: &Value, k: &str| {
+            d[k].as_str().is_some_and(|v| !v.trim().is_empty()) || (k == "PMID" && d["note"].as_str().is_some_and(|n| n.contains("PMID:")))
+        };
+        let n = |k: &str| works.values().filter(|d| has(d, k)).count();
+        let zot = works.keys().filter(|id| id.contains("zotero.org/")).count();
+        let any = works.iter().filter(|(id, d)| id.contains("zotero.org/") || ["DOI", "PMID", "ISBN"].iter().any(|k| has(d, k))).count();
+        println!("| {} | {} | {} | {} | {} | {} | {} |", r.name, works.len(), n("DOI"), n("PMID"), n("ISBN"), zot, any);
+    }
     if let Ok(path) = std::env::var("KEY_DOCX_CITE_JSON") {
         let v: Vec<Value> = rows
             .iter()

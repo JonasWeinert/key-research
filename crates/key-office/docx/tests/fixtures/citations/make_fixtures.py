@@ -171,7 +171,8 @@ def endnote_xml(rec, author, year, title, journal, pages=None):
         f'<foreign-keys><key app="EN" db-id="xv2pqsdf0trp">{rec}</key></foreign-keys><ref-type name="Journal Article">17</ref-type>'
         f"<contributors><authors><author>{author}, J.</author></authors></contributors>"
         f"<titles><title>{title}</title><secondary-title>{journal}</secondary-title></titles>"
-        f"<dates><year>{year}</year></dates></record></Cite></EndNote>"
+        f"<dates><year>{year}</year></dates><isbn>1234-5678</isbn><accession-num>3141{rec}</accession-num>"
+        f"<electronic-resource-num>10.1234/rec.{rec}</electronic-resource-num><remote-database-provider>NLM</remote-database-provider></record></Cite></EndNote>"
     )
 
 
@@ -232,6 +233,58 @@ def citavi_sdt():
         f'<w:sdt><w:sdtPr><w:alias w:val="To edit, see citavi.com/edit"/><w:tag w:val="CitaviPlaceholder#{uid}"/><w:id w:val="-1544999"/></w:sdtPr>'
         f"<w:sdtContent>{field(code, t('(Doe 2020)'))}</w:sdtContent></w:sdt>"
     )
+
+
+def papers_cite():
+    # Papers 2/3, in the form real documents carry.
+    xml = (
+        "<citation><uuid>614BA154-0000-4000-8000-000000000101</uuid><priority>0</priority><publications><publication>"
+        "<uuid>AA07F8EE-0000-4000-8000-000000000102</uuid><volume>49</volume><doi>10.1234/kilns.2020.12</doi><startpage>41</startpage>"
+        "<publication_date>99202004001200000000220000</publication_date><citekey>Doe:2020kf</citekey><type>400</type><title>Kilns and Their Fires</title>"
+        "<number>4</number><subtype>400</subtype><endpage>46</endpage><bundle><publication><publisher>Clay Press</publisher><title>Journal of Ceramics</title>"
+        "<type>-100</type><subtype>-100</subtype><uuid>F23FBD16-0000-4000-8000-000000000103</uuid></publication></bundle>"
+        "<authors><author><firstName>Jane</firstName><lastName>Doe</lastName></author></authors></publication></publications><cites></cites></citation>"
+    )
+    return field(" ADDIN PAPERS2_CITATIONS " + xml, t("(Doe 2020)"))
+
+
+def paperpile_cite():
+    # Paperpile's Word add-in, in the form real documents carry.
+    code = (
+        " ADDIN paperpile_citation <clusterId>Q427E477A857X578</clusterId><version>0.6.12</version><metadata><citation>"
+        "<id>33854c85-0000-4000-8000-000000000201</id><no_author/><prefix/><suffix/><locator>2</locator><locator_label>page</locator_label>"
+        "</citation></metadata> \\* MERGEFORMAT "
+    )
+    return field(code, t("(Doe, 2020: 2)"))
+
+
+def refworks_cite():
+    # RefWorks Write-N-Cite: named only (its payload's exact form isn't confirmed); illustrative content.
+    return field(" ADDIN RW.CITE{{12 Doe 2020}} ", t("(Doe 2020)"))
+
+
+def generic_csl_cite():
+    # An unknown tool writing CSL citation JSON under its own name.
+    j = {"citationID": "g1", "citationItems": [{"id": "acme-7", "itemData": {**DOE, "id": "acme-7", "DOI": "10.1234/kilns.2020.12"}, "locator": "3"}], "properties": {"noteIndex": 0}}
+    return field(" ADDIN ACME_CSL_CITATION " + json.dumps(j, separators=(",", ":")) + " ", t("(Doe 2020, 3)"))
+
+
+def citavi5_cite():
+    # Citavi 5: ADDIN CITAVI.PLACEHOLDER <uuid> <base64 of the placeholder XML>, as real documents carry.
+    uid = "3e696cbe-0000-4000-8000-000000000301"
+    xml = (
+        "<Placeholder>\r\n  <AddInVersion>5.7.0.0</AddInVersion>\r\n  <Id>" + uid + "</Id>\r\n  <Entries>\r\n    <Entry>\r\n"
+        "      <Id>5a03eb9a-0000-4000-8000-000000000302</Id>\r\n"
+        "      <PageRange><![CDATA[<sp>\r\n  <n>12</n>\r\n  <in>true</in>\r\n  <os>12</os>\r\n  <ps>12</ps>\r\n</sp>\r\n<os>12</os>]]></PageRange>\r\n"
+        "      <StartPage>12</StartPage>\r\n      <ReferenceId>6064b2b0-0000-4000-8000-000000000303</ReferenceId>\r\n"
+        "      <Reference>\r\n        <ReferenceTypeId>JournalArticle</ReferenceTypeId>\r\n"
+        "        <Authors>\r\n          <Person>\r\n            <FirstName>Jane</FirstName>\r\n            <LastName>Doe</LastName>\r\n          </Person>\r\n        </Authors>\r\n"
+        "        <Doi>10.1234/kilns.2020.12</Doi>\r\n        <Id>6064b2b0-0000-4000-8000-000000000303</Id>\r\n"
+        "        <Periodical><Name>Journal of Ceramics</Name></Periodical>\r\n        <Title>Kilns and Their Fires</Title>\r\n        <Year>2020</Year>\r\n"
+        "      </Reference>\r\n    </Entry>\r\n  </Entries>\r\n  <Text>(Doe 2020: 12)</Text>\r\n</Placeholder>"
+    )
+    code = " ADDIN CITAVI.PLACEHOLDER " + uid + " " + base64.b64encode(xml.encode()).decode() + " "
+    return field(code, t("(Doe 2020: 12)"))
 
 
 def citavi_bibl():
@@ -506,11 +559,19 @@ def main():
         p(t("Zotero "), zotero_cite("zm1"), t("; Mendeley "), mendeley_desktop_cite(), t("; Mendeley Cite "), mendeley_cite_sdt(-1209000001), t("."))
         + p(t("EndNote "), endnote_inline(), t(" and "), endnote_flddata(), t("; Citavi "), citavi_sdt(), t("."))
         + p(t("Word "), word_cite("Roe19"), t("; Key "), key_hyperlink("rIdK1"), t("."))
+        + p(t("Papers "), papers_cite(), t("; Paperpile "), paperpile_cite(), t("; RefWorks "), refworks_cite(), t("; other "), generic_csl_cite(), t("; Citavi 5 "), citavi5_cite(), t("."))
         + "".join(p(r, style="Bibliography") for r in zotero_bibl()),
         custom=zotero_prefs(),
         sources=True,
         links={"rIdK1": KEY_A},
     )
+
+
+    build("papers", p(t("Kilns fire clay "), papers_cite(), t(".")))
+    build("paperpile", p(t("Kilns fire clay "), paperpile_cite(), t(".")) + p(field(" ADDIN paperpile_bibliography ", t("Doe, J. (2020). Kilns."))))
+    build("refworks", p(t("Kilns fire clay "), refworks_cite(), t(".")))
+    build("csl-generic", p(t("Kilns fire clay "), generic_csl_cite(), t(".")))
+    build("citavi5", p(t("Kilns fire clay "), citavi5_cite(), t(".")))
 
 
 if __name__ == "__main__":
