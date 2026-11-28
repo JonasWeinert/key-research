@@ -347,6 +347,26 @@ function TabBody({ tab, version }: { tab: TabDef; version: number }) {
       clearTimeout(settle);
     };
   }, [slots]); // eslint-disable-line react-hooks/exhaustive-deps
+  // A group that grows once drawn (a control shown when its command's state arrives, a longer
+  // label) makes the measured widths stale: measure again if the fitted groups no longer fit.
+  const phase = useRef(fit.phase);
+  phase.current = fit.phase;
+  const remeasured = useRef(0);
+  useEffect(() => {
+    remeasured.current = 0;
+  }, [tab, version]);
+  useEffect(() => {
+    const el = body.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => {
+      if (phase.current !== "check" || el.scrollWidth <= el.clientWidth + 1 || remeasured.current >= 3) return;
+      remeasured.current++;
+      widths.current = [];
+      refit();
+    });
+    for (const g of el.children) ro.observe(g);
+    return () => ro.disconnect();
+  }, [slots]); // eslint-disable-line react-hooks/exhaustive-deps
   const levels = fit.levels.length === slots.length ? fit.levels : slots.map(() => 0 as Level);
   return (
     <div ref={body} className={`kr-ribbon-groups${fit.phase === "check" ? "" : " is-fitting"}`} role="toolbar" aria-label={tab.label ?? tab.name}>
