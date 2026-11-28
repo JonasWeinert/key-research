@@ -6,15 +6,16 @@ import type { CiteItemRef, CitationFormatResult, CitationPickOptions, CitationPr
 import { listStyles, renderCitations, writeRichClipboard, type StyleList } from "../cite";
 import { describeItem, openItemAt, toast } from "../item-actions";
 import { bridge, shortCreators, type Invoke } from "../library-api";
-import { libraryChanged, onLibraryChanged } from "../library-nav";
+import { onLibraryChanged } from "../library-nav";
 import { describeWorks } from "../cite-finder/library";
+import { addWorks, importEmbedded, isDocumentWork, matchWorks } from "./works";
 import { CITATION_STYLE_EVENT, citeHref, citeItemsOf } from "../note-editor/citations";
 import { itemFromHref, type NoteCheckIssue, type NoteCiteItem } from "../note-editor/types";
 import { noteSources } from "../note-sources";
 
 /** What the editor asks the citation finder (DocumentPane shows Key's CiteFinder). The document's
  *  style and language, when the editor passes them, are the preview's. */
-export type PickOptions = CitationPickOptions & { style?: string; locale?: string };
+export type PickOptions = CitationPickOptions;
 export type PickRequest = { options: PickOptions; resolve: (items: CiteItemRef[] | null) => void };
 
 export interface IntegrationContext {
@@ -87,7 +88,11 @@ export function citationProvider(context: Pick<IntegrationContext, "invoke" | "w
     // Key's citation finder: several works at once, each with its locator, prefix and suffix.
     pick: (options) => new Promise((resolve) => context.showPicker({ options, resolve })),
     // Short labels for chips and panes, in one batch with the reference checker's flags.
-    describe: (ids) => (ids.length ? describeWorks(invoke, workspaceId, ids) : Promise.resolve([])),
+    // Document-only works ("doc:" ids) are not the library's: left out, as unknown ids are.
+    describe: async (ids) => {
+      const library = ids.filter((id) => !isDocumentWork(id));
+      return library.length ? describeWorks(invoke, workspaceId, library) : [];
+    },
     // The notes' `@` picker: titles and details first; whole sources only (a citation cites works).
     suggest: async (query) =>
       (await sources.searchItems(query)).filter((r) => (r.itemKind ?? "source") === "source" && !r.anchor).map((r) => ({ id: r.id, title: r.title, detail: r.detail ?? "" })),
@@ -108,17 +113,27 @@ export function citationProvider(context: Pick<IntegrationContext, "invoke" | "w
     },
     href: (items) => citeHref(items.map(noteItem)),
     parse: citedItems,
-    cslJson: async (ids) => (ids.length ? invoke<unknown[]>("store_cite_items", { ids }, workspaceId) : []),
+    // The document keeps its own works' CSL-JSON already.
+    cslJson: async (ids) => {
+      const library = ids.filter((id) => !isDocumentWork(id));
+      return library.length ? invoke<unknown[]>("store_cite_items", { ids: library }, workspaceId) : [];
+    },
     styles: async () => (await cached.list()).styles.map((s) => ({ id: s.id, title: s.title, class: s.class })),
     defaultStyle: () => cached.current?.style ?? "",
     locales: async () => (await cached.list()).locales,
-    open: (item) => sources.onOpenSource(item.id, pageOf(item)),
+    open: (item) => (isDocumentWork(item.id) ? toast("This work is only in the document: add it to your library from the Citations pane") : sources.onOpenSource(item.id, pageOf(item))),
     // The notes' reference checker, over these works (retracted, missing details, preprints).
     check: async (ids) => {
+      ids = ids.filter((id) => !isDocumentWork(id));
+      if (!ids.length) return [];
       const { issues } = await invoke<{ issues: NoteCheckIssue[] }>("store_cite_check", { citations: ids.map((id) => ({ items: [{ id }] })), style: cached.current?.style || undefined }, workspaceId);
       return issues.filter((i) => i.sourceId).map((i) => ({ id: i.sourceId!, severity: i.severity, message: i.message }));
     },
     importEmbedded: (items) => importEmbedded(invoke, workspaceId, items),
+    // Which library work each of the document's works is (certain, likely or none), in one call.
+    match: (items) => matchWorks(invoke, workspaceId, items),
+    // To the library, or the Inbox for review; works the library has keep their id.
+    addWorks: (items, options) => addWorks(invoke, workspaceId, items, options.to),
     // Render again when the result may differ: Settings' style or language, a source's details.
     subscribe: (listener) => {
       const later = () => window.setTimeout(listener, 0);
@@ -132,6 +147,7 @@ export function citationProvider(context: Pick<IntegrationContext, "invoke" | "w
       };
     },
     preview: async (item) => {
+      if (isDocumentWork(item.id)) return null;
       const info = await describeItem(invoke, workspaceId, { kind: "source", id: item.id });
       if (!info.exists) return null;
       const source = info.source;
@@ -146,38 +162,7 @@ export function citationProvider(context: Pick<IntegrationContext, "invoke" | "w
   };
 }
 
-type PreviewRow = { duplicate?: { sourceId: string; kind: "exact" | "possible" } | null };
-
-/** Works embedded in another manager's citations (Zotero, Mendeley) join the library, the same
- *  work once: a work the library has (by DOI and the library's other exact matches) is that
- *  source. Answers each item's source id, by index. */
-export async function importEmbedded(invoke: Invoke, workspaceId: string, items: unknown[]): Promise<(string | null)[]> {
-  if (!items.length) return [];
-  const text = JSON.stringify(items);
-  const preview = await invoke<{ rows: PreviewRow[] }>("store_biblio_preview", { text, fileName: "citations.json", format: "csl-json" }, workspaceId);
-  const ids: (string | null)[] = items.map(() => null);
-  const fresh: number[] = [];
-  preview.rows.forEach((row, i) => {
-    const match = row.duplicate;
-    if (match?.kind === "exact" && !match.sourceId.startsWith("#")) ids[i] = match.sourceId;
-    else if (!(match?.kind === "exact" && match.sourceId.startsWith("#"))) fresh.push(i);
-  });
-  if (fresh.length) {
-    const report = await invoke<{ createdIds: string[] }>(
-      "store_biblio_import",
-      { text: JSON.stringify(fresh.map((i) => items[i])), fileName: "Citations in a document", format: "csl-json", options: { duplicates: "skip" } },
-      workspaceId,
-    );
-    if (report.createdIds.length === fresh.length) fresh.forEach((i, n) => (ids[i] = report.createdIds[n]));
-  }
-  // The same work twice in the document: the later one is the earlier one's source.
-  preview.rows.forEach((row, i) => {
-    const earlier = row.duplicate?.kind === "exact" && row.duplicate.sourceId.startsWith("#") ? Number(row.duplicate.sourceId.slice(1)) : NaN;
-    if (Number.isInteger(earlier)) ids[i] = ids[earlier] ?? null;
-  });
-  if (fresh.length) libraryChanged();
-  return ids;
-}
+export { importEmbedded };
 
 export function hostIntegration(context: IntegrationContext): HostIntegration {
   const { invoke, workspaceId } = context;

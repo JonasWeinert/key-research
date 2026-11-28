@@ -93,7 +93,7 @@ export function typeIcon(type?: string): IconName {
   return "doc";
 }
 
-const chipName = (work: CitedWork | undefined) => (work ? [work.authors || work.title, work.year].filter(Boolean).join(" ") : "Loading…");
+const chipName = (work: CitedWork | undefined, id: string) => (work ? [work.authors || work.title, work.year].filter(Boolean).join(" ") : id.startsWith("doc:") ? "Work in this document only" : "Loading…");
 const ellipsis = (text: string, max: number, end: boolean) => (text.length <= max ? text : end ? `…${text.slice(-max).replace(/^\S*\s/, "")}` : `${text.slice(0, max).replace(/\s\S*$/, "")}…`);
 
 export function CiteFinderPanel({ invoke, workspaceId, mode = "insert", initial, query, cited, context, styleClass, style, locale, onCommit, onCancel }: CiteFinderProps) {
@@ -444,7 +444,7 @@ export function CiteFinderPanel({ invoke, workspaceId, mode = "insert", initial,
         <div ref={basketRef} className="kx-cf-basket" role="list" aria-label="Works in this citation">
           {basket.map((item, index) => {
             const work = works[item.id];
-            const name = chipName(work);
+            const name = chipName(work, item.id);
             const where = locatorText(item);
             return (
               <div

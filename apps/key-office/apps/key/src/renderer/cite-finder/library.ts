@@ -53,7 +53,8 @@ function cacheFor(workspaceId: string) {
  *  published version). */
 export async function describeWorks(invoke: Invoke, workspaceId: string, ids: string[]): Promise<CitedWork[]> {
   const cache = cacheFor(workspaceId);
-  const wanted = [...new Set(ids.filter(Boolean))];
+  // "doc:" ids are works only a document has (its citation data), never the library's.
+  const wanted = [...new Set(ids.filter((id) => id && !id.startsWith("doc:")))];
   const missing = wanted.filter((id) => !cache.has(id));
   if (missing.length) {
     const page = await invoke<SourcePage>("store_sources", { ids: missing, scope: "all", limit: missing.length, offset: 0 }, workspaceId);
