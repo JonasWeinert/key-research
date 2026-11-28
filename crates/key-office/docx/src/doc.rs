@@ -612,26 +612,39 @@ fn page_print(p: &Page) -> u64 {
     h.finish()
 }
 
+/// Hashes formatted text without building a string (every placed item of every page is hashed on
+/// each patch: a long document's thousands of small allocations a keystroke).
+fn debug_hash(h: &mut impl Hasher, args: std::fmt::Arguments<'_>) {
+    struct W<'a, H: Hasher>(&'a mut H);
+    impl<H: Hasher> std::fmt::Write for W<'_, H> {
+        fn write_str(&mut self, s: &str) -> std::fmt::Result {
+            self.0.write(s.as_bytes());
+            Ok(())
+        }
+    }
+    let _ = std::fmt::Write::write_fmt(&mut W(h), args);
+}
+
 fn item_print(it: &Placed, h: &mut impl Hasher) {
     match it {
         Placed::Lines { story, path, para, l0, l1, x, y, turn } => {
             0u8.hash(h);
             (Arc::as_ptr(para) as usize, l0, l1, x.to_bits(), y.to_bits()).hash(h);
-            format!("{story:?}{path:?}{turn:?}").hash(h);
+            debug_hash(h, format_args!("{story:?}{path:?}{turn:?}"));
         }
         Placed::Graphic { rect, graphic, path, off, spin, .. } => {
             1u8.hash(h);
             (Arc::as_ptr(graphic) as usize, off).hash(h);
-            format!("{rect:?}{path:?}{spin:?}").hash(h);
+            debug_hash(h, format_args!("{rect:?}{path:?}{spin:?}"));
         }
         Placed::Clip { rect, spin, items } => {
             2u8.hash(h);
-            format!("{rect:?}{spin:?}").hash(h);
+            debug_hash(h, format_args!("{rect:?}{spin:?}"));
             for i in items {
                 item_print(i, h);
             }
         }
-        other => format!("{other:?}").hash(h),
+        other => debug_hash(h, format_args!("{other:?}")),
     }
 }
 
