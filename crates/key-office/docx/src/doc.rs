@@ -57,6 +57,9 @@ pub struct DocEntry {
     pub cites: crate::cite::CiteIds,
     /// The word count shown is older than the document: the idle tick counts again and sends it.
     pub stats_pending: bool,
+    /// Word's sources part as the file had it, and the sources and citation style as they
+    /// opened: saves put it back (see `package::restore_sources`).
+    pub kept_sources: Option<(crate::package::KeptSources, Vec<wordcraft_doc::Source>, Option<String>)>,
     sent: Sent,
 }
 
@@ -74,6 +77,7 @@ impl DocEntry {
             pointer: Default::default(),
             cites: Default::default(),
             stats_pending: false,
+            kept_sources: None,
             sent: Sent::default(),
         }
     }

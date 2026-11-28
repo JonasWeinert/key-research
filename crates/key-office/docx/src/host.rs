@@ -262,15 +262,22 @@ impl Core {
                 if let Some(pw) = arg_str(a, "password") {
                     params["password"] = json!(pw);
                 }
-                // EndNote's field data moves into its field codes, where the engine keeps it.
+                // EndNote's field data moves into its field codes, where the engine keeps it, and
+                // Word's sources part is kept for saving back.
+                let mut kept = None;
                 if is_word_package(&name) {
-                    let prepared = if command == "doc.open" {
-                        std::fs::read(&name).ok().and_then(|b| crate::package::prepare(&b))
+                    let read;
+                    let bytes: Option<&[u8]> = if command == "doc.open" {
+                        read = std::fs::read(&name).ok();
+                        read.as_deref()
                     } else {
-                        crate::package::prepare(bin)
+                        Some(bin)
                     };
-                    if let Some(b) = prepared {
-                        params["data"] = json!(base64::engine::general_purpose::STANDARD.encode(b));
+                    if let Some(bytes) = bytes {
+                        kept = crate::package::kept_sources(bytes);
+                        if let Some(b) = crate::package::prepare(bytes) {
+                            params["data"] = json!(base64::engine::general_purpose::STANDARD.encode(b));
+                        }
                     }
                 }
                 let first = s.document_id();
@@ -284,7 +291,12 @@ impl Core {
                     s.path = None;
                 }
                 s.dirty = false;
-                j(self.add(s, &ext_of(&name)))
+                let kept = kept.map(|k| (k, s.doc.sources.clone(), s.doc.settings.bib_style.clone()));
+                let v = self.add(s, &ext_of(&name));
+                if let Some(e) = v["doc"].as_u64().and_then(|id| self.docs.get_mut(&id)) {
+                    e.kept_sources = kept;
+                }
+                j(v)
             }
             "doc.save" => {
                 let e = self.entry(a)?;
@@ -296,6 +308,9 @@ impl Core {
                 }
                 e.s.run("file.save", &params).map_err(|e| e.to_string())?;
                 e.format = ext_of(&path);
+                if is_word_package(&path) {
+                    restore_sources_file(e, std::path::Path::new(&path))?;
+                }
                 let patch = self.patch_of(a, false, false)?;
                 j(json!({"path": path, "patch": patch}))
             }
@@ -303,7 +318,12 @@ impl Core {
                 let e = self.entry(a)?;
                 let format = arg_str(a, "format").unwrap_or("docx").trim_start_matches('.').to_ascii_lowercase();
                 let pw = e.s.password.as_ref().map(|p| p.as_str().to_string());
-                let bytes = wordcraft_engine::io::save_bytes_with(&format!("document.{format}"), &e.s.doc, pw.as_deref(), &Default::default())?;
+                let mut bytes = wordcraft_engine::io::save_bytes_with(&format!("document.{format}"), &e.s.doc, pw.as_deref(), &Default::default())?;
+                if is_word_package(&format!(".{format}"))
+                    && let Some(b) = restored_sources(e, &bytes)
+                {
+                    bytes = b;
+                }
                 Ok(Reply::with_bytes(json!({"bytes": bytes.len()}), bytes))
             }
             "doc.close" => {
@@ -577,4 +597,26 @@ fn paste(s: &mut Session, a: &Value, bin: &[u8]) -> Result<(), String> {
 fn is_word_package(name: &str) -> bool {
     let n = name.to_ascii_lowercase();
     [".docx", ".docm", ".dotx", ".dotm"].iter().any(|e| n.ends_with(e))
+}
+
+/// A saved Word package with the document's original sources part put back (see
+/// `package::restore_sources`), or `None` when nothing changes.
+fn restored_sources(e: &DocEntry, saved: &[u8]) -> Option<Vec<u8>> {
+    let (kept, sources, style) = e.kept_sources.as_ref()?;
+    crate::package::restore_sources(saved, kept, e.s.doc.sources != *sources, e.s.doc.settings.bib_style != *style)
+}
+
+/// The same for a file just saved: rewritten in place (through a temporary file beside it).
+fn restore_sources_file(e: &DocEntry, path: &std::path::Path) -> Result<(), String> {
+    if e.kept_sources.is_none() {
+        return Ok(());
+    }
+    let Ok(saved) = std::fs::read(path) else { return Ok(()) };
+    let Some(b) = restored_sources(e, &saved) else { return Ok(()) };
+    let tmp = path.with_extension("key-sources.tmp");
+    std::fs::write(&tmp, &b).map_err(|err| format!("saving Word's sources: {err}"))?;
+    std::fs::rename(&tmp, path).map_err(|err| {
+        let _ = std::fs::remove_file(&tmp);
+        format!("saving Word's sources: {err}")
+    })
 }

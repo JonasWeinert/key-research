@@ -642,10 +642,13 @@ fn preservation(orig: &Pkg, saved: &Pkg, strict_fields: bool, converted: &BTreeM
             continue;
         }
         let raw = &orig[k];
+        // Byte for byte (Word's sources and SharePoint metadata included), under any name.
         if saved.values().any(|b| b == raw) {
             continue;
         }
-        if !cs.iter().any(|(_, n, _)| n == norm) {
+        if cs.iter().any(|(_, n, _)| n == norm) {
+            out.push(format!("custom XML {k} rewritten (same content)"));
+        } else {
             out.push(format!("custom XML {k} lost or changed"));
         }
     }
@@ -930,6 +933,20 @@ fn run(path: &Path, out_dir: &Path, all: bool) -> Row {
                     problems.push(format!("converted {} lost its text", cv["href"].as_str().unwrap_or("")));
                 }
             }
+            // A second save of the reopened file keeps every custom XML part (Key's data, Word's
+            // sources, SharePoint metadata) byte for byte.
+            let again = out_dir.join(format!("{name}.resave.docx"));
+            match call(&mut c2, "doc.save", json!({"doc": d2, "path": again.to_str().unwrap()})) {
+                Ok(_) => {
+                    let p2 = unzip(&std::fs::read(&again).unwrap());
+                    for (k, b) in conv_pkg.iter().filter(|(k, _)| k.to_ascii_lowercase().starts_with("customxml/")) {
+                        if p2.get(k) != Some(b) {
+                            problems.push(format!("resave changed {k}"));
+                        }
+                    }
+                }
+                Err(e) => problems.push(format!("resave: {e}")),
+            }
             row.reopen = if problems.is_empty() { "ok".into() } else { problems.join("; ") };
             row.list_after = after;
         }
@@ -1096,16 +1113,9 @@ fn expected(name: &str) -> Option<(&'static [&'static str], fn(&Row) -> Vec<Stri
     })
 }
 
-/// Problems the host can't fix: the engine's DOCX writer (craft-docx, upstream) causes them.
-/// They are printed, not failed; drop an entry once upstream fixes it.
-const KNOWN: &[(&str, &str)] = &[
-    // Word's sources part (b:Sources) is written anew from the engine's model: source GUIDs,
-    // RefOrder, the style's file name and Version go, and itemProps gets a fixed itemID.
-    ("custom XML customXml/item1.xml lost or changed", "craft-docx rewrites Word's sources part"),
-    ("custom XML customXml/itemProps1.xml lost or changed", "craft-docx rewrites the sources part's itemProps"),
-    // ...with an override content type for it that Word's validator rejects.
-    ("CT-MISMATCH: relationship", "craft-docx gives the sources part content type customXml+xml"),
-];
+/// Problems the host can't fix (the engine's upstream DOCX writer causes them), as (part of the
+/// message, why): printed, not failed. Drop an entry once upstream fixes it.
+const KNOWN: &[(&str, &str)] = &[];
 
 fn known(p: &str) -> Option<&'static str> {
     KNOWN.iter().find(|(k, _)| p.contains(k)).map(|(_, why)| *why)
@@ -1185,6 +1195,58 @@ fn synthetic_fixtures() {
     print_matrix(&rows);
     assert!(rows.len() >= 14, "the fixtures are there ({} found)", rows.len());
     assert!(failures.is_empty(), "\n{}", failures.join("\n"));
+}
+
+/// Word's sources edited in the session: the new part keeps the sources' GUIDs, `RefOrder`, the
+/// style attributes (until the style changes) and the data store's `itemID`, with the right
+/// content type.
+#[test]
+fn edited_word_sources_keep_what_word_tracks() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/citations/word-citations.docx");
+    let orig = unzip(&std::fs::read(&path).unwrap());
+    let out = out_dir("sources");
+    let (mut c, _) = core();
+    let d = call(&mut c, "doc.open", json!({"path": path.to_str().unwrap()})).unwrap()["doc"].as_u64().unwrap();
+    call(
+        &mut c,
+        "cmd.run",
+        json!({"doc": d, "id": "references.sources", "params": {"add": {"author": "Poe, Pat", "year": "2018", "title": "Wheels"}}}),
+    )
+    .unwrap();
+    let saved_path = out.join("sources-edited.docx");
+    call(&mut c, "doc.save", json!({"doc": d, "path": saved_path.to_str().unwrap()})).unwrap();
+    let bytes = std::fs::read(&saved_path).unwrap();
+    let saved = unzip(&bytes);
+    let item = text(saved.values().find(|b| text(b).contains("<b:Sources")).expect("a sources part"));
+    for want in [
+        "<b:Guid>{11111111-2222-3333-4444-555555555555}</b:Guid>",
+        "<b:Guid>{66666666-7777-8888-9999-000000000000}</b:Guid>",
+        "<b:RefOrder>1</b:RefOrder>",
+        "<b:RefOrder>2</b:RefOrder>",
+        "Version=\"6\"",
+        "SelectedStyle=\"\\APASixthEditionOfficeOnline.xsl\"",
+        "<b:Title>Wheels</b:Title>",
+    ] {
+        assert!(item.contains(want), "{want} in {item}");
+    }
+    let props = saved.iter().find(|(k, _)| k.to_ascii_lowercase().contains("itemprops")).map(|(_, b)| text(b)).unwrap();
+    assert!(props.contains("{A1B2C3D4-0000-4000-8000-00000000AB01}"), "{props}");
+    assert!(validator_errors(&bytes).is_empty(), "{:?}", validator_errors(&bytes));
+    assert!(structure(&saved).is_empty(), "{:?}", structure(&saved));
+    // A new style: the new style's attributes, the sources' GUIDs still there.
+    call(&mut c, "cmd.run", json!({"doc": d, "id": "references.citationStyle", "params": {"style": "MLA"}})).unwrap();
+    call(&mut c, "doc.save", json!({"doc": d, "path": saved_path.to_str().unwrap()})).unwrap();
+    let saved = unzip(&std::fs::read(&saved_path).unwrap());
+    let item = text(saved.values().find(|b| text(b).contains("<b:Sources")).unwrap());
+    assert!(item.contains("StyleName=\"MLA\"") && !item.contains("APASixth"), "{item}");
+    assert!(item.contains("<b:Guid>{11111111-2222-3333-4444-555555555555}</b:Guid>"), "{item}");
+    // Unedited, the part is the original's, byte for byte (the corpus test checks that too).
+    let (mut c, _) = core();
+    let d = call(&mut c, "doc.open", json!({"path": path.to_str().unwrap()})).unwrap()["doc"].as_u64().unwrap();
+    let exported = c.dispatch_safe("doc.export", &json!({"doc": d, "format": "docx"}), &[]).unwrap().binary.unwrap();
+    let saved = unzip(&exported);
+    assert!(saved.values().any(|b| *b == orig["customXml/item1.xml"]), "export keeps the sources part");
+    assert!(saved.values().any(|b| *b == orig["customXml/itemProps1.xml"]), "export keeps its itemProps");
 }
 
 /// Every citation converted, wherever it is (notes, table cells, text boxes, headers, tracked

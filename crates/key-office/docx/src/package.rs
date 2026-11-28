@@ -7,6 +7,13 @@
 //! (` ADDIN EN.CITE <EndNote>…</EndNote>`, the form EndNote writes for short citations) and the
 //! nested field goes, so the citation keeps its data through a save and the host can list its
 //! works. Nothing else in the package changes; other entries are copied as they are.
+//!
+//! Word's bibliography sources (`customXml/itemN.xml` with a `b:Sources` root) are written anew
+//! by the engine from its model on every save, losing what the model doesn't hold (source GUIDs,
+//! `RefOrder`, `LCID`, the style file name, `Version`, the store's `itemID`) and giving the part a
+//! content type Word's validator rejects. [`kept_sources`] keeps the original part as the file
+//! opens; [`restore_sources`] puts it back into a saved package when the sources weren't edited,
+//! or merges those details into the new part when they were.
 
 use std::io::{Cursor, Read, Write};
 
@@ -56,6 +63,285 @@ pub fn prepare(bytes: &[u8]) -> Option<Vec<u8>> {
     }
     Some(w.finish().ok()?.into_inner())
 }
+
+// ── Word's sources ───────────────────────────────────────────────────────────
+
+const BIB_NS: &str = "http://schemas.openxmlformats.org/officeDocument/2006/bibliography";
+
+/// Word's sources part as a file had it: the part and its data store properties.
+#[derive(Clone, Debug)]
+pub struct KeptSources {
+    pub item: Vec<u8>,
+    pub props: Option<Vec<u8>>,
+}
+
+fn entry(z: &mut zip::ZipArchive<Cursor<&[u8]>>, name: &str) -> Option<Vec<u8>> {
+    let mut f = z.by_name(name).ok()?;
+    let mut b = Vec::new();
+    f.read_to_end(&mut b).ok()?;
+    Some(b)
+}
+
+/// The local name of an XML document's root element.
+fn root_local(xml: &str) -> Option<&str> {
+    let mut rest = xml;
+    loop {
+        let i = rest.find('<')?;
+        rest = &rest[i + 1..];
+        if rest.starts_with('?') || rest.starts_with('!') {
+            continue;
+        }
+        let end = rest.find(|c: char| c.is_whitespace() || c == '>' || c == '/')?;
+        let name = &rest[..end];
+        return Some(name.rsplit(':').next().unwrap_or(name));
+    }
+}
+
+/// The sources part's name and its properties part's name in a package.
+fn sources_names(z: &mut zip::ZipArchive<Cursor<&[u8]>>) -> Option<(String, Option<String>)> {
+    let names: Vec<String> = z.file_names().map(str::to_string).collect();
+    for n in &names {
+        let lower = n.to_ascii_lowercase();
+        let Some(file) = lower.strip_prefix("customxml/") else { continue };
+        if file.contains('/') || !file.ends_with(".xml") || file.starts_with("itemprops") {
+            continue;
+        }
+        let Some(b) = entry(z, n) else { continue };
+        let xml = String::from_utf8_lossy(&b);
+        if root_local(&xml) != Some("Sources") || !xml.contains(BIB_NS) {
+            continue;
+        }
+        // Its properties: the customXmlProps relationship of its rels part.
+        let rels_name = format!("{}/_rels/{}.rels", &n[..n.rfind('/').unwrap_or(0)], &n[n.rfind('/').map_or(0, |i| i + 1)..]);
+        let props = names.iter().find(|k| k.eq_ignore_ascii_case(&rels_name)).cloned().and_then(|r| entry(z, &r)).and_then(|rels| {
+            let rels = String::from_utf8_lossy(&rels).into_owned();
+            rels.split("<Relationship ").skip(1).find(|r| r.contains("/customXmlProps\"")).and_then(|r| attr(r, "Target").map(str::to_string))
+        });
+        let props = props.and_then(|t| {
+            let t = t.trim_start_matches("./");
+            let full = if let Some(abs) = t.strip_prefix('/') { abs.to_string() } else { format!("customXml/{t}") };
+            names.iter().find(|k| k.eq_ignore_ascii_case(&full)).cloned()
+        });
+        return Some((n.clone(), props));
+    }
+    None
+}
+
+/// Word's sources part of a package as it opens.
+pub fn kept_sources(bytes: &[u8]) -> Option<KeptSources> {
+    let mut z = zip::ZipArchive::new(Cursor::new(bytes)).ok()?;
+    let (item, props) = sources_names(&mut z)?;
+    Some(KeptSources { item: entry(&mut z, &item)?, props: props.and_then(|p| entry(&mut z, &p)) })
+}
+
+/// The start tag of the root element: (start, end) byte offsets.
+fn root_tag(xml: &str) -> Option<(usize, usize)> {
+    let mut at = 0;
+    loop {
+        let i = xml[at..].find('<')? + at;
+        let rest = &xml[i + 1..];
+        if rest.starts_with('?') || rest.starts_with('!') {
+            at = i + 1;
+            continue;
+        }
+        return Some((i, xml[i..].find('>')? + i + 1));
+    }
+}
+
+/// `name="…"` attributes of a start tag, by local name.
+fn local_attr<'a>(tag: &'a str, local: &str) -> Option<(&'a str, &'a str)> {
+    let mut rest = tag;
+    while let Some(eq) = rest.find("=\"") {
+        let name_start = rest[..eq].rfind(|c: char| c.is_whitespace()).map_or(0, |i| i + 1);
+        let name = &rest[name_start..eq];
+        let v = &rest[eq + 2..];
+        let end = v.find('"')?;
+        if name.rsplit(':').next() == Some(local) {
+            return Some((name, &v[..end]));
+        }
+        rest = &v[end + 1..];
+    }
+    None
+}
+
+/// Each source's direct children with text only, by local name, as raw (escaped) text:
+/// (tag, [(name, text)]).
+fn source_fields(xml: &str) -> Vec<(String, Vec<(String, String)>)> {
+    let mut out: Vec<(String, Vec<(String, String)>)> = Vec::new();
+    // Open elements' local names; the current source's fields; a direct child's text start.
+    let mut stack: Vec<String> = Vec::new();
+    let mut fields: Option<Vec<(String, String)>> = None;
+    let mut child: Option<(String, usize, bool)> = None;
+    let mut i = 0;
+    while let Some(lt) = xml[i..].find('<').map(|k| k + i) {
+        let Some(gt) = xml[lt..].find('>').map(|k| k + lt) else { break };
+        let tag = &xml[lt + 1..gt];
+        i = gt + 1;
+        if tag.starts_with('?') || tag.starts_with('!') {
+            continue;
+        }
+        if let Some(name) = tag.strip_prefix('/') {
+            let local = name.trim().rsplit(':').next().unwrap_or("").to_string();
+            stack.pop();
+            let depth = stack.len();
+            if let Some((n, start, nested)) = child.take_if(|c| c.0 == local && depth == 2)
+                && let Some(f) = fields.as_mut()
+                && !nested
+            {
+                f.push((n, xml[start..lt].to_string()));
+            }
+            if local == "Source"
+                && depth == 1
+                && let Some(f) = fields.take()
+            {
+                let tag = f.iter().find(|x| x.0 == "Tag").map(|x| x.1.clone()).unwrap_or_default();
+                out.push((tag, f));
+            }
+            continue;
+        }
+        let empty = tag.ends_with('/');
+        let name = tag.trim_end_matches('/').split_whitespace().next().unwrap_or("");
+        let local = name.rsplit(':').next().unwrap_or(name).to_string();
+        let depth = stack.len();
+        if depth == 1 && local == "Source" && !empty {
+            fields = Some(Vec::new());
+        } else if depth == 2 && fields.is_some() && !empty {
+            child = Some((local.clone(), i, false));
+        } else if depth > 2
+            && let Some(c) = child.as_mut()
+        {
+            c.2 = true;
+        }
+        if !empty {
+            stack.push(local);
+        }
+    }
+    out
+}
+
+/// Kept per source: what Word tracks that the engine's model doesn't.
+const SOURCE_KEEP: [&str; 3] = ["Guid", "LCID", "RefOrder"];
+/// Kept on the root while the citation style is the same (the style's file name and version).
+const ROOT_KEEP: [&str; 3] = ["SelectedStyle", "StyleName", "Version"];
+
+/// The newly written sources part with the original's GUIDs, `RefOrder`, `LCID` and (`keep_style`)
+/// root style attributes put back.
+fn merge_sources(new: &str, orig: &str, keep_style: bool) -> String {
+    let mut out = new.to_string();
+    // Root attributes.
+    if keep_style && let (Some((a, b)), Some((oa, ob))) = (root_tag(&out), root_tag(orig)) {
+        let mut tag = out[a..b].to_string();
+        for k in ROOT_KEEP {
+            let Some((_, v)) = local_attr(&orig[oa..ob], k) else { continue };
+            if let Some((name, old)) = local_attr(&tag, k) {
+                tag = tag.replacen(&format!("{name}=\"{old}\""), &format!("{name}=\"{v}\""), 1);
+            } else {
+                let at = tag.len() - if tag.ends_with("/>") { 2 } else { 1 };
+                tag.insert_str(at, &format!(" {k}=\"{v}\""));
+            }
+        }
+        out.replace_range(a..b, &tag);
+    }
+    // Per source, by tag.
+    let orig_fields = source_fields(orig);
+    let mut result = String::with_capacity(out.len() + 256);
+    let mut rest = out.as_str();
+    while let Some(i) = rest.find("</b:Source>") {
+        let (block, after) = rest.split_at(i);
+        let start = block.rfind("<b:Source>").unwrap_or(0);
+        let tag = block[start..].split("<b:Tag>").nth(1).and_then(|t| t.split("</b:Tag>").next()).unwrap_or("");
+        result.push_str(block);
+        if let Some((_, fields)) = orig_fields.iter().find(|(t, _)| t == tag) {
+            for k in SOURCE_KEEP {
+                if block[start..].contains(&format!("<b:{k}>")) {
+                    continue;
+                }
+                if let Some((_, v)) = fields.iter().find(|f| f.0 == k) {
+                    result.push_str(&format!("<b:{k}>{v}</b:{k}>"));
+                }
+            }
+        }
+        result.push_str("</b:Source>");
+        rest = &after["</b:Source>".len()..];
+    }
+    result.push_str(rest);
+    result
+}
+
+/// `saved` with Word's sources part as it was: the original bytes when neither the sources nor
+/// the citation style changed, else the new part with the original's details (and its style
+/// attributes when only the sources changed); the store's original `itemID`; and the part's
+/// content type `application/xml`. `None` when the saved package has no sources part (or is not
+/// a zip).
+pub fn restore_sources(saved: &[u8], kept: &KeptSources, sources_edited: bool, style_changed: bool) -> Option<Vec<u8>> {
+    let edited = sources_edited || style_changed;
+    let mut z = zip::ZipArchive::new(Cursor::new(saved)).ok()?;
+    let (item, props) = sources_names(&mut z)?;
+    let mut changed: Vec<(String, Vec<u8>)> = Vec::new();
+    let new_item = entry(&mut z, &item)?;
+    let item_bytes = if edited {
+        merge_sources(&String::from_utf8_lossy(&new_item), &String::from_utf8_lossy(&kept.item), !style_changed).into_bytes()
+    } else {
+        kept.item.clone()
+    };
+    if item_bytes != new_item {
+        changed.push((item.clone(), item_bytes));
+    }
+    if let (Some(p), Some(orig)) = (&props, &kept.props) {
+        let new_props = entry(&mut z, p)?;
+        let bytes = if edited {
+            let n = String::from_utf8_lossy(&new_props).into_owned();
+            let o = String::from_utf8_lossy(orig);
+            match (
+                root_tag(&n).and_then(|(a, b)| local_attr(&n[a..b], "itemID").map(|(k, v)| (k.to_string(), v.to_string()))),
+                root_tag(&o).and_then(|(a, b)| local_attr(&o[a..b], "itemID")),
+            ) {
+                (Some((k, v)), Some((_, ov))) => n.replacen(&format!("{k}=\"{v}\""), &format!("{k}=\"{ov}\""), 1).into_bytes(),
+                _ => new_props.clone(),
+            }
+        } else {
+            orig.clone()
+        };
+        if bytes != new_props {
+            changed.push((p.clone(), bytes));
+        }
+    }
+    // The part's content type: plain XML (the default for .xml), not an override of its own.
+    let ct_name = "[Content_Types].xml";
+    let ct = String::from_utf8_lossy(&entry(&mut z, ct_name)?).into_owned();
+    let part = format!("/{item}");
+    let mut fixed = ct.clone();
+    let mut search = 0;
+    while let Some(i) = fixed[search..].find("<Override ").map(|i| i + search) {
+        let end = fixed[i..].find("/>").map_or(fixed.len(), |e| i + e + 2);
+        let o = &fixed[i..end];
+        if attr(o, "PartName").is_some_and(|n| n.eq_ignore_ascii_case(&part)) && attr(o, "ContentType") != Some("application/xml") {
+            fixed.replace_range(i..end, "");
+            continue;
+        }
+        search = end;
+    }
+    if fixed != ct {
+        changed.push((ct_name.to_string(), fixed.into_bytes()));
+    }
+    if changed.is_empty() {
+        return None;
+    }
+    let mut w = zip::ZipWriter::new(Cursor::new(Vec::with_capacity(saved.len())));
+    for i in 0..z.len() {
+        let name = z.by_index_raw(i).ok()?.name().to_string();
+        if let Some((_, b)) = changed.iter().find(|(k, _)| *k == name) {
+            let opts = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
+            w.start_file(name, opts).ok()?;
+            w.write_all(b).ok()?;
+        } else {
+            w.raw_copy_file(z.by_index_raw(i).ok()?).ok()?;
+        }
+    }
+    Some(w.finish().ok()?.into_inner())
+}
+
+// ── EndNote's field data ─────────────────────────────────────────────────────
 
 #[derive(Debug)]
 enum Ev {
@@ -281,5 +567,19 @@ mod tests {
             ),
             "{out}"
         );
+    }
+
+    #[test]
+    fn edited_sources_keep_word_s_own_details() {
+        // Word writes some files with the default namespace only.
+        let orig = r#"<?xml version="1.0"?><Sources xmlns="http://schemas.openxmlformats.org/officeDocument/2006/bibliography" SelectedStyle="\APASixthEditionOfficeOnline.xsl" StyleName="APA" Version="6"><Source><Tag>Doe20</Tag><Guid>{G1}</Guid><LCID>1033</LCID><Author><Author><NameList><Person><Last>Doe</Last></Person></NameList></Author></Author><RefOrder>3</RefOrder></Source></Sources>"#;
+        let new = r#"<?xml version="1.0"?><b:Sources SelectedStyle="\APA.XSL" StyleName="APA" xmlns:b="http://schemas.openxmlformats.org/officeDocument/2006/bibliography"><b:Source><b:Tag>Doe20</b:Tag><b:Title>T</b:Title></b:Source><b:Source><b:Tag>New</b:Tag></b:Source></b:Sources>"#;
+        let m = merge_sources(new, orig, true);
+        assert!(m.contains(r#"SelectedStyle="\APASixthEditionOfficeOnline.xsl""#) && m.contains(r#"Version="6""#), "{m}");
+        assert!(m.contains("<b:Title>T</b:Title><b:Guid>{G1}</b:Guid><b:LCID>1033</b:LCID><b:RefOrder>3</b:RefOrder></b:Source><b:Source><b:Tag>New</b:Tag></b:Source>"), "{m}");
+        // A new style: its own attributes stay.
+        let m = merge_sources(new, orig, false);
+        assert!(m.contains(r#"SelectedStyle="\APA.XSL""#) && !m.contains("Version"), "{m}");
+        assert!(m.contains("<b:Guid>{G1}</b:Guid>"), "{m}");
     }
 }
