@@ -13,9 +13,9 @@ function TableGrid({ close }: { close: () => void }) {
   const rows = 8;
   const cols = 10;
   return (
-    <div className="kd-table-grid" onMouseLeave={() => setAt([0, 0])}>
-      <div className="kd-menu-heading">{at[0] ? `${at[1]}×${at[0]} Table` : "Insert Table"}</div>
-      <div className="kd-table-grid-cells" style={{ gridTemplateColumns: `repeat(${cols}, 16px)` }}>
+    <div className="kr-table-grid" onMouseLeave={() => setAt([0, 0])}>
+      <div className="kr-menu-heading">{at[0] ? `${at[1]}×${at[0]} Table` : "Insert Table"}</div>
+      <div className="kr-table-grid-cells" style={{ gridTemplateColumns: `repeat(${cols}, 16px)` }}>
         {Array.from({ length: rows * cols }, (_, i) => {
           const r = Math.floor(i / cols) + 1;
           const c = (i % cols) + 1;
@@ -43,13 +43,13 @@ const SYMBOLS = ["€", "£", "¥", "©", "®", "™", "±", "≠", "≤", "≥"
 function SymbolGrid({ close }: { close: () => void }) {
   const editor = useEditor();
   return (
-    <div className="kd-symbol-grid">
+    <div className="kr-symbol-grid">
       {SYMBOLS.map((ch) => (
         <button
           key={ch}
           type="button"
           data-row
-          className="kd-symbol"
+          className="kr-symbol"
           title={`U+${ch.codePointAt(0)!.toString(16).toUpperCase().padStart(4, "0")}`}
           onClick={() => {
             close();
@@ -76,11 +76,11 @@ function saveAs(cmd: string, label: string): MenuItem {
         void runCommand(editor, cmd, { save: name.trim(), in: "document" });
       };
       return (
-        <div className="kd-menu-field">
-          <span className="kd-menu-field-label">{label}</span>
-          <span className="kd-menu-field-row">
+        <div className="kr-menu-field">
+          <span className="kr-menu-field-label">{label}</span>
+          <span className="kr-menu-field-row">
             <input value={name} placeholder="Name" aria-label={`${label}: name`} onChange={(e) => setName(e.currentTarget.value)} onKeyDown={(e) => e.key === "Enter" && save()} />
-            <button type="button" className="kd-menu-field-go" disabled={!name.trim()} onClick={save}>Save</button>
+            <button type="button" className="kr-menu-field-go" disabled={!name.trim()} onClick={save}>Save</button>
           </span>
         </div>
       );

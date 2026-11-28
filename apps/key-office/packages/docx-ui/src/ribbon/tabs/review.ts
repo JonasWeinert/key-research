@@ -1,9 +1,21 @@
 // References, Mailings, Review, View, Developer and Help
 // (crates/ui-egui/src/ribbon/{references,mailings,review,view}.rs).
+import type { EditorController } from "../../state/editor";
 import { ask } from "../util";
 import { big, dialog, dialogFor, heading, ico, item, menu, row, sep, small, split, stack, sub, toggle, valueIs, type MenuItem, type Read, type TabDef } from "../model";
 
 const CITATION_STYLES = ["APA", "Chicago", "GB/T 7714", "GOST (name sort)", "GOST (title sort)", "Harvard (Anglia)", "IEEE", "ISO 690 (author-date)", "ISO 690 (numerical)", "MLA", "SIST02", "Turabian"];
+
+/** Whether a document has Word's own citations (`cite.list` kind "word"), per editor; the ribbon refreshes it while References is shown. */
+export const wordCitations = new WeakMap<EditorController, boolean>();
+export async function detectWordCitations(editor: EditorController): Promise<boolean> {
+  try {
+    const list = await editor.client.run("cite.list", { doc: editor.state.doc });
+    return list.some((c) => c.kind === "word");
+  } catch {
+    return false;
+  }
+}
 
 export const tocMenu: MenuItem[] = [
   heading("Built-In"),
@@ -41,27 +53,32 @@ export const references: TabDef = {
       ],
     },
     {
-      id: "research", title: "Research", icon: "researcher",
-      controls: [big("references.researcher", { label: "Researcher", keytip: "RS" })],
-    },
-    {
-      id: "citationsBibliography", title: "Citations & Bibliography", icon: "citation",
+      // Word's own citations (b:Sources). Key's Citations group (src/citations) is the one to use;
+      // this small group shows only in documents that already have Word citations.
+      id: "wordCitations", title: "Word Citations", icon: "citation",
+      when: (_s, editor) => wordCitations.get(editor) === true,
       controls: [
-        menu("Insert\nCitation", async (_s, editor) => {
-          const sources = await ask<{ tag?: string; title?: string; author?: string }[] | null>(editor, "references.sources", {}, []);
-          const list = Array.isArray(sources) ? sources : [];
-          return [
-            ...list.map((src) => item("references.citation", `${src.author ? `${src.author}, ` : ""}${src.title ?? src.tag}`, { tag: src.tag })),
-            ...(list.length ? [sep] : []),
-            dialogFor("references.sources", "createSource", "Add New Source…"),
-          ];
-        }, { size: "large", icon: "citation", cmd: "references.citation", keytip: "C" }),
         stack(
+          menu("Insert Citation", async (_s, editor) => {
+            const sources = await ask<{ tag?: string; title?: string; author?: string }[] | null>(editor, "references.sources", {}, []);
+            const list = Array.isArray(sources) ? sources : [];
+            return [
+              ...list.map((src) => item("references.citation", `${src.author ? `${src.author}, ` : ""}${src.title ?? src.tag}`, { tag: src.tag })),
+              ...(list.length ? [sep] : []),
+              dialogFor("references.sources", "createSource", "Add New Source…"),
+            ];
+          }, { size: "small", icon: "citation", cmd: "references.citation", keytip: "WC" }),
           small("references.sources", { label: "Manage Sources", cmd: "ui.dialog", params: { name: "sources" }, icon: "manageSources", keytip: "M" }),
+        ),
+        stack(
           menu("Style", CITATION_STYLES.map((style) => item("references.citationStyle", style, { style }, { checked: valueIs("references.citationStyle", style) })), { size: "small", icon: "citationStyle", cmd: "references.citationStyle", keytip: "L" }),
           small("references.bibliography", { label: "Bibliography", keytip: "B" }),
         ),
       ],
+    },
+    {
+      id: "research", title: "Research", icon: "researcher",
+      controls: [big("references.researcher", { label: "Researcher", keytip: "RS" })],
     },
     {
       id: "captions", title: "Captions", icon: "caption", priority: 1,

@@ -21,10 +21,10 @@ export function hasIcon(name: string): name is IconName {
 
 export function Icon({ name, size = 16, bar, style, ...rest }: IconProps) {
   const g: Glyph = (glyphs as Record<string, Glyph>)[name] ?? glyphs.more;
-  const barStyle = bar && bar !== "auto" ? ({ "--kd-swatch": bar } as CSSProperties) : undefined;
+  const barStyle = bar && bar !== "auto" ? ({ "--kr-swatch": bar } as CSSProperties) : undefined;
   return (
     <svg
-      className="kd-icon"
+      className="kr-icon"
       width={size}
       height={size}
       viewBox="0 0 16 16"
@@ -41,7 +41,7 @@ export function Icon({ name, size = 16, bar, style, ...rest }: IconProps) {
       {g.f && <path d={g.f} fill="currentColor" fillRule="evenodd" stroke="none" />}
       {g.s && <path d={g.s} />}
       {g.bar && bar !== undefined && (
-        <rect className={bar && bar !== "auto" ? "kd-icon-bar" : "kd-icon-bar is-auto"} x="2" y="13" width="12" height="2.25" rx="0.6" stroke="none" />
+        <rect className={bar && bar !== "auto" ? "kr-icon-bar" : "kr-icon-bar is-auto"} x="2" y="13" width="12" height="2.25" rx="0.6" stroke="none" />
       )}
     </svg>
   );

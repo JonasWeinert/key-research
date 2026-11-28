@@ -13,6 +13,7 @@ import { MenuPopover } from "./Menu";
 import { commandIds, item, sep, type Control, type GroupDef, type MenuItem, type TabDef } from "./model";
 import { Popover } from "./popover";
 import { activeContexts, autoSelect, visibleTabs } from "./tabs";
+import { detectWordCitations, wordCitations } from "./tabs/review";
 import { TooltipLayer, hideTip, tipProps } from "./tooltip";
 import { formatShortcut, isMac, labelOf, remember, remembered, runCommand } from "./util";
 
@@ -79,7 +80,7 @@ function QuickAccess({ qat, onToggle, onHide }: { qat: string[]; onToggle(id: st
     { cmd: "ui.quickAccessToolbar", label: "Hide Quick Access Toolbar", action: onHide },
   ];
   return (
-    <div className="kd-qat" role="toolbar" aria-label="Quick Access Toolbar">
+    <div className="kr-qat" role="toolbar" aria-label="Quick Access Toolbar">
       {qat.map((id, i) => {
         const st = editor.command(id);
         const label = labelOf(editor, id);
@@ -88,7 +89,7 @@ function QuickAccess({ qat, onToggle, onHide }: { qat: string[]; onToggle(id: st
           <button
             key={id}
             type="button"
-            className={`kd-qat-btn${st.checked ? " is-on" : ""}`}
+            className={`kr-qat-btn${st.checked ? " is-on" : ""}`}
             disabled={!st.enabled}
             aria-label={label}
             data-qat-keytip={String(i + 1)}
@@ -104,7 +105,7 @@ function QuickAccess({ qat, onToggle, onHide }: { qat: string[]; onToggle(id: st
           </button>
         );
       })}
-      <button ref={ref} type="button" className="kd-qat-btn kd-qat-more" aria-label="Customize Quick Access Toolbar" aria-haspopup="menu" onMouseDown={(e) => e.preventDefault()} onClick={() => setOpen(true)}>
+      <button ref={ref} type="button" className="kr-qat-btn kr-qat-more" aria-label="Customize Quick Access Toolbar" aria-haspopup="menu" onMouseDown={(e) => e.preventDefault()} onClick={() => setOpen(true)}>
         <Icon name="chevronDown" size={10} />
       </button>
       {open && <MenuPopover anchor={ref.current} spec={menu} onClose={() => setOpen(false)} label="Quick Access Toolbar" />}
@@ -122,7 +123,7 @@ function GroupFrame({ title, icon, level, launcher, children, keyId }: { title: 
   const launch = launcher ? (
     <button
       type="button"
-      className="kd-launcher"
+      className="kr-launcher"
       aria-label={launcher.tip ?? `${title} settings`}
       data-kt={`${title} settings`}
       onMouseDown={(e) => e.preventDefault()}
@@ -134,16 +135,16 @@ function GroupFrame({ title, icon, level, launcher, children, keyId }: { title: 
   ) : null;
   if (level === 2) {
     return (
-      <section className="kd-group is-folded" aria-label={title} data-group={keyId}>
-        <button ref={btn} type="button" className={`kd-btn is-large${open ? " is-open" : ""}`} data-kt={title} aria-haspopup="dialog" aria-expanded={open} onMouseDown={(e) => e.preventDefault()} onClick={() => setOpen(true)}>
-          <span className="kd-btn-icon"><Icon name={icon} size={24} /></span>
-          <span className="kd-btn-label"><span>{title}<Icon name="chevronDown" size={9} className="kd-caret" /></span></span>
+      <section className="kr-group is-folded" aria-label={title} data-group={keyId}>
+        <button ref={btn} type="button" className={`kr-btn is-large${open ? " is-open" : ""}`} data-kt={title} aria-haspopup="dialog" aria-expanded={open} onMouseDown={(e) => e.preventDefault()} onClick={() => setOpen(true)}>
+          <span className="kr-btn-icon"><Icon name={icon} size={24} /></span>
+          <span className="kr-btn-label"><span>{title}<Icon name="chevronDown" size={9} className="kr-caret" /></span></span>
         </button>
         {open && (
-          <Popover anchor={btn.current} onClose={() => setOpen(false)} className="kd-group-popover" label={title}>
-            <section className="kd-group" aria-label={title}>
-              <div className="kd-group-body">{children}</div>
-              <div className="kd-group-title"><span>{title}</span>{launch}</div>
+          <Popover anchor={btn.current} onClose={() => setOpen(false)} className="kr-group-popover" label={title}>
+            <section className="kr-group" aria-label={title}>
+              <div className="kr-group-body">{children}</div>
+              <div className="kr-group-title"><span>{title}</span>{launch}</div>
             </section>
           </Popover>
         )}
@@ -151,9 +152,9 @@ function GroupFrame({ title, icon, level, launcher, children, keyId }: { title: 
     );
   }
   return (
-    <section className={`kd-group${level ? " is-compact" : ""}`} aria-label={title} data-group={keyId}>
-      <div className="kd-group-body">{children}</div>
-      <div className="kd-group-title"><span>{title}</span>{launch}</div>
+    <section className={`kr-group${level ? " is-compact" : ""}`} aria-label={title} data-group={keyId}>
+      <div className="kr-group-body">{children}</div>
+      <div className="kr-group-title"><span>{title}</span>{launch}</div>
     </section>
   );
 }
@@ -181,7 +182,7 @@ function compactLayout(controls: Control[]): ReactNode[] {
     else
       for (let i = 0; i < run.length; i += 3)
         out.push(
-          <span key={out.length} className="kd-stack">
+          <span key={out.length} className="kr-stack">
             {run.slice(i, i + 3).map((c, j) => <ControlView key={j} c={c} compact />)}
           </span>,
         );
@@ -227,49 +228,96 @@ function shrinkOrder(slots: Slot[]): number[] {
     .map((x) => x.i);
 }
 
-function levelsAt(order: number[], steps: number, count: number): Level[] {
-  const levels: Level[] = Array.from({ length: count }, () => 0);
-  for (let k = 0; k < steps; k++) {
-    const i = order[k % order.length];
-    levels[i] = (k < order.length ? 1 : 2) as Level;
-  }
-  return levels;
+/** The reductions in the order they are tried: each group shrinks (built-in groups only), then folds. */
+function reductions(order: number[], slots: Slot[]): [number, Level][] {
+  return [...order.filter((i) => slots[i].kind === "built").map((i): [number, Level] => [i, 1]), ...order.map((i): [number, Level] => [i, 2])];
 }
 
-function TabBody({ tab, onOverflow }: { tab: TabDef; onOverflow?: () => void }) {
+/**
+ * Fits the groups to the width the way Word does: reductions are applied in order until the row
+ * fits; then, from the most important group down, each reduction is undone again if the row
+ * still fits without it, so folding one wide group gives the others their room back.
+ */
+function TabBody({ tab, version }: { tab: TabDef; version: number }) {
   const slots = useMemo(() => slotsFor(tab), [tab]);
   const order = useMemo(() => shrinkOrder(slots), [slots]);
+  const steps = useMemo(() => reductions(order, slots), [order, slots]);
   const body = useRef<HTMLDivElement>(null);
-  const [steps, setSteps] = useState(0);
-  const max = order.length * 2;
+  const fresh = (): Fit => ({ levels: slots.map(() => 0 as Level), next: 0, phase: "shrink", undo: [], trying: null });
+  const [fit, setFit] = useState<Fit>(fresh);
   const width = useRef(0);
-  useLayoutEffect(() => setSteps(0), [tab]);
+  useLayoutEffect(() => setFit(fresh()), [tab, version]); // eslint-disable-line react-hooks/exhaustive-deps
   useLayoutEffect(() => {
     const el = body.current;
     if (!el) return;
-    if (el.scrollWidth > el.clientWidth + 1 && steps < max) setSteps(steps + 1);
-    else if (steps >= max) onOverflow?.();
+    const over = el.scrollWidth > el.clientWidth + 1;
+    if (fit.phase === "shrink") {
+      if (over && fit.next < steps.length) {
+        const [i, lvl] = steps[fit.next];
+        const levels = [...fit.levels];
+        if (levels[i] < lvl) levels[i] = lvl;
+        setFit({ ...fit, levels, next: fit.next + 1, undo: [...fit.undo, fit.next] });
+      } else setFit({ ...fit, phase: "grow", trying: null });
+      return;
+    }
+    if (fit.phase !== "grow") return;
+    if (fit.trying !== null) {
+      if (over) {
+        // Didn't fit: put the reduction back and stop trying it.
+        const [i, lvl] = steps[fit.trying];
+        const levels = [...fit.levels];
+        levels[i] = lvl;
+        setFit({ ...fit, levels, trying: null, undo: fit.undo.filter((k) => k !== fit.trying) });
+        return;
+      }
+      setFit({ ...fit, trying: null, undo: fit.undo.filter((k) => k !== fit.trying) });
+      return;
+    }
+    // Undo the latest remaining reduction (the most important group first) and see whether it fits.
+    const k = fit.undo[fit.undo.length - 1];
+    if (k === undefined) {
+      setFit({ ...fit, phase: "done" });
+      return;
+    }
+    const [i, lvl] = steps[k];
+    if (lvl === 1 && fit.levels[i] === 2) {
+      // Still folded: its shrink step has nothing to give back.
+      setFit({ ...fit, undo: fit.undo.slice(0, -1) });
+      return;
+    }
+    const levels = [...fit.levels];
+    levels[i] = (lvl === 2 && steps.slice(0, k).some(([j, l]) => j === i && l === 1) ? 1 : 0) as Level;
+    setFit({ ...fit, levels, trying: k });
   });
   useEffect(() => {
     const el = body.current;
     if (!el) return;
     const ro = new ResizeObserver(() => {
       const w = el.clientWidth;
-      if (w > width.current + 1) setSteps(0);
-      else if (el.scrollWidth > w + 1) setSteps((s) => Math.min(max, s + 1));
+      if (Math.abs(w - width.current) > 1) setFit(fresh());
       width.current = w;
     });
     ro.observe(el);
     return () => ro.disconnect();
-  }, [max]);
-  const levels = levelsAt(order, steps, slots.length);
+  }, [slots]); // eslint-disable-line react-hooks/exhaustive-deps
+  const levels = fit.levels.length === slots.length ? fit.levels : slots.map(() => 0 as Level);
   return (
-    <div ref={body} className="kd-ribbon-groups" role="toolbar" aria-label={tab.label ?? tab.name}>
+    <div ref={body} className={`kr-ribbon-groups${fit.phase === "done" ? "" : " is-fitting"}`} role="toolbar" aria-label={tab.label ?? tab.name}>
       {slots.map((s, i) =>
         s.kind === "built" ? <BuiltInGroup key={s.g.id} g={s.g} level={levels[i]} /> : <ContributedGroup key={`c-${s.g.id}`} g={s.g} level={levels[i]} />,
       )}
     </div>
   );
+}
+interface Fit {
+  levels: Level[];
+  /** Next reduction to apply while shrinking. */
+  next: number;
+  phase: "shrink" | "grow" | "done";
+  /** Applied reductions not yet tried for undoing, in the order applied. */
+  undo: number[];
+  /** The reduction being tried without (grow phase). */
+  trying: number | null;
 }
 
 // ── the ribbon ───────────────────────────────────────────────────────
@@ -312,8 +360,34 @@ export function Ribbon() {
 
   // The current tab stays in view when the strip scrolls (narrow windows, contextual tabs).
   useEffect(() => {
-    root.current?.querySelector<HTMLElement>(".kd-tab.is-current")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    root.current?.querySelector<HTMLElement>(".kr-tab.is-current")?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [current, all]);
+
+  // References shows Word's own citation group only in documents that use Word citations.
+  const [, bump] = useState(0);
+  useEffect(() => {
+    if (current.name !== "References") return;
+    let timer: number | undefined;
+    let live = true;
+    const check = () =>
+      void detectWordCitations(editor).then((v) => {
+        if (live && v !== wordCitations.get(editor)) {
+          wordCitations.set(editor, v);
+          bump((n) => n + 1);
+        }
+      });
+    check();
+    const off = editor.onPatch((p) => {
+      if (p.rev === undefined) return;
+      window.clearTimeout(timer);
+      timer = window.setTimeout(check, 800);
+    });
+    return () => {
+      live = false;
+      off();
+      window.clearTimeout(timer);
+    };
+  }, [current, editor]);
 
   // States for the shown tab's commands.
   useEffect(() => {
@@ -359,7 +433,7 @@ export function Ribbon() {
     if (!peek) return;
     const off = (e: PointerEvent) => {
       const t = e.target as Node;
-      if (root.current?.contains(t) || (t instanceof Element && t.closest(".kd-popover"))) return;
+      if (root.current?.contains(t) || (t instanceof Element && t.closest(".kr-popover"))) return;
       setPeek(false);
     };
     const unsub = editor.onPatch(() => setPeek(false));
@@ -394,7 +468,7 @@ export function Ribbon() {
   return (
     <div
       ref={root}
-      className={`kd-ribbon${collapsed ? " is-collapsed" : ""}${peek ? " is-peek" : ""}${keytips.active ? " has-keytips" : ""}`}
+      className={`kr-ribbon${collapsed ? " is-collapsed" : ""}${peek ? " is-peek" : ""}${keytips.active ? " has-keytips" : ""}`}
       onContextMenu={(e) => {
         const t = e.target as HTMLElement;
         if (t.closest("input")) return;
@@ -402,7 +476,7 @@ export function Ribbon() {
         setCtxMenu({ x: e.clientX, y: e.clientY, cmd: t.closest<HTMLElement>("[data-cmd]")?.dataset.cmd });
       }}
     >
-      <div className="kd-ribbon-strip">
+      <div className="kr-ribbon-strip">
         {qat.shown && (
           <QuickAccess
             qat={qat.ids}
@@ -410,11 +484,11 @@ export function Ribbon() {
             onHide={() => setQat({ ...qat, shown: false })}
           />
         )}
-        <div className="kd-tabs" role="tablist" aria-label="Ribbon tabs">
+        <div className="kr-tabs" role="tablist" aria-label="Ribbon tabs">
           <button
             type="button"
             role="tab"
-            className="kd-tab kd-tab-file"
+            className="kr-tab kr-tab-file"
             data-tab-keytip="F"
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => void runCommand(editor, "ui.backstage", { open: true })}
@@ -429,7 +503,7 @@ export function Ribbon() {
                 type="button"
                 role="tab"
                 aria-selected={t === current && bodyShown}
-                className={`kd-tab${t === current ? " is-current" : ""}${t.contextual ? " is-contextual" : ""}${firstOfContext ? " is-context-start" : ""}`}
+                className={`kr-tab${t === current ? " is-current" : ""}${t.contextual ? " is-contextual" : ""}${firstOfContext ? " is-context-start" : ""}`}
                 data-tab-keytip={t.keytip}
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => {
@@ -443,11 +517,11 @@ export function Ribbon() {
             );
           })}
         </div>
-        <div className="kd-strip-end">
+        <div className="kr-strip-end">
           <CommandSearch ref={search} />
           <button
             type="button"
-            className={`kd-strip-btn${commentsOn ? " is-on" : ""}`}
+            className={`kr-strip-btn${commentsOn ? " is-on" : ""}`}
             aria-pressed={commentsOn}
             onMouseDown={(e) => e.preventDefault()}
             {...tipProps({ title: "Comments", body: "Show the comments in this document." })}
@@ -459,7 +533,7 @@ export function Ribbon() {
           <button
             ref={editingRef}
             type="button"
-            className={`kd-strip-btn${track ? " is-reviewing" : ""}`}
+            className={`kr-strip-btn${track ? " is-reviewing" : ""}`}
             aria-haspopup="menu"
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => setEditingOpen(true)}
@@ -480,7 +554,7 @@ export function Ribbon() {
           )}
           <button
             type="button"
-            className="kd-strip-btn is-primary"
+            className="kr-strip-btn is-primary"
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => void runCommand(editor, "ui.backstage", { open: true, page: "export" })}
           >
@@ -490,11 +564,11 @@ export function Ribbon() {
         </div>
       </div>
       {bodyShown && (
-        <div className="kd-ribbon-body">
-          <TabBody key={current.name} tab={current} />
+        <div className="kr-ribbon-body">
+          <TabBody key={current.name} tab={current} version={wordCitations.get(editor) ? 1 : 0} />
           <button
             type="button"
-            className="kd-ribbon-pin"
+            className="kr-ribbon-pin"
             aria-label={collapsed ? "Pin the ribbon" : "Collapse the ribbon"}
             onMouseDown={(e) => e.preventDefault()}
             {...tipProps({ title: collapsed ? "Pin the Ribbon" : "Collapse the Ribbon", shortcut: isMac ? "⌘F1" : "Ctrl+F1" })}

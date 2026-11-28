@@ -1,7 +1,7 @@
 // Colour pickers: Word's theme palette (the theme's ten colours with tints and shades), the
 // standard colours, recent colours and More Colors (the system colour panel), and the fixed
 // highlighter palette. Swatches are document colours, so they keep their real values in both
-// interface themes; they reach CSS only as `--kd-swatch` custom properties.
+// interface themes; they reach CSS only as `--kr-swatch` custom properties.
 import { useRef, type CSSProperties } from "react";
 import { Icon } from "../icons";
 import { useEditorState } from "../state/editor";
@@ -73,14 +73,14 @@ export function themePalette(themeName: string | undefined): { base: string; lab
   });
 }
 
-const swatch = (h: string): CSSProperties => ({ "--kd-swatch": `#${h}` }) as CSSProperties;
+const swatch = (h: string): CSSProperties => ({ "--kr-swatch": `#${h}` }) as CSSProperties;
 
 function Swatch({ color, label, onPick, onHover, onLeave, current }: { color: string; label: string; onPick: () => void; onHover?: () => void; onLeave?: () => void; current?: boolean }) {
   return (
     <button
       type="button"
       data-row
-      className={`kd-swatch${current ? " is-current" : ""}`}
+      className={`kr-swatch${current ? " is-current" : ""}`}
       style={swatch(color)}
       title={label}
       aria-label={label}
@@ -119,36 +119,36 @@ export function ColorPalette({ onPick, onPreview, autoLabel, noneLabel, palette 
   const cur = current?.replace("#", "").toUpperCase();
   if (palette === "highlight") {
     return (
-      <div className="kd-colors">
-        <div className="kd-swatches kd-swatches-highlight">
+      <div className="kr-colors">
+        <div className="kr-swatches kr-swatches-highlight">
           {HIGHLIGHTS.map((c) => (
             <Swatch key={c.id} color={c.hex} label={c.label} current={current === c.id} onHover={hover(c.id)} onLeave={leave} onPick={() => pick(c.id)} />
           ))}
         </div>
-        <button type="button" data-row className="kd-menu-row" onClick={() => pick("none")}>
-          <span className="kd-menu-check" />
+        <button type="button" data-row className="kr-menu-row" onClick={() => pick("none")}>
+          <span className="kr-menu-check" />
           <Icon name="close" size={14} />
-          <span className="kd-menu-label">{noneLabel ?? "No Color"}</span>
+          <span className="kr-menu-label">{noneLabel ?? "No Color"}</span>
         </button>
       </div>
     );
   }
   const cols = themePalette(theme);
   return (
-    <div className="kd-colors">
+    <div className="kr-colors">
       {autoLabel && (
-        <button type="button" data-row className="kd-menu-row" onClick={() => pick("auto")}>
-          <span className="kd-menu-check">{cur === "AUTO" ? <Icon name="check" size={12} /> : null}</span>
-          <span className="kd-swatch kd-swatch-auto" />
-          <span className="kd-menu-label">{autoLabel}</span>
+        <button type="button" data-row className="kr-menu-row" onClick={() => pick("auto")}>
+          <span className="kr-menu-check">{cur === "AUTO" ? <Icon name="check" size={12} /> : null}</span>
+          <span className="kr-swatch kr-swatch-auto" />
+          <span className="kr-menu-label">{autoLabel}</span>
         </button>
       )}
-      <div className="kd-menu-heading">Theme Colors</div>
-      <div className="kd-theme-grid">
+      <div className="kr-menu-heading">Theme Colors</div>
+      <div className="kr-theme-grid">
         {cols.map((c) => (
-          <div key={c.label} className="kd-theme-col">
+          <div key={c.label} className="kr-theme-col">
             <Swatch color={c.base} label={c.label} current={cur === c.base} onHover={hover(c.base)} onLeave={leave} onPick={() => pick(c.base)} />
-            <div className="kd-theme-shades">
+            <div className="kr-theme-shades">
               {c.shades.map((s) => (
                 <Swatch key={s.hex + s.label} color={s.hex} label={s.label} current={cur === s.hex} onHover={hover(s.hex)} onLeave={leave} onPick={() => pick(s.hex)} />
               ))}
@@ -156,39 +156,39 @@ export function ColorPalette({ onPick, onPreview, autoLabel, noneLabel, palette 
           </div>
         ))}
       </div>
-      <div className="kd-menu-heading">Standard Colors</div>
-      <div className="kd-swatches">
+      <div className="kr-menu-heading">Standard Colors</div>
+      <div className="kr-swatches">
         {STANDARD.map((c) => (
           <Swatch key={c} color={c} label={NAMES[c] ?? `#${c}`} current={cur === c} onHover={hover(c)} onLeave={leave} onPick={() => pick(c)} />
         ))}
       </div>
       {recent.length > 0 && (
         <>
-          <div className="kd-menu-heading">Recent Colors</div>
-          <div className="kd-swatches">
+          <div className="kr-menu-heading">Recent Colors</div>
+          <div className="kr-swatches">
             {recent.map((c) => (
               <Swatch key={c} color={c} label={NAMES[c] ?? `#${c}`} current={cur === c} onHover={hover(c)} onLeave={leave} onPick={() => pick(c)} />
             ))}
           </div>
         </>
       )}
-      <div className="kd-menu-sep" />
+      <div className="kr-menu-sep" />
       {noneLabel && (
-        <button type="button" data-row className="kd-menu-row" onClick={() => pick(null)}>
-          <span className="kd-menu-check" />
+        <button type="button" data-row className="kr-menu-row" onClick={() => pick(null)}>
+          <span className="kr-menu-check" />
           <Icon name="close" size={14} />
-          <span className="kd-menu-label">{noneLabel}</span>
+          <span className="kr-menu-label">{noneLabel}</span>
         </button>
       )}
-      <button type="button" data-row className="kd-menu-row" onClick={() => input.current?.click()}>
-        <span className="kd-menu-check" />
+      <button type="button" data-row className="kr-menu-row" onClick={() => input.current?.click()}>
+        <span className="kr-menu-check" />
         <Icon name="themeColors" size={14} />
-        <span className="kd-menu-label">More Colors…</span>
+        <span className="kr-menu-label">More Colors…</span>
       </button>
       <input
         ref={input}
         type="color"
-        className="kd-hidden-input"
+        className="kr-hidden-input"
         tabIndex={-1}
         aria-hidden
         onChange={(e) => pick(e.currentTarget.value.slice(1).toUpperCase())}
