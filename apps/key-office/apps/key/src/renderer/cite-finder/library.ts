@@ -1,0 +1,128 @@
+// The library as the citation finder sees it: short descriptions of works (for result rows,
+// basket chips and the DOCX editor's citation panes) in one batch with their reference-check
+// state, the works open in tabs, the ones cited lately, and a citation's preview in a style.
+import { renderCitations, type CiteItem } from "../cite";
+import { retractionOf } from "../library-hygiene";
+import { bridge, shortCreators, type Invoke, type Source, type SourcePage } from "../library-api";
+import { onLibraryChanged } from "../library-nav";
+
+/** One cited work, as short as a chip shows it (same shape as @key/docx-ui's CitedWork). */
+export interface CitedWork {
+  id: string;
+  title: string;
+  /** "Doe & Lee", "Doe et al." */
+  authors: string;
+  year?: string;
+  container?: string;
+  /** CSL item type ("article-journal", "book", …), for the icon. */
+  type?: string;
+  flag?: "retracted" | "incomplete" | "preprint" | null;
+}
+
+/** The reference checker's kinds the finder flags, most serious first. */
+const FLAG_OF: Record<string, CitedWork["flag"]> = { retracted: "retracted", preprint: "preprint", fields: "incomplete" };
+const FLAG_ORDER: NonNullable<CitedWork["flag"]>[] = ["retracted", "preprint", "incomplete"];
+
+export function workOf(source: Source): CitedWork {
+  return {
+    id: source.id,
+    title: source.title || "Untitled",
+    authors: shortCreators(source.creators ?? []),
+    ...(source.year ? { year: String(source.year) } : {}),
+    ...(source.containerTitle ? { container: source.containerTitle } : {}),
+    ...(source.itemType ? { type: source.itemType } : {}),
+    flag: retractionOf(source) ? "retracted" : null,
+  };
+}
+
+// Described works per workspace, until the library changes.
+const described = new Map<string, Map<string, CitedWork>>();
+let watching = false;
+function cacheFor(workspaceId: string) {
+  if (!watching && typeof window !== "undefined") {
+    watching = true;
+    onLibraryChanged(() => described.clear());
+  }
+  let cache = described.get(workspaceId);
+  if (!cache) described.set(workspaceId, (cache = new Map()));
+  return cache;
+}
+
+/** Works by id, in the order asked; ids the library doesn't have are left out. One call for
+ *  the details, one for the reference checker (retracted, missing details, preprint with a
+ *  published version). */
+export async function describeWorks(invoke: Invoke, workspaceId: string, ids: string[]): Promise<CitedWork[]> {
+  const cache = cacheFor(workspaceId);
+  const wanted = [...new Set(ids.filter(Boolean))];
+  const missing = wanted.filter((id) => !cache.has(id));
+  if (missing.length) {
+    const page = await invoke<SourcePage>("store_sources", { ids: missing, scope: "all", limit: missing.length, offset: 0 }, workspaceId);
+    const works = new Map(page.items.map((s) => [s.id, workOf(s)]));
+    if (works.size) {
+      const issues = await invoke<{ issues: { kind: string; sourceId?: string }[] }>("store_cite_check", { citations: [...works.keys()].map((id) => ({ items: [{ id }] })) }, workspaceId)
+        .then((r) => r.issues)
+        .catch(() => []);
+      for (const issue of issues) {
+        const work = issue.sourceId ? works.get(issue.sourceId) : undefined;
+        const flag = FLAG_OF[issue.kind];
+        if (work && flag && (!work.flag || FLAG_ORDER.indexOf(flag) < FLAG_ORDER.indexOf(work.flag))) work.flag = flag;
+      }
+    }
+    works.forEach((work, id) => cache.set(id, work));
+  }
+  return wanted.flatMap((id) => cache.get(id) ?? []);
+}
+
+/** Works open now in this window's tabs (a source's page, a reader's details panel, a saved web page). */
+export async function openWorkIds(workspaceId: string): Promise<string[]> {
+  try {
+    // The shell's own renderer (where documents and the finder are drawn) may list its tabs.
+    const tabs = (bridge() as unknown as { tabs?: () => Promise<{ tabs?: { views: ViewSummary[]; panel?: ViewSummary }[] }> }).tabs;
+    const snapshot = tabs ? await tabs() : {};
+    const ids: string[] = [];
+    for (const tab of snapshot.tabs ?? [])
+      for (const view of [...tab.views, ...(tab.panel ? [tab.panel] : [])]) {
+        const id = view.content?.sourceId;
+        if (id && (!view.workspaceId || view.workspaceId === workspaceId) && !ids.includes(id)) ids.push(id);
+      }
+    return ids;
+  } catch {
+    return [];
+  }
+}
+type ViewSummary = { workspaceId?: string; content?: { sourceId?: string } };
+
+// Cited lately with the finder (per workspace, this Mac only).
+const RECENT = (workspaceId: string) => `key.cite.recent:${workspaceId}`;
+export function recentWorkIds(workspaceId: string): string[] {
+  try {
+    const value = JSON.parse(localStorage.getItem(RECENT(workspaceId)) ?? "[]");
+    return Array.isArray(value) ? value.filter((v) => typeof v === "string").slice(0, 8) : [];
+  } catch {
+    return [];
+  }
+}
+export function rememberCited(workspaceId: string, ids: string[]) {
+  const next = [...new Set([...ids, ...recentWorkIds(workspaceId)])].slice(0, 8);
+  try {
+    localStorage.setItem(RECENT(workspaceId), JSON.stringify(next));
+  } catch {}
+}
+
+/** Added last, for a library the finder has not cited from yet. */
+export async function recentlyAdded(invoke: Invoke, workspaceId: string, limit = 6): Promise<CitedWork[]> {
+  const page = await invoke<SourcePage>("store_sources", { limit, offset: 0, sort: "added", descending: true }, workspaceId);
+  return page.items.map(workOf);
+}
+
+/** One citation of these works as the document shows it (its style, or Settings'). */
+export async function previewCitation(invoke: Invoke, workspaceId: string, items: CiteItem[], options: { style?: string; locale?: string; note?: boolean } = {}) {
+  if (!items.length) return "";
+  const out = await renderCitations(invoke, workspaceId, {
+    citations: [{ items, ...(options.note ? { noteNumber: 1 } : {}) }],
+    bibliography: false,
+    ...(options.style ? { style: options.style } : {}),
+    ...(options.locale ? { locale: options.locale } : {}),
+  });
+  return out.citations[0]?.text ?? "";
+}

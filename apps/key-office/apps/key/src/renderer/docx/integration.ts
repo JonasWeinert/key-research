@@ -1,18 +1,21 @@
 // What Key gives the DOCX editor (@key/docx-ui's HostIntegration). Citations are the notes'
-// own pieces, so citing in a document is citing in a note: the same picker and `@` search,
+// own pieces, so citing in a document is citing in a note: Key's citation finder and `@` search,
 // the same `key://source/<id>?cite=…` links, key-cite rendering every citation of the document
 // in one batch, the notes' reference checker, and the library's hover-card details.
-import type { CiteItemRef, CitationFormatResult, CitationProvider, HostIntegration } from "@key/docx-ui";
+import type { CiteItemRef, CitationFormatResult, CitationPickOptions, CitationProvider, HostIntegration } from "@key/docx-ui";
 import { listStyles, renderCitations, writeRichClipboard, type StyleList } from "../cite";
 import { describeItem, openItemAt, toast } from "../item-actions";
 import { bridge, shortCreators, type Invoke } from "../library-api";
 import { libraryChanged, onLibraryChanged } from "../library-nav";
+import { describeWorks } from "../cite-finder/library";
 import { CITATION_STYLE_EVENT, citeHref, citeItemsOf } from "../note-editor/citations";
 import { itemFromHref, type NoteCheckIssue, type NoteCiteItem } from "../note-editor/types";
 import { noteSources } from "../note-sources";
 
-/** The picker the document's pane shows (DocumentPane renders Key's CitationPicker). */
-export type PickRequest = { rect: DOMRect; initial: NoteCiteItem[]; resolve: (items: NoteCiteItem[] | null) => void };
+/** What the editor asks the citation finder (DocumentPane shows Key's CiteFinder). The document's
+ *  style and language, when the editor passes them, are the preview's. */
+export type PickOptions = CitationPickOptions & { style?: string; locale?: string };
+export type PickRequest = { options: PickOptions; resolve: (items: CiteItemRef[] | null) => void };
 
 export interface IntegrationContext {
   invoke: Invoke;
@@ -81,8 +84,10 @@ export function citationProvider(context: Pick<IntegrationContext, "invoke" | "w
   const cached = styleCache(invoke, workspaceId);
 
   return {
-    pick: ({ anchor, initial }) =>
-      new Promise((resolve) => context.showPicker({ rect: anchor, initial: (initial ?? []).map(noteItem), resolve })),
+    // Key's citation finder: several works at once, each with its locator, prefix and suffix.
+    pick: (options) => new Promise((resolve) => context.showPicker({ options, resolve })),
+    // Short labels for chips and panes, in one batch with the reference checker's flags.
+    describe: (ids) => (ids.length ? describeWorks(invoke, workspaceId, ids) : Promise.resolve([])),
     // The notes' `@` picker: titles and details first; whole sources only (a citation cites works).
     suggest: async (query) =>
       (await sources.searchItems(query)).filter((r) => (r.itemKind ?? "source") === "source" && !r.anchor).map((r) => ({ id: r.id, title: r.title, detail: r.detail ?? "" })),

@@ -1,18 +1,15 @@
 // A document tab: Word, OpenDocument and RTF files in the DOCX editor (@key/docx-ui, from
 // vendor/key-docx). The engine runs in key-docx-host behind the main process; this pane gives
-// the editor Key's transport and integration, shows Key's citation picker when it asks, and
+// the editor Key's transport and integration, shows Key's citation finder when it asks, and
 // keeps the tab's title and unsaved state in step. Saving is the main process's (File › Save,
 // the close and quit prompts), so it reports the editor's document id with that state.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { DocxEditor, EngineClient, type EditorController } from "@key/docx-ui";
 import { Icon } from "../icons";
 import { bridge, type Invoke } from "../library-api";
-import { CitationPicker } from "../note-editor/CitationPicker";
-import { noteSources } from "../note-sources";
+import { CiteFinder } from "../cite-finder/CiteFinder";
 import { hostIntegration, type PickRequest } from "./integration";
 import { docxAvailable, docxTransport, onDocxEvent } from "./transport";
-import "../note-editor/note-editor.css";
 import "./docx.css";
 
 export interface DocumentPaneProps {
@@ -41,7 +38,6 @@ export default function DocumentPane({ invoke, workspaceId, viewId, path, templa
     void bridge()
       .tabAction("content-state", { viewId, docId: doc.current, dirty: status.current.dirty, title: status.current.title })
       .catch(() => {});
-  const sources = useMemo(() => noteSources(invoke, workspaceId), [invoke, workspaceId]);
   const integration = useMemo(
     () =>
       hostIntegration({
@@ -123,34 +119,48 @@ export default function DocumentPane({ invoke, workspaceId, viewId, path, templa
       {!stopped && (
         <DocxEditor key={epoch} className="kx-docx-editor" client={client} host={integration} open={open} onReady={ready} onError={setError} />
       )}
-      {pick && createPortal(<PickerFor request={pick} sources={sources} onDone={() => setPick(null)} />, document.body)}
+      {pick && <FinderFor key={pickKey(pick)} request={pick} invoke={invoke} workspaceId={workspaceId} onDone={() => setPick((p) => (p === pick ? null : p))} />}
     </div>
   );
 }
 
-/** Key's citation picker, exactly as notes show it; answers the editor's `pick` once. */
-function PickerFor({ request, sources, onDone }: { request: PickRequest; sources: ReturnType<typeof noteSources>; onDone(): void }) {
+const keys = new WeakMap<PickRequest, number>();
+let nextKey = 0;
+const pickKey = (request: PickRequest) => {
+  if (!keys.has(request)) keys.set(request, ++nextKey);
+  return keys.get(request)!;
+};
+
+/** Key's citation finder for one `pick`: answers it once (the works, [] to remove, null). */
+function FinderFor({ request, invoke, workspaceId, onDone }: { request: PickRequest; invoke: Invoke; workspaceId: string; onDone(): void }) {
   const settled = useRef(false);
   const settle = (items: Parameters<PickRequest["resolve"]>[0]) => {
     if (settled.current) return;
     settled.current = true;
+    onDone();
     request.resolve(items);
   };
+  // A pane that goes away (the tab closed) cancels its question; a remount (StrictMode) doesn't.
+  const mounts = useRef(0);
+  useEffect(() => {
+    const mount = ++mounts.current;
+    return () => void window.setTimeout(() => mounts.current === mount && settle(null));
+  }, []);
+  const { options } = request;
   return (
-    <CitationPicker
-      rect={request.rect}
-      initial={request.initial}
-      search={(query) => sources.searchItems(query)}
-      resolve={async (id) => (await sources.resolveSource(id)) ?? null}
-      onOpen={(id) => sources.onOpenSource(id)}
-      onSubmit={(items) => settle(items)}
-      // An empty answer removes the citation.
-      onRemove={request.initial.length ? () => settle([]) : undefined}
-      onClose={() => {
-        onDone();
-        // The picker closes before it submits: a choice made just now wins.
-        queueMicrotask(() => settle(null));
-      }}
+    <CiteFinder
+      invoke={invoke}
+      workspaceId={workspaceId}
+      mode={options.mode}
+      initial={options.initial}
+      query={options.query}
+      cited={options.cited}
+      context={options.context}
+      styleClass={options.styleClass}
+      style={options.style}
+      locale={options.locale}
+      onCommit={(items) => settle(items)}
+      onCancel={() => settle(null)}
     />
   );
 }
