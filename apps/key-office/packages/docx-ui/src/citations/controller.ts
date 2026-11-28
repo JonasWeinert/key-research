@@ -372,7 +372,7 @@ export class CitationController {
     const b = this.uiState.bubble;
     if (!c || !b) return;
     this.setBubble({ hidden: true });
-    const items = await this.pick({ anchor: b.rect ?? this.fallbackAnchor(), mode: "edit", intent, initial: c.items });
+    const items = await this.pick({ anchor: b.rect ?? this.fallbackAnchor(), mode: "edit", intent, initial: c.items }, c);
     if (!this.uiState.bubble) return;
     if (items === null) {
       this.setBubble({ hidden: false });
@@ -420,8 +420,9 @@ export class CitationController {
   }
 
   /** Opens Key's finder with what it needs to know about this document. */
-  async pick(options: Omit<CitationPickOptions, "cited" | "context" | "styleClass" | "style" | "locale">): Promise<CiteItemRef[] | null> {
-    const context = await this.target.context().catch(() => undefined);
+  async pick(options: Omit<CitationPickOptions, "cited" | "context" | "styleClass" | "style" | "locale">, around?: KeyCitation): Promise<CiteItemRef[] | null> {
+    // Editing: the words around the citation; inserting: around the caret.
+    const context = around && (around.before !== undefined || around.after !== undefined) ? { before: around.before ?? "", after: around.after ?? "" } : await this.target.context().catch(() => undefined);
     const s = this.session.state;
     this.finderOpen = true;
     try {
@@ -599,7 +600,7 @@ export class CitationController {
     const query = splitLocator(s.query).query;
     const anchor = this.editor.caretRect() ?? this.fallbackAnchor();
     if (into && !into.foreign) {
-      const items = await this.pick({ anchor, mode: "edit", intent: "add", initial: into.c.items, query });
+      const items = await this.pick({ anchor, mode: "edit", intent: "add", initial: into.c.items, query }, into.c);
       if (items === null) {
         if (selected) await this.editor.run("caret.right", {});
         return;

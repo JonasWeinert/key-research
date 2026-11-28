@@ -867,8 +867,8 @@
   background: var(--kx-fill-2);
 }
 .kd-cite-rb[data-badge-tone="count"] .kd-cite-rb-badge {
-  background: var(--kx-fill-2);
-  color: var(--kx-text-2);
+  background: var(--kx-accent-soft);
+  color: var(--kx-accent-text);
   box-shadow: 0 0 0 1.5px var(--kx-bg);
 }
 
