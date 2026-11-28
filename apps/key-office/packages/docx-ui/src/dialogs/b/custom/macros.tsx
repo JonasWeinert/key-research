@@ -4,7 +4,8 @@ import type { DialogComponent } from "../../../state/editor";
 import { arr, Btn, dialog, engine, errorText, ListBox, obj, Row, Section, Sheet, str, TextField, useAsync } from "../kit";
 
 const Macros: DialogComponent = ({ editor, props, close }) => {
-  const [name, setName] = useState(str(props?.name));
+  // `ui.dialog {name: "macros"}` names the dialog, not a macro.
+  const [name, setName] = useState(str(props?.name) === "macros" ? "" : str(props?.name));
   const [error, setError] = useState<string | null>(null);
   const recording = useSyncExternalStore(editor.subscribe, () => editor.state.commands["tools.recordMacro"]?.checked === true);
   useEffect(() => void editor.refreshStates(["tools.recordMacro"]).catch(() => {}), [editor]);
