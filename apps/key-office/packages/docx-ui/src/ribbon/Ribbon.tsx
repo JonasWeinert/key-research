@@ -7,6 +7,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { Icon, iconFor, type IconName } from "../icons";
 import { registerUiCommand, ribbonGroupsFor, useEditor, useEditorState, type EditorController, type RibbonGroupDefinition } from "../state/editor";
 import { CommandSearch, type CommandSearchHandle } from "./CommandSearch";
+import { applyLayout, parseLayout, type RibbonLayout } from "./customized";
 import { ControlView } from "./controls";
 import { useKeytips } from "./keytips";
 import { MenuPopover } from "./Menu";
@@ -365,11 +366,36 @@ export function Ribbon() {
   const [collapsed, setCollapsed] = useState<boolean>(() => remembered("ribbonCollapsed", false));
   const [peek, setPeek] = useState(false);
   const { qat, set: setQat, add: qatAdd, remove: qatRemove } = useQat(editor);
+  const qatRef = useRef(qat);
+  qatRef.current = qat;
   const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number; cmd?: string } | null>(null);
 
   const contextKey = useEditorState((s) => [...activeContexts(s)].sort().join(","));
   const devKey = useEditorState((s) => s.commands["developer.designMode"] !== undefined);
-  const { tabs, contextual } = useMemo(() => visibleTabs(editor.state), [contextKey, devKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const { tabs: builtIn, contextual } = useMemo(() => visibleTabs(editor.state), [contextKey, devKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The user's ribbon (Customize Ribbon), read again when its dialogs close.
+  const [layout, setLayout] = useState<RibbonLayout | null>(null);
+  const customizing = useEditorState((s) => s.dialogs.some((d) => d.id === "customizeRibbon" || d.id === "customizeQuickAccess"));
+  const layoutRead = useRef(false);
+  useEffect(() => {
+    if (customizing) return;
+    let live = true;
+    void editor.client
+      .run("query", { doc: editor.state.doc, name: "ribbonLayout" })
+      .then((v) => {
+        const l = parseLayout(v);
+        if (!live || !l) return;
+        setLayout(l);
+        // The engine's Quick Access Toolbar once it was customized there (always after the dialog).
+        if (layoutRead.current || !l.qatDefault) setQat({ ...qatRef.current, ids: l.qat });
+        layoutRead.current = true;
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [customizing, editor]); // eslint-disable-line react-hooks/exhaustive-deps
+  const tabs = useMemo(() => applyLayout(builtIn, layout), [builtIn, layout]);
   const all = useMemo(() => {
     const outline = contextual.filter((t) => t.name === "Outlining");
     return [...outline, ...tabs, ...contextual.filter((t) => t.name !== "Outlining")];
