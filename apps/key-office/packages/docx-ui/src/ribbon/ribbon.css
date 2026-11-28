@@ -1221,6 +1221,10 @@
   justify-content: center;
   flex: none;
 }
+.kd-menu-icon-slot {
+  width: 16px;
+  flex: none;
+}
 .kd-menu-label {
   flex: 1;
   overflow: hidden;

@@ -38,7 +38,7 @@ interface GalleryConfig {
 const sw = (hex: string): CSSProperties => ({ "--kd-swatch": hex.startsWith("#") ? hex : `#${hex}` }) as CSSProperties;
 
 // ── styles ────────────────────────────────────────────────────────────
-type StyleInfo = { name: string; kind: "paragraph" | "character" | "table" | "list" | "linked"; quick: boolean; builtIn: boolean; inUse: boolean };
+type StyleInfo = { name: string; id?: string; kind: "paragraph" | "character" | "table" | "list" | "linked"; quick: boolean; builtIn: boolean; inUse: boolean };
 
 /** A sample of a style's look from its name (the host sends no formatting for styles yet). */
 function styleLook(name: string): CSSProperties {
@@ -106,7 +106,7 @@ async function loadTableStyles(editor: EditorController): Promise<GalleryTile[]>
     const banded = /grid|list/i.test(s.name) && !/table grid/i.test(s.name);
     const header = !plain;
     return {
-      key: s.name,
+      key: s.id ?? s.name,
       label: s.name,
       cmd: "table.style",
       params: { style: s.name },
@@ -206,7 +206,7 @@ const caps = (s: string) => s.replace(/^./, (c) => c.toUpperCase()).replace(/([a
 
 export const GALLERIES: Record<GalleryKind, GalleryConfig> = {
   styles: { columns: 6, tile: [76, 54], load: loadStyles, current: (s) => s.format.style, key: (s) => s.rev },
-  tableStyles: { columns: 7, tile: [64, 46], load: loadTableStyles },
+  tableStyles: { columns: 7, tile: [64, 46], load: loadTableStyles, current: (s) => s.commands["table.style"]?.value as string | undefined },
   styleSets: {
     columns: 4,
     tile: [58, 62],

@@ -72,6 +72,8 @@ export function MenuRows({ spec, close }: { spec: MenuSpec; close: () => void })
   const shown = items.filter((m) => visible(m, s, editor));
   // Separators never lead, trail or double up.
   const rows = shown.filter((m, i) => m.kind !== "separator" || (i > 0 && i < shown.length - 1 && shown[i - 1].kind !== "separator"));
+  // Rows without an icon line up with those that have one.
+  const iconSlot = rows.some((m) => (!m.kind || m.kind === "command" || m.kind === "submenu") && !!(m as { icon?: string }).icon);
   return (
     <div className="kd-menu" role="menu">
       {rows.map((m, i) => {
@@ -81,7 +83,7 @@ export function MenuRows({ spec, close }: { spec: MenuSpec; close: () => void })
           case "heading":
             return <div key={i} className="kd-menu-heading">{m.label}</div>;
           case "submenu":
-            return <SubmenuRow key={i} item={m} close={close} />;
+            return <SubmenuRow key={i} item={m} close={close} iconSlot={iconSlot} />;
           case "gallery":
             return <GalleryGrid key={i} kind={m.gallery} close={close} />;
           case "component": {
@@ -89,14 +91,14 @@ export function MenuRows({ spec, close }: { spec: MenuSpec; close: () => void })
             return <C key={i} editor={editor} close={close} />;
           }
           default:
-            return <CommandRow key={i} item={m} close={close} />;
+            return <CommandRow key={i} item={m} close={close} iconSlot={iconSlot} />;
         }
       })}
     </div>
   );
 }
 
-function CommandRow({ item, close }: { item: CommandItem; close: () => void }) {
+function CommandRow({ item, close, iconSlot }: { item: CommandItem; close: () => void; iconSlot?: boolean }) {
   const editor = useEditor();
   const s = useEditorState((st) => st);
   const state = editor.command(item.cmd);
@@ -140,7 +142,7 @@ function CommandRow({ item, close }: { item: CommandItem; close: () => void }) {
       }}
     >
       <span className="kd-menu-check">{checked ? <Icon name="check" size={12} /> : null}</span>
-      {item.icon ? <Icon name={item.icon} size={16} /> : null}
+      {item.icon ? <Icon name={item.icon} size={16} /> : iconSlot && !Sample ? <span className="kd-menu-icon-slot" /> : null}
       {Sample ? <span className="kd-menu-sample"><Sample /></span> : null}
       {label && !(Sample && !item.label) ? <span className="kd-menu-label">{label}</span> : null}
       {shortcut ? <span className="kd-menu-shortcut">{shortcut}</span> : null}
@@ -148,7 +150,7 @@ function CommandRow({ item, close }: { item: CommandItem; close: () => void }) {
   );
 }
 
-function SubmenuRow({ item, close }: { item: SubmenuItem; close: () => void }) {
+function SubmenuRow({ item, close, iconSlot }: { item: SubmenuItem; close: () => void; iconSlot?: boolean }) {
   const ref = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const timer = useRef<number | undefined>(undefined);
@@ -173,7 +175,7 @@ function SubmenuRow({ item, close }: { item: SubmenuItem; close: () => void }) {
         onClick={() => setOpen(true)}
       >
         <span className="kd-menu-check" />
-        {item.icon ? <Icon name={item.icon} size={16} /> : null}
+        {item.icon ? <Icon name={item.icon} size={16} /> : iconSlot ? <span className="kd-menu-icon-slot" /> : null}
         <span className="kd-menu-label">{item.label}</span>
         <Icon name="chevronRight" size={12} className="kd-menu-chevron" />
       </button>
