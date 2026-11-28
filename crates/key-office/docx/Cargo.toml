@@ -1,0 +1,32 @@
+[package]
+name = "key-docx-host"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Key's DOCX editor host: owns engine sessions and speaks Key's framed stdio protocol"
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "key-docx-host"
+path = "src/main.rs"
+
+[dependencies]
+wordcraft-doc = { workspace = true }
+wordcraft-engine = { workspace = true }
+wordcraft-layout = { workspace = true }
+wordcraft-render = { workspace = true }
+wordcraft-geom = { workspace = true }
+wordcraft-fonts = { workspace = true }
+wordcraft-formats = { workspace = true }
+wordcraft-zotero = { workspace = true }
+craft-keymap = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+base64 = { workspace = true }
+sha1 = { workspace = true }
+log = { workspace = true }
+
+[dev-dependencies]
+wordcraft-doc = { workspace = true }
