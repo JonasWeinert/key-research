@@ -8,7 +8,9 @@
 // plus `{ event }` frames: the host's events for documents that renderer opened, and
 // `{ event: "host.exited" }` when the process ended with its documents.
 import { MessageChannelMain, type MessagePortMain, type WebContents } from "electron";
+import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
+import { userInfo } from "node:os";
 import { RustHost } from "./rust-bridge";
 import { logLine } from "./app-notices";
 
@@ -69,7 +71,13 @@ export class DocxHost {
       executable: this.executable,
       args: [],
       label: "The document engine",
-      env: this.options.recoveryDir ? { KEY_DOCX_RECOVERY_DIR: this.options.recoveryDir } : undefined,
+      env: {
+        ...(this.options.recoveryDir ? { KEY_DOCX_RECOVERY_DIR: this.options.recoveryDir } : {}),
+        // New comments and tracked changes are signed with the Mac user's name, and the engine's
+        // messages speak of Key rather than WordCraft.
+        KEY_DOCX_AUTHOR: userFullName(),
+        KEY_DOCX_APP_NAME: "Key",
+      },
       onEvent: (name, result) => this.event(name, result),
       onExit: (error) => this.exited(error),
     });
@@ -248,4 +256,20 @@ export class DocxHost {
     connection.waiting.clear();
     connection.port.close();
   }
+}
+
+let fullName: string | undefined;
+/** The Mac account's full name ("Jane Doe"), else its short name; read once. */
+function userFullName(): string {
+  if (fullName !== undefined) return fullName;
+  let name = "";
+  try {
+    name = execFileSync("/usr/bin/id", ["-F"], { encoding: "utf8", timeout: 1000 }).trim();
+  } catch {}
+  if (!name) {
+    try {
+      name = userInfo().username;
+    } catch {}
+  }
+  return (fullName = name);
 }

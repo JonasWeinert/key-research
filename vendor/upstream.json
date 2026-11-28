@@ -83,7 +83,7 @@
     "path": "vendor/key-docx",
     "repository": "https://github.com/JonasWeinert/key-docx",
     "branch": "main",
-    "commit": "1ac1c71e3de24b75b3e0c39800b54a1767ea3ffd",
+    "commit": "522b647fddbce7da65b0908260c25a4228e203ca",
     "upstream": {
       "repository": "https://github.com/storytold/wordcraft",
       "branch": "main",
