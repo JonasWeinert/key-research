@@ -43,21 +43,34 @@ pub struct CiteIds {
 impl CiteIds {
     fn assign(&mut self, keys: &[String]) -> Vec<String> {
         let mut used = vec![false; self.prev.len()];
-        let mut out = Vec::with_capacity(keys.len());
+        let mut out: Vec<Option<String>> = Vec::with_capacity(keys.len());
         for k in keys {
             let found = self.prev.iter().enumerate().find(|(i, (pk, _))| !used[*i] && pk == k).map(|(i, (_, id))| (i, id.clone()));
-            let id = match found {
-                Some((i, id)) => {
+            out.push(found.map(|(i, id)| {
+                used[i] = true;
+                id
+            }));
+        }
+        // Not found by address (an undo or redo changed it): the one of the same kind in the same
+        // place keeps its id, so a citation being edited stays the same one.
+        let kind = |k: &str| k.split('\u{1}').next().unwrap_or("").to_string();
+        if keys.len() == self.prev.len() {
+            for (i, slot) in out.iter_mut().enumerate() {
+                if slot.is_none() && !used[i] && kind(&self.prev[i].0) == kind(&keys[i]) {
                     used[i] = true;
-                    id
+                    *slot = Some(self.prev[i].1.clone());
                 }
-                None => {
+            }
+        }
+        let out: Vec<String> = out
+            .into_iter()
+            .map(|slot| {
+                slot.unwrap_or_else(|| {
                     self.next += 1;
                     format!("c{}", self.next)
-                }
-            };
-            out.push(id);
-        }
+                })
+            })
+            .collect();
         self.prev = keys.iter().cloned().zip(out.iter().cloned()).collect();
         out
     }

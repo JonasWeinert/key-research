@@ -123,16 +123,19 @@ export class CitationController {
     this.session = new CitationSession(this.target, provider, { notify: (m, k) => editor.host.notify?.(m, k) });
     this.lastRev = editor.state.rev;
     const onScroll = () => this.reposition(true);
-    document.addEventListener("scroll", onScroll, true);
-    window.addEventListener("resize", onScroll);
+    const dom = typeof document !== "undefined";
+    if (dom) {
+      document.addEventListener("scroll", onScroll, true);
+      window.addEventListener("resize", onScroll);
+    }
     this.stops.push(
       editor.onPatch((patch) => this.patched(patch)),
       editor.onText((text) => this.typed(text)),
       editor.onKey((event) => this.key(event)),
       editor.onPointer((event) => this.pointer(event)),
       this.session.subscribe(() => this.sessionChanged()),
-      () => document.removeEventListener("scroll", onScroll, true),
-      () => window.removeEventListener("resize", onScroll),
+      () => dom && document.removeEventListener("scroll", onScroll, true),
+      () => dom && window.removeEventListener("resize", onScroll),
     );
     const changed = provider.subscribe?.(() => {
       this.works.clear();
@@ -428,6 +431,7 @@ export class CitationController {
     }
   }
   private fallbackAnchor(): DOMRect {
+    if (typeof DOMRect === "undefined") return { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0, x: 0, y: 0 } as DOMRect;
     return new DOMRect(window.innerWidth / 2 - 190, 120, 0, 0);
   }
 

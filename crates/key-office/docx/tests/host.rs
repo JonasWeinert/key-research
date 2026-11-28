@@ -280,6 +280,11 @@ fn citations_are_one_unit_for_the_caret_backspace_and_typing() {
     call(&mut c, "cite.apply", json!({"doc": d, "updates": [{"id": id, "text": "(Doe, 2020, p. 9)", "href": href2}]}));
     let list = call(&mut c, "cite.list", json!({"doc": d}));
     assert_eq!((list[0]["id"].as_str(), list[0]["href"].as_str()), (Some(id.as_str()), Some(href2)));
+    // Undo and redo of that change keep it too.
+    call(&mut c, "cmd.run", json!({"doc": d, "id": "edit.undo"}));
+    assert_eq!(call(&mut c, "cite.list", json!({"doc": d}))[0]["id"].as_str(), Some(id.as_str()));
+    call(&mut c, "cmd.run", json!({"doc": d, "id": "edit.redo"}));
+    assert_eq!(call(&mut c, "cite.list", json!({"doc": d}))[0]["href"].as_str(), Some(href2));
     // Left from after " fires." to the citation's end, then one more steps over it whole.
     call(&mut c, "cmd.run", json!({"doc": d, "id": "caret.home"}));
     for _ in 0..5 {
