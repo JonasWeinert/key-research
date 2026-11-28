@@ -166,7 +166,24 @@ fn citations_insert_list_apply_bibliography_and_data() {
     let r = call(&mut c, "cite.insert", json!({"doc": d, "href": href, "text": "(Doe, 2020)"}));
     let id = r["id"].as_str().unwrap().to_string();
     assert!(!id.is_empty());
+    // A rewrite with the caret right after the citation keeps it after it; typing there doesn't
+    // extend the link.
+    call(&mut c, "cite.apply", json!({"doc": d, "updates": [{"id": id, "text": "(Doe & Roe, 2020, p. 4)"}], "mergeUndo": true}));
     call(&mut c, "input.text", json!({"doc": d, "text": ". More."}));
+    let list = call(&mut c, "cite.list", json!({"doc": d}));
+    assert_eq!(list[0]["text"], json!("(Doe & Roe, 2020, p. 4)"));
+    let body = c.docs.get(&d).unwrap().s.doc.plain_text(wordcraft_doc::StoryRef::Body);
+    assert!(body.contains("(Doe & Roe, 2020, p. 4). More."), "{body}");
+    // mergeUndo: one Undo takes back the citation and its formatting together.
+    call(&mut c, "cmd.run", json!({"doc": d, "id": "edit.undo"}));
+    call(&mut c, "cmd.run", json!({"doc": d, "id": "edit.undo"}));
+    let body = c.docs.get(&d).unwrap().s.doc.plain_text(wordcraft_doc::StoryRef::Body);
+    assert_eq!(body.trim_end(), "Kilns fire clay", "{body}");
+    call(&mut c, "cmd.run", json!({"doc": d, "id": "edit.redo"}));
+    call(&mut c, "cmd.run", json!({"doc": d, "id": "edit.redo"}));
+    let list = call(&mut c, "cite.list", json!({"doc": d}));
+    let id = list[0]["id"].as_str().unwrap().to_string();
+    call(&mut c, "cite.apply", json!({"doc": d, "updates": [{"id": id, "text": "(Doe, 2020)"}]}));
     let list = call(&mut c, "cite.list", json!({"doc": d}));
     assert_eq!(list.as_array().unwrap().len(), 1, "{list}");
     let cite = &list[0];

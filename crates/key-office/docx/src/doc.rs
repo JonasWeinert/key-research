@@ -91,7 +91,10 @@ impl DocEntry {
     /// Builds the patch for what changed since the last one. `full` sends every command state;
     /// `reveal` asks the UI to scroll to the caret when the selection moved.
     pub fn patch(&mut self, snaps: &Snapshots, full: bool, reveal: bool) -> Patch {
+        let trace = std::env::var_os("KEY_DOCX_TRACE").is_some();
+        let t0 = std::time::Instant::now();
         let layout = self.shown_layout();
+        let t_layout = t0.elapsed();
         let pages: Vec<PageSize> = layout.pages.iter().map(|p| PageSize { w: p.w, h: p.h }).collect();
         let prints: Vec<u64> = layout.pages.iter().map(page_print).collect();
         let opts = render_options(&self.s);
@@ -116,6 +119,20 @@ impl DocEntry {
                 None => self.s.doc.clone(),
             };
             snaps.put(self.id, RenderSnap { rev: self.rev, doc: Arc::new(doc), layout: layout.clone(), opts, page_revs: self.page_revs.clone() });
+            if !all {
+                let old = self.sent.layout.clone();
+                let mut rects = Vec::new();
+                for &i in &changed {
+                    let (Some(new_page), Some(old_page)) = (layout.pages.get(i), old.as_ref().and_then(|l| l.pages.get(i))) else {
+                        if let Some(p) = layout.pages.get(i) {
+                            rects.push(PageRect { page: i, x: 0.0, y: 0.0, w: p.w, h: p.h });
+                        }
+                        continue;
+                    };
+                    rects.extend(changed_rects(i, old_page, new_page));
+                }
+                patch.changed_rects = Some(rects);
+            }
             patch.changed_pages = Some(if all { ChangedPages::All("all".into()) } else { ChangedPages::List(changed) });
         }
         if pages_changed || full {
@@ -128,10 +145,15 @@ impl DocEntry {
         self.sent.render_key = render_key;
         patch.rev = self.rev;
         patch.dirty = self.s.dirty;
+        let t_pages = t0.elapsed();
         patch.selection = self.selection(&layout);
         patch.format = self.format_state(&layout);
+        let t_format = t0.elapsed();
         // Commands.
         let now = states::all(&mut self.s);
+        if trace {
+            eprintln!("patch: layout {:?} pages {:?} sel+format {:?} states {:?}", t_layout, t_pages - t_layout, t_format - t_pages, t0.elapsed() - t_format);
+        }
         let diff: BTreeMap<String, CommandState> =
             if full { now.clone() } else { now.iter().filter(|(k, v)| self.sent.commands.get(*k) != Some(*v)).map(|(k, v)| (k.clone(), v.clone())).collect() };
         self.sent.commands = now;
@@ -516,4 +538,90 @@ fn item_print(it: &Placed, h: &mut impl Hasher) {
         }
         other => format!("{other:?}").hash(h),
     }
+}
+
+fn item_hash(it: &Placed) -> u64 {
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    item_print(it, &mut h);
+    h.finish()
+}
+
+/// Where an item draws on its page (points), `None` when it can't tell (the whole page then).
+fn item_rect(it: &Placed, page: &Page) -> Option<(f32, f32, f32, f32)> {
+    let r = |r: &wordcraft_geom::Rect| Some((r.x, r.y, r.x + r.w, r.y + r.h));
+    match it {
+        Placed::Lines { para, l0, l1, y, turn, .. } => {
+            if format!("{turn:?}") != format!("{:?}", wordcraft_doc::props::TextDirection::default()) {
+                return None;
+            }
+            let first = para.lines.get(*l0)?;
+            let last = para.lines.get(l1.saturating_sub(1).max(*l0))?;
+            // Whole width: labels, marks and squiggles reach past the text.
+            Some((0.0, *y - 2.0, page.w, *y + (last.top + last.height - first.top) + 2.0))
+        }
+        Placed::Fill { rect, .. } | Placed::Cell { rect, .. } => r(rect),
+        Placed::Rule { x0, y0, x1, y1, .. } => Some((x0.min(*x1) - 3.0, y0.min(*y1) - 3.0, x0.max(*x1) + 3.0, y0.max(*y1) + 3.0)),
+        Placed::Image { rect, spin, .. } | Placed::Shape { rect, spin, .. } | Placed::Graphic { rect, spin, .. } | Placed::Clip { rect, spin, .. } => {
+            if spin.deg.abs() > 0.01 {
+                let (cx, cy) = (rect.x + rect.w / 2.0, rect.y + rect.h / 2.0);
+                let d = (rect.w * rect.w + rect.h * rect.h).sqrt() / 2.0;
+                return Some((cx - d, cy - d, cx + d, cy + d));
+            }
+            // Shadows and glows reach a little past the frame.
+            Some((rect.x - 12.0, rect.y - 12.0, rect.x + rect.w + 12.0, rect.y + rect.h + 12.0))
+        }
+        _ => None,
+    }
+}
+
+/// The areas of a page that differ between two layouts of it: the items only one of them has.
+fn changed_rects(index: usize, old: &Page, new: &Page) -> Vec<PageRect> {
+    let whole = vec![PageRect { page: index, x: 0.0, y: 0.0, w: new.w, h: new.h }];
+    if old.w != new.w || old.h != new.h || old.number != new.number {
+        return whole;
+    }
+    let items = |p: &Page| -> Vec<(u64, Option<(f32, f32, f32, f32)>)> {
+        p.items.iter().chain(&p.header).chain(&p.footer).map(|it| (item_hash(it), item_rect(it, p))).collect()
+    };
+    let (a, b) = (items(old), items(new));
+    let mut counts: std::collections::HashMap<u64, i64> = std::collections::HashMap::new();
+    for (h, _) in &a {
+        *counts.entry(*h).or_default() += 1;
+    }
+    let mut out = Vec::new();
+    let mut seen_new: std::collections::HashMap<u64, i64> = std::collections::HashMap::new();
+    for (h, rect) in &b {
+        let c = counts.entry(*h).or_default();
+        if *c > 0 {
+            *c -= 1;
+            *seen_new.entry(*h).or_default() += 1;
+            continue;
+        }
+        match rect {
+            Some(r) => out.push(*r),
+            None => return whole,
+        }
+    }
+    for (h, rect) in &a {
+        let c = seen_new.entry(*h).or_default();
+        if *c > 0 {
+            *c -= 1;
+            continue;
+        }
+        match rect {
+            Some(r) => out.push(*r),
+            None => return whole,
+        }
+    }
+    if out.is_empty() || out.len() > 64 {
+        return whole;
+    }
+    out.into_iter()
+        .map(|(x0, y0, x1, y1)| {
+            let (x0, y0) = (x0.max(0.0), y0.max(0.0));
+            let (x1, y1) = (x1.min(new.w), y1.min(new.h));
+            PageRect { page: index, x: x0, y: y0, w: (x1 - x0).max(0.0), h: (y1 - y0).max(0.0) }
+        })
+        .filter(|r| r.w > 0.0 && r.h > 0.0)
+        .collect()
 }

@@ -135,7 +135,12 @@ impl Core {
 
     /// Runs a request; a panic anywhere in it becomes an error answer.
     pub fn dispatch_safe(&mut self, command: &str, args: &Value, bin: &[u8]) -> Result<Reply, String> {
-        match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.dispatch(command, args, bin))) {
+        let t0 = std::time::Instant::now();
+        let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.dispatch(command, args, bin)));
+        if std::env::var_os("KEY_DOCX_TRACE").is_some() {
+            eprintln!("{command}: {:?}", t0.elapsed());
+        }
+        match r {
             Ok(r) => r,
             Err(p) => {
                 let msg = p.downcast_ref::<&str>().map(|s| s.to_string()).or_else(|| p.downcast_ref::<String>().cloned()).unwrap_or_default();
