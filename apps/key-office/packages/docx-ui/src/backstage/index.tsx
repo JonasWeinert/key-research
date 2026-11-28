@@ -42,8 +42,30 @@ const PAGE_IDS = new Set(["home", "new", "open", "info", "saveAs", "print", "exp
 const normalize = (p?: string) => (p === "recover" ? "info" : p && PAGE_IDS.has(p) ? p : "home");
 
 export function Backstage({ open, onClose, page, params }: BackstageProps) {
-  if (!open) return null;
-  return <BackstageView onClose={onClose} page={page} params={params} />;
+  return (
+    <>
+      <FileRequests />
+      {open && <BackstageView onClose={onClose} page={page} params={params} />}
+    </>
+  );
+}
+
+/** Engine requests that open a File page (`{open: "print" | "options" | "saveAs" | "openFile" | "exportPdf" | "exportPng"}`). */
+const FILE_PAGES: Record<string, string> = { print: "print", options: "options", saveAs: "saveAs", openFile: "open", exportPdf: "export", exportPng: "export" };
+function FileRequests() {
+  const editor = useEditor();
+  useEffect(
+    () =>
+      editor.onUiRequest((r) => {
+        const name = r.kind === "dialog" ? r.id : r.open;
+        if (typeof name !== "string" || !FILE_PAGES[name]) return false;
+        const { kind: _kind, id: _id, open: _open, ...rest } = r;
+        void editor.run("ui.backstage", { ...rest, open: true, page: FILE_PAGES[name] });
+        return true;
+      }),
+    [editor],
+  );
+  return null;
 }
 
 function BackstageView({ onClose, page, params }: Omit<BackstageProps, "open">) {
