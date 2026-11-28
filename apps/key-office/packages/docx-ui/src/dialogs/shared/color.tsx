@@ -164,6 +164,7 @@ export function fromEngineColor(v: unknown): ColorValue {
     if (/^(none|nil|clear|transparent)$/i.test(v)) return "none";
     return normalizeHex(v) ?? "";
   }
+  if (Array.isArray(v)) return v.length === 3 ? hex(v as number[]) : "";
   if (typeof v === "object") {
     const o = v as Record<string, unknown>;
     if (Array.isArray(o.Rgb)) return hex(o.Rgb as number[]);
