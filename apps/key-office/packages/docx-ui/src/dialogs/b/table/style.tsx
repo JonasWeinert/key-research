@@ -310,7 +310,7 @@ export function TableStylePreview({ regions, look }: { regions: Region[]; look: 
 /** A colour as hex without `#` ("" = none/automatic). Document colours, so shown as they are. */
 export function ColorField({ value, onChange, empty = "No Color" }: { value: string; onChange: (hex: string) => void; empty?: string }) {
   return (
-    <span className="kdx-inline" style={{ gap: 4, flexWrap: "nowrap" }}>
+    <span className="kdxb-inline" style={{ gap: 4, flexWrap: "nowrap" }}>
       <input
         type="color"
         aria-label="Color"
@@ -351,7 +351,7 @@ function tableStyle(modify: boolean): DialogComponent {
   return ({ editor, props, close }) => {
     const data = useAsync(() => loadStyles(editor), []);
     const title = modify ? "Modify Table Style" : "New Table Style";
-    if (data.loading) return <Sheet title={title} size="lg" onCancel={close}><div className="kdx-loading">Loading…</div></Sheet>;
+    if (data.loading) return <Sheet title={title} size="lg" onCancel={close}><div className="kdxb-loading">Loading…</div></Sheet>;
     const d = data.data;
     if (!d || (modify && !d.styles.some((s) => s.id === d.current)))
       return <Sheet title={title} onCancel={close} error={data.error ?? "Put the cursor in a table that has a style first."}>{null}</Sheet>;
@@ -419,11 +419,11 @@ function TableStyleForm({ editor, close, modify, data, initialPart }: { editor: 
       </Section>
       <Section title="Formatting">
         <Row label="Font">
-          <input className="kdx-input" list="kdx-tstyle-fonts" value={r.font} placeholder="(inherited)" onChange={(e) => setR({ font: e.target.value })} style={{ width: 170 }} />
-          <datalist id="kdx-tstyle-fonts">{data.fonts.map((f) => <option key={f} value={f} />)}</datalist>
-          <input className="kdx-input" list="kdx-tstyle-sizes" value={r.size} aria-label="Size" onChange={(e) => setR({ size: e.target.value })} style={{ width: 52, textAlign: "right" }} />
-          <datalist id="kdx-tstyle-sizes">{SIZES.map((s) => <option key={s} value={s} />)}</datalist>
-          <span className="kdx-seg" role="group">
+          <input className="kdxb-input" list="kdxb-tstyle-fonts" value={r.font} placeholder="(inherited)" onChange={(e) => setR({ font: e.target.value })} style={{ width: 170 }} />
+          <datalist id="kdxb-tstyle-fonts">{data.fonts.map((f) => <option key={f} value={f} />)}</datalist>
+          <input className="kdxb-input" list="kdxb-tstyle-sizes" value={r.size} aria-label="Size" onChange={(e) => setR({ size: e.target.value })} style={{ width: 52, textAlign: "right" }} />
+          <datalist id="kdxb-tstyle-sizes">{SIZES.map((s) => <option key={s} value={s} />)}</datalist>
+          <span className="kdxb-seg" role="group">
             <button type="button" aria-pressed={r.bold} title="Bold" onClick={() => setR({ bold: !r.bold })} style={{ fontWeight: 700 }}>B</button>
             <button type="button" aria-pressed={r.italic} title="Italic" onClick={() => setR({ italic: !r.italic })} style={{ fontStyle: "italic", fontFamily: "var(--kx-font-serif)" }}>I</button>
             <button type="button" aria-pressed={r.underline} title="Underline" onClick={() => setR({ underline: !r.underline })} style={{ textDecoration: "underline" }}>U</button>
@@ -443,7 +443,7 @@ function TableStyleForm({ editor, close, modify, data, initialPart }: { editor: 
         <Row label="Borders">
           <span style={{ display: "grid", gridTemplateColumns: "repeat(5, auto)", gap: 3 }}>
             {EDGES.map(([edges, label]) => (
-              <button key={edges} type="button" className="kdx-btn" data-size="small" title={label} aria-label={label} aria-pressed={edgesOn(r.borders, edges)} style={edgesOn(r.borders, edges) ? { background: "var(--kx-accent-soft)" } : undefined} onClick={() => setR({ borders: pickEdges(r.borders, edges, pen) })}>
+              <button key={edges} type="button" className="kdxb-btn" data-size="small" title={label} aria-label={label} aria-pressed={edgesOn(r.borders, edges)} style={edgesOn(r.borders, edges) ? { background: "var(--kx-accent-soft)" } : undefined} onClick={() => setR({ borders: pickEdges(r.borders, edges, pen) })}>
                 <EdgeGlyph edges={edges} />
               </button>
             ))}

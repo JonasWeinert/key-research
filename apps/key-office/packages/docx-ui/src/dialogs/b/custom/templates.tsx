@@ -11,7 +11,7 @@ async function pickTemplate(editor: EditorController): Promise<string | null> {
 
 const Templates: DialogComponent = ({ editor, close }) => {
   const info = useAsync(async () => obj(await engine(editor, "tools.templates", {})), []);
-  if (info.loading) return <Sheet title="Templates and Add-ins" onCancel={close}><div className="kdx-loading">Loading…</div></Sheet>;
+  if (info.loading) return <Sheet title="Templates and Add-ins" onCancel={close}><div className="kdxb-loading">Loading…</div></Sheet>;
   const was = { path: str(info.data?.template), link: bool(info.data?.linkStyles) };
   return <TemplatesForm editor={editor} close={close} was={was} />;
 };
@@ -112,11 +112,11 @@ const Organizer: DialogComponent = ({ editor, props, close }) => {
   };
   return (
     <Sheet title="Organizer" size="xl" onCancel={close} cancelLabel="Close" error={message}>
-      <div className="kdx-split" style={{ gridTemplateColumns: "minmax(0,1fr) auto minmax(0,1fr)", alignItems: "start" }}>
+      <div className="kdxb-split" style={{ gridTemplateColumns: "minmax(0,1fr) auto minmax(0,1fr)", alignItems: "start" }}>
         <Section title="In this document">
           <ListBox items={mine.map((s) => ({ key: s.id, label: s.name, detail: glyph(s.type) }))} value={left} onChange={setLeft} height={280} label="Document" />
         </Section>
-        <div className="kdx-stack" style={{ marginTop: 40 }}>
+        <div className="kdxb-stack" style={{ marginTop: 40 }}>
           <Btn disabled={!right} onClick={() => act("styles.copyFrom", { path: file, styles: [right] })}>← Copy</Btn>
           <Btn disabled={!leftStyle || leftStyle.builtIn} onClick={() => (act("styles.delete", { style: left }), setLeft(null))}>Delete</Btn>
           <Btn disabled={!leftStyle || leftStyle.builtIn} onClick={() => setRename(leftStyle?.name ?? "")}>Rename…</Btn>

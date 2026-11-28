@@ -87,7 +87,7 @@ const Toc: DialogComponent = ({ editor, props, close }) => {
   useEffect(() => {
     void readToc(editor).then(setForm);
   }, [editor]);
-  if (!form) return <Sheet title="Table of Contents" onCancel={close}><div className="kdx-loading">Reading the table…</div></Sheet>;
+  if (!form) return <Sheet title="Table of Contents" onCancel={close}><div className="kdxb-loading">Reading the table…</div></Sheet>;
   const set = (p: Partial<TocForm>) => setForm({ ...form, ...p });
   return (
     <>
@@ -157,12 +157,12 @@ function TocOptions({ form, onCancel, onAccept }: { form: TocForm; onCancel: () 
         </Row>
       </Section>
       <Section title="Other styles" note="Give a style a TOC level to list its paragraphs; leave it empty to leave them out.">
-        <div className="kdx-refs-styles-grid">
-          {o.styleLevels.length === 0 && <div className="kdx-list-empty">No other paragraph styles.</div>}
+        <div className="kdxb-refs-styles-grid">
+          {o.styleLevels.length === 0 && <div className="kdxb-list-empty">No other paragraph styles.</div>}
           {o.styleLevels.map(([name, level], i) => (
             <Row key={name} label={name}>
               <input
-                className="kdx-input"
+                className="kdxb-input"
                 style={{ width: 44, textAlign: "right" }}
                 inputMode="numeric"
                 aria-label={`TOC level for ${name}`}

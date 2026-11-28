@@ -1,9 +1,10 @@
 // Dialogs B building blocks: Key sheets, form rows and controls, and the engine helpers every
 // dialog here uses. Local to dialogs-b (dialogs-A's shared kit lives in ../shared); keep it small.
 import "./kit.css";
-import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import type { EditorController } from "../../state/editor";
 import { registerDialog, registerUiCommand, type DialogComponent } from "../../state/editor";
+import { Sheet as SharedSheet } from "../shared";
 
 // ── engine ──────────────────────────────────────────────────────────────
 
@@ -112,67 +113,29 @@ export interface SheetProps {
   error?: string | null;
 }
 
-/** A Key sheet: hangs from under the title bar, Escape cancels, Enter accepts. */
+const WIDTH = { sm: 400, md: 520, lg: 680, xl: 860, window: 960 } as const;
+
+/** A Key sheet (dialogs-A's shared frame): hangs from under the title bar, Escape cancels, Enter accepts. */
 export function Sheet(p: SheetProps) {
-  const ref = useRef<HTMLDivElement>(null);
-  const titleId = useId();
-  const [busy, setBusy] = useState(false);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const first = el.querySelector<HTMLElement>("[data-autofocus], .kdx-body input:not([type=checkbox]):not([type=radio]), .kdx-body select, .kdx-body textarea, .kdx-body [tabindex='0']");
-    (first ?? el).focus();
-  }, []);
-  const accept = async () => {
-    if (!p.onAccept || p.acceptDisabled || busy) return;
-    setBusy(true);
-    try {
-      await p.onAccept();
-    } finally {
-      setBusy(false);
-    }
-  };
-  const onKey = (e: KeyboardEvent) => {
-    if (e.key === "Escape") {
-      e.stopPropagation();
-      e.preventDefault();
-      p.onCancel();
-    } else if (e.key === "Enter" && !e.shiftKey && !e.altKey) {
-      const t = e.target as HTMLElement;
-      if (t.closest("textarea, .kdx-list, button, [data-enter]") && !(e.metaKey && t.tagName === "TEXTAREA")) return;
-      e.preventDefault();
-      void accept();
-    }
-  };
+  const size = p.size ?? "md";
   return (
-    <div className="kdx-backdrop" data-center={p.center || undefined} onMouseDown={(e) => e.target === e.currentTarget && p.onCancel()}>
-      <div ref={ref} className="kdx-sheet" data-size={p.size ?? "md"} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} onKeyDown={onKey}>
-        <header>
-          <h2 id={titleId}>{p.title}</h2>
-          {p.subtitle && <p>{p.subtitle}</p>}
-          <button className="kdx-close" aria-label="Close" onClick={p.onCancel}>
-            <svg width="8" height="8" viewBox="0 0 8 8" aria-hidden="true"><path d="M1 1l6 6M7 1L1 7" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" /></svg>
-          </button>
-        </header>
-        <div className="kdx-body">
-          {p.children}
-          {p.error && <div className="kdx-error" role="alert">{p.error}</div>}
-        </div>
-        <footer>
-          {p.start}
-          <span className="kdx-spacer" />
-          {p.extra}
-          {p.cancelLabel !== null && (
-            <Btn onClick={p.onCancel}>{p.cancelLabel ?? (p.onAccept ? "Cancel" : "Close")}</Btn>
-          )}
-          {p.onAccept && (
-            <Btn variant="primary" disabled={p.acceptDisabled || busy} onClick={() => void accept()}>
-              {p.acceptLabel ?? "OK"}
-            </Btn>
-          )}
-        </footer>
-      </div>
-    </div>
+    <SharedSheet
+      title={p.title}
+      subtitle={p.subtitle}
+      width={WIDTH[size]}
+      presentation={size === "window" ? "window" : p.center ? "dialog" : "sheet"}
+      onOk={p.onAccept ? async () => void (await p.onAccept!()) : undefined}
+      okLabel={p.acceptLabel ?? "OK"}
+      okDisabled={p.acceptDisabled}
+      noCancel={p.cancelLabel === null}
+      cancelLabel={p.cancelLabel ?? (p.onAccept ? "Cancel" : "Close")}
+      close={p.onCancel}
+      footerStart={p.start}
+      footerEnd={p.extra}
+      error={p.error}
+    >
+      {p.children}
+    </SharedSheet>
   );
 }
 
@@ -180,44 +143,44 @@ export function Sheet(p: SheetProps) {
 
 export function Section({ title, children, note, pad }: { title?: ReactNode; children: ReactNode; note?: ReactNode; pad?: boolean }) {
   return (
-    <section className="kdx-section">
+    <section className="kdxb-section">
       {title && <h3>{title}</h3>}
-      <div className="kdx-group" data-pad={pad || undefined}>{children}</div>
-      {note && <span className="kdx-note">{note}</span>}
+      <div className="kdxb-group" data-pad={pad || undefined}>{children}</div>
+      {note && <span className="kdxb-note">{note}</span>}
     </section>
   );
 }
 
 export function Row({ label, hint, children, disabled }: { label?: ReactNode; hint?: ReactNode; children?: ReactNode; disabled?: boolean }) {
   return (
-    <div className="kdx-row" data-disabled={disabled || undefined}>
+    <div className="kdxb-row" data-disabled={disabled || undefined}>
       {label != null && (
-        <span className="kdx-row-label">
+        <span className="kdxb-row-label">
           {label}
           {hint && <small>{hint}</small>}
         </span>
       )}
-      <span className="kdx-row-control">{children}</span>
+      <span className="kdxb-row-control">{children}</span>
     </div>
   );
 }
 
 export function Note({ children }: { children: ReactNode }) {
-  return <span className="kdx-note">{children}</span>;
+  return <span className="kdxb-note">{children}</span>;
 }
 
 // ── controls ────────────────────────────────────────────────────────────
 
 export function Btn({ variant, size, ...rest }: React.ComponentPropsWithoutRef<"button"> & { variant?: "primary" | "danger" | "ghost"; size?: "small" }) {
-  return <button type="button" className="kdx-btn" data-variant={variant} data-size={size} {...rest} />;
+  return <button type="button" className="kdxb-btn" data-variant={variant} data-size={size} {...rest} />;
 }
 
 export function TextField({ value, onChange, wide = true, ...rest }: Omit<React.ComponentPropsWithoutRef<"input">, "onChange" | "value"> & { value: string; onChange: (v: string) => void; wide?: boolean }) {
-  return <input className="kdx-input" data-wide={wide || undefined} value={value} onChange={(e) => onChange(e.target.value)} spellCheck={false} {...rest} />;
+  return <input className="kdxb-input" data-wide={wide || undefined} value={value} onChange={(e) => onChange(e.target.value)} spellCheck={false} {...rest} />;
 }
 
 export function TextArea({ value, onChange, rows = 4, ...rest }: Omit<React.ComponentPropsWithoutRef<"textarea">, "onChange" | "value"> & { value: string; onChange: (v: string) => void }) {
-  return <textarea className="kdx-textarea" rows={rows} value={value} onChange={(e) => onChange(e.target.value)} {...rest} />;
+  return <textarea className="kdxb-textarea" rows={rows} value={value} onChange={(e) => onChange(e.target.value)} {...rest} />;
 }
 
 /** A number box; commits on blur/Enter, arrows step. */
@@ -231,9 +194,9 @@ export function NumField({ value, onChange, min, max, step = 1, unit, disabled, 
     else setText(String(round(value, digits)));
   };
   return (
-    <span className="kdx-num">
+    <span className="kdxb-num">
       <input
-        className="kdx-input"
+        className="kdxb-input"
         inputMode="decimal"
         disabled={disabled}
         style={width ? { width } : undefined}
@@ -283,7 +246,7 @@ export function opts<T extends string>(...pairs: (T | [T, string])[]): Option<T>
 export function Choice<T extends string | number>({ value, options, onChange, disabled, width }: { value: T; options: Option<T>[]; onChange: (v: T) => void; disabled?: boolean; width?: number }) {
   return (
     <select
-      className="kdx-select"
+      className="kdxb-select"
       disabled={disabled}
       style={width ? { width } : undefined}
       value={String(value)}
@@ -303,7 +266,7 @@ export function Choice<T extends string | number>({ value, options, onChange, di
 
 export function Check({ checked, onChange, label, disabled }: { checked: boolean; onChange: (v: boolean) => void; label: ReactNode; disabled?: boolean }) {
   return (
-    <label className="kdx-check" data-disabled={disabled || undefined}>
+    <label className="kdxb-check" data-disabled={disabled || undefined}>
       <input type="checkbox" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
       <span>{label}</span>
     </label>
@@ -313,9 +276,9 @@ export function Check({ checked, onChange, label, disabled }: { checked: boolean
 export function Radios<T extends string | number>({ value, options, onChange, inline, disabled }: { value: T; options: Option<T>[]; onChange: (v: T) => void; inline?: boolean; disabled?: boolean }) {
   const name = useId();
   return (
-    <div className="kdx-radios" role="radiogroup" data-inline={inline || undefined}>
+    <div className="kdxb-radios" role="radiogroup" data-inline={inline || undefined}>
       {options.map((o) => (
-        <label key={String(o.value)} className="kdx-check" data-disabled={disabled || o.disabled || undefined}>
+        <label key={String(o.value)} className="kdxb-check" data-disabled={disabled || o.disabled || undefined}>
           <input type="radio" name={name} checked={value === o.value} disabled={disabled || o.disabled} onChange={() => onChange(o.value)} />
           <span>{o.label}</span>
         </label>
@@ -326,7 +289,7 @@ export function Radios<T extends string | number>({ value, options, onChange, in
 
 export function Segmented<T extends string>({ value, options, onChange }: { value: T; options: Option<T>[]; onChange: (v: T) => void }) {
   return (
-    <span className="kdx-seg" role="group">
+    <span className="kdxb-seg" role="group">
       {options.map((o) => (
         <button key={o.value} type="button" aria-pressed={value === o.value} disabled={o.disabled} onClick={() => onChange(o.value)}>
           {o.label}
@@ -338,7 +301,7 @@ export function Segmented<T extends string>({ value, options, onChange }: { valu
 
 export function Tabs<T extends string>({ value, tabs, onChange }: { value: T; tabs: Option<T>[]; onChange: (v: T) => void }) {
   return (
-    <div className="kdx-tabs">
+    <div className="kdxb-tabs">
       <Segmented value={value} options={tabs} onChange={onChange} />
     </div>
   );
@@ -367,7 +330,7 @@ export function ListBox<K extends string | number>({ items, value, onChange, onA
   return (
     <div
       ref={ref}
-      className="kdx-list"
+      className="kdxb-list"
       role="listbox"
       aria-label={label}
       tabIndex={0}
@@ -380,12 +343,12 @@ export function ListBox<K extends string | number>({ items, value, onChange, onA
         else if (e.key === "Enter" && value != null && onActivate) (e.preventDefault(), onActivate(value));
       }}
     >
-      {items.length === 0 && <div className="kdx-list-empty">{empty}</div>}
+      {items.length === 0 && <div className="kdxb-list-empty">{empty}</div>}
       {items.map((i) => (
         <div
           key={String(i.key)}
           role="option"
-          className="kdx-list-row"
+          className="kdxb-list-row"
           aria-selected={i.key === value}
           aria-disabled={i.disabled || undefined}
           data-indent={i.indent || undefined}
@@ -402,8 +365,8 @@ export function ListBox<K extends string | number>({ items, value, onChange, onA
 
 export function Preview({ children, height }: { children: ReactNode; height?: number }) {
   return (
-    <div className="kdx-preview" style={height ? { minHeight: height } : undefined}>
-      <div className="kdx-sample">{children}</div>
+    <div className="kdxb-preview" style={height ? { minHeight: height } : undefined}>
+      <div className="kdxb-sample">{children}</div>
     </div>
   );
 }

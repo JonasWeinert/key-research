@@ -69,7 +69,7 @@ const Caption: DialogComponent = ({ editor, props, close }) => {
       <Sheet title="Caption" onCancel={close} onAccept={accept} error={error} start={<Btn onClick={() => setChild("numbering")}>Numbering…</Btn>}>
         <Section>
           <Row label="Caption">
-            <span className="kdx-muted" style={{ whiteSpace: "nowrap" }}>{captionPreview(f)}</span>
+            <span className="kdxb-muted" style={{ whiteSpace: "nowrap" }}>{captionPreview(f)}</span>
             <TextField value={f.text} onChange={(text) => set({ text })} placeholder="Caption text" data-autofocus />
           </Row>
         </Section>
@@ -158,7 +158,7 @@ function Numbering({ form, onCancel, onAccept }: { form: CaptionForm; onCancel: 
           <Choice value={n.separator} options={SEPARATORS} disabled={!n.chapter} onChange={(separator) => setN({ ...n, separator })} />
         </Row>
       </Section>
-      <div className="kdx-note">Example: {captionPreview({ ...form, ...n })}</div>
+      <div className="kdxb-note">Example: {captionPreview({ ...form, ...n })}</div>
     </Sheet>
   );
 }

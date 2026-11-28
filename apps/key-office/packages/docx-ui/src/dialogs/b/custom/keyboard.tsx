@@ -123,10 +123,10 @@ const CustomizeKeyboard: DialogComponent = ({ editor, close }) => {
         </Btn>
       }
     >
-      <div className="kdx-inline" style={{ margin: "8px 0" }}>
+      <div className="kdxb-inline" style={{ margin: "8px 0" }}>
         <TextField value={search} onChange={setSearch} placeholder="Search commands" type="search" style={{ maxWidth: 260 }} />
       </div>
-      <div className="kdx-split" style={{ gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1.6fr)" }}>
+      <div className="kdxb-split" style={{ gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1.6fr)" }}>
         <Section title="Categories">
           <ListBox items={cats.map((c) => ({ key: c, label: c }))} value={search.trim() ? null : category} onChange={(c) => (setSearch(""), setCategory(c), setCommand(null))} height={260} label="Categories" />
         </Section>
@@ -135,11 +135,11 @@ const CustomizeKeyboard: DialogComponent = ({ editor, close }) => {
         </Section>
       </div>
       {info && (
-        <p className="kdx-note">
+        <p className="kdxb-note">
           {info.location || "Not on the ribbon"} · <code>{info.id}</code>
         </p>
       )}
-      <div className="kdx-split">
+      <div className="kdxb-split">
         <Section title="Current keys">
           <ListBox items={keys.map((k) => ({ key: k, label: prettyKey(k) }))} value={selectedKey} onChange={setSelectedKey} height={96} label="Current shortcuts" empty="None" />
           <Row>
@@ -151,7 +151,7 @@ const CustomizeKeyboard: DialogComponent = ({ editor, close }) => {
         <Section title="Press new shortcut key">
           <Row>
             <input
-              className="kdx-input"
+              className="kdxb-input"
               data-wide
               data-enter
               readOnly
@@ -170,7 +170,7 @@ const CustomizeKeyboard: DialogComponent = ({ editor, close }) => {
             />
           </Row>
           <Row label="Currently assigned to">
-            <span className={holderLabel ? undefined : "kdx-faint"}>{pressed ? holderLabel ?? "[unassigned]" : "—"}</span>
+            <span className={holderLabel ? undefined : "kdxb-faint"}>{pressed ? holderLabel ?? "[unassigned]" : "—"}</span>
           </Row>
           <Row>
             <Btn

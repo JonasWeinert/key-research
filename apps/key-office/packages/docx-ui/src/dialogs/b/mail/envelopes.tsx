@@ -66,7 +66,7 @@ const Envelopes: DialogComponent = ({ editor, close }) => {
       extra={<Btn disabled={!ready} onClick={() => void run("mailings.envelopes", params(false))}>New Document</Btn>}
       error={error}
     >
-      <div className="kdx-split" data-ratio="2-1">
+      <div className="kdxb-split" data-ratio="2-1">
         <div>
           <Section title="Delivery address">
             <div style={{ padding: 8 }}>
@@ -143,7 +143,7 @@ const Labels: DialogComponent = ({ editor, close }) => {
         </Row>
         <Row label="Row" disabled={!single}>
           <NumField value={row} min={1} max={p.rows} digits={0} disabled={!single} onChange={setRow} />
-          <span className="kdx-muted">Column</span>
+          <span className="kdxb-muted">Column</span>
           <NumField value={col} min={1} max={p.cols} digits={0} disabled={!single} onChange={setCol} />
         </Row>
       </Section>

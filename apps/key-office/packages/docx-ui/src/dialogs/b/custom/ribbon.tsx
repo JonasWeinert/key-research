@@ -137,7 +137,7 @@ function customizeRibbon(start: "ribbon" | "qat"): DialogComponent {
     };
     const canReset = page === "ribbon" ? l?.ribbonDefault !== true : l?.qatDefault !== true;
 
-    if (loaded.loading && !l) return <Sheet title="Customize Ribbon" size="xl" onCancel={close}><div className="kdx-loading">Loading…</div></Sheet>;
+    if (loaded.loading && !l) return <Sheet title="Customize Ribbon" size="xl" onCancel={close}><div className="kdxb-loading">Loading…</div></Sheet>;
     return (
       <Sheet
         title={page === "ribbon" ? "Customize Ribbon" : "Customize Quick Access Toolbar"}
@@ -147,8 +147,8 @@ function customizeRibbon(start: "ribbon" | "qat"): DialogComponent {
         error={message}
         start={
           confirmReset ? (
-            <span className="kdx-inline">
-              <span className="kdx-muted">{page === "ribbon" ? "Remove every custom tab and group and show all tabs again?" : "Put the default commands back on the Quick Access Toolbar?"}</span>
+            <span className="kdxb-inline">
+              <span className="kdxb-muted">{page === "ribbon" ? "Remove every custom tab and group and show all tabs again?" : "Put the default commands back on the Quick Access Toolbar?"}</span>
               <Btn size="small" variant="danger" onClick={reset}>Reset</Btn>
               <Btn size="small" onClick={() => setConfirmReset(false)}>Cancel</Btn>
             </span>
@@ -166,7 +166,7 @@ function customizeRibbon(start: "ribbon" | "qat"): DialogComponent {
               </Row>
               {!filter.trim() && (
                 <Row>
-                  <select className="kdx-select" style={{ flex: 1 }} value={category} onChange={(e) => (setCategory(e.target.value), setCommand(null))}>
+                  <select className="kdxb-select" style={{ flex: 1 }} value={category} onChange={(e) => (setCategory(e.target.value), setCommand(null))}>
                     {cats.map((c) => <option key={c} value={c}>{c}</option>)}
                     <option value="">All Commands</option>
                   </select>
@@ -176,9 +176,9 @@ function customizeRibbon(start: "ribbon" | "qat"): DialogComponent {
             <div style={{ marginTop: 8 }}>
               <ListBox items={commands.map((c) => ({ key: c.id, label: c.label }))} value={cmd} onChange={setCommand} onActivate={() => (page === "ribbon" ? addToRibbon() : cmd && change({ qatAdd: cmd }).then((v) => v && setQatSelected(cmd)))} height={300} label="Commands" empty="No matching commands" />
             </div>
-            {cmd && <p className="kdx-note">{editor.info(cmd)?.location || "Not on the ribbon"} · {cmd}</p>}
+            {cmd && <p className="kdxb-note">{editor.info(cmd)?.location || "Not on the ribbon"} · {cmd}</p>}
           </div>
-          <div className="kdx-stack" style={{ marginTop: 90 }}>
+          <div className="kdxb-stack" style={{ marginTop: 90 }}>
             {page === "ribbon" ? (
               <>
                 <Btn disabled={!sel?.group || !cmd} onClick={addToRibbon}>Add »</Btn>
@@ -195,12 +195,12 @@ function customizeRibbon(start: "ribbon" | "qat"): DialogComponent {
             {page === "ribbon" ? (
               <>
                 <Section title="Ribbon tabs">
-                  <div className="kdx-list" role="tree" aria-label="Ribbon tabs" style={{ height: 300 }}>
+                  <div className="kdxb-list" role="tree" aria-label="Ribbon tabs" style={{ height: 300 }}>
                     {rows.map((r) => {
                       const k = keyOf(r.item);
                       const on = !!sel && keyOf(sel) === k;
                       return (
-                        <div key={k} role="treeitem" aria-selected={on} className="kdx-list-row" data-indent={r.depth || undefined} onMouseDown={() => setSelected(r.item)} onDoubleClick={() => renamable(r.item) && setRenaming(r.item.group ?? r.item.tab)}>
+                        <div key={k} role="treeitem" aria-selected={on} className="kdxb-list-row" data-indent={r.depth || undefined} onMouseDown={() => setSelected(r.item)} onDoubleClick={() => renamable(r.item) && setRenaming(r.item.group ?? r.item.tab)}>
                           {r.shown != null && (
                             <input type="checkbox" aria-label={`Show ${r.text}`} checked={r.shown} onMouseDown={(e) => e.stopPropagation()} onChange={(e) => change({ [e.target.checked ? "show" : "hide"]: r.item.tab })} style={{ margin: 0, accentColor: "var(--kx-accent)" }} />
                           )}
@@ -210,7 +210,7 @@ function customizeRibbon(start: "ribbon" | "qat"): DialogComponent {
                     })}
                   </div>
                 </Section>
-                <div className="kdx-inline" style={{ marginTop: 8 }}>
+                <div className="kdxb-inline" style={{ marginTop: 8 }}>
                   <Btn size="small" onClick={() => change({ move: { ...address(sel ?? { tab: "" }), by: -1 } })} disabled={!sel}>Up</Btn>
                   <Btn size="small" onClick={() => change({ move: { ...address(sel ?? { tab: "" }), by: 1 } })} disabled={!sel}>Down</Btn>
                   <Btn size="small" onClick={async () => { const v = await change({ newTab: { after: sel?.tab } }); if (v && typeof v.tab === "string") setSelected({ tab: v.tab, group: "New Group" }); }}>New Tab</Btn>
@@ -232,7 +232,7 @@ function customizeRibbon(start: "ribbon" | "qat"): DialogComponent {
                 <Section title="Quick Access Toolbar">
                   <ListBox items={(l?.qat ?? []).map((id) => ({ key: id, label: label(id) }))} value={qatSel} onChange={setQatSelected} height={300} label="Quick Access Toolbar" empty="No commands" />
                 </Section>
-                <div className="kdx-inline" style={{ marginTop: 8 }}>
+                <div className="kdxb-inline" style={{ marginTop: 8 }}>
                   <Btn size="small" disabled={!qatSel} onClick={() => qatSel && change({ qatMove: { command: qatSel, by: -1 } })}>Up</Btn>
                   <Btn size="small" disabled={!qatSel} onClick={() => qatSel && change({ qatMove: { command: qatSel, by: 1 } })}>Down</Btn>
                   <span style={{ flex: 1 }} />

@@ -124,7 +124,7 @@ export function OptionsPage({ editor, pane: initial }: { editor: EditorControlle
   };
 
   let body: ReactNode = null;
-  if (!opts) body = <div className="kdx-loading">Loading…</div>;
+  if (!opts) body = <div className="kdxb-loading">Loading…</div>;
   else if (pane === "general") {
     body = (
       <>
@@ -247,7 +247,7 @@ function RecentCount() {
   const [n, setN] = useState(() => readPref("recentCount", 25));
   return (
     <input
-      className="kdx-input"
+      className="kdxb-input"
       type="number"
       min={0}
       max={MAX_RECENT}
@@ -412,7 +412,7 @@ function LanguagePane({ editor, o, options }: { editor: EditorController; o: Opt
         <Row label={lang ? `The text at the insertion point is in ${languageName(lang)}.` : "Set the language of text in Review › Language."} />
       </Section>
       <Section title="Your languages" note="English, the languages of this document and every installed language pack. Language packs add spelling dictionaries and hyphenation.">
-        {!p && <div className="kdx-loading">Loading…</div>}
+        {!p && <div className="kdxb-loading">Loading…</div>}
         {p?.languages.map((l) => {
           const tag = tagOf(l);
           const running = l.pack ? p.installing.find((i) => i.locale === l.pack) : undefined;
@@ -436,7 +436,7 @@ function LanguagePane({ editor, o, options }: { editor: EditorController; o: Opt
                   PROOFING[l.proofing] ?? l.proofing
                 )}
               </span>
-              <span className="kdx-inline" style={{ flexWrap: "nowrap" }}>
+              <span className="kdxb-inline" style={{ flexWrap: "nowrap" }}>
                 {l.pack && !l.installed && (l.proofing === "install" || l.proofing === "grammar_built_in") && !running && (
                   <Btn size="small" onClick={() => void act("proof.installPack", { locale: l.pack })}>
                     {l.proofing === "install" ? `Install (${size(l.size)})` : `Install spelling (${size(l.size)})`}

@@ -140,10 +140,10 @@ export interface SampleLine {
 /** Lines on a sheet of paper (document look: white page, black ink in both themes). */
 export function SampleCard({ lines, right, leader }: { lines: SampleLine[]; right: boolean; leader: string }) {
   return (
-    <div className="kdx-refs-card" aria-label="Preview">
-      <div className="kdx-refs-paper">
+    <div className="kdxb-refs-card" aria-label="Preview">
+      <div className="kdxb-refs-paper">
         {lines.map((l, i) => (
-          <div key={i} className="kdx-refs-line" style={{ paddingLeft: l.level * 14 }}>
+          <div key={i} className="kdxb-refs-line" style={{ paddingLeft: l.level * 14 }}>
             <span>{l.text}</span>
             {l.page && right && <i data-leader={leader} />}
             {l.page && <b data-right={right || undefined}>{l.page}</b>}
@@ -171,19 +171,19 @@ export function Floating({ title, children, onClose, footer, error }: { title: R
     }
   };
   return (
-    <div ref={ref} className="kdx-sheet kdx-refs-floating" role="dialog" aria-labelledby={titleId} tabIndex={-1} onKeyDown={onKey}>
+    <div ref={ref} className="kdxb-sheet kdxb-refs-floating" role="dialog" aria-labelledby={titleId} tabIndex={-1} onKeyDown={onKey}>
       <header>
         <h2 id={titleId}>{title}</h2>
-        <button className="kdx-close" aria-label="Close" onClick={onClose}>
+        <button className="kdxb-close" aria-label="Close" onClick={onClose}>
           <svg width="8" height="8" viewBox="0 0 8 8" aria-hidden="true"><path d="M1 1l6 6M7 1L1 7" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" /></svg>
         </button>
       </header>
-      <div className="kdx-body">
+      <div className="kdxb-body">
         {children}
-        {error && <div className="kdx-error" role="alert">{error}</div>}
+        {error && <div className="kdxb-error" role="alert">{error}</div>}
       </div>
       <footer>
-        <span className="kdx-spacer" />
+        <span className="kdxb-spacer" />
         <Btn onClick={onClose}>Close</Btn>
         {footer}
       </footer>

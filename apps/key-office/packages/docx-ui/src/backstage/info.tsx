@@ -122,11 +122,11 @@ function Protect({ editor, info, reload, leave }: { editor: EditorController; in
         <h3>Protect Document</h3>
         <p>{encrypted ? "A password is required to open this document." : "Anyone can open, copy and change any part of this document."}</p>
         {form ? (
-          <div className="kdx-stack" style={{ marginTop: 10, maxWidth: 320 }}>
+          <div className="kdxb-stack" style={{ marginTop: 10, maxWidth: 320 }}>
             <TextField type="password" placeholder="Password" value={form.a} onChange={(a) => setForm({ ...form, a })} autoComplete="new-password" data-autofocus />
             <TextField type="password" placeholder="Reenter password" value={form.b} onChange={(b) => setForm({ ...form, b })} autoComplete="new-password" />
-            <span className="kdx-note" style={{ margin: 0 }}>A lost password can't be recovered. Keep it somewhere safe.</span>
-            <div className="kdx-inline">
+            <span className="kdxb-note" style={{ margin: 0 }}>A lost password can't be recovered. Keep it somewhere safe.</span>
+            <div className="kdxb-inline">
               <Btn size="small" onClick={() => setForm(null)}>Cancel</Btn>
               <Btn
                 size="small"
@@ -139,7 +139,7 @@ function Protect({ editor, info, reload, leave }: { editor: EditorController; in
             </div>
           </div>
         ) : (
-          <div className="kdx-inline">
+          <div className="kdxb-inline">
             <Btn size="small" onClick={() => setForm({ a: "", b: "" })}>{encrypted ? "Change Password…" : "Encrypt with Password…"}</Btn>
             {encrypted && <Btn size="small" onClick={() => void run("file.encrypt", { password: null })}>Remove Password</Btn>}
             <Btn
@@ -153,7 +153,7 @@ function Protect({ editor, info, reload, leave }: { editor: EditorController; in
             </Btn>
           </div>
         )}
-        <div className="kdx-inline">
+        <div className="kdxb-inline">
           <span className="kbs-muted" style={{ fontSize: 12.5 }}>Allow only</span>
           <Choice
             value={mode}
@@ -230,14 +230,14 @@ function Inspect({ editor, leave, reload }: { editor: EditorController; leave: (
       <div>
         <h3>Inspect Document</h3>
         <p>Before sharing this file, check for hidden properties, personal information and content people with disabilities might find hard to read.</p>
-        <div className="kdx-inline">
+        <div className="kdxb-inline">
           <Btn size="small" disabled={busy} onClick={() => void inspect()}>Inspect Document</Btn>
           <Btn size="small" disabled={busy} onClick={() => void accessibility()}>Check Accessibility</Btn>
           <Btn size="small" disabled={busy} onClick={() => void compatibility()}>Check Compatibility</Btn>
         </div>
         {found &&
           (rows.length ? (
-            <div className="kdx-stack" style={{ marginTop: 10 }}>
+            <div className="kdxb-stack" style={{ marginTop: 10 }}>
               {rows.map((r) => (
                 <Check
                   key={r.key}
@@ -250,8 +250,8 @@ function Inspect({ editor, leave, reload }: { editor: EditorController; leave: (
                   }
                 />
               ))}
-              {found.truncated === true && <span className="kdx-note">Only the first hidden passages are listed.</span>}
-              <div className="kdx-inline" style={{ marginTop: 2 }}>
+              {found.truncated === true && <span className="kdxb-note">Only the first hidden passages are listed.</span>}
+              <div className="kdxb-inline" style={{ marginTop: 2 }}>
                 <Btn size="small" variant="danger" disabled={busy || !remove.length} onClick={() => void removeChosen()}>Remove Selected</Btn>
               </div>
             </div>
@@ -268,7 +268,7 @@ function Inspect({ editor, leave, reload }: { editor: EditorController; leave: (
                 {issues.items.length > 12 && <li>…and {issues.items.length - 12} more</li>}
               </ul>
               {issues.kind === "a11y" && (
-                <div className="kdx-inline">
+                <div className="kdxb-inline">
                   <Btn
                     size="small"
                     onClick={() => {
@@ -311,7 +311,7 @@ function Versions({ editor, reload }: { editor: EditorController; reload: () => 
       <div>
         <h3>Version History</h3>
         <p>Keep a snapshot of this document while it is open, and go back to it later.</p>
-        <div className="kdx-inline">
+        <div className="kdxb-inline">
           <TextField value={label} onChange={setLabel} placeholder="Version name" style={{ maxWidth: 220 }} onKeyDown={(e) => e.key === "Enter" && label.trim() && void act({ save: label.trim() }).then(() => setLabel(""))} />
           <Btn size="small" disabled={!label.trim()} onClick={() => void act({ save: label.trim() }).then(() => setLabel(""))}>Save Version</Btn>
         </div>
@@ -390,7 +390,7 @@ export function Recover({ editor, leave }: { editor: EditorController; leave?: (
             </div>
           ))}
         </div>
-        <div className="kdx-inline">
+        <div className="kdxb-inline">
           <Btn size="small" disabled={r.busy} onClick={() => void act({ refresh: true })}>Refresh</Btn>
         </div>
         <ErrorLine error={error ?? r.error} />
@@ -419,7 +419,7 @@ function Rename({ editor, info, reload }: { editor: EditorController; info: File
   return (
     <div style={{ margin: "-14px 0 24px" }}>
       {name == null ? (
-        <button type="button" className="kdx-btn" data-variant="ghost" style={{ padding: 0, color: "var(--kx-text-2)", gap: 6 }} onClick={() => setName(title)} title="Rename document">
+        <button type="button" className="kdxb-btn" data-variant="ghost" style={{ padding: 0, color: "var(--kx-text-2)", gap: 6 }} onClick={() => setName(title)} title="Rename document">
           <span style={{ color: "var(--kx-text)", fontWeight: 500 }}>{info.path ? fileName(info.path) : title}</span>
           {info.path && <span className="kbs-faint">{folderOf(info.path)}</span>}
           <Icon name="pencil" size={12} />

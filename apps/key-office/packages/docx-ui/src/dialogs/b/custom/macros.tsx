@@ -66,7 +66,7 @@ const Macros: DialogComponent = ({ editor, props, close }) => {
           empty="There are no macros yet. Record one to add it here."
         />
       </Section>
-      {exists && <p className="kdx-note">{steps} recorded {steps === 1 ? "step" : "steps"}.</p>}
+      {exists && <p className="kdxb-note">{steps} recorded {steps === 1 ? "step" : "steps"}.</p>}
     </Sheet>
   );
 };

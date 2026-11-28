@@ -97,13 +97,13 @@ const NoteOptions: DialogComponent = ({ editor, props, close }) => {
       <Section title="Location">
         <Row>
           <Radios value={f.endnote ? 1 : 0} options={[{ value: 0, label: "Footnotes" }, { value: 1, label: "Endnotes" }]} onChange={(v) => setF({ ...f, endnote: v === 1 })} />
-          <span className="kdx-stack">
+          <span className="kdxb-stack">
             <Choice value={f.pos[0]} disabled={f.endnote} options={[{ value: "pageBottom", label: "Bottom of page" }, { value: "beneathText", label: "Below text" }]} onChange={(v) => setF({ ...f, pos: [v, f.pos[1]] })} />
             <Choice value={f.pos[1]} disabled={!f.endnote} options={[{ value: "sectEnd", label: "End of section" }, { value: "docEnd", label: "End of document" }]} onChange={(v) => setF({ ...f, pos: [f.pos[0], v] })} />
           </span>
         </Row>
         <Row>
-          <span ref={menu} className="kdx-refs-menu">
+          <span ref={menu} className="kdxb-refs-menu">
             <Btn size="small" onClick={() => setConvert(!convert)}>Convert…</Btn>
             {convert && (
               <div role="menu">

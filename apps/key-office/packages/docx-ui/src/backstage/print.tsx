@@ -242,7 +242,7 @@ export function PrintPage({ editor, leave }: { editor: EditorController; leave: 
           </div>
           <ErrorLine error={error} />
           <Section title="Copies">
-            <div className="kbs-field kdx-inline">
+            <div className="kbs-field kdxb-inline">
               <NumField value={s.copies} onChange={(v) => set({ copies: Math.max(1, Math.min(999, Math.round(v))) })} min={1} max={999} digits={0} width={56} />
               {s.copies > 1 && <Check checked={s.collate} onChange={(collate) => set({ collate })} label="Collated" />}
             </div>
@@ -272,11 +272,11 @@ export function PrintPage({ editor, leave }: { editor: EditorController; leave: 
               <Choice value={s.paper} options={[{ value: "none", label: "No Scaling" }, ...PAPERS.map((p) => ({ value: p, label: p }))]} onChange={(paper) => set({ paper })} />
             </div>
           </Section>
-          {s.pagesPerSheet.startsWith("booklet") && <span className="kdx-note">Booklets: duplex on the short edge. Blank pages are added at the end.</span>}
+          {s.pagesPerSheet.startsWith("booklet") && <span className="kdxb-note">Booklets: duplex on the short edge. Blank pages are added at the end.</span>}
           <Section>
             <div className="kbs-field">
               <Check checked={!!markup} onChange={(value) => void engine(editor, "file.printMarkup", { value })} label="Print Markup" />
-              <span className="kdx-note">Comments beside each page and tracked changes.</span>
+              <span className="kdxb-note">Comments beside each page and tracked changes.</span>
             </div>
           </Section>
           <p className="kbs-print-summary" data-bad={"error" in plan || undefined}>

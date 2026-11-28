@@ -138,7 +138,7 @@ function recipientTable(fields: string[], rows: string[][]): { fields: string[];
 const RecipientList: DialogComponent = ({ editor, props, close }) => {
   const fresh = props?.fresh === true;
   const loaded = useAsync(async () => (fresh ? null : obj(await engine(editor, "mailings.editRecipients", {}))), []);
-  if (loaded.loading) return <Sheet title="Recipient List" size="xl" onCancel={close}><div className="kdx-loading">Loading…</div></Sheet>;
+  if (loaded.loading) return <Sheet title="Recipient List" size="xl" onCancel={close}><div className="kdxb-loading">Loading…</div></Sheet>;
   const m = loaded.data;
   const headers = m ? arr<string>(m.headers) : [];
   const init = headers.length
@@ -215,22 +215,22 @@ function RecipientEditor({ editor, close, init }: { editor: EditorController; cl
         <Btn onClick={() => (close(), void openRecipientList(editor))}>Use an Existing List…</Btn>
       }
     >
-      <div className="kdx-inline" style={{ margin: "8px 0" }}>
+      <div className="kdxb-inline" style={{ margin: "8px 0" }}>
         <TextField value={find} onChange={setFind} placeholder="Find in list" type="search" style={{ maxWidth: 220 }} />
         <Check checked={onlyMerged && !!order} disabled={!order} onChange={setOnlyMerged} label="Show only records that will be merged" />
-        <span className="kdx-spacer" style={{ flex: 1 }} />
-        {find.trim() && <span className="kdx-faint">Matches: {visible.length}</span>}
+        <span className="kdxb-spacer" style={{ flex: 1 }} />
+        {find.trim() && <span className="kdxb-faint">Matches: {visible.length}</span>}
       </div>
-      <div className="kdx-list" style={{ maxHeight: 300, overflow: "auto" }}>
-        <table className="kdx-table">
+      <div className="kdxb-list" style={{ maxHeight: 300, overflow: "auto" }}>
+        <table className="kdxb-table">
           <thead>
             <tr>
               <th style={{ width: 34 }}>#</th>
               {fields.map((f, j) => (
                 <th key={j}>
-                  <span className="kdx-inline" style={{ flexWrap: "nowrap", gap: 4 }}>
+                  <span className="kdxb-inline" style={{ flexWrap: "nowrap", gap: 4 }}>
                     <input
-                      className="kdx-input"
+                      className="kdxb-input"
                       aria-label="Field name"
                       value={f}
                       onChange={(e) => setFields((fs) => fs.map((x, k) => (k === j ? e.target.value : x)))}
@@ -251,11 +251,11 @@ function RecipientEditor({ editor, close, init }: { editor: EditorController; cl
               const muted = order != null && place == null;
               return (
                 <tr key={r} style={muted ? { opacity: 0.45 } : undefined}>
-                  <td className="kdx-faint">{place ?? "–"}</td>
+                  <td className="kdxb-faint">{place ?? "–"}</td>
                   {fields.map((f, j) => (
                     <td key={j} style={{ maxWidth: "none" }}>
                       <input
-                        className="kdx-input"
+                        className="kdxb-input"
                         aria-label={`${f}, record ${r + 1}`}
                         value={rows[r]?.[j] ?? ""}
                         onChange={(e) => setCell(r, j, e.target.value)}
@@ -272,7 +272,7 @@ function RecipientEditor({ editor, close, init }: { editor: EditorController; cl
           </tbody>
         </table>
       </div>
-      <div className="kdx-inline" style={{ marginTop: 8 }}>
+      <div className="kdxb-inline" style={{ marginTop: 8 }}>
         <Btn
           size="small"
           onClick={() => {
@@ -288,18 +288,18 @@ function RecipientEditor({ editor, close, init }: { editor: EditorController; cl
           {showFilter ? "Hide Filter and Sort" : "Filter and Sort…"}
         </Btn>
         <span style={{ flex: 1 }} />
-        {order && <span className="kdx-muted">{merged} of {rows.length} recipients will be merged.</span>}
+        {order && <span className="kdxb-muted">{merged} of {rows.length} recipients will be merged.</span>}
       </div>
       {showFilter && (
         <>
           <Section title="Filter">
-            {rules.length === 0 && <Row><span className="kdx-faint">No conditions: every recipient is merged.</span></Row>}
+            {rules.length === 0 && <Row><span className="kdxb-faint">No conditions: every recipient is merged.</span></Row>}
             {rules.map((r, i) => (
               <Row key={i}>
                 {i > 0 ? (
                   <Choice value={r.or ? "or" : "and"} options={[{ value: "and", label: "And" }, { value: "or", label: "Or" }]} onChange={(v) => setRules((rs) => rs.map((x, k) => (k === i ? { ...x, or: v === "or" } : x)))} />
                 ) : (
-                  <span className="kdx-faint" style={{ width: 56 }}>Where</span>
+                  <span className="kdxb-faint" style={{ width: 56 }}>Where</span>
                 )}
                 <Choice value={r.field} options={fieldOpts.length ? fieldOpts : [{ value: r.field, label: r.field || "(no fields)" }]} onChange={(v) => setRules((rs) => rs.map((x, k) => (k === i ? { ...x, field: v } : x)))} />
                 <Choice value={r.op} options={FILTER_OPS} onChange={(v) => setRules((rs) => rs.map((x, k) => (k === i ? { ...x, op: v } : x)))} />

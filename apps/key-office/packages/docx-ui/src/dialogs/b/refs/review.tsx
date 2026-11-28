@@ -108,7 +108,7 @@ function compareDialog(combine: boolean): DialogComponent {
         {more && (
           <>
             <Section title="Comparison settings" note="Formatting, case changes, white space and tables are compared; the other settings are kept for later.">
-              <div className="kdx-refs-two">
+              <div className="kdxb-refs-two">
                 {COMPARE_SETTINGS.map(([k, label], i) => (
                   <Row key={k}>
                     <Check checked={settings[i]} onChange={(on) => setSettings(settings.map((s, j) => (j === i ? on : s)))} label={label} />
@@ -197,7 +197,7 @@ const AutoCorrect: DialogComponent = ({ editor, props, close }) => {
       return false;
     }
   };
-  if (!opts) return <Sheet title="AutoCorrect" onCancel={close} error={message}><div className="kdx-loading">Reading the options…</div></Sheet>;
+  if (!opts) return <Sheet title="AutoCorrect" onCancel={close} error={message}><div className="kdxb-loading">Reading the options…</div></Sheet>;
   const sw = (k: Switch, label: string) => (
     <Row key={k}>
       <Check checked={opts[k]} onChange={(v) => setOpts({ ...opts, [k]: v })} label={label} />
@@ -355,7 +355,7 @@ function ColorRow({ label, value, auto, onChange }: { label: string; value: stri
   return (
     <Row label={label}>
       <Choice value={value ? "custom" : "auto"} options={[{ value: "auto", label: auto }, { value: "custom", label: "Custom" }]} onChange={(v) => onChange(v === "auto" ? "" : value || "C00000")} />
-      <input type="color" className="kdx-refs-color" aria-label={`${label} colour`} disabled={!value} value={`#${value || "000000"}`} onChange={(e) => onChange(e.target.value.slice(1).toUpperCase())} />
+      <input type="color" className="kdxb-refs-color" aria-label={`${label} colour`} disabled={!value} value={`#${value || "000000"}`} onChange={(e) => onChange(e.target.value.slice(1).toUpperCase())} />
     </Row>
   );
 }
@@ -376,7 +376,7 @@ const TrackChangesOptions: DialogComponent = ({ editor, close }) => {
       (e) => setError(errorText(e)),
     );
   }, [editor, setError]);
-  if (!f) return <Sheet title="Track Changes Options" onCancel={close} error={error}><div className="kdx-loading">Reading the options…</div></Sheet>;
+  if (!f) return <Sheet title="Track Changes Options" onCancel={close} error={error}><div className="kdxb-loading">Reading the options…</div></Sheet>;
   const set = (p: Partial<TrackForm>) => setF({ ...f, ...p });
   const accept = () => {
     const or = (c: string, auto: string) => c || auto;
@@ -393,7 +393,7 @@ const TrackChangesOptions: DialogComponent = ({ editor, close }) => {
   return (
     <Sheet title="Track Changes Options" size="lg" onCancel={close} onAccept={accept} error={error}>
       <Section title="Show">
-        <div className="kdx-refs-two">
+        <div className="kdxb-refs-two">
           {(
             [
               ["comments", "Comments"],
@@ -519,7 +519,7 @@ const Language: DialogComponent = ({ editor, close }) => {
           <Check checked={whole} onChange={setWhole} label="Apply to the whole document" />
         </Row>
       </Section>
-      {status && <div className="kdx-note">{status}</div>}
+      {status && <div className="kdxb-note">{status}</div>}
     </Sheet>
   );
 };

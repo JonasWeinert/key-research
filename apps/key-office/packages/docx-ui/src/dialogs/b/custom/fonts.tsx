@@ -100,26 +100,26 @@ const FontDownload: DialogComponent = ({ editor, close }) => {
       start={<Check checked={dontShow} onChange={(v) => (setDontShow(v), setFontNotice(!v))} label="Don't show this again" />}
     >
       {list.loading ? (
-        <div className="kdx-loading">Looking for fonts…</div>
+        <div className="kdxb-loading">Looking for fonts…</div>
       ) : fonts.length === 0 ? (
-        <p className="kdx-note">None of the fonts this document is missing can be downloaded free of charge from their publisher.</p>
+        <p className="kdxb-note">None of the fonts this document is missing can be downloaded free of charge from their publisher.</p>
       ) : (
         <>
           <p style={{ margin: "4px 2px 0", fontWeight: 600 }}>
             {fonts.length} missing {fonts.length === 1 ? "font can" : "fonts can"} be downloaded
           </p>
-          <p className="kdx-note">Text in a missing font is shown in another font, so it may not look as it was written. The downloads are free of charge.</p>
+          <p className="kdxb-note">Text in a missing font is shown in another font, so it may not look as it was written. The downloads are free of charge.</p>
           {groups(fonts).map((g) => (
             <Section key={g.url + g.publisher}>
-              <div className="kdx-row">
-                <span className="kdx-row-label">
+              <div className="kdxb-row">
+                <span className="kdxb-row-label">
                   <strong>{g.fonts.join(", ")}</strong>
                   <small>
                     Shown as {g.shownAs.join(", ")} · {g.publisher}
                   </small>
                   {g.restricted && <small>Its licence limits who may use it: read the terms first.</small>}
                 </span>
-                <span className="kdx-row-control">
+                <span className="kdxb-row-control">
                   <Btn variant="primary" size="small" onClick={() => editor.host.openLink?.(g.url)} disabled={!editor.host.openLink}>
                     Download
                   </Btn>
@@ -127,19 +127,19 @@ const FontDownload: DialogComponent = ({ editor, close }) => {
               </div>
             </Section>
           ))}
-          <p className="kdx-note">Fonts come with licence terms. Read the publisher's terms on the download page: following them is up to you.</p>
+          <p className="kdxb-note">Fonts come with licence terms. Read the publisher's terms on the download page: following them is up to you.</p>
           <Section title="Then add it to Key">
-            <div className="kdx-row">
-              <span className="kdx-row-label">1 · Download the font. If it comes as a .zip file, unpack it.</span>
+            <div className="kdxb-row">
+              <span className="kdxb-row-label">1 · Download the font. If it comes as a .zip file, unpack it.</span>
             </div>
-            <div className="kdx-row">
-              <span className="kdx-row-label">2 · Pick the font files</span>
-              <span className="kdx-row-control">
+            <div className="kdxb-row">
+              <span className="kdxb-row-label">2 · Pick the font files</span>
+              <span className="kdxb-row-control">
                 <Btn size="small" onClick={addFont}>Add Font…</Btn>
               </span>
             </div>
           </Section>
-          {mac && <p className="kdx-note">Or install it for every app: double-click each font file and choose Install in Font Book, then reopen the document.</p>}
+          {mac && <p className="kdxb-note">Or install it for every app: double-click each font file and choose Install in Font Book, then reopen the document.</p>}
         </>
       )}
     </Sheet>

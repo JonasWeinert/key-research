@@ -43,7 +43,7 @@ const InsertMergeField: DialogComponent = ({ editor, close }) => {
           <ListBox items={fields.map((f) => ({ key: f, label: f }))} value={current} onChange={setField} onActivate={(f) => run("mailings.insertField", { field: f }, true)} height={180} label="Fields" />
         </Section>
       ) : (
-        <p className="kdx-note">Select recipients first to choose from their fields.</p>
+        <p className="kdxb-note">Select recipients first to choose from their fields.</p>
       )}
       <Section>
         <Row label="Field">
@@ -127,7 +127,7 @@ function mergeRecords(print: boolean): DialogComponent {
           </Row>
           <Row label="From" disabled={choice !== 2}>
             <NumField value={from} min={1} max={last} digits={0} onChange={(v) => (setFrom(v), setChoice(2))} />
-            <span className="kdx-muted">To</span>
+            <span className="kdxb-muted">To</span>
             <NumField value={upTo} min={1} max={last} digits={0} onChange={(v) => (setTo(v), setChoice(2))} />
           </Row>
         </Section>
@@ -163,7 +163,7 @@ function mergeRule(skip: boolean): DialogComponent {
             {fields.length ? <Choice value={f} options={fields.map((x) => ({ value: x, label: x }))} onChange={setField} /> : <TextField value={field ?? ""} onChange={setField} />}
           </Row>
           <Row label="Comparison">
-            <span className="kdx-muted">Equal to</span>
+            <span className="kdxb-muted">Equal to</span>
           </Row>
           <Row label="Compare to">
             <TextField value={value} onChange={setValue} />
@@ -195,12 +195,12 @@ const MatchFields: DialogComponent = ({ props, close }) => {
   return (
     <Sheet title="Match Fields" size="md" onCancel={close} cancelLabel="Close">
       {fields.length === 0 ? (
-        <p className="kdx-note">Select recipients first to match their fields.</p>
+        <p className="kdxb-note">Select recipients first to match their fields.</p>
       ) : (
         <Section title="Required for Address Block and Greeting Line" note="The recipient-list field that fills each part of an address block and greeting line.">
           {ADDRESS_PARTS.map(([label, key]) => (
             <Row key={key} label={label}>
-              {typeof address[key] === "string" ? <span>{str(address[key])}</span> : <span className="kdx-faint">(not matched)</span>}
+              {typeof address[key] === "string" ? <span>{str(address[key])}</span> : <span className="kdxb-faint">(not matched)</span>}
             </Row>
           ))}
         </Section>
@@ -219,7 +219,7 @@ const CheckErrors: DialogComponent = ({ editor, props, close }) => {
       size="sm"
       onCancel={close}
       cancelLabel="Close"
-      start={<button className="kdx-btn" onClick={() => void navigator.clipboard?.writeText(text).then(() => editor.host.notify?.("Copied", "info"))}>Copy</button>}
+      start={<button className="kdxb-btn" onClick={() => void navigator.clipboard?.writeText(text).then(() => editor.host.notify?.("Copied", "info"))}>Copy</button>}
     >
       <Section pad>
         <p style={{ margin: 0 }}>{unknown.length ? "These merge fields aren't in the recipient list:" : "No errors found: every merge field is in the recipient list."}</p>
@@ -229,7 +229,7 @@ const CheckErrors: DialogComponent = ({ editor, props, close }) => {
           </ul>
         )}
       </Section>
-      <p className="kdx-note">Recipients: {records}</p>
+      <p className="kdxb-note">Recipients: {records}</p>
     </Sheet>
   );
 };

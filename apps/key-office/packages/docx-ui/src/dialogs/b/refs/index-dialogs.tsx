@@ -152,7 +152,7 @@ const MarkEntry: DialogComponent = ({ editor, close }) => {
           <Check checked={italic} onChange={setItalic} label="Italic" />
         </Row>
       </Section>
-      {message && !message.failed && <div className="kdx-note">{message.text}</div>}
+      {message && !message.failed && <div className="kdxb-note">{message.text}</div>}
     </Floating>
   );
 };

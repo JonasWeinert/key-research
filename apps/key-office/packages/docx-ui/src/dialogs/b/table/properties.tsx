@@ -74,7 +74,7 @@ const TableProperties: DialogComponent = ({ editor, close }) => {
     const tw = Math.max(18, num(s.pageW, 612) - num(s.marginLeft, 72) - num(s.marginRight, 72) - num(s.gutter, 0));
     return read(obj(props), tw);
   }, []);
-  if (data.loading) return <Sheet title="Table Properties" onCancel={close}><div className="kdx-loading">Loading…</div></Sheet>;
+  if (data.loading) return <Sheet title="Table Properties" onCancel={close}><div className="kdxb-loading">Loading…</div></Sheet>;
   if (!data.data) return <Sheet title="Table Properties" onCancel={close} error={data.error ?? "Put the cursor in a table first."}>{null}</Sheet>;
   return <TablePropertiesForm editor={editor} close={close} basis={data.data} />;
 };
