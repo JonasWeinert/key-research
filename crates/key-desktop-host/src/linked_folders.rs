@@ -59,6 +59,20 @@ pub fn dispatch(library: &Library, command: &str, args: &Json, root: &Path) -> O
             library.indexer.prioritize(&[format!("file:{id}")], Priority::Opened);
             json_output(file)
         })(),
+        // Documents (renderer/docx): the linked file a document tab shows (its id for links
+        // and backlinks), or null outside every linked folder.
+        "store_document_file" => (|| {
+            let path: PathBuf = arg(args, "path")?;
+            json_output(store.linked_file_for_path(&path)?)
+        })(),
+        // The workspace's Documents folder, where documents made in Key are saved: made,
+        // linked (tracked and indexed) and listed the first time.
+        "store_documents_folder" => (|| {
+            let folder = store.documents_folder()?;
+            store.sync_linked_folder(&folder.id, &[])?;
+            library.indexer.wake();
+            json_output(store.linked_folder(&folder.id)?)
+        })(),
         // What the user has open is indexed first.
         "store_linked_priority" => arg::<String>(args, "id").and_then(|id| {
             library.indexer.prioritize(&[format!("file:{id}")], Priority::Opened);

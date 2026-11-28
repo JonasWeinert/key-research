@@ -277,7 +277,12 @@ fn group_more(result: SearchResult, filtered: bool) -> More {
         }
         if let Some(passage) = file.passages.into_iter().next() {
             let group = if passage.related { "meaning" } else { "text" };
-            let found = Found { group: group.into(), snippet: Some(passage.snippet), ..base };
+            // A document's passage opens at its heading.
+            let at = match &passage.heading {
+                Some(heading) => Some(format!("{} › {heading}", file.path)),
+                None => base.at.clone(),
+            };
+            let found = Found { group: group.into(), snippet: Some(passage.snippet), anchor: passage.anchor, at, passage_text: Some(passage.text), ..base };
             if passage.related { meaning.push(found) } else { text.push(found) }
         }
     }

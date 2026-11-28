@@ -9,9 +9,13 @@
 //   when the folder is linked, when tracking is turned on and when a missing folder returns.
 //   An untracked folder is listed live from disk when expanded; files get manifest rows only
 //   when they are opened or linked, so they have ids.
-// - A folder can also be *indexed* (off by default): its text files and PDFs are cut into
-//   passages (`chunks.file_id`) by the background indexer, between sources and notes, so
-//   they show up in search. Turning indexing off drops the passages.
+// - A folder can also be *indexed* (off by default): its text files, PDFs and documents
+//   (Word, OpenDocument, RTF: read by key-docx-host's extraction, one passage list per
+//   heading) are cut into passages (`chunks.file_id`) by the background indexer, between
+//   sources and notes, so they show up in search. Turning indexing off drops the passages.
+// - The workspace's own `Documents` folder (`documents_folder`) is a built-in linked folder,
+//   tracked and indexed: documents made in Key are saved there, so they are findable and
+//   linkable like any linked file.
 // - Files keep their id across renames and moves inside the folder: a new path is matched to
 //   a vanished row by inode (same size or mtime), then by content hash, so `key://file/<id>`
 //   links survive. A file that disappears keeps its row with `missing_at` set; links to it
@@ -37,15 +41,20 @@ const MAX_DEPTH: usize = 32;
 /// Text larger than this is listed but not indexed (or opened as text).
 pub const MAX_TEXT_BYTES: u64 = 8 * 1024 * 1024;
 pub const MAX_PDF_BYTES: u64 = 300 * 1024 * 1024;
+pub const MAX_DOCUMENT_BYTES: u64 = 200 * 1024 * 1024;
 const SKIPPED_DIRS: [&str; 3] = ["node_modules", "__pycache__", "$RECYCLE.BIN"];
 const PACKAGES: [&str; 6] = ["app", "bundle", "framework", "photoslibrary", "musiclibrary", "rtfd"];
 const MARKDOWN: [&str; 3] = ["md", "markdown", "mdown"];
+/// What Key's DOCX editor opens (main/docx-host.ts has the same list).
+pub const DOCUMENT: [&str; 7] = ["docx", "dotx", "docm", "dotm", "doc", "odt", "rtf"];
+/// The workspace folder documents made in Key are saved in.
+pub const DOCUMENTS_DIR: &str = "Documents";
 const TEXT: [&str; 42] = [
     "txt", "text", "rst", "org", "tex", "bib", "ris", "csv", "tsv", "json", "yaml", "yml", "toml", "xml", "html", "htm", "css", "js", "mjs", "ts",
     "tsx", "jsx", "py", "rs", "go", "java", "c", "h", "cpp", "hpp", "swift", "kt", "rb", "php", "sh", "sql", "r", "log", "ini", "cfg", "conf", "lua",
 ];
 
-/// markdown | text | pdf | other, from the extension.
+/// markdown | text | pdf | document | other, from the extension.
 pub fn file_kind(name: &str) -> &'static str {
     let ext = name.rsplit_once('.').map(|(_, x)| x.to_ascii_lowercase()).unwrap_or_default();
     if MARKDOWN.contains(&ext.as_str()) {
@@ -54,6 +63,8 @@ pub fn file_kind(name: &str) -> &'static str {
         "text"
     } else if ext == "pdf" {
         "pdf"
+    } else if DOCUMENT.contains(&ext.as_str()) && !name.starts_with("~$") {
+        "document"
     } else {
         "other"
     }
@@ -75,6 +86,9 @@ pub struct LinkedFolder {
     pub indexed_files: i64,
     /// Files waiting to be indexed.
     pub pending_files: i64,
+    /// The workspace's own Documents folder (`documents_folder`).
+    #[serde(default)]
+    pub builtin: bool,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -89,13 +103,16 @@ pub struct LinkedFile {
     pub abs_path: String,
     pub size: i64,
     pub mtime: i64,
-    /// markdown | text | pdf | other
+    /// markdown | text | pdf | document | other
     pub kind: String,
     pub missing: bool,
     pub indexed: bool,
     pub index_error: Option<String>,
     pub source_id: Option<String>,
     pub hash: Option<String>,
+    /// The content hash of the version whose passages are stored.
+    #[serde(default, skip_serializing)]
+    pub indexed_hash: Option<String>,
 }
 
 /// A folder's immediate contents: subfolders, then files.
@@ -152,6 +169,8 @@ fn skipped(name: &str, dir: bool) -> bool {
         || (dir && SKIPPED_DIRS.contains(&name))
         || (dir && name.rsplit_once('.').is_some_and(|(_, ext)| PACKAGES.contains(&ext.to_ascii_lowercase().as_str())))
         || name == "Icon\r"
+        // Word's owner file beside an open document.
+        || (!dir && name.starts_with("~$"))
 }
 
 /// Files under `rel` (a file or a folder) as relative paths. Symlinks are never followed.
@@ -226,7 +245,7 @@ fn name_of(rel: &str) -> String {
     rel.rsplit('/').next().unwrap_or(rel).to_string()
 }
 
-const FILE_COLUMNS: &str = "f.id, f.folder_id, f.path, f.name, d.path, f.size, f.mtime, f.missing_at, f.indexed_mtime, f.index_error, f.source_id, f.hash";
+const FILE_COLUMNS: &str = "f.id, f.folder_id, f.path, f.name, d.path, f.size, f.mtime, f.missing_at, f.indexed_mtime, f.index_error, f.source_id, f.hash, f.indexed_hash";
 fn read_file(r: &rusqlite::Row) -> rusqlite::Result<LinkedFile> {
     let rel: String = r.get(2)?;
     let root: String = r.get(4)?;
@@ -248,10 +267,11 @@ fn read_file(r: &rusqlite::Row) -> rusqlite::Result<LinkedFile> {
         index_error,
         source_id: r.get(10)?,
         hash: r.get(11)?,
+        indexed_hash: r.get(12)?,
     })
 }
 
-const FOLDER_COLUMNS: &str = "d.id, d.path, d.name, d.tracked, d.indexed, d.missing_at, d.scanned_at,
+const FOLDER_COLUMNS: &str = "d.id, d.path, d.name, d.tracked, d.indexed, d.missing_at, d.scanned_at, d.builtin,
      (SELECT count(*) FROM linked_files f WHERE f.folder_id = d.id AND f.missing_at IS NULL),
      (SELECT count(*) FROM linked_files f WHERE f.folder_id = d.id AND f.missing_at IS NULL AND f.indexed_mtime = f.mtime AND f.index_error IS NULL)";
 fn read_folder(r: &rusqlite::Row) -> rusqlite::Result<LinkedFolder> {
@@ -263,8 +283,9 @@ fn read_folder(r: &rusqlite::Row) -> rusqlite::Result<LinkedFolder> {
         indexed: r.get(4)?,
         missing: r.get::<_, Option<i64>>(5)?.is_some(),
         scanned_at: r.get(6)?,
-        files: r.get(7)?,
-        indexed_files: r.get(8)?,
+        builtin: r.get(7)?,
+        files: r.get(8)?,
+        indexed_files: r.get(9)?,
         pending_files: 0,
     })
 }
@@ -275,10 +296,12 @@ fn stale() -> &'static str {
     static SQL: std::sync::OnceLock<String> = std::sync::OnceLock::new();
     SQL.get_or_init(|| {
         let text = MARKDOWN.iter().chain(TEXT.iter()).map(|ext| format!("lower(f.name) LIKE '%.{ext}'")).collect::<Vec<_>>().join(" OR ");
+        let documents = DOCUMENT.iter().map(|ext| format!("lower(f.name) LIKE '%.{ext}'")).collect::<Vec<_>>().join(" OR ");
         format!(
             "f.missing_at IS NULL AND d.indexed = 1 AND d.tracked = 1 AND d.missing_at IS NULL
              AND (f.indexed_mtime IS NULL OR f.indexed_mtime <> f.mtime)
-             AND ((lower(f.name) LIKE '%.pdf' AND f.size <= {MAX_PDF_BYTES}) OR (f.size <= {MAX_TEXT_BYTES} AND ({text})))"
+             AND ((lower(f.name) LIKE '%.pdf' AND f.size <= {MAX_PDF_BYTES}) OR (f.size <= {MAX_TEXT_BYTES} AND ({text}))
+                  OR (f.size <= {MAX_DOCUMENT_BYTES} AND f.name NOT LIKE '~$%' AND ({documents})))"
         )
     })
 }
@@ -588,6 +611,7 @@ impl Store {
                         index_error: None,
                         source_id: None,
                         hash: None,
+                        indexed_hash: None,
                     }));
                 }
             }
@@ -695,6 +719,19 @@ impl Store {
     /// Files the indexer should read next: `first` (opened ones) ahead of the rest, then the
     /// most recently changed.
     pub fn stale_linked_files(&self, limit: usize, first: &[String]) -> Result<Vec<LinkedFile>> {
+        self.stale_linked_files_settled(limit, first, i64::MAX)
+    }
+
+    /// `stale_linked_files` without documents changed after `settled` (ms): a document being
+    /// edited is autosaved every few seconds, and is read once the writing pauses.
+    pub fn stale_linked_files_settled(&self, limit: usize, first: &[String], settled: i64) -> Result<Vec<LinkedFile>> {
+        let mut files = self.stale_files(limit + 16, first)?;
+        files.retain(|f| f.kind != "document" || f.mtime <= settled);
+        files.truncate(limit);
+        Ok(files)
+    }
+
+    fn stale_files(&self, limit: usize, first: &[String]) -> Result<Vec<LinkedFile>> {
         let db = self.read()?;
         let mut out = Vec::new();
         {
@@ -731,6 +768,25 @@ impl Store {
     /// Replaces a file's passages with those read from the version at `mtime`, or records
     /// why it could not be read. Unchanged passages keep their vectors.
     pub fn replace_file_chunks(&self, file_id: &str, mtime: i64, chunks: &[ChunkInput], error: Option<&str>) -> Result<()> {
+        self.replace_file_chunks_hashed(file_id, mtime, None, chunks, error)
+    }
+
+    /// The version at `mtime` has the bytes `hash` the stored passages were read from (a
+    /// document saved again unchanged, a file touched): it is current without reading it.
+    /// Answers whether it was.
+    pub fn mark_file_unchanged(&self, file_id: &str, mtime: i64, hash: &str) -> Result<bool> {
+        let changed = self
+            .db()?
+            .execute(
+                "UPDATE linked_files SET indexed_mtime = mtime, hash = ?3 WHERE id = ?1 AND mtime = ?2 AND indexed_hash = ?3 AND index_error IS NULL",
+                params![file_id, mtime, hash],
+            )
+            .map_err(e)?;
+        Ok(changed > 0)
+    }
+
+    /// `replace_file_chunks`, remembering the content `hash` the passages were read from.
+    pub fn replace_file_chunks_hashed(&self, file_id: &str, mtime: i64, hash: Option<&str>, chunks: &[ChunkInput], error: Option<&str>) -> Result<()> {
         let db = self.db()?;
         let tx = db.unchecked_transaction().map_err(e)?;
         let current: Option<i64> = tx.query_row("SELECT mtime FROM linked_files WHERE id = ?", [file_id], |r| r.get(0)).optional().map_err(e)?;
@@ -765,7 +821,61 @@ impl Store {
         for id in kept.into_values().flatten() {
             tx.execute("DELETE FROM chunks WHERE id = ?", [id]).map_err(e)?;
         }
-        tx.execute("UPDATE linked_files SET indexed_mtime = ?2, index_error = ?3 WHERE id = ?1", params![file_id, mtime, error]).map_err(e)?;
+        tx.execute(
+            "UPDATE linked_files SET indexed_mtime = ?2, index_error = ?3, indexed_hash = ?4, hash = coalesce(?4, hash) WHERE id = ?1",
+            params![file_id, mtime, error, hash],
+        )
+        .map_err(e)?;
         tx.commit().map_err(e)
+    }
+
+    /// The workspace's own Documents folder (`<workspace>/Documents`), made and linked
+    /// (tracked and indexed) the first time it is asked for. Documents made in Key are saved
+    /// there, so they are findable and linkable like the files of any linked folder.
+    pub fn documents_folder(&self) -> Result<LinkedFolder> {
+        let store = fs::canonicalize(self.root()).map_err(e)?;
+        let workspace = store.parent().unwrap_or(&store).to_path_buf();
+        let dir = workspace.join(DOCUMENTS_DIR);
+        fs::create_dir_all(&dir).map_err(|error| format!("{}: {error}", dir.display()))?;
+        let dir = fs::canonicalize(&dir).map_err(e)?.to_string_lossy().into_owned();
+        let existing: Option<String> = self.read()?.query_row("SELECT id FROM linked_folders WHERE builtin = 1", [], |r| r.get(0)).optional().map_err(e)?;
+        let id = match existing {
+            Some(id) => {
+                // The workspace moved: the folder follows it.
+                self.db()?.execute("UPDATE linked_folders SET path = ?2, missing_at = NULL WHERE id = ?1 AND path <> ?2", params![id, dir]).map_err(e)?;
+                id
+            }
+            None => {
+                let id = new_id();
+                self.db()?
+                    .execute(
+                        "INSERT INTO linked_folders(id, path, name, created_at, tracked, indexed, builtin) VALUES (?1, ?2, ?3, ?4, 1, 1, 1)
+                         ON CONFLICT(path) DO UPDATE SET builtin = 1, tracked = 1, indexed = 1",
+                        params![id, dir, DOCUMENTS_DIR, now_ms()],
+                    )
+                    .map_err(e)?;
+                self.read()?.query_row("SELECT id FROM linked_folders WHERE path = ?", [&dir], |r| r.get(0)).map_err(e)?
+            }
+        };
+        self.linked_folder(&id)?.ok_or_else(|| "Linked folder not found".into())
+    }
+
+    /// The linked file at an absolute path (given an id if its folder is not tracked), or
+    /// `None` when no linked folder (the Documents folder included) holds it.
+    pub fn linked_file_for_path(&self, path: &Path) -> Result<Option<LinkedFile>> {
+        let Ok(path) = fs::canonicalize(path) else { return Ok(None) };
+        let folders: Vec<(String, String)> = {
+            let db = self.read()?;
+            let mut statement = db.prepare("SELECT id, path FROM linked_folders").map_err(e)?;
+            let rows = statement.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).map_err(e)?;
+            rows.collect::<std::result::Result<_, _>>().map_err(e)?
+        };
+        // The innermost folder that holds it.
+        let best = folders.iter().filter(|(_, root)| path.starts_with(root)).max_by_key(|(_, root)| root.len());
+        let Some((folder, root)) = best else { return Ok(None) };
+        let Some(rel) = path.strip_prefix(root).ok().map(|r| r.to_string_lossy().replace('\\', "/")).and_then(|r| clean_rel(&r)).filter(|r| !r.is_empty()) else {
+            return Ok(None);
+        };
+        self.linked_file_at(folder, &rel).map(Some)
     }
 }
