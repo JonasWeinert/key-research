@@ -30,7 +30,7 @@ export interface LinkedFile {
   absPath: string;
   size: number;
   mtime: number;
-  /** markdown | text | pdf | other */
+  /** markdown | text | pdf | document | other */
   kind: string;
   missing: boolean;
   indexed: boolean;
@@ -59,7 +59,7 @@ const IMAGE = /\.(png|jpe?g|gif|webp|heic|tiff?|bmp|svg)$/i;
 /** markdown | text | pdf | image | other: what the file shows as. */
 export const fileShowsAs = (file: Pick<LinkedFile, "kind" | "name">) => (file.kind === "other" && IMAGE.test(file.name) ? "image" : file.kind);
 
-const KIND_LABEL: Record<string, string> = { markdown: "Markdown", text: "Text file", pdf: "PDF", image: "Image", other: "File" };
+const KIND_LABEL: Record<string, string> = { markdown: "Markdown", text: "Text file", pdf: "PDF", document: "Document", image: "Image", other: "File" };
 
 export function formatSize(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;
@@ -97,8 +97,9 @@ export async function describeLinkedFile(invoke: Invoke, workspaceId: string, it
   };
 }
 
-/** PDFs open in the reader (as a source that points at the file in place); others in a file pane. */
-export async function openLinkedFile(invoke: Invoke, workspaceId: string, id: string, title?: string, where: Record<string, unknown> = {}) {
+/** PDFs open in the reader (as a source that points at the file in place); others in a file pane.
+ *  A document opens in the editor at `place` (a heading of it, a passage a search found). */
+export async function openLinkedFile(invoke: Invoke, workspaceId: string, id: string, title?: string, where: Record<string, unknown> = {}, place: { anchor?: string; text?: string } = {}) {
   const file = await linkedFile(invoke, workspaceId, id);
   if (!file) return;
   void invoke("store_linked_priority", { id }, workspaceId).catch(() => {});
@@ -111,6 +112,6 @@ export async function openLinkedFile(invoke: Invoke, workspaceId: string, id: st
     }
   }
   // Word, OpenDocument and RTF files open in the document editor, where they are.
-  if (isDocumentFile(file.name) && !file.missing) return openDocumentFile(file.absPath, workspaceId);
+  if (isDocumentFile(file.name) && !file.missing) return openDocumentFile(file.absPath, workspaceId, place);
   return bridge().tabAction("open-content", { section: "file", workspaceId, fileId: id, title: title || file.name, ...where });
 }

@@ -42,6 +42,12 @@ pub struct SearchPassage {
     pub related: bool,
     /// Set when the passage is from a note rather than the document.
     pub note_id: Option<String>,
+    /// Where in a linked document it is: the heading's anchor (`heading:<slug>`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub anchor: Option<String>,
+    /// That heading's text.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub heading: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -293,7 +299,9 @@ pub(crate) fn run(db: &Connection, query: &SearchQuery, vector: Option<&[f32]>) 
 
     let per_source = query.passages_per_source.unwrap_or(3).min(20);
     let mut text_of = db
-        .prepare("SELECT page, start_seconds, text, note_id FROM chunks WHERE id = ?")
+        .prepare("SELECT c.page, c.start_seconds, c.text, c.note_id, CASE WHEN c.file_id IS NOT NULL AND c.section LIKE 'heading:%' THEN c.section END,
+                  CASE WHEN c.file_id IS NOT NULL AND c.section LIKE 'heading:%' THEN (SELECT h.text FROM chunks h WHERE h.file_id = c.file_id AND h.kind = 'heading' AND h.section = c.section LIMIT 1) END
+                  FROM chunks c WHERE c.id = ?")
         .map_err(e)?;
     // The best passages of one hit; `skip_abstract` when the abstract already shows as a field.
     let mut passages_of = |owner: &Owner, skip_abstract: bool| -> Result<Vec<SearchPassage>> {
@@ -304,15 +312,16 @@ pub(crate) fn run(db: &Connection, query: &SearchQuery, vector: Option<&[f32]>) 
             if passages.len() == per_source {
                 break;
             }
-            let (page, start_seconds, text, note_id): (Option<i64>, Option<f64>, String, Option<String>) = text_of
-                .query_row([id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))
+            #[allow(clippy::type_complexity)]
+            let (page, start_seconds, text, note_id, anchor, heading): (Option<i64>, Option<f64>, String, Option<String>, Option<String>, Option<String>) = text_of
+                .query_row([id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?)))
                 .map_err(e)?;
             if skip_abstract && note_id.is_none() && page.is_none() && start_seconds.is_none() {
                 continue;
             }
             let related = candidate.snippet.is_none();
             let snippet = candidate.snippet.unwrap_or_else(|| excerpt(&text, 220));
-            passages.push(SearchPassage { id: id.to_string(), page, start_seconds, snippet, text, score: candidate.score, related, note_id });
+            passages.push(SearchPassage { id: id.to_string(), page, start_seconds, snippet, text, score: candidate.score, related, note_id, anchor, heading });
         }
         Ok(passages)
     };

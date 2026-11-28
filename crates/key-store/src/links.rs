@@ -326,6 +326,36 @@ impl Store {
                 });
             }
         }
+        // Headings of indexed documents (their passages of kind 'heading'): a link to the
+        // section. Only when something was typed.
+        if wants(super::linked::FILE) && !text.trim().is_empty() {
+            let mut statement = db
+                .prepare(
+                    "SELECT f.id, f.name, c.text, c.section, f.mtime FROM chunks c INDEXED BY chunks_file_headings
+                     JOIN linked_files f ON f.id = c.file_id JOIN linked_folders d ON d.id = f.folder_id
+                     WHERE c.kind = 'heading' AND c.file_id IS NOT NULL AND f.missing_at IS NULL AND d.tracked = 1 AND c.text LIKE ?1 ESCAPE '\\'
+                     ORDER BY f.mtime DESC, c.seq LIMIT ?2",
+                )
+                .map_err(e)?;
+            let rows = statement
+                .query_map(params![pattern, limit], |r| {
+                    Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?, r.get::<_, Option<String>>(3)?, r.get::<_, i64>(4)?))
+                })
+                .map_err(e)?;
+            for row in rows {
+                let (id, name, heading, anchor, mtime) = row.map_err(e)?;
+                let Some(anchor) = anchor.filter(|a| a.starts_with("heading:")) else { continue };
+                out.push(LinkTarget {
+                    item: ItemRef::new(super::linked::FILE, &id, Some(&anchor)),
+                    title: heading,
+                    detail: Some("heading".into()),
+                    context: Some(name),
+                    color: None,
+                    page: None,
+                    updated_at: mtime,
+                });
+            }
+        }
         // People, journals and topics by name; without text only when asked for by kind.
         for kind in [super::graph::PERSON, super::graph::VENUE, super::graph::TOPIC] {
             if !wants(kind) || (text.trim().is_empty() && !kinds.iter().any(|k| k == kind)) {
@@ -686,6 +716,16 @@ fn anchor_label(db: &Connection, item: &ItemRef) -> Result<(Option<String>, bool
         return Ok((Some(payload.as_ref().and_then(highlight_text).unwrap_or_else(|| "Highlight".into())), payload.is_some()));
     }
     if let Some(heading) = anchor.strip_prefix("heading:") {
+        // A document's heading reads as it is written, once the document is indexed.
+        if item.kind == super::linked::FILE {
+            let text: Option<String> = db
+                .query_row("SELECT text FROM chunks INDEXED BY chunks_file_headings WHERE file_id = ?1 AND kind = 'heading' AND section = ?2 LIMIT 1", params![item.id, anchor], |r| r.get(0))
+                .optional()
+                .map_err(e)?;
+            if let Some(text) = text {
+                return Ok((Some(text), true));
+            }
+        }
         return Ok((Some(heading.replace('-', " ")), true));
     }
     Ok((None, true))

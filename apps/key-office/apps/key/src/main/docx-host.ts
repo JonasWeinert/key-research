@@ -16,9 +16,9 @@ export const DOCUMENT_EXTENSIONS = ["docx", "dotx", "docm", "dotm", "doc", "odt"
 export const isDocumentPath = (path: string) => DOCUMENT_EXTENSIONS.includes(path.split(".").pop()?.toLowerCase() ?? "");
 
 /** Calls that read or write whole files may take a while on a large document. */
-const LONG = new Set(["doc.open", "doc.openBytes", "doc.save", "doc.export"]);
+const LONG = new Set(["doc.open", "doc.openBytes", "doc.save", "doc.export", "doc.autosave", "doc.openRecovered"]);
 /** Answers that name a newly opened document. */
-const OPENS = new Set(["doc.new", "doc.open", "doc.openBytes"]);
+const OPENS = new Set(["doc.new", "doc.open", "doc.openBytes", "doc.openRecovered"]);
 
 type Patch = { doc: number; dirty: boolean; [key: string]: unknown };
 type Request = { id: number; command: string; args?: Record<string, unknown>; binary?: Uint8Array };
@@ -44,10 +44,13 @@ export class DocxHost {
   private owners = new Map<number, Connection>();
 
   /** `onSaved`: a document was written to `path` (by the main process or by the editor's own
-   *  Save As), so the tab showing it follows the file. */
+   *  Save As), so the tab showing it follows the file. `recoveryDir`: where the engine keeps
+   *  copies of unsaved changes for after a crash. `beforeClose`: a page went with documents
+   *  still open (a reload, a crash): they are saved before they close. */
   constructor(
     private readonly executable: string,
     private readonly onSaved?: (doc: number, path: string) => void,
+    private readonly options: { recoveryDir?: string; beforeClose?: (doc: number) => Promise<unknown> } = {},
   ) {}
 
   /** The host binary is there (a development checkout may not have built it yet). */
@@ -60,6 +63,7 @@ export class DocxHost {
       executable: this.executable,
       args: [],
       label: "The document engine",
+      env: this.options.recoveryDir ? { KEY_DOCX_RECOVERY_DIR: this.options.recoveryDir } : undefined,
       onEvent: (name, result) => this.event(name, result),
       onExit: (error) => this.exited(error),
     });
@@ -102,6 +106,11 @@ export class DocxHost {
     return saved.path;
   }
 
+  /** Sends `doc`'s owner a patch (after a save the main process made). */
+  sendPatch(doc: number, patch: unknown): void {
+    this.toOwner(doc, { event: "doc.patch", patch });
+  }
+
   /** Whether the host still has `doc` open (a crash takes every document with it). */
   isOpen(doc: number): boolean {
     return this.owners.has(doc);
@@ -130,6 +139,9 @@ export class DocxHost {
       }
       if (request.command === "doc.close" && typeof request.args?.doc === "number") this.forget(request.args.doc);
       if (request.command === "doc.save" && typeof request.args?.doc === "number") this.saved(request.args.doc, (result as { path?: unknown })?.path);
+      // The editor's own Save (its Quick Access button, ⌘S inside it) and Save As write too.
+      if (request.command === "cmd.run" && typeof request.args?.doc === "number" && (request.args.id === "file.save" || request.args.id === "file.saveAs"))
+        this.saved(request.args.doc, ((result as { value?: { path?: unknown; saved?: unknown } })?.value ?? {}).path);
       // A view into a larger buffer would clone all of it.
       const bytes = binary && (binary.byteOffset || binary.byteLength !== binary.buffer.byteLength ? binary.slice() : binary);
       reply({ ok: true, result, ...(bytes ? { binary: bytes } : {}) });
@@ -180,7 +192,10 @@ export class DocxHost {
     if (!this.connections.delete(connection)) return;
     for (const doc of connection.docs) {
       this.owners.delete(doc);
-      void this.invoke("doc.close", { doc }).catch(() => undefined);
+      void Promise.resolve(this.options.beforeClose?.(doc))
+        .catch(() => undefined)
+        .then(() => this.invoke("doc.close", { doc }))
+        .catch(() => undefined);
     }
     connection.docs.clear();
     for (const ctrl of connection.waiting.values()) ctrl.abort();

@@ -237,7 +237,8 @@ export function openItemAt(item: ItemLink, placement: Placement = "tab", title?:
     case "record":
       return action("open-content", { section: "record", workspaceId, record: { id: item.id } });
     case "file":
-      return void openLinkedFile(invoke, workspaceId, item.id, title, where);
+      // A document at a heading (a link to a section) or at a search hit's passage.
+      return void openLinkedFile(invoke, workspaceId, item.id, title, where, { anchor: item.anchor, text: (item as { passageText?: string }).passageText });
     case "person":
     case "venue":
     case "topic":

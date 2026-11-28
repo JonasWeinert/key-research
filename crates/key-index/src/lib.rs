@@ -13,6 +13,11 @@
 //
 // Files in indexed linked folders are read between sources, a few per round, opened ones
 // first (`prioritize` with `file:<id>`); their vectors also come from the back-fill.
+// Documents (Word, OpenDocument, RTF) are read through the host's extraction (key-docx-host)
+// by heading: a document being edited (autosaved every few seconds) waits until it has been
+// left alone for `DOCUMENT_SETTLE`; bytes that did not change are not read again; and
+// passages whose text did not change keep their vectors, so an edit re-embeds only the
+// passages of the sections it touched.
 mod chunk;
 pub mod html_align;
 pub mod landing;
@@ -85,6 +90,59 @@ pub trait PdfText: Send + Sync + 'static {
     fn document_info(&self, _path: &Path) -> Result<Option<DocumentInfo>> {
         Ok(None)
     }
+    /// A Word, OpenDocument or RTF document's text by heading (key-docx-host's extraction).
+    /// `None` when the host cannot read documents.
+    fn document_text(&self, _path: &Path) -> Result<Option<DocumentText>> {
+        Ok(None)
+    }
+}
+
+/// A document's text by section, as `key-docx-host --extract` prints it.
+#[derive(Clone, Debug, Default, serde::Deserialize)]
+#[serde(default)]
+pub struct DocumentText {
+    pub title: String,
+    pub sections: Vec<DocumentSection>,
+}
+
+/// The text under one heading (the first section, before any heading, has no anchor).
+#[derive(Clone, Debug, Default, serde::Deserialize)]
+#[serde(default)]
+pub struct DocumentSection {
+    /// `heading:<slug>`, or empty before the first heading.
+    pub anchor: String,
+    pub heading: String,
+    pub level: u32,
+    pub paragraphs: Vec<String>,
+}
+
+/// A document's passages: each heading (kind "heading", for the link picker), then its
+/// paragraphs grouped as for text files, all carrying the heading's anchor in `section` so a
+/// search hit opens the document there.
+pub fn chunk_document(document: &DocumentText) -> Vec<ChunkInput> {
+    let mut out = Vec::new();
+    for section in &document.sections {
+        let anchor = Some(section.anchor.clone()).filter(|a| !a.is_empty());
+        let heading = section.heading.trim();
+        if anchor.is_some() && !heading.is_empty() {
+            out.push(ChunkInput { text: heading.to_string(), kind: Some("heading".into()), section: anchor.clone(), ..Default::default() });
+        }
+        let text = section.paragraphs.iter().map(|p| p.trim()).filter(|p| !p.is_empty()).collect::<Vec<_>>().join("\n\n");
+        if text.is_empty() {
+            continue;
+        }
+        let mut chunks = chunk_pages(&[PageText::plain(text.clone())]);
+        // A short section is still found (passages of other files need some length).
+        if chunks.is_empty() && text.chars().filter(|c| c.is_alphanumeric()).count() >= 3 {
+            chunks.push(ChunkInput { text, ..Default::default() });
+        }
+        for mut chunk in chunks {
+            chunk.kind = Some("paragraph".into());
+            chunk.section = anchor.clone();
+            out.push(chunk);
+        }
+    }
+    out
 }
 
 /// What a PDF says about itself (see `PdfText::document_info`).
@@ -485,16 +543,24 @@ impl Indexer {
             .lock()
             .map(|p| p.keys().filter_map(|id| id.strip_prefix(FILE_PREFIX).map(String::from)).collect())
             .unwrap_or_default();
-        let files = self.store.stale_linked_files(LINKED_FILES_PER_ROUND, &wanted).unwrap_or_default();
+        let settled = key_store::now_ms() - DOCUMENT_SETTLE.as_millis() as i64;
+        let files = self.store.stale_linked_files_settled(LINKED_FILES_PER_ROUND, &wanted, settled).unwrap_or_default();
         for file in &files {
             let job = Job { id: format!("{FILE_PREFIX}{}", file.id), title: file.name.clone(), kind: "file".into(), stage: "reading".into(), ..Default::default() };
             self.set_reading(Some(job));
-            let (chunks, error) = match linked_chunks(file, pdf) {
-                Ok(chunks) => (chunks, None),
-                Err(error) => (Vec::new(), Some(error)),
-            };
-            if let Err(error) = self.store.replace_file_chunks(&file.id, file.mtime, &chunks, error.as_deref()) {
-                eprintln!("Key linked file indexing for {}: {error}", file.abs_path);
+            // A document saved again with the same bytes (or only touched) is still current.
+            let hash = (file.kind == "document").then(|| file_hash(Path::new(&file.abs_path)).ok()).flatten();
+            let unchanged = hash.as_deref().is_some_and(|hash| {
+                file.indexed_hash.as_deref() == Some(hash) && self.store.mark_file_unchanged(&file.id, file.mtime, hash).unwrap_or(false)
+            });
+            if !unchanged {
+                let (chunks, error) = match linked_chunks(file, pdf) {
+                    Ok(chunks) => (chunks, None),
+                    Err(error) => (Vec::new(), Some(error)),
+                };
+                if let Err(error) = self.store.replace_file_chunks_hashed(&file.id, file.mtime, hash.as_deref(), &chunks, error.as_deref()) {
+                    eprintln!("Key linked file indexing for {}: {error}", file.abs_path);
+                }
             }
             if let Ok(mut wanted) = self.priorities.lock() {
                 wanted.remove(&format!("{FILE_PREFIX}{}", file.id));
@@ -1025,13 +1091,21 @@ fn abstract_chunk(source: &Source) -> Option<ChunkInput> {
 
 const FILE_PREFIX: &str = "file:";
 const LINKED_FILES_PER_ROUND: usize = 8;
+/// How long a document is left alone before it is read: an open document autosaves every few
+/// seconds while it is edited, and is read once the writing pauses.
+const DOCUMENT_SETTLE: Duration = Duration::from_secs(20);
 /// Between two older PDFs identified in the background (cut short by new work).
 const BACKFILL_PAUSE: Duration = Duration::from_secs(2);
 
-/// A linked file's passages: Markdown by blocks like a note, text as paragraphs, PDFs by page.
+/// A linked file's passages: Markdown by blocks like a note, text as paragraphs, PDFs by page,
+/// documents by heading.
 fn linked_chunks(file: &LinkedFile, pdf: &dyn PdfText) -> Result<Vec<ChunkInput>> {
     let path = Path::new(&file.abs_path);
     match file.kind.as_str() {
+        "document" => match pdf.document_text(path)? {
+            Some(document) => Ok(chunk_document(&document)),
+            None => Err("Documents can't be read by this copy of Key".into()),
+        },
         "pdf" => {
             let hash = file.hash.clone().unwrap_or_default();
             Ok(chunk_pages(&pdf.pages(path, &hash, &|_, _| {})?))
@@ -1083,6 +1157,34 @@ fn read_text(path: &Path) -> Result<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn documents_are_cut_by_heading_and_an_edit_keeps_other_sections_passages() {
+        let doc = |methods: &str| DocumentText {
+            title: "Thesis".into(),
+            sections: vec![
+                DocumentSection { anchor: String::new(), heading: String::new(), level: 0, paragraphs: vec!["A preface.".into()] },
+                DocumentSection { anchor: "heading:methods".into(), heading: "Methods".into(), level: 1, paragraphs: vec![methods.into(), "".into()] },
+                DocumentSection { anchor: "heading:results".into(), heading: "Results".into(), level: 1, paragraphs: vec!["Nets worked.".into()] },
+            ],
+        };
+        let chunks = chunk_document(&doc("We sampled villages."));
+        let shape: Vec<(Option<&str>, Option<&str>, &str)> = chunks.iter().map(|c| (c.kind.as_deref(), c.section.as_deref(), c.text.as_str())).collect();
+        assert_eq!(
+            shape,
+            [
+                (Some("paragraph"), None, "A preface."),
+                (Some("heading"), Some("heading:methods"), "Methods"),
+                (Some("paragraph"), Some("heading:methods"), "We sampled villages."),
+                (Some("heading"), Some("heading:results"), "Results"),
+                (Some("paragraph"), Some("heading:results"), "Nets worked."),
+            ]
+        );
+        // An edit in Methods leaves the other passages' text, so they keep their vectors.
+        let edited = chunk_document(&doc("We sampled forty villages."));
+        let changed: Vec<&str> = edited.iter().filter(|c| !chunks.iter().any(|o| o.text == c.text)).map(|c| c.text.as_str()).collect();
+        assert_eq!(changed, ["We sampled forty villages."]);
+    }
 
     /// An indexer without its worker threads, to inspect scheduling.
     fn idle(store: &Store, models: &Path) -> Indexer {

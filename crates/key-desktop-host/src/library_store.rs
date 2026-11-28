@@ -84,6 +84,66 @@ impl PdfText for HostPdfText {
         let _ = self.0.request(|reply| Request::Close { id, reply });
         Ok(Some(key_index::DocumentInfo { title: document.title, metadata: document.metadata, pages, page_count: total }))
     }
+    fn document_text(&self, path: &Path) -> Result<Option<key_index::DocumentText>, String> {
+        let Some(executable) = docx_host() else { return Ok(None) };
+        extract_document(&executable, path, std::time::Duration::from_secs(120)).map(Some)
+    }
+}
+
+/// The DOCX editor's engine (vendor/key-docx), which reads documents for the indexer:
+/// `KEY_DOCX_HOST_EXECUTABLE` (Key's main process sets it), else beside this host.
+fn docx_host() -> Option<PathBuf> {
+    let named = std::env::var_os("KEY_DOCX_HOST_EXECUTABLE").map(PathBuf::from);
+    let beside = || std::env::current_exe().ok().and_then(|exe| exe.parent().map(|dir| dir.join("key-docx-host")));
+    named.filter(|p| p.is_file()).or_else(|| beside().filter(|p| p.is_file()))
+}
+
+/// `key-docx-host --extract <path>`: the document's text by heading. Runs as its own process
+/// (at a lower priority, which it sets itself), so a document that trips the reader never
+/// takes the library down; one that takes longer than `timeout` is stopped.
+pub fn extract_document(executable: &Path, path: &Path, timeout: std::time::Duration) -> Result<key_index::DocumentText, String> {
+    use std::process::{Command, Stdio};
+    let mut child = Command::new(executable)
+        .arg("--extract")
+        .arg(path)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|e| format!("The document reader could not start: {e}"))?;
+    // Read both pipes while it runs, so a large document never blocks on a full pipe.
+    let mut stdout = child.stdout.take().ok_or("No output from the document reader")?;
+    let mut stderr = child.stderr.take().ok_or("No output from the document reader")?;
+    let out = std::thread::spawn(move || {
+        let mut bytes = Vec::new();
+        let _ = stdout.read_to_end(&mut bytes);
+        bytes
+    });
+    let err = std::thread::spawn(move || {
+        let mut text = String::new();
+        let _ = stderr.read_to_string(&mut text);
+        text
+    });
+    let started = std::time::Instant::now();
+    let status = loop {
+        if let Some(status) = child.try_wait().map_err(|e| e.to_string())? {
+            break status;
+        }
+        if started.elapsed() > timeout {
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err("The document took too long to read".into());
+        }
+        key_index::checkpoint();
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    };
+    let bytes = out.join().unwrap_or_default();
+    let message = err.join().unwrap_or_default();
+    if !status.success() {
+        let message = message.trim();
+        return Err(if message.is_empty() { "The document could not be read".into() } else { message.chars().take(400).collect() });
+    }
+    serde_json::from_slice(&bytes).map_err(|e| format!("The document reader's answer could not be read: {e}"))
 }
 
 fn page_text(page: usize, text: TextPageDto) -> PageText {

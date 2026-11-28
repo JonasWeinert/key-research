@@ -775,6 +775,50 @@ fn indexed_linked_files_are_searchable_and_untracked_folders_list_from_disk() {
     assert!(!photo.id.is_empty() || store.linked_file_at(&folder.id, "photo.jpg").is_ok());
 }
 
+#[test]
+fn documents_folder_indexes_documents_by_heading_and_skips_unchanged_bytes() {
+    let (workspace, _outside, store) = linked_workspace();
+    let folder = store.documents_folder().unwrap();
+    assert!(folder.builtin && folder.tracked && folder.indexed);
+    assert_eq!(store.documents_folder().unwrap().id, folder.id, "made once");
+    let dir = workspace.path().join("Documents");
+    std::fs::write(dir.join("Thesis.docx"), b"PK fake").unwrap();
+    std::fs::write(dir.join("~$Thesis.docx"), b"owner").unwrap();
+    store.sync_linked_folder(&folder.id, &[]).unwrap();
+    let file = store.linked_file_for_path(&dir.join("Thesis.docx")).unwrap().unwrap();
+    assert_eq!(file.kind, "document");
+    assert!(store.linked_file_for_path(std::path::Path::new("/nowhere/x.docx")).unwrap().is_none());
+    let stale = store.stale_linked_files(10, &[]).unwrap();
+    assert_eq!(stale.iter().map(|f| f.name.as_str()).collect::<Vec<_>>(), ["Thesis.docx"], "Word's owner file is skipped");
+
+    let chunks = [
+        ChunkInput { text: "Methods".into(), kind: Some("heading".into()), section: Some("heading:methods".into()), ..Default::default() },
+        ChunkInput { text: "We sampled villages for bed nets.".into(), kind: Some("paragraph".into()), section: Some("heading:methods".into()), ..Default::default() },
+    ];
+    store.replace_file_chunks_hashed(&file.id, file.mtime, Some("h1"), &chunks, None).unwrap();
+    assert!(store.stale_linked_files(10, &[]).unwrap().is_empty());
+    // Search opens the passage at its heading; the picker offers the heading itself.
+    let found = store.search(&SearchQuery { text: "villages".into(), ..Default::default() }, None).unwrap();
+    assert_eq!(found.files[0].passages[0].anchor.as_deref(), Some("heading:methods"));
+    assert_eq!(found.files[0].passages[0].heading.as_deref(), Some("Methods"));
+    let targets = store.link_targets("meth", &["file".into()], 5).unwrap();
+    assert!(targets.iter().any(|t| t.item.id == file.id && t.item.anchor.as_deref() == Some("heading:methods") && t.title == "Methods"));
+    // A link to the heading reads as the heading.
+    let note = store.save_note(None, None, "Plan", "", None).unwrap();
+    let to = ItemRef::new("file", &file.id, Some("heading:methods"));
+    store.replace_links(&ItemRef::new("note", &note.id, None), &[link(ItemRef::new("note", &note.id, None), to, "Methods")]).unwrap();
+    assert_eq!(store.item_links("note", &note.id).unwrap().outgoing[0].to.anchor_label.as_deref(), Some("Methods"));
+
+    // Saved again with the same bytes: current without reading it; other bytes: not.
+    std::thread::sleep(std::time::Duration::from_millis(20));
+    std::fs::write(dir.join("Thesis.docx"), b"PK fake").unwrap();
+    store.sync_linked_folder(&folder.id, &["Thesis.docx".into()]).unwrap();
+    let again = store.stale_linked_files(10, &[]).unwrap().remove(0);
+    assert!(!store.mark_file_unchanged(&again.id, again.mtime, "h2").unwrap());
+    assert!(store.mark_file_unchanged(&again.id, again.mtime, "h1").unwrap());
+    assert!(store.stale_linked_files(10, &[]).unwrap().is_empty());
+}
+
 // ── Metadata graph and OpenAlex (migration 010) ──────────────
 
 fn fixture(name: &str) -> Json {
