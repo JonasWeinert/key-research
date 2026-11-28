@@ -6,6 +6,7 @@ import { forwardRef, useImperativeHandle, useMemo, useRef, useState } from "reac
 import { Icon, iconFor, type IconName } from "../icons";
 import { useEditor } from "../state/editor";
 import { Popover } from "./popover";
+import { tipProps } from "./tooltip";
 import { searchEntries, ALL_TABS } from "./tabs";
 import { formatShortcut, isMac, runCommand } from "./util";
 
@@ -36,14 +37,20 @@ export interface CommandSearchHandle {
   focus(): void;
 }
 
-export const CommandSearch = forwardRef<CommandSearchHandle, { compact?: boolean }>(function CommandSearch({ compact }, ref) {
+/** `iconOnly`: a narrow strip shows a search button that opens the field over the strip's end. */
+export const CommandSearch = forwardRef<CommandSearchHandle, { compact?: boolean; iconOnly?: boolean }>(function CommandSearch({ compact, iconOnly }, ref) {
   const editor = useEditor();
   const input = useRef<HTMLInputElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
-  useImperativeHandle(ref, () => ({ focus: () => input.current?.focus() }), []);
+  const [expanded, setExpanded] = useState(false);
+  const focusField = () => {
+    setExpanded(true);
+    requestAnimationFrame(() => input.current?.focus());
+  };
+  useImperativeHandle(ref, () => ({ focus: focusField }), []);
   const entries = useMemo(() => searchEntries(ALL_TABS), []);
   const hits = useMemo<Hit[]>(() => {
     const words = q.toLowerCase().split(/\s+/).filter(Boolean);
@@ -75,11 +82,28 @@ export const CommandSearch = forwardRef<CommandSearchHandle, { compact?: boolean
     if (!h) return;
     setQ("");
     setOpen(false);
+    setExpanded(false);
     void runCommand(editor, h.cmd, h.params);
   };
   const shortcutHint = isMac ? "⌃⌥Q" : "Alt+Q";
+  if (iconOnly && !expanded) {
+    return (
+      <button
+        type="button"
+        className="kr-strip-btn kr-search-button"
+        aria-label={`Search commands (${shortcutHint})`}
+        data-kt="Search"
+        data-keytip="Q"
+        onMouseDown={(e) => e.preventDefault()}
+        {...tipProps({ title: "Search commands", shortcut: shortcutHint })}
+        onClick={focusField}
+      >
+        <Icon name="search" size={15} />
+      </button>
+    );
+  }
   return (
-    <div ref={box} className={`kr-search${compact ? " is-compact" : ""}${open && q ? " is-open" : ""}`}>
+    <div ref={box} className={`kr-search${compact ? " is-compact" : ""}${iconOnly ? " is-floating" : ""}${open && q ? " is-open" : ""}`}>
       <Icon name="search" size={14} />
       <input
         ref={input}
@@ -113,10 +137,16 @@ export const CommandSearch = forwardRef<CommandSearchHandle, { compact?: boolean
             e.stopPropagation();
             setQ("");
             setOpen(false);
+            setExpanded(false);
             editor.focus();
           }
         }}
-        onBlur={() => window.setTimeout(() => setOpen(false), 120)}
+        onBlur={() =>
+          window.setTimeout(() => {
+            setOpen(false);
+            if (!input.current?.value) setExpanded(false);
+          }, 120)
+        }
       />
       {open && q && (
         <Popover anchor={box.current} onClose={() => setOpen(false)} keepFocus className="kr-menu-popover kr-search-results" label="Commands">
