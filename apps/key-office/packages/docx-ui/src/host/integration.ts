@@ -37,6 +37,9 @@ export interface CitationProvider {
   check?(ids: string[]): Promise<{ id: string; severity: "info" | "warning" | "error"; message: string }[]>;
   /** Imports works embedded in foreign citations into the library; returns their Key ids by index. */
   importEmbedded?(items: unknown[]): Promise<(string | null)[]>;
+  /** Called when formatting may differ now (library edits, default style or language changed in
+   *  Settings): open documents render their citations again. */
+  subscribe?(listener: () => void): () => void;
   /** Hover card content for a citation. */
   preview?(item: CiteItemRef): Promise<{ title: string; authors: string; year?: string; journal?: string; abstract?: string } | null>;
 }

@@ -94,6 +94,8 @@ export class CitationController {
       editor.onKey((event) => this.key(event)),
       editor.onPointer((event) => this.pointer(event)),
     );
+    const changed = provider.subscribe?.(() => this.session.schedule(true, 50));
+    if (changed) this.stops.push(changed);
     void this.session.open().catch(() => undefined);
   }
 
