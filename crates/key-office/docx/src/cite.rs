@@ -80,6 +80,9 @@ pub struct Found {
     pub text_range: (Pos, Pos),
     /// A simple field (one object holding its result).
     simple: bool,
+    /// Zotero's bookmarks mode: the bookmark holding the citation (its code is in the document
+    /// properties `<name>_1`, `<name>_2`…).
+    bref: Option<String>,
 }
 
 // ── Reading ──────────────────────────────────────────────────────────────────
@@ -164,7 +167,7 @@ fn field_kind(instr: &str) -> Option<&'static str> {
         Some("mendeley")
     } else if rest.starts_with("EN.CITE") && !rest.starts_with("EN.CITE.DATA") {
         Some("endnote")
-    } else if rest.starts_with("CITAVIPLACEHOLDER") || rest.starts_with("CITAVI") {
+    } else if rest.starts_with("CITAVIPLACEHOLDER") {
         Some("citavi")
     } else {
         None
@@ -358,11 +361,20 @@ fn plain_between(doc: &Document, a: &Pos, b: &Pos) -> String {
         let Some(p) = doc.para(a.story, &path) else { continue };
         let from = if path == a.path { a.off } else { 0 };
         let to = if path == b.path { b.off } else { p.text.len() };
-        if let Some(t) = p.text.get(from.min(to)..to) {
+        if from.min(to) <= to && to <= p.text.len() {
             if !out.is_empty() {
                 out.push('\n');
             }
-            out.extend(t.chars().filter(|c| *c != OBJ));
+            // The text as shown: tracked deletions left out.
+            for (range, props) in p.run_ranges() {
+                if props.del.is_some() {
+                    continue;
+                }
+                let (a, b) = (range.start.max(from.min(to)), range.end.min(to));
+                if let Some(t) = p.text.get(a..b).filter(|_| a < b) {
+                    out.extend(t.chars().filter(|c| *c != OBJ));
+                }
+            }
         }
     }
     out
@@ -386,6 +398,7 @@ fn story_citations(doc: &Document, story: StoryRef, note: u32) -> Vec<Found> {
             whole: (a.clone(), b.clone()),
             text_range: (a, b),
             simple: false,
+            bref: None,
         });
     }
     let obj = OBJ.len_utf8();
@@ -398,6 +411,7 @@ fn story_citations(doc: &Document, story: StoryRef, note: u32) -> Vec<Found> {
         }
         let content = Pos { off: r.start.off + obj, ..r.start.clone() };
         let after = Pos { off: r.end.off + obj, ..r.end.clone() };
+        let whole = wrapping_control(doc, &r.start, &after, "CitaviPlaceholder").unwrap_or((r.start.clone(), after));
         let (items, embedded) =
             parse_items(doc, kind, &r.instr, fields.iter().filter(|o| o.start > r.start && o.end < r.end).map(|o| o.instr.as_str()));
         out.push(Found {
@@ -409,9 +423,10 @@ fn story_citations(doc: &Document, story: StoryRef, note: u32) -> Vec<Found> {
             items,
             embedded,
             note,
-            whole: (r.start.clone(), after),
+            whole,
             text_range: (content, r.end.clone()),
             simple: false,
+            bref: None,
         });
     }
     for path in doc.para_paths(story) {
@@ -434,11 +449,215 @@ fn story_citations(doc: &Document, story: StoryRef, note: u32) -> Vec<Found> {
                 whole: (at.clone(), after.clone()),
                 text_range: (at, after),
                 simple: true,
+                bref: None,
             });
         }
     }
+    out.extend(control_citations(doc, story, note));
+    out.extend(bookmark_citations(doc, story, note));
     out.sort_by(|a, b| a.whole.0.cmp(&b.whole.0));
     out
+}
+
+/// The content control a field sits in alone (tag starting with `tag`): its start and the
+/// position after its end.
+fn wrapping_control(doc: &Document, start: &Pos, after: &Pos, tag: &str) -> Option<(Pos, Pos)> {
+    let obj = OBJ.len_utf8();
+    let before = start.off.checked_sub(obj)?;
+    let p = doc.para(start.story, &start.path)?;
+    let q = doc.para(after.story, &after.path)?;
+    match (p.object_at(before), q.object_at(after.off)) {
+        (Some(InlineObject::ControlStart { control }), Some(InlineObject::ControlEnd)) if control.tag.starts_with(tag) => {
+            Some((Pos { off: before, ..start.clone() }, Pos { off: after.off + obj, ..after.clone() }))
+        }
+        _ => None,
+    }
+}
+
+const MENDELEY_CITE_TAG: &str = "MENDELEY_CITATION_v3_";
+
+/// Mendeley Cite's citations: content controls tagged `MENDELEY_CITATION_v3_<base64 JSON>`.
+fn control_citations(doc: &Document, story: StoryRef, note: u32) -> Vec<Found> {
+    let obj = OBJ.len_utf8();
+    let mut out = Vec::new();
+    for path in doc.para_paths(story) {
+        let Some(p) = doc.para(story, &path) else { continue };
+        if !p.objects.iter().any(|o| matches!(o, InlineObject::ControlStart { control } if control.tag.starts_with(MENDELEY_CITE_TAG))) {
+            continue;
+        }
+        let objs: Vec<(usize, &InlineObject)> = p.objects_with_offsets().collect();
+        for (i, (off, o)) in objs.iter().enumerate() {
+            let InlineObject::ControlStart { control } = o else { continue };
+            let Some(b64) = control.tag.strip_prefix(MENDELEY_CITE_TAG) else { continue };
+            // Its end in the same paragraph (controls nest).
+            let mut depth = 0usize;
+            let end = objs[i + 1..].iter().find_map(|(eo, x)| match x {
+                InlineObject::ControlStart { .. } => {
+                    depth += 1;
+                    None
+                }
+                InlineObject::ControlEnd if depth == 0 => Some(*eo),
+                InlineObject::ControlEnd => {
+                    depth -= 1;
+                    None
+                }
+                _ => None,
+            });
+            let Some(end) = end else { continue };
+            let at = Pos { story, path: path.clone(), off: *off };
+            let content = Pos { off: off + obj, ..at.clone() };
+            let close = Pos { off: end, ..at.clone() };
+            let (items, embedded) = decode_base64_json(b64).map(|v| csl_items(&v)).unwrap_or_default();
+            out.push(Found {
+                id: String::new(),
+                kind: "mendeley",
+                key: control.tag.clone(),
+                href: None,
+                text: plain_between(doc, &content, &close),
+                items: (!items.is_empty()).then_some(items),
+                embedded: (!embedded.is_empty()).then_some(embedded),
+                note,
+                whole: (at, Pos { off: end + obj, ..close.clone() }),
+                text_range: (content, close),
+                simple: false,
+                bref: None,
+            });
+        }
+    }
+    out
+}
+
+const ZOTERO_BREF: &str = "ZOTERO_BREF_";
+
+/// Zotero's citations in bookmarks mode: bookmarks `ZOTERO_BREF_<id>` around the text, the field
+/// code in the document properties `ZOTERO_BREF_<id>_1`, `_2`… (in order).
+fn bookmark_citations(doc: &Document, story: StoryRef, note: u32) -> Vec<Found> {
+    let obj = OBJ.len_utf8();
+    let mut starts: Vec<(String, Pos)> = Vec::new();
+    let mut out = Vec::new();
+    for path in doc.para_paths(story) {
+        let Some(p) = doc.para(story, &path) else { continue };
+        for (off, o) in p.objects_with_offsets() {
+            match o {
+                InlineObject::BookmarkStart { name } if name.starts_with(ZOTERO_BREF) => {
+                    starts.push((name.clone(), Pos { story, path: path.clone(), off }))
+                }
+                InlineObject::BookmarkEnd { name } if name.starts_with(ZOTERO_BREF) => {
+                    let Some(i) = starts.iter().position(|(n, _)| n == name) else { continue };
+                    let (name, at) = starts.remove(i);
+                    let code = bookmark_code(doc, &name);
+                    if field_kind(&format!("ADDIN {}", code.trim_start().trim_start_matches("ADDIN").trim_start())) != Some("zotero") {
+                        continue;
+                    }
+                    let content = Pos { off: at.off + obj, ..at.clone() };
+                    let close = Pos { story, path: path.clone(), off };
+                    let (items, embedded) = parse_items(doc, "zotero", &code, std::iter::empty());
+                    out.push(Found {
+                        id: String::new(),
+                        kind: "zotero",
+                        key: code,
+                        href: None,
+                        text: plain_between(doc, &content, &close),
+                        items,
+                        embedded,
+                        note,
+                        whole: (at, Pos { off: off + obj, ..close.clone() }),
+                        text_range: (content, close),
+                        simple: false,
+                        bref: Some(name),
+                    });
+                }
+                _ => {}
+            }
+        }
+    }
+    out
+}
+
+/// A bookmarks-mode citation's field code, from its numbered document properties.
+fn bookmark_code(doc: &Document, name: &str) -> String {
+    let prefix = format!("{name}_");
+    let mut parts: Vec<(u32, &str)> = doc
+        .custom_props
+        .iter()
+        .filter_map(|p| p.name.strip_prefix(&prefix).and_then(|n| n.parse::<u32>().ok()).map(|n| (n, p.value.as_str())))
+        .collect();
+    parts.sort_by_key(|p| p.0);
+    parts.into_iter().map(|p| p.1).collect()
+}
+
+/// Drops a bookmarks-mode citation's document properties.
+fn drop_bookmark_code(doc: &mut Document, name: &str) {
+    let prefix = format!("{name}_");
+    doc.custom_props.retain(|p| !p.name.strip_prefix(&prefix).is_some_and(|n| n.parse::<u32>().is_ok()));
+}
+
+fn decode_base64_json(b64: &str) -> Option<Value> {
+    use base64::Engine as _;
+    let clean: String = b64.chars().filter(|c| !c.is_whitespace()).collect();
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(clean.as_bytes())
+        .or_else(|_| base64::engine::general_purpose::STANDARD_NO_PAD.decode(clean.trim_end_matches('=').as_bytes()))
+        .ok()?;
+    serde_json::from_slice(&bytes).ok()
+}
+
+/// Items of a Citavi placeholder (`ADDIN CitaviPlaceholder{<base64 JSON>}`): its entries' references.
+fn citavi_items(instr: &str) -> (Vec<CiteItemRef>, Vec<Value>) {
+    let (mut items, mut embedded) = (Vec::new(), Vec::new());
+    let Some(v) = instr.find('{').zip(instr.rfind('}')).filter(|(a, b)| a < b).and_then(|(a, b)| decode_base64_json(&instr[a + 1..b])) else {
+        return (items, embedded);
+    };
+    for e in v.get("Entries").and_then(Value::as_array).into_iter().flatten() {
+        let r = e.get("Reference");
+        let Some(rid) = s_of(e.get("ReferenceId")).or_else(|| r.and_then(|r| s_of(r.get("Id")))) else { continue };
+        let id = format!("citavi:{rid}");
+        let page = e.get("PageRange").and_then(|p| s_of(p.get("OriginalString")));
+        items.push(CiteItemRef { id: id.clone(), locator: page, prefix: s_of(e.get("Prefix")), suffix: s_of(e.get("Suffix")), ..Default::default() });
+        let Some(r) = r else { continue };
+        let mut d = json!({"id": id});
+        if let Some(t) = s_of(r.get("Title")) {
+            d["title"] = json!(t);
+        }
+        let authors: Vec<Value> = r
+            .get("Authors")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .map(|a| match (s_of(a.get("LastName")), s_of(a.get("FirstName"))) {
+                (Some(l), Some(f)) => json!({"family": l, "given": f}),
+                (Some(l), None) => json!({"family": l}),
+                _ => json!({"literal": s_of(a.get("FullName")).unwrap_or_default()}),
+            })
+            .collect();
+        if !authors.is_empty() {
+            d["author"] = json!(authors);
+        }
+        if let Some(y) = s_of(r.get("Year")).and_then(|y| y.trim().get(..4).and_then(|y| y.parse::<i64>().ok())) {
+            d["issued"] = json!({"date-parts": [[y]]});
+        }
+        if let Some(t) = r.get("Periodical").and_then(|p| s_of(p.get("Name"))) {
+            d["container-title"] = json!(t);
+        }
+        for (k, f) in
+            [("publisher", "Publisher"), ("volume", "Volume"), ("issue", "Number"), ("page", "PageRange"), ("DOI", "Doi"), ("URL", "OnlineAddress")]
+        {
+            if let Some(v) = s_of(r.get(f)) {
+                d[k] = json!(v);
+            }
+        }
+        d["type"] = json!(match r.get("ReferenceType").and_then(Value::as_str).unwrap_or("") {
+            "JournalArticle" | "NewspaperArticle" => "article-journal",
+            "Book" | "BookEdited" => "book",
+            "Contribution" => "chapter",
+            "ConferenceProceedings" => "paper-conference",
+            "Thesis" => "thesis",
+            "InternetDocument" => "webpage",
+            _ => "document",
+        });
+        embedded.push(d);
+    }
+    (items, embedded)
 }
 
 fn parse_items<'a>(doc: &Document, kind: &str, instr: &str, nested: impl Iterator<Item = &'a str>) -> (Option<Vec<CiteItemRef>>, Option<Vec<Value>>) {
@@ -452,6 +671,7 @@ fn parse_items<'a>(doc: &Document, kind: &str, instr: &str, nested: impl Iterato
             endnote_items(&all)
         }
         "word" => word_items(doc, instr),
+        "citavi" => citavi_items(instr),
         _ => (Vec::new(), Vec::new()),
     };
     ((!items.is_empty()).then_some(items), (!embedded.is_empty()).then_some(embedded))
@@ -624,7 +844,8 @@ fn rewrite(doc: &mut Document, sel: &mut Selection, f: &Found, text: &str, href:
     }
     let (a, b) = &f.text_range;
     if a.path == b.path {
-        let base = doc.para(a.story, &a.path).and_then(|p| (b.off > a.off).then(|| p.props_of_char(a.off).clone()));
+        // Host edits aren't tracked: the new text is not marked deleted like a struck-out first character.
+        let base = doc.para(a.story, &a.path).and_then(|p| (b.off > a.off).then(|| CharProps { del: None, ..p.props_of_char(a.off).clone() }));
         let href = href.or(f.href.as_deref()).filter(|_| f.kind == "key");
         let end = replace_text(doc, a, b, text, href, base)?;
         map_sel(sel, a, b, &end);
@@ -1067,9 +1288,12 @@ pub fn dispatch(e: &mut DocEntry, snaps: &Snapshots, command: &str, a: &Value) -
                 for (f, href, text) in &todo {
                     let base = doc.para(f.text_range.0.story, &f.text_range.0.path).map(|p| {
                         let off = if f.simple { f.whole.0.off } else { f.text_range.0.off };
-                        CharProps { link: None, ..p.props_of_char(off).clone() }
+                        CharProps { link: None, del: None, ..p.props_of_char(off).clone() }
                     });
                     let at = doc.delete_range(&f.whole.0, &f.whole.1).map_err(|e| e.to_string())?;
+                    if let Some(b) = &f.bref {
+                        drop_bookmark_code(doc, b);
+                    }
                     let end = replace_text(doc, &at, &at, text, Some(href), base)?;
                     if f.whole.0.path == f.whole.1.path {
                         map_sel(sel, &f.whole.0, &f.whole.1, &end);
@@ -1096,6 +1320,9 @@ pub fn dispatch(e: &mut DocEntry, snaps: &Snapshots, command: &str, a: &Value) -
             let f = found_by_id(e, id)?;
             edit(&mut e.s, "Remove Citation", merge, |doc, sel| {
                 let at = delete_tidy(doc, &f.whole.0, &f.whole.1)?;
+                if let Some(b) = &f.bref {
+                    drop_bookmark_code(doc, b);
+                }
                 let at = remove_empty_note(doc, at.story).unwrap_or(at);
                 *sel = Selection::caret(doc.clamp(&at));
                 Ok(())
