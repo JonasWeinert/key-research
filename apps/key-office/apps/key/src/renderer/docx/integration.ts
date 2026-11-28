@@ -15,10 +15,7 @@ import { noteSources } from "../note-sources";
 
 /** What the editor asks the citation finder (DocumentPane shows Key's CiteFinder). The document's
  *  style and language, when the editor passes them, are the preview's. */
-export type PickOptions = CitationPickOptions & {
-  /** CSL-JSON of the document-only works among `cited` and `initial` (until the pinned fork has it). */
-  documentItems?: unknown[];
-};
+export type PickOptions = CitationPickOptions;
 export type PickRequest = { options: PickOptions; resolve: (items: CiteItemRef[] | null) => void };
 
 export interface IntegrationContext {
