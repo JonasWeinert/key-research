@@ -55,7 +55,7 @@ interface TabState {
   tabs: {
     id: string;
     title: string;
-    views: { id: string; title: string; kind: string }[];
+    views: { id: string; title: string; kind: string; suspended?: boolean }[];
     /** A reader's docked panel, and what it shows. */
     panel?: { tab?: string };
   }[];
@@ -755,7 +755,16 @@ export default function WorkspaceContent({
       {section === "databases" && workspaceId && <DatabaseSearchPage invoke={invoke} workspaceId={workspaceId} viewId={viewId} active={visible && tabs.activeViewId === viewId} />}
       {section === "search" && workspaceId && <SearchPage invoke={invoke} workspaceId={workspaceId} active={visible && tabs.activeViewId === viewId} viewId={viewId} />}
       {section === "file" && workspaceId && spec.fileId && <LinkedFileView invoke={invoke} workspaceId={workspaceId} fileId={spec.fileId} />}
-      {section === "document" && workspaceId && <DocumentPane invoke={invoke} workspaceId={workspaceId} viewId={viewId} path={spec.path} template={spec.template} />}
+      {section === "document" && workspaceId && (
+        <DocumentPane
+          invoke={invoke}
+          workspaceId={workspaceId}
+          viewId={viewId}
+          path={spec.path}
+          template={spec.template}
+          suspended={!visible && !!tabs.tabs.some((t) => t.views.some((v) => v.id === viewId && v.suspended))}
+        />
+      )}
       {(section === "person" || section === "venue" || section === "topic" || section === "tag") && workspaceId && spec.entityId && (
         <EntityPage invoke={invoke} workspaceId={workspaceId} kind={section} id={spec.entityId} viewId={viewId} />
       )}

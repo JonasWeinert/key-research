@@ -1,4 +1,5 @@
 import { ManagedPdfTransport } from './managed-pdf-source';
+import { MAX_RENDER_BYTES } from '../performance/render-budget';
 import { managedSourceFor } from './reader-model';
 import {
   forwardRef,
@@ -105,7 +106,6 @@ if (readableStreamPrototype && !readableStreamPrototype[Symbol.asyncIterator]) {
 }
 
 const TILE_PHYSICAL_PX = 512;
-const MAX_RENDER_BYTES = 96 * 1024 * 1024;
 const THUMBNAIL_WIDTH = 168;
 const MAX_FALLBACK_BYTES = 8 * 1024 * 1024;
 const MAX_CONCURRENT_RENDERS = 2;
