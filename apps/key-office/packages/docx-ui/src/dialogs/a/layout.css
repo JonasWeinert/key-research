@@ -1,0 +1,25 @@
+/* Layout, table and simple-form dialogs (Dialogs A). Tokens only. */
+.kdx-page-preview {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  min-width: 132px;
+  padding: 36px 0 0;
+}
+.kdx-hyphen-word {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  font-size: 15px;
+}
+.kdx-hyphen-word .kdx-segmented button { font-size: 14px; }
+.kdx-entries {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 6px 8px;
+  align-items: center;
+}
+.kdx-entries > small { color: var(--kx-text-2); font-size: 11.5px; }
+.kdx-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.kdx-picture-px { color: var(--kx-text-2); font-size: 12px; }
