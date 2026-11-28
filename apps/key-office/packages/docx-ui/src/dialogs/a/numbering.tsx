@@ -71,10 +71,10 @@ const DefineNumber: DialogComponent = ({ editor, close }) => {
           <Field label="Start at">
             <NumberInput value={start} min={0} max={100000} decimals={0} onChange={setStart} label="Start at" />
           </Field>
+          <Field label="Number format">
+            <TextInput value={text} onChange={setText} label="Number format" mono />
+          </Field>
         </Grid>
-        <Field label="Number format" wide>
-          <TextInput value={text} onChange={setText} label="Number format" mono />
-        </Field>
       </Section>
       <Section title="Preview">
         <Preview height={92} center={false}>

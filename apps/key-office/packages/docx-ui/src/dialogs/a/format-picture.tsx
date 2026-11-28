@@ -136,8 +136,10 @@ const FormatPicture: DialogComponent = ({ editor, props, close }) => {
               <NumberInput value={f.contrast} min={-100} max={100} decimals={0} suffix="%" onChange={(v) => v !== null && set({ contrast: v })} label="Contrast" />
             </Field>
           </Grid>
-          <Note>Corrections start from the original picture; 0% leaves it as it was inserted.</Note>
         </Section>
+      )}
+      {tab === "corrections" && (
+        <Note>Corrections start from the original picture; 0% leaves it as it was inserted.</Note>
       )}
       {tab === "transparency" && (
         <Section title="Picture transparency">

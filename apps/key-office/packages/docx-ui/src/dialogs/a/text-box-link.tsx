@@ -46,7 +46,7 @@ const LinkTextBox: DialogComponent = ({ editor, close }) => {
         ) : (
           <ListBox<number> label="Text boxes" items={(boxes ?? []).map((b) => ({ value: b.index, label: b.name }))} value={picked} onChange={setPicked} height={150} />
         )}
-        <Note>The text box must be empty.</Note>
+        {!!boxes?.length && <Note>The text box must be empty.</Note>}
       </Section>
     </Sheet>
   );
