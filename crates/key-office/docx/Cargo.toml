@@ -19,6 +19,7 @@ wordcraft-layout = { workspace = true }
 wordcraft-render = { workspace = true }
 wordcraft-geom = { workspace = true }
 wordcraft-fonts = { workspace = true }
+wordcraft-formats = { workspace = true }
 wordcraft-zotero = { workspace = true }
 craft-keymap = { workspace = true }
 serde = { workspace = true }
@@ -28,4 +29,4 @@ sha1 = { workspace = true }
 log = { workspace = true }
 
 [dev-dependencies]
-craft-zip = { workspace = true }
+wordcraft-doc = { workspace = true }

@@ -16,6 +16,7 @@ use crate::render::{Job, Renderer, Snapshots};
 
 /// Commands the host implements itself (not engine commands), runnable through `cmd.run`.
 pub const HOST_COMMANDS: &[&str] = &["view.shownZoom"];
+// (`cmd.runSteps` is a protocol command, not a `cmd.run` id.)
 
 /// Largest text one `input.text`/commit/paste carries.
 const MAX_TEXT: usize = 8 * 1024 * 1024;
@@ -134,7 +135,12 @@ impl Core {
 
     /// Runs a request; a panic anywhere in it becomes an error answer.
     pub fn dispatch_safe(&mut self, command: &str, args: &Value, bin: &[u8]) -> Result<Reply, String> {
-        match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.dispatch(command, args, bin))) {
+        let t0 = std::time::Instant::now();
+        let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.dispatch(command, args, bin)));
+        if std::env::var_os("KEY_DOCX_TRACE").is_some() {
+            eprintln!("{command}: {:?}", t0.elapsed());
+        }
+        match r {
             Ok(r) => r,
             Err(p) => {
                 let msg = p.downcast_ref::<&str>().map(|s| s.to_string()).or_else(|| p.downcast_ref::<String>().cloned()).unwrap_or_default();
@@ -291,6 +297,32 @@ impl Core {
                 };
                 let patch = self.patch_of(a, false, true)?;
                 j(json!({"value": value, "patch": patch}))
+            }
+            "cmd.runSteps" => {
+                let steps: Vec<Value> = a.get("commands").and_then(Value::as_array).cloned().unwrap_or_default();
+                if steps.len() > 1000 {
+                    return Err("too many steps".into());
+                }
+                let e = self.entry(a)?;
+                e.preview = None;
+                let snapshot = e.s.edit_snapshot();
+                let mut values = Vec::new();
+                for (i, step) in steps.iter().enumerate() {
+                    let id = arg_str(step, "id").ok_or("each step needs an `id`")?;
+                    let params = step.get("params").cloned().filter(|p| !p.is_null()).unwrap_or_else(|| json!({}));
+                    if i > 0 {
+                        e.s.join_next_undo();
+                    }
+                    match e.s.run(id, &params) {
+                        Ok(v) => values.push(v),
+                        Err(err) => {
+                            e.s.restore(snapshot);
+                            return Err(format!("{id}: {err}"));
+                        }
+                    }
+                }
+                let patch = self.patch_of(a, false, true)?;
+                j(json!({"values": values, "patch": patch}))
             }
             "cmd.states" => {
                 let ids: Vec<String> = a.get("ids").and_then(|v| serde_json::from_value(v.clone()).ok()).unwrap_or_default();
