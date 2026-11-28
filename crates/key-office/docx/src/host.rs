@@ -526,6 +526,7 @@ fn type_text(s: &mut Session, text: &str, ime: bool) {
         return;
     }
     crate::keys::enter_text_box(s);
+    crate::cite::leave_for_typing(s);
     let _ = if ime { s.run_ime("text.insert", &json!({"text": text})) } else { s.run("text.insert", &json!({"text": text})) };
 }
 

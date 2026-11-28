@@ -62,4 +62,7 @@ WebSocket for the UI's dev harness, one binary WebSocket message per frame.
   the paragraphs between bookmark `_Key_Bibliography`'s ends (style "Bibliography"); citation
   data lives in the custom XML part `customXml/keyCitations.xml` (namespace
   `urn:key:citations:1`). Citation edits made by the host are one undo step each (`mergeUndo`
-  joins the previous one); they don't record tracked changes.
+  joins the previous one); they don't record tracked changes. A citation is one unit: arrow keys
+  step over it (Shift extends over it whole), Backspace/Delete next to it select it and the next
+  press removes it, and typed text never lands inside it (the caret moves after it first). A
+  citation keeps its id when `cite.apply` changes its address.

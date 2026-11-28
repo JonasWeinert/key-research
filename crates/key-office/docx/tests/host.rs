@@ -261,3 +261,50 @@ fn zotero_fields_are_listed_and_convert_to_key_citations() {
     assert_eq!(list.as_array().unwrap().len(), 1, "{list}");
     assert_eq!((list[0]["kind"].as_str(), list[0]["text"].as_str()), (Some("key"), Some("(Roe, 2019)")));
 }
+
+#[test]
+fn citations_are_one_unit_for_the_caret_backspace_and_typing() {
+    let (mut c, _) = core();
+    let d = new_doc(&mut c);
+    let key = |c: &mut Core, k: &str, mods: Value| call(c, "input.key", json!({"doc": d, "key": k, "code": k, "mods": mods}));
+    let body = |c: &mut Core| c.docs.get(&d).unwrap().s.doc.plain_text(wordcraft_doc::StoryRef::Body);
+    call(&mut c, "input.text", json!({"doc": d, "text": "Clay "}));
+    let href = "key://source/abc?cite=%5B%7B%22id%22%3A%22abc%22%7D%5D";
+    let id = call(&mut c, "cite.insert", json!({"doc": d, "href": href, "text": "(Doe, 2020)"}))["id"].as_str().unwrap().to_string();
+    call(&mut c, "input.text", json!({"doc": d, "text": " fires."}));
+    let list = call(&mut c, "cite.list", json!({"doc": d}));
+    assert_eq!((list[0]["before"].as_str(), list[0]["after"].as_str()), (Some("Clay "), Some(" fires.")));
+    assert!(!list[0]["rects"].as_array().unwrap().is_empty());
+    // An address change keeps the id.
+    let href2 = "key://source/abc?cite=%5B%7B%22id%22%3A%22abc%22%2C%22locator%22%3A%229%22%7D%5D";
+    call(&mut c, "cite.apply", json!({"doc": d, "updates": [{"id": id, "text": "(Doe, 2020, p. 9)", "href": href2}]}));
+    let list = call(&mut c, "cite.list", json!({"doc": d}));
+    assert_eq!((list[0]["id"].as_str(), list[0]["href"].as_str()), (Some(id.as_str()), Some(href2)));
+    // Left from after " fires." to the citation's end, then one more steps over it whole.
+    call(&mut c, "cmd.run", json!({"doc": d, "id": "caret.home"}));
+    for _ in 0..5 {
+        key(&mut c, "ArrowRight", json!({}));
+    }
+    let r = key(&mut c, "ArrowRight", json!({}));
+    let at_end = call(&mut c, "cite.context", json!({"doc": d}));
+    assert_eq!(at_end["before"], json!("Clay (Doe, 2020, p. 9)"), "{r}");
+    let r = key(&mut c, "ArrowLeft", json!({}));
+    assert_eq!(call(&mut c, "cite.context", json!({"doc": d}))["before"], json!("Clay "), "{r}");
+    // Shift+Right selects it whole.
+    let r = key(&mut c, "ArrowRight", json!({"shift": true}));
+    assert_eq!(r["patch"]["selection"]["text"], json!("(Doe, 2020, p. 9)"));
+    // Typing with it selected goes after it.
+    call(&mut c, "input.text", json!({"doc": d, "text": "!"}));
+    assert!(body(&mut c).contains("(Doe, 2020, p. 9)! fires."), "{}", body(&mut c));
+    key(&mut c, "Backspace", json!({}));
+    // Backspace after it selects it; the next removes it (and the doubled space).
+    let r = key(&mut c, "Backspace", json!({}));
+    assert_eq!(r["command"], json!("cite.select"));
+    assert_eq!(r["patch"]["selection"]["text"], json!("(Doe, 2020, p. 9)"));
+    let r = key(&mut c, "Backspace", json!({}));
+    assert_eq!(r["command"], json!("cite.remove"));
+    assert_eq!(body(&mut c).trim_end(), "Clay fires.");
+    // One undo brings it back.
+    call(&mut c, "cmd.run", json!({"doc": d, "id": "edit.undo"}));
+    assert!(body(&mut c).contains("(Doe, 2020, p. 9) fires."), "{}", body(&mut c));
+}

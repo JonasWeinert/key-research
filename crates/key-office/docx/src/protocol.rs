@@ -221,6 +221,14 @@ pub struct DocCitation {
     pub note_index: u32,
     #[serde(rename = "where")]
     pub where_: Option<PageRect>,
+    /// Every rectangle of its text (a citation can wrap or run onto the next page).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rects: Option<Vec<PageRect>>,
+    /// Text of its paragraph just before and after it (the Citations pane's snippet).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub before: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub after: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

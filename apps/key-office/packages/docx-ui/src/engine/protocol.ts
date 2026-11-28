@@ -174,6 +174,11 @@ export interface DocCitation {
   /** 0 = main text; ≥1 = the footnote/endnote number it sits in. */
   noteIndex: number;
   where: PageRect | null;
+  /** Every rectangle of its text (it may wrap or run onto the next page). */
+  rects?: PageRect[];
+  /** Its paragraph's text just before and after it (up to 60 characters each). */
+  before?: string;
+  after?: string;
 }
 
 /** Same shape as Key's note `CiteItem` (renderer/cite.ts). */
@@ -273,6 +278,8 @@ export interface HostCommands {
   /** Stores Key's document citation data (style, locale, CSL-JSON of cited works) in a custom XML part. */
   "cite.setData": { args: { doc: DocId; data: CiteData }; result: {} };
   "cite.getData": { args: { doc: DocId }; result: CiteData | null };
+  /** Text of the paragraph around the selection (up to 80 characters each side), for the finder's header. */
+  "cite.context": { args: { doc: DocId }; result: { before: string; after: string } };
 }
 
 /** Key's citation data stored in the document. Unknown fields are kept as they are. */

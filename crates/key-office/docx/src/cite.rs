@@ -61,6 +61,13 @@ impl CiteIds {
         self.prev = keys.iter().cloned().zip(out.iter().cloned()).collect();
         out
     }
+
+    /// A citation whose address changed keeps its id: the next listing finds it by the new one.
+    fn rekey(&mut self, id: &str, key: String) {
+        if let Some(e) = self.prev.iter_mut().find(|(_, i)| i == id) {
+            e.0 = key;
+        }
+    }
 }
 
 /// A citation as found in the document.
@@ -510,7 +517,8 @@ pub fn list(e: &mut DocEntry) -> Vec<Found> {
     found
 }
 
-fn rect_of(e: &mut DocEntry, f: &Found) -> Option<PageRect> {
+/// Every rectangle of a citation's text, on every page it is on.
+fn rects_of(e: &mut DocEntry, f: &Found) -> Vec<PageRect> {
     let layout = e.s.layout();
     let (a, b) = &f.text_range;
     let rects = if f.simple || a == b {
@@ -518,10 +526,14 @@ fn rect_of(e: &mut DocEntry, f: &Found) -> Option<PageRect> {
     } else {
         layout.selection_rects(&e.s.doc, a, b, e.s.page_hint)
     };
-    let page = rects.first()?.0;
-    let on: Vec<_> = rects.iter().filter(|(p, _)| *p == page).map(|(_, r)| *r).collect();
+    rects.iter().map(|(page, r)| PageRect { page: *page, x: r.x, y: r.y, w: r.w, h: r.h }).collect()
+}
+
+/// The bounds of the rectangles on the first page.
+fn union_on_first_page(rects: &[PageRect]) -> Option<PageRect> {
+    let page = rects.first()?.page;
     let (mut x0, mut y0, mut x1, mut y1) = (f32::MAX, f32::MAX, f32::MIN, f32::MIN);
-    for r in on {
+    for r in rects.iter().filter(|r| r.page == page) {
         x0 = x0.min(r.x);
         y0 = y0.min(r.y);
         x1 = x1.max(r.x + r.w);
@@ -530,7 +542,22 @@ fn rect_of(e: &mut DocEntry, f: &Found) -> Option<PageRect> {
     Some(PageRect { page, x: x0, y: y0, w: x1 - x0, h: y1 - y0 })
 }
 
+/// Up to `n` characters of the paragraph before `a` and after `b` (objects left out).
+fn around(doc: &Document, a: &Pos, b: &Pos, n: usize) -> (String, String) {
+    let text = |p: &Pos, before: bool| -> String {
+        let Some(para) = doc.para(p.story, &p.path) else { return String::new() };
+        let off = p.off.min(para.text.len());
+        let part = if before { para.text.get(..off) } else { para.text.get(off..) }.unwrap_or("");
+        let chars: Vec<char> = part.chars().filter(|c| *c != OBJ).collect();
+        let take: String = if before { chars[chars.len().saturating_sub(n)..].iter().collect() } else { chars[..chars.len().min(n)].iter().collect() };
+        take
+    };
+    (text(a, true), text(b, false))
+}
+
 fn to_doc_citation(e: &mut DocEntry, f: &Found) -> DocCitation {
+    let rects = rects_of(e, f);
+    let (before, after) = around(&e.s.doc, &f.whole.0, &f.whole.1, 60);
     DocCitation {
         id: f.id.clone(),
         kind: f.kind.into(),
@@ -539,8 +566,123 @@ fn to_doc_citation(e: &mut DocEntry, f: &Found) -> DocCitation {
         items: f.items.clone(),
         embedded: f.embedded.clone(),
         note_index: f.note,
-        where_: rect_of(e, f),
+        where_: union_on_first_page(&rects),
+        rects: Some(rects),
+        before: Some(before),
+        after: Some(after),
     }
+}
+
+// ── Citations as one unit (caret, Backspace/Delete, typing) ──────────────────
+
+/// The citations in the paragraph at `p`, whole (a field from its start marker to after its end
+/// marker). Cheap: only `p`'s paragraph is read unless it holds objects (fields).
+pub fn spans_near(doc: &Document, p: &Pos) -> Vec<(Pos, Pos)> {
+    let Some(para) = doc.para(p.story, &p.path) else { return Vec::new() };
+    let at = |off: usize| Pos { off, ..p.clone() };
+    let mut out = Vec::new();
+    let mut off = 0usize;
+    let mut open: Option<(usize, &str)> = None;
+    for run in &para.runs {
+        let link = run.props.link.as_deref().filter(|l| is_key_link(l));
+        match (open, link) {
+            (Some((_, a)), Some(b)) if a == b => {}
+            (Some((start, _)), _) => {
+                out.push((at(start), at(off)));
+                open = link.map(|l| (off, l));
+            }
+            (None, Some(l)) => open = Some((off, l)),
+            (None, None) => {}
+        }
+        off += run.len;
+    }
+    if let Some((start, _)) = open {
+        out.push((at(start), at(off.min(para.text.len()))));
+    }
+    if para.objects.is_empty() {
+        return out;
+    }
+    let obj = OBJ.len_utf8();
+    let fields = doc.field_ranges(p.story);
+    for r in &fields {
+        if field_kind(&r.instr).is_none() || (r.start.path != p.path && r.end.path != p.path) {
+            continue;
+        }
+        if fields.iter().any(|o| o.depth < r.depth && o.start < r.start && o.end > r.end && field_kind(&o.instr).is_some()) {
+            continue;
+        }
+        out.push((r.start.clone(), Pos { off: r.end.off + obj, ..r.end.clone() }));
+    }
+    for (off, o) in para.objects_with_offsets() {
+        if let InlineObject::Field { instr, .. } = o
+            && field_kind(instr).is_some()
+        {
+            out.push((at(off), at(off + obj)));
+        }
+    }
+    out.sort();
+    out
+}
+
+/// The citation `p` is strictly inside of.
+fn span_around(doc: &Document, p: &Pos) -> Option<(Pos, Pos)> {
+    spans_near(doc, p).into_iter().find(|(a, b)| a < p && p < b)
+}
+
+/// The citation the selection is exactly.
+fn span_selected(s: &Session) -> Option<(Pos, Pos)> {
+    let (from, to) = s.sel.ordered();
+    if from == to {
+        return None;
+    }
+    spans_near(&s.doc, &from).into_iter().find(|(a, b)| *a == from && *b == to)
+}
+
+/// After a caret move from `prev`: a caret that landed inside a citation goes to its far side in
+/// the direction it moved, so arrows step over a citation as one unit (Shift extends over it whole).
+pub fn snap_after_move(s: &mut Session, prev: &Pos, extend: bool) {
+    let focus = s.sel.focus.clone();
+    let Some((a, b)) = span_around(&s.doc, &focus) else { return };
+    let to = if focus > *prev { b } else { a };
+    let anchor = if extend { s.sel.anchor.clone() } else { to.clone() };
+    s.set_selection(Selection { anchor, focus: to });
+}
+
+/// Backspace/Delete next to a citation: the first press selects it, the next removes it (and a
+/// space it leaves doubled). Some(command) when it handled the key.
+pub fn delete_key(s: &mut Session, forward: bool) -> Option<&'static str> {
+    if let Some((a, b)) = span_selected(s) {
+        edit(s, "Remove Citation", false, |doc, sel| {
+            let at = delete_tidy(doc, &a, &b)?;
+            let at = remove_empty_note(doc, at.story).unwrap_or(at);
+            *sel = Selection::caret(doc.clamp(&at));
+            Ok(())
+        })
+        .ok()?;
+        return Some("cite.remove");
+    }
+    if !s.sel.is_collapsed() {
+        return None;
+    }
+    let caret = s.sel.focus.clone();
+    let hit = spans_near(&s.doc, &caret).into_iter().find(|(a, b)| (*a < caret && caret < *b) || if forward { *a == caret } else { *b == caret })?;
+    s.set_selection(Selection { anchor: hit.0, focus: hit.1 });
+    Some("cite.select")
+}
+
+/// Typing never lands inside a citation: a caret inside one, or the citation selected whole,
+/// moves to just after it first.
+pub fn leave_for_typing(s: &mut Session) {
+    let to = if let Some((_, b)) = span_selected(s) {
+        b
+    } else if s.sel.is_collapsed()
+        && let Some((_, b)) = span_around(&s.doc, &s.sel.focus)
+    {
+        b
+    } else {
+        return;
+    };
+    s.set_selection(Selection::caret(to));
 }
 
 // ── Writing ──────────────────────────────────────────────────────────────────
@@ -1042,7 +1184,12 @@ pub fn dispatch(e: &mut DocEntry, snaps: &Snapshots, command: &str, a: &Value) -
                 }
                 Ok(())
             })?;
-            // The rewritten citations keep their ids.
+            // The rewritten citations keep their ids, also when their address changed.
+            for (f, _, href) in &todo {
+                if let Some(h) = href.as_deref().filter(|_| f.kind == "key") {
+                    e.cites.rekey(&f.id, format!("key\u{1}{h}"));
+                }
+            }
             let _ = list(e);
             Ok(json!({"patch": patch(e, false)}))
         }
@@ -1161,6 +1308,11 @@ pub fn dispatch(e: &mut DocEntry, snaps: &Snapshots, command: &str, a: &Value) -
             Ok(json!({}))
         }
         "cite.getData" => Ok(get_data(&e.s.doc).unwrap_or(Value::Null)),
+        "cite.context" => {
+            let (from, to) = e.s.sel.ordered();
+            let (before, after) = around(&e.s.doc, &from, &to, 80);
+            Ok(json!({"before": before, "after": after}))
+        }
         other => Err(format!("unknown command `{other}`")),
     }
 }

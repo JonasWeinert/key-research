@@ -138,9 +138,27 @@ pub fn handle(keys: &mut Keys, s: &mut Session, key: &str, code: &str, m: Modifi
     }
     if nav
         && !(m.ctrl && mac)
+        && !s.column_mode
+    {
+        let prev = s.sel.focus.clone();
+        if let Some(o) = nav_key(s, &name, m, cmd, word) {
+            crate::cite::snap_after_move(s, &prev, m.shift);
+            return o;
+        }
+    }
+    if nav
+        && !(m.ctrl && mac)
         && let Some(o) = nav_key(s, &name, m, cmd, word)
     {
         return o;
+    }
+    // Next to a citation, Backspace/Delete select it first, then remove it whole.
+    if matches!(name.as_str(), "Backspace" | "Delete")
+        && !cmd
+        && !m.shift
+        && let Some(id) = crate::cite::delete_key(s, name == "Delete")
+    {
+        return KeyOutcome { handled: true, command: Some(id.to_string()), clipboard: None };
     }
     if name == "Escape" && !cmd && !m.alt && !m.shift {
         return escape(s);
