@@ -30,6 +30,14 @@ pub const NAMES: &[&str] = &[
     "tableStyles",
     "ribbonLayout",
     "smartArt.selected",
+    "format.encloseState",
+    "phonetic.state",
+    "dropCap.state",
+    "chart.get",
+    "table.info",
+    "table.textLines",
+    "picture.selected",
+    "mailings.fields",
     "view",
     "names",
 ];
@@ -80,6 +88,27 @@ pub fn run(e: &mut DocEntry, name: &str, params: &Value) -> Result<Value, String
             json!({"anchor": s.sel.anchor, "focus": s.sel.focus, "text": s.selected_text().chars().take(100_000).collect::<String>(), "story": crate::doc::story_kind(s)}),
         ),
         "ruler" => Ok(ruler(s)),
+        "format.encloseState" => Ok(match wordcraft_engine::cmd::format::enclose_target(s) {
+            Ok(t) => json!({
+                "text": t.text,
+                "current": t.current.map(|e| json!({"style": format!("{:?}", e.style).to_lowercase(), "shape": format!("{:?}", e.shape).to_lowercase()})),
+            }),
+            Err(e) => json!({"text": "", "current": null, "error": e.to_string()}),
+        }),
+        "phonetic.state" => Ok(wordcraft_engine::cmd::phonetic::state(s)),
+        "dropCap.state" => {
+            let d = wordcraft_engine::cmd::insert::drop_cap_state(s);
+            Ok(json!({"position": d.position, "font": d.font, "textFont": d.text_font, "lines": d.lines, "distance": d.distance}))
+        }
+        "chart.get" => Ok(wordcraft_engine::cmd::chart::selected_chart(s).map_or(Value::Null, |c| serde_json::to_value(&*c).unwrap_or(Value::Null))),
+        "table.info" => Ok(table_info(s)),
+        "table.textLines" => {
+            let (a, b) = s.sel.ordered();
+            let lines: Vec<String> = s.doc.paths_between(&a, &b).iter().filter_map(|p| s.doc.para(a.story, p)).map(|p| p.plain_text()).collect();
+            Ok(json!(lines))
+        }
+        "picture.selected" => Ok(picture(s)),
+        "mailings.fields" => Ok(json!(s.merge.headers)),
         "protection.state" => Ok(wordcraft_engine::cmd::protect::state(s)),
         "selection.altText" => Ok(alt_text(s)),
         "find.results" => Ok(find_results(s, params.get("limit").and_then(Value::as_u64).unwrap_or(1000).min(10_000) as usize)),
@@ -189,8 +218,18 @@ pub fn revisions(s: &mut Session) -> Value {
 }
 
 fn bookmarks(s: &Session) -> Value {
+    let caret = &s.sel.focus;
+    let ends = bookmark_ends(&s.doc);
     Value::Array(
-        s.doc.bookmarks().into_iter().take(10_000).map(|(name, pos)| json!({"hidden": name.starts_with('_'), "name": name, "pos": pos})).collect(),
+        s.doc
+            .bookmarks()
+            .into_iter()
+            .take(10_000)
+            .map(|(name, pos)| {
+                let at = pos.story == caret.story && pos <= *caret && ends.get(&name).is_some_and(|e| *caret <= *e);
+                json!({"hidden": name.starts_with('_'), "atCaret": at, "name": name, "pos": pos})
+            })
+            .collect(),
     )
 }
 
@@ -317,4 +356,44 @@ fn table_styles(s: &Session) -> Value {
         "look": t.map(|t| serde_json::to_value(t.props.look).unwrap_or(Value::Null)),
         "styles": s.doc.styles.styles.iter().filter(|st| matches!(st.kind, wordcraft_doc::styles::StyleKind::Table)).map(|st| json!({"id": st.id, "name": st.name, "basedOn": st.based_on})).collect::<Vec<_>>(),
     })
+}
+
+fn bookmark_ends(doc: &wordcraft_doc::Document) -> std::collections::HashMap<String, wordcraft_doc::Pos> {
+    let mut out = std::collections::HashMap::new();
+    for story in crate::cite::stories(doc) {
+        for path in doc.para_paths(story) {
+            let Some(p) = doc.para(story, &path) else { continue };
+            for (off, o) in p.objects_with_offsets() {
+                if let wordcraft_doc::InlineObject::BookmarkEnd { name } = o {
+                    out.insert(name.clone(), wordcraft_doc::Pos { story, path: path.clone(), off });
+                }
+            }
+        }
+    }
+    out
+}
+
+fn table_info(s: &Session) -> Value {
+    let Some(t) = caret_table(s) else { return Value::Null };
+    let path = &s.sel.focus.path.0;
+    let (row, col) = (path[path.len() - 3], path[path.len() - 2]);
+    let cells: Vec<Vec<String>> = t
+        .rows
+        .iter()
+        .map(|r| r.cells.iter().map(|c| c.blocks.iter().filter_map(|b| b.as_para()).map(|p| p.plain_text()).collect::<Vec<_>>().join("\n")).collect())
+        .collect();
+    json!({
+        "row": row, "col": col, "cells": cells,
+        "headerRow": t.rows.first().is_some_and(|r| r.props.header),
+        "cellMargins": t.props.cell_margins.unwrap_or([0.0, 5.4, 0.0, 5.4]),
+        "rows": t.rows.len(), "cols": t.grid.len(), "grid": t.grid,
+    })
+}
+
+fn picture(s: &Session) -> Value {
+    let Some((_, o)) = wordcraft_engine::cmd::objects::selected(s) else { return Value::Null };
+    let wordcraft_doc::InlineObject::Image { media, w, h, .. } = &o else { return Value::Null };
+    let pixels = s.doc.media.get(media).and_then(|b| wordcraft_render::image_size(b));
+    let original = s.originals.get(media).cloned();
+    json!({"width": w, "height": h, "image": media, "original": original, "pixels": pixels.map(|(a, b)| [a, b])})
 }

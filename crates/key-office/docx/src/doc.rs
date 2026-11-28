@@ -31,6 +31,8 @@ struct Sent {
     sel: Option<Selection>,
     words: Option<(u64, usize)>,
     words_at: Option<std::time::Instant>,
+    /// Proofing issues and missing fonts, counted with the words.
+    checks: Option<(usize, usize)>,
 }
 
 /// A live preview (gallery hover): the document as the command would leave it.
@@ -297,6 +299,20 @@ impl DocEntry {
     /// Counts the words now.
     pub fn count_words(&mut self) -> usize {
         let w = self.s.word_count();
+        let layout = self.s.layout();
+        let mut seen = std::collections::HashSet::new();
+        let mut issues = 0;
+        for p in &layout.pages {
+            for it in &p.items {
+                if let Placed::Lines { para, .. } = it
+                    && seen.insert(Arc::as_ptr(para) as usize)
+                {
+                    issues += para.issues.len();
+                }
+            }
+        }
+        let missing = wordcraft_engine::cmd::font::missing_fonts(&self.s.doc, &layout).len();
+        self.sent.checks = Some((issues, missing));
         self.sent.words = Some((self.s.rev(), w));
         self.sent.words_at = Some(std::time::Instant::now());
         self.stats_pending = false;
@@ -339,6 +355,31 @@ impl DocEntry {
         }
         extra.insert("contexts".into(), json!(contexts(&self.s)));
         extra.insert("detectLanguage".into(), json!(self.s.prefs.detect_language));
+        extra.insert(
+            "para".into(),
+            json!({"left": rp.indent_left, "right": rp.indent_right, "firstLine": rp.indent_first, "before": rp.space_before, "after": rp.space_after}),
+        );
+        if let Some((_, o)) = wordcraft_engine::cmd::objects::object_selection(&self.s)
+            && let Some((w, h, _)) = o.frame()
+        {
+            extra.insert("objectSize".into(), json!({"width": w, "height": h}));
+        }
+        if let Some(c) = cell_rect(&self.s, layout) {
+            extra.insert("cellSize".into(), json!({"width": c.w, "height": c.h}));
+        }
+        if let Some(sect) = crate::states::section_at(&self.s) {
+            extra.insert("headerFooter".into(), json!({"header": sect.header, "footer": sect.footer}));
+        }
+        if let Some(link) = link_at_selection(&self.s) {
+            extra.insert("link".into(), json!(link));
+        }
+        let (in_field, in_toc) = field_at(&self.s);
+        extra.insert("inField".into(), json!(in_field));
+        extra.insert("inToc".into(), json!(in_toc));
+        if let Some((issues, missing)) = self.sent.checks {
+            extra.insert("proofingIssues".into(), json!(issues));
+            extra.insert("missingFonts".into(), json!(missing));
+        }
         extra.insert("inTable".into(), json!(self.s.sel.focus.path.0.len() >= 4));
         extra.insert("bidi".into(), json!(rp.bidi));
         extra.insert("lineSpacingRule".into(), serde_json::to_value(rp.line_spacing).unwrap_or(Value::Null));
@@ -677,4 +718,53 @@ fn changed_rects(index: usize, old: &Page, new: &Page) -> Vec<PageRect> {
         })
         .filter(|r| r.w > 0.0 && r.h > 0.0)
         .collect()
+}
+
+/// The caret's table cell as laid out.
+fn cell_rect(s: &Session, layout: &DocLayout) -> Option<wordcraft_geom::Rect> {
+    let path = &s.sel.focus.path.0;
+    if path.len() < 4 {
+        return None;
+    }
+    let (table, row, cell) = (&path[..path.len() - 3], path[path.len() - 3] as usize, path[path.len() - 2] as usize);
+    let page = layout.caret_on(&s.sel.focus, s.page_hint)?.page;
+    layout.pages.get(page)?.items.iter().find_map(|it| match it {
+        Placed::Cell { rect, table: t, row: r, cell: c, story, .. } if t.0 == table && *r == row && *c == cell && *story == s.sel.focus.story => {
+            Some(*rect)
+        }
+        _ => None,
+    })
+}
+
+/// The hyperlink at the selection: on the character after the caret, else before it.
+fn link_at_selection(s: &Session) -> Option<String> {
+    let (a, _) = s.sel.ordered();
+    let p = s.doc.para_at(&a)?;
+    let at = |off: usize| p.props_of_char(off).link.clone().filter(|l| !l.is_empty());
+    let after = (a.off < p.text.len()).then(|| at(a.off)).flatten();
+    if after.is_some() || !s.sel.is_collapsed() {
+        return after;
+    }
+    (a.off > 0).then(|| at(p.prev_boundary(a.off))).flatten()
+}
+
+/// Whether the caret is in a field, and in a table of contents.
+fn field_at(s: &Session) -> (bool, bool) {
+    let c = &s.sel.focus;
+    let mut in_field = false;
+    let mut in_toc = false;
+    for r in s.doc.field_ranges(c.story) {
+        if r.start <= *c && *c <= r.end {
+            in_field = true;
+            in_toc |= r.instr.trim_start().to_ascii_uppercase().starts_with("TOC");
+        }
+    }
+    if !in_field && let Some(p) = s.doc.para_at(c) {
+        let w = wordcraft_doc::para::OBJ.len_utf8();
+        in_field = [Some(c.off), c.off.checked_sub(w)]
+            .into_iter()
+            .flatten()
+            .any(|o| matches!(p.object_at(o), Some(wordcraft_doc::InlineObject::Field { .. })));
+    }
+    (in_field, in_toc)
 }
