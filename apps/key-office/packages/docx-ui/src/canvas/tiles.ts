@@ -225,6 +225,13 @@ export class TileStore {
     return this.queue.length + this.inflightCount;
   }
 
+  /** Tiles the view asked for last, and of those held, how many are on screen. */
+  get working(): { desired: number; attached: number } {
+    let attached = 0;
+    for (const e of this.entries.values()) if (e.el.isConnected) attached++;
+    return { desired: this.desired.size, attached };
+  }
+
   /** Pixel bytes of the tiles held. */
   get residentBytes(): number {
     return this.bytes;
@@ -369,11 +376,12 @@ export class TileStore {
     this.evict();
   }
 
-  /** Over budget: tiles not on screen go, those the view no longer asks for first, then the least
-   *  recently used (a tile on screen is never evicted, whatever the budget says). */
+  /** Over budget: tiles neither on screen nor asked for go, least recently used first. What the
+   *  view shows or asked for last is never evicted, whatever the budget says (Key's PDF rule:
+   *  evicting the working set only asks for it again). */
   private evict(): void {
     if (this.bytes <= this.budget) return;
-    const list = [...this.entries.values()].filter((e) => !e.el.isConnected).sort((a, b) => Number(this.desired.has(a.key)) - Number(this.desired.has(b.key)) || a.used - b.used);
+    const list = [...this.entries.values()].filter((e) => !e.el.isConnected && !this.desired.has(e.key)).sort((a, b) => a.used - b.used);
     for (const e of list) {
       if (this.bytes <= this.budget) break;
       this.drop(e);

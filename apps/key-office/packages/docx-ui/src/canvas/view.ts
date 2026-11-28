@@ -197,7 +197,7 @@ export class CanvasView {
       perf.register({
         doc: this.state.doc,
         settled: () => this.isSettled(),
-        stats: () => ({ ...this.store.stats, waiting: this.store.waiting, tiles: this.store.entries.size, bytes: this.store.residentBytes, pages: this.pageEls.size, thumbs: this.thumbs.size, zoom: this.zoom }),
+        stats: () => ({ ...this.store.stats, waiting: this.store.waiting, tiles: this.store.entries.size, bytes: this.store.residentBytes, budget: this.store.budget, ...this.store.working, pages: this.pageEls.size, thumbs: this.thumbs.size, zoom: this.zoom }),
       }),
     );
     matchMedia(`(resolution: ${this.dpr}dppx)`).addEventListener?.("change", this.onDprChange, { once: true });
