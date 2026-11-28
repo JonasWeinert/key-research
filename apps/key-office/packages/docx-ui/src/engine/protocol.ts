@@ -293,6 +293,9 @@ export interface CiteData {
   items?: unknown[];
   /** Fingerprint of the last render written to the document (skip rewriting it on open). */
   rendered?: string;
+  /** The user's answers to “likely in your library” (Confirm / Not the same), by work identity
+   *  (`doi:…`, `t:…`): the library work it is (`same`) or isn't. Kept so they survive a save. */
+  links?: Record<string, { id: string; same: boolean }>;
 }
 
 export interface BibliographyEntry {

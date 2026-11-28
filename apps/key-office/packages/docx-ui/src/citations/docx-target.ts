@@ -59,9 +59,10 @@ export class DocxCitationTarget implements CitationTarget {
     const { patch } = await this.editor.client.run("cite.insertBibliography", { doc: this.doc, ...bibliography });
     this.editor.apply(patch);
   }
-  async convert(conversions: { id: string; href: string; text: string }[]): Promise<void> {
-    const { patch } = await this.editor.client.run("cite.convert", { doc: this.doc, conversions });
+  async convert(conversions: { id: string; href: string; text: string }[]): Promise<string[]> {
+    const { patch, skipped } = await this.editor.client.run("cite.convert", { doc: this.doc, conversions });
     this.editor.apply(patch);
+    return skipped ?? [];
   }
   async place(ids: string[], note: NotePlacement): Promise<void> {
     if (!ids.length) return;

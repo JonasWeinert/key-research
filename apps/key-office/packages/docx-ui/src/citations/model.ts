@@ -20,7 +20,8 @@ export interface CitationTarget {
   apply(updates: { id: string; text: string; href?: string }[], bibliography?: BibliographyUpdate, options?: { merge?: boolean }): Promise<void>;
   insert(href: string, text: string, note: NotePlacement): Promise<string>;
   insertBibliography(bibliography: BibliographyUpdate): Promise<void>;
-  convert(conversions: { id: string; href: string; text: string }[]): Promise<void>;
+  /** Returns the ids it left as they were (no text to give them), if any. */
+  convert(conversions: { id: string; href: string; text: string }[]): Promise<string[] | void>;
   /** Moves citations into notes (1 footnote, 2 endnote) or back into the text (0). */
   place(ids: string[], note: NotePlacement): Promise<void>;
   select(id: string): Promise<void>;
@@ -144,4 +145,96 @@ export function locatorLabel(item: CiteItemRef): string {
 /** Same works, locators, prefixes… (order matters). */
 export function sameItems(a: CiteItemRef[], b: CiteItemRef[]): boolean {
   return JSON.stringify(a.map(compactItem)) === JSON.stringify(b.map(compactItem));
+}
+
+// ── Origins and works the document carries ──────────────────────────────
+
+export type Origin = DocCitation["kind"];
+/** The order origins are listed in (the Citations pane's chips). */
+export const ORIGINS: Origin[] = ["key", "zotero", "mendeley", "endnote", "citavi", "word", "other"];
+
+/** "Zotero", "Key", or the manager an "other" citation names ("RefWorks"). */
+export function originName(c: { kind: Origin; manager?: string }): string {
+  if (c.kind === "key") return "Key";
+  if (c.kind === "other") return c.manager || "Other";
+  return FOREIGN_NAMES[c.kind];
+}
+
+/** A document-only work: a Key citation of a work that isn't in the library (its CSL-JSON is in
+ *  the document's citation data). */
+export const DOC_PREFIX = "doc:";
+export const isDocId = (id: string | undefined): boolean => !!id?.startsWith(DOC_PREFIX);
+
+type Csl = { id?: unknown; title?: unknown; DOI?: unknown; author?: { family?: string; literal?: string; given?: string }[]; issued?: { "date-parts"?: unknown[][]; literal?: string } };
+
+const norm = (s: string) =>
+  s
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/<[^>]+>/g, "")
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+
+export function cslYear(item: unknown): string | undefined {
+  const d = (item as Csl | null)?.issued;
+  const y = d?.["date-parts"]?.[0]?.[0];
+  if (typeof y === "number" || (typeof y === "string" && y)) return String(y);
+  return /\b(\d{4})\b/.exec(d?.literal ?? "")?.[1];
+}
+export function cslFirstAuthor(item: unknown): string {
+  const a = (item as Csl | null)?.author?.[0];
+  return a?.family ?? a?.literal ?? "";
+}
+
+/** What makes two CSL-JSON items the same work across managers: the DOI, else title, first
+ *  author and year. Null without a title or DOI. */
+export function workIdentity(item: unknown): string | null {
+  const csl = item as Csl | null;
+  if (!csl) return null;
+  const doi = typeof csl.DOI === "string" ? csl.DOI.trim().toLowerCase().replace(/^https?:\/\/(dx\.)?doi\.org\//, "") : "";
+  if (doi) return `doi:${doi}`;
+  const title = typeof csl.title === "string" ? norm(csl.title) : "";
+  if (!title) return null;
+  return `t:${title}|${norm(cslFirstAuthor(csl))}|${cslYear(csl) ?? ""}`;
+}
+
+/** FNV-1a, base 36. */
+function hash(text: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  let g = 0x01000193;
+  for (let i = text.length - 1; i >= 0; i--) {
+    g ^= text.charCodeAt(i);
+    g = Math.imul(g, 0x811c9dc5);
+  }
+  return (h >>> 0).toString(36) + (g >>> 0).toString(36);
+}
+
+/** The document-only id for a work: the same work gets the same id wherever it is cited. */
+export function docIdFor(item: unknown): string {
+  return `${DOC_PREFIX}${hash(workIdentity(item) ?? JSON.stringify(item))}`;
+}
+
+/** "Doe & Lee", "Doe et al." from CSL-JSON. */
+export function cslAuthors(item: unknown): string {
+  const a = (item as Csl | null)?.author ?? [];
+  const name = (x: { family?: string; literal?: string }) => x.family ?? x.literal ?? "";
+  if (a.length > 2) return `${name(a[0])} et al.`;
+  return a.map(name).filter(Boolean).join(" & ");
+}
+export function cslTitle(item: unknown): string {
+  const t = (item as Csl | null)?.title;
+  return typeof t === "string" ? t.replace(/<[^>]+>/g, "") : "";
+}
+
+/** "Doe 2020 — Title" from CSL-JSON. */
+export function describeCsl(item: unknown): string | null {
+  const title = cslTitle(item);
+  if (!title) return null;
+  const head = [cslAuthors(item), cslYear(item)].filter(Boolean).join(" ");
+  return head ? `${head} — ${title}` : title;
 }

@@ -7,7 +7,7 @@
 import type { BibliographyUpdate, CiteItemRef, DocCitation } from "../engine/protocol";
 import type { CitationFormatResult, CitationProvider } from "../host/integration";
 import type { CitationData, CitationTarget, NotePlacement } from "./model";
-import { citedIds, cslId, itemsOf, PLACEHOLDER, sameText } from "./model";
+import { citedIds, cslId, isDocId, itemsOf, PLACEHOLDER, sameText } from "./model";
 
 export interface CiteIssue {
   id: string;
@@ -53,6 +53,10 @@ export interface CitationState {
   missing: string[];
   /** Data read from the document (style, CSL-JSON) — false until `open` finished. */
   ready: boolean;
+  /** CSL-JSON the document carries (its document-only works among them). */
+  docItems: unknown[];
+  /** Confirm / Not the same answers for likely library matches, by work identity. */
+  links: NonNullable<CitationData["links"]>;
 }
 
 export interface SessionOptions {
@@ -95,7 +99,7 @@ export class CitationSession {
     private readonly options: SessionOptions = {},
   ) {
     this.setTimer = options.setTimer ?? defaultTimer;
-    this.current = { citations: [], foreign: [], order: [], style: provider.defaultStyle(), styles: [], locales: [], checking: false, rendering: false, missing: [], ready: false };
+    this.current = { citations: [], foreign: [], order: [], style: provider.defaultStyle(), styles: [], locales: [], checking: false, rendering: false, missing: [], ready: false, docItems: [], links: {} };
   }
 
   // ── state ────────────────────────────────────────────────────────────
@@ -127,7 +131,7 @@ export class CitationSession {
     if (this.disposed) return;
     this.data = data ?? {};
     this.lastWritten = this.data.rendered;
-    this.publish({ style: this.data.style || this.provider.defaultStyle(), locale: this.data.locale, styles, locales, ready: true });
+    this.publish({ style: this.data.style || this.provider.defaultStyle(), locale: this.data.locale, styles, locales, ready: true, docItems: this.data.items ?? [], links: this.data.links ?? {} });
     await this.refresh(true);
   }
   dispose(): void {
@@ -283,8 +287,39 @@ export class CitationSession {
       next.items = ids.map((id) => known.get(id)).filter((x) => x !== undefined);
     }
     if (JSON.stringify(next) === JSON.stringify(this.data)) return;
+    await this.writeData(next);
+  }
+  private async writeData(next: CitationData): Promise<void> {
     this.data = next;
+    this.publish({ docItems: next.items ?? [], links: next.links ?? {} });
     await this.target.setData(next).catch(() => undefined);
+  }
+
+  // ── works the document carries ───────────────────────────────────────
+  /** CSL-JSON the document carries for a work (a document-only work's only record). */
+  docItem(id: string): unknown | undefined {
+    return (this.data.items ?? []).find((i) => cslId(i) === id);
+  }
+  /** Keeps these works' CSL-JSON in the document (document-only works), by their ids. */
+  async addDocItems(items: unknown[]): Promise<void> {
+    const list = [...(this.data.items ?? [])];
+    let changed = false;
+    for (const item of items) {
+      const id = cslId(item);
+      if (!id) continue;
+      const at = list.findIndex((x) => cslId(x) === id);
+      if (at >= 0) continue;
+      list.push(item);
+      changed = true;
+    }
+    if (changed) await this.writeData({ ...this.data, items: list });
+  }
+  /** Remembers the user's answer to a likely match (null forgets it). */
+  async setLink(identity: string, link: { id: string; same: boolean } | null): Promise<void> {
+    const links = { ...(this.data.links ?? {}) };
+    if (link) links[identity] = link;
+    else delete links[identity];
+    await this.writeData({ ...this.data, links });
   }
 
   // ── editing ──────────────────────────────────────────────────────────
@@ -369,7 +404,8 @@ export class CitationSession {
   // ── checking ─────────────────────────────────────────────────────────
   async check(): Promise<CiteIssue[]> {
     if (!this.provider.check) return [];
-    const ids = citedIds(this.current.citations);
+    // Document-only works aren't in the library to check.
+    const ids = citedIds(this.current.citations).filter((id) => !isDocId(id));
     if (!ids.length) {
       this.publish({ issues: [] });
       return [];
@@ -387,6 +423,22 @@ export class CitationSession {
   }
 
   // ── other managers' citations ────────────────────────────────────────
+  /** Turns other managers' citations into Key citations citing these works (library ids or
+   *  document-only `doc:` ids, whose CSL-JSON `docItems` the document then carries). */
+  async convertResolved(conversions: { id: string; items: CiteItemRef[] }[], docItems: unknown[] = []): Promise<{ converted: number; kept: number }> {
+    if (docItems.length) await this.addDocItems(docItems);
+    const writes = conversions.filter((c) => c.items.length).map((c) => {
+      const text = this.current.foreign.find((f) => f.id === c.id)?.text;
+      return { id: c.id, href: this.provider.href(c.items), text: text || PLACEHOLDER };
+    });
+    let skipped: string[] = [];
+    if (writes.length) {
+      skipped = (await this.target.convert(writes)) ?? [];
+      await this.refresh(true);
+    }
+    return { converted: writes.length - skipped.length, kept: conversions.length - writes.length + skipped.length };
+  }
+
   /** Turns Zotero/Mendeley/EndNote/Citavi/Word citations into Key citations, importing the works
    *  they embed. Citations whose works can't be imported stay as they are. */
   async convert(ids?: string[]): Promise<{ converted: number; kept: number }> {
