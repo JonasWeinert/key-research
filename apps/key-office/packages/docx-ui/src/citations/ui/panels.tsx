@@ -45,7 +45,9 @@ export function CitationsGroup({ editor }: { editor: EditorController }) {
         <label className="kd-cite-style">
           <span>Style</span>
           <select aria-label="Citation style" value={state.style} onChange={(e) => void c.session.setStyle(e.target.value)}>
-            {!state.styles.some((s) => s.id === state.style) && <option value={state.style}>{state.style}</option>}
+            {/* "" = the style chosen in Key's Settings (as notes' "Default style"). */}
+            <option value="">Default style</option>
+            {state.style && !state.styles.some((s) => s.id === state.style) && <option value={state.style}>{state.style}</option>}
             {state.styles.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.title}

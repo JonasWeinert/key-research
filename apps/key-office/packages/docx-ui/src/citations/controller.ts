@@ -131,6 +131,7 @@ export class CitationController {
       return;
     }
     const anchor = this.editor.caretRect() ?? new DOMRect(window.innerWidth / 2 - 190, 120, 0, 0);
+    // Key's picker answers [] for "Remove citation" (only offered when editing): nothing to insert.
     const items = await this.provider.pick({ anchor }).catch(() => null);
     if (items?.length) await this.session.insert(items);
   }

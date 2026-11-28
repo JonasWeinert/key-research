@@ -105,8 +105,10 @@ export class CitationSession {
     this.current = { ...this.current, ...patch };
     for (const l of this.listeners) l();
   }
+  /** "" is the style chosen in Key's Settings. */
   styleClass(style = this.current.style): "in-text" | "note" {
-    return this.current.styles.find((s) => s.id === style)?.class ?? "in-text";
+    const id = style || this.provider.defaultStyle();
+    return this.current.styles.find((s) => s.id === id)?.class ?? "in-text";
   }
 
   // ── lifecycle ────────────────────────────────────────────────────────
