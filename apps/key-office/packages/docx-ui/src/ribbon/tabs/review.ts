@@ -138,7 +138,7 @@ export const mailings: TabDef = {
           return fields.length ? fields.map((f) => item("mailings.insertField", f, { field: f })) : [heading("Select recipients to list their fields")];
         }, { size: "large", icon: "insertMergeField", cmd: "mailings.insertField", keytip: "I" }),
         stack(
-          menu("Rules", ["IF", "SKIPIF", "NEXTIF", "NEXT", "MERGEREC"].map((rule) => (rule === "NEXT" || rule === "MERGEREC" ? item("mailings.rules", rule === "NEXT" ? "Next Record" : "Merge Record #", { rule }) : dialog("mergeRule", rule === "IF" ? "If…Then…Else…" : rule === "SKIPIF" ? "Skip Record If…" : "Next Record If…", { rule }))), { size: "small", icon: "rules", cmd: "mailings.rules", keytip: "RU" }),
+          menu("Rules", ["IF", "SKIPIF", "NEXTIF", "NEXT", "MERGEREC"].map((rule) => (rule === "NEXT" || rule === "MERGEREC" ? item("mailings.rules", rule === "NEXT" ? "Next Record" : "Merge Record #", { rule }) : dialog(rule === "IF" ? "ruleIf" : "ruleSkipIf", rule === "IF" ? "If…Then…Else…" : rule === "SKIPIF" ? "Skip Record If…" : "Next Record If…", { rule }))), { size: "small", icon: "rules", cmd: "mailings.rules", keytip: "RU" }),
           small("mailings.matchFields", { label: "Match Fields", cmd: "ui.dialog", params: { name: "matchFields" }, icon: "matchFields", keytip: "T" }),
         ),
       ],

@@ -138,7 +138,9 @@ function mergeRecords(print: boolean): DialogComponent {
 
 // ── Rules: If…Then…Else / Skip Record If ───────────────────────────────────
 function mergeRule(skip: boolean): DialogComponent {
-  return ({ editor, close }) => {
+  return ({ editor, props, close }) => {
+    // Skip Record If and Next Record If share the form; `rule` tells them apart.
+    const next = skip && str(obj(props).rule).toUpperCase() === "NEXTIF";
     const merge = useMerge(editor);
     const fields = merge.data?.headers ?? [];
     const [field, setField] = useState<string | null>(null);
@@ -147,11 +149,11 @@ function mergeRule(skip: boolean): DialogComponent {
     const [els, setEls] = useState("");
     const { run, error } = useRun(editor, close);
     const f = (field ?? fields[0] ?? "").trim();
-    const params = skip ? { rule: "SKIPIF", field: f, value } : { rule: "IF", field: f, value, then, else: els };
+    const params = skip ? { rule: next ? "NEXTIF" : "SKIPIF", field: f, value } : { rule: "IF", field: f, value, then, else: els };
     return (
       <Sheet
-        title={skip ? "Skip Record If" : "If…Then…Else"}
-        subtitle={skip ? "Leave a recipient out of the merge when a field has this value." : "Insert one text or another, depending on a field's value."}
+        title={next ? "Next Record If" : skip ? "Skip Record If" : "If…Then…Else"}
+        subtitle={next ? "Go on to the next recipient in this document when a field has this value." : skip ? "Leave a recipient out of the merge when a field has this value." : "Insert one text or another, depending on a field's value."}
         size="md"
         onCancel={close}
         onAccept={() => run("mailings.rules", params)}
