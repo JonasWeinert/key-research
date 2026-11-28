@@ -103,6 +103,8 @@ export function CommandButton({ c, compact }: { c: ButtonControl; compact: boole
       aria-label={label.replace(/\n/g, " ")}
       data-kt={label.replace(/\n/g, " ")}
       data-keytip={c.keytip}
+      data-cmd={c.cmd}
+      data-params={c.params === undefined ? undefined : JSON.stringify(c.params)}
       onMouseDown={keep}
       {...tipProps(tipFor(editor, c.cmd, label, c.tip, c.params))}
       onClick={() => {
@@ -154,6 +156,8 @@ export function SplitButton({ c, compact }: { c: SplitControl; compact: boolean 
         aria-label={label.replace(/\n/g, " ")}
         data-kt={label.replace(/\n/g, " ")}
         data-keytip={c.keytip}
+        data-cmd={c.cmd}
+        data-params={c.params === undefined ? undefined : JSON.stringify(c.params)}
         onMouseDown={keep}
         {...tipProps(tipFor(editor, c.cmd, label, c.tip, c.params))}
         onClick={() => c.cmd && void runCommand(editor, c.cmd, c.params)}
