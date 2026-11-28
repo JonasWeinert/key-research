@@ -127,7 +127,7 @@ export function SearchBox({ value, onChange, placeholder, autoFocus, onKeyDown, 
         <circle cx="5" cy="5" r="3.6" fill="none" stroke="currentColor" strokeWidth="1.3" />
         <path d="M7.8 7.8L11 11" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
       </svg>
-      <input ref={inputRef} type="search" value={value} placeholder={placeholder} autoFocus={autoFocus} aria-label={placeholder} onChange={(e) => onChange(e.target.value)} onKeyDown={onKeyDown} spellCheck={false} />
+      <input ref={inputRef} type="text" value={value} placeholder={placeholder} autoFocus={autoFocus} aria-label={placeholder} onChange={(e) => onChange(e.target.value)} onKeyDown={onKeyDown} spellCheck={false} />
       {value && (
         <button type="button" className="kdxp-icon" aria-label="Clear" onClick={() => onChange("")} style={{ width: 16, height: 16 }}>
           <Glyph name="close" size={8} />

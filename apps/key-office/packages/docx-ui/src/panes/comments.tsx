@@ -37,6 +37,9 @@ function CommentsPane({ editor }: { editor: EditorController }) {
   const [showResolved, setShowResolved] = useState(true);
   const [active, setActive] = useState<number | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  // New Comment: the new, empty comment's field takes the focus (as Word's balloon does).
+  const [focusNew, setFocusNew] = useState(false);
+  const newest = (data ?? []).reduce((m, c) => Math.max(m, c.id), -1);
   const canEdit = useEditorState((s) => s.commands["review.editComment"]?.enabled ?? true);
   const canReply = useEditorState((s) => s.commands["review.reply"]?.enabled ?? true);
   const canNew = useEditorState((s) => s.commands["review.newComment"]?.enabled ?? true);
@@ -64,7 +67,10 @@ function CommentsPane({ editor }: { editor: EditorController }) {
   return (
     <div>
       <div className="kdxp-actions" style={{ marginTop: 0, marginBottom: 10 }}>
-        <PaneButton variant="primary" disabled={!canNew} onClick={() => void act("review.newComment", { text: "" })}>
+        <PaneButton variant="primary" disabled={!canNew} onClick={() => {
+            setFocusNew(true);
+            void act("review.newComment", { text: "" });
+          }}>
           <Glyph name="plus" size={10} /> New Comment
         </PaneButton>
         <PaneButton onClick={() => void act("review.previousComment", {})} aria-label="Previous comment" title="Previous comment">
@@ -82,7 +88,7 @@ function CommentsPane({ editor }: { editor: EditorController }) {
       {data && !shown.length && <Placeholder>{threads.length ? "Every comment is resolved." : "No comments yet. Select text and choose New Comment to start a conversation."}</Placeholder>}
       {shown.map(({ root, replies }) => (
         <article key={root.id} className="kdxp-card" data-active={active === root.id || undefined} data-dim={root.resolved || undefined} onMouseDown={() => setActive(root.id)}>
-          <Message editor={editor} c={root} editable={canEdit && !root.resolved} onDone={reload} onError={setProblem} />
+          <Message editor={editor} c={root} editable={canEdit && !root.resolved} onDone={reload} onError={setProblem} focus={focusNew && root.id === newest && !root.text} onFocused={() => setFocusNew(false)} />
           {replies.map((r) => (
             <div key={r.id} className="kdxp-reply">
               <Message editor={editor} c={r} editable={canEdit && !root.resolved} onDone={reload} onError={setProblem} />
@@ -115,8 +121,15 @@ function CommentsPane({ editor }: { editor: EditorController }) {
   );
 }
 
-function Message({ editor, c, editable, onDone, onError }: { editor: EditorController; c: Comment; editable: boolean; onDone: () => void; onError: (e: string | null) => void }) {
+function Message({ editor, c, editable, onDone, onError, focus, onFocused }: { editor: EditorController; c: Comment; editable: boolean; onDone: () => void; onError: (e: string | null) => void; focus?: boolean; onFocused?: () => void }) {
   const key = `edit:${c.id}`;
+  const field = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    if (!focus) return;
+    field.current?.focus();
+    field.current?.scrollIntoView({ block: "nearest" });
+    onFocused?.();
+  }, [focus, onFocused]);
   const [text, setText] = useState(drafts.get(key)?.text ?? c.text);
   const original = useRef(c.text);
   useEffect(() => {
@@ -153,6 +166,7 @@ function Message({ editor, c, editable, onDone, onError }: { editor: EditorContr
         {c.resolved && <span className="kdxp-badge">Resolved</span>}
       </header>
       <textarea
+        ref={field}
         className="kdxp-text"
         aria-label={`Comment by ${c.author}`}
         value={text}
