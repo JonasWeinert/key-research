@@ -46,10 +46,6 @@ registerUiCommand("ui.pane", (editor, params) => {
   if (p.id) editor.togglePane(p.id, p.show);
 });
 registerUiCommand("ui.focusDocument", (editor) => editor.focus());
-registerUiCommand("ui.contextMenu", (editor) => {
-  const r = editor.caretRect();
-  if (r) editor.openContextMenu({ clientX: r.left, clientY: r.bottom, hover: null, at: null });
-});
 registerUiCommand("ui.openDocument", (editor, params) => {
   const path = (params as { path?: string } | undefined)?.path;
   if (!path) return;
