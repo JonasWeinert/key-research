@@ -2323,14 +2323,20 @@ async function saveDocument(w: ShellWindow, view: OwnedView, saveAs = false): Pr
     const other = [...views.values()].find((v) => v !== view && v.contentKey === documentKey(path!));
     if (other) throw Error(`${basename(path)} is open in another tab. Close it first.`);
   }
-  const saved = await docxHost.save(doc, path);
-  Object.assign(content, { path: saved, template: undefined });
-  view.contentKey = documentKey(saved);
-  view.title = basename(saved);
+  // The tab follows the file (documentSaved, through the host's onSaved).
+  await docxHost.save(doc, path);
   view.dirty = false;
+  return true;
+}
+/** A document was written to `path`: its tab shows that file now (Save As from the editor too). */
+function documentSaved(doc: number, path: string) {
+  const view = [...views.values()].find((v) => v.content?.section === "document" && v.content.docId === doc);
+  if (!view?.content) return;
+  Object.assign(view.content, { path, template: undefined });
+  view.contentKey = documentKey(path);
+  view.title = basename(path);
   const owner = shellOfView(view.id);
   if (owner) tabsChanged(owner);
-  return true;
 }
 async function saveDocumentReporting(w: ShellWindow, view: OwnedView, saveAs = false) {
   try {
@@ -2918,6 +2924,7 @@ else
       docxHost = new DocxHost(
         process.env.KEY_DOCX_HOST_EXECUTABLE ??
           (app.isPackaged ? join(process.resourcesPath, "backend/key-docx-host") : join(root, "apps/key/src-tauri/target/debug/key-docx-host")),
+        documentSaved,
       );
       ipcMain.on("key:docx-connect", (event) => docxHost.connect(event.sender));
       ipcMain.handle("key:docx-available", () => docxHost.available());

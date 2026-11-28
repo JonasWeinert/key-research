@@ -34,7 +34,12 @@ export class DocxHost {
   private connections = new Set<Connection>();
   private owners = new Map<number, Connection>();
 
-  constructor(private readonly executable: string) {}
+  /** `onSaved`: a document was written to `path` (by the main process or by the editor's own
+   *  Save As), so the tab showing it follows the file. */
+  constructor(
+    private readonly executable: string,
+    private readonly onSaved?: (doc: number, path: string) => void,
+  ) {}
 
   /** The host binary is there (a development checkout may not have built it yet). */
   available(): boolean {
@@ -79,6 +84,7 @@ export class DocxHost {
     const { result } = await this.invoke("doc.save", { doc, ...(path ? { path } : {}) });
     const saved = result as { path: string; patch: Patch };
     this.toOwner(doc, { event: "doc.patch", patch: saved.patch });
+    this.saved(doc, saved.path);
     return saved.path;
   }
 
@@ -107,12 +113,20 @@ export class DocxHost {
         this.owners.set(doc, connection);
       }
       if (request.command === "doc.close" && typeof request.args?.doc === "number") this.forget(request.args.doc);
+      if (request.command === "doc.save" && typeof request.args?.doc === "number") this.saved(request.args.doc, (result as { path?: unknown })?.path);
       // A view into a larger buffer would clone all of it.
       const bytes = binary && (binary.byteOffset || binary.byteLength !== binary.buffer.byteLength ? binary.slice() : binary);
       reply({ ok: true, result, ...(bytes ? { binary: bytes } : {}) });
     } catch (error) {
       reply({ ok: false, error: error instanceof Error ? error.message : String(error) });
     }
+  }
+
+  private saved(doc: number, path: unknown): void {
+    if (typeof path === "string" && path)
+      try {
+        this.onSaved?.(doc, path);
+      } catch {}
   }
 
   private event(name: string, result: unknown): void {

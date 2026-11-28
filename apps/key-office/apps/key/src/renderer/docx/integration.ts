@@ -197,11 +197,9 @@ export function hostIntegration(context: IntegrationContext): HostIntegration {
     },
     onStatus: context.onStatus,
     notify: (message) => toast(message),
-    ...({
-      // Additive seams the editor may use (File › New/Open into a tab, the app's clipboard).
-      openDocument: (open: { path?: string } | { new: true; template?: string }) =>
-        void bridge().tabAction("open-document", { workspaceId, ...("path" in open && open.path ? { path: open.path } : { template: "template" in open ? open.template : undefined }) }),
-      clipboard: { write: (data: { text: string; html?: string; rtf?: string }) => void writeRichClipboard(data) },
-    } as Partial<HostIntegration>),
+    // File › Open and New from the editor's backstage open a tab of their own.
+    openDocument: (open) => void bridge().tabAction("open-document", { workspaceId, ...("path" in open ? { path: open.path } : { template: open.template }) }),
+    // Electron's clipboard, so word processors get RTF.
+    clipboard: { write: (data) => void writeRichClipboard(data) },
   };
 }
