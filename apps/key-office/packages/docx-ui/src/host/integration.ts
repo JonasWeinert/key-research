@@ -1,7 +1,10 @@
 // What the host application (Key) gives the editor. Everything Key-specific — the library,
 // the citation picker, key-cite formatting, file dialogs, the design system — comes through
 // here, so the editor never imports Key's app code directly.
+import type { ComponentType } from "react";
 import type { CiteItemRef, DocCitation } from "../engine/protocol";
+import type { CitationsApi } from "../citations/api";
+import type { EditorController } from "../state/editor";
 
 export interface CitationFormatResult {
   /** One per citation, in the order asked. */
@@ -49,7 +52,38 @@ export interface CitedWork {
   type?: string;
   /** Reference-check state, if known. */
   flag?: "retracted" | "incomplete" | "preprint" | null;
+  /** Its DOI, if known (the host's card can look the work up by it). */
+  doi?: string;
 }
+
+/** What `CitationProvider.showWork` shows: the host's card for cited works (Key: the reader's
+ *  citation card), placed at `anchor`. Its works and actions come from `citations`. */
+export interface WorkCardRequest {
+  citations: CitationsApi;
+  /** Screen rect to place the card at (the citation, or the row it was opened from). */
+  anchor: DOMRect;
+  /** A citation: its works are the card's (several: one tab each). */
+  citationId?: string;
+  /** Or one work (`WorkInfo.key`). */
+  workKey?: string;
+  /** The work shown first (its place in the citation). */
+  index?: number;
+  /** "hover": goes when the pointer leaves the citation and the card (the editor says when);
+   *  "pinned": stays until dismissed (Escape, a press outside, its close button). */
+  mode: "hover" | "pinned";
+  /** The host tells when the pointer enters or leaves the card (a hover card stays while over it). */
+  onPointer?(over: boolean): void;
+  /** The card closed itself. */
+  onClose?(): void;
+}
+export interface WorkCardHandle {
+  /** The citation moved (scroll, reflow). */
+  move(anchor: DOMRect): void;
+  close(): void;
+}
+
+/** A pane the host renders itself in the editor's pane column (`HostIntegration.panes`). */
+export type HostPaneComponent = ComponentType<{ editor: EditorController; close: () => void }>;
 
 export interface CitationProvider {
   /** Opens Key's citation finder (a modal like Key's search): search the library, pick several works
@@ -93,6 +127,9 @@ export interface CitationProvider {
   /** Called when formatting may differ now (library edits, default style or language changed in
    *  Settings): open documents render their citations again. */
   subscribe?(listener: () => void): () => void;
+  /** Shows the host's card for a citation's works (hover over a citation, or pinned from the
+   *  bubble or a pane). Without it the editor draws its own hover card. */
+  showWork?(request: WorkCardRequest): WorkCardHandle | void;
   /** Hover card content for a citation. */
   preview?(item: CiteItemRef): Promise<{ title: string; authors: string; year?: string; journal?: string; abstract?: string } | null>;
 }
@@ -119,6 +156,10 @@ export interface FileDialogs {
 
 export interface HostIntegration {
   citations?: CitationProvider;
+  /** Panes the host renders itself, by pane id: one replaces the built-in pane with that id in the
+   *  pane column (title bar, side and width stay the editor's). Key renders the Citations pane
+   *  (`key-citations.pane`) with its reader's reference list, through `citationsApi(editor)`. */
+  panes?: Record<string, HostPaneComponent>;
   files?: FileDialogs;
   /** The user's name for comments and tracked changes. */
   author?: string;

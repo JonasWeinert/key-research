@@ -7,3 +7,6 @@ export { EditorController, EditorContext, useEditor, useEditorState, registerDia
 export type { DocumentViewport, DocumentPointerEvent, ContextMenuRequest, EditorSnapshot } from "./state/editor";
 export { DocxEditor, type DocxEditorProps, type DocxOpen } from "./DocxEditor";
 export { DocumentView, perf, PX_PER_PT } from "./canvas";
+export { citationsApi, CITATIONS_PANE, type CitationsApi, type CitationsSnapshot, type CitationInfo, type WorkInfo, type ConvertMode } from "./citations";
+export type { CiteStatus, LibStatus } from "./citations/library";
+export type { Origin } from "./citations/model";
