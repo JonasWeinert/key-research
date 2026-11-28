@@ -1,0 +1,118 @@
+/* Harness chrome only (not shipped). */
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+body {
+  background: var(--kx-bg);
+  color: var(--kx-text);
+  font: 13px/1.35 var(--kx-font);
+}
+.kdx-harness {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.kdx-harness-wait {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  color: var(--kx-text-2);
+}
+.kdx-harness-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 10px;
+  border-bottom: 0.5px solid var(--kx-line-strong);
+  background: var(--kx-sidebar-solid);
+  white-space: nowrap;
+  overflow-x: auto;
+}
+.kdx-harness-editor {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.kdx-harness-badge {
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--kx-accent-soft);
+  color: var(--kx-accent-text);
+}
+.kdx-harness-badge[data-kind="mock"] {
+  background: color-mix(in srgb, var(--kx-amber) 18%, transparent);
+  color: var(--kx-amber);
+}
+.kdx-harness-button,
+.kdx-harness-seg button {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--kx-text);
+  font: inherit;
+  font-size: 12px;
+  cursor: default;
+}
+.kdx-harness-button:hover,
+.kdx-harness-seg button:hover {
+  background: var(--kx-fill);
+}
+.kdx-harness-button:disabled {
+  color: var(--kx-text-3);
+}
+.kdx-harness-seg {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--kx-fill);
+}
+.kdx-harness-seg button[aria-checked="true"] {
+  background: var(--kx-bg-raised);
+  box-shadow: var(--kx-shadow-sm);
+}
+.kdx-harness-path input {
+  width: 220px;
+  height: 22px;
+  padding: 0 8px;
+  border: 0.5px solid var(--kx-line-strong);
+  border-radius: 6px;
+  background: var(--kx-bg);
+  color: var(--kx-text);
+  font: 12px var(--kx-font);
+}
+.kdx-harness-sep {
+  width: 1px;
+  height: 18px;
+  background: var(--kx-line-strong);
+}
+.kdx-harness-flex {
+  flex: 1;
+}
+.kdx-harness-perf {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font: 11px ui-monospace, "SF Mono", Menlo, monospace;
+  color: var(--kx-text-2);
+}
+.kdx-harness-notice {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  translate: -50% 0;
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: var(--kx-bg-raised);
+  box-shadow: var(--kx-shadow-pop);
+}

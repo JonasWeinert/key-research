@@ -1,0 +1,41 @@
+/* Style dialogs (Manage Styles, Create New Style, Modify Style) and Find and Replace. Tokens only. */
+.kdx-style-row { display: inline-flex; align-items: baseline; gap: 8px; }
+.kdx-style-row[data-hidden] { color: var(--kx-text-3); }
+.kdx-style-glyph { display: inline-block; min-width: 18px; color: var(--kx-text-2); font-size: 11.5px; text-align: center; }
+.kdx-list-item[aria-selected="true"] .kdx-style-glyph { color: inherit; }
+.kdx-style-sample { margin: 4px 0; overflow: hidden; white-space: normal; word-break: break-word; }
+.kdx-style-plain { font-family: var(--kx-font-serif, serif); font-size: 14px; font-weight: 400; font-style: normal; text-decoration: none; color: var(--kdx-paper-ink); }
+.kdx-style-table { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; width: 60%; margin: auto; background: var(--kdx-paper-grey); }
+.kdx-style-table > span { height: 14px; background: var(--kdx-paper); }
+.kdx-style-table > span:nth-child(-n + 3) { background: var(--kdx-paper-grey); }
+.kdx-style-menu { position: relative; }
+.kdx-menu {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  min-width: 160px;
+  padding: 4px;
+  border-radius: 8px;
+  background: var(--kx-bg-raised);
+  box-shadow: var(--kx-shadow-pop);
+}
+.kdx-menu > button {
+  height: 26px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--kx-text);
+  font: 13px var(--kx-font);
+  text-align: left;
+}
+.kdx-menu > button:hover:not(:disabled) { background: var(--kx-accent); color: var(--kx-on-accent, var(--kx-accent-ink)); }
+.kdx-menu > button:disabled { color: var(--kx-text-3); }
+.kdx-segmented button[role="checkbox"][aria-checked="true"] { background: var(--kx-bg); color: var(--kx-text); box-shadow: var(--kx-shadow-sm); }
+.kdx-segmented button[role="checkbox"] { min-width: 28px; padding: 0 8px; }
+.kdx-find-status { min-height: 18px; margin: 10px 2px 0; color: var(--kx-text-2); font-size: 12px; }
+.kdx-find-status[data-tone="error"] { color: var(--kx-red); }
+.kdx-find-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 16px; padding: 10px 12px; }

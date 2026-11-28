@@ -1,0 +1,58 @@
+/* The editor's frame: ribbon on top, panes either side of the document, status bar below.
+   Colours only from Key's --kx-* tokens. */
+
+.kdx-editor {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--kx-bg);
+  color: var(--kx-text);
+  font: 13px/1.35 var(--kx-font);
+  -webkit-font-smoothing: antialiased;
+}
+.kdx-editor-loading,
+.kdx-editor-error {
+  align-items: center;
+  justify-content: center;
+  background: var(--kx-bg-sunken);
+  color: var(--kx-text-2);
+}
+.kdx-editor-ribbon,
+.kdx-editor-status {
+  flex: none;
+  min-width: 0;
+}
+.kdx-editor-ribbon:empty,
+.kdx-editor-status:empty {
+  display: none;
+}
+.kdx-editor-body {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+  min-width: 0;
+}
+.kdx-editor-document {
+  position: relative;
+  flex: 1;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+}
+.kdx-editor-canvas {
+  flex: 1;
+}
+.kdx-editor-closed {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--kx-bg-sunken) 82%, transparent);
+  color: var(--kx-text-2);
+  backdrop-filter: blur(2px);
+}
