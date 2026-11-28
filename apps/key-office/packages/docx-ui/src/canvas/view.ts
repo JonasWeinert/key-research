@@ -319,7 +319,8 @@ export class CanvasView {
         }
       }
       if (next.pages.length < prev.pages.length) this.store.dropPagesFrom(next.pages.length);
-      const zoomed = next.view.zoom !== prev.view.zoom && Math.abs(next.view.zoom - this.reportedShownZoom) > 0.002;
+      // Our own shown-zoom reports answer late during a resize: any recent one is not the user's.
+      const zoomed = next.view.zoom !== prev.view.zoom && !this.reportedZooms.some((z) => Math.abs(next.view.zoom - z) <= 0.002);
       // A zoom the user chose (ribbon, status bar, fit commands) ends the automatic opening zoom.
       if (zoomed || next.view.extra?.fit !== prev.view.extra?.fit) this.autoZoom = false;
       if (next.view.zoom !== prev.view.zoom || next.view.extra?.fit !== prev.view.extra?.fit) this.anchorAt();
@@ -450,6 +451,7 @@ export class CanvasView {
     this.restoreAnchor(prev);
     if ((fit || auto !== null) && !this.zoomOverride && Math.abs(zoom - this.reportedShownZoom) > 0.004 && Math.abs(zoom - v.zoom) > 0.004) {
       this.reportedShownZoom = Math.round(zoom * 1000) / 1000;
+      this.reportedZooms = [...this.reportedZooms.slice(-15), this.reportedShownZoom];
       void this.editor.client
         .run("cmd.run", { doc: this.state.doc, id: "view.shownZoom", params: { value: Math.round(zoom * 1000) / 10 } })
         .then((r) => this.editor.apply(r.patch))
@@ -460,6 +462,7 @@ export class CanvasView {
   private lastPages: PageSize[] | null = null;
   /** The opening zoom is automatic until the user zooms (see ensureLayout). */
   private autoZoom = true;
+  private reportedZooms: number[] = [];
 
   /** Remembers the document point under (clientX, clientY) so the next layout keeps it there. */
   private anchorAt(clientX?: number, clientY?: number): void {
