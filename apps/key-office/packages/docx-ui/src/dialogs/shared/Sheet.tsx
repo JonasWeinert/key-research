@@ -100,16 +100,16 @@ export function Sheet(props: SheetProps) {
 
   const shownError = props.error ?? error;
   return createPortal(
-    <div className="kdx-backdrop" data-level={level} onMouseDown={(e) => e.target === e.currentTarget && e.preventDefault()}>
+    <div className="kdx-dialog-backdrop" data-level={level} onMouseDown={(e) => e.target === e.currentTarget && e.preventDefault()}>
       <div
         ref={panel}
-        className="kdx-sheet"
+        className="kdx-dialog"
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
         data-presentation={presentation}
         data-dialog={name}
-        style={{ ["--kdx-sheet-width" as string]: `${width}px` }}
+        style={{ ["--kdx-dialog-width" as string]: `${width}px` }}
         tabIndex={-1}
         onKeyDown={onKeyDown}
       >

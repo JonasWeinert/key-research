@@ -1,6 +1,6 @@
 /* Editor dialogs: Key's sheet look (native.css `.key-global-sheet`), tokens only. Raw colours
    appear only where a custom property is defined (the preview's paper is document content). */
-.kdx-backdrop {
+.kdx-dialog-backdrop {
   --kdx-paper: #ffffff;
   --kdx-paper-ink: #000000;
   --kdx-paper-grey: #c8c8c8;
@@ -12,24 +12,24 @@
   align-items: flex-start;
   padding: max(32px, 48px) 24px 24px;
   background: color-mix(in srgb, var(--kx-text) 14%, transparent);
-  animation: kdx-fade 140ms var(--kx-ease, ease-out);
+  animation: kdx-dialog-fade 140ms var(--kx-ease, ease-out);
 }
-.kdx-backdrop[data-level]:not([data-level="1"]) {
+.kdx-dialog-backdrop[data-level]:not([data-level="1"]) {
   background: transparent;
 }
-.kdx-backdrop:has(> .kdx-sheet:is([data-presentation="dialog"], [data-presentation="window"])) {
+.kdx-dialog-backdrop:has(> .kdx-dialog:is([data-presentation="dialog"], [data-presentation="window"])) {
   align-items: center;
 }
-@keyframes kdx-fade {
+@keyframes kdx-dialog-fade {
   from { opacity: 0; }
 }
-@keyframes kdx-drop {
+@keyframes kdx-dialog-drop {
   from { opacity: 0; transform: translateY(-8px) scale(0.985); }
 }
-.kdx-sheet {
+.kdx-dialog {
   display: flex;
   flex-direction: column;
-  width: min(var(--kdx-sheet-width, 520px), calc(100vw - 48px));
+  width: min(var(--kdx-dialog-width, 520px), calc(100vw - 48px));
   max-height: calc(100vh - 72px);
   border-radius: 14px;
   background: var(--kx-bg-sunken);
@@ -38,13 +38,13 @@
   color: var(--kx-text);
   outline: none;
   transform-origin: 50% 0;
-  animation: kdx-drop 180ms var(--kx-ease, ease-out);
+  animation: kdx-dialog-drop 180ms var(--kx-ease, ease-out);
 }
-.kdx-sheet[data-presentation="window"] {
+.kdx-dialog[data-presentation="window"] {
   min-height: min(560px, calc(100vh - 72px));
 }
 @media (prefers-reduced-motion: reduce) {
-  .kdx-backdrop, .kdx-sheet { animation: none; }
+  .kdx-dialog-backdrop, .kdx-dialog { animation: none; }
 }
 .kdx-header {
   position: relative;
