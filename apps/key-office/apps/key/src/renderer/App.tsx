@@ -972,7 +972,7 @@ export default function App() {
                   <button
                     disabled={!workspaceId}
                     aria-label="Create item"
-                    title="New note, canvas, page or database"
+                    title="New note, canvas, page, database or document"
                     aria-expanded={createMenu}
                     onClick={() => setCreateMenu(!createMenu)}
                   >
@@ -1004,6 +1004,25 @@ export default function App() {
                       >
                         <Icon name="link" />
                         Link a folder…
+                      </button>
+                      <hr />
+                      <button
+                        onClick={() => {
+                          setCreateMenu(false);
+                          action("open-document", { workspaceId });
+                        }}
+                      >
+                        <Icon name="fileDoc" />
+                        New document
+                      </button>
+                      <button
+                        onClick={() => {
+                          setCreateMenu(false);
+                          action("choose-document", {});
+                        }}
+                      >
+                        <Icon name="folder" />
+                        Open a document…
                       </button>
                     </div>
                   )}

@@ -1,4 +1,5 @@
 import { cancelFindPdfs, useFindPdfRun } from "./find-pdf";
+import { openFile } from "./docx/open";
 import { prepareReferences, preparedReferences } from "./cite";
 import { CreatorLink, TagLink, VenueLink } from "./entity-ui";
 import { SegmentedTabs } from "@key-reader/ui/SegmentedTabs";
@@ -577,7 +578,7 @@ export default function ReferenceLibrary({
   /** The file or link itself, outside Key (videos, web pages, other files). */
   const openExternal = (source: Source) => {
     if (source.filePath && source.kind === "pdf") onOpen(source);
-    else if (source.filePath) void bridge().openPath(source.filePath).catch((e) => setError(String(e)));
+    else if (source.filePath) void openFile(source.filePath, workspaceId).catch((e) => setError(String(e)));
     else if (source.url) window.open(source.url, "_blank");
     else if (source.doi) window.open(`https://doi.org/${source.doi}`, "_blank");
   };

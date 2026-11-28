@@ -49,6 +49,8 @@ export interface RenderRequest {
   bibliography?: boolean;
   /** Works not in the library, in the source shape (a web result). */
   sources?: unknown[];
+  /** Works not in the library as CSL-JSON (a document's own copy); the library's record wins. */
+  cslItems?: unknown[];
   style?: string;
   locale?: string;
 }

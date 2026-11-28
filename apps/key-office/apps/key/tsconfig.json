@@ -9,10 +9,17 @@
     "allowSyntheticDefaultImports": true,
     "skipLibCheck": true,
     "resolveJsonModule": true,
-    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
     "types": ["node", "vite/client"],
     "paths": {
-      "@key-reader/*": ["../../../key/src/*"]
+      "@key-reader/*": ["../../../key/src/*"],
+      "@key/docx-ui": ["../../../../vendor/key-docx/packages/key-docx-ui/src/index.ts"],
+      "@key/docx-ui/*": ["../../../../vendor/key-docx/packages/key-docx-ui/src/*"],
+      // The vendored UI's sources import React from outside this package: its types are ours.
+      "react": ["../../node_modules/@types/react/index.d.ts"],
+      "react/jsx-runtime": ["../../node_modules/@types/react/jsx-runtime.d.ts"],
+      "react-dom": ["../../node_modules/@types/react-dom/index.d.ts"],
+      "react-dom/client": ["../../node_modules/@types/react-dom/client.d.ts"]
     }
   },
   "include": ["src", "electron.vite.config.ts"]

@@ -2,6 +2,7 @@
 // back to the file (refusing to overwrite a version changed in another app); other text
 // shows as it is; everything else gets a Quick Look preview and "Open in default app".
 // The file is re-read when the folder watcher reports a change made elsewhere.
+import { isDocumentFile, openDocumentFile } from "./docx/open";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "./icons";
 import { bridge, type Invoke } from "./library-api";
@@ -12,8 +13,8 @@ import { noteSources } from "./note-sources";
 import "./linked-folders.css";
 
 type Text = { text: string; version: number };
-/** Word, Excel, PowerPoint and OpenDocument files: Key has no editor for them yet. */
-const OFFICE_FILE = /\.(docx?|xlsx?|xlsm|pptx?|odt|ods|odp|rtf|pages|numbers)$/i;
+/** Excel, PowerPoint and other office files: Key has no editor for them (documents open in its DOCX editor). */
+const OFFICE_FILE = /\.(xlsx?|xlsm|pptx?|ods|odp|pages|numbers)$/i;
 
 export default function LinkedFileView({ invoke, workspaceId, fileId }: { invoke: Invoke; workspaceId: string; fileId: string }) {
   const [file, setFile] = useState<LinkedFile | null>();
@@ -164,13 +165,14 @@ export default function LinkedFileView({ invoke, workspaceId, fileId }: { invoke
                   Open in reader
                 </button>
               )}
+              {isDocumentFile(file.name) && !file.missing && <button onClick={() => void openDocumentFile(file.absPath, workspaceId)}>Edit in Key</button>}
               <button disabled={file.missing} onClick={() => void bridge().openPath(file.absPath)}>
                 Open in default app
               </button>
             </div>
             <p className="kx-linked-file-note">
               {OFFICE_FILE.test(file.name) ? "Key can't edit this yet. It opens in its default app. " : ""}
-              Files in linked folders stay where they are. Only Markdown can be edited here.
+              {isDocumentFile(file.name) ? "Documents open in Key's editor and save back to this file." : "Files in linked folders stay where they are. Only Markdown can be edited here."}
             </p>
           </div>
         )}

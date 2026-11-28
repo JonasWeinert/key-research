@@ -1,5 +1,6 @@
 // How notes reach the library: find sources for @-links and embeds, describe them for
 // cards and quotes, and open them (at a page when a quote has one).
+import { openFile } from "./docx/open";
 import { retractionOf } from "./library-hygiene";
 import { bridge, shortCreators, type Invoke, type Source, type SourcePage } from "./library-api";
 import type { ItemLink, NoteCheckIssue, NoteCiteRequest, NoteCiteResult, NoteMediaHost, SourceRef } from "./note-editor";
@@ -134,7 +135,7 @@ export function noteSources(invoke: Invoke, workspaceId: string) {
           // A saved web page opens in its reader, at the highlight or the quoted passage.
           const { openWebPage } = await import("./web-page-open");
           await openWebPage(workspaceId, source.id, { annotationId, text: quote }, source.title);
-        } else if (source.filePath) await bridge().openPath(source.filePath);
+        } else if (source.filePath) await openFile(source.filePath, workspaceId);
         else if (source.url || source.doi) window.open(source.url || `https://doi.org/${source.doi}`, "_blank");
       })();
     },

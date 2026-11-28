@@ -3,6 +3,7 @@
 // followed by the PDF's highlights (each quotable into the note) and any further notes.
 // Opened beside the PDF reader for sources that have one, and as the library's details
 // panel (`variant="side"`), so a source looks the same wherever it is shown.
+import { openFile as openFileInKey } from "./docx/open";
 import { AnnotationText } from "./annotation-text";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { bibliography, inTextCitation, rtfDocument, writeRichClipboard } from "./cite";
@@ -430,7 +431,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
   const reindex = () => void invoke("store_index_control", { action: "reindex", ids: [sourceId] }, workspaceId).then(() => void loadSource());
   /** The file card opens the file in its reader: the PDF (beside this page, or its tab when docked
    *  beside it already), the saved web page, or any other file in its own app. */
-  const openFile = !source.filePath ? undefined : isPdf ? (docked ? openReaderTab : openReader) : isSavedPage ? () => readPage() : () => void libraryBridge().openPath(source.filePath!);
+  const openFile = !source.filePath ? undefined : isPdf ? (docked ? openReaderTab : openReader) : isSavedPage ? () => readPage() : () => void openFileInKey(source.filePath!, workspaceId);
 
   // Everything between the title and the highlights folds under "Details" (see ItemPage).
   const details = (

@@ -1,6 +1,7 @@
 // Files in linked folders as items (`key://file/<id>`): what they are called and where they
 // live, and how they open — PDFs in the reader, everything else in a file pane (Markdown
 // editable, other files previewed). The folders themselves are listed by LinkedFolders.
+import { isDocumentFile, openDocumentFile } from "./docx/open";
 import type { ItemInfo } from "./item-actions";
 import { bridge, type Invoke } from "./library-api";
 import type { ItemLink } from "./note-editor";
@@ -109,5 +110,7 @@ export async function openLinkedFile(invoke: Invoke, workspaceId: string, id: st
       // Unreadable as a PDF: shown in the file pane with its preview instead.
     }
   }
+  // Word, OpenDocument and RTF files open in the document editor, where they are.
+  if (isDocumentFile(file.name) && !file.missing) return openDocumentFile(file.absPath, workspaceId);
   return bridge().tabAction("open-content", { section: "file", workspaceId, fileId: id, title: title || file.name, ...where });
 }

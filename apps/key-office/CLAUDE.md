@@ -37,8 +37,14 @@ dark values under `@media (prefers-color-scheme: dark)` for system mode.
 - `npm run notices` regenerates `apps/key/build/THIRD-PARTY-NOTICES.txt` from
   what the sources import; packaging (`dist:mac`) runs it.
 
-## Not here
+## Documents (the DOCX editor)
 
-Key has no bundled Word, Excel or PowerPoint editors. Such files in a
-workspace are listed and linked, preview with Quick Look and open in their
-default app. Document editing will be reimplemented separately.
+Word, OpenDocument and RTF files open in a document tab (content section `document`) with
+`@key/docx-ui`, the UI of Key's WordCraft fork in the `vendor/key-docx` submodule (aliased in
+`electron.vite.config.ts`; it uses the app's React). Its engine, `key-docx-host`, is built by
+`scripts/build-backend.mjs` and run by `src/main/docx-host.ts` on `RustHost`; each window's
+renderer talks to it over a MessagePort of its own (`renderer/docx/transport.ts`). Saving and
+the close/quit prompts are the main process's; citations are the notes' own pieces
+(`renderer/docx/integration.ts`). Change the editor in the fork, never in the submodule
+checkout here (`vendor/README.md`). Excel and PowerPoint files are listed and linked, preview
+with Quick Look and open in their default app.

@@ -25,6 +25,7 @@ const InboxPage = lazyComponent(() => import("./InboxPage").then((m) => m.defaul
 const DatabaseSearchPage = lazyComponent(() => import("./DatabaseSearchPage").then((m) => m.default));
 const ReviewPage = lazyComponent(() => import("./review/ReviewPage").then((m) => m.default));
 const LinkedFileView = lazyComponent(() => import("./LinkedFileView").then((m) => m.default));
+const DocumentPane = lazyComponent(() => import("./docx/DocumentPane").then((m) => m.default));
 const EntityPage = lazyComponent(() => import("./EntityPage").then((m) => m.default));
 
 interface Workspace {
@@ -224,7 +225,7 @@ function parseFilterValue(value: string): unknown {
 }
 
 export interface ContentSpec {
-  section: "home" | "sources" | "records" | "record" | "note" | "source" | "webpage" | "canvas" | "highlights" | "search" | "inbox" | "databases" | "file" | "person" | "venue" | "topic" | "tag" | "review";
+  section: "home" | "sources" | "records" | "record" | "note" | "source" | "webpage" | "canvas" | "highlights" | "search" | "inbox" | "databases" | "file" | "person" | "venue" | "topic" | "tag" | "review" | "document";
   workspaceId?: string;
   projectId?: string;
   record?: RecordItem;
@@ -234,6 +235,9 @@ export interface ContentSpec {
   fileId?: string;
   /** The person, venue or topic of an entity page. */
   entityId?: string;
+  /** A document tab's file (none while a new one is untitled), and a new one's template. */
+  path?: string;
+  template?: string;
 }
 export default function WorkspaceContent({
   viewId,
@@ -305,7 +309,8 @@ export default function WorkspaceContent({
     });
   }, []);
   useEffect(() => {
-    if (record?.properties.sourceType) return;
+    // A record's page reports its state; a document's editor reports its own (docx/DocumentPane).
+    if (record?.properties.sourceType || section === "document") return;
     void api().tabAction("content-state", {
       viewId,
       dirty,
@@ -750,6 +755,7 @@ export default function WorkspaceContent({
       {section === "databases" && workspaceId && <DatabaseSearchPage invoke={invoke} workspaceId={workspaceId} viewId={viewId} active={visible && tabs.activeViewId === viewId} />}
       {section === "search" && workspaceId && <SearchPage invoke={invoke} workspaceId={workspaceId} active={visible && tabs.activeViewId === viewId} viewId={viewId} />}
       {section === "file" && workspaceId && spec.fileId && <LinkedFileView invoke={invoke} workspaceId={workspaceId} fileId={spec.fileId} />}
+      {section === "document" && workspaceId && <DocumentPane invoke={invoke} workspaceId={workspaceId} viewId={viewId} path={spec.path} template={spec.template} />}
       {(section === "person" || section === "venue" || section === "topic" || section === "tag") && workspaceId && spec.entityId && (
         <EntityPage invoke={invoke} workspaceId={workspaceId} kind={section} id={spec.entityId} viewId={viewId} />
       )}

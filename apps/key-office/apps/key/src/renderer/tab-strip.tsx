@@ -25,7 +25,8 @@ export type TabKind =
   | "home"
   | "pdf"
   | "web"
-  | "review";
+  | "review"
+  | "document";
 
 export interface TabSummary {
   id: string;
@@ -71,6 +72,7 @@ const KIND_GLYPH: Record<TabKind, IconName> = {
   pdf: "filePdf",
   web: "globe",
   review: "checklist",
+  document: "fileDoc",
 };
 
 /** The icon a tab shows for a view of `kind`. */

@@ -16,6 +16,9 @@ export default defineConfig({
       dedupe: ["react", "react-dom"],
       alias: {
         "@key-reader": resolve(__dirname, "../../../key/src"),
+        // The DOCX editor's UI (vendor/key-docx, Key's WordCraft fork), from source, on the
+        // app's own React (`dedupe` above).
+        "@key/docx-ui": resolve(__dirname, "../../../../vendor/key-docx/packages/key-docx-ui/src"),
         "@tauri-apps/api/core": resolve(
           __dirname,
           "src/renderer/tauri-shim.ts",
