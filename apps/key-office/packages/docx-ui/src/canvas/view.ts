@@ -188,6 +188,13 @@ export class CanvasView {
       this.schedule();
     });
     this.resizeObserver.observe(this.scroller);
+    this.unsubs.push(
+      perf.register({
+        doc: this.state.doc,
+        settled: () => this.isSettled(),
+        stats: () => ({ ...this.store.stats, waiting: this.store.waiting, tiles: this.store.entries.size, bytes: this.store.residentBytes, pages: this.pageEls.size, thumbs: this.thumbs.size, zoom: this.zoom }),
+      }),
+    );
     matchMedia(`(resolution: ${this.dpr}dppx)`).addEventListener?.("change", this.onDprChange, { once: true });
     this.schedule();
   }
@@ -452,6 +459,7 @@ export class CanvasView {
     if ((fit || auto !== null) && !this.zoomOverride && Math.abs(zoom - this.reportedShownZoom) > 0.004 && Math.abs(zoom - v.zoom) > 0.004) {
       this.reportedShownZoom = Math.round(zoom * 1000) / 1000;
       this.reportedZooms = [...this.reportedZooms.slice(-15), this.reportedShownZoom];
+      perf.count("view.shownZoom");
       void this.editor.client
         .run("cmd.run", { doc: this.state.doc, id: "view.shownZoom", params: { value: Math.round(zoom * 1000) / 10 } })
         .then((r) => this.editor.apply(r.patch))
@@ -574,6 +582,7 @@ export class CanvasView {
     const size = this.state.pages[i];
     if (!size) return;
     this.thumbsInFlight.add(i);
+    perf.count("render.thumb");
     const maxW = Math.round(Math.min(240, size.w * 0.4));
     void this.editor.client
       .call("render.thumb", { doc, page: i, maxW, maxH: Math.round((maxW * size.h) / size.w) })
@@ -666,6 +675,7 @@ export class CanvasView {
         }
       }
     }
+    this.allFresh = allFresh && visible.length > 0;
     if (allFresh && visible.length) {
       const rev = this.state.rev;
       if (rev !== this.lastFreshRev) {
@@ -721,6 +731,12 @@ export class CanvasView {
   }
 
   private caretTile = "";
+  private allFresh = false;
+
+  /** Everything shown is drawn at the current scale and revision and nothing is waiting (benchmarks). */
+  isSettled(): boolean {
+    return !this.destroyed && this.allFresh && !this.frameId && this.store.waiting === 0;
+  }
 
   private tileArrived(entry: TileEntry, replaced: TileEntry | undefined): void {
     if (entry.scale.toFixed(4) !== this.layout?.scale.toFixed(4)) return;

@@ -25,7 +25,39 @@ class Samples {
   }
 }
 
+/** What a mounted canvas reports to benchmarks (window.__kdxPerf.views()). */
+export interface ViewProbe {
+  doc: number;
+  /** Every visible tile is drawn at the current scale and revision, and nothing is waiting. */
+  settled(): boolean;
+  stats(): Record<string, number | boolean>;
+}
+
 export class Perf {
+  /** Counters of work done (tile and thumb requests, shown-zoom reports, …), for benchmarks. */
+  readonly counters: Record<string, number> = {};
+  private readonly probes = new Set<ViewProbe>();
+
+  count(name: string, n = 1): void {
+    this.counters[name] = (this.counters[name] ?? 0) + n;
+  }
+
+  register(probe: ViewProbe): () => void {
+    this.probes.add(probe);
+    return () => void this.probes.delete(probe);
+  }
+
+  /** The mounted canvases' statistics. */
+  views(): Record<string, number | boolean>[] {
+    return [...this.probes].map((p) => ({ doc: p.doc, settled: p.settled(), ...p.stats() }));
+  }
+
+  /** Whether the canvas of `doc` (any, without one) has drawn everything it shows. */
+  settled(doc?: number): boolean {
+    const list = [...this.probes].filter((p) => doc === undefined || p.doc === doc);
+    return list.length > 0 && list.every((p) => p.settled());
+  }
+
   /** Key down → patch applied (host round trip incl. queueing). */
   readonly roundTrip = new Samples();
   /** Key down → caret painted at its new place. */

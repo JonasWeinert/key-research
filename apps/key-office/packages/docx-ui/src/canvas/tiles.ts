@@ -3,6 +3,7 @@
 // replacement renders (stale-while-refresh). Only tiles the view asks for are requested, nearest
 // first, a few at a time; a newer demand drops queued requests the view no longer needs.
 import { TILE, type TileKey } from "./geometry";
+import { perf } from "./perf";
 
 export interface TileEntry {
   key: string;
@@ -163,6 +164,13 @@ export class TileStore {
     this.pump();
   }
 
+  /** Pixel bytes of the tiles held. */
+  get residentBytes(): number {
+    let n = 0;
+    for (const e of this.entries.values()) n += e.w * e.h * 4;
+    return n;
+  }
+
   /** Requests still waiting to be sent (0 = everything asked for is in flight or done). */
   get waiting(): number {
     return this.queue.length + this.inflightCount;
@@ -199,6 +207,7 @@ export class TileStore {
       this.inflight.set(key, asked);
       this.inflightCount++;
       this.stats.requested++;
+      perf.count("render.tile");
       this.fetch({ page: req.page, scale, tx: req.tx, ty: req.ty, size: TILE })
         .then((reply) => this.receive(key, req, scale, reply))
         .catch(() => {
