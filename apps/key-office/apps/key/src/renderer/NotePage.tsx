@@ -228,6 +228,7 @@ export default function NotePage({ invoke, workspaceId, noteId, viewId }: { invo
             onChange={(body) => void save({ body })}
             searchSources={sources.searchSources}
             resolveSource={sources.resolveSource}
+            citationFinder={sources.citationFinder}
             onOpenSource={sources.onOpenSource}
             media={sources.media}
             searchItems={sources.searchItems}

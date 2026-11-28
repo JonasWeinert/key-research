@@ -893,6 +893,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
             onChange={(body) => void savePage(body)}
             searchSources={sources.searchSources}
             resolveSource={sources.resolveSource}
+            citationFinder={sources.citationFinder}
             onOpenSource={sources.onOpenSource}
             media={sources.media}
             searchItems={sources.searchItems}
@@ -937,6 +938,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
                   onChange={(body) => void invoke("store_note_save", { id: note.id, sourceId, title: note.title, body }, workspaceId)}
                   searchSources={sources.searchSources}
                   resolveSource={sources.resolveSource}
+                  citationFinder={sources.citationFinder}
                   onOpenSource={sources.onOpenSource}
                   media={sources.media}
                   searchItems={sources.searchItems}

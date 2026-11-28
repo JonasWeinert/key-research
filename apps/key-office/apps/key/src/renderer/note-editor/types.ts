@@ -1,4 +1,4 @@
-import type { Ref } from "react";
+import type { ReactNode, Ref } from "react";
 
 /** What a link can point at. Highlights and pages are a source with an anchor; `file` is a
  * file in a linked folder. */
@@ -58,6 +58,21 @@ export interface NoteEditorHandle {
   focus(): void;
   /** Scrolls to the first place the words `text` appear and selects them; false when absent. */
   reveal(text: string): boolean;
+}
+
+/** What a host's citation finder is asked: the citation's works (editing one) and the note around it. */
+export interface CitationFinderRequest {
+  mode: "insert" | "edit";
+  initial: NoteCiteItem[];
+  /** Works the note cites already, with how often. */
+  cited: { id: string; count: number }[];
+  context: { before: string; after: string };
+  /** The note's own style and language, for the preview (empty: Settings'). */
+  style?: string;
+  locale?: string;
+  /** The works in order; [] removes the citation. */
+  onCommit(items: NoteCiteItem[]): void;
+  onCancel(): void;
 }
 
 /** One cited work in a citation: where in it, and the words around it. */
@@ -146,6 +161,8 @@ export interface NoteEditorProps {
   listCitationStyles?: () => Promise<{ styles: { id: string; title: string; shortTitle?: string }[]; locales: { code: string; name: string }[]; style: string; locale?: string }>;
   /** Takes a source out of the trash (a checker fix). */
   restoreSource?: (id: string) => Promise<void>;
+  /** The host's citation finder (Key's CiteFinder) in place of the built-in picker. */
+  citationFinder?: (request: CitationFinderRequest) => ReactNode;
   placeholder?: string;
   autoFocus?: boolean;
   /** Shows the note without editing it (a canvas card); links and media still work. */

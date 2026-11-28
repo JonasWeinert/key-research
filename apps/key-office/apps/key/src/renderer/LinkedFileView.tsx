@@ -142,6 +142,7 @@ export default function LinkedFileView({ invoke, workspaceId, fileId }: { invoke
             readOnly={conflict}
             searchSources={sources.searchSources}
             resolveSource={sources.resolveSource}
+            citationFinder={sources.citationFinder}
             onOpenSource={sources.onOpenSource}
             searchItems={sources.searchItems}
             searchItemsMore={sources.searchItemsMore}

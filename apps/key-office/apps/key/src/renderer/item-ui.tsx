@@ -149,6 +149,7 @@ export function ItemBody({ info, invoke, workspaceId, size = "card" }: { info: I
           compact={size === "card"}
           searchSources={sources.searchSources}
           resolveSource={sources.resolveSource}
+          citationFinder={sources.citationFinder}
           onOpenSource={sources.onOpenSource}
           media={sources.media}
           searchItems={sources.searchItems}

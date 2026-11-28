@@ -1,5 +1,6 @@
 // How notes reach the library: find sources for @-links and embeds, describe them for
 // cards and quotes, and open them (at a page when a quote has one).
+import { noteCitationFinder } from "./cite-finder/lazy";
 import { openFile } from "./docx/open";
 import { retractionOf } from "./library-hygiene";
 import { bridge, shortCreators, type Invoke, type Source, type SourcePage } from "./library-api";
@@ -52,6 +53,8 @@ export function noteSources(invoke: Invoke, workspaceId: string) {
   };
   return {
     media,
+    // Citations are chosen in Key's citation finder (several works, locators, a preview).
+    citationFinder: noteCitationFinder(invoke, workspaceId),
     // The pickers search everything: titles and details at once, the text and meaning after.
     searchItems: async (query: string): Promise<SourceRef[]> => {
       const { searchTitles } = await import("./unified-search");

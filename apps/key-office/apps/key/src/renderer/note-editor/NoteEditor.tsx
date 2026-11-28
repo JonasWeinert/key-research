@@ -15,7 +15,7 @@ import { QuotePaste } from "./quotePaste";
 import { BibliographyView } from "./bibliographyView";
 import { CalloutView, ImageView, ItemEmbedView, SourceEmbedView, SourceQuoteView, ToggleView, VideoEmbedView, defaultMapCenterSearch } from "./nodeViews";
 import { NoteRuntimeExtension } from "./runtime";
-import { CitationRefresh, citationAt, placeCitation, removeCitation } from "./citations";
+import { CitationRefresh, citationAt, noteCitations, placeCitation, removeCitation } from "./citations";
 import { CitationPicker } from "./CitationPicker";
 import { CheckPanel } from "./CheckPanel";
 import type { NoteRuntime, UrlPromptRequest } from "./runtime";
@@ -23,7 +23,7 @@ import { Callout, ItemEmbed, NoteBibliography, NoteImage, SourceEmbed, SourceQuo
 import { resolveSourceCached } from "./sourceCache";
 import { SuggestionMenu, usePopoverPosition } from "./SuggestionMenu";
 import type { SuggestionMenuHandle } from "./SuggestionMenu";
-import type { DraggedItem, NoteCiteItem, NoteCiteResult, NoteEditorHandle, NoteEditorProps } from "./types";
+import type { CitationFinderRequest, DraggedItem, NoteCiteItem, NoteCiteResult, NoteCiteStyle, NoteEditorHandle, NoteEditorProps } from "./types";
 import { insertDroppedItems, insertLinks, type DropMode } from "./mediaBehaviors";
 import { editorTargetFocused, registerEditorTarget, type EditorTarget } from "./targets";
 import { revealText } from "./reveal";
@@ -146,6 +146,34 @@ function DropChoice({ editor, choice, onClose }: { editor: NonNullable<ReturnTyp
       </button>
     </div>
   );
+}
+
+/** The host's citation finder, asked for a new citation at `picker.range` or the one there. */
+function finderRequest(
+  editor: NonNullable<ReturnType<typeof useEditor>>,
+  picker: { range: { from: number; to: number }; initial: NoteCiteItem[]; text?: string },
+  style: NoteCiteStyle | undefined,
+  close: () => void,
+): CitationFinderRequest {
+  const { doc } = editor.state;
+  const counts = new Map<string, number>();
+  for (const c of noteCitations(doc)) for (const item of c.items) counts.set(item.id, (counts.get(item.id) ?? 0) + 1);
+  const editing = picker.initial.length > 0;
+  return {
+    mode: editing ? "edit" : "insert",
+    initial: picker.initial,
+    cited: [...counts].map(([id, count]) => ({ id, count })),
+    context: { before: doc.textBetween(Math.max(0, picker.range.from - 120), picker.range.from, " ", " "), after: doc.textBetween(picker.range.to, Math.min(doc.content.size, picker.range.to + 80), " ", " ") },
+    style: style?.style || undefined,
+    locale: style?.locale || undefined,
+    onCommit: (items) => {
+      close();
+      if (editor.isDestroyed) return;
+      if (items.length) placeCitation(editor, picker.range, items, editing ? picker.text : undefined);
+      else if (editing) removeCitation(editor, picker.range);
+    },
+    onCancel: close,
+  };
 }
 
 export default function NoteEditor(props: NoteEditorProps): JSX.Element {
@@ -420,6 +448,14 @@ export default function NoteEditor(props: NoteEditorProps): JSX.Element {
       {prompt && createPortal(<UrlPrompt request={prompt.request} rect={prompt.rect} onClose={() => setPrompt(null)} />, document.body)}
       {editor &&
         citePicker &&
+        props.citationFinder &&
+        props.citationFinder(finderRequest(editor, citePicker, props.citationStyle, () => {
+          setCitePicker(null);
+          if (!editor.isDestroyed) editor.commands.focus();
+        }))}
+      {editor &&
+        citePicker &&
+        !props.citationFinder &&
         createPortal(
           <CitationPicker
             rect={citePicker.rect}

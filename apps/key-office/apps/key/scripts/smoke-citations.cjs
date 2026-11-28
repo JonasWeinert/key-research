@@ -249,22 +249,25 @@ const HOUSE_STYLE = `<?xml version="1.0" encoding="utf-8"?>
     await page.keyboard.press("Home");
     await page.keyboard.type("Attention matters ");
     await page.keyboard.press("Control+Meta+c");
-    const picker = page.locator(".ne-cite-picker");
+    // Key's citation finder: pick the work, then its chip's details (locator, prefix).
+    const picker = page.getByRole("dialog", { name: "Insert citation" });
     await picker.waitFor();
-    await picker.getByRole("textbox", { name: "Search the library" }).fill("Measuring attention");
-    await picker.getByRole("option", { name: /Measuring attention/ }).click();
+    await picker.getByRole("combobox", { name: "Search the library" }).fill("Measuring attention");
+    await picker.getByRole("option", { name: /Measuring attention in reading/ }).click();
+    await picker.getByRole("button", { name: /^Measuring attention/ }).click();
     await picker.getByRole("textbox", { name: "Locator" }).fill("7-9");
     await picker.getByRole("textbox", { name: "Prefix" }).fill("see");
     await shot(page, "7-picker");
-    await picker.getByRole("button", { name: "Cite", exact: true }).click();
+    await picker.getByRole("button", { name: "Insert", exact: true }).click();
     const doeCite = editor.locator("a", { hasText: "see Doe, 2020, pp. 7–9" });
     await doeCite.waitFor();
     // Clicking a citation edits it: the author is named in the sentence.
     await doeCite.click();
-    await picker.waitFor();
-    assert.equal(await picker.getAttribute("aria-label"), "Edit citation");
-    await picker.getByRole("checkbox", { name: /Leave out the author/ }).check();
-    await picker.getByRole("button", { name: "Update" }).click();
+    const edit = page.getByRole("dialog", { name: "Edit citation" });
+    await edit.waitFor();
+    await edit.getByRole("button", { name: /^Measuring attention/ }).click();
+    await edit.getByRole("checkbox", { name: /Omit author/ }).check();
+    await edit.getByRole("button", { name: "Update", exact: true }).click();
     await editor.locator("a", { hasText: "(see 2020, pp. 7–9)" }).waitFor();
     // A style for this note alone, kept with the note.
     await editor.locator(".ne-bibliography").hover();
