@@ -2,7 +2,8 @@
 // a palette (Automatic or No Color, theme colours with tints and shades, standard colours, recent,
 // More Colors…). Colours here are document data, so swatches show them as they are in any theme.
 import type { ReactNode } from "react";
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
+import { EditorContext } from "../../state/editor";
 
 /** `#RRGGBB`, `auto`, `none`, or `""` when mixed. */
 export type ColorValue = string;
@@ -77,6 +78,23 @@ export interface ColorInputProps {
 
 export function ColorInput({ value, onChange, empty = "auto", emptyLabel, autoColor = "#000000", disabled, label, onPreview, compact }: ColorInputProps) {
   const [open, setOpen] = useState(false);
+  const editor = useContext(EditorContext);
+  const [, setThemeTick] = useState(0);
+  useEffect(() => {
+    // The document's theme colours (`doc.settings` themeColors: [[r,g,b] × 10+]).
+    if (!editor) return;
+    let live = true;
+    editor.client
+      .run("query", { doc: editor.state.doc, name: "doc.settings" })
+      .then((v) => {
+        const list = ((v as { themeColors?: unknown[] })?.themeColors ?? []).map((c) => fromEngineColor(c)).filter(Boolean);
+        if (live && list.length >= 10) (setThemeColors(list), setThemeTick((t) => t + 1));
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [editor]);
   const [at, setAt] = useState<{ left: number; top?: number; bottom?: number }>({ left: 0, top: 0 });
   const toggle = () => {
     // Fixed position, so the palette is never clipped by the sheet's scrolling body.
