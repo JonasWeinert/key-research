@@ -182,7 +182,7 @@ const ColumnsDialog: DialogComponent = ({ editor, close }) => {
                   x += w + sp;
                   return el;
                 });
-                return <div className="kdx-page" style={{ width: page.w * s, height: page.h * s }}>{cols}</div>;
+                return <div className="kdx-sheetpage" style={{ width: page.w * s, height: page.h * s }}>{cols}</div>;
               })()}
           </div>
         </Section>

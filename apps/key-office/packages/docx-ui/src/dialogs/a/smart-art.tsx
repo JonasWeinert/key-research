@@ -122,9 +122,9 @@ const SmartArtDialog: DialogComponent = ({ editor, close }) => {
             if (!list.some((l) => l.id === layout) && list[0]) setLayout(list[0].id);
           }}
         />
-        <div className="kdx-tiles kdx-tiles-3" role="listbox" aria-label="Layouts" style={{ alignContent: "start" }}>
+        <div className="kdx-choices kdx-choices-3" role="listbox" aria-label="Layouts" style={{ alignContent: "start" }}>
           {shown.map((l) => (
-            <button key={l.id} type="button" role="option" className="kdx-tile" aria-selected={l.id === layout} aria-pressed={l.id === layout} onClick={() => setLayout(l.id)} onDoubleClick={() => void ok(l.id)}>
+            <button key={l.id} type="button" role="option" className="kdx-choice" aria-selected={l.id === layout} aria-pressed={l.id === layout} onClick={() => setLayout(l.id)} onDoubleClick={() => void ok(l.id)}>
               <DiagramSample layout={l.id} accent={accent} size={96} />
               {l.label}
             </button>

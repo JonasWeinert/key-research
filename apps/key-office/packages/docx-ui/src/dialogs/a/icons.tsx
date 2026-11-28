@@ -96,7 +96,7 @@ const IconsDialog: DialogComponent = ({ editor, close }) => {
       </div>
       <div className="kdx-icon-grid" role="listbox" aria-label="Icons" style={{ marginTop: 10 }}>
         {shown.map((i) => (
-          <button key={i.id} type="button" role="option" className="kdx-tile" title={i.name} aria-selected={i.id === picked} aria-pressed={i.id === picked} onClick={() => setPicked(i.id)} onDoubleClick={() => void insert(i.id)}>
+          <button key={i.id} type="button" role="option" className="kdx-choice" title={i.name} aria-selected={i.id === picked} aria-pressed={i.id === picked} onClick={() => setPicked(i.id)} onDoubleClick={() => void insert(i.id)}>
             <Glyph icon={i} />
             <span className="kdx-icon-name">{i.name}</span>
           </button>

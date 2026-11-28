@@ -140,9 +140,9 @@ function ChartTypeDialog({ editor, close, change }: { editor: EditorController; 
   return (
     <Sheet title={change ? "Change Chart Type" : "Insert Chart"} width={600} onOk={() => ok()} okDisabled={missing} close={close} name={change ? "changeChartType" : "insertChart"}>
       {missing && <Note tone="warning">Select a chart first.</Note>}
-      <div className="kdx-tiles kdx-tiles-3" role="listbox" aria-label="Chart types" style={{ marginTop: 12 }}>
+      <div className="kdx-choices kdx-choices-3" role="listbox" aria-label="Chart types" style={{ marginTop: 12 }}>
         {CHART_TYPES.map(([id, label]) => (
-          <button key={id} type="button" role="option" className="kdx-tile" aria-selected={id === type} aria-pressed={id === type} onClick={() => setType(id)} onDoubleClick={() => void ok(id)}>
+          <button key={id} type="button" role="option" className="kdx-choice" aria-selected={id === type} aria-pressed={id === type} onClick={() => setType(id)} onDoubleClick={() => void ok(id)}>
             <ChartSample type={id} colors={accents} />
             {label}
           </button>
@@ -258,7 +258,7 @@ const ChartDataDialog: DialogComponent = ({ editor, close }) => {
                 {f.names.map((n, j) => (
                   <th key={j}>
                     <span className="kdx-inline" style={{ flexWrap: "nowrap", gap: 4 }}>
-                      <input className="kdx-input" value={n} placeholder="Series name" aria-label="Series name" onChange={(e) => update((d) => void (d.names[j] = e.target.value))} />
+                      <input className="kdx-textbox" value={n} placeholder="Series name" aria-label="Series name" onChange={(e) => update((d) => void (d.names[j] = e.target.value))} />
                       <button type="button" className="kdx-icon-button" aria-label="Remove series" disabled={f.names.length < 2} onClick={() => update((d) => (d.names.splice(j, 1), d.cells.forEach((r) => r.splice(j, 1))))}>
                         ×
                       </button>
@@ -272,11 +272,11 @@ const ChartDataDialog: DialogComponent = ({ editor, close }) => {
               {f.categories.map((cat, i) => (
                 <tr key={i}>
                   <td>
-                    <input className="kdx-input" value={cat} aria-label="Category" onChange={(e) => update((d) => void (d.categories[i] = e.target.value))} />
+                    <input className="kdx-textbox" value={cat} aria-label="Category" onChange={(e) => update((d) => void (d.categories[i] = e.target.value))} />
                   </td>
                   {f.names.map((_, j) => (
                     <td key={j}>
-                      <input className="kdx-input kdx-num" inputMode="decimal" value={f.cells[i]?.[j] ?? ""} aria-label="Value" onChange={(e) => update((d) => void (d.cells[i][j] = e.target.value))} />
+                      <input className="kdx-textbox kdx-num" inputMode="decimal" value={f.cells[i]?.[j] ?? ""} aria-label="Value" onChange={(e) => update((d) => void (d.cells[i][j] = e.target.value))} />
                     </td>
                   ))}
                   <td>
