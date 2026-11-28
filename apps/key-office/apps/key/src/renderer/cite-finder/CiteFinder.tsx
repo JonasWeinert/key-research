@@ -369,7 +369,7 @@ export function CiteFinderPanel({ invoke, workspaceId, mode = "insert", initial,
 
   return (
     <div
-      className="kx-palette kx-cf"
+      className="kx-palette kx-cf kd-cite-finder"
       data-modal-view="cite-finder"
       onKeyDown={(e) => {
         if (e.key === "Enter" && e.metaKey && !e.defaultPrevented) {
