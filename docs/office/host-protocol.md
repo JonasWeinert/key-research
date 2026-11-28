@@ -61,8 +61,19 @@ WebSocket for the UI's dev harness, one binary WebSocket message per frame.
 - **Citations**: Key citations are links to `key://source/<id>?cite=<items>`; the bibliography is
   the paragraphs between bookmark `_Key_Bibliography`'s ends (style "Bibliography"); citation
   data lives in the custom XML part `customXml/keyCitations.xml` (namespace
-  `urn:key:citations:1`). Citation edits made by the host are one undo step each (`mergeUndo`
+  `urn:key:citations:1`). `cite.convert` leaves a citation it would give no text (an EndNote field without a result, with no `text` passed) as it is and lists its id in `skipped`. Mendeley Cite citations are content controls tagged `MENDELEY_CITATION_v3_…`, Zotero's bookmarks-mode ones bookmarks `ZOTERO_BREF_…` with their code in document properties (dropped on convert or remove), and a Citavi placeholder's content control goes with its field. EndNote's citation data in `w:fldData` moves into its field code as a Word file opens (the engine's reader doesn't keep `w:fldData`). Word's sources part (`b:Sources`) is kept as the file opens and written back byte for byte on `doc.save`/`doc.export` when neither the sources nor the citation style changed; otherwise the engine's new part gets the sources' GUIDs, `RefOrder` and `LCID`, the style attributes (same style only) and the data store's `itemID` back. Its content type is `application/xml` either way (the engine's writer regenerates it without those). Citation text leaves out tracked deletions. Citation edits made by the host are one undo step each (`mergeUndo`
   joins the previous one); they don't record tracked changes. A citation is one unit: arrow keys
   step over it (Shift extends over it whole), Backspace/Delete next to it select it and the next
   press removes it, and typed text never lands inside it (the caret moves after it first). A
   citation keeps its id when `cite.apply` changes its address.
+- **Citation corpus test**: `cargo test -p key-docx-host --test citations_corpus` opens, lists,
+  renders, cites, converts, saves and reopens the synthetic documents in
+  `crates/key-host/tests/fixtures/citations/` (Zotero in-text, notes and bookmarks modes, Mendeley
+  Desktop and Cite, EndNote inline and `w:fldData`, Citavi, Word, Key, citations in tables, notes,
+  headers, text boxes and tracked changes, all in one), then checks the saved package kept foreign
+  citations, controls, bookmarks, custom properties, custom XML, relationships and content types.
+  `make_fixtures.py` rebuilds them. Real files: `KEY_DOCX_CITE_CORPUS=<folder>
+  [KEY_DOCX_CITE_OUT=<folder>] cargo test -p key-docx-host --test citations_corpus -- --ignored
+  --nocapture` prints the same checks as a table. `KNOWN` in the test lists what the upstream DOCX
+  writer still changes (none now). A second save of a reopened file must keep every custom XML
+  part byte for byte.

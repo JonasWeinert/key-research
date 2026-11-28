@@ -274,7 +274,7 @@ export interface HostCommands {
   /** Inserts the bibliography block at the selection (one per document; anchored by bookmark `_Key_Bibliography`). */
   "cite.insertBibliography": { args: { doc: DocId; entries: BibliographyEntry[]; hangingIndent: boolean }; result: { patch: Patch } };
   /** Replaces foreign citations with Key citations (ids from `cite.list`). */
-  "cite.convert": { args: { doc: DocId; conversions: { id: string; href: string; text: string }[] }; result: { patch: Patch } };
+  "cite.convert": { args: { doc: DocId; conversions: { id: string; href: string; text: string }[] }; result: { patch: Patch; skipped?: string[] } };
   /** Stores Key's document citation data (style, locale, CSL-JSON of cited works) in a custom XML part. */
   "cite.setData": { args: { doc: DocId; data: CiteData }; result: {} };
   "cite.getData": { args: { doc: DocId }; result: CiteData | null };
