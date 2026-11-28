@@ -1,0 +1,1078 @@
+//! Key citations in DOCX. A Key citation is a hyperlink with the address Key's notes use
+//! (`key://source/<id>?cite=<items>`, see Key's `note-editor/citations.ts`), its text the
+//! formatted citation. Zotero, Mendeley, EndNote, Citavi and Word citation fields are listed (with
+//! their items and embedded CSL-JSON where the field carries them) and can be converted. The
+//! bibliography is a block of paragraphs between the bookmark `_Key_Bibliography`'s ends; Key's
+//! document citation data (style, locale, CSL-JSON) is a custom XML part.
+
+use std::sync::Arc;
+
+use serde_json::{Value, json};
+use wordcraft_doc::edit::Fragment;
+use wordcraft_doc::para::{NoteKind, OBJ};
+use wordcraft_doc::{Block, CharProps, Document, InlineObject, Paragraph, PartKind, Pos, StoryRef};
+use wordcraft_engine::{Selection, Session};
+
+use crate::doc::DocEntry;
+use crate::protocol::{BibliographyEntry, CiteItemRef, DocCitation, PageRect};
+use crate::render::Snapshots;
+
+pub const BIB_BOOKMARK: &str = "_Key_Bibliography";
+pub const BIB_STYLE: &str = "Bibliography";
+/// The custom XML part holding Key's citation data.
+pub const DATA_PART: &str = "customXml/keyCitations.xml";
+pub const DATA_NS: &str = "urn:key:citations:1";
+const EMBEDDED_PARTS: &str = "wordcraft:embedded.parts";
+const CUSTOM_XML_ROOTS: &str = "wordcraft:customXml.roots";
+const CUSTOM_XML_REL: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/customXml";
+/// Most citations listed (no real document comes near it).
+const MAX_CITATIONS: usize = 50_000;
+
+pub fn is_key_link(href: &str) -> bool {
+    href.starts_with("key://source/")
+}
+
+/// Host-assigned citation ids, kept stable while the document is open: a citation keeps the id
+/// the previous listing gave the citation with the same address (or field code) in the same order.
+#[derive(Default, Clone, Debug)]
+pub struct CiteIds {
+    next: u64,
+    prev: Vec<(String, String)>,
+}
+
+impl CiteIds {
+    fn assign(&mut self, keys: &[String]) -> Vec<String> {
+        let mut used = vec![false; self.prev.len()];
+        let mut out = Vec::with_capacity(keys.len());
+        for k in keys {
+            let found = self.prev.iter().enumerate().find(|(i, (pk, _))| !used[*i] && pk == k).map(|(i, (_, id))| (i, id.clone()));
+            let id = match found {
+                Some((i, id)) => {
+                    used[i] = true;
+                    id
+                }
+                None => {
+                    self.next += 1;
+                    format!("c{}", self.next)
+                }
+            };
+            out.push(id);
+        }
+        self.prev = keys.iter().cloned().zip(out.iter().cloned()).collect();
+        out
+    }
+}
+
+/// A citation as found in the document.
+#[derive(Clone, Debug)]
+pub struct Found {
+    pub id: String,
+    pub kind: &'static str,
+    key: String,
+    pub href: Option<String>,
+    pub text: String,
+    items: Option<Vec<CiteItemRef>>,
+    embedded: Option<Vec<Value>>,
+    pub note: u32,
+    /// The whole citation: the link's text, or a field from its start marker to after its end.
+    pub whole: (Pos, Pos),
+    /// Its text (a field's result).
+    pub text_range: (Pos, Pos),
+    /// A simple field (one object holding its result).
+    simple: bool,
+}
+
+// ── Reading ──────────────────────────────────────────────────────────────────
+
+/// Every story: the body, then the parts (headers, notes, text boxes…).
+pub fn stories(doc: &Document) -> Vec<StoryRef> {
+    std::iter::once(StoryRef::Body).chain(doc.parts.keys().map(|id| StoryRef::Part(*id))).collect()
+}
+
+/// Every simple field's position and instruction, story by story.
+pub fn all_fields(doc: &Document) -> Vec<(Pos, String)> {
+    let mut out = Vec::new();
+    for story in stories(doc) {
+        for path in doc.para_paths(story) {
+            let Some(p) = doc.para(story, &path) else { continue };
+            for (off, o) in p.objects_with_offsets() {
+                if let InlineObject::Field { instr, .. } = o {
+                    out.push((Pos { story, path: path.clone(), off }, instr.clone()));
+                }
+            }
+        }
+    }
+    for story in stories(doc) {
+        for r in doc.field_ranges(story) {
+            out.push((r.start, r.instr));
+        }
+    }
+    out
+}
+
+fn percent_decode(s: &str) -> String {
+    let b = s.as_bytes();
+    let mut out = Vec::with_capacity(b.len());
+    let mut i = 0;
+    while i < b.len() {
+        if b[i] == b'%'
+            && i + 2 < b.len() + 0
+            && let Some(h) = s.get(i + 1..i + 3).and_then(|h| u8::from_str_radix(h, 16).ok())
+        {
+            out.push(h);
+            i += 3;
+            continue;
+        }
+        out.push(if b[i] == b'+' { b' ' } else { b[i] });
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+/// The works a Key citation address names: its `cite` parameter, else its source.
+pub fn items_of_href(href: &str) -> Vec<CiteItemRef> {
+    let rest = href.strip_prefix("key://source/").unwrap_or("");
+    let rest = rest.split('#').next().unwrap_or("");
+    let (path, query) = rest.split_once('?').unwrap_or((rest, ""));
+    if let Some(raw) = query.split('&').find_map(|p| p.strip_prefix("cite="))
+        && let Ok(items) = serde_json::from_str::<Vec<CiteItemRef>>(&percent_decode(raw))
+    {
+        let items: Vec<CiteItemRef> = items.into_iter().filter(|i| !i.id.is_empty()).collect();
+        if !items.is_empty() {
+            return items;
+        }
+    }
+    let id = percent_decode(path);
+    if id.is_empty() { Vec::new() } else { vec![CiteItemRef { id, ..Default::default() }] }
+}
+
+/// The field kind of a citation field code, and whether it is a citation (not a bibliography).
+fn field_kind(instr: &str) -> Option<&'static str> {
+    let t = instr.trim_start();
+    let up = t.to_ascii_uppercase();
+    let word = up.split_whitespace().next().unwrap_or("");
+    if word == "CITATION" {
+        return Some("word");
+    }
+    if word != "ADDIN" {
+        return None;
+    }
+    let rest = up[5..].trim_start();
+    if rest.starts_with("ZOTERO_ITEM") {
+        Some("zotero")
+    } else if rest.starts_with("CSL_CITATION") || rest.starts_with("MENDELEY CITATION") || rest.starts_with("MENDELEY_CITATION") {
+        Some("mendeley")
+    } else if rest.starts_with("EN.CITE") && !rest.starts_with("EN.CITE.DATA") {
+        Some("endnote")
+    } else if rest.starts_with("CITAVIPLACEHOLDER") || rest.starts_with("CITAVI") {
+        Some("citavi")
+    } else {
+        None
+    }
+}
+
+/// The JSON object in a field code (from its first `{` to the last `}` that parses).
+fn json_in(instr: &str) -> Option<Value> {
+    let start = instr.find('{')?;
+    let body = &instr[start..];
+    let mut end = body.len();
+    while let Some(i) = body[..end].rfind('}') {
+        if let Ok(v) = serde_json::from_str::<Value>(&body[..=i]) {
+            return Some(v);
+        }
+        end = i;
+    }
+    None
+}
+
+fn s_of(v: Option<&Value>) -> Option<String> {
+    match v? {
+        Value::String(s) => Some(s.clone()).filter(|s| !s.is_empty()),
+        Value::Number(n) => Some(n.to_string()),
+        _ => None,
+    }
+}
+
+/// Items and embedded CSL-JSON of a Zotero or Mendeley field.
+fn csl_items(v: &Value) -> (Vec<CiteItemRef>, Vec<Value>) {
+    let mut items = Vec::new();
+    let mut embedded = Vec::new();
+    for it in v.get("citationItems").and_then(Value::as_array).into_iter().flatten() {
+        let uri = it.get("uris").and_then(Value::as_array).and_then(|u| u.first()).and_then(Value::as_str).map(str::to_string).or_else(|| s_of(it.get("uri")));
+        let id = uri.or_else(|| s_of(it.get("id"))).or_else(|| it.get("itemData").and_then(|d| s_of(d.get("id")))).unwrap_or_default();
+        items.push(CiteItemRef {
+            id,
+            locator: s_of(it.get("locator")),
+            label: s_of(it.get("label")),
+            prefix: s_of(it.get("prefix")),
+            suffix: s_of(it.get("suffix")),
+            suppress_author: it.get("suppress-author").and_then(Value::as_bool).filter(|b| *b),
+            author_only: it.get("author-only").and_then(Value::as_bool).filter(|b| *b),
+            narrative: None,
+        });
+        if let Some(d) = it.get("itemData") {
+            embedded.push(d.clone());
+        }
+    }
+    (items, embedded)
+}
+
+fn xml_tag<'a>(xml: &'a str, tag: &str) -> Option<&'a str> {
+    let open = format!("<{tag}>");
+    let start = xml.find(&open)? + open.len();
+    let end = xml[start..].find(&format!("</{tag}>"))? + start;
+    Some(&xml[start..end])
+}
+
+fn strip_tags(s: &str) -> String {
+    let mut out = String::new();
+    let mut inside = false;
+    for c in s.chars() {
+        match c {
+            '<' => inside = true,
+            '>' => inside = false,
+            c if !inside => out.push(c),
+            _ => {}
+        }
+    }
+    out.replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">").trim().to_string()
+}
+
+/// Items of an EndNote field (`<EndNote><Cite>…`): record numbers, and a CSL-ish item each.
+fn endnote_items(instr: &str) -> (Vec<CiteItemRef>, Vec<Value>) {
+    let mut items = Vec::new();
+    let mut embedded = Vec::new();
+    for cite in instr.split("<Cite").skip(1) {
+        let cite = cite.split("</Cite>").next().unwrap_or(cite);
+        let Some(rec) = xml_tag(cite, "RecNum").map(strip_tags) else { continue };
+        let id = format!("endnote:{rec}");
+        items.push(CiteItemRef {
+            id: id.clone(),
+            locator: xml_tag(cite, "Pages").map(strip_tags).filter(|s| !s.is_empty()),
+            prefix: xml_tag(cite, "Prefix").map(strip_tags).filter(|s| !s.is_empty()),
+            suffix: xml_tag(cite, "Suffix").map(strip_tags).filter(|s| !s.is_empty()),
+            ..Default::default()
+        });
+        let mut d = json!({"id": id});
+        if let Some(t) = xml_tag(cite, "title").map(strip_tags) {
+            d["title"] = json!(t);
+        }
+        let authors: Vec<Value> = cite.split("<author>").skip(1).filter_map(|a| a.split("</author>").next()).map(|a| json!({"literal": strip_tags(a)})).collect();
+        if !authors.is_empty() {
+            d["author"] = json!(authors);
+        }
+        if let Some(y) = xml_tag(cite, "Year").map(strip_tags).and_then(|y| y.parse::<i64>().ok()) {
+            d["issued"] = json!({"date-parts": [[y]]});
+        }
+        if let Some(t) = xml_tag(cite, "secondary-title").map(strip_tags) {
+            d["container-title"] = json!(t);
+        }
+        embedded.push(d);
+    }
+    (items, embedded)
+}
+
+/// Items of a Word `CITATION Tag \l 1033 \p 4 \m Other` field, with the document's sources.
+fn word_items(doc: &Document, instr: &str) -> (Vec<CiteItemRef>, Vec<Value>) {
+    let words: Vec<&str> = instr.split_whitespace().collect();
+    let mut tags = Vec::new();
+    let mut locator = None;
+    let mut i = 1;
+    if let Some(t) = words.get(1).filter(|t| !t.starts_with('\\')) {
+        tags.push(t.trim_matches('"').to_string());
+        i = 2;
+    }
+    while i < words.len() {
+        match words[i].to_ascii_lowercase().as_str() {
+            "\\m" => {
+                if let Some(t) = words.get(i + 1) {
+                    tags.push(t.trim_matches('"').to_string());
+                }
+                i += 1;
+            }
+            "\\p" => {
+                locator = words.get(i + 1).map(|t| t.trim_matches('"').to_string());
+                i += 1;
+            }
+            "\\l" | "\\f" | "\\s" | "\\v" => i += 1,
+            _ => {}
+        }
+        i += 1;
+    }
+    let mut items = Vec::new();
+    let mut embedded = Vec::new();
+    for (k, tag) in tags.iter().enumerate() {
+        items.push(CiteItemRef { id: format!("word:{tag}"), locator: if k == 0 { locator.clone() } else { None }, ..Default::default() });
+        if let Some(src) = doc.sources.iter().find(|s| s.tag == *tag) {
+            let mut d = json!({"id": format!("word:{tag}"), "title": src.title});
+            let authors: Vec<Value> = src.author.split(';').map(str::trim).filter(|a| !a.is_empty()).map(|a| json!({"literal": a})).collect();
+            if !authors.is_empty() {
+                d["author"] = json!(authors);
+            } else if !src.corporate.is_empty() {
+                d["author"] = json!([{"literal": src.corporate}]);
+            }
+            if let Ok(y) = src.year.trim().parse::<i64>() {
+                d["issued"] = json!({"date-parts": [[y]]});
+            }
+            for (k, v) in [("container-title", &src.journal), ("publisher", &src.publisher), ("publisher-place", &src.city), ("volume", &src.volume), ("issue", &src.issue), ("page", &src.pages), ("URL", &src.url)] {
+                if !v.is_empty() {
+                    d[k] = json!(v);
+                }
+            }
+            d["type"] = json!(match src.kind.as_str() {
+                "JournalArticle" | "ArticleInAPeriodical" => "article-journal",
+                "Book" => "book",
+                "BookSection" => "chapter",
+                "ConferenceProceedings" => "paper-conference",
+                "Report" => "report",
+                "InternetSite" | "DocumentFromInternetSite" => "webpage",
+                _ => "document",
+            });
+            embedded.push(d);
+        }
+    }
+    (items, embedded)
+}
+
+fn plain_between(doc: &Document, a: &Pos, b: &Pos) -> String {
+    let mut out = String::new();
+    if a.story != b.story {
+        return out;
+    }
+    for path in doc.paths_between(a, b) {
+        let Some(p) = doc.para(a.story, &path) else { continue };
+        let from = if path == a.path { a.off } else { 0 };
+        let to = if path == b.path { b.off } else { p.text.len() };
+        if let Some(t) = p.text.get(from.min(to)..to) {
+            if !out.is_empty() {
+                out.push('\n');
+            }
+            out.extend(t.chars().filter(|c| *c != OBJ));
+        }
+    }
+    out
+}
+
+/// The citations of one story, in order, each with its position.
+fn story_citations(doc: &Document, story: StoryRef, note: u32) -> Vec<Found> {
+    let mut out: Vec<Found> = Vec::new();
+    for (a, b) in wordcraft_engine::speech::key_citation_spans(doc, story) {
+        let Some(p) = doc.para(story, &a.path) else { continue };
+        let href = p.props_of_char(a.off).link.clone().unwrap_or_default();
+        out.push(Found {
+            id: String::new(),
+            kind: "key",
+            key: href.clone(),
+            items: Some(items_of_href(&href)),
+            href: Some(href),
+            text: p.text.get(a.off..b.off).unwrap_or("").chars().filter(|c| *c != OBJ).collect(),
+            embedded: None,
+            note,
+            whole: (a.clone(), b.clone()),
+            text_range: (a, b),
+            simple: false,
+        });
+    }
+    let obj = OBJ.len_utf8();
+    let fields = doc.field_ranges(story);
+    for r in &fields {
+        let Some(kind) = field_kind(&r.instr) else { continue };
+        // EndNote's data field nested inside its citation field is the citation's, not one more.
+        if fields.iter().any(|o| o.depth < r.depth && o.start < r.start && o.end > r.end && field_kind(&o.instr).is_some()) {
+            continue;
+        }
+        let content = Pos { off: r.start.off + obj, ..r.start.clone() };
+        let after = Pos { off: r.end.off + obj, ..r.end.clone() };
+        let (items, embedded) = parse_items(doc, kind, &r.instr, fields.iter().filter(|o| o.start > r.start && o.end < r.end).map(|o| o.instr.as_str()));
+        out.push(Found {
+            id: String::new(),
+            kind,
+            key: r.instr.clone(),
+            href: None,
+            text: plain_between(doc, &content, &r.end),
+            items,
+            embedded,
+            note,
+            whole: (r.start.clone(), after),
+            text_range: (content, r.end.clone()),
+            simple: false,
+        });
+    }
+    for path in doc.para_paths(story) {
+        let Some(p) = doc.para(story, &path) else { continue };
+        for (off, o) in p.objects_with_offsets() {
+            let InlineObject::Field { instr, result, .. } = o else { continue };
+            let Some(kind) = field_kind(instr) else { continue };
+            let at = Pos { story, path: path.clone(), off };
+            let after = Pos { off: off + obj, ..at.clone() };
+            let (items, embedded) = parse_items(doc, kind, instr, std::iter::empty());
+            out.push(Found {
+                id: String::new(),
+                kind,
+                key: instr.clone(),
+                href: None,
+                text: result.clone(),
+                items,
+                embedded,
+                note,
+                whole: (at.clone(), after.clone()),
+                text_range: (at, after),
+                simple: true,
+            });
+        }
+    }
+    out.sort_by(|a, b| a.whole.0.cmp(&b.whole.0));
+    out
+}
+
+fn parse_items<'a>(doc: &Document, kind: &str, instr: &str, nested: impl Iterator<Item = &'a str>) -> (Option<Vec<CiteItemRef>>, Option<Vec<Value>>) {
+    let (items, embedded) = match kind {
+        "zotero" | "mendeley" => json_in(instr).map(|v| csl_items(&v)).unwrap_or_default(),
+        "endnote" => {
+            let mut all = instr.to_string();
+            for n in nested {
+                all.push_str(n);
+            }
+            endnote_items(&all)
+        }
+        "word" => word_items(doc, instr),
+        _ => (Vec::new(), Vec::new()),
+    };
+    ((!items.is_empty()).then_some(items), (!embedded.is_empty()).then_some(embedded))
+}
+
+/// Every citation in document order: the body's, with each note's at its reference mark.
+pub fn find(doc: &Document) -> Vec<Found> {
+    let mut events: Vec<(Pos, Vec<Found>)> = story_citations(doc, StoryRef::Body, 0).into_iter().map(|f| (f.whole.0.clone(), vec![f])).collect();
+    let (mut foot, mut end) = (0u32, 0u32);
+    let mut seen = std::collections::HashSet::new();
+    for path in doc.para_paths(StoryRef::Body) {
+        let Some(p) = doc.para(StoryRef::Body, &path) else { continue };
+        for (off, o) in p.objects_with_offsets() {
+            if let InlineObject::NoteRef { kind, id, custom } = o {
+                let n = match kind {
+                    NoteKind::Footnote => &mut foot,
+                    NoteKind::Endnote => &mut end,
+                };
+                if custom.is_empty() {
+                    *n = n.saturating_add(1);
+                }
+                if seen.insert(*id) {
+                    let found = story_citations(doc, StoryRef::Part(*id), (*n).max(1));
+                    if !found.is_empty() {
+                        events.push((Pos::new(StoryRef::Body, path.clone(), off), found));
+                    }
+                }
+            }
+        }
+    }
+    // Text boxes and headers: after the body.
+    for story in stories(doc) {
+        if let StoryRef::Part(id) = story
+            && !seen.contains(&id)
+            && doc.parts.get(&id).is_some_and(|p| !matches!(p.kind, PartKind::Footnote | PartKind::Endnote))
+        {
+            let found = story_citations(doc, story, 0);
+            if !found.is_empty() {
+                events.push((Pos::new(StoryRef::Body, wordcraft_doc::Path(vec![u32::MAX]), id as usize), found));
+            }
+        }
+    }
+    events.sort_by(|a, b| a.0.cmp(&b.0));
+    let mut out: Vec<Found> = events.into_iter().flat_map(|(_, f)| f).collect();
+    out.truncate(MAX_CITATIONS);
+    out
+}
+
+/// The citations with their ids.
+pub fn list(e: &mut DocEntry) -> Vec<Found> {
+    let mut found = find(&e.s.doc);
+    let keys: Vec<String> = found.iter().map(|f| format!("{}\u{1}{}", f.kind, f.key)).collect();
+    for (f, id) in found.iter_mut().zip(e.cites.assign(&keys)) {
+        f.id = id;
+    }
+    found
+}
+
+fn rect_of(e: &mut DocEntry, f: &Found) -> Option<PageRect> {
+    let layout = e.s.layout();
+    let (a, b) = &f.text_range;
+    let rects = if f.simple || a == b { layout.selection_rects(&e.s.doc, &f.whole.0, &f.whole.1, e.s.page_hint) } else { layout.selection_rects(&e.s.doc, a, b, e.s.page_hint) };
+    let page = rects.first()?.0;
+    let on: Vec<_> = rects.iter().filter(|(p, _)| *p == page).map(|(_, r)| *r).collect();
+    let (mut x0, mut y0, mut x1, mut y1) = (f32::MAX, f32::MAX, f32::MIN, f32::MIN);
+    for r in on {
+        x0 = x0.min(r.x);
+        y0 = y0.min(r.y);
+        x1 = x1.max(r.x + r.w);
+        y1 = y1.max(r.y + r.h);
+    }
+    Some(PageRect { page, x: x0, y: y0, w: x1 - x0, h: y1 - y0 })
+}
+
+fn to_doc_citation(e: &mut DocEntry, f: &Found) -> DocCitation {
+    DocCitation {
+        id: f.id.clone(),
+        kind: f.kind.into(),
+        href: f.href.clone(),
+        text: f.text.clone(),
+        items: f.items.clone(),
+        embedded: f.embedded.clone(),
+        note_index: f.note,
+        where_: rect_of(e, f),
+    }
+}
+
+// ── Writing ──────────────────────────────────────────────────────────────────
+
+/// Applies `f` to a copy of the document; when it changed anything, the change is one undo step
+/// (or joins the previous one with `merge`), the document is marked changed and laid out again.
+fn edit<T>(s: &mut Session, label: &str, merge: bool, f: impl FnOnce(&mut Document, &mut Selection) -> Result<T, String>) -> Result<T, String> {
+    let mut doc = s.doc.clone();
+    let mut sel = s.sel.clone();
+    let v = f(&mut doc, &mut sel)?;
+    if doc.same_content(&s.doc) {
+        return Ok(v);
+    }
+    if !(merge && s.can_undo()) {
+        s.checkpoint(label);
+    }
+    s.close_typing();
+    s.doc = doc;
+    s.doc.ensure_nonempty();
+    s.sel = sel;
+    s.touch();
+    s.clamp_selection();
+    Ok(v)
+}
+
+/// Replaces the text of [a, b) in one paragraph with `text`, formatted as the first character
+/// was (or `base`), with link `href` when given.
+fn replace_text(doc: &mut Document, a: &Pos, b: &Pos, text: &str, href: Option<&str>, base: Option<CharProps>) -> Result<Pos, String> {
+    if a.path != b.path || a.story != b.story {
+        return Err("a citation spans paragraphs".into());
+    }
+    let p = doc.para_mut(a.story, &a.path).map_err(|e| e.to_string())?;
+    let mut props = base.unwrap_or_else(|| p.props_of_char(a.off.min(p.text.len().saturating_sub(1))).clone());
+    if let Some(h) = href {
+        props.link = Some(h.to_string());
+    }
+    if b.off > a.off {
+        p.delete(a.off, b.off).map_err(|e| e.to_string())?;
+    }
+    let n = p.insert_text(a.off, text, &props).map_err(|e| e.to_string())?;
+    p.touch();
+    Ok(Pos { off: a.off + n, ..a.clone() })
+}
+
+/// Rewrites one citation's text (and address).
+fn rewrite(doc: &mut Document, f: &Found, text: &str, href: Option<&str>) -> Result<(), String> {
+    let same_text = f.text == text;
+    let same_href = href.is_none() || href == f.href.as_deref();
+    if same_text && same_href {
+        return Ok(());
+    }
+    if f.simple {
+        let p = doc.para_mut(f.whole.0.story, &f.whole.0.path).map_err(|e| e.to_string())?;
+        if let Some(InlineObject::Field { result, .. }) = p.object_at_mut(f.whole.0.off) {
+            *result = text.to_string();
+        }
+        p.touch();
+        return Ok(());
+    }
+    let (a, b) = &f.text_range;
+    if a.path == b.path {
+        let base = doc.para(a.story, &a.path).and_then(|p| (b.off > a.off).then(|| p.props_of_char(a.off).clone()));
+        let href = href.or(f.href.as_deref()).filter(|_| f.kind == "key");
+        replace_text(doc, a, b, text, href, base)?;
+    } else {
+        let at = doc.delete_range(a, b).map_err(|e| e.to_string())?;
+        let p = doc.para_mut(at.story, &at.path).map_err(|e| e.to_string())?;
+        let props = p.props_of_char(at.off.saturating_sub(1)).clone();
+        p.insert_text(at.off, text, &props).map_err(|e| e.to_string())?;
+        p.touch();
+    }
+    Ok(())
+}
+
+fn ensure_bib_style(doc: &mut Document) {
+    if doc.styles.get(BIB_STYLE).is_none() {
+        Arc::make_mut(&mut doc.styles).upsert(wordcraft_doc::styles::Style {
+            id: BIB_STYLE.into(),
+            name: BIB_STYLE.into(),
+            kind: wordcraft_doc::styles::StyleKind::Paragraph,
+            based_on: Some("Normal".into()),
+            next: Some(BIB_STYLE.into()),
+            ..Default::default()
+        });
+    }
+}
+
+/// An entry's HTML (`<i>`, `<b>`, `<sup>`, `<sub>`, small caps) as one paragraph's runs over `base`.
+fn entry_paragraph(entry: &BibliographyEntry, base: &CharProps, hanging: bool) -> Paragraph {
+    let mut p = Paragraph::new();
+    p.mark = base.clone();
+    let html = entry.html.trim();
+    if html.is_empty() || !html.contains('<') {
+        let t = if html.is_empty() { entry.text.as_str() } else { html };
+        let _ = p.insert_text(0, &decode_entities(t), base);
+    } else {
+        let d = wordcraft_formats::html::import(html);
+        for b in d.body.iter() {
+            let Some(src) = b.as_para() else { continue };
+            for (range, props) in src.run_ranges() {
+                let Some(t) = src.text.get(range) else { continue };
+                let t: String = t.chars().filter(|c| *c != OBJ).collect();
+                if t.is_empty() {
+                    continue;
+                }
+                let mut pr = base.clone();
+                for (on, field) in [(props.bold.is_some(), 0), (props.italic.is_some(), 1), (props.small_caps.is_some(), 2), (props.vert_align.is_some(), 3), (props.underline.is_some(), 4)] {
+                    if on {
+                        match field {
+                            0 => pr.bold = props.bold,
+                            1 => pr.italic = props.italic,
+                            2 => pr.small_caps = props.small_caps,
+                            3 => pr.vert_align = props.vert_align,
+                            _ => pr.underline = props.underline,
+                        }
+                    }
+                }
+                if props.link.is_some() {
+                    pr.link = props.link.clone();
+                }
+                let at = p.text.len();
+                let _ = p.insert_text(at, &t, &pr);
+            }
+        }
+        if p.text.is_empty() {
+            let _ = p.insert_text(0, &entry.text, base);
+        }
+    }
+    p.props.style = Some(BIB_STYLE.into());
+    if hanging {
+        p.props.indent_left = Some(36.0);
+        p.props.indent_first = Some(-36.0);
+    }
+    p.normalize();
+    p.touch();
+    p
+}
+
+fn decode_entities(s: &str) -> String {
+    s.replace("&nbsp;", "\u{a0}").replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&#39;", "'").replace("&amp;", "&")
+}
+
+/// The bibliography paragraphs: (story, first path, last path).
+fn bibliography(doc: &Document) -> Option<(StoryRef, wordcraft_doc::Path, wordcraft_doc::Path)> {
+    for story in stories(doc) {
+        let mut first = None;
+        for path in doc.para_paths(story) {
+            let Some(p) = doc.para(story, &path) else { continue };
+            for o in &p.objects {
+                match o {
+                    InlineObject::BookmarkStart { name } if name == BIB_BOOKMARK => first = Some(path.clone()),
+                    InlineObject::BookmarkEnd { name } if name == BIB_BOOKMARK => {
+                        if let Some(f) = first.take() {
+                            return Some((story, f, path.clone()));
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+    }
+    None
+}
+
+/// The entries as paragraphs, the first starting and the last ending with the bookmark.
+fn bib_paragraphs(entries: &[BibliographyEntry], base: &CharProps, hanging: bool) -> Vec<Paragraph> {
+    let mut paras: Vec<Paragraph> = entries.iter().map(|e| entry_paragraph(e, base, hanging)).collect();
+    if paras.is_empty() {
+        let mut p = Paragraph::new();
+        p.props.style = Some(BIB_STYLE.into());
+        paras.push(p);
+    }
+    if let Some(first) = paras.first_mut() {
+        let _ = first.insert_object(0, InlineObject::BookmarkStart { name: BIB_BOOKMARK.into() }, base);
+    }
+    if let Some(last) = paras.last_mut() {
+        let end = last.text.len();
+        let _ = last.insert_object(end, InlineObject::BookmarkEnd { name: BIB_BOOKMARK.into() }, base);
+    }
+    paras
+}
+
+/// Sets the paragraph props of the paragraphs from `a` to `b` to those of `paras`.
+fn set_para_props(doc: &mut Document, story: StoryRef, a: &Pos, b: &Pos, paras: &[Paragraph]) {
+    for (path, src) in doc.paths_between(a, b).into_iter().zip(paras) {
+        if let Ok(p) = doc.para_mut(story, &path) {
+            p.props = src.props.clone();
+            p.touch();
+        }
+    }
+}
+
+/// Replaces the bibliography block's paragraphs with `entries`. `false` when there is none.
+fn replace_bibliography(doc: &mut Document, entries: &[BibliographyEntry], hanging: bool) -> Result<bool, String> {
+    let Some((story, first, last)) = bibliography(doc) else { return Ok(false) };
+    ensure_bib_style(doc);
+    let base = doc.para(story, &first).map(|p| p.props_of_char(0).clone()).unwrap_or_default();
+    let base = CharProps { link: None, ..base };
+    let last_len = doc.para(story, &last).map_or(0, |p| p.text.len());
+    let a = Pos { story, path: first, off: 0 };
+    let b = Pos { story, path: last, off: last_len };
+    let paras = bib_paragraphs(entries, &base, hanging);
+    let at = doc.delete_range(&a, &b).map_err(|e| e.to_string())?;
+    let frag = Fragment { blocks: paras.iter().cloned().map(Block::Para).collect(), ..Default::default() };
+    let end = doc.insert_fragment(&at, &frag).map_err(|e| e.to_string())?;
+    set_para_props(doc, story, &at, &end, &paras);
+    Ok(true)
+}
+
+/// Inserts the bibliography block at the selection (replacing one already there).
+fn insert_bibliography(doc: &mut Document, sel: &mut Selection, entries: &[BibliographyEntry], hanging: bool) -> Result<(), String> {
+    // One per document: an existing block goes first.
+    if let Some((story, first, last)) = bibliography(doc) {
+        let last_len = doc.para(story, &last).map_or(0, |p| p.text.len());
+        let a = Pos { story, path: first, off: 0 };
+        let b = Pos { story, path: last, off: last_len };
+        doc.delete_range(&a, &b).map_err(|e| e.to_string())?;
+        *sel = Selection::caret(doc.clamp(&sel.focus));
+    }
+    ensure_bib_style(doc);
+    let (from, to) = sel.ordered();
+    let at = if from != to { doc.delete_range(&from, &to).map_err(|e| e.to_string())? } else { from };
+    let para = doc.para(at.story, &at.path).ok_or("no paragraph at the selection")?;
+    let base = CharProps { link: None, ..para.props_of_char(at.off.saturating_sub(1)).clone() };
+    let before = para.text.get(..at.off).is_some_and(|t| t.chars().any(|c| c != OBJ));
+    let after = para.text.get(at.off..).is_some_and(|t| t.chars().any(|c| c != OBJ));
+    let paras = bib_paragraphs(entries, &base, hanging);
+    let mut blocks: Vec<Block> = Vec::new();
+    if before {
+        blocks.push(Block::Para(Paragraph::new()));
+    }
+    blocks.extend(paras.iter().cloned().map(Block::Para));
+    if after {
+        blocks.push(Block::Para(Paragraph::new()));
+    }
+    let frag = Fragment { blocks, ..Default::default() };
+    let end = doc.insert_fragment(&at, &frag).map_err(|e| e.to_string())?;
+    // The bibliography's paragraphs: from the block after `at` (when text was before it).
+    let story = at.story;
+    let paths = doc.paths_between(&at, &end);
+    let skip = usize::from(before);
+    for (path, src) in paths.into_iter().skip(skip).zip(&paras) {
+        if let Ok(p) = doc.para_mut(story, &path) {
+            p.props = src.props.clone();
+            p.touch();
+        }
+    }
+    *sel = Selection::caret(end);
+    Ok(())
+}
+
+// ── Custom XML data ───────────────────────────────────────────────────────────
+
+fn xml_escape(s: &str) -> String {
+    s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
+}
+
+fn data_key(doc: &Document) -> Option<String> {
+    doc.passthrough.keys().find(|k| k.eq_ignore_ascii_case(DATA_PART)).cloned().or_else(|| {
+        doc.passthrough
+            .iter()
+            .find(|(k, v)| k.to_ascii_lowercase().starts_with("customxml/") && !k.to_ascii_lowercase().contains("itemprops") && String::from_utf8_lossy(v).contains(DATA_NS))
+            .map(|(k, _)| k.clone())
+    })
+}
+
+pub fn get_data(doc: &Document) -> Option<Value> {
+    let key = data_key(doc)?;
+    let xml = String::from_utf8_lossy(doc.passthrough.get(&key)?).into_owned();
+    let start = xml.find("<data>")? + "<data>".len();
+    let end = xml[start..].find("</data>")? + start;
+    serde_json::from_str(&decode_entities(&xml[start..end])).ok()
+}
+
+pub fn set_data(doc: &mut Document, data: &Value) {
+    let key = data_key(doc).unwrap_or_else(|| DATA_PART.to_string());
+    let json = serde_json::to_string(data).unwrap_or_else(|_| "{}".into());
+    let xml = format!("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<keyCitations xmlns=\"{DATA_NS}\"><data>{}</data></keyCitations>", xml_escape(&json));
+    doc.passthrough.insert(key.clone(), Arc::new(xml.into_bytes()));
+    let add = |doc: &mut Document, list: &str, line: String| {
+        let mut text = doc.passthrough.get(list).map(|b| String::from_utf8_lossy(b).into_owned()).unwrap_or_default();
+        if !text.lines().any(|l| l.split('\t').any(|f| f.eq_ignore_ascii_case(&key))) {
+            text.push_str(&line);
+            doc.passthrough.insert(list.into(), Arc::new(text.into_bytes()));
+        }
+    };
+    add(doc, EMBEDDED_PARTS, format!("P\t{key}\tapplication/xml\n"));
+    add(doc, CUSTOM_XML_ROOTS, format!("D\t{CUSTOM_XML_REL}\t{key}\n"));
+}
+
+// ── Notes ─────────────────────────────────────────────────────────────────────
+
+fn note_kind(doc: &Document, story: StoryRef) -> Option<PartKind> {
+    match story {
+        StoryRef::Part(id) => doc.parts.get(&id).map(|p| p.kind).filter(|k| matches!(k, PartKind::Footnote | PartKind::Endnote)),
+        StoryRef::Body => None,
+    }
+}
+
+fn note_ref_pos(doc: &Document, id: u32) -> Option<Pos> {
+    for path in doc.para_paths(StoryRef::Body) {
+        let Some(p) = doc.para(StoryRef::Body, &path) else { continue };
+        if let Some((off, _)) = p.objects_with_offsets().find(|(_, o)| matches!(o, InlineObject::NoteRef { id: n, .. } if *n == id)) {
+            return Some(Pos::new(StoryRef::Body, path, off));
+        }
+    }
+    None
+}
+
+/// After a citation left a note, the note goes too when nothing else is in it. Returns where
+/// its reference mark was.
+fn remove_empty_note(doc: &mut Document, story: StoryRef) -> Option<Pos> {
+    let StoryRef::Part(id) = story else { return None };
+    note_kind(doc, story)?;
+    let blocks = doc.story(story)?;
+    for b in blocks {
+        if let Some(p) = b.as_para() {
+            if p.text.chars().any(|c| c != OBJ && !c.is_whitespace()) {
+                return None;
+            }
+            if !p.objects.iter().all(|o| o.is_marker() || matches!(o, InlineObject::NoteRef { .. })) {
+                return None;
+            }
+        }
+    }
+    let at = note_ref_pos(doc, id)?;
+    let after = Pos { off: at.off + OBJ.len_utf8(), ..at.clone() };
+    doc.delete_range(&at, &after).ok()?;
+    doc.parts.remove(&id);
+    Some(at)
+}
+
+/// Deletes [a, b) and a space left doubled (or before punctuation) by it.
+fn delete_tidy(doc: &mut Document, a: &Pos, b: &Pos) -> Result<Pos, String> {
+    let at = doc.delete_range(a, b).map_err(|e| e.to_string())?;
+    if let Ok(p) = doc.para_mut(at.story, &at.path) {
+        let before = p.text[..at.off.min(p.text.len())].chars().next_back();
+        let next = p.text.get(at.off..).and_then(|t| t.chars().next());
+        if before == Some(' ') && (next.is_none_or(|c| c == ' ' || ".,;:)]!?".contains(c))) {
+            let _ = p.delete(at.off - 1, at.off);
+            p.touch();
+            return Ok(Pos { off: at.off - 1, ..at });
+        }
+    }
+    Ok(at)
+}
+
+/// Runs `references.footnote`/`endnote` at `at`: the caret lands in the new note.
+fn new_note(s: &mut Session, at: Pos, note: u8) -> Result<Pos, String> {
+    s.sel = Selection::caret(at);
+    let cmd = if note == 2 { "references.endnote" } else { "references.footnote" };
+    s.run(cmd, &json!({})).map_err(|e| e.to_string())?;
+    Ok(s.sel.focus.clone())
+}
+
+// ── Commands ──────────────────────────────────────────────────────────────────
+
+fn found_by_id(e: &mut DocEntry, id: &str) -> Result<Found, String> {
+    list(e).into_iter().find(|f| f.id == id).ok_or_else(|| format!("no citation `{id}`"))
+}
+
+fn arg_str<'a>(a: &'a Value, k: &str) -> Option<&'a str> {
+    a.get(k).and_then(Value::as_str)
+}
+
+pub fn dispatch(e: &mut DocEntry, snaps: &Snapshots, command: &str, a: &Value) -> Result<Value, String> {
+    let patch = |e: &mut DocEntry, reveal: bool| serde_json::to_value(e.patch(snaps, false, reveal)).unwrap_or(Value::Null);
+    let merge = a.get("mergeUndo").and_then(Value::as_bool).unwrap_or(false);
+    match command {
+        "cite.list" => {
+            let found = list(e);
+            let out: Vec<DocCitation> = found.iter().map(|f| to_doc_citation(e, f)).collect();
+            Ok(serde_json::to_value(out).unwrap_or(Value::Null))
+        }
+        "cite.at" => {
+            let (from, to) = e.s.sel.ordered();
+            let found = list(e);
+            let hit = found.into_iter().find(|f| f.whole.0.story == from.story && f.whole.0 <= from && (to < f.whole.1 || (to == f.whole.1 && from < to) || (from == to && from <= f.whole.1 && from > f.whole.0)));
+            Ok(match hit {
+                Some(f) => serde_json::to_value(to_doc_citation(e, &f)).unwrap_or(Value::Null),
+                None => Value::Null,
+            })
+        }
+        "cite.insert" => {
+            let href = arg_str(a, "href").ok_or("`href` is required")?.to_string();
+            let text = arg_str(a, "text").filter(|t| !t.is_empty()).ok_or("`text` is required")?.to_string();
+            let note = a.get("note").and_then(Value::as_u64).unwrap_or(0) as u8;
+            let mark = e.s.undo_mark();
+            let in_note = note_kind(&e.s.doc, e.s.sel.focus.story).is_some();
+            if note > 0 && !in_note {
+                let (from, to) = e.s.sel.ordered();
+                if from != to {
+                    edit(&mut e.s, "Insert Citation", false, |doc, sel| {
+                        let at = doc.delete_range(&from, &to).map_err(|e| e.to_string())?;
+                        *sel = Selection::caret(at);
+                        Ok(())
+                    })?;
+                }
+                let at = e.s.sel.focus.clone();
+                new_note(&mut e.s, at, note)?;
+            }
+            let base = e.s.typing_props();
+            edit(&mut e.s, "Insert Citation", false, |doc, sel| {
+                let (from, to) = sel.ordered();
+                let at = if from != to { doc.delete_range(&from, &to).map_err(|e| e.to_string())? } else { from };
+                let end = replace_text(doc, &at, &at, &text, Some(&href), Some(CharProps { link: None, ..base }))?;
+                *sel = Selection::caret(end);
+                Ok(())
+            })?;
+            if e.s.undo_mark() > mark + 1 {
+                e.s.merge_undo_since(mark);
+            }
+            let caret = e.s.sel.focus.clone();
+            let found = list(e);
+            let id = found.iter().find(|f| f.kind == "key" && f.whole.1 == caret).or_else(|| found.iter().find(|f| f.href.as_deref() == Some(href.as_str()))).map(|f| f.id.clone()).unwrap_or_default();
+            Ok(json!({"id": id, "patch": patch(e, true)}))
+        }
+        "cite.apply" => {
+            let updates: Vec<Value> = a.get("updates").and_then(Value::as_array).cloned().unwrap_or_default();
+            let bib: Option<crate::protocol::BibliographyUpdate> = a.get("bibliography").filter(|b| !b.is_null()).and_then(|b| serde_json::from_value(b.clone()).ok());
+            let found = list(e);
+            let mut todo: Vec<(Found, String, Option<String>)> = Vec::new();
+            for u in &updates {
+                let (Some(id), Some(text)) = (arg_str(u, "id"), arg_str(u, "text")) else { continue };
+                if let Some(f) = found.iter().find(|f| f.id == id) {
+                    todo.push((f.clone(), text.to_string(), arg_str(u, "href").map(str::to_string)));
+                }
+            }
+            // Last first, so earlier positions stay valid.
+            todo.sort_by(|x, y| y.0.whole.0.cmp(&x.0.whole.0));
+            edit(&mut e.s, "Update Citations", merge, |doc, _| {
+                for (f, text, href) in &todo {
+                    if text.is_empty() {
+                        continue;
+                    }
+                    rewrite(doc, f, text, href.as_deref())?;
+                }
+                if let Some(b) = &bib {
+                    replace_bibliography(doc, &b.entries, b.hanging_indent)?;
+                }
+                Ok(())
+            })?;
+            // The rewritten citations keep their ids.
+            let _ = list(e);
+            Ok(json!({"patch": patch(e, false)}))
+        }
+        "cite.insertBibliography" => {
+            let entries: Vec<BibliographyEntry> = a.get("entries").and_then(|v| serde_json::from_value(v.clone()).ok()).unwrap_or_default();
+            let hanging = a.get("hangingIndent").and_then(Value::as_bool).unwrap_or(true);
+            edit(&mut e.s, "Insert Bibliography", merge, |doc, sel| insert_bibliography(doc, sel, &entries, hanging))?;
+            Ok(json!({"patch": patch(e, true)}))
+        }
+        "cite.convert" => {
+            let conv: Vec<Value> = a.get("conversions").and_then(Value::as_array).cloned().unwrap_or_default();
+            let found = list(e);
+            let mut todo: Vec<(Found, String, String)> = conv
+                .iter()
+                .filter_map(|c| {
+                    let f = found.iter().find(|f| Some(f.id.as_str()) == arg_str(c, "id"))?;
+                    Some((f.clone(), arg_str(c, "href")?.to_string(), arg_str(c, "text").map_or_else(|| f.text.clone(), str::to_string)))
+                })
+                .collect();
+            todo.sort_by(|x, y| y.0.whole.0.cmp(&x.0.whole.0));
+            edit(&mut e.s, "Convert Citations", merge, |doc, _| {
+                for (f, href, text) in &todo {
+                    let base = doc.para(f.text_range.0.story, &f.text_range.0.path).map(|p| {
+                        let off = if f.simple { f.whole.0.off } else { f.text_range.0.off };
+                        CharProps { link: None, ..p.props_of_char(off).clone() }
+                    });
+                    let at = doc.delete_range(&f.whole.0, &f.whole.1).map_err(|e| e.to_string())?;
+                    replace_text(doc, &at, &at, text, Some(href), base)?;
+                }
+                Ok(())
+            })?;
+            Ok(json!({"patch": patch(e, false)}))
+        }
+        "cite.select" => {
+            let id = arg_str(a, "id").ok_or("`id` is required")?;
+            let f = found_by_id(e, id)?;
+            e.s.set_selection(Selection { anchor: f.whole.0.clone(), focus: f.whole.1.clone() });
+            Ok(json!({"patch": patch(e, true)}))
+        }
+        "cite.remove" => {
+            let id = arg_str(a, "id").ok_or("`id` is required")?;
+            let f = found_by_id(e, id)?;
+            edit(&mut e.s, "Remove Citation", merge, |doc, sel| {
+                let at = delete_tidy(doc, &f.whole.0, &f.whole.1)?;
+                let at = remove_empty_note(doc, at.story).unwrap_or(at);
+                *sel = Selection::caret(doc.clamp(&at));
+                Ok(())
+            })?;
+            Ok(json!({"patch": patch(e, true)}))
+        }
+        "cite.place" => {
+            let ids: Vec<String> = a.get("ids").and_then(|v| serde_json::from_value(v.clone()).ok()).unwrap_or_default();
+            let note = a.get("note").and_then(Value::as_u64).unwrap_or(0) as u8;
+            let mark = e.s.undo_mark();
+            let saved = e.s.sel.clone();
+            for id in &ids {
+                let Ok(f) = found_by_id(e, id) else { continue };
+                let current = note_kind(&e.s.doc, f.whole.0.story);
+                let target = match note {
+                    1 => Some(PartKind::Footnote),
+                    2 => Some(PartKind::Endnote),
+                    _ => None,
+                };
+                if current == target || (f.whole.0.story != StoryRef::Body && current.is_none()) {
+                    continue;
+                }
+                let frag = e.s.doc.copy_range(&f.whole.0, &f.whole.1);
+                // Take it out; where it goes in the text: its place, or its note's mark.
+                let at = edit(&mut e.s, "Move Citation", false, |doc, sel| {
+                    let at = delete_tidy(doc, &f.whole.0, &f.whole.1)?;
+                    let at = match at.story {
+                        StoryRef::Body => at,
+                        StoryRef::Part(pid) => match remove_empty_note(doc, at.story) {
+                            Some(p) => p,
+                            None => {
+                                let r = note_ref_pos(doc, pid).ok_or("the note's reference mark was not found")?;
+                                Pos { off: r.off + OBJ.len_utf8(), ..r }
+                            }
+                        },
+                    };
+                    *sel = Selection::caret(at.clone());
+                    Ok(at)
+                })?;
+                let to = match target {
+                    None => at,
+                    Some(k) => new_note(&mut e.s, at, if k == PartKind::Endnote { 2 } else { 1 })?,
+                };
+                edit(&mut e.s, "Move Citation", false, |doc, _| {
+                    doc.insert_fragment(&to, &frag).map_err(|e| e.to_string())?;
+                    Ok(())
+                })?;
+            }
+            if e.s.undo_mark() > mark + 1 {
+                e.s.merge_undo_since(mark);
+            }
+            e.s.set_selection(saved);
+            e.s.clamp_selection();
+            Ok(json!({"patch": patch(e, false)}))
+        }
+        "cite.setData" => {
+            let data = a.get("data").cloned().filter(Value::is_object).ok_or("`data` (object) is required")?;
+            let same = get_data(&e.s.doc).as_ref() == Some(&data);
+            if !same {
+                set_data(&mut e.s.doc, &data);
+                e.s.dirty = true;
+            }
+            Ok(json!({}))
+        }
+        "cite.getData" => Ok(get_data(&e.s.doc).unwrap_or(Value::Null)),
+        other => Err(format!("unknown command `{other}`")),
+    }
+}
