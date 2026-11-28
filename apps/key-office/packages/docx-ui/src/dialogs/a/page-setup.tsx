@@ -3,7 +3,7 @@
 // refused on the way (egui `page_layout_commands`), as one undo step where the host allows.
 import { useState } from "react";
 import { registerDialog, type DialogComponent, type EditorController } from "../../state/editor";
-import { Check, Columns, Field, Grid, MeasureInput, Note, NumberInput, num, obj, PageThumb, query, Radios, Section, Select, Sheet, useLoad } from "../shared";
+import { Check, Columns, Field, Grid, MeasureInput, Note, NumberInput, num, obj, PageThumb, query, Radios, Row, Section, Select, Sheet, useLoad } from "../shared";
 import { readSection, readSettings, runSteps } from "./layout-util";
 import "./layout.css";
 
@@ -275,25 +275,22 @@ const PageSetupDialog: DialogComponent = ({ editor, props, close }) => {
             </div>
           </Section>
           <Section title="Page">
-            <div className="kdx-pad">
-              <Grid cols={2}>
-                <Field label="Vertical alignment">
-                  <Select
-                    value={s.valign}
-                    onChange={(v) => set({ valign: v })}
-                    options={[
-                      ["top", "Top"],
-                      ["center", "Center"],
-                      ["justify", "Justified"],
-                      ["bottom", "Bottom"],
-                    ]}
-                  />
-                </Field>
-                <Field label="Section direction">
-                  <Radios row value={s.rtl ? "rtl" : "ltr"} onChange={(v) => set({ rtl: v === "rtl" })} options={[["ltr", "Left-to-right"], ["rtl", "Right-to-left"]]} />
-                </Field>
-              </Grid>
-            </div>
+            <Row label="Vertical alignment">
+              <Select
+                value={s.valign}
+                onChange={(v) => set({ valign: v })}
+                label="Vertical alignment"
+                options={[
+                  ["top", "Top"],
+                  ["center", "Center"],
+                  ["justify", "Justified"],
+                  ["bottom", "Bottom"],
+                ]}
+              />
+            </Row>
+            <Row label="Section direction">
+              <Radios row value={s.rtl ? "rtl" : "ltr"} onChange={(v) => set({ rtl: v === "rtl" })} options={[["ltr", "Left-to-right"], ["rtl", "Right-to-left"]]} />
+            </Row>
           </Section>
         </>
       )}
