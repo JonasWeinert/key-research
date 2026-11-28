@@ -14,7 +14,7 @@ contract), `engine/client.ts`, `host/integration.ts` (what Key supplies) and
 | `dialogs/` | Dialogs A/B | One file per dialog, registered with `registerDialog` |
 | `panes/` | Dialogs B | Navigation, Styles, Comments, Reviewing, Selection, Proofing, Thesaurus… (`registerPane`) |
 | `backstage/` | Dialogs B | File: New, Open, Info, Save As, Export (PDF), Print, Options |
-| `citations/` | Citations | `@` trigger, picker bridge, citation hover cards, bibliography, refresh, convert, References › Citations group |
+| `citations/` | Citations | `@` trigger (several works with `;`), finder bridge, citation bubble, hover cards, the Citations pane (origins, library status, add to library/Inbox, convert with or without adding, document-only `doc:` works), bibliography, refresh, References › Citations group |
 | `DocxEditor.tsx` | Canvas | Top-level component composing the above |
 | `index.ts` | shared | Public exports |
 
