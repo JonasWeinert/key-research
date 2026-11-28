@@ -106,7 +106,7 @@
   align-items: center;
   gap: 6px;
   margin: 8px 2px 0;
-  color: var(--kx-text-3);
+  color: var(--kx-text-muted);
   font-size: 11.5px;
 }
 .kx-cf-token {
@@ -138,7 +138,7 @@
 }
 .kx-cf-basket-empty {
   padding: 0 4px;
-  color: var(--kx-text-3);
+  color: var(--kx-text-muted);
   font-size: 12px;
 }
 .kx-cf-chip {
@@ -281,7 +281,7 @@
   white-space: nowrap;
 }
 .kx-cf-hint {
-  color: var(--kx-text-3);
+  color: var(--kx-text-muted);
 }
 @media (max-width: 620px) {
   .kx-cf-editor-fields {
@@ -331,7 +331,7 @@
 }
 .kx-cf-preview-label {
   flex: none;
-  color: var(--kx-text-3);
+  color: var(--kx-text-muted);
   font-size: 11px;
   font-weight: 600;
 }
@@ -344,7 +344,7 @@
   white-space: nowrap;
 }
 .kx-cf-preview[data-failed] output {
-  color: var(--kx-text-3);
+  color: var(--kx-text-muted);
   font-family: var(--kx-font);
   font-size: 12.5px;
 }
@@ -383,4 +383,11 @@
 }
 .kx-cf-foot .kx-button-primary:disabled {
   opacity: 0.45;
+}
+/* Matches in titles: the search's own highlight (not the browser's yellow), in both themes. */
+.kx-cf mark {
+  border-radius: 3px;
+  padding: 0 1px;
+  background: color-mix(in srgb, var(--kx-amber) 30%, transparent);
+  color: inherit;
 }

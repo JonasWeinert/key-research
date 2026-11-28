@@ -45,7 +45,7 @@
   margin: 0;
 }
 .kx-docx-message .kx-docx-hint {
-  color: var(--kx-text-3);
+  color: var(--kx-text-muted);
   font-size: 12px;
 }
 .kx-docx-message button {
@@ -187,24 +187,88 @@
 .kx-docx-refs-spacer {
   flex: 1;
 }
-/* Rows: a checkbox before each, the work first, then the aside's library action and controls. */
+/* Rows: the work first, then one line under it: at rest what the library knows (In library,
+   Not in library, badges); on hover, on focus and on the current row what can be done (Add to
+   library, Add to Inbox, the menu) in the same place, so nothing moves. The selection checkbox
+   takes the number's place on hover, and stays while anything is selected. */
+.kx-docx-refs .key-ref-list li {
+  position: relative;
+}
 .kx-docx-refs-check {
+  position: absolute;
+  top: 5px;
+  left: 6px;
+  z-index: 1;
   display: grid;
   place-items: center;
-  width: 20px;
+  width: 22px;
   height: 20px;
-  margin: 4px 0 0 4px;
 }
 .kx-docx-refs-check input {
   margin: 0;
 }
+.kx-docx-refs .key-ref-row > .kx-docx-refs-check {
+  margin: 0;
+}
+.kx-docx-refs .key-ref-list li:not(:hover, :focus-within) .kx-docx-refs-check {
+  visibility: hidden;
+}
+.kx-docx-refs[data-picking] .key-ref-list li .kx-docx-refs-check {
+  visibility: visible;
+}
+.kx-docx-refs .key-ref-list li:is(:hover, :focus-within) .key-ref-number,
+.kx-docx-refs[data-picking] .key-ref-number {
+  visibility: hidden;
+}
 .kx-docx-refs-panel .key-ref-list li > .key-ref-row ~ .key-ref-aside {
-  margin-left: 54px;
+  margin-left: 36px;
   margin-right: 6px;
 }
 .kx-docx-refs-panel .key-ref-aside {
   flex-wrap: wrap;
+  min-height: 20px;
   row-gap: 4px;
+}
+.kx-docx-refs .key-ref-list li:not(:hover, :focus-within, [data-current])
+  :is(.key-work-add-row[data-state="absent"], .key-work-inbox, .key-work-add-anyway, .kx-docx-refs-more, .kx-docx-refs-steps) {
+  display: none;
+}
+.kx-docx-refs .key-ref-list li:is(:hover, :focus-within, [data-current]) .kx-docx-refs-rest {
+  display: none;
+}
+/* The row is one surface: the work and the line under it light up together. */
+.kx-docx-refs .key-ref-list li:is(:hover, [data-current]) {
+  background: var(--kx-fill);
+}
+.kx-docx-refs .key-ref-list li .key-ref-row > button,
+.kx-docx-refs .key-ref-list li[data-current] > .key-ref-row > button {
+  background: transparent;
+}
+.kx-docx-refs .key-ref-list li > .key-ref-aside {
+  margin-bottom: 0;
+  padding-bottom: 6px;
+}
+/* The library action lines up with the text above it. */
+.kx-docx-refs .key-ref-aside > :is(.key-work-add-row, .key-work-possible):first-child {
+  margin-left: -7px;
+}
+.kx-docx-refs .key-work-possible {
+  flex-wrap: wrap;
+}
+/* A likely match asks its question under it (Confirm / Not the same); adding comes after. */
+.kx-docx-refs .key-work-possible :is(.key-work-add-anyway, .key-work-inbox) {
+  display: none;
+}
+.kx-docx-refs-rest {
+  color: var(--kx-text-muted);
+  font: 11px var(--kx-font);
+  line-height: 20px;
+  white-space: nowrap;
+}
+/* The keyboard's row: the readers' focus ring, and the actions shown as on hover. */
+.kx-docx-refs .key-ref-row > button:focus-visible {
+  outline: 2px solid var(--kx-accent);
+  outline-offset: -2px;
 }
 .kx-docx-refs-badge {
   display: inline-flex;
@@ -224,6 +288,12 @@
 }
 .kx-docx-refs-badge[data-tone="problem"] {
   color: var(--kx-red);
+}
+/* A citation's library status reads as text unless it is in the library. */
+.kx-docx-refs-badge:is([data-tone="none"], [data-tone="likely"]) {
+  padding-left: 0;
+  background: transparent;
+  color: var(--kx-text-muted);
 }
 .kx-docx-refs-more,
 .kx-docx-refs-steps button {
@@ -248,17 +318,27 @@
 .kx-docx-refs-likely {
   display: flex;
   flex-basis: 100%;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 8px;
-  padding: 5px 8px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+  padding: 5px 8px 6px;
   border-radius: 7px;
   background: var(--kx-fill);
   color: var(--kx-text-2);
 }
+.kx-docx-refs-likely > span:first-child {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
 .kx-docx-refs-likely b {
   color: var(--kx-text);
   font-weight: 600;
+}
+.kx-docx-refs-likely button {
+  background: var(--kx-bg);
 }
 .kx-docx-refs-likely > span:last-child {
   display: inline-flex;
@@ -316,6 +396,11 @@
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
+}
+.kx-docx-refs-foot > div button {
+  flex: 1 1 auto;
+  justify-content: center;
+  padding: 0 6px;
 }
 /* The card over a document's work: the readers' card, in the shell's tokens. */
 .kx-docx-work-card {

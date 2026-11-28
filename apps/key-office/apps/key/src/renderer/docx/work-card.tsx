@@ -1,14 +1,17 @@
 // The card over a document's cited works: the PDF reader's citation card (WorkCardView, in the
-// shell's floating card), opened by the editor over a citation (`CitationProvider.showWork`) or
-// by the Citations pane over a row. A work in the library shows In library (its page) and Open
-// (the source at the cited page); the others the readers' Add to library (the collection
-// chooser) and Add to Inbox. Details grows it in place: abstract, identifiers, where the
-// document cites it.
+// shell's floating card), opened by the editor over a citation (`CitationProvider.showWork`:
+// hovered, or clicked as a citation in the PDF reader is) or by the Citations pane over a row.
+// A work in the library shows In library (its page) and Open (the source at the cited page);
+// the others the readers' Add to library (the collection chooser) and Add to Inbox. Over a Key
+// citation, Edit citation opens the editor's bubble (as Enter or ⌃⌘C on the selected citation
+// does); over another manager's, Convert. Details grows it in place: abstract, identifiers,
+// where the document cites it.
 import { useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { CitationsApi, WorkCardHandle, WorkCardRequest, WorkInfo } from "@key/docx-ui";
 import { WorkCardView, type WorkCardState } from "@key-reader/pdfjs/CitationCard";
 import { AddToLibraryButton, LibraryWorks, workKey, type CitedWork, type LibraryMatch } from "@key-reader/pdfjs/library-works";
 import { Icon } from "../icons";
+import { showMenu, type MenuEntry } from "../item-ui";
 import { bridge, type Invoke } from "../library-api";
 import { FloatingWorkCard } from "../floating-work-card";
 import { webResultOf } from "../reader-library-works";
@@ -78,6 +81,10 @@ export function citedOf(work: WorkInfo): CitedWork | undefined {
   return { title: work.title, doi: work.doi, authors: work.authorList.length ? work.authorList : work.authors ? [work.authors] : [], year: work.year, venue: work.container, url: work.url };
 }
 
+/** What the document knows of a work, as the readers' library actions take it. */
+const matchOf = (info: WorkInfo): LibraryMatch | null =>
+  info.status === "certain" && info.libraryId ? { sourceId: info.libraryId, certain: true } : info.status === "likely" && info.candidate ? { sourceId: info.candidate.id, certain: false } : null;
+
 const libraries = new WeakMap<CitationsApi, { works: LibraryWorks; keys: Map<string, string> }>();
 
 /** Add to library / Add to Inbox for a document's works: through the editor's citations (so the
@@ -106,8 +113,8 @@ export function documentLibraryWorks(api: CitationsApi, invoke: Invoke, workspac
         const out: Record<string, LibraryMatch> = {};
         for (const { key, info } of infos) {
           const now = info && api.work(info.key);
-          if (now?.status === "certain" && now.libraryId) out[key] = { sourceId: now.libraryId, certain: true };
-          else if (now?.status === "likely" && now.candidate) out[key] = { sourceId: now.candidate.id, certain: false };
+          const match = now && matchOf(now);
+          if (match) out[key] = match;
         }
         return out;
       },
@@ -130,6 +137,17 @@ export function documentLibraryWorks(api: CitationsApi, invoke: Invoke, workspac
         const states = await invoke<{ state: string }[]>("inbox_state", { works: list.map((w) => ({ ...webResultOf(w), landingUrl: w.url ?? null })) }, workspaceId).catch(() => []);
         return list.filter((_, i) => states[i]?.state === "inbox").map((w) => w.key);
       },
+    });
+    // The document's answer changes (Confirm, Not the same, a work added or gone from the
+    // library): the rows and the card say so at once, not only when they are shown again.
+    api.subscribe(() => {
+      for (const [libraryKey, key] of keys) {
+        const info = api.work(key);
+        if (!info || info.status === "unknown") continue;
+        const cited = citedOf(info);
+        if (!cited || workKey(cited) !== libraryKey) continue;
+        works.settle(cited, matchOf(info));
+      }
     });
     entry = { works, keys };
     libraries.set(api, entry);
@@ -230,31 +248,46 @@ function WorkCard({ shown, cards, invoke, workspaceId }: { shown: ShownCard; car
         onRetry={retry}
         library={work && <AddToLibraryButton works={cited ? library.works : undefined} work={cited} knownSourceId={inLibrary} />}
         trailing={
-          work && (
-            <>
-              {inLibrary && (
-                <button type="button" className="pdfjs-cite-action" title="Open the source in a tab, at the cited page" onClick={() => (close(), api.openWork(work.key))}>
-                  <Icon name="external" size={12} />
-                  Open
-                </button>
-              )}
-              {foreign && citation ? (
-                <button type="button" className="pdfjs-cite-action" title="Make it a Key citation" onClick={() => (close(), void api.showCitation(citation.id))}>
-                  Convert…
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  className="pdfjs-cite-action"
-                  title={work.count > 1 ? "Show its citations in the document (again for the next)" : "Show its citation in the document"}
-                  onClick={() => api.focusWork(work.key)}
-                >
-                  {work.count > 1 ? `×${work.count}` : "In text"}
-                  <Icon name="chevronRight" size={11} />
-                </button>
-              )}
-            </>
-          )
+          <>
+            {work && !citation && (
+              <button
+                type="button"
+                className="pdfjs-cite-action"
+                title={work.count > 1 ? "Show its citations in the document (again for the next)" : "Show its citation in the document"}
+                onClick={() => api.focusWork(work.key)}
+              >
+                {work.count > 1 ? `×${work.count}` : "In text"}
+                <Icon name="chevronRight" size={11} />
+              </button>
+            )}
+            {citation && !foreign && (
+              <button type="button" className="pdfjs-cite-action" title="Edit the citation: pages, prefix, works (↩ or ⌃⌘C)" onClick={() => (close(), void api.showCitation(citation.id, { edit: true }))}>
+                <Icon name="pen" size={12} />
+                Edit
+              </button>
+            )}
+            {work && inLibrary && (
+              <button type="button" className="pdfjs-cite-action" title="Open the source in a tab, at the cited page" onClick={() => (close(), api.openWork(work.key, { citationId: citation?.id }))}>
+                <Icon name="external" size={12} />
+                Open
+              </button>
+            )}
+            {citation && foreign && (
+              <button
+                type="button"
+                className="pdfjs-cite-action"
+                aria-haspopup="menu"
+                title={`Make it a Key citation (${citation.originName} keeps it as it is until then)`}
+                onClick={(e) => {
+                  const r = e.currentTarget.getBoundingClientRect();
+                  showMenu({ x: r.left, y: r.bottom + 4, entries: convertEntries(api, snap.canAdd, [citation.id], close) });
+                }}
+              >
+                Convert
+                <Icon name="chevronDown" size={10} />
+              </button>
+            )}
+          </>
         }
         missing={
           work ? undefined : (
@@ -267,4 +300,17 @@ function WorkCard({ shown, cards, invoke, workspaceId }: { shown: ShownCard; car
       />
     </FloatingWorkCard>
   );
+}
+
+/** Convert a citation of another manager: as it is, or adding its works to the library or Inbox. */
+export function convertEntries(api: CitationsApi, canAdd: boolean, ids: string[], then?: () => void): MenuEntry[] {
+  const run = (mode: "keep" | "library" | "inbox") => () => {
+    then?.();
+    void api.convert(ids, mode);
+  };
+  return [
+    { label: "Convert without adding", icon: "quote", run: run("keep") },
+    { label: "Convert and add to library", icon: "plus", disabled: !canAdd, run: run("library") },
+    { label: "Convert and add to Inbox", icon: "inbox", disabled: !canAdd, run: run("inbox") },
+  ];
 }

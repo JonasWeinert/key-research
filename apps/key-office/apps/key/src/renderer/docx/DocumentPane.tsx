@@ -70,6 +70,14 @@ export default function DocumentPane({ invoke, workspaceId, viewId, path, templa
   // The readers' card over cited works, one per tab.
   const cards = useMemo(() => new WorkCards(), []);
   useEffect(() => () => cards.close(), [cards]);
+  // The card hangs over the whole window: it goes when its tab is put away.
+  useEffect(() => {
+    const el = root.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const watch = new IntersectionObserver(([entry]) => entry && !entry.isIntersecting && cards.close());
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, [cards, available]);
 
   // ── Autosave ────────────────────────────────────────────────────────────────
   const saver = useRef({ timer: 0, first: 0, busy: false, again: false, paused: false });

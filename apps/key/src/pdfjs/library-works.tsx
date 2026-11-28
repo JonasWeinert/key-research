@@ -108,6 +108,23 @@ export class LibraryWorks {
     if (current?.status !== 'present' || current.sourceId !== sourceId) this.set(key, { status: 'present', sourceId });
   }
 
+  /** The host learned more about a work it answered for (a likely match confirmed or turned
+   *  down, the library changed): every place showing it follows. Null: not in the library. A
+   *  work being added, or not asked about yet, is left as it is. */
+  settle(work: CitedWork, match: LibraryMatch | null) {
+    const key = workKey(work);
+    const current = this.states.get(key);
+    if (!current || current.status === 'adding' || current.status === 'checking') return;
+    const next: LibraryWorkState = !match
+      ? { status: 'absent' }
+      : typeof match === 'string' || match.certain !== false
+        ? { status: 'present', sourceId: typeof match === 'string' ? match : match.sourceId }
+        : { status: 'possible', sourceId: match.sourceId };
+    if (current.status === 'failed' && next.status === 'absent') return;
+    if (current.status === next.status && ('sourceId' in current ? current.sourceId : '') === ('sourceId' in next ? next.sourceId : '')) return;
+    this.set(key, next);
+  }
+
   /** Asks the host, with the other works shown at the same moment, whether the library has it. */
   check(work: CitedWork) {
     const key = workKey(work);

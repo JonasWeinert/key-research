@@ -15,6 +15,11 @@ import { onLibraryChanged } from "../library-nav";
 type PriorityClass = "interactive" | "foreground" | "visible" | "background" | "idle";
 
 const bareDoi = (doi?: string) => doi?.trim().toLowerCase().replace(/^(https?:\/\/(dx\.)?doi\.org\/|doi:)/, "") || undefined;
+/** A document's abstract that lost its typography on the way (Word's “smart” quotes and dashes
+ *  turned into "?" by an export, U+FFFD): the lookup's copy reads better. */
+export const damagedText = (text: string) => /\uFFFD|(^|\s)\?[\p{L}\p{N}]|\s\?\s/u.test(text);
+/** The abstract the document carries, when it reads well. */
+const documentAbstract = (work: Pick<WorkInfo, "abstract">) => (work.abstract && !damagedText(work.abstract) ? work.abstract : undefined);
 const creatorName = (c: { family?: string; given?: string; literal?: string; name?: string }) => c.literal ?? c.name ?? [c.given, c.family].filter(Boolean).join(" ");
 
 // ── the library's record ─────────────────────────────────────────────────
@@ -80,7 +85,7 @@ const queued = new Set<string>();
 export function prefetchAbstracts(invoke: Invoke, workspaceId: string, works: WorkInfo[]): void {
   for (const work of works) {
     const doi = bareDoi(work.doi);
-    if (!doi || work.abstract || found.has(doi) || queued.has(doi)) continue;
+    if (!doi || documentAbstract(work) || found.has(doi) || queued.has(doi)) continue;
     queued.add(doi);
     queue.push({
       run: async () => {
@@ -112,7 +117,7 @@ export function metadataOf(work: WorkInfo, source: Source | null | undefined, lo
     journal: source?.containerTitle || work.container || lookup?.journal,
     journalShort: source?.containerShort || lookup?.journalShort,
     doi,
-    abstractText: source?.abstract?.trim() || work.abstract || lookup?.abstractText,
+    abstractText: source?.abstract?.trim() || documentAbstract(work) || lookup?.abstractText || work.abstract,
     landingUrl: lookup?.landingUrl ?? (source?.url || work.url || undefined),
     fullTextUrl: lookup?.fullTextUrl ?? source?.oaUrl,
     openAccess: lookup?.openAccess,
@@ -136,7 +141,7 @@ export function useWorkMetadata(invoke: Invoke, workspaceId: string, work: WorkI
   const record = libraryId && source?.id === libraryId ? source.value : undefined;
   const doi = bareDoi(record?.doi ?? work?.doi);
   // Look up only what the library and the document don't say.
-  const wants = !!doi && (libraryId ? source?.id === libraryId && !record?.abstract?.trim() : !work?.abstract);
+  const wants = !!doi && (libraryId ? source?.id === libraryId && !record?.abstract?.trim() : !(work && documentAbstract(work)));
   const [lookup, retry] = useRetryingLookup<ScholarlyMetadata>(wants ? doi! : null, () => lookupDoi(invoke, workspaceId, doi!, "foreground"), { channel: "scholarly" });
   if (!work) return { lookup, retry };
   const value = lookup.status === "ready" ? lookup.value : lookedUp(doi);

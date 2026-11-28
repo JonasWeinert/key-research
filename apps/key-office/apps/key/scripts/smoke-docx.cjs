@@ -122,6 +122,40 @@ const documentXml = (file) => execFileSync("unzip", ["-p", file, "word/document.
     // In text: the citation, by its works.
     await pane.getByRole("tab", { name: /In text/ }).click();
     await pane.locator(".key-ref-list li", { hasText: "Measuring attention in reading; Reading speed in adults" }).waitFor();
+    // The keyboard walks the rows: Space shows the row's card and hides it again.
+    await pane.getByRole("tab", { name: /References/ }).click();
+    await pane.locator(".key-ref-row > button").first().focus();
+    await page.keyboard.press("ArrowDown");
+    assert.match(await page.evaluate(() => document.activeElement?.textContent ?? ""), /Reading speed in adults/);
+    await page.keyboard.press(" ");
+    await card.getByRole("heading", { name: "Reading speed in adults" }).waitFor();
+    await page.keyboard.press(" ");
+    await card.waitFor({ state: "detached" });
+
+    // A click on the citation in the text: the readers' card over it, with Edit; ↩ edits it in
+    // the bubble (as ⌃⌘C does).
+    const at = await editor(async (e, id) => {
+      const c = (await e.client.run("cite.list", { doc: e.state.doc })).find((x) => x.id === id);
+      const b = e.toClient(c.where);
+      return { x: b.left + Math.min(12, b.width / 2), y: b.top + b.height / 2 };
+    }, cited.id);
+    await page.mouse.click(at.x, at.y);
+    await card.getByRole("button", { name: "Edit" }).waitFor();
+    await card.getByRole("button", { name: "Open" }).waitFor();
+    await page.keyboard.press("Enter");
+    await page.locator(".kd-cite-bubble").waitFor();
+    await card.waitFor({ state: "detached" });
+    await page.waitForFunction(() => !!document.activeElement?.closest(".kd-cite-bubble"));
+    await page.keyboard.press("Escape");
+    await page.locator(".kd-cite-bubble").waitFor({ state: "detached" });
+    // The card's Edit does the same (a click apart from the last, not a double click).
+    await page.waitForTimeout(700);
+    await page.mouse.click(at.x, at.y);
+    await card.getByRole("button", { name: "Edit" }).click();
+    await page.locator(".kd-cite-bubble").waitFor();
+    await page.waitForFunction(() => !!document.activeElement?.closest(".kd-cite-bubble"));
+    await page.keyboard.press("Escape");
+    await page.locator(".kd-cite-bubble").waitFor({ state: "detached" });
 
     // File › Save: written in place, the tab's unsaved mark goes.
     await app.evaluate(({ Menu }) => {

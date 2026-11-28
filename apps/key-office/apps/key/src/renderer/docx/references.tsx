@@ -4,8 +4,12 @@
 // over a work (work-card.tsx). Only what a document needs is added: where citations come from
 // (Key, Zotero, EndNote…), converting other managers' citations, likely library matches to
 // confirm, selection for bulk actions, and the document's style, bibliography and checks.
+// Rows stay calm: what a work is and whether the library has it show at rest; what can be done
+// with it (Add to library, Add to Inbox, the menu) on hover, on focus and on the current row.
+// The keyboard walks the rows: ↑↓ (Home/End), ↩ jumps to it in the text, Space shows or hides
+// its card (which then follows ↑↓), Escape closes the card.
 // Everything goes through the editor's citations API (`citationsApi`, @key/docx-ui).
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
 import { citationsApi, type CitationInfo, type CitationsApi, type CitationsSnapshot, type EditorController, type WorkInfo } from "@key/docx-ui";
 import { SidePanel } from "@key-reader/ui/SidePanel";
 import { ReferenceList } from "@key-reader/pdfjs/ReferenceList";
@@ -13,7 +17,7 @@ import { Icon } from "../icons";
 import { showMenu, type MenuEntry } from "../item-ui";
 import type { Invoke } from "../library-api";
 import { WorkAside } from "../ReferenceAside";
-import { documentLibraryWorks, type WorkCards } from "./work-card";
+import { convertEntries as cardConvertEntries, documentLibraryWorks, type CardRequest, type WorkCards } from "./work-card";
 import { prefetchAbstracts } from "./work-details";
 import "../reader-panel.css";
 import "../reference-aside.css";
@@ -68,7 +72,7 @@ function CitationsPanel({ api, invoke, workspaceId, cards }: { api: CitationsApi
   const ctx: Ctx = { api, snap, invoke, workspaceId, cards, filter, origins, picked, setPicked };
   const header = <Header ctx={ctx} setFilter={setFilter} toggleOrigin={(o) => setOrigins((l) => (l.includes(o) ? l.filter((x) => x !== o) : [...l, o]))} />;
   return (
-    <div className="kx-docx-refs">
+    <div className="kx-docx-refs" data-picking={picked.size ? "" : undefined}>
       <SidePanel
         label="Citations"
         className="key-reader-panel kx-docx-refs-panel"
@@ -148,20 +152,20 @@ function Bulk({ ctx, keys, quick, actions }: { ctx: Ctx; keys: string[]; quick: 
   const { picked, setPicked } = ctx;
   const count = keys.filter((k) => picked.has(k)).length;
   if (!keys.length) return null;
-  if (!count)
+  if (!count) {
+    // One quiet menu: the pane stays about the works until the person wants to act on several.
+    const entries: MenuEntry[] = [
+      { label: `Select all (${keys.length})`, icon: "check", run: () => setPicked(new Set(keys)) },
+      ...quick.filter((q) => q.keys.length).map((q) => ({ label: `${q.title ?? q.label} (${q.keys.length})`, icon: "check" as const, run: () => setPicked(new Set(q.keys)) })),
+    ];
     return (
       <div className="kx-docx-refs-bulk">
-        <span>Select</span>
-        <button type="button" onClick={() => setPicked(new Set(keys))}>
-          All
+        <button type="button" aria-haspopup="menu" title="Select several to add, send to the Inbox or convert at once" onClick={(e) => menuAt(e.currentTarget, entries)}>
+          Select <Icon name="chevronDown" size={9} />
         </button>
-        {quick.filter((q) => q.keys.length).map((q) => (
-          <button key={q.label} type="button" title={q.title} onClick={() => setPicked(new Set(q.keys))}>
-            {q.label} <span>{q.keys.length}</span>
-          </button>
-        ))}
       </div>
     );
+  }
   return (
     <div className="kx-docx-refs-bulk" role="toolbar" aria-label="Selected" data-active>
       <strong>{count} selected</strong>
@@ -193,13 +197,7 @@ function Check({ ctx, id, label }: { ctx: Ctx; id: string; label: string }) {
   );
 }
 
-function convertEntries(api: CitationsApi, snap: CitationsSnapshot, ids: string[]): MenuEntry[] {
-  return [
-    { label: "Convert without adding", icon: "quote", run: () => void api.convert(ids, "keep") },
-    { label: "Convert and add to library", icon: "plus", disabled: !snap.canAdd, run: () => void api.convert(ids, "library") },
-    { label: "Convert and add to Inbox", icon: "plus", disabled: !snap.canAdd, run: () => void api.convert(ids, "inbox") },
-  ];
-}
+const convertEntries = (api: CitationsApi, snap: CitationsSnapshot, ids: string[]): MenuEntry[] => cardConvertEntries(api, snap.canAdd, ids);
 const menuAt = (el: Element, entries: (MenuEntry | "-")[]) => {
   const r = el.getBoundingClientRect();
   showMenu({ x: r.left, y: r.bottom + 4, entries });
@@ -249,6 +247,40 @@ function useRowCard(ctx: Ctx) {
   };
 }
 
+/** ↑↓ Home End between rows, ↩ (`onEnter`, else the row's own click), Space: the row's card
+ *  (pinned beside the pane; it follows ↑↓ while open). */
+function useRowKeys<T>(ctx: Ctx, shown: T[], target: (item: T) => Pick<CardRequest, "workKey" | "citationId">, onEnter?: (item: T) => void) {
+  const same = (request: CardRequest | undefined, t: Pick<CardRequest, "workKey" | "citationId">) => !!request && request.workKey === t.workKey && request.citationId === t.citationId;
+  const showCard = (item: T, row: Element) => ctx.cards.show({ citations: ctx.api, ...besidePane(row), ...target(item), mode: "pinned" });
+  return (e: KeyboardEvent<HTMLElement>) => {
+    const el = e.target as HTMLElement;
+    if (e.metaKey || e.ctrlKey || e.altKey || !el.matches(".key-ref-row > button, .key-ref-list li > button")) return;
+    const row = el.closest("li");
+    const rows = row?.parentElement ? [...row.parentElement.children] : [];
+    const at = row ? rows.indexOf(row) : -1;
+    if (at < 0 || !shown[at]) return;
+    const open = ctx.cards.get();
+    const go = (to: number) => {
+      const next = rows[Math.max(0, Math.min(rows.length - 1, to))];
+      const button = next?.querySelector<HTMLElement>(":scope > .key-ref-row > button, :scope > button");
+      if (!next || !button || next === row) return;
+      button.focus();
+      const item = shown[rows.indexOf(next)];
+      // An open card follows the keyboard.
+      if (open && open.request.mode === "pinned" && same(open.request, target(shown[at])) && item) showCard(item, next);
+    };
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") go(at + (e.key === "ArrowDown" ? 1 : -1));
+    else if (e.key === "Home" || e.key === "End") go(e.key === "Home" ? 0 : rows.length - 1);
+    else if (e.key === " " && !e.shiftKey) {
+      if (open && same(open.request, target(shown[at]))) ctx.cards.close(open.id);
+      else showCard(shown[at], row!);
+    } else if (e.key === "Enter" && onEnter && !e.shiftKey) onEnter(shown[at]);
+    else return;
+    e.preventDefault();
+    e.stopPropagation();
+  };
+}
+
 // ── References: every work once ──────────────────────────────────────────
 function References({ ctx, header }: { ctx: Ctx; header: ReactNode }) {
   const { api, snap, filter, origins, picked } = ctx;
@@ -260,15 +292,16 @@ function References({ ctx, header }: { ctx: Ctx; header: ReactNode }) {
   const addable = sel.filter((w) => !!w.csl && w.status !== "certain").map((w) => w.key);
   const foreign = [...new Set(sel.flatMap((w) => w.foreignCitations))];
   const focus = snap.focus;
+  const keys = useRowKeys(ctx, snap.ready ? shown : [], (w) => ({ workKey: w.key }));
   return (
-    <>
+    <div className="kx-docx-refs-rows" onKeyDown={keys}>
       {header}
       <Bulk
         ctx={ctx}
         keys={shown.map((w) => w.key)}
         quick={[
-          { label: "Not in library", keys: shown.filter(notIn).map((w) => w.key) },
-          { label: "Others", title: "Works cited through Zotero, EndNote and other managers", keys: shown.filter((w) => w.origins.some((o) => o !== "key")).map((w) => w.key) },
+          { label: "Not in library", title: "Works not in your library", keys: shown.filter(notIn).map((w) => w.key) },
+          { label: "Others", title: "Works cited through other managers", keys: shown.filter((w) => w.origins.some((o) => o !== "key")).map((w) => w.key) },
         ]}
         actions={
           <>
@@ -305,6 +338,11 @@ function References({ ctx, header }: { ctx: Ctx; header: ReactNode }) {
           const inLibrary = w.status === "certain" ? w.libraryId : undefined;
           return (
             <WorkAside work={cited} works={cited ? library.works : undefined} knownSourceId={inLibrary} onOpen={(id) => library.works.open(id)}>
+              {w.status === "none" && cited && (
+                <span className="kx-docx-refs-rest" title={w.reason}>
+                  Not in library
+                </span>
+              )}
               <Badges origins={snap.origins.length > 1 ? w.originNames : []} docOnly={!!w.docId && w.status !== "certain"} flag={w.flag} />
               <span className="kx-docx-refs-spacer" />
               {focus?.work === w.key && w.count > 1 && (
@@ -325,7 +363,7 @@ function References({ ctx, header }: { ctx: Ctx; header: ReactNode }) {
           );
         }}
       />
-    </>
+    </div>
   );
 }
 
@@ -364,8 +402,8 @@ function Badges({ origins, docOnly, flag }: { origins: string[]; docOnly?: boole
 function Likely({ api, w }: { api: CitationsApi; w: WorkInfo }) {
   return (
     <div className="kx-docx-refs-likely">
-      <span title={w.reason}>
-        Likely in your library as <b>{w.candidate!.label}</b>
+      <span title={`${w.reason}\nIn your library: ${w.candidate!.label}`}>
+        Same as <b>{w.candidate!.label}</b> in your library?
       </span>
       <span>
         <button type="button" onClick={() => void api.decide(w.key, true)} title="It is the same work: cite the library work when converting">
@@ -414,15 +452,17 @@ function InText({ ctx, header }: { ctx: Ctx; header: ReactNode }) {
   const addable = [...new Set(sel.flatMap((c) => worksOf(c).filter((w): w is WorkInfo => !!w && !!w.csl && w.status !== "certain").map((w) => w.key)))];
   const foreign = sel.filter((c) => c.foreign).map((c) => c.id);
   const notInLibrary = (c: CitationInfo) => c.status === "none" || c.status === "partly" || c.status === "likely";
+  // ↩ jumps to the citation and keeps the keyboard here, to go on to the next.
+  const keys = useRowKeys(ctx, snap.ready ? shown : [], (c) => ({ citationId: c.id }), (c) => void api.showCitation(c.id, { focus: false }));
   return (
-    <>
+    <div className="kx-docx-refs-rows" onKeyDown={keys}>
       {header}
       <Bulk
         ctx={ctx}
         keys={shown.map((c) => c.id)}
         quick={[
-          { label: "Not in library", keys: shown.filter(notInLibrary).map((c) => c.id) },
-          { label: "Others", title: "Citations from Zotero, EndNote and other managers", keys: shown.filter((c) => c.foreign).map((c) => c.id) },
+          { label: "Not in library", title: "Citations of works not in your library", keys: shown.filter(notInLibrary).map((c) => c.id) },
+          { label: "Others", title: "Other managers’ citations", keys: shown.filter((c) => c.foreign).map((c) => c.id) },
         ]}
         actions={
           <>
@@ -451,7 +491,9 @@ function InText({ ctx, header }: { ctx: Ctx; header: ReactNode }) {
                   page: undefined,
                   title: list.length > 1 ? list.map((w) => w?.title || "A work without details").join("; ") : first?.title || (c.foreign ? `${c.originName} citation` : "A work without details"),
                   byline: list.length > 1 ? `${list.length} works · ${list.map((w) => w?.authors).filter(Boolean).join("; ")}` : first ? byline(first) : "",
-                  text: c.text || "(…)",
+                  // The snippet under it shows the citation in its sentence.
+                  text: c.before || c.after ? "" : c.text || "(…)",
+                  cited: c.text,
                   trailing: <span className="key-ref-page">{[c.noteIndex > 0 ? `note ${c.noteIndex}` : "", c.page !== undefined ? `p. ${c.page + 1}` : ""].filter(Boolean).join(" · ")}</span>,
                 };
               })
@@ -475,7 +517,7 @@ function InText({ ctx, header }: { ctx: Ctx; header: ReactNode }) {
             {(c.before || c.after) && (
               <span className="kx-docx-refs-snippet">
                 {trimStart(c.before)}
-                <mark>{c.text}</mark>
+                <mark>{c.cited}</mark>
                 {trimEnd(c.after)}
               </span>
             )}
@@ -502,7 +544,7 @@ function InText({ ctx, header }: { ctx: Ctx; header: ReactNode }) {
           </div>
         )}
       />
-    </>
+    </div>
   );
 }
 
