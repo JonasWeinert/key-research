@@ -10,7 +10,7 @@ import { CommandSearch, type CommandSearchHandle } from "./CommandSearch";
 import { ControlView } from "./controls";
 import { useKeytips } from "./keytips";
 import { MenuPopover } from "./Menu";
-import { commandIds, item, sep, type GroupDef, type MenuItem, type TabDef } from "./model";
+import { commandIds, item, sep, type Control, type GroupDef, type MenuItem, type TabDef } from "./model";
 import { Popover } from "./popover";
 import { activeContexts, autoSelect, visibleTabs } from "./tabs";
 import { TooltipLayer, hideTip, tipProps } from "./tooltip";
@@ -164,9 +164,38 @@ function BuiltInGroup({ g, level }: { g: GroupDef; level: Level }) {
   if (!shown) return null;
   return (
     <GroupFrame title={g.title} icon={g.icon} level={level} launcher={g.launcher} keyId={g.id}>
-      {g.controls.map((c, i) => <ControlView key={i} c={c} compact={level === 1} />)}
+      {level === 1 ? compactLayout(g.controls) : g.controls.map((c, i) => <ControlView key={i} c={c} compact={false} />)}
     </GroupFrame>
   );
+}
+
+const isLarge = (c: Control) => "size" in c && c.size === "large" && (c.type === "button" || c.type === "menu" || c.type === "split" || c.type === "color");
+
+/** Word's middle size: runs of two or more large buttons become stacks of up to three small
+ * ones; a lone large button stays large; small rows lose their labels. */
+function compactLayout(controls: Control[]): ReactNode[] {
+  const out: ReactNode[] = [];
+  let run: Control[] = [];
+  const flush = () => {
+    if (run.length === 1) out.push(<ControlView key={out.length} c={run[0]} compact={false} />);
+    else
+      for (let i = 0; i < run.length; i += 3)
+        out.push(
+          <span key={out.length} className="kd-stack">
+            {run.slice(i, i + 3).map((c, j) => <ControlView key={j} c={c} compact />)}
+          </span>,
+        );
+    run = [];
+  };
+  for (const c of controls) {
+    if (isLarge(c)) run.push(c);
+    else {
+      flush();
+      out.push(<ControlView key={out.length} c={c} compact />);
+    }
+  }
+  flush();
+  return out;
 }
 
 function ContributedGroup({ g, level }: { g: RibbonGroupDefinition; level: Level }) {
@@ -280,6 +309,11 @@ export function Ribbon() {
     setTabName(name);
     if (!all.find((t) => t.name === name)?.contextual) remember("tab", name);
   }, [all]);
+
+  // The current tab stays in view when the strip scrolls (narrow windows, contextual tabs).
+  useEffect(() => {
+    root.current?.querySelector<HTMLElement>(".kd-tab.is-current")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [current, all]);
 
   // States for the shown tab's commands.
   useEffect(() => {

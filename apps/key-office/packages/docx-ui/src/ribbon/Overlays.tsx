@@ -136,6 +136,16 @@ interface Issue {
   suggestions?: string[];
 }
 
+/** A synonym replaces the word at the caret (its trailing space kept), as one step after Select Word. */
+async function replaceWord(editor: EditorController, word: string) {
+  if (editor.state.selection.collapsed) await runCommand(editor, "select.word");
+  const sel = editor.state.selection.text ?? "";
+  const trailing = /\s+$/.exec(sel)?.[0] ?? "";
+  await runCommand(editor, "text.insert", { text: word + trailing, raw: true });
+}
+
+const linkOf = (s: EditorSnapshot, hover: { href?: string } | null): string | undefined => hover?.href ?? (typeof s.format.extra?.link === "string" ? (s.format.extra.link as string) : undefined);
+
 function buildMenu(s: EditorSnapshot, issue: Issue | null, synonyms: string[], hover: { kind?: string; href?: string; citationId?: string } | null): MenuItem[] {
   const ctx = activeContexts(s);
   const object = ctx.has("picture") || ctx.has("shape") || ctx.has("chart") || ctx.has("smartArt");
@@ -159,21 +169,21 @@ function buildMenu(s: EditorSnapshot, issue: Issue | null, synonyms: string[], h
   );
   if (hover?.kind === "citation" || ctx.has("citation")) {
     out.push(item("ui.citations.edit", "Edit Citation…", { id: hover?.citationId }, { icon: "citation" }), item("ui.citations.open", "Open Source in Key", { id: hover?.citationId }), item("caret.pastCitation", "Move Past Citation"), sep);
-  } else if (hover?.kind === "link" || s.commands["insert.removeLink"]?.enabled === true) {
+  } else if (hover?.kind === "link" || typeof s.format.extra?.link === "string") {
     out.push(
       dialog("link", "Edit Link…", {}, { icon: "link" }),
-      { cmd: "ui.openLink", label: "Open Link", action: (editor) => hover?.href && editor.host.openLink?.(hover.href) , when: () => !!hover?.href },
-      { cmd: "ui.copyLink", label: "Copy Link", action: () => hover?.href && void navigator.clipboard?.writeText(hover.href), when: () => !!hover?.href },
+      { cmd: "ui.openLink", label: "Open Link", action: (editor) => linkOf(s, hover) && editor.host.openLink?.(linkOf(s, hover)!), when: () => !!linkOf(s, hover) },
+      { cmd: "ui.copyLink", label: "Copy Link", action: () => linkOf(s, hover) && void navigator.clipboard?.writeText(linkOf(s, hover)!), when: () => !!linkOf(s, hover) },
       item("insert.removeLink", "Remove Link", undefined, { icon: "removeLink" }),
       sep,
     );
   }
-  if (synonyms.length && !object) out.push(sub("Synonyms", [...synonyms.slice(0, 12).map((w) => item("review.applySuggestion", w, { text: w, synonym: true })), sep, item("review.thesaurus", "Thesaurus…")]));
+  if (synonyms.length && !object) out.push(sub("Synonyms", [...synonyms.slice(0, 12).map((w): MenuItem => ({ cmd: "text.insert", label: w, action: (editor) => void replaceWord(editor, w) })), sep, item("review.thesaurus", "Thesaurus…")]));
   if (!object) {
     out.push(
       item("format.fontDialog", "Font…", undefined, { icon: "font" }),
       item("para.dialog", "Paragraph…", undefined, { icon: "paragraphTools" }),
-      dialog("link", "Link…", {}, { icon: "link", when: () => hover?.kind !== "link" && s.commands["insert.removeLink"]?.enabled !== true }),
+      dialog("link", "Link…", {}, { icon: "link", when: () => hover?.kind !== "link" && typeof s.format.extra?.link !== "string" }),
     );
   }
   out.push(item("review.newComment", "New Comment", undefined, { icon: "newComment" }));
@@ -256,4 +266,3 @@ export function RibbonOverlays() {
   );
 }
 
-void runCommand;

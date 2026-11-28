@@ -38,7 +38,7 @@ interface GalleryConfig {
 const sw = (hex: string): CSSProperties => ({ "--kd-swatch": hex.startsWith("#") ? hex : `#${hex}` }) as CSSProperties;
 
 // ── styles ────────────────────────────────────────────────────────────
-type StyleInfo = { name: string; kind: "paragraph" | "character" | "table" | "list" | "linked"; quick: boolean; builtIn: boolean; inUse: boolean };
+type StyleInfo = { name: string; id?: string; kind: "paragraph" | "character" | "table" | "list" | "linked"; quick: boolean; builtIn: boolean; inUse: boolean };
 
 /** A sample of a style's look from its name (the host sends no formatting for styles yet). */
 function styleLook(name: string): CSSProperties {
@@ -106,7 +106,7 @@ async function loadTableStyles(editor: EditorController): Promise<GalleryTile[]>
     const banded = /grid|list/i.test(s.name) && !/table grid/i.test(s.name);
     const header = !plain;
     return {
-      key: s.name,
+      key: s.id ?? s.name,
       label: s.name,
       cmd: "table.style",
       params: { style: s.name },
@@ -206,7 +206,7 @@ const caps = (s: string) => s.replace(/^./, (c) => c.toUpperCase()).replace(/([a
 
 export const GALLERIES: Record<GalleryKind, GalleryConfig> = {
   styles: { columns: 6, tile: [76, 54], load: loadStyles, current: (s) => s.format.style, key: (s) => s.rev },
-  tableStyles: { columns: 7, tile: [64, 46], load: loadTableStyles },
+  tableStyles: { columns: 7, tile: [64, 46], load: loadTableStyles, current: (s) => s.commands["table.style"]?.value as string | undefined },
   styleSets: {
     columns: 4,
     tile: [58, 62],
@@ -512,32 +512,27 @@ export function GalleryGrid({ kind, close }: { kind: GalleryKind | "custom"; clo
 }
 
 /** A gallery inline in the ribbon: one or more rows of tiles, scroll arrows and a drop-down. */
-export function RibbonGallery({ kind, rows = 1, tileWidth, footer, label, compact }: { kind: GalleryKind; rows?: number; tileWidth?: number; footer?: MenuSpec; label: string; compact: boolean }) {
+export function RibbonGallery({ kind, rows = 1, tileWidth, footer, label, compact, columns: wide = 5 }: { kind: GalleryKind; rows?: number; tileWidth?: number; footer?: MenuSpec; label: string; compact: boolean; columns?: number }) {
   const editor = useEditor();
   const tiles = useGallery(kind);
   const cfg = GALLERIES[kind];
+  // Compact: the styles galleries keep two columns rather than folding to a button.
+  const columns = compact ? 2 : wide;
   const size: [number, number] = [tileWidth ?? cfg.tile[0], rows > 1 ? Math.floor(58 / rows) : cfg.tile[1]];
   const current = useEditorState((s) => cfg.current?.(s));
   const preview = usePreview();
   const [offset, setOffset] = useState(0);
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
-  const [perRow, setPerRow] = useState(5);
-  useEffect(() => {
-    const el = box.current;
-    if (!el) return;
-    const ro = new ResizeObserver(() => setPerRow(Math.max(1, Math.floor((el.clientWidth + 2) / (size[0] + 2)))));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [size[0]]); // eslint-disable-line react-hooks/exhaustive-deps
+  const perRow = columns;
   const page = perRow * rows;
   const shown = tiles.slice(offset, offset + page);
   const spec: MenuSpec = [{ kind: "gallery", gallery: kind }, ...(footer && Array.isArray(footer) && footer.length ? [{ kind: "separator" } as MenuItem, ...footer] : [])];
-  if (compact) {
+  if (compact && kind !== "styles" && kind !== "tableStyles") {
     return (
       <span className="kd-gallery-compact">
         <button type="button" className="kd-btn is-large" onClick={() => setOpen(true)} ref={box as unknown as React.RefObject<HTMLButtonElement>} onMouseDown={(e) => e.preventDefault()}>
-          <Icon name={kind === "tableStyles" ? "tableStyles" : kind === "styleSets" ? "styleSet" : "styles"} size={24} />
+          <Icon name={kind === "styleSets" ? "styleSet" : kind === "pictureStyles" ? "pictureStyles" : kind === "pens" ? "pen" : kind === "smartArtLayouts" ? "smartArtLayouts" : "styles"} size={24} />
           <span className="kd-btn-label">{label}<Icon name="chevronDown" size={10} className="kd-caret" /></span>
         </button>
         {open && <MenuPopover anchor={box.current} spec={spec} onClose={() => setOpen(false)} className="is-wide" label={label} />}
@@ -546,7 +541,7 @@ export function RibbonGallery({ kind, rows = 1, tileWidth, footer, label, compac
   }
   return (
     <div className="kd-gallery" role="listbox" aria-label={label}>
-      <div className="kd-gallery-tiles" ref={box} style={{ gridTemplateRows: `repeat(${rows}, ${size[1]}px)`, gridAutoColumns: `${size[0]}px` }}>
+      <div className="kd-gallery-tiles" ref={box} style={{ gridTemplateRows: `repeat(${rows}, ${size[1]}px)`, gridAutoColumns: `${size[0]}px`, ["--kd-gallery-width" as string]: `${Math.min(tiles.length || 5, columns) * (size[0] + 2) + 4}px` }}>
         {shown.map((t) => (
           <Tile key={t.key} tile={t} size={size} current={current === t.key} preview={preview} onPick={() => void runCommand(editor, t.cmd, t.params)} />
         ))}

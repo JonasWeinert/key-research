@@ -241,8 +241,8 @@ export const home: TabDef = {
     },
     {
       id: "voice", title: "Voice", icon: "dictate",
-      controls: [big("tools.dictate", { label: "Dictate", icon: "dictate", keytip: "D", when: (s) => "tools.dictate" in s.commands })],
-      when: (s) => "tools.dictate" in s.commands,
+      controls: [big("tools.dictate", { label: "Dictate", icon: "dictate", keytip: "D" })],
+      when: (s) => s.commands["tools.dictate"]?.enabled === true,
     },
     {
       id: "editor", title: "Editor", icon: "editor",
