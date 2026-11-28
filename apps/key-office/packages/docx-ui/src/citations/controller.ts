@@ -420,11 +420,12 @@ export class CitationController {
   }
 
   /** Opens Key's finder with what it needs to know about this document. */
-  async pick(options: Omit<CitationPickOptions, "cited" | "context" | "styleClass">): Promise<CiteItemRef[] | null> {
+  async pick(options: Omit<CitationPickOptions, "cited" | "context" | "styleClass" | "style" | "locale">): Promise<CiteItemRef[] | null> {
     const context = await this.target.context().catch(() => undefined);
+    const s = this.session.state;
     this.finderOpen = true;
     try {
-      return await this.provider.pick({ ...options, cited: this.cited(), context, styleClass: this.session.styleClass() }).catch(() => null);
+      return await this.provider.pick({ ...options, cited: this.cited(), context, styleClass: this.session.styleClass(), style: s.style, locale: s.locale }).catch(() => null);
     } finally {
       this.finderOpen = false;
       this.editor.focus();
