@@ -102,7 +102,7 @@ async function load(editor: EditorController, mode: "new" | "modify", styleName:
         underline: typeof c.underline === "string" && c.underline !== "none",
         color: colorOf(c.color) || "auto",
         align: (str(p.align, "left") as Align) || "left",
-        line: p.lineSpacing ? (ls.rule === "multiple" ? ls.value : null) : 1,
+        line: p.lineSpacing ? (ls.rule === "multiple" ? Math.round(ls.value * 100) / 100 : null) : 1,
         before: num(p.spaceBefore) ?? 0,
         after: num(p.spaceAfter) ?? 0,
         gallery: row?.inGallery ?? false,
@@ -137,7 +137,7 @@ async function load(editor: EditorController, mode: "new" | "modify", styleName:
       underline: fmt.underline === true,
       color: colorOf(fmt.color) || "auto",
       align: (str(p.align, "left") as Align) || "left",
-      line: p.lineSpacing ? (ls.rule === "multiple" ? ls.value : null) : 1,
+      line: p.lineSpacing ? (ls.rule === "multiple" ? Math.round(ls.value * 100) / 100 : null) : 1,
       before: num(p.spaceBefore) ?? 0,
       after: num(p.spaceAfter) ?? 0,
       gallery: true,
@@ -402,10 +402,14 @@ export const StyleForm: DialogComponent = ({ editor, props, close }) => {
                 label="Line spacing"
                 width={110}
               />
-              <span className="kdx-muted">Before</span>
-              <NumberInput value={form.before} onChange={(v) => set("before", v)} min={0} max={1584} step={6} width={72} label="Space before" suffix="pt" />
-              <span className="kdx-muted">After</span>
-              <NumberInput value={form.after} onChange={(v) => set("after", v)} min={0} max={1584} step={6} width={72} label="Space after" suffix="pt" />
+              <span className="kdx-inline" style={{ flexWrap: "nowrap" }}>
+                <span className="kdx-muted">Before</span>
+                <NumberInput value={form.before} onChange={(v) => set("before", v)} min={0} max={1584} step={6} width={72} label="Space before" suffix="pt" />
+              </span>
+              <span className="kdx-inline" style={{ flexWrap: "nowrap" }}>
+                <span className="kdx-muted">After</span>
+                <NumberInput value={form.after} onChange={(v) => set("after", v)} min={0} max={1584} step={6} width={72} label="Space after" suffix="pt" />
+              </span>
             </div>
           )}
         </div>
