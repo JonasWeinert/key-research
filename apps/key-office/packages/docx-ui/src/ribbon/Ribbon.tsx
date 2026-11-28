@@ -236,67 +236,82 @@ function reductions(order: number[], slots: Slot[]): [number, Level][] {
 }
 
 /**
- * Fits the groups to the width the way Word does: reductions are applied in order until the row
- * fits; then, from the most important group down, each reduction is undone again if the row
- * still fits without it, so folding one wide group gives the others their room back.
+ * Chooses each group's size from measured widths, the way Word does: reductions are applied in
+ * order until the row fits, then undone again from the most important group down wherever the
+ * row still fits without them. The groups are drawn once at each size to measure them (three
+ * renders before paint), so fitting never takes a render per step.
  */
+export function chooseLevels(widths: number[][], steps: [number, Level][], available: number): Level[] {
+  const count = widths[0]?.length ?? 0;
+  const levels: Level[] = Array.from({ length: count }, () => 0);
+  const total = () => levels.reduce<number>((sum, l, i) => sum + (widths[l]?.[i] ?? 0), 0);
+  const applied: number[] = [];
+  for (let k = 0; k < steps.length && total() > available; k++) {
+    const [i, lvl] = steps[k];
+    if (levels[i] < lvl) {
+      levels[i] = lvl;
+      applied.push(k);
+    }
+  }
+  for (let a = applied.length - 1; a >= 0; a--) {
+    const [i, lvl] = steps[applied[a]];
+    if (levels[i] !== lvl) continue;
+    const back = (lvl === 2 && applied.slice(0, a).some((k) => steps[k][0] === i && steps[k][1] === 1) ? 1 : 0) as Level;
+    const before = levels[i];
+    levels[i] = back;
+    if (total() > available) levels[i] = before;
+  }
+  return levels;
+}
+
+type FitPhase = 0 | 1 | 2 | "fit" | "check";
+
 function TabBody({ tab, version }: { tab: TabDef; version: number }) {
   const slots = useMemo(() => slotsFor(tab), [tab]);
   const order = useMemo(() => shrinkOrder(slots), [slots]);
   const steps = useMemo(() => reductions(order, slots), [order, slots]);
   const body = useRef<HTMLDivElement>(null);
-  const fresh = (): Fit => ({ levels: slots.map(() => 0 as Level), next: 0, phase: "shrink", undo: [], trying: null });
-  const [fit, setFit] = useState<Fit>(fresh);
+  const widths = useRef<number[][]>([]);
+  const [fit, setFit] = useState<{ phase: FitPhase; levels: Level[]; extra: number }>({ phase: 0, levels: slots.map(() => 0), extra: 0 });
   const width = useRef(0);
-  useLayoutEffect(() => setFit(fresh()), [tab, version]); // eslint-disable-line react-hooks/exhaustive-deps
+  const refit = () => setFit({ phase: 0, levels: slots.map(() => 0), extra: 0 });
+  useLayoutEffect(refit, [tab, version]); // eslint-disable-line react-hooks/exhaustive-deps
   useLayoutEffect(() => {
     const el = body.current;
     if (!el) return;
-    const over = el.scrollWidth > el.clientWidth + 1;
-    if (fit.phase === "shrink") {
-      if (over && fit.next < steps.length) {
-        const [i, lvl] = steps[fit.next];
-        const levels = [...fit.levels];
-        if (levels[i] < lvl) levels[i] = lvl;
-        setFit({ ...fit, levels, next: fit.next + 1, undo: [...fit.undo, fit.next] });
-      } else setFit({ ...fit, phase: "grow", trying: null });
-      return;
-    }
-    if (fit.phase !== "grow") return;
-    if (fit.trying !== null) {
-      if (over) {
-        // Didn't fit: put the reduction back and stop trying it.
-        const [i, lvl] = steps[fit.trying];
-        const levels = [...fit.levels];
-        levels[i] = lvl;
-        setFit({ ...fit, levels, trying: null, undo: fit.undo.filter((k) => k !== fit.trying) });
+    if (typeof fit.phase === "number") {
+      // Measure every group at this size, then draw them all at the next one.
+      const w = slots.map((s) => {
+        const g = el.querySelector<HTMLElement>(`:scope > [data-group="${CSS.escape(s.g.id)}"]`);
+        return g ? g.getBoundingClientRect().width : 0;
+      });
+      widths.current[fit.phase] = w;
+      if (fit.phase === 0 && el.scrollWidth <= el.clientWidth + 1) {
+        setFit({ phase: "check", levels: fit.levels, extra: 0 });
         return;
       }
-      setFit({ ...fit, trying: null, undo: fit.undo.filter((k) => k !== fit.trying) });
+      if (fit.phase < 2) {
+        const next = (fit.phase + 1) as 1 | 2;
+        setFit({ phase: next, levels: slots.map((s) => (next === 1 && s.kind === "contributed" ? 0 : next)), extra: 0 });
+        return;
+      }
+      setFit({ phase: "fit", levels: chooseLevels(widths.current, steps, el.clientWidth - fit.extra), extra: fit.extra });
       return;
     }
-    // Undo the latest remaining reduction (the most important group first) and see whether it fits.
-    const k = fit.undo[fit.undo.length - 1];
-    if (k === undefined) {
-      setFit({ ...fit, phase: "done" });
-      return;
+    if (fit.phase === "fit") {
+      // Rounding and separators can still leave it a pixel or two over: ask for a little more room.
+      if (el.scrollWidth > el.clientWidth + 1 && fit.extra < 120) {
+        const extra = fit.extra + (el.scrollWidth - el.clientWidth) + 2;
+        setFit({ phase: "fit", levels: chooseLevels(widths.current, steps, el.clientWidth - extra), extra });
+      } else setFit({ ...fit, phase: "check" });
     }
-    const [i, lvl] = steps[k];
-    if (lvl === 1 && fit.levels[i] === 2) {
-      // Still folded: its shrink step has nothing to give back.
-      setFit({ ...fit, undo: fit.undo.slice(0, -1) });
-      return;
-    }
-    const levels = [...fit.levels];
-    levels[i] = (lvl === 2 && steps.slice(0, k).some(([j, l]) => j === i && l === 1) ? 1 : 0) as Level;
-    setFit({ ...fit, levels, trying: k });
   });
   useEffect(() => {
     const el = body.current;
     if (!el) return;
     const ro = new ResizeObserver(() => {
       const w = el.clientWidth;
-      if (Math.abs(w - width.current) > 1) setFit(fresh());
+      if (Math.abs(w - width.current) > 1) refit();
       width.current = w;
     });
     ro.observe(el);
@@ -304,22 +319,12 @@ function TabBody({ tab, version }: { tab: TabDef; version: number }) {
   }, [slots]); // eslint-disable-line react-hooks/exhaustive-deps
   const levels = fit.levels.length === slots.length ? fit.levels : slots.map(() => 0 as Level);
   return (
-    <div ref={body} className={`kr-ribbon-groups${fit.phase === "done" ? "" : " is-fitting"}`} role="toolbar" aria-label={tab.label ?? tab.name}>
+    <div ref={body} className={`kr-ribbon-groups${fit.phase === "check" ? "" : " is-fitting"}`} role="toolbar" aria-label={tab.label ?? tab.name}>
       {slots.map((s, i) =>
         s.kind === "built" ? <BuiltInGroup key={s.g.id} g={s.g} level={levels[i]} /> : <ContributedGroup key={`c-${s.g.id}`} g={s.g} level={levels[i]} />,
       )}
     </div>
   );
-}
-interface Fit {
-  levels: Level[];
-  /** Next reduction to apply while shrinking. */
-  next: number;
-  phase: "shrink" | "grow" | "done";
-  /** Applied reductions not yet tried for undoing, in the order applied. */
-  undo: number[];
-  /** The reduction being tried without (grow phase). */
-  trying: number | null;
 }
 
 // ── the ribbon ───────────────────────────────────────────────────────
@@ -359,11 +364,6 @@ export function Ribbon() {
     setTabName(name);
     if (!all.find((t) => t.name === name)?.contextual) remember("tab", name);
   }, [all]);
-
-  // The current tab stays in view when the strip scrolls (narrow windows, contextual tabs).
-  useEffect(() => {
-    root.current?.querySelector<HTMLElement>(".kr-tab.is-current")?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }, [current, all]);
 
   // References shows Word's own citation group only in documents that use Word citations.
   const [, bump] = useState(0);
@@ -446,6 +446,50 @@ export function Ribbon() {
     };
   }, [peek, editor]);
 
+  // ── tab strip fitting: search → icon, strip buttons → icons, tighter tabs, then "»" ──
+  const strip = useRef<HTMLDivElement>(null);
+  const tabsBox = useRef<HTMLDivElement>(null);
+  const [stripFit, setStripFit] = useState({ level: 0, hidden: 0 });
+  const tabsKey = all.map((t) => t.name).join("|");
+  // Tabs to move into the overflow menu, in order: plain tabs from the right, then contextual ones; never the current tab.
+  const overflowOrder = useMemo(() => {
+    const plain = all.filter((t) => !t.contextual).reverse();
+    const ctx = all.filter((t) => t.contextual).reverse();
+    return [...plain, ...ctx];
+  }, [all]);
+  const hiddenTabs = useMemo(() => overflowOrder.filter((t) => t !== current).slice(0, stripFit.hidden), [overflowOrder, current, stripFit.hidden]);
+  useLayoutEffect(() => setStripFit({ level: 0, hidden: 0 }), [tabsKey, current.name]);
+  useLayoutEffect(() => {
+    const el = tabsBox.current;
+    if (!el) return;
+    const over = el.scrollWidth - el.clientWidth;
+    if (over <= 1) return;
+    if (stripFit.level < 3) {
+      setStripFit({ ...stripFit, level: stripFit.level + 1 });
+      return;
+    }
+    // Hide enough tabs at once to make room (and room for the "»" button).
+    const widthOf = (t: TabDef) => [...el.querySelectorAll<HTMLElement>("[role=tab]")].find((b) => b.textContent === (t.label ?? t.name))?.getBoundingClientRect().width ?? 0;
+    const candidates = overflowOrder.filter((t) => t !== current);
+    let need = over + (stripFit.hidden ? 0 : 30);
+    let hidden = stripFit.hidden;
+    while (need > 0 && hidden < candidates.length) need -= widthOf(candidates[hidden++]);
+    if (hidden !== stripFit.hidden) setStripFit({ ...stripFit, hidden });
+  });
+  useEffect(() => {
+    const el = strip.current;
+    if (!el) return;
+    let w = el.clientWidth;
+    const ro = new ResizeObserver(() => {
+      if (Math.abs(el.clientWidth - w) > 1) setStripFit({ level: 0, hidden: 0 });
+      w = el.clientWidth;
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const moreRef = useRef<HTMLButtonElement>(null);
+  const [moreOpen, setMoreOpen] = useState(false);
+
   const track = useEditorState((s) => !!s.commands["review.trackChanges"]?.checked);
   const commentsOn = useEditorState((s) => s.panes.includes("comments") || !!s.commands["view.commentsPane"]?.checked);
   const bodyShown = !collapsed || peek;
@@ -478,7 +522,7 @@ export function Ribbon() {
         setCtxMenu({ x: e.clientX, y: e.clientY, cmd: t.closest<HTMLElement>("[data-cmd]")?.dataset.cmd });
       }}
     >
-      <div className="kr-ribbon-strip">
+      <div ref={strip} className={`kr-ribbon-strip${stripFit.level >= 2 ? " is-tight-end" : ""}${stripFit.level >= 3 ? " is-tight-tabs" : ""}`}>
         {qat.shown && (
           <QuickAccess
             qat={qat.ids}
@@ -486,7 +530,7 @@ export function Ribbon() {
             onHide={() => setQat({ ...qat, shown: false })}
           />
         )}
-        <div className="kr-tabs" role="tablist" aria-label="Ribbon tabs">
+        <div ref={tabsBox} className="kr-tabs" role="tablist" aria-label="Ribbon tabs">
           <button
             type="button"
             role="tab"
@@ -497,8 +541,8 @@ export function Ribbon() {
           >
             File
           </button>
-          {all.map((t, i) => {
-            const firstOfContext = t.contextual && all[i - 1]?.contextual !== t.contextual;
+          {all.filter((t) => !hiddenTabs.includes(t)).map((t, i, shown) => {
+            const firstOfContext = t.contextual && shown[i - 1]?.contextual !== t.contextual;
             return (
               <button
                 key={t.name}
@@ -518,9 +562,40 @@ export function Ribbon() {
               </button>
             );
           })}
+          {hiddenTabs.length > 0 && (
+            <button
+              ref={moreRef}
+              type="button"
+              className={`kr-tab kr-tab-more${moreOpen ? " is-open" : ""}`}
+              aria-label={`More tabs: ${hiddenTabs.map((t) => t.label ?? t.name).join(", ")}`}
+              aria-haspopup="menu"
+              data-tab-keytip="ZZ"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => setMoreOpen(true)}
+            >
+              »
+            </button>
+          )}
         </div>
+        {moreOpen && (
+          <MenuPopover
+            anchor={moreRef.current}
+            onClose={() => setMoreOpen(false)}
+            label="More tabs"
+            spec={all
+              .filter((t) => hiddenTabs.includes(t))
+              .map((t): MenuItem => ({
+                cmd: "ui.tab",
+                label: t.label ?? t.name,
+                action: () => {
+                  if (collapsed) setPeek(true);
+                  selectTab(t.name);
+                },
+              }))}
+          />
+        )}
         <div className="kr-strip-end">
-          <CommandSearch ref={search} />
+          <CommandSearch ref={search} iconOnly={stripFit.level >= 1} />
           <button
             type="button"
             className={`kr-strip-btn${commentsOn ? " is-on" : ""}`}
