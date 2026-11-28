@@ -2,7 +2,7 @@
 // distance from text. OK runs `insert.dropCap {position, lines, distance, font?}`.
 import { useEffect, useState } from "react";
 import { registerDialog, type DialogComponent } from "../../state/editor";
-import { Combo, Field, Grid, MeasureInput, NumberInput, num, obj, query, Section, Sheet, str } from "../shared";
+import { Combo, Field, Note, Grid, MeasureInput, NumberInput, num, obj, query, Section, Sheet, str } from "../shared";
 import { formatState, useFonts } from "./insert-util";
 
 type Position = "none" | "dropped" | "margin";
@@ -55,6 +55,7 @@ const DropCapDialog: DialogComponent = ({ editor, close }) => {
     return { position, lines: Math.min(10, Math.max(1, lines)), distance: Math.max(0, distance), font: f && f !== textFont ? f : null };
   };
   const off = position === "none";
+  const enabled = editor.command("insert.dropCap");
   return (
     <Sheet
       title="Drop Cap"
@@ -63,9 +64,11 @@ const DropCapDialog: DialogComponent = ({ editor, close }) => {
         await editor.run("insert.dropCap", params());
         close();
       }}
+      okDisabled={!enabled.enabled}
       close={close}
       name="dropCap"
     >
+      {!enabled.enabled && <Note tone="warning">{enabled.reason ?? "This paragraph can't take a drop cap."}</Note>}
       <Section title="Position" plain>
         <div className="kdx-tiles">
           {(["none", "dropped", "margin"] as Position[]).map((k) => (
