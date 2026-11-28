@@ -265,6 +265,8 @@ export function chooseLevels(widths: number[][], steps: [number, Level][], avail
 }
 
 type FitPhase = 0 | 1 | 2 | "fit" | "check";
+/** A width that changes again within this is being dragged; fit exactly once it rests. */
+const LIVE_SETTLE_MS = 150;
 
 function TabBody({ tab, version }: { tab: TabDef; version: number }) {
   const slots = useMemo(() => slotsFor(tab), [tab]);
@@ -312,20 +314,33 @@ function TabBody({ tab, version }: { tab: TabDef; version: number }) {
   useEffect(() => {
     const el = body.current;
     if (!el) return;
+    let last = -Infinity;
+    let settle = 0;
     const ro = new ResizeObserver(() => {
       const w = el.clientWidth;
       if (Math.abs(w - width.current) > 1) {
         // The groups' widths at each size don't depend on the room: once measured, a new width
-        // only chooses levels again (one render, not a measuring pass per size while a pane's
-        // edge or the window is dragged).
+        // only chooses levels again. While the width keeps changing (a pane's edge or the window
+        // dragged) that is all: no measuring, so no forced layout of the window each frame; the
+        // exact fit (which reads layout) follows LIVE_SETTLE_MS after the last change.
         const known = widths.current.length === 3 && widths.current.every((row) => row?.length === slots.length);
-        if (known) setFit({ phase: "fit", levels: chooseLevels(widths.current, steps, w), extra: 0 });
+        const now = performance.now();
+        const live = now - last < LIVE_SETTLE_MS;
+        last = now;
+        clearTimeout(settle);
+        if (live) {
+          if (known) setFit({ phase: "check", levels: chooseLevels(widths.current, steps, w), extra: 0 });
+          settle = window.setTimeout(() => (known ? setFit({ phase: "fit", levels: chooseLevels(widths.current, steps, el.clientWidth), extra: 0 }) : refit()), LIVE_SETTLE_MS);
+        } else if (known) setFit({ phase: "fit", levels: chooseLevels(widths.current, steps, w), extra: 0 });
         else refit();
       }
       width.current = w;
     });
     ro.observe(el);
-    return () => ro.disconnect();
+    return () => {
+      ro.disconnect();
+      clearTimeout(settle);
+    };
   }, [slots]); // eslint-disable-line react-hooks/exhaustive-deps
   const levels = fit.levels.length === slots.length ? fit.levels : slots.map(() => 0 as Level);
   return (
@@ -490,12 +505,21 @@ export function Ribbon() {
     const el = strip.current;
     if (!el) return;
     let w = el.clientWidth;
+    let settle = 0;
+    // Fitted again once the width rests (fitting measures the tabs: a forced layout a frame
+    // while a pane's edge or the window is dragged).
     const ro = new ResizeObserver(() => {
-      if (Math.abs(el.clientWidth - w) > 1) setStripFit({ level: 0, hidden: 0 });
+      if (Math.abs(el.clientWidth - w) > 1) {
+        clearTimeout(settle);
+        settle = window.setTimeout(() => setStripFit({ level: 0, hidden: 0 }), LIVE_SETTLE_MS);
+      }
       w = el.clientWidth;
     });
     ro.observe(el);
-    return () => ro.disconnect();
+    return () => {
+      ro.disconnect();
+      clearTimeout(settle);
+    };
   }, []);
   const moreRef = useRef<HTMLButtonElement>(null);
   const [moreOpen, setMoreOpen] = useState(false);
