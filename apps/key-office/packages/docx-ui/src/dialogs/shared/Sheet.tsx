@@ -91,7 +91,8 @@ export function Sheet(props: SheetProps) {
       if (e.metaKey || (!multiline && !button)) {
         e.preventDefault();
         e.stopPropagation();
-        void okRef.current();
+        // After the field's own Enter commit has rendered, so OK sees the committed value.
+        setTimeout(() => void okRef.current(), 0);
       }
     }
     // Keys stay in the sheet: the canvas's input sink never sees them.
