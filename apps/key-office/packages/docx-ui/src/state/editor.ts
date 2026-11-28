@@ -24,6 +24,20 @@ export interface EditorSnapshot {
   dialog: { id: string; props?: Record<string, unknown> } | null;
   /** Bumped when pages must be redrawn: page index → revision to draw at least. */
   pageRevs: number[];
+  /** The document's context menu (the canvas opens it on a right click; RibbonOverlays draws it). */
+  contextMenu: ContextMenuRequest | null;
+  /** Find/Replace highlights the canvas draws (the find UI sets them); `current` is the selected match. */
+  highlights: { rects: PageRect[]; current: number | null } | null;
+}
+
+/** Where and over what the user right-clicked the document. */
+export interface ContextMenuRequest {
+  clientX: number;
+  clientY: number;
+  /** What the pointer was over (link, citation, comment…), if anything. */
+  hover: Hover | null;
+  /** The click's place in page points. */
+  at: { page: number; x: number; y: number } | null;
 }
 
 /** A dialog: rendered as a Key sheet; resolves by calling `close`. */
@@ -84,6 +98,10 @@ type Listener = () => void;
 export interface DocumentViewport {
   /** Viewport-relative CSS px rect of a page rectangle, or null when that page isn't laid out. */
   toClient(rect: PageRect): DOMRect | null;
+  /** Scrolls so the page rectangle is visible. */
+  reveal?(rect: PageRect): void;
+  /** The zoom shown (fit modes resolved), 1 = 100 %. */
+  shownZoom?(): number;
 }
 /** Pointer activity over the document the canvas reports (`notifyPointer`) for overlays (citations, links). */
 export type DocumentPointerEvent =
@@ -120,6 +138,8 @@ export class EditorController {
       panes: [],
       dialog: null,
       pageRevs: (p.pages ?? initial.pages).map(() => p.rev),
+      contextMenu: null,
+      highlights: null,
     };
   }
 
@@ -194,6 +214,31 @@ export class EditorController {
     let consumed = false;
     for (const h of this.pointerHandlers) if (h(event) === true) consumed = true;
     return consumed;
+  }
+
+  // ── canvas services (the canvas registers them; anyone may call) ───────
+  private focusHandler: (() => void) | null = null;
+  /** The canvas registers how to take keyboard focus back (null on unmount). */
+  setFocusHandler(handler: (() => void) | null): void {
+    this.focusHandler = handler;
+  }
+  /** Returns keyboard focus to the document (after a ribbon click, a dialog closed…). */
+  focus(): void {
+    this.focusHandler?.();
+  }
+  /** Scrolls the document so the page rectangle is visible. */
+  reveal(rect: PageRect): void {
+    this.viewportRef?.reveal?.(rect);
+  }
+  openContextMenu(request: ContextMenuRequest): void {
+    this.set({ contextMenu: request });
+  }
+  closeContextMenu(): void {
+    if (this.snapshot.contextMenu) this.set({ contextMenu: null });
+  }
+  /** Find highlights to draw (null clears them). */
+  setHighlights(highlights: { rects: PageRect[]; current: number | null } | null): void {
+    this.set({ highlights });
   }
 
   // ── acting ───────────────────────────────────────────────────────────
