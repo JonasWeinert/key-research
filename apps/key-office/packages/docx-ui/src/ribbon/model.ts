@@ -1,0 +1,265 @@
+// The ribbon as data: tabs → groups → controls, each control naming the engine command it runs.
+// Tabs are described in `tabs/*.ts`; `controls.tsx` draws them. Keeping the layout declarative
+// lets the keytips, the command search, the state refresh and the tests walk it.
+import type { ComponentType } from "react";
+import type { IconName } from "../icons";
+import type { EditorController, EditorSnapshot } from "../state/editor";
+
+/** How a button shows: icon above a label (large), icon and label in a row (small), icon only. */
+export type ButtonSize = "large" | "small" | "icon";
+
+/** A value read from the editor's state (checked, current value, enabled…). */
+export type Read<T> = (s: EditorSnapshot, editor: EditorController) => T;
+
+interface Common {
+  /** Engine (or `ui.*`) command id. */
+  cmd?: string;
+  params?: unknown;
+  /** Label; defaults to the command's own label. `\n` breaks a large button's label. */
+  label?: string;
+  icon?: IconName;
+  /** Tooltip body (the label and shortcut are added). */
+  tip?: string;
+  /** Fixed keytip (otherwise assigned from the label). */
+  keytip?: string;
+  size?: ButtonSize;
+  /** Shown only when this holds. */
+  when?: Read<boolean>;
+  /** Overrides the command's enabled state. */
+  enabled?: Read<boolean>;
+}
+
+export interface ButtonControl extends Common {
+  type: "button";
+  /** Pressed look (toggles): defaults to the command state's `checked`. */
+  checked?: Read<boolean | null | undefined>;
+  /** Treat as a toggle (pressed look from the command state). */
+  toggle?: boolean;
+  /** Double-click runs this instead (Format Painter's sticky mode). */
+  doubleParams?: unknown;
+}
+
+/** Button whose main part runs `cmd`; its arrow opens `menu`. */
+export interface SplitControl extends Common {
+  type: "split";
+  menu: MenuSpec;
+  checked?: Read<boolean | null | undefined>;
+  toggle?: boolean;
+  /** A colour bar under the icon (font colour, highlight). */
+  bar?: Read<string | null>;
+}
+
+/** Button that only opens a menu (greyed while `cmd`, when given, cannot run). */
+export interface MenuControl extends Common {
+  type: "menu";
+  menu: MenuSpec;
+  /** Wider popover for galleries. */
+  wide?: boolean;
+}
+
+/** Colour split button: the main part applies the last colour, the arrow opens the palette. */
+export interface ColorControl extends Common {
+  type: "color";
+  cmd: string;
+  /** Builds the params for a colour (`#RRGGBB`, `"auto"` or null for none). */
+  apply: (color: string | null) => unknown;
+  /** "Automatic" entry label (font colour), or "No Color" (fills). */
+  autoLabel?: string;
+  noneLabel?: string;
+  /** Initial colour of the bar. */
+  initial: string;
+  /** Highlight's fixed palette instead of the theme palette. */
+  palette?: "theme" | "highlight";
+  /** Extra menu rows after the palette (Gradient, Weight…). */
+  extra?: MenuSpec;
+  /** Remember key for the last colour. */
+  remember: string;
+}
+
+export type GalleryKind =
+  | "styles" | "styleSets" | "tableStyles" | "bullets" | "numbering" | "multilevel" | "themes" | "themeColors" | "themeFonts"
+  | "pictureStyles" | "shapes" | "wordArt" | "equations" | "pens" | "smartArtLayouts" | "chartTypes";
+
+/** Gallery shown in the ribbon (styles, table styles, style sets) with a "more" button that drops it down. */
+export interface GalleryControl extends Common {
+  type: "gallery";
+  gallery: GalleryKind;
+  /** Rows shown inline, and the tile width in px. */
+  rows?: number;
+  tileWidth?: number;
+  /** Menu rows under the dropped-down gallery. */
+  footer?: MenuSpec;
+}
+
+/** Font name / size combo boxes. */
+export interface ComboControl extends Common {
+  type: "font" | "fontSize";
+}
+
+/** A labelled number field (indents, spacing, cell size, picture size). */
+export interface NumberControl extends Common {
+  type: "number";
+  cmd: string;
+  /** Builds the params for a value in points. */
+  apply: (pt: number) => unknown;
+  value: Read<number | null>;
+  /** "pt", "cm", "in"… shown after the value; values are points. */
+  unit?: "pt" | "length";
+  step?: number;
+  min?: number;
+  max?: number;
+  width?: number;
+}
+
+/** Check box (Table Style Options, View › Show). */
+export interface CheckControl extends Common {
+  type: "check";
+  checked: Read<boolean>;
+  /** Params for the new state. */
+  apply: (on: boolean) => unknown;
+}
+
+/** Anything else, drawn by a component. */
+export interface CustomControl extends Common {
+  type: "custom";
+  component: ComponentType<{ editor: EditorController; compact: boolean }>;
+}
+
+/** Small controls side by side (B I U …). */
+export interface RowControl {
+  type: "row";
+  items: Control[];
+  when?: Read<boolean>;
+}
+
+/** Up to three rows stacked (the small-button columns of Word's groups). */
+export interface StackControl {
+  type: "stack";
+  items: Control[];
+  when?: Read<boolean>;
+}
+
+export interface SeparatorControl {
+  type: "separator";
+}
+
+export type Control =
+  | ButtonControl | SplitControl | MenuControl | ColorControl | GalleryControl | ComboControl | NumberControl | CheckControl | CustomControl
+  | RowControl | StackControl | SeparatorControl;
+
+// ── menus ─────────────────────────────────────────────────────────────
+export interface CommandItem {
+  kind?: "command";
+  cmd: string;
+  params?: unknown;
+  label?: string;
+  icon?: IconName;
+  /** A sample drawn instead of (or beside) the label: underline styles, borders, weights. */
+  sample?: ComponentType;
+  checked?: Read<boolean | null | undefined>;
+  /** Shortcut hint (defaults to the command's). */
+  shortcut?: string;
+  /** Live preview on hover via `cmd.preview`. */
+  preview?: boolean;
+  tip?: string;
+  enabled?: Read<boolean>;
+  when?: Read<boolean>;
+}
+export interface SeparatorItem {
+  kind: "separator";
+}
+export interface HeadingItem {
+  kind: "heading";
+  label: string;
+}
+export interface SubmenuItem {
+  kind: "submenu";
+  label: string;
+  icon?: IconName;
+  items: MenuSpec;
+  when?: Read<boolean>;
+}
+/** A grid of tiles (bullets, numbering, shapes, colours…). */
+export interface GridItem {
+  kind: "gallery";
+  gallery: GalleryKind | "custom";
+  label?: string;
+}
+/** A component drawn in the menu (colour palette, table grid picker…). */
+export interface ComponentItem {
+  kind: "component";
+  component: ComponentType<{ editor: EditorController; close: () => void }>;
+}
+export type MenuItem = CommandItem | SeparatorItem | HeadingItem | SubmenuItem | GridItem | ComponentItem;
+/** Static rows, rows built from the state when opened, or rows loaded from the host. */
+export type MenuSpec = MenuItem[] | ((s: EditorSnapshot, editor: EditorController) => MenuItem[] | Promise<MenuItem[]>);
+
+// ── groups and tabs ───────────────────────────────────────────────────
+export interface GroupDef {
+  id: string;
+  title: string;
+  icon: IconName;
+  /** Dialog launcher in the group's corner. */
+  launcher?: { cmd: string; params?: unknown; tip?: string };
+  controls: Control[];
+  when?: Read<boolean>;
+  /** Higher keeps its full size longer as the window narrows (default 0). */
+  priority?: number;
+}
+
+export interface TabDef {
+  /** As in command locations ("Home", "Table Layout"). */
+  name: string;
+  /** Shown label, when it differs (contextual tabs keep Word's names). */
+  label?: string;
+  keytip: string;
+  /** Contextual tab: shown for a selection, with an accent label. */
+  contextual?: string;
+  groups: GroupDef[];
+}
+
+// ── helpers for the tab files ─────────────────────────────────────────
+export const btn = (cmd: string, o: Partial<ButtonControl> = {}): ButtonControl => ({ type: "button", cmd, ...o });
+export const big = (cmd: string, o: Partial<ButtonControl> = {}): ButtonControl => ({ type: "button", cmd, size: "large", ...o });
+export const small = (cmd: string, o: Partial<ButtonControl> = {}): ButtonControl => ({ type: "button", cmd, size: "small", ...o });
+export const ico = (cmd: string, o: Partial<ButtonControl> = {}): ButtonControl => ({ type: "button", cmd, size: "icon", ...o });
+export const toggle = (cmd: string, o: Partial<ButtonControl> = {}): ButtonControl => ({ type: "button", cmd, size: "icon", toggle: true, ...o });
+export const split = (cmd: string, menu: MenuSpec, o: Partial<SplitControl> = {}): SplitControl => ({ type: "split", cmd, menu, ...o });
+export const menu = (label: string, menu: MenuSpec, o: Partial<MenuControl> = {}): MenuControl => ({ type: "menu", label, menu, ...o });
+export const row = (...items: Control[]): RowControl => ({ type: "row", items });
+export const stack = (...items: Control[]): StackControl => ({ type: "stack", items });
+export const item = (cmd: string, label?: string, params?: unknown, o: Partial<CommandItem> = {}): CommandItem => ({ cmd, label, params, ...o });
+export const sep: SeparatorItem = { kind: "separator" };
+export const heading = (label: string): HeadingItem => ({ kind: "heading", label });
+export const sub = (label: string, items: MenuSpec, o: Partial<SubmenuItem> = {}): SubmenuItem => ({ kind: "submenu", label, items, ...o });
+export const dialog = (name: string, label: string, extra: Record<string, unknown> = {}, o: Partial<CommandItem> = {}): CommandItem =>
+  ({ cmd: "ui.dialog", params: { name, ...extra }, label, ...o });
+/** Checked when the command's current value equals `v`. */
+export const valueIs = (cmd: string, v: unknown): Read<boolean> => (s) => s.commands[cmd]?.value === v;
+export const checkedOf = (cmd: string): Read<boolean> => (s) => !!s.commands[cmd]?.checked;
+export const extra = <T>(s: EditorSnapshot, key: string): T | undefined => s.format.extra?.[key] as T | undefined;
+
+/** Every command id a tab's controls and static menus name (for `cmd.states`). */
+export function commandIds(tab: TabDef): string[] {
+  const out = new Set<string>();
+  const items = (spec: MenuSpec | undefined) => {
+    if (!Array.isArray(spec)) return;
+    for (const m of spec) {
+      if (!m.kind || m.kind === "command") {
+        if (!(m as CommandItem).cmd.startsWith("ui.")) out.add((m as CommandItem).cmd);
+      } else if (m.kind === "submenu") items(m.items);
+    }
+  };
+  const walk = (c: Control) => {
+    if (c.type === "row" || c.type === "stack") return c.items.forEach(walk);
+    if (c.type === "separator") return;
+    if (c.cmd && !c.cmd.startsWith("ui.")) out.add(c.cmd);
+    if (c.type === "split" || c.type === "menu") items(c.menu);
+    if (c.type === "gallery") items(c.footer);
+  };
+  for (const g of tab.groups) {
+    g.controls.forEach(walk);
+    if (g.launcher && !g.launcher.cmd.startsWith("ui.")) out.add(g.launcher.cmd);
+  }
+  return [...out];
+}
