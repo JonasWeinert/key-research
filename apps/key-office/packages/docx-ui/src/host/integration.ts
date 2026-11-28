@@ -11,9 +11,43 @@ export interface CitationFormatResult {
   missing?: string[];
 }
 
+export interface CitationPickOptions {
+  /** Where the citation is (screen rect); the modal may ignore it and centre itself. */
+  anchor: DOMRect;
+  /** Prefilled search text (e.g. what followed `@`). */
+  query?: string;
+  /** The citation being edited, in order (edit mode), or works to start with. */
+  initial?: CiteItemRef[];
+  /** "insert" a new citation (default) or "edit" an existing one (offers Remove citation). */
+  mode?: "insert" | "edit";
+  /** Works already cited in this document with their counts, offered first ("Cited in this document"). */
+  cited?: { id: string; count: number }[];
+  /** Text around the caret, for context in the modal's header. */
+  context?: { before: string; after: string };
+  /** The document's style class, so the modal can label locators/footnotes sensibly. */
+  styleClass?: "in-text" | "note";
+}
+
+export interface CitedWork {
+  id: string;
+  title: string;
+  /** "Doe & Lee", "Doe et al." */
+  authors: string;
+  year?: string;
+  container?: string;
+  /** Item type for an icon ("article-journal", "book", …). */
+  type?: string;
+  /** Reference-check state, if known. */
+  flag?: "retracted" | "incomplete" | "preprint" | null;
+}
+
 export interface CitationProvider {
-  /** Opens Key's citation picker (anchored at a screen rect); resolves with the chosen works, or null. */
-  pick(options: { anchor: DOMRect; query?: string; initial?: CiteItemRef[] }): Promise<CiteItemRef[] | null>;
+  /** Opens Key's citation finder (a modal like Key's search): search the library, pick several works
+   *  at once, set each one's locator/prefix/suffix/suppress-author, reorder them. Resolves with the
+   *  works in order, `[]` when the user removed the citation (edit mode), or null on cancel. */
+  pick(options: CitationPickOptions): Promise<CiteItemRef[] | null>;
+  /** Short labels for works (chips, panes, popovers): one call for many ids. Unknown ids are left out. */
+  describe?(ids: string[]): Promise<CitedWork[]>;
   /** Inline `@` suggestions while typing (Key's library search). */
   suggest(query: string): Promise<{ id: string; title: string; detail: string }[]>;
   /** Formats every citation of a document in one call (numbering, ibid, disambiguation).
