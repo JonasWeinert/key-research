@@ -22,7 +22,7 @@ const LANG_NAMES: Record<string, string> = { "en-US": "English (US)", "en-GB": "
 
 function Item({ label, icon, onClick, tip, pressed, children }: { label?: string; icon?: IconName; onClick?: () => void; tip?: string; pressed?: boolean; children?: React.ReactNode }) {
   return (
-    <button type="button" className={`kd-status-item${pressed ? " is-on" : ""}`} onMouseDown={(e) => e.preventDefault()} onClick={onClick} aria-pressed={pressed} {...tipProps(tip ? { title: tip } : null)}>
+    <button type="button" className={`kr-status-item${pressed ? " is-on" : ""}`} onMouseDown={(e) => e.preventDefault()} onClick={onClick} aria-pressed={pressed} {...tipProps(tip ? { title: tip } : null)}>
       {icon ? <Icon name={icon} size={13} /> : null}
       {label ? <span>{label}</span> : null}
       {children}
@@ -80,14 +80,14 @@ export function StatusBar() {
   ];
   return (
     <div
-      className="kd-status"
+      className="kr-status"
       role="status"
       onContextMenu={(e) => {
         e.preventDefault();
         setMenuAt({ x: e.clientX, y: e.clientY });
       }}
     >
-      <div className="kd-status-side">
+      <div className="kr-status-side">
         {on("page") && <Item label={`Page ${page} of ${pages}`} tip="Go To" onClick={() => void runCommand(editor, "ui.dialog", { name: "goto" })} />}
         {on("words") && (
           <Item
@@ -101,23 +101,23 @@ export function StatusBar() {
         {on("track") && <Item label={`Track Changes: ${track ? "On" : "Off"}`} pressed={track} tip="Track Changes" onClick={() => void runCommand(editor, "review.trackChanges")} />}
         {on("fonts") && missing ? <Item icon="missingFonts" label={`${missing} missing font${missing === 1 ? "" : "s"}`} tip="Fonts in this document that aren't installed" onClick={() => void runCommand(editor, "ui.dialog", { name: "missingFonts" })} /> : null}
       </div>
-      <div className="kd-status-side kd-status-end">
+      <div className="kr-status-side kr-status-end">
         {on("focus") && <Item icon="focusMode" label="Focus" pressed={mode === "focus"} tip="Focus" onClick={() => void runCommand(editor, "view.focus")} />}
         {on("views") && (
-          <span className="kd-status-views">
+          <span className="kr-status-views">
             <Item icon="readMode" pressed={mode === "read"} tip="Read Mode" onClick={() => void runCommand(editor, "view.readMode")} />
             <Item icon="printLayout" pressed={mode === "print"} tip="Print Layout" onClick={() => void runCommand(editor, "view.printLayout")} />
             <Item icon="webLayout" pressed={mode === "web"} tip="Web Layout" onClick={() => void runCommand(editor, "view.webLayout")} />
           </span>
         )}
         {on("zoom") && (
-          <span className="kd-zoom">
-            <button type="button" className="kd-zoom-step" aria-label="Zoom Out" onMouseDown={(e) => e.preventDefault()} onClick={() => setZoom(zoom - 10)}>
+          <span className="kr-zoom">
+            <button type="button" className="kr-zoom-step" aria-label="Zoom Out" onMouseDown={(e) => e.preventDefault()} onClick={() => setZoom(zoom - 10)}>
               <Icon name="minus" size={11} />
             </button>
             <div
               ref={slider}
-              className="kd-zoom-track"
+              className="kr-zoom-track"
               role="slider"
               aria-label="Zoom"
               aria-valuemin={10}
@@ -127,10 +127,10 @@ export function StatusBar() {
               onPointerDown={drag}
               onDoubleClick={() => setZoom(100)}
             >
-              <span className="kd-zoom-mid" />
-              <span className="kd-zoom-thumb" style={{ left: `${zoomToSlider(zoom) * 100}%` }} />
+              <span className="kr-zoom-mid" />
+              <span className="kr-zoom-thumb" style={{ left: `${zoomToSlider(zoom) * 100}%` }} />
             </div>
-            <button type="button" className="kd-zoom-step" aria-label="Zoom In" onMouseDown={(e) => e.preventDefault()} onClick={() => setZoom(zoom + 10)}>
+            <button type="button" className="kr-zoom-step" aria-label="Zoom In" onMouseDown={(e) => e.preventDefault()} onClick={() => setZoom(zoom + 10)}>
               <Icon name="plus" size={11} />
             </button>
           </span>

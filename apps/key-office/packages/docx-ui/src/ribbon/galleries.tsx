@@ -35,7 +35,7 @@ interface GalleryConfig {
   key?: (s: EditorSnapshot) => unknown;
 }
 
-const sw = (hex: string): CSSProperties => ({ "--kd-swatch": hex.startsWith("#") ? hex : `#${hex}` }) as CSSProperties;
+const sw = (hex: string): CSSProperties => ({ "--kr-swatch": hex.startsWith("#") ? hex : `#${hex}` }) as CSSProperties;
 
 // ── styles ────────────────────────────────────────────────────────────
 type StyleInfo = { name: string; id?: string; kind: "paragraph" | "character" | "table" | "list" | "linked"; quick: boolean; builtIn: boolean; inUse: boolean };
@@ -46,18 +46,18 @@ function styleLook(name: string): CSSProperties {
   const m = /^heading\s*(\d)/.exec(n);
   if (m) {
     const lvl = +m[1];
-    return { fontSize: [0, 17, 15, 13.5, 13, 12.5, 12, 12, 12, 12][lvl], fontWeight: lvl <= 2 ? 500 : 600, fontStyle: lvl >= 4 ? "italic" : undefined, color: "var(--kd-doc-accent)" };
+    return { fontSize: [0, 17, 15, 13.5, 13, 12.5, 12, 12, 12, 12][lvl], fontWeight: lvl <= 2 ? 500 : 600, fontStyle: lvl >= 4 ? "italic" : undefined, color: "var(--kr-doc-accent)" };
   }
   if (n === "title") return { fontSize: 20, letterSpacing: "-0.02em" };
-  if (n === "subtitle") return { fontSize: 13, color: "var(--kd-doc-muted)", letterSpacing: "0.04em" };
-  if (n.includes("emphasis")) return { fontStyle: "italic", fontWeight: n.includes("strong") || n.includes("intense") ? 600 : undefined, color: n.includes("intense") ? "var(--kd-doc-accent)" : undefined };
+  if (n === "subtitle") return { fontSize: 13, color: "var(--kr-doc-muted)", letterSpacing: "0.04em" };
+  if (n.includes("emphasis")) return { fontStyle: "italic", fontWeight: n.includes("strong") || n.includes("intense") ? 600 : undefined, color: n.includes("intense") ? "var(--kr-doc-accent)" : undefined };
   if (n === "strong") return { fontWeight: 700 };
-  if (n.includes("quote")) return { fontStyle: "italic", color: n.includes("intense") ? "var(--kd-doc-accent)" : "var(--kd-doc-muted)" };
-  if (n.includes("reference")) return { fontVariant: "small-caps", color: n.includes("intense") ? "var(--kd-doc-accent)" : undefined, fontWeight: n.includes("intense") ? 700 : undefined };
+  if (n.includes("quote")) return { fontStyle: "italic", color: n.includes("intense") ? "var(--kr-doc-accent)" : "var(--kr-doc-muted)" };
+  if (n.includes("reference")) return { fontVariant: "small-caps", color: n.includes("intense") ? "var(--kr-doc-accent)" : undefined, fontWeight: n.includes("intense") ? 700 : undefined };
   if (n.includes("book title")) return { fontStyle: "italic", fontWeight: 700 };
   if (n.includes("list paragraph")) return { paddingLeft: 10 };
   if (n.includes("no spacing")) return {};
-  if (n.includes("caption")) return { fontSize: 10, fontStyle: "italic", color: "var(--kd-doc-accent)" };
+  if (n.includes("caption")) return { fontSize: 10, fontStyle: "italic", color: "var(--kr-doc-accent)" };
   return {};
 }
 
@@ -76,9 +76,9 @@ async function loadStyles(editor: EditorController): Promise<GalleryTile[]> {
       cmd: s.kind === "character" ? "format.charStyle" : "para.style",
       params: { style: s.name },
       face: (
-        <span className="kd-style-tile">
-          <span className="kd-style-sample" style={styleLook(s.name)}>AaBbCcDd</span>
-          <span className="kd-style-name">{s.name}</span>
+        <span className="kr-style-tile">
+          <span className="kr-style-sample" style={styleLook(s.name)}>AaBbCcDd</span>
+          <span className="kr-style-name">{s.name}</span>
         </span>
       ),
       menu: [
@@ -111,9 +111,9 @@ async function loadTableStyles(editor: EditorController): Promise<GalleryTile[]>
       cmd: "table.style",
       params: { style: s.name },
       face: (
-        <span className={`kd-table-tile${banded ? " is-banded" : ""}${header ? " has-header" : ""}${/light/i.test(s.name) ? " is-light" : ""}`} style={sw(color)}>
+        <span className={`kr-table-tile${banded ? " is-banded" : ""}${header ? " has-header" : ""}${/light/i.test(s.name) ? " is-light" : ""}`} style={sw(color)}>
           {Array.from({ length: 5 }, (_, r) => (
-            <span key={r} className="kd-table-tile-row">
+            <span key={r} className="kr-table-tile-row">
               {Array.from({ length: 5 }, (_, c) => <span key={c} />)}
             </span>
           ))}
@@ -148,11 +148,11 @@ const MULTILEVEL: { preset?: string; kind?: string; label: string; marks: string
 ];
 
 const listFace = (marks: string[], indent: boolean) => (
-  <span className="kd-list-tile">
+  <span className="kr-list-tile">
     {marks.map((m, i) => (
-      <span key={i} className="kd-list-tile-row" style={indent ? { paddingLeft: i * 7 } : undefined}>
-        <span className="kd-list-mark">{m}</span>
-        <span className="kd-list-line" />
+      <span key={i} className="kr-list-tile-row" style={indent ? { paddingLeft: i * 7 } : undefined}>
+        <span className="kr-list-mark">{m}</span>
+        <span className="kr-list-line" />
       </span>
     ))}
   </span>
@@ -174,7 +174,7 @@ const SHAPE_PATHS: { kind: string; label: string; d: string; section: string }[]
   { kind: "heart", label: "Heart", d: "M8 13.4C5.4 11.6 2.25 9.3 2.25 6.2 2.25 4.3 3.7 2.85 5.45 2.85 6.6 2.85 7.5 3.45 8 4.3 8.5 3.45 9.4 2.85 10.55 2.85 12.3 2.85 13.75 4.3 13.75 6.2 13.75 9.3 10.6 11.6 8 13.4Z", section: "Basic Shapes" },
 ];
 const shapeFace = (d: string) => (
-  <svg className="kd-shape-tile" viewBox="0 0 16 16" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+  <svg className="kr-shape-tile" viewBox="0 0 16 16" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
     <path d={d} />
   </svg>
 );
@@ -217,12 +217,12 @@ export const GALLERIES: Record<GalleryKind, GalleryConfig> = {
         cmd: "design.styleSet",
         params: { name },
         face: (
-          <span className={`kd-styleset-tile is-${name}`}>
-            <span className="kd-styleset-title">Title</span>
-            <span className="kd-styleset-heading">Heading 1</span>
-            <span className="kd-styleset-line" />
-            <span className="kd-styleset-line" />
-            <span className="kd-styleset-line is-short" />
+          <span className={`kr-styleset-tile is-${name}`}>
+            <span className="kr-styleset-title">Title</span>
+            <span className="kr-styleset-heading">Heading 1</span>
+            <span className="kr-styleset-line" />
+            <span className="kr-styleset-line" />
+            <span className="kr-styleset-line is-short" />
           </span>
         ),
       })),
@@ -231,15 +231,15 @@ export const GALLERIES: Record<GalleryKind, GalleryConfig> = {
     columns: 3,
     tile: [44, 44],
     load: () => [
-      { key: "none", label: "None", cmd: "para.bullets", params: { off: true }, face: <span className="kd-list-none">None</span> },
-      ...BULLETS.map((b) => ({ key: b.char, label: b.label, cmd: "para.bullets", params: { kind: b.char === "•" ? "bullet" : b.char }, face: <span className="kd-bullet-tile">{b.char}</span> })),
+      { key: "none", label: "None", cmd: "para.bullets", params: { off: true }, face: <span className="kr-list-none">None</span> },
+      ...BULLETS.map((b) => ({ key: b.char, label: b.label, cmd: "para.bullets", params: { kind: b.char === "•" ? "bullet" : b.char }, face: <span className="kr-bullet-tile">{b.char}</span> })),
     ],
   },
   numbering: {
     columns: 3,
     tile: [62, 62],
     load: () => [
-      { key: "none", label: "None", cmd: "para.numbering", params: { off: true }, face: <span className="kd-list-none">None</span> },
+      { key: "none", label: "None", cmd: "para.numbering", params: { off: true }, face: <span className="kr-list-none">None</span> },
       ...NUMBERINGS.map((x) => ({ key: x.kind, label: x.label, cmd: "para.numbering", params: { kind: x.kind }, face: listFace(x.marks, false) })),
     ],
   },
@@ -270,9 +270,9 @@ export const GALLERIES: Record<GalleryKind, GalleryConfig> = {
           cmd: "design.theme",
           params: { name },
           face: (
-            <span className="kd-theme-tile">
-              <span className="kd-theme-aa" style={{ fontFamily: t ? `"${t.heading}", var(--kx-font)` : undefined }}>Aa</span>
-              <span className="kd-theme-bars">{(t?.accents ?? []).slice(0, 4).map((a) => <span key={a} style={sw(a)} />)}</span>
+            <span className="kr-theme-tile">
+              <span className="kr-theme-aa" style={{ fontFamily: t ? `"${t.heading}", var(--kx-font)` : undefined }}>Aa</span>
+              <span className="kr-theme-bars">{(t?.accents ?? []).slice(0, 4).map((a) => <span key={a} style={sw(a)} />)}</span>
             </span>
           ),
         };
@@ -290,8 +290,8 @@ export const GALLERIES: Record<GalleryKind, GalleryConfig> = {
         cmd: "design.themeColors",
         params: { name: t.name },
         face: (
-          <span className="kd-themecolor-row">
-            <span className="kd-themecolor-chips">{t.accents.map((a) => <span key={a} style={sw(a)} />)}</span>
+          <span className="kr-themecolor-row">
+            <span className="kr-themecolor-chips">{t.accents.map((a) => <span key={a} style={sw(a)} />)}</span>
             <span>{t.name}</span>
           </span>
         ),
@@ -308,10 +308,10 @@ export const GALLERIES: Record<GalleryKind, GalleryConfig> = {
         cmd: "design.themeFonts",
         params: { heading: t.heading, body: t.body },
         face: (
-          <span className="kd-themefont-row">
-            <span className="kd-themefont-aa" style={{ fontFamily: `"${t.heading}"` }}>Aa</span>
-            <span className="kd-themefont-names">
-              <span className="kd-themefont-name">{t.name}</span>
+          <span className="kr-themefont-row">
+            <span className="kr-themefont-aa" style={{ fontFamily: `"${t.heading}"` }}>Aa</span>
+            <span className="kr-themefont-names">
+              <span className="kr-themefont-name">{t.name}</span>
               <span style={{ fontFamily: `"${t.heading}"` }}>{t.heading}</span>
               <span style={{ fontFamily: `"${t.body}"` }}>{t.body}</span>
             </span>
@@ -323,7 +323,7 @@ export const GALLERIES: Record<GalleryKind, GalleryConfig> = {
     columns: 5,
     tile: [52, 44],
     load: () =>
-      PICTURE_STYLES.map((p) => ({ key: p.style, label: p.label, cmd: "picture.style", params: { style: p.style }, face: <span className={`kd-picstyle-tile is-${p.style}`}><Icon name="picture" size={18} /></span> })),
+      PICTURE_STYLES.map((p) => ({ key: p.style, label: p.label, cmd: "picture.style", params: { style: p.style }, face: <span className={`kr-picstyle-tile is-${p.style}`}><Icon name="picture" size={18} /></span> })),
   },
   shapes: {
     columns: 6,
@@ -334,7 +334,7 @@ export const GALLERIES: Record<GalleryKind, GalleryConfig> = {
     columns: 4,
     tile: [44, 40],
     load: () =>
-      WORDART.map((w) => ({ key: w.style, label: w.label, cmd: "insert.wordArt", params: { style: w.style }, preview: false, face: <span className={`kd-wordart-tile is-${w.style}`}>A</span> })),
+      WORDART.map((w) => ({ key: w.style, label: w.label, cmd: "insert.wordArt", params: { style: w.style }, preview: false, face: <span className={`kr-wordart-tile is-${w.style}`}>A</span> })),
   },
   equations: {
     columns: 1,
@@ -353,9 +353,9 @@ export const GALLERIES: Record<GalleryKind, GalleryConfig> = {
         params: { builtin: b.id },
         preview: false,
         face: (
-          <span className="kd-equation-row">
-            <span className="kd-equation-label">{b.label}</span>
-            <span className="kd-equation-linear">{b.linear}</span>
+          <span className="kr-equation-row">
+            <span className="kr-equation-label">{b.label}</span>
+            <span className="kr-equation-linear">{b.linear}</span>
           </span>
         ),
       }));
@@ -374,7 +374,7 @@ export const GALLERIES: Record<GalleryKind, GalleryConfig> = {
         cmd: `draw.${tool}`,
         params: { color },
         preview: false,
-        face: <span className="kd-pen-tile" style={sw(color)}><Icon name={tool === "pen" ? "pen" : tool === "pencil" ? "pencil" : "highlighter"} size={18} /></span>,
+        face: <span className="kr-pen-tile" style={sw(color)}><Icon name={tool === "pen" ? "pen" : tool === "pencil" ? "pencil" : "highlighter"} size={18} /></span>,
       })),
   },
   smartArtLayouts: {
@@ -447,7 +447,7 @@ export function Tile({ tile, size, current, caption, onPick, preview }: { tile: 
       <button
         type="button"
         data-row
-        className={`kd-tile${current ? " is-current" : ""}${caption ? " has-caption" : ""}`}
+        className={`kr-tile${current ? " is-current" : ""}${caption ? " has-caption" : ""}`}
         style={{ width: size[0], height: size[1] }}
         title={tile.label}
         aria-label={tile.label}
@@ -482,11 +482,11 @@ export function GalleryGrid({ kind, close }: { kind: GalleryKind | "custom"; clo
   const preview = usePreview();
   const sections = [...new Set(tiles.map((t) => t.section ?? ""))];
   return (
-    <div className="kd-gallery-grid">
+    <div className="kr-gallery-grid">
       {sections.map((sec) => (
         <div key={sec || "all"}>
-          {sec && <div className="kd-menu-heading">{sec}</div>}
-          <div className="kd-tiles" style={{ gridTemplateColumns: `repeat(${cfg.columns}, ${cfg.tile[0]}px)` }}>
+          {sec && <div className="kr-menu-heading">{sec}</div>}
+          <div className="kr-tiles" style={{ gridTemplateColumns: `repeat(${cfg.columns}, ${cfg.tile[0]}px)` }}>
             {tiles
               .filter((t) => (t.section ?? "") === sec)
               .map((t) => (
@@ -506,7 +506,7 @@ export function GalleryGrid({ kind, close }: { kind: GalleryKind | "custom"; clo
           </div>
         </div>
       ))}
-      {!tiles.length && <div className="kd-menu-loading">Nothing to show</div>}
+      {!tiles.length && <div className="kr-menu-loading">Nothing to show</div>}
     </div>
   );
 }
@@ -530,32 +530,32 @@ export function RibbonGallery({ kind, rows = 1, tileWidth, footer, label, compac
   const spec: MenuSpec = [{ kind: "gallery", gallery: kind }, ...(footer && Array.isArray(footer) && footer.length ? [{ kind: "separator" } as MenuItem, ...footer] : [])];
   if (compact && kind !== "styles" && kind !== "tableStyles") {
     return (
-      <span className="kd-gallery-compact">
-        <button type="button" className="kd-btn is-large" onClick={() => setOpen(true)} ref={box as unknown as React.RefObject<HTMLButtonElement>} onMouseDown={(e) => e.preventDefault()}>
+      <span className="kr-gallery-compact">
+        <button type="button" className="kr-btn is-large" onClick={() => setOpen(true)} ref={box as unknown as React.RefObject<HTMLButtonElement>} onMouseDown={(e) => e.preventDefault()}>
           <Icon name={kind === "styleSets" ? "styleSet" : kind === "pictureStyles" ? "pictureStyles" : kind === "pens" ? "pen" : kind === "smartArtLayouts" ? "smartArtLayouts" : "styles"} size={24} />
-          <span className="kd-btn-label">{label}<Icon name="chevronDown" size={10} className="kd-caret" /></span>
+          <span className="kr-btn-label">{label}<Icon name="chevronDown" size={10} className="kr-caret" /></span>
         </button>
         {open && <MenuPopover anchor={box.current} spec={spec} onClose={() => setOpen(false)} className="is-wide" label={label} />}
       </span>
     );
   }
   return (
-    <div className="kd-gallery" role="listbox" aria-label={label}>
-      <div className="kd-gallery-tiles" ref={box} style={{ gridTemplateRows: `repeat(${rows}, ${size[1]}px)`, gridAutoColumns: `${size[0]}px`, ["--kd-gallery-width" as string]: `${Math.min(tiles.length || 5, columns) * (size[0] + 2) + 4}px` }}>
+    <div className="kr-gallery" role="listbox" aria-label={label}>
+      <div className="kr-gallery-tiles" ref={box} style={{ gridTemplateRows: `repeat(${rows}, ${size[1]}px)`, gridAutoColumns: `${size[0]}px`, ["--kr-gallery-width" as string]: `${Math.min(tiles.length || 5, columns) * (size[0] + 2) + 4}px` }}>
         {shown.map((t) => (
           <Tile key={t.key} tile={t} size={size} current={current === t.key} preview={preview} onPick={() => void runCommand(editor, t.cmd, t.params)} />
         ))}
       </div>
-      <div className="kd-gallery-arrows">
+      <div className="kr-gallery-arrows">
         <button type="button" aria-label="Previous row" disabled={offset === 0} onMouseDown={(e) => e.preventDefault()} onClick={() => setOffset(Math.max(0, offset - page))}>
           <Icon name="chevronUp" size={10} />
         </button>
         <button type="button" aria-label="Next row" disabled={offset + page >= tiles.length} onMouseDown={(e) => e.preventDefault()} onClick={() => setOffset(offset + page)}>
           <Icon name="chevronDown" size={10} />
         </button>
-        <button type="button" aria-label={`More ${label}`} className="kd-gallery-more" onMouseDown={(e) => e.preventDefault()} onClick={() => setOpen(true)}>
+        <button type="button" aria-label={`More ${label}`} className="kr-gallery-more" onMouseDown={(e) => e.preventDefault()} onClick={() => setOpen(true)}>
           <Icon name="chevronDown" size={10} />
-          <span className="kd-gallery-more-line" />
+          <span className="kr-gallery-more-line" />
         </button>
       </div>
       {open && <MenuPopover anchor={box.current} spec={spec} onClose={() => setOpen(false)} className="is-wide" label={label} />}

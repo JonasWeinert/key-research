@@ -315,9 +315,9 @@ function StructureButton({ st, compact }: { st: NonNullable<EqGallery["structure
   const spec: MenuItem[] = st.sections.flatMap((sec) => [heading(sec.name), ...sec.templates.map((t) => item("equation.insertStructure", t.label, { id: t.id }, { shortcut: t.linear }))]);
   return (
     <>
-      <button ref={ref} type="button" className={`kd-btn ${compact ? "is-small" : "is-large"}${open ? " is-open" : ""}`} data-kt={st.label} onMouseDown={(e) => e.preventDefault()} onClick={() => setOpen(true)} aria-haspopup="menu">
-        {!compact && <span className="kd-btn-icon"><span className="kd-eq-glyph">{STRUCT_GLYPH[st.id] ?? "□"}</span></span>}
-        <span className="kd-btn-label"><span>{st.label}<Icon name="chevronDown" size={9} className="kd-caret" /></span></span>
+      <button ref={ref} type="button" className={`kr-btn ${compact ? "is-small" : "is-large"}${open ? " is-open" : ""}`} data-kt={st.label} onMouseDown={(e) => e.preventDefault()} onClick={() => setOpen(true)} aria-haspopup="menu">
+        {!compact && <span className="kr-btn-icon"><span className="kr-eq-glyph">{STRUCT_GLYPH[st.id] ?? "□"}</span></span>}
+        <span className="kr-btn-label"><span>{st.label}<Icon name="chevronDown" size={9} className="kr-caret" /></span></span>
       </button>
       {open && <MenuPopover anchor={ref.current} spec={spec} onClose={() => setOpen(false)} label={st.label} />}
     </>
@@ -332,13 +332,13 @@ function Symbols() {
   const sets = g.symbols ?? [];
   const chars = sets[set] ? (Array.isArray(sets[set].chars) ? (sets[set].chars as string[]) : [...(sets[set].chars as string)]) : [];
   return (
-    <div className="kd-eq-symbols">
-      <select className="kd-eq-set" value={set} onChange={(e) => setSet(+e.currentTarget.value)} aria-label="Symbol set">
+    <div className="kr-eq-symbols">
+      <select className="kr-eq-set" value={set} onChange={(e) => setSet(+e.currentTarget.value)} aria-label="Symbol set">
         {sets.map((s, i) => <option key={s.name} value={i}>{s.name}</option>)}
       </select>
-      <div className="kd-eq-chars">
+      <div className="kr-eq-chars">
         {chars.slice(0, 48).map((ch) => (
-          <button key={ch} type="button" className="kd-symbol" onMouseDown={(e) => e.preventDefault()} onClick={() => void runCommand(editor, "equation.insertSymbol", { char: ch })}>{ch}</button>
+          <button key={ch} type="button" className="kr-symbol" onMouseDown={(e) => e.preventDefault()} onClick={() => void runCommand(editor, "equation.insertSymbol", { char: ch })}>{ch}</button>
         ))}
       </div>
     </div>

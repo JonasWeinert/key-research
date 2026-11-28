@@ -111,7 +111,7 @@ export function Popover({ anchor, placement = "below", onClose, children, classN
   return createPortal(
     <div
       ref={ref}
-      className={`kd-popover${className ? ` ${className}` : ""}`}
+      className={`kr-popover${className ? ` ${className}` : ""}`}
       role="dialog"
       aria-label={label}
       tabIndex={-1}
