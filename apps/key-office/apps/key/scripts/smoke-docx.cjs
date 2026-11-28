@@ -1,0 +1,119 @@
+// smoke-timeout: 240
+// The DOCX editor in a document tab: a .docx opens from its file (main/docx-host.ts starts
+// key-docx-host), typing reaches the engine, ⌃⌘C opens Key's own citation picker (the notes'
+// one), the citation is formatted by key-cite in the library's style, the tab shows unsaved
+// changes, File › Save writes the file (the tab's dot goes) and the saved document.xml holds
+// the text and the `key://source/…?cite=` link. Needs the host built: npm run build:backend.
+const { electron } = require("./lib/launch.cjs");
+const { execFileSync } = require("node:child_process");
+const { existsSync, mkdtempSync, mkdirSync, writeFileSync } = require("node:fs");
+const { tmpdir } = require("node:os");
+const path = require("node:path");
+const assert = require("node:assert/strict");
+
+/** The smallest Word document: one empty paragraph. */
+function writeDocx(file) {
+  const dir = mkdtempSync(path.join(tmpdir(), "key-docx-src-"));
+  const put = (name, text) => {
+    mkdirSync(path.dirname(path.join(dir, name)), { recursive: true });
+    writeFileSync(path.join(dir, name), text);
+  };
+  put("[Content_Types].xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>`);
+  put("_rels/.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`);
+  put("word/document.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t xml:space="preserve"></w:t></w:r></w:p><w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440"/></w:sectPr></w:body></w:document>`);
+  execFileSync("zip", ["-q", "-X", "-r", file, "[Content_Types].xml", "_rels", "word"], { cwd: dir });
+}
+const documentXml = (file) => execFileSync("unzip", ["-p", file, "word/document.xml"], { encoding: "utf8" });
+
+(async () => {
+  const root = path.resolve(__dirname, "../../../../..");
+  const host = process.env.KEY_DOCX_HOST_EXECUTABLE ?? path.join(root, "apps/key/src-tauri/target/debug/key-docx-host");
+  if (!existsSync(host)) throw Error(`key-docx-host is not built (${host}); run npm run build:backend`);
+  const temp = mkdtempSync(path.join(tmpdir(), "key-docx-"));
+  const file = path.join(temp, "Essay.docx");
+  writeDocx(file);
+  const app = await electron.launch({
+    args: [path.resolve(__dirname, "..")],
+    env: { ...process.env, KEY_DOCX_HOST_EXECUTABLE: host, KEY_SKIP_ONBOARDING: "1", KEY_OPENALEX_ENABLED: "0", KEY_USER_DATA: path.join(temp, "profile"), KEY_WORKSPACE_PARENT: path.join(temp, "workspaces") },
+  });
+  const shot = (page, name) => page.screenshot({ path: path.join(temp, `${name}.png`) });
+  try {
+    const page = await app.firstWindow();
+    page.setDefaultTimeout(20000);
+    const errors = [];
+    page.on("pageerror", (e) => errors.push(String(e)));
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1440, 920));
+    await page.getByRole("region", { name: "Home", exact: true }).waitFor();
+    const [ws] = await page.evaluate(() => window.key.workspaces());
+    const call = (command, args = {}) => page.evaluate(({ command, args, id }) => window.key.invoke(command, args, id), { command, args, id: ws.id });
+    await call("store_create", { source: { kind: "reference", itemType: "article", title: "Measuring attention in reading", creators: [{ family: "Doe", given: "Jane", role: "author" }], year: 2020, containerTitle: "Cognition", doi: "10.1016/j.cognition.2020.104118" } });
+
+    // The document opens in a tab of its own, from its file.
+    await page.evaluate(({ path, id }) => window.key.tabAction("open-document", { path, workspaceId: id }), { path: file, id: ws.id });
+    const tab = () => page.evaluate(() => window.key.tabs().then((t) => t.tabs.find((x) => x.views[0]?.kind === "document")));
+    assert.equal((await tab())?.title, "Essay.docx");
+    const viewId = (await tab()).views[0].id;
+    await page.waitForFunction((id) => !!window.__keyDocx?.[id], viewId, { timeout: 30000 });
+    const editor = (fn, arg) => page.evaluate(({ fn, id, arg }) => new Function("editor", "arg", `return (${fn})(editor, arg)`)(window.__keyDocx[id], arg), { fn: fn.toString(), id: viewId, arg });
+    // Its first page drew (tiles came over the port).
+    await page.locator("[data-testid=kdx-document] canvas").first().waitFor();
+
+    // Typing goes to the engine.
+    await page.locator("textarea.kdx-input").focus();
+    await page.keyboard.type("Attention shapes reading ");
+    await page.waitForFunction((id) => window.__keyDocx[id].state.dirty, viewId);
+    await page.waitForFunction(() => window.key.tabs().then((t) => t.tabs.some((x) => x.views[0]?.kind === "document" && x.title.endsWith("•"))));
+
+    // ⌃⌘C: Key's citation picker, as in notes.
+    await page.keyboard.press("Control+Meta+c");
+    const picker = page.getByRole("dialog", { name: "Cite sources" });
+    await picker.waitFor();
+    await picker.getByRole("textbox", { name: "Search the library" }).fill("Measuring attention");
+    await picker.getByRole("option", { name: /Measuring attention in reading/ }).click();
+    await picker.getByRole("button", { name: "Cite", exact: true }).click();
+    await picker.waitFor({ state: "detached" });
+    // key-cite formats it in the library's style (one batch for the document).
+    let cited;
+    for (let i = 0; i < 100 && !cited; i++) {
+      const list = await editor((e) => e.client.run("cite.list", { doc: e.state.doc }));
+      cited = list.find((c) => c.kind === "key" && /Doe/.test(c.text));
+      if (!cited) await page.waitForTimeout(100);
+    }
+    assert.ok(cited, "the citation was formatted");
+    assert.match(cited.href, /^key:\/\/source\/[^?]+\?cite=/);
+    await shot(page, "docx-cited");
+
+    // File › Save: written in place, the tab's unsaved mark goes.
+    await app.evaluate(({ Menu }) => {
+      const find = (items) => {
+        for (const item of items) {
+          if (item.label === "Save") return item;
+          const inner = item.submenu && find(item.submenu.items);
+          if (inner) return inner;
+        }
+      };
+      find(Menu.getApplicationMenu().items).click();
+    });
+    await page.waitForFunction(() => window.key.tabs().then((t) => t.tabs.some((x) => x.views[0]?.kind === "document" && !x.title.endsWith("•"))));
+    assert.equal(await editor((e) => e.state.dirty), false);
+    const xml = documentXml(file);
+    assert.match(xml, /Attention shapes reading/);
+    assert.match(xml, /Doe/);
+    const rels = execFileSync("unzip", ["-p", file, "word/_rels/document.xml.rels"], { encoding: "utf8" });
+    assert.match(rels, /key:\/\/source\//);
+
+    // Closing a saved document asks nothing; its document leaves the host.
+    await page.evaluate((id) => window.key.tabAction("close-view", { viewId: id }), viewId);
+    assert.equal(await tab(), undefined);
+    assert.deepEqual(errors, []);
+    console.log("docx smoke passed");
+  } catch (error) {
+    await shot(await app.firstWindow(), "docx-failure").catch(() => {});
+    throw error;
+  } finally {
+    await app.close();
+  }
+})().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});
