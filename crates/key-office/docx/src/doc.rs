@@ -30,6 +30,7 @@ struct Sent {
     title: String,
     sel: Option<Selection>,
     words: Option<(u64, usize)>,
+    words_at: Option<std::time::Instant>,
 }
 
 /// A live preview (gallery hover): the document as the command would leave it.
@@ -52,6 +53,8 @@ pub struct DocEntry {
     pub preedit: Option<(String, usize)>,
     pub pointer: crate::pointer::PointerState,
     pub cites: crate::cite::CiteIds,
+    /// The word count shown is older than the document: the idle tick counts again and sends it.
+    pub stats_pending: bool,
     sent: Sent,
 }
 
@@ -68,6 +71,7 @@ impl DocEntry {
             preedit: None,
             pointer: Default::default(),
             cites: Default::default(),
+            stats_pending: false,
             sent: Sent::default(),
         }
     }
@@ -268,6 +272,15 @@ impl DocEntry {
         g
     }
 
+    /// Counts the words now.
+    pub fn count_words(&mut self) -> usize {
+        let w = self.s.word_count();
+        self.sent.words = Some((self.s.rev(), w));
+        self.sent.words_at = Some(std::time::Instant::now());
+        self.stats_pending = false;
+        w
+    }
+
     fn format_state(&mut self, layout: &DocLayout) -> FormatState {
         let st = wordcraft_engine::cmd::format::state(&self.s);
         let b = |k: &str| st.get(k).and_then(Value::as_bool);
@@ -299,13 +312,15 @@ impl DocEntry {
         extra.insert("bidi".into(), json!(rp.bidi));
         extra.insert("lineSpacingRule".into(), serde_json::to_value(rp.line_spacing).unwrap_or(Value::Null));
         let rev = self.s.rev();
+        let recent = self.sent.words_at.is_some_and(|t| t.elapsed() < std::time::Duration::from_millis(1500));
         let words = match self.sent.words {
             Some((r, w)) if r == rev => w,
-            _ => {
-                let w = self.s.word_count();
-                self.sent.words = Some((rev, w));
+            // Counting a long document on every keystroke costs; the idle tick catches up.
+            Some((_, w)) if recent => {
+                self.stats_pending = true;
                 w
             }
+            _ => self.count_words(),
         };
         extra.insert("stats".into(), json!({"words": words}));
         extra.insert("page".into(), json!(layout.caret_on(&self.s.sel.focus, self.s.page_hint).map(|c| c.page)));
