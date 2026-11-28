@@ -7,7 +7,7 @@ import { useEditor, type EditorController } from "../../state/editor";
 import { MenuPopover } from "../Menu";
 import { big, dialog, extra, heading, ico, item, menu, row, sep, small, split, stack, sub, toggle, valueIs, type CheckControl, type ColorControl, type MenuItem, type NumberControl, type TabDef } from "../model";
 import { dashItems, paletteItem, weightItems } from "../samples";
-import { ask } from "../util";
+import { ask, runCommand } from "../util";
 import { arrangeGroup, textDirectionMenu } from "./page";
 
 const look = (key: string, label: string): CheckControl => ({
@@ -337,7 +337,7 @@ function Symbols() {
       </select>
       <div className="kd-eq-chars">
         {chars.slice(0, 48).map((ch) => (
-          <button key={ch} type="button" className="kd-symbol" onMouseDown={(e) => e.preventDefault()} onClick={() => void editor.run("equation.insertSymbol", { char: ch })}>{ch}</button>
+          <button key={ch} type="button" className="kd-symbol" onMouseDown={(e) => e.preventDefault()} onClick={() => void runCommand(editor, "equation.insertSymbol", { char: ch })}>{ch}</button>
         ))}
       </div>
     </div>

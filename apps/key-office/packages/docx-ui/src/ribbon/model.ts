@@ -164,6 +164,8 @@ export interface CommandItem {
   tip?: string;
   enabled?: Read<boolean>;
   when?: Read<boolean>;
+  /** Runs this instead of the command (UI-only rows: QAT choices, ribbon settings). */
+  action?: (editor: EditorController) => void;
 }
 export interface SeparatorItem {
   kind: "separator";

@@ -100,7 +100,7 @@ function CommandRow({ item, close }: { item: CommandItem; close: () => void }) {
   const editor = useEditor();
   const s = useEditorState((st) => st);
   const state = editor.command(item.cmd);
-  const enabled = item.enabled ? item.enabled(s, editor) : state.enabled;
+  const enabled = item.enabled ? item.enabled(s, editor) : item.action ? true : state.enabled;
   const checked = item.checked ? item.checked(s, editor) : undefined;
   const info = editor.info(item.cmd);
   const label = labelOf(editor, item.cmd, item.label);
@@ -135,7 +135,8 @@ function CommandRow({ item, close }: { item: CommandItem; close: () => void }) {
         if (!enabled) return;
         previewing.current = false;
         close();
-        void runCommand(editor, item.cmd, item.params);
+        if (item.action) item.action(editor);
+        else void runCommand(editor, item.cmd, item.params);
       }}
     >
       <span className="kd-menu-check">{checked ? <Icon name="check" size={12} /> : null}</span>

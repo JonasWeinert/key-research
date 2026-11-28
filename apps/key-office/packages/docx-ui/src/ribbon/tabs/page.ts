@@ -13,7 +13,7 @@ export const marginsMenu: MenuItem[] = [
   ...([
     ["normal", "Normal", "2.54 cm all round"], ["narrow", "Narrow", "1.27 cm all round"], ["moderate", "Moderate", "2.54 cm × 1.91 cm"],
     ["wide", "Wide", "2.54 cm × 5.08 cm"], ["mirrored", "Mirrored", "Inside 3.18 cm, outside 2.54 cm"], ["office2003", "Office 2003 Default", "2.54 cm × 3.18 cm"],
-  ] as const).map(([preset, label, hint]) => item("layout.margins", label, { preset }, { icon: "margins", tip: hint, checked: valueIs("layout.margins", preset), preview: true })),
+  ] as const).map(([preset, label, hint]) => item("layout.margins", label, { preset }, { icon: "margins", tip: hint, checked: (s) => (s.commands["layout.margins"]?.value as { preset?: string } | undefined)?.preset === preset, preview: true })),
   sep,
   dialog("pageSetup", "Custom Margins…", { tab: "margins" }),
 ];
@@ -22,7 +22,7 @@ export const orientationMenu: MenuItem[] = [
   item("layout.orientation", "Landscape", { value: "landscape" }, { icon: "landscape", checked: valueIs("layout.orientation", "landscape") }),
 ];
 export const sizeMenu: MenuItem[] = [
-  ...PAPER.map(([name, dims]) => item("layout.size", name, { name }, { shortcut: dims, checked: valueIs("layout.size", name), preview: true })),
+  ...PAPER.map(([name, dims]) => item("layout.size", name, { name }, { shortcut: dims, checked: (s) => (s.commands["layout.size"]?.value as { name?: string } | undefined)?.name === name, preview: true })),
   sep,
   dialog("pageSetup", "More Paper Sizes…", { tab: "paper" }),
 ];

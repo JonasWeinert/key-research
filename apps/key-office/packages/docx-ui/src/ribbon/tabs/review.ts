@@ -1,5 +1,6 @@
 // References, Mailings, Review, View, Developer and Help
 // (crates/ui-egui/src/ribbon/{references,mailings,review,view}.rs).
+import { ask } from "../util";
 import { big, dialog, heading, ico, item, menu, row, sep, small, split, stack, toggle, valueIs, type MenuItem, type Read, type TabDef } from "../model";
 
 const CITATION_STYLES = ["APA", "Chicago", "GB/T 7714", "GOST (name sort)", "GOST (title sort)", "Harvard (Anglia)", "IEEE", "ISO 690 (author-date)", "ISO 690 (numerical)", "MLA", "SIST02", "Turabian"];
@@ -47,7 +48,7 @@ export const references: TabDef = {
       id: "citationsBibliography", title: "Citations & Bibliography", icon: "citation",
       controls: [
         menu("Insert\nCitation", async (_s, editor) => {
-          const sources = await editor.run("references.sources", {}).catch(() => []) as { tag?: string; title?: string; author?: string }[] | null;
+          const sources = await ask<{ tag?: string; title?: string; author?: string }[] | null>(editor, "references.sources", {}, []);
           const list = Array.isArray(sources) ? sources : [];
           return [
             ...list.map((src) => item("references.citation", `${src.author ? `${src.author}, ` : ""}${src.title ?? src.tag}`, { tag: src.tag })),
@@ -306,7 +307,7 @@ export const view: TabDef = {
           toggle("view.syncScroll", { size: "small", label: "Synchronous Scrolling", keytip: "YS" }),
         ),
         menu("Switch\nWindows", async (_s, editor) => {
-          const r = await editor.run("view.switchWindows", {}).catch(() => null) as { documents?: { id: number; title: string; active: boolean }[] } | null;
+          const r = await ask<{ documents?: { id: number; title: string; active: boolean }[] } | null>(editor, "view.switchWindows", {}, null);
           const docs = r?.documents ?? [];
           return docs.length > 1 ? docs.map((d) => item("view.switchWindows", d.title, { id: d.id }, { checked: () => d.active })) : [heading("No other documents are open")];
         }, { size: "large", icon: "switchWindows", cmd: "view.switchWindows", keytip: "W" }),

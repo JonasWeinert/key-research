@@ -5,20 +5,36 @@ export const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(
 
 /** Runs a command; a failure becomes a notice rather than an unhandled rejection. */
 export function runCommand(editor: EditorController, cmd: string, params?: unknown): Promise<unknown> {
-  return editor.run(cmd, params).catch((e: unknown) => {
-    const message = e instanceof Error ? e.message : String(e);
-    editor.host.notify?.(message, "error");
-    return undefined;
-  });
+  // Typing goes back to the document after a ribbon command, unless it opened a dialog, a pane or the backstage.
+  const refocus = !cmd.startsWith("ui.");
+  if (refocus) editor.focus();
+  return editor.run(cmd, params).then(
+    (v) => {
+      if (refocus && !editor.state.dialog) editor.focus();
+      return v;
+    },
+    (e: unknown) => {
+      const message = e instanceof Error ? e.message : String(e);
+      editor.host.notify?.(message, "error");
+      return undefined;
+    },
+  );
 }
 
 /** Runs a command for its data (lists, suggestions); `fallback` when it fails. */
 export async function ask<T>(editor: EditorController, cmd: string, params: unknown, fallback: T): Promise<T> {
   try {
-    const v = await editor.run(cmd, params);
+    // Read-only: the host runs pure commands without touching the selection or opening anything.
+    const v = await editor.client.run("query", { doc: editor.state.doc, name: cmd, params });
     return (v ?? fallback) as T;
-  } catch {
-    return fallback;
+  } catch (e) {
+    // Listing commands that are registered as mutating (Quick Parts, AutoText) answer through cmd.run.
+    if (!String(e instanceof Error ? e.message : e).includes("changes the document")) return fallback;
+    try {
+      return ((await editor.run(cmd, params)) ?? fallback) as T;
+    } catch {
+      return fallback;
+    }
   }
 }
 
