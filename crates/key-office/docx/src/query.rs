@@ -38,6 +38,7 @@ pub const NAMES: &[&str] = &[
     "table.textLines",
     "picture.selected",
     "mailings.fields",
+    "font.chars",
     "view",
     "names",
 ];
@@ -109,6 +110,11 @@ pub fn run(e: &mut DocEntry, name: &str, params: &Value) -> Result<Value, String
         }
         "picture.selected" => Ok(picture(s)),
         "mailings.fields" => Ok(json!(s.merge.headers)),
+        "font.chars" => {
+            let family = params.get("family").and_then(Value::as_str).filter(|f| !f.is_empty() && f.len() < 256).ok_or("`family` is required")?;
+            let face = wordcraft_fonts::FontDb::global().face(family, "Regular");
+            Ok(json!(face.chars().into_iter().take(200_000).map(|(c, _)| c as u32).collect::<Vec<u32>>()))
+        }
         "protection.state" => Ok(wordcraft_engine::cmd::protect::state(s)),
         "selection.altText" => Ok(alt_text(s)),
         "find.results" => Ok(find_results(s, params.get("limit").and_then(Value::as_u64).unwrap_or(1000).min(10_000) as usize)),
