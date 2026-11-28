@@ -95,7 +95,8 @@ const documentXml = (file) => execFileSync("unzip", ["-p", file, "word/document.
       find(Menu.getApplicationMenu().items).click();
     });
     await page.waitForFunction(() => window.key.tabs().then((t) => t.tabs.some((x) => x.views[0]?.kind === "document" && !x.title.endsWith("•"))));
-    assert.equal(await editor((e) => e.state.dirty), false);
+    // The save's state reaches the editor over its port (main/docx-host.ts forwards it).
+    await page.waitForFunction((id) => !window.__keyDocx[id].state.dirty, viewId);
     const xml = documentXml(file);
     assert.match(xml, /Attention shapes reading/);
     assert.match(xml, /Doe/);
