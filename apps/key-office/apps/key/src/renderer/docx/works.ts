@@ -7,6 +7,7 @@
 import type { LibraryMatch } from "@key/docx-ui";
 import { describeWorks } from "../cite-finder/library";
 import { saveToInbox, type InboxWork } from "../inbox-save";
+import { chooseCollections, type AddWork } from "../add-from-source";
 import type { Invoke } from "../library-api";
 import { toast } from "../item-actions";
 import { libraryChanged, onLibraryChanged } from "../library-nav";
@@ -134,9 +135,16 @@ export async function addWorks(invoke: Invoke, workspaceId: string, items: unkno
   const fresh = items.map((_, i) => i).filter((i) => !ids[i]);
   if (!fresh.length) return ids;
   if (to === "library") {
+    // As the readers add a cited work: which collections (asked unless the workspace says not to).
+    const where = await chooseCollections(invoke, { workspaceId, sourceId: null }, describeForChooser(fresh.map((i) => (items[i] ?? {}) as Csl))).catch(() => ({ collections: [], names: [] }));
+    if (!where) return ids;
     // The import checks exact duplicates again (and the same work twice in this batch).
     const added = await importEmbedded(invoke, workspaceId, fresh.map((i) => items[i]));
     fresh.forEach((i, n) => (ids[i] = added[n] ?? null));
+    const created = fresh.map((i) => ids[i]).filter((id): id is string => !!id);
+    for (const collectionId of created.length ? where.collections : [])
+      await invoke("store_membership", { collectionId, ids: created, present: true }, workspaceId).catch(() => undefined);
+    if (where.collections.length && created.length) libraryChanged();
     return ids;
   }
   let saved = 0;
@@ -147,6 +155,14 @@ export async function addWorks(invoke: Invoke, workspaceId: string, items: unkno
   }
   if (saved) toast(saved === 1 ? "Saved to your Inbox" : `Saved ${saved} works to your Inbox`);
   return ids;
+}
+
+/** What the collection chooser says it adds: the work, or how many. */
+function describeForChooser(items: Csl[]): AddWork {
+  if (items.length !== 1) return { title: `${items.length} works cited in this document` };
+  const item = items[0];
+  const people = names(item).map((n) => n.literal ?? [n.given, n.family].filter(Boolean).join(" ")).filter(Boolean);
+  return { title: text(item.title) ?? null, doi: text(item.DOI) ?? null, year: yearOf(item) ?? null, authors: people, byline: people.slice(0, 3).join(", ") || null, container: text(item["container-title"]) ?? null };
 }
 
 type PreviewRow = { duplicate?: { sourceId: string; kind: "exact" | "possible" } | null };

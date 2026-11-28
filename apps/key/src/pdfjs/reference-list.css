@@ -144,3 +144,70 @@
     animation: none;
   }
 }
+/* A row that leads with the work (the document editor's citations): title, byline, then the
+   in-text form, quieter. */
+.key-ref-work {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 1px;
+}
+.key-ref-title {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: var(--key-ui-text-sm, 12px);
+  font-weight: 600;
+  line-height: 1.35;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+.key-ref-byline,
+.key-ref-printed {
+  overflow: hidden;
+  color: var(--key-ui-muted);
+  font-size: var(--key-ui-text-xs, 11px);
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.key-ref-printed {
+  opacity: 0.85;
+}
+.key-ref-list li[data-current] > button,
+.key-ref-list li[data-current] > .key-ref-row > button {
+  background: var(--key-ui-hover);
+}
+.key-ref-row {
+  display: flex;
+  align-items: flex-start;
+}
+.key-ref-row > button {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 26px minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 2px 6px;
+  min-width: 0;
+  padding: 6px 8px 6px 4px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--key-ui-text);
+  font: inherit;
+  text-align: left;
+  cursor: default;
+}
+.key-ref-row > button:hover {
+  background: var(--key-ui-hover);
+}
+.key-ref-row > button:focus-visible {
+  outline: 2px solid var(--key-ui-focus);
+  outline-offset: -2px;
+}
+.key-ref-row > :not(button) {
+  flex: none;
+  margin-top: 6px;
+}
+.key-ref-list li > .key-ref-row {
+  margin: 0;
+}

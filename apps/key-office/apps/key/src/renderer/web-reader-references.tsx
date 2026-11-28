@@ -2,13 +2,10 @@
 // (key-store `web_references.rs`, `store_web_references_detect`) and keeps it as the library
 // keeps a PDF's analysis (looking each one up as it does a PDF's). Links in the page that point into the list show the same
 // citation card as the PDF reader on hover; a click pins it, Details grows it in place.
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { createPortal } from "react-dom";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { CitationCardBody } from "@key-reader/pdfjs/CitationCard";
-import { anchoredFloatingCardPosition } from "@key-reader/pdfjs/floating-card";
 import type { ScholarlyMetadata, ScientificCitation, ScientificReference } from "@key-reader/engines/types";
 import type { ScholarlyEntry } from "@key-reader/pdfjs/scholarly-metadata";
-import { useDismiss } from "@key-reader/ui/dismiss";
 import type { AnalysisReport } from "./reader-analysis";
 import { working } from "./reader-analysis";
 import type { Invoke, Source } from "./library-api";
@@ -16,6 +13,7 @@ import { bridge } from "./library-api";
 import { webPageEvent, WEB_ANALYSIS_EVENT, WEB_REANALYZE_EVENT, WEB_REFERENCE_EVENT } from "./web-page-open";
 import { readerLibraryWorks } from "./reader-library-works";
 import { addFromSource } from "./add-from-source";
+import { FloatingWorkCard } from "./floating-work-card";
 import "./web-reader-panel.css";
 
 /** The host's reading of a page: its reference list and the in-text links to it. */
@@ -251,41 +249,25 @@ export function useWebReferences({
     };
   }, [doc, scan, scheduleHide, close]);
 
-  const cardRef = useRef<HTMLDivElement>(null);
-  useDismiss(!!card?.pinned, { refs: [cardRef], kind: "passive", scroll: false, onDismiss: close });
-  const [position, setPosition] = useState<{ left: number; top: number } | null>(null);
-  useLayoutEffect(() => {
-    const el = cardRef.current;
-    const f = frame.current?.getBoundingClientRect();
-    if (!card || !el || !f || !card.link.isConnected) return setPosition(null);
-    const r = card.link.getBoundingClientRect();
-    const size = el.getBoundingClientRect();
-    setPosition(
-      anchoredFloatingCardPosition(
-        { left: f.left + r.left, right: f.left + r.right, top: f.top + r.top, bottom: f.top + r.bottom },
-        { width: window.innerWidth, height: window.innerHeight },
-        { width: size.width, height: size.height },
-        8,
-      ),
-    );
-  }, [card, expanded, active, frame, report]);
-
-  useEffect(() => bridge().on("dismiss-overlays", () => latest.current?.pinned && close()), [close]);
-
   if (!card) return null;
   const inLibrary = (number: number) => {
     const match = report?.references.find((r) => normal(r.text) === normal(references.get(number)?.text ?? ""));
     const id = match?.matchedSourceId;
     return id ? () => void bridge().tabAction("open-source-page", { workspaceId, sourceId: id }) : null;
   };
-  return createPortal(
-    <div
-      ref={cardRef}
-      className="pdfjs-cite-card kx-web-cite-card"
-      data-expanded={expanded || undefined}
-      role="dialog"
-      aria-label={card.citation.numbers.length > 1 ? `${card.citation.numbers.length} cited works` : "Cited work"}
-      style={{ left: position?.left ?? -9999, top: position?.top ?? -9999 }}
+  const anchor = () => {
+    const f = frame.current?.getBoundingClientRect();
+    if (!f || !card.link.isConnected) return null;
+    const r = card.link.getBoundingClientRect();
+    return { left: f.left + r.left, right: f.left + r.right, top: f.top + r.top, bottom: f.top + r.bottom };
+  };
+  return (
+    <FloatingWorkCard
+      anchor={anchor}
+      pinned={card.pinned}
+      expanded={expanded}
+      label={card.citation.numbers.length > 1 ? `${card.citation.numbers.length} cited works` : "Cited work"}
+      onClose={close}
       onPointerEnter={() => clearTimeout(hideTimer.current)}
       onPointerLeave={() => !card.pinned && scheduleHide()}
     >
@@ -315,8 +297,6 @@ export function useWebReferences({
         onClose={card.pinned ? close : undefined}
         uiId={`web-${sourceId}`}
       />
-    </div>,
-    // Above the panes (a pane clips what it holds), placed in the window's coordinates.
-    document.body,
+    </FloatingWorkCard>
   );
 }

@@ -1,4 +1,5 @@
-import { AddToLibraryButton, type LibraryWorks } from "@key-reader/pdfjs/library-works";
+import type { ReactNode } from "react";
+import { AddToLibraryButton, type CitedWork, type LibraryWorks } from "@key-reader/pdfjs/library-works";
 import type { AnalysisReport } from "./reader-analysis";
 import "./reference-aside.css";
 
@@ -25,20 +26,56 @@ export function ReferenceAside({
     : "";
   const byline = [authors, meta?.year].filter(Boolean).join(" · ");
   return (
+    <WorkAside
+      title={meta?.title}
+      byline={byline}
+      tooltip={meta?.title && meta.doi ? `${meta.title}\ndoi:${meta.doi}` : meta?.title}
+      work={work}
+      works={works}
+      knownSourceId={known?.matchedSourceId}
+      onOpen={onOpen}
+    />
+  );
+}
+
+/** Under a work in a reference list (the readers' References, a document's citations): what it
+ *  is when the row doesn't say (`title`), then Add to library or In library (which opens it),
+ *  and the host's own controls after them. */
+export function WorkAside({
+  title,
+  byline,
+  tooltip,
+  work,
+  works,
+  knownSourceId,
+  onOpen,
+  children,
+}: {
+  title?: string;
+  byline?: string;
+  tooltip?: string;
+  work: CitedWork | undefined;
+  works: LibraryWorks | undefined;
+  knownSourceId?: string | null;
+  onOpen: (sourceId: string) => void;
+  children?: ReactNode;
+}) {
+  return (
     <div className="key-ref-aside">
-      {meta?.title && (
-        <span className="key-ref-aside-title" title={meta.doi ? `${meta.title}\ndoi:${meta.doi}` : meta.title}>
-          {meta.title}
+      {title && (
+        <span className="key-ref-aside-title" title={tooltip ?? title}>
+          {title}
           {byline && <small>{byline}</small>}
         </span>
       )}
       {work && works ? (
-        <AddToLibraryButton works={works} work={work} knownSourceId={known?.matchedSourceId} variant="row" />
-      ) : known?.matchedSourceId ? (
-        <button type="button" className="key-work-add key-work-add-row" data-state="present" onClick={() => onOpen(known.matchedSourceId!)}>
+        <AddToLibraryButton works={works} work={work} knownSourceId={knownSourceId} variant="row" />
+      ) : knownSourceId ? (
+        <button type="button" className="key-work-add key-work-add-row" data-state="present" onClick={() => onOpen(knownSourceId)}>
           In library
         </button>
       ) : null}
+      {children}
     </div>
   );
 }

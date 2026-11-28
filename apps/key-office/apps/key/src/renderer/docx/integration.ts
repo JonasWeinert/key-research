@@ -2,7 +2,7 @@
 // own pieces, so citing in a document is citing in a note: Key's citation finder and `@` search,
 // the same `key://source/<id>?cite=…` links, key-cite rendering every citation of the document
 // in one batch, the notes' reference checker, and the library's hover-card details.
-import type { CiteItemRef, CitationFormatResult, CitationPickOptions, CitationProvider, HostIntegration } from "@key/docx-ui";
+import { CITATIONS_PANE, type CiteItemRef, type CitationFormatResult, type CitationPickOptions, type CitationProvider, type HostIntegration } from "@key/docx-ui";
 import { listStyles, renderCitations, writeRichClipboard, type StyleList } from "../cite";
 import { describeItem, openItemAt, toast } from "../item-actions";
 import { bridge, shortCreators, type Invoke } from "../library-api";
@@ -12,6 +12,8 @@ import { addWorks, importEmbedded, isDocumentWork, matchWorks } from "./works";
 import { CITATION_STYLE_EVENT, citeHref, citeItemsOf } from "../note-editor/citations";
 import { itemFromHref, type NoteCheckIssue, type NoteCiteItem } from "../note-editor/types";
 import { noteSources } from "../note-sources";
+import { citationsPaneFor } from "./references";
+import type { WorkCards } from "./work-card";
 
 /** What the editor asks the citation finder (DocumentPane shows Key's CiteFinder). The document's
  *  style and language, when the editor passes them, are the preview's. */
@@ -26,6 +28,8 @@ export interface IntegrationContext {
   showPicker(request: PickRequest): void;
   /** The tab's title and unsaved state, and the editor's document id (main/index.ts saves it). */
   onStatus(status: { dirty: boolean; title: string }): void;
+  /** The tab's card over cited works (the readers' citation card); without it the editor's own. */
+  cards?: WorkCards;
 }
 
 /** A page locator ("12", "12–14") as the 0-based page a source opens at. */
@@ -79,7 +83,7 @@ function styleCache(invoke: Invoke, workspaceId: string) {
 }
 if (typeof window !== "undefined") window.addEventListener(CITATION_STYLE_EVENT, () => styleLists.forEach((entry) => entry.forget()));
 
-export function citationProvider(context: Pick<IntegrationContext, "invoke" | "workspaceId" | "showPicker">): CitationProvider {
+export function citationProvider(context: Pick<IntegrationContext, "invoke" | "workspaceId" | "showPicker" | "cards">): CitationProvider {
   const { invoke, workspaceId } = context;
   const sources = noteSources(invoke, workspaceId);
   const cached = styleCache(invoke, workspaceId);
@@ -146,6 +150,8 @@ export function citationProvider(context: Pick<IntegrationContext, "invoke" | "w
         offDetails();
       };
     },
+    // The readers' citation card over a citation's works (work-card.tsx).
+    ...(context.cards ? { showWork: context.cards.show } : {}),
     preview: async (item) => {
       if (isDocumentWork(item.id)) return null;
       const info = await describeItem(invoke, workspaceId, { kind: "source", id: item.id });
@@ -170,6 +176,8 @@ export function hostIntegration(context: IntegrationContext): HostIntegration {
   const filters = (list: { name: string; extensions: string[] }[]) => ({ extensions: list.flatMap((f) => f.extensions), filterName: list[0]?.name });
   return {
     citations,
+    // The Citations pane is the readers' reference list and sidebar (references.tsx).
+    ...(context.cards ? { panes: { [CITATIONS_PANE]: citationsPaneFor(invoke, workspaceId, context.cards) } } : {}),
     files: {
       open: (options) => bridge().choosePath({ mode: "open", ...filters(options.filters) }),
       save: (options) => bridge().choosePath({ mode: "save", defaultPath: options.defaultPath, ...filters(options.filters) }),

@@ -31,6 +31,7 @@ export function workOf(source: Source): CitedWork {
     ...(source.year ? { year: String(source.year) } : {}),
     ...(source.containerTitle ? { container: source.containerTitle } : {}),
     ...(source.itemType ? { type: source.itemType } : {}),
+    ...(source.doi ? { doi: source.doi } : {}),
     flag: retractionOf(source) ? "retracted" : null,
   };
 }

@@ -1,0 +1,570 @@
+// The DOCX editor's Citations pane, drawn by Key (HostIntegration.panes) with the readers' own
+// sidebar: the SidePanel with its segmented switch, the ReferenceList of the PDF and web
+// readers, the same row aside (Add to library / In library, Add to Inbox) and the same card
+// over a work (work-card.tsx). Only what a document needs is added: where citations come from
+// (Key, Zotero, EndNote…), converting other managers' citations, likely library matches to
+// confirm, selection for bulk actions, and the document's style, bibliography and checks.
+// Everything goes through the editor's citations API (`citationsApi`, @key/docx-ui).
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { citationsApi, type CitationInfo, type CitationsApi, type CitationsSnapshot, type EditorController, type WorkInfo } from "@key/docx-ui";
+import { SidePanel } from "@key-reader/ui/SidePanel";
+import { ReferenceList } from "@key-reader/pdfjs/ReferenceList";
+import { Icon } from "../icons";
+import { showMenu, type MenuEntry } from "../item-ui";
+import type { Invoke } from "../library-api";
+import { WorkAside } from "../ReferenceAside";
+import { documentLibraryWorks, type WorkCards } from "./work-card";
+import { prefetchAbstracts } from "./work-details";
+import "../reader-panel.css";
+import "../reference-aside.css";
+
+type Tab = "references" | "text";
+const TAB_KEY = "key.docx.citations.tab";
+const readTab = (): Tab => {
+  try {
+    return localStorage.getItem(TAB_KEY) === "text" ? "text" : "references";
+  } catch {
+    return "references";
+  }
+};
+
+export interface CitationsPaneProps {
+  editor: EditorController;
+  invoke: Invoke;
+  workspaceId: string;
+  cards: WorkCards;
+}
+
+/** The pane (HostIntegration.panes["key-citations.pane"]). */
+export function DocumentCitationsPane({ editor, invoke, workspaceId, cards }: CitationsPaneProps) {
+  const api = citationsApi(editor);
+  if (!api) return <p className="kx-docx-refs-empty">Citations need Key’s library.</p>;
+  return <CitationsPanel api={api} invoke={invoke} workspaceId={workspaceId} cards={cards} />;
+}
+
+const byline = (w: WorkInfo) => [w.authors, w.year, w.container].filter(Boolean).join(" · ");
+const notIn = (w: WorkInfo) => w.status === "none" || w.status === "likely";
+
+function CitationsPanel({ api, invoke, workspaceId, cards }: { api: CitationsApi; invoke: Invoke; workspaceId: string; cards: WorkCards }) {
+  const snap = useSyncExternalStore(api.subscribe, api.snapshot);
+  const [tab, setTab] = useState<Tab>(readTab);
+  const [filter, setFilter] = useState("");
+  const [origins, setOrigins] = useState<string[]>([]);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  // Leaving the pane clears what it lit up.
+  useEffect(() => () => api.clearFocus(), [api]);
+  useEffect(() => setPicked(new Set()), [tab]);
+  // Abstracts for works with a DOI, quietly, so their cards open complete.
+  useEffect(() => prefetchAbstracts(invoke, workspaceId, snap.works), [invoke, workspaceId, snap.works]);
+  const choose = (next: Tab) => {
+    if (next === "text") api.clearFocus();
+    setTab(next);
+    try {
+      localStorage.setItem(TAB_KEY, next);
+    } catch {
+      /* remembered per viewer only */
+    }
+  };
+  const ctx: Ctx = { api, snap, invoke, workspaceId, cards, filter, origins, picked, setPicked };
+  const header = <Header ctx={ctx} setFilter={setFilter} toggleOrigin={(o) => setOrigins((l) => (l.includes(o) ? l.filter((x) => x !== o) : [...l, o]))} />;
+  return (
+    <div className="kx-docx-refs">
+      <SidePanel
+        label="Citations"
+        className="key-reader-panel kx-docx-refs-panel"
+        active={tab}
+        onActiveChange={(id) => choose(id as Tab)}
+        sections={[
+          { id: "references", title: "References", badge: snap.works.length || undefined, render: () => <References ctx={ctx} header={header} /> },
+          { id: "text", title: "In text", badge: snap.citations.length || undefined, render: () => <InText ctx={ctx} header={header} /> },
+        ]}
+      />
+      <Footer api={api} snap={snap} onCheck={() => choose("references")} />
+    </div>
+  );
+}
+
+interface Ctx {
+  api: CitationsApi;
+  snap: CitationsSnapshot;
+  invoke: Invoke;
+  workspaceId: string;
+  cards: WorkCards;
+  filter: string;
+  origins: string[];
+  picked: Set<string>;
+  setPicked(s: Set<string>): void;
+}
+
+// ── above the lists ──────────────────────────────────────────────────────
+function Header({ ctx, setFilter, toggleOrigin }: { ctx: Ctx; setFilter(v: string): void; toggleOrigin(o: string): void }) {
+  const { api, snap, filter, origins } = ctx;
+  const mixed = snap.origins.length > 1;
+  return (
+    <div className="kx-docx-refs-head">
+      {mixed && (
+        <div className="kx-docx-refs-origins" role="group" aria-label="Show citations from">
+          {snap.origins.map((o) => (
+            <button key={o.origin} type="button" aria-pressed={origins.includes(o.origin)} onClick={() => toggleOrigin(o.origin)}>
+              {o.label} <span>{o.count}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      {mixed && (
+        <p className="kx-docx-refs-note">
+          <Icon name="info" size={12} /> Citations from {listOf(snap.origins.map((o) => o.label))} are formatted separately until converted to Key citations.
+        </p>
+      )}
+      {snap.linkable.citations > 0 && (
+        <div className="kx-docx-refs-notice">
+          <span>
+            {snap.linkable.works === 1 ? "1 work" : `${snap.linkable.works} works`} kept in this document {snap.linkable.works === 1 ? "is" : "are"} in your library now.
+          </span>
+          <button type="button" onClick={() => void api.linkToLibrary()} title="Cite the library works instead of the copies kept in the document">
+            Link {snap.linkable.citations === 1 ? "citation" : `${snap.linkable.citations} citations`}
+          </button>
+        </div>
+      )}
+      {snap.failed && (
+        <p className="kx-docx-refs-note" data-tone="error">
+          <Icon name="warning" size={12} /> Citations couldn’t be formatted: {snap.failed}
+        </p>
+      )}
+      {(snap.citations.length > 6 || filter) && (
+        <label className="kx-docx-refs-filter">
+          <Icon name="search" size={12} />
+          <input type="search" value={filter} placeholder="Filter" aria-label="Filter citations" onChange={(e) => setFilter(e.target.value)} />
+        </label>
+      )}
+    </div>
+  );
+}
+
+const listOf = (names: string[]) => (names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`);
+
+/** Select all / the ones not in the library / other managers', then act on the selection. */
+function Bulk({ ctx, keys, quick, actions }: { ctx: Ctx; keys: string[]; quick: { label: string; title?: string; keys: string[] }[]; actions: ReactNode }) {
+  const { picked, setPicked } = ctx;
+  const count = keys.filter((k) => picked.has(k)).length;
+  if (!keys.length) return null;
+  if (!count)
+    return (
+      <div className="kx-docx-refs-bulk">
+        <span>Select</span>
+        <button type="button" onClick={() => setPicked(new Set(keys))}>
+          All
+        </button>
+        {quick.filter((q) => q.keys.length).map((q) => (
+          <button key={q.label} type="button" title={q.title} onClick={() => setPicked(new Set(q.keys))}>
+            {q.label} <span>{q.keys.length}</span>
+          </button>
+        ))}
+      </div>
+    );
+  return (
+    <div className="kx-docx-refs-bulk" role="toolbar" aria-label="Selected" data-active>
+      <strong>{count} selected</strong>
+      {actions}
+      <span className="kx-docx-refs-spacer" />
+      <button type="button" aria-label="Clear the selection" title="Clear the selection" onClick={() => setPicked(new Set())}>
+        <Icon name="close" size={10} />
+      </button>
+    </div>
+  );
+}
+
+function Check({ ctx, id, label }: { ctx: Ctx; id: string; label: string }) {
+  const on = ctx.picked.has(id);
+  return (
+    <label className="kx-docx-refs-check" onClick={(e) => e.stopPropagation()}>
+      <input
+        type="checkbox"
+        checked={on}
+        aria-label={label}
+        onChange={(e) => {
+          const next = new Set(ctx.picked);
+          if (e.target.checked) next.add(id);
+          else next.delete(id);
+          ctx.setPicked(next);
+        }}
+      />
+    </label>
+  );
+}
+
+function convertEntries(api: CitationsApi, snap: CitationsSnapshot, ids: string[]): MenuEntry[] {
+  return [
+    { label: "Convert without adding", icon: "quote", run: () => void api.convert(ids, "keep") },
+    { label: "Convert and add to library", icon: "plus", disabled: !snap.canAdd, run: () => void api.convert(ids, "library") },
+    { label: "Convert and add to Inbox", icon: "plus", disabled: !snap.canAdd, run: () => void api.convert(ids, "inbox") },
+  ];
+}
+const menuAt = (el: Element, entries: (MenuEntry | "-")[]) => {
+  const r = el.getBoundingClientRect();
+  showMenu({ x: r.left, y: r.bottom + 4, entries });
+};
+
+/** Where a row's card goes: beside the pane, toward the document, level with the row. */
+function besidePane(row: Element): { anchor: DOMRect; placement: "before" | "after" } {
+  const r = row.getBoundingClientRect();
+  const pane = row.closest(".kdxp-column")?.getBoundingClientRect() ?? r;
+  return { anchor: new DOMRect(pane.left, r.top, pane.width, r.height), placement: pane.left > window.innerWidth / 2 ? "before" : "after" };
+}
+
+/** The hover card over a row's work, as over its citations in the text. */
+function useRowCard(ctx: Ctx) {
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const card = useRef<{ close(): void } | null>(null);
+  const over = useRef(false);
+  const hide = () => {
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => {
+      if (!over.current) card.current?.close();
+    }, 220);
+  };
+  useEffect(() => () => clearTimeout(timer.current), []);
+  return {
+    enter: (target: { workKey?: string; citationId?: string }, row: HTMLElement) => {
+      clearTimeout(timer.current);
+      timer.current = setTimeout(() => {
+        const place = besidePane(row);
+        card.current?.close();
+        over.current = false;
+        card.current =
+          ctx.cards.show({
+            citations: ctx.api,
+            ...place,
+            ...target,
+            mode: "hover",
+            onPointer: (on) => {
+              over.current = on;
+              if (!on) hide();
+              else clearTimeout(timer.current);
+            },
+          }) ?? null;
+      }, 420);
+    },
+    leave: hide,
+  };
+}
+
+// ── References: every work once ──────────────────────────────────────────
+function References({ ctx, header }: { ctx: Ctx; header: ReactNode }) {
+  const { api, snap, filter, origins, picked } = ctx;
+  const library = useMemo(() => documentLibraryWorks(api, ctx.invoke, ctx.workspaceId), [api, ctx.invoke, ctx.workspaceId]);
+  const card = useRowCard(ctx);
+  const q = filter.trim().toLowerCase();
+  const shown = snap.works.filter((w) => (!origins.length || w.origins.some((o) => origins.includes(o))) && (!q || `${w.title} ${byline(w)} ${w.inText.join(" ")}`.toLowerCase().includes(q)));
+  const sel = shown.filter((w) => picked.has(w.key));
+  const addable = sel.filter((w) => !!w.csl && w.status !== "certain").map((w) => w.key);
+  const foreign = [...new Set(sel.flatMap((w) => w.foreignCitations))];
+  const focus = snap.focus;
+  return (
+    <>
+      {header}
+      <Bulk
+        ctx={ctx}
+        keys={shown.map((w) => w.key)}
+        quick={[
+          { label: "Not in library", keys: shown.filter(notIn).map((w) => w.key) },
+          { label: "Others", title: "Works cited through Zotero, EndNote and other managers", keys: shown.filter((w) => w.origins.some((o) => o !== "key")).map((w) => w.key) },
+        ]}
+        actions={
+          <>
+            <button type="button" disabled={!addable.length || !snap.canAdd} onClick={() => void api.addWorks(addable, "library")}>
+              Add to library
+            </button>
+            <button type="button" disabled={!addable.length || !snap.canAdd} onClick={() => void api.addWorks(addable, "inbox")}>
+              Inbox
+            </button>
+            <button type="button" disabled={!foreign.length} onClick={(e) => menuAt(e.currentTarget, convertEntries(api, snap, foreign))}>
+              Convert {foreign.length || ""} <Icon name="chevronDown" size={9} />
+            </button>
+          </>
+        }
+      />
+      <ReferenceList
+        label="Works cited"
+        references={snap.ready ? shown.map((w) => ({ ...w, text: w.inText.join(" · "), title: w.title || "A work without details", byline: byline(w), trailing: <Count w={w} focus={focus} /> })) : undefined}
+        keyOf={(w) => w.key}
+        isCurrent={(w) => focus?.work === w.key}
+        leading={(w) => <Check ctx={ctx} id={w.key} label={`Select ${w.title}`} />}
+        empty={
+          <div className="key-ref-empty">
+            <Icon name="book" />
+            <strong>{snap.works.length ? "No works match" : "No sources cited yet"}</strong>
+            {!snap.works.length && <p>Type @ in the text or press ⌃⌘C to cite a source.</p>}
+          </div>
+        }
+        onSelect={(w) => api.focusWork(w.key)}
+        onPointerEnter={(w, row) => card.enter({ workKey: w.key }, row)}
+        onPointerLeave={card.leave}
+        aside={(w) => {
+          const cited = library.register(w);
+          const inLibrary = w.status === "certain" ? w.libraryId : undefined;
+          return (
+            <WorkAside work={cited} works={cited ? library.works : undefined} knownSourceId={inLibrary} onOpen={(id) => library.works.open(id)}>
+              <Badges origins={snap.origins.length > 1 ? w.originNames : []} docOnly={!!w.docId && w.status !== "certain"} flag={w.flag} />
+              <span className="kx-docx-refs-spacer" />
+              {focus?.work === w.key && w.count > 1 && (
+                <span className="kx-docx-refs-steps">
+                  <button type="button" aria-label="Previous citation" title="Previous citation" onClick={() => api.focusWork(w.key, -1)}>
+                    <Icon name="chevronUp" size={11} />
+                  </button>
+                  <button type="button" aria-label="Next citation" title="Next citation" onClick={() => api.focusWork(w.key, 1)}>
+                    <Icon name="chevronDown" size={11} />
+                  </button>
+                </span>
+              )}
+              <button type="button" className="kx-docx-refs-more" aria-label="Actions" title="Actions" onClick={(e) => menuAt(e.currentTarget, workEntries(ctx, w, e.currentTarget))}>
+                <Icon name="more" size={13} />
+              </button>
+              {w.status === "likely" && w.candidate && <Likely api={api} w={w} />}
+            </WorkAside>
+          );
+        }}
+      />
+    </>
+  );
+}
+
+function Count({ w, focus }: { w: WorkInfo; focus: CitationsSnapshot["focus"] }) {
+  const active = focus?.work === w.key;
+  return (
+    <span className="key-ref-page" title={`Cited ${w.count === 1 ? "once" : `${w.count} times`}`}>
+      {active ? `${focus.index + 1}/${focus.total}` : `×${w.count}`}
+    </span>
+  );
+}
+
+function Badges({ origins, docOnly, flag }: { origins: string[]; docOnly?: boolean; flag?: string }) {
+  const others = origins.filter((o) => o !== "Key");
+  return (
+    <>
+      {others.length > 0 && (
+        <span className="kx-docx-refs-badge" title={`Cited through ${origins.join(" and ")}`}>
+          {origins.join(" + ")}
+        </span>
+      )}
+      {docOnly && (
+        <span className="kx-docx-refs-badge" title="Its details are kept in this document">
+          in document
+        </span>
+      )}
+      {flag && (
+        <span className="kx-docx-refs-badge" data-tone="problem" title={flag}>
+          <Icon name="warning" size={10} /> {flag.split("\n")[0]}
+        </span>
+      )}
+    </>
+  );
+}
+
+function Likely({ api, w }: { api: CitationsApi; w: WorkInfo }) {
+  return (
+    <div className="kx-docx-refs-likely">
+      <span title={w.reason}>
+        Likely in your library as <b>{w.candidate!.label}</b>
+      </span>
+      <span>
+        <button type="button" onClick={() => void api.decide(w.key, true)} title="It is the same work: cite the library work when converting">
+          Confirm
+        </button>
+        <button type="button" onClick={() => void api.decide(w.key, false)} title="A different work: it can be added on its own">
+          Not the same
+        </button>
+      </span>
+    </div>
+  );
+}
+
+function workEntries(ctx: Ctx, w: WorkInfo, from: Element): (MenuEntry | "-")[] {
+  const { api, snap, cards } = ctx;
+  const entries: (MenuEntry | "-")[] = [
+    {
+      label: "Show card",
+      icon: "info",
+      run: () => {
+        cards.show({ citations: api, ...besidePane(from.closest("li") ?? from), workKey: w.key, mode: "pinned" });
+      },
+    },
+  ];
+  if (w.status === "certain" && w.libraryId) entries.push({ label: "Open source", icon: "external", run: () => api.openWork(w.key) });
+  if (w.foreignCitations.length) entries.push("-", ...convertEntries(api, snap, w.foreignCitations));
+  if (w.decided) entries.push("-", { label: "Forget my answer about its library match", icon: "sync", run: () => void api.decide(w.key, null) });
+  if (w.citeId) entries.push("-", { label: "Cite again at the caret", icon: "quote", run: () => void api.citeAgain(w.key) });
+  if (w.keyCited && w.citeId)
+    entries.push(
+      { label: "Replace with…", icon: "sync", run: () => void api.replaceWork(w.key, from.getBoundingClientRect()) },
+      { label: "Remove from Key citations", icon: "close", run: () => void api.removeWork(w.key) },
+    );
+  return entries;
+}
+
+// ── In text: every citation in document order ────────────────────────────
+function InText({ ctx, header }: { ctx: Ctx; header: ReactNode }) {
+  const { api, snap, filter, origins, picked } = ctx;
+  const card = useRowCard(ctx);
+  const q = filter.trim().toLowerCase();
+  const works = new Map(snap.works.map((w) => [w.key, w]));
+  const worksOf = (c: CitationInfo) => c.works.map((k) => (k ? works.get(k) : undefined));
+  const shown = snap.citations.filter((c) => (!origins.length || origins.includes(c.origin)) && (!q || `${c.text} ${c.before ?? ""} ${c.after ?? ""} ${worksOf(c).map((w) => w?.title ?? "").join(" ")}`.toLowerCase().includes(q)));
+  const sel = shown.filter((c) => picked.has(c.id));
+  const addable = [...new Set(sel.flatMap((c) => worksOf(c).filter((w): w is WorkInfo => !!w && !!w.csl && w.status !== "certain").map((w) => w.key)))];
+  const foreign = sel.filter((c) => c.foreign).map((c) => c.id);
+  const notInLibrary = (c: CitationInfo) => c.status === "none" || c.status === "partly" || c.status === "likely";
+  return (
+    <>
+      {header}
+      <Bulk
+        ctx={ctx}
+        keys={shown.map((c) => c.id)}
+        quick={[
+          { label: "Not in library", keys: shown.filter(notInLibrary).map((c) => c.id) },
+          { label: "Others", title: "Citations from Zotero, EndNote and other managers", keys: shown.filter((c) => c.foreign).map((c) => c.id) },
+        ]}
+        actions={
+          <>
+            <button type="button" disabled={!addable.length || !snap.canAdd} onClick={() => void api.addWorks(addable, "library")}>
+              Add to library
+            </button>
+            <button type="button" disabled={!addable.length || !snap.canAdd} onClick={() => void api.addWorks(addable, "inbox")}>
+              Inbox
+            </button>
+            <button type="button" disabled={!foreign.length} onClick={(e) => menuAt(e.currentTarget, convertEntries(api, snap, foreign))}>
+              Convert {foreign.length || ""} <Icon name="chevronDown" size={9} />
+            </button>
+          </>
+        }
+      />
+      <ReferenceList
+        label="Citations in document order"
+        references={
+          snap.ready
+            ? shown.map((c) => {
+                const list = worksOf(c);
+                const first = list.find(Boolean);
+                return {
+                  ...c,
+                  number: snap.citations.indexOf(c) + 1,
+                  page: undefined,
+                  title: list.length > 1 ? list.map((w) => w?.title || "A work without details").join("; ") : first?.title || (c.foreign ? `${c.originName} citation` : "A work without details"),
+                  byline: list.length > 1 ? `${list.length} works · ${list.map((w) => w?.authors).filter(Boolean).join("; ")}` : first ? byline(first) : "",
+                  text: c.text || "(…)",
+                  trailing: <span className="key-ref-page">{[c.noteIndex > 0 ? `note ${c.noteIndex}` : "", c.page !== undefined ? `p. ${c.page + 1}` : ""].filter(Boolean).join(" · ")}</span>,
+                };
+              })
+            : undefined
+        }
+        keyOf={(c) => c.id}
+        isCurrent={(c) => snap.selected === c.id}
+        leading={(c) => <Check ctx={ctx} id={c.id} label={`Select ${c.text}`} />}
+        empty={
+          <div className="key-ref-empty">
+            <Icon name="quote" />
+            <strong>{snap.citations.length ? "No citations match" : "No citations yet"}</strong>
+            {!snap.citations.length && <p>Type @ in the text or press ⌃⌘C to cite a source.</p>}
+          </div>
+        }
+        onSelect={(c) => void api.showCitation(c.id)}
+        onPointerEnter={(c, row) => card.enter({ citationId: c.id }, row)}
+        onPointerLeave={card.leave}
+        aside={(c) => (
+          <div className="key-ref-aside kx-docx-refs-cite">
+            {(c.before || c.after) && (
+              <span className="kx-docx-refs-snippet">
+                {trimStart(c.before)}
+                <mark>{c.text}</mark>
+                {trimEnd(c.after)}
+              </span>
+            )}
+            <span className="kx-docx-refs-badges">
+              <span className="kx-docx-refs-badge" data-tone={c.status === "in" ? "in" : c.status === "none" ? "none" : "likely"} title={c.reason}>
+                {STATUS[c.status]}
+              </span>
+              {snap.origins.length > 1 && <span className="kx-docx-refs-badge">{c.originName}</span>}
+              {c.docOnly && (
+                <span className="kx-docx-refs-badge" title="Some of its works are kept only in this document">
+                  in document
+                </span>
+              )}
+              {c.flag && (
+                <span className="kx-docx-refs-badge" data-tone="problem" title={c.flag}>
+                  <Icon name="warning" size={10} />
+                </span>
+              )}
+              <span className="kx-docx-refs-spacer" />
+              <button type="button" className="kx-docx-refs-more" aria-label="Actions" title="Actions" onClick={(e) => menuAt(e.currentTarget, citationEntries(ctx, c, worksOf(c)))}>
+                <Icon name="more" size={13} />
+              </button>
+            </span>
+          </div>
+        )}
+      />
+    </>
+  );
+}
+
+const STATUS: Record<CitationInfo["status"], string> = { in: "In library", likely: "Likely in library", partly: "Partly in library", none: "Not in library", unknown: "Can’t tell" };
+const trimStart = (s: string | undefined) => (s && s.length >= 58 ? `…${s.slice(-46).replace(/^\S*\s/, "")}` : (s ?? ""));
+const trimEnd = (s: string | undefined) => (s && s.length >= 58 ? `${s.slice(0, 46).replace(/\s\S*$/, "")}…` : (s ?? ""));
+
+function citationEntries(ctx: Ctx, c: CitationInfo, works: (WorkInfo | undefined)[]): (MenuEntry | "-")[] {
+  const { api, snap } = ctx;
+  const add = works.filter((w): w is WorkInfo => !!w && !!w.csl && w.status !== "certain").map((w) => w.key);
+  const entries: (MenuEntry | "-")[] = c.foreign ? convertEntries(api, snap, [c.id]) : [{ label: "Edit citation…", icon: "quote", run: () => void api.showCitation(c.id, { edit: true }) }];
+  if (add.length)
+    entries.push(
+      "-",
+      { label: `Add ${add.length === 1 ? "its work" : `its ${add.length} works`} to library`, icon: "plus", disabled: !snap.canAdd, run: () => void api.addWorks(add, "library") },
+      { label: `Add ${add.length === 1 ? "its work" : `its ${add.length} works`} to Inbox`, icon: "plus", disabled: !snap.canAdd, run: () => void api.addWorks(add, "inbox") },
+    );
+  return entries;
+}
+
+// ── the document's style and the actions over all citations ──────────────
+function Footer({ api, snap, onCheck }: { api: CitationsApi; snap: CitationsSnapshot; onCheck(): void }) {
+  return (
+    <div className="kx-docx-refs-foot">
+      <label>
+        <span>Style</span>
+        <select aria-label="Citation style" value={snap.style} onChange={(e) => void api.setStyle(e.target.value)}>
+          <option value="">Default style</option>
+          {snap.style && !snap.styles.some((s) => s.id === snap.style) && <option value={snap.style}>{snap.style}</option>}
+          {snap.styles.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.title}
+            </option>
+          ))}
+        </select>
+      </label>
+      <div>
+        <button type="button" onClick={() => void api.insertBibliography()} title="Insert the bibliography at the caret, or update it">
+          <Icon name="list" size={12} /> Bibliography
+        </button>
+        <button type="button" disabled={snap.rendering} onClick={() => void api.refresh()} title="Format every citation and the bibliography again">
+          <Icon name="sync" size={12} /> {snap.rendering ? "Refreshing…" : "Refresh"}
+        </button>
+        <button
+          type="button"
+          disabled={!snap.canCheck || snap.checking}
+          onClick={() => {
+            onCheck();
+            void api.check();
+          }}
+          title="Look for retracted works, missing details and preprints with a published version"
+        >
+          <Icon name="warning" size={12} /> {snap.checking ? "Checking…" : snap.problems ? `Check (${snap.problems})` : "Check"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** The pane component the editor mounts (HostIntegration.panes). */
+export function citationsPaneFor(invoke: Invoke, workspaceId: string, cards: WorkCards) {
+  return function CitationsPaneHost({ editor }: { editor: EditorController; close: () => void }) {
+    return <DocumentCitationsPane editor={editor} invoke={invoke} workspaceId={workspaceId} cards={cards} />;
+  };
+}

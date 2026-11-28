@@ -9,6 +9,7 @@ import { Icon } from "../icons";
 import { bridge, type Invoke } from "../library-api";
 import { CiteFinder } from "../cite-finder/CiteFinder";
 import { hostIntegration, type PickRequest } from "./integration";
+import { DocumentWorkCard, WorkCards } from "./work-card";
 import { docxAvailable, docxTransport, onDocxEvent } from "./transport";
 import "./docx.css";
 
@@ -38,19 +39,23 @@ export default function DocumentPane({ invoke, workspaceId, viewId, path, templa
     void bridge()
       .tabAction("content-state", { viewId, docId: doc.current, dirty: status.current.dirty, title: status.current.title })
       .catch(() => {});
+  // The readers' card over cited works, one per tab.
+  const cards = useMemo(() => new WorkCards(), []);
+  useEffect(() => () => cards.close(), [cards]);
   const integration = useMemo(
     () =>
       hostIntegration({
         invoke,
         workspaceId,
         viewId,
+        cards,
         showPicker: setPick,
         onStatus: (next) => {
           status.current = next;
           report();
         },
       }),
-    [invoke, workspaceId, viewId],
+    [invoke, workspaceId, viewId, cards],
   );
   const client = useMemo(() => new EngineClient(docxTransport), []);
   const open = useMemo(() => (latestPath.current ? { path: latestPath.current } : { new: true as const, template }), [epoch]);
@@ -119,6 +124,7 @@ export default function DocumentPane({ invoke, workspaceId, viewId, path, templa
       {!stopped && (
         <DocxEditor key={epoch} className="kx-docx-editor" client={client} host={integration} open={open} onReady={ready} onError={setError} />
       )}
+      <DocumentWorkCard cards={cards} invoke={invoke} workspaceId={workspaceId} />
       {pick && <FinderFor key={pickKey(pick)} request={pick} invoke={invoke} workspaceId={workspaceId} onDone={() => setPick((p) => (p === pick ? null : p))} />}
     </div>
   );

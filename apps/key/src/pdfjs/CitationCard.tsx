@@ -46,7 +46,7 @@ export function printedReference(reference: ScientificReference) {
   return reference.text.replace(new RegExp(`^\\s*[[(]?${reference.number}[\\]).:]?\\s*`), '').trim();
 }
 
-function Skeleton() {
+export function WorkSkeleton() {
   return (
     <div className="pdfjs-cite-skeleton" role="status" aria-label="Looking up this work">
       <i style={{ width: '92%' }} />
@@ -57,7 +57,7 @@ function Skeleton() {
 }
 
 /** The body every card shares: title, byline, summary, then the action row. */
-function WorkBody({
+export function WorkBody({
   state,
   title,
   byline,
@@ -75,7 +75,7 @@ function WorkBody({
   return (
     <>
       {state === 'loading' ? (
-        <Skeleton />
+        <WorkSkeleton />
       ) : (
         <div className="pdfjs-cite-copy">
           <h2 title={title}>{title}</h2>
@@ -100,7 +100,7 @@ function WorkBody({
   );
 }
 
-function ActionLink({ href, icon, children, primary }: { href: string; icon: 'external' | 'document'; children: ReactNode; primary?: boolean }) {
+export function ActionLink({ href, icon, children, primary }: { href: string; icon: 'external' | 'document'; children: ReactNode; primary?: boolean }) {
   return (
     <a className={`pdfjs-cite-action${primary ? ' pdfjs-cite-primary' : ''}`} href={href} target="_blank" rel="noreferrer">
       <Icon name={icon} />
@@ -118,11 +118,13 @@ export const citedWork = (metadata: ScholarlyMetadata | undefined): CitedWork | 
 const sourcesOf = (metadata: ScholarlyMetadata) => (metadata.sources?.length ? metadata.sources : [metadata.source]).join(', ');
 
 /** The expanded card: everything known about the work, scrolling inside the card. */
-function WorkDetails({
+export function WorkDetails({
   metadata,
   title,
   printed,
   page,
+  facts: more,
+  printedLabel = 'As cited',
 }: {
   metadata?: ScholarlyMetadata;
   title: string;
@@ -130,6 +132,10 @@ function WorkDetails({
   printed?: string;
   /** Where the reference list has it, 0-based. */
   page?: number;
+  /** What the host adds (where else the work is cited, its library status …). */
+  facts?: Array<[string, ReactNode]>;
+  /** The heading over `printed`. */
+  printedLabel?: string;
 }) {
   const authors = metadata?.authors ?? [];
   const venue = [metadata?.journal ?? metadata?.journalShort, metadata?.year].filter(Boolean).join(' · ');
@@ -143,7 +149,8 @@ function WorkDetails({
     ]);
   if (metadata?.openAccess !== undefined) facts.push(['Access', metadata.openAccess ? 'Open access' : 'Not marked open access']);
   if (page !== undefined) facts.push(['In this PDF', `Reference list, page ${page + 1}`]);
-  if (metadata) facts.push(['Found in', `${sourcesOf(metadata)}${metadata.certainty ? ` · ${metadata.certainty} confidence` : ''}`]);
+  if (metadata && sourcesOf(metadata)) facts.push(['Found in', `${sourcesOf(metadata)}${metadata.certainty ? ` · ${metadata.certainty} confidence` : ''}`]);
+  if (more) facts.push(...more);
   return (
     <div className="pdfjs-cite-details">
       <h2>{title}</h2>
@@ -177,7 +184,7 @@ function WorkDetails({
       )}
       {printed && printed !== title && (
         <section className="pdfjs-cite-section">
-          <h3>As cited</h3>
+          <h3>{printedLabel}</h3>
           <p className="pdfjs-cite-printed">{printed}</p>
         </section>
       )}
@@ -186,7 +193,7 @@ function WorkDetails({
 }
 
 /** The expanded card's links, the full text first. */
-function DetailLinks({ links }: { links: CitationLink[] }) {
+export function DetailLinks({ links }: { links: CitationLink[] }) {
   return (
     <>
       {links.slice(0, 3).map(link => (
@@ -198,7 +205,7 @@ function DetailLinks({ links }: { links: CitationLink[] }) {
   );
 }
 
-function ExpandToggle({ expanded, onToggle }: { expanded: boolean; onToggle: () => void }) {
+export function ExpandToggle({ expanded, onToggle }: { expanded: boolean; onToggle: () => void }) {
   return (
     <button
       type="button"
@@ -242,33 +249,155 @@ function useReferenceLookup(
 }
 
 /** Chips for several works: one row that scrolls sideways, fading at whichever edge has more. */
-function WorkChips({
-  citation,
+export function WorkTabs({
+  tabs,
+  value,
+  onChange,
+  idFor,
+  label = 'Works in this citation',
+}: {
+  tabs: Array<{ id: string; label: string }>;
+  value: string;
+  onChange: (id: string) => void;
+  idFor: (id: string) => string;
+  label?: string;
+}) {
+  return (
+    <SegmentedTabs className="pdfjs-cite-chips" size="small" label={label} value={value} onChange={onChange} panelId={idFor} tabs={tabs} />
+  );
+}
+
+/** The link the compact card offers beside the library action: the DOI, else the first link. */
+export function primaryLink(metadata?: ScholarlyMetadata) {
+  const links = citationLinks(metadata);
+  return links.find(candidate => candidate.url.includes('doi.org')) ?? links[0];
+}
+
+export interface WorkCardViewProps {
+  /** One tab per work when the citation has several. */
+  tabs?: Array<{ id: string; label: string }>;
+  /** The work shown (a tab's id). */
+  active: string;
+  onSelect?: (id: string) => void;
+  /** The header's text for a single work (the citation as printed …). */
+  kicker?: ReactNode;
+  uiId: string;
+  state: WorkCardState;
+  metadata?: ScholarlyMetadata;
+  title: string;
+  /** The reference as printed (the expanded card's "As cited"). */
+  printed?: string;
+  printedLabel?: string;
+  /** Where the reference list has it, 0-based. */
+  page?: number;
+  /** More facts for the expanded card. */
+  facts?: Array<[string, ReactNode]>;
+  expanded: boolean;
+  /** Show details (the compact card's expand button, once the work is known). */
+  onExpand?: () => void;
+  onCollapse?: () => void;
+  onClose?: () => void;
+  onRetry?: () => void;
+  /** In library / Add to library. */
+  library?: ReactNode;
+  /** Actions after the spacer (go to the reference list, open the citation …). */
+  trailing?: ReactNode;
+  /** Shown instead of the work when there is none to show. */
+  missing?: ReactNode;
+}
+
+/** A cited work's card: chips for several works, then the compact body (title, byline,
+ *  summary, actions) or, expanded, the work's details. Every card over cited works is this:
+ *  the PDF and web readers' (CitationCardBody) and the document editor's. */
+export function WorkCardView({
+  tabs,
   active,
   onSelect,
-  metadataFor,
-  idFor,
-}: {
-  citation: ScientificCitation;
-  active: number | null;
-  onSelect: (number: number) => void;
-  metadataFor: (number: number) => ScholarlyMetadata | undefined;
-  idFor: (number: number) => string;
-}) {
-  const numbered = isNumberedCitation(citation.source);
+  kicker,
+  uiId,
+  state,
+  metadata,
+  title,
+  printed,
+  printedLabel,
+  page,
+  facts,
+  expanded,
+  onExpand,
+  onCollapse,
+  onClose,
+  onRetry,
+  library,
+  trailing,
+  missing,
+}: WorkCardViewProps) {
+  const several = !!tabs && tabs.length > 1;
+  const id = (value: string) => `${uiId}-cite-${value}`;
+  const link = primaryLink(metadata);
   return (
-    <SegmentedTabs
-      className="pdfjs-cite-chips"
-      size="small"
-      label="Works in this citation"
-      value={String(active ?? citation.numbers[0])}
-      onChange={id => onSelect(Number(id))}
-      panelId={id => idFor(Number(id))}
-      tabs={citation.numbers.map((number, position) => ({
-        id: String(number),
-        label: chipLabel(number, numbered, position, metadataFor(number)),
-      }))}
-    />
+    <>
+      {(several || onClose || expanded) && (
+        <header className="pdfjs-cite-head">
+          {several ? (
+            <WorkTabs tabs={tabs} value={active} onChange={value => onSelect?.(value)} idFor={id} />
+          ) : (
+            <span className="pdfjs-cite-kicker">{kicker}</span>
+          )}
+          {expanded && onCollapse && <ExpandToggle expanded onToggle={onCollapse} />}
+          {onClose && (
+            <button type="button" className="pdfjs-cite-close" aria-label="Close citation" onClick={onClose}>
+              <Icon name="close" />
+            </button>
+          )}
+        </header>
+      )}
+      {missing ? (
+        <article className="pdfjs-cite-body">{missing}</article>
+      ) : expanded ? (
+        <article className="pdfjs-cite-body" id={id(active)} role={several ? 'tabpanel' : undefined} key={active}>
+          {state === 'loading' ? (
+            <WorkSkeleton />
+          ) : (
+            <WorkDetails metadata={metadata} title={title} printed={printed} printedLabel={printedLabel} page={page} facts={facts} />
+          )}
+          <footer className="pdfjs-cite-actions">
+            {library}
+            <DetailLinks links={citationLinks(metadata)} />
+            <span className="pdfjs-cite-spacer" />
+            {trailing}
+          </footer>
+        </article>
+      ) : (
+        <article className="pdfjs-cite-body" id={id(active)} role={several ? 'tabpanel' : undefined} key={active}>
+          <WorkBody
+            state={state}
+            title={title}
+            byline={workByline(metadata)}
+            summary={citationSummary(metadata)?.text}
+            onRetry={onRetry}
+            actions={
+              <>
+                {library}
+                {link && <ActionLink href={link.url} icon="external">{link.url.includes('doi.org') ? 'DOI' : 'Open'}</ActionLink>}
+                <span className="pdfjs-cite-spacer" />
+                {trailing}
+                {metadata && onExpand && (
+                  <button
+                    type="button"
+                    className="pdfjs-cite-action pdfjs-cite-icon"
+                    aria-label="Show details"
+                    title="Details"
+                    onClick={onExpand}
+                  >
+                    <Icon name="expand" />
+                  </button>
+                )}
+              </>
+            }
+          />
+        </article>
+      )}
+    </>
   );
 }
 
@@ -291,6 +420,18 @@ export interface CitationCardProps {
   expanded?: boolean;
   onCollapse?: () => void;
   uiId: string;
+}
+
+/** The library action of a card: In library (opens it) when the host knows, else the add. */
+export function LibraryAction({ open, works, work, knownSourceId }: { open?: (() => void) | null; works?: LibraryWorks; work?: CitedWork; knownSourceId?: string | null }) {
+  return open ? (
+    <button type="button" className="pdfjs-cite-action" data-state="present" onClick={open}>
+      <Icon name="book" />
+      In library
+    </button>
+  ) : (
+    <AddToLibraryButton works={works} work={work} knownSourceId={knownSourceId} />
+  );
 }
 
 /** The body of the hover card over an in-text citation. */
@@ -329,114 +470,47 @@ export function CitationCardBody({
       : !entry || entry.state === 'loading'
         ? 'loading'
         : 'missing';
-  const several = citation.numbers.length > 1;
-  const summary = citationSummary(metadata)?.text;
-  const links = citationLinks(metadata);
-  const link = links.find(candidate => candidate.url.includes('doi.org')) ?? links[0];
-  const openInLibrary = number === null ? null : libraryAction?.(number);
-  const id = (value: number) => `${uiId}-cite-${value}`;
-  const libraryButton = openInLibrary ? (
-    <button type="button" className="pdfjs-cite-action" data-state="present" onClick={openInLibrary}>
-      <Icon name="book" />
-      In library
-    </button>
-  ) : (
-    <AddToLibraryButton works={libraryWorks} work={citedWork(metadata)} />
-  );
+  const numbered = isNumberedCitation(citation.source);
+  const metadataFor = (value: number) => {
+    const candidate = entryFor(value);
+    return candidate?.state === 'ready' ? candidate.metadata : undefined;
+  };
+  const shown = reference && number !== null ? reference : undefined;
   return (
-    <>
-      {(several || onClose || expanded) && (
-        <header className="pdfjs-cite-head">
-          {several ? (
-            <WorkChips
-              citation={citation}
-              active={number}
-              onSelect={onSelect}
-              idFor={id}
-              metadataFor={value => {
-                const candidate = entryFor(value);
-                return candidate?.state === 'ready' ? candidate.metadata : undefined;
-              }}
-            />
-          ) : (
-            <span className="pdfjs-cite-kicker">{citation.source}</span>
-          )}
-          {expanded && onCollapse && <ExpandToggle expanded onToggle={onCollapse} />}
-          {onClose && (
-            <button type="button" className="pdfjs-cite-close" aria-label="Close citation" onClick={onClose}>
-              <Icon name="close" />
-            </button>
-          )}
-        </header>
-      )}
-      {reference && number !== null && expanded ? (
-        <article className="pdfjs-cite-body" id={id(number)} role={several ? 'tabpanel' : undefined} key={number}>
-          {state === 'loading' ? (
-            <Skeleton />
-          ) : (
-            <WorkDetails
-              metadata={metadata}
-              title={metadata?.title ?? printedReference(reference)}
-              printed={printedReference(reference)}
-              page={reference.page >= 0 ? reference.page : undefined}
-            />
-          )}
-          <footer className="pdfjs-cite-actions">
-            {libraryButton}
-            <DetailLinks links={links} />
-            <span className="pdfjs-cite-spacer" />
-            <button type="button" className="pdfjs-cite-action" title="Go to the reference list" onClick={() => onGoToReference(reference)}>
-              {referencePlace(reference)}
-              <Icon name="next" />
-            </button>
-          </footer>
-        </article>
-      ) : reference && number !== null ? (
-        <article className="pdfjs-cite-body" id={id(number)} role={several ? 'tabpanel' : undefined} key={number}>
-          <WorkBody
-            state={state}
-            title={metadata?.title ?? printedReference(reference)}
-            byline={workByline(metadata)}
-            summary={summary}
-            onRetry={retry}
-            actions={
-              <>
-                {libraryButton}
-                {link && <ActionLink href={link.url} icon="external">{link.url.includes('doi.org') ? 'DOI' : 'Open'}</ActionLink>}
-                <span className="pdfjs-cite-spacer" />
-                <button
-                  type="button"
-                  className="pdfjs-cite-action"
-                  title="Go to the reference list"
-                  onClick={() => onGoToReference(reference)}
-                >
-                  {referencePlace(reference)}
-                  <Icon name="next" />
-                </button>
-                {metadata && (
-                  <button
-                    type="button"
-                    className="pdfjs-cite-action pdfjs-cite-icon"
-                    aria-label="Show details"
-                    title="Details"
-                    onClick={() => onShowMore(number)}
-                  >
-                    <Icon name="expand" />
-                  </button>
-                )}
-              </>
-            }
-          />
-        </article>
-      ) : (
-        <article className="pdfjs-cite-body">
+    <WorkCardView
+      tabs={citation.numbers.map((value, position) => ({ id: String(value), label: chipLabel(value, numbered, position, metadataFor(value)) }))}
+      active={String(number)}
+      onSelect={id => onSelect(Number(id))}
+      kicker={citation.source}
+      uiId={uiId}
+      state={state}
+      metadata={metadata}
+      title={metadata?.title ?? (shown ? printedReference(shown) : '')}
+      printed={shown ? printedReference(shown) : undefined}
+      page={shown && shown.page >= 0 ? shown.page : undefined}
+      expanded={expanded}
+      onExpand={number === null ? undefined : () => onShowMore(number)}
+      onCollapse={onCollapse}
+      onClose={onClose}
+      onRetry={retry}
+      library={<LibraryAction open={number === null ? null : libraryAction?.(number)} works={libraryWorks} work={citedWork(metadata)} />}
+      trailing={
+        shown && (
+          <button type="button" className="pdfjs-cite-action" title="Go to the reference list" onClick={() => onGoToReference(shown)}>
+            {referencePlace(shown)}
+            <Icon name="next" />
+          </button>
+        )
+      }
+      missing={
+        shown ? undefined : (
           <div className="pdfjs-cite-copy">
             <h2>Reference not in the list</h2>
             <p className="pdfjs-cite-byline">This citation could not be matched to the paper’s references.</p>
           </div>
-        </article>
-      )}
-    </>
+        )
+      }
+    />
   );
 }
 

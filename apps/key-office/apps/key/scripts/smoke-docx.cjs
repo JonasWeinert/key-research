@@ -47,7 +47,7 @@ const documentXml = (file) => execFileSync("unzip", ["-p", file, "word/document.
     await page.getByRole("region", { name: "Home", exact: true }).waitFor();
     const [ws] = await page.evaluate(() => window.key.workspaces());
     const call = (command, args = {}) => page.evaluate(({ command, args, id }) => window.key.invoke(command, args, id), { command, args, id: ws.id });
-    await call("store_create", { source: { kind: "reference", itemType: "article", title: "Measuring attention in reading", creators: [{ family: "Doe", given: "Jane", role: "author" }], year: 2020, containerTitle: "Cognition", doi: "10.1016/j.cognition.2020.104118" } });
+    await call("store_create", { source: { kind: "reference", itemType: "article", title: "Measuring attention in reading", creators: [{ family: "Doe", given: "Jane", role: "author" }], year: 2020, containerTitle: "Cognition", doi: "10.1016/j.cognition.2020.104118", abstract: "Attention shapes how fast adults read." } });
     await call("store_create", { source: { kind: "reference", itemType: "book", title: "Reading speed in adults", creators: [{ family: "Lee", given: "Min", role: "author" }], year: 2019, publisher: "Academic Press" } });
 
     // The document opens in a tab of its own, from its file.
@@ -99,6 +99,29 @@ const documentXml = (file) => execFileSync("unzip", ["-p", file, "word/document.
       [null, "4"],
     );
     await shot(page, "docx-cited");
+
+    // The Citations pane is Key's: the readers' reference list, each work by its title and
+    // details, its in-text form under them; In library for works the library has.
+    await editor((e) => e.run("ui.cite.pane", { show: true }));
+    const pane = page.locator(".kx-docx-refs");
+    await pane.waitFor();
+    const row = pane.locator(".key-ref-list li", { hasText: "Measuring attention in reading" });
+    await row.waitFor();
+    assert.match(await row.innerText(), /Doe · 2020 · Cognition/);
+    assert.match(await row.innerText(), /\(Doe/);
+    await row.getByRole("button", { name: "In library" }).waitFor();
+    await pane.locator(".key-ref-list li", { hasText: "Reading speed in adults" }).waitFor();
+    // Over a row: the readers' card, with the library's abstract.
+    await row.locator(".key-ref-row > button").hover();
+    const card = page.locator(".kx-docx-work-card");
+    await card.getByText("Attention shapes how fast adults read.").waitFor();
+    await card.getByRole("button", { name: "In library" }).waitFor();
+    await shot(page, "docx-citations-pane");
+    await page.mouse.move(700, 500);
+    await card.waitFor({ state: "detached" });
+    // In text: the citation, by its works.
+    await pane.getByRole("tab", { name: /In text/ }).click();
+    await pane.locator(".key-ref-list li", { hasText: "Measuring attention in reading; Reading speed in adults" }).waitFor();
 
     // File › Save: written in place, the tab's unsaved mark goes.
     await app.evaluate(({ Menu }) => {
