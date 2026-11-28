@@ -156,10 +156,19 @@ impl DocEntry {
         // Commands.
         let now = states::all(&mut self.s);
         if trace {
-            eprintln!("patch: layout {:?} pages {:?} sel+format {:?} states {:?}", t_layout, t_pages - t_layout, t_format - t_pages, t0.elapsed() - t_format);
+            eprintln!(
+                "patch: layout {:?} pages {:?} sel+format {:?} states {:?}",
+                t_layout,
+                t_pages - t_layout,
+                t_format - t_pages,
+                t0.elapsed() - t_format
+            );
         }
-        let diff: BTreeMap<String, CommandState> =
-            if full { now.clone() } else { now.iter().filter(|(k, v)| self.sent.commands.get(*k) != Some(*v)).map(|(k, v)| (k.clone(), v.clone())).collect() };
+        let diff: BTreeMap<String, CommandState> = if full {
+            now.clone()
+        } else {
+            now.iter().filter(|(k, v)| self.sent.commands.get(*k) != Some(*v)).map(|(k, v)| (k.clone(), v.clone())).collect()
+        };
         self.sent.commands = now;
         if !diff.is_empty() {
             patch.commands = Some(diff);
@@ -181,7 +190,12 @@ impl DocEntry {
         self.sent.title = title;
         let sel = self.s.sel.clone();
         if reveal && self.sent.sel.as_ref() != Some(&sel) {
-            patch.reveal = patch.selection.caret.as_ref().map(|c| PageRect { page: c.page, x: c.x, y: c.y, w: 1.0, h: c.h }).or_else(|| patch.selection.rects.first().cloned());
+            patch.reveal = patch
+                .selection
+                .caret
+                .as_ref()
+                .map(|c| PageRect { page: c.page, x: c.x, y: c.y, w: 1.0, h: c.h })
+                .or_else(|| patch.selection.rects.first().cloned());
         }
         self.sent.sel = Some(sel);
         patch
@@ -202,7 +216,11 @@ impl DocEntry {
                 g.caret = Some(Caret { page: bx.page, x: bx.x + slot.x, y: bx.base - slot.y - slot.a, h: slot.a + slot.d, rtl: None, slant: None });
             }
             g.collapsed = true;
-            handles.push(Handle { kind: "equation".into(), rect: PageRect { page: bx.page, x: bx.x, y: bx.top, w: bx.math.width, h: bx.bottom - bx.top }, rotation: None });
+            handles.push(Handle {
+                kind: "equation".into(),
+                rect: PageRect { page: bx.page, x: bx.x, y: bx.top, w: bx.math.width, h: bx.bottom - bx.top },
+                rotation: None,
+            });
         } else if let Some(c) = layout.caret_on(&sel.focus, hint) {
             let rtl = doc.para_at(&sel.focus).and_then(|p| p.props.bidi).filter(|b| *b);
             g.caret = Some(Caret { page: c.page, x: c.x, y: c.top, h: c.height.max(c.width), rtl, slant: None });
@@ -234,7 +252,11 @@ impl DocEntry {
                     continue;
                 }
                 if let Some(hit) = layout.object(&other, hint) {
-                    handles.push(Handle { kind: "shape".into(), rect: PageRect { page: hit.page, x: hit.rect.x, y: hit.rect.y, w: hit.rect.w, h: hit.rect.h }, rotation: None });
+                    handles.push(Handle {
+                        kind: "shape".into(),
+                        rect: PageRect { page: hit.page, x: hit.rect.x, y: hit.rect.y, w: hit.rect.w, h: hit.rect.h },
+                        rotation: None,
+                    });
                 }
             }
         } else if let Some(range) = s.cell_range() {
@@ -299,7 +321,14 @@ impl DocEntry {
             _ => None,
         };
         let list = rp.numbering.filter(|n| n.num != 0).map(|n| ListState {
-            kind: if lists.multilevel { "multilevel" } else if lists.bullets { "bullet" } else { "number" }.into(),
+            kind: if lists.multilevel {
+                "multilevel"
+            } else if lists.bullets {
+                "bullet"
+            } else {
+                "number"
+            }
+            .into(),
             level: u32::from(n.level),
         });
         let mut extra = BTreeMap::new();
@@ -482,9 +511,13 @@ fn dark_page(s: &Session) -> bool {
 
 /// Render options for on-screen pages (egui's `page_render_options`).
 pub fn render_options(s: &Session) -> wordcraft_render::RenderOptions {
-    let mut opts = wordcraft_render::RenderOptions { text_darkening: cfg!(target_os = "macos"), hinting: cfg!(all(unix, not(target_os = "macos"))), ..Default::default() };
+    let mut opts = wordcraft_render::RenderOptions {
+        text_darkening: cfg!(target_os = "macos"),
+        hinting: cfg!(all(unix, not(target_os = "macos"))),
+        ..Default::default()
+    };
     opts.display.marks = s.view.marks;
-    opts.display.always = s.prefs.marks.clone();
+    opts.display.always = s.prefs.marks;
     opts.display.placeholders = true;
     opts.display.markup = s.view.show_markup;
     opts.display.hide_ink = s.view.hide_ink || s.view.draw.replay;
@@ -576,7 +609,10 @@ fn item_rect(it: &Placed, page: &Page) -> Option<(f32, f32, f32, f32)> {
         }
         Placed::Fill { rect, .. } | Placed::Cell { rect, .. } => r(rect),
         Placed::Rule { x0, y0, x1, y1, .. } => Some((x0.min(*x1) - 3.0, y0.min(*y1) - 3.0, x0.max(*x1) + 3.0, y0.max(*y1) + 3.0)),
-        Placed::Image { rect, spin, .. } | Placed::Shape { rect, spin, .. } | Placed::Graphic { rect, spin, .. } | Placed::Clip { rect, spin, .. } => {
+        Placed::Image { rect, spin, .. }
+        | Placed::Shape { rect, spin, .. }
+        | Placed::Graphic { rect, spin, .. }
+        | Placed::Clip { rect, spin, .. } => {
             if spin.deg.abs() > 0.01 {
                 let (cx, cy) = (rect.x + rect.w / 2.0, rect.y + rect.h / 2.0);
                 let d = (rect.w * rect.w + rect.h * rect.h).sqrt() / 2.0;

@@ -124,7 +124,7 @@ fn connection(stream: TcpStream) -> std::io::Result<()> {
                 let _ = write_message(&mut *o, 0xA, &payload);
             }
             0xA => {}
-            0x0 | 0x1 | 0x2 => {
+            0x0..=0x2 => {
                 message.extend_from_slice(&payload);
                 if message.len() > MAX_JSON + MAX_BINARY + 8 {
                     break;

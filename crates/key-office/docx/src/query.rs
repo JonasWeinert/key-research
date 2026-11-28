@@ -42,7 +42,11 @@ pub fn run(e: &mut DocEntry, name: &str, params: &Value) -> Result<Value, String
             let probe = wordcraft_doc::props::ParaProps { style: Some(st.id.clone()), ..Default::default() };
             v["resolvedPara"] = serde_json::to_value(styles.resolve_para(&probe)).unwrap_or(Value::Null);
             let para_style = matches!(st.kind, wordcraft_doc::styles::StyleKind::Paragraph).then_some(st.id.as_str());
-            let chr = if para_style.is_some() { wordcraft_doc::CharProps::default() } else { wordcraft_doc::CharProps { style: Some(st.id.clone()), ..Default::default() } };
+            let chr = if para_style.is_some() {
+                wordcraft_doc::CharProps::default()
+            } else {
+                wordcraft_doc::CharProps { style: Some(st.id.clone()), ..Default::default() }
+            };
             v["resolvedChr"] = serde_json::to_value(styles.resolve_char(para_style, &chr)).unwrap_or(Value::Null);
             Ok(v)
         }
@@ -63,7 +67,9 @@ pub fn run(e: &mut DocEntry, name: &str, params: &Value) -> Result<Value, String
         })),
         "doc.settings" => Ok(serde_json::to_value(&s.doc.settings).unwrap_or(Value::Null)),
         "view" => Ok(serde_json::to_value(&s.view).unwrap_or(Value::Null)),
-        "selection" => Ok(json!({"anchor": s.sel.anchor, "focus": s.sel.focus, "text": s.selected_text().chars().take(100_000).collect::<String>(), "story": crate::doc::story_kind(s)})),
+        "selection" => Ok(
+            json!({"anchor": s.sel.anchor, "focus": s.sel.focus, "text": s.selected_text().chars().take(100_000).collect::<String>(), "story": crate::doc::story_kind(s)}),
+        ),
         "ruler" => Ok(ruler(s)),
         _ => engine_query(s, name, params),
     }
@@ -153,7 +159,9 @@ pub fn revisions(s: &mut Session) -> Value {
 }
 
 fn bookmarks(s: &Session) -> Value {
-    Value::Array(s.doc.bookmarks().into_iter().take(10_000).map(|(name, pos)| json!({"hidden": name.starts_with('_'), "name": name, "pos": pos})).collect())
+    Value::Array(
+        s.doc.bookmarks().into_iter().take(10_000).map(|(name, pos)| json!({"hidden": name.starts_with('_'), "name": name, "pos": pos})).collect(),
+    )
 }
 
 fn fields(s: &Session) -> Value {

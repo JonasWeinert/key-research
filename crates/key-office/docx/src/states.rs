@@ -137,21 +137,37 @@ fn derived(s: &Session) -> Vec<Derived> {
     if let Some(sect) = section_at(s) {
         let (w, h) = (sect.page_w.min(sect.page_h), sect.page_w.max(sect.page_h));
         let near = |a: f32, b: f32| (a - b).abs() < 2.0;
-        let size = [("Letter", 612.0, 792.0), ("Legal", 612.0, 1008.0), ("A4", 595.3, 841.9), ("A5", 419.5, 595.3), ("A3", 841.9, 1190.6), ("B5", 498.9, 708.7), ("Executive", 522.0, 756.0), ("Tabloid", 792.0, 1224.0)]
-            .iter()
-            .find(|(_, a, b)| near(w, *a) && near(h, *b))
-            .map(|(n, _, _)| *n);
+        let size = [
+            ("Letter", 612.0, 792.0),
+            ("Legal", 612.0, 1008.0),
+            ("A4", 595.3, 841.9),
+            ("A5", 419.5, 595.3),
+            ("A3", 841.9, 1190.6),
+            ("B5", 498.9, 708.7),
+            ("Executive", 522.0, 756.0),
+            ("Tabloid", 792.0, 1224.0),
+        ]
+        .iter()
+        .find(|(_, a, b)| near(w, *a) && near(h, *b))
+        .map(|(n, _, _)| *n);
         let m = (sect.margin_top, sect.margin_bottom, sect.margin_left, sect.margin_right);
-        let preset = [("normal", (72.0, 72.0, 72.0, 72.0)), ("narrow", (36.0, 36.0, 36.0, 36.0)), ("moderate", (72.0, 72.0, 54.0, 54.0)), ("wide", (72.0, 72.0, 144.0, 144.0))]
-            .iter()
-            .find(|(_, p)| near(m.0, p.0) && near(m.1, p.1) && near(m.2, p.2) && near(m.3, p.3))
-            .map(|(n, _)| *n);
+        let preset = [
+            ("normal", (72.0, 72.0, 72.0, 72.0)),
+            ("narrow", (36.0, 36.0, 36.0, 36.0)),
+            ("moderate", (72.0, 72.0, 54.0, 54.0)),
+            ("wide", (72.0, 72.0, 144.0, 144.0)),
+        ]
+        .iter()
+        .find(|(_, p)| near(m.0, p.0) && near(m.1, p.1) && near(m.2, p.2) && near(m.3, p.3))
+        .map(|(n, _)| *n);
         d.push(("layout.orientation", None, Some(json!(if sect.page_w > sect.page_h { "landscape" } else { "portrait" }))));
         d.push(("layout.size", None, Some(json!({"name": size, "width": sect.page_w, "height": sect.page_h}))));
         d.push((
             "layout.margins",
             None,
-            Some(json!({"preset": preset, "top": sect.margin_top, "bottom": sect.margin_bottom, "left": sect.margin_left, "right": sect.margin_right})),
+            Some(
+                json!({"preset": preset, "top": sect.margin_top, "bottom": sect.margin_bottom, "left": sect.margin_left, "right": sect.margin_right}),
+            ),
         ));
         d.push(("layout.columns", None, Some(json!(sect.columns.count.max(1)))));
     }

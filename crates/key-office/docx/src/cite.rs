@@ -116,7 +116,7 @@ fn percent_decode(s: &str) -> String {
     let mut i = 0;
     while i < b.len() {
         if b[i] == b'%'
-            && i + 2 < b.len() + 0
+            && i + 2 < b.len()
             && let Some(h) = s.get(i + 1..i + 3).and_then(|h| u8::from_str_radix(h, 16).ok())
         {
             out.push(h);
@@ -198,7 +198,13 @@ fn csl_items(v: &Value) -> (Vec<CiteItemRef>, Vec<Value>) {
     let mut items = Vec::new();
     let mut embedded = Vec::new();
     for it in v.get("citationItems").and_then(Value::as_array).into_iter().flatten() {
-        let uri = it.get("uris").and_then(Value::as_array).and_then(|u| u.first()).and_then(Value::as_str).map(str::to_string).or_else(|| s_of(it.get("uri")));
+        let uri = it
+            .get("uris")
+            .and_then(Value::as_array)
+            .and_then(|u| u.first())
+            .and_then(Value::as_str)
+            .map(str::to_string)
+            .or_else(|| s_of(it.get("uri")));
         let id = uri.or_else(|| s_of(it.get("id"))).or_else(|| it.get("itemData").and_then(|d| s_of(d.get("id")))).unwrap_or_default();
         items.push(CiteItemRef {
             id,
@@ -257,7 +263,8 @@ fn endnote_items(instr: &str) -> (Vec<CiteItemRef>, Vec<Value>) {
         if let Some(t) = xml_tag(cite, "title").map(strip_tags) {
             d["title"] = json!(t);
         }
-        let authors: Vec<Value> = cite.split("<author>").skip(1).filter_map(|a| a.split("</author>").next()).map(|a| json!({"literal": strip_tags(a)})).collect();
+        let authors: Vec<Value> =
+            cite.split("<author>").skip(1).filter_map(|a| a.split("</author>").next()).map(|a| json!({"literal": strip_tags(a)})).collect();
         if !authors.is_empty() {
             d["author"] = json!(authors);
         }
@@ -314,7 +321,15 @@ fn word_items(doc: &Document, instr: &str) -> (Vec<CiteItemRef>, Vec<Value>) {
             if let Ok(y) = src.year.trim().parse::<i64>() {
                 d["issued"] = json!({"date-parts": [[y]]});
             }
-            for (k, v) in [("container-title", &src.journal), ("publisher", &src.publisher), ("publisher-place", &src.city), ("volume", &src.volume), ("issue", &src.issue), ("page", &src.pages), ("URL", &src.url)] {
+            for (k, v) in [
+                ("container-title", &src.journal),
+                ("publisher", &src.publisher),
+                ("publisher-place", &src.city),
+                ("volume", &src.volume),
+                ("issue", &src.issue),
+                ("page", &src.pages),
+                ("URL", &src.url),
+            ] {
                 if !v.is_empty() {
                     d[k] = json!(v);
                 }
@@ -383,7 +398,8 @@ fn story_citations(doc: &Document, story: StoryRef, note: u32) -> Vec<Found> {
         }
         let content = Pos { off: r.start.off + obj, ..r.start.clone() };
         let after = Pos { off: r.end.off + obj, ..r.end.clone() };
-        let (items, embedded) = parse_items(doc, kind, &r.instr, fields.iter().filter(|o| o.start > r.start && o.end < r.end).map(|o| o.instr.as_str()));
+        let (items, embedded) =
+            parse_items(doc, kind, &r.instr, fields.iter().filter(|o| o.start > r.start && o.end < r.end).map(|o| o.instr.as_str()));
         out.push(Found {
             id: String::new(),
             kind,
@@ -497,7 +513,11 @@ pub fn list(e: &mut DocEntry) -> Vec<Found> {
 fn rect_of(e: &mut DocEntry, f: &Found) -> Option<PageRect> {
     let layout = e.s.layout();
     let (a, b) = &f.text_range;
-    let rects = if f.simple || a == b { layout.selection_rects(&e.s.doc, &f.whole.0, &f.whole.1, e.s.page_hint) } else { layout.selection_rects(&e.s.doc, a, b, e.s.page_hint) };
+    let rects = if f.simple || a == b {
+        layout.selection_rects(&e.s.doc, &f.whole.0, &f.whole.1, e.s.page_hint)
+    } else {
+        layout.selection_rects(&e.s.doc, a, b, e.s.page_hint)
+    };
     let page = rects.first()?.0;
     let on: Vec<_> = rects.iter().filter(|(p, _)| *p == page).map(|(_, r)| *r).collect();
     let (mut x0, mut y0, mut x1, mut y1) = (f32::MAX, f32::MAX, f32::MIN, f32::MIN);
@@ -656,7 +676,13 @@ fn entry_paragraph(entry: &BibliographyEntry, base: &CharProps, hanging: bool) -
                     continue;
                 }
                 let mut pr = base.clone();
-                for (on, field) in [(props.bold.is_some(), 0), (props.italic.is_some(), 1), (props.small_caps.is_some(), 2), (props.vert_align.is_some(), 3), (props.underline.is_some(), 4)] {
+                for (on, field) in [
+                    (props.bold.is_some(), 0),
+                    (props.italic.is_some(), 1),
+                    (props.small_caps.is_some(), 2),
+                    (props.vert_align.is_some(), 3),
+                    (props.underline.is_some(), 4),
+                ] {
                     if on {
                         match field {
                             0 => pr.bold = props.bold,
@@ -811,7 +837,11 @@ fn data_key(doc: &Document) -> Option<String> {
     doc.passthrough.keys().find(|k| k.eq_ignore_ascii_case(DATA_PART)).cloned().or_else(|| {
         doc.passthrough
             .iter()
-            .find(|(k, v)| k.to_ascii_lowercase().starts_with("customxml/") && !k.to_ascii_lowercase().contains("itemprops") && String::from_utf8_lossy(v).contains(DATA_NS))
+            .find(|(k, v)| {
+                k.to_ascii_lowercase().starts_with("customxml/")
+                    && !k.to_ascii_lowercase().contains("itemprops")
+                    && String::from_utf8_lossy(v).contains(DATA_NS)
+            })
             .map(|(k, _)| k.clone())
     })
 }
@@ -827,7 +857,10 @@ pub fn get_data(doc: &Document) -> Option<Value> {
 pub fn set_data(doc: &mut Document, data: &Value) {
     let key = data_key(doc).unwrap_or_else(|| DATA_PART.to_string());
     let json = serde_json::to_string(data).unwrap_or_else(|_| "{}".into());
-    let xml = format!("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<keyCitations xmlns=\"{DATA_NS}\"><data>{}</data></keyCitations>", xml_escape(&json));
+    let xml = format!(
+        "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<keyCitations xmlns=\"{DATA_NS}\"><data>{}</data></keyCitations>",
+        xml_escape(&json)
+    );
     doc.passthrough.insert(key.clone(), Arc::new(xml.into_bytes()));
     let add = |doc: &mut Document, list: &str, line: String| {
         let mut text = doc.passthrough.get(list).map(|b| String::from_utf8_lossy(b).into_owned()).unwrap_or_default();
@@ -927,7 +960,11 @@ pub fn dispatch(e: &mut DocEntry, snaps: &Snapshots, command: &str, a: &Value) -
         "cite.at" => {
             let (from, to) = e.s.sel.ordered();
             let found = list(e);
-            let hit = found.into_iter().find(|f| f.whole.0.story == from.story && f.whole.0 <= from && (to < f.whole.1 || (to == f.whole.1 && from < to) || (from == to && from <= f.whole.1 && from > f.whole.0)));
+            let hit = found.into_iter().find(|f| {
+                f.whole.0.story == from.story
+                    && f.whole.0 <= from
+                    && (to < f.whole.1 || (to == f.whole.1 && from < to) || (from == to && from <= f.whole.1 && from > f.whole.0))
+            });
             Ok(match hit {
                 Some(f) => serde_json::to_value(to_doc_citation(e, &f)).unwrap_or(Value::Null),
                 None => Value::Null,
@@ -937,6 +974,13 @@ pub fn dispatch(e: &mut DocEntry, snaps: &Snapshots, command: &str, a: &Value) -
             let href = arg_str(a, "href").ok_or("`href` is required")?.to_string();
             let text = arg_str(a, "text").filter(|t| !t.is_empty()).ok_or("`text` is required")?.to_string();
             let note = a.get("note").and_then(Value::as_u64).unwrap_or(0) as u8;
+            // The bibliography block is rewritten whole: a citation there would be lost.
+            if let Some((story, first, last)) = bibliography(&e.s.doc) {
+                let f = &e.s.sel.focus;
+                if f.story == story && f.path >= first && f.path <= last {
+                    return Err("a citation can't go in the bibliography".into());
+                }
+            }
             let mark = e.s.undo_mark();
             let in_note = note_kind(&e.s.doc, e.s.sel.focus.story).is_some();
             if note > 0 && !in_note {
@@ -964,12 +1008,18 @@ pub fn dispatch(e: &mut DocEntry, snaps: &Snapshots, command: &str, a: &Value) -
             }
             let caret = e.s.sel.focus.clone();
             let found = list(e);
-            let id = found.iter().find(|f| f.kind == "key" && f.whole.1 == caret).or_else(|| found.iter().find(|f| f.href.as_deref() == Some(href.as_str()))).map(|f| f.id.clone()).unwrap_or_default();
+            let id = found
+                .iter()
+                .find(|f| f.kind == "key" && f.whole.1 == caret)
+                .or_else(|| found.iter().find(|f| f.href.as_deref() == Some(href.as_str())))
+                .map(|f| f.id.clone())
+                .unwrap_or_default();
             Ok(json!({"id": id, "patch": patch(e, true)}))
         }
         "cite.apply" => {
             let updates: Vec<Value> = a.get("updates").and_then(Value::as_array).cloned().unwrap_or_default();
-            let bib: Option<crate::protocol::BibliographyUpdate> = a.get("bibliography").filter(|b| !b.is_null()).and_then(|b| serde_json::from_value(b.clone()).ok());
+            let bib: Option<crate::protocol::BibliographyUpdate> =
+                a.get("bibliography").filter(|b| !b.is_null()).and_then(|b| serde_json::from_value(b.clone()).ok());
             let found = list(e);
             let mut todo: Vec<(Found, String, Option<String>)> = Vec::new();
             for u in &updates {
