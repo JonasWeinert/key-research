@@ -376,7 +376,7 @@
   height: 32px;
   border-radius: 50%;
   background: var(--kx-green);
-  color: var(--kx-on-accent);
+  color: var(--kx-accent-ink);
 }
 .kx-bib-done[data-undone] {
   background: var(--kx-fill-2);

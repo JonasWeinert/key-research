@@ -576,7 +576,7 @@
 }
 .kx-fb-suggest li[aria-selected="true"] {
   background: var(--kx-accent);
-  color: var(--kx-on-accent);
+  color: var(--kx-accent-ink);
 }
 .kx-fb-suggest code {
   font: 12px ui-monospace, "SF Mono", monospace;
