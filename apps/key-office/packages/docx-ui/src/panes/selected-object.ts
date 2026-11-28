@@ -45,7 +45,7 @@ async function paragraph(editor: EditorController, story: unknown, path: number[
 }
 
 /** The objects the selection holds (egui `selected_all`), else the text box the caret is typing in. */
-async function selectedObjects(editor: EditorController): Promise<Obj[]> {
+export async function selectedObjects(editor: EditorController): Promise<Obj[]> {
   const sel = await query<{ anchor: Pos; focus: Pos } | null>(editor, "selection");
   if (!sel) return [];
   const [a, b] = order(sel.anchor, sel.focus);
