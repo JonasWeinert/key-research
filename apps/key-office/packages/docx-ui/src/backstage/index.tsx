@@ -13,6 +13,7 @@ import { ExportPage, SaveAsPage, SaveChangesPrompt, type SaveChoice } from "./sa
 import { addRecent, fileInfo, hasUi, Icon, saveDocument } from "./shared";
 
 export { SaveChangesPrompt, type SaveChoice } from "./save";
+export { fileByHost } from "./host-file";
 export { saveDocument, saveAs, readRecent, addRecent } from "./shared";
 
 export interface BackstageProps {
@@ -92,6 +93,8 @@ function BackstageView({ onClose, page, params }: Omit<BackstageProps, "open">) 
     setPrompt(null);
   };
   const opensTabs = typeof (editor.host as { openDocument?: unknown }).openDocument === "function";
+  // The host manages files: only the page it let the editor show, without the others.
+  const single = !!editor.host.file;
 
   const openPath = async (path: string) => {
     if (!opensTabs && !(await mayLeave("opening another document"))) return;
@@ -195,8 +198,8 @@ function BackstageView({ onClose, page, params }: Omit<BackstageProps, "open">) 
         <button type="button" className="kbs-back" onClick={onClose} title="Back to the document (Esc)">
           <Icon name="back" size={14} /> Back
         </button>
-        <div className="kbs-rail-title">File</div>
-        {PAGES.map(([id, label, icon], i) =>
+        {!single && <div className="kbs-rail-title">File</div>}
+        {PAGES.filter(([id]) => !single || id === current).map(([id, label, icon], i) =>
           id === "-" ? (
             <div key={`sep${i}`} className="kbs-rail-sep" />
           ) : (

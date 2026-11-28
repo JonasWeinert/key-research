@@ -531,16 +531,19 @@ export function Ribbon() {
           />
         )}
         <div ref={tabsBox} className="kr-tabs" role="tablist" aria-label="Ribbon tabs">
-          <button
-            type="button"
-            role="tab"
-            className="kr-tab kr-tab-file"
-            data-tab-keytip="F"
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => void runCommand(editor, "ui.backstage", { open: true })}
-          >
-            File
-          </button>
+          {/* A host that manages files (Key: `host.file`) has no File tab. */}
+          {!editor.host.file && (
+            <button
+              type="button"
+              role="tab"
+              className="kr-tab kr-tab-file"
+              data-tab-keytip="F"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => void runCommand(editor, "ui.backstage", { open: true })}
+            >
+              File
+            </button>
+          )}
           {all.filter((t) => !hiddenTabs.includes(t)).map((t, i, shown) => {
             const firstOfContext = t.contextual && shown[i - 1]?.contextual !== t.contextual;
             return (

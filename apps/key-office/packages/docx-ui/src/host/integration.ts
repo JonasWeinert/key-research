@@ -128,6 +128,11 @@ export interface HostIntegration {
   onStatus?(status: { dirty: boolean; title: string }): void;
   /** Key's toast/notice surface. */
   notify?(message: string, kind?: "info" | "warning" | "error"): void;
+  /** Key manages files: no File tab. What would open a File page (ui.backstage, the Share button, engine
+   *  requests for Print/Save As/Open/Export…) comes here with the page id (home, new, open, info, save,
+   *  saveAs, print, export, close, options). Answer false to let the editor show that one page itself,
+   *  without the File rail. */
+  file?(request: { page: string; params?: Record<string, unknown> }): boolean;
   /** Opens a document elsewhere (Key: a new tab) for File › Open / New; without it the editor replaces its document. */
   openDocument?(open: { path: string } | { new: true; template?: string }): void;
   /** The system clipboard with RTF (Electron's clipboard); without it the editor uses the web clipboard (text and HTML). */

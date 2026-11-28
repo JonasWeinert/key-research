@@ -3,6 +3,8 @@
 Everything lives in `packages/key-docx-ui/src`. The seams are `engine/protocol.ts` (host
 contract), `engine/client.ts`, `host/integration.ts` (what Key supplies) and
 `state/editor.ts` (shared state, dialog/pane/`ui.*` registries). Change those additively.
+A host that manages files itself (Key) sets `HostIntegration.file`: no File tab, and every File
+page request goes to it first (`backstage/host-file.ts`); a page it hands back shows alone.
 
 | Folder | Owner area | What |
 |---|---|---|
