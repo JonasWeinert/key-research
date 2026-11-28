@@ -1,0 +1,4 @@
+[submodule "vendor/key-docx"]
+	path = vendor/key-docx
+	url = https://github.com/JonasWeinert/key-docx
+	branch = main

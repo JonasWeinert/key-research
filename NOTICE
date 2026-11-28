@@ -19,6 +19,8 @@ Notable components:
   views with Key's own item descriptions; exports carry the attribution.
 - PDFium and its bundled libraries (vendor/pdfium), BSD-style and other permissive
   licences; see vendor/pdfium/licenses.
+- WordCraft (storytold/wordcraft), as Key's fork key-docx (vendor/key-docx): the DOCX
+  editor's engine, host and UI, used under MIT, with Key's changes under the same terms.
 - hayagriva (vendor/hayagriva) and pdfium-render (vendor/pdfium-render-tile), used
   under MIT, with Key's patches under the same terms.
 - opendataloader-pdf (crates/opendataloader-pdf-rs, a Rust port of version 2.0 or later),

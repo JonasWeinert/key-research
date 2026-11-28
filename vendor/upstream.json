@@ -77,5 +77,27 @@
     "kind": "original",
     "path": "vendor/dwrote-compat",
     "stands_in_for": "dwrote 0.11.5"
+  },
+  "key-docx": {
+    "kind": "submodule",
+    "path": "vendor/key-docx",
+    "repository": "https://github.com/JonasWeinert/key-docx",
+    "branch": "main",
+    "commit": "0dbd8a1de268d5b7d77ff4c5df1111ec28e3afa6",
+    "upstream": {
+      "repository": "https://github.com/storytold/wordcraft",
+      "branch": "main",
+      "commit": "5796c665b9fe9936c9decda2c7ff42930d24b6ad"
+    },
+    "license": "MIT OR Apache-2.0 (Key uses MIT)",
+    "patchNotes": "Key's changes are the fork's own commits on top of upstream (git log upstream/main..HEAD in vendor/key-docx); engine changes are listed in vendor/key-docx/docs/key/engine-changes.md.",
+    "test": [
+      "cargo",
+      "test",
+      "--manifest-path",
+      "vendor/key-docx/Cargo.toml",
+      "-p",
+      "key-docx-host"
+    ]
   }
 }

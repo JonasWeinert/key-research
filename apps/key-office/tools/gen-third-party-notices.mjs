@@ -125,19 +125,42 @@ const repository = (pkg) => {
   return url?.replace(/^git\+/, "").replace(/\.git$/, "");
 };
 
+function cargoMetadata(manifest) {
+  return JSON.parse(
+    execFileSync("cargo", ["metadata", "--format-version", "1", "--manifest-path", join(REPO, manifest)], {
+      encoding: "utf8",
+      maxBuffer: 128 * 1024 * 1024,
+      stdio: ["ignore", "pipe", "ignore"],
+    }),
+  );
+}
+/** The packages `root` builds with (normal and build dependencies, not dev ones). */
+function closure(meta, root) {
+  const nodes = new Map(meta.resolve.nodes.map((n) => [n.id, n]));
+  const start = meta.packages.find((p) => p.name === root && p.source == null);
+  if (!start) return [];
+  const seen = new Set([start.id]);
+  const queue = [start.id];
+  while (queue.length)
+    for (const dep of nodes.get(queue.pop())?.deps ?? [])
+      if (!seen.has(dep.pkg) && dep.dep_kinds.some((k) => k.kind !== "dev")) seen.add(dep.pkg), queue.push(dep.pkg);
+  return meta.packages.filter((p) => seen.has(p.id));
+}
+
 function rustCrates() {
   try {
-    const meta = JSON.parse(
-      execFileSync("cargo", ["metadata", "--format-version", "1", "--manifest-path", join(REPO, "crates/key-desktop-host/Cargo.toml")], {
-        encoding: "utf8",
-        maxBuffer: 128 * 1024 * 1024,
-        stdio: ["ignore", "pipe", "ignore"],
-      }),
-    );
+    // The library host's workspace, and the DOCX host (vendor/key-docx, a WordCraft fork whose
+    // workspace also holds upstream's front ends: only what key-docx-host builds with counts).
+    const packages = [...cargoMetadata("crates/key-desktop-host/Cargo.toml").packages];
+    if (existsSync(join(REPO, "vendor/key-docx/Cargo.toml"))) {
+      try {
+        packages.push(...closure(cargoMetadata("vendor/key-docx/Cargo.toml"), "key-docx-host"));
+      } catch {}
+    }
     // Key's own crates are covered by Key's licence; vendored path crates keep their own entry.
-    const own = (p) => p.source == null && (p.name === "key" || p.name.startsWith("key-"));
-    return meta.packages
-      .filter((p) => !own(p))
+    const own = (p) => p.source == null && (p.name === "key" || (p.name.startsWith("key-") && !p.manifest_path.includes("/vendor/key-docx/")));
+    const unique = new Map(packages.filter((p) => !own(p)).map((p) => [`${p.name}@${p.version}`, p]));
+    return [...unique.values()]
       .map((p) => ({ name: p.name, version: p.version, license: p.license ?? "see repository", url: p.repository ?? `https://crates.io/crates/${p.name}`, dir: dirname(p.manifest_path) }))
       .sort((a, b) => a.name.localeCompare(b.name) || a.version.localeCompare(b.version));
   } catch {
@@ -180,7 +203,7 @@ for (const [name, { dir, pkg }] of shipped) {
 }
 
 const crates = rustCrates();
-out += section("2. Rust crates (Key's desktop host)");
+out += section("2. Rust crates (Key's library host and DOCX host)");
 if (!crates) out += "\ncargo metadata was not available when this file was generated; see Cargo.lock.\n";
 else {
   out += `\n${crates.length} crates:\n\n` + crates.map((c) => `  ${c.name} ${c.version}: ${c.license}\n    ${c.url}\n`).join("");
@@ -200,6 +223,13 @@ else {
 
 out += section("3. Source code adapted inside Key");
 out += entry("beUI (motion drawer, table and design-system primitives, adapted by Key): MIT") + "https://beui.dev\n" + read(join(ROOT, "apps/key/src/renderer/motion/BEUI-LICENSE.txt")) + "\n";
+
+if (existsSync(join(REPO, "vendor/key-docx/LICENSE-MIT")))
+  out +=
+    entry("WordCraft (storytold/wordcraft), as Key's fork key-docx (vendor/key-docx): MIT OR Apache-2.0, used under MIT") +
+    "The DOCX editor's engine (key-docx-host) and UI (@key/docx-ui). Key's changes are under the same terms.\nhttps://github.com/storytold/wordcraft\nhttps://github.com/JonasWeinert/key-docx\n\n" +
+    readRepo("vendor/key-docx/LICENSE-MIT") +
+    "\n";
 
 out += section("4. Native binaries");
 out += entry("PDFium (Chromium build 7763, via bblanchon/pdfium-binaries)") + readRepo("vendor/pdfium/LICENSE") + "\n";

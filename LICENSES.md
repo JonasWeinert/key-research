@@ -25,7 +25,8 @@ Settings › About Key › Acknowledgements), plus `NOTICE` and `licenses/` in i
 
 History: Key once bundled GenOffice's Docs, Sheets, Slides, Markdown and HTML editors, their
 packages and fonts in `apps/key-office`. They were removed in November 2026 (the last two, `agent-core` and `ai-provider`, once the AI fill feature ran on Key's own AI client); document editing
-will be reimplemented separately. Git history keeps their provenance and licence files.
+is now Key's own DOCX editor, built on a fork of WordCraft (`vendor/key-docx`, below). Git
+history keeps the removed editors' provenance and licence files.
 
 ## Third-party code inside the tree
 
@@ -33,6 +34,7 @@ will be reimplemented separately. Git history keeps their provenance and licence
 |---|---|---|---|
 | beUI adaptations (`packages/design-system`, `apps/key/src/renderer/motion`) | MIT (Saurabh Chauhan) | `BEUI-LICENSE.txt` next to the code | yes |
 | `crates/opendataloader-pdf-rs` (Rust port of opendataloader-pdf, Java, derived from version 2.0 or later; owner-confirmed 2026-11-26) | Apache-2.0 | its `LICENSE`, `README.md` (Provenance), `THIRD_PARTY_NOTICES.md` | yes (host) |
+| `vendor/key-docx` (submodule: Key's fork of WordCraft, storytold/wordcraft; pinned commit in `vendor/upstream.json`): the DOCX editor's engine crates, native host `key-docx-host` and UI package `@key/docx-ui` | MIT OR Apache-2.0 (Key uses MIT; Key's commits in the fork under the same terms) | `vendor/key-docx/LICENSE-MIT`, `LICENSE-APACHE`; in `THIRD-PARTY-NOTICES.txt` §3, its crates' licences in §2 | yes (`backend/key-docx-host`, UI bundled into the shell) |
 | `vendor/hayagriva` 0.10.1 + patch series | MIT OR Apache-2.0 (Key uses MIT; patches under the same terms) | `LICENSE-MIT`, `LICENSE-APACHE`, `NOTICE` | yes (host) |
 | `vendor/pdfium-render-tile` (pdfium-render 0.9.2 + tile patch) | MIT OR Apache-2.0 (Key uses MIT) | `LICENSE-MIT`, `LICENSE.md` | yes (host) |
 | `vendor/gpui-0.2.2-display-fix` | Apache-2.0 | `LICENSE-APACHE` | no (GPUI reader only) |

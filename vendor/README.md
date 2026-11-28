@@ -20,6 +20,17 @@ so moving to a new upstream release is routine.
 - `node tools/vendor-update.mjs verify <name>` fails when a tree has drifted from upstream +
   patches; `node tools/vendor-update.mjs check [--strict]` reports newer upstream releases
   (offline it warns and exits 0; `--strict` makes outdated or unchecked trees fail CI).
+- Forks Key maintains as their own repositories are git submodules. `vendor/key-docx` is
+  [JonasWeinert/key-docx](https://github.com/JonasWeinert/key-docx), Key's fork of
+  [storytold/wordcraft](https://github.com/storytold/wordcraft) (the DOCX editor's engine,
+  native host `key-docx-host` and UI `@key/docx-ui`). There the patch series is the fork's own
+  commits on top of upstream (`git log upstream/main..HEAD`; engine changes are listed in its
+  `docs/key/engine-changes.md`), so merging upstream stays a `git merge`. `upstream.json` records
+  the pinned fork commit and the upstream commit it builds on. Change it in the fork, then
+  `node tools/vendor-update.mjs update key-docx [--ref <commit>]` moves the pin (fetches the
+  fork's `main`, records both commits, stages them, runs `cargo test -p key-docx-host`);
+  `verify key-docx` checks the checkout is that clean commit, `check` reports a fork or upstream
+  that moved. Never commit edits inside the submodule from Key.
 - Binaries (`vendor/pdfium`) record their build and checksums; `scripts/fetch-pdfium.sh`
   installs them.
 
