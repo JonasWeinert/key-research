@@ -99,7 +99,7 @@ export function StatusBar() {
         {on("proofing") && <Item icon={issues ? "proofingIssues" : "proofingOk"} tip={issues ? `${issues} proofing issues: check spelling and grammar` : "No proofing errors"} onClick={() => void runCommand(editor, "review.spelling")} />}
         {on("language") && <Item label={lang ? (LANG_NAMES[lang] ?? lang) : "Language"} tip="Set the proofing language" onClick={() => void runCommand(editor, "ui.dialog", { name: "language" })} />}
         {on("track") && <Item label={`Track Changes: ${track ? "On" : "Off"}`} pressed={track} tip="Track Changes" onClick={() => void runCommand(editor, "review.trackChanges")} />}
-        {on("fonts") && missing ? <Item icon="missingFonts" label={`${missing} missing font${missing === 1 ? "" : "s"}`} tip="Fonts in this document that aren't installed" onClick={() => void runCommand(editor, "ui.dialog", { name: "missingFonts" })} /> : null}
+        {on("fonts") && missing ? <Item icon="missingFonts" label={`${missing} missing font${missing === 1 ? "" : "s"}`} tip="Fonts in this document that aren't installed" onClick={() => void runCommand(editor, "ui.dialog", { name: "fontDownload" })} /> : null}
       </div>
       <div className="kr-status-side kr-status-end">
         {on("focus") && <Item icon="focusMode" label="Focus" pressed={mode === "focus"} tip="Focus" onClick={() => void runCommand(editor, "view.focus")} />}

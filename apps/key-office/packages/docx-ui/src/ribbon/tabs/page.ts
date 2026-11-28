@@ -152,7 +152,7 @@ export const draw: TabDef = {
       controls: [
         toggle("draw.inkToShape", { size: "large", label: "Ink to\nShape", keytip: "IS" }),
         big("draw.convertInk", { label: "Convert to\nShapes", icon: "inkToShape", when: (s) => s.commands["draw.convertInk"]?.enabled === true }),
-        big("draw.inkToMath", { label: "Ink to\nMath", cmd: "ui.dialog", params: { name: "inkEquation" }, icon: "inkToMath", keytip: "IM" }),
+        big("draw.inkToMath", { label: "Ink to\nMath", icon: "inkToMath", keytip: "IM" }),
       ],
     },
     { id: "insert", title: "Insert", icon: "canvas", controls: [big("insert.canvas", { label: "Drawing\nCanvas", keytip: "C" })] },

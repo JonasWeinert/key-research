@@ -107,14 +107,14 @@ export const tableLayout: TabDef = {
           row(ico("table.cellAlign", { params: { value: "bottomLeft" }, icon: "cellBottomLeft", label: "Align Bottom Left", checked: valueIs("table.cellAlign", "bottomLeft") }), ico("table.cellAlign", { params: { value: "bottomCenter" }, icon: "cellBottomCenter", label: "Align Bottom Center", checked: valueIs("table.cellAlign", "bottomCenter") }), ico("table.cellAlign", { params: { value: "bottomRight" }, icon: "cellBottomRight", label: "Align Bottom Right", checked: valueIs("table.cellAlign", "bottomRight") })),
         ),
         big("table.textDirection", { label: "Text\nDirection", keytip: "X" }),
-        big("table.cellMargins", { label: "Cell\nMargins", cmd: "ui.dialog", params: { name: "cellMargins" }, icon: "cellMargins", keytip: "M" }),
+        big("table.cellMargins", { label: "Cell\nMargins", cmd: "ui.dialog", params: { name: "tableCellMargins" }, icon: "cellMargins", keytip: "M" }),
       ],
     },
     {
       id: "data", title: "Data", icon: "sort", priority: 1,
       controls: [
-        big("table.sort", { label: "Sort", cmd: "ui.dialog", params: { name: "sort", table: true }, icon: "sort", keytip: "SO" }),
-        stack(toggle("table.repeatHeader", { size: "small", label: "Repeat Header Rows", keytip: "H" }), small("table.toText", { label: "Convert to Text", cmd: "ui.dialog", params: { name: "tableToText" }, icon: "toText", keytip: "V" }), small("table.formula", { label: "Formula", cmd: "ui.dialog", params: { name: "formula" }, icon: "formula", keytip: "UL" })),
+        big("table.sort", { label: "Sort", cmd: "ui.dialog", params: { name: "tableSort" }, icon: "sort", keytip: "SO" }),
+        stack(toggle("table.repeatHeader", { size: "small", label: "Repeat Header Rows", keytip: "H" }), small("table.toText", { label: "Convert to Text", cmd: "ui.dialog", params: { name: "tableToText" }, icon: "toText", keytip: "V" }), small("table.formula", { label: "Formula", cmd: "ui.dialog", params: { name: "tableFormula" }, icon: "formula", keytip: "UL" })),
       ],
     },
   ],
