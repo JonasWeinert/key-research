@@ -184,7 +184,7 @@ export function cslYear(item: unknown): string | undefined {
 }
 export function cslFirstAuthor(item: unknown): string {
   const a = (item as Csl | null)?.author?.[0];
-  return a?.family ?? a?.literal ?? "";
+  return a?.family ?? a?.literal?.split(",")[0]?.trim() ?? "";
 }
 
 /** What makes two CSL-JSON items the same work across managers: the DOI, else title, first
@@ -222,7 +222,8 @@ export function docIdFor(item: unknown): string {
 /** "Doe & Lee", "Doe et al." from CSL-JSON. */
 export function cslAuthors(item: unknown): string {
   const a = (item as Csl | null)?.author ?? [];
-  const name = (x: { family?: string; literal?: string }) => x.family ?? x.literal ?? "";
+  // EndNote and Word write names as one literal "Family, Given".
+  const name = (x: { family?: string; literal?: string }) => x.family ?? x.literal?.split(",")[0]?.trim() ?? "";
   if (a.length > 2) return `${name(a[0])} et al.`;
   return a.map(name).filter(Boolean).join(" & ");
 }

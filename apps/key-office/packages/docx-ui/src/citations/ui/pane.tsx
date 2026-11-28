@@ -117,7 +117,7 @@ function workTitle(c: CitationController, w: DocWork): { title: string; meta: st
 const addable = (ws: (DocWork | null)[]) => ws.filter((w): w is DocWork => !!w && !!w.csl && w.status !== "certain");
 
 // ── selection and bulk actions ───────────────────────────────────────────
-function Bulk({ count, total, onAll, quick, onClear, actions }: { count: number; total: number; onAll(): void; quick: { label: string; run(): void; n: number }[]; onClear(): void; actions: ReactNode }) {
+function Bulk({ count, total, onAll, quick, onClear, actions }: { count: number; total: number; onAll(): void; quick: { label: string; title?: string; run(): void; n: number }[]; onClear(): void; actions: ReactNode }) {
   if (!count)
     return (
       <div className="kd-cpane-bulk is-idle">
@@ -126,7 +126,7 @@ function Bulk({ count, total, onAll, quick, onClear, actions }: { count: number;
           All
         </button>
         {quick.map((q) => (
-          <button key={q.label} type="button" onClick={q.run} disabled={!q.n}>
+          <button key={q.label} type="button" onClick={q.run} disabled={!q.n} title={q.title}>
             {q.label} <span className="kd-cpane-chip-n">{q.n}</span>
           </button>
         ))}
@@ -233,7 +233,7 @@ function InText({ c, all, filter, origins, flags, picked, setPicked }: { c: Cita
         onAll={() => setPicked(new Set(shown.map((a) => a.c.id)))}
         quick={[
           { label: "Not in library", n: shown.filter((a) => notIn(status(a).status)).length, run: () => setPicked(new Set(shown.filter((a) => notIn(status(a).status)).map((a) => a.c.id))) },
-          { label: "Other managers", n: shown.filter((a) => a.foreign).length, run: () => setPicked(new Set(shown.filter((a) => a.foreign).map((a) => a.c.id))) },
+          { label: "Others", title: "Citations from Zotero, EndNote and other managers", n: shown.filter((a) => a.foreign).length, run: () => setPicked(new Set(shown.filter((a) => a.foreign).map((a) => a.c.id))) },
         ]}
         onClear={() => setPicked(new Set())}
         actions={
@@ -343,7 +343,7 @@ function Sources({ c, works, filter, origins, flags, picked, setPicked }: { c: C
         onAll={() => setPicked(new Set(shown.map((w) => w.key)))}
         quick={[
           { label: "Not in library", n: shown.filter((w) => w.status === "none" || w.status === "likely").length, run: () => setPicked(new Set(shown.filter((w) => w.status === "none" || w.status === "likely").map((w) => w.key))) },
-          { label: "Other managers", n: shown.filter((w) => w.origins.some((o) => o !== "key")).length, run: () => setPicked(new Set(shown.filter((w) => w.origins.some((o) => o !== "key")).map((w) => w.key))) },
+          { label: "Others", title: "Works cited through Zotero, EndNote and other managers", n: shown.filter((w) => w.origins.some((o) => o !== "key")).length, run: () => setPicked(new Set(shown.filter((w) => w.origins.some((o) => o !== "key")).map((w) => w.key))) },
         ]}
         onClear={() => setPicked(new Set())}
         actions={

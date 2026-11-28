@@ -37,6 +37,19 @@ const STYLES = [
 ];
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+/** Any CSL-JSON as a Work this provider can format (literal names, missing dates). */
+const asWork = (x: unknown): Work => {
+  const csl = x as Omit<Partial<Work>, "author"> & { author?: { family?: string; given?: string; literal?: string }[] };
+  return {
+    ...(csl as Work),
+    title: String(csl.title ?? "Untitled"),
+    author: (csl.author ?? []).map((a) => {
+      const [lf, lg] = (a.literal ?? "").split(/,\s*/);
+      return { family: a.family ?? lf ?? "", given: a.given ?? lg ?? "" };
+    }),
+    issued: csl.issued?.["date-parts"] ? csl.issued : { "date-parts": [[Number(/\d{4}/.exec(JSON.stringify(csl.issued ?? ""))?.[0] ?? 0)]] },
+  };
+};
 const year = (w: Work) => String(w.issued?.["date-parts"]?.[0]?.[0] ?? "n.d.");
 const authorShort = (w: Work) => (w.author.length > 2 ? `${w.author[0].family} et al.` : w.author.map((a) => a.family).join(" & ") || "Anon.");
 const locatorText = (i: CiteItemRef) => (i.locator ? `${i.label && i.label !== "page" ? `${i.label} ` : "p. "}${i.locator}` : "");
@@ -55,8 +68,8 @@ export function devCitationProvider(options: { works?: Work[]; delay?: number; d
     id,
     type: csl.type ?? "article-journal",
     title: String(csl.title ?? "Untitled"),
-    author: (csl.author ?? []).map((a) => ({ family: a.family ?? (a as { literal?: string }).literal ?? "", given: a.given ?? "" })),
-    issued: csl.issued ?? { "date-parts": [[0]] },
+    author: asWork(csl).author,
+    issued: asWork(csl).issued,
     "container-title": csl["container-title"],
     DOI: csl.DOI,
     uris: csl.uris,
@@ -155,7 +168,10 @@ export function devCitationProvider(options: { works?: Work[]; delay?: number; d
     },
     async format(citations, { style = "apa", bibliography, items }): Promise<CitationFormatResult> {
       await wait();
-      const lookup = (id: string): Work | undefined => find(id) ?? (items?.find((x) => cslId(x) === id) as Work | undefined);
+      const lookup = (id: string): Work | undefined => {
+        const x = find(id) ?? items?.find((i) => cslId(i) === id);
+        return x ? asWork(x) : undefined;
+      };
       const missing = new Set<string>();
       const order: string[] = [];
       for (const c of citations) for (const i of c.items) if (!order.includes(i.id) && lookup(i.id)) order.push(i.id);
@@ -187,7 +203,7 @@ export function devCitationProvider(options: { works?: Work[]; delay?: number; d
           hangingIndent: style !== "ieee",
           entries: sorted.map((id, n) => {
             const w = lookup(id)!;
-            const names = w.author.map((a) => `${a.family}, ${a.given[0]}.`).join(", ");
+            const names = w.author.map((a) => (a.given ? `${a.family}, ${a.given[0]}.` : a.family)).join(", ");
             const venue = w["container-title"] ?? "";
             const text = style === "ieee" ? `[${n + 1}] ${names}, “${w.title},” ${venue} ${year(w)}.` : `${names} (${year(w)}). ${w.title}.${venue ? ` ${venue}.` : ""}`;
             const html = style === "ieee" ? esc(`[${n + 1}] ${names}, “${w.title},” `) + `<i>${esc(venue)}</i> ${year(w)}.` : `${esc(`${names} (${year(w)}). `)}<i>${esc(w.title)}</i>.${venue ? ` ${esc(venue)}.` : ""}`;
@@ -263,7 +279,7 @@ export function devCitationProvider(options: { works?: Work[]; delay?: number; d
         const existing = works.find((w) => w.title.toLowerCase() === title.toLowerCase());
         if (existing) return existing.id;
         const id = `imported-${works.length + 1}`;
-        works.push({ id, type: csl.type ?? "article-journal", title, author: csl.author ?? [], issued: csl.issued ?? { "date-parts": [[0]] }, "container-title": csl["container-title"] });
+        works.push({ ...asWork(csl), id, type: csl.type ?? "article-journal", title });
         return id;
       });
     },
