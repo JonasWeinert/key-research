@@ -110,7 +110,7 @@ export interface CitationsSnapshot {
   /** The host can add works to the library or Inbox / check references. */
   canAdd: boolean;
   canCheck: boolean;
-  /** The citation selected in the document (its bubble is open). */
+  /** The citation selected in the document (clicked, jumped to, or its bubble open). */
   selected: string | null;
   /** The work whose citations are highlighted, and which of them is current. */
   focus: { work: string; index: number; total: number } | null;
@@ -127,13 +127,16 @@ export interface CitationsApi {
   /** Screen rect of a citation (null when its page isn't laid out). */
   rectOf(citationId: string): DOMRect | null;
 
-  /** Selects a citation and shows its bubble; `edit` focuses the bubble's editor. */
-  showCitation(id: string, options?: { edit?: boolean }): Promise<void>;
+  /** Jumps to a citation and selects it (as one unit; with the host's card the bubble opens only
+   *  to edit); `edit` opens the bubble with its editor focused. `focus: false` leaves the
+   *  keyboard where it is (a pane's keyboard navigation). */
+  showCitation(id: string, options?: { edit?: boolean; focus?: boolean }): Promise<void>;
   /** Highlights every citation of a work and scrolls to one; again (step ±1): the next. */
   focusWork(key: string, step?: number): void;
   clearFocus(): void;
-  /** Opens a library work in the host (a document-only work isn't there: the host is told). */
-  openWork(key: string): void;
+  /** Opens a library work in the host (a document-only work isn't there: the host is told);
+   *  from a citation, at the page it cites. */
+  openWork(key: string, from?: { citationId?: string }): void;
   /** Adds works to the library or the Inbox (citations stay); resolves with their library ids by
    *  index (null: not added, or kept in the Inbox until accepted). */
   addWorks(keys: string[], to: "library" | "inbox"): Promise<(string | null)[]>;
@@ -287,7 +290,7 @@ function createApi(c: CitationController): CitationsApi {
       problems: (s.issues ?? []).filter((i) => i.severity !== "info").length,
       canAdd: !!c.provider.addWorks,
       canCheck: !!c.provider.check,
-      selected: c.ui.bubble?.citationId ?? null,
+      selected: c.ui.bubble?.citationId ?? c.ui.selected ?? null,
       focus: source && focusWork ? { work: source.id, index: source.index, total: focusWork.citations.length } : null,
     };
   };
@@ -295,7 +298,7 @@ function createApi(c: CitationController): CitationsApi {
   const snapshot = (): CitationsSnapshot => {
     const s = c.session.state;
     const ui = c.ui;
-    const deps = [s, ui.worksRev, ui.bubble?.citationId, ui.source];
+    const deps = [s, ui.worksRev, ui.bubble?.citationId, ui.selected, ui.source];
     if (cached && deps.every((d, i) => d === cached!.deps[i])) return cached.snap;
     cached = { deps, snap: build() };
     // Labels for library works the document cites (one call for those not described yet).
@@ -317,15 +320,17 @@ function createApi(c: CitationController): CitationsApi {
       const r = a ? rectsOf(a)[0] : undefined;
       return r ? c.editor.toClient(r) : null;
     },
-    showCitation: (id, options) => (options?.edit ? c.openBubble(id, { focus: true }) : c.showCitation(id)),
+    showCitation: (id, options) => (options?.edit ? c.openBubble(id, { focus: true }) : c.showCitation(id, { focus: options?.focus })),
     focusWork: (key, step = 1) => {
       const w = docWork(key);
       if (w) c.focusWork(w, step);
     },
     clearFocus: () => c.clearSource(),
-    openWork: (key) => {
+    openWork: (key, from) => {
       const w = docWork(key);
-      if (w?.libraryId && w.status === "certain") c.openSource({ id: w.libraryId });
+      const cited = from?.citationId ? c.find(from.citationId) : null;
+      const item = cited && !cited.foreign ? cited.c.items.find((i) => i.id === w?.libraryId) : undefined;
+      if (w?.libraryId && w.status === "certain") c.openSource(item ?? { id: w.libraryId });
       else c.editor.host.notify?.("This work isn’t in your library. Add it to open it there.", "info");
     },
     addWorks: async (keys, to) => {

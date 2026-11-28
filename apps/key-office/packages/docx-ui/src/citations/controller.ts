@@ -52,6 +52,9 @@ export interface UiState {
   bubble: BubbleState | null;
   /** The citation under the pointer (its mark lights up). */
   hoverId: string | null;
+  /** The citation selected as one unit without its bubble (clicked: the host's card shows over
+   *  it; or jumped to from a pane). Enter or ⌃⌘C edits it. */
+  selected: string | null;
   bannerDismissed: boolean;
   /** The Citations pane's tab. */
   paneTab: "text" | "sources";
@@ -94,7 +97,7 @@ export class CitationController {
   readonly target: DocxCitationTarget;
   /** The document's works and whether each is in the library. */
   readonly library: DocLibrary;
-  private uiState: UiState = { suggest: null, hover: null, bubble: null, hoverId: null, bannerDismissed: false, paneTab: "text", source: null, worksRev: 0 };
+  private uiState: UiState = { suggest: null, hover: null, bubble: null, hoverId: null, selected: null, bannerDismissed: false, paneTab: "text", source: null, worksRev: 0 };
   private listeners = new Set<() => void>();
   private stops: (() => void)[] = [];
   private lastRev: number;
@@ -177,7 +180,7 @@ export class CitationController {
     const prev = this.uiState;
     this.uiState = { ...prev, ...patch };
     for (const l of this.listeners) l();
-    if (prev.hoverId !== this.uiState.hoverId || prev.bubble?.citationId !== this.uiState.bubble?.citationId) this.decorate();
+    if (prev.hoverId !== this.uiState.hoverId || prev.bubble?.citationId !== this.uiState.bubble?.citationId || prev.selected !== this.uiState.selected) this.decorate();
     if (prev.hover !== this.uiState.hover) this.syncHostCard(prev.hover);
   }
 
@@ -232,6 +235,25 @@ export class CitationController {
     const rect = anchor ?? (target.citationId ? this.clientRect(target.citationId) : null) ?? this.fallbackAnchor();
     this.openHostCard({ ...target, anchor: rect, mode: "pinned" });
     return true;
+  }
+
+  /** A click on a citation: it is selected as one unit and the host's card shows over it (as a
+   *  click on a citation in Key's PDF reader); Enter or ⌃⌘C then edits it in the bubble. */
+  async openCard(citationId: string): Promise<void> {
+    const a = this.find(citationId);
+    if (!a) return;
+    this.closeSuggest();
+    this.closeBubble();
+    this.setUi({ selected: citationId });
+    this.showWorkCard({ citationId }, this.clientRect(citationId));
+    await this.target.select(citationId).catch(() => undefined);
+  }
+  /** The selection left the citation (a key, a click elsewhere): its card goes with it. */
+  deselect(): void {
+    const id = this.uiState.selected;
+    if (!id) return;
+    if (this.hostCard?.pinned && this.hostCard.citationId === id) this.closeHostCard();
+    this.setUi({ selected: null });
   }
 
   // ── the document's citations ─────────────────────────────────────────
@@ -308,7 +330,7 @@ export class CitationController {
   private decorate(): void {
     const list: Decoration[] = [];
     const hover = this.uiState.hoverId;
-    const focus = this.uiState.bubble?.citationId;
+    const focus = this.uiState.bubble?.citationId ?? this.uiState.selected;
     for (const a of this.all()) {
       const id = a.c.id;
       if (this.stale.has(id)) continue;
@@ -395,6 +417,9 @@ export class CitationController {
     this.hideHover(true);
     this.closeSuggest();
     this.editStep = null;
+    // The card over it gives way to the bubble (Edit citation, Enter, ⌃⌘C).
+    if (this.hostCard?.pinned && this.hostCard.citationId === citationId) this.closeHostCard();
+    if (this.uiState.selected) this.setUi({ selected: null });
     if (options.select !== false) await this.target.select(citationId).catch(() => undefined);
     if (!a.foreign) void this.describe(a.c.items.map((i) => i.id));
     this.setUi({ bubble: { citationId, foreign: a.foreign, rect: this.clientRect(citationId), editing: null, focus: !!options.focus } });
@@ -518,10 +543,21 @@ export class CitationController {
     return new DOMRect(window.innerWidth / 2 - 190, 120, 0, 0);
   }
 
-  /** Selects a citation and shows its bubble (the pane, Check References). */
-  async showCitation(citationId: string): Promise<void> {
-    await this.openBubble(citationId, { focus: false });
-    this.editor.focus();
+  /** Jumps to a citation and selects it (the pane, Check References): with the host's card, as
+   *  one unit, marked (Enter or ⌃⌘C edits it); without, in its bubble. `focus: false` leaves
+   *  the keyboard where it is (a pane's keyboard navigation). */
+  async showCitation(citationId: string, options: { focus?: boolean } = {}): Promise<void> {
+    if (!this.find(citationId)) return;
+    if (this.hostCards) {
+      this.closeBubble();
+      this.hideHover(true);
+      this.setUi({ selected: citationId });
+      await this.target.select(citationId).catch(() => undefined);
+      const r = this.find(citationId);
+      const where = r ? rectsOf(r.c)[0] : undefined;
+      if (where) this.editor.reveal(where);
+    } else await this.openBubble(citationId, { focus: false });
+    if (options.focus !== false) this.editor.focus();
   }
   /** Opens a cited work in Key; a document-only work isn't there, so it is offered for adding. */
   openSource(item: CiteItemRef, from?: { citationId?: string; anchor?: DOMRect | null }): void {
@@ -779,6 +815,21 @@ export class CitationController {
       this.before = " ";
       this.lastCited = null;
     }
+    const modifier = e.key === "Shift" || e.key === "Alt" || e.key === "Control" || e.key === "Meta";
+    const selected = this.uiState.selected;
+    if (selected && !this.uiState.bubble && !modifier) {
+      // The clicked citation: Enter edits it, Escape lets go of its card, other keys act on the
+      // document (arrows leave it, Backspace removes it) and the card goes.
+      if (e.key === "Enter" && plain && !e.shiftKey && this.find(selected)) {
+        void this.openBubble(selected, { focus: true, select: false });
+        return true;
+      }
+      if (e.key === "Escape" && this.hostCard?.pinned) {
+        this.deselect();
+        return true;
+      }
+      this.deselect();
+    }
     const b = this.uiState.bubble;
     if (b) {
       if (e.key === "Escape") return this.closeBubble(), true;
@@ -847,8 +898,14 @@ export class CitationController {
     this.closeSuggest();
     this.before = " ";
     this.lastCited = null;
+    // A double click edits it (the bubble, focused), as Enter does.
+    if (hit && e.clicks === 2 && !e.mods.meta && !e.mods.ctrl && !e.mods.shift) {
+      void this.openBubble(hit.c.id, { focus: true });
+      return true;
+    }
     if (!hit || e.clicks !== 1) {
       this.closeBubble();
+      this.deselect();
       return false;
     }
     if (e.mods.meta || e.mods.ctrl) {
@@ -861,9 +918,14 @@ export class CitationController {
     // A drag that started on a citation selects text, as anywhere.
     if (!this.editor.state.selection.collapsed && !this.selectedCitation()) {
       this.closeBubble();
+      this.deselect();
       return false;
     }
-    void this.openBubble(hit.c.id, { focus: false });
+    // Shift-click extends the selection over it, as over any text.
+    if (e.mods.shift) return false;
+    // The host's card (Key: the reader's citation card), else the bubble.
+    if (this.hostCards) void this.openCard(hit.c.id);
+    else void this.openBubble(hit.c.id, { focus: false });
     return false;
   }
 

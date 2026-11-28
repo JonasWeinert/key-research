@@ -20,10 +20,12 @@ export function CitationBubble({ c, bubble, flags }: { c: CitationController; bu
     ref.current = el;
     posRef.current = el;
   };
-  // Keyboard focus into the bubble when it was opened from the keyboard.
+  // Keyboard focus into the bubble when it was opened from the keyboard, once it is placed (a
+  // hidden element takes no focus).
+  const placed = style.visibility !== "hidden";
   useEffect(() => {
-    if (bubble.focus && !bubble.hidden) ref.current?.querySelector<HTMLElement>("[data-autofocus]")?.focus();
-  }, [bubble.focus, bubble.hidden, bubble.citationId]);
+    if (bubble.focus && !bubble.hidden && placed) ref.current?.querySelector<HTMLElement>("[data-autofocus]")?.focus();
+  }, [bubble.focus, bubble.hidden, bubble.citationId, placed]);
   // A press outside (but not on the document, which decides itself) closes it.
   useEffect(() => {
     const down = (e: PointerEvent) => {
