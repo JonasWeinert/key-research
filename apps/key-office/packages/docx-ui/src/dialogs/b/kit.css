@@ -141,6 +141,8 @@
 .kdxb-row > label, .kdxb-row > .kdxb-row-label { flex: none; color: var(--kx-text); }
 .kdxb-row > .kdxb-row-label small { display: block; color: var(--kx-text-3); font-size: 11px; }
 .kdxb-row > .kdxb-row-control { display: flex; align-items: center; justify-content: flex-end; gap: 6px; min-width: 0; flex: 1; }
+/* A row of check boxes or radio buttons without a label reads from the left, as Word lays them out. */
+.kdxb-row > .kdxb-row-control:only-child:has(input[type="checkbox"], input[type="radio"]) { justify-content: flex-start; flex-wrap: wrap; }
 .kdxb-row[data-disabled] { opacity: 0.5; }
 .kdxb-note { display: block; margin: 6px 2px 0; color: var(--kx-text-3); font-size: 11.5px; line-height: 1.45; }
 .kdxb-error { margin: 10px 0 0; padding: 8px 12px; border-radius: 9px; background: color-mix(in srgb, var(--kx-red) 10%, transparent); color: var(--kx-red); font-size: 12px; }
