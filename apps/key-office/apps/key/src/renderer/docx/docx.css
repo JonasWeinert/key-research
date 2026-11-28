@@ -321,3 +321,9 @@
 .kx-docx-work-card {
   z-index: 60;
 }
+/* Long documents list hundreds of works: rows off screen are skipped in layout and paint, so
+   dragging the pane's edge only lays out what shows. */
+.kx-docx-refs .key-ref-list > li {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 96px;
+}
