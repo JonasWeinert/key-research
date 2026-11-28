@@ -76,12 +76,19 @@ registerUiCommand(
   }),
 );
 
+const releases = new WeakMap<EditorController, ReturnType<typeof setTimeout>>();
+
 /** Citation behaviour layered on the editor: `@` trigger, hover cards, the citation bubble,
  *  refresh after edits, the banner for other managers' citations. Render it inside the document area. */
 export function CitationLayer(): ReactNode {
   const editor = useEditor();
   const c = controllerFor(editor);
-  useEffect(() => () => releaseController(editor), [editor]);
+  useEffect(() => {
+    // Released a moment after unmount, so a remount (React's StrictMode) keeps the same controller.
+    const pending = releases.get(editor);
+    if (pending) clearTimeout(pending);
+    return () => void releases.set(editor, setTimeout(() => releaseController(editor), 0));
+  }, [editor]);
   const state = useCiteState(c);
   const ui = useCiteUi(c);
   if (!c || !state || !ui) return null;
