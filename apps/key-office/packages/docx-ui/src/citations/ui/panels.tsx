@@ -9,19 +9,30 @@ import { useCiteState, useController } from "./hooks";
 
 export const CONVERT_DIALOG = "key-citations.convert";
 
-function GroupButton({ icon, label, title, onClick, disabled, large, badge, pressed, badgeTone }: { icon: IconName; label: string; title?: string; onClick(): void; disabled?: boolean; large?: boolean; badge?: number; pressed?: boolean; badgeTone?: "count" }) {
+function GroupButton({ icon, label, title, onClick, disabled, large, badge, pressed, badgeTone, iconOnly }: { icon: IconName; label: string; title?: string; onClick(): void; disabled?: boolean; large?: boolean; badge?: number; pressed?: boolean; badgeTone?: "count"; iconOnly?: boolean }) {
   return (
-    <button type="button" className={`kd-cite-rb${large ? " is-large" : ""}`} title={title ?? label} disabled={disabled} onClick={onClick} aria-pressed={pressed} data-badge-tone={badgeTone}>
+    <button
+      type="button"
+      className={`kd-cite-rb${large ? " is-large" : ""}${iconOnly ? " is-icon" : ""}`}
+      title={title ?? label}
+      aria-label={iconOnly ? label : undefined}
+      disabled={disabled}
+      onClick={onClick}
+      aria-pressed={pressed}
+      data-badge-tone={badgeTone}
+    >
       <span className="kd-cite-rb-icon">
         <Icon name={icon} size={large ? 22 : 14} />
         {!!badge && <span className="kd-cite-rb-badge">{badge}</span>}
       </span>
-      <span className="kd-cite-rb-label">{label}</span>
+      {!iconOnly && <span className="kd-cite-rb-label">{label}</span>}
     </button>
   );
 }
 
-export function CitationsGroup({ editor }: { editor: EditorController }) {
+/** References › Citations. Full size: large buttons and labelled rows; `compact` (a narrow
+ *  window): Insert Citation stays large, the rest become icon buttons and narrow menus. */
+export function CitationsGroup({ editor, compact }: { editor: EditorController; compact?: boolean }) {
   const c = useController(editor);
   const state = useCiteState(c);
   const paneOpen = useEditorState((s) => s.panes.includes(CITATIONS_PANE));
@@ -30,64 +41,93 @@ export function CitationsGroup({ editor }: { editor: EditorController }) {
   }
   const problems = (state.issues ?? []).filter((i) => i.severity !== "info").length;
   const count = state.citations.length + state.foreign.length;
+  const pane = (
+    <GroupButton
+      large={!compact}
+      iconOnly={compact}
+      icon="pane"
+      label="Citations"
+      title="Citations: every citation and source in this document"
+      badge={count}
+      badgeTone="count"
+      pressed={paneOpen}
+      onClick={() => editor.togglePane(CITATIONS_PANE)}
+    />
+  );
+  const bibliography = <GroupButton iconOnly={compact} icon="list" label="Bibliography" title="Insert the bibliography here (or update it)" onClick={() => void c.session.insertBibliography()} />;
+  const refresh = <GroupButton iconOnly={compact} icon="sync" label={state.rendering ? "Refreshing…" : "Refresh"} title="Refresh: format every citation and the bibliography again" disabled={state.rendering} onClick={() => void c.session.refresh(true)} />;
+  const check = <GroupButton iconOnly={compact} icon="warning" label="Check References" badge={problems} disabled={!c.provider.check} onClick={() => editor.togglePane(CHECK_PANE)} />;
+  const convert = (
+    <GroupButton
+      iconOnly={compact}
+      icon="book"
+      label="Convert Citations"
+      title={state.foreign.length ? "Convert Citations: Zotero, Mendeley, EndNote, Citavi, Word and other citations to Key citations" : "No other managers’ citations in this document"}
+      disabled={!state.foreign.length}
+      onClick={() => editor.openDialog(CONVERT_DIALOG)}
+    />
+  );
+  const style = (
+    <label className="kd-cite-style" title="Citation style">
+      {!compact && <span>Style</span>}
+      <select aria-label="Citation style" value={state.style} onChange={(e) => void c.session.setStyle(e.target.value)}>
+        {/* "" = the style chosen in Key's Settings (as notes' "Default style"). */}
+        <option value="">Default style</option>
+        {state.style && !state.styles.some((s) => s.id === state.style) && <option value={state.style}>{state.style}</option>}
+        {state.styles.map((s) => (
+          <option key={s.id} value={s.id}>
+            {s.title}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+  const language = state.locales.length > 0 && (
+    <label className="kd-cite-style" title="Citation language">
+      {!compact && <span>Language</span>}
+      <select aria-label="Citation language" value={state.locale ?? ""} onChange={(e) => void c.session.setLocale(e.target.value || undefined)}>
+        <option value="">Style default</option>
+        {state.locales.map((l) => (
+          <option key={l.code} value={l.code}>
+            {l.name}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+  const insert = <GroupButton large icon="quote" label="Insert Citation" title="Insert Citation (⌃⌘C), or type @ in the text" onClick={() => void c.insertCitation()} />;
+  if (compact)
+    return (
+      <div className="kd-cite-group is-compact">
+        {insert}
+        <div className="kd-cite-group-col">
+          {pane}
+          {bibliography}
+          {refresh}
+        </div>
+        <div className="kd-cite-group-col">
+          {check}
+          {convert}
+        </div>
+        <div className="kd-cite-group-col">
+          {style}
+          {language}
+        </div>
+      </div>
+    );
   return (
     <div className="kd-cite-group">
-      <GroupButton large icon="quote" label="Insert Citation" title="Insert Citation (⌃⌘C), or type @ in the text" onClick={() => void c.insertCitation()} />
-      <GroupButton
-        large
-        icon="pane"
-        label="Citations"
-        title="Show every citation and source in this document"
-        badge={count}
-        badgeTone="count"
-        pressed={paneOpen}
-        onClick={() => editor.togglePane(CITATIONS_PANE)}
-      />
+      {insert}
+      {pane}
       <div className="kd-cite-group-col">
-        <GroupButton icon="list" label="Bibliography" title="Insert the bibliography here (or update it)" onClick={() => void c.session.insertBibliography()} />
-        <GroupButton icon="sync" label={state.rendering ? "Refreshing…" : "Refresh"} title="Format every citation and the bibliography again" disabled={state.rendering} onClick={() => void c.session.refresh(true)} />
-        <GroupButton
-          icon="warning"
-          label="Check References"
-          badge={problems}
-          disabled={!c.provider.check}
-          onClick={() => editor.togglePane(CHECK_PANE)}
-        />
+        {bibliography}
+        {refresh}
+        {check}
       </div>
       <div className="kd-cite-group-col">
-        <label className="kd-cite-style">
-          <span>Style</span>
-          <select aria-label="Citation style" value={state.style} onChange={(e) => void c.session.setStyle(e.target.value)}>
-            {/* "" = the style chosen in Key's Settings (as notes' "Default style"). */}
-            <option value="">Default style</option>
-            {state.style && !state.styles.some((s) => s.id === state.style) && <option value={state.style}>{state.style}</option>}
-            {state.styles.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.title}
-              </option>
-            ))}
-          </select>
-        </label>
-        {state.locales.length > 0 && (
-          <label className="kd-cite-style">
-            <span>Language</span>
-            <select aria-label="Citation language" value={state.locale ?? ""} onChange={(e) => void c.session.setLocale(e.target.value || undefined)}>
-              <option value="">Style default</option>
-              {state.locales.map((l) => (
-                <option key={l.code} value={l.code}>
-                  {l.name}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-        <GroupButton
-          icon="book"
-          label="Convert Citations"
-          title={state.foreign.length ? "Convert Zotero, Mendeley, EndNote, Citavi or Word citations to Key citations" : "No other citations in this document"}
-          disabled={!state.foreign.length}
-          onClick={() => editor.openDialog(CONVERT_DIALOG)}
-        />
+        {style}
+        {language}
+        {convert}
       </div>
     </div>
   );

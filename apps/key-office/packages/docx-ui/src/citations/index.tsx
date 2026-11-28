@@ -20,7 +20,7 @@ export { controllerFor, CHECK_PANE, CITATIONS_PANE } from "./controller";
 export { citeHref, parseCiteHref } from "./model";
 export type { CitationTarget } from "./model";
 
-registerRibbonGroup({ tab: "References", id: "key-citations", title: "Citations", after: "Footnotes", component: CitationsGroup });
+registerRibbonGroup({ tab: "References", id: "key-citations", title: "Citations", after: "Footnotes", compact: true, component: CitationsGroup });
 registerPane({ id: CITATIONS_PANE, title: "Citations", side: "right", component: CitationsPane });
 registerPane({ id: CHECK_PANE, title: "Check References", side: "right", component: CheckPane });
 registerDialog(CONVERT_DIALOG, ConvertDialog);

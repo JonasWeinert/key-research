@@ -204,7 +204,7 @@ function ContributedGroup({ g, level }: { g: RibbonGroupDefinition; level: Level
   const C = g.component;
   return (
     <GroupFrame title={g.title} icon="citation" level={level === 1 ? 0 : level} keyId={g.id}>
-      <C editor={editor} />
+      <C editor={editor} compact={level === 1} />
     </GroupFrame>
   );
 }
@@ -228,9 +228,11 @@ function shrinkOrder(slots: Slot[]): number[] {
     .map((x) => x.i);
 }
 
-/** The reductions in the order they are tried: each group shrinks (built-in groups only), then folds. */
+/** The reductions in the order they are tried: each group shrinks (built-in groups, and
+ *  contributed ones with a compact size), then folds. */
 function reductions(order: number[], slots: Slot[]): [number, Level][] {
-  return [...order.filter((i) => slots[i].kind === "built").map((i): [number, Level] => [i, 1]), ...order.map((i): [number, Level] => [i, 2])];
+  const shrinks = (s: Slot) => s.kind === "built" || !!s.g.compact;
+  return [...order.filter((i) => shrinks(slots[i])).map((i): [number, Level] => [i, 1]), ...order.map((i): [number, Level] => [i, 2])];
 }
 
 /**

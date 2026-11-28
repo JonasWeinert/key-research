@@ -1139,3 +1139,20 @@
 .kd-cpane-foot-row button > svg {
   color: var(--kx-text-2);
 }
+
+/* ── References › Citations, compact (narrow windows) ─────────────────── */
+.kd-cite-rb.is-icon {
+  justify-content: center;
+  width: 26px;
+  padding: 0;
+}
+.kd-cite-rb.is-icon .kd-cite-rb-badge {
+  top: -6px;
+  right: -9px;
+}
+.kd-cite-group.is-compact .kd-cite-style {
+  padding: 0 2px;
+}
+.kd-cite-group.is-compact .kd-cite-style select {
+  max-width: 104px;
+}

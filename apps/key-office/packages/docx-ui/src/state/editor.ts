@@ -72,7 +72,10 @@ export interface RibbonGroupDefinition {
   title: string;
   /** Place after this built-in group title; default: first. */
   after?: string;
-  component: ComponentType<{ editor: EditorController }>;
+  /** The group has a compact size (small stacked buttons, icons) the ribbon may use before
+   *  folding it into one button when the window is narrow; it gets `compact` then. */
+  compact?: boolean;
+  component: ComponentType<{ editor: EditorController; compact?: boolean }>;
 }
 const ribbonGroups: RibbonGroupDefinition[] = [];
 export function registerRibbonGroup(def: RibbonGroupDefinition): void {
