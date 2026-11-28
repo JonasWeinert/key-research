@@ -5,7 +5,7 @@
 import type { ComponentType } from "react";
 import { createContext, useContext, useSyncExternalStore } from "react";
 import type { EngineClient } from "../engine/client";
-import type { CommandInfo, CommandState, DocId, FormatState, PageSize, Patch, SelectionGeometry, UiRequest, ViewState } from "../engine/protocol";
+import type { CommandInfo, CommandState, DocId, FormatState, Hover, Modifiers, PageRect, PageSize, Patch, SelectionGeometry, UiRequest, ViewState } from "../engine/protocol";
 import type { HostIntegration } from "../host/integration";
 
 export interface EditorSnapshot {
@@ -80,12 +80,26 @@ export function registeredUiCommands(): string[] {
 
 type Listener = () => void;
 
+/** Page geometry on screen; the canvas registers it (`setViewport`). */
+export interface DocumentViewport {
+  /** Viewport-relative CSS px rect of a page rectangle, or null when that page isn't laid out. */
+  toClient(rect: PageRect): DOMRect | null;
+}
+/** Pointer activity over the document the canvas reports (`notifyPointer`) for overlays (citations, links). */
+export type DocumentPointerEvent =
+  | { type: "hover"; hover: Hover | null; clientX: number; clientY: number }
+  | { type: "click"; hover: Hover | null; mods: Modifiers; clientX: number; clientY: number; clicks: number };
+
 export class EditorController {
   private snapshot: EditorSnapshot;
   private listeners = new Set<Listener>();
   private patchListeners = new Set<(patch: Patch) => void>();
   private uiRequestHandlers = new Set<(request: UiRequest) => boolean>();
   commandList: CommandInfo[] = [];
+  private viewportRef: DocumentViewport | null = null;
+  private keyHandlers = new Set<(event: KeyboardEvent) => boolean>();
+  private textListeners = new Set<(text: string) => void>();
+  private pointerHandlers = new Set<(event: DocumentPointerEvent) => boolean | void>();
 
   constructor(
     readonly client: EngineClient,
@@ -132,6 +146,54 @@ export class EditorController {
   }
   info(id: string): CommandInfo | undefined {
     return this.commandList.find((c) => c.id === id);
+  }
+
+  // ── overlays (canvas reports, others listen) ───────────────────────────
+  /** The canvas registers how page points map to the screen (null on unmount). */
+  setViewport(viewport: DocumentViewport | null): void {
+    this.viewportRef = viewport;
+  }
+  get viewport(): DocumentViewport | null {
+    return this.viewportRef;
+  }
+  /** Client rect of a page rectangle (null without a canvas). */
+  toClient(rect: PageRect | null | undefined): DOMRect | null {
+    return rect ? (this.viewportRef?.toClient(rect) ?? null) : null;
+  }
+  /** Client rect of the caret (popovers anchored at the caret). */
+  caretRect(): DOMRect | null {
+    const c = this.snapshot.selection.caret;
+    return c ? this.toClient({ page: c.page, x: c.x, y: c.y, w: 1, h: c.h }) : null;
+  }
+  /** Keys before the canvas handles them (menus open over the document); return true to consume. */
+  onKey(handler: (event: KeyboardEvent) => boolean): () => void {
+    this.keyHandlers.add(handler);
+    return () => this.keyHandlers.delete(handler);
+  }
+  /** The canvas calls this on keydown first; true = consumed (preventDefault, don't send to the host). */
+  handleKey(event: KeyboardEvent): boolean {
+    for (const h of [...this.keyHandlers].reverse()) if (h(event)) return true;
+    return false;
+  }
+  /** Text the user typed or committed (after its patch was applied). */
+  onText(listener: (text: string) => void): () => void {
+    this.textListeners.add(listener);
+    return () => this.textListeners.delete(listener);
+  }
+  /** The canvas calls this after `input.text` / `input.commitComposition` answered. */
+  notifyText(text: string): void {
+    for (const l of this.textListeners) l(text);
+  }
+  /** Hover and clicks over the document; a click handler returning true consumes it. */
+  onPointer(handler: (event: DocumentPointerEvent) => boolean | void): () => void {
+    this.pointerHandlers.add(handler);
+    return () => this.pointerHandlers.delete(handler);
+  }
+  /** The canvas calls this with `pointer.move`'s hover and after `pointer.up` of a click; true = consumed. */
+  notifyPointer(event: DocumentPointerEvent): boolean {
+    let consumed = false;
+    for (const h of this.pointerHandlers) if (h(event) === true) consumed = true;
+    return consumed;
   }
 
   // ── acting ───────────────────────────────────────────────────────────
