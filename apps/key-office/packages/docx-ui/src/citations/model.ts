@@ -1,0 +1,126 @@
+// Format-independent citation model. The refresh pipeline (session.ts) works against a
+// `CitationTarget` — the document's citations and a way to rewrite them — so the same logic can
+// serve DOCX today and the shared key-text-model later (notes, LaTeX). `CiteItemRef` is Key's
+// note `CiteItem`; the address is the notes' `key://source/<id>?cite=<items>`.
+import type { BibliographyUpdate, CiteData, CiteItemRef, DocCitation } from "../engine/protocol";
+
+export type { CiteItemRef, DocCitation };
+export type NotePlacement = 0 | 1 | 2;
+
+/** Key's per-document citation data (style, language, CSL-JSON of the works cited). */
+export type CitationData = CiteData;
+
+/** A document holding citations. Every call reaches the document's owner (the host for DOCX). */
+export interface CitationTarget {
+  /** Changes whenever the document changes; results computed at an older revision are dropped. */
+  revision(): number;
+  list(): Promise<DocCitation[]>;
+  /** Rewrites texts (and optionally addresses) and the bibliography in one undo step. */
+  apply(updates: { id: string; text: string; href?: string }[], bibliography?: BibliographyUpdate): Promise<void>;
+  insert(href: string, text: string, note: NotePlacement): Promise<string>;
+  insertBibliography(bibliography: BibliographyUpdate): Promise<void>;
+  convert(conversions: { id: string; href: string; text: string }[]): Promise<void>;
+  /** Moves citations into notes (1 footnote, 2 endnote) or back into the text (0). */
+  place(ids: string[], note: NotePlacement): Promise<void>;
+  select(id: string): Promise<void>;
+  remove(id: string): Promise<void>;
+  /** The citation at the caret, when the target can tell. */
+  at(): Promise<DocCitation | null>;
+  getData(): Promise<CitationData | null>;
+  setData(data: CitationData): Promise<void>;
+}
+
+export const SOURCE_HREF_PREFIX = "key://source/";
+export const PLACEHOLDER = "(…)";
+export const LOCATOR_LABELS = ["page", "chapter", "section", "paragraph", "figure", "table", "line", "volume", "note"] as const;
+
+const encode = (text: string) => encodeURIComponent(text).replace(/[()'!*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+
+/** Only what is set, so plain citations stay short (as notes write them). */
+export function compactItem(item: CiteItemRef): CiteItemRef {
+  const out: CiteItemRef = { id: item.id };
+  for (const key of ["locator", "label", "prefix", "suffix"] as const) {
+    const value = item[key]?.trim();
+    if (value && !(key === "label" && value === "page")) out[key] = value;
+  }
+  if (item.suppressAuthor) out.suppressAuthor = true;
+  if (item.authorOnly) out.authorOnly = true;
+  if (item.narrative) out.narrative = true;
+  return out;
+}
+
+/** The address notes use for a citation of these works (fallback when a provider has none). */
+export function citeHref(items: CiteItemRef[]): string {
+  const list = items.filter((i) => i.id).map(compactItem);
+  if (!list.length) throw Error("A citation needs a source");
+  return `${SOURCE_HREF_PREFIX}${encodeURIComponent(list[0].id)}?cite=${encode(JSON.stringify(list))}`;
+}
+
+/** The works a Key citation address names (its `cite` parameter, or the source and page). */
+export function parseCiteHref(href: string | null | undefined): CiteItemRef[] | null {
+  if (!href?.startsWith(SOURCE_HREF_PREFIX)) return null;
+  const [path, query = ""] = href.split("#")[0].split("?");
+  const params = query.split("&");
+  const raw = params.find((p) => p.startsWith("cite="))?.slice(5);
+  if (raw) {
+    try {
+      const items = JSON.parse(decodeURIComponent(raw)) as CiteItemRef[];
+      const valid = Array.isArray(items) ? items.filter((i) => i && typeof i.id === "string" && i.id) : [];
+      if (valid.length) return valid;
+    } catch {
+      // fall through to the source in the path
+    }
+  }
+  const id = decodeURIComponent(path.slice(SOURCE_HREF_PREFIX.length));
+  if (!id) return null;
+  const page = params.find((p) => p.startsWith("page="))?.slice(5);
+  return [{ id, ...(page && Number(page) >= 0 ? { locator: String(Number(page) + 1) } : {}) }];
+}
+
+/** A Key citation's works: what the provider parses, else what the host found. */
+export function itemsOf(citation: DocCitation, parse?: (href: string) => CiteItemRef[] | null): CiteItemRef[] {
+  if (citation.kind !== "key") return citation.items ?? [];
+  const parsed = citation.href ? (parse?.(citation.href) ?? parseCiteHref(citation.href)) : null;
+  return parsed ?? citation.items ?? [];
+}
+
+/** Every work cited, in order of first mention. */
+export function citedIds(citations: { items: CiteItemRef[] }[]): string[] {
+  const ids: string[] = [];
+  for (const c of citations) for (const i of c.items) if (i.id && !ids.includes(i.id)) ids.push(i.id);
+  return ids;
+}
+
+/** "Narang 2021 p. 12" → query "Narang 2021", locator 12 (the `@` menu, like notes' “p. 12”). */
+export function splitLocator(query: string): { query: string; locator?: string; label?: string } {
+  const m = /^(.*?)[\s,]+(p{1,2}\.?|pages?|ch\.?|chapter|§|sec\.?|section)\s*(\d[\w–-]*)\s*$/i.exec(query);
+  if (!m) return { query: query.trim() };
+  const word = m[2].toLowerCase();
+  const label = word.startsWith("ch") ? "chapter" : word === "§" || word.startsWith("sec") ? "section" : undefined;
+  return { query: m[1].trim(), locator: m[3], ...(label ? { label } : {}) };
+}
+
+/** Citation texts can be compared without a host's whitespace differences. */
+export const sameText = (a: string, b: string) => a.replace(/\s+/g, " ").trim() === b.replace(/\s+/g, " ").trim();
+
+export const FOREIGN_NAMES: Record<Exclude<DocCitation["kind"], "key">, string> = {
+  zotero: "Zotero",
+  mendeley: "Mendeley",
+  endnote: "EndNote",
+  citavi: "Citavi",
+  word: "Word",
+};
+
+/** "12 Zotero citations and 3 Mendeley citations". */
+export function describeForeign(citations: DocCitation[]): string {
+  const counts = new Map<string, number>();
+  for (const c of citations) if (c.kind !== "key") counts.set(FOREIGN_NAMES[c.kind], (counts.get(FOREIGN_NAMES[c.kind]) ?? 0) + 1);
+  const parts = [...counts].map(([name, n]) => `${n} ${name} citation${n === 1 ? "" : "s"}`);
+  return parts.length <= 1 ? (parts[0] ?? "") : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
+}
+
+/** The id a CSL-JSON item carries. */
+export const cslId = (item: unknown): string | undefined => {
+  const id = (item as { id?: unknown } | null)?.id;
+  return typeof id === "string" ? id : typeof id === "number" ? String(id) : undefined;
+};

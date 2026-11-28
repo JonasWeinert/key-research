@@ -1,0 +1,382 @@
+// One document's citations: the refresh pipeline (list → one batched format → one rewrite), the
+// document's style and language, the bibliography, the reference check and conversion of other
+// managers' citations. Works against a CitationTarget, so nothing here is DOCX-specific.
+// Like notes (note-editor/citations.ts): every citation and the reference list are rendered in
+// one call, so numbering, ibid and disambiguation hold across the document, and again whenever
+// the citations, their order or the style change; the reference checker runs after each render.
+import type { BibliographyUpdate, CiteItemRef, DocCitation } from "../engine/protocol";
+import type { CitationFormatResult, CitationProvider } from "../host/integration";
+import type { CitationData, CitationTarget, NotePlacement } from "./model";
+import { citedIds, cslId, itemsOf, PLACEHOLDER, sameText } from "./model";
+
+export interface CiteIssue {
+  id: string;
+  severity: "info" | "warning" | "error";
+  message: string;
+  /** Document citations that cite the work. */
+  citations: string[];
+}
+export interface StyleInfo {
+  id: string;
+  title: string;
+  class: "in-text" | "note";
+}
+export interface KeyCitation {
+  id: string;
+  items: CiteItemRef[];
+  noteIndex: number;
+  text: string;
+  href?: string;
+  where: DocCitation["where"];
+}
+
+export interface CitationState {
+  /** Key citations in document order (as of the last listing). */
+  citations: KeyCitation[];
+  /** Other managers' citations, kept as they are until converted. */
+  foreign: DocCitation[];
+  style: string;
+  locale?: string;
+  styles: StyleInfo[];
+  locales: { code: string; name: string }[];
+  bibliography?: BibliographyUpdate;
+  issues?: CiteIssue[];
+  checking: boolean;
+  rendering: boolean;
+  /** The last render failed (Key's citation engine unavailable). */
+  failed?: string;
+  missing: string[];
+  /** Data read from the document (style, CSL-JSON) — false until `open` finished. */
+  ready: boolean;
+}
+
+export interface SessionOptions {
+  /** Debounce timer (tests pass a synchronous one). */
+  setTimer?: (run: () => void, ms: number) => () => void;
+  notify?: (message: string, kind?: "info" | "warning" | "error") => void;
+}
+
+const defaultTimer = (run: () => void, ms: number) => {
+  const t = setTimeout(run, ms);
+  return () => clearTimeout(t);
+};
+
+/** A short stable fingerprint (FNV-1a) of what was last written. */
+export function fingerprint(value: unknown): string {
+  const text = JSON.stringify(value);
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return (h >>> 0).toString(36);
+}
+
+export class CitationSession {
+  private current: CitationState;
+  private listeners = new Set<() => void>();
+  private data: CitationData = {};
+  private lastRenderKey = "";
+  private lastWritten?: string;
+  private running: Promise<void> | null = null;
+  private again: boolean | null = null;
+  private cancelTimer: (() => void) | null = null;
+  private disposed = false;
+  private readonly setTimer: NonNullable<SessionOptions["setTimer"]>;
+
+  constructor(
+    readonly target: CitationTarget,
+    readonly provider: CitationProvider,
+    private readonly options: SessionOptions = {},
+  ) {
+    this.setTimer = options.setTimer ?? defaultTimer;
+    this.current = { citations: [], foreign: [], style: provider.defaultStyle(), styles: [], locales: [], checking: false, rendering: false, missing: [], ready: false };
+  }
+
+  // ── state ────────────────────────────────────────────────────────────
+  get state(): CitationState {
+    return this.current;
+  }
+  subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  };
+  private publish(patch: Partial<CitationState>) {
+    this.current = { ...this.current, ...patch };
+    for (const l of this.listeners) l();
+  }
+  /** "" is the style chosen in Key's Settings. */
+  styleClass(style = this.current.style): "in-text" | "note" {
+    const id = style || this.provider.defaultStyle();
+    return this.current.styles.find((s) => s.id === id)?.class ?? "in-text";
+  }
+
+  // ── lifecycle ────────────────────────────────────────────────────────
+  /** Reads the document's style, language and works, then renders (rewriting only what differs). */
+  async open(): Promise<void> {
+    const [data, styles, locales] = await Promise.all([
+      this.target.getData().catch(() => null),
+      this.provider.styles().catch(() => [] as StyleInfo[]),
+      this.provider.locales?.().catch(() => []) ?? Promise.resolve([]),
+    ]);
+    if (this.disposed) return;
+    this.data = data ?? {};
+    this.lastWritten = this.data.rendered;
+    this.publish({ style: this.data.style || this.provider.defaultStyle(), locale: this.data.locale, styles, locales, ready: true });
+    await this.refresh(true);
+  }
+  dispose(): void {
+    this.disposed = true;
+    this.cancelTimer?.();
+    this.listeners.clear();
+  }
+
+  /** Renders again after `delay` ms; `force` even when nothing seems to have changed. */
+  schedule(force: boolean, delay: number): void {
+    if (this.disposed) return;
+    this.cancelTimer?.();
+    this.cancelTimer = this.setTimer(() => {
+      this.cancelTimer = null;
+      void this.refresh(force);
+    }, delay);
+  }
+  /** The document changed (any patch): render after a typing pause. */
+  documentChanged(): void {
+    if (this.current.ready) this.schedule(false, 1200);
+  }
+
+  // ── the pipeline ─────────────────────────────────────────────────────
+  /** One pass at a time; a call during a pass runs once more after it. */
+  refresh(force = false): Promise<void> {
+    if (this.running) {
+      this.again = (this.again ?? false) || force;
+      return this.running;
+    }
+    this.running = (async () => {
+      try {
+        await this.pass(force);
+      } finally {
+        this.running = null;
+      }
+      const next = this.again;
+      this.again = null;
+      if (next !== null && !this.disposed) await this.refresh(next);
+    })();
+    return this.running;
+  }
+
+  private async listAll(): Promise<{ key: KeyCitation[]; foreign: DocCitation[] }> {
+    const list = await this.target.list();
+    const key: KeyCitation[] = [];
+    const foreign: DocCitation[] = [];
+    for (const c of list) {
+      if (c.kind !== "key") {
+        foreign.push(c);
+        continue;
+      }
+      const items = itemsOf(c, (h) => this.provider.parse(h));
+      if (items.length) key.push({ id: c.id, items, noteIndex: c.noteIndex, text: c.text, href: c.href, where: c.where });
+    }
+    return { key, foreign };
+  }
+
+  private renderKey(key: KeyCitation[]) {
+    return JSON.stringify([key.map((c) => [c.items, c.noteIndex]), this.current.style, this.current.locale ?? null]);
+  }
+
+  private async pass(force: boolean): Promise<void> {
+    if (this.disposed) return;
+    const rev = this.target.revision();
+    let { key, foreign } = await this.listAll();
+    this.publish({ citations: key, foreign });
+    const renderKey = this.renderKey(key);
+    if (!force && renderKey === this.lastRenderKey) return;
+    if (!key.length) {
+      this.lastRenderKey = renderKey;
+      const empty: BibliographyUpdate = { entries: [], hangingIndent: this.current.bibliography?.hangingIndent ?? true };
+      // Citations all removed: the reference list empties too.
+      if (this.current.bibliography?.entries.length) await this.target.apply([], empty);
+      this.publish({ bibliography: empty, issues: [], failed: undefined, missing: [] });
+      return;
+    }
+    this.publish({ rendering: true });
+    let out: CitationFormatResult;
+    try {
+      out = await this.provider.format(
+        key.map((c) => ({ items: c.items, noteIndex: c.noteIndex })),
+        { style: this.current.style, locale: this.current.locale, bibliography: true, items: this.data.items },
+      );
+    } catch (error) {
+      this.publish({ rendering: false, failed: String((error as Error)?.message ?? error) });
+      return;
+    }
+    if (this.disposed) return;
+    // The document changed while Key formatted: still valid if the citations are the same.
+    if (this.target.revision() !== rev) {
+      ({ key, foreign } = await this.listAll());
+      if (this.renderKey(key) !== renderKey) {
+        this.publish({ rendering: false });
+        this.schedule(true, 30);
+        return;
+      }
+    }
+    const updates: { id: string; text: string }[] = [];
+    key.forEach((c, i) => {
+      const text = out.citations[i]?.text?.trim();
+      if (text && !sameText(text, c.text)) updates.push({ id: c.id, text });
+    });
+    const bibliography = out.bibliography ? { entries: out.bibliography.entries, hangingIndent: out.bibliography.hangingIndent } : undefined;
+    const written = fingerprint([renderKey, out.citations.map((c) => c.text), bibliography ?? null]);
+    // Nothing new since the last write (this session's, or the one stored in the document).
+    const bibChanged = !!bibliography && written !== this.lastWritten;
+    if (updates.length || bibChanged) await this.target.apply(updates, bibChanged ? bibliography : undefined);
+    this.lastWritten = written;
+    this.lastRenderKey = renderKey;
+    this.publish({
+      rendering: false,
+      failed: undefined,
+      bibliography,
+      missing: out.missing ?? [],
+      citations: key.map((c, i) => (updates.some((u) => u.id === c.id) ? { ...c, text: out.citations[i].text.trim() } : c)),
+      foreign,
+    });
+    await this.storeData(citedIds(key), written);
+    if (this.provider.check) void this.check();
+  }
+
+  /** Keeps the style, language and CSL-JSON of the cited works in the document. */
+  private async storeData(ids: string[], rendered: string) {
+    const known = new Map<string, unknown>();
+    for (const item of this.data.items ?? []) {
+      const id = cslId(item);
+      if (id) known.set(id, item);
+    }
+    const missingIds = ids.filter((id) => !known.has(id));
+    const sameIds = ids.length === known.size && !missingIds.length;
+    const next: CitationData = { ...this.data, style: this.current.style, locale: this.current.locale, rendered };
+    if (!sameIds || !this.data.items) {
+      // Library works win; works the library doesn't have keep what the document carried.
+      const fresh = await this.provider.cslJson(ids).catch(() => [] as unknown[]);
+      for (const item of fresh) {
+        const id = cslId(item);
+        if (id) known.set(id, item);
+      }
+      next.items = ids.map((id) => known.get(id)).filter((x) => x !== undefined);
+    }
+    if (JSON.stringify(next) === JSON.stringify(this.data)) return;
+    this.data = next;
+    await this.target.setData(next).catch(() => undefined);
+  }
+
+  // ── editing ──────────────────────────────────────────────────────────
+  /** A new citation at the selection (in a new footnote for note styles). */
+  async insert(items: CiteItemRef[]): Promise<string | null> {
+    if (!items.length) return null;
+    const note: NotePlacement = this.styleClass() === "note" ? 1 : 0;
+    const id = await this.target.insert(this.provider.href(items), PLACEHOLDER, note);
+    this.mergeNext();
+    this.schedule(true, 30);
+    return id;
+  }
+  /** Changes the works, locators, prefixes… of a citation. */
+  async edit(id: string, items: CiteItemRef[]): Promise<void> {
+    if (!items.length) return this.remove(id);
+    const citation = this.current.citations.find((c) => c.id === id);
+    await this.target.apply([{ id, text: citation?.text || PLACEHOLDER, href: this.provider.href(items) }]);
+    this.mergeNext();
+    this.schedule(true, 30);
+  }
+  async remove(id: string): Promise<void> {
+    await this.target.remove(id);
+    this.schedule(true, 30);
+  }
+  private mergeNext() {
+    const t = this.target as { mergeNextApply?: boolean };
+    if ("mergeNextApply" in t) t.mergeNextApply = true;
+  }
+
+  /** The bibliography block at the selection (Key keeps one per document). */
+  async insertBibliography(): Promise<void> {
+    await this.refresh(true);
+    await this.target.insertBibliography(this.current.bibliography ?? { entries: [], hangingIndent: true });
+    this.lastWritten = undefined;
+    this.schedule(true, 30);
+  }
+
+  /** Changes the document's style; switching between in-text and note styles moves the citations
+   *  into footnotes or back into the text, as Zotero does. */
+  async setStyle(style: string): Promise<void> {
+    if (style === this.current.style) return;
+    const from = this.styleClass();
+    const to = this.styleClass(style);
+    this.publish({ style });
+    if (from !== to) {
+      const { key } = await this.listAll();
+      if (to === "note") await this.target.place(key.filter((c) => c.noteIndex === 0).map((c) => c.id), 1);
+      else await this.target.place(key.filter((c) => c.noteIndex > 0).map((c) => c.id), 0);
+    }
+    await this.refresh(true);
+  }
+  async setLocale(locale: string | undefined): Promise<void> {
+    if (locale === this.current.locale) return;
+    this.publish({ locale: locale || undefined });
+    await this.refresh(true);
+  }
+
+  // ── checking ─────────────────────────────────────────────────────────
+  async check(): Promise<CiteIssue[]> {
+    if (!this.provider.check) return [];
+    const ids = citedIds(this.current.citations);
+    if (!ids.length) {
+      this.publish({ issues: [] });
+      return [];
+    }
+    this.publish({ checking: true });
+    try {
+      const found = await this.provider.check(ids);
+      const issues = found.map((i) => ({ ...i, citations: this.current.citations.filter((c) => c.items.some((it) => it.id === i.id)).map((c) => c.id) }));
+      this.publish({ issues, checking: false });
+      return issues;
+    } catch {
+      this.publish({ checking: false });
+      return this.current.issues ?? [];
+    }
+  }
+
+  // ── other managers' citations ────────────────────────────────────────
+  /** Turns Zotero/Mendeley/EndNote/Citavi/Word citations into Key citations, importing the works
+   *  they embed. Citations whose works can't be imported stay as they are. */
+  async convert(ids?: string[]): Promise<{ converted: number; kept: number }> {
+    const { foreign } = await this.listAll();
+    const chosen = foreign.filter((c) => !ids || ids.includes(c.id));
+    if (!chosen.length) return { converted: 0, kept: 0 };
+    const flat: unknown[] = [];
+    const offsets = chosen.map((c) => {
+      const at = flat.length;
+      flat.push(...(c.embedded ?? []));
+      return at;
+    });
+    const keyIds: (string | null)[] = flat.length && this.provider.importEmbedded ? await this.provider.importEmbedded(flat) : flat.map(() => null);
+    const conversions: { id: string; href: string; text: string }[] = [];
+    chosen.forEach((c, n) => {
+      const embedded = c.embedded ?? [];
+      if (!embedded.length) return;
+      const items: CiteItemRef[] = [];
+      for (let j = 0; j < embedded.length; j++) {
+        const id = keyIds[offsets[n] + j];
+        if (!id) return;
+        // Locators, prefixes and suffixes the other manager kept, on the imported work.
+        const { id: _foreign, ...rest } = c.items?.[j] ?? ({} as CiteItemRef);
+        items.push({ ...rest, id });
+      }
+      conversions.push({ id: c.id, href: this.provider.href(items), text: c.text || PLACEHOLDER });
+    });
+    if (conversions.length) {
+      await this.target.convert(conversions);
+      await this.refresh(true);
+    }
+    const result = { converted: conversions.length, kept: chosen.length - conversions.length };
+    if (result.kept) this.options.notify?.(`${result.kept} citation${result.kept === 1 ? "" : "s"} couldn’t be converted and stay as they were.`, "warning");
+    return result;
+  }
+}

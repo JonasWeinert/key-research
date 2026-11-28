@@ -1,0 +1,584 @@
+/* Citations in the DOCX editor: the same popovers as Key's notes (note-editor.css), Key tokens only. */
+
+.kd-popover {
+  position: fixed;
+  z-index: 1000;
+  max-width: calc(100vw - 16px);
+  padding: 5px;
+  border-radius: 10px;
+  background: var(--kx-bg-raised);
+  box-shadow: var(--kx-shadow-pop);
+  color: var(--kx-text);
+  font-family: var(--kx-font);
+  font-size: 13px;
+  line-height: 1.35;
+  animation: kd-pop 0.14s var(--kx-ease);
+}
+@keyframes kd-pop {
+  from {
+    opacity: 0;
+    transform: translateY(-3px) scale(0.985);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kd-popover {
+    animation: none;
+  }
+}
+
+/* ── the `@` menu ─────────────────────────────────────────────────────── */
+.kd-menu {
+  width: 300px;
+}
+.kd-menu-scroll {
+  max-height: min(340px, 50vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.kd-menu-heading {
+  padding: 5px 8px 3px;
+  color: var(--kx-text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+.kd-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: default;
+}
+.kd-menu-item.is-active {
+  background: var(--kx-fill-2);
+}
+.kd-menu-item.is-active .kd-menu-hint {
+  color: color-mix(in srgb, var(--kx-text-2), var(--kx-text) 35%);
+}
+.kd-menu-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 7px;
+  background: var(--kx-bg);
+  box-shadow: inset 0 0 0 0.5px var(--kx-line-strong);
+  color: var(--kx-text-2);
+}
+.kd-menu-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.kd-menu-label {
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kd-menu-hint {
+  overflow: hidden;
+  color: var(--kx-text-2);
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kd-menu-empty {
+  padding: 8px 10px;
+  color: var(--kx-text-muted);
+}
+.kd-menu-foot {
+  margin-top: 4px;
+  padding: 6px 8px 3px;
+  border-top: 0.5px solid var(--kx-line);
+  color: var(--kx-text-3);
+  font-size: 11px;
+}
+
+/* ── the citation form ────────────────────────────────────────────────── */
+.kd-cite-picker {
+  width: 380px;
+}
+.kd-cite-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  margin: 0 0 4px;
+  padding: 0 8px;
+  border-radius: 6px;
+  background: var(--kx-fill);
+  color: var(--kx-text-3);
+}
+.kd-cite-search:focus-within {
+  box-shadow: 0 0 0 3px var(--kx-accent-soft), inset 0 0 0 1px var(--kx-accent);
+}
+.kd-cite-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--kx-text);
+  font: 13px var(--kx-font);
+}
+.kd-cite-results {
+  max-height: 210px;
+  overflow-y: auto;
+}
+.kd-cite-picked {
+  max-height: 300px;
+  margin: 4px 0 0;
+  padding: 4px 0 0;
+  overflow-y: auto;
+  border-top: 0.5px solid var(--kx-line);
+  list-style: none;
+}
+.kd-cite-picked-item + .kd-cite-picked-item {
+  margin-top: 2px;
+}
+.kd-cite-picked-head {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.kd-cite-picked-title {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  min-height: 26px;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--kx-text);
+  font: 13px var(--kx-font);
+  text-align: left;
+}
+.kd-cite-picked-title > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kd-cite-picked-title svg {
+  flex: none;
+  color: var(--kx-text-3);
+}
+.kd-cite-picked-title:hover {
+  background: var(--kx-fill);
+}
+.kd-cite-picked-summary {
+  color: var(--kx-text-3);
+}
+.kd-cite-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--kx-text-3);
+}
+.kd-cite-icon:hover {
+  background: var(--kx-fill);
+  color: var(--kx-text);
+}
+.kd-cite-flag {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  color: var(--kx-amber);
+}
+.kd-cite-fields {
+  display: grid;
+  grid-template-columns: 96px 1fr;
+  gap: 5px;
+  padding: 4px 6px 8px 23px;
+}
+.kd-cite-fields input:not([type="checkbox"]),
+.kd-cite-fields select {
+  min-width: 0;
+  height: 24px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 5px;
+  outline: none;
+  background: var(--kx-fill);
+  color: var(--kx-text);
+  font: 12px var(--kx-font);
+}
+.kd-cite-fields input:not([type="checkbox"]):focus,
+.kd-cite-fields select:focus {
+  box-shadow: 0 0 0 3px var(--kx-accent-soft), inset 0 0 0 1px var(--kx-accent);
+}
+.kd-cite-check {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: 6px;
+  color: var(--kx-text-2);
+  font-size: 12px;
+}
+.kd-cite-check input {
+  margin: 0;
+  accent-color: var(--kx-accent);
+}
+.kd-cite-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  padding: 6px 3px 2px;
+  border-top: 0.5px solid var(--kx-line);
+}
+.kd-cite-spacer {
+  flex: 1;
+}
+.kd-cite-cancel,
+.kd-cite-remove {
+  height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--kx-text-2);
+  font: 13px var(--kx-font);
+}
+.kd-cite-cancel:hover {
+  background: var(--kx-fill);
+}
+.kd-cite-remove {
+  color: var(--kx-red);
+}
+.kd-cite-remove:hover {
+  background: color-mix(in srgb, var(--kx-red) 10%, transparent);
+}
+.kd-cite-submit {
+  height: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--kx-accent);
+  color: var(--kx-accent-ink);
+  font: inherit;
+  font-weight: 500;
+}
+.kd-cite-submit:disabled {
+  opacity: 0.45;
+}
+
+/* ── hover card ───────────────────────────────────────────────────────── */
+.kd-cite-card {
+  width: 320px;
+  padding: 8px 10px;
+}
+.kd-cite-card-item + .kd-cite-card-item {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 0.5px solid var(--kx-line);
+}
+.kd-cite-card-title {
+  font-weight: 600;
+}
+.kd-cite-card-meta {
+  margin-top: 2px;
+  color: var(--kx-text-2);
+  font-size: 12px;
+}
+.kd-cite-card-abstract {
+  display: -webkit-box;
+  margin: 6px 0 0;
+  overflow: hidden;
+  color: var(--kx-text-2);
+  font-size: 12px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}
+.kd-cite-card-flag {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 6px;
+  color: var(--kx-amber);
+  font-size: 12px;
+}
+.kd-cite-card-actions {
+  display: flex;
+  gap: 4px;
+  margin-top: 8px;
+}
+.kd-cite-card-actions button,
+.kd-check-actions button,
+.kd-check-again {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 5px;
+  background: var(--kx-fill);
+  color: var(--kx-text-2);
+  font: 12px var(--kx-font);
+}
+.kd-cite-card-actions button:hover,
+.kd-check-actions button:hover,
+.kd-check-again:hover:not(:disabled) {
+  background: var(--kx-fill-2);
+  color: var(--kx-text);
+}
+.kd-cite-card-more,
+.kd-cite-card-hint {
+  margin-top: 6px;
+  color: var(--kx-text-3);
+  font-size: 11px;
+}
+
+/* ── banner for other managers' citations ─────────────────────────────── */
+.kd-cite-banner {
+  position: absolute;
+  z-index: 20;
+  top: 10px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(640px, calc(100% - 32px));
+  padding: 5px 6px 5px 12px;
+  border-radius: 9px;
+  background: var(--kx-bg-raised);
+  box-shadow: var(--kx-shadow-pop);
+  color: var(--kx-text-2);
+  font: 12.5px var(--kx-font);
+  transform: translateX(-50%);
+}
+.kd-cite-banner > svg {
+  flex: none;
+  color: var(--kx-text-3);
+}
+.kd-cite-banner-text {
+  min-width: 0;
+}
+.kd-cite-banner-action {
+  flex: none;
+  height: 24px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--kx-fill);
+  color: var(--kx-accent-text);
+  font: 500 12.5px var(--kx-font);
+}
+.kd-cite-banner-action:hover {
+  background: var(--kx-fill-2);
+}
+
+/* ── References › Citations ───────────────────────────────────────────── */
+.kd-cite-group {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  height: 100%;
+  font: 12px var(--kx-font);
+}
+.kd-cite-group--off {
+  align-items: center;
+  padding: 0 8px;
+  color: var(--kx-text-3);
+}
+.kd-cite-group-col {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
+}
+.kd-cite-rb {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--kx-text);
+  font: inherit;
+  white-space: nowrap;
+}
+.kd-cite-rb:hover:not(:disabled) {
+  background: var(--kx-fill);
+}
+.kd-cite-rb:disabled {
+  color: var(--kx-text-3);
+}
+.kd-cite-rb.is-large {
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  width: 64px;
+  height: auto;
+  padding: 4px;
+  white-space: normal;
+  text-align: center;
+}
+.kd-cite-rb-icon {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  color: var(--kx-text-2);
+}
+.kd-cite-rb.is-large .kd-cite-rb-icon {
+  color: var(--kx-accent-text);
+}
+.kd-cite-rb-badge {
+  position: absolute;
+  top: -5px;
+  right: -7px;
+  min-width: 13px;
+  height: 13px;
+  padding: 0 3px;
+  border-radius: 7px;
+  background: var(--kx-amber);
+  color: var(--kx-bg);
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 13px;
+  text-align: center;
+}
+.kd-cite-style {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  padding: 0 6px;
+  color: var(--kx-text-2);
+}
+.kd-cite-style select {
+  max-width: 170px;
+  height: 20px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 5px;
+  outline: none;
+  background: var(--kx-fill);
+  color: var(--kx-text);
+  font: 12px var(--kx-font);
+}
+.kd-cite-style select:focus {
+  box-shadow: 0 0 0 3px var(--kx-accent-soft), inset 0 0 0 1px var(--kx-accent);
+}
+
+/* ── Check References pane ────────────────────────────────────────────── */
+.kd-check-pane {
+  display: flex;
+  flex-direction: column;
+  color: var(--kx-text);
+  font: 13px var(--kx-font);
+}
+.kd-check-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 8px;
+  color: var(--kx-text-2);
+  font-size: 12px;
+}
+.kd-check-again:disabled {
+  opacity: 0.5;
+}
+.kd-check-clean {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px 8px;
+  color: var(--kx-text-2);
+}
+.kd-check-clean svg {
+  color: var(--kx-green);
+}
+.kd-check-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.kd-check-issue {
+  display: flex;
+  gap: 8px;
+  padding: 7px 8px;
+}
+.kd-check-issue + .kd-check-issue,
+.kd-check-list .kd-check-issue:first-child {
+  border-top: 0.5px solid var(--kx-line);
+}
+.kd-check-icon {
+  flex: none;
+  padding-top: 1px;
+  color: var(--kx-text-3);
+}
+.kd-check-issue[data-severity="error"] .kd-check-icon {
+  color: var(--kx-red);
+}
+.kd-check-issue[data-severity="warning"] .kd-check-icon {
+  color: var(--kx-amber);
+}
+.kd-check-text {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+.kd-check-message {
+  line-height: 1.4;
+}
+.kd-check-actions {
+  display: flex;
+  gap: 4px;
+}
+
+/* ── Convert Citations sheet ──────────────────────────────────────────── */
+.kd-cite-sheet {
+  width: min(440px, calc(100vw - 32px));
+  color: var(--kx-text);
+  font: 13px var(--kx-font);
+}
+.kd-cite-sheet h2 {
+  margin: 0 0 8px;
+  font: 600 15px var(--kx-font-display);
+}
+.kd-cite-sheet p {
+  margin: 0 0 10px;
+  color: var(--kx-text-2);
+  line-height: 1.45;
+}
+.kd-cite-sheet-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+.kd-cite-sheet-list .kd-cite-check {
+  color: var(--kx-text);
+  font-size: 13px;
+}
+.kd-cite-sheet-note {
+  font-size: 12px;
+}
+.kd-cite-sheet-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 6px;
+}
