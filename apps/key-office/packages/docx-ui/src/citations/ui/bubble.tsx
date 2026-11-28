@@ -4,8 +4,9 @@
 // read-only bubble that offers conversion.
 import { useEffect, useRef, useState } from "react";
 import type { CiteItemRef, DocCitation } from "../../engine/protocol";
-import { managerOf, type BubbleState, type CitationController } from "../controller";
-import { LOCATOR_LABELS } from "../model";
+import { CITATIONS_PANE, managerOf, type BubbleState, type CitationController } from "../controller";
+import { describeCsl, isDocId, LOCATOR_LABELS } from "../model";
+import { LibBadge } from "./status";
 import { Icon } from "./icons";
 import { usePopoverPosition } from "./popover";
 
@@ -77,13 +78,13 @@ function KeyBody({ c, bubble, items, flags }: { c: CitationController; bubble: B
           const flag = flags.get(item.id);
           const title = c.works.get(item.id)?.title;
           return (
-            <span key={`${item.id}-${i}`} role="listitem" className="kd-chip" data-active={bubble.editing === i || undefined} data-flag={flag ? "" : undefined}>
+            <span key={`${item.id}-${i}`} role="listitem" className="kd-chip" data-active={bubble.editing === i || undefined} data-flag={flag ? "" : undefined} data-doc={isDocId(item.id) || undefined}>
               <button
                 type="button"
                 className="kd-chip-label"
                 data-chip={i}
                 data-autofocus={i === 0 ? "" : undefined}
-                title={[title, flag, "Click to set a page, prefix or suffix"].filter(Boolean).join("\n")}
+                title={[title, flag, isDocId(item.id) && "Only in this document (not in your library)", "Click to set a page, prefix or suffix"].filter(Boolean).join("\n")}
                 aria-expanded={bubble.editing === i}
                 onClick={() => c.setBubble({ editing: bubble.editing === i ? null : i })}
                 onKeyDown={(e) => {
@@ -117,9 +118,15 @@ function KeyBody({ c, bubble, items, flags }: { c: CitationController; bubble: B
         <button type="button" onClick={() => void c.editInFinder("edit")} title="Edit in the finder (⌃⌘C)">
           Edit…
         </button>
-        <button type="button" onClick={() => open(editing ?? items[0])} title={items.length > 1 && !editing ? "Opens the first source (pick a chip to open another)" : "Open the source in Key"}>
-          <Icon name="external" size={11} /> Open source
-        </button>
+        {isDocId((editing ?? items[0]).id) ? (
+          <button type="button" onClick={() => void c.addDocWork((editing ?? items[0]).id, "library")} title="This work is only in the document: add it to your library and cite it from there">
+            <Icon name="plus" size={11} /> Add to library
+          </button>
+        ) : (
+          <button type="button" onClick={() => open(editing ?? items[0])} title={items.length > 1 && !editing ? "Opens the first source (pick a chip to open another)" : "Open the source in Key"}>
+            <Icon name="external" size={11} /> Open source
+          </button>
+        )}
         <span className="kd-cite-spacer" />
         <button type="button" className="is-danger" onClick={() => void c.removeBubbleCitation()} title="Remove citation (⌫)">
           Remove
@@ -167,9 +174,13 @@ function ItemEditor({ c, index, item, onOpen }: { c: CitationController; index: 
       {work && (
         <div className="kd-bubble-work">
           <span className="kd-bubble-work-title">{work.title}</span>
-          <button type="button" className="kd-cite-icon" aria-label="Open source" title="Open source" onClick={onOpen}>
-            <Icon name="external" size={11} />
-          </button>
+          {isDocId(item.id) ? (
+            <span className="kd-bubble-muted" title="Its details are kept in this document">Only in this document</span>
+          ) : (
+            <button type="button" className="kd-cite-icon" aria-label="Open source" title="Open source" onClick={onOpen}>
+              <Icon name="external" size={11} />
+            </button>
+          )}
         </div>
       )}
       <div className="kd-bubble-row">
@@ -196,9 +207,10 @@ function ItemEditor({ c, index, item, onOpen }: { c: CitationController; index: 
 
 function ForeignBody({ c, citation }: { c: CitationController; citation: DocCitation }) {
   const name = managerOf(citation);
-  const works = (citation.embedded ?? []).map((e) => describeCsl(e)).filter(Boolean) as string[];
+  const works = c.library.worksOf(citation.id);
+  const status = c.library.citationStatus(citation.id);
   const others = c.session.state.foreign.length;
-  const canImport = !!c.provider.importEmbedded && !!citation.embedded?.length;
+  const convertible = works.length > 0 && works.every((w) => w?.csl || w?.status === "certain");
   return (
     <>
       <div className="kd-bubble-foreign-head">
@@ -206,11 +218,15 @@ function ForeignBody({ c, citation }: { c: CitationController; citation: DocCita
         <span>
           {name} citation <span className="kd-bubble-muted">· read-only</span>
         </span>
+        <span className="kd-cite-spacer" />
+        <LibBadge status={status.status} reason={status.reason} />
       </div>
-      {works.length > 0 ? (
+      {works.some(Boolean) ? (
         <ul className="kd-bubble-foreign-works">
           {works.slice(0, 4).map((w, i) => (
-            <li key={i}>{w}</li>
+            <li key={i} title={w?.reason}>
+              {w ? (describeCsl(w.csl) ?? (w.title || "A work without details")) : "A work without details"}
+            </li>
           ))}
           {works.length > 4 && <li className="kd-bubble-muted">and {works.length - 4} more</li>}
         </ul>
@@ -218,27 +234,34 @@ function ForeignBody({ c, citation }: { c: CitationController; citation: DocCita
         <p className="kd-bubble-muted kd-bubble-note">{name} keeps this citation’s details; Key can’t read the works it cites.</p>
       )}
       <div className="kd-bubble-actions">
-        <button type="button" className="is-primary" data-autofocus="" disabled={!canImport} onClick={() => void c.convert([citation.id])} title={canImport ? `Make it a Key citation (the works are added to your library)` : "This citation carries no details Key can import"}>
-          Convert to Key citation
+        <button
+          type="button"
+          className="is-primary"
+          data-autofocus=""
+          disabled={!convertible}
+          onClick={() => void c.convertCitations([citation.id], "keep")}
+          title={convertible ? "Make it a Key citation; works not in your library are kept in this document" : "This citation carries no details to convert from"}
+        >
+          Convert
         </button>
+        <button type="button" disabled={!convertible || !c.provider.addWorks} onClick={() => void c.convertCitations([citation.id], "library")} title="Convert and add its works to your library (works already there are linked, not added again)">
+          Convert &amp; add
+        </button>
+        <span className="kd-cite-spacer" />
         {others > 1 && (
-          <button type="button" onClick={() => void c.convert()} disabled={!c.provider.importEmbedded}>
-            Convert all ({others})
+          <button
+            type="button"
+            onClick={() => {
+              c.closeBubble();
+              c.setUi({ paneTab: "text" });
+              c.editor.togglePane(CITATIONS_PANE, true);
+            }}
+            title="See every citation in the Citations pane (convert several at once there)"
+          >
+            All {others}…
           </button>
         )}
       </div>
     </>
   );
-}
-
-/** "Doe 2020 — Title" from CSL-JSON a foreign citation embeds. */
-export function describeCsl(item: unknown): string | null {
-  const csl = item as { title?: string; author?: { family?: string; literal?: string }[]; issued?: { "date-parts"?: number[][] } } | null;
-  if (!csl?.title) return null;
-  const a = csl.author ?? [];
-  const first = a[0]?.family ?? a[0]?.literal ?? "";
-  const who = a.length > 2 ? `${first} et al.` : a.map((x) => x.family ?? x.literal ?? "").filter(Boolean).join(" & ");
-  const year = csl.issued?.["date-parts"]?.[0]?.[0];
-  const head = [who, year].filter(Boolean).join(" ");
-  return head ? `${head} — ${csl.title}` : csl.title;
 }

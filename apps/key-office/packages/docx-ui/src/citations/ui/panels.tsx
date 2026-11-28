@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import type { EditorController } from "../../state/editor";
 import { CHECK_PANE, CITATIONS_PANE, type CitationController } from "../controller";
 import { useEditorState } from "../../state/editor";
-import { FOREIGN_NAMES } from "../model";
+import { originName } from "../model";
 import { Icon, type IconName } from "./icons";
 import { useCiteState, useController } from "./hooks";
 
@@ -208,16 +208,23 @@ export function ConvertDialog({ editor, close }: { editor: EditorController; pro
   const c = useController(editor);
   const state = useCiteState(c);
   const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState<{ converted: number; kept: number } | null>(null);
+  const [done, setDone] = useState(false);
   const foreign = state?.foreign ?? [];
-  const kinds = [...new Set(foreign.map((f) => f.kind))] as (keyof typeof FOREIGN_NAMES)[];
+  const kinds = [...new Set(foreign.map((f) => (f.kind === "other" ? `other:${f.manager ?? ""}` : f.kind)))];
+  const kindOf = (f: (typeof foreign)[number]) => (f.kind === "other" ? `other:${f.manager ?? ""}` : f.kind);
   const [chosen, setChosen] = useState<Set<string>>(() => new Set(kinds));
-  const canImport = !!c?.provider.importEmbedded;
-  const withData = foreign.filter((f) => chosen.has(f.kind) && f.embedded?.length).length;
-  const run = async (convert: CitationController) => {
+  const [mode, setMode] = useState<"keep" | "library" | "inbox">("keep");
+  const ids = foreign.filter((f) => chosen.has(kindOf(f))).map((f) => f.id);
+  const works = c ? [...new Set(ids.flatMap((id) => c.library.worksOf(id)))] : [];
+  const inLib = works.filter((w) => w?.status === "certain").length;
+  const likely = works.filter((w) => w?.status === "likely").length;
+  const none = works.filter((w) => w && w.csl && (w.status === "none" || w.status === "likely" || w.status === "unknown")).length;
+  const bare = works.filter((w) => !w || (!w.csl && w.status !== "certain")).length;
+  const run = async (ctl: CitationController) => {
     setBusy(true);
     try {
-      setResult(await convert.session.convert(foreign.filter((f) => chosen.has(f.kind)).map((f) => f.id)));
+      await ctl.convertCitations(ids, mode);
+      setDone(true);
     } finally {
       setBusy(false);
     }
@@ -225,38 +232,42 @@ export function ConvertDialog({ editor, close }: { editor: EditorController; pro
   return (
     <div className="kd-cite-sheet" role="dialog" aria-label="Convert citations">
       <h2>Convert citations to Key</h2>
-      {result ? (
-        <p>
-          {result.converted === 1 ? "1 citation is now a Key citation" : `${result.converted} citations are now Key citations`}
-          {result.kept ? `; ${result.kept} stayed as they were (their works couldn’t be added to your library)` : ""}.
-        </p>
+      {done ? (
+        <p>Done. The Citations pane shows what each citation cites now.</p>
       ) : (
         <>
-          <p>
-            Key adds the works these citations cite to your library, from the details the citations carry, and formats them in this document’s style. Citations whose works can’t be added stay as they are.
-          </p>
+          <p>Key citations are formatted in this document’s style with your other citations. Works already in your library are cited from it; choose what happens to the others.</p>
           <ul className="kd-cite-sheet-list">
             {kinds.map((kind) => {
-              const n = foreign.filter((f) => f.kind === kind).length;
+              const list = foreign.filter((f) => kindOf(f) === kind);
               return (
                 <li key={kind}>
                   <label className="kd-cite-check">
-                    <input
-                      type="checkbox"
-                      checked={chosen.has(kind)}
-                      onChange={(e) => setChosen((s) => (e.target.checked ? new Set([...s, kind]) : new Set([...s].filter((k) => k !== kind))))}
-                    />
-                    {n} {FOREIGN_NAMES[kind]} citation{n === 1 ? "" : "s"}
+                    <input type="checkbox" checked={chosen.has(kind)} onChange={(e) => setChosen((s) => (e.target.checked ? new Set([...s, kind]) : new Set([...s].filter((k) => k !== kind))))} />
+                    {list.length} {originName(list[0])} citation{list.length === 1 ? "" : "s"}
                   </label>
                 </li>
               );
             })}
           </ul>
-          {(!canImport || withData === 0) && <p className="kd-cite-sheet-note">{!canImport ? "Importing works isn’t available here." : "These citations carry no details Key can import."}</p>}
+          <p className="kd-cite-sheet-note">
+            {works.length} works: {inLib} in your library{likely ? `, ${likely} likely (confirm them in the Citations pane)` : ""}, {none} not{bare ? `; ${bare} without details stay as they are` : ""}.
+          </p>
+          <div className="kd-cite-sheet-list" role="radiogroup" aria-label="Works not in your library">
+            <label className="kd-cite-check">
+              <input type="radio" name="kd-convert-mode" checked={mode === "keep"} onChange={() => setMode("keep")} /> Keep them in this document only
+            </label>
+            <label className="kd-cite-check">
+              <input type="radio" name="kd-convert-mode" checked={mode === "library"} disabled={!c?.provider.addWorks} onChange={() => setMode("library")} /> Add them to your library
+            </label>
+            <label className="kd-cite-check">
+              <input type="radio" name="kd-convert-mode" checked={mode === "inbox"} disabled={!c?.provider.addWorks} onChange={() => setMode("inbox")} /> Send them to your Inbox to review
+            </label>
+          </div>
         </>
       )}
       <div className="kd-cite-sheet-actions">
-        {result ? (
+        {done ? (
           <button type="button" className="kd-cite-submit" onClick={close}>
             Done
           </button>
@@ -265,8 +276,8 @@ export function ConvertDialog({ editor, close }: { editor: EditorController; pro
             <button type="button" className="kd-cite-cancel" onClick={close}>
               Keep as they are
             </button>
-            <button type="button" className="kd-cite-submit" disabled={!c || busy || !canImport || withData === 0} onClick={() => c && void run(c)}>
-              {busy ? "Converting…" : "Convert"}
+            <button type="button" className="kd-cite-submit" disabled={!c || busy || !ids.length} onClick={() => c && void run(c)}>
+              {busy ? "Converting…" : `Convert ${ids.length}`}
             </button>
           </>
         )}

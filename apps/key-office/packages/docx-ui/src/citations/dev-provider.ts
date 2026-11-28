@@ -4,8 +4,8 @@
 import { createElement } from "react";
 import { createRoot } from "react-dom/client";
 import type { CiteItemRef } from "../engine/protocol";
-import type { CitationFormatResult, CitationProvider } from "../host/integration";
-import { citeHref, cslId, parseCiteHref } from "./model";
+import type { CitationFormatResult, CitationProvider, LibraryMatch } from "../host/integration";
+import { citeHref, cslId, parseCiteHref, workIdentity } from "./model";
 import { CitationPicker } from "./ui/CitationPicker";
 
 interface Work {
@@ -17,6 +17,9 @@ interface Work {
   "container-title"?: string;
   abstract?: string;
   retracted?: boolean;
+  DOI?: string;
+  /** Where a synced manager keeps it (Zotero item URIs). */
+  uris?: string[];
 }
 
 export const DEV_WORKS: Work[] = [
@@ -39,11 +42,67 @@ const authorShort = (w: Work) => (w.author.length > 2 ? `${w.author[0].family} e
 const locatorText = (i: CiteItemRef) => (i.locator ? `${i.label && i.label !== "page" ? `${i.label} ` : "p. "}${i.locator}` : "");
 
 /** `importEmbedded` adds works here, as Key adds them to the library. */
-export function devCitationProvider(options: { works?: Work[]; delay?: number } = {}): CitationProvider & { works: Work[] } {
+/** `demo` (default on): works the library doesn't have are, by a hash of who they are, sometimes
+ *  made “synced from Zotero” (certain) or given a near twin (likely), so the harness shows every
+ *  library state with any document. */
+export function devCitationProvider(options: { works?: Work[]; delay?: number; demo?: boolean } = {}): CitationProvider & { works: Work[]; inbox: Work[]; acceptInbox(): void } {
   const works = [...(options.works ?? DEV_WORKS)];
+  const inbox: Work[] = [];
+  const listeners = new Set<() => void>();
+  const changed = () => setTimeout(() => listeners.forEach((l) => l()));
+  const demo = options.demo ?? true;
+  const toWork = (csl: Partial<Work> & { id?: unknown }, id: string): Work => ({
+    id,
+    type: csl.type ?? "article-journal",
+    title: String(csl.title ?? "Untitled"),
+    author: (csl.author ?? []).map((a) => ({ family: a.family ?? (a as { literal?: string }).literal ?? "", given: a.given ?? "" })),
+    issued: csl.issued ?? { "date-parts": [[0]] },
+    "container-title": csl["container-title"],
+    DOI: csl.DOI,
+    uris: csl.uris,
+  });
+  const bucket = (key: string) => {
+    let h = 0;
+    for (let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) >>> 0;
+    return h % 6;
+  };
+  const twins = new Map<string, string>();
+  /** The library's answer for one work's CSL-JSON. */
+  const matchOne = (item: unknown): LibraryMatch => {
+    const csl = item as Partial<Work> & { id?: unknown; uri?: string };
+    const doi = csl.DOI?.toLowerCase();
+    const uris = [...(csl.uris ?? []), ...(csl.uri ? [csl.uri] : [])];
+    const ident = workIdentity(csl);
+    const byId = typeof csl.id === "string" ? find(csl.id) : undefined;
+    if (byId) return { status: "certain", id: byId.id, reason: "Same Key work" };
+    const byUri = uris.length ? works.find((w) => w.uris?.some((u) => uris.includes(u))) : undefined;
+    if (byUri) return { status: "certain", id: byUri.id, reason: "Synced from Zotero" };
+    const byDoi = doi ? works.find((w) => w.DOI?.toLowerCase() === doi) : undefined;
+    if (byDoi) return { status: "certain", id: byDoi.id, reason: "Same DOI" };
+    const same = ident ? works.find((w) => !twins.has(w.id) && workIdentity(w) === ident) : undefined;
+    if (same) return { status: "certain", id: same.id, reason: "Same title, author and year" };
+    const twin = ident ? works.find((w) => twins.get(w.id) === ident) : undefined;
+    if (twin) return { status: "likely", id: twin.id, reason: "Title, author and year agree", label: `${authorShort(twin)} ${year(twin)} — ${twin.title}` };
+    if (demo && ident && csl.title) {
+      const b = bucket(ident);
+      if (b <= 1) {
+        const id = `zotero-sync-${works.length + 1}`;
+        works.push({ ...toWork(csl, id), uris: uris.length ? uris : [`http://zotero.org/users/0/items/${id}`] });
+        return { status: "certain", id, reason: "Synced from Zotero" };
+      }
+      if (b === 2) {
+        const id = `near-${works.length + 1}`;
+        const w = { ...toWork(csl, id), title: `${String(csl.title)} (preprint)`, DOI: undefined };
+        works.push(w);
+        twins.set(id, ident);
+        return { status: "likely", id, reason: "Title, author and year agree", label: `${authorShort(w)} ${year(w)} — ${w.title}` };
+      }
+    }
+    return { status: "none", reason: "Not in your library" };
+  };
   const find = (id: string) => works.find((w) => w.id === id);
   const wait = () => new Promise((r) => setTimeout(r, options.delay ?? 0));
-  const provider: CitationProvider & { works: Work[] } = {
+  const provider: CitationProvider & { works: Work[]; inbox: Work[]; acceptInbox(): void } = {
     works,
     async pick({ anchor, initial, query, mode, cited, context }) {
       // The harness has no Key finder: a simple stand-in (search, several works, locators…).
@@ -164,6 +223,37 @@ export function devCitationProvider(options: { works?: Work[]; delay?: number } 
         if (!w["container-title"] && w.type !== "book") return [{ id, severity: "info", message: `“${w.title}” has no journal or publisher.` }];
         return [];
       });
+    },
+    inbox,
+    /** The harness's “accept everything in the Inbox”. */
+    acceptInbox() {
+      works.push(...inbox.splice(0));
+      changed();
+    },
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    async match(items) {
+      await wait();
+      return items.map(matchOne);
+    },
+    async addWorks(items, { to }) {
+      await wait();
+      const out = items.map((item) => {
+        const m = matchOne(item);
+        if (m.status === "certain" && m.id) return m.id;
+        const id = `added-${works.length + inbox.length + 1}`;
+        const w = toWork(item as Partial<Work>, id);
+        if (to === "inbox") {
+          inbox.push(w);
+          return null;
+        }
+        works.push(w);
+        return id;
+      });
+      changed();
+      return out;
     },
     async importEmbedded(items) {
       return items.map((item) => {

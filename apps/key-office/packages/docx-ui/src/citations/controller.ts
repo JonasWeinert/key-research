@@ -5,7 +5,8 @@ import type { CiteItemRef, DocCitation, Hover, PageRect, Patch } from "../engine
 import type { CitationPickOptions, CitationProvider, CitedWork } from "../host/integration";
 import type { Decoration, DocumentPointerEvent, EditorController } from "../state/editor";
 import { DocxCitationTarget } from "./docx-target";
-import { citedCounts, FOREIGN_NAMES, locatorLabel, sameItems, sameText, splitLocator } from "./model";
+import { DocLibrary, type DocWork } from "./library";
+import { citedCounts, cslAuthors, cslTitle, cslYear, isDocId, originName, locatorLabel, sameItems, sameText, splitLocator } from "./model";
 import { CitationSession, type KeyCitation } from "./session";
 
 export interface Suggestion {
@@ -90,6 +91,8 @@ const rectsOf = (c: { rects?: PageRect[]; where: PageRect | null }): PageRect[] 
 export class CitationController {
   readonly session: CitationSession;
   readonly target: DocxCitationTarget;
+  /** The document's works and whether each is in the library. */
+  readonly library: DocLibrary;
   private uiState: UiState = { suggest: null, hover: null, bubble: null, hoverId: null, bannerDismissed: false, paneTab: "text", source: null, worksRev: 0 };
   private listeners = new Set<() => void>();
   private stops: (() => void)[] = [];
@@ -121,6 +124,7 @@ export class CitationController {
   ) {
     this.target = new DocxCitationTarget(editor);
     this.session = new CitationSession(this.target, provider, { notify: (m, k) => editor.host.notify?.(m, k) });
+    this.library = new DocLibrary(this.session, provider);
     this.lastRev = editor.state.rev;
     const onScroll = () => this.reposition(true);
     const dom = typeof document !== "undefined";
@@ -134,11 +138,14 @@ export class CitationController {
       editor.onKey((event) => this.key(event)),
       editor.onPointer((event) => this.pointer(event)),
       this.session.subscribe(() => this.sessionChanged()),
+      this.library.subscribe(() => this.setUi({ worksRev: this.uiState.worksRev + 1 })),
       () => dom && document.removeEventListener("scroll", onScroll, true),
       () => dom && window.removeEventListener("resize", onScroll),
     );
     const changed = provider.subscribe?.(() => {
       this.works.clear();
+      // Library edits: ask again whether the document's works are in it.
+      this.library.invalidate();
       this.session.schedule(true, 50);
     });
     if (changed) this.stops.push(changed);
@@ -285,7 +292,17 @@ export class CitationController {
   // ── works ────────────────────────────────────────────────────────────
   /** Learns labels for these works (one call for all that are new). */
   async describe(ids: string[]): Promise<void> {
-    const want = [...new Set(ids)].filter((id) => !this.works.has(id) && !this.describing.has(id));
+    let want = [...new Set(ids)].filter((id) => !this.works.has(id) && !this.describing.has(id));
+    // Document-only works: from the CSL-JSON the document carries.
+    let local = 0;
+    for (const id of want.filter(isDocId)) {
+      const csl = this.session.docItem(id);
+      if (!csl) continue;
+      this.works.set(id, { id, title: cslTitle(csl) || id, authors: cslAuthors(csl), year: cslYear(csl), container: (csl as { "container-title"?: string })["container-title"], type: (csl as { type?: string }).type });
+      local++;
+    }
+    want = want.filter((id) => !isDocId(id));
+    if (local) this.setUi({ worksRev: this.uiState.worksRev + 1 });
     if (!want.length) return;
     for (const id of want) this.describing.add(id);
     let found: CitedWork[] = [];
@@ -393,9 +410,9 @@ export class CitationController {
     this.closeBubble(true);
     await this.session.remove(b.citationId);
   }
-  async convert(ids?: string[]): Promise<void> {
-    this.closeBubble(true);
-    await this.session.convert(ids);
+  async convert(ids?: string[], mode: "keep" | "library" | "inbox" = "library"): Promise<void> {
+    await this.convertCitations(ids ?? this.session.state.foreign.map((f) => f.id), mode);
+    this.editor.focus();
   }
 
   // ── commands ─────────────────────────────────────────────────────────
@@ -426,7 +443,11 @@ export class CitationController {
     const s = this.session.state;
     this.finderOpen = true;
     try {
-      return await this.provider.pick({ ...options, cited: this.cited(), context, styleClass: this.session.styleClass(), style: s.style, locale: s.locale }).catch(() => null);
+      const docIds = new Set([...this.cited().map((w) => w.id), ...(options.initial ?? []).map((i) => i.id)].filter(isDocId));
+      const documentItems = [...docIds].map((id) => this.session.docItem(id)).filter((x) => x !== undefined);
+      return await this.provider
+        .pick({ ...options, cited: this.cited(), context, styleClass: this.session.styleClass(), style: s.style, locale: s.locale, ...(documentItems.length ? { documentItems } : {}) })
+        .catch(() => null);
     } finally {
       this.finderOpen = false;
       this.editor.focus();
@@ -442,8 +463,42 @@ export class CitationController {
     await this.openBubble(citationId, { focus: false });
     this.editor.focus();
   }
+  /** Opens a cited work in Key; a document-only work isn't there, so it is offered for adding. */
   openSource(item: CiteItemRef): void {
+    if (isDocId(item.id)) {
+      this.editor.host.notify?.("This work is only in this document. Add it to your library from its citation or the Citations pane.", "info");
+      return;
+    }
     this.provider.open(item);
+  }
+
+  // ── the library ──────────────────────────────────────────────────────
+  /** The work a citation's item is, across the document. */
+  workOf(citationId: string, index: number): DocWork | null {
+    return this.library.worksOf(citationId)[index] ?? null;
+  }
+  /** Adds works to the library or Inbox (citations stay as they are). */
+  async addWorks(works: DocWork[], to: "library" | "inbox"): Promise<void> {
+    const n = await this.library.addToLibrary(works, to);
+    const where = to === "inbox" ? "your Inbox" : "your library";
+    if (n) this.editor.host.notify?.(`${n === 1 ? "1 work" : `${n} works`} added to ${where}.`, "info");
+    else if (works.length) this.editor.host.notify?.(`Nothing was added to ${where}.`, "warning");
+  }
+  /** A document-only work in a citation: add it and cite the library work from now on. */
+  async addDocWork(id: string, to: "library" | "inbox"): Promise<void> {
+    const work = this.library.works().find((w) => w.docId === id);
+    if (!work) return;
+    await this.addWorks([work], to);
+    if (to === "library") await this.library.linkToLibrary();
+  }
+  /** Converts other managers' citations (see `DocLibrary.convert`). */
+  async convertCitations(ids: string[], mode: "keep" | "library" | "inbox"): Promise<void> {
+    this.closeBubble();
+    const r = await this.library.convert(ids, mode);
+    const parts = [`${r.converted === 1 ? "1 citation is" : `${r.converted} citations are`} now Key citations`];
+    if (r.added) parts.push(`${r.added === 1 ? "1 work" : `${r.added} works`} ${mode === "inbox" ? "sent to your Inbox" : "added to your library"}`);
+    if (r.kept) parts.push(`${r.kept} stayed as they were (no details to convert from)`);
+    this.editor.host.notify?.(`${parts.join("; ")}.`, r.kept ? "warning" : "info");
   }
 
   // ── works across the document (the Citations pane's Sources) ─────────
@@ -463,6 +518,24 @@ export class CitationController {
     const r = rectsOf(hits[index])[0];
     if (r) this.editor.reveal(r);
     this.setUi({ source: { id, index } });
+  }
+  /** Highlights every citation of a work (Key's and other managers'); again: the next one. */
+  focusWork(work: DocWork, step = 1): void {
+    const ids = [...new Set(work.refs.map((r) => r.citationId))];
+    const hits = this.all().filter((a) => ids.includes(a.c.id));
+    if (!hits.length) return;
+    const prev = this.uiState.source;
+    const index = prev?.id === work.key ? (prev.index + step + hits.length) % hits.length : 0;
+    const rects: PageRect[] = [];
+    let current = 0;
+    hits.forEach((a, i) => {
+      if (i === index) current = rects.length;
+      rects.push(...rectsOf(a.c));
+    });
+    this.editor.setHighlights({ rects, current });
+    const r = rectsOf(hits[index].c)[0];
+    if (r) this.editor.reveal(r);
+    this.setUi({ source: { id: work.key, index } });
   }
   clearSource(): void {
     if (!this.uiState.source) return;
@@ -742,8 +815,12 @@ export class CitationController {
       const items = a.foreign ? [] : a.c.items;
       this.setUi({ hover: { citationId: a.c.id, foreign: a.foreign, items, rect: client, previews: null } });
       const preview = this.provider.preview;
-      if (!preview || a.foreign) return;
-      void Promise.all(items.slice(0, 4).map((i) => preview.call(this.provider, i).catch(() => null))).then((previews) => {
+      if (a.foreign) return;
+      const local = (i: CiteItemRef): Preview => {
+        const csl = this.session.docItem(i.id);
+        return csl ? { title: cslTitle(csl), authors: cslAuthors(csl), year: cslYear(csl), journal: (csl as { "container-title"?: string })["container-title"] } : null;
+      };
+      void Promise.all(items.slice(0, 4).map((i) => (isDocId(i.id) ? Promise.resolve(local(i)) : preview ? preview.call(this.provider, i).catch(() => null) : Promise.resolve(null)))).then((previews) => {
         if (this.uiState.hover?.citationId === a.c.id) this.setUi({ hover: { ...this.uiState.hover, previews } });
       });
     }, 350);
@@ -774,4 +851,4 @@ function shortAuthors(authors: string): string {
 }
 
 /** "Zotero" for a foreign citation. */
-export const managerOf = (c: DocCitation) => (c.kind === "key" ? "Key" : FOREIGN_NAMES[c.kind]);
+export const managerOf = (c: DocCitation) => originName(c);

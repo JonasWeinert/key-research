@@ -33,6 +33,9 @@ export interface CitationPickOptions {
   /** The document's citation style and locale ("" = Settings), for the finder's live preview. */
   style?: string;
   locale?: string;
+  /** CSL-JSON of the document-only works (`doc:` ids) among `cited` and `initial`, so the finder
+   *  can show and keep them (they aren't in the library). */
+  documentItems?: unknown[];
 }
 
 export interface CitedWork {

@@ -2,9 +2,8 @@
 // and the banner for other managers' citations (the bubble is in bubble.tsx).
 import { useEffect, useRef } from "react";
 import { managerOf, type CitationController, type HoverState, type SuggestState } from "../controller";
-import { describeForeign, locatorLabel } from "../model";
+import { describeCsl, describeForeign, locatorLabel } from "../model";
 import type { CitationState } from "../session";
-import { describeCsl } from "./bubble";
 import { CONVERT_DIALOG } from "./panels";
 import { Icon } from "./icons";
 import { usePopoverPosition } from "./popover";

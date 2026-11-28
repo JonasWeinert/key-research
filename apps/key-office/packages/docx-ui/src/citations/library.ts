@@ -58,6 +58,8 @@ export class DocLibrary {
   private asking = new Set<string>();
   /** Works added from this pane during the session (the library may take a moment to say so). */
   private added = new Map<string, { id: string; inbox: boolean }>();
+  /** Works sent to the Inbox: not library works until the user accepts them there. */
+  private inboxed = new Set<string>();
   private listeners = new Set<() => void>();
   private computed: { works: DocWork[]; byCitation: Map<string, (DocWork | null)[]> } | null = null;
   private computedFor: unknown[] = [];
@@ -162,7 +164,7 @@ export class DocLibrary {
           );
           return;
         }
-        const csl = isForeign ? embedded[index] : this.session.docItem(item.id);
+        const csl = isForeign ? withSource(embedded[index], item.id) : this.session.docItem(item.id);
         if (!csl) {
           list.push(isForeign ? add(`item:${origin}:${item.id}`, () => ({ identity: null, title: "", authors: "", status: "unknown", reason: "No details to compare with your library" }), origin, label, ref) : null);
           return;
@@ -202,6 +204,7 @@ export class DocLibrary {
     const link = identity ? links[identity] : undefined;
     const m = identity ? this.matches.get(identity) : undefined;
     if (link?.same) return { status: "certain", reason: "You confirmed it’s in your library", libraryId: link.id };
+    if (identity && this.inboxed.has(identity) && m?.status !== "certain") return { status: "none", reason: "In your Inbox, waiting for review (its citations can use it once you accept it)" };
     if (!m) return { status: "unknown", reason: this.provider.match ? "Checking your library…" : "Your library can’t be searched here" };
     if (m.status === "certain") return { status: "certain", reason: m.reason ?? "In your library", libraryId: m.id };
     if (m.status === "likely" && m.id) {
@@ -236,7 +239,9 @@ export class DocLibrary {
   }
 
   // ── acting ───────────────────────────────────────────────────────────
-  /** Adds works (their CSL-JSON) to the library or the Inbox; no citation changes. */
+  /** Adds works (their CSL-JSON) to the library or the Inbox; no citation changes. Works sent to
+   *  the Inbox stay document-only until accepted (the library then matches them for sure and the
+   *  pane offers to link their citations). */
   async addToLibrary(works: DocWork[], to: "library" | "inbox"): Promise<number> {
     const todo = works.filter((w) => w.csl && w.status !== "certain");
     if (!todo.length || !this.provider.addWorks) return 0;
@@ -247,7 +252,15 @@ export class DocLibrary {
     let n = 0;
     todo.forEach((w, i) => {
       const id = ids[i];
-      if (!id || !w.identity) return;
+      if (!w.identity) return;
+      if (!id) {
+        // The Inbox answers null: the work isn't in the library until it is accepted there.
+        if (to === "inbox") {
+          this.inboxed.add(w.identity);
+          n++;
+        }
+        return;
+      }
       this.added.set(w.identity, { id, inbox: to === "inbox" });
       this.matches.set(w.identity, { status: "certain", id, reason: to === "inbox" ? "Added to your Inbox" : "Added to your library" });
       n++;
@@ -322,3 +335,13 @@ export class DocLibrary {
   }
 }
 
+
+/** A foreign work's CSL-JSON with where its manager keeps it (a Zotero item's URI), so the
+ *  library can match a work it synced from there for sure. */
+function withSource(csl: unknown, itemId: string): unknown {
+  if (!csl || typeof csl !== "object") return csl;
+  if (!/^https?:\/\//.test(itemId)) return csl;
+  const c = csl as { uris?: unknown; uri?: unknown };
+  if (Array.isArray(c.uris) || c.uri) return csl;
+  return { ...c, uris: [itemId] };
+}
