@@ -1,0 +1,288 @@
+// The contract between @key/docx-ui and key-docx-host. This file is the source of truth: the
+// host's serde types (crates/key-host/src/protocol.rs) mirror it field for field (camelCase).
+// Transport: Key's framed stdio protocol (docs/key/host-protocol.md); every request is
+// `{ command, args }` plus optional binary bytes, every answer `{ ok, result }` plus optional bytes.
+// Additive changes only (new optional fields, new commands); never rename or repurpose a field.
+
+/** A document open in the host. */
+export type DocId = number;
+
+/** A rectangle in page points (origin: the page's top left). */
+export interface PageRect {
+  page: number;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export interface PageSize {
+  /** Points. */
+  w: number;
+  h: number;
+}
+
+export interface Caret {
+  page: number;
+  x: number;
+  /** Top of the caret, points. */
+  y: number;
+  h: number;
+  /** Right-to-left text at the caret (the caret's flag points left). */
+  rtl?: boolean;
+  /** Italic slant to draw the caret with, radians (0 when upright). */
+  slant?: number;
+}
+
+export interface SelectionGeometry {
+  /** Collapsed selection: the caret; otherwise the focus end's caret. */
+  caret: Caret | null;
+  collapsed: boolean;
+  /** Highlight rectangles for a range selection, in document order. */
+  rects: PageRect[];
+  /** Object, table-cell or column selection handles the UI draws (e.g. a picture's frame). */
+  handles?: Handle[];
+  /** Selected text (capped at 10,000 characters), for the mini toolbar, Define, search. */
+  text?: string;
+}
+
+export interface Handle {
+  kind: "picture" | "shape" | "textBox" | "chart" | "equation" | "tableMove" | "tableResize" | "cell" | "column" | "crop";
+  rect: PageRect;
+  /** Rotation in degrees for rotated objects. */
+  rotation?: number;
+}
+
+/** Formatting at the caret or across the selection (`null` = mixed). */
+export interface FormatState {
+  font: string | null;
+  size: number | null;
+  bold: boolean | null;
+  italic: boolean | null;
+  underline: string | null; // "none", "single", "double", "wavy", …
+  strike: boolean | null;
+  doubleStrike: boolean | null;
+  superscript: boolean | null;
+  subscript: boolean | null;
+  smallCaps: boolean | null;
+  allCaps: boolean | null;
+  color: string | null; // "#RRGGBB" or "auto"
+  highlight: string | null;
+  style: string | null; // paragraph style name
+  charStyle?: string | null;
+  align: "left" | "center" | "right" | "justify" | "distribute" | null;
+  lineSpacing: number | null;
+  list: { kind: "bullet" | "number" | "multilevel"; level: number } | null;
+  /** Language tag at the caret (proofing). */
+  lang?: string | null;
+  /** Free-form extras the host adds without a protocol change (keep UI tolerant). */
+  extra?: Record<string, unknown>;
+}
+
+/** What a command is right now. */
+export interface CommandState {
+  enabled: boolean;
+  /** Why it is disabled (tooltip). */
+  reason?: string;
+  /** Toggle commands (Bold, Show/Hide ¶, Track Changes…). */
+  checked?: boolean;
+  /** Commands with a current value (zoom, view mode, style…). */
+  value?: unknown;
+}
+
+export interface Patch {
+  doc: DocId;
+  /** Document revision after the call; tiles carry the revision they were drawn at. */
+  rev: number;
+  dirty: boolean;
+  /** Present when the page count or a page size changed. */
+  pages?: PageSize[];
+  /** Pages whose picture changed (re-request their visible tiles). `"all"` after zoom-like changes. */
+  changedPages?: number[] | "all";
+  selection: SelectionGeometry;
+  format: FormatState;
+  /** States that changed since the last patch (send all on `doc.state`). */
+  commands?: Record<string, CommandState>;
+  /** Requests the engine makes of the UI: open a dialog, show a message, ask a question. */
+  uiRequests?: UiRequest[];
+  /** Scroll so this rectangle is visible (caret moved by a command, Go To, Find…). */
+  reveal?: PageRect;
+  /** View settings when they changed. */
+  view?: ViewState;
+  /** Document title/name when it changed. */
+  title?: string;
+}
+
+export interface ViewState {
+  mode: "print" | "web" | "draft" | "read" | "outline" | "focus";
+  zoom: number; // 1 = 100 %
+  showMarks: boolean;
+  rulers: boolean;
+  gridlines: boolean;
+  navigationPane: boolean;
+  /** Pages side by side ("one", "multiple", "width"). */
+  pageMovement?: "vertical" | "sideToSide";
+  darkPage?: boolean;
+  extra?: Record<string, unknown>;
+}
+
+/** Engine-originated request (engine `push_ui_request`), e.g. `{ kind: "dialog", id: "format.font", … }`. */
+export interface UiRequest {
+  kind: string;
+  [key: string]: unknown;
+}
+
+export interface CommandInfo {
+  id: string;
+  label: string;
+  /** `Home › Font` — tab and group in the ribbon, or `File`, or "" for hidden commands. */
+  location: string;
+  /** Portable shortcut (`Mod+B`). `Mod` = ⌘ on macOS. */
+  shortcut: string;
+  /** Parameter description (`{"size": number}`). */
+  params: string;
+  mutates: boolean;
+}
+
+export interface DocInfo {
+  doc: DocId;
+  title: string;
+  path?: string;
+  format: string; // "docx", "dotx", "doc", "odt", "rtf", "md", …
+  readOnly: boolean;
+  pages: PageSize[];
+}
+
+export type Modifiers = { shift?: boolean; alt?: boolean; ctrl?: boolean; meta?: boolean };
+
+/** A citation found in the document (Key's, or another manager's). */
+export interface DocCitation {
+  /** Stable while the document is open (host-assigned). */
+  id: string;
+  kind: "key" | "zotero" | "mendeley" | "endnote" | "citavi" | "word";
+  /** For Key citations: the link address (`key://source/<id>?cite=…`). */
+  href?: string;
+  /** The text shown in the document. */
+  text: string;
+  /** Works cited, when the host can tell (Key: from the address; Zotero: from the field JSON). */
+  items?: CiteItemRef[];
+  /** CSL-JSON items embedded in the citation (Zotero/Mendeley), for import into the library. */
+  embedded?: unknown[];
+  /** 0 = main text; ≥1 = the footnote/endnote number it sits in. */
+  noteIndex: number;
+  where: PageRect | null;
+}
+
+/** Same shape as Key's note `CiteItem` (renderer/cite.ts). */
+export interface CiteItemRef {
+  id: string;
+  locator?: string;
+  label?: string;
+  prefix?: string;
+  suffix?: string;
+  suppressAuthor?: boolean;
+  authorOnly?: boolean;
+  narrative?: boolean;
+}
+
+/** Every host command: args → result. Binary payloads are noted. */
+export interface HostCommands {
+  hello: { args: {}; result: { version: string; engine: string } };
+  "commands.list": { args: {}; result: CommandInfo[] };
+
+  // Documents
+  "doc.new": { args: { template?: string }; result: DocInfo & { patch: Patch } };
+  /** Opens a file the host reads itself. */
+  "doc.open": { args: { path: string; password?: string }; result: DocInfo & { patch: Patch } };
+  /** Opens bytes sent as the binary payload (`name` gives the format). */
+  "doc.openBytes": { args: { name: string; password?: string }; result: DocInfo & { patch: Patch } };
+  /** Saves to `path` (default: where it was opened) atomically; `format` from the extension unless given. */
+  "doc.save": { args: { doc: DocId; path?: string; format?: string }; result: { path: string; patch: Patch } };
+  /** Answers with the file's bytes as the binary payload (export, Save As in a sandbox). */
+  "doc.export": { args: { doc: DocId; format: string }; result: { bytes: number } };
+  "doc.close": { args: { doc: DocId }; result: {} };
+  /** Full state (all command states) — on open, after reconnect, when unsure. */
+  "doc.state": { args: { doc: DocId }; result: Patch };
+
+  // Commands
+  "cmd.run": { args: { doc: DocId; id: string; params?: unknown }; result: { value: unknown; patch: Patch } };
+  /** States for these commands (ribbon tab shown, menu opened). */
+  "cmd.states": { args: { doc: DocId; ids: string[] }; result: Record<string, CommandState> };
+  /** Live preview (gallery hover): renders as if `id` ran, without changing the document. `null` id ends it. */
+  "cmd.preview": { args: { doc: DocId; id: string | null; params?: unknown }; result: { patch: Patch } };
+
+  // Input
+  "input.text": { args: { doc: DocId; text: string }; result: { patch: Patch } };
+  /** A key the UI did not handle itself, in `KeyboardEvent.code`/`key` terms; the host's keymap decides. */
+  "input.key": { args: { doc: DocId; key: string; code: string; mods: Modifiers; repeat?: boolean }; result: { handled: boolean; command?: string; patch: Patch } };
+  /** IME preedit (marked text) and its caret; `text: ""` clears it. */
+  "input.compose": { args: { doc: DocId; text: string; cursor: number }; result: { patch: Patch } };
+  "input.commitComposition": { args: { doc: DocId; text: string }; result: { patch: Patch } };
+  /** Paste: `html`/`text`/`rtf` and/or an image as the binary payload. */
+  "input.paste": { args: { doc: DocId; html?: string; text?: string; rtf?: string; imageMime?: string; mode?: "keepSource" | "merge" | "textOnly" }; result: { patch: Patch } };
+  /** Copy/cut: the selection as html, text and rtf. */
+  "input.copy": { args: { doc: DocId; cut?: boolean }; result: { html: string; text: string; rtf?: string; patch: Patch } };
+
+  // Pointer (page points)
+  "pointer.down": { args: { doc: DocId; page: number; x: number; y: number; clicks: number; button: 0 | 1 | 2; mods: Modifiers }; result: { patch: Patch; cursor?: string; capture?: boolean } };
+  "pointer.move": { args: { doc: DocId; page: number; x: number; y: number; mods: Modifiers; buttons: number }; result: { patch?: Patch; cursor?: string; hover?: Hover } };
+  "pointer.up": { args: { doc: DocId; page: number; x: number; y: number; mods: Modifiers }; result: { patch: Patch } };
+
+  // Rendering
+  /** Tile `size`×`size` px at `scale` px/pt; binary payload: straight RGBA8, row-major, `w`×`h`. */
+  "render.tile": { args: { doc: DocId; page: number; scale: number; tx: number; ty: number; size: number; dark?: boolean }; result: { rev: number; w: number; h: number } };
+  /** Page thumbnail fitting `maxW`×`maxH` px; binary RGBA8. */
+  "render.thumb": { args: { doc: DocId; page: number; maxW: number; maxH: number }; result: { rev: number; w: number; h: number } };
+
+  // Panes and queries the ribbon/dialogs need (host may add more `query.*` as needed)
+  "query.styles": { args: { doc: DocId }; result: { name: string; kind: "paragraph" | "character" | "table" | "list" | "linked"; quick: boolean; builtIn: boolean; inUse: boolean }[] };
+  "query.fonts": { args: {}; result: { family: string; installed: boolean; cloud?: boolean }[] };
+  "query.outline": { args: { doc: DocId }; result: { level: number; text: string; page: number; target: unknown }[] };
+  "query.comments": { args: { doc: DocId }; result: unknown[] };
+  "query.revisions": { args: { doc: DocId }; result: unknown[] };
+  /** Generic: any engine `query.*`/inspector the UI needs without a protocol change. */
+  query: { args: { doc: DocId; name: string; params?: unknown }; result: unknown };
+
+  // Citations (Key)
+  "cite.list": { args: { doc: DocId }; result: DocCitation[] };
+  /** Inserts a Key citation at the selection (replacing it) and returns its id. */
+  "cite.insert": { args: { doc: DocId; href: string; text: string }; result: { id: string; patch: Patch } };
+  /** Rewrites citation texts in one undo step (after a batch format), optionally their addresses. */
+  "cite.apply": { args: { doc: DocId; updates: { id: string; text: string; href?: string }[]; bibliography?: BibliographyUpdate }; result: { patch: Patch } };
+  /** Inserts the bibliography block at the selection (one per document; anchored by bookmark `_Key_Bibliography`). */
+  "cite.insertBibliography": { args: { doc: DocId; entries: BibliographyEntry[]; hangingIndent: boolean }; result: { patch: Patch } };
+  /** Replaces foreign citations with Key citations (ids from `cite.list`). */
+  "cite.convert": { args: { doc: DocId; conversions: { id: string; href: string; text: string }[] }; result: { patch: Patch } };
+  /** Stores Key's document citation data (style, locale, CSL-JSON of cited works) in a custom XML part. */
+  "cite.setData": { args: { doc: DocId; data: { style?: string; locale?: string; items?: unknown[] } }; result: {} };
+  "cite.getData": { args: { doc: DocId }; result: { style?: string; locale?: string; items?: unknown[] } | null };
+}
+
+export interface BibliographyEntry {
+  id: string;
+  /** Formatted entry as HTML (`<i>`, `<b>`, `<sup>`, `<span style="font-variant:small-caps">`). */
+  html: string;
+  text: string;
+}
+export interface BibliographyUpdate {
+  entries: BibliographyEntry[];
+  hangingIndent: boolean;
+}
+
+export interface Hover {
+  kind: "link" | "citation" | "comment" | "revision" | "field" | "footnote";
+  rect: PageRect;
+  text?: string;
+  href?: string;
+  citationId?: string;
+}
+
+/** Unsolicited events (frame id 0). */
+export type HostEvent =
+  | { event: "doc.patch"; patch: Patch } // async change: autosave state, recovery, proofing finished
+  | { event: "doc.closed"; doc: DocId }
+  | { event: "log"; level: "info" | "warn" | "error"; message: string };
+
+export type CommandName = keyof HostCommands;
+export type Args<C extends CommandName> = HostCommands[C]["args"];
+export type Result<C extends CommandName> = HostCommands[C]["result"];

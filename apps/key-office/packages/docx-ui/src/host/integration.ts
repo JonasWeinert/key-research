@@ -1,0 +1,56 @@
+// What the host application (Key) gives the editor. Everything Key-specific — the library,
+// the citation picker, key-cite formatting, file dialogs, the design system — comes through
+// here, so the editor never imports Key's app code directly.
+import type { CiteItemRef, DocCitation } from "../engine/protocol";
+
+export interface CitationFormatResult {
+  /** One per citation, in the order asked. */
+  citations: { text: string; html: string }[];
+  bibliography?: { entries: { id: string; html: string; text: string }[]; hangingIndent: boolean };
+}
+
+export interface CitationProvider {
+  /** Opens Key's citation picker (anchored at a screen rect); resolves with the chosen works, or null. */
+  pick(options: { anchor: DOMRect; query?: string; initial?: CiteItemRef[] }): Promise<CiteItemRef[] | null>;
+  /** Inline `@` suggestions while typing (Key's library search). */
+  suggest(query: string): Promise<{ id: string; title: string; detail: string }[]>;
+  /** Formats every citation of a document in one call (numbering, ibid, disambiguation). */
+  format(citations: { items: CiteItemRef[]; noteIndex: number }[], options: { style?: string; locale?: string; bibliography: boolean }): Promise<CitationFormatResult>;
+  /** The link address Key uses for these works (same as in notes). */
+  href(items: CiteItemRef[]): string;
+  /** Parses a Key citation address back into works. */
+  parse(href: string): CiteItemRef[] | null;
+  /** CSL-JSON for these works (stored in the document so it can be re-formatted elsewhere). */
+  cslJson(ids: string[]): Promise<unknown[]>;
+  /** Styles to choose from, and the current default. */
+  styles(): Promise<{ id: string; title: string; class: "in-text" | "note" }[]>;
+  defaultStyle(): string;
+  /** Opens a cited source in Key (click on a citation). */
+  open(item: CiteItemRef): void;
+  /** Reference checks (retracted, missing details, preprint with a published version). */
+  check?(ids: string[]): Promise<{ id: string; severity: "info" | "warning" | "error"; message: string }[]>;
+  /** Imports works embedded in foreign citations into the library; returns their Key ids by index. */
+  importEmbedded?(items: unknown[]): Promise<(string | null)[]>;
+  /** Hover card content for a citation. */
+  preview?(item: CiteItemRef): Promise<{ title: string; authors: string; year?: string; journal?: string; abstract?: string } | null>;
+}
+
+export interface FileDialogs {
+  open(options: { filters: { name: string; extensions: string[] }[] }): Promise<string | null>;
+  save(options: { defaultPath?: string; filters: { name: string; extensions: string[] }[] }): Promise<string | null>;
+}
+
+export interface HostIntegration {
+  citations?: CitationProvider;
+  files?: FileDialogs;
+  /** The user's name for comments and tracked changes. */
+  author?: string;
+  /** Open a link the document contains (http/mailto/key://…). */
+  openLink?(href: string): void;
+  /** Report the document's dirty state and title (tab label, close prompt). */
+  onStatus?(status: { dirty: boolean; title: string }): void;
+  /** Key's toast/notice surface. */
+  notify?(message: string, kind?: "info" | "warning" | "error"): void;
+}
+
+export type { DocCitation };
