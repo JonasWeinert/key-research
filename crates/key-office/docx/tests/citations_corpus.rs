@@ -701,6 +701,8 @@ struct Row {
     embedded: usize,
     notes: usize,
     rects: usize,
+    /// Neighbouring main-text citations listed against page order (a later page first).
+    inversions: usize,
     render: String,
     converted: BTreeMap<String, usize>,
     save_ms: u128,
@@ -731,9 +733,12 @@ fn fmt_kinds(m: &BTreeMap<String, usize>) -> String {
     m.iter().map(|(k, v)| format!("{k}:{v}")).collect::<Vec<_>>().join(" ")
 }
 
-fn run(path: &Path, out_dir: &Path) -> Row {
-    let name = path.file_stem().unwrap().to_string_lossy().to_string();
-    let mut row = Row { name: name.clone(), ..Default::default() };
+/// The whole check on one document. `all`: convert every foreign citation that shows text, not
+/// only the first of each kind.
+fn run(path: &Path, out_dir: &Path, all: bool) -> Row {
+    let stem = path.file_stem().unwrap().to_string_lossy().to_string();
+    let name = if all { format!("{stem}.all") } else { stem.clone() };
+    let mut row = Row { name: if all { format!("{stem} (all)") } else { stem }, ..Default::default() };
     let orig_bytes = std::fs::read(path).unwrap();
     let orig = unzip(&orig_bytes);
     let (mut c, r) = core();
@@ -759,6 +764,8 @@ fn run(path: &Path, out_dir: &Path) -> Row {
     row.embedded = list.iter().filter(|c| c["embedded"].as_array().is_some_and(|a| !a.is_empty())).count();
     row.notes = list.iter().filter(|c| c["noteIndex"].as_u64().unwrap_or(0) > 0).count();
     row.rects = list.iter().filter(|c| c["where"].is_object()).count();
+    let pages: Vec<u64> = list.iter().filter(|c| c["noteIndex"] == json!(0)).filter_map(|c| c["where"]["page"].as_u64()).collect();
+    row.inversions = pages.windows(2).filter(|w| w[1] < w[0]).count();
     row.list = list.clone();
 
     // A page draws.
@@ -837,7 +844,14 @@ fn run(path: &Path, out_dir: &Path) -> Row {
     let mut conv = Vec::new();
     let mut expect_skipped = Vec::new();
     let foreign_kinds: BTreeSet<&str> = mid.iter().filter_map(|c| c["kind"].as_str()).filter(|k| *k != "key").collect();
-    for k in foreign_kinds {
+    if all {
+        for c in mid.iter().filter(|c| c["kind"] != json!("key") && c["text"].as_str().is_some_and(|t| !t.trim().is_empty())) {
+            let n = conv.len();
+            conv.push(json!({"id": c["id"], "href": format!("key://source/converted-{n}"), "text": c["text"]}));
+            *row.converted.entry(c["kind"].as_str().unwrap_or("").to_string()).or_insert(0) += 1;
+        }
+    }
+    for k in foreign_kinds.into_iter().filter(|_| !all) {
         let of_kind: Vec<&Value> = mid.iter().filter(|c| c["kind"] == json!(k)).collect();
         let pick = of_kind.iter().find(|c| c["text"].as_str().is_some_and(|t| !t.trim().is_empty())).copied();
         let n = conv.len();
@@ -855,6 +869,7 @@ fn run(path: &Path, out_dir: &Path) -> Row {
     // And one without text in a kind that has some with text, when there is one.
     if let Some(c) = mid
         .iter()
+        .filter(|_| !all)
         .find(|c| c["kind"] != json!("key") && c["text"].as_str().is_some_and(|t| t.trim().is_empty()) && !expect_skipped.contains(&c["id"]))
     {
         conv.push(json!({"id": c["id"], "href": "key://source/converted-empty"}));
@@ -926,13 +941,13 @@ fn run(path: &Path, out_dir: &Path) -> Row {
 fn print_matrix(rows: &[Row]) {
     println!();
     println!(
-        "| document | open ms | list ms | citations | items/emb | notes | rects | render | convert | save ms | reopen | keep-save preservation | convert-save preservation | parts same/changed/missing | new validator errors |"
+        "| document | open ms | list ms | citations | items/emb | notes | rects | order | render | convert | save ms | reopen | keep-save preservation | convert-save preservation | parts same/changed/missing | new validator errors |"
     );
-    println!("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|");
+    println!("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|");
     for r in rows {
         let cell = |v: &[String]| if v.is_empty() { "ok".to_string() } else { v.join("; ").replace('|', "/") };
         println!(
-            "| {} | {} | {} | {} | {}/{} | {} | {} | {} | {} | {} | {} | {} | {} | {}/{}/{} | {} |",
+            "| {} | {} | {} | {} | {}/{} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {}/{}/{} | {} |",
             r.name,
             r.open_ms,
             r.list_ms,
@@ -941,6 +956,7 @@ fn print_matrix(rows: &[Row]) {
             r.embedded,
             r.notes,
             r.rects,
+            if r.inversions == 0 { "ok".to_string() } else { format!("{} inversions", r.inversions) },
             r.render,
             fmt_kinds(&r.converted),
             r.save_ms,
@@ -1102,7 +1118,7 @@ fn synthetic_fixtures() {
     let mut rows = Vec::new();
     let mut failures = Vec::new();
     for path in docx_in(&dir) {
-        let row = run(&path, &out);
+        let row = run(&path, &out, false);
         let name = row.name.clone();
         let Some((order, extra)) = expected(&name) else {
             failures.push(format!("{name}: no expectations"));
@@ -1171,6 +1187,40 @@ fn synthetic_fixtures() {
     assert!(failures.is_empty(), "\n{}", failures.join("\n"));
 }
 
+/// Every citation converted, wherever it is (notes, table cells, text boxes, headers, tracked
+/// changes, content controls, bookmarks).
+#[test]
+fn synthetic_convert_everything() {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/citations");
+    let out = out_dir("synthetic-all");
+    let mut failures = Vec::new();
+    let mut rows = Vec::new();
+    for path in docx_in(&dir) {
+        let row = run(&path, &out, true);
+        let name = row.name.clone();
+        let mut f: Vec<String> = row.errors.clone();
+        if row.reopen != "ok" {
+            f.push(format!("reopen: {}", row.reopen));
+        }
+        // Only citations without text stay foreign.
+        let left: usize = row.kinds_after.iter().filter(|(k, _)| k.as_str() != "key").map(|(_, n)| n).sum();
+        let blank = row.list.iter().filter(|c| c["kind"] != json!("key") && c["text"].as_str().is_some_and(|t| t.trim().is_empty())).count();
+        if left != blank {
+            f.push(format!("{left} foreign citations left, expected {blank}: {}", fmt_kinds(&row.kinds_after)));
+        }
+        f.extend(row.problems_convert.iter().map(|p| format!("convert-save: {p}")));
+        f.extend(row.validator_new.iter().map(|p| format!("validator: {p}")));
+        for m in f {
+            if known(&m).is_none() {
+                failures.push(format!("{name}: {m}"));
+            }
+        }
+        rows.push(row);
+    }
+    print_matrix(&rows);
+    assert!(failures.is_empty(), "\n{}", failures.join("\n"));
+}
+
 #[test]
 #[ignore = "needs $KEY_DOCX_CITE_CORPUS (a folder of real .docx files)"]
 fn real_corpus() {
@@ -1178,7 +1228,7 @@ fn real_corpus() {
         panic!("set KEY_DOCX_CITE_CORPUS to a folder of .docx files");
     };
     let out = out_dir("real");
-    let rows: Vec<Row> = docx_in(Path::new(&dir)).iter().map(|p| run(p, &out)).collect();
+    let rows: Vec<Row> = docx_in(Path::new(&dir)).iter().flat_map(|p| [run(p, &out, false), run(p, &out, true)]).collect();
     print_matrix(&rows);
     if let Ok(path) = std::env::var("KEY_DOCX_CITE_JSON") {
         let v: Vec<Value> = rows
@@ -1186,7 +1236,7 @@ fn real_corpus() {
             .map(|r| {
                 json!({
                     "name": r.name, "openMs": r.open_ms, "listMs": r.list_ms, "kinds": r.kinds, "items": r.items,
-                    "embedded": r.embedded, "notes": r.notes, "rects": r.rects, "render": r.render,
+                    "embedded": r.embedded, "notes": r.notes, "rects": r.rects, "inversions": r.inversions, "render": r.render,
                     "converted": r.converted, "saveMs": r.save_ms, "reopen": r.reopen, "kindsAfter": r.kinds_after,
                     "keep": r.problems_keep, "convert": r.problems_convert, "parts": [r.unchanged_parts.0, r.unchanged_parts.1, r.unchanged_parts.2],
                     "validator": r.validator_new, "errors": r.errors, "saved": r.saved,

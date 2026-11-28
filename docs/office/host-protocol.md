@@ -63,3 +63,13 @@ WebSocket for the UI's dev harness, one binary WebSocket message per frame.
   data lives in the custom XML part `customXml/keyCitations.xml` (namespace
   `urn:key:citations:1`). `cite.convert` leaves a citation it would give no text (an EndNote field without a result, with no `text` passed) as it is and lists its id in `skipped`. Mendeley Cite citations are content controls tagged `MENDELEY_CITATION_v3_…`, Zotero's bookmarks-mode ones bookmarks `ZOTERO_BREF_…` with their code in document properties (dropped on convert or remove), and a Citavi placeholder's content control goes with its field. EndNote's citation data in `w:fldData` moves into its field code as a Word file opens (the engine's reader doesn't keep `w:fldData`). Citation text leaves out tracked deletions. Citation edits made by the host are one undo step each (`mergeUndo`
   joins the previous one); they don't record tracked changes.
+- **Citation corpus test**: `cargo test -p key-docx-host --test citations_corpus` opens, lists,
+  renders, cites, converts, saves and reopens the synthetic documents in
+  `crates/key-host/tests/fixtures/citations/` (Zotero in-text, notes and bookmarks modes, Mendeley
+  Desktop and Cite, EndNote inline and `w:fldData`, Citavi, Word, Key, citations in tables, notes,
+  headers, text boxes and tracked changes, all in one), then checks the saved package kept foreign
+  citations, controls, bookmarks, custom properties, custom XML, relationships and content types.
+  `make_fixtures.py` rebuilds them. Real files: `KEY_DOCX_CITE_CORPUS=<folder>
+  [KEY_DOCX_CITE_OUT=<folder>] cargo test -p key-docx-host --test citations_corpus -- --ignored
+  --nocapture` prints the same checks as a table. `KNOWN` in the test lists what the upstream DOCX
+  writer still changes.
