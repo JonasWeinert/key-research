@@ -1,0 +1,106 @@
+/* References and Review dialogs. The sample card is a piece of document: paper and ink keep the
+   page's colours in both themes (document content is never re-themed). */
+.kdx-refs-card {
+  --kdx-refs-paper: #ffffff;
+  --kdx-refs-ink: #000000;
+  --kdx-refs-faint: rgb(0 0 0 / 0.55);
+  display: flex;
+  justify-content: center;
+  padding: 12px 0 4px;
+}
+.kdx-refs-paper {
+  width: min(320px, 100%);
+  min-height: 72px;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border-radius: 3px;
+  background: var(--kdx-refs-paper);
+  color: var(--kdx-refs-ink);
+  box-shadow: var(--kx-shadow-card);
+  font: 11px/17px var(--kx-font-serif);
+}
+.kdx-refs-line {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  white-space: nowrap;
+}
+.kdx-refs-line > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.kdx-refs-line > i {
+  flex: 1;
+  min-width: 12px;
+  height: 0;
+  margin: 0 2px;
+  border-bottom: 1px dotted var(--kdx-refs-faint);
+}
+.kdx-refs-line > i[data-leader="hyphen"] { border-bottom-style: dashed; }
+.kdx-refs-line > i[data-leader="underscore"] { border-bottom-style: solid; }
+.kdx-refs-line > i[data-leader="none"] { border-bottom-color: transparent; }
+.kdx-refs-line > b { font-weight: 400; }
+.kdx-refs-line > b:not([data-right]) { margin-left: 4px; }
+
+.kdx-refs-floating {
+  position: fixed;
+  top: 64px;
+  right: 24px;
+  z-index: 60;
+  --kdx-w: 400px;
+}
+.kdx-refs-caption-sample {
+  padding: 2px 0 0;
+  color: var(--kx-text-2);
+  font-size: 12px;
+}
+.kdx-refs-styles-grid {
+  max-height: 220px;
+  overflow-y: auto;
+}
+.kdx-refs-two {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: 16px;
+}
+.kdx-refs-color {
+  width: 26px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  box-shadow: inset 0 0 0 0.5px var(--kx-line-strong);
+}
+.kdx-refs-menu {
+  position: relative;
+  display: inline-block;
+}
+.kdx-refs-menu > div {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 2;
+  min-width: 220px;
+  margin-top: 4px;
+  padding: 4px;
+  border-radius: 9px;
+  background: var(--kx-bg-raised);
+  box-shadow: var(--kx-shadow-pop);
+}
+.kdx-refs-menu > div button {
+  display: block;
+  width: 100%;
+  padding: 5px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--kx-text);
+  font: 13px var(--kx-font);
+  text-align: left;
+  cursor: default;
+}
+.kdx-refs-menu > div button:hover {
+  background: var(--kx-accent);
+  color: var(--kx-accent-ink);
+}
