@@ -35,6 +35,7 @@ import "./numbering";
 import "./properties";
 import "./format-picture";
 import "./text-box-link";
+import "./lock-tracking";
 
 // `ui.dialog {name, …}` (ribbon buttons, dialog launchers, menus) opens the dialog registered under
 // `name` with the rest as its props. Engine `{open: name}` requests arrive as `{kind: "dialog", id}`
