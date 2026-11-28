@@ -33,7 +33,7 @@ await page.waitForTimeout(300);
 await page.evaluate(() => window.__kdxPerf.reset());
 await page.keyboard.type("The quick brown fox jumps over the lazy dog. ".repeat(4), { delay: 40 });
 await page.waitForTimeout(800);
-const typing = await page.evaluate(() => window.__kdxPerf.summary());
+const typing = await page.evaluate(() => window.__kdxPerf.summary()); console.log("tilestats", await page.evaluate(() => JSON.stringify(window.__kdxTileStats)));
 await page.evaluate(() => window.__kdxPerf.reset());
 for (let i = 0; i < 60; i++) {
   await page.keyboard.press(i % 20 < 10 ? "ArrowDown" : "ArrowUp");

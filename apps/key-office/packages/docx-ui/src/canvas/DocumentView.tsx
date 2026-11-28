@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef } from "react";
 import type { EditorController } from "../state/editor";
 import { useEditorState } from "../state/editor";
 import "./canvas.css";
+import type { TileSurface } from "./tiles";
 import { CanvasView } from "./view";
 
 const views = new WeakMap<EditorController, CanvasView>();
@@ -12,11 +13,11 @@ export function canvasOf(editor: EditorController): CanvasView | undefined {
 }
 
 /** The document: pages, caret, selection, rulers and keyboard input. */
-export function DocumentView({ editor, className }: { editor: EditorController; className?: string }) {
+export function DocumentView({ editor, className, tiles }: { editor: EditorController; className?: string; tiles?: TileSurface }) {
   const ref = useRef<HTMLDivElement>(null);
   const dark = useEditorState((s) => !!(s.view.darkPage ?? s.view.extra?.darkMode));
   useLayoutEffect(() => {
-    const view = new CanvasView(ref.current!, editor, { dark });
+    const view = new CanvasView(ref.current!, editor, { dark, tiles });
     views.set(editor, view);
     view.focus();
     return () => {
