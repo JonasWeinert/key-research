@@ -41,6 +41,24 @@ const panes = new Map<string, PaneDefinition>();
 /** `ui.*` commands the egui front end implemented itself, implemented here (open a dialog, toggle a pane…). */
 const uiCommands = new Map<string, (editor: EditorController, params?: unknown) => void | Promise<void>>();
 
+/** A ribbon group contributed by another part (e.g. Citations on References). */
+export interface RibbonGroupDefinition {
+  /** Ribbon tab label as in command locations ("References"). */
+  tab: string;
+  id: string;
+  title: string;
+  /** Place after this built-in group title; default: first. */
+  after?: string;
+  component: ComponentType<{ editor: EditorController }>;
+}
+const ribbonGroups: RibbonGroupDefinition[] = [];
+export function registerRibbonGroup(def: RibbonGroupDefinition): void {
+  ribbonGroups.push(def);
+}
+export function ribbonGroupsFor(tab: string): RibbonGroupDefinition[] {
+  return ribbonGroups.filter((g) => g.tab === tab);
+}
+
 export function registerDialog(id: string, component: DialogComponent): void {
   dialogs.set(id, component);
 }
