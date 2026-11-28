@@ -187,8 +187,10 @@ fn field_kind(instr: &str) -> Option<&'static str> {
         Some("mendeley")
     } else if rest.starts_with("EN.CITE") && !rest.starts_with("EN.CITE.DATA") {
         Some("endnote")
-    } else if rest.starts_with("CITAVIPLACEHOLDER") {
+    } else if rest.starts_with("CITAVIPLACEHOLDER") || rest.starts_with("CITAVI.PLACEHOLDER") {
         Some("citavi")
+    } else if crate::managers::other_manager(t).is_some() {
+        Some("other")
     } else {
         None
     }
@@ -297,9 +299,52 @@ fn endnote_items(instr: &str) -> (Vec<CiteItemRef>, Vec<Value>) {
         if let Some(t) = xml_tag(cite, "secondary-title").map(strip_tags) {
             d["container-title"] = json!(t);
         }
+        // Identifiers and the rest of the record (EndNote's XML export names).
+        for (k, tag) in
+            [("volume", "volume"), ("issue", "number"), ("page", "pages"), ("publisher", "publisher"), ("publisher-place", "pub-location")]
+        {
+            if let Some(v) = xml_tag(cite, tag).map(strip_tags).filter(|v| !v.is_empty()) {
+                d[k] = json!(v);
+            }
+        }
+        if let Some(doi) = xml_tag(cite, "electronic-resource-num").map(strip_tags).and_then(|v| doi_in(&v)) {
+            d["DOI"] = json!(doi);
+        }
+        if let Some(v) = xml_tag(cite, "isbn").map(strip_tags).filter(|v| !v.is_empty()) {
+            // EndNote keeps ISBNs and ISSNs in one field.
+            let key = if v.chars().filter(char::is_ascii_alphanumeric).count() == 8 { "ISSN" } else { "ISBN" };
+            d[key] = json!(v);
+        }
+        // PubMed's id: the accession number of a record from PubMed (NLM).
+        let from_pubmed = ["remote-database-provider", "remote-database-name"]
+            .iter()
+            .filter_map(|t| xml_tag(cite, t).map(strip_tags))
+            .any(|v| v.contains("NLM") || v.to_ascii_lowercase().contains("pubmed") || v.to_ascii_lowercase().contains("medline"));
+        if let Some(v) =
+            xml_tag(cite, "accession-num").map(strip_tags).filter(|v| from_pubmed && !v.is_empty() && v.chars().all(|c| c.is_ascii_digit()))
+        {
+            d["PMID"] = json!(v);
+        }
+        if let Some(u) = xml_tag(cite, "url").map(strip_tags).filter(|v| !v.is_empty()) {
+            // A DOI link is the DOI too.
+            if d.get("DOI").is_none()
+                && u.to_ascii_lowercase().contains("doi.org/")
+                && let Some(doi) = doi_in(&u)
+            {
+                d["DOI"] = json!(doi);
+            }
+            d["URL"] = json!(u);
+        }
         embedded.push(d);
     }
     (items, embedded)
+}
+
+/// A DOI in a field that may hold one among other text (`10.…`, without a `doi:` or URL prefix).
+fn doi_in(s: &str) -> Option<String> {
+    let i = s.find("10.")?;
+    let doi: String = s[i..].chars().take_while(|c| !c.is_whitespace() && *c != ';' && *c != ',').collect();
+    doi.contains('/').then_some(doi)
 }
 
 /// Items of a Word `CITATION Tag \l 1033 \p 4 \m Other` field, with the document's sources.
@@ -352,6 +397,7 @@ fn word_items(doc: &Document, instr: &str) -> (Vec<CiteItemRef>, Vec<Value>) {
                 ("issue", &src.issue),
                 ("page", &src.pages),
                 ("URL", &src.url),
+                ("DOI", &src.doi),
             ] {
                 if !v.is_empty() {
                     d[k] = json!(v);
@@ -654,9 +700,16 @@ fn citavi_items(instr: &str) -> (Vec<CiteItemRef>, Vec<Value>) {
         if let Some(t) = r.get("Periodical").and_then(|p| s_of(p.get("Name"))) {
             d["container-title"] = json!(t);
         }
-        for (k, f) in
-            [("publisher", "Publisher"), ("volume", "Volume"), ("issue", "Number"), ("page", "PageRange"), ("DOI", "Doi"), ("URL", "OnlineAddress")]
-        {
+        for (k, f) in [
+            ("publisher", "Publisher"),
+            ("volume", "Volume"),
+            ("issue", "Number"),
+            ("page", "PageRange"),
+            ("DOI", "Doi"),
+            ("ISBN", "Isbn"),
+            ("PMID", "PubMedId"),
+            ("URL", "OnlineAddress"),
+        ] {
             if let Some(v) = s_of(r.get(f)) {
                 d[k] = json!(v);
             }
@@ -686,7 +739,15 @@ fn parse_items<'a>(doc: &Document, kind: &str, instr: &str, nested: impl Iterato
             endnote_items(&all)
         }
         "word" => word_items(doc, instr),
+        "citavi" if instr.to_ascii_uppercase().contains("CITAVI.PLACEHOLDER") => crate::managers::citavi5_items(instr),
         "citavi" => citavi_items(instr),
+        "other" => match crate::managers::other_manager(instr).as_deref() {
+            Some("Papers") => crate::managers::papers_items(instr),
+            Some("Paperpile") => (crate::managers::paperpile_items(instr), Vec::new()),
+            // RefWorks' payload form isn't confirmed: named only.
+            Some("RefWorks") | None => (Vec::new(), Vec::new()),
+            Some(_) => json_in(instr).map(|v| csl_items(&v)).unwrap_or_default(),
+        },
         _ => (Vec::new(), Vec::new()),
     };
     ((!items.is_empty()).then_some(items), (!embedded.is_empty()).then_some(embedded))
@@ -784,7 +845,8 @@ fn around(doc: &Document, a: &Pos, b: &Pos, n: usize) -> (String, String) {
         let off = p.off.min(para.text.len());
         let part = if before { para.text.get(..off) } else { para.text.get(off..) }.unwrap_or("");
         let chars: Vec<char> = part.chars().filter(|c| *c != OBJ).collect();
-        let take: String = if before { chars[chars.len().saturating_sub(n)..].iter().collect() } else { chars[..chars.len().min(n)].iter().collect() };
+        let take: String =
+            if before { chars[chars.len().saturating_sub(n)..].iter().collect() } else { chars[..chars.len().min(n)].iter().collect() };
         take
     };
     (text(a, true), text(b, false))
@@ -796,6 +858,7 @@ fn to_doc_citation(e: &mut DocEntry, f: &Found) -> DocCitation {
     DocCitation {
         id: f.id.clone(),
         kind: f.kind.into(),
+        manager: (f.kind == "other").then(|| crate::managers::other_manager(&f.key)).flatten(),
         href: f.href.clone(),
         text: f.text.clone(),
         items: f.items.clone(),

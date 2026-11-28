@@ -211,6 +211,9 @@ pub struct CiteItemRef {
 pub struct DocCitation {
     pub id: String,
     pub kind: String,
+    /// For kind "other": the manager that wrote it, when known (RefWorks, Papers, Paperpile…).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub manager: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub href: Option<String>,
     pub text: String,
