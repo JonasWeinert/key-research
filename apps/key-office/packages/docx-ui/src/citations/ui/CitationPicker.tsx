@@ -25,7 +25,9 @@ export interface CitationPickerProps {
   initial: CiteItemRef[];
   search(query: string): Promise<PickerSource[]>;
   resolve(id: string): Promise<PickerSource | null>;
+  /** Submits and closes. */
   onSubmit(items: CiteItemRef[]): void;
+  /** Removes the citation and closes. */
   onRemove?(): void;
   onOpen?(id: string): void;
   onClose(): void;
@@ -82,7 +84,7 @@ export function CitationPicker({ rect, initial, search, resolve, onSubmit, onRem
   const update = (id: string, patch: Partial<CiteItemRef>) => setPicked((list) => list.map((p) => (p.id === id ? { ...p, ...patch } : p)));
   const submit = () => {
     if (!picked.length) return;
-    onClose();
+    // `onSubmit` closes the form (unlike notes, where the picker closes itself first).
     onSubmit(picked.map(({ title: _t, detail: _d, ...item }) => item));
   };
 
@@ -195,10 +197,7 @@ export function CitationPicker({ rect, initial, search, resolve, onSubmit, onRem
           <button
             type="button"
             className="kd-cite-remove"
-            onClick={() => {
-              onClose();
-              onRemove();
-            }}
+            onClick={() => onRemove()}
           >
             Remove citation
           </button>

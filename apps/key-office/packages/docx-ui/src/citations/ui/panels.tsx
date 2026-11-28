@@ -172,7 +172,7 @@ export function ConvertDialog({ editor, close }: { editor: EditorController; pro
       <h2>Convert citations to Key</h2>
       {result ? (
         <p>
-          {result.converted === 1 ? "1 citation is" : `${result.converted} citations are`} now Key citations
+          {result.converted === 1 ? "1 citation is now a Key citation" : `${result.converted} citations are now Key citations`}
           {result.kept ? `; ${result.kept} stayed as they were (their works couldn’t be added to your library)` : ""}.
         </p>
       ) : (
