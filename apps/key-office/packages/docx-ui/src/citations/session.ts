@@ -140,15 +140,26 @@ export class CitationSession {
     this.listeners.clear();
   }
 
-  /** Renders again after `delay` ms; `force` even when nothing seems to have changed. */
+  /** Renders again after `delay` ms; `force` even when nothing seems to have changed. A render
+   *  already due sooner stays (a typing pause doesn't put off the render an edit asked for). */
   schedule(force: boolean, delay: number): void {
     if (this.disposed) return;
+    const due = Date.now() + delay;
+    if (this.cancelTimer && this.pending && this.pending.due <= due) {
+      this.pending.force ||= force;
+      return;
+    }
+    force ||= !!this.pending?.force;
     this.cancelTimer?.();
+    this.pending = { due, force };
     this.cancelTimer = this.setTimer(() => {
+      const run = this.pending?.force ?? force;
       this.cancelTimer = null;
-      void this.refresh(force);
+      this.pending = null;
+      void this.refresh(run);
     }, delay);
   }
+  private pending: { due: number; force: boolean } | null = null;
   /** The document changed (any patch): render after a typing pause. */
   documentChanged(): void {
     if (this.current.ready) this.schedule(false, 1200);
