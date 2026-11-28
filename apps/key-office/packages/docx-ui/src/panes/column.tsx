@@ -61,7 +61,7 @@ export function PaneColumn({ side, editor }: { side: "left" | "right"; editor: E
       {player}
       {ids.map((id) => {
         const def = paneFor(id)!;
-        const Body = def.component;
+        const Body = editor.host.panes?.[id] ?? def.component;
         const close = () => void closePane(editor, id);
         return (
           <section key={id} className="kdxp-pane" aria-label={def.title} data-pane={id}>

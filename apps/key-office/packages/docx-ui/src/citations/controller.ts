@@ -2,7 +2,8 @@
 // the ribbon group and the panes share — the citation bubble, the `@` menu, hover cards, the
 // marks drawn over citations — and the editor wiring (patches, typed text, keys, pointer).
 import type { CiteItemRef, DocCitation, Hover, PageRect, Patch } from "../engine/protocol";
-import type { CitationPickOptions, CitationProvider, CitedWork } from "../host/integration";
+import type { CitationPickOptions, CitationProvider, CitedWork, WorkCardHandle, WorkCardRequest } from "../host/integration";
+import { apiFor } from "./api";
 import type { Decoration, DocumentPointerEvent, EditorController } from "../state/editor";
 import { DocxCitationTarget } from "./docx-target";
 import { DocLibrary, type DocWork } from "./library";
@@ -117,6 +118,8 @@ export class CitationController {
   private describing = new Set<string>();
   /** The pointer is over the hover card (keeps it open). */
   overCard = false;
+  /** The host's card (`provider.showWork`) shown for the hover, or pinned. */
+  private hostCard: { handle: WorkCardHandle; citationId?: string; pinned: boolean } | null = null;
 
   constructor(
     readonly editor: EditorController,
@@ -156,6 +159,7 @@ export class CitationController {
     for (const stop of this.stops) stop();
     this.stops = [];
     if (this.relistTimer) clearTimeout(this.relistTimer);
+    this.closeHostCard();
     this.session.dispose();
     this.editor.setDecorations(DECORATIONS, null);
     this.listeners.clear();
@@ -174,6 +178,60 @@ export class CitationController {
     this.uiState = { ...prev, ...patch };
     for (const l of this.listeners) l();
     if (prev.hoverId !== this.uiState.hoverId || prev.bubble?.citationId !== this.uiState.bubble?.citationId) this.decorate();
+    if (prev.hover !== this.uiState.hover) this.syncHostCard(prev.hover);
+  }
+
+  // ── the host's card over cited works ─────────────────────────────────
+  /** The host draws the card over a cited work (Key: its reader's citation card). */
+  get hostCards(): boolean {
+    return !!this.provider.showWork;
+  }
+  /** The hover went or moved to another citation: the host's hover card follows. */
+  private syncHostCard(prev: HoverState | null): void {
+    const h = this.uiState.hover;
+    if (!this.provider.showWork || this.hostCard?.pinned) return;
+    if (h && prev?.citationId === h.citationId && this.hostCard) return this.hostCard.handle.move(h.rect);
+    this.closeHostCard();
+    if (h) this.openHostCard({ anchor: h.rect, citationId: h.citationId, mode: "hover" });
+  }
+  private openHostCard(request: Omit<WorkCardRequest, "citations" | "onPointer" | "onClose">): void {
+    const show = this.provider.showWork;
+    if (!show) return;
+    let card: { handle: WorkCardHandle; citationId?: string; pinned: boolean } | null = null;
+    const handle = show.call(this.provider, {
+      ...request,
+      citations: apiFor(this),
+      onPointer: (over) => {
+        if (this.hostCard !== card || card?.pinned) return;
+        this.overCard = over;
+        if (!over) this.hideHover(false);
+      },
+      onClose: () => {
+        if (this.hostCard !== card) return;
+        this.hostCard = null;
+        this.overCard = false;
+        if (!card?.pinned && this.uiState.hover) this.setUi({ hover: null });
+      },
+    });
+    if (!handle) return;
+    card = { handle, citationId: request.citationId, pinned: request.mode === "pinned" };
+    this.hostCard = card;
+  }
+  private closeHostCard(): void {
+    const card = this.hostCard;
+    this.hostCard = null;
+    this.overCard = false;
+    card?.handle.close();
+  }
+  /** The host's card for a citation's works, or one work, pinned at `anchor` (the bubble's Open
+   *  source, a pane). False when the host has no card. */
+  showWorkCard(target: { citationId?: string; workKey?: string; index?: number }, anchor: DOMRect | null): boolean {
+    if (!this.provider.showWork) return false;
+    this.hideHover(true);
+    this.closeHostCard();
+    const rect = anchor ?? (target.citationId ? this.clientRect(target.citationId) : null) ?? this.fallbackAnchor();
+    this.openHostCard({ ...target, anchor: rect, mode: "pinned" });
+    return true;
   }
 
   // ── the document's citations ─────────────────────────────────────────
@@ -287,6 +345,8 @@ export class CitationController {
     }
     if (h) patch.hover = null;
     if (Object.keys(patch).length) this.setUi(patch);
+    const pinned = this.hostCard?.pinned && this.hostCard.citationId ? this.clientRect(this.hostCard.citationId) : null;
+    if (pinned) this.hostCard!.handle.move(pinned);
   }
 
   // ── works ────────────────────────────────────────────────────────────
@@ -464,8 +524,11 @@ export class CitationController {
     this.editor.focus();
   }
   /** Opens a cited work in Key; a document-only work isn't there, so it is offered for adding. */
-  openSource(item: CiteItemRef): void {
+  openSource(item: CiteItemRef, from?: { citationId?: string; anchor?: DOMRect | null }): void {
     if (isDocId(item.id)) {
+      // Not in the library: the host's card offers to add it.
+      const work = this.library.works().find((w) => w.docId === item.id);
+      if (work && this.showWorkCard({ workKey: work.key }, from?.anchor ?? (from?.citationId ? this.clientRect(from.citationId) : null))) return;
       this.editor.host.notify?.("This work is only in this document. Add it to your library from its citation or the Citations pane.", "info");
       return;
     }
@@ -815,7 +878,8 @@ export class CitationController {
       const items = a.foreign ? [] : a.c.items;
       this.setUi({ hover: { citationId: a.c.id, foreign: a.foreign, items, rect: client, previews: null } });
       const preview = this.provider.preview;
-      if (a.foreign) return;
+      // The host's card looks its works up itself.
+      if (a.foreign || this.provider.showWork) return;
       const local = (i: CiteItemRef): Preview => {
         const csl = this.session.docItem(i.id);
         return csl ? { title: cslTitle(csl), authors: cslAuthors(csl), year: cslYear(csl), journal: (csl as { "container-title"?: string })["container-title"] } : null;

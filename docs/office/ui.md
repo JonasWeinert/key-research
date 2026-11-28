@@ -3,6 +3,11 @@
 Everything lives in `packages/key-docx-ui/src`. The seams are `engine/protocol.ts` (host
 contract), `engine/client.ts`, `host/integration.ts` (what Key supplies) and
 `state/editor.ts` (shared state, dialog/pane/`ui.*` registries). Change those additively.
+A host can draw panes itself (`HostIntegration.panes`, by pane id, in the editor's pane column)
+and the card over cited works (`CitationProvider.showWork`); both read and drive the document's
+citations through `citationsApi(editor)` (`citations/api.ts`). Key draws the Citations pane and
+the card with its readers' reference list and citation card; the built-in ones stay for the dev
+harness and hosts without them.
 
 | Folder | Owner area | What |
 |---|---|---|

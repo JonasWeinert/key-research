@@ -70,7 +70,7 @@ function KeyBody({ c, bubble, items, flags }: { c: CitationController; bubble: B
   const chips = useRef<HTMLDivElement>(null);
   const focusChip = (i: number) => chips.current?.querySelector<HTMLElement>(`[data-chip="${Math.max(0, Math.min(items.length - 1, i))}"]`)?.focus();
   const editing = bubble.editing !== null ? items[bubble.editing] : undefined;
-  const open = (item: CiteItemRef) => c.openSource(item);
+  const open = (item: CiteItemRef) => c.openSource(item, { citationId: bubble.citationId, anchor: bubble.rect });
   return (
     <>
       <div className="kd-bubble-chips" ref={chips} role="list" aria-label="Works cited">

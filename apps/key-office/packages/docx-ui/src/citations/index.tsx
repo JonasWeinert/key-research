@@ -17,6 +17,7 @@ import "./citations.css";
 
 export { CitationSession, type CitationState, type CiteIssue } from "./session";
 export { controllerFor, CHECK_PANE, CITATIONS_PANE } from "./controller";
+export { citationsApi, type CitationsApi, type CitationsSnapshot, type CitationInfo, type WorkInfo, type ConvertMode } from "./api";
 export { citeHref, parseCiteHref } from "./model";
 export type { CitationTarget } from "./model";
 
@@ -99,7 +100,7 @@ export function CitationLayer(): ReactNode {
       {createPortal(
         <div className="kd-cite-layer">
           {ui.suggest && <SuggestMenu c={c} state={ui.suggest} />}
-          {ui.hover && !ui.bubble && !ui.suggest && <HoverCard c={c} hover={ui.hover} flags={flags} />}
+          {ui.hover && !ui.bubble && !ui.suggest && !c.hostCards && <HoverCard c={c} hover={ui.hover} flags={flags} />}
           {ui.bubble && <CitationBubble key={ui.bubble.citationId} c={c} bubble={ui.bubble} flags={flags} />}
         </div>,
         document.body,
