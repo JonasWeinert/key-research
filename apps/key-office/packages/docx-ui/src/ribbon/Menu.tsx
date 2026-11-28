@@ -101,11 +101,11 @@ export function MenuRows({ spec, close }: { spec: MenuSpec; close: () => void })
 function CommandRow({ item, close, iconSlot }: { item: CommandItem; close: () => void; iconSlot?: boolean }) {
   const editor = useEditor();
   const s = useEditorState((st) => st);
-  const state = editor.command(item.cmd);
+  const state = editor.command(item.about ?? item.cmd);
   const enabled = item.enabled ? item.enabled(s, editor) : item.action ? true : state.enabled;
   const checked = item.checked ? item.checked(s, editor) : undefined;
-  const info = editor.info(item.cmd);
-  const label = labelOf(editor, item.cmd, item.label);
+  const info = editor.info(item.about ?? item.cmd);
+  const label = labelOf(editor, item.about ?? item.cmd, item.label);
   const shortcut = formatShortcut(item.shortcut ?? (item.params === undefined ? info?.shortcut : undefined));
   const Sample = item.sample;
   const previewing = useRef(false);

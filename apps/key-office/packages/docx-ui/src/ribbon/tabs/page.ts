@@ -1,6 +1,6 @@
 // Draw, Design and Layout (crates/ui-egui/src/ribbon/{draw,design,layout,arrange}.rs).
 import { HIGHLIGHTS } from "../colors";
-import { big, dialog, extra, heading, item, menu, sep, small, split, stack, sub, toggle, valueIs, type ColorControl, type MenuItem, type NumberControl, type TabDef } from "../model";
+import { big, dialog, dialogFor, extra, heading, item, menu, sep, small, split, stack, sub, toggle, valueIs, type ColorControl, type MenuItem, type Read, type NumberControl, type TabDef } from "../model";
 import { pageBorderItems, paletteItem, weightItems } from "../samples";
 
 const PAPER: [string, string][] = [
@@ -8,6 +8,8 @@ const PAPER: [string, string][] = [
   ["A3", "29.7 cm × 42 cm"], ["A4", "21 cm × 29.7 cm"], ["A5", "14.8 cm × 21 cm"], ["B4 (JIS)", "25.7 cm × 36.4 cm"], ["B5 (JIS)", "18.2 cm × 25.7 cm"],
   ["Envelope #10", "4.13″ × 9.5″"], ["Envelope DL", "11 cm × 22 cm"], ["Envelope C5", "16.2 cm × 22.9 cm"],
 ];
+
+const columnsIs = (preset: string): Read<boolean> => (s) => (s.commands["layout.columns"]?.value as { preset?: string } | undefined)?.preset === preset;
 
 export const marginsMenu: MenuItem[] = [
   ...([
@@ -27,11 +29,11 @@ export const sizeMenu: MenuItem[] = [
   dialog("pageSetup", "More Paper Sizes…", { tab: "paper" }),
 ];
 export const columnsMenu: MenuItem[] = [
-  item("layout.columns", "One", { count: 1 }, { icon: "columnsOne", checked: valueIs("layout.columns", 1), preview: true }),
-  item("layout.columns", "Two", { count: 2 }, { icon: "columns", checked: valueIs("layout.columns", 2), preview: true }),
-  item("layout.columns", "Three", { count: 3 }, { icon: "columnsThree", checked: valueIs("layout.columns", 3), preview: true }),
-  item("layout.columns", "Left", { preset: "left" }, { icon: "columnsLeft", checked: valueIs("layout.columns", "left"), preview: true }),
-  item("layout.columns", "Right", { preset: "right" }, { icon: "columnsRight", checked: valueIs("layout.columns", "right"), preview: true }),
+  item("layout.columns", "One", { count: 1 }, { icon: "columnsOne", checked: columnsIs("one"), preview: true }),
+  item("layout.columns", "Two", { count: 2 }, { icon: "columns", checked: columnsIs("two"), preview: true }),
+  item("layout.columns", "Three", { count: 3 }, { icon: "columnsThree", checked: columnsIs("three"), preview: true }),
+  item("layout.columns", "Left", { preset: "left" }, { icon: "columnsLeft", checked: columnsIs("left"), preview: true }),
+  item("layout.columns", "Right", { preset: "right" }, { icon: "columnsRight", checked: columnsIs("right"), preview: true }),
   sep,
   dialog("columns", "More Columns…"),
 ];
@@ -48,14 +50,14 @@ export const breaksMenu: MenuItem[] = [
 ];
 const lineNumbersMenu: MenuItem[] = [
   ...([["none", "None"], ["continuous", "Continuous"], ["restartPage", "Restart Each Page"], ["restartSection", "Restart Each Section"]] as const).map(([value, label]) =>
-    item("layout.lineNumbers", label, { value }, { checked: valueIs("layout.lineNumbers", value) })),
+    item("layout.lineNumbers", label, { value }, { checked: (s) => (value === "none" ? s.commands["layout.lineNumbers"]?.checked === false : (s.commands["layout.lineNumbers"]?.value as { restart?: string } | null | undefined)?.restart === value) })),
   sep,
   dialog("lineNumbers", "Line Numbering Options…"),
 ];
 const hyphenationMenu: MenuItem[] = [
   item("layout.hyphenation", "Automatic", { value: true }, { checked: (s) => s.commands["layout.hyphenation"]?.checked === true }),
   item("layout.hyphenation", "None", { value: false }, { checked: (s) => s.commands["layout.hyphenation"]?.checked === false }),
-  dialog("manualHyphenation", "Manual…"),
+  dialogFor("layout.manualHyphenation", "manualHyphenation", "Manual…"),
   sep,
   dialog("hyphenation", "Hyphenation Options…"),
 ];
@@ -130,7 +132,12 @@ export const draw: TabDef = {
       id: "drawingTools", title: "Drawing Tools", icon: "pen", priority: 2,
       controls: [
         toggle("draw.select", { size: "large", label: "Select", icon: "select", keytip: "S" }),
-        toggle("draw.lasso", { size: "large", label: "Lasso\nSelect", icon: "lasso", keytip: "L" }),
+        split("draw.lasso", [
+          item("draw.lasso", "Lasso Select", {}),
+          item("draw.lassoDelete", "Delete Selected Ink"),
+          sub("Recolor Selected Ink", [paletteItem("draw.lassoColor", "lassoColor", (c) => ({ color: c ?? "000000" }))]),
+          item("draw.lasso", "Clear Ink Selection", { clear: true }),
+        ], { size: "large", label: "Lasso\nSelect", icon: "lasso", toggle: true, keytip: "L" }),
         toggle("draw.eraser", { size: "large", label: "Eraser", icon: "eraser", keytip: "E" }),
         { type: "gallery", gallery: "pens", label: "Pens", rows: 1, tileWidth: 34 },
         stack(
@@ -144,6 +151,7 @@ export const draw: TabDef = {
       id: "convert", title: "Convert", icon: "inkToShape",
       controls: [
         toggle("draw.inkToShape", { size: "large", label: "Ink to\nShape", keytip: "IS" }),
+        big("draw.convertInk", { label: "Convert to\nShapes", icon: "inkToShape", when: (s) => s.commands["draw.convertInk"]?.enabled === true }),
         big("draw.inkToMath", { label: "Ink to\nMath", cmd: "ui.dialog", params: { name: "inkEquation" }, icon: "inkToMath", keytip: "IM" }),
       ],
     },
@@ -174,7 +182,7 @@ export const design: TabDef = {
         { type: "gallery", gallery: "styleSets", label: "Style Sets", rows: 1, footer: [item("design.styleSet", "Reset to the Default Style Set", { name: "default" })] },
         stack(
           menu("Colors", [{ kind: "gallery", gallery: "themeColors" }], { size: "small", icon: "themeColors", cmd: "design.themeColors", keytip: "TC" }),
-          menu("Fonts", [{ kind: "gallery", gallery: "themeFonts" }], { size: "small", icon: "themeFonts", cmd: "design.themeFonts", keytip: "TF" }),
+          menu("Fonts", [{ kind: "gallery", gallery: "themeFonts" }, sep, item("design.scaleFontSizes", "Increase All Font Sizes", { percent: 10 }), item("design.scaleFontSizes", "Decrease All Font Sizes", { percent: -10 })], { size: "small", icon: "themeFonts", cmd: "design.themeFonts", keytip: "TF" }),
         ),
         stack(
           menu("Paragraph Spacing", spacingMenu, { size: "small", icon: "paragraphSpacing", cmd: "design.paragraphSpacing", keytip: "PS" }),
@@ -209,7 +217,7 @@ export const design: TabDef = {
 
 // ── Layout ───────────────────────────────────────────────────────────
 const num = (label: string, cmd: string, key: string, apply: (v: number) => unknown, icon: NumberControl["icon"], pt = false): NumberControl => ({
-  type: "number", label, cmd, icon, unit: pt ? "pt" : "length", apply, value: (s) => (extra<number>(s, key) ?? null), min: pt ? 0 : -1584,
+  type: "number", label, cmd, icon, unit: pt ? "pt" : "length", apply, value: (s) => extra<Record<string, number>>(s, "para")?.[key] ?? null, min: pt ? 0 : -1584,
 });
 
 export const layout: TabDef = {
@@ -238,12 +246,12 @@ export const layout: TabDef = {
       launcher: { cmd: "para.dialog", tip: "Paragraph settings" },
       controls: [
         stack(
-          num("Left", "para.indents", "indentLeft", (v) => ({ left: v }), "indentLeft"),
-          num("Right", "para.indents", "indentRight", (v) => ({ right: v }), "indentRight"),
+          num("Left", "para.indents", "left", (v) => ({ left: v }), "indentLeft"),
+          num("Right", "para.indents", "right", (v) => ({ right: v }), "indentRight"),
         ),
         stack(
-          num("Before", "para.spacing", "spaceBefore", (v) => ({ before: v }), "spaceBefore", true),
-          num("After", "para.spacing", "spaceAfter", (v) => ({ after: v }), "spaceAfter", true),
+          num("Before", "para.spacing", "before", (v) => ({ before: v }), "spaceBefore", true),
+          num("After", "para.spacing", "after", (v) => ({ after: v }), "spaceAfter", true),
         ),
       ],
     },

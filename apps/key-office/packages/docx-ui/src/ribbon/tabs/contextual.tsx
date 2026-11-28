@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { Icon } from "../../icons";
 import { useEditor, type EditorController } from "../../state/editor";
 import { MenuPopover } from "../Menu";
-import { big, dialog, extra, heading, ico, item, menu, row, sep, small, split, stack, sub, toggle, valueIs, type CheckControl, type ColorControl, type MenuItem, type NumberControl, type TabDef } from "../model";
+import { big, dialog, dialogFor, extra, heading, ico, item, menu, row, sep, small, split, stack, sub, toggle, valueIs, type CheckControl, type ColorControl, type MenuItem, type NumberControl, type TabDef } from "../model";
 import { dashItems, paletteItem, weightItems } from "../samples";
 import { ask, runCommand } from "../util";
 import { arrangeGroup, textDirectionMenu } from "./page";
@@ -40,7 +40,7 @@ export const tableDesign: TabDef = {
     {
       id: "tableStyles", title: "Table Styles", icon: "tableStyles", priority: 2,
       controls: [
-        { type: "gallery", gallery: "tableStyles", label: "Table Styles", footer: [dialog("modifyTableStyle", "Modify Table Style…"), dialog("newTableStyle", "New Table Style…"), item("table.deleteStyle", "Delete Table Style", {})] },
+        { type: "gallery", gallery: "tableStyles", label: "Table Styles", footer: [dialogFor("table.modifyStyle", "modifyTableStyle", "Modify Table Style…"), dialogFor("table.newStyle", "newTableStyle", "New Table Style…"), item("table.deleteStyle", "Delete Table Style", {})] },
         tableShading,
       ],
     },
@@ -64,6 +64,7 @@ export const tableLayout: TabDef = {
         stack(
           menu("Select", [item("table.selectCell", "Select Cell", undefined, { icon: "selectCell" }), item("table.selectColumn", "Select Column", undefined, { icon: "selectColumn" }), item("table.selectRow", "Select Row", undefined, { icon: "selectRow" }), item("table.selectTable", "Select Table", undefined, { icon: "selectTable" })], { size: "small", icon: "selectTable", cmd: "table.selectTable", keytip: "K" }),
           toggle("table.viewGridlines", { size: "small", label: "View Gridlines", keytip: "TG" }),
+          toggle("table.rtl", { size: "small", label: "Right-to-Left Table" }),
           small("table.properties", { label: "Properties", cmd: "ui.dialog", params: { name: "tableProperties" }, icon: "tableProperties", keytip: "O" }),
         ),
       ],
@@ -143,7 +144,7 @@ export const pictureFormat: TabDef = {
         menu("Transparency", [0, 15, 30, 50, 65, 80, 95].map((p) => item("picture.transparency", `${p}%`, { percent: p }, { preview: true })), { size: "large", icon: "transparency", cmd: "picture.transparency", keytip: "T" }),
         stack(
           small("picture.compress", { label: "Compress Pictures", params: { maxPixels: 2_000_000 }, keytip: "M" }),
-          small("ui.changePicture", { label: "Change Picture", icon: "changePicture", keytip: "G", enabled: (s) => s.commands["picture.change"]?.enabled ?? true }),
+          small("ui.changePicture", { label: "Change Picture", icon: "changePicture", keytip: "G", about: "picture.change" }),
           small("picture.reset", { label: "Reset Picture", keytip: "Q" }),
         ),
       ],
@@ -223,7 +224,7 @@ export const shapeFormat: TabDef = {
         stack(
           menu("Text Direction", [item("shape.textDirection", "Horizontal", { dir: "horz" }), item("shape.textDirection", "Rotate all text 90°", { dir: "vert" }), item("shape.textDirection", "Rotate all text 270°", { dir: "vert270" }), item("shape.textDirection", "Stacked", { dir: "wordArtVert" })], { size: "small", icon: "shapeTextDirection", cmd: "shape.textDirection", keytip: "D" }),
           menu("Align Text", [item("shape.alignText", "Top", { anchor: "t" }), item("shape.alignText", "Middle", { anchor: "ctr" }), item("shape.alignText", "Bottom", { anchor: "b" })], { size: "small", icon: "alignText", cmd: "shape.alignText", keytip: "AT" }),
-          split("ui.linkTextBox", [item("ui.linkTextBox", "Create Link"), item("shape.breakLink", "Break Link", {})], { size: "small", label: "Create Link", icon: "createLink", keytip: "CL" }),
+          split("ui.linkTextBox", [item("ui.linkTextBox", "Create Link", undefined, { about: "shape.link" }), item("shape.breakLink", "Break Link", {})], { size: "small", label: "Create Link", icon: "createLink", keytip: "CL", about: "shape.link" }),
         ),
       ],
     },
@@ -270,7 +271,7 @@ export const smartArtDesign: TabDef = {
     { id: "layouts", title: "Layouts", icon: "smartArtLayouts", controls: [{ type: "gallery", gallery: "smartArtLayouts", label: "Layouts" }] },
     {
       id: "diagramStyles", title: "Diagram Styles", icon: "changeColors",
-      controls: [menu("Change\nColors", [...["accent1", "accent2", "accent3", "accent4", "accent5", "accent6"].map((v, i) => item("smartArt.colors", `Accent ${i + 1}`, { variant: v }, { preview: true })), item("smartArt.colors", "Colorful", { variant: "colorful" }, { preview: true })], { size: "large", icon: "changeColors", cmd: "smartArt.colors", keytip: "C" })],
+      controls: [menu("Change\nColors", [...["accent1", "accent2", "accent3", "accent4", "accent5", "accent6"].map((v, i) => item("smartArt.colors", `Accent ${i + 1}`, { variant: v }, { preview: true })), item("smartArt.colors", "Colorful", { variant: "colorful" }, { preview: true }), sep, sub("Item Color", [item("smartArt.itemColor", "Style Color", {}), paletteItem("smartArt.itemColor", "smartArtItem", (c) => (c ? { color: c } : {}))])], { size: "large", icon: "changeColors", cmd: "smartArt.colors", keytip: "C" })],
     },
     { id: "reset", title: "Reset", icon: "resetGraphic", controls: [big("smartArt.reset", { label: "Reset\nGraphic", params: {}, keytip: "R" })] },
   ],
@@ -352,7 +353,7 @@ export const equation: TabDef = {
       controls: [
         split("insert.equation", [{ kind: "gallery", gallery: "equations" }, sep, item("insert.equation", "Insert New Equation", {})], { size: "large", label: "Equation", params: {}, keytip: "E" }),
         stack(
-          toggle("equation.inputFormat", { size: "small", label: "Unicode", params: { format: "unicode" }, icon: "unicodeMath", checked: (s) => (s.commands["equation.inputFormat"]?.value ?? "unicode") === "unicode" }),
+          toggle("equation.inputFormat", { size: "small", label: "Unicode", params: { format: "unicode" }, icon: "unicodeMath", checked: (s) => ["unicode", "linear", undefined].includes(s.commands["equation.inputFormat"]?.value as string | undefined) }),
           toggle("equation.inputFormat", { size: "small", label: "LaTeX", params: { format: "latex" }, icon: "latex", checked: valueIs("equation.inputFormat", "latex") }),
           menu("Convert", [item("equation.convert", "Current – Professional", { to: "professional" }), item("equation.convert", "Current – Linear", { to: "linear" }), item("equation.convert", "All – Professional", { to: "professional", all: true }), item("equation.convert", "All – Linear", { to: "linear", all: true })], { size: "small", icon: "convert", cmd: "equation.convert" }),
         ),
@@ -384,7 +385,7 @@ export const headerFooter: TabDef = {
       controls: [
         menu("Header", [item("insert.header", "Blank", { preset: "blank" }), item("insert.header", "Blank (Three Columns)", { preset: "blankThree" }), item("insert.header", "Title", { preset: "title" }), sep, item("insert.removeHeader", "Remove Header")], { size: "large", icon: "header", cmd: "insert.header", keytip: "H" }),
         menu("Footer", [item("insert.footer", "Blank", { preset: "blank" }), item("insert.footer", "Blank (Three Columns)", { preset: "blankThree" }), item("insert.footer", "Page Number", { preset: "pageNumber" }), sep, item("insert.removeFooter", "Remove Footer")], { size: "large", icon: "footer", cmd: "insert.footer", keytip: "O" }),
-        menu("Page\nNumber", [item("insert.pageNumber", "Top of Page", { position: "top", align: "right" }), item("insert.pageNumber", "Bottom of Page", { position: "bottom", align: "center" }), item("insert.pageNumber", "Current Position", { position: "current" }), sep, dialog("pageNumbers", "Format Page Numbers…")], { size: "large", icon: "pageNumber", cmd: "insert.pageNumber", keytip: "NU" }),
+        menu("Page\nNumber", [item("insert.pageNumber", "Top of Page", { position: "top", align: "right" }), item("insert.pageNumber", "Bottom of Page", { position: "bottom", align: "center" }), item("insert.pageNumber", "Current Position", { position: "current" }), sep, dialogFor("layout.pageNumberFormat", "pageNumbers", "Format Page Numbers…")], { size: "large", icon: "pageNumber", cmd: "insert.pageNumber", keytip: "NU" }),
       ],
     },
     {

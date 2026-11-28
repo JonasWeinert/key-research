@@ -2,7 +2,7 @@
 // (crates/ui-egui/src/ribbon/home.rs).
 import type { EditorSnapshot } from "../../state/editor";
 import { underlineItems } from "../samples";
-import { big, dialog, heading, ico, item, menu, row, sep, small, split, stack, sub, type ColorControl, type MenuItem, type Read, type TabDef } from "../model";
+import { big, dialog, dialogFor, heading, ico, item, menu, row, sep, small, split, stack, sub, type ColorControl, type MenuItem, type Read, type TabDef } from "../model";
 
 /** Checked from the command state when the host sends it, else from the formatting at the caret. */
 export const fmt = (cmd: string, key: keyof EditorSnapshot["format"]): Read<boolean> => (s) => s.commands[cmd]?.checked ?? !!s.format[key];
@@ -56,7 +56,7 @@ export const bulletsMenu: MenuItem[] = [
   { kind: "gallery", gallery: "bullets" },
   sep,
   sub("Change List Level", Array.from({ length: 9 }, (_, i) => item("para.listLevel", `Level ${i + 1}`, { level: i }, { checked: (s) => s.format.list?.level === i }))),
-  dialog("defineBullet", "Define New Bullet…"),
+  dialogFor("para.defineBullet", "defineBullet", "Define New Bullet…"),
 ];
 
 export const numberingMenu: MenuItem[] = [
@@ -65,8 +65,8 @@ export const numberingMenu: MenuItem[] = [
   sep,
   sub("Change List Level", Array.from({ length: 9 }, (_, i) => item("para.listLevel", `Level ${i + 1}`, { level: i }, { checked: (s) => s.format.list?.level === i }))),
   item("para.restartNumbering", "Restart at 1"),
-  dialog("numberingValue", "Set Numbering Value…"),
-  dialog("defineNumber", "Define New Number Format…"),
+  dialogFor("para.setNumberingValue", "numberingValue", "Set Numbering Value…"),
+  dialogFor("para.defineNumber", "defineNumber", "Define New Number Format…"),
 ];
 
 export const multilevelMenu: MenuItem[] = [
@@ -74,7 +74,7 @@ export const multilevelMenu: MenuItem[] = [
   { kind: "gallery", gallery: "multilevel" },
   sep,
   sub("Change List Level", Array.from({ length: 9 }, (_, i) => item("para.listLevel", `Level ${i + 1}`, { level: i }, { checked: (s) => s.format.list?.level === i }))),
-  dialog("defineList", "Define New Multilevel List…"),
+  dialogFor("list.define", "defineList", "Define New Multilevel List…"),
 ];
 
 export const lineSpacingMenu: MenuItem[] = [
@@ -148,7 +148,7 @@ export const home: TabDef = {
       launcher: { cmd: "format.fontDialog", tip: "Font settings" },
       controls: [
         stack(
-          row({ type: "font" }, { type: "fontSize" }, ico("format.growFont", { keytip: "FG" }), ico("format.shrinkFont", { keytip: "FK" }),
+          row({ type: "font", cmd: "format.font" }, { type: "fontSize", cmd: "format.size" }, ico("format.growFont", { keytip: "FG" }), ico("format.shrinkFont", { keytip: "FK" }),
             menu("Change Case", changeCaseMenu, { size: "icon", icon: "changeCase", cmd: "format.changeCase", keytip: "7" }),
             ico("format.clear", { label: "Clear All Formatting", keytip: "E" })),
           row(
@@ -210,11 +210,11 @@ export const home: TabDef = {
         {
           type: "gallery", gallery: "styles", label: "Styles", keytip: "L",
           footer: [
-            dialog("newStyle", "Create a Style…"),
+            dialogFor("styles.create", "newStyle", "Create a Style…"),
             item("format.clear", "Clear Formatting"),
             item("styles.apply", "Apply Styles…"),
             item("styles.inspector", "Style Inspector", { value: true }),
-            dialog("manageStyles", "Manage Styles…"),
+            dialogFor("styles.manage", "manageStyles", "Manage Styles…"),
           ],
         },
         big("styles.pane", { label: "Styles\nPane", params: { value: true }, icon: "stylesPane", keytip: "SP" }),
@@ -227,6 +227,8 @@ export const home: TabDef = {
           split("edit.find", [
             item("edit.find", "Find", { focus: true }, { cmd: "ui.dialog", params: { name: "find" }, icon: "find" }),
             item("edit.advancedFind", "Advanced Find…", undefined, { cmd: "ui.dialog", params: { name: "replace", tab: "find" } }),
+            item("edit.findNext", "Find Next"),
+            item("edit.findPrevious", "Find Previous"),
             item("edit.goto", "Go To…", undefined, { cmd: "ui.dialog", params: { name: "goto" }, icon: "goTo" }),
           ], { cmd: "ui.dialog", params: { name: "find" }, label: "Find", icon: "find", size: "small", keytip: "FD" }),
           small("edit.findReplace", { label: "Replace", cmd: "ui.dialog", params: { name: "replace" }, icon: "replace", keytip: "R" }),

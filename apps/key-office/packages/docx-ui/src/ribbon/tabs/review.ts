@@ -1,7 +1,7 @@
 // References, Mailings, Review, View, Developer and Help
 // (crates/ui-egui/src/ribbon/{references,mailings,review,view}.rs).
 import { ask } from "../util";
-import { big, dialog, heading, ico, item, menu, row, sep, small, split, stack, toggle, valueIs, type MenuItem, type Read, type TabDef } from "../model";
+import { big, dialog, dialogFor, heading, ico, item, menu, row, sep, small, split, stack, sub, toggle, valueIs, type MenuItem, type Read, type TabDef } from "../model";
 
 const CITATION_STYLES = ["APA", "Chicago", "GB/T 7714", "GOST (name sort)", "GOST (title sort)", "Harvard (Anglia)", "IEEE", "ISO 690 (author-date)", "ISO 690 (numerical)", "MLA", "SIST02", "Turabian"];
 
@@ -53,7 +53,7 @@ export const references: TabDef = {
           return [
             ...list.map((src) => item("references.citation", `${src.author ? `${src.author}, ` : ""}${src.title ?? src.tag}`, { tag: src.tag })),
             ...(list.length ? [sep] : []),
-            dialog("createSource", "Add New Source…"),
+            dialogFor("references.sources", "createSource", "Add New Source…"),
           ];
         }, { size: "large", icon: "citation", cmd: "references.citation", keytip: "C" }),
         stack(
@@ -106,7 +106,7 @@ export const mailings: TabDef = {
           ...([["letters", "Letters"], ["emails", "E-mail Messages"], ["envelopes", "Envelopes…"], ["labels", "Labels…"], ["directory", "Directory"], ["normal", "Normal Word Document"]] as const).map(([kind, label]) =>
             item("mailings.start", label, { kind }, { checked: valueIs("mailings.start", kind) })),
         ], { size: "large", icon: "startMerge", cmd: "mailings.start", keytip: "S" }),
-        menu("Select\nRecipients", [dialog("newRecipientList", "Type a New List…"), item("ui.openRecipientList", "Use an Existing List…")], { size: "large", icon: "recipients", cmd: "mailings.recipients", keytip: "R" }),
+        menu("Select\nRecipients", [dialogFor("mailings.recipients", "newRecipientList", "Type a New List…"), item("ui.openRecipientList", "Use an Existing List…")], { size: "large", icon: "recipients", cmd: "mailings.recipients", keytip: "R" }),
         big("mailings.editRecipients", { label: "Edit\nRecipient List", cmd: "ui.dialog", params: { name: "recipients" }, icon: "editRecipients", keytip: "D" }),
       ],
     },
@@ -133,7 +133,7 @@ export const mailings: TabDef = {
         stack(
           row(ico("mailings.first", { label: "First Record" }), ico("mailings.previous", { label: "Previous Record" }), {
             type: "number", cmd: "mailings.goToRecord", label: "Record", unit: "pt", width: 40, step: 1, min: 1,
-            value: (s) => (s.commands["mailings.goToRecord"]?.value as number | undefined) ?? null, apply: (v) => ({ record: Math.round(v) }),
+            value: (s) => { const v = s.commands["mailings.goToRecord"]?.value; return typeof v === "number" ? v + 1 : null; }, apply: (v) => ({ record: Math.round(v) }),
           }, ico("mailings.next", { label: "Next Record" }), ico("mailings.last", { label: "Last Record" })),
           small("mailings.findRecipient", { label: "Find Recipient", cmd: "ui.dialog", params: { name: "findRecipient" }, icon: "findRecipient", keytip: "FR" }),
           small("mailings.checkErrors", { label: "Check for Errors", keytip: "K" }),
@@ -172,7 +172,18 @@ export const review: TabDef = {
         stack(small("review.thesaurus", { label: "Thesaurus", keytip: "E" }), small("review.wordCount", { label: "Word Count", cmd: "ui.dialog", params: { name: "wordCount" }, icon: "wordCount", keytip: "W" })),
       ],
     },
-    { id: "speech", title: "Speech", icon: "readAloud", controls: [toggle("review.readAloud", { size: "large", label: "Read\nAloud", keytip: "RA" })] },
+    {
+      id: "speech", title: "Speech", icon: "readAloud",
+      controls: [split("review.readAloud", [
+        item("readAloud.playPause", "Play/Pause"),
+        item("readAloud.previous", "Previous Sentence"),
+        item("readAloud.next", "Next Sentence"),
+        item("readAloud.stop", "Stop Reading"),
+        sep,
+        sub("Reading Speed", [0.75, 1, 1.25, 1.5, 2].map((v) => item("readAloud.speed", `${v}×`, { value: v }))),
+        item("readAloud.skipCitations", "Skip Citations and Bibliography", undefined, { checked: (s) => !!s.commands["readAloud.skipCitations"]?.checked }),
+      ], { size: "large", label: "Read\nAloud", toggle: true, keytip: "RA" })],
+    },
     { id: "accessibility", title: "Accessibility", icon: "accessibility", controls: [big("file.accessibility", { label: "Check\nAccessibility", cmd: "view.accessibilityPane", params: { value: true }, icon: "accessibility", keytip: "A1" })] },
     {
       id: "language", title: "Language", icon: "language",
@@ -224,7 +235,7 @@ export const review: TabDef = {
     },
     {
       id: "compare", title: "Compare", icon: "compare",
-      controls: [menu("Compare", [dialog("compare", "Compare…", {}, { icon: "compare" }), dialog("combine", "Combine…", {}, { icon: "combine" })], { size: "large", icon: "compare", cmd: "review.compare", keytip: "M" })],
+      controls: [menu("Compare", [dialogFor("review.compare", "compare", "Compare…", {}, { icon: "compare" }), dialogFor("review.combine", "combine", "Combine…", {}, { icon: "combine" })], { size: "large", icon: "compare", cmd: "review.compare", keytip: "M" })],
     },
     {
       id: "protect", title: "Protect", icon: "restrictEditing",
@@ -258,7 +269,7 @@ export const view: TabDef = {
     },
     {
       id: "immersive", title: "Immersive", icon: "focus",
-      controls: [toggle("view.focus", { size: "large", label: "Focus", checked: (s) => s.view.mode === "focus" || !!s.commands["view.focus"]?.checked, keytip: "O" }), big("view.immersive", { label: "Immersive\nReader", keytip: "I" })],
+      controls: [toggle("view.focus", { size: "large", label: "Focus", checked: (s) => s.view.mode === "focus" || !!s.commands["view.focus"]?.checked, keytip: "O" }), big("view.immersive", { label: "Immersive\nReader", keytip: "I" }), toggle("view.fullScreenView", { size: "large", label: "Full Screen\nView" })],
     },
     {
       id: "pageMovement", title: "Page Movement", icon: "vertical",
@@ -287,12 +298,14 @@ export const view: TabDef = {
         big("view.zoom", { label: "Zoom", cmd: "ui.dialog", params: { name: "zoom" }, icon: "zoom", keytip: "Q" }),
         big("view.zoom100", { label: "100%", keytip: "J" }),
         stack(small("view.onePage", { label: "One Page", keytip: "1" }), small("view.multiplePages", { label: "Multiple Pages", keytip: "M" }), small("view.pageWidth", { label: "Page Width", keytip: "I" })),
+        stack(small("view.zoomIn", { label: "Zoom In" }), small("view.zoomOut", { label: "Zoom Out" })),
       ],
     },
     {
       id: "darkMode", title: "Dark Mode", icon: "darkMode",
       controls: [
         toggle("view.darkMode", { size: "large", label: "Switch\nModes", checked: (s) => !!s.view.darkPage, keytip: "DM" }),
+        menu("Interface\nTheme", ([["system", "Use System Setting"], ["light", "Light"], ["dark", "Dark"]] as const).map(([value, label]) => item("view.interfaceTheme", label, { value }, { checked: valueIs("view.interfaceTheme", value) })), { size: "large", icon: "interfaceTheme", cmd: "view.interfaceTheme" }),
         menu("Paper\nColor", ([["document", "Document"], ["cream", "Cream"], ["green", "Green"], ["gray", "Gray"]] as const).map(([value, label]) => item("view.paperColor", label, { value }, { checked: valueIs("view.paperColor", value) })), { size: "large", icon: "paperColor", cmd: "view.paperColor", keytip: "PC" }),
       ],
     },
@@ -305,6 +318,7 @@ export const view: TabDef = {
         stack(
           toggle("view.sideBySide", { size: "small", label: "View Side by Side", keytip: "B" }),
           toggle("view.syncScroll", { size: "small", label: "Synchronous Scrolling", keytip: "YS" }),
+          toggle("view.fullScreen", { size: "small", label: "Full Screen" }),
         ),
         menu("Switch\nWindows", async (_s, editor) => {
           const r = await ask<{ documents?: { id: number; title: string; active: boolean }[] } | null>(editor, "view.switchWindows", {}, null);
@@ -315,7 +329,7 @@ export const view: TabDef = {
     },
     {
       id: "macros", title: "Macros", icon: "macros",
-      controls: [split("tools.macros", [dialog("macros", "View Macros…"), item("tools.recordMacro", "Record Macro…", {})], { size: "large", label: "Macros", cmd: "ui.dialog", params: { name: "macros" }, keytip: "MV" })],
+      controls: [split("tools.macros", [dialogFor("tools.macros", "macros", "View Macros…"), item("tools.recordMacro", "Record Macro…", {})], { size: "large", label: "Macros", cmd: "ui.dialog", params: { name: "macros" }, keytip: "MV" })],
     },
     {
       id: "templates", title: "Templates", icon: "templates",

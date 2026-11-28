@@ -2,7 +2,8 @@
 // (crates/ui-egui/src/ribbon/insert.rs).
 import { useState } from "react";
 import { useEditor } from "../../state/editor";
-import { big, dialog, heading, item, menu, sep, small, split, stack, sub, type MenuItem, type TabDef } from "../model";
+import { big, dialog, dialogFor, heading, item, menu, sep, small, split, stack, sub, type MenuItem, type TabDef } from "../model";
+import { MenuRows } from "../Menu";
 import { ask, runCommand } from "../util";
 
 /** Word's table grid: hover to size the table, click to insert it. */
@@ -87,28 +88,48 @@ function saveAs(cmd: string, label: string): MenuItem {
   };
 }
 
-/** Quick Parts: saved parts from the host, then fields and properties. */
-async function quickPartsMenu(_s: unknown, editor: ReturnType<typeof useEditor>): Promise<MenuItem[]> {
-  const parts = await ask<{ parts?: string[] }>(editor, "insert.quickParts", {}, {});
-  const auto = await ask<{ parts?: string[] }>(editor, "insert.autoText", {}, {});
-  const names = parts.parts ?? [];
-  return [
-    ...(names.length ? [heading("Quick Parts"), ...names.map((n) => item("insert.quickParts", n, { insert: n }))] : []),
-    sub("AutoText", [
-      ...(auto.parts ?? []).map((n) => item("insert.autoText", n, { insert: n })),
-      ...(auto.parts?.length ? [sep] : []),
-      saveAs("insert.autoText", "Save Selection to AutoText Gallery"),
-    ]),
-    sub("Document Property", ["Title", "Author", "Subject", "Keywords", "Comments", "Category"].map((p) => item("insert.docProperty", p, { name: p }))),
-    dialog("field", "Field…", {}, { icon: "field" }),
-    sep,
-    item("insert.dateField", "Insert Date Field"),
-    item("insert.timeField", "Insert Time Field"),
-    item("insert.pageField", "Insert Page Field"),
-    sep,
-    saveAs("insert.quickParts", "Save Selection to Quick Part Gallery"),
-  ];
+/** Rows loaded when the menu opens (saved Quick Parts or AutoText entries). */
+function loaded(cmd: string, heading?: string): MenuItem {
+  return {
+    kind: "component",
+    component: function Saved({ close }: { close: () => void }) {
+      return (
+        <MenuRows
+          close={close}
+          spec={async (_s, editor) => {
+            const r = await ask<{ parts?: string[] }>(editor, cmd, {}, {});
+            const names = r.parts ?? [];
+            return names.length ? [...(heading ? [{ kind: "heading", label: heading } as MenuItem] : []), ...names.map((n) => item(cmd, n, { insert: n }))] : [];
+          }}
+        />
+      );
+    },
+  };
 }
+
+const quickPartsMenu: MenuItem[] = [
+  loaded("insert.quickParts", "Quick Parts"),
+  sub("AutoText", [loaded("insert.autoText"), sep, saveAs("insert.autoText", "Save Selection to AutoText Gallery")]),
+  sub("Document Property", ["Title", "Author", "Subject", "Keywords", "Comments", "Category"].map((p) => item("insert.docProperty", p, { name: p }))),
+  dialogFor("insert.field", "field", "Field…", {}, { icon: "field" }),
+  sub("Field Codes", [
+    item("references.updateFields", "Update Fields", {}),
+    item("fields.toggleCode", "Toggle Field Codes"),
+    dialogFor("fields.setCode", "field", "Edit Field Code…"),
+    item("fields.next", "Next Field"),
+    item("fields.previous", "Previous Field"),
+    sep,
+    item("fields.lock", "Lock Fields"),
+    item("fields.unlock", "Unlock Fields"),
+    item("fields.unlink", "Unlink Fields"),
+  ]),
+  sep,
+  item("insert.dateField", "Insert Date Field"),
+  item("insert.timeField", "Insert Time Field"),
+  item("insert.pageField", "Insert Page Field"),
+  sep,
+  saveAs("insert.quickParts", "Save Selection to Quick Part Gallery"),
+];
 
 const dropCapItems: MenuItem[] = [
   item("insert.dropCap", "None", { position: "none" }, { preview: true }),
@@ -145,7 +166,7 @@ export const pageNumberMenu: MenuItem[] = [
   pos("bottom", "Bottom of Page"),
   pos("current", "Current Position"),
   sep,
-  dialog("pageNumbers", "Format Page Numbers…"),
+  dialogFor("layout.pageNumberFormat", "pageNumbers", "Format Page Numbers…"),
 ];
 
 const shapesMenu: MenuItem[] = [
@@ -201,7 +222,7 @@ export const insert: TabDef = {
       id: "links", title: "Links", icon: "link",
       controls: [
         stack(
-          small("insert.link", { label: "Link", cmd: "ui.dialog", params: { name: "link" }, icon: "link", keytip: "I" }),
+          split("insert.link", [dialogFor("insert.link", "link", "Insert Link…", {}, { icon: "link" }), item("insert.removeLink", "Remove Link", undefined, { icon: "removeLink" }), dialogFor("insert.deleteBookmark", "bookmark", "Bookmarks…")], { size: "small", label: "Link", cmd: "ui.dialog", params: { name: "link" }, icon: "link", keytip: "I" }),
           small("insert.bookmark", { label: "Bookmark", cmd: "ui.dialog", params: { name: "bookmark" }, icon: "bookmark", keytip: "K" }),
           small("insert.crossReference", { label: "Cross-reference", keytip: "RF" }),
         ),
@@ -245,7 +266,10 @@ export const insert: TabDef = {
       id: "symbols", title: "Symbols", icon: "symbol",
       controls: [
         split("insert.equation", [{ kind: "gallery", gallery: "equations" }, sep, item("insert.equation", "Insert New Equation", {}, { icon: "equation" })], { size: "large", label: "Equation", params: {}, keytip: "E" }),
-        menu("Symbol", [{ kind: "component", component: SymbolGrid }, sep, dialog("symbol", "More Symbols…")], { size: "large", icon: "symbol", cmd: "insert.symbol", keytip: "U" }),
+        menu("Symbol", [{ kind: "component", component: SymbolGrid }, sep, sub("Special Characters", [
+          item("text.emDash", "Em Dash"), item("text.nbsp", "Nonbreaking Space"), item("text.nbHyphen", "Nonbreaking Hyphen"), item("text.optionalHyphen", "Optional Hyphen"),
+          item("text.ellipsis", "Ellipsis"), item("text.copyright", "Copyright"), item("text.registered", "Registered"), item("text.trademark", "Trademark"),
+        ]), dialogFor("insert.symbol", "symbol", "More Symbols…")], { size: "large", icon: "symbol", cmd: "insert.symbol", keytip: "U" }),
       ],
     },
   ],

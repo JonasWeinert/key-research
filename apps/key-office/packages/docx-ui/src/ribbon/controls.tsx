@@ -22,10 +22,11 @@ function sizeFor(size: ButtonSize | undefined, compact: boolean, fallback: Butto
   return s === "large" ? "small" : "icon";
 }
 
-function useCommandState(c: { cmd?: string; enabled?: (s: EditorSnapshot, e: EditorController) => boolean }) {
+function useCommandState(c: { cmd?: string; about?: string; enabled?: (s: EditorSnapshot, e: EditorController) => boolean }) {
   const editor = useEditor();
   return useEditorState((s) => {
-    const st = c.cmd ? s.commands[c.cmd] : undefined;
+    const id = c.about ?? c.cmd;
+    const st = id ? s.commands[id] : undefined;
     const enabled = c.enabled ? c.enabled(s, editor) : (st?.enabled ?? true);
     return `${enabled ? 1 : 0}|${st?.checked ? 1 : 0}|${st?.reason ?? ""}`;
   });
@@ -90,9 +91,9 @@ export function CommandButton({ c, compact }: { c: ButtonControl; compact: boole
   const extraChecked = useEditorState((s) => (c.checked ? c.checked(s, editor) : undefined));
   const checked = c.checked ? !!extraChecked : c.toggle ? checkedFlag === "1" : false;
   const enabled = enabledFlag === "1";
-  const label = labelOf(editor, c.cmd, c.label);
+  const label = labelOf(editor, c.about ?? c.cmd, c.label);
   const size = sizeFor(c.size, compact, "small");
-  const icon = c.icon ?? (c.cmd ? iconFor(c.cmd) : null);
+  const icon = c.icon ?? (c.about ? iconFor(c.about) : c.cmd ? iconFor(c.cmd) : null);
   const clicks = useRef<number | undefined>(undefined);
   return (
     <button
@@ -106,7 +107,7 @@ export function CommandButton({ c, compact }: { c: ButtonControl; compact: boole
       data-cmd={c.cmd}
       data-params={c.params === undefined ? undefined : JSON.stringify(c.params)}
       onMouseDown={keep}
-      {...tipProps(tipFor(editor, c.cmd, label, c.tip, c.params))}
+      {...tipProps(tipFor(editor, c.about ?? c.cmd, label, c.tip, c.about ? {} : c.params))}
       onClick={() => {
         hideTip();
         if (!c.cmd) return;
@@ -140,9 +141,9 @@ export function SplitButton({ c, compact }: { c: SplitControl; compact: boolean 
   const bar = useEditorState((s) => (c.bar ? c.bar(s, editor) : undefined));
   const checked = c.checked ? !!extraChecked : c.toggle ? checkedFlag === "1" : false;
   const enabled = enabledFlag === "1";
-  const label = labelOf(editor, c.cmd, c.label);
+  const label = labelOf(editor, c.about ?? c.cmd, c.label);
   const size = sizeFor(c.size, compact, "icon");
-  const icon = c.icon ?? (c.cmd ? iconFor(c.cmd) : null);
+  const icon = c.icon ?? (c.about ? iconFor(c.about) : c.cmd ? iconFor(c.cmd) : null);
   const arrow = useRef<HTMLButtonElement>(null);
   const wrap = useRef<HTMLSpanElement>(null);
   const [open, setOpen] = useState(false);
@@ -159,7 +160,7 @@ export function SplitButton({ c, compact }: { c: SplitControl; compact: boolean 
         data-cmd={c.cmd}
         data-params={c.params === undefined ? undefined : JSON.stringify(c.params)}
         onMouseDown={keep}
-        {...tipProps(tipFor(editor, c.cmd, label, c.tip, c.params))}
+        {...tipProps(tipFor(editor, c.about ?? c.cmd, label, c.tip, c.about ? {} : c.params))}
         onClick={() => c.cmd && void runCommand(editor, c.cmd, c.params)}
       >
         {size === "large" ? <span className="kd-btn-icon"><Icon name={icon ?? "more"} size={24} bar={bar} /></span> : <Face size={size} icon={icon} label={label} bar={bar} />}
@@ -191,7 +192,7 @@ export function MenuButton({ c, compact }: { c: MenuControl; compact: boolean })
   const enabled = state.startsWith("1");
   const label = c.label ?? labelOf(editor, c.cmd);
   const size = sizeFor(c.size, compact, "small");
-  const icon = c.icon ?? (c.cmd ? iconFor(c.cmd) : null);
+  const icon = c.icon ?? (c.about ? iconFor(c.about) : c.cmd ? iconFor(c.cmd) : null);
   const ref = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   return (
@@ -225,7 +226,7 @@ export function ColorButton({ c, compact }: { c: ColorControl; compact: boolean 
   const state = useCommandState(c);
   const enabled = state.startsWith("1");
   const [last, setLast] = useState<string | null>(() => remembered(`lastColor.${c.remember}`, c.initial));
-  const label = labelOf(editor, c.cmd, c.label);
+  const label = labelOf(editor, c.about ?? c.cmd, c.label);
   const size = sizeFor(c.size, compact, "icon");
   const icon = c.icon ?? iconFor(c.cmd);
   const wrap = useRef<HTMLSpanElement>(null);
@@ -606,7 +607,7 @@ export function CheckBox({ c }: { c: CheckControl }) {
   const editor = useEditor();
   const checked = useEditorState((s) => c.checked(s, editor));
   const enabled = useEditorState((s) => (c.enabled ? c.enabled(s, editor) : c.cmd ? (s.commands[c.cmd]?.enabled ?? true) : true));
-  const label = labelOf(editor, c.cmd, c.label);
+  const label = labelOf(editor, c.about ?? c.cmd, c.label);
   return (
     <label className={`kd-check${enabled ? "" : " is-disabled"}`} data-kt={label} data-keytip={c.keytip} onMouseDown={keep}>
       <input
