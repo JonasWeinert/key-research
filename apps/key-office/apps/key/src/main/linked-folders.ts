@@ -20,7 +20,7 @@ const MAX_PATHS = 400;
 const POLL_MS = 15_000;
 
 /** Commands the renderer sends that change which folders are watched. */
-const CHANGES_FOLDERS = new Set(["store_linked_link", "store_linked_set", "store_linked_unlink"]);
+const CHANGES_FOLDERS = new Set(["store_linked_link", "store_linked_set", "store_linked_unlink", "store_documents_folder"]);
 
 export class LinkedFolders {
   private watched = new Map<string, Map<string, Watched>>();

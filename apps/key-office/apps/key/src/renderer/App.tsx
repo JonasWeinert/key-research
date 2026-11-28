@@ -27,6 +27,8 @@ import Inspector from "./Inspector";
 import CommandCenter from "./CommandCenter";
 import type { DraggedItem } from "./note-editor";
 import WorkspaceContent, { type ContentSpec } from "./WorkspaceContent";
+// Documents opened at a heading or passage: announced before their (lazy) editor loads.
+import "./docx/open";
 import { ReaderPanel, type ReaderPanelTab } from "./ReaderPanel";
 import { WebReaderPanel, type WebPanelTab } from "./WebReaderPanel";
 import { BrowserBar, type WebBarState } from "./BrowserBar";
@@ -161,12 +163,15 @@ function paneItem(content?: ContentSpec, title?: string): DraggedItem | undefine
   if (content.section === "source" && content.sourceId) return { kind: "source", id: content.sourceId, title: name };
   if (content.section === "record" && content.record?.id) return { kind: "record", id: content.record.id, title: name };
   if (content.section === "file" && content.fileId) return { kind: "file", id: content.fileId, title: name };
+  // A document in a linked folder (the workspace's Documents folder too) is that file: the
+  // inspector shows what links to it.
+  if (content.section === "document" && content.fileId) return { kind: "file", id: content.fileId, title: name };
   if ((content.section === "person" || content.section === "venue" || content.section === "topic" || content.section === "tag") && content.entityId) return { kind: content.section, id: content.entityId, title: name };
   return undefined;
 }
 /** What a pane shows, so the selection follows it when that changes. */
 const contentIdentity = (content?: ContentSpec) =>
-  content ? [content.section, content.noteId ?? content.canvasId ?? content.sourceId ?? content.entityId ?? content.record?.id ?? content.workspaceId ?? ""].join(":") : "";
+  content ? [content.section, content.noteId ?? content.canvasId ?? content.sourceId ?? content.entityId ?? content.record?.id ?? content.fileId ?? content.workspaceId ?? ""].join(":") : "";
 
 /** Each group's strip, as its GroupTabStrip shows it. */
 const groupSummaries = (state: TabState) =>

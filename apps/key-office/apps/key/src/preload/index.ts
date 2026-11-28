@@ -134,6 +134,9 @@ contextBridge.exposeInMainWorld("key", {
         // Linked review records: a source's details edited, a review opened at a passage.
         "source-metadata-changed",
         "review-reveal",
+        // Documents (renderer/docx): opened at a heading or passage; their file changed elsewhere.
+        "document-reveal",
+        "document-disk",
       ].includes(event)
     )
       throw Error("Unknown event");

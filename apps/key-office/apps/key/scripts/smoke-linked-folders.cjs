@@ -1,9 +1,9 @@
 // Run serially: native windows and focus are shared with other GUI checks.
 // Linked folders: a folder outside the workspace is linked from the sidebar (the folder
 // picker answered by the test), its files show as a tree, a Markdown file opens editable and
-// saves to disk, an edit made on disk shows up through the watcher, a note links the file
-// with [[, the link survives a rename on disk, and once the folder is indexed its text is
-// found by search.
+// saves to disk, an edit made on disk shows up through the watcher, a Word file opens in the
+// document editor, a note links the file with [[, the link survives a rename on disk, and
+// once the folder is indexed its text is found by search.
 const { electron } = require("./lib/launch.cjs");
 const { mkdir, mkdtemp, readFile, rename, writeFile } = require("node:fs/promises");
 const { tmpdir } = require("node:os");
@@ -101,12 +101,14 @@ async function until(what, check, timeout = 15000) {
     // Other files: a preview and Open in default app; text files show read-only.
     await tree.locator(".kx-linked-file-row", { hasText: "survey.csv" }).click();
     await page.locator(".kx-linked-file:visible .kx-linked-file-text", { hasText: "village,nets" }).waitFor();
-    // Word, Excel and PowerPoint files: listed and previewed, opened in their default app.
+    // Word files open in Key's document editor, in place (this one is not really a Word file).
     await tree.locator(".kx-linked-file-row", { hasText: "Interview guide.docx" }).click();
-    const office = page.locator(".kx-linked-file:visible");
-    await office.locator(".kx-linked-file-note", { hasText: "Key can't edit this yet" }).waitFor();
-    await office.locator(".kx-linked-file-actions").getByRole("button", { name: "Open in default app", exact: true }).waitFor();
-    await shot(page, "2b-office-file");
+    const wordTab = await until("the document tab", async () =>
+      (await page.evaluate(() => window.key.tabs())).tabs.find((t) => t.views[0]?.kind === "document" && t.title.startsWith("Interview guide.docx")),
+    );
+    await page.locator(".kdx-editor-error:visible", { hasText: "Couldn't open the document" }).waitFor();
+    await shot(page, "2b-word-file");
+    await page.evaluate((id) => window.key.tabAction("close-view", { viewId: id }), wordTab.views[0].id);
 
     // A note links the file with [[ ; the file shows the backlink.
     const plan = (await call("store_linked_entries", { folderId: folder.id, dir: "" })).files.find((f) => f.name === "plan.md");

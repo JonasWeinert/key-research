@@ -26,6 +26,46 @@ export interface IntegrationContext {
   showPicker(request: PickRequest): void;
   /** The tab's title and unsaved state, and the editor's document id (main/index.ts saves it). */
   onStatus(status: { dirty: boolean; title: string }): void;
+  /** Saves now (the document saves itself; File › Save and ⌘S only hurry it). */
+  saveNow(): void;
+}
+
+/** The pointer's last place, so a menu opened from the editor (Share) opens under it. */
+let pointer: { x: number; y: number } | undefined;
+if (typeof window !== "undefined") window.addEventListener("pointerdown", (e) => (pointer = { x: e.clientX, y: e.clientY }), true);
+
+/** What would open a File page in the editor (its backstage) is Key's own in a document tab:
+ *  files are saved by themselves, opened and made from Key's File menu, exported through Key's
+ *  menu of formats and dialogs. Print, Info (properties, protection) and Options stay the
+ *  editor's pages, shown alone. */
+export function filePage(context: Pick<IntegrationContext, "workspaceId" | "viewId" | "saveNow">, page: string): boolean {
+  const { workspaceId, viewId } = context;
+  const act = (name: string, payload: Record<string, unknown>) => void bridge().tabAction(name, payload).catch((e) => toast(String(e).replace(/^Error: /, "")));
+  switch (page) {
+    case "new":
+      act("open-document", { workspaceId });
+      return true;
+    case "open":
+      act("choose-document", {});
+      return true;
+    case "save":
+      context.saveNow();
+      return true;
+    case "saveAs":
+      act("save-document", { viewId, saveAs: true });
+      return true;
+    case "export":
+      act("export-document", { viewId, ...(pointer ?? {}) });
+      return true;
+    // The File tab's home: Key's File menu is the app's.
+    case "home":
+      return true;
+    case "close":
+      act("close-view", { viewId });
+      return true;
+    default:
+      return false;
+  }
 }
 
 /** A page locator ("12", "12–14") as the 0-based page a source opens at. */
@@ -186,6 +226,7 @@ export function hostIntegration(context: IntegrationContext): HostIntegration {
       void bridge().tabAction("open-url", { url: href }).catch((e) => toast(String(e).replace(/^Error: /, "")));
     },
     onStatus: context.onStatus,
+    file: (request) => filePage(context, request.page),
     notify: (message) => toast(message),
     // File › Open and New from the editor's backstage open a tab of their own.
     openDocument: (open) => void bridge().tabAction("open-document", { workspaceId, ...("path" in open ? { path: open.path } : { template: open.template }) }),

@@ -19,7 +19,7 @@ import {
 import { existsSync } from "node:fs";
 import { join, resolve, basename, dirname, extname } from "node:path";
 import { randomUUID } from "node:crypto";
-import { access, copyFile, mkdtemp, readFile, realpath, rm, stat } from "node:fs/promises";
+import { access, copyFile, mkdtemp, readFile, realpath, rename, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { AiService } from "./ai/service";
 import { secrets as secretStore } from "./services/setup";
@@ -34,6 +34,7 @@ import { startZoteroPluginSync } from "./zotero-sync";
 import { registerAddFromSource } from "./add-from-source";
 import { Registry, type WorkspaceInfo } from "./workspaces";
 import { DocxHost, DOCUMENT_EXTENSIONS, isDocumentPath } from "./docx-host";
+import { DocumentFiles, READ_ONLY_DOCUMENT, type AutosaveResult } from "./document-files";
 import { Launcher, launcherEnabled, moveFolder } from "./launcher";
 import { fatal, installErrorHandlers, notify, serveNotices } from "./app-notices";
 import { serveStatusItems } from "./status-items";
@@ -249,6 +250,9 @@ function focusedShell(): ShellWindow {
 }
 let registry: Registry;
 let docxHost: DocxHost;
+/** Documents' files: autosave, another app's changes, new documents' place (main/document-files.ts). */
+let documents: DocumentFiles;
+let linkedFolders: LinkedFolders;
 /** The workspaces window (main/launcher.ts); with it on, closing the last workspace window shows it. */
 let launcher: Launcher | undefined;
 const launcherMode = launcherEnabled();
@@ -1630,18 +1634,33 @@ async function closeViews(w: ShellWindow, ids: string[]): Promise<boolean> {
   closedViews.splice(0, Math.max(0, closedViews.length - 20));
   for (const viewId of ids) {
     const record = views.get(viewId);
-    // A document asks the way word processors do: save, keep it open, or let the changes go.
+    // A document saves itself as it goes, like a note: closing saves what is left. Only a save
+    // that can't happen (a .doc, another app changed the file, a full disk) asks.
     if (record?.dirty && record.content?.section === "document") {
+      const saved = await documents.autosave(record);
+      if (saved.saved || saved.reason === "clean" || saved.reason === "closed") continue;
       focus(viewId);
+      const why =
+        saved.conflict === "changed"
+          ? "The file was changed in another app since Key opened it. Save replaces those changes."
+          : saved.conflict === "missing"
+            ? "The file is no longer where Key opened it. Save puts it back there."
+            : saved.reason === "readOnly"
+              ? "Key can't write this format; Save asks where to keep it as a Word document."
+              : `It could not be saved: ${saved.error ?? "unknown error"}`;
       const result = await dialog.showMessageBox(w.window, {
         type: "warning",
         message: `Do you want to save the changes you made to “${record.title}”?`,
-        detail: "Your changes will be lost if you don't save them.",
+        detail: why,
         buttons: ["Save", "Cancel", "Don't Save"],
         defaultId: 0,
         cancelId: 1,
       });
-      if (result.response === 1 || (result.response === 0 && !(await saveDocumentReporting(w, record)))) return false;
+      if (result.response === 1) return false;
+      if (result.response === 0) {
+        const ok = saved.reason === "readOnly" ? await saveDocumentReporting(w, record) : (await documents.autosave(record, true)).saved || (await saveDocumentReporting(w, record, true));
+        if (!ok) return false;
+      }
       continue;
     }
     if (record?.dirty) {
@@ -1677,6 +1696,7 @@ async function closeViews(w: ShellWindow, ids: string[]): Promise<boolean> {
     const kind = nativeKinds[record.kind];
     if (kind && !(await kind.dispose(record))) return false;
     views.delete(viewId);
+    documents?.closed(viewId);
     if (searchPreviews.has(viewId)) {
       const session = searchPreviews.get(viewId)!;
       session.dismissed = true;
@@ -2269,23 +2289,30 @@ const contentKey = (section: string, workspaceId?: string, projectId?: string, i
 // ── Documents (the DOCX editor, renderer/docx) ─────────────────────────────────
 /** One tab per file, whichever window or workspace opened it. */
 const documentKey = (path: string) => JSON.stringify(["document", null, null, path]);
-/** Formats the editor reads but does not write: saving asks for a .docx. */
-const READ_ONLY_DOCUMENT = /\.(doc)$/i;
 const DOCUMENT_FILTERS = [
   { name: "Word Document", extensions: ["docx"] },
   { name: "Word Template", extensions: ["dotx"] },
   { name: "OpenDocument Text", extensions: ["odt"] },
   { name: "Rich Text Format", extensions: ["rtf"] },
 ];
-/** Opens a document file in a tab (or focuses its tab); without a path, a new untitled one. */
-function openDocument(w: ShellWindow, p: { path?: string; workspaceId?: string; template?: string; title?: string } = {}) {
+/** Opens a document file in a tab (or focuses its tab); without a path, a new untitled one.
+ *  `anchor` (`heading:<slug>`, `bookmark:<name>`) or `text` is where it opens (a link or a
+ *  search hit): the tab scrolls there once its editor is ready (renderer/docx/reveal.ts). */
+function openDocument(w: ShellWindow, p: { path?: string; workspaceId?: string; template?: string; title?: string; anchor?: string; text?: string } = {}) {
   if (!docxHost.available()) throw Error("The document editor isn't built in this copy of Key (npm run build:backend).");
   const path = p.path ? resolve(String(p.path)) : undefined;
   if (path && !isDocumentPath(path)) throw Error(`Key can't edit ${basename(path)}`);
   if (path && !existsSync(path)) throw Error(`This file is no longer at ${path}`);
   const key = path ? documentKey(path) : JSON.stringify(["document", null, null, `untitled:${randomUUID()}`]);
   const existing = [...views.values()].find((v) => v.contentKey === key);
-  if (existing) return void focus(existing.id);
+  const reveal = () => {
+    if (path && (p.anchor || p.text)) emitTo(shellOfView(existing?.id ?? "") ?? w, "document-reveal", { path, anchor: p.anchor, text: p.text?.slice(0, 600) });
+  };
+  if (existing) {
+    focus(existing.id);
+    return reveal();
+  }
+  reveal();
   add({
     id: randomUUID(),
     kind: "home",
@@ -2322,11 +2349,64 @@ async function saveDocument(w: ShellWindow, view: OwnedView, saveAs = false): Pr
     // Another tab has that file open: it would be overwritten under it.
     const other = [...views.values()].find((v) => v !== view && v.contentKey === documentKey(path!));
     if (other) throw Error(`${basename(path)} is open in another tab. Close it first.`);
+  } else {
+    // Save is the autosave, now (a new document goes to the workspace's Documents folder).
+    const saved = await documents.autosave(view);
+    if (saved.conflict) {
+      emitTo(w, "document-disk", { viewId: view.id, change: saved.conflict });
+      return false;
+    }
+    if (saved.error) throw Error(saved.error);
+    return true;
   }
   // The tab follows the file (documentSaved, through the host's onSaved).
   await docxHost.save(doc, path);
   view.dirty = false;
+  await documents.savedAs(view);
   return true;
+}
+/** File › Export: a copy in another format (PDF, Word, OpenDocument, RTF, text …); the document
+ *  keeps its own file. */
+const EXPORT_FORMATS: { format: string; label: string }[] = [
+  { format: "pdf", label: "PDF" },
+  { format: "docx", label: "Word Document" },
+  { format: "odt", label: "OpenDocument Text" },
+  { format: "rtf", label: "Rich Text Format" },
+  { format: "html", label: "Web Page" },
+  { format: "md", label: "Markdown" },
+  { format: "txt", label: "Plain Text" },
+];
+async function exportDocument(w: ShellWindow, view: OwnedView, format: string): Promise<string | undefined> {
+  const content = view.content;
+  const doc = content?.docId;
+  if (content?.section !== "document" || doc === undefined || !docxHost.isOpen(doc)) throw Error(`“${view.title}” is not open any more. Reopen it from its file.`);
+  const kind = EXPORT_FORMATS.find((f) => f.format === format);
+  if (!kind) throw Error(`Key can't export ${format} files`);
+  const base = content.path ? basename(content.path, extname(content.path)) : view.title || "Untitled document";
+  const result = await dialog.showSaveDialog(w.window, {
+    defaultPath: join(content.path ? dirname(content.path) : app.getPath("documents"), `${base}.${format}`),
+    filters: [{ name: kind.label, extensions: [format] }],
+  });
+  if (result.canceled || !result.filePath) return undefined;
+  const path = result.filePath;
+  if (content.path && resolve(path) === resolve(content.path)) throw Error("Choose another name: the export would replace the document itself.");
+  if (format === "pdf") await docxHost.invoke("cmd.run", { doc, id: "file.exportPdf", params: { path } });
+  else {
+    const { binary } = await docxHost.invoke("doc.export", { doc, format });
+    if (!binary) throw Error("The document engine gave nothing to export");
+    const temp = join(dirname(path), `.${basename(path)}.key-export`);
+    await writeFile(temp, binary);
+    await rename(temp, path);
+  }
+  return path;
+}
+async function exportDocumentReporting(w: ShellWindow, view: OwnedView, format: string) {
+  try {
+    const path = await exportDocument(w, view, format);
+    if (path) notify("info", `Exported ${basename(path)}`);
+  } catch (error) {
+    await dialog.showMessageBox(w.window, { type: "warning", message: `“${view.title}” could not be exported`, detail: error instanceof Error ? error.message : String(error) });
+  }
 }
 /** A document was written to `path`: its tab shows that file now (Save As from the editor too). */
 function documentSaved(doc: number, path: string) {
@@ -2337,6 +2417,8 @@ function documentSaved(doc: number, path: string) {
   view.title = basename(path);
   const owner = shellOfView(view.id);
   if (owner) tabsChanged(owner);
+  // What is on disk now is Key's own: later autosaves compare with it.
+  void documents?.savedAs(view).catch(() => undefined);
 }
 async function saveDocumentReporting(w: ShellWindow, view: OwnedView, saveAs = false) {
   try {
@@ -2740,6 +2822,17 @@ function baseMenu() {
               if (view?.content?.section === "document") void saveDocumentReporting(w, view, true);
             },
           },
+          {
+            label: "Export Document",
+            submenu: EXPORT_FORMATS.map((f) => ({
+              label: `${f.label}…`,
+              click: () => {
+                const w = focusedShell();
+                const view = views.get(activeViewId(w) ?? "");
+                if (view?.content?.section === "document") void exportDocumentReporting(w, view, f.format);
+              },
+            })),
+          },
           { label: "Save Page to Library", accelerator: "CmdOrCtrl+D", click: () => void savePageToLibrary() },
           { type: "separator" },
           {
@@ -2895,6 +2988,9 @@ else
       // Library hosts read the chosen citation style from the settings file and keep
       // installed styles in one app-wide folder.
       process.env.KEY_APP_SETTINGS_FILE = join(app.getPath("userData"), "app-settings.json");
+      // The DOCX editor's engine; library hosts run it too, to read documents for search
+      // (`key-docx-host --extract`, key-index).
+      process.env.KEY_DOCX_HOST_EXECUTABLE ??= app.isPackaged ? join(process.resourcesPath, "backend/key-docx-host") : join(root, "apps/key/src-tauri/target/debug/key-docx-host");
       process.env.KEY_CITATION_STYLES_DIR = join(app.getPath("userData"), "citation-styles");
       // The shipped CSL styles and locales (CC BY-SA data files, read by the host on demand).
       process.env.KEY_CITATION_DATA_DIR ??= app.isPackaged ? join(process.resourcesPath, "citation") : join(root, "data/citation");
@@ -2921,11 +3017,28 @@ else
         },
       });
       // The DOCX editor's engine, started with the first document (main/docx-host.ts).
-      docxHost = new DocxHost(
-        process.env.KEY_DOCX_HOST_EXECUTABLE ??
-          (app.isPackaged ? join(process.resourcesPath, "backend/key-docx-host") : join(root, "apps/key/src-tauri/target/debug/key-docx-host")),
-        documentSaved,
-      );
+      docxHost = new DocxHost(process.env.KEY_DOCX_HOST_EXECUTABLE, documentSaved, {
+        // Unsaved changes survive a crash of the engine or of Key (renderer/docx/DocumentPane offers them back).
+        recoveryDir: join(app.getPath("userData"), "document-recovery"),
+        beforeClose: (doc) => documents.flush(doc),
+      });
+      documents = new DocumentFiles({
+        host: docxHost,
+        documentsFolder: async (workspaceId) => ((await linkedFolders.handle("store_documents_folder", {}, workspaceId)) as { path: string }).path,
+        fileId: async (workspaceId, path) => ((await registry.invoke<{ id?: string } | null>("store_document_file", { path }, workspaceId)) ?? undefined)?.id || undefined,
+        changed: (view) => {
+          const owner = shellOfView(view.id);
+          if (owner) tabsChanged(owner);
+        },
+        moved: (view, path) => {
+          if (view.content?.docId !== undefined) documentSaved(view.content.docId, path);
+        },
+        tell: (view, message) => {
+          const owner = shellOfView(view.id);
+          if (owner) emitTo(owner, message.event, { viewId: message.viewId, change: message.change });
+        },
+        viewOf: (doc) => [...views.values()].find((v) => v.content?.section === "document" && v.content.docId === doc),
+      });
       ipcMain.on("key:docx-connect", (event) => docxHost.connect(event.sender));
       ipcMain.handle("key:docx-available", () => docxHost.available());
       watchFeedsEnvironment((command, args) => void registry.broadcast(command, args).catch(() => undefined));
@@ -2977,7 +3090,7 @@ else
       const openAttempts = () => [...views.values()].flatMap((v) => (v.pdfFor && v.findPdf ? [v.pdfFor] : []));
       setInterval(() => void findPdfPages?.cleanup(undefined, openAttempts()).catch(() => undefined), 60 * 60_000).unref();
       setTimeout(() => void findPdfPages?.cleanup(undefined, openAttempts()).catch(() => undefined), 20_000);
-      const linkedFolders = new LinkedFolders((c, a, w) => registry.invoke(c, a, w), () => liveShells().map((w) => w.workspaceId), (v) => emit("linked-folders-changed", v));
+      linkedFolders = new LinkedFolders((c, a, w) => registry.invoke(c, a, w), () => liveShells().map((w) => w.workspaceId), (v) => emit("linked-folders-changed", v));
       webSources = new WebSources(
         (c, a, w) => registry.invoke(c, a, w),
         (id) => {
@@ -3835,7 +3948,16 @@ else
           }
           // A document in the DOCX editor: a file, or (without a path) a new one.
           case "open-document":
-            await withPlacement(p, async () => openDocument(w, { path: typeof p.path === "string" ? p.path : undefined, workspaceId: p.workspaceId, template: p.template, title: p.title }));
+            await withPlacement(p, async () =>
+              openDocument(w, {
+                path: typeof p.path === "string" ? p.path : undefined,
+                workspaceId: p.workspaceId,
+                template: p.template,
+                title: p.title,
+                anchor: typeof p.anchor === "string" ? p.anchor : undefined,
+                text: typeof p.text === "string" ? p.text : undefined,
+              }),
+            );
             break;
           case "choose-document":
             await chooseDocument(w);
@@ -3844,6 +3966,60 @@ else
             const view = views.get(String(p.viewId));
             if (view) return { saved: await saveDocument(w, view, Boolean(p.saveAs)), path: view.content?.path };
             return { saved: false };
+          }
+          // A document's own save (renderer/docx/DocumentPane): after a pause in the writing,
+          // when it loses the focus, and `force` to write over another app's changes.
+          case "autosave-document": {
+            const view = views.get(String(p.viewId));
+            if (view?.content?.section !== "document") return { saved: false, reason: "closed" } satisfies AutosaveResult;
+            return documents.autosave(view, Boolean(p.force));
+          }
+          // Unsaved changes the engine kept when it (or Key) last ended unexpectedly: listed for
+          // a document's tab, restored into its file, or let go.
+          case "document-recovery": {
+            const view = views.get(String(p.viewId));
+            const path = view?.content?.section === "document" ? view.content.path : undefined;
+            if (!view || !path) return { copies: [] };
+            if (p.action === "discard" && typeof p.id === "string") {
+              await docxHost.invoke("doc.discardRecovered", { id: p.id });
+              return { copies: [] };
+            }
+            if (p.action === "restore" && typeof p.id === "string") {
+              // The copy opens as a document of its own, is written over the file, and goes; the
+              // tab then opens the file again.
+              const { result } = await docxHost.invoke("doc.openRecovered", { id: p.id });
+              const doc = (result as { doc: number }).doc;
+              try {
+                const { result: saved } = await docxHost.invoke("doc.autosave", { doc, path });
+                if (!(saved as { saved?: boolean }).saved) await docxHost.invoke("doc.save", { doc, path });
+              } finally {
+                await docxHost.invoke("doc.close", { doc }).catch(() => undefined);
+              }
+              return { copies: [], restored: true };
+            }
+            const { result } = await docxHost.invoke("doc.recoverable", {});
+            const mtime = await stat(path).then((s) => s.mtimeMs).catch(() => 0);
+            const copies: { id: string; name: string; savedAt: string; path?: string }[] = [];
+            for (const copy of (result as { id: string; name: string; savedAt: string; path?: string }[]) ?? []) {
+              if (!copy.path || resolve(copy.path) !== resolve(path)) continue;
+              // Saved since the copy was made (Key ended before the engine could let it go): stale.
+              const at = Date.parse(copy.savedAt);
+              if (Number.isFinite(at) && at + 1000 <= mtime) void docxHost.invoke("doc.discardRecovered", { id: copy.id }).catch(() => undefined);
+              else copies.push(copy);
+            }
+            return { copies };
+          }
+          // File › Export from the editor (its Share button): Key's menu of formats.
+          case "export-document": {
+            const view = views.get(String(p.viewId));
+            if (view?.content?.section !== "document") break;
+            if (typeof p.format === "string") await exportDocumentReporting(w, view, p.format);
+            else
+              Menu.buildFromTemplate(EXPORT_FORMATS.map((f) => ({ label: `${f.label}…`, click: () => void exportDocumentReporting(w, view, f.format) }))).popup({
+                window: w.window,
+                ...(Number.isFinite(p.x) && Number.isFinite(p.y) ? { x: Math.round(p.x), y: Math.round(p.y) } : {}),
+              });
+            break;
           }
           case "open-content":
             await withPlacement(p, () => openContent(w, p));
@@ -3916,9 +4092,11 @@ else
               const docId = Number.isSafeInteger(p.docId) ? Number(p.docId) : record.content.docId;
               const title = !record.content.path && typeof p.title === "string" && p.title ? p.title.slice(0, 200) : record.title;
               const changed = record.dirty !== Boolean(p.dirty) || record.title !== title;
+              const opened = docId !== undefined && docId !== record.content.docId;
               Object.assign(record, { dirty: Boolean(p.dirty), title });
               record.content.docId = docId;
               if (changed) tabsChanged(w);
+              if (opened) void documents.opened(record).catch(() => undefined);
               return snapshot(w);
             }
             if (record?.kind !== "home" || record.content?.section !== "record")
@@ -4096,7 +4274,20 @@ else
             // A browser tab, or a PDF from the web: its page in the system's browser.
             const viewed = views.get(tab.viewId);
             const page = viewed?.web?.url ?? viewed?.temp?.url;
+            // A document: its file is Key's to keep, so what a File tab would offer is here.
+            const document = viewed?.content?.section === "document" ? viewed : undefined;
+            const documentPath = document?.content?.path;
+            const documentFile = document?.content?.fileId;
             Menu.buildFromTemplate([
+              ...(document
+                ? [
+                    { label: "Export As", submenu: EXPORT_FORMATS.map((f) => ({ label: `${f.label}…`, click: () => void exportDocumentReporting(w, document, f.format) })) },
+                    { label: "Save As…", click: () => void saveDocumentReporting(w, document, true) },
+                    ...(documentPath ? [{ label: "Show in Finder", click: () => systemShell.showItemInFolder(documentPath) }] : []),
+                    ...(documentFile ? [{ label: "Copy Link", click: () => clipboard.writeText(`key://file/${encodeURIComponent(documentFile)}`) }] : []),
+                    { type: "separator" as const },
+                  ]
+                : []),
               ...(page
                 ? [
                     { label: "Open in Default Browser", click: () => void systemShell.openExternal(page) },
