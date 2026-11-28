@@ -250,6 +250,7 @@ export class CanvasView {
   /** Zoom to `zoom` (1 = 100 %), keeping the point under (clientX, clientY) — default the centre — still. */
   zoomTo(zoom: number, clientX?: number, clientY?: number, commit = true): void {
     const target = clampZoom(zoom);
+    this.autoZoom = false;
     this.anchorAt(clientX, clientY);
     this.zoomOverride = { zoom: target, viewZoom: this.state.view.zoom, fit: this.state.view.extra?.fit };
     this.dirty.layout = true;
@@ -318,6 +319,9 @@ export class CanvasView {
         }
       }
       if (next.pages.length < prev.pages.length) this.store.dropPagesFrom(next.pages.length);
+      const zoomed = next.view.zoom !== prev.view.zoom && Math.abs(next.view.zoom - this.reportedShownZoom) > 0.002;
+      // A zoom the user chose (ribbon, status bar, fit commands) ends the automatic opening zoom.
+      if (zoomed || next.view.extra?.fit !== prev.view.extra?.fit) this.autoZoom = false;
       if (next.view.zoom !== prev.view.zoom || next.view.extra?.fit !== prev.view.extra?.fit) this.anchorAt();
       this.dirty.layout = true;
     }
@@ -422,7 +426,11 @@ export class CanvasView {
     const fit = (v.extra?.fit as string | undefined) ?? "";
     const { arrangement, singleColumn, minColumns } = this.arrangement();
     const caretPage = this.state.selection.caret?.page ?? this.currentPage();
-    let zoom = this.zoomOverride?.zoom ?? (fit ? (fitZoom(fit, this.state.pages, caretPage, vw, vh) ?? v.zoom) : v.zoom);
+    // Opening zoom, until the user picks one: 100 %, or Page Width when 100 % is wider than the
+    // document area (Word on a laptop). A zoom stored in the file is not used: it was chosen for
+    // someone else's window. It follows the area as panes, the sidebar or the window change.
+    const auto = this.autoZoom && !fit ? Math.min(1, fitZoom("pageWidth", this.state.pages, caretPage, vw, vh) ?? 1) : null;
+    let zoom = this.zoomOverride?.zoom ?? auto ?? (fit ? (fitZoom(fit, this.state.pages, caretPage, vw, vh) ?? v.zoom) : v.zoom);
     zoom = clampZoom(zoom || 1);
     const key = [vw, vh, this.dpr, zoom, arrangement, singleColumn, minColumns, v.mode, this.state.pages.length, this.state.pages].join("|");
     if (key === this.layoutKey && this.layout && this.state.pages === this.lastPages) return false;
@@ -440,8 +448,8 @@ export class CanvasView {
       this.gesture = null;
     }
     this.restoreAnchor(prev);
-    if (fit && !this.zoomOverride && Math.abs(zoom - this.reportedShownZoom) > 0.004 && Math.abs(zoom - v.zoom) > 0.004) {
-      this.reportedShownZoom = zoom;
+    if ((fit || auto !== null) && !this.zoomOverride && Math.abs(zoom - this.reportedShownZoom) > 0.004 && Math.abs(zoom - v.zoom) > 0.004) {
+      this.reportedShownZoom = Math.round(zoom * 1000) / 1000;
       void this.editor.client
         .run("cmd.run", { doc: this.state.doc, id: "view.shownZoom", params: { value: Math.round(zoom * 1000) / 10 } })
         .then((r) => this.editor.apply(r.patch))
@@ -450,6 +458,8 @@ export class CanvasView {
     return true;
   }
   private lastPages: PageSize[] | null = null;
+  /** The opening zoom is automatic until the user zooms (see ensureLayout). */
+  private autoZoom = true;
 
   /** Remembers the document point under (clientX, clientY) so the next layout keeps it there. */
   private anchorAt(clientX?: number, clientY?: number): void {

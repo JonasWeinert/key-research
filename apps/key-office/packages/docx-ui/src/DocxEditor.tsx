@@ -187,15 +187,19 @@ function EditorShell({ editor, className, onReplace, tiles }: { editor: EditorCo
   return (
     <EditorContext.Provider value={editor}>
       <div className={`kdx-editor key-ui-root ${className ?? ""}`} data-backstage={backstage.open || undefined}>
-        <div className="kdx-editor-ribbon">
-          <Ribbon />
-        </div>
+        {/* Side panes run the editor's full height beside the ribbon; the ribbon and the document
+            share the width between them (the ribbon folds its groups to that width). */}
         <div className="kdx-editor-body">
           <PaneColumn side="left" editor={editor} />
-          <div className="kdx-editor-document">
-            <DocumentView editor={editor} className="kdx-editor-canvas" tiles={tiles} />
-            <CitationLayer />
-            {closed && <div className="kdx-editor-closed">This document was closed.</div>}
+          <div className="kdx-editor-center">
+            <div className="kdx-editor-ribbon">
+              <Ribbon />
+            </div>
+            <div className="kdx-editor-document">
+              <DocumentView editor={editor} className="kdx-editor-canvas" tiles={tiles} />
+              <CitationLayer />
+              {closed && <div className="kdx-editor-closed">This document was closed.</div>}
+            </div>
           </div>
           <PaneColumn side="right" editor={editor} />
         </div>
