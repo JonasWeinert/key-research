@@ -117,6 +117,10 @@ pub struct Patch {
     pub pages: Option<Vec<PageSize>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub changed_pages: Option<ChangedPages>,
+    /// With `changedPages` as a list: the areas (page points) that changed on those pages; tiles
+    /// not touching them are still good. Absent with `changedPages: "all"`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub changed_rects: Option<Vec<PageRect>>,
     pub selection: SelectionGeometry,
     pub format: FormatState,
     #[serde(skip_serializing_if = "Option::is_none")]

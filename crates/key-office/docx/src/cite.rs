@@ -565,8 +565,30 @@ fn replace_text(doc: &mut Document, a: &Pos, b: &Pos, text: &str, href: Option<&
     Ok(Pos { off: a.off + n, ..a.clone() })
 }
 
-/// Rewrites one citation's text (and address).
-fn rewrite(doc: &mut Document, f: &Found, text: &str, href: Option<&str>) -> Result<(), String> {
+/// Moves a position through the replacement of [a, b) by text ending at `end`: a position at or
+/// after the old end stays after the new text, one inside it goes to its end.
+fn map_pos(p: &Pos, a: &Pos, b: &Pos, end: &Pos) -> Pos {
+    if p.story != a.story || *p <= *a {
+        return p.clone();
+    }
+    if *p < *b {
+        return end.clone();
+    }
+    if p.path == b.path {
+        // After the old end in its paragraph: shifted by the change in length.
+        let off = (p.off as isize + end.off as isize - b.off as isize).max(end.off as isize) as usize;
+        return Pos { off, path: end.path.clone(), ..p.clone() };
+    }
+    p.clone()
+}
+
+fn map_sel(sel: &mut Selection, a: &Pos, b: &Pos, end: &Pos) {
+    sel.anchor = map_pos(&sel.anchor, a, b, end);
+    sel.focus = map_pos(&sel.focus, a, b, end);
+}
+
+/// Rewrites one citation's text (and address); the selection follows.
+fn rewrite(doc: &mut Document, sel: &mut Selection, f: &Found, text: &str, href: Option<&str>) -> Result<(), String> {
     let same_text = f.text == text;
     let same_href = href.is_none() || href == f.href.as_deref();
     if same_text && same_href {
@@ -584,13 +606,20 @@ fn rewrite(doc: &mut Document, f: &Found, text: &str, href: Option<&str>) -> Res
     if a.path == b.path {
         let base = doc.para(a.story, &a.path).and_then(|p| (b.off > a.off).then(|| p.props_of_char(a.off).clone()));
         let href = href.or(f.href.as_deref()).filter(|_| f.kind == "key");
-        replace_text(doc, a, b, text, href, base)?;
+        let end = replace_text(doc, a, b, text, href, base)?;
+        map_sel(sel, a, b, &end);
     } else {
         let at = doc.delete_range(a, b).map_err(|e| e.to_string())?;
         let p = doc.para_mut(at.story, &at.path).map_err(|e| e.to_string())?;
         let props = p.props_of_char(at.off.saturating_sub(1)).clone();
-        p.insert_text(at.off, text, &props).map_err(|e| e.to_string())?;
+        let n = p.insert_text(at.off, text, &props).map_err(|e| e.to_string())?;
         p.touch();
+        let end = Pos { off: at.off + n, ..at.clone() };
+        for q in [&mut sel.anchor, &mut sel.focus] {
+            if q.story == a.story && *q > *a && *q <= *b {
+                *q = end.clone();
+            }
+        }
     }
     Ok(())
 }
@@ -951,12 +980,12 @@ pub fn dispatch(e: &mut DocEntry, snaps: &Snapshots, command: &str, a: &Value) -
             }
             // Last first, so earlier positions stay valid.
             todo.sort_by(|x, y| y.0.whole.0.cmp(&x.0.whole.0));
-            edit(&mut e.s, "Update Citations", merge, |doc, _| {
+            edit(&mut e.s, "Update Citations", merge, |doc, sel| {
                 for (f, text, href) in &todo {
                     if text.is_empty() {
                         continue;
                     }
-                    rewrite(doc, f, text, href.as_deref())?;
+                    rewrite(doc, sel, f, text, href.as_deref())?;
                 }
                 if let Some(b) = &bib {
                     replace_bibliography(doc, &b.entries, b.hanging_indent)?;
@@ -984,14 +1013,23 @@ pub fn dispatch(e: &mut DocEntry, snaps: &Snapshots, command: &str, a: &Value) -
                 })
                 .collect();
             todo.sort_by(|x, y| y.0.whole.0.cmp(&x.0.whole.0));
-            edit(&mut e.s, "Convert Citations", merge, |doc, _| {
+            edit(&mut e.s, "Convert Citations", merge, |doc, sel| {
                 for (f, href, text) in &todo {
                     let base = doc.para(f.text_range.0.story, &f.text_range.0.path).map(|p| {
                         let off = if f.simple { f.whole.0.off } else { f.text_range.0.off };
                         CharProps { link: None, ..p.props_of_char(off).clone() }
                     });
                     let at = doc.delete_range(&f.whole.0, &f.whole.1).map_err(|e| e.to_string())?;
-                    replace_text(doc, &at, &at, text, Some(href), base)?;
+                    let end = replace_text(doc, &at, &at, text, Some(href), base)?;
+                    if f.whole.0.path == f.whole.1.path {
+                        map_sel(sel, &f.whole.0, &f.whole.1, &end);
+                    } else {
+                        for q in [&mut sel.anchor, &mut sel.focus] {
+                            if q.story == at.story && *q > f.whole.0 && *q <= f.whole.1 {
+                                *q = end.clone();
+                            }
+                        }
+                    }
                 }
                 Ok(())
             })?;
