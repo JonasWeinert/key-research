@@ -55,6 +55,9 @@ const keyOf = (id: string) => `lib:${id}`;
 
 export class DocLibrary {
   private matches = new Map<string, LibraryMatch>();
+  /** Bumped when the library changed: answers from before are kept until fresh ones arrive. */
+  private generation = 0;
+  private askedAt = new Map<string, number>();
   private asking = new Set<string>();
   /** Works added from this pane during the session (the library may take a moment to say so). */
   private added = new Map<string, { id: string; inbox: boolean }>();
@@ -79,8 +82,9 @@ export class DocLibrary {
   }
   /** The library changed: ask again. */
   invalidate(): void {
-    this.matches.clear();
-    this.changed();
+    this.generation++;
+    this.computed = null;
+    void this.get();
   }
 
   // ── reading the document ─────────────────────────────────────────────
@@ -219,21 +223,25 @@ export class DocLibrary {
     if (!this.provider.match) return;
     const want = new Map<string, unknown>();
     for (const w of this.computed?.works ?? []) {
-      if (!w.identity || !w.csl || this.matches.has(w.identity) || this.asking.has(w.identity)) continue;
+      if (!w.identity || !w.csl || this.asking.has(w.identity)) continue;
+      if (this.matches.has(w.identity) && (this.askedAt.get(w.identity) ?? 0) >= this.generation) continue;
       want.set(w.identity, w.csl);
     }
     if (!want.size) return;
     const keys = [...want.keys()];
+    const gen = this.generation;
     for (const k of keys) this.asking.add(k);
     let found: LibraryMatch[] = [];
     try {
       found = await this.provider.match([...want.values()]);
-    } catch {
+    } catch (error) {
+      console.warn("[key-docx] citation library match failed:", error);
       found = [];
     }
     keys.forEach((k, i) => {
       this.asking.delete(k);
       this.matches.set(k, found[i] ?? { status: "none" });
+      this.askedAt.set(k, gen);
     });
     this.changed();
   }
@@ -263,6 +271,7 @@ export class DocLibrary {
       }
       this.added.set(w.identity, { id, inbox: to === "inbox" });
       this.matches.set(w.identity, { status: "certain", id, reason: to === "inbox" ? "Added to your Inbox" : "Added to your library" });
+      this.askedAt.set(w.identity, this.generation);
       n++;
     });
     this.changed();

@@ -269,22 +269,34 @@ export class CitationSession {
 
   /** Keeps the style, language and CSL-JSON of the cited works in the document. */
   private async storeData(ids: string[], rendered: string) {
-    const known = new Map<string, unknown>();
-    for (const item of this.data.items ?? []) {
-      const id = cslId(item);
-      if (id) known.set(id, item);
-    }
+    const knownNow = () => {
+      const known = new Map<string, unknown>();
+      for (const item of this.data.items ?? []) {
+        const id = cslId(item);
+        if (id) known.set(id, item);
+      }
+      return known;
+    };
+    let known = knownNow();
     const missingIds = ids.filter((id) => !known.has(id));
     const sameIds = ids.length === known.size && !missingIds.length;
-    const next: CitationData = { ...this.data, style: this.current.style, locale: this.current.locale, rendered };
+    let fresh: unknown[] | null = null;
     if (!sameIds || !this.data.items) {
       // Library works win; works the library doesn't have keep what the document carried.
-      const fresh = await this.provider.cslJson(ids).catch(() => [] as unknown[]);
+      fresh = await this.provider.cslJson(ids.filter((id) => !isDocId(id))).catch(() => [] as unknown[]);
+    }
+    // What the document holds now (the await may have let document-only works in).
+    known = knownNow();
+    const next: CitationData = { ...this.data, style: this.current.style, locale: this.current.locale, rendered };
+    if (fresh) {
       for (const item of fresh) {
         const id = cslId(item);
         if (id) known.set(id, item);
       }
-      next.items = ids.map((id) => known.get(id)).filter((x) => x !== undefined);
+      const items: unknown[] = ids.map((id) => known.get(id)).filter((x) => x !== undefined);
+      // Document-only works stay even when no citation cites them now (an undo may bring one back).
+      for (const [id, item] of known) if (isDocId(id) && !ids.includes(id)) items.push(item);
+      next.items = items;
     }
     if (JSON.stringify(next) === JSON.stringify(this.data)) return;
     await this.writeData(next);

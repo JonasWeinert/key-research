@@ -37,8 +37,8 @@ const STYLES = [
 ];
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-const year = (w: Work) => String(w.issued["date-parts"][0]?.[0] ?? "n.d.");
-const authorShort = (w: Work) => (w.author.length > 2 ? `${w.author[0].family} et al.` : w.author.map((a) => a.family).join(" & "));
+const year = (w: Work) => String(w.issued?.["date-parts"]?.[0]?.[0] ?? "n.d.");
+const authorShort = (w: Work) => (w.author.length > 2 ? `${w.author[0].family} et al.` : w.author.map((a) => a.family).join(" & ") || "Anon.");
 const locatorText = (i: CiteItemRef) => (i.locator ? `${i.label && i.label !== "page" ? `${i.label} ` : "p. "}${i.locator}` : "");
 
 /** `importEmbedded` adds works here, as Key adds them to the library. */
