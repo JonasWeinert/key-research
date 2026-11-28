@@ -536,4 +536,31 @@ export class RustHost {
     this.closed = true;
     this.fail(new Error(`${this.label} closed`));
   }
+  /** Ends the process the clean way: its input closes, so it finishes what it is writing and
+   *  exits by itself; killed only after `timeoutMs`. Takes no more calls. Answers whether it
+   *  ended by itself (exit code 0). */
+  shutdown(timeoutMs = 5000): Promise<boolean> {
+    const child = this.child;
+    this.closed = true;
+    if (!child) {
+      this.fail(new Error(`${this.label} closed`));
+      return Promise.resolve(true);
+    }
+    return new Promise((resolve) => {
+      let killed = false;
+      const timer = setTimeout(() => {
+        killed = true;
+        child.kill();
+      }, timeoutMs);
+      child.once("exit", (code) => {
+        clearTimeout(timer);
+        resolve(!killed && code === 0);
+      });
+      try {
+        child.stdin.end();
+      } catch {
+        child.kill();
+      }
+    });
+  }
 }

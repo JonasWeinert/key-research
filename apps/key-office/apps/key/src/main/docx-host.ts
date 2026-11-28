@@ -10,6 +10,7 @@
 import { MessageChannelMain, type MessagePortMain, type WebContents } from "electron";
 import { existsSync } from "node:fs";
 import { RustHost } from "./rust-bridge";
+import { logLine } from "./app-notices";
 
 /** Files the DOCX editor opens. */
 export const DOCUMENT_EXTENSIONS = ["docx", "dotx", "docm", "dotm", "doc", "odt", "rtf"];
@@ -53,6 +54,11 @@ export class DocxHost {
     private readonly options: { recoveryDir?: string; beforeClose?: (doc: number) => Promise<unknown> } = {},
   ) {}
 
+  /** Documents closing because their page went (awaited before a clean shutdown). */
+  private closing = new Set<Promise<unknown>>();
+  /** Shut down for good (Key quits). */
+  private ended = false;
+
   /** The host binary is there (a development checkout may not have built it yet). */
   available(): boolean {
     return existsSync(this.executable);
@@ -73,6 +79,7 @@ export class DocxHost {
   /** One call; answers `{ result, binary? }`. */
   invoke(command: string, args: Record<string, unknown> = {}, binary?: Uint8Array, signal?: AbortSignal): Promise<{ result: unknown; binary?: Uint8Array }> {
     if (!this.available()) return Promise.reject(new Error("The document engine is not built (npm run build:backend)"));
+    if (this.ended && !this.host) return Promise.reject(new Error("The document engine has stopped (Key is quitting)"));
     const prio = command.startsWith("render.") ? RENDER_CLASS[args.prio as keyof typeof RENDER_CLASS] : undefined;
     return this.process().invoke(command, args, { binary, withBinary: true, timeoutMs: LONG.has(command) ? 300_000 : 60_000, priority: prio, signal });
   }
@@ -116,9 +123,43 @@ export class DocxHost {
     return this.owners.has(doc);
   }
 
+  /** The engine process is running. */
+  running(): boolean {
+    return !!this.host?.isRunning();
+  }
+
+  /** Every document it has open, by id. */
+  openDocuments(): number[] {
+    return [...this.owners.keys()];
+  }
+
+  /** Kills the process (its documents go with it; their recovery copies stay). */
   close(): void {
     this.host?.close();
     this.host = undefined;
+  }
+
+  /** Ends the engine cleanly (quitting, the last window gone): each open document is saved if
+   *  it still has changes (`beforeClose`) and closed, which lets its recovery copy go; then its
+   *  input closes, so it finishes writing and exits by itself. The next document starts it again. */
+  async shutdown({ final = false, timeoutMs = 5000 }: { final?: boolean; timeoutMs?: number } = {}): Promise<void> {
+    // Quitting: nothing starts it again.
+    if (final) this.ended = true;
+    const host = this.host;
+    if (!host) return;
+    const docs = [...this.owners.keys()];
+    await Promise.allSettled([
+      ...this.closing,
+      ...docs.map((doc) =>
+        Promise.resolve(this.options.beforeClose?.(doc))
+          .catch(() => undefined)
+          .then(() => host.invoke("doc.close", { doc }, { timeoutMs }))
+          .then(() => this.forget(doc)),
+      ),
+    ]);
+    if (this.host === host) this.host = undefined;
+    const clean = await host.shutdown(timeoutMs);
+    logLine("info", clean ? `The document engine ended cleanly (${docs.length} documents closed)` : "The document engine did not end by itself and was stopped");
   }
 
   private async request(connection: Connection, request: Request): Promise<void> {
@@ -165,6 +206,9 @@ export class DocxHost {
     else if (name === "doc.closed" && typeof event.doc === "number") {
       this.toOwner(event.doc, { event: "doc.closed", doc: event.doc });
       this.forget(event.doc);
+    } else if (name === "doc.recovery" && typeof event.doc === "number") {
+      // Which recovery copy is this document's: the tab reopens it after the engine restarts.
+      this.toOwner(event.doc, { event: "doc.recovery", doc: event.doc, id: (result as { id?: unknown }).id ?? null });
     } else if (name === "log") (event.level === "error" ? console.error : console.warn)(`[key-docx-host] ${event.message ?? ""}`);
   }
 
@@ -192,10 +236,12 @@ export class DocxHost {
     if (!this.connections.delete(connection)) return;
     for (const doc of connection.docs) {
       this.owners.delete(doc);
-      void Promise.resolve(this.options.beforeClose?.(doc))
+      const closing: Promise<unknown> = Promise.resolve(this.options.beforeClose?.(doc))
         .catch(() => undefined)
         .then(() => this.invoke("doc.close", { doc }))
-        .catch(() => undefined);
+        .catch(() => undefined)
+        .finally(() => this.closing.delete(closing));
+      this.closing.add(closing);
     }
     connection.docs.clear();
     for (const ctrl of connection.waiting.values()) ctrl.abort();

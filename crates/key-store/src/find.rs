@@ -249,9 +249,10 @@ fn group_more(result: SearchResult, filtered: bool) -> More {
                 None => Found {
                     passage_id: Some(passage.id),
                     passage_text: Some(passage.text),
-                    anchor: passage.page.map(|p| format!("page:{p}")),
+                    // A library document's passage opens at its heading, a PDF's at its page.
+                    anchor: passage.anchor.clone().or_else(|| passage.page.map(|p| format!("page:{p}"))),
                     group: group.into(),
-                    at: passage.page.map(|p| format!("p. {}", p + 1)),
+                    at: passage.heading.clone().or_else(|| passage.page.map(|p| format!("p. {}", p + 1))),
                     snippet: Some(passage.snippet),
                     ..base.clone()
                 },

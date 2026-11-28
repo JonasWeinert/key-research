@@ -14,6 +14,7 @@ import { itemFromHref, type NoteCheckIssue, type NoteCiteItem } from "../note-ed
 import { noteSources } from "../note-sources";
 import { citationsPaneFor } from "./references";
 import type { WorkCards } from "./work-card";
+import { SHOW_DOCUMENT_INFO } from "./editors";
 
 /** What the editor asks the citation finder (DocumentPane shows Key's CiteFinder). The document's
  *  style and language, when the editor passes them, are the preview's. */
@@ -40,9 +41,10 @@ if (typeof window !== "undefined") window.addEventListener("pointerdown", (e) =>
 
 /** What would open a File page in the editor (its backstage) is Key's own in a document tab:
  *  files are saved by themselves, opened and made from Key's File menu, exported through Key's
- *  menu of formats and dialogs. Print, Info (properties, protection) and Options stay the
- *  editor's pages, shown alone. */
-export function filePage(context: Pick<IntegrationContext, "workspaceId" | "viewId" | "saveNow">, page: string): boolean {
+ *  menu of formats and dialogs, printed through the system's print panel (main/document-print.ts),
+ *  and their Info is the inspector's Document section (DocumentInfo.tsx). Options stay the
+ *  editor's one page, shown alone (its settings are the editor's, per document and session). */
+export function filePage(context: Pick<IntegrationContext, "workspaceId" | "viewId" | "saveNow">, page: string, params?: Record<string, unknown>): boolean {
   const { workspaceId, viewId } = context;
   const act = (name: string, payload: Record<string, unknown>) => void bridge().tabAction(name, payload).catch((e) => toast(String(e).replace(/^Error: /, "")));
   switch (page) {
@@ -61,6 +63,12 @@ export function filePage(context: Pick<IntegrationContext, "workspaceId" | "view
     case "export":
       act("export-document", { viewId, ...(pointer ?? {}) });
       return true;
+    case "print":
+      act("print-document", { viewId, ...printRange(params) });
+      return true;
+    case "info":
+      window.dispatchEvent(new CustomEvent(SHOW_DOCUMENT_INFO, { detail: viewId }));
+      return true;
     // The File tab's home: Key's File menu is the app's.
     case "home":
       return true;
@@ -70,6 +78,13 @@ export function filePage(context: Pick<IntegrationContext, "workspaceId" | "view
     default:
       return false;
   }
+}
+
+/** A print request's pages, when it names some (`pages: "2-4"`, `range: "current"`). */
+function printRange(params?: Record<string, unknown>): { pages?: string; range?: string } {
+  if (typeof params?.pages === "string" && params.pages.trim()) return { pages: params.pages.trim() };
+  if (params?.range === "current" || params?.range === "selection") return { range: params.range };
+  return {};
 }
 
 /** A page locator ("12", "12–14") as the 0-based page a source opens at. */
@@ -234,7 +249,7 @@ export function hostIntegration(context: IntegrationContext): HostIntegration {
       void bridge().tabAction("open-url", { url: href }).catch((e) => toast(String(e).replace(/^Error: /, "")));
     },
     onStatus: context.onStatus,
-    file: (request) => filePage(context, request.page),
+    file: (request) => filePage(context, request.page, request.params),
     notify: (message) => toast(message),
     // File › Open and New from the editor's backstage open a tab of their own.
     openDocument: (open) => void bridge().tabAction("open-document", { workspaceId, ...("path" in open ? { path: open.path } : { template: open.template }) }),

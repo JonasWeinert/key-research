@@ -133,6 +133,13 @@
       "category": "public.app-category.productivity",
       "icon": "../../../key/src-tauri/icons/icon.png"
     },
+    "fileAssociations": [
+      { "ext": ["docx", "docm"], "name": "Word Document", "role": "Editor", "rank": "Alternate" },
+      { "ext": ["dotx", "dotm"], "name": "Word Template", "role": "Editor", "rank": "Alternate" },
+      { "ext": "doc", "name": "Word 97-2004 Document", "role": "Viewer", "rank": "Alternate" },
+      { "ext": "odt", "name": "OpenDocument Text", "role": "Editor", "rank": "Alternate" },
+      { "ext": "rtf", "name": "Rich Text Document", "role": "Editor", "rank": "Alternate" }
+    ],
     "protocols": [
       {
         "name": "Key link",

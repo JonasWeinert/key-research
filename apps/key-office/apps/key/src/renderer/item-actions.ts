@@ -9,6 +9,7 @@ import { itemFromHref, itemHref, markdownToPlainText, type DraggedItem, type Ite
 import { noteSources } from "./note-sources";
 import { belowContent, layoutCards, normalizeDoc } from "./canvas/model";
 import { describeLinkedFile, openLinkedFile } from "./linked-files";
+import { isDocumentFile, openDocumentFile } from "./docx/open";
 import { couldNot } from "../shared/plain-error";
 
 export type Placement = "tab" | "split" | "here";
@@ -248,9 +249,25 @@ export function openItemAt(item: ItemLink, placement: Placement = "tab", title?:
       const page = item.anchor?.startsWith("page:") ? Number(item.anchor.slice(5)) : undefined;
       const highlight = item.anchor?.startsWith("highlight:") ? item.anchor.slice(10) : undefined;
       if (page !== undefined || highlight) return noteSources(invoke, workspaceId).onOpenSource(item.id, page, highlight);
+      // A library document at a heading (a link to a section) or at a search hit's passage.
+      const passage = (item as { passageText?: string }).passageText;
+      if (item.anchor?.startsWith("heading:") || item.anchor?.startsWith("bookmark:") || passage)
+        return void openSourceDocument(invoke, workspaceId, item.id, { anchor: item.anchor, text: passage }, where).then(
+          (opened) => opened || action("open-source-page", { workspaceId, sourceId: item.id, title: title || "Untitled", read: false }),
+        );
       return action("open-source-page", { workspaceId, sourceId: item.id, title: title || "Untitled", read: false });
     }
   }
+}
+
+/** Opens a library source whose file is a Word, OpenDocument or RTF document in its document
+ *  tab, at `place`; false when its file is something else (or it has none). */
+async function openSourceDocument(invoke: Invoke, workspaceId: string, id: string, place: { anchor?: string; text?: string }, where: Record<string, unknown>): Promise<boolean> {
+  const source = await invoke<Source | null>("store_source", { id }, workspaceId).catch(() => null);
+  const path = source?.filePath;
+  if (!path || !isDocumentFile(path)) return false;
+  await openDocumentFile(path, workspaceId, place, where);
+  return true;
 }
 
 // ── Copying ──────────────────────────────────────────────────────────────────

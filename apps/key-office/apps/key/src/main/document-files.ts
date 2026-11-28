@@ -6,14 +6,20 @@
 //   off its command thread), so typing never waits for it, then `doc.markSaved` clears the
 //   unsaved state if nothing changed since. One save per document at a time.
 // - A new document gets its file at its first save: in the workspace's Documents folder
-//   (a built-in linked folder, so it is findable and linkable at once), named after it.
+//   (a built-in linked folder, so it is findable and linkable at once), named after its title
+//   or first line (`doc.nameHint`). Until the user names it (Save As), the tab closes or Key
+//   restarts, the file follows the title: a save that finds another name renames it (the
+//   linked file keeps its id, links and passages).
+// - A document in a linked folder is that linked file; one that is a library source's file is
+//   that source (links, backlinks, the inspector), and the library reads it again after a save
+//   (key-index waits until the writing pauses).
 // - Another app's changes: each save says what it expects on disk (the time and size Key last
 //   saw), and the engine refuses to write over anything else (`CHANGED_ON_DISK`). The folder
 //   is watched too, so a change made elsewhere while the document is open reaches its tab:
 //   without unsaved changes it reloads; with them the tab asks (renderer/docx/DocumentPane).
 import { watch, type FSWatcher } from "node:fs";
-import { stat } from "node:fs/promises";
-import { basename, dirname, join } from "node:path";
+import { rename, stat } from "node:fs/promises";
+import { basename, dirname, extname, join } from "node:path";
 import type { DocxHost } from "./docx-host";
 
 /** The tab of a document, as main/index.ts keeps it. */
@@ -22,7 +28,19 @@ export interface DocumentView {
   title: string;
   dirty?: boolean;
   workspaceId?: string;
-  content?: { section: string; path?: string; docId?: number; workspaceId?: string; fileId?: string };
+  content?: {
+    section: string;
+    path?: string;
+    docId?: number;
+    workspaceId?: string;
+    /** The linked file it is (a document in a linked folder). */
+    fileId?: string;
+    /** The library source whose file it is. */
+    sourceId?: string;
+    /** Key named the file after the document's title at its first save, and the user hasn't
+     *  named it since: later saves rename it when the title changes. */
+    autoNamed?: boolean;
+  };
 }
 
 export type AutosaveResult = {
@@ -47,6 +65,12 @@ export interface DocumentFilesOptions {
   documentsFolder(workspaceId: string): Promise<string>;
   /** The linked file a path is, for links and backlinks (undefined outside linked folders). */
   fileId(workspaceId: string, path: string): Promise<string | undefined>;
+  /** The library source whose file a path is (undefined when none is), with its title. */
+  sourceOf?(workspaceId: string, path: string): Promise<{ id: string; title: string } | undefined>;
+  /** A library source's document was saved: the library reads it again. */
+  sourceSaved?(workspaceId: string, sourceId: string): void;
+  /** Key renamed a document inside a linked folder: the folder's manifest follows. */
+  fileMoved?(workspaceId: string, from: string, to: string): Promise<void>;
   /** The tab's state changed (unsaved mark, title, file). */
   changed(view: DocumentView): void;
   /** A first save gave an untitled document its file: the tab follows it. */
@@ -118,10 +142,11 @@ export class DocumentFiles {
     let path = content.path;
     if (path && READ_ONLY_DOCUMENT.test(path)) return { saved: false, reason: "readOnly" };
     const expect = path && !force ? this.disk.get(doc) : undefined;
+    const fresh = !path;
     if (!path) {
       if (!view.dirty) return { saved: false, reason: "clean" };
       try {
-        path = await this.newPath(view);
+        path = await this.newPath(view, doc);
       } catch (error) {
         return { saved: false, error: message(error) };
       }
@@ -138,10 +163,13 @@ export class DocumentFiles {
       this.disk.set(doc, { mtime: saved.mtime, size: saved.size });
       view.dirty = Boolean(patch?.dirty);
       if (path !== content.path) {
+        if (fresh) content.autoNamed = true;
         this.options.moved(view, path);
         this.watch(view, path);
         await this.identify(view);
-      }
+      } else if (content.autoNamed) path = (await this.followTitle(view, doc, path)) ?? path;
+      const workspaceId = content.workspaceId ?? view.workspaceId;
+      if (content.sourceId && workspaceId) this.options.sourceSaved?.(workspaceId, content.sourceId);
       this.options.changed(view);
       return { saved: true, path };
     } catch (error) {
@@ -156,17 +184,52 @@ export class DocumentFiles {
     }
   }
 
-  /** Where a new document is saved first: the workspace's Documents folder, under its title. */
-  private async newPath(view: DocumentView): Promise<string> {
+  /** Where a new document is saved first: the workspace's Documents folder, under its title
+   *  or first line. */
+  private async newPath(view: DocumentView, doc: number): Promise<string> {
     const workspaceId = view.content?.workspaceId ?? view.workspaceId;
     if (!workspaceId) throw Error("This document has no workspace to be saved in");
     const folder = await this.options.documentsFolder(workspaceId);
-    const stem = fileStem(view.title);
-    for (let n = 1; n < 1000; n++) {
-      const path = join(folder, `${n === 1 ? stem : `${stem} ${n}`}.docx`);
-      if (!(await diskOf(path))) return path;
+    const path = await freePath(folder, fileStem((await this.nameHint(doc)) ?? view.title), ".docx");
+    if (!path) throw Error("No free name for the document in the Documents folder");
+    return path;
+  }
+
+  /** The document's title, else its first line (`doc.nameHint`); undefined while it has neither. */
+  private async nameHint(doc: number): Promise<string | undefined> {
+    const { result } = await this.options.host.invoke("doc.nameHint", { doc }).catch(() => ({ result: undefined }));
+    const name = (result as { name?: unknown } | undefined)?.name;
+    return typeof name === "string" && name.trim() ? name : undefined;
+  }
+
+  /** A document Key named: when its title (or first line) now reads differently, its file is
+   *  renamed to match, in the same folder. Answers the new path. */
+  private async followTitle(view: DocumentView, doc: number, path: string): Promise<string | undefined> {
+    const hint = await this.nameHint(doc);
+    if (!hint) return undefined;
+    const stem = fileStem(hint);
+    const ext = extname(path);
+    const current = basename(path, ext);
+    // Already that name (or that name with a number, which another file had).
+    if (current === stem || new RegExp(`^${escape(stem)} \\d+$`).test(current)) return undefined;
+    const target = await freePath(dirname(path), stem, ext);
+    if (!target) return undefined;
+    try {
+      await rename(path, target);
+    } catch {
+      return undefined;
     }
-    throw Error("No free name for the document in the Documents folder");
+    const { host } = this.options;
+    // The engine's document follows the file (the revision never matches: its state stays).
+    const { result } = await host.invoke("doc.markSaved", { doc, revision: Number.MAX_SAFE_INTEGER, path: target });
+    const patch = (result as { patch?: unknown }).patch;
+    if (patch) host.sendPatch(doc, patch);
+    const workspaceId = view.content?.workspaceId ?? view.workspaceId;
+    if (workspaceId) await this.options.fileMoved?.(workspaceId, path, target).catch(() => undefined);
+    this.options.moved(view, target);
+    this.watch(view, target);
+    await this.identify(view);
+    return target;
   }
 
   /** The linked file the document is (a link target, with backlinks in the inspector). */
@@ -174,9 +237,17 @@ export class DocumentFiles {
     const content = view.content;
     const workspaceId = content?.workspaceId ?? view.workspaceId;
     if (!content?.path || !workspaceId) return;
-    const fileId = await this.options.fileId(workspaceId, content.path).catch(() => undefined);
-    if (fileId !== content.fileId) {
+    const [fileId, source] = await Promise.all([
+      this.options.fileId(workspaceId, content.path).catch(() => undefined),
+      this.options.sourceOf?.(workspaceId, content.path).catch(() => undefined),
+    ]);
+    // A library document's tab is called what the library calls it (its file may be named by
+    // its content hash).
+    const title = source?.title?.trim() || undefined;
+    if (fileId !== content.fileId || source?.id !== content.sourceId || (title && title !== view.title)) {
       content.fileId = fileId;
+      content.sourceId = source?.id;
+      if (title) view.title = title;
       this.options.changed(view);
     }
   }
@@ -210,6 +281,17 @@ export class DocumentFiles {
     if (known && (known.mtime !== now.mtime || known.size !== now.size)) this.options.tell(view, { event: "document-disk", viewId: view.id, change: "changed" });
   }
 }
+
+/** `<stem>.<ext>` in `folder`, else `<stem> 2.<ext>`, `<stem> 3.<ext>` …: the first free one. */
+async function freePath(folder: string, stem: string, ext: string): Promise<string | undefined> {
+  for (let n = 1; n < 1000; n++) {
+    const path = join(folder, `${n === 1 ? stem : `${stem} ${n}`}${ext}`);
+    if (!(await diskOf(path))) return path;
+  }
+  return undefined;
+}
+
+const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 async function diskOf(path: string): Promise<Disk | undefined> {
   try {

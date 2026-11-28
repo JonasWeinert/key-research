@@ -455,7 +455,9 @@ impl Indexer {
                 }
                 match self.store.source(&id) {
                     Ok(Some(s)) if s.trashed_at.is_none() && matches!(s.index_status.as_str(), "pending" | "indexing") => {
-                        out.push((id, Some(priority)))
+                        if !settling(&s) {
+                            out.push((id, Some(priority)))
+                        }
                     }
                     // Already indexed (or gone): the request is spent.
                     _ => {
@@ -465,12 +467,12 @@ impl Indexer {
             }
         }
         if out.len() < limit {
-            let rest = self.store.pending_sources(limit + skip.len() + out.len(), false).unwrap_or_default();
+            let rest = self.store.pending_sources(limit + skip.len() + out.len() + 8, false).unwrap_or_default();
             for id in rest {
                 if out.len() == limit {
                     break;
                 }
-                if !skip.contains(&id) && !out.iter().any(|(o, _)| *o == id) {
+                if !skip.contains(&id) && !out.iter().any(|(o, _)| *o == id) && !self.store.source(&id).ok().flatten().is_some_and(|s| settling(&s)) {
                     out.push((id, None));
                 }
             }
@@ -775,6 +777,10 @@ impl Indexer {
             let mut patch = serde_json::Map::new();
             if source.file_hash() != Some(hash.as_str()) {
                 patch.insert("fileHash".into(), serde_json::Value::from(hash.clone()));
+                // A document edited in Key (or elsewhere) changes size with its content.
+                if let Ok(meta) = std::fs::metadata(&path) {
+                    patch.insert("fileSize".into(), serde_json::Value::from(meta.len()));
+                }
             }
             // PDFs go through layout analysis (reading order, sections, no page furniture);
             // plain PDF text is the fallback when it is unavailable or fails.
@@ -832,6 +838,16 @@ impl Indexer {
                     self.set_reading(Some(Job { stage: "chunking".into(), done: layout.page_count as u64, total: layout.page_count as u64, ..job.clone() }));
                     (chunk_layout(&layout.blocks), layout.page_count, layout.engine, Some(layout.markdown))
                 }
+                // A Word, OpenDocument or RTF file of the library: by heading, like a document
+                // of a linked folder, so a hit or a link opens it at its section.
+                (None, None) if is_document_source(&source, &path) => {
+                    let body = match pdf.document_text(&path)? {
+                        Some(document) => chunk_document(&document),
+                        None => return Err("Documents can't be read by this copy of Key".into()),
+                    };
+                    self.set_reading(Some(Job { stage: "chunking".into(), done: 1, total: 1, ..job.clone() }));
+                    (body, 0, "document".to_string(), None)
+                }
                 (None, None) => {
                     let pages = match source.kind.as_str() {
                         "pdf" => pdf.pages(&path, &hash, &|done, total| {
@@ -851,7 +867,7 @@ impl Indexer {
             if !patch.is_empty() {
                 self.store.update_source(id, &patch)?;
             }
-            if body.is_empty() && matches!(source.kind.as_str(), "pdf" | "web") {
+            if body.is_empty() && (matches!(source.kind.as_str(), "pdf" | "web") || is_document_source(&source, &path)) {
                 status = "no_text";
             }
             chunks.extend(body);
@@ -1084,6 +1100,19 @@ fn head_and_tail(path: &Path) -> Vec<u8> {
 }
 
 /// Title + abstract as one chunk, so metadata-only references are semantically searchable.
+/// A source whose file is a Word, OpenDocument or RTF document (read through key-docx-host).
+fn is_document_source(source: &Source, path: &Path) -> bool {
+    source.kind == "file" && path.file_name().and_then(|n| n.to_str()).is_some_and(|n| key_store::file_kind(n) == "document")
+}
+
+/// A library document saved moments ago (open in Key and being edited, so autosaved every few
+/// seconds): it is read once the writing has paused for `DOCUMENT_SETTLE`.
+fn settling(source: &Source) -> bool {
+    let Some(path) = source.file_path().filter(|p| is_document_source(source, p)) else { return false };
+    let modified = std::fs::metadata(&path).and_then(|m| m.modified()).ok();
+    modified.and_then(|m| m.elapsed().ok()).is_some_and(|age| age < DOCUMENT_SETTLE)
+}
+
 fn abstract_chunk(source: &Source) -> Option<ChunkInput> {
     let text = source.field("abstract")?.trim();
     (!text.is_empty()).then(|| ChunkInput { text: text.to_string(), ..Default::default() })

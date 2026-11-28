@@ -65,6 +65,21 @@ pub fn dispatch(library: &Library, command: &str, args: &Json, root: &Path) -> O
             let path: PathBuf = arg(args, "path")?;
             json_output(store.linked_file_for_path(&path)?)
         })(),
+        // A document Key renamed (a new one named after its title): the same linked file.
+        "store_document_moved" => (|| {
+            let from: PathBuf = arg(args, "from")?;
+            let to: PathBuf = arg(args, "to")?;
+            let file = store.linked_file_moved(&from, &to)?;
+            library.indexer.wake();
+            json_output(file)
+        })(),
+        // Documents of the library: the source whose file a document tab shows (its id for
+        // links, backlinks and the inspector), or null.
+        "store_document_source" => (|| {
+            let path: PathBuf = arg(args, "path")?;
+            let source = store.source_for_file(&path)?;
+            json_output(source.map(|s| json!({ "id": s.id, "title": s.title(), "primary": s.file_path().is_some_and(|p| p == path || std::fs::canonicalize(&p).ok() == std::fs::canonicalize(&path).ok()) })))
+        })(),
         // The workspace's Documents folder, where documents made in Key are saved: made,
         // linked (tracked and indexed) and listed the first time.
         "store_documents_folder" => (|| {

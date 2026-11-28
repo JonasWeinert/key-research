@@ -819,6 +819,58 @@ fn documents_folder_indexes_documents_by_heading_and_skips_unchanged_bytes() {
     assert!(store.stale_linked_files(10, &[]).unwrap().is_empty());
 }
 
+#[test]
+fn a_document_key_renames_keeps_its_linked_file() {
+    let (workspace, _outside, store) = linked_workspace();
+    let folder = store.documents_folder().unwrap();
+    let dir = workspace.path().join("Documents");
+    std::fs::write(dir.join("Document 1.docx"), b"PK fake").unwrap();
+    store.sync_linked_folder(&folder.id, &[]).unwrap();
+    let before = store.linked_file_for_path(&dir.join("Document 1.docx")).unwrap().unwrap();
+    // Saved atomically since the folder was last read (a new inode), then renamed.
+    std::fs::write(dir.join(".tmp"), b"PK fake two").unwrap();
+    std::fs::rename(dir.join(".tmp"), dir.join("Document 1.docx")).unwrap();
+    std::fs::rename(dir.join("Document 1.docx"), dir.join("Field notes.docx")).unwrap();
+    // The folder's watcher may have read the new name first.
+    store.sync_linked_folder(&folder.id, &["Field notes.docx".into()]).unwrap();
+    let after = store.linked_file_moved(&dir.join("Document 1.docx"), &dir.join("Field notes.docx")).unwrap().unwrap();
+    assert_eq!((after.id.as_str(), after.name.as_str()), (before.id.as_str(), "Field notes.docx"));
+    assert!(store.linked_file_moved(std::path::Path::new("/nowhere/a.docx"), std::path::Path::new("/nowhere/b.docx")).unwrap().is_none());
+}
+
+#[test]
+fn library_documents_are_found_and_linked_by_heading() {
+    let (workspace, _outside, store) = linked_workspace();
+    let path = workspace.path().join("Draft.docx");
+    std::fs::write(&path, b"PK fake").unwrap();
+    let source = store.insert_source(input(json!({"kind": "file", "title": "Draft chapter", "filePath": path.to_string_lossy()}))).unwrap();
+    assert_eq!(store.source_for_file(&path).unwrap().map(|s| s.id), Some(source.id.clone()));
+    assert!(store.source_for_file(std::path::Path::new("/nowhere/x.docx")).unwrap().is_none());
+    let chunks = [
+        ChunkInput { text: "A short preface.".into(), kind: Some("paragraph".into()), ..Default::default() },
+        ChunkInput { text: "Methods".into(), kind: Some("heading".into()), section: Some("heading:methods".into()), ..Default::default() },
+        ChunkInput { text: "We sampled zebrafinch villages.".into(), kind: Some("paragraph".into()), section: Some("heading:methods".into()), ..Default::default() },
+    ];
+    store.replace_chunks(&source.id, &chunks).unwrap();
+    // A hit opens the source at its heading.
+    let found = store.search(&SearchQuery { text: "zebrafinch".into(), ..Default::default() }, None).unwrap();
+    let passage = &found.hits[0].passages[0];
+    assert_eq!((passage.anchor.as_deref(), passage.heading.as_deref()), (Some("heading:methods"), Some("Methods")));
+    let all = store.find(&find::FindQuery { text: "zebrafinch".into(), ..Default::default() }, &[], None).unwrap();
+    let hit = all.text.iter().find(|f| f.id == source.id).unwrap();
+    assert_eq!((hit.anchor.as_deref(), hit.at.as_deref()), (Some("heading:methods"), Some("Methods")));
+    // Text before the first heading is still found (no place to open at).
+    let preface = store.search(&SearchQuery { text: "preface".into(), ..Default::default() }, None).unwrap();
+    assert_eq!(preface.hits[0].passages[0].anchor, None);
+    // The picker offers the heading; a link to it reads as the heading.
+    let targets = store.link_targets("meth", &["source".into()], 5).unwrap();
+    assert!(targets.iter().any(|t| t.item.id == source.id && t.item.anchor.as_deref() == Some("heading:methods") && t.title == "Methods"));
+    let note = store.save_note(None, None, "Plan", "", None).unwrap();
+    let to = ItemRef::new("source", &source.id, Some("heading:methods"));
+    store.replace_links(&ItemRef::new("note", &note.id, None), &[link(ItemRef::new("note", &note.id, None), to, "Methods")]).unwrap();
+    assert_eq!(store.item_links("note", &note.id).unwrap().outgoing[0].to.anchor_label.as_deref(), Some("Methods"));
+}
+
 // ── Metadata graph and OpenAlex (migration 010) ──────────────
 
 fn fixture(name: &str) -> Json {

@@ -20,11 +20,12 @@ function fakeHost(answer: (command: string, args: Record<string, unknown>) => un
   return host as typeof host & DocxHost;
 }
 
-function files(host: DocxHost, folder: string, moved: string[] = []) {
+function files(host: DocxHost, folder: string, moved: string[] = [], more: Partial<ConstructorParameters<typeof DocumentFiles>[0]> = {}) {
   return new DocumentFiles({
     host,
     documentsFolder: async () => folder,
     fileId: async () => "f1",
+    ...more,
     changed: () => undefined,
     moved: (view, path) => {
       moved.push(path);
@@ -53,8 +54,8 @@ describe("document files", () => {
     const result = await files(host, folder, moved).autosave(view);
     expect(result).toEqual({ saved: true, path: join(folder, "Plan 2.docx") });
     expect(moved).toEqual([join(folder, "Plan 2.docx")]);
-    expect(host.calls.map(([c]) => c)).toEqual(["doc.autosave", "doc.markSaved"]);
-    expect(host.calls[1][1]).toMatchObject({ doc: 7, revision: 4, path: join(folder, "Plan 2.docx") });
+    expect(host.calls.map(([c]) => c)).toEqual(["doc.nameHint", "doc.autosave", "doc.markSaved"]);
+    expect(host.calls[2][1]).toMatchObject({ doc: 7, revision: 4, path: join(folder, "Plan 2.docx") });
     expect(view.dirty).toBe(false);
     expect(view.content?.fileId).toBe("f1");
   });
@@ -85,6 +86,55 @@ describe("document files", () => {
     expect(host.calls[0][1].expect).toEqual({ mtime: Math.floor(disk.mtimeMs), size: disk.size });
     // Keep Mine: written over the other app's version.
     expect((await documents.autosave(view, true)).saved).toBe(true);
+  });
+
+  it("names a new document after its first line and renames it while Key named it", async () => {
+    const folder = await mkdtemp(join(tmpdir(), "key-docs-"));
+    let name = "A brand new draft";
+    const host = fakeHost((command, args) =>
+      command === "doc.nameHint" ? { name } : command === "doc.autosave" ? { saved: true, path: args.path, revision: 2, mtime: 1, size: 2 } : { patch: { dirty: false } },
+    );
+    const moves: [string, string][] = [];
+    const moved: string[] = [];
+    const documents = files(host, folder, moved, {
+      fileMoved: async (_w, from, to) => void moves.push([from, to]),
+    });
+    const view: DocumentView = { id: "v1", title: "Document1", dirty: true, workspaceId: "w", content: { section: "document", docId: 7 } };
+    await documents.autosave(view);
+    const first = join(folder, "A brand new draft.docx");
+    expect(view.content?.path).toBe(first);
+    expect(view.content?.autoNamed).toBe(true);
+    // The real file the autosave would have written, then a new first line.
+    await writeFile(first, "v1");
+    name = "Field notes: coast";
+    view.dirty = true;
+    await documents.autosave(view);
+    const second = join(folder, "Field notes coast.docx");
+    expect(view.content?.path).toBe(second);
+    expect(moves).toEqual([[first, second]]);
+    expect(host.calls.find(([c, a]) => c === "doc.markSaved" && a.path === second)?.[1].revision).toBe(Number.MAX_SAFE_INTEGER);
+    // Named by the user (Save As): it stays.
+    view.content!.autoNamed = false;
+    name = "Something else";
+    view.dirty = true;
+    await documents.autosave(view);
+    expect(view.content?.path).toBe(second);
+  });
+
+  it("knows a library document's source and has it read again after a save", async () => {
+    const folder = await mkdtemp(join(tmpdir(), "key-docs-"));
+    const path = join(folder, "Chapter.docx");
+    await writeFile(path, "v1");
+    const saved: string[] = [];
+    const host = fakeHost((command) => (command === "doc.autosave" ? { saved: true, path, revision: 1, mtime: 5, size: 5 } : { patch: { dirty: false } }));
+    const documents = files(host, folder, [], { fileId: async () => undefined, sourceOf: async () => ({ id: "s1", title: "Chapter one" }), sourceSaved: (_w, id) => void saved.push(id) });
+    const view: DocumentView = { id: "v", title: "Chapter.docx", dirty: true, workspaceId: "w", content: { section: "document", docId: 2, path } };
+    await documents.opened(view);
+    expect(view.content?.sourceId).toBe("s1");
+    expect(view.title).toBe("Chapter one");
+    await documents.autosave(view, true);
+    expect(saved).toEqual(["s1"]);
+    expect(view.content?.autoNamed).toBeUndefined();
   });
 
   it("leaves .doc files to Save As", async () => {

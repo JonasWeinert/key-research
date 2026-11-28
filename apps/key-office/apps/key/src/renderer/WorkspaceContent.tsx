@@ -238,6 +238,8 @@ export interface ContentSpec {
   /** A document tab's file (none while a new one is untitled), and a new one's template. */
   path?: string;
   template?: string;
+  /** A new document reopened from the copy Key kept of it (a `doc.recoverable` id). */
+  recovered?: string;
 }
 export default function WorkspaceContent({
   viewId,
@@ -762,6 +764,7 @@ export default function WorkspaceContent({
           viewId={viewId}
           path={spec.path}
           template={spec.template}
+          recovered={spec.recovered}
           suspended={!visible && !!tabs.tabs.some((t) => t.views.some((v) => v.id === viewId && v.suspended))}
         />
       )}
