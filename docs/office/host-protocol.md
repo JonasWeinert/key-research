@@ -38,6 +38,40 @@ WebSocket for the UI's dev harness, one binary WebSocket message per frame.
 
 - **Run**: `cargo build -p key-docx-host`; stdio by default, `key-docx-host --dev-ws <port>`
   (default 8790) for the dev harness — each WebSocket connection gets its own documents.
+- **Extraction** (Key's search index): `key-docx-host --extract <path>` opens the file headless
+  (no layout, no renderers, at a lowered priority), prints one JSON line and exits 0; a failure
+  prints the message on stderr and exits 1 (`PASSWORD_REQUIRED:` for an encrypted file).
+  `{"version":1,"title":…,"sections":[{"anchor":"","heading":"","level":0,"paragraphs":[…]},
+  {"anchor":"heading:introduction","heading":"Introduction","level":1,"paragraphs":[…]}],
+  "bookmarks":[{"name":"Fig1","anchor":"heading:results"}]}`. Sections start at body paragraphs
+  with an outline level (not TOC styles, not empty; `level` 1 = Heading 1); text before the first
+  heading is the leading section with anchor `""` (left out when empty). Paragraphs are body
+  paragraphs in reading order, table cells included (text boxes not), fields as their results,
+  tracked deletions left out, trimmed, empty ones skipped; headings aren't repeated in them.
+  Bookmarks: user ones (not `_…`) in the body, with the section they start in. Title: the core
+  title, else the first heading, else the file's stem.
+- **Anchors**: `heading:<slug>` — Unicode lower case, letters and digits kept, every other run of
+  characters one `-`, trimmed, at most 64 characters, `section` when empty; repeats in document
+  order get `-2`, `-3`, … (`src/extract.rs`). `query.outline` entries carry the same `anchor`, so
+  a link from the index maps to `target.pos` (`caret.set`).
+- **Autosave** (`doc.autosave {doc, path?, expect?: {mtime, size}}`): Key's saves never wait on
+  the write. The command thread stamps the save (as `file.save` does), takes the copy and answers
+  nothing; the autosave writer thread encodes it, puts Word's sources part back, checks the file
+  is still as `expect` says (whole milliseconds, size) and writes it atomically, then answers the
+  request: `{saved: true, path, revision, mtime, size}`. Not dirty and already saved at `path` →
+  `{saved: false}` at once. Errors: `CHANGED_ON_DISK:` (another app wrote it), `MISSING_ON_DISK:`,
+  `AUTOSAVE_UNSUPPORTED:` (formats other than docx/docm/dotx/dotm/odt/rtf: use `doc.save`), and
+  no path. Writes are in request order. A failed write leaves the document dirty.
+  `doc.markSaved {doc, revision, path?}` → `{patch}`: clean when the session's revision is still
+  `revision` (its recovery copy goes at the next tick); `path` becomes the document's file (the
+  first autosave of an untitled document).
+- **Recovery**: with `KEY_DOCX_RECOVERY_DIR` set, every document keeps the engine's crash
+  recovery copy there (`crates/engine/src/recovery`: a dirty document is copied at most every
+  10 s on a worker; ticked after each request for it and when idle). `doc.close` deletes its copy;
+  the host's shutdown (stdin closed) settles copies (saved documents' go, unsaved ones stay).
+  `doc.recoverable {}` → `[{id, name, savedAt, path?}]`, copies no running document holds (an
+  earlier run's); `doc.openRecovered {id}` → the `doc.open` answer plus `recovered`, a new dirty
+  document whose file is the original `path` when the copy has one; `doc.discardRecovered {id}`.
   `KEY_DOCX_TRACE=1` prints per-command and per-patch timings on stderr.
 - **Errors**: `ok: false` with a message. Opening an encrypted file without (or with a wrong)
   password fails with a message starting `PASSWORD_REQUIRED:` (or `PASSWORD_WRONG:`).

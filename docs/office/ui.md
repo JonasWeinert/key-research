@@ -9,6 +9,9 @@ citations through `citationsApi(editor)` (`citations/api.ts`). Key draws the Cit
 the card with its readers' reference list and citation card; the built-in ones stay for the dev
 harness and hosts without them.
 
+A host that manages files itself (Key) sets `HostIntegration.file`: no File tab, and every File
+page request goes to it first (`backstage/host-file.ts`); a page it hands back shows alone.
+
 | Folder | Owner area | What |
 |---|---|---|
 | `engine/` | shared | Protocol types, client, WebSocket transport (dev) |

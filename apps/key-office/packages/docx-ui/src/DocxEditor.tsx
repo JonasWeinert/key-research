@@ -3,7 +3,7 @@
 // them the dialog sheet, the backstage, the ribbon's overlays (mini toolbar, context menus) and the
 // citation layer.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Backstage } from "./backstage";
+import { Backstage, fileByHost } from "./backstage";
 import { DocumentView } from "./canvas";
 import type { TileSurface } from "./canvas/tiles";
 import { CitationLayer } from "./citations";
@@ -49,6 +49,7 @@ if (!registeredUiCommands().includes("ui.dialog"))
   });
 registerUiCommand("ui.backstage", (editor, params) => {
   const p = (params ?? {}) as { open?: boolean; page?: string } & Record<string, unknown>;
+  if ((p.open ?? true) && fileByHost(editor, p.page ?? "home", p)) return;
   shells.get(editor)?.setBackstage({ open: p.open ?? true, page: p.page, params: p });
 });
 registerUiCommand("ui.pane", (editor, params) => {
@@ -169,7 +170,8 @@ function EditorShell({ editor, className, onReplace, tiles, suspended }: { edito
           return true;
         }
         if (r.kind === "backstage") {
-          setBackstage({ open: true, page: typeof r.page === "string" ? r.page : undefined });
+          const page = typeof r.page === "string" ? r.page : undefined;
+          if (!fileByHost(editor, page ?? "home")) setBackstage({ open: true, page });
           return true;
         }
         return false;

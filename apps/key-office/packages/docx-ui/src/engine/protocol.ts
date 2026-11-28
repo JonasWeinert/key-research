@@ -156,6 +156,16 @@ export interface DocInfo {
   pages: PageSize[];
 }
 
+/** A crash recovery copy (`doc.recoverable`). */
+export interface RecoveryCopy {
+  id: string;
+  /** The file's name, or "Untitled draft". */
+  name: string;
+  savedAt: string;
+  /** The file it was opened from or saved to. */
+  path?: string;
+}
+
 export type Modifiers = { shift?: boolean; alt?: boolean; ctrl?: boolean; meta?: boolean };
 
 /** A citation found in the document (Key's, or another manager's). */
@@ -214,6 +224,21 @@ export interface HostCommands {
   "doc.close": { args: { doc: DocId }; result: {} };
   /** Full state (all command states) — on open, after reconnect, when unsure. */
   "doc.state": { args: { doc: DocId }; result: Patch };
+  /** Key's autosave: the copy is taken at once, written atomically on the host's writer thread,
+   *  answered when written. Not dirty and already saved at `path` → `{ saved: false }`. `expect`:
+   *  the file as Key last saw it; errors start `CHANGED_ON_DISK:`, `MISSING_ON_DISK:` or (a format
+   *  it doesn't write: .doc, Markdown…) `AUTOSAVE_UNSUPPORTED:`. Follow with `doc.markSaved`. */
+  "doc.autosave": {
+    args: { doc: DocId; path?: string; expect?: { mtime: number; size: number } };
+    result: { saved: false } | { saved: true; path: string; revision: number; mtime: number; size: number };
+  };
+  /** After a written autosave: clean when nothing changed since `revision`; the document's file is `path` now. */
+  "doc.markSaved": { args: { doc: DocId; revision: number; path?: string }; result: { patch: Patch } };
+  /** Recovery copies an earlier run left (needs `KEY_DOCX_RECOVERY_DIR`), newest first. */
+  "doc.recoverable": { args: {}; result: RecoveryCopy[] };
+  /** Opens a recovery copy as a new, dirty document (its original file as `path` when known). */
+  "doc.openRecovered": { args: { id: string }; result: DocInfo & { patch: Patch; recovered: RecoveryCopy } };
+  "doc.discardRecovered": { args: { id: string }; result: {} };
 
   // Commands
   "cmd.run": { args: { doc: DocId; id: string; params?: unknown }; result: { value: unknown; patch: Patch } };
@@ -255,7 +280,9 @@ export interface HostCommands {
   // Panes and queries the ribbon/dialogs need (host may add more `query.*` as needed)
   "query.styles": { args: { doc: DocId }; result: { name: string; kind: "paragraph" | "character" | "table" | "list" | "linked"; quick: boolean; builtIn: boolean; inUse: boolean }[] };
   "query.fonts": { args: {}; result: { family: string; installed: boolean; cloud?: boolean }[] };
-  "query.outline": { args: { doc: DocId }; result: { level: number; text: string; page: number; target: unknown }[] };
+  /** Headings; `level` from 0 (Heading 1). `anchor` is Key's link anchor (`heading:<slug>`, numbered
+   *  `-2`, `-3`… for repeats), the same `key-docx-host --extract` gives the search index. */
+  "query.outline": { args: { doc: DocId }; result: { level: number; text: string; page: number; target: unknown; anchor: string }[] };
   "query.comments": { args: { doc: DocId }; result: unknown[] };
   "query.revisions": { args: { doc: DocId }; result: unknown[] };
   /** Generic: any engine `query.*`/inspector the UI needs without a protocol change. */

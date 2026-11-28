@@ -194,17 +194,15 @@ pub fn outline(s: &mut Session) -> Value {
     let layout = s.layout();
     let doc = &s.doc;
     let mut out = Vec::new();
+    // The same anchors as `--extract` gives the index (Key's `heading:<slug>` links).
+    let mut anchors = crate::extract::Anchors::default();
     for path in doc.para_paths(StoryRef::Body) {
         let Some(p) = doc.para(StoryRef::Body, &path) else { continue };
-        let rp = doc.styles.resolve_para(&p.props);
-        let Some(level) = rp.outline_level else { continue };
-        let text = p.plain_text().trim().to_string();
-        if text.is_empty() || rp.style.starts_with("TOC") {
-            continue;
-        }
+        let Some((level, text)) = crate::extract::heading_of(doc, p) else { continue };
         let pos = wordcraft_doc::Pos { story: StoryRef::Body, path: path.clone(), off: 0 };
         let page = layout.page_of(&pos).unwrap_or(0);
-        out.push(json!({"level": level, "text": text.chars().take(300).collect::<String>(), "page": page, "target": {"pos": pos}}));
+        let anchor = anchors.next(&text);
+        out.push(json!({"level": level, "text": text.chars().take(300).collect::<String>(), "page": page, "target": {"pos": pos}, "anchor": anchor}));
         if out.len() >= 5000 {
             break;
         }

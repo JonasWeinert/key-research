@@ -32,6 +32,10 @@ log = { workspace = true }
 # the system at once (malloc keeps freed megabyte buffers resident).
 memmap2 = "0.9"
 
+# Lowers `--extract`'s priority (safe API: the workspace forbids unsafe code).
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1.1", features = ["process"] }
+
 [dev-dependencies]
 wordcraft-doc = { workspace = true }
 wordcraft-validate = { workspace = true }

@@ -4,6 +4,7 @@
 
 pub mod cite;
 pub mod doc;
+pub mod extract;
 pub mod host;
 pub mod ipc;
 pub mod keys;
