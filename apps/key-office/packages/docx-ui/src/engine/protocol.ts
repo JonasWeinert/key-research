@@ -162,7 +162,10 @@ export type Modifiers = { shift?: boolean; alt?: boolean; ctrl?: boolean; meta?:
 export interface DocCitation {
   /** Stable while the document is open (host-assigned). */
   id: string;
-  kind: "key" | "zotero" | "mendeley" | "endnote" | "citavi" | "word";
+  /** Who wrote it. "other": a citation field from a manager the host recognises but doesn't read
+   *  (RefWorks, Papers, Paperpile, Sciwheel, JabRef…); `manager` names it when known. */
+  kind: "key" | "zotero" | "mendeley" | "endnote" | "citavi" | "word" | "other";
+  manager?: string;
   /** For Key citations: the link address (`key://source/<id>?cite=…`). */
   href?: string;
   /** The text shown in the document. */

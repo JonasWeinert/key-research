@@ -78,12 +78,36 @@ export interface CitationProvider {
   check?(ids: string[]): Promise<{ id: string; severity: "info" | "warning" | "error"; message: string }[]>;
   /** Imports works embedded in foreign citations into the library; returns their Key ids by index. */
   importEmbedded?(items: unknown[]): Promise<(string | null)[]>;
+  /** Whether works a document carries (CSL-JSON from foreign citations or the document's data)
+   *  are in the library: "certain" (same DOI/PMID/ISBN, a Zotero item Key synced, or the same
+   *  Key id), "likely" (title, first author and year agree), or "none". One call for many works;
+   *  results by index. */
+  match?(items: unknown[]): Promise<LibraryMatch[]>;
+  /** Adds works (CSL-JSON) to the library or to the Inbox for review; returns their Key ids by
+   *  index (null where it couldn't). Works already in the library are not duplicated: their id
+   *  comes back. */
+  addWorks?(items: unknown[], options: { to: "library" | "inbox" }): Promise<(string | null)[]>;
   /** Called when formatting may differ now (library edits, default style or language changed in
    *  Settings): open documents render their citations again. */
   subscribe?(listener: () => void): () => void;
   /** Hover card content for a citation. */
   preview?(item: CiteItemRef): Promise<{ title: string; authors: string; year?: string; journal?: string; abstract?: string } | null>;
 }
+
+export interface LibraryMatch {
+  status: "certain" | "likely" | "none";
+  /** The library work it matches. */
+  id?: string;
+  /** Why ("Same DOI", "Synced from Zotero", "Title, author and year agree"). */
+  reason?: string;
+  /** Where a likely match lives, for the user to compare ("Doe 2020 — Measuring attention"). */
+  label?: string;
+}
+
+/* Document-only works: a Key citation can cite a work that is not in the library. Its id starts
+ * with "doc:" (e.g. "doc:3f2a…", a hash of its CSL-JSON), its CSL-JSON lives in the document's
+ * citation data (`cite.setData` items), and `format` gets it through `options.items`. Converting a
+ * foreign citation "without adding" makes such citations; adding the work later swaps the ids. */
 
 export interface FileDialogs {
   open(options: { filters: { name: string; extensions: string[] }[] }): Promise<string | null>;
