@@ -165,7 +165,16 @@ export function originName(c: { kind: Origin; manager?: string }): string {
 export const DOC_PREFIX = "doc:";
 export const isDocId = (id: string | undefined): boolean => !!id?.startsWith(DOC_PREFIX);
 
-type Csl = { id?: unknown; title?: unknown; DOI?: unknown; author?: { family?: string; literal?: string; given?: string }[]; issued?: { "date-parts"?: unknown[][]; literal?: string } };
+type CslName = { family?: string; literal?: string; given?: string };
+type Csl = { id?: unknown; title?: unknown; DOI?: unknown; author?: CslName[]; editor?: CslName[]; translator?: CslName[]; issued?: { "date-parts"?: unknown[][]; literal?: string } };
+
+/** The names a style would cite the work by: its authors, else (as CSL substitutes) its editors,
+ *  else its translators — an edited volume is "Halperin & Hoppe", not nameless. */
+function creators(item: unknown): CslName[] {
+  const csl = item as Csl | null;
+  for (const list of [csl?.author, csl?.editor, csl?.translator]) if (list?.length) return list;
+  return [];
+}
 
 const norm = (s: string) =>
   s
@@ -183,7 +192,7 @@ export function cslYear(item: unknown): string | undefined {
   return /\b(\d{4})\b/.exec(d?.literal ?? "")?.[1];
 }
 export function cslFirstAuthor(item: unknown): string {
-  const a = (item as Csl | null)?.author?.[0];
+  const a = creators(item)[0];
   return a?.family ?? a?.literal?.split(",")[0]?.trim() ?? "";
 }
 
@@ -221,7 +230,7 @@ export function docIdFor(item: unknown): string {
 
 /** "Doe & Lee", "Doe et al." from CSL-JSON. */
 export function cslAuthors(item: unknown): string {
-  const a = (item as Csl | null)?.author ?? [];
+  const a = creators(item);
   // EndNote and Word write names as one literal "Family, Given".
   const name = (x: { family?: string; literal?: string }) => x.family ?? x.literal?.split(",")[0]?.trim() ?? "";
   if (a.length > 2) return `${name(a[0])} et al.`;
