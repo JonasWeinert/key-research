@@ -217,10 +217,15 @@ export function useLive<T>(editor: EditorController, load: () => Promise<T>, dep
   return { data, error, reload: () => setTick((t) => t + 1) };
 }
 
-/** Runs a pure engine command without re-applying its patch (lists read while the patch loop runs). */
+/** Reads a pure engine command through the host's read-only `query` (selection and view kept, no
+ *  UI requests); falls back to running it when the host refuses (not pure, older host). */
 export async function read<T>(editor: EditorController, id: string, params?: unknown): Promise<T> {
-  const { value } = await editor.client.run("cmd.run", { doc: editor.state.doc, id, params });
-  return value as T;
+  try {
+    return (await editor.client.run("query", { doc: editor.state.doc, name: id, params: params ?? {} })) as T;
+  } catch {
+    const { value } = await editor.client.run("cmd.run", { doc: editor.state.doc, id, params });
+    return value as T;
+  }
 }
 
 export const initials = (name: string) =>
