@@ -346,7 +346,9 @@ impl Core {
                     e.s.view.zoom = pct / 100.0;
                     json!(null)
                 } else {
-                    e.s.run(&id, &params).map_err(|e| e.to_string())?
+                    let v = e.s.run(&id, &params).map_err(|e| e.to_string())?;
+                    after_engine_save(e, &id)?;
+                    v
                 };
                 let patch = self.patch_of(a, false, true)?;
                 j(json!({"value": value, "patch": patch}))
@@ -367,7 +369,10 @@ impl Core {
                         e.s.join_next_undo();
                     }
                     match e.s.run(id, &params) {
-                        Ok(v) => values.push(v),
+                        Ok(v) => {
+                            after_engine_save(e, id)?;
+                            values.push(v)
+                        }
                         Err(err) => {
                             e.s.restore(snapshot);
                             return Err(format!("{id}: {err}"));
@@ -412,6 +417,9 @@ impl Core {
                 let e = self.docs.get_mut(&id).ok_or("no such document")?;
                 e.preview = None;
                 let o = crate::keys::handle(&mut self.keys, &mut e.s, &key, &code, m);
+                if let Some(c) = o.command.as_deref() {
+                    after_engine_save(e, c)?;
+                }
                 let clipboard = o.clipboard.map(|_| clipboard_of(&e.s));
                 let patch = self.patch_of(a, false, true)?;
                 let mut r = json!({"handled": o.handled, "patch": patch});
@@ -605,6 +613,21 @@ fn is_word_package(name: &str) -> bool {
 fn restored_sources(e: &DocEntry, saved: &[u8]) -> Option<Vec<u8>> {
     let (kept, sources, style) = e.kept_sources.as_ref()?;
     crate::package::restore_sources(saved, kept, e.s.doc.sources != *sources, e.s.doc.settings.bib_style != *style)
+}
+
+/// After an engine save that didn't go through `doc.save` (the Save button, ⌘S, Save As), put
+/// Word's original sources part back the same way `doc.save` does.
+fn after_engine_save(e: &mut DocEntry, id: &str) -> Result<(), String> {
+    if !matches!(id, "file.save" | "file.saveAs") {
+        return Ok(());
+    }
+    let Some(path) = e.s.path.clone() else { return Ok(()) };
+    let name = path.to_string_lossy().to_string();
+    e.format = ext_of(&name);
+    if is_word_package(&name) {
+        restore_sources_file(e, &path)?;
+    }
+    Ok(())
 }
 
 /// The same for a file just saved: rewritten in place (through a temporary file beside it).

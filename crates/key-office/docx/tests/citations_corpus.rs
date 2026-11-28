@@ -1309,3 +1309,24 @@ fn real_corpus() {
         f.write_all(serde_json::to_string_pretty(&v).unwrap().as_bytes()).unwrap();
     }
 }
+
+/// Saves that don't go through `doc.save` (the Save button and Save As run the engine's
+/// `file.save`/`file.saveAs`) keep Word's original sources part too.
+#[test]
+fn engine_saves_keep_word_sources() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/citations/word-citations.docx");
+    let orig = unzip(&std::fs::read(&path).unwrap());
+    let out = out_dir("engine-saves");
+    let (mut c, _) = core();
+    let d = call(&mut c, "doc.open", json!({"path": path.to_str().unwrap()})).unwrap()["doc"].as_u64().unwrap();
+    call(&mut c, "input.text", json!({"doc": d, "text": "x"})).unwrap();
+    let saved_path = out.join("save-as.docx");
+    call(&mut c, "cmd.run", json!({"doc": d, "id": "file.saveAs", "params": {"path": saved_path.to_str().unwrap()}})).unwrap();
+    let saved = unzip(&std::fs::read(&saved_path).unwrap());
+    assert!(saved.values().any(|b| *b == orig["customXml/item1.xml"]), "Save As keeps the sources part");
+    call(&mut c, "input.text", json!({"doc": d, "text": "y"})).unwrap();
+    call(&mut c, "cmd.run", json!({"doc": d, "id": "file.save", "params": {}})).unwrap();
+    let saved = unzip(&std::fs::read(&saved_path).unwrap());
+    assert!(saved.values().any(|b| *b == orig["customXml/item1.xml"]), "Save keeps the sources part");
+    assert!(saved.values().any(|b| *b == orig["customXml/itemProps1.xml"]), "Save keeps its itemProps");
+}
