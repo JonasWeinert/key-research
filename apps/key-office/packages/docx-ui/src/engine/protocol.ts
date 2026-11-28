@@ -238,6 +238,8 @@ export interface HostCommands {
   "doc.recoverable": { args: {}; result: RecoveryCopy[] };
   /** Opens a recovery copy as a new, dirty document (its original file as `path` when known). */
   "doc.openRecovered": { args: { id: string }; result: DocInfo & { patch: Patch; recovered: RecoveryCopy } };
+  /** What a new document would be called: its title property, else its first line (≤ 60 characters); null while it has neither. */
+  "doc.nameHint": { args: { doc: DocId }; result: { name: string | null } };
   "doc.discardRecovered": { args: { id: string }; result: {} };
 
   // Commands
@@ -353,6 +355,8 @@ export interface Hover {
 export type HostEvent =
   | { event: "doc.patch"; patch: Patch } // async change: autosave state, recovery, proofing finished
   | { event: "doc.closed"; doc: DocId }
+  /** The record a document keeps its recovery copy in changed (its first copy; null once saved). */
+  | { event: "doc.recovery"; doc: DocId; id: string | null }
   | { event: "log"; level: "info" | "warn" | "error"; message: string };
 
 export type CommandName = keyof HostCommands;

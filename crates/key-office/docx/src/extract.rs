@@ -140,6 +140,34 @@ pub fn extract(doc: &Document, stem: &str) -> Value {
     json!({"version": 1, "title": title, "sections": sections, "bookmarks": bookmarks})
 }
 
+/// Longest name [`name_hint`] gives, in characters.
+const MAX_NAME: usize = 60;
+
+/// What a new document would be called (`doc.nameHint`): its title property, else its first
+/// line, as Word names a document at its first save; at most 60 characters, cut at a word.
+/// `None` while the document has neither.
+pub fn name_hint(doc: &Document) -> Option<String> {
+    let squash = |t: &str| t.replace(OBJ, "").split_whitespace().collect::<Vec<_>>().join(" ");
+    let title = squash(&doc.core.title);
+    let text = if title.is_empty() {
+        doc.para_paths(StoryRef::Body)
+            .into_iter()
+            .filter_map(|path| doc.para(StoryRef::Body, &path).map(|p| squash(&shown_text(p))))
+            .find(|t| t.chars().any(char::is_alphanumeric))?
+    } else {
+        title
+    };
+    if text.chars().count() <= MAX_NAME {
+        return Some(text);
+    }
+    let cut: String = text.chars().take(MAX_NAME).collect();
+    let cut = match cut.rfind(' ') {
+        Some(at) if at > MAX_NAME / 2 => &cut[..at],
+        _ => cut.as_str(),
+    };
+    Some(cut.trim_end_matches([' ', ',', ';', ':', '-', '\u{2013}', '\u{2014}']).to_string()).filter(|t| !t.is_empty())
+}
+
 /// `key-docx-host --extract <path>`: the file read, then [`extract`]. Errors as `doc.open` gives
 /// them (`PASSWORD_REQUIRED:` for an encrypted file).
 pub fn extract_path(path: &std::path::Path) -> Result<Value, String> {
@@ -167,5 +195,17 @@ mod tests {
         assert!(!slug(&"a ".repeat(40)).ends_with('-'));
         let mut a = Anchors::default();
         assert_eq!([a.next("Intro"), a.next("Intro"), a.next("intro!")], ["heading:intro", "heading:intro-2", "heading:intro-3"]);
+    }
+
+    #[test]
+    fn a_new_document_is_named_after_its_title_or_first_line() {
+        let mut doc = Document::from_text("\n  A brand   new draft  \nSecond line");
+        assert_eq!(name_hint(&doc).as_deref(), Some("A brand new draft"));
+        doc.core.title = "Field notes".into();
+        assert_eq!(name_hint(&doc).as_deref(), Some("Field notes"), "the title property wins");
+        let long = Document::from_text(&format!("{} end", "word ".repeat(30)));
+        let hint = name_hint(&long).unwrap();
+        assert!(hint.chars().count() <= 60 && hint.ends_with("word"), "cut at a word: {hint}");
+        assert_eq!(name_hint(&Document::from_text("  \n …  ")), None);
     }
 }

@@ -267,7 +267,21 @@ impl Core {
         if let Some(e) = args.get("doc").and_then(Value::as_u64).and_then(|d| self.docs.get_mut(&d)) {
             e.s.recovery_tick();
         }
+        self.recovery_events();
         out
+    }
+
+    /// `doc.recovery {doc, id}` for each document whose recovery copy is now kept in another
+    /// record (its first copy, or none once it is saved): a host app that restarts the host
+    /// reopens that document's own copy.
+    fn recovery_events(&mut self) {
+        for e in self.docs.values_mut() {
+            let id = e.s.recovery_id();
+            if id != e.recovery_sent.as_deref() {
+                e.recovery_sent = id.map(str::to_string);
+                self.events.push(json!({"event": "doc.recovery", "doc": e.id, "id": e.recovery_sent}));
+            }
+        }
     }
 
     /// `doc.autosave`: see docs/key/host-protocol.md. Takes the copy here, writes it on the
@@ -362,6 +376,7 @@ impl Core {
         for e in self.docs.values_mut() {
             e.s.recovery_tick();
         }
+        self.recovery_events();
         for e in self.docs.values_mut() {
             if e.stats_pending && !e.pointer.active() {
                 let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
@@ -375,7 +390,7 @@ impl Core {
         }
     }
 
-    fn flush_events(&mut self) {
+    pub fn flush_events(&mut self) {
         for e in std::mem::take(&mut self.events) {
             self.sink.send(encode_event(&e));
         }
@@ -566,6 +581,11 @@ impl Core {
                 j(json!({}))
             }
             "doc.state" => j(to_json(&self.patch_of(a, true, false)?)),
+            // What a new document would be called: its title property, else its first line.
+            "doc.nameHint" => {
+                let e = self.entry(a)?;
+                j(json!({"name": crate::extract::name_hint(&e.s.doc)}))
+            }
             "doc.markSaved" => {
                 let revision = a.get("revision").and_then(Value::as_u64).ok_or("`revision` is required")?;
                 let e = self.entry(a)?;

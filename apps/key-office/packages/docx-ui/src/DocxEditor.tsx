@@ -16,7 +16,9 @@ import { Ribbon, RibbonOverlays, StatusBar } from "./ribbon";
 import { dialogFor, EditorContext, EditorController, registeredUiCommands, registerUiCommand, useEditorState } from "./state/editor";
 import "./docx-editor.css";
 
-export type DocxOpen = { path: string } | { bytes: Uint8Array; name: string } | { new: true; template?: string } | { template?: string };
+/** What the editor opens: a file, bytes, a new document, or a crash recovery copy (`recovered`, a
+ *  `doc.recoverable` id: it opens dirty, with the file it had). */
+export type DocxOpen = { path: string } | { bytes: Uint8Array; name: string } | { recovered: string } | { new: true; template?: string } | { template?: string };
 
 export interface DocxEditorProps {
   client: EngineClient;
@@ -78,12 +80,14 @@ function openKey(open: DocxOpen): string {
     if (!id) byteIds.set(open.bytes, (id = nextByteId++));
     return `bytes:${id}:${open.name}`;
   }
+  if ("recovered" in open) return `recovered:${open.recovered}`;
   return `new:${open.template ?? ""}`;
 }
 
 async function openDoc(client: EngineClient, open: DocxOpen): Promise<DocInfo & { patch: Patch }> {
   if ("path" in open) return client.run("doc.open", { path: open.path });
   if ("bytes" in open) return client.run("doc.openBytes", { name: open.name }, open.bytes);
+  if ("recovered" in open) return client.run("doc.openRecovered", { id: open.recovered });
   return client.run("doc.new", { template: open.template });
 }
 

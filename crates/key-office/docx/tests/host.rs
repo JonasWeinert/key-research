@@ -426,10 +426,12 @@ fn unsaved_edits_survive_a_crash_as_a_recovery_copy() {
     let dir = tmp("recovery");
     let _ = std::fs::remove_dir_all(&dir);
     let path = tmp("recovered.docx");
-    let (mut c, _) = core_with_sink();
+    let (mut c, sink) = core_with_sink();
     c.set_recovery_dir(Some(dir.clone()));
     let d = new_doc(&mut c);
     call(&mut c, "input.text", json!({"doc": d, "text": "Saved part."}));
+    // A new document is named after its first line.
+    assert_eq!(call(&mut c, "doc.nameHint", json!({"doc": d})), json!({"name": "Saved part."}));
     call(&mut c, "doc.save", json!({"doc": d, "path": path.to_str().unwrap()}));
     call(&mut c, "input.text", json!({"doc": d, "text": " Unsaved part."}));
     // The engine copies a dirty document every 10 s.
@@ -450,6 +452,18 @@ fn unsaved_edits_survive_a_crash_as_a_recovery_copy() {
         assert!(std::time::Instant::now() < end, "no recovery copy");
         std::thread::sleep(std::time::Duration::from_millis(50));
     }
+    // The host says which record holds the document's copy.
+    c.flush_events();
+    let announced = sink
+        .0
+        .lock()
+        .unwrap()
+        .iter()
+        .filter_map(|f| ipc::read_frame(&mut f.as_slice()).ok().flatten().map(|(h, _)| h))
+        .filter(|h| h["event"] == json!("doc.recovery") && h["result"]["doc"] == json!(d))
+        .last()
+        .map(|h| h["result"]["id"].clone())
+        .expect("a doc.recovery event");
     // A crash: nothing settles the copies.
     drop(c);
     std::thread::sleep(std::time::Duration::from_millis(200));
@@ -466,6 +480,7 @@ fn unsaved_edits_survive_a_crash_as_a_recovery_copy() {
     };
     assert_eq!(list[0]["path"], json!(path.to_str().unwrap()));
     assert_eq!(list[0]["name"], json!("recovered.docx"));
+    assert_eq!(list[0]["id"], announced);
     let opened = call(&mut c, "doc.openRecovered", json!({"id": list[0]["id"]}));
     assert_eq!(opened["path"], json!(path.to_str().unwrap()));
     assert_eq!(opened["patch"]["dirty"], json!(true));
