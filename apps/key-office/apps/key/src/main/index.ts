@@ -34,6 +34,7 @@ import { startZoteroPluginSync } from "./zotero-sync";
 import { registerAddFromSource } from "./add-from-source";
 import { Registry, type WorkspaceInfo } from "./workspaces";
 import { DocxHost, DOCUMENT_EXTENSIONS, isDocumentPath } from "./docx-host";
+import { coldViewers } from "./viewer-residency";
 import { Launcher, launcherEnabled, moveFolder } from "./launcher";
 import { fatal, installErrorHandlers, notify, serveNotices } from "./app-notices";
 import { serveStatusItems } from "./status-items";
@@ -173,6 +174,8 @@ type OwnedView = {
   viewState?: any;
   view?: WebContentsView;
   lastUsed: number;
+  /** A document tab put away by the viewer residency policy (viewer-residency.ts). */
+  suspended?: boolean;
   /** The window whose content view currently holds this view's native WebContentsView. */
   host?: ShellWindow;
 };
@@ -484,6 +487,7 @@ function viewSummary(id: string) {
       findPdf: v.findPdf && { ...v.findPdf, proxy: v.findPdf.stage === "landed" ? proxyService?.proxyNameFor(v.web.url) : undefined },
     },
     temp: v?.temp ? true : undefined,
+    suspended: v?.suspended,
   };
 }
 /** What the window's renderer draws: groups and their tabs (each tab shows one view, and a
@@ -1398,19 +1402,25 @@ function layout(w: ShellWindow = focusedShell()) {
   refreshOverlayFrames(w);
   const shownTab = activeWorkspaceTab(w.state)?.id;
   if (shownTab && w.mru?.[0] !== shownTab) w.mru = touchMru(w.mru ?? [], shownTab, new Set(allTabs(w.state).map((t) => t.id)));
-  // Only the two most recently used PDF renderers retain their raster/GPU caches, across all windows.
+  // PDF readers and document tabs share the warm slots, across all windows (viewer-residency.ts):
+  // beyond them a reader's renderer is released and a document's tiles are put away.
   const visible = new Set(liveShells().flatMap((s) => shownViewIds(s)));
-  const pdfs = [...views.values()].filter((v) => v.kind === "pdf" && v.view);
-  const keep = Math.max(0, 2 - pdfs.filter((v) => visible.has(v.id)).length);
-  const inactive = pdfs
-    .filter((v) => !visible.has(v.id))
-    .sort((a, b) => b.lastUsed - a.lastUsed);
-  for (const record of inactive.slice(keep)) {
-    if (!visible.has(record.id) && record.view) {
-      disposePdf(record);
+  const viewers = [...views.values()].filter((v) => (v.kind === "pdf" && v.view) || v.content?.section === "document");
+  const cold = new Set(coldViewers(viewers, visible).map((v) => v.id));
+  const elsewhere = new Set<ShellWindow>();
+  for (const record of viewers) {
+    if (record.kind === "pdf") {
+      if (cold.has(record.id) && record.view) disposePdf(record);
+      continue;
     }
+    const suspended = cold.has(record.id);
+    if (!!record.suspended === suspended) continue;
+    record.suspended = suspended || undefined;
+    const host = shellOfView(record.id);
+    if (host && host !== w) elsewhere.add(host);
   }
   tabsChanged(w);
+  for (const other of elsewhere) tabsChanged(other);
 }
 /** Shows a view wherever it is open (in its group, which takes focus), bringing its window forward. */
 function focus(id: string) {

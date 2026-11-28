@@ -62,11 +62,27 @@ export function onDocxEvent(listener: (event: KeyDocxEvent) => void): () => void
 }
 
 export const docxTransport: Transport = {
-  async invoke(command, args, binary) {
+  async invoke(command, args, binary, options) {
+    const signal = options?.signal;
+    if (signal?.aborted) throw new Error("Cancelled");
     const channel = await connect();
     const id = nextId++;
     return new Promise((resolve, reject) => {
-      pending.set(id, { resolve, reject });
+      // Aborted (a tile scrolled away): the main process drops it if it still waits there; the
+      // answer still comes (Cancelled, or the tile when the host had it already).
+      const abort = () => channel.postMessage({ cancel: id });
+      signal?.addEventListener("abort", abort, { once: true });
+      const done = () => signal?.removeEventListener("abort", abort);
+      pending.set(id, {
+        resolve: (value) => {
+          done();
+          resolve(value);
+        },
+        reject: (error) => {
+          done();
+          reject(error);
+        },
+      });
       // The bytes are copied once into the main process; the page keeps its own.
       channel.postMessage({ id, command, args: args ?? {}, ...(binary ? { binary } : {}) });
     });

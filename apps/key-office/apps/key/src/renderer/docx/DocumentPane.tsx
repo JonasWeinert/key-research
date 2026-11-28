@@ -4,13 +4,17 @@
 // keeps the tab's title and unsaved state in step. Saving is the main process's (File › Save,
 // the close and quit prompts), so it reports the editor's document id with that state.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { DocxEditor, EngineClient, type EditorController } from "@key/docx-ui";
+import { DocxEditor, EngineClient, setTileBudget, type EditorController } from "@key/docx-ui";
+import { MAX_RENDER_BYTES } from "@key-reader/performance/render-budget";
 import { Icon } from "../icons";
 import { bridge, type Invoke } from "../library-api";
 import { CiteFinder } from "../cite-finder/CiteFinder";
 import { hostIntegration, type PickRequest } from "./integration";
 import { docxAvailable, docxTransport, onDocxEvent } from "./transport";
 import "./docx.css";
+
+// Document canvases share the page-pixel budget PDF readers use (performance/render-budget.ts).
+setTileBudget(MAX_RENDER_BYTES);
 
 export interface DocumentPaneProps {
   invoke: Invoke;
@@ -19,9 +23,12 @@ export interface DocumentPaneProps {
   /** The file; none for a new document until it is saved. */
   path?: string;
   template?: string;
+  /** Put away by the viewer residency policy (main/viewer-residency.ts): a background tab beyond
+   *  the warm ones. Its tiles go; it draws again when shown. */
+  suspended?: boolean;
 }
 
-export default function DocumentPane({ invoke, workspaceId, viewId, path, template }: DocumentPaneProps) {
+export default function DocumentPane({ invoke, workspaceId, viewId, path, template, suspended }: DocumentPaneProps) {
   const [available, setAvailable] = useState<boolean | null>(null);
   /** Bumped to open the file again (after the engine stopped). */
   const [epoch, setEpoch] = useState(0);
@@ -117,7 +124,7 @@ export default function DocumentPane({ invoke, workspaceId, viewId, path, templa
         </div>
       )}
       {!stopped && (
-        <DocxEditor key={epoch} className="kx-docx-editor" client={client} host={integration} open={open} onReady={ready} onError={setError} />
+        <DocxEditor key={epoch} className="kx-docx-editor" client={client} host={integration} open={open} onReady={ready} onError={setError} suspended={suspended} />
       )}
       {pick && <FinderFor key={pickKey(pick)} request={pick} invoke={invoke} workspaceId={workspaceId} onDone={() => setPick((p) => (p === pick ? null : p))} />}
     </div>

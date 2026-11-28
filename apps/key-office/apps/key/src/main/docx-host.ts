@@ -22,12 +22,21 @@ const OPENS = new Set(["doc.new", "doc.open", "doc.openBytes"]);
 
 type Patch = { doc: number; dirty: boolean; [key: string]: unknown };
 type Request = { id: number; command: string; args?: Record<string, unknown>; binary?: Uint8Array };
+/** `{ cancel: id }` from the page: it no longer wants that request (a tile scrolled away). */
+type Cancel = { cancel: number };
 
 interface Connection {
   port: MessagePortMain;
   contents: WebContents;
   docs: Set<number>;
+  /** Requests not answered yet, to drop one the page cancels while it waits in the bridge. */
+  waiting: Map<number, AbortController>;
 }
+
+/** A render request's priority (the editor's `prio`) as the bridge's class: the tile under the
+ *  caret goes with the keystroke, prefetch and thumbnails behind everything on screen (the
+ *  bridge gives background work two slots, so visible tiles and typing always find one). */
+const RENDER_CLASS = { caret: "interactive", visible: "visible", prefetch: "background", background: "background" } as const;
 
 export class DocxHost {
   private host?: RustHost;
@@ -58,17 +67,22 @@ export class DocxHost {
   }
 
   /** One call; answers `{ result, binary? }`. */
-  invoke(command: string, args: Record<string, unknown> = {}, binary?: Uint8Array): Promise<{ result: unknown; binary?: Uint8Array }> {
+  invoke(command: string, args: Record<string, unknown> = {}, binary?: Uint8Array, signal?: AbortSignal): Promise<{ result: unknown; binary?: Uint8Array }> {
     if (!this.available()) return Promise.reject(new Error("The document engine is not built (npm run build:backend)"));
-    return this.process().invoke(command, args, { binary, withBinary: true, timeoutMs: LONG.has(command) ? 300_000 : 60_000 });
+    const prio = command.startsWith("render.") ? RENDER_CLASS[args.prio as keyof typeof RENDER_CLASS] : undefined;
+    return this.process().invoke(command, args, { binary, withBinary: true, timeoutMs: LONG.has(command) ? 300_000 : 60_000, priority: prio, signal });
   }
 
   /** Gives `contents` a port of its own to the host (see the top of this file). */
   connect(contents: WebContents): void {
     const { port1, port2 } = new MessageChannelMain();
-    const connection: Connection = { port: port1, contents, docs: new Set() };
+    const connection: Connection = { port: port1, contents, docs: new Set(), waiting: new Map() };
     this.connections.add(connection);
-    port1.on("message", (event) => void this.request(connection, event.data as Request));
+    port1.on("message", (event) => {
+      const data = event.data as Request | Cancel;
+      if (typeof (data as Cancel)?.cancel === "number") connection.waiting.get((data as Cancel).cancel)?.abort();
+      else void this.request(connection, data as Request);
+    });
     port1.on("close", () => this.disconnect(connection));
     port1.start();
     const gone = () => this.disconnect(connection);
@@ -103,8 +117,10 @@ export class DocxHost {
     const reply = (message: Record<string, unknown>) => {
       if (this.connections.has(connection)) connection.port.postMessage({ id: request.id, ...message });
     };
+    const ctrl = new AbortController();
+    connection.waiting.set(request.id, ctrl);
     try {
-      const { result, binary } = await this.invoke(request.command, request.args ?? {}, request.binary);
+      const { result, binary } = await this.invoke(request.command, request.args ?? {}, request.binary, ctrl.signal);
       const doc = (result as { doc?: unknown } | null)?.doc;
       if (OPENS.has(request.command) && typeof doc === "number") {
         // The page went while it opened: nobody will close it.
@@ -119,6 +135,8 @@ export class DocxHost {
       reply({ ok: true, result, ...(bytes ? { binary: bytes } : {}) });
     } catch (error) {
       reply({ ok: false, error: error instanceof Error ? error.message : String(error) });
+    } finally {
+      connection.waiting.delete(request.id);
     }
   }
 
@@ -165,6 +183,8 @@ export class DocxHost {
       void this.invoke("doc.close", { doc }).catch(() => undefined);
     }
     connection.docs.clear();
+    for (const ctrl of connection.waiting.values()) ctrl.abort();
+    connection.waiting.clear();
     connection.port.close();
   }
 }

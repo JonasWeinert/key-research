@@ -37,6 +37,10 @@ export interface InvokeOptions {
   priority?: PriorityClass;
   /** Answer with `{ result, binary }`: a response that has both (a DOCX tile and its pixels). */
   withBinary?: boolean;
+  /** Aborted while it still waits here, the call goes without being sent and rejects
+   *  ("Cancelled"); once sent, the host answers it as usual (cancel it there yourself, as the
+   *  DOCX editor's `render.cancel` does). Viewers drop work for what scrolled away this way. */
+  signal?: AbortSignal;
 }
 /** The host's priority classes, best first (crates/key-store/src/priority.rs). */
 export type PriorityClass = "interactive" | "foreground" | "visible" | "background" | "idle";
@@ -146,6 +150,7 @@ export class RustHost {
   ): Promise<T> {
     if (this.closed)
       return Promise.reject(new Error(`${this.label} is closed`));
+    if (options.signal?.aborted) return Promise.reject(new Error("Cancelled"));
     if (options.binary && options.binary.byteLength > MAX_BINARY)
       return Promise.reject(
         new Error("Binary request exceeds 32 MiB; use ranges"),
@@ -211,6 +216,18 @@ export class RustHost {
         bytes,
       };
       this.queuedBytes += bytes;
+      if (options.signal) {
+        const signal = options.signal;
+        const abort = () => {
+          const index = this.queue.indexOf(request);
+          if (index < 0) return;
+          this.queue.splice(index, 1);
+          this.queuedBytes -= request.bytes;
+          clearTimeout(request.timer);
+          this.settle(request, undefined, new Error("Cancelled"));
+        };
+        signal.addEventListener("abort", abort, { once: true });
+      }
       // Deadlines include queue time. A timed-out sent mutation has an unknown outcome and is not replayed.
       request.timer = setTimeout(
         () => {
