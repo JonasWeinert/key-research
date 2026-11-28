@@ -329,7 +329,11 @@ function TabBody({ tab, version }: { tab: TabDef; version: number }) {
         last = now;
         clearTimeout(settle);
         if (live) {
-          if (known) setFit({ phase: "check", levels: chooseLevels(widths.current, steps, w), extra: 0 });
+          if (known) {
+            const levels = chooseLevels(widths.current, steps, w);
+            // Same levels as now: nothing to draw (most frames of a drag).
+            setFit((f) => (f.phase === "check" && f.levels.length === levels.length && f.levels.every((l, i) => l === levels[i]) ? f : { phase: "check", levels, extra: 0 }));
+          }
           settle = window.setTimeout(() => (known ? setFit({ phase: "fit", levels: chooseLevels(widths.current, steps, el.clientWidth), extra: 0 }) : refit()), LIVE_SETTLE_MS);
         } else if (known) setFit({ phase: "fit", levels: chooseLevels(widths.current, steps, w), extra: 0 });
         else refit();
