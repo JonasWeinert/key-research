@@ -788,12 +788,12 @@
 }
 .kd-bubble-actions button.is-primary {
   background: var(--kx-accent);
-  color: var(--kx-on-accent);
+  color: var(--kx-accent-ink);
   font-weight: 500;
 }
 .kd-bubble-actions button.is-primary:hover:not(:disabled) {
   background: color-mix(in srgb, var(--kx-accent) 88%, var(--kx-text));
-  color: var(--kx-on-accent);
+  color: var(--kx-accent-ink);
 }
 .kd-bubble-foreign-head {
   display: flex;

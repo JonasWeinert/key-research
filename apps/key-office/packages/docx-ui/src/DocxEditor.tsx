@@ -25,7 +25,7 @@ export interface DocxEditorProps {
   onReady?(editor: EditorController): void;
   onError?(message: string): void;
   className?: string;
-  /** How page tiles reach the screen: "image" (default; overlays always stay above the page) or "canvas". */
+  /** How page tiles reach the screen: "canvas" (default, fastest) or "image" (plain images: no compositor layers per tile, slower to show changes). */
   tiles?: TileSurface;
 }
 

@@ -129,7 +129,7 @@ export class TileStore {
     private readonly onTile: (entry: TileEntry, replaced: TileEntry | undefined) => void,
     options: TileStoreOptions = {},
   ) {
-    this.surface = options.surface ?? "image";
+    this.surface = options.surface ?? "canvas";
     this.maxInFlight = options.maxInFlight ?? 6;
     this.maxTiles = options.maxTiles ?? 192;
   }
