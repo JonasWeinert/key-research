@@ -37,6 +37,7 @@ Key renderer (React)                Electron main             key-docx-host (Rus
 
 ## Coordinates
 
-Page geometry is in points with the origin at the page's top left. The UI maps points to CSS
-pixels with `zoom` and to device pixels with `zoom × devicePixelRatio`; tile scale is
-`zoom × devicePixelRatio` (pixels per point).
+Page geometry is in points with the origin at the page's top left. 100 % shows pages at 96 dpi
+like Word and Key's PDF reader: CSS px = points × zoom × 4/3, and tile scale (device pixels per
+point) is that × `devicePixelRatio`. Use `editor.toClient(rect)` / `editor.caretRect()` rather
+than doing this maths yourself.
