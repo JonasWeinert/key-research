@@ -77,6 +77,17 @@ export interface ColorInputProps {
 
 export function ColorInput({ value, onChange, empty = "auto", emptyLabel, autoColor = "#000000", disabled, label, onPreview, compact }: ColorInputProps) {
   const [open, setOpen] = useState(false);
+  const [at, setAt] = useState<{ left: number; top?: number; bottom?: number }>({ left: 0, top: 0 });
+  const toggle = () => {
+    // Fixed position, so the palette is never clipped by the sheet's scrolling body.
+    const r = root.current?.getBoundingClientRect();
+    if (r) {
+      const W = 232, H = 300;
+      const left = Math.max(8, Math.min(window.innerWidth - W - 8, r.right - W));
+      setAt(window.innerHeight - r.bottom < H + 8 && r.top > H ? { left, bottom: window.innerHeight - r.top + 4 } : { left, top: r.bottom + 4 });
+    }
+    setOpen((o) => !o);
+  };
   const root = useRef<HTMLDivElement>(null);
   const native = useRef<HTMLInputElement>(null);
   useEffect(() => {
@@ -110,13 +121,13 @@ export function ColorInput({ value, onChange, empty = "auto", emptyLabel, autoCo
   );
   return (
     <div className="kdx-color" ref={root}>
-      <button type="button" className="kdx-color-button" data-compact={compact || undefined} disabled={disabled} aria-label={label} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+      <button type="button" className="kdx-color-button" data-compact={compact || undefined} disabled={disabled} aria-label={label} aria-haspopup="dialog" aria-expanded={open} onClick={toggle}>
         <span className="kdx-color-chip" data-empty={shown === null || undefined} style={shown ? { background: shown } : undefined} />
         {!compact && <span className="kdx-color-name">{name}</span>}
         <svg width="8" height="5" viewBox="0 0 8 5" aria-hidden="true"><path d="M1 1l3 3 3-3" fill="none" stroke="currentColor" strokeWidth="1.3" /></svg>
       </button>
       {open && (
-        <div className="kdx-palette" role="dialog" aria-label={label ?? "Colors"} onMouseLeave={() => onPreview?.(null)} onKeyDown={(e) => e.key === "Escape" && (e.stopPropagation(), setOpen(false))}>
+        <div className="kdx-palette" style={{ position: "fixed", ...at }} role="dialog" aria-label={label ?? "Colors"} onMouseLeave={() => onPreview?.(null)} onKeyDown={(e) => e.key === "Escape" && (e.stopPropagation(), setOpen(false))}>
           {empty && (
             <button type="button" className="kdx-palette-row" onClick={() => pick(empty)}>
               <span className="kdx-color-chip" data-empty={empty === "none" || undefined} style={empty === "auto" ? { background: autoColor } : undefined} />

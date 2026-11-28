@@ -268,7 +268,7 @@
 .kdx-color-chip { flex: none; width: 18px; height: 18px; border-radius: 4px; box-shadow: inset 0 0 0 0.5px var(--kx-line-strong); }
 .kdx-color-chip[data-empty] { background: linear-gradient(to top right, transparent calc(50% - 0.75px), var(--kx-red) calc(50% - 0.75px), var(--kx-red) calc(50% + 0.75px), transparent calc(50% + 0.75px)); }
 .kdx-color-chip[data-rainbow] { background: conic-gradient(var(--kx-red), var(--kx-amber), var(--kx-green), var(--kx-accent), var(--kx-indigo), var(--kx-red)); }
-.kdx-palette { position: absolute; z-index: 10; top: calc(100% + 4px); right: 0; display: flex; flex-direction: column; gap: 4px; width: 232px; padding: 8px; border-radius: 10px; background: var(--kx-bg-raised); box-shadow: var(--kx-shadow-pop); }
+.kdx-palette { z-index: 1100; display: flex; flex-direction: column; gap: 4px; width: 232px; padding: 8px; border-radius: 10px; background: var(--kx-bg-raised); box-shadow: var(--kx-shadow-pop); }
 .kdx-palette small { margin-top: 2px; color: var(--kx-text-2); font-size: 11px; }
 .kdx-palette-row { display: flex; align-items: center; gap: 8px; height: 26px; padding: 0 4px; border: 0; border-radius: 6px; background: transparent; color: var(--kx-text); font: 13px var(--kx-font); text-align: left; }
 .kdx-palette-row:hover { background: var(--kx-fill); }

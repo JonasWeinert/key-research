@@ -49,6 +49,9 @@ export interface RawStyle {
   chr: Record<string, unknown>;
   para: Record<string, unknown>;
   builtin: boolean;
+  /** The host's resolved properties (document defaults and the based-on chain applied), when it sends them. */
+  resolvedChr?: Record<string, unknown>;
+  resolvedPara?: Record<string, unknown>;
 }
 
 export async function getStyle(editor: EditorController, name: string): Promise<RawStyle | null> {
@@ -65,6 +68,8 @@ export async function getStyle(editor: EditorController, name: string): Promise<
       chr: obj(o.chr),
       para: obj(o.para),
       builtin: bool(o.builtin),
+      resolvedChr: o.resolvedChr ? obj(o.resolvedChr) : undefined,
+      resolvedPara: o.resolvedPara ? obj(o.resolvedPara) : undefined,
     };
   } catch {
     return null;
@@ -82,6 +87,8 @@ export interface ResolvedStyle {
 export async function resolveStyle(editor: EditorController, name: string): Promise<ResolvedStyle | null> {
   const style = await getStyle(editor, name);
   if (!style) return null;
+  // The host resolves with the document defaults (query `styles.get` → resolvedChr / resolvedPara).
+  if (style.resolvedChr && style.resolvedPara) return { style, chr: style.resolvedChr, para: style.resolvedPara };
   const chain: RawStyle[] = [style];
   const seen = new Set([style.id]);
   let base = style.basedOn;
