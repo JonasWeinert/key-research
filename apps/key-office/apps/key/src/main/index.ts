@@ -33,6 +33,7 @@ import { hostKeyRequests, onWebProvidersChanged, pushHostKeys, startKeyedService
 import { startZoteroPluginSync } from "./zotero-sync";
 import { registerAddFromSource } from "./add-from-source";
 import { Registry, type WorkspaceInfo } from "./workspaces";
+import { DocxHost, DOCUMENT_EXTENSIONS, isDocumentPath } from "./docx-host";
 import { Launcher, launcherEnabled, moveFolder } from "./launcher";
 import { fatal, installErrorHandlers, notify, serveNotices } from "./app-notices";
 import { serveStatusItems } from "./status-items";
@@ -140,6 +141,12 @@ type OwnedView = {
     fileId?: string;
     /** A person, venue or topic of the library's metadata graph. */
     entityId?: string;
+    /** A document (section "document"): its file, none until an untitled one is saved. */
+    path?: string;
+    /** The document's id in the DOCX host, once its editor opened it (renderer/docx). */
+    docId?: number;
+    /** An untitled document: the template it starts from. */
+    template?: string;
   };
   contentKey?: string;
   /** What this pane showed before a link was followed in place, and after going back. */
@@ -241,6 +248,7 @@ function focusedShell(): ShellWindow {
   );
 }
 let registry: Registry;
+let docxHost: DocxHost;
 /** The workspaces window (main/launcher.ts); with it on, closing the last workspace window shows it. */
 let launcher: Launcher | undefined;
 const launcherMode = launcherEnabled();
@@ -445,6 +453,7 @@ function viewKind(v: OwnedView | undefined) {
   if (section === "note" || section === "canvas" || section === "search" || section === "inbox") return section;
   if (section === "databases") return "database";
   if (section === "review") return "review";
+  if (section === "document") return "document";
   if (section === "webpage") return "web";
   if (section === "source" || section === "file" || ENTITY_SECTIONS.includes(section ?? "")) return "page";
   return "records";
@@ -1621,6 +1630,20 @@ async function closeViews(w: ShellWindow, ids: string[]): Promise<boolean> {
   closedViews.splice(0, Math.max(0, closedViews.length - 20));
   for (const viewId of ids) {
     const record = views.get(viewId);
+    // A document asks the way word processors do: save, keep it open, or let the changes go.
+    if (record?.dirty && record.content?.section === "document") {
+      focus(viewId);
+      const result = await dialog.showMessageBox(w.window, {
+        type: "warning",
+        message: `Do you want to save the changes you made to “${record.title}”?`,
+        detail: "Your changes will be lost if you don't save them.",
+        buttons: ["Save", "Cancel", "Don't Save"],
+        defaultId: 0,
+        cancelId: 1,
+      });
+      if (result.response === 1 || (result.response === 0 && !(await saveDocumentReporting(w, record)))) return false;
+      continue;
+    }
     if (record?.dirty) {
       const result = await dialog.showMessageBox(w.window, {
         type: "warning",
@@ -1990,6 +2013,7 @@ function createShell(
       }
       if (!liveShells().length) {
         await registry.close();
+        docxHost?.close();
         window.destroy();
         app.quit();
         return;
@@ -2171,6 +2195,8 @@ function savedView(id: string): SavedView | undefined {
     return v.workspaceId ? { type: "pdf", workspaceId: v.workspaceId, hash: v.source?.hash ?? v.id.split(":").at(-1)!, title: v.title } : undefined;
   const c = v.content;
   if (!c || c.section === "home") return { type: "home" };
+  // A document reopens from its file (an untitled one has none).
+  if (c.section === "document") return c.path ? { type: "office", kind: "document", path: c.path, workspaceId: c.workspaceId } : undefined;
   // A record that was never saved has nothing to reopen.
   if (c.section === "record" && !c.record?.id) return undefined;
   if (!["sources", "records", "record", "note", "source", "webpage", "canvas", "search", "inbox", "databases", "file", ...ENTITY_SECTIONS].includes(c.section)) return undefined;
@@ -2240,6 +2266,80 @@ const contentKey = (section: string, workspaceId?: string, projectId?: string, i
   section === "record" && id
     ? JSON.stringify(["record", workspaceId, id])
     : JSON.stringify([section, workspaceId || null, projectId || null, id ?? null]);
+// ── Documents (the DOCX editor, renderer/docx) ─────────────────────────────────
+/** One tab per file, whichever window or workspace opened it. */
+const documentKey = (path: string) => JSON.stringify(["document", null, null, path]);
+/** Formats the editor reads but does not write: saving asks for a .docx. */
+const READ_ONLY_DOCUMENT = /\.(doc)$/i;
+const DOCUMENT_FILTERS = [
+  { name: "Word Document", extensions: ["docx"] },
+  { name: "Word Template", extensions: ["dotx"] },
+  { name: "OpenDocument Text", extensions: ["odt"] },
+  { name: "Rich Text Format", extensions: ["rtf"] },
+];
+/** Opens a document file in a tab (or focuses its tab); without a path, a new untitled one. */
+function openDocument(w: ShellWindow, p: { path?: string; workspaceId?: string; template?: string; title?: string } = {}) {
+  if (!docxHost.available()) throw Error("The document editor isn't built in this copy of Key (npm run build:backend).");
+  const path = p.path ? resolve(String(p.path)) : undefined;
+  if (path && !isDocumentPath(path)) throw Error(`Key can't edit ${basename(path)}`);
+  if (path && !existsSync(path)) throw Error(`This file is no longer at ${path}`);
+  const key = path ? documentKey(path) : JSON.stringify(["document", null, null, `untitled:${randomUUID()}`]);
+  const existing = [...views.values()].find((v) => v.contentKey === key);
+  if (existing) return void focus(existing.id);
+  add({
+    id: randomUUID(),
+    kind: "home",
+    title: path ? basename(path) : String(p.title || "Untitled document").slice(0, 200),
+    workspaceId: p.workspaceId ?? w.workspaceId,
+    lastUsed: Date.now(),
+    contentKey: key,
+    content: { section: "document", workspaceId: p.workspaceId ?? w.workspaceId, path, template: path ? undefined : p.template },
+  }, w);
+}
+async function chooseDocument(w: ShellWindow) {
+  const result = await dialog.showOpenDialog(w.window, {
+    properties: ["openFile", "multiSelections"],
+    filters: [{ name: "Documents", extensions: DOCUMENT_EXTENSIONS }],
+  });
+  for (const path of result.canceled ? [] : result.filePaths) openDocument(w, { path });
+}
+/** Saves a document tab; Save As (or a file it can't write back, or an untitled one) asks
+ *  where. Returns false when the user cancelled. */
+async function saveDocument(w: ShellWindow, view: OwnedView, saveAs = false): Promise<boolean> {
+  const content = view.content;
+  if (content?.section !== "document") return true;
+  const doc = content.docId;
+  if (doc === undefined || !docxHost.isOpen(doc)) throw Error(`“${view.title}” is not open any more. Reopen it from its file.`);
+  let path = content.path;
+  if (saveAs || !path || READ_ONLY_DOCUMENT.test(path)) {
+    const base = path ? basename(path, extname(path)) : view.title || "Untitled document";
+    const result = await dialog.showSaveDialog(w.window, {
+      defaultPath: join(path ? dirname(path) : app.getPath("documents"), `${base}${path && !READ_ONLY_DOCUMENT.test(path) ? extname(path) : ".docx"}`),
+      filters: DOCUMENT_FILTERS,
+    });
+    if (result.canceled || !result.filePath) return false;
+    path = result.filePath;
+    // Another tab has that file open: it would be overwritten under it.
+    const other = [...views.values()].find((v) => v !== view && v.contentKey === documentKey(path!));
+    if (other) throw Error(`${basename(path)} is open in another tab. Close it first.`);
+  }
+  const saved = await docxHost.save(doc, path);
+  Object.assign(content, { path: saved, template: undefined });
+  view.contentKey = documentKey(saved);
+  view.title = basename(saved);
+  view.dirty = false;
+  const owner = shellOfView(view.id);
+  if (owner) tabsChanged(owner);
+  return true;
+}
+async function saveDocumentReporting(w: ShellWindow, view: OwnedView, saveAs = false) {
+  try {
+    return await saveDocument(w, view, saveAs);
+  } catch (error) {
+    await dialog.showMessageBox(w.window, { type: "warning", message: `“${view.title}” could not be saved`, detail: error instanceof Error ? error.message : String(error) });
+    return false;
+  }
+}
 /** Opens (or focuses) a library list, record, note or source page in `w`. */
 async function openContent(w: ShellWindow, p: any) {
   if (!["sources", "records", "record", "note", "canvas", "highlights", "search", "inbox", "databases", "file", "webpage", ...ENTITY_SECTIONS].includes(p.section))
@@ -2323,8 +2423,15 @@ async function openContent(w: ShellWindow, p: any) {
 async function restoredView(saved: SavedView): Promise<OwnedView | undefined> {
   try {
     if (saved.type === "home") return homeView();
-    // An Office tab saved by an earlier version: Key has no editor for it any more.
-    if (saved.type === "office") return undefined;
+    // A document tab (an Office tab saved by an earlier version too, when it is a document).
+    if (saved.type === "office") {
+      if (!isDocumentPath(saved.path) || !existsSync(saved.path) || !docxHost.available()) return undefined;
+      const key = documentKey(saved.path);
+      if ([...views.values()].some((v) => v.contentKey === key)) return undefined;
+      const view: OwnedView = { id: randomUUID(), kind: "home", title: basename(saved.path), workspaceId: saved.workspaceId, lastUsed: Date.now(), contentKey: key, content: { section: "document", workspaceId: saved.workspaceId, path: saved.path } };
+      views.set(view.id, view);
+      return view;
+    }
     if (saved.type === "web") {
       const url = webUrl(saved.url);
       if (!url) return undefined;
@@ -2605,13 +2712,26 @@ function baseMenu() {
             accelerator: "CmdOrCtrl+O",
             click: () => void importSources(),
           },
+          { label: "New Document", click: () => void Promise.resolve().then(() => openDocument(focusedShell())).catch((e) => emit("operation-error", String(e))) },
+          { label: "Open Document…", click: () => void chooseDocument(focusedShell()).catch((e) => emit("operation-error", String(e))) },
           {
             label: "Save",
             accelerator: "CmdOrCtrl+S",
             click: () => {
               const w = focusedShell();
               const id = activeViewId(w);
-              if (views.get(id ?? "")?.content?.section === "record") emitTo(w, "save-content", id);
+              const view = views.get(id ?? "");
+              if (view?.content?.section === "record") emitTo(w, "save-content", id);
+              else if (view?.content?.section === "document") void saveDocumentReporting(w, view);
+            },
+          },
+          {
+            label: "Save As…",
+            accelerator: "CmdOrCtrl+Shift+S",
+            click: () => {
+              const w = focusedShell();
+              const view = views.get(activeViewId(w) ?? "");
+              if (view?.content?.section === "document") void saveDocumentReporting(w, view, true);
             },
           },
           { label: "Save Page to Library", accelerator: "CmdOrCtrl+D", click: () => void savePageToLibrary() },
@@ -2750,6 +2870,7 @@ app.on("second-instance", () => {
 // Hosts still running for the workspaces window's sake (a summary) end with the app.
 app.on("will-quit", () => {
   if (!liveShells().length) registry?.close();
+  docxHost?.close();
 });
 app.on("before-quit", () => {
   quitRequested = true;
@@ -2793,6 +2914,13 @@ else
           }
         },
       });
+      // The DOCX editor's engine, started with the first document (main/docx-host.ts).
+      docxHost = new DocxHost(
+        process.env.KEY_DOCX_HOST_EXECUTABLE ??
+          (app.isPackaged ? join(process.resourcesPath, "backend/key-docx-host") : join(root, "apps/key/src-tauri/target/debug/key-docx-host")),
+      );
+      ipcMain.on("key:docx-connect", (event) => docxHost.connect(event.sender));
+      ipcMain.handle("key:docx-available", () => docxHost.available());
       watchFeedsEnvironment((command, args) => void registry.broadcast(command, args).catch(() => undefined));
       watchPowerState((command, args) => void registry.broadcast(command, args).catch(() => undefined));
       serveNoteMedia(registry);
@@ -3698,6 +3826,18 @@ else
             if (existing) focus(existing); else home(w);
             break;
           }
+          // A document in the DOCX editor: a file, or (without a path) a new one.
+          case "open-document":
+            await withPlacement(p, async () => openDocument(w, { path: typeof p.path === "string" ? p.path : undefined, workspaceId: p.workspaceId, template: p.template, title: p.title }));
+            break;
+          case "choose-document":
+            await chooseDocument(w);
+            break;
+          case "save-document": {
+            const view = views.get(String(p.viewId));
+            if (view) return { saved: await saveDocument(w, view, Boolean(p.saveAs)), path: view.content?.path };
+            return { saved: false };
+          }
           case "open-content":
             await withPlacement(p, () => openContent(w, p));
             // A note opened at a passage (renderer/note-reveal.ts).
@@ -3763,6 +3903,17 @@ else
           }
           case "content-state": {
             const record = views.get(p.viewId);
+            // A document's editor: its id in the DOCX host, whether it has unsaved changes,
+            // and (while untitled) its title.
+            if (record?.content?.section === "document") {
+              const docId = Number.isSafeInteger(p.docId) ? Number(p.docId) : record.content.docId;
+              const title = !record.content.path && typeof p.title === "string" && p.title ? p.title.slice(0, 200) : record.title;
+              const changed = record.dirty !== Boolean(p.dirty) || record.title !== title;
+              Object.assign(record, { dirty: Boolean(p.dirty), title });
+              record.content.docId = docId;
+              if (changed) tabsChanged(w);
+              return snapshot(w);
+            }
             if (record?.kind !== "home" || record.content?.section !== "record")
               return snapshot(w);
             const changed =
@@ -4023,7 +4174,8 @@ else
           case "open-record-file": {
             const item: any = await registry.invoke("workspace_record", { id: p.recordId }, p.workspaceId);
             if (!item?.properties?.path) throw Error("No file is linked to this item");
-            await openInDefaultApp(String(item.properties.path));
+            if (isDocumentPath(String(item.properties.path)) && docxHost.available()) openDocument(w, { path: String(item.properties.path), workspaceId: p.workspaceId });
+            else await openInDefaultApp(String(item.properties.path));
             break;
           }
           case "link-folder": {
@@ -4077,6 +4229,15 @@ app.on("open-file", (event, path) => {
   event.preventDefault();
   void app.whenReady().then(() => setTimeout(() => {
     const w = focusedShell();
+    // A document opens in the editor; anything else joins the library.
+    if (w && isDocumentPath(path) && docxHost?.available()) {
+      try {
+        openDocument(w, { path });
+      } catch (e) {
+        emit("operation-error", String(e));
+      }
+      return;
+    }
     if (w?.workspaceId)
       void registry
         .invoke("store_import_files", { paths: [path], collectionId: null }, w.workspaceId)

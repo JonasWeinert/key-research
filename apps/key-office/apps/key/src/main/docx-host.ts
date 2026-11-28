@@ -1,0 +1,156 @@
+// The DOCX editor's engine: one key-docx-host process (vendor/key-docx, Key's WordCraft fork)
+// for the whole app, started with the first document and again after a crash. It speaks the
+// same framed stdio protocol as the library hosts, so it runs on RustHost.
+//
+// Renderers reach it over a MessagePort each (`connect`), not over ipcMain.handle: a page of
+// tiles is megabytes, and the library's IPC must never queue behind it. The port carries
+// `{ id, command, args, binary? }` requests and `{ id, ok, result | error, binary? }` answers,
+// plus `{ event }` frames: the host's events for documents that renderer opened, and
+// `{ event: "host.exited" }` when the process ended with its documents.
+import { MessageChannelMain, type MessagePortMain, type WebContents } from "electron";
+import { existsSync } from "node:fs";
+import { RustHost } from "./rust-bridge";
+
+/** Files the DOCX editor opens. */
+export const DOCUMENT_EXTENSIONS = ["docx", "dotx", "docm", "dotm", "doc", "odt", "rtf"];
+export const isDocumentPath = (path: string) => DOCUMENT_EXTENSIONS.includes(path.split(".").pop()?.toLowerCase() ?? "");
+
+/** Calls that read or write whole files may take a while on a large document. */
+const LONG = new Set(["doc.open", "doc.openBytes", "doc.save", "doc.export"]);
+/** Answers that name a newly opened document. */
+const OPENS = new Set(["doc.new", "doc.open", "doc.openBytes"]);
+
+type Patch = { doc: number; dirty: boolean; [key: string]: unknown };
+type Request = { id: number; command: string; args?: Record<string, unknown>; binary?: Uint8Array };
+
+interface Connection {
+  port: MessagePortMain;
+  contents: WebContents;
+  docs: Set<number>;
+}
+
+export class DocxHost {
+  private host?: RustHost;
+  private connections = new Set<Connection>();
+  private owners = new Map<number, Connection>();
+
+  constructor(private readonly executable: string) {}
+
+  /** The host binary is there (a development checkout may not have built it yet). */
+  available(): boolean {
+    return existsSync(this.executable);
+  }
+
+  private process(): RustHost {
+    this.host ??= new RustHost({
+      executable: this.executable,
+      args: [],
+      label: "The document engine",
+      onEvent: (name, result) => this.event(name, result),
+      onExit: (error) => this.exited(error),
+    });
+    return this.host;
+  }
+
+  /** One call; answers `{ result, binary? }`. */
+  invoke(command: string, args: Record<string, unknown> = {}, binary?: Uint8Array): Promise<{ result: unknown; binary?: Uint8Array }> {
+    if (!this.available()) return Promise.reject(new Error("The document engine is not built (npm run build:backend)"));
+    return this.process().invoke(command, args, { binary, withBinary: true, timeoutMs: LONG.has(command) ? 300_000 : 60_000 });
+  }
+
+  /** Gives `contents` a port of its own to the host (see the top of this file). */
+  connect(contents: WebContents): void {
+    const { port1, port2 } = new MessageChannelMain();
+    const connection: Connection = { port: port1, contents, docs: new Set() };
+    this.connections.add(connection);
+    port1.on("message", (event) => void this.request(connection, event.data as Request));
+    port1.on("close", () => this.disconnect(connection));
+    port1.start();
+    const gone = () => this.disconnect(connection);
+    // A reload gets a new port; the documents the old page had open go.
+    contents.once("destroyed", gone);
+    contents.once("render-process-gone", gone);
+    contents.once("did-navigate", gone);
+    contents.postMessage("docx-port", null, [port2]);
+  }
+
+  /** Saves a document (Save, the close and quit prompts): its owner gets the new state. */
+  async save(doc: number, path?: string): Promise<string> {
+    const { result } = await this.invoke("doc.save", { doc, ...(path ? { path } : {}) });
+    const saved = result as { path: string; patch: Patch };
+    this.toOwner(doc, { event: "doc.patch", patch: saved.patch });
+    return saved.path;
+  }
+
+  /** Whether the host still has `doc` open (a crash takes every document with it). */
+  isOpen(doc: number): boolean {
+    return this.owners.has(doc);
+  }
+
+  close(): void {
+    this.host?.close();
+    this.host = undefined;
+  }
+
+  private async request(connection: Connection, request: Request): Promise<void> {
+    if (!request || typeof request.id !== "number" || typeof request.command !== "string") return;
+    const reply = (message: Record<string, unknown>) => {
+      if (this.connections.has(connection)) connection.port.postMessage({ id: request.id, ...message });
+    };
+    try {
+      const { result, binary } = await this.invoke(request.command, request.args ?? {}, request.binary);
+      const doc = (result as { doc?: unknown } | null)?.doc;
+      if (OPENS.has(request.command) && typeof doc === "number") {
+        // The page went while it opened: nobody will close it.
+        if (!this.connections.has(connection)) return void this.invoke("doc.close", { doc }).catch(() => undefined);
+        connection.docs.add(doc);
+        this.owners.set(doc, connection);
+      }
+      if (request.command === "doc.close" && typeof request.args?.doc === "number") this.forget(request.args.doc);
+      // A view into a larger buffer would clone all of it.
+      const bytes = binary && (binary.byteOffset || binary.byteLength !== binary.buffer.byteLength ? binary.slice() : binary);
+      reply({ ok: true, result, ...(bytes ? { binary: bytes } : {}) });
+    } catch (error) {
+      reply({ ok: false, error: error instanceof Error ? error.message : String(error) });
+    }
+  }
+
+  private event(name: string, result: unknown): void {
+    const event = (result ?? {}) as { event?: string; patch?: Patch; doc?: number; level?: string; message?: string };
+    if (name === "doc.patch" && event.patch) this.toOwner(event.patch.doc, { event: "doc.patch", patch: event.patch });
+    else if (name === "doc.closed" && typeof event.doc === "number") {
+      this.toOwner(event.doc, { event: "doc.closed", doc: event.doc });
+      this.forget(event.doc);
+    } else if (name === "log") (event.level === "error" ? console.error : console.warn)(`[key-docx-host] ${event.message ?? ""}`);
+  }
+
+  private toOwner(doc: number, event: Record<string, unknown>): void {
+    const owner = this.owners.get(doc);
+    if (owner && this.connections.has(owner)) owner.port.postMessage({ event });
+  }
+
+  private forget(doc: number): void {
+    const owner = this.owners.get(doc);
+    owner?.docs.delete(doc);
+    this.owners.delete(doc);
+  }
+
+  private exited(error: Error): void {
+    console.error(`[key-docx-host] ${error.message}`);
+    this.owners.clear();
+    for (const connection of this.connections) {
+      connection.docs.clear();
+      connection.port.postMessage({ event: { event: "host.exited", message: error.message } });
+    }
+  }
+
+  private disconnect(connection: Connection): void {
+    if (!this.connections.delete(connection)) return;
+    for (const doc of connection.docs) {
+      this.owners.delete(doc);
+      void this.invoke("doc.close", { doc }).catch(() => undefined);
+    }
+    connection.docs.clear();
+    connection.port.close();
+  }
+}

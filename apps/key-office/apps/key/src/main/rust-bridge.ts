@@ -2,15 +2,24 @@ import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 
 export interface RustHostOptions {
   executable: string;
-  libraryRoot: string;
+  /** The library a workspace host serves (`--library <root>`); unused when `args` is given. */
+  libraryRoot?: string;
+  /** Command-line arguments instead of `--library <root>` (the DOCX host takes none). */
+  args?: string[];
+  /** What errors call this process ("Workspace backend", "DOCX host"). */
+  label?: string;
   pdfiumPath?: string;
   /** Extra environment for this host only (e.g. KEY_INDEX_EMBEDDINGS=0). */
   env?: Record<string, string>;
   /** Requests sent first whenever the process starts (again): how the host learns the
    *  user's API keys, which never go through its environment. */
   prelude?: () => HostRequest[];
-  /** Events the host sends unasked (id 0 frames: `library-changed` while lookups fill sources in). */
-  onEvent?: (name: string) => void;
+  /** Events the host sends unasked (id 0 frames: `library-changed` while lookups fill sources in),
+   *  with the frame's `result` when it has one (the DOCX host's `doc.patch`). */
+  onEvent?: (name: string, result?: unknown) => void;
+  /** The process ended or was given up on with requests unanswered or documents open: what
+   *  it held is gone (the next call starts a new one). Not called for `close()`. */
+  onExit?: (error: Error) => void;
 }
 export interface HostRequest {
   command: string;
@@ -26,6 +35,8 @@ export interface InvokeOptions {
   gesture?: boolean;
   /** A priority class for this call (see the host's priority.rs); else the host's table. */
   priority?: PriorityClass;
+  /** Answer with `{ result, binary }`: a response that has both (a DOCX tile and its pixels). */
+  withBinary?: boolean;
 }
 /** The host's priority classes, best first (crates/key-store/src/priority.rs). */
 export type PriorityClass = "interactive" | "foreground" | "visible" | "background" | "idle";
@@ -124,13 +135,17 @@ export class RustHost {
     return !!this.child;
   }
 
+  private get label(): string {
+    return this.options.label ?? "Workspace backend";
+  }
+
   invoke<T = unknown>(
     command: string,
     args: Record<string, unknown> = {},
     options: InvokeOptions = {},
   ): Promise<T> {
     if (this.closed)
-      return Promise.reject(new Error("Workspace backend is closed"));
+      return Promise.reject(new Error(`${this.label} is closed`));
     if (options.binary && options.binary.byteLength > MAX_BINARY)
       return Promise.reject(
         new Error("Binary request exceeds 32 MiB; use ranges"),
@@ -234,7 +249,7 @@ export class RustHost {
     this.stderr = "";
     const child = spawn(
       this.options.executable,
-      ["--library", this.options.libraryRoot],
+      this.options.args ?? ["--library", this.options.libraryRoot ?? ""],
       {
         stdio: ["pipe", "pipe", "pipe"],
         env: {
@@ -267,14 +282,15 @@ export class RustHost {
       this.stderr = (this.stderr + data.toString()).slice(-8192);
     });
     child.on("error", (error) => {
-      if (this.child === child) this.fail(error);
+      if (this.child === child) this.fail(error, true);
     });
     child.on("exit", (code, signal) => {
       if (this.child === child)
         this.fail(
           new Error(
-            `Workspace backend exited (${signal ?? code}): ${this.stderr.slice(-1000)}`,
+            `${this.label} exited (${signal ?? code}): ${this.stderr.slice(-1000)}`,
           ),
+          true,
         );
     });
     child.stdin.on("error", (error) => {
@@ -410,7 +426,7 @@ export class RustHost {
         this.headerLength = undefined;
         if (response.id === 0 && typeof response.event === "string" && !response.binaryLength) {
           try {
-            this.options.onEvent?.(response.event);
+            this.options.onEvent?.(response.event, response.result);
           } catch {}
           continue;
         }
@@ -435,27 +451,31 @@ export class RustHost {
       this.pending.delete(response.id);
       this.queuedBytes -= request.bytes;
       clearTimeout(request.timer);
+      const bytes = binary && new Uint8Array(binary.buffer, binary.byteOffset, binary.byteLength);
       if (response.ok)
         this.settle(
           request,
           // A large JSON answer arrives as the body (see the host's ipc.rs).
           response.json && binary
-            ? JSON.parse(binary.toString())
-            : binary
-              ? new Uint8Array(
-                  binary.buffer,
-                  binary.byteOffset,
-                  binary.byteLength,
-                )
-              : response.result,
+            ? request.options.withBinary
+              ? { result: JSON.parse(binary.toString()) }
+              : JSON.parse(binary.toString())
+            : request.options.withBinary
+              ? { result: response.result, binary: bytes }
+              : (bytes ?? response.result),
         );
       else
-        this.settle(request, undefined, new Error(response.error ?? "Workspace operation failed"));
+        this.settle(request, undefined, new Error(response.error ?? `${this.label}: the operation failed`));
       this.drain();
     }
   }
-  private fail(error: Error): void {
+  private fail(error: Error, exited = false): void {
     const child = this.child;
+    // A process that ended (or was given up on) while it held work: its owner hears of it.
+    if (child && !this.closed && (exited || this.pending.size || this.queue.length))
+      try {
+        this.options.onExit?.(error);
+      } catch {}
     this.child = undefined;
     child?.stdin.destroy();
     child?.kill();
@@ -497,6 +517,6 @@ export class RustHost {
   }
   close(): void {
     this.closed = true;
-    this.fail(new Error("Workspace backend closed"));
+    this.fail(new Error(`${this.label} closed`));
   }
 }

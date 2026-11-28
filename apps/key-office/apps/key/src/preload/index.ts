@@ -79,6 +79,13 @@ contextBridge.exposeInMainWorld("key", {
   statusItems: () => ipcRenderer.invoke("key:status-items"),
   invokeStatusItem: (viewId: string, id: string) => ipcRenderer.invoke("key:status-item-invoke", viewId, id),
   notices: () => ipcRenderer.invoke("key:notices"),
+  // The DOCX editor's engine (main/docx-host.ts): `connect` asks for a MessagePort of this
+  // page's own, which arrives as a window message `{ type: "key:docx-port" }` carrying it
+  // (renderer/docx/transport.ts), so tiles never pass through the bridge or the library's IPC.
+  docx: {
+    connect: () => ipcRenderer.send("key:docx-connect"),
+    available: () => ipcRenderer.invoke("key:docx-available"),
+  },
   on: (event: string, callback: (value: unknown) => void) => {
     if (
       ![
@@ -135,6 +142,8 @@ contextBridge.exposeInMainWorld("key", {
     return () => ipcRenderer.removeListener(event, listener);
   },
 });
+// A port can't cross the context bridge as a value; posted to this same window, the page owns it.
+ipcRenderer.on("docx-port", (event) => window.postMessage({ type: "key:docx-port" }, "*", event.ports));
 // Uncaught page errors go to the log (main/app-notices.ts).
 const reportError = (message: unknown, detail?: unknown) =>
   ipcRenderer.send("key:report-error", { message: String(message), detail: detail === undefined ? undefined : String(detail) });
