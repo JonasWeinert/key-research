@@ -94,8 +94,25 @@
   gap: 1px;
   height: 100%;
   min-width: 0;
-  overflow: hidden;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
   flex: 1 1 auto;
+}
+.kd-tabs::-webkit-scrollbar {
+  display: none;
+}
+@media (max-width: 1350px) {
+  .kd-tab {
+    padding: 0 6px !important;
+  }
+  .kd-tab::after {
+    left: 6px !important;
+    right: 6px !important;
+  }
+  .kd-search {
+    width: 150px;
+  }
 }
 .kd-tab {
   position: relative;

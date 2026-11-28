@@ -310,6 +310,11 @@ export function Ribbon() {
     if (!all.find((t) => t.name === name)?.contextual) remember("tab", name);
   }, [all]);
 
+  // The current tab stays in view when the strip scrolls (narrow windows, contextual tabs).
+  useEffect(() => {
+    root.current?.querySelector<HTMLElement>(".kd-tab.is-current")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [current, all]);
+
   // States for the shown tab's commands.
   useEffect(() => {
     void editor.refreshStates(commandIds(current)).catch(() => {});
