@@ -30,6 +30,9 @@ struct Sent {
     title: String,
     sel: Option<Selection>,
     words: Option<(u64, usize)>,
+    words_at: Option<std::time::Instant>,
+    /// Proofing issues and missing fonts, counted with the words.
+    checks: Option<(usize, usize)>,
 }
 
 /// A live preview (gallery hover): the document as the command would leave it.
@@ -52,6 +55,8 @@ pub struct DocEntry {
     pub preedit: Option<(String, usize)>,
     pub pointer: crate::pointer::PointerState,
     pub cites: crate::cite::CiteIds,
+    /// The word count shown is older than the document: the idle tick counts again and sends it.
+    pub stats_pending: bool,
     sent: Sent,
 }
 
@@ -68,6 +73,7 @@ impl DocEntry {
             preedit: None,
             pointer: Default::default(),
             cites: Default::default(),
+            stats_pending: false,
             sent: Sent::default(),
         }
     }
@@ -152,10 +158,19 @@ impl DocEntry {
         // Commands.
         let now = states::all(&mut self.s);
         if trace {
-            eprintln!("patch: layout {:?} pages {:?} sel+format {:?} states {:?}", t_layout, t_pages - t_layout, t_format - t_pages, t0.elapsed() - t_format);
+            eprintln!(
+                "patch: layout {:?} pages {:?} sel+format {:?} states {:?}",
+                t_layout,
+                t_pages - t_layout,
+                t_format - t_pages,
+                t0.elapsed() - t_format
+            );
         }
-        let diff: BTreeMap<String, CommandState> =
-            if full { now.clone() } else { now.iter().filter(|(k, v)| self.sent.commands.get(*k) != Some(*v)).map(|(k, v)| (k.clone(), v.clone())).collect() };
+        let diff: BTreeMap<String, CommandState> = if full {
+            now.clone()
+        } else {
+            now.iter().filter(|(k, v)| self.sent.commands.get(*k) != Some(*v)).map(|(k, v)| (k.clone(), v.clone())).collect()
+        };
         self.sent.commands = now;
         if !diff.is_empty() {
             patch.commands = Some(diff);
@@ -177,7 +192,12 @@ impl DocEntry {
         self.sent.title = title;
         let sel = self.s.sel.clone();
         if reveal && self.sent.sel.as_ref() != Some(&sel) {
-            patch.reveal = patch.selection.caret.as_ref().map(|c| PageRect { page: c.page, x: c.x, y: c.y, w: 1.0, h: c.h }).or_else(|| patch.selection.rects.first().cloned());
+            patch.reveal = patch
+                .selection
+                .caret
+                .as_ref()
+                .map(|c| PageRect { page: c.page, x: c.x, y: c.y, w: 1.0, h: c.h })
+                .or_else(|| patch.selection.rects.first().cloned());
         }
         self.sent.sel = Some(sel);
         patch
@@ -198,7 +218,11 @@ impl DocEntry {
                 g.caret = Some(Caret { page: bx.page, x: bx.x + slot.x, y: bx.base - slot.y - slot.a, h: slot.a + slot.d, rtl: None, slant: None });
             }
             g.collapsed = true;
-            handles.push(Handle { kind: "equation".into(), rect: PageRect { page: bx.page, x: bx.x, y: bx.top, w: bx.math.width, h: bx.bottom - bx.top }, rotation: None });
+            handles.push(Handle {
+                kind: "equation".into(),
+                rect: PageRect { page: bx.page, x: bx.x, y: bx.top, w: bx.math.width, h: bx.bottom - bx.top },
+                rotation: None,
+            });
         } else if let Some(c) = layout.caret_on(&sel.focus, hint) {
             let rtl = doc.para_at(&sel.focus).and_then(|p| p.props.bidi).filter(|b| *b);
             g.caret = Some(Caret { page: c.page, x: c.x, y: c.top, h: c.height.max(c.width), rtl, slant: None });
@@ -230,7 +254,11 @@ impl DocEntry {
                     continue;
                 }
                 if let Some(hit) = layout.object(&other, hint) {
-                    handles.push(Handle { kind: "shape".into(), rect: PageRect { page: hit.page, x: hit.rect.x, y: hit.rect.y, w: hit.rect.w, h: hit.rect.h }, rotation: None });
+                    handles.push(Handle {
+                        kind: "shape".into(),
+                        rect: PageRect { page: hit.page, x: hit.rect.x, y: hit.rect.y, w: hit.rect.w, h: hit.rect.h },
+                        rotation: None,
+                    });
                 }
             }
         } else if let Some(range) = s.cell_range() {
@@ -268,6 +296,29 @@ impl DocEntry {
         g
     }
 
+    /// Counts the words now.
+    pub fn count_words(&mut self) -> usize {
+        let w = self.s.word_count();
+        let layout = self.s.layout();
+        let mut seen = std::collections::HashSet::new();
+        let mut issues = 0;
+        for p in &layout.pages {
+            for it in &p.items {
+                if let Placed::Lines { para, .. } = it
+                    && seen.insert(Arc::as_ptr(para) as usize)
+                {
+                    issues += para.issues.len();
+                }
+            }
+        }
+        let missing = wordcraft_engine::cmd::font::missing_fonts(&self.s.doc, &layout).len();
+        self.sent.checks = Some((issues, missing));
+        self.sent.words = Some((self.s.rev(), w));
+        self.sent.words_at = Some(std::time::Instant::now());
+        self.stats_pending = false;
+        w
+    }
+
     fn format_state(&mut self, layout: &DocLayout) -> FormatState {
         let st = wordcraft_engine::cmd::format::state(&self.s);
         let b = |k: &str| st.get(k).and_then(Value::as_bool);
@@ -286,7 +337,14 @@ impl DocEntry {
             _ => None,
         };
         let list = rp.numbering.filter(|n| n.num != 0).map(|n| ListState {
-            kind: if lists.multilevel { "multilevel" } else if lists.bullets { "bullet" } else { "number" }.into(),
+            kind: if lists.multilevel {
+                "multilevel"
+            } else if lists.bullets {
+                "bullet"
+            } else {
+                "number"
+            }
+            .into(),
             level: u32::from(n.level),
         });
         let mut extra = BTreeMap::new();
@@ -296,16 +354,45 @@ impl DocEntry {
             }
         }
         extra.insert("contexts".into(), json!(contexts(&self.s)));
+        extra.insert("detectLanguage".into(), json!(self.s.prefs.detect_language));
+        extra.insert(
+            "para".into(),
+            json!({"left": rp.indent_left, "right": rp.indent_right, "firstLine": rp.indent_first, "before": rp.space_before, "after": rp.space_after}),
+        );
+        if let Some((_, o)) = wordcraft_engine::cmd::objects::object_selection(&self.s)
+            && let Some((w, h, _)) = o.frame()
+        {
+            extra.insert("objectSize".into(), json!({"width": w, "height": h}));
+        }
+        if let Some(c) = cell_rect(&self.s, layout) {
+            extra.insert("cellSize".into(), json!({"width": c.w, "height": c.h}));
+        }
+        if let Some(sect) = crate::states::section_at(&self.s) {
+            extra.insert("headerFooter".into(), json!({"header": sect.header, "footer": sect.footer}));
+        }
+        if let Some(link) = link_at_selection(&self.s) {
+            extra.insert("link".into(), json!(link));
+        }
+        let (in_field, in_toc) = field_at(&self.s);
+        extra.insert("inField".into(), json!(in_field));
+        extra.insert("inToc".into(), json!(in_toc));
+        if let Some((issues, missing)) = self.sent.checks {
+            extra.insert("proofingIssues".into(), json!(issues));
+            extra.insert("missingFonts".into(), json!(missing));
+        }
+        extra.insert("inTable".into(), json!(self.s.sel.focus.path.0.len() >= 4));
         extra.insert("bidi".into(), json!(rp.bidi));
         extra.insert("lineSpacingRule".into(), serde_json::to_value(rp.line_spacing).unwrap_or(Value::Null));
         let rev = self.s.rev();
+        let recent = self.sent.words_at.is_some_and(|t| t.elapsed() < std::time::Duration::from_millis(1500));
         let words = match self.sent.words {
             Some((r, w)) if r == rev => w,
-            _ => {
-                let w = self.s.word_count();
-                self.sent.words = Some((rev, w));
+            // Counting a long document on every keystroke costs; the idle tick catches up.
+            Some((_, w)) if recent => {
+                self.stats_pending = true;
                 w
             }
+            _ => self.count_words(),
         };
         extra.insert("stats".into(), json!({"words": words}));
         extra.insert("page".into(), json!(layout.caret_on(&self.s.sel.focus, self.s.page_hint).map(|c| c.page)));
@@ -467,9 +554,13 @@ fn dark_page(s: &Session) -> bool {
 
 /// Render options for on-screen pages (egui's `page_render_options`).
 pub fn render_options(s: &Session) -> wordcraft_render::RenderOptions {
-    let mut opts = wordcraft_render::RenderOptions { text_darkening: cfg!(target_os = "macos"), hinting: cfg!(all(unix, not(target_os = "macos"))), ..Default::default() };
+    let mut opts = wordcraft_render::RenderOptions {
+        text_darkening: cfg!(target_os = "macos"),
+        hinting: cfg!(all(unix, not(target_os = "macos"))),
+        ..Default::default()
+    };
     opts.display.marks = s.view.marks;
-    opts.display.always = s.prefs.marks.clone();
+    opts.display.always = s.prefs.marks;
     opts.display.placeholders = true;
     opts.display.markup = s.view.show_markup;
     opts.display.hide_ink = s.view.hide_ink || s.view.draw.replay;
@@ -561,7 +652,10 @@ fn item_rect(it: &Placed, page: &Page) -> Option<(f32, f32, f32, f32)> {
         }
         Placed::Fill { rect, .. } | Placed::Cell { rect, .. } => r(rect),
         Placed::Rule { x0, y0, x1, y1, .. } => Some((x0.min(*x1) - 3.0, y0.min(*y1) - 3.0, x0.max(*x1) + 3.0, y0.max(*y1) + 3.0)),
-        Placed::Image { rect, spin, .. } | Placed::Shape { rect, spin, .. } | Placed::Graphic { rect, spin, .. } | Placed::Clip { rect, spin, .. } => {
+        Placed::Image { rect, spin, .. }
+        | Placed::Shape { rect, spin, .. }
+        | Placed::Graphic { rect, spin, .. }
+        | Placed::Clip { rect, spin, .. } => {
             if spin.deg.abs() > 0.01 {
                 let (cx, cy) = (rect.x + rect.w / 2.0, rect.y + rect.h / 2.0);
                 let d = (rect.w * rect.w + rect.h * rect.h).sqrt() / 2.0;
@@ -624,4 +718,53 @@ fn changed_rects(index: usize, old: &Page, new: &Page) -> Vec<PageRect> {
         })
         .filter(|r| r.w > 0.0 && r.h > 0.0)
         .collect()
+}
+
+/// The caret's table cell as laid out.
+fn cell_rect(s: &Session, layout: &DocLayout) -> Option<wordcraft_geom::Rect> {
+    let path = &s.sel.focus.path.0;
+    if path.len() < 4 {
+        return None;
+    }
+    let (table, row, cell) = (&path[..path.len() - 3], path[path.len() - 3] as usize, path[path.len() - 2] as usize);
+    let page = layout.caret_on(&s.sel.focus, s.page_hint)?.page;
+    layout.pages.get(page)?.items.iter().find_map(|it| match it {
+        Placed::Cell { rect, table: t, row: r, cell: c, story, .. } if t.0 == table && *r == row && *c == cell && *story == s.sel.focus.story => {
+            Some(*rect)
+        }
+        _ => None,
+    })
+}
+
+/// The hyperlink at the selection: on the character after the caret, else before it.
+fn link_at_selection(s: &Session) -> Option<String> {
+    let (a, _) = s.sel.ordered();
+    let p = s.doc.para_at(&a)?;
+    let at = |off: usize| p.props_of_char(off).link.clone().filter(|l| !l.is_empty());
+    let after = (a.off < p.text.len()).then(|| at(a.off)).flatten();
+    if after.is_some() || !s.sel.is_collapsed() {
+        return after;
+    }
+    (a.off > 0).then(|| at(p.prev_boundary(a.off))).flatten()
+}
+
+/// Whether the caret is in a field, and in a table of contents.
+fn field_at(s: &Session) -> (bool, bool) {
+    let c = &s.sel.focus;
+    let mut in_field = false;
+    let mut in_toc = false;
+    for r in s.doc.field_ranges(c.story) {
+        if r.start <= *c && *c <= r.end {
+            in_field = true;
+            in_toc |= r.instr.trim_start().to_ascii_uppercase().starts_with("TOC");
+        }
+    }
+    if !in_field && let Some(p) = s.doc.para_at(c) {
+        let w = wordcraft_doc::para::OBJ.len_utf8();
+        in_field = [Some(c.off), c.off.checked_sub(w)]
+            .into_iter()
+            .flatten()
+            .any(|o| matches!(p.object_at(o), Some(wordcraft_doc::InlineObject::Field { .. })));
+    }
+    (in_field, in_toc)
 }

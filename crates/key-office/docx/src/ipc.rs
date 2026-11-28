@@ -143,6 +143,12 @@ pub trait Sink: Send + Sync {
 
 pub struct Stdout(std::sync::Mutex<std::io::Stdout>);
 
+impl Default for Stdout {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl Stdout {
     pub fn new() -> Self {
         Stdout(std::sync::Mutex::new(std::io::stdout()))

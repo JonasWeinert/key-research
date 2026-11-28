@@ -65,7 +65,11 @@ fn open_edit_save_keeps_parts_the_engine_does_not_know() {
     let (mut c, _) = core();
     let d = new_doc(&mut c);
     call(&mut c, "input.text", json!({"doc": d, "text": "Clay"}));
-    call(&mut c, "cite.setData", json!({"doc": d, "data": {"style": "apa", "locale": "en-US", "items": [{"id": "abc", "title": "Kilns"}], "rendered": "f1"}}));
+    call(
+        &mut c,
+        "cite.setData",
+        json!({"doc": d, "data": {"style": "apa", "locale": "en-US", "items": [{"id": "abc", "title": "Kilns"}], "rendered": "f1"}}),
+    );
     let path = tmp("roundtrip.docx");
     let saved = call(&mut c, "doc.save", json!({"doc": d, "path": path.to_str().unwrap()}));
     assert_eq!(saved["patch"]["dirty"], json!(false));
@@ -203,7 +207,11 @@ fn citations_insert_list_apply_bibliography_and_data() {
     call(&mut c, "cite.apply", json!({"doc": d, "updates": [{"id": id, "text": "(Doe, 2020)"}]}));
     assert_eq!(call(&mut c, "doc.state", json!({"doc": d}))["rev"].as_u64().unwrap(), rev);
     let entries2 = json!([{"id": "abc", "html": "Doe, J. (2020). <i>Kilns</i>.", "text": "Doe, J. (2020). Kilns."}, {"id": "xyz", "html": "Roe, R. (2019). <b>Glaze</b>.", "text": "Roe, R. (2019). Glaze."}]);
-    call(&mut c, "cite.apply", json!({"doc": d, "updates": [{"id": id, "text": "[1]"}], "bibliography": {"entries": entries2, "hangingIndent": false}}));
+    call(
+        &mut c,
+        "cite.apply",
+        json!({"doc": d, "updates": [{"id": id, "text": "[1]"}], "bibliography": {"entries": entries2, "hangingIndent": false}}),
+    );
     let list = call(&mut c, "cite.list", json!({"doc": d}));
     assert_eq!((list[0]["id"].as_str(), list[0]["text"].as_str()), (Some(id.as_str()), Some("[1]")));
     let body = c.docs.get(&d).unwrap().s.doc.plain_text(wordcraft_doc::StoryRef::Body);

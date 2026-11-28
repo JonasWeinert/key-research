@@ -219,7 +219,7 @@ export interface HostCommands {
   // Input
   "input.text": { args: { doc: DocId; text: string }; result: { patch: Patch } };
   /** A key the UI did not handle itself, in `KeyboardEvent.code`/`key` terms; the host's keymap decides. */
-  "input.key": { args: { doc: DocId; key: string; code: string; mods: Modifiers; repeat?: boolean }; result: { handled: boolean; command?: string; patch: Patch } };
+  "input.key": { args: { doc: DocId; key: string; code: string; mods: Modifiers; repeat?: boolean }; result: { handled: boolean; command?: string; patch: Patch; /** Set when the key ran Copy or Cut: what to put on the system clipboard. */ clipboard?: { html: string; text: string; rtf?: string } } };
   /** IME preedit (marked text) and its caret; `text: ""` clears it. */
   "input.compose": { args: { doc: DocId; text: string; cursor: number }; result: { patch: Patch } };
   "input.commitComposition": { args: { doc: DocId; text: string }; result: { patch: Patch } };

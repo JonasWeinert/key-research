@@ -37,9 +37,15 @@ impl Host {
         let out = sink.clone();
         let _ = std::thread::Builder::new().name("key-docx-commands".into()).spawn(move || {
             let mut core = Core::new(snaps, r, out.clone());
-            while let Ok((env, bin)) = rx.recv() {
-                let result = core.dispatch_safe(&env.command, &env.args, &bin);
-                out.send(encode_response(env.id, result));
+            loop {
+                match rx.recv_timeout(std::time::Duration::from_millis(400)) {
+                    Ok((env, bin)) => {
+                        let result = core.dispatch_safe(&env.command, &env.args, &bin);
+                        out.send(encode_response(env.id, result));
+                    }
+                    Err(mpsc::RecvTimeoutError::Timeout) => core.idle(),
+                    Err(mpsc::RecvTimeoutError::Disconnected) => break,
+                }
                 core.flush_events();
             }
         });
@@ -125,6 +131,22 @@ fn open_error(e: String) -> String {
 impl Core {
     pub fn new(snaps: Arc<Snapshots>, renderer: Arc<Renderer>, sink: Arc<dyn Sink>) -> Core {
         Core { docs: BTreeMap::new(), next: 1, snaps, renderer, keys: Default::default(), sink, events: Vec::new() }
+    }
+
+    /// Work left for a quiet moment: word counts behind the document. Sent as `doc.patch` events.
+    pub fn idle(&mut self) {
+        let snaps = self.snaps.clone();
+        for e in self.docs.values_mut() {
+            if e.stats_pending && !e.pointer.active() {
+                let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                    e.count_words();
+                    e.patch(&snaps, false, false)
+                }));
+                if let Ok(patch) = r {
+                    self.events.push(json!({"event": "doc.patch", "patch": to_json(&patch)}));
+                }
+            }
+        }
     }
 
     fn flush_events(&mut self) {
