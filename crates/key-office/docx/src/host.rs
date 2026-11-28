@@ -24,7 +24,8 @@ const MAX_PREEDIT: usize = 64 * 1024;
 
 pub struct Host {
     renderer: Arc<Renderer>,
-    tx: mpsc::Sender<(Envelope, Vec<u8>)>,
+    tx: std::sync::Mutex<Option<mpsc::Sender<(Envelope, Vec<u8>)>>>,
+    commands: std::sync::Mutex<Option<std::thread::JoinHandle<()>>>,
     sink: Arc<dyn Sink>,
 }
 
@@ -35,21 +36,27 @@ impl Host {
         let (tx, rx) = mpsc::channel::<(Envelope, Vec<u8>)>();
         let r = renderer.clone();
         let out = sink.clone();
-        let _ = std::thread::Builder::new().name("key-docx-commands".into()).spawn(move || {
+        // Crash recovery copies (engine `recovery`), when Key gives them a folder.
+        let recovery = std::env::var_os("KEY_DOCX_RECOVERY_DIR").filter(|d| !d.is_empty()).map(std::path::PathBuf::from);
+        let commands = std::thread::Builder::new().name("key-docx-commands".into()).spawn(move || {
             let mut core = Core::new(snaps, r, out.clone());
+            core.set_recovery_dir(recovery);
             loop {
                 match rx.recv_timeout(std::time::Duration::from_millis(400)) {
                     Ok((env, bin)) => {
-                        let result = core.dispatch_safe(&env.command, &env.args, &bin);
-                        out.send(encode_response(env.id, result));
+                        // `doc.autosave` answers from its worker, later.
+                        if let Some(result) = core.request(env.id, &env.command, &env.args, &bin) {
+                            out.send(encode_response(env.id, result));
+                        }
                     }
                     Err(mpsc::RecvTimeoutError::Timeout) => core.idle(),
                     Err(mpsc::RecvTimeoutError::Disconnected) => break,
                 }
                 core.flush_events();
             }
+            core.finish();
         });
-        Host { renderer, tx, sink }
+        Host { renderer, tx: std::sync::Mutex::new(Some(tx)), commands: std::sync::Mutex::new(commands.ok()), sink }
     }
 
     pub fn handle(&self, env: Envelope, bin: Vec<u8>) {
@@ -61,14 +68,23 @@ impl Host {
             "host_priority_table" => self.sink.send(encode_response(env.id, Ok(Reply::json(priority_table())))),
             _ => {
                 let id = env.id;
-                if self.tx.send((env, bin)).is_err() {
+                let sent = self.tx.lock().ok().and_then(|tx| tx.as_ref().map(|tx| tx.send((env, bin)).is_ok())).unwrap_or(false);
+                if !sent {
                     self.sink.send(encode_response(id, Err("the host is shutting down".into())));
                 }
             }
         }
     }
 
+    /// Stops taking requests, lets the command thread finish (autosaves under way, recovery
+    /// copies settled), then stops the renderers.
     pub fn close(&self) {
+        if let Ok(mut tx) = self.tx.lock() {
+            tx.take();
+        }
+        if let Some(t) = self.commands.lock().ok().and_then(|mut t| t.take()) {
+            let _ = t.join();
+        }
         self.renderer.close();
     }
 }
@@ -91,6 +107,58 @@ pub struct Core {
     keys: crate::keys::Keys,
     sink: Arc<dyn Sink>,
     events: Vec<Value>,
+    /// Where recovery copies go (`KEY_DOCX_RECOVERY_DIR`); none: no copies.
+    recovery_dir: Option<std::path::PathBuf>,
+    /// A session of its own that lists, opens and discards copies an earlier run left.
+    probe: Option<Session>,
+    /// The background autosave writer (`doc.autosave`), started with the first autosave.
+    saver: Option<(mpsc::Sender<Box<SaveJob>>, std::thread::JoinHandle<()>)>,
+}
+
+/// What `doc.autosave` hands its writer: everything the write needs, taken on the command thread.
+struct SaveJob {
+    id: u64,
+    path: String,
+    doc: wordcraft_doc::Document,
+    password: Option<String>,
+    opts: wordcraft_engine::io::ExportOptions,
+    /// Word's sources part to put back, and whether the sources / citation style changed.
+    kept: Option<(crate::package::KeptSources, bool, bool)>,
+    revision: u64,
+    expect: Option<(i64, u64)>,
+}
+
+/// Formats an autosave writes (the engine's full-fidelity ones).
+const AUTOSAVE_FORMATS: [&str; 6] = ["docx", "docm", "dotx", "dotm", "odt", "rtf"];
+
+/// A file's modification time in whole milliseconds (as Key compares it) and size.
+pub fn file_stamp(path: &std::path::Path) -> Option<(i64, u64)> {
+    let meta = std::fs::metadata(path).ok()?;
+    let mtime = meta.modified().ok()?.duration_since(std::time::UNIX_EPOCH).ok()?.as_millis() as i64;
+    Some((mtime, meta.len()))
+}
+
+/// The writer's half of `doc.autosave`: encode, put Word's sources back, check the file is still
+/// the one Key saw, write atomically.
+fn write_autosave(job: &SaveJob) -> Result<Value, String> {
+    let mut bytes = wordcraft_engine::io::save_bytes_with(&job.path, &job.doc, job.password.as_deref(), &job.opts)?;
+    if is_word_package(&job.path)
+        && let Some((kept, sources, style)) = &job.kept
+        && let Some(b) = crate::package::restore_sources(&bytes, kept, *sources, *style)
+    {
+        bytes = b;
+    }
+    let target = std::path::Path::new(&job.path);
+    if let Some((mtime, size)) = job.expect {
+        match file_stamp(target) {
+            None => return Err(format!("MISSING_ON_DISK: {} is not there any more", job.path)),
+            Some((m, z)) if m != mtime || z != size => return Err(format!("CHANGED_ON_DISK: {} was changed by another app", job.path)),
+            Some(_) => {}
+        }
+    }
+    wordcraft_engine::io::write_file(&job.path, &bytes)?;
+    let (mtime, size) = file_stamp(target).ok_or_else(|| format!("{}: saved, but it can't be read back", job.path))?;
+    Ok(json!({"saved": true, "path": job.path, "revision": job.revision, "mtime": mtime, "size": size}))
 }
 
 fn arg_doc(a: &Value) -> Result<DocId, String> {
@@ -118,7 +186,7 @@ fn ext_of(name: &str) -> String {
 }
 
 /// An engine error message, with Key's markers for the password cases.
-fn open_error(e: String) -> String {
+pub fn open_error(e: String) -> String {
     if wordcraft_engine::io::wrong_password(&e) {
         format!("PASSWORD_WRONG: {e}")
     } else if wordcraft_engine::io::needs_password(&e) {
@@ -130,12 +198,141 @@ fn open_error(e: String) -> String {
 
 impl Core {
     pub fn new(snaps: Arc<Snapshots>, renderer: Arc<Renderer>, sink: Arc<dyn Sink>) -> Core {
-        Core { docs: BTreeMap::new(), next: 1, snaps, renderer, keys: Default::default(), sink, events: Vec::new() }
+        Core {
+            docs: BTreeMap::new(),
+            next: 1,
+            snaps,
+            renderer,
+            keys: Default::default(),
+            sink,
+            events: Vec::new(),
+            recovery_dir: None,
+            probe: None,
+            saver: None,
+        }
+    }
+
+    /// Turns crash recovery copies on (documents opened from now on), in `dir`.
+    pub fn set_recovery_dir(&mut self, dir: Option<std::path::PathBuf>) {
+        self.recovery_dir = dir;
+    }
+
+    fn with_recovery(&self, s: &mut Session) {
+        if let Some(dir) = &self.recovery_dir
+            && let Err(e) = s.enable_recovery(dir.clone(), Arc::new(|| {}))
+        {
+            log::warn!("recovery: {e}");
+        }
+    }
+
+    /// One request: `None` when the answer comes later (`doc.autosave`, from its writer).
+    /// Recovery copies are kept up after each request for a document (cheap when none is due).
+    pub fn request(&mut self, id: u64, command: &str, args: &Value, bin: &[u8]) -> Option<Result<Reply, String>> {
+        let out = if command == "doc.autosave" {
+            match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.autosave(id, args))) {
+                Ok(r) => r,
+                Err(_) => Some(Err("doc.autosave failed inside the editor".into())),
+            }
+        } else {
+            Some(self.dispatch_safe(command, args, bin))
+        };
+        if let Some(e) = args.get("doc").and_then(Value::as_u64).and_then(|d| self.docs.get_mut(&d)) {
+            e.s.recovery_tick();
+        }
+        out
+    }
+
+    /// `doc.autosave`: see docs/key/host-protocol.md. Takes the copy here, writes it on the
+    /// writer thread, which answers request `id`.
+    fn autosave(&mut self, id: u64, a: &Value) -> Option<Result<Reply, String>> {
+        let job = match self.autosave_job(id, a) {
+            Ok(Some(job)) => job,
+            Ok(None) => return Some(Ok(Reply::json(json!({"saved": false})))),
+            Err(e) => return Some(Err(e)),
+        };
+        if self.saver.is_none() {
+            let (tx, rx) = mpsc::channel::<Box<SaveJob>>();
+            let sink = self.sink.clone();
+            let thread = std::thread::Builder::new().name("key-docx-autosave".into()).spawn(move || {
+                while let Ok(job) = rx.recv() {
+                    let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| write_autosave(&job)))
+                        .unwrap_or_else(|_| Err("the autosave failed inside the editor".into()));
+                    sink.send(encode_response(job.id, r.map(Reply::json)));
+                }
+            });
+            match thread {
+                Ok(t) => self.saver = Some((tx, t)),
+                Err(e) => return Some(Err(e.to_string())),
+            }
+        }
+        let sent = self.saver.as_ref().map(|(tx, _)| tx.send(Box::new(job)));
+        match sent {
+            Some(Ok(())) => None,
+            Some(Err(mpsc::SendError(job))) => Some(write_autosave(&job).map(Reply::json)),
+            None => Some(Err("the autosave writer is not running".into())),
+        }
+    }
+
+    fn autosave_job(&mut self, id: u64, a: &Value) -> Result<Option<SaveJob>, String> {
+        let e = self.entry(a)?;
+        let own = e.s.path.as_ref().map(|p| p.to_string_lossy().to_string());
+        let path = arg_str(a, "path").map(str::to_string).or_else(|| own.clone()).ok_or("no path to save to: pass `path`")?;
+        if !e.s.dirty && own.as_deref() == Some(path.as_str()) {
+            return Ok(None);
+        }
+        let ext = ext_of(&path);
+        if !AUTOSAVE_FORMATS.contains(&ext.as_str()) {
+            return Err(format!("AUTOSAVE_UNSUPPORTED: .{ext} files are saved with doc.save"));
+        }
+        let expect = a.get("expect").filter(|x| !x.is_null()).map(|x| {
+            (x.get("mtime").and_then(Value::as_f64).unwrap_or(-1.0).floor() as i64, x.get("size").and_then(Value::as_u64).unwrap_or(u64::MAX))
+        });
+        // As `file.save` does: Word's save stamps, then the copy without headers just made empty.
+        e.s.stamp_save();
+        let doc = wordcraft_engine::cmd::insert::saved_copy(&e.s).unwrap_or_else(|| e.s.doc.clone());
+        let opts = wordcraft_engine::cmd::file::export_options(&e.s, &json!({}));
+        let kept = e.kept_sources.as_ref().map(|(k, sources, style)| (k.clone(), e.s.doc.sources != *sources, e.s.doc.settings.bib_style != *style));
+        Ok(Some(SaveJob { id, path, doc, password: e.s.password.as_ref().map(|p| p.as_str().to_string()), opts, kept, revision: e.s.rev(), expect }))
+    }
+
+    /// Before the process exits: autosaves under way are written, and each document's recovery
+    /// copy is settled (saved documents' go; unsaved ones keep theirs for the next run).
+    pub fn finish(&mut self) {
+        if let Some((tx, thread)) = self.saver.take() {
+            drop(tx);
+            let _ = thread.join();
+        }
+        for e in self.docs.values_mut() {
+            e.s.finish_recovery();
+        }
+        if let Some(p) = &mut self.probe {
+            p.finish_recovery();
+        }
+    }
+
+    /// The session that answers for copies an earlier run left, once its scan is done.
+    fn probe(&mut self) -> Result<&mut Session, String> {
+        if self.recovery_dir.is_none() {
+            return Err("recovery is off (no KEY_DOCX_RECOVERY_DIR)".into());
+        }
+        if self.probe.is_none() {
+            let mut s = Session::new(wordcraft_engine::blank_document(&wordcraft_geom::Region::default()));
+            self.with_recovery(&mut s);
+            s.reset_history();
+            s.dirty = false;
+            self.probe = Some(s);
+        }
+        let p = self.probe.as_mut().ok_or("recovery is unavailable")?;
+        settle_recovery(p)?;
+        Ok(p)
     }
 
     /// Work left for a quiet moment: word counts behind the document. Sent as `doc.patch` events.
     pub fn idle(&mut self) {
         let snaps = self.snaps.clone();
+        for e in self.docs.values_mut() {
+            e.s.recovery_tick();
+        }
         for e in self.docs.values_mut() {
             if e.stats_pending && !e.pointer.active() {
                 let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
@@ -241,6 +438,7 @@ impl Core {
                 }
                 s.reset_history();
                 s.dirty = false;
+                self.with_recovery(&mut s);
                 j(self.add(s, "docx"))
             }
             "doc.open" | "doc.openBytes" => {
@@ -291,6 +489,7 @@ impl Core {
                     s.path = None;
                 }
                 s.dirty = false;
+                self.with_recovery(&mut s);
                 let kept = kept.map(|k| (k, s.doc.sources.clone(), s.doc.settings.bib_style.clone()));
                 let v = self.add(s, &ext_of(&name));
                 if let Some(e) = v["doc"].as_u64().and_then(|id| self.docs.get_mut(&id)) {
@@ -328,11 +527,76 @@ impl Core {
             }
             "doc.close" => {
                 let id = arg_doc(a)?;
+                // Closing lets its unsaved changes go (Key saves first): its recovery copy too.
+                if let Some(e) = self.docs.get_mut(&id) {
+                    e.s.discard_recovery_copy();
+                    e.s.finish_recovery();
+                }
                 self.docs.remove(&id);
                 self.renderer.forget(id);
                 j(json!({}))
             }
             "doc.state" => j(to_json(&self.patch_of(a, true, false)?)),
+            "doc.markSaved" => {
+                let revision = a.get("revision").and_then(Value::as_u64).ok_or("`revision` is required")?;
+                let e = self.entry(a)?;
+                if e.s.rev() == revision {
+                    e.s.dirty = false;
+                }
+                if let Some(path) = arg_str(a, "path").filter(|p| !p.is_empty()) {
+                    let path = std::path::PathBuf::from(path);
+                    if e.s.path.as_ref() != Some(&path) {
+                        e.format = ext_of(&path.to_string_lossy());
+                        e.s.file_name = None;
+                        e.s.path = Some(path);
+                    }
+                }
+                let patch = self.patch_of(a, false, false)?;
+                j(json!({"patch": patch}))
+            }
+            "doc.recoverable" => {
+                let p = self.probe()?;
+                p.run("file.recover", &json!({"refresh": true})).map_err(|e| e.to_string())?;
+                settle_recovery(p)?;
+                j(to_json(&p.recovery_documents()))
+            }
+            "doc.discardRecovered" => {
+                let id = arg_str(a, "id").ok_or("`id` is required")?.to_string();
+                let p = self.probe()?;
+                p.run("file.recover", &json!({"discard": id})).map_err(|e| e.to_string())?;
+                settle_recovery(p)?;
+                j(json!({}))
+            }
+            "doc.openRecovered" => {
+                let id = arg_str(a, "id").ok_or("`id` is required")?.to_string();
+                let p = self.probe()?;
+                let info = p.recovery_documents().into_iter().find(|d| d.id == id).ok_or("no such recovery copy")?;
+                p.run("file.recover", &json!({"restore": id})).map_err(|e| e.to_string())?;
+                // The copy loads on the recovery worker and replaces the probe's blank document.
+                let end = std::time::Instant::now() + std::time::Duration::from_secs(60);
+                while !p.dirty {
+                    p.recovery_tick();
+                    if let Some(e) = p.recovery_error().filter(|_| !p.recovery_busy()) {
+                        return Err(e.to_string());
+                    }
+                    if std::time::Instant::now() > end {
+                        return Err("the recovery copy did not load".into());
+                    }
+                    std::thread::sleep(std::time::Duration::from_millis(5));
+                }
+                let mut s = self.probe.take().ok_or("recovery is unavailable")?;
+                // Saving goes back to the file it came from.
+                let format = info.path.as_deref().map(ext_of).unwrap_or_else(|| "docx".into());
+                if let Some(path) = &info.path {
+                    s.path = Some(std::path::PathBuf::from(path));
+                } else {
+                    s.file_name = Some(info.name.clone());
+                }
+                s.dirty = true;
+                let mut v = self.add(s, &format);
+                v["recovered"] = to_json(&info);
+                j(v)
+            }
             "cmd.run" => {
                 let id = arg_str(a, "id").ok_or("`id` is required")?.to_string();
                 let params = a.get("params").cloned().filter(|p| !p.is_null()).unwrap_or_else(|| json!({}));
@@ -600,6 +864,21 @@ fn paste(s: &mut Session, a: &Value, bin: &[u8]) -> Result<(), String> {
     };
     s.run(id, &params).map_err(|e| e.to_string())?;
     Ok(())
+}
+
+/// Waits (bounded) until the session's recovery worker is ready and idle.
+fn settle_recovery(s: &mut Session) -> Result<(), String> {
+    let end = std::time::Instant::now() + std::time::Duration::from_secs(30);
+    loop {
+        s.recovery_tick();
+        if s.recovery_ready() && !s.recovery_busy() {
+            return Ok(());
+        }
+        if std::time::Instant::now() > end {
+            return Err(s.recovery_error().unwrap_or("recovery did not answer").to_string());
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
 }
 
 /// A Word package (.docx and its macro and template kinds).

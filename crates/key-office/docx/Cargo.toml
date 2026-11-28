@@ -29,6 +29,10 @@ zip = { workspace = true }
 sha1 = { workspace = true }
 log = { workspace = true }
 
+# Lowers `--extract`'s priority (safe API: the workspace forbids unsafe code).
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1.1", features = ["process"] }
+
 [dev-dependencies]
 wordcraft-doc = { workspace = true }
 wordcraft-validate = { workspace = true }

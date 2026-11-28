@@ -313,3 +313,200 @@ fn citations_are_one_unit_for_the_caret_backspace_and_typing() {
     call(&mut c, "cmd.run", json!({"doc": d, "id": "edit.undo"}));
     assert!(body(&mut c).contains("(Doe, 2020, p. 9) fires."), "{}", body(&mut c));
 }
+
+// ── Key's integration: extraction, background autosave, crash recovery ───────────────────────
+
+fn core_with_sink() -> (Core, Arc<Memory>) {
+    let snaps = Arc::new(Snapshots::default());
+    let sink = Arc::new(Memory::default());
+    let r = Renderer::start(snaps.clone(), sink.clone());
+    (Core::new(snaps, r, sink.clone()), sink)
+}
+
+/// The answer to request `id` the sink got (waits up to 20 s for a writer).
+fn answer(sink: &Memory, id: u64) -> Value {
+    let end = std::time::Instant::now() + std::time::Duration::from_secs(20);
+    loop {
+        for f in sink.0.lock().unwrap().iter() {
+            let (h, _) = ipc::read_frame(&mut f.as_slice()).unwrap().unwrap();
+            if h["id"].as_u64() == Some(id) {
+                return h;
+            }
+        }
+        assert!(std::time::Instant::now() < end, "no answer to {id}");
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+}
+
+fn headed_doc() -> wordcraft_engine::Session {
+    let mut s = wordcraft_engine::Session::new(wordcraft_doc::Document::from_text(
+        "Preface text.\nMethods & Results\nWe measured.\nWe counted.\nMethods & Results\nAgain.",
+    ));
+    for i in [1, 4] {
+        s.run("caret.set", &json!({"pos": wordcraft_doc::Pos::body(i, 0)})).unwrap();
+        s.run("styles.apply", &json!({"style": "Heading 1"})).unwrap();
+    }
+    s
+}
+
+#[test]
+fn extraction_gives_sections_with_the_outline_s_anchors() {
+    let s = headed_doc();
+    let v = key_docx_host::extract::extract(&s.doc, "notes");
+    assert_eq!(v["title"], json!("Methods & Results"));
+    let sections = v["sections"].as_array().unwrap();
+    let anchors: Vec<&str> = sections.iter().map(|s| s["anchor"].as_str().unwrap()).collect();
+    assert_eq!(anchors, ["", "heading:methods-results", "heading:methods-results-2"]);
+    assert_eq!(sections[0]["paragraphs"], json!(["Preface text."]));
+    assert_eq!(sections[1]["paragraphs"], json!(["We measured.", "We counted."]));
+    assert_eq!((sections[1]["heading"].as_str(), sections[1]["level"].as_u64()), (Some("Methods & Results"), Some(1)));
+    // The open document's outline names the same anchors, and --extract reads the file the same.
+    let path = tmp("headed.docx");
+    std::fs::write(&path, wordcraft_engine::io::save_bytes("headed.docx", &s.doc).unwrap()).unwrap();
+    let (mut c, _) = core();
+    let d = call(&mut c, "doc.open", json!({"path": path.to_str().unwrap()}))["doc"].as_u64().unwrap();
+    let outline = call(&mut c, "query.outline", json!({"doc": d}));
+    let got: Vec<&str> = outline.as_array().unwrap().iter().map(|h| h["anchor"].as_str().unwrap()).collect();
+    assert_eq!(got, ["heading:methods-results", "heading:methods-results-2"]);
+    assert_eq!(key_docx_host::extract::extract_path(&path).unwrap()["sections"], v["sections"]);
+}
+
+#[test]
+fn autosave_writes_on_its_own_thread_and_mark_saved_follows_the_revision() {
+    let (mut c, sink) = core_with_sink();
+    let d = new_doc(&mut c);
+    let dir = tmp("autosave");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("autosave.docx");
+    // Clean and saved where it is: nothing to do. Unsupported formats say so.
+    call(&mut c, "input.text", json!({"doc": d, "text": "Kiln"}));
+    let bad = c.request(1, "doc.autosave", &json!({"doc": d, "path": tmp("x.doc").to_str().unwrap()}), &[]).unwrap();
+    assert!(bad.unwrap_err().starts_with("AUTOSAVE_UNSUPPORTED:"));
+    assert!(c.request(2, "doc.autosave", &json!({"doc": d, "path": path.to_str().unwrap()}), &[]).is_none(), "answered later");
+    // The command thread goes on at once.
+    let t = std::time::Instant::now();
+    assert!(c.request(3, "input.text", &json!({"doc": d, "text": " fired"}), &[]).unwrap().is_ok());
+    assert!(t.elapsed() < std::time::Duration::from_millis(500));
+    let saved = answer(&sink, 2);
+    assert_eq!(saved["result"]["saved"], json!(true), "{saved}");
+    let rev = saved["result"]["revision"].as_u64().unwrap();
+    assert_eq!(saved["result"]["size"].as_u64().unwrap(), std::fs::metadata(&path).unwrap().len());
+    let left: Vec<String> = std::fs::read_dir(&dir).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
+    assert_eq!(left, ["autosave.docx"], "no temporary left");
+    // Typed after the copy was taken: still dirty.
+    let p = call(&mut c, "doc.markSaved", json!({"doc": d, "revision": rev, "path": path.to_str().unwrap()}));
+    assert_eq!(p["patch"]["dirty"], json!(true));
+    let again = c.request(4, "doc.autosave", &json!({"doc": d}), &[]);
+    assert!(again.is_none());
+    let saved = answer(&sink, 4);
+    let p = call(&mut c, "doc.markSaved", json!({"doc": d, "revision": saved["result"]["revision"], "path": path.to_str().unwrap()}));
+    assert_eq!(p["patch"]["dirty"], json!(false));
+    let back = wordcraft_engine::io::open_path(&path).unwrap();
+    assert!(back.plain_text(wordcraft_doc::StoryRef::Body).contains("Kiln fired"));
+    // Not dirty, its own file: nothing written.
+    assert_eq!(c.request(5, "doc.autosave", &json!({"doc": d}), &[]).unwrap().unwrap().result["saved"], json!(false));
+    // Another app changed the file since Key saw it: no write.
+    let expect = json!({"mtime": saved["result"]["mtime"], "size": saved["result"]["size"]});
+    std::thread::sleep(std::time::Duration::from_millis(20));
+    std::fs::write(&path, b"someone else's bytes").unwrap();
+    call(&mut c, "input.text", json!({"doc": d, "text": "!"}));
+    assert!(c.request(6, "doc.autosave", &json!({"doc": d, "expect": expect}), &[]).is_none());
+    let err = answer(&sink, 6);
+    assert!(err["error"].as_str().unwrap().starts_with("CHANGED_ON_DISK:"), "{err}");
+    assert_eq!(std::fs::read(&path).unwrap(), b"someone else's bytes");
+    std::fs::remove_file(&path).unwrap();
+    assert!(c.request(7, "doc.autosave", &json!({"doc": d, "expect": expect}), &[]).is_none());
+    assert!(answer(&sink, 7)["error"].as_str().unwrap().starts_with("MISSING_ON_DISK:"));
+    assert_eq!(call(&mut c, "doc.state", json!({"doc": d}))["dirty"], json!(true), "a failed autosave leaves it dirty");
+}
+
+#[test]
+fn unsaved_edits_survive_a_crash_as_a_recovery_copy() {
+    let dir = tmp("recovery");
+    let _ = std::fs::remove_dir_all(&dir);
+    let path = tmp("recovered.docx");
+    let (mut c, _) = core_with_sink();
+    c.set_recovery_dir(Some(dir.clone()));
+    let d = new_doc(&mut c);
+    call(&mut c, "input.text", json!({"doc": d, "text": "Saved part."}));
+    call(&mut c, "doc.save", json!({"doc": d, "path": path.to_str().unwrap()}));
+    call(&mut c, "input.text", json!({"doc": d, "text": " Unsaved part."}));
+    // The engine copies a dirty document every 10 s.
+    let end = std::time::Instant::now() + std::time::Duration::from_secs(30);
+    let has_copy = || {
+        std::fs::read_dir(&dir)
+            .map(|r| {
+                r.flatten().any(|e| {
+                    std::fs::read_dir(e.path())
+                        .map(|f| f.flatten().any(|f| f.file_name().to_string_lossy().starts_with("snapshot-")))
+                        .unwrap_or(false)
+                })
+            })
+            .unwrap_or(false)
+    };
+    while !has_copy() {
+        c.idle();
+        assert!(std::time::Instant::now() < end, "no recovery copy");
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    // A crash: nothing settles the copies.
+    drop(c);
+    std::thread::sleep(std::time::Duration::from_millis(200));
+    let (mut c, _) = core_with_sink();
+    c.set_recovery_dir(Some(dir.clone()));
+    let end = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    let list = loop {
+        let list = call(&mut c, "doc.recoverable", json!({}));
+        if !list.as_array().unwrap().is_empty() {
+            break list;
+        }
+        assert!(std::time::Instant::now() < end, "the copy isn't listed");
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    };
+    assert_eq!(list[0]["path"], json!(path.to_str().unwrap()));
+    assert_eq!(list[0]["name"], json!("recovered.docx"));
+    let opened = call(&mut c, "doc.openRecovered", json!({"id": list[0]["id"]}));
+    assert_eq!(opened["path"], json!(path.to_str().unwrap()));
+    assert_eq!(opened["patch"]["dirty"], json!(true));
+    let d = opened["doc"].as_u64().unwrap();
+    let bytes = call_bin(&mut c, "doc.export", json!({"doc": d, "format": "docx"}), &[]).binary.unwrap();
+    let back = wordcraft_engine::io::open_bytes("a.docx", &bytes).unwrap();
+    assert!(back.plain_text(wordcraft_doc::StoryRef::Body).contains("Saved part. Unsaved part."));
+    // Saved now: closing settles it, and nothing is left to recover.
+    call(&mut c, "doc.save", json!({"doc": d}));
+    call(&mut c, "doc.close", json!({"doc": d}));
+    assert_eq!(call(&mut c, "doc.recoverable", json!({})), json!([]));
+    c.finish();
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn the_host_answers_an_autosave_once_from_its_writer() {
+    let sink = Arc::new(Memory::default());
+    let host = key_docx_host::host::Host::start(sink.clone());
+    let send = |id: u64, cmd: &str, args: Value| {
+        let (env, bin) = ipc::parse_frame(&ipc::encode_request(id, cmd, &args, &[])).unwrap();
+        host.handle(env, bin);
+    };
+    send(1, "doc.new", json!({}));
+    let d = answer(&sink, 1)["result"]["doc"].as_u64().unwrap();
+    send(2, "input.text", json!({"doc": d, "text": "Glaze"}));
+    let path = tmp("host-autosave.docx");
+    send(3, "doc.autosave", json!({"doc": d, "path": path.to_str().unwrap()}));
+    send(4, "input.text", json!({"doc": d, "text": "!"}));
+    assert_eq!(answer(&sink, 3)["result"]["saved"], json!(true));
+    answer(&sink, 4);
+    // Closing waits for the writer; each request was answered once.
+    host.close();
+    let ids: Vec<u64> = sink
+        .0
+        .lock()
+        .unwrap()
+        .iter()
+        .filter_map(|f| ipc::read_frame(&mut f.as_slice()).unwrap().unwrap().0["id"].as_u64())
+        .filter(|id| *id != 0)
+        .collect();
+    assert_eq!(ids.iter().filter(|id| **id == 3).count(), 1);
+    assert_eq!(ids.len(), 4, "{ids:?}");
+}
