@@ -394,13 +394,20 @@ export default function WorkspaceSection({
     setSelected(keys);
     if (focus) focusRow(focus);
   };
-  // What is selected here is what the inspector, ⌘K and the item shortcuts act on.
+  // What is selected here is what the inspector, ⌘K and the item shortcuts act on: told once
+  // per selection made here. The listing changing (a note saved, a canvas added) is not a new
+  // selection, so it doesn't take the shared one back from a list selected since (the library's).
+  // A selection whose rows aren't listed yet is told when they are.
+  const toldSelection = useRef<string[]>(undefined);
   useEffect(() => {
+    if (toldSelection.current === selected) return;
     const items = selected.flatMap((k) => {
       const entry = byKey.get(k);
       return entry ? [{ kind: entry.kind, id: entry.id, title: entry.title }] : [];
     });
-    if (items.length) selectItems(items);
+    if (!items.length) return;
+    toldSelection.current = selected;
+    selectItems(items);
   }, [selected, byKey]);
   const keepFocus = (key: string) => {
     void bridge().tabAction("focus-shell", {});
