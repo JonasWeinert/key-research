@@ -298,6 +298,29 @@ what you touched until the last phase.
 
 ## Progress and deviations
 
+- Phase 5b replaced the database scaffolding with the shared record header, view tabs,
+  design-system controls and notices, compact toolbar/filter chips, in-place column and cell
+  editors, direct row actions, standard journal undo, and empty states. User databases are
+  deliberately table-only, including views saved with a legacy list or grid layout.
+- Structural row edits and schema/cell changes now project immediately in the renderer and
+  roll back with a notice on failure. Pending row projections use sparse base intervals;
+  normal scrolling keeps three host windows, with at most three extra cached windows while
+  structural edits are pending. Host row-ID selection carries its revision so stale ranges
+  cannot silently select different rows. Journal actions wait behind pending writes.
+- Group collapse is saved per grouping column within each view. The virtualizer maps visible
+  spans separately, avoiding reads over collapsed ranges, and revealing a linked row expands
+  its group. Row pages use the shared sheet with previous/next navigation in the current
+  host-evaluated view; the note body is flushed before navigation. The table's client, view
+  and selection state live in `useDatabaseTable`; the 200-row window size stays in the client.
+- Phase 5b visual inspection used a static Vite build, a mocked 200-row host, and locally
+  installed Chrome headless shell in single-process mode. Playwright intercepted all requests
+  and wrote light, dark, details and keyboard-focus screenshots to `/tmp`; no window was shown.
+  It exposed and fixed clipped view tabs, missing table scrolling, hidden title text and
+  design-system default padding overriding compact database controls. The committed specimen
+  contains all column types, grouping, filtering and a missing reference. These screenshots
+  do not verify the native app chrome, native Edit menu, drag interactions, open popovers,
+  relation/bound pickers, row sheet and note editor, row-link highlighting, split panes, or
+  real host data; those remain visually unverified.
 - Phases 4 and 5 are implemented and have passed the checks recorded below. No visible
   application or browser was launched. Formulas and global find remain phases 6–7.
 - Snapshot cells use column-position vectors and known select options use indexes.
@@ -486,11 +509,6 @@ The implemented host commands and JSON shapes are:
   existing LibraryTable and database-view-model tests (30 files, 76 tests), workspace
   typecheck, theme-color check and the Electron production build. PDFium download and
   unrelated existing Rust compiler warnings were reported by the Rust test builds.
-- Visually unverified: the database page and its virtualization, editing and keyboard focus;
-  selection, drag and undo interactions; column, filter and saved-view controls; relation
-  and bound-item pickers; row peek and note editor; row-link highlighting and scroll position;
-  and split-pane residency and focus. These were exercised only by headless tests and build
-  checks, not by opening the application.
 - The sandbox denied writes to the worktree's normal Git index and HEAD lock. The commits
   were made using a temporary index and the branch ref was updated through the common Git
   directory. The normal index may still reflect the original commit; once outside that
