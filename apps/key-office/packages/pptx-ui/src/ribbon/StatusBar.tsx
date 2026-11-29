@@ -1,16 +1,17 @@
 // The status bar: Slide x of y, proofing and language on the left; Notes, Comments, the view
 // buttons (Normal, Slide Sorter, Reading View, Slide Show), the zoom slider and Fit to Window on
 // the right. Right-click chooses which items show. The frame is the office kit's.
-import { StatusBarFrame, StatusItem as Item, ZoomSlider } from "@key/office-kit/ribbon/status";
+import { StatusBarFrame, StatusItem as Item, ZoomSlider, type StatusChoice } from "@key/office-kit/ribbon/status";
 import { runCommand } from "@key/office-kit/ribbon/util";
 import { useEditorState } from "@key/office-kit/state/editor";
 import { useProofing } from "../proofing";
 import type { ProofState } from "../proofing/state";
 import { useDeck, usePptx } from "../state/controller";
 
-const ITEMS: [string, string][] = [
-  ["slide", "Slide Number"], ["proofing", "Spelling Check"], ["language", "Language"], ["notes", "Notes"], ["comments", "Comments"],
-  ["views", "View Shortcuts"], ["zoom", "Zoom Slider"], ["zoomPct", "Zoom"], ["fit", "Fit to Window"],
+// Priorities: what stays when the bar is short of room (the slide and the zoom longest).
+const ITEMS: StatusChoice[] = [
+  ["slide", "Slide Number", 85], ["proofing", "Spelling Check", 45], ["language", "Language", 30], ["notes", "Notes", 65], ["comments", "Comments", 40],
+  ["views", "View Shortcuts", 60], ["zoom", "Zoom Slider", 50], ["zoomPct", "Zoom", 80], ["fit", "Fit to Window", 55],
 ];
 const LANG_NAMES: Record<string, string> = { "en-US": "English (US)", "en-GB": "English (UK)", "de-DE": "German", "fr-FR": "French", "es-ES": "Spanish", "it-IT": "Italian", "nl-NL": "Dutch", "pl-PL": "Polish", "pt-BR": "Portuguese (Brazil)" };
 
@@ -42,28 +43,29 @@ export function StatusBar() {
     <StatusBarFrame
       items={ITEMS}
       storage="key-pptx"
-      start={(on) => (
+      start={(cell) => (
         <>
-          {on("slide") && <Item label={mode === "sorter" && selected > 1 ? `${selected} slides selected` : `Slide ${count ? current + 1 : 0} of ${count}`} tip="Go to a slide" onClick={() => void runCommand(editor, "view.normal")} />}
-          {on("proofing") && <Item {...proofingItem(proof)} onClick={() => void runCommand(editor, "ui.dialog", { name: "spelling" })} />}
-          {on("language") && <Item label={lang ? (LANG_NAMES[lang] ?? lang) : "Language"} tip="Set the proofing language" onClick={() => void runCommand(editor, "format.language")} />}
+          {cell("slide", <Item label={mode === "sorter" && selected > 1 ? `${selected} slides selected` : `Slide ${count ? current + 1 : 0} of ${count}`} tip="Go to a slide" onClick={() => void runCommand(editor, "view.normal")} />)}
+          {cell("proofing", <Item {...proofingItem(proof)} onClick={() => void runCommand(editor, "ui.dialog", { name: "spelling" })} />)}
+          {cell("language", <Item label={lang ? (LANG_NAMES[lang] ?? lang) : "Language"} tip="Set the proofing language" onClick={() => void runCommand(editor, "format.language")} />)}
         </>
       )}
-      end={(on) => (
+      end={(cell) => (
         <>
-          {on("notes") && <Item icon="notes" label="Notes" pressed={notes && mode === "normal"} tip="Show or hide the notes under the slide" onClick={() => void runCommand(editor, "view.notesPane")} />}
-          {on("comments") && <Item icon="comment" label="Comments" pressed={commentsOn} tip="Show the comments" onClick={() => void runCommand(editor, "ui.pane", { id: "comments" })} />}
-          {on("views") && (
-            <span className="kr-status-views">
+          {cell("notes", <Item icon="notes" label="Notes" pressed={notes && mode === "normal"} tip="Show or hide the notes under the slide" onClick={() => void runCommand(editor, "view.notesPane")} />)}
+          {cell("comments", <Item icon="comment" label="Comments" pressed={commentsOn} tip="Show the comments" onClick={() => void runCommand(editor, "ui.pane", { id: "comments" })} />)}
+          {cell(
+            "views",
+            <span className="kr-status-views" role="group" aria-label="Views">
               <Item icon="normalView" pressed={mode === "normal"} tip="Normal" onClick={() => void runCommand(editor, "view.normal")} />
               <Item icon="slideSorter" pressed={mode === "sorter"} tip="Slide Sorter" onClick={() => void runCommand(editor, "view.slideSorter")} />
               <Item icon="readingView" pressed={mode === "reading"} tip="Reading View" onClick={() => void runCommand(editor, "view.readingView")} />
               <Item icon="slideShow" tip="Slide Show from the current slide" onClick={() => void runCommand(editor, "show.fromCurrent")} />
-            </span>
+            </span>,
           )}
-          {on("zoom") && <ZoomSlider zoom={zoom} setZoom={setZoom} />}
-          {on("zoomPct") && <Item label={`${zoom}%`} tip="Zoom" onClick={() => void runCommand(editor, "ui.dialog", { name: "zoom" })} />}
-          {on("fit") && <Item icon="fitWindow" tip="Fit slide to current window" onClick={() => void runCommand(editor, "view.fit")} />}
+          {cell("zoom", <ZoomSlider zoom={zoom} setZoom={setZoom} />)}
+          {cell("zoomPct", <Item label={`${zoom}%`} tip="Zoom" onClick={() => void runCommand(editor, "ui.dialog", { name: "zoom" })} />)}
+          {cell("fit", <Item icon="fitWindow" tip="Fit slide to current window" onClick={() => void runCommand(editor, "view.fit")} />)}
         </>
       )}
     />

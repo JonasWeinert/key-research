@@ -2,7 +2,7 @@
 // own pieces, so citing in a document is citing in a note: Key's citation finder and `@` search,
 // the same `key://source/<id>?cite=…` links, key-cite rendering every citation of the document
 // in one batch, the notes' reference checker, and the library's hover-card details.
-import { CITATIONS_PANE, type CiteItemRef, type CitationFormatResult, type CitationPickOptions, type CitationProvider, type HostIntegration } from "@key/docx-ui";
+import { CITATIONS_PANE, type CiteItemRef, type CitationFormatResult, type CitationPickOptions, type CitationProvider, type HostIntegration, type StatusBarHost } from "@key/docx-ui";
 import { listStyles, renderCitations, writeRichClipboard, type StyleList } from "../cite";
 import { describeItem, openItemAt, toast } from "../item-actions";
 import { bridge, shortCreators, type Invoke } from "../library-api";
@@ -35,6 +35,9 @@ export interface IntegrationContext {
   saveNow(): void;
   /** The tab's editor: "pptx" for a deck (its File › New makes a presentation). */
   format?: "docx" | "pptx";
+  /** The tab's places in the window's status bar (status-bar.tsx useStatusSlot): the editor's
+   *  status items go there, and it draws no bar of its own. */
+  statusBar?: StatusBarHost;
 }
 
 /** The pointer's last place, so a menu opened from the editor (Share) opens under it. */
@@ -233,6 +236,7 @@ export function hostIntegration(context: IntegrationContext): HostIntegration {
   const filters = (list: { name: string; extensions: string[] }[]) => ({ extensions: list.flatMap((f) => f.extensions), filterName: list[0]?.name });
   return {
     citations,
+    ...(context.statusBar ? { statusBar: context.statusBar } : {}),
     // The Citations pane is the readers' reference list and sidebar (references.tsx).
     ...(context.cards ? { panes: { [CITATIONS_PANE]: citationsPaneFor(invoke, workspaceId, context.cards) } } : {}),
     files: {

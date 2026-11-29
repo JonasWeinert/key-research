@@ -6,6 +6,7 @@
 .kr-popover,
 .kr-mini,
 .kr-status,
+.kr-status-hosted,
 .kr-tooltip,
 .kr-keytips {
   --kr-doc-accent: var(--kx-accent-text);
@@ -22,7 +23,8 @@
 .kr-ribbon button,
 .kr-popover button,
 .kr-mini button,
-.kr-status button {
+.kr-status button,
+.kr-status-hosted button {
   font: inherit;
   color: inherit;
   cursor: default;
@@ -1531,6 +1533,21 @@
 }
 .kr-status-end {
   flex: none;
+}
+/* One item (or a group, such as the view buttons) in the bar. */
+.kr-status-cell {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+}
+.kr-status-cell[hidden],
+.kr-status-cell:empty {
+  display: none;
+}
+/* In the host's bar (HostIntegration.statusBar): its font and colour, its row. */
+.kr-status-hosted {
+  font-size: 11px;
+  color: inherit;
 }
 .kr-status-item {
   display: inline-flex;
