@@ -20,13 +20,14 @@ import type { RecordItem } from "./WorkspaceContent";
 import "./user-database.css";
 
 /** Table records have a host schema; legacy saved views stay in WorkspaceContent. */
-export default function UserDatabasePage({ record, workspaceId, invoke, on, visible, focused = visible }: {
+export default function UserDatabasePage({ record, workspaceId, invoke, on, visible, focused = visible, reveal }: {
   record: RecordItem;
   workspaceId: string;
   invoke: Invoke;
   on: (event: string, callback: (value: unknown) => void) => () => void;
   visible: boolean;
   focused?: boolean;
+  reveal?: { rowId: string; token: string };
 }) {
   const [client, setClient] = useState<DatabaseClient>();
   const [, redraw] = useState(0);
@@ -45,6 +46,9 @@ export default function UserDatabasePage({ record, workspaceId, invoke, on, visi
   const [peek, setPeek] = useState<{ id: string; index: number }>();
   const [operators, setOperators] = useState<Record<string, string[]>>({});
   const [search, setSearch] = useState("");
+  const [revealAll, setRevealAll] = useState(false);
+  const [highlighted, setHighlighted] = useState<string>();
+  const [revealScroll, setRevealScroll] = useState<number>();
   const viewRef = useRef<Record<string, unknown> | undefined>(undefined);
   const viewWrites = useRef(0);
   const busyRef = useRef(false);
@@ -52,6 +56,7 @@ export default function UserDatabasePage({ record, workspaceId, invoke, on, visi
   const view = useRef<DatabaseViewHandle>(null);
   const page = useRef<HTMLElement>(null);
   const focus = useRef<CellPosition | null>(null);
+  const handledReveal = useRef<string | undefined>(undefined);
   useEffect(() => {
     let active = true;
     const next = new DatabaseClient(databaseCommands(invoke, workspaceId), workspaceId, record.id, on);
@@ -93,7 +98,7 @@ export default function UserDatabasePage({ record, workspaceId, invoke, on, visi
   const commands = databaseCommands(invoke, workspaceId);
   const selectedRow = selected.size === 1 ? [...selected.entries()][0] : undefined;
   const viewState = columnViewState(savedView);
-  const spec = viewSpec(savedView, search);
+  const spec = revealAll ? {} : viewSpec(savedView, search);
   const specKey = JSON.stringify(spec);
   useEffect(() => {
     if (!client) return;
@@ -102,6 +107,28 @@ export default function UserDatabasePage({ record, workspaceId, invoke, on, visi
     setSelected(new Map());
     // specKey captures the host view definition; changing it restarts at its first window.
   }, [client, specKey]);
+  useEffect(() => {
+    if (!client?.schema || total === undefined || !reveal || handledReveal.current === reveal.token) return;
+    if (client.schema.views.length && (!savedView || savedView.id !== viewId)) return;
+    let active = true;
+    void databaseCommands(invoke, workspaceId).rowPosition(record.id, reveal.rowId, spec).then(index => {
+      if (!active) return;
+      if (index === null && !revealAll && specKey !== "{}") { setRevealAll(true); return; }
+      handledReveal.current = reveal.token;
+      if (index === null) { setEditError("This database row no longer exists."); return; }
+      setHighlighted(reveal.rowId);
+      setPosition({ row: index, column: 0 });
+      client.setViewport(spec, index, 40, focused ? "foreground" : "visible");
+      setRevealScroll(index);
+    }).catch(error => { if (active) setEditError(error); });
+    return () => { active = false; };
+  }, [client, client?.schema, total === undefined, reveal?.token, specKey, savedView?.id, viewId, invoke, workspaceId, record.id]);
+  useEffect(() => {
+    if (revealScroll !== undefined && client?.getWindow(revealScroll) && view.current) {
+      view.current.scrollToIndex(revealScroll);
+      setRevealScroll(undefined);
+    }
+  });
   const manualOrder = !spec.filter && !(spec.sorts?.length) && !spec.group && !spec.search?.trim();
   const saveView = (next: Record<string, unknown>) => {
     if (!client) return;
@@ -114,6 +141,7 @@ export default function UserDatabasePage({ record, workspaceId, invoke, on, visi
     });
   };
   const updateView = (patch: Partial<DatabaseViewState>) => {
+    setRevealAll(false);
     if (viewRef.current) saveView(applyViewPatch(viewRef.current, patch));
   };
   const saveViewName = async (name: string) => {
@@ -157,7 +185,7 @@ export default function UserDatabasePage({ record, workspaceId, invoke, on, visi
   return <section ref={page} className="key-user-database" aria-label="Database">
     <h1>{record.title || "Untitled database"}</h1>
     <div className="key-db-view-tabs" role="tablist" aria-label="Database views">
-      {client?.schema?.views.map(item => <button type="button" role="tab" key={String(item.id)} aria-selected={item.id === viewId} onClick={() => { setViewId(String(item.id)); setSearch(""); setDeleteView(false); }}>{String(item.name ?? "View")}</button>)}
+      {client?.schema?.views.map(item => <button type="button" role="tab" key={String(item.id)} aria-selected={item.id === viewId} onClick={() => { setRevealAll(false); setHighlighted(undefined); setViewId(String(item.id)); setSearch(""); setDeleteView(false); }}>{String(item.name ?? "View")}</button>)}
       <button type="button" onClick={() => setViewDialog("add")}>Add view</button>
       {savedView && <><button type="button" onClick={() => setViewDialog("rename")}>Rename</button><button type="button" onClick={() => setViewDialog("duplicate")}>Duplicate</button>
         {!deleteView ? <button type="button" disabled={(client?.schema?.views.length ?? 0) <= 1} onClick={() => setDeleteView(true)}>Delete view…</button> : <><button type="button" onClick={() => client && void rowAction(async () => { await client.apply([{ type: "deleteView", viewId: String(savedView.id) }]); await client.open(); setViewId(undefined); setDeleteView(false); })}>Confirm delete</button><button type="button" onClick={() => setDeleteView(false)}>Cancel</button></>}
@@ -188,12 +216,13 @@ export default function UserDatabasePage({ record, workspaceId, invoke, on, visi
       {savedView && <DatabaseSortMenu sorts={viewState.sorts} fields={columnList.map(column => [column.id, column.name])} allowEmpty onChange={sorts => updateView({ sorts })} />}
       {savedView && <DatabaseGroupMenu group={viewState.group} fields={columnList.map(column => [column.id, column.name])} onChange={group => updateView({ group })} />}
       <button type="button" disabled={!savedView || !Object.keys(operators).length} onClick={() => setFilterOpen(true)}>Filter</button>
-      <input aria-label="Search database" placeholder="Search" value={search} onChange={event => setSearch(event.target.value)} />
+      <input aria-label="Search database" placeholder="Search" value={search} onChange={event => { setRevealAll(false); setSearch(event.target.value); }} />
     </div>
     {filterOpen && savedView && <DatabaseFilterSheet initial={(savedView.filter ?? null) as DatabaseFilter | null} columns={columnList} operators={operators} invoke={invoke} workspaceId={workspaceId} onClose={() => setFilterOpen(false)} onSave={filter => { saveView({ ...savedView, filter }); setFilterOpen(false); }} />}
     {columnEditor && client?.schema && <DatabaseColumnSheet key={columnEditor.column.id} initial={columnEditor.column} creating={columnEditor.creating} titleColumn={client.schema.titleColumn}
       onSave={async column => { await client.apply([columnEditor.creating ? { type: "addColumn", column } : { type: "updateColumn", column }]); }}
       onDelete={async column => { await client.apply([{ type: "deleteColumn", columnId: column.id }]); }} onClose={() => setColumnEditor(undefined)} />}
+    {revealAll && <p>Showing all rows to reveal the linked row. <button type="button" onClick={() => { setRevealAll(false); setHighlighted(undefined); }}>Return to view</button></p>}
     {client?.error != null && <p role="alert">{String(client.error)}</p>}
     {editError != null && <p role="alert">{String(editError)}</p>}
     {total !== undefined && <>
@@ -203,7 +232,7 @@ export default function UserDatabasePage({ record, workspaceId, invoke, on, visi
         const row = window?.rows[index % 200];
         return row ? { ...row, index, refs: window!.resolvedRefs } : undefined;
       } }}
-        rowId={row => row.id} state={viewState}
+        rowId={row => row.id} rowAttrs={row => ({ "data-linked-row": row.id === highlighted ? "true" : undefined })} state={viewState}
         onChange={updateView} columns={columns} label="Database rows" empty={<p>No rows</p>}
         isSelected={row => selected.has(row.id)} isFocused={row => row.index === position.row}
         onPointer={(row, event) => setSelected(previous => selectDatabaseRow(previous, row.id, row.index, event.metaKey || event.ctrlKey))} onOpen={row => setPeek({ id: row.id, index: row.index })}

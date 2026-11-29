@@ -888,6 +888,13 @@ impl TableSnapshot {
         let key = serde_json::to_string(spec).map_err(e)?;
         Ok(self.cache.iter().any(|(candidate, _)| candidate == &key))
     }
+    /// Position in a previously evaluated view; the outer option is absent if it was evicted.
+    pub fn cached_row_position(&self, spec: &ViewSpec, row_id: &str) -> Result<Option<Option<usize>>> {
+        let key = serde_json::to_string(spec).map_err(e)?;
+        Ok(self.cache.iter().find(|(candidate, _)| candidate == &key).map(|(_, index)| {
+            index.positions.iter().position(|position| self.rows[*position].id == row_id)
+        }))
+    }
     #[cfg(test)]
     pub(super) fn cache_len_for_test(&self) -> usize {
         self.cache.len()

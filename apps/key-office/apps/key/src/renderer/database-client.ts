@@ -33,6 +33,7 @@ export function databaseCommands(invoke: Invoke, workspaceId: string) {
     window: (databaseId: string, view: DatabaseViewSpec, offset: number, limit: number, priority: "foreground" | "visible" = "foreground") =>
       invoke<DatabaseWindow>("store_database_window", { databaseId, view, offset, limit, $priority: priority }, workspaceId),
     apply: (databaseId: string, baseRevision: number, ops: DatabaseOp[]) => invoke<DatabaseApply>("store_database_apply", { databaseId, baseRevision, ops }, workspaceId),
+    rowPosition: (databaseId: string, rowId: string, view: DatabaseViewSpec) => invoke<number | null>("store_database_row_position", { databaseId, rowId, view }, workspaceId),
     row: (databaseId: string, rowId: string) => invoke<DatabasePageRow | null>("store_database_row", { databaseId, rowId }, workspaceId),
     resolve: (refs: DatabaseRef[]) => invoke<ResolvedDatabaseRef[]>("store_database_resolve", { refs }, workspaceId),
     rankBetween: (left: string | null, right: string | null) => invoke<string>("store_database_rank_between", { left, right }, workspaceId),

@@ -783,6 +783,18 @@ impl Lifecycle {
             return Ok(window);
         }
     }
+    /// Locate a row in the host's evaluated index, including sorted and grouped views.
+    pub fn row_position(&self, store: &Store, library: &key_library::Library, id: &str, view: &ViewSpec, row_id: &str) -> Result<Option<usize>, String> {
+        loop {
+            // This offset waits for the full snapshot, including for the simple manual view.
+            self.window(store, library, id, view, usize::MAX, 0)?;
+            let cache = self.0.cache.lock().map_err(|_| "Database lifecycle lock poisoned")?;
+            let Some(entry) = cache.entries.get(id).filter(|entry| !entry.loading) else { continue };
+            if (entry.snapshot.view_uses_lookups(view) || entry.snapshot.view_uses_relation_titles(view))
+                && entry.resolved_generation != Some(crate::events::generation()) { continue; }
+            if let Some(position) = entry.snapshot.cached_row_position(view, row_id)? { return Ok(position); }
+        }
+    }
     pub fn open(
         &self,
         store: &Store,
@@ -1112,6 +1124,26 @@ mod tests {
             spawn_idle(move || send.send(key_store::priority::current()).unwrap()).unwrap();
         assert_eq!(receive.recv().unwrap(), key_store::priority::Class::Idle);
         worker.join().unwrap();
+    }
+
+    #[test]
+    fn row_position_uses_complete_sorted_and_filtered_host_views() {
+        use key_store::databases::ViewSort;
+        let root = tempfile::tempdir().unwrap();
+        let store = Store::open(root.path()).unwrap();
+        let library = key_library::Library::open(root.path()).unwrap();
+        let lifecycle = Lifecycle::default();
+        let table = lifecycle.create(&store, &library, "Table").unwrap();
+        for (id, rank, title) in [("a", "A", "Zulu"), ("b", "B", "Alpha"), ("c", "C", "Beta")] {
+            store.save_database_row(&table.id, Some(id), rank, None, json!({"title": title}).as_object().unwrap(), "").unwrap();
+        }
+        let sorted = ViewSpec { sorts: vec![ViewSort { column: "title".into(), descending: false }], ..Default::default() };
+        assert_eq!(lifecycle.row_position(&store, &library, &table.id, &sorted, "a").unwrap(), Some(2));
+        assert_eq!(lifecycle.row_position(&store, &library, &table.id, &ViewSpec::default(), "a").unwrap(), Some(0));
+        let filtered = ViewSpec { search: "Beta".into(), ..Default::default() };
+        assert_eq!(lifecycle.row_position(&store, &library, &table.id, &filtered, "c").unwrap(), Some(0));
+        assert_eq!(lifecycle.row_position(&store, &library, &table.id, &filtered, "a").unwrap(), None);
+        assert_eq!(lifecycle.row_position(&store, &library, &table.id, &sorted, "missing").unwrap(), None);
     }
 
     #[test]

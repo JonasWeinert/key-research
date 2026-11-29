@@ -231,6 +231,7 @@ export interface ContentSpec {
   workspaceId?: string;
   projectId?: string;
   record?: RecordItem;
+  rowReveal?: { rowId: string; token: string };
   noteId?: string;
   sourceId?: string;
   canvasId?: string;
@@ -522,7 +523,7 @@ export default function WorkspaceContent({
         />
       )}
       {section === "record" && record && workspaceId && isTableDatabase(record) && (
-        <UserDatabasePage record={record} workspaceId={workspaceId} invoke={invoke} on={api().on} visible={visible} focused={visible && tabs.activeViewId === viewId} />
+        <UserDatabasePage record={record} workspaceId={workspaceId} invoke={invoke} on={api().on} visible={visible} focused={visible && tabs.activeViewId === viewId} reveal={spec.rowReveal} />
       )}
       {section === "record" && record && !record.properties.sourceType && !isTableDatabase(record) && (
         // A workspace page is an item page too: its header is saved with its properties.

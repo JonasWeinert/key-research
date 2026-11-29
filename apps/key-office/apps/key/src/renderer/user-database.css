@@ -190,3 +190,5 @@
   border-bottom: 1px solid var(--kx-line);
 }
 .key-db-row-properties > div > span:first-child { color: var(--kx-text-3); }
+
+.key-user-database .kx-table-row[data-linked-row="true"] { outline: 2px solid var(--kx-accent); outline-offset: -2px; }

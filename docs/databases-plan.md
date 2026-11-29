@@ -386,6 +386,8 @@ The implemented host commands and JSON shapes are:
   or `{kind: "condition", column: string, op: string, value: JSON}`. Refs are distinct
   and not ordered; each resolved ref is `{kind, id, title, exists, anchor?, detail?,
   anchorLabel?}`.
+- `store_database_row_position`: `{databaseId: string, rowId: string, view: ViewSpec}` →
+  the row's zero-based position in that evaluated view, or `null` if absent.
 - `store_database_apply`: `{databaseId: string, baseRevision: integer, ops: DatabaseOp[]}`
   → `{revision, rows, deletedRowIds, entry}`. `rows` contains the final `DatabaseRow`
   values for rows explicitly added or edited by the batch; schema-only conversions can

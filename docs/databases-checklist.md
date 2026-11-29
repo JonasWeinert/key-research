@@ -102,9 +102,8 @@ under "Progress and deviations" as visually unverified; do not launch the app to
 - [ ] 5.8 Relation cells: chips with icons and titles from the window's resolved refs,
       click opens the item, broken refs shown as such, editing through the existing item
       picker (the one `[[` and search use) limited by the column's config.
-      BLOCKED: Opening a relation to a database row loses its `row:` anchor in the existing
-      record opener; row-anchor navigation is item 5.12. Other relation chips and the picker
-      are implemented and tested; leave this open until row anchors are handled.
+      Not blocked, only ordered: finish 5.12 (row anchors in the record opener), then make
+      a relation chip to a database row open that database at the row, test it and tick this.
 - [x] 5.9 Bound rows: "Add from library…" binds sources or other items as rows; the title
       cell shows and opens the item; lookup columns choose a field of the subject.
 - [x] 5.10 A row opens as a page (peek) with its properties and body; body saved through
@@ -112,7 +111,7 @@ under "Progress and deviations" as visually unverified; do not launch the app to
 - [x] 5.11 Residency and priority: the main process includes database tabs in the
       `viewer-residency.ts` policy and calls `store_database_residency`; windows for a
       shown but unfocused view are requested at visible class. Unit tests for the policy.
-- [ ] 5.12 Backlinks: an item's "linked from" lists database rows that mention it and opens
+- [x] 5.12 Backlinks: an item's "linked from" lists database rows that mention it and opens
       the database at that row (`key://record/<database id>#row:<row id>`), scrolled to
       and highlighted.
 - [ ] 5.13 `npm run typecheck`, the vitest files touched, `npm run check:theme-colors` and

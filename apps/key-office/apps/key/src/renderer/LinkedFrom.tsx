@@ -21,7 +21,7 @@ interface Group {
 export function groupBacklinks(links: Link[]): Group[] {
   const groups = new Map<string, Group>();
   for (const link of links) {
-    const key = `${link.from.kind}:${link.from.id}:${link.via?.id ?? ""}`;
+    const key = JSON.stringify([link.from.kind, link.from.id, link.from.anchor ?? "", link.via?.id ?? ""]);
     const group = groups.get(key) ?? { key, from: link.from, via: link.via, links: [] };
     group.links.push(link);
     groups.set(key, group);
@@ -76,11 +76,11 @@ export default function LinkedFrom({ invoke, workspaceId, item }: { invoke: Invo
           const places = [...new Set(links.map((l) => l.to.anchorLabel).filter(Boolean))];
           return (
             <li key={key}>
-              <button className="kx-linked-from-row" data-kind={from.kind} onClick={() => openItem(invoke, workspaceId, { kind: from.kind, id: from.id }, from.title)}>
+              <button className="kx-linked-from-row" data-kind={from.kind} onClick={() => openItem(invoke, workspaceId, { kind: from.kind, id: from.id, anchor: from.anchor }, from.title)}>
                 <Icon name={KIND_ICON[from.kind] ?? "doc"} size={13} />
                 <span className="kx-linked-from-text">
                   <span className="kx-linked-from-title">
-                    {from.title}
+                    {from.title}{from.anchorLabel && <span className="kx-linked-from-via"> · {from.anchorLabel}</span>}
                     {via && <span className="kx-linked-from-via"> · on {via.title}</span>}
                     {uses.has(`${from.kind}:${from.id}`) && !via ? (
                       <span className="kx-linked-from-via"> · {usesLabel(uses.get(`${from.kind}:${from.id}`))}</span>

@@ -80,7 +80,7 @@ const BACKGROUND: &[&str] = &[
 ];
 
 /// Focused database windows run at foreground; the bridge can request visible for an unfocused tab.
-const FOREGROUND: &[&str] = &["store_database_window"];
+const FOREGROUND: &[&str] = &["store_database_window", "store_database_row_position"];
 
 /// Network or long work: never interactive, and bounded in flight by the bridge.
 const SLOW_PREFIXES: &[&str] = &["db_estimate", "db_connectors_check", "store_model_download", "store_model_import", "web_search", "web_lookup", "web_find_pdf", "web_add_identifiers", "web_merge", "feeds_", "store_zotero_", "store_cite_check", "store_biblio_import", "store_biblio_export", "store_md_export_", "store_autoexport_", "store_file_mirror", "store_file_rename_apply", "store_openalex_", "store_refresh_metadata", "store_retraction_check", "store_reanalyze", "store_web_page_find", "store_web_references_detect", "scholarly_", "global_search", "semantic_library", "preprocess_", "begin_pdfjs_companion", "disposable_", "workspace_scan_linked_folder", "library_import_file", "store_import_files", "store_import_zotero", "store_tag_suggestions", "store_tag_plan", "store_duplicates", "store_find_duplicates_for", "store_merge_suggestions", "benchmark_", "web_read_page", "review_import", "review_link_library", "review_db_runs", "store_structure_hint", "web_landing_page", "store_full_text_add", "store_full_text_primary",
@@ -165,6 +165,8 @@ mod tests {
             assert_eq!(class_of(command), Class::Interactive);
             assert_eq!(table["classes"][command], "interactive");
         }
+        assert_eq!(class_of("store_database_row_position"), Class::Foreground);
+        assert_eq!(table["classes"]["store_database_row_position"], "foreground");
         assert_eq!(class_of("store_database_window"), Class::Foreground);
         assert_eq!(table["classes"]["store_database_window"], "foreground");
         assert_eq!(resolve("store_database_window", Some("visible")), Class::Visible);

@@ -2987,6 +2987,8 @@ mod tests {
         let opened = call("store_database_open", serde_json::json!({"databaseId":id}));
         assert_eq!(opened["rowCount"], 1);
         assert!(opened["schema"].is_object() && opened["revision"].is_i64());
+        assert_eq!(call("store_database_row_position", serde_json::json!({"databaseId":id, "rowId":row.id, "view":{}})), 0);
+        assert!(call("store_database_row_position", serde_json::json!({"databaseId":id, "rowId":"missing", "view":{}})).is_null());
         let window = call("store_database_window", serde_json::json!({"databaseId":id, "view":{}, "offset":0, "limit":10}));
         for key in ["revision", "rows", "groups", "total", "resolvedRefs"] { assert!(window.get(key).is_some(), "missing {key}"); }
         assert_eq!(window["rows"][0]["id"], row.id);
@@ -3147,7 +3149,7 @@ impl Host {
     }
     /// Workspace-library commands and reader commands for sources that live in key-store.
     async fn library_dispatch(&self, command: &str, args: &serde_json::Value) -> Option<Result<Output, String>> {
-        if matches!(command, "store_database_create" | "store_database_open" | "store_database_delete" | "store_database_row" | "store_database_window" | "store_database_residency" | "store_database_apply" | "store_database_rank_between" | "store_database_operators") {
+        if matches!(command, "store_database_create" | "store_database_open" | "store_database_delete" | "store_database_row" | "store_database_row_position" | "store_database_window" | "store_database_residency" | "store_database_apply" | "store_database_rank_between" | "store_database_operators") {
             return Some(tokio::task::block_in_place(|| {
                 let store = &self.library.store;
                 let library = self.search.library();
@@ -3169,6 +3171,12 @@ impl Host {
                     "store_database_create" => json_output(self.user_databases.create(store, library, &arg::<String>(args, "title")?)?),
                     "store_database_open" => {
                         json_output(self.user_databases.open(store, library, &arg::<String>(args, "databaseId")?)?)
+                    }
+                    "store_database_row_position" => {
+                        let id: String = arg(args, "databaseId")?;
+                        let view: key_store::databases::ViewSpec = arg(args, "view")?;
+                        let row_id: String = arg(args, "rowId")?;
+                        json_output(self.user_databases.row_position(store, library, &id, &view, &row_id)?)
                     }
                     "store_database_window" => {
                         let id: String = arg(args, "databaseId")?;

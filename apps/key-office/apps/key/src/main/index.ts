@@ -38,6 +38,7 @@ import { Registry, type WorkspaceInfo } from "./workspaces";
 import { OfficeActions } from "./office-actions";
 import { OfficeHost, WORD_EXTENSIONS, PRESENTATION_EXTENSIONS, isDocumentPath, isPresentationPath, officeKind, type OfficeKind } from "./office-host";
 import { coldViewers, databaseResidencies, DatabaseResidencyController } from "./viewer-residency";
+import { databaseRowReveal } from "./database-row-reveal";
 import { DocumentFiles, READ_ONLY_DOCUMENT, type AutosaveResult } from "./document-files";
 import { OpenFileQueue, addFilesToWorkspace, clipboardFilePaths, duplicateFiles, filePathsPlist, renameFile } from "./workspace-drop";
 import { printPdf } from "./document-print";
@@ -144,6 +145,7 @@ type OwnedView = {
     workspaceId?: string;
     projectId?: string;
     record?: any;
+    rowReveal?: { rowId: string; token: string };
     noteId?: string;
     sourceId?: string;
     canvasId?: string;
@@ -1521,6 +1523,7 @@ function stepHistory(w: ShellWindow, viewId: string, step: number) {
   if (elsewhere && shellOfView(elsewhere.id)) return focus(elsewhere.id);
   (step < 0 ? (pane.forward ??= []) : (pane.back ??= [])).push(paneEntry(pane));
   Object.assign(pane, entry, { dirty: false, nav: (pane.nav ?? 0) + 1 });
+  syncDatabaseResidency();
   tabsChanged(w);
 }
 /** Opens `record` as a new tab: in the focused group of `w` by default, in `options.groupId`
@@ -2764,8 +2767,13 @@ async function openContent(w: ShellWindow, p: any) {
     p.projectId,
     p.section === "record" ? p.record?.id || randomUUID() : p.section === "note" ? p.noteId : p.section === "canvas" ? p.canvasId : p.section === "file" ? p.fileId : p.section === "webpage" ? p.sourceId : ENTITY_SECTIONS.includes(p.section) ? p.entityId : null,
   );
+  const revealRow = (view: OwnedView) => {
+    const reveal = databaseRowReveal(view.content?.record, p.reveal, randomUUID);
+    if (view.content?.section === "record" && reveal) view.content.rowReveal = reveal;
+  };
   const existing = [...views.values()].find((v) => v.contentKey === recordKey);
   if (existing) {
+    revealRow(existing);
     focus(existing.id);
     return;
   }
@@ -2779,6 +2787,7 @@ async function openContent(w: ShellWindow, p: any) {
     : workspace?.name;
   const owner = [...views.values()].find((v) => v.contentKey === recordKey);
   if (owner) {
+    revealRow(owner);
     focus(owner.id);
     return;
   }
@@ -2809,6 +2818,7 @@ async function openContent(w: ShellWindow, p: any) {
       workspaceId: p.workspaceId,
       projectId: p.projectId,
       record: p.record,
+      rowReveal: p.section === "record" ? databaseRowReveal(p.record, p.reveal, randomUUID) : undefined,
       noteId: p.section === "note" ? p.noteId : undefined,
       canvasId: p.section === "canvas" ? p.canvasId : undefined,
       fileId: p.section === "file" ? p.fileId : undefined,
