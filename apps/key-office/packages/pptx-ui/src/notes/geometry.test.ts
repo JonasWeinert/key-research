@@ -1,12 +1,22 @@
 import { describe, expect, it } from "vitest";
 import type { ProofMark } from "../engine/protocol";
-import { DOUBLE_CLICK_MS, PX_PER_PT, inRects, markAt, markRect, needsRender, nextClicks, notesMarks, renderScale, scrollToShow, textWidthPt, toNotesPt } from "./geometry";
+import { DOUBLE_CLICK_MS, PX_PER_PT, hexOf, inRects, markAt, markRect, needsRender, nextClicks, notesMarks, renderScale, scrollToShow, textWidthPt, toNotesPt } from "./geometry";
 import { clampNotesHeight } from "./NotesPane";
 import { notesEnd, placeOf } from "../citations";
 
 const mark = (over: Partial<ProofMark> = {}): ProofMark => ({ id: "m1", kind: "spelling", word: "teh", message: "", lang: "en-US", notes: true, para: 0, start: 4, end: 7, lines: [[[30, 14], [50, 14]]], ...over });
 
 describe("notes geometry", () => {
+  it("reads the theme's ink as #rrggbb for the host", () => {
+    expect(hexOf("rgb(242, 242, 244)")).toBe("#f2f2f4");
+    expect(hexOf("rgb(29 29 31)")).toBe("#1d1d1f");
+    expect(hexOf("rgba(0, 0, 0, 1)")).toBe("#000000");
+    expect(hexOf("#ABCDEF")).toBe("#abcdef");
+    expect(hexOf("rgba(0, 0, 0, 0.5)")).toBe("");
+    expect(hexOf("rgb(0 0 0 / 40%)")).toBe("");
+    expect(hexOf("color(srgb 1 1 1)")).toBe("");
+  });
+
   it("measures the text width in half points", () => {
     expect(textWidthPt(400)).toBe(300);
     expect(textWidthPt(401)).toBe(301);

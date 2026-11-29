@@ -173,15 +173,14 @@
 }
 
 /* ── the notes ──────────────────────────────────────────────────── */
-/* The pane is chrome (Key's tokens); the notes inside are document content: the host draws them
-   in their own colours (black where they don't say), so they sit on a paper surface that stays
-   light in both themes, like the slide's page. */
+/* The pane follows Key's theme, as PowerPoint's notes pane follows the app's: the host draws text
+   in the automatic colour in the pane's ink (`notes.view {ink}`, read from --kpx-notes-ink), and
+   keeps the colours the notes set (document content). The slide stays in its own colours. */
 .kpx-notes {
-  /* Document content: never re-themed. */
-  --kpx-notes-paper: #ffffff;
-  --kpx-notes-ink: #000000;
-  --kpx-notes-prompt: #8a8a8e;
-  --kpx-notes-edge: rgb(16 22 28 / 0.1);
+  --kpx-notes-paper: var(--kx-bg-raised);
+  --kpx-notes-ink: var(--kx-text);
+  --kpx-notes-prompt: var(--kx-text-3);
+  --kpx-notes-edge: var(--kx-line);
   --kdx-ink: var(--kpx-notes-ink);
   position: relative;
   flex: none;
@@ -246,6 +245,7 @@
   min-height: 100%;
   padding: 8px 14px 10px;
   border-radius: 6px;
+  color: var(--kpx-notes-ink);
   background: var(--kpx-notes-paper);
   box-shadow: 0 0 0 1px var(--kpx-notes-edge);
   cursor: text;
@@ -280,8 +280,7 @@
   top: 0;
 }
 .kpx-notes-sel {
-  background: color-mix(in srgb, var(--kx-accent) 26%, transparent);
-  mix-blend-mode: multiply;
+  background: color-mix(in srgb, var(--kx-accent) 30%, transparent);
 }
 .kpx-notes-body:not(.is-focused) .kpx-notes-sel {
   background: color-mix(in srgb, var(--kx-text-3) 30%, transparent);

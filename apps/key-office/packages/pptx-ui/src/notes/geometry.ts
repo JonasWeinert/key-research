@@ -98,3 +98,13 @@ export function scrollToShow(scrollTop: number, height: number, top: number, h: 
   if (top + h + pad > scrollTop + height) return Math.max(0, top + h + pad - height);
   return null;
 }
+
+/** A computed `rgb(r, g, b)` / `rgba(…)` / `#rrggbb` colour as `#rrggbb` (opaque only); "" otherwise. */
+export function hexOf(color: string): string {
+  const c = color.trim();
+  if (/^#[0-9a-f]{6}$/i.test(c)) return c.toLowerCase();
+  const m = /^rgba?\(\s*(\d+(?:\.\d+)?)[\s,]+(\d+(?:\.\d+)?)[\s,]+(\d+(?:\.\d+)?)\s*(?:[,/]\s*([\d.]+%?)\s*)?\)$/i.exec(c);
+  if (!m) return "";
+  if (m[4] !== undefined && (m[4].endsWith("%") ? parseFloat(m[4]) < 100 : parseFloat(m[4]) < 1)) return "";
+  return `#${[m[1], m[2], m[3]].map((v) => Math.max(0, Math.min(255, Math.round(Number(v)))).toString(16).padStart(2, "0")).join("")}`;
+}

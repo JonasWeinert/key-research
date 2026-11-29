@@ -5,14 +5,17 @@
 //! to the notes body through the engine's own text editing (`TextSel { notes: true }`).
 //!
 //! The notes are drawn as PowerPoint's notes pane shows them: the notes master's text style
-//! (12 pt when it has none), in black, wrapped at the pane's width, with their own formatting.
+//! (12 pt when it has none), wrapped at the pane's width, with their own formatting. Text in the
+//! automatic colour (no colour of its own; the notes master's is the pane's, not the page's) is
+//! drawn in the pane's ink, which the UI gives with its theme (`notes.view {ink}`, black when it
+//! doesn't), so the pane follows the app's light or dark theme; colours the notes set are kept.
 
 use std::hash::{Hash, Hasher};
 
 use deckcraft_engine::geom::{Point, Rect, Xfrm};
 use deckcraft_engine::model::resolve::Ctx;
 use deckcraft_engine::model::text::{LevelStyle, ListStyle, Paragraph, RunProps, TextBody};
-use deckcraft_engine::model::{ColorRef, Fill, Shape, ShapeId, Slide};
+use deckcraft_engine::model::{ColorRef, Fill, Rgba, Shape, ShapeId, Slide};
 use deckcraft_engine::{DocState, Session, TextSel};
 use deckcraft_text::{Affinity, Pos, TextLayout};
 use serde_json::{Value, json};
@@ -33,6 +36,8 @@ pub struct NotesView {
     pub width: f64,
     /// Bumped whenever what `notes.render` draws changes.
     pub rev: u64,
+    /// The colour of text in the automatic colour (the pane's theme ink); black when unset.
+    pub ink: Option<Rgba>,
     /// What the last drawing was made from.
     print: u64,
 }
@@ -45,9 +50,9 @@ pub struct NotesLayout {
     pub rev: u64,
 }
 
-/// The current slide's notes as a text box at `width`: the notes master's text style, black where
+/// The current slide's notes as a text box at `width`: the notes master's text style, `ink` where
 /// the notes don't colour their text, no insets, wrapped.
-fn notes_shape(st: &DocState, width: f64) -> Option<Shape> {
+fn notes_shape(st: &DocState, width: f64, ink: Rgba) -> Option<Shape> {
     let slide = st.current_slide()?;
     let mut body: TextBody = slide.notes.clone();
     if body.paragraphs.is_empty() {
@@ -56,11 +61,10 @@ fn notes_shape(st: &DocState, width: f64) -> Option<Shape> {
     let mut style: ListStyle = st.doc.notes_master.as_ref().map(|m| m.body_style.clone()).unwrap_or_default();
     for level in 0..9u8 {
         let mut l: LevelStyle = style.level(level).cloned().unwrap_or_default();
-        l.run.inherit(&RunProps {
-            size: Some(NOTES_SIZE),
-            fill: Some(Fill::solid(ColorRef::rgb(deckcraft_engine::model::Rgba::BLACK))),
-            ..Default::default()
-        });
+        l.run.inherit(&RunProps { size: Some(NOTES_SIZE), ..Default::default() });
+        // The automatic colour: the master's text colour is for the notes page, the pane draws
+        // text that doesn't set one in its own ink.
+        l.run.fill = Some(Fill::solid(ColorRef::rgb(ink)));
         style.set(level, l);
     }
     body.list_style = style;
@@ -86,7 +90,7 @@ pub fn layout(st: &DocState, width: f64) -> Option<TextLayout> {
     if !(width.is_finite() && width >= 1.0) {
         return None;
     }
-    let sh = notes_shape(st, width)?;
+    let sh = notes_shape(st, width, Rgba::BLACK)?;
     let slide = stand_in(st, sh.clone())?;
     let ctx = Ctx::for_slide(&st.doc, &slide)?;
     let body = sh.text.as_ref()?;
@@ -100,10 +104,11 @@ fn height(l: &TextLayout) -> f64 {
     l.content_height.max(NOTES_SIZE * 1.2).ceil()
 }
 
-/// What the notes draw from: their text and formatting, the width, the deck's fonts.
-fn print(st: &DocState, width: f64) -> u64 {
+/// What the notes draw from: their text and formatting, the width, the ink, the deck's fonts.
+fn print(st: &DocState, width: f64, ink: Option<Rgba>) -> u64 {
     let mut h = std::collections::hash_map::DefaultHasher::new();
     width.to_bits().hash(&mut h);
+    ink.map(|c| c.hex()).hash(&mut h);
     if let Some(s) = st.current_slide() {
         s.id.0.hash(&mut h);
         serde_json::to_string(&s.notes).unwrap_or_default().hash(&mut h);
@@ -118,7 +123,7 @@ impl NotesView {
         if self.width < 1.0 {
             return None;
         }
-        let p = print(st, self.width);
+        let p = print(st, self.width, self.ink);
         if p == self.print {
             return None;
         }
@@ -134,15 +139,15 @@ impl NotesView {
     }
 }
 
-/// The notes drawn at `scale` pixels per point: straight RGBA8 over transparency, the notes' width
-/// by their height.
-pub fn render(st: &DocState, width: f64, scale: f64) -> Result<(Vec<u8>, u32, u32), String> {
+/// The notes drawn at `scale` pixels per point in `ink` (black when `None`): straight RGBA8 over
+/// transparency, the notes' width by their height.
+pub fn render(st: &DocState, width: f64, ink: Option<Rgba>, scale: f64) -> Result<(Vec<u8>, u32, u32), String> {
     if !(scale.is_finite() && scale > 0.0 && scale <= 16.0) {
         return Err("scale must be in (0, 16]".into());
     }
     let l = layout(st, width).ok_or("no notes to draw")?;
     let h = height(&l);
-    let mut sh = notes_shape(st, width).ok_or("no notes to draw")?;
+    let mut sh = notes_shape(st, width, ink.unwrap_or(Rgba::BLACK)).ok_or("no notes to draw")?;
     sh.xfrm = Some(Xfrm::new(0.0, 0.0, width, h));
     let slide = stand_in(st, sh).ok_or("no notes to draw")?;
     let img = deckcraft_engine::render::render_shape(&st.doc, &slide, NOTES_SHAPE, scale).ok_or("the notes could not be drawn")?;

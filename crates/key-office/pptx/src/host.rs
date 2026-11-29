@@ -4,7 +4,7 @@
 
 use std::sync::Arc;
 
-use deckcraft_engine::model::Presentation;
+use deckcraft_engine::model::{Presentation, Rgba};
 use deckcraft_engine::{DocState, Session};
 use key_office_kit::DocId;
 use key_office_kit::ipc::{Reply, Sink, encode_event, encode_response};
@@ -728,15 +728,21 @@ impl Core {
         Ok(if bytes.is_empty() { Reply::json(v) } else { Reply::with_bytes(v, bytes) })
     }
 
-    /// `notes.view {width}` (the notes pane's text width) and `notes.render {scale}`.
+    /// `notes.view {width, ink?}` (the notes pane's text width and the theme's text colour,
+    /// `#rrggbb`, for text in the automatic colour) and `notes.render {scale}`.
     fn notes_command(&mut self, command: &str, a: &Value) -> Result<Reply, String> {
         if command == "notes.view" {
             let width = arg_f64(a, "width")?;
             if !(1.0..=10_000.0).contains(&width) {
                 return Err("`width` must be 1 to 10000 points".into());
             }
+            let ink = match a.get("ink") {
+                None | Some(Value::Null) => None,
+                Some(v) => Some(v.as_str().and_then(Rgba::from_hex).filter(|c| c.a == 255).ok_or("`ink` must be #rrggbb")?),
+            };
             let e = self.entry(a)?;
             e.notes_view.width = width;
+            e.notes_view.ink = ink;
             return Ok(Reply::json(json!({"patch": self.patch_of(a, false, false)?})));
         }
         let scale = arg_f64(a, "scale")?;
@@ -746,7 +752,7 @@ impl Core {
             return Err("give the notes pane's width first (notes.view)".into());
         }
         let st = e.s.active().ok_or("no presentation open")?;
-        let (px, w, h) = crate::notes::render(st, width, scale)?;
+        let (px, w, h) = crate::notes::render(st, width, e.notes_view.ink, scale)?;
         Ok(Reply::with_bytes(json!({"w": w, "h": h, "rev": e.notes_view.rev}), px))
     }
 

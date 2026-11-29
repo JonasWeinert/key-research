@@ -1,9 +1,11 @@
 // The speaker notes as the host's second text story (crates/key-office/pptx/src/notes.rs): the
 // host lays the notes out at the pane's text width (`notes.view`), draws them (`notes.render`,
-// straight RGBA over transparency, put on a paper surface here) and edits them: the pointer goes
-// to it with `story: "notes"`, and keys, typing, the input method and the clipboard through the
-// office kit's InputSink (a second one on the same editor, so focus moves between the slide and
-// the notes as in PowerPoint; the host routes `input.*` to the notes while they are edited).
+// straight RGBA over transparency, put on the pane's paper here; text in the automatic colour in
+// the theme's ink, which `notes.view {ink}` gives and a theme change sends again) and edits them:
+// the pointer goes to it with `story: "notes"`, and keys, typing, the input method and the
+// clipboard through the office kit's InputSink (a second one on the same editor, so focus moves
+// between the slide and the notes as in PowerPoint; the host routes `input.*` to the notes while
+// they are edited).
 // Over the picture this draws the notes' caret, selection, composition underlines and spelling
 // marks from the patches (`selection.notes`, `proofing.marks` with `notes`), in notes points.
 import { canvasOf } from "@key/office-kit/canvas/DocumentView";
@@ -14,7 +16,7 @@ import { modsOf } from "@key/office-kit/canvas/view";
 import type { Hover, Patch as KitPatch } from "@key/office-kit/engine/protocol";
 import type { Patch, ProofMark, SelectionGeometry } from "../engine/protocol";
 import type { PptxController } from "../state/controller";
-import { PX_PER_PT, inRects, markAt, markRect, needsRender, nextClicks, notesMarks, renderScale, scrollToShow, textWidthPt, toNotesPt, type ClickState } from "./geometry";
+import { PX_PER_PT, hexOf, inRects, markAt, markRect, needsRender, nextClicks, notesMarks, renderScale, scrollToShow, textWidthPt, toNotesPt, type ClickState } from "./geometry";
 
 type NotesSelection = NonNullable<SelectionGeometry["notes"]>;
 type Layout = NonNullable<Patch["notesLayout"]>;
@@ -34,6 +36,11 @@ export interface NotesProofingHover {
   /** The mark is in the notes; `rect` is in notes points. */
   notes: true;
   rect: { page: number; x: number; y: number; w: number; h: number };
+}
+
+/** The paper's text colour (`--kpx-notes-ink`, the theme's) as `#rrggbb`; "" when unknown. */
+export function inkOf(paper: HTMLElement): string {
+  return hexOf(getComputedStyle(paper).color);
 }
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className: string, parent?: HTMLElement): HTMLElementTagNameMap[K] => {
@@ -60,6 +67,8 @@ export class NotesStory implements InputSinkView {
 
   /** The width the host lays the notes out at (points), 0 until said. */
   private width = 0;
+  /** The theme's ink the host draws automatic-colour text in (`#rrggbb`), as last sent. */
+  private ink = "";
   private layout: Layout | null = null;
   /** Ask for a drawing once to learn the layout (the pane came back at a width the host had). */
   private probe = false;
@@ -127,6 +136,7 @@ export class NotesStory implements InputSinkView {
     this.observer = new ResizeObserver(() => this.resized());
     this.observer.observe(this.paper);
     this.watchDpr();
+    this.watchTheme();
     this.installEditorHooks();
     this.drawOverlay("view");
     this.resized(true);
@@ -295,13 +305,15 @@ export class NotesStory implements InputSinkView {
     const px = this.paper.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
     if (px <= 0) return;
     const width = textWidthPt(px);
-    if (Math.abs(width - this.width) < 0.25) return;
+    const ink = inkOf(this.paper);
+    if (Math.abs(width - this.width) < 0.25 && ink === this.ink) return;
     this.width = width;
+    this.ink = ink;
     if (!this.layout) this.sizeContent();
     const doc = this.doc;
     this.send({
       kind: "command",
-      send: () => (this.editor.client.run as unknown as Run)("notes.view", { doc, width }),
+      send: () => (this.editor.client.run as unknown as Run)("notes.view", ink ? { doc, width, ink } : { doc, width }),
       patchOf: (r) => r.patch as KitPatch | undefined,
       then: (r) => {
         const p = r.patch as Patch | undefined;
@@ -313,7 +325,26 @@ export class NotesStory implements InputSinkView {
       },
       failed: () => {
         this.width = 0;
+        this.ink = "";
       },
+    });
+  }
+
+  /** Key's theme changes (its own choice, or the system's when it follows it): the notes are drawn
+   *  again in the new ink. */
+  private watchTheme(): void {
+    const changed = () => {
+      if (this.destroyed || this.width < 1) return;
+      // The new tokens apply after this task (the attribute's style recalculation).
+      requestAnimationFrame(() => !this.destroyed && this.sendWidth());
+    };
+    const observer = new MutationObserver(changed);
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    const media = typeof matchMedia === "function" ? matchMedia("(prefers-color-scheme: dark)") : null;
+    media?.addEventListener?.("change", changed);
+    this.unsubs.push(() => {
+      observer.disconnect();
+      media?.removeEventListener?.("change", changed);
     });
   }
 

@@ -779,6 +779,33 @@ fn the_notes_are_a_text_story_of_their_own() {
     assert!(text.as_str().unwrap().starts_with("Hi Speaker"), "{text}");
 }
 
+#[test]
+fn the_notes_draw_automatic_colour_text_in_the_panes_ink_and_keep_their_own_colours() {
+    let mut h = H::new();
+    let doc = h.open();
+    h.call("cmd.run", json!({"doc": doc, "id": "slide.go", "params": {"index": 1}}));
+    let rev0 = h.call("notes.view", json!({"doc": doc, "width": 300}))["patch"]["notesLayout"]["rev"].as_u64().unwrap();
+    let px = |h: &mut H| h.try_bin("notes.render", json!({"doc": doc, "scale": 2.0}), &[]).unwrap().binary.unwrap();
+    let dark_ink = |px: &[u8]| px.chunks(4).filter(|c| c[3] > 200 && c[0] < 80 && c[1] < 80).count();
+    let light_ink = |px: &[u8]| px.chunks(4).filter(|c| c[3] > 200 && c[0] > 200 && c[1] > 200 && c[2] > 200).count();
+    let red = |px: &[u8]| px.chunks(4).filter(|c| c[3] > 200 && c[0] > 150 && c[1] < 60 && c[2] < 60).count();
+    let black = px(&mut h);
+    assert!(dark_ink(&black) > 50 && light_ink(&black) == 0, "black without an ink");
+    // The dark theme's ink: a new drawing (the revision moves), in light text.
+    let p = h.call("notes.view", json!({"doc": doc, "width": 300, "ink": "#ECECEC"}))["patch"].clone();
+    assert!(p["notesLayout"]["rev"].as_u64().unwrap() > rev0, "{p}");
+    let light = px(&mut h);
+    assert!(light_ink(&light) > 50 && dark_ink(&light) == 0, "automatic colour follows the ink");
+    // A colour the notes set is document content: kept.
+    h.call("pointer.down", json!({"doc": doc, "page": 1, "story": "notes", "x": 4, "y": 4, "clicks": 2, "button": 0, "mods": {}}));
+    h.call("pointer.up", json!({"doc": doc, "page": 1, "story": "notes", "x": 4, "y": 4, "mods": {}}));
+    h.call("cmd.run", json!({"doc": doc, "id": "format.color", "params": {"color": "#FF0000"}}));
+    let mixed = px(&mut h);
+    assert!(red(&mixed) > 20 && light_ink(&mixed) > 20, "red kept beside the ink");
+    assert!(h.try_call("notes.view", json!({"doc": doc, "width": 300, "ink": "red"})).is_err());
+    assert!(h.try_call("notes.view", json!({"doc": doc, "width": 300, "ink": "#12345678"})).is_err());
+}
+
 /// The marks once the proofing worker has caught up (as the idle tick sends them).
 fn settled_marks(h: &mut H, doc: u64) -> Vec<Value> {
     assert!(key_office_kit::proof::proofer().settle(std::time::Duration::from_secs(60)));

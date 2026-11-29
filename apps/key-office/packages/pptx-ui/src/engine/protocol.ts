@@ -545,8 +545,10 @@ export interface HostCommands {
   // Notes: a text story of their own. The pointer edits them with `story: "notes"` on
   // `pointer.*` (x, y in the notes area's points, `page` ignored); keys, typing, the input method,
   // the clipboard and `format.*` then go to them; their geometry is `selection.notes`.
-  /** The notes pane's text width in points: the notes wrap at it. */
-  "notes.view": { args: { doc: DocId; width: number }; result: { patch: Patch } };
+  /** The notes pane's text width in points: the notes wrap at it. `ink` (`#rrggbb`): the colour
+   *  text in the automatic colour is drawn in (the theme's; black when not given); the notes' own
+   *  colours are kept. */
+  "notes.view": { args: { doc: DocId; width: number; ink?: string }; result: { patch: Patch } };
   /** The notes drawn at `scale` device pixels per point (the pane's width by `notesLayout.h`), as
    *  straight RGBA8 over transparency in the binary. */
   "notes.render": { args: { doc: DocId; scale: number }; result: { w: number; h: number; rev: number } };
