@@ -1,0 +1,21 @@
+[package]
+name = "key-docx-macspell"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Key's DOCX editor: macOS's own spell checker (NSSpellChecker) for key-docx-host"
+
+# Not the workspace's lints: its `unsafe_code = "forbid"` can't be allowed for the one call
+# into AppKit that takes a pointer (passed null). Everything else is denied as there.
+[lints.rust]
+unsafe_code = "deny"
+
+[lints.clippy]
+wildcard_imports = "deny"
+dbg_macro = "warn"
+todo = "warn"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSRange", "NSString"] }
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSSpellChecker"] }

@@ -1,0 +1,2314 @@
+[
+{
+"id": "text.pageBreak",
+"location": "Insert \u203a Pages"
+},
+{
+"id": "text.columnBreak",
+"location": "Layout \u203a Breaks"
+},
+{
+"id": "text.nbsp",
+"location": "Insert \u203a Symbols"
+},
+{
+"id": "text.nbHyphen",
+"location": "Insert \u203a Symbols"
+},
+{
+"id": "text.optionalHyphen",
+"location": "Insert \u203a Symbols"
+},
+{
+"id": "text.emDash",
+"location": "Insert \u203a Symbols"
+},
+{
+"id": "text.copyright",
+"location": "Insert \u203a Symbols"
+},
+{
+"id": "text.registered",
+"location": "Insert \u203a Symbols"
+},
+{
+"id": "text.trademark",
+"location": "Insert \u203a Symbols"
+},
+{
+"id": "text.ellipsis",
+"location": "Insert \u203a Symbols"
+},
+{
+"id": "select.all",
+"location": "Home \u203a Editing \u203a Select"
+},
+{
+"id": "edit.cut",
+"location": "Home \u203a Clipboard"
+},
+{
+"id": "edit.copy",
+"location": "Home \u203a Clipboard"
+},
+{
+"id": "edit.paste",
+"location": "Home \u203a Clipboard"
+},
+{
+"id": "edit.pasteNestedTable",
+"location": "Home \u203a Clipboard \u203a Paste"
+},
+{
+"id": "edit.pasteText",
+"location": "Home \u203a Clipboard \u203a Paste"
+},
+{
+"id": "edit.pasteMerge",
+"location": "Home \u203a Clipboard \u203a Paste"
+},
+{
+"id": "edit.clipboardPane",
+"location": "Home \u203a Clipboard"
+},
+{
+"id": "edit.clipboardItems",
+"location": "Home \u203a Clipboard \u203a Clipboard Pane"
+},
+{
+"id": "edit.pasteClipboardItem",
+"location": "Home \u203a Clipboard \u203a Clipboard Pane"
+},
+{
+"id": "edit.pasteAllClipboard",
+"location": "Home \u203a Clipboard \u203a Clipboard Pane"
+},
+{
+"id": "edit.deleteClipboardItem",
+"location": "Home \u203a Clipboard \u203a Clipboard Pane"
+},
+{
+"id": "edit.clearClipboard",
+"location": "Home \u203a Clipboard \u203a Clipboard Pane"
+},
+{
+"id": "edit.find",
+"location": "Home \u203a Editing"
+},
+{
+"id": "edit.advancedFind",
+"location": "Home \u203a Editing \u203a Find"
+},
+{
+"id": "edit.findNext",
+"location": "Home \u203a Editing \u203a Find"
+},
+{
+"id": "edit.findPrevious",
+"location": "Home \u203a Editing \u203a Find"
+},
+{
+"id": "edit.replace",
+"location": "Home \u203a Editing"
+},
+{
+"id": "edit.findReplace",
+"location": "Home \u203a Editing"
+},
+{
+"id": "edit.replaceAll",
+"location": "Home \u203a Editing \u203a Replace"
+},
+{
+"id": "edit.goto",
+"location": "Home \u203a Editing \u203a Find"
+},
+{
+"id": "edit.formatPainter",
+"location": "Home \u203a Clipboard"
+},
+{
+"id": "edit.copyFormat",
+"location": "Home \u203a Clipboard"
+},
+{
+"id": "edit.pasteFormat",
+"location": "Home \u203a Clipboard"
+},
+{
+"id": "edit.pasteSpecial",
+"location": "Home \u203a Clipboard \u203a Paste"
+},
+{
+"id": "format.bold",
+"location": "Home \u203a Font"
+},
+{
+"id": "format.italic",
+"location": "Home \u203a Font"
+},
+{
+"id": "format.underline",
+"location": "Home \u203a Font"
+},
+{
+"id": "format.doubleUnderline",
+"location": "Home \u203a Font \u203a Underline"
+},
+{
+"id": "format.wordUnderline",
+"location": "Home \u203a Font \u203a Underline"
+},
+{
+"id": "format.strikethrough",
+"location": "Home \u203a Font"
+},
+{
+"id": "format.border",
+"location": "Home \u203a Font"
+},
+{
+"id": "format.doubleStrikethrough",
+"location": "Home \u203a Font \u203a Font"
+},
+{
+"id": "format.subscript",
+"location": "Home \u203a Font"
+},
+{
+"id": "format.superscript",
+"location": "Home \u203a Font"
+},
+{
+"id": "format.allCaps",
+"location": "Home \u203a Font \u203a Font"
+},
+{
+"id": "format.smallCaps",
+"location": "Home \u203a Font \u203a Font"
+},
+{
+"id": "format.hidden",
+"location": "Home \u203a Font \u203a Font"
+},
+{
+"id": "format.outline",
+"location": "Home \u203a Font \u203a Text Effects"
+},
+{
+"id": "format.shadow",
+"location": "Home \u203a Font \u203a Text Effects"
+},
+{
+"id": "format.emboss",
+"location": "Home \u203a Font \u203a Font"
+},
+{
+"id": "format.engrave",
+"location": "Home \u203a Font \u203a Font"
+},
+{
+"id": "format.font",
+"location": "Home \u203a Font"
+},
+{
+"id": "format.size",
+"location": "Home \u203a Font"
+},
+{
+"id": "format.growFont",
+"location": "Home \u203a Font"
+},
+{
+"id": "format.shrinkFont",
+"location": "Home \u203a Font"
+},
+{
+"id": "format.growFont1",
+"location": "Home \u203a Font"
+},
+{
+"id": "format.shrinkFont1",
+"location": "Home \u203a Font"
+},
+{
+"id": "format.color",
+"location": "Home \u203a Font"
+},
+{
+"id": "format.underlineColor",
+"location": "Home \u203a Font \u203a Underline"
+},
+{
+"id": "format.highlight",
+"location": "Home \u203a Font"
+},
+{
+"id": "format.shading",
+"location": "Home \u203a Font"
+},
+{
+"id": "format.changeCase",
+"location": "Home \u203a Font"
+},
+{
+"id": "format.clear",
+"location": "Home \u203a Font"
+},
+{
+"id": "format.resetChar",
+"location": "Home \u203a Font"
+},
+{
+"id": "format.spacing",
+"location": "Home \u203a Font \u203a Font \u203a Advanced"
+},
+{
+"id": "format.scale",
+"location": "Home \u203a Font \u203a Font \u203a Advanced"
+},
+{
+"id": "format.position",
+"location": "Home \u203a Font \u203a Font \u203a Advanced"
+},
+{
+"id": "format.emphasisMark",
+"location": "Home \u203a Font \u203a Font"
+},
+{
+"id": "format.charStyle",
+"location": "Home \u203a Styles"
+},
+{
+"id": "format.set",
+"location": "Home \u203a Font \u203a Font"
+},
+{
+"id": "format.fontDialog",
+"location": "Home \u203a Font"
+},
+{
+"id": "format.enclose",
+"location": "Home \u203a Font"
+},
+{
+"id": "format.state",
+"location": "Home \u203a Font"
+},
+{
+"id": "font.add",
+"location": "Home \u203a Font"
+},
+{
+"id": "font.list",
+"location": "Home \u203a Font"
+},
+{
+"id": "font.remove",
+"location": "Home \u203a Font"
+},
+{
+"id": "font.loadSystem",
+"location": "Home \u203a Font"
+},
+{
+"id": "format.phonetic",
+"location": "Home \u203a Font"
+},
+{
+"id": "para.alignLeft",
+"location": "Home \u203a Paragraph"
+},
+{
+"id": "para.alignCenter",
+"location": "Home \u203a Paragraph"
+},
+{
+"id": "para.alignRight",
+"location": "Home \u203a Paragraph"
+},
+{
+"id": "para.justify",
+"location": "Home \u203a Paragraph"
+},
+{
+"id": "para.distribute",
+"location": "Home \u203a Paragraph"
+},
+{
+"id": "para.align",
+"location": "Home \u203a Paragraph"
+},
+{
+"id": "para.rtl",
+"location": "Home \u203a Paragraph"
+},
+{
+"id": "para.ltr",
+"location": "Home \u203a Paragraph"
+},
+{
+"id": "para.indent",
+"location": "Home \u203a Paragraph"
+},
+{
+"id": "para.outdent",
+"location": "Home \u203a Paragraph"
+},
+{
+"id": "para.hangingIndent",
+"location": "Home \u203a Paragraph \u203a Paragraph"
+},
+{
+"id": "para.removeHanging",
+"location": "Home \u203a Paragraph \u203a Paragraph"
+},
+{
+"id": "para.indents",
+"location": "Layout \u203a Paragraph"
+},
+{
+"id": "para.lineSpacing",
+"location": "Home \u203a Paragraph"
+},
+{
+"id": "para.single",
+"location": "Home \u203a Paragraph \u203a Line Spacing"
+},
+{
+"id": "para.double",
+"location": "Home \u203a Paragraph \u203a Line Spacing"
+},
+{
+"id": "para.oneAndHalf",
+"location": "Home \u203a Paragraph \u203a Line Spacing"
+},
+{
+"id": "para.spacing",
+"location": "Layout \u203a Paragraph"
+},
+{
+"id": "para.addSpaceBefore",
+"location": "Home \u203a Paragraph \u203a Line Spacing"
+},
+{
+"id": "para.removeSpaceAfter",
+"location": "Home \u203a Paragraph \u203a Line Spacing"
+},
+{
+"id": "para.reset",
+"location": "Home \u203a Paragraph"
+},
+{
+"id": "para.style",
+"location": "Home \u203a Styles"
+},
+{
+"id": "para.normal",
+"location": "Home \u203a Styles"
+},
+{
+"id": "para.heading1",
+"location": "Home \u203a Styles"
+},
+{
+"id": "para.heading2",
+"location": "Home \u203a Styles"
+},
+{
+"id": "para.heading3",
+"location": "Home \u203a Styles"
+},
+{
+"id": "para.bullets",
+"location": "Home \u203a Paragraph"
+},
+{
+"id": "para.numbering",
+"location": "Home \u203a Paragraph"
+},
+{
+"id": "para.multilevel",
+"location": "Home \u203a Paragraph"
+},
+{
+"id": "para.listLevel",
+"location": "Home \u203a Paragraph \u203a Bullets"
+},
+{
+"id": "para.restartNumbering",
+"location": "Home \u203a Paragraph \u203a Numbering"
+},
+{
+"id": "para.moveUp",
+"location": "Home \u203a Paragraph"
+},
+{
+"id": "para.moveDown",
+"location": "Home \u203a Paragraph"
+},
+{
+"id": "para.promote",
+"location": "Home \u203a Paragraph"
+},
+{
+"id": "para.demote",
+"location": "Home \u203a Paragraph"
+},
+{
+"id": "para.shading",
+"location": "Home \u203a Paragraph"
+},
+{
+"id": "para.borders",
+"location": "Home \u203a Paragraph"
+},
+{
+"id": "para.sort",
+"location": "Home \u203a Paragraph"
+},
+{
+"id": "para.keepNext",
+"location": "Home \u203a Paragraph \u203a Line and Page Breaks"
+},
+{
+"id": "para.keepLines",
+"location": "Home \u203a Paragraph \u203a Line and Page Breaks"
+},
+{
+"id": "para.pageBreakBefore",
+"location": "Home \u203a Paragraph \u203a Line and Page Breaks"
+},
+{
+"id": "para.widowControl",
+"location": "Home \u203a Paragraph \u203a Line and Page Breaks"
+},
+{
+"id": "para.asianTypography",
+"location": "Home \u203a Paragraph \u203a Asian Typography"
+},
+{
+"id": "para.tabs",
+"location": "Home \u203a Paragraph \u203a Paragraph"
+},
+{
+"id": "para.outlineLevel",
+"location": "Home \u203a Paragraph \u203a Paragraph"
+},
+{
+"id": "para.set",
+"location": "Home \u203a Paragraph \u203a Paragraph"
+},
+{
+"id": "para.dialog",
+"location": "Home \u203a Paragraph"
+},
+{
+"id": "styles.create",
+"location": "Home \u203a Styles"
+},
+{
+"id": "styles.modify",
+"location": "Home \u203a Styles"
+},
+{
+"id": "styles.updateToMatch",
+"location": "Home \u203a Styles"
+},
+{
+"id": "styles.delete",
+"location": "Home \u203a Styles"
+},
+{
+"id": "styles.manage",
+"location": "Home \u203a Styles"
+},
+{
+"id": "styles.setVisibility",
+"location": "Home \u203a Styles"
+},
+{
+"id": "styles.list",
+"location": "Home \u203a Styles"
+},
+{
+"id": "styles.pane",
+"location": "Home \u203a Styles"
+},
+{
+"id": "styles.apply",
+"location": "Home \u203a Styles"
+},
+{
+"id": "styles.addToGallery",
+"location": "Home \u203a Styles"
+},
+{
+"id": "para.convertBreaks",
+"location": "Home \u203a Paragraph \u203a Paragraph Tools"
+},
+{
+"id": "para.blankBetween",
+"location": "Home \u203a Paragraph \u203a Paragraph Tools"
+},
+{
+"id": "para.separateParagraphs",
+"location": "Home \u203a Paragraph \u203a Paragraph Tools"
+},
+{
+"id": "para.removeBlank",
+"location": "Home \u203a Paragraph \u203a Paragraph Tools"
+},
+{
+"id": "para.trimLeadingSpaces",
+"location": "Home \u203a Paragraph \u203a Paragraph Tools"
+},
+{
+"id": "para.removeExtraSpaces",
+"location": "Home \u203a Paragraph \u203a Paragraph Tools"
+},
+{
+"id": "para.spacesToIndent",
+"location": "Home \u203a Paragraph \u203a Paragraph Tools"
+},
+{
+"id": "para.indentToSpaces",
+"location": "Home \u203a Paragraph \u203a Paragraph Tools"
+},
+{
+"id": "para.removeLineBreaks",
+"location": "Home \u203a Paragraph \u203a Paragraph Tools"
+},
+{
+"id": "list.define",
+"location": "Home \u203a Paragraph \u203a Multilevel List"
+},
+{
+"id": "list.get",
+"location": "Home \u203a Paragraph \u203a Multilevel List"
+},
+{
+"id": "list.multilevelPreset",
+"location": "Home \u203a Paragraph \u203a Multilevel List"
+},
+{
+"id": "styles.inspector",
+"location": "Home \u203a Styles"
+},
+{
+"id": "styles.inspect",
+"location": "Home \u203a Styles \u203a Style Inspector"
+},
+{
+"id": "styles.inspectorClear",
+"location": "Home \u203a Styles \u203a Style Inspector"
+},
+{
+"id": "view.marks",
+"location": "Home \u203a Paragraph"
+},
+{
+"id": "view.printLayout",
+"location": "View \u203a Views"
+},
+{
+"id": "view.webLayout",
+"location": "View \u203a Views"
+},
+{
+"id": "view.draft",
+"location": "View \u203a Views"
+},
+{
+"id": "view.outline",
+"location": "View \u203a Views"
+},
+{
+"id": "view.readMode",
+"location": "View \u203a Views"
+},
+{
+"id": "view.paperColor",
+"location": "View \u203a Display"
+},
+{
+"id": "view.hideWhiteSpace",
+"location": "View \u203a Show"
+},
+{
+"id": "view.focus",
+"location": "View \u203a Immersive"
+},
+{
+"id": "view.fullScreenView",
+"location": "View \u203a Immersive"
+},
+{
+"id": "view.ruler",
+"location": "View \u203a Show"
+},
+{
+"id": "view.gridlines",
+"location": "View \u203a Show"
+},
+{
+"id": "table.viewGridlines",
+"location": "Table Layout \u203a Table"
+},
+{
+"id": "view.navigationPane",
+"location": "View \u203a Show"
+},
+{
+"id": "view.zoom",
+"location": "View \u203a Zoom"
+},
+{
+"id": "view.zoom100",
+"location": "View \u203a Zoom"
+},
+{
+"id": "view.zoomIn",
+"location": "View \u203a Zoom"
+},
+{
+"id": "view.zoomOut",
+"location": "View \u203a Zoom"
+},
+{
+"id": "view.onePage",
+"location": "View \u203a Zoom"
+},
+{
+"id": "view.multiplePages",
+"location": "View \u203a Zoom"
+},
+{
+"id": "view.pageWidth",
+"location": "View \u203a Zoom"
+},
+{
+"id": "view.darkMode",
+"location": "View \u203a Dark Mode"
+},
+{
+"id": "view.interfaceTheme",
+"location": "View \u203a Dark Mode"
+},
+{
+"id": "view.stylesPane",
+"location": "Home \u203a Styles"
+},
+{
+"id": "view.stylesPaneDock",
+"location": "Home \u203a Styles"
+},
+{
+"id": "view.commentsPane",
+"location": "Review \u203a Comments"
+},
+{
+"id": "view.accessibilityPane",
+"location": "Review \u203a Accessibility"
+},
+{
+"id": "view.altTextPane",
+"location": "Review \u203a Accessibility"
+},
+{
+"id": "view.formatShapePane",
+"location": "Shape Format \u203a Shape Styles"
+},
+{
+"id": "view.newWindow",
+"location": "View \u203a Window"
+},
+{
+"id": "view.switchWindows",
+"location": "View \u203a Window"
+},
+{
+"id": "view.split",
+"location": "View \u203a Window"
+},
+{
+"id": "view.arrangeAll",
+"location": "View \u203a Window"
+},
+{
+"id": "view.sideBySide",
+"location": "View \u203a Window"
+},
+{
+"id": "view.syncScroll",
+"location": "View \u203a Window"
+},
+{
+"id": "view.fullScreen",
+"location": "View \u203a Window"
+},
+{
+"id": "view.state",
+"location": "View"
+},
+{
+"id": "view.markdownSource",
+"location": "View \u203a Views"
+},
+{
+"id": "view.markdownSourceText",
+"location": "View \u203a Views"
+},
+{
+"id": "outline.promoteToHeading1",
+"location": "Outlining \u203a Outline Tools"
+},
+{
+"id": "outline.promote",
+"location": "Outlining \u203a Outline Tools"
+},
+{
+"id": "outline.demote",
+"location": "Outlining \u203a Outline Tools"
+},
+{
+"id": "outline.demoteToBody",
+"location": "Outlining \u203a Outline Tools"
+},
+{
+"id": "outline.level",
+"location": "Outlining \u203a Outline Tools"
+},
+{
+"id": "outline.moveUp",
+"location": "Outlining \u203a Outline Tools"
+},
+{
+"id": "outline.moveDown",
+"location": "Outlining \u203a Outline Tools"
+},
+{
+"id": "outline.expand",
+"location": "Outlining \u203a Outline Tools"
+},
+{
+"id": "outline.collapse",
+"location": "Outlining \u203a Outline Tools"
+},
+{
+"id": "outline.toggle",
+"location": "Outlining \u203a Outline Tools"
+},
+{
+"id": "outline.selectSubtree",
+"location": "Outlining \u203a Outline Tools"
+},
+{
+"id": "outline.showLevel",
+"location": "Outlining \u203a Outline Tools"
+},
+{
+"id": "outline.showLevel1",
+"location": "Outlining \u203a Outline Tools"
+},
+{
+"id": "outline.showLevel2",
+"location": "Outlining \u203a Outline Tools"
+},
+{
+"id": "outline.showLevel3",
+"location": "Outlining \u203a Outline Tools"
+},
+{
+"id": "outline.showLevel4",
+"location": "Outlining \u203a Outline Tools"
+},
+{
+"id": "outline.showLevel5",
+"location": "Outlining \u203a Outline Tools"
+},
+{
+"id": "outline.showLevel6",
+"location": "Outlining \u203a Outline Tools"
+},
+{
+"id": "outline.showLevel7",
+"location": "Outlining \u203a Outline Tools"
+},
+{
+"id": "outline.showLevel8",
+"location": "Outlining \u203a Outline Tools"
+},
+{
+"id": "outline.showLevel9",
+"location": "Outlining \u203a Outline Tools"
+},
+{
+"id": "outline.showAll",
+"location": "Outlining \u203a Outline Tools"
+},
+{
+"id": "outline.firstLineOnly",
+"location": "Outlining \u203a Outline Tools"
+},
+{
+"id": "outline.showFormatting",
+"location": "Outlining \u203a Outline Tools"
+},
+{
+"id": "outline.close",
+"location": "Outlining \u203a Close"
+},
+{
+"id": "outline.state",
+"location": "Outlining"
+},
+{
+"id": "insert.pageBreak",
+"location": "Insert \u203a Pages"
+},
+{
+"id": "insert.blankPage",
+"location": "Insert \u203a Pages"
+},
+{
+"id": "insert.coverPage",
+"location": "Insert \u203a Pages"
+},
+{
+"id": "insert.table",
+"location": "Insert \u203a Tables"
+},
+{
+"id": "insert.picture",
+"location": "Insert \u203a Illustrations"
+},
+{
+"id": "insert.icon",
+"location": "Insert \u203a Illustrations"
+},
+{
+"id": "insert.shape",
+"location": "Insert \u203a Illustrations"
+},
+{
+"id": "insert.textBox",
+"location": "Insert \u203a Text"
+},
+{
+"id": "insert.link",
+"location": "Insert \u203a Links"
+},
+{
+"id": "link.targets",
+"location": "Insert \u203a Links"
+},
+{
+"id": "insert.removeLink",
+"location": "Insert \u203a Links"
+},
+{
+"id": "insert.bookmark",
+"location": "Insert \u203a Links"
+},
+{
+"id": "insert.deleteBookmark",
+"location": "Insert \u203a Links"
+},
+{
+"id": "insert.header",
+"location": "Insert \u203a Header & Footer"
+},
+{
+"id": "insert.footer",
+"location": "Insert \u203a Header & Footer"
+},
+{
+"id": "insert.pageNumber",
+"location": "Insert \u203a Header & Footer"
+},
+{
+"id": "insert.editHeader",
+"location": "Insert \u203a Header & Footer \u203a Header"
+},
+{
+"id": "insert.editFooter",
+"location": "Insert \u203a Header & Footer \u203a Footer"
+},
+{
+"id": "insert.createHeader",
+"location": "Insert \u203a Header & Footer"
+},
+{
+"id": "insert.createFooter",
+"location": "Insert \u203a Header & Footer"
+},
+{
+"id": "insert.closeHeader",
+"location": "Header & Footer"
+},
+{
+"id": "insert.removeEmptyHeaders",
+"location": "Header & Footer"
+},
+{
+"id": "insert.removeHeader",
+"location": "Insert \u203a Header & Footer \u203a Header"
+},
+{
+"id": "insert.removeFooter",
+"location": "Insert \u203a Header & Footer \u203a Footer"
+},
+{
+"id": "insert.dateTime",
+"location": "Insert \u203a Text"
+},
+{
+"id": "insert.symbol",
+"location": "Insert \u203a Symbols"
+},
+{
+"id": "insert.field",
+"location": "Insert \u203a Text \u203a Quick Parts"
+},
+{
+"id": "insert.dateField",
+"location": "Insert \u203a Text \u203a Quick Parts"
+},
+{
+"id": "insert.timeField",
+"location": "Insert \u203a Text \u203a Quick Parts"
+},
+{
+"id": "insert.pageField",
+"location": "Insert \u203a Text \u203a Quick Parts"
+},
+{
+"id": "insert.dropCap",
+"location": "Insert \u203a Text"
+},
+{
+"id": "insert.horizontalLine",
+"location": "Home \u203a Paragraph \u203a Borders"
+},
+{
+"id": "insert.textFromFile",
+"location": "Insert \u203a Text \u203a Object"
+},
+{
+"id": "insert.equation",
+"location": "Insert \u203a Symbols"
+},
+{
+"id": "equation.edit",
+"location": "Equation"
+},
+{
+"id": "equation.exit",
+"location": "Equation"
+},
+{
+"id": "equation.type",
+"location": "Equation"
+},
+{
+"id": "equation.insertStructure",
+"location": "Equation \u203a Structures"
+},
+{
+"id": "equation.insertSymbol",
+"location": "Equation \u203a Symbols"
+},
+{
+"id": "equation.move",
+"location": "Equation"
+},
+{
+"id": "equation.backspace",
+"location": "Equation"
+},
+{
+"id": "equation.delete",
+"location": "Equation"
+},
+{
+"id": "equation.deleteSurrounding",
+"location": "Equation"
+},
+{
+"id": "equation.enter",
+"location": "Equation"
+},
+{
+"id": "equation.convert",
+"location": "Equation \u203a Conversions"
+},
+{
+"id": "equation.inputFormat",
+"location": "Equation \u203a Conversions"
+},
+{
+"id": "equation.normalText",
+"location": "Equation \u203a Tools"
+},
+{
+"id": "equation.display",
+"location": "Equation"
+},
+{
+"id": "equation.justify",
+"location": "Equation"
+},
+{
+"id": "equation.number",
+"location": "Equation"
+},
+{
+"id": "equation.set",
+"location": "Equation"
+},
+{
+"id": "equation.get",
+"location": "Equation"
+},
+{
+"id": "equation.gallery",
+"location": "Equation \u203a Structures"
+},
+{
+"id": "equation.structureActions",
+"location": "Equation"
+},
+{
+"id": "equation.structure",
+"location": "Equation"
+},
+{
+"id": "layout.margins",
+"location": "Layout \u203a Page Setup"
+},
+{
+"id": "layout.orientation",
+"location": "Layout \u203a Page Setup"
+},
+{
+"id": "layout.size",
+"location": "Layout \u203a Page Setup"
+},
+{
+"id": "layout.columns",
+"location": "Layout \u203a Page Setup"
+},
+{
+"id": "layout.break",
+"location": "Layout \u203a Page Setup"
+},
+{
+"id": "layout.lineNumbers",
+"location": "Layout \u203a Page Setup"
+},
+{
+"id": "layout.hyphenation",
+"location": "Layout \u203a Page Setup"
+},
+{
+"id": "layout.manualHyphenation",
+"location": "Layout \u203a Page Setup \u203a Hyphenation"
+},
+{
+"id": "layout.fitOnePage",
+"location": "Layout \u203a Page Setup"
+},
+{
+"id": "layout.pageSetup",
+"location": "Layout \u203a Page Setup"
+},
+{
+"id": "layout.verticalAlign",
+"location": "Layout \u203a Page Setup \u203a Layout"
+},
+{
+"id": "layout.sectionRtl",
+"location": "Layout \u203a Page Setup"
+},
+{
+"id": "layout.textDirection",
+"location": "Layout \u203a Page Setup"
+},
+{
+"id": "layout.differentFirstPage",
+"location": "Header & Footer \u203a Options"
+},
+{
+"id": "layout.differentOddEven",
+"location": "Header & Footer \u203a Options"
+},
+{
+"id": "layout.pageNumberFormat",
+"location": "Insert \u203a Header & Footer \u203a Page Number"
+},
+{
+"id": "layout.documentGrid",
+"location": "Layout \u203a Page Setup \u203a Document Grid"
+},
+{
+"id": "layout.section",
+"location": "Layout \u203a Page Setup"
+},
+{
+"id": "table.insertRowAbove",
+"location": "Table Layout \u203a Rows & Columns"
+},
+{
+"id": "table.insertRowBelow",
+"location": "Table Layout \u203a Rows & Columns"
+},
+{
+"id": "table.insertColumnLeft",
+"location": "Table Layout \u203a Rows & Columns"
+},
+{
+"id": "table.insertColumnRight",
+"location": "Table Layout \u203a Rows & Columns"
+},
+{
+"id": "table.deleteRow",
+"location": "Table Layout \u203a Rows & Columns \u203a Delete"
+},
+{
+"id": "table.deleteColumn",
+"location": "Table Layout \u203a Rows & Columns \u203a Delete"
+},
+{
+"id": "table.deleteTable",
+"location": "Table Layout \u203a Rows & Columns \u203a Delete"
+},
+{
+"id": "table.deleteCells",
+"location": "Table Layout \u203a Rows & Columns \u203a Delete"
+},
+{
+"id": "table.merge",
+"location": "Table Layout \u203a Merge"
+},
+{
+"id": "table.split",
+"location": "Table Layout \u203a Merge"
+},
+{
+"id": "table.splitTable",
+"location": "Table Layout \u203a Merge"
+},
+{
+"id": "table.style",
+"location": "Table Design \u203a Table Styles"
+},
+{
+"id": "table.look",
+"location": "Table Design \u203a Table Style Options"
+},
+{
+"id": "table.shading",
+"location": "Table Design \u203a Table Styles"
+},
+{
+"id": "table.borders",
+"location": "Table Design \u203a Borders"
+},
+{
+"id": "table.cellAlign",
+"location": "Table Layout \u203a Alignment"
+},
+{
+"id": "table.textDirection",
+"location": "Table Layout \u203a Alignment"
+},
+{
+"id": "table.autofit",
+"location": "Table Layout \u203a Cell Size"
+},
+{
+"id": "table.distributeColumns",
+"location": "Table Layout \u203a Cell Size"
+},
+{
+"id": "table.distributeRows",
+"location": "Table Layout \u203a Cell Size"
+},
+{
+"id": "table.columnWidth",
+"location": "Table Layout \u203a Cell Size"
+},
+{
+"id": "table.rowHeight",
+"location": "Table Layout \u203a Cell Size"
+},
+{
+"id": "table.repeatHeader",
+"location": "Table Layout \u203a Data"
+},
+{
+"id": "table.altText",
+"location": "Table Layout \u203a Table \u203a Properties"
+},
+{
+"id": "table.sort",
+"location": "Table Layout \u203a Data"
+},
+{
+"id": "table.toText",
+"location": "Table Layout \u203a Data"
+},
+{
+"id": "table.formula",
+"location": "Table Layout \u203a Data"
+},
+{
+"id": "table.selectTable",
+"location": "Table Layout \u203a Table \u203a Select"
+},
+{
+"id": "table.selectRow",
+"location": "Table Layout \u203a Table \u203a Select"
+},
+{
+"id": "table.selectColumn",
+"location": "Table Layout \u203a Table \u203a Select"
+},
+{
+"id": "table.selectCell",
+"location": "Table Layout \u203a Table \u203a Select"
+},
+{
+"id": "table.rtl",
+"location": "Table Layout \u203a Table"
+},
+{
+"id": "table.properties",
+"location": "Table Layout \u203a Table"
+},
+{
+"id": "table.fromText",
+"location": "Insert \u203a Tables"
+},
+{
+"id": "table.quick",
+"location": "Insert \u203a Tables"
+},
+{
+"id": "table.newStyle",
+"location": "Table Design \u203a Table Styles"
+},
+{
+"id": "table.modifyStyle",
+"location": "Table Design \u203a Table Styles"
+},
+{
+"id": "table.deleteStyle",
+"location": "Table Design \u203a Table Styles"
+},
+{
+"id": "table.draw",
+"location": "Insert \u203a Tables"
+},
+{
+"id": "table.eraser",
+"location": "Table Layout \u203a Draw"
+},
+{
+"id": "table.resizeDrag",
+"location": "Table Layout \u203a Cell Size"
+},
+{
+"id": "table.selectAt",
+"location": "Table Layout \u203a Table \u203a Select"
+},
+{
+"id": "table.insertAt",
+"location": "Table Layout \u203a Rows & Columns"
+},
+{
+"id": "table.moveDrag",
+"location": "Table Layout \u203a Table"
+},
+{
+"id": "table.fitColumn",
+"location": "Table Layout \u203a Cell Size"
+},
+{
+"id": "review.newComment",
+"location": "Review \u203a Comments"
+},
+{
+"id": "review.reply",
+"location": "Review \u203a Comments"
+},
+{
+"id": "review.editComment",
+"location": "Review \u203a Comments"
+},
+{
+"id": "review.deleteComment",
+"location": "Review \u203a Comments"
+},
+{
+"id": "review.resolveComment",
+"location": "Review \u203a Comments"
+},
+{
+"id": "review.nextComment",
+"location": "Review \u203a Comments"
+},
+{
+"id": "review.previousComment",
+"location": "Review \u203a Comments"
+},
+{
+"id": "review.comments",
+"location": "Review \u203a Comments"
+},
+{
+"id": "review.trackChanges",
+"location": "Review \u203a Tracking"
+},
+{
+"id": "review.acceptAll",
+"location": "Review \u203a Changes"
+},
+{
+"id": "review.rejectAll",
+"location": "Review \u203a Changes"
+},
+{
+"id": "review.accept",
+"location": "Review \u203a Changes"
+},
+{
+"id": "review.reject",
+"location": "Review \u203a Changes"
+},
+{
+"id": "review.nextChange",
+"location": "Review \u203a Changes"
+},
+{
+"id": "review.previousChange",
+"location": "Review \u203a Changes"
+},
+{
+"id": "review.markup",
+"location": "Review \u203a Tracking"
+},
+{
+"id": "review.trackingOptions",
+"location": "Review \u203a Tracking"
+},
+{
+"id": "review.wordCount",
+"location": "Review \u203a Proofing"
+},
+{
+"id": "review.changes",
+"location": "Review \u203a Tracking"
+},
+{
+"id": "review.spelling",
+"location": "Review \u203a Proofing"
+},
+{
+"id": "review.issues",
+"location": "Review \u203a Proofing"
+},
+{
+"id": "review.suggestions",
+"location": "Review \u203a Proofing"
+},
+{
+"id": "review.addToDictionary",
+"location": "Review \u203a Proofing"
+},
+{
+"id": "review.ignoreAll",
+"location": "Review \u203a Proofing"
+},
+{
+"id": "review.applySuggestion",
+"location": "Review \u203a Proofing"
+},
+{
+"id": "review.thesaurus",
+"location": "Review \u203a Proofing"
+},
+{
+"id": "design.theme",
+"location": "Design \u203a Document Formatting"
+},
+{
+"id": "design.themeFonts",
+"location": "Design \u203a Document Formatting"
+},
+{
+"id": "design.themeColors",
+"location": "Design \u203a Document Formatting"
+},
+{
+"id": "design.styleSet",
+"location": "Design \u203a Document Formatting"
+},
+{
+"id": "design.paragraphSpacing",
+"location": "Design \u203a Document Formatting"
+},
+{
+"id": "design.scaleFontSizes",
+"location": "Design \u203a Document Formatting"
+},
+{
+"id": "design.watermark",
+"location": "Design \u203a Page Background"
+},
+{
+"id": "design.pageColor",
+"location": "Design \u203a Page Background"
+},
+{
+"id": "design.pageBorders",
+"location": "Design \u203a Page Background"
+},
+{
+"id": "design.setDefault",
+"location": "Design \u203a Document Formatting"
+},
+{
+"id": "design.themes",
+"location": "Design \u203a Document Formatting"
+},
+{
+"id": "references.toc",
+"location": "References \u203a Table of Contents"
+},
+{
+"id": "references.updateToc",
+"location": "References \u203a Table of Contents"
+},
+{
+"id": "references.removeToc",
+"location": "References \u203a Table of Contents"
+},
+{
+"id": "references.addText",
+"location": "References \u203a Table of Contents"
+},
+{
+"id": "references.footnote",
+"location": "References \u203a Footnotes"
+},
+{
+"id": "references.endnote",
+"location": "References \u203a Footnotes"
+},
+{
+"id": "references.convertNotes",
+"location": "References \u203a Footnotes"
+},
+{
+"id": "references.nextFootnote",
+"location": "References \u203a Footnotes"
+},
+{
+"id": "references.notes",
+"location": "References \u203a Footnotes"
+},
+{
+"id": "references.caption",
+"location": "References \u203a Captions"
+},
+{
+"id": "references.updateFields",
+"location": "References"
+},
+{
+"id": "view.fieldCodes",
+"location": "View \u203a Show"
+},
+{
+"id": "fields.toggleCode",
+"location": "Insert \u203a Text \u203a Quick Parts"
+},
+{
+"id": "fields.setCode",
+"location": "Insert \u203a Text \u203a Quick Parts"
+},
+{
+"id": "fields.unlink",
+"location": "Insert \u203a Text \u203a Quick Parts"
+},
+{
+"id": "fields.lock",
+"location": "Insert \u203a Text \u203a Quick Parts"
+},
+{
+"id": "fields.unlock",
+"location": "Insert \u203a Text \u203a Quick Parts"
+},
+{
+"id": "fields.next",
+"location": "Insert \u203a Text \u203a Quick Parts"
+},
+{
+"id": "fields.previous",
+"location": "Insert \u203a Text \u203a Quick Parts"
+},
+{
+"id": "fields.selected",
+"location": "Insert \u203a Text \u203a Quick Parts"
+},
+{
+"id": "mailings.start",
+"location": "Mailings \u203a Start Mail Merge"
+},
+{
+"id": "mailings.recipients",
+"location": "Mailings \u203a Start Mail Merge"
+},
+{
+"id": "mailings.editRecipients",
+"location": "Mailings \u203a Start Mail Merge"
+},
+{
+"id": "mailings.filterRecipients",
+"location": "Mailings \u203a Start Mail Merge \u203a Edit Recipient List"
+},
+{
+"id": "mailings.sortRecipients",
+"location": "Mailings \u203a Start Mail Merge \u203a Edit Recipient List"
+},
+{
+"id": "mailings.insertField",
+"location": "Mailings \u203a Write & Insert Fields"
+},
+{
+"id": "mailings.addressBlock",
+"location": "Mailings \u203a Write & Insert Fields"
+},
+{
+"id": "mailings.greetingLine",
+"location": "Mailings \u203a Write & Insert Fields"
+},
+{
+"id": "mailings.rules",
+"location": "Mailings \u203a Write & Insert Fields"
+},
+{
+"id": "mailings.matchFields",
+"location": "Mailings \u203a Write & Insert Fields"
+},
+{
+"id": "mailings.highlightFields",
+"location": "Mailings \u203a Write & Insert Fields"
+},
+{
+"id": "mailings.preview",
+"location": "Mailings \u203a Preview Results"
+},
+{
+"id": "mailings.next",
+"location": "Mailings \u203a Preview Results"
+},
+{
+"id": "mailings.previous",
+"location": "Mailings \u203a Preview Results"
+},
+{
+"id": "mailings.first",
+"location": "Mailings \u203a Preview Results"
+},
+{
+"id": "mailings.last",
+"location": "Mailings \u203a Preview Results"
+},
+{
+"id": "mailings.goToRecord",
+"location": "Mailings \u203a Preview Results"
+},
+{
+"id": "mailings.findRecipient",
+"location": "Mailings \u203a Preview Results"
+},
+{
+"id": "mailings.checkErrors",
+"location": "Mailings \u203a Finish"
+},
+{
+"id": "mailings.finish",
+"location": "Mailings \u203a Finish"
+},
+{
+"id": "mailings.printDocuments",
+"location": "Mailings \u203a Finish \u203a Finish & Merge"
+},
+{
+"id": "mailings.envelopes",
+"location": "Mailings \u203a Create"
+},
+{
+"id": "mailings.labels",
+"location": "Mailings \u203a Create"
+},
+{
+"id": "references.sources",
+"location": "References \u203a Citations & Bibliography"
+},
+{
+"id": "references.citation",
+"location": "References \u203a Citations & Bibliography"
+},
+{
+"id": "references.citationStyle",
+"location": "References \u203a Citations & Bibliography"
+},
+{
+"id": "references.bibliography",
+"location": "References \u203a Citations & Bibliography"
+},
+{
+"id": "references.tableOfFigures",
+"location": "References \u203a Captions"
+},
+{
+"id": "references.updateFigures",
+"location": "References \u203a Captions"
+},
+{
+"id": "references.markCitation",
+"location": "References \u203a Table of Authorities"
+},
+{
+"id": "references.tableOfAuthorities",
+"location": "References \u203a Table of Authorities"
+},
+{
+"id": "references.updateAuthorities",
+"location": "References \u203a Table of Authorities"
+},
+{
+"id": "insert.crossReference",
+"location": "Insert \u203a Links"
+},
+{
+"id": "references.noteOptions",
+"location": "References \u203a Footnotes"
+},
+{
+"id": "references.researcher",
+"location": "References \u203a Research"
+},
+{
+"id": "references.markEntry",
+"location": "References \u203a Index"
+},
+{
+"id": "references.index",
+"location": "References \u203a Index"
+},
+{
+"id": "references.updateIndex",
+"location": "References \u203a Index"
+},
+{
+"id": "picture.size",
+"location": "Picture Format \u203a Size"
+},
+{
+"id": "picture.crop",
+"location": "Picture Format \u203a Size"
+},
+{
+"id": "picture.altText",
+"location": "Picture Format \u203a Accessibility"
+},
+{
+"id": "object.altText",
+"location": "Shape Format \u203a Accessibility"
+},
+{
+"id": "picture.corrections",
+"location": "Picture Format \u203a Adjust"
+},
+{
+"id": "picture.color",
+"location": "Picture Format \u203a Adjust"
+},
+{
+"id": "picture.iconColor",
+"location": "Picture Format \u203a Adjust"
+},
+{
+"id": "picture.effects",
+"location": "Picture Format \u203a Adjust"
+},
+{
+"id": "picture.transparency",
+"location": "Picture Format \u203a Adjust"
+},
+{
+"id": "picture.removeBackground",
+"location": "Picture Format \u203a Adjust"
+},
+{
+"id": "picture.compress",
+"location": "Picture Format \u203a Adjust"
+},
+{
+"id": "picture.reset",
+"location": "Picture Format \u203a Adjust"
+},
+{
+"id": "picture.change",
+"location": "Picture Format \u203a Adjust"
+},
+{
+"id": "picture.style",
+"location": "Picture Format \u203a Picture Styles"
+},
+{
+"id": "picture.border",
+"location": "Picture Format \u203a Picture Styles"
+},
+{
+"id": "arrange.rotate",
+"location": "Layout \u203a Arrange"
+},
+{
+"id": "arrange.rotation",
+"location": "Layout \u203a Arrange"
+},
+{
+"id": "arrange.wrap",
+"location": "Layout \u203a Arrange"
+},
+{
+"id": "arrange.wrapText",
+"location": "Layout \u203a Arrange"
+},
+{
+"id": "arrange.moveWithText",
+"location": "Layout \u203a Arrange \u203a Wrap Text"
+},
+{
+"id": "arrange.position",
+"location": "Layout \u203a Arrange"
+},
+{
+"id": "arrange.bringForward",
+"location": "Layout \u203a Arrange"
+},
+{
+"id": "arrange.sendBackward",
+"location": "Layout \u203a Arrange"
+},
+{
+"id": "arrange.align",
+"location": "Layout \u203a Arrange"
+},
+{
+"id": "arrange.selectionPane",
+"location": "Layout \u203a Arrange"
+},
+{
+"id": "arrange.bounds",
+"location": "Layout \u203a Arrange"
+},
+{
+"id": "arrange.copyTo",
+"location": "Layout \u203a Arrange"
+},
+{
+"id": "arrange.nudge",
+"location": "Layout \u203a Arrange"
+},
+{
+"id": "arrange.group",
+"location": "Layout \u203a Arrange"
+},
+{
+"id": "arrange.ungroup",
+"location": "Layout \u203a Arrange"
+},
+{
+"id": "select.addObject",
+"location": "Home \u203a Editing \u203a Select"
+},
+{
+"id": "select.objects",
+"location": "Home \u203a Editing \u203a Select"
+},
+{
+"id": "shape.outline",
+"location": "Shape Format \u203a Shape Styles"
+},
+{
+"id": "shape.size",
+"location": "Shape Format \u203a Size"
+},
+{
+"id": "shape.rotation",
+"location": "Shape Format \u203a Arrange"
+},
+{
+"id": "shape.effects",
+"location": "Shape Format \u203a Shape Styles"
+},
+{
+"id": "shape.change",
+"location": "Shape Format \u203a Insert Shapes"
+},
+{
+"id": "shape.textDirection",
+"location": "Shape Format \u203a Text"
+},
+{
+"id": "shape.alignText",
+"location": "Shape Format \u203a Text"
+},
+{
+"id": "shape.link",
+"location": "Shape Format \u203a Text"
+},
+{
+"id": "shape.breakLink",
+"location": "Shape Format \u203a Text"
+},
+{
+"id": "shape.fill",
+"location": "Shape Format \u203a Shape Styles"
+},
+{
+"id": "insert.smartArt",
+"location": "Insert \u203a Illustrations"
+},
+{
+"id": "smartArt.items",
+"location": "SmartArt Design \u203a Create Graphic"
+},
+{
+"id": "smartArt.textPane",
+"location": "SmartArt Design \u203a Create Graphic"
+},
+{
+"id": "smartArt.addShape",
+"location": "SmartArt Design \u203a Create Graphic"
+},
+{
+"id": "smartArt.promote",
+"location": "SmartArt Design \u203a Create Graphic"
+},
+{
+"id": "smartArt.demote",
+"location": "SmartArt Design \u203a Create Graphic"
+},
+{
+"id": "smartArt.layout",
+"location": "SmartArt Design \u203a Layouts"
+},
+{
+"id": "smartArt.colors",
+"location": "SmartArt Design \u203a Diagram Styles"
+},
+{
+"id": "smartArt.itemColor",
+"location": "SmartArt Design \u203a Diagram Styles"
+},
+{
+"id": "smartArt.reset",
+"location": "SmartArt Design \u203a Reset"
+},
+{
+"id": "insert.chart",
+"location": "Insert \u203a Illustrations"
+},
+{
+"id": "chart.type",
+"location": "Chart Design \u203a Type"
+},
+{
+"id": "chart.editData",
+"location": "Chart Design \u203a Data"
+},
+{
+"id": "chart.title",
+"location": "Chart Design \u203a Chart Layouts \u203a Add Chart Element"
+},
+{
+"id": "chart.legend",
+"location": "Chart Design \u203a Chart Layouts \u203a Add Chart Element"
+},
+{
+"id": "chart.dataLabels",
+"location": "Chart Design \u203a Chart Layouts \u203a Add Chart Element"
+},
+{
+"id": "draw.select",
+"location": "Draw \u203a Tools"
+},
+{
+"id": "draw.lasso",
+"location": "Draw \u203a Tools"
+},
+{
+"id": "draw.lassoMove",
+"location": "Draw \u203a Tools"
+},
+{
+"id": "draw.lassoDelete",
+"location": "Draw \u203a Tools"
+},
+{
+"id": "draw.lassoColor",
+"location": "Draw \u203a Tools"
+},
+{
+"id": "draw.eraser",
+"location": "Draw \u203a Tools"
+},
+{
+"id": "draw.pen",
+"location": "Draw \u203a Pens"
+},
+{
+"id": "draw.pencil",
+"location": "Draw \u203a Pens"
+},
+{
+"id": "draw.highlighter",
+"location": "Draw \u203a Pens"
+},
+{
+"id": "draw.addPen",
+"location": "Draw \u203a Pens"
+},
+{
+"id": "draw.removePen",
+"location": "Draw \u203a Pens"
+},
+{
+"id": "draw.stroke",
+"location": "Draw \u203a Pens"
+},
+{
+"id": "draw.erase",
+"location": "Draw \u203a Tools"
+},
+{
+"id": "draw.inkToShape",
+"location": "Draw \u203a Convert"
+},
+{
+"id": "draw.convertInk",
+"location": "Draw \u203a Convert"
+},
+{
+"id": "draw.replay",
+"location": "Draw \u203a Replay"
+},
+{
+"id": "review.hideInk",
+"location": "Review \u203a Ink"
+},
+{
+"id": "insert.canvas",
+"location": "Insert \u203a Illustrations"
+},
+{
+"id": "canvas.fit",
+"location": "Shape Format \u203a Drawing Canvas"
+},
+{
+"id": "canvas.expand",
+"location": "Shape Format \u203a Drawing Canvas"
+},
+{
+"id": "canvas.scale",
+"location": "Shape Format \u203a Drawing Canvas"
+},
+{
+"id": "select.member",
+"location": "Shape Format \u203a Drawing Canvas"
+},
+{
+"id": "canvas.member",
+"location": "Shape Format \u203a Drawing Canvas"
+},
+{
+"id": "insert.wordArt",
+"location": "Insert \u203a Text"
+},
+{
+"id": "format.textEffects",
+"location": "Home \u203a Font"
+},
+{
+"id": "wordArt.style",
+"location": "Shape Format \u203a Decorative Text Styles"
+},
+{
+"id": "wordArt.textFill",
+"location": "Shape Format \u203a Decorative Text Styles"
+},
+{
+"id": "wordArt.textOutline",
+"location": "Shape Format \u203a Decorative Text Styles"
+},
+{
+"id": "wordArt.transform",
+"location": "Shape Format \u203a Decorative Text Styles"
+},
+{
+"id": "shape.connect",
+"location": "Shape Format \u203a Insert Shapes"
+},
+{
+"id": "tools.recordMacro",
+"location": "View \u203a Macros"
+},
+{
+"id": "tools.macros",
+"location": "View \u203a Macros"
+},
+{
+"id": "review.compare",
+"location": "Review \u203a Compare"
+},
+{
+"id": "review.combine",
+"location": "Review \u203a Compare"
+},
+{
+"id": "file.accessibility",
+"location": "Review \u203a Accessibility"
+},
+{
+"id": "insert.quickParts",
+"location": "Insert \u203a Text"
+},
+{
+"id": "insert.autoText",
+"location": "Insert \u203a Text \u203a Quick Parts"
+},
+{
+"id": "insert.docProperty",
+"location": "Insert \u203a Text \u203a Quick Parts"
+},
+{
+"id": "insert.signatureLine",
+"location": "Insert \u203a Text"
+},
+{
+"id": "insert.object",
+"location": "Insert \u203a Text"
+},
+{
+"id": "insert.spreadsheet",
+"location": "Insert \u203a Tables"
+},
+{
+"id": "layout.linkToPrevious",
+"location": "Header & Footer \u203a Navigation"
+},
+{
+"id": "hf.next",
+"location": "Header & Footer \u203a Navigation"
+},
+{
+"id": "hf.previous",
+"location": "Header & Footer \u203a Navigation"
+},
+{
+"id": "hf.position",
+"location": "Header & Footer \u203a Position"
+},
+{
+"id": "table.cellMargins",
+"location": "Table Layout \u203a Alignment"
+},
+{
+"id": "table.borderPainter",
+"location": "Table Design \u203a Borders"
+},
+{
+"id": "para.setNumberingValue",
+"location": "Home \u203a Paragraph \u203a Numbering"
+},
+{
+"id": "para.defineBullet",
+"location": "Home \u203a Paragraph \u203a Bullets"
+},
+{
+"id": "para.defineNumber",
+"location": "Home \u203a Paragraph \u203a Numbering"
+},
+{
+"id": "review.language",
+"location": "Review \u203a Language"
+},
+{
+"id": "review.showMarkup",
+"location": "Review \u203a Tracking"
+},
+{
+"id": "review.editor",
+"location": "Home \u203a Editor"
+},
+{
+"id": "select.similar",
+"location": "Home \u203a Editing \u203a Select"
+},
+{
+"id": "design.effects",
+"location": "Design \u203a Document Formatting"
+},
+{
+"id": "view.immersive",
+"location": "View \u203a Immersive"
+},
+{
+"id": "view.vertical",
+"location": "View \u203a Page Movement"
+},
+{
+"id": "view.sideToSide",
+"location": "View \u203a Page Movement"
+},
+{
+"id": "tools.templates",
+"location": "View \u203a Templates"
+},
+{
+"id": "tools.attachTemplate",
+"location": "View \u203a Templates \u203a Templates and Add-ins"
+},
+{
+"id": "tools.detachTemplate",
+"location": "View \u203a Templates \u203a Templates and Add-ins"
+},
+{
+"id": "tools.linkStyles",
+"location": "View \u203a Templates \u203a Templates and Add-ins"
+},
+{
+"id": "tools.updateStyles",
+"location": "View \u203a Templates \u203a Templates and Add-ins"
+},
+{
+"id": "styles.organizer",
+"location": "View \u203a Templates \u203a Organizer"
+},
+{
+"id": "styles.copyFrom",
+"location": "View \u203a Templates \u203a Organizer"
+},
+{
+"id": "styles.rename",
+"location": "View \u203a Templates \u203a Organizer"
+},
+{
+"id": "review.restrict",
+"location": "Review \u203a Protect"
+},
+{
+"id": "review.readAloud",
+"location": "Review \u203a Speech"
+},
+{
+"id": "readAloud.playPause",
+"location": "Review \u203a Speech"
+},
+{
+"id": "readAloud.next",
+"location": "Review \u203a Speech"
+},
+{
+"id": "readAloud.previous",
+"location": "Review \u203a Speech"
+},
+{
+"id": "readAloud.stop",
+"location": "Review \u203a Speech"
+},
+{
+"id": "readAloud.speed",
+"location": "Review \u203a Speech"
+},
+{
+"id": "readAloud.skipCitations",
+"location": "Review \u203a Speech"
+},
+{
+"id": "readAloud.status",
+"location": "Review \u203a Speech"
+},
+{
+"id": "developer.richText",
+"location": "Developer \u203a Controls"
+},
+{
+"id": "developer.plainText",
+"location": "Developer \u203a Controls"
+},
+{
+"id": "developer.picture",
+"location": "Developer \u203a Controls"
+},
+{
+"id": "developer.buildingBlock",
+"location": "Developer \u203a Controls"
+},
+{
+"id": "developer.checkBox",
+"location": "Developer \u203a Controls"
+},
+{
+"id": "developer.comboBox",
+"location": "Developer \u203a Controls"
+},
+{
+"id": "developer.dropDown",
+"location": "Developer \u203a Controls"
+},
+{
+"id": "developer.datePicker",
+"location": "Developer \u203a Controls"
+},
+{
+"id": "developer.repeatingSection",
+"location": "Developer \u203a Controls"
+},
+{
+"id": "developer.designMode",
+"location": "Developer \u203a Controls"
+},
+{
+"id": "developer.properties",
+"location": "Developer \u203a Controls"
+},
+{
+"id": "developer.control",
+"location": "Developer \u203a Controls"
+},
+{
+"id": "developer.toggleCheckBox",
+"location": "Developer \u203a Controls"
+},
+{
+"id": "developer.chooseItem",
+"location": "Developer \u203a Controls"
+},
+{
+"id": "developer.setDate",
+"location": "Developer \u203a Controls"
+},
+{
+"id": "developer.removeControl",
+"location": "Developer \u203a Controls"
+}
+]
