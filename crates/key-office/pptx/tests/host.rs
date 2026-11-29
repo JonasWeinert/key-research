@@ -965,6 +965,31 @@ fn transparent_colour_draw_table_and_eraser_are_pointer_modes() {
     assert!(up["patch"].is_object());
     assert_eq!(cells(&mut h), before + 1, "a new column line");
     assert_eq!(state(&mut h, "table.drawLine"), true, "the pencil stays on");
+    // On an empty part of the slide the pencil draws a box (a rectangle's preview), and a one-cell
+    // table fills it; the pencil stays on and splits that table too.
+    h.call("pointer.down", json!({"doc": doc, "page": 0, "x": 750, "y": 450, "clicks": 1, "button": 0, "mods": {}}));
+    let mv = h.call("pointer.move", json!({"doc": doc, "page": 0, "x": 550, "y": 320, "buttons": 1, "mods": {}}));
+    let fb = h.call("doc.state", json!({"doc": doc}))["feedback"]["preview"].clone();
+    assert!(mv["patch"].is_object());
+    assert_eq!(fb["preset"], "rect", "{fb}");
+    assert_eq!((fb["rect"]["x"].as_f64(), fb["rect"]["w"].as_f64()), (Some(550.0), Some(200.0)), "{fb}");
+    let up = h.call("pointer.up", json!({"doc": doc, "page": 0, "x": 550, "y": 320, "mods": {}}));
+    assert!(up["patch"].is_object());
+    let drawn = h.call("doc.state", json!({"doc": doc}))["selection"]["shapes"][0].clone();
+    assert_ne!(drawn, t);
+    let v = h.call("query", json!({"doc": doc, "name": "shape.inspect", "params": {"id": drawn}}));
+    assert!(v.to_string().contains("Table"), "a table: {v}");
+    assert_eq!(state(&mut h, "table.drawLine"), true, "the pencil stays on");
+    let undo = h.call("query", json!({"doc": doc, "name": "document.inspect"}))["undo"].clone();
+    assert_eq!(undo, "Draw Table");
+    press(&mut h, 650.0, 325.0, (650.0, 455.0));
+    let v = h.call("query", json!({"doc": doc, "name": "shape.inspect", "params": {"id": drawn}}));
+    let cols = v["shape"]["kind"]["Table"]["cols"].as_array().or_else(|| v["shape"]["kind"]["cols"].as_array()).map(Vec::len);
+    assert_eq!(cols, Some(2), "split by the pencil: {v}");
+    // A click off the tables puts the pencil away.
+    press(&mut h, 850.0, 500.0, (850.0, 500.0));
+    assert_eq!(state(&mut h, "table.drawLine"), false);
+    run(&mut h, "table.drawLine", json!({}));
     h.call("input.key", json!({"doc": doc, "key": "Escape", "code": "Escape", "mods": {}}));
     assert_eq!(state(&mut h, "table.drawLine"), false);
     run(&mut h, "table.eraseLine", json!({}));

@@ -1,7 +1,8 @@
 //! Pointer modes the host keeps beside DeckCraft's tools, as egui's canvas does: Picture Format ›
 //! Color › Set Transparent Color (the next click on the picture takes its colour there), Table
-//! Design › Draw Table (the pencil: each drag splits the cells it crosses) and Eraser (each click
-//! merges the cells on either side of the border under it). The ribbon's commands without their
+//! Design › Draw Table (the pencil: each drag on a table splits the cells it crosses, a box dragged
+//! on an empty part of the slide draws a one-cell table there, as PowerPoint's pencil does) and
+//! Eraser (each click merges the cells on either side of the border under it). The ribbon's commands without their
 //! parameters turn a mode on or off (`picture.transparentColor`, `table.drawLine`,
 //! `table.eraseLine`); with them they run as the engine's. Esc, another tool or crop mode ends one.
 
@@ -14,9 +15,18 @@ use crate::protocol::{Feedback, PageRect, Pt};
 pub enum Mode {
     /// One click on a selected picture.
     TransparentColor,
-    /// The pencil, with the drag under way (from, to).
-    DrawTable(Option<((f64, f64), (f64, f64))>),
+    /// The pencil, with the drag under way.
+    DrawTable(Option<Stroke>),
     TableEraser,
+}
+
+/// The pencil's drag: a line on a table, or a new table's box off one.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Stroke {
+    pub from: (f64, f64),
+    pub to: (f64, f64),
+    /// Begun off a table: the corners of a table to draw.
+    pub new_table: bool,
 }
 
 impl Mode {
@@ -70,12 +80,8 @@ pub fn down(mode: &mut Option<Mode>, s: &mut Session, x: f64, y: f64, tol: f64) 
             Ok(true)
         }
         Some(Mode::DrawTable(_)) => {
-            if !table_at(s, x, y) {
-                // Off the tables: the pencil is put away.
-                *mode = None;
-                return Ok(false);
-            }
-            *mode = Some(Mode::DrawTable(Some(((x, y), (x, y)))));
+            // Off the tables, the drag is a new table's box (a click there puts the pencil away).
+            *mode = Some(Mode::DrawTable(Some(Stroke { from: (x, y), to: (x, y), new_table: !table_at(s, x, y) })));
             Ok(true)
         }
         Some(Mode::TableEraser) => {
@@ -93,8 +99,8 @@ pub fn down(mode: &mut Option<Mode>, s: &mut Session, x: f64, y: f64, tol: f64) 
 /// A drag in the pencil's mode.
 pub fn drag(mode: &mut Option<Mode>, x: f64, y: f64) -> bool {
     match mode {
-        Some(Mode::DrawTable(Some((_, to)))) => {
-            *to = (x, y);
+        Some(Mode::DrawTable(Some(stroke))) => {
+            stroke.to = (x, y);
             true
         }
         Some(Mode::TransparentColor | Mode::TableEraser) => true,
@@ -102,13 +108,20 @@ pub fn drag(mode: &mut Option<Mode>, x: f64, y: f64) -> bool {
     }
 }
 
-/// The release: the pencil's line splits the cells it crossed (a click draws nothing).
+/// The release: the pencil's line splits the cells it crossed, its box off a table draws a
+/// one-cell table (the engine's `table.drawLine` does either); a click on a table draws nothing,
+/// one off the tables puts the pencil away.
 pub fn up(mode: &mut Option<Mode>, s: &mut Session, x: f64, y: f64, tol: f64) -> Result<bool, String> {
     match *mode {
-        Some(Mode::DrawTable(Some((from, _)))) => {
-            *mode = Some(Mode::DrawTable(None));
-            if (from.0 - x).hypot(from.1 - y) > tol.max(2.0) {
-                s.execute("table.drawLine", &json!({"from": [from.0, from.1], "to": [x, y]})).map_err(|e| e.to_string())?;
+        Some(Mode::DrawTable(Some(Stroke { from, new_table, .. }))) => {
+            let dragged = (from.0 - x).hypot(from.1 - y) > tol.max(2.0);
+            *mode = (dragged || !new_table).then_some(Mode::DrawTable(None));
+            if dragged {
+                let r = s.execute("table.drawLine", &json!({"from": [from.0, from.1], "to": [x, y]}));
+                // Too small a box makes no table, and isn't an error to show.
+                if !new_table {
+                    r.map_err(|e| e.to_string())?;
+                }
             }
             Ok(true)
         }
@@ -127,12 +140,18 @@ fn table_at(s: &Session, x: f64, y: f64) -> bool {
     })
 }
 
-/// The pencil's line while it is drawn, as a line tool's preview.
+/// The pencil's line while it is drawn, as a line tool's preview; a new table's box as a
+/// rectangle's.
 pub fn feedback(mode: Option<Mode>, page: usize, mut f: Option<Feedback>) -> Option<Feedback> {
-    let Some(Mode::DrawTable(Some((a, b)))) = mode else { return f };
+    let Some(Mode::DrawTable(Some(Stroke { from: a, to: b, new_table }))) = mode else { return f };
     let rect = PageRect { page, x: a.0.min(b.0), y: a.1.min(b.1), w: (a.0 - b.0).abs(), h: (a.1 - b.1).abs() };
-    let ends: [Pt; 2] = [[a.0, a.1], [b.0, b.1]];
-    f.get_or_insert_with(Feedback::default).preview = Some(json!({"rect": rect, "preset": "line", "ends": ends}));
+    let preview = if new_table {
+        json!({"rect": rect, "preset": "rect"})
+    } else {
+        let ends: [Pt; 2] = [[a.0, a.1], [b.0, b.1]];
+        json!({"rect": rect, "preset": "line", "ends": ends})
+    };
+    f.get_or_insert_with(Feedback::default).preview = Some(preview);
     f
 }
 

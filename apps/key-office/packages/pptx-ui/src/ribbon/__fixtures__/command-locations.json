@@ -361,7 +361,7 @@
   "label": "Inspect Presentation",
   "location": "",
   "shortcut": "",
-  "params": "{} → slides with titles, layouts, shape counts; selection; size; theme"
+  "params": "{} → slides with titles, layouts, shape counts; selection; size; theme; custom shows; Header & Footer for the current slide; the edited surface's placeholder kinds"
  },
  {
   "id": "draw.inkToShape",
@@ -1887,7 +1887,7 @@
   "label": "Add Shape",
   "location": "Diagram Design › Create Graphic",
   "shortcut": "",
-  "params": "{id?, index?, position?: after|before|below|above|assistant, text?} → {index} (default: after the last node)"
+  "params": "{id?, index?, position?: after|before|below|above|assistant, text?} → {index} (default: next to the selected node, else after the last; the new node is selected)"
  },
  {
   "id": "smartArt.colors",
@@ -1901,7 +1901,7 @@
   "label": "Demote",
   "location": "Diagram Design › Create Graphic",
   "shortcut": "",
-  "params": "{id?, index}"
+  "params": "{id?, index? (default: the selected node)}"
  },
  {
   "id": "smartArt.fromText",
@@ -1929,21 +1929,21 @@
   "label": "Insert Picture in Diagram",
   "location": "Diagram Design › Create Graphic",
   "shortcut": "",
-  "params": "{id?, index, data?: base64 | path?: string | reset?: bool} (the node's picture placeholder in picture layouts)"
+  "params": "{id?, index? (default: the selected node), data?: base64 | path?: string | reset?: bool} (the node's picture placeholder in picture layouts)"
  },
  {
   "id": "smartArt.promote",
   "label": "Promote",
   "location": "Diagram Design › Create Graphic",
   "shortcut": "",
-  "params": "{id?, index}"
+  "params": "{id?, index? (default: the selected node)}"
  },
  {
   "id": "smartArt.removeNode",
   "label": "Remove Shape",
   "location": "Diagram Design › Create Graphic",
   "shortcut": "",
-  "params": "{id?, index} (its sub-points move up one level)"
+  "params": "{id?, index?} (default: the selected node; its sub-points move up one level)"
  },
  {
   "id": "smartArt.setNodes",
@@ -2041,7 +2041,7 @@
   "label": "Draw Table",
   "location": "Table Design › Draw Borders",
   "shortcut": "",
-  "params": "{from: [x, y], to: [x, y] slide pt, id?: table (default: the one under `from`)} splits the cells the line crosses"
+  "params": "{from: [x, y], to: [x, y] slide pt, id?: table (default: the one under `from`)} splits the cells the line crosses; off a table (no `id`), from and to are a box's corners and a one-cell table fills it"
  },
  {
   "id": "table.eraseLine",
@@ -2111,7 +2111,7 @@
   "label": "Split Cells",
   "location": "Table Layout › Merge",
   "shortcut": "",
-  "params": "{cell?: [r, c] (else the edited cell), id?} | {row?: index, col?: index, id?}"
+  "params": "{cell?: [r, c] (else the edited cell), id?, rows?: n, cols?: n} | {row?: index, col?: index, id?, rows?, cols?} — rows × cols splits the cell (a merged one: its area) into that many equal cells; without them a merged cell unmerges and a plain one asks for them (the `splitCells` dialog)"
  },
  {
   "id": "table.style",

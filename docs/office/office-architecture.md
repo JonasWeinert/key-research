@@ -133,12 +133,11 @@ Engine change (key-pptx `key/p4`, local): `render::shape_extent` made public.
 | Animation preview | Animation Pane ▸ Play From / Play All: `show.preview {doc, slide, from?}` and `show.previewFrame {doc, slide, time, width, height}` (the slide on one "play everything" clock, no show), played in a layer over the slide on the canvas (`pptx-ui/src/canvas/preview.ts`); any click, key, slide change or edit stops it |
 | Dialog state | `document.inspect` lists `customShows`, the current slide's `headerFooter` and the edited surface's `placeholders`; Custom Shows, Header & Footer and the placeholder dialogs start from them (the select-all probe is gone) |
 | Presenting | Show and preview frames on the shared render workers; the presenter view's Next shows the current slide's next build (`show.frame {next: true}`); Morph between any two slides the show shows (`render::render_morph`) |
-| Pointer modes | Set Transparent Color (one click on the selected picture), Draw Table (each drag splits the cells it crosses) and the table Eraser (each click merges across a border) are host modes (`pptx/src/modes.rs`): the command without parameters toggles one, its state is `checked`, Esc / another tool / crop ends it, the pencil's line shows as a line preview |
+| Pointer modes | Set Transparent Color (one click on the selected picture), Draw Table (each drag on a table splits the cells it crosses; a box dragged on an empty area draws a one-cell table there, previewed as a rectangle, and a click there puts the pencil away) and the table Eraser (each click merges across a border) are host modes (`pptx/src/modes.rs`): the command without parameters toggles one, its state is `checked`, Esc / another tool / crop ends it, the pencil's line shows as a line preview |
 | Canvas | Slide squiggles keep 3.5 CSS px at any zoom (`Decoration.thickness`); the notes are the controller's second story (`EditorController.setStory`: focus and caret popovers go to the notes while they are edited), replacing the instance overrides |
 | Spelling | Change All is one undo step across slides (`proof.replace {changes: [{id, text}]}`) |
 
-Gaps left: Draw Table can't draw a new table on an empty slide area (DeckCraft's pencil only splits
-an existing table's cells; a press off a table puts the pencil away); the canvas preview draws the
+Gaps left: the canvas preview draws the
 slide as the show does (no placeholder prompts while it plays); View › New Window stays declined
 in Word documents (decisions, 2026-11-29).
 

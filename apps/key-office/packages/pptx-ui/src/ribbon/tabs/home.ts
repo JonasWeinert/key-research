@@ -337,7 +337,7 @@ export const insert: TabDef = {
     },
     {
       id: "tables", title: "Tables", icon: "table",
-      controls: [menu("Table", [{ kind: "component", component: TableGrid }, sep, item("insert.table", "Insert Table…", undefined, { icon: "insertTable" })], { size: "large", icon: "insertTable", cmd: "insert.table", keytip: "T" })],
+      controls: [menu("Table", [{ kind: "component", component: TableGrid }, sep, item("insert.table", "Insert Table…", undefined, { icon: "insertTable" }), item("table.drawLine", "Draw Table", undefined, { icon: "drawTable" })], { size: "large", icon: "insertTable", cmd: "insert.table", keytip: "T" })],
     },
     {
       id: "images", title: "Images", icon: "picture", priority: 2,
