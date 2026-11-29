@@ -51,6 +51,13 @@ const until = async (what, check, timeout = 15000) => {
     const call = (command, args = {}) => page.evaluate(({ command, args, id }) => window.key.invoke(command, args, id), { command, args, id: ws.id });
     const command = (name) => app.evaluate(({ BrowserWindow }, name) => BrowserWindow.getAllWindows()[0].webContents.send("command", name), name);
     const look = page.locator(".kx-look");
+    // Rests on a row as a person would, after any hover card from the last one has gone.
+    const pointAt = async (row) => {
+      await page.mouse.move(700, 880);
+      await page.locator(".kx-hover-card").waitFor({ state: "detached" });
+      await row.hover();
+      await page.waitForTimeout(80);
+    };
     const title = () => look.locator(".kx-item-title").first().textContent();
     const shot = async (name) => {
       if (!shots) return;
@@ -170,8 +177,7 @@ const until = async (what, check, timeout = 15000) => {
     await planRow.waitFor();
     {
       const docRow = tree.locator(".kx-linked-file-row", { hasText: "Interview guide.docx" });
-      await docRow.hover();
-      await page.waitForTimeout(80);
+      await pointAt(docRow);
       await page.keyboard.press("Space");
       await look.waitFor();
       assert.equal(await title(), "Interview guide.docx");
@@ -181,8 +187,7 @@ const until = async (what, check, timeout = 15000) => {
       await page.keyboard.press("Escape");
       await look.waitFor({ state: "detached" });
     }
-    await planRow.hover();
-    await page.waitForTimeout(80);
+    await pointAt(planRow);
     await page.keyboard.press("Space");
     await look.waitFor();
     await look.locator(".kx-detail", { hasText: "Visit the clinic" }).waitFor();
@@ -194,8 +199,7 @@ const until = async (what, check, timeout = 15000) => {
     await page.evaluate(() => window.dispatchEvent(new Event("key:notes-changed")));
     const noteRow = sidebar.locator(".kx-nav-item", { hasText: "Field visit" }).first();
     await noteRow.waitFor();
-    await noteRow.hover();
-    await page.waitForTimeout(80);
+    await pointAt(noteRow);
     await page.keyboard.press("Space");
     await look.waitFor();
     await look.locator(".kx-detail", { hasText: "Nets were short" }).waitFor();
