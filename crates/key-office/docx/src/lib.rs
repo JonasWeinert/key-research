@@ -16,5 +16,6 @@ pub mod pointer;
 pub mod protocol;
 pub mod query;
 pub mod render;
+pub mod spell;
 pub mod states;
 pub mod ws;

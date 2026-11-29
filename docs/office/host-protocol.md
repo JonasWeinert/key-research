@@ -65,6 +65,16 @@ WebSocket for the UI's dev harness, one binary WebSocket message per frame.
   `doc.markSaved {doc, revision, path?}` → `{patch}`: clean when the session's revision is still
   `revision` (its recovery copy goes at the next tick); `path` becomes the document's file (the
   first autosave of an untitled document).
+- **System spelling** (macOS, `src/spell.rs`, `crates/key-macspell`): languages craft-proof has
+  no dictionary for (German, Italian, Czech…) are spelled by NSSpellChecker. Layout never waits:
+  unknown words go to the `key-docx-spelling` worker (64 words of one language per call to the
+  spell server, answers kept); on the idle tick, once it has caught up (or every 2 s while it
+  works, backing off to 20× the last refresh's cost), the paragraphs whose answers are in get
+  their marks in their cached layouts and incremental layout places just them again; their
+  pages go out as `doc.patch` events (with the new `proofingIssues`). Words the spell server
+  timed out on (a call that found nothing after ≥ 400 ms) are asked again, up to 3 times. `review.issues`/`review.spelling`/`review.suggestions`
+  wait for answers; suggestions are the checker's guesses. `KEY_DOCX_SYSTEM_SPELLING=0` turns it
+  off.
 - **Recovery**: with `KEY_DOCX_RECOVERY_DIR` set, every document keeps the engine's crash
   recovery copy there (`crates/engine/src/recovery`: a dirty document is copied at most every
   10 s on a worker; ticked after each request for it and when idle). `doc.close` deletes its copy;

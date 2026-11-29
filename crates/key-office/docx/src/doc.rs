@@ -411,10 +411,8 @@ impl DocEntry {
         g
     }
 
-    /// Counts the words now.
-    pub fn count_words(&mut self) -> usize {
-        let w = self.s.word_count();
-        let layout = self.s.layout();
+    /// The proofing issues the layout marks (each paragraph once).
+    fn issue_count(layout: &wordcraft_layout::DocLayout) -> usize {
         let mut seen = std::collections::HashSet::new();
         let mut issues = 0;
         for p in &layout.pages {
@@ -426,6 +424,22 @@ impl DocEntry {
                 }
             }
         }
+        issues
+    }
+
+    /// Counts the proofing issues again (the spelling checker's answers came in), not the words.
+    pub fn count_issues(&mut self) {
+        let layout = self.s.layout();
+        if let Some((issues, _)) = &mut self.sent.checks {
+            *issues = Self::issue_count(&layout);
+        }
+    }
+
+    /// Counts the words now.
+    pub fn count_words(&mut self) -> usize {
+        let w = self.s.word_count();
+        let layout = self.s.layout();
+        let issues = Self::issue_count(&layout);
         let missing = wordcraft_engine::cmd::font::missing_fonts(&self.s.doc, &layout).len();
         self.sent.checks = Some((issues, missing));
         self.sent.words = Some((self.s.rev(), w));
