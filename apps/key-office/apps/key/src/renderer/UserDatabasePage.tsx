@@ -1,16 +1,21 @@
 import { toast } from "./item-actions";
 import { Button, EmptyState } from "@key/design-system";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { DatabaseView, ContextMenu, type DatabaseColumn, type DatabaseViewHandle } from "./DatabaseView";
-import { DatabaseClient, databaseCommands, type DatabaseRow, type ResolvedDatabaseRef } from "./database-client";
+import { useEffect, useRef, useState } from "react";
+import { ContextMenu, type DatabaseColumn, DatabaseView } from "./DatabaseView";
+import { type DatabaseClient, databaseCommands, type DatabaseRow, type ResolvedDatabaseRef } from "./database-client";
 import { DatabaseCell } from "./DatabaseCell";
 import { DatabaseNewRow } from "./DatabaseNewRow";
 import { Icon } from "./icons";
 import { stepJournal } from "./library-hygiene";
-import { moveCell, type CellPosition } from "./database-cell-model";
-import { prepareAdjacentDatabaseRow, prepareInsertDatabaseRow, prepareMoveDatabaseRow, selectDatabaseRow } from "./database-rows-model";
-import { columnOfType, columnTypeIcon, columnViewState, createDatabaseOption, removeColumnFromView } from "./database-column-model";
-import { applyViewPatch, collapsedGroups, groupLabel, setGroupCollapsed, viewSpec } from "./database-view-spec";
+import { type CellPosition, moveCell } from "./database-cell-model";
+import {
+  prepareAdjacentDatabaseRow,
+  prepareInsertDatabaseRow,
+  prepareMoveDatabaseRow,
+  selectDatabaseRow,
+} from "./database-rows-model";
+import { columnOfType, columnTypeIcon, createDatabaseOption, removeColumnFromView } from "./database-column-model";
+import { groupLabel, setGroupCollapsed } from "./database-view-spec";
 import { rangeGroupKey } from "./database-range-model";
 import { DatabaseViewTabs } from "./DatabaseViewTabs";
 import { DatabaseViewNameSheet } from "./DatabaseViewNameSheet";
@@ -23,136 +28,148 @@ import { DatabaseOptionsSheet } from "./DatabaseOptionsSheet";
 import { DatabaseColumnTypeMenu } from "./DatabaseColumnTypeMenu";
 import { DatabaseLookupMenu } from "./DatabaseLookupMenu";
 import type { DatabaseColumn as StoredColumn } from "./database-client";
-import type { DatabaseViewState } from "./database-view-model";
 import { resolveColumns, updateColumn } from "./database-view-model";
 import type { Invoke } from "./library-api";
 import type { RecordItem } from "./WorkspaceContent";
+import { useDatabaseTable } from "./useDatabaseTable";
 import "./user-database.css";
 
 /** Table records have a host schema; legacy saved views stay in WorkspaceContent. */
-export default function UserDatabasePage({ record, workspaceId, invoke, on, visible, focused = visible, reveal, viewId: paneId }: {
-  record: RecordItem;
-  workspaceId: string;
-  invoke: Invoke;
-  on: (event: string, callback: (value: unknown) => void) => () => void;
-  visible: boolean;
-  focused?: boolean;
-  reveal?: { rowId: string; token: string };
-  viewId?: string;
-}) {
-  const [client, setClient] = useState<DatabaseClient>();
-  const [, redraw] = useState(0);
+export default function UserDatabasePage(
+  { record, workspaceId, invoke, on, visible, focused = visible, reveal, viewId: paneId }: {
+    record: RecordItem;
+    workspaceId: string;
+    invoke: Invoke;
+    on: (event: string, callback: (value: unknown) => void) => () => void;
+    visible: boolean;
+    focused?: boolean;
+    reveal?: { rowId: string; token: string };
+    viewId?: string;
+  },
+) {
   const [position, setPosition] = useState<CellPosition>({ row: 0, column: 0 });
   const reportError = (message = "Could not update the database. Try again.") => toast(message);
-  const [selected, setSelected] = useState<Map<string, number>>(new Map());
+  const {
+    client,
+    selected,
+    savedView,
+    viewId,
+    setViewId,
+    operators,
+    search,
+    setSearch,
+    revealAll,
+    setRevealAll,
+    viewRef,
+    selectionAnchor,
+    selectionTokens,
+    selectionRequest,
+    view,
+    total,
+    commands,
+    viewState,
+    spec,
+    specKey,
+    collapsed,
+    replaceSelection,
+    selectRange,
+    saveView,
+    updateView,
+  } = useDatabaseTable({ databaseId: record.id, workspaceId, invoke, on, focused, reportError });
   const [newRow, setNewRow] = useState<string>();
-  const [rowMenu, setRowMenu] = useState<{ id: string; token: ReturnType<DatabaseClient["watchToken"]>; x: number; y: number }>();
+  const [rowMenu, setRowMenu] = useState<
+    { id: string; token: ReturnType<DatabaseClient["watchToken"]>; x: number; y: number }
+  >();
   const [columnEditor, setColumnEditor] = useState<StoredColumn>();
   const [columnPicker, setColumnPicker] = useState<{ x: number; y: number; column?: StoredColumn }>();
   const [lookupPicker, setLookupPicker] = useState<{ x: number; y: number; column: StoredColumn }>();
   const [renameColumnId, setRenameColumnId] = useState<string>();
   const [filterRequest, setFilterRequest] = useState<{ columnId: string; token: number }>();
-  const [savedView, setSavedView] = useState<Record<string, unknown>>();
-  const [viewId, setViewId] = useState<string>();
   const [viewDialog, setViewDialog] = useState(false);
   const [boundOpen, setBoundOpen] = useState(false);
   const [peek, setPeek] = useState<{ id: string; index: number }>();
-  const [operators, setOperators] = useState<Record<string, string[]>>({});
-  const [search, setSearch] = useState("");
-  const [revealAll, setRevealAll] = useState(false);
   const [highlighted, setHighlighted] = useState<string>();
   const [revealScroll, setRevealScroll] = useState<number>();
-  const viewRef = useRef<Record<string, unknown> | undefined>(undefined);
-  const viewWrites = useRef(0);
-  const selectionAnchor = useRef<{ id: string; index: number } | undefined>(undefined);
-  const selectionTokens = useRef(new Map<string, ReturnType<DatabaseClient["watchToken"]>>());
-  const selectionRequest = useRef(0);
   const filterRequestSequence = useRef(0);
-  const dragging = useRef<{ id: string; token: ReturnType<DatabaseClient["watchToken"]>; fallback?: { row: DatabaseRow; refs: ResolvedDatabaseRef[] } } | null>(null);
-  const view = useRef<DatabaseViewHandle>(null);
+  const dragging = useRef<
+    {
+      id: string;
+      token: ReturnType<DatabaseClient["watchToken"]>;
+      fallback?: { row: DatabaseRow; refs: ResolvedDatabaseRef[] };
+    } | null
+  >(null);
   const page = useRef<HTMLElement>(null);
   const focus = useRef<CellPosition | null>(null);
   const lastInserted = useRef<string | undefined>(undefined);
   const handledReveal = useRef<string | undefined>(undefined);
   useEffect(() => {
-    let active = true;
-    const next = new DatabaseClient(databaseCommands(invoke, workspaceId), workspaceId, record.id, on);
-    setClient(next);
-    const off = next.subscribe(() => redraw(n => n + 1));
-    next.setViewport({}, 0, 40, focused ? "foreground" : "visible");
-    void next.open().catch(error => { if (active) { next.error = error; redraw(n => n + 1); } });
-    return () => { active = false; off(); next.dispose(); };
-  }, [invoke, workspaceId, record.id, on]);
-  useEffect(() => { client?.setPriority(focused ? "foreground" : "visible"); }, [client, focused]);
-  useEffect(() => {
-    if (viewWrites.current) return;
-    const views = client?.schema?.views ?? [];
-    const selected = views.find(item => item.id === viewId) ?? views[0];
-    if (selected) { viewRef.current = selected; setSavedView(selected); if (selected.id !== viewId) setViewId(String(selected.id)); }
-  }, [client?.schema, viewId]);
-  useEffect(() => {
-    if (!client?.schema) return;
-    let active = true;
-    const types = [...new Set(client.schema.columns.map(column => column.type))];
-    void databaseCommands(invoke, workspaceId).operators(types).then(value => { if (active) setOperators(value); }).catch(error => { if (active) reportError(); });
-    return () => { active = false; };
-  }, [client?.schema, invoke, workspaceId]);
-  useEffect(() => {
     if (!focus.current) return;
-    const target = page.current?.querySelector<HTMLElement>(`[data-db-row="${focus.current.row}"][data-db-column="${focus.current.column}"]`);
-    if (target) { target.focus(); focus.current = null; }
-  });
-  useEffect(() => {
-    if (client?.error != null) toast("Could not load the database. Try again.");
-  }, [client?.error]);
-  const total = client?.rowCount;
-  useStatusItems(paneId, total === undefined ? [] : [{ id: "database-rows", label: `${total.toLocaleString()} ${total === 1 ? "row" : "rows"}`, text: true, priority: 35 }]);
-  const rowAction = async (operation: () => Promise<unknown>) => {
-    try { await operation(); } catch { reportError(); }
-  };
-  const commands = databaseCommands(invoke, workspaceId);
-  const viewState = columnViewState(savedView);
-  const spec = revealAll ? {} : viewSpec(savedView, search);
-  const specKey = JSON.stringify(spec);
-  const collapsed = useMemo(() => collapsedGroups(savedView, spec.group), [savedView, spec.group]);
-  const replaceSelection = (next: Map<string, number>) => {
-    if (client) {
-      for (const [id, token] of selectionTokens.current) if (!next.has(id)) { client.unwatchToken(token); selectionTokens.current.delete(id); }
-      for (const [id, index] of next) {
-        const watched = selectionTokens.current.get(id);
-        if (!watched?.token) { if (watched) client.unwatchToken(watched); selectionTokens.current.set(id, client.watchToken(index)); }
-      }
+    const target = page.current?.querySelector<HTMLElement>(
+      `[data-db-row="${focus.current.row}"][data-db-column="${focus.current.column}"]`,
+    );
+    if (target) {
+      target.focus();
+      focus.current = null;
     }
-    setSelected(next);
+  });
+  useStatusItems(
+    paneId,
+    total === undefined ? [] : [{
+      id: "database-rows",
+      label: `${total.toLocaleString()} ${total === 1 ? "row" : "rows"}`,
+      text: true,
+      priority: 35,
+    }],
+  );
+  const rowAction = async (operation: () => Promise<unknown>) => {
+    try {
+      await operation();
+    } catch {
+      reportError();
+    }
   };
-  useEffect(() => {
-    if (!client) return;
-    client.setViewport(spec, 0, 40, focused ? "foreground" : "visible");
-    view.current?.scrollToIndex(0);
-    replaceSelection(new Map());
-    selectionAnchor.current = undefined;
-    selectionRequest.current++;
-    // specKey captures the host view definition; changing it restarts at its first window.
-  }, [client, specKey]);
   useEffect(() => {
     if (!client?.schema || total === undefined || !reveal || handledReveal.current === reveal.token) return;
     if (client.schema.views.length && (!savedView || savedView.id !== viewId)) return;
     let active = true;
-    void databaseCommands(invoke, workspaceId).rowPosition(record.id, reveal.rowId, spec).then(index => {
+    void databaseCommands(invoke, workspaceId).rowPosition(record.id, reveal.rowId, spec).then((index) => {
       if (!active) return;
-      if (index === null && !revealAll && specKey !== "{}") { setRevealAll(true); return; }
+      if (index === null && !revealAll && specKey !== "{}") {
+        setRevealAll(true);
+        return;
+      }
       handledReveal.current = reveal.token;
-      if (index === null) { reportError("This database row no longer exists."); return; }
+      if (index === null) {
+        reportError("This database row no longer exists.");
+        return;
+      }
       setHighlighted(reveal.rowId);
       setPosition({ row: index, column: 0 });
       client.setViewport(spec, index, 40, focused ? "foreground" : "visible");
       setRevealScroll(index);
-    }).catch(error => { if (active) reportError(); });
-    return () => { active = false; };
-  }, [client, client?.schema, total === undefined, reveal?.token, specKey, savedView?.id, viewId, invoke, workspaceId, record.id]);
+    }).catch((error) => {
+      if (active) reportError();
+    });
+    return () => {
+      active = false;
+    };
+  }, [
+    client,
+    client?.schema,
+    total === undefined,
+    reveal?.token,
+    specKey,
+    savedView?.id,
+    viewId,
+    invoke,
+    workspaceId,
+    record.id,
+  ]);
   useEffect(() => {
     if (revealScroll === undefined || !client) return;
-    const group = client.groups.find(group => revealScroll >= group.offset && revealScroll < group.offset + group.count);
+    const group = client.groups.find((group) =>
+      revealScroll >= group.offset && revealScroll < group.offset + group.count
+    );
     const key = group && rangeGroupKey(group.value);
     if (key && spec.group && collapsed.has(key) && viewRef.current) {
       saveView(setGroupCollapsed(viewRef.current, spec.group, key, false));
@@ -164,24 +181,18 @@ export default function UserDatabasePage({ record, workspaceId, invoke, on, visi
     }
   });
   const manualOrder = !spec.filter && !(spec.sorts?.length) && !spec.group && !spec.search?.trim();
-  const saveView = (next: Record<string, unknown>) => {
-    if (!client) return;
-    viewRef.current = next;
-    setSavedView(next);
-    viewWrites.current++;
-    void client.apply([{ type: "updateView", view: next }]).catch(() => reportError()).finally(() => {
-      viewWrites.current--;
-      if (!viewWrites.current) void client.open().catch(() => reportError());
-    });
-  };
-  const updateView = (patch: Partial<DatabaseViewState>) => {
-    setRevealAll(false);
-    if (viewRef.current) saveView(applyViewPatch(viewRef.current, patch));
-  };
   const saveViewName = async (name: string) => {
     if (!client?.schema) return;
     const id = `v_${crypto.randomUUID()}`;
-    const next = { id, name, layout: "table", filter: null, sorts: [], group: null, columns: client.schema.columns.map(column => ({ id: column.id, width: 180, hidden: false, pinned: false })) };
+    const next = {
+      id,
+      name,
+      layout: "table",
+      filter: null,
+      sorts: [],
+      group: null,
+      columns: client.schema.columns.map((column) => ({ id: column.id, width: 180, hidden: false, pinned: false })),
+    };
     const saved = client.apply([{ type: "addView", view: next }]);
     setViewId(id);
     await saved;
@@ -189,34 +200,61 @@ export default function UserDatabasePage({ record, workspaceId, invoke, on, visi
   const duplicateView = async (target: Record<string, unknown>) => {
     if (!client) return;
     const id = `v_${crypto.randomUUID()}`;
-    const saved = client.apply([{ type: "addView", view: { ...target, id, name: `${String(target.name ?? "View")} copy` } }]);
+    const saved = client.apply([{
+      type: "addView",
+      view: { ...target, id, name: `${String(target.name ?? "View")} copy` },
+    }]);
     setViewId(id);
     await saved;
   };
   const showTitleColumn = () => {
     if (!client?.schema) return;
-    const resolved = resolveColumns(client.schema.columns.map(column => ({ id: column.id, width: 180 })), viewState.columns);
-    if (resolved.find(column => column.column.id === client.schema!.titleColumn)?.hidden) {
+    const resolved = resolveColumns(
+      client.schema.columns.map((column) => ({ id: column.id, width: 180 })),
+      viewState.columns,
+    );
+    if (resolved.find((column) => column.column.id === client.schema!.titleColumn)?.hidden) {
       updateView({ columns: updateColumn(resolved, client.schema.titleColumn, { hidden: false }) });
     }
   };
-  const addRow = (relative?: { id: string; index: number; below: boolean; copy?: { cells: Record<string, unknown>; body: string } }, initialTitle?: string) => {
+  const addRow = (
+    relative?: { id: string; index: number; below: boolean; copy?: { cells: Record<string, unknown>; body: string } },
+    initialTitle?: string,
+  ) => {
     if (!client) return;
     showTitleColumn();
     const targetSpec = manualOrder ? spec : {};
-    if (!manualOrder) { setRevealAll(true); client.setViewport(targetSpec, 0, 40, focused ? "foreground" : "visible"); }
+    if (!manualOrder) {
+      setRevealAll(true);
+      client.setViewport(targetSpec, 0, 40, focused ? "foreground" : "visible");
+    }
     const id = `r_${crypto.randomUUID()}`;
     lastInserted.current = id;
     const index = relative && manualOrder ? relative.index + (relative.below ? 1 : 0) : client.rowCount ?? 0;
     const before = client.tokenAt(index) ?? null;
     const now = Date.now();
-    const cells = relative?.copy?.cells ?? (initialTitle && client.schema ? { [client.schema.titleColumn]: initialTitle } : {});
+    const cells = relative?.copy?.cells ??
+      (initialTitle && client.schema ? { [client.schema.titleColumn]: initialTitle } : {});
     const row: DatabaseRow = { id, rank: "", subject: null, cells, revision: 0, createdAt: now, updatedAt: now };
     const operation = client.stageRow({ kind: "insert", before, row }, async () => {
-      if (relative) return prepareAdjacentDatabaseRow(commands, client, relative.id, relative.below, id, relative.copy, manualOrder ? undefined : index => {
-        const aligned = client.alignStagedInsertion(id, index);
-        if (aligned !== undefined && lastInserted.current === id) { setPosition({ row: aligned, column: 0 }); client.setViewport(targetSpec, aligned, 40, focused ? "foreground" : "visible"); setRevealScroll(aligned); }
-      });
+      if (relative) {
+        return prepareAdjacentDatabaseRow(
+          commands,
+          client,
+          relative.id,
+          relative.below,
+          id,
+          relative.copy,
+          manualOrder ? undefined : (index) => {
+            const aligned = client.alignStagedInsertion(id, index);
+            if (aligned !== undefined && lastInserted.current === id) {
+              setPosition({ row: aligned, column: 0 });
+              client.setViewport(targetSpec, aligned, 40, focused ? "foreground" : "visible");
+              setRevealScroll(aligned);
+            }
+          },
+        );
+      }
       const ops = await prepareInsertDatabaseRow(commands, client, undefined, id);
       if (initialTitle && ops[0]?.type === "addRow") ops[0] = { ...ops[0], cells };
       return ops;
@@ -225,7 +263,10 @@ export default function UserDatabasePage({ record, workspaceId, invoke, on, visi
     setPosition({ row: index, column: 0 });
     client.setViewport(targetSpec, index, 40, focused ? "foreground" : "visible");
     setRevealScroll(index);
-    void operation.catch(() => { setNewRow(current => current === id ? undefined : current); reportError("Could not add the row. Try again."); });
+    void operation.catch(() => {
+      setNewRow((current) => current === id ? undefined : current);
+      reportError("Could not add the row. Try again.");
+    });
   };
   const removeRows = (rows: Map<string, number>) => {
     if (!client || !rows.size) return;
@@ -234,57 +275,46 @@ export default function UserDatabasePage({ record, workspaceId, invoke, on, visi
       const token = watched ? watched.token : client.tokenAt(index);
       return token && client.indexOfToken(token) !== undefined ? [{ id, token }] : [];
     });
-    if (pairs.length !== rows.size) { replaceSelection(new Map()); reportError("The view changed. Select the rows again."); return; }
+    if (pairs.length !== rows.size) {
+      replaceSelection(new Map());
+      reportError("The view changed. Select the rows again.");
+      return;
+    }
     const ops = pairs.map(({ id }) => ({ type: "deleteRow" as const, rowId: id }));
     if (!ops.length) return;
     replaceSelection(new Map());
-    void client.stageRow({ kind: "delete", rows: pairs.map(pair => pair.token) }, async () => ops).catch(() => reportError("Could not delete the rows. Try again."));
+    void client.stageRow({ kind: "delete", rows: pairs.map((pair) => pair.token) }, async () => ops).catch(() =>
+      reportError("Could not delete the rows. Try again.")
+    );
   };
   const removeSelected = () => removeRows(selected);
-  const selectRange = (start: number, end: number, all = false) => {
-    if (!client) return;
-    const request = ++selectionRequest.current;
-    const firstRef = client.watchToken(start), lastRef = client.watchToken(end);
-    void (async () => {
-      try {
-        if (client.hasPending) await client.whenSettled();
-        if (request !== selectionRequest.current) return;
-        const first = all ? 0 : firstRef.token && client.indexOfToken(firstRef.token);
-        const last = all ? (client.rowCount ?? 0) - 1 : lastRef.token && client.indexOfToken(lastRef.token);
-        if (first === undefined || last === undefined || last < 0) { replaceSelection(new Map()); return; }
-        const offset = Math.min(first, last), count = Math.abs(last - first) + 1;
-        const revision = client.revision;
-        const result = await commands.rowIds(client.databaseId, spec, offset, count);
-        if (request !== selectionRequest.current) return;
-        if (client.hasPending) {
-          await client.whenSettled();
-          const nextStart = firstRef.token && client.indexOfToken(firstRef.token);
-          const nextEnd = lastRef.token && client.indexOfToken(lastRef.token);
-          if (request === selectionRequest.current && nextStart !== undefined && nextEnd !== undefined) selectRange(nextStart, nextEnd, all);
-          return;
-        }
-        if (revision !== client.revision || result.revision !== client.revision || result.revision !== client.rowVersion) { client.refresh(); reportError("The view changed. Select the rows again."); return; }
-        replaceSelection(new Map(result.ids.map((id, index) => [id, offset + index])));
-      } catch { reportError("Could not select the rows. Try again."); }
-      finally { client.unwatchToken(firstRef); client.unwatchToken(lastRef); }
-    })();
-  };
   const changeHistory = async (undo: boolean) => {
     try {
       let message: string | undefined;
-      const action = async () => { message = await stepJournal(invoke, workspaceId, undo); };
-      if (client) await client.afterPending(action); else await action();
+      const action = async () => {
+        message = await stepJournal(invoke, workspaceId, undo);
+      };
+      if (client) await client.afterPending(action);
+      else await action();
       toast(message ?? "Done");
       client?.refresh();
-    } catch { reportError("Could not change the last action. Try again."); }
+    } catch {
+      reportError("Could not change the last action. Try again.");
+    }
   };
   useEffect(() => {
     if (!focused) return;
-    return on("database-history", value => {
+    return on("database-history", (value) => {
       if (typeof value !== "boolean") return;
       const target = document.activeElement as HTMLElement | null;
-      if ((!page.current?.contains(target) && target !== document.body) || target?.closest("input, textarea, select, [contenteditable='true'], [contenteditable=''], .ProseMirror") || document.querySelector(".key-global-drawer")) {
-        (window as unknown as { key?: { nativeEditHistory?: (undo: boolean) => void } }).key?.nativeEditHistory?.(value);
+      if (
+        (!page.current?.contains(target) && target !== document.body) ||
+        target?.closest("input, textarea, select, [contenteditable='true'], [contenteditable=''], .ProseMirror") ||
+        document.querySelector(".key-global-drawer")
+      ) {
+        (window as unknown as { key?: { nativeEditHistory?: (undo: boolean) => void } }).key?.nativeEditHistory?.(
+          value,
+        );
         return;
       }
       void changeHistory(value);
@@ -294,7 +324,11 @@ export default function UserDatabasePage({ record, workspaceId, invoke, on, visi
     if (!focused) return;
     const keydown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
-      if ((!page.current?.contains(target) && target !== document.body) || target?.closest("input, textarea, select, [contenteditable='true'], [contenteditable=''], .ProseMirror") || document.querySelector(".key-global-drawer")) return;
+      if (
+        (!page.current?.contains(target) && target !== document.body) ||
+        target?.closest("input, textarea, select, [contenteditable='true'], [contenteditable=''], .ProseMirror") ||
+        document.querySelector(".key-global-drawer")
+      ) return;
       if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === "z") {
         event.preventDefault();
         void changeHistory(!event.shiftKey);
@@ -302,195 +336,574 @@ export default function UserDatabasePage({ record, workspaceId, invoke, on, visi
         event.preventDefault();
         if (total) selectRange(0, total - 1, true);
       } else if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key === "Enter") {
-        event.preventDefault(); addRow();
+        event.preventDefault();
+        addRow();
       } else if ((event.key === "Delete" || event.key === "Backspace") && selected.size) {
-        event.preventDefault(); removeSelected();
+        event.preventDefault();
+        removeSelected();
       }
     };
     document.addEventListener("keydown", keydown, true);
     return () => document.removeEventListener("keydown", keydown, true);
   });
-  const viewsWithoutColumn = (id: string, deleting: boolean) => (client?.schema?.views ?? []).map(view => {
-    const current = viewRef.current && viewRef.current.id === view.id ? viewRef.current : view;
-    return removeColumnFromView(current, id, deleting);
-  }).filter((view, index) => JSON.stringify(view) !== JSON.stringify(client?.schema?.views[index]));
+  const viewsWithoutColumn = (id: string, deleting: boolean) =>
+    (client?.schema?.views ?? []).map((view) => {
+      const current = viewRef.current && viewRef.current.id === view.id ? viewRef.current : view;
+      return removeColumnFromView(current, id, deleting);
+    }).filter((view, index) => JSON.stringify(view) !== JSON.stringify(client?.schema?.views[index]));
   type IndexedRow = DatabaseRow & { index: number; refs: ResolvedDatabaseRef[] };
   const columnList = client?.schema?.columns ?? [];
-  const visibleColumns = resolveColumns(columnList.map(column => ({ id: column.id, width: 180 })), viewState.columns).filter(column => !column.hidden).map(column => column.column.id);
-  const columns: DatabaseColumn<IndexedRow>[] = columnList.map(column => {
+  const visibleColumns = resolveColumns(columnList.map((column) => ({ id: column.id, width: 180 })), viewState.columns)
+    .filter((column) => !column.hidden).map((column) => column.column.id);
+  const columns: DatabaseColumn<IndexedRow>[] = columnList.map((column) => {
     const index = visibleColumns.indexOf(column.id);
     return ({
-    id: column.id, label: column.name, width: 180, sortField: column.id, icon: columnTypeIcon(column.type), numeric: column.type === "number",
-    onRename: name => client && void rowAction(async () => { await client.apply([{ type: "updateColumn", column: { ...column, name } }]); }),
-    onType: column.id === client?.schema?.titleColumn ? undefined : point => setColumnPicker({ ...point, column }),
-    onFilter: savedView && Object.keys(operators).length ? () => setFilterRequest({ columnId: column.id, token: ++filterRequestSequence.current }) : undefined,
-    onLookup: column.type === "lookup" ? point => setLookupPicker({ ...point, column }) : undefined,
-    onDelete: column.id === client?.schema?.titleColumn ? undefined : () => client && void rowAction(async () => {
-      const views = viewsWithoutColumn(column.id, true);
-      await client.apply([...views.map(view => ({ type: "updateView" as const, view })), { type: "deleteColumn", columnId: column.id }]);
-    }),
-    onEdit: ["select", "multiSelect"].includes(column.type) ? () => setColumnEditor(column) : undefined, editLabel: "Edit options…",
-    render: row => <>{column.id === client?.schema?.titleColumn && <span className="key-db-row-affordances">
-      {manualOrder && <Button type="button" className="key-db-row-grip" draggable aria-label="Drag row" title="Drag row"
-        onMouseDown={event => event.stopPropagation()}><Icon name="grip" size={12} /></Button>}
-      <Button type="button" className="key-db-row-open" aria-label="Open row" title="Open row" onMouseDown={event => event.stopPropagation()} onClick={event => { event.stopPropagation(); setPeek({ id: row.id, index: row.index }); }}><Icon name="external" size={12} /></Button>
-    </span>}<DatabaseCell column={column} row={row} position={{ row: row.index, column: index }} refs={row.refs} invoke={invoke} workspaceId={workspaceId}
-      onCreateOption={(name, selected) => createDatabaseOption(client!, column, row.id, name, selected)}
-      editOnMount={row.id === newRow && column.id === client?.schema?.titleColumn} onEditStarted={() => setNewRow(undefined)}
-      onSelect={() => setPosition({ row: row.index, column: index })}
-      onReturn={() => { focus.current = { row: row.index, column: index }; setPosition({ row: row.index, column: index }); }}
-      onMove={(key, shift) => {
-        const next = moveCell({ row: row.index, column: index }, key, shift, total ?? 0, visibleColumns.length);
-        focus.current = next;
-        setPosition(next);
-        view.current?.scrollToIndex(next.row);
-      }}
-      onCommit={async value => {
-        return client!.apply([{ type: "setCell", rowId: row.id, columnId: column.id, value }]);
-      }} /></>,
+      id: column.id,
+      label: column.name,
+      width: 180,
+      sortField: column.id,
+      icon: columnTypeIcon(column.type),
+      numeric: column.type === "number",
+      onRename: (name) =>
+        client && void rowAction(async () => {
+          await client.apply([{ type: "updateColumn", column: { ...column, name } }]);
+        }),
+      onType: column.id === client?.schema?.titleColumn ? undefined : (point) => setColumnPicker({ ...point, column }),
+      onFilter: savedView && Object.keys(operators).length
+        ? () => setFilterRequest({ columnId: column.id, token: ++filterRequestSequence.current })
+        : undefined,
+      onLookup: column.type === "lookup" ? (point) => setLookupPicker({ ...point, column }) : undefined,
+      onDelete: column.id === client?.schema?.titleColumn ? undefined : () =>
+        client && void rowAction(async () => {
+          const views = viewsWithoutColumn(column.id, true);
+          await client.apply([...views.map((view) => ({ type: "updateView" as const, view })), {
+            type: "deleteColumn",
+            columnId: column.id,
+          }]);
+        }),
+      onEdit: ["select", "multiSelect"].includes(column.type) ? () => setColumnEditor(column) : undefined,
+      editLabel: "Edit options…",
+      render: (row) => (
+        <>
+          {column.id === client?.schema?.titleColumn && (
+            <span className="key-db-row-affordances">
+              {manualOrder && (
+                <Button
+                  type="button"
+                  className="key-db-row-grip"
+                  draggable
+                  aria-label="Drag row"
+                  title="Drag row"
+                  onMouseDown={(event) => event.stopPropagation()}
+                >
+                  <Icon name="grip" size={12} />
+                </Button>
+              )}
+              <Button
+                type="button"
+                className="key-db-row-open"
+                aria-label="Open row"
+                title="Open row"
+                onMouseDown={(event) => event.stopPropagation()}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  setPeek({ id: row.id, index: row.index });
+                }}
+              >
+                <Icon name="external" size={12} />
+              </Button>
+            </span>
+          )}
+          <DatabaseCell
+            column={column}
+            row={row}
+            position={{ row: row.index, column: index }}
+            refs={row.refs}
+            invoke={invoke}
+            workspaceId={workspaceId}
+            onCreateOption={(name, selected) => createDatabaseOption(client!, column, row.id, name, selected)}
+            editOnMount={row.id === newRow && column.id === client?.schema?.titleColumn}
+            onEditStarted={() => setNewRow(undefined)}
+            onSelect={() => setPosition({ row: row.index, column: index })}
+            onReturn={() => {
+              focus.current = { row: row.index, column: index };
+              setPosition({ row: row.index, column: index });
+            }}
+            onMove={(key, shift) => {
+              const next = moveCell({ row: row.index, column: index }, key, shift, total ?? 0, visibleColumns.length);
+              focus.current = next;
+              setPosition(next);
+              view.current?.scrollToIndex(next.row);
+            }}
+            onCommit={async (value) => {
+              return client!.apply([{ type: "setCell", rowId: row.id, columnId: column.id, value }]);
+            }}
+          />
+        </>
+      ),
+    });
   });
-  });
-  return <section ref={page} className="key-user-database" aria-label="Database">
-    <DatabaseViewTabs views={client?.schema?.views ?? []} selectedId={viewId}
-      onSelect={id => { setRevealAll(false); setHighlighted(undefined); setViewId(id); setSearch(""); }}
-      onAdd={() => setViewDialog(true)}
-      onRename={(target, name) => client && void rowAction(async () => {
-        await client.apply([{ type: "updateView", view: { ...target, name } }]);
-        await client.open();
-      })}
-      onDuplicate={target => void rowAction(() => duplicateView(target))}
-      onDelete={target => client && void rowAction(async () => {
-        await client.apply([{ type: "deleteView", viewId: String(target.id) }]);
-      })} />
-    {viewDialog && <DatabaseViewNameSheet title="Add view" initial="" onSave={saveViewName} onClose={() => setViewDialog(false)} />}
-    <div className="key-db-row-actions">
-      <Button type="button" disabled={!client?.schema} onClick={() => setBoundOpen(true)}>Add from library…</Button>
-    </div>
-    {boundOpen && client && <DatabaseBoundSheet invoke={invoke} workspaceId={workspaceId} onSave={async subjects => {
-      if (!manualOrder) { setRevealAll(true); client.setViewport({}, 0, 40, focused ? "foreground" : "visible"); }
-      const now = Date.now();
-      const writes = subjects.map(subject => {
-        const id = `r_${crypto.randomUUID()}`;
-        const row: DatabaseRow = { id, rank: "", subject, cells: {}, revision: 0, createdAt: now, updatedAt: now };
-        return client.stageRow({ kind: "insert", before: null, row }, async () => {
-          const [operation] = await prepareInsertDatabaseRow(commands, client, undefined, id);
-          return [{ ...operation, subject } as typeof operation];
-        });
-      });
-      await Promise.all(writes);
-    }} onClose={() => setBoundOpen(false)} />}
-    {peek && client && <DatabaseRowPeek key={peek.id} client={client} rowId={peek.id} index={peek.index} total={total ?? 0} spec={spec} invoke={invoke} workspaceId={workspaceId} onClose={() => setPeek(undefined)} onNavigate={async direction => {
-      await client.whenSettled();
-      const current = await commands.rowPosition(record.id, peek.id, spec);
-      if (current === null) throw new Error("The row is no longer in this view");
-      const target = current + direction;
-      if (target < 0) return;
-      const window = await commands.window(record.id, spec, target, 1);
-      const row = window.rows[0];
-      if (row) setPeek({ id: row.id, index: target });
-    }} />}
-    {savedView && client?.schema && <UserDatabaseToolbar columns={columns} storedColumns={columnList} viewState={viewState}
-      filter={(savedView.filter ?? null) as DatabaseFilter | null} operators={operators} invoke={invoke} workspaceId={workspaceId} search={search}
-      onSearch={value => { setRevealAll(false); setSearch(value); }} onViewChange={updateView}
-      onFilter={filter => saveView({ ...savedView, filter })} filterRequest={filterRequest} />}
-    {columnEditor && client && <DatabaseOptionsSheet key={columnEditor.id} column={columnEditor}
-      onSave={async column => { await client.apply([{ type: "updateColumn", column }]); }} onClose={() => setColumnEditor(undefined)} />}
-    {columnPicker && client && <DatabaseColumnTypeMenu x={columnPicker.x} y={columnPicker.y} onClose={() => setColumnPicker(undefined)} onChoose={type => void rowAction(async () => {
-      if (columnPicker.column) {
-        const column = columnPicker.column;
-        const config = column.config && typeof column.config === "object" && !Array.isArray(column.config) ? column.config as Record<string, unknown> : {};
-        const views = type === column.type ? [] : viewsWithoutColumn(column.id, false);
-        await client.apply([...views.map(view => ({ type: "updateView" as const, view })), { type: "updateColumn", column: { ...column, type, config: type === "lookup" && !config.field && !config.property ? { ...config, field: "title" } : config } }]);
-      } else {
-        const column = columnOfType(`c_${crypto.randomUUID()}`, type);
-        const saved = client.apply([{ type: "addColumn", column }]);
-        setRenameColumnId(column.id);
-        await saved;
-      }
-    })} />}
-    {lookupPicker && client && <DatabaseLookupMenu x={lookupPicker.x} y={lookupPicker.y} onClose={() => setLookupPicker(undefined)} onChoose={choice => void rowAction(async () => {
-      const column = lookupPicker.column;
-      const config = column.config && typeof column.config === "object" && !Array.isArray(column.config) ? { ...column.config as Record<string, unknown> } : {};
-      delete config.field; delete config.property;
-      await client.apply([{ type: "updateColumn", column: { ...column, config: { ...config, ...choice } } }]);
-    })} />}
-    {revealAll && <p>Showing all rows to reveal the row. <Button type="button" onClick={() => { setRevealAll(false); setHighlighted(undefined); }}>Return to view</Button></p>}
-    {rowMenu && client && <ContextMenu x={rowMenu.x} y={rowMenu.y} label="Row" onClose={() => { client.unwatchToken(rowMenu.token); setRowMenu(undefined); }}>{close => {
-      const position = () => rowMenu.token.token && client.indexOfToken(rowMenu.token.token);
-      const useRow = (action: (index: number) => void) => {
-        const index = position();
-        if (index === undefined || client.rowAt(index)?.row.id !== rowMenu.id) { reportError("The view changed. Select the row again."); close(); return; }
-        action(index); close();
-      };
-      return <>
-      <Button type="button" role="menuitem" onClick={() => useRow(index => setPeek({ id: rowMenu.id, index }))}>Open</Button>
-      <Button type="button" role="menuitem" onClick={() => useRow(index => addRow({ id: rowMenu.id, index, below: false }))}>Insert Above</Button>
-      <Button type="button" role="menuitem" onClick={() => useRow(index => addRow({ id: rowMenu.id, index, below: true }))}>Insert Below</Button>
-      <Button type="button" role="menuitem" onClick={() => useRow(index => {
-        const source = client.rowAt(index);
-        if (!source || source.row.id !== rowMenu.id) { reportError("The view changed. Try again."); return; }
-        const id = rowMenu.id;
-        const cells = Object.fromEntries(columnList.filter(column => !["lookup", "createdAt", "updatedAt"].includes(column.type)).map(column => [column.id, source.row.cells[column.id] ?? null]));
-        if (source.row.subject && client.schema) cells[client.schema.titleColumn] = source.refs.find(ref => ref.kind === source.row.subject?.kind && ref.id === source.row.subject?.id)?.title ?? "";
-        const targetSpec = manualOrder ? spec : {};
-        if (!manualOrder) { setRevealAll(true); client.setViewport(targetSpec, 0, 40, focused ? "foreground" : "visible"); }
-        const newId = `r_${crypto.randomUUID()}`, destination = manualOrder ? index + 1 : client.rowCount ?? 0;
-        lastInserted.current = newId;
-        const now = Date.now();
-        const copy: DatabaseRow = { id: newId, rank: "", subject: null, cells, revision: 0, createdAt: now, updatedAt: now };
-        const operation = client.stageRow({ kind: "insert", before: client.tokenAt(destination) ?? null, row: copy }, async () => {
-          const full = await commands.row(client.databaseId, id);
-          if (!full) throw new Error("The row no longer exists.");
-          return prepareAdjacentDatabaseRow(commands, client, id, true, newId, { cells, body: full.body }, manualOrder ? undefined : index => {
-            const aligned = client.alignStagedInsertion(newId, index);
-            if (aligned !== undefined && lastInserted.current === newId) { setPosition({ row: aligned, column: 0 }); client.setViewport(targetSpec, aligned, 40, focused ? "foreground" : "visible"); setRevealScroll(aligned); }
-          });
-        });
-        showTitleColumn(); setNewRow(newId); setPosition({ row: destination, column: 0 }); client.setViewport(targetSpec, destination, 40, focused ? "foreground" : "visible"); setRevealScroll(destination);
-        void operation.catch(() => { setNewRow(current => current === newId ? undefined : current); reportError("Could not duplicate the row. Try again."); });
-      })}>Duplicate</Button>
-      <Button type="button" role="menuitem" onClick={() => useRow(index => removeRows(new Map([[rowMenu.id, index]])))}>Delete</Button>
-      </>;
-    }}</ContextMenu>}
-    {total !== undefined && <>
-      <DatabaseView ref={view} rows={[]} range={{ total, groups: client?.groups, collapsedGroups: collapsed, onToggleGroup: group => { if (spec.group && viewRef.current) { const key = rangeGroupKey(group.value); saveView(setGroupCollapsed(viewRef.current, spec.group, key, !collapsed.has(key))); } }, renderGroup: group => groupLabel(group.value), rowAt: index => {
-        const result = client?.rowAt(index);
-        return result ? { ...result.row, index, refs: result.refs } : undefined;
-      } }}
-        rowId={row => row.id} rowAttrs={row => ({ "data-linked-row": row.id === highlighted ? "true" : undefined })} state={viewState}
-        onChange={updateView} columns={columns} label="Database rows" empty={(spec.filter || spec.search?.trim()) ? <EmptyState title="No matching rows" action={<Button type="button" onClick={() => { setSearch(""); if (viewRef.current) saveView({ ...viewRef.current, filter: null }); }}>Clear filter</Button>} /> : undefined}
-        isSelected={row => selected.has(row.id)} isFocused={row => row.index === position.row}
-        onPointer={(row, event) => {
-          if (event.shiftKey && selectionAnchor.current !== undefined) {
-            const anchor = selectionTokens.current.get(selectionAnchor.current.id)?.token;
-            const index = anchor && client?.indexOfToken(anchor);
-            selectRange(index ?? selectionAnchor.current.index, row.index);
-          } else { selectionRequest.current++; selectionAnchor.current = { id: row.id, index: row.index }; replaceSelection(selectDatabaseRow(selected, row.id, row.index, event.metaKey || event.ctrlKey)); }
-        }} onOpen={row => setPeek({ id: row.id, index: row.index })}
-        onRowContextMenu={(row, event) => { if ((event.target as HTMLElement).closest("input, textarea, select, [contenteditable='true']")) return; event.preventDefault(); if (!selected.has(row.id) || !selectionTokens.current.get(row.id)?.token) replaceSelection(new Map([[row.id, row.index]])); if (!client) return; if (rowMenu) client.unwatchToken(rowMenu.token); setRowMenu({ id: row.id, token: client.watchToken(row.index), x: event.clientX, y: event.clientY }); }}
-        renameColumnId={renameColumnId} onColumnRenameStarted={() => setRenameColumnId(undefined)}
-        tableHeaderEnd={<Button type="button" className="key-db-add-column" aria-label="Add column" title="Add column" onClick={event => { const rect = event.currentTarget.getBoundingClientRect(); setColumnPicker({ x: rect.left, y: rect.bottom }); }}><Icon name="plus" size={14} /></Button>}
-        dragHandleOnly tableFooter={<DatabaseNewRow empty={client?.databaseRowCount === 0 && !(spec.filter || spec.search?.trim()) && total === 0} focused={focused} onCreate={title => addRow(undefined, title)} />}
-        onDragStart={manualOrder ? (row, event) => { if (!client) return; if (dragging.current) client.unwatchToken(dragging.current.token); dragging.current = { id: row.id, token: client.watchToken(row.index), fallback: client.rowAt(row.index) }; event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", row.id); } : undefined}
-        onDragEnd={() => { if (client && dragging.current) client.unwatchToken(dragging.current.token); dragging.current = null; }}
-        onDrop={manualOrder ? (row, event) => {
-          event.preventDefault();
-          const moving = dragging.current;
-          dragging.current = null;
-          if (client && moving && moving.id !== row.id) {
-            const from = moving.token.token, before = client.tokenAt(row.index);
-            client.unwatchToken(moving.token);
-            if (!from || !before) return;
-            void client.stageRow({ kind: "move", row: from, before, fallback: moving.fallback }, async () => {
-              const [fromIndex, targetIndex] = await Promise.all([commands.rowPosition(client.databaseId, moving.id, {}), commands.rowPosition(client.databaseId, row.id, {})]);
-              if (fromIndex === null || targetIndex === null) throw new Error("The row no longer exists.");
-              return prepareMoveDatabaseRow(commands, client, { id: moving.id, index: fromIndex }, { id: row.id, index: targetIndex });
-            }).catch(() => reportError("Could not move the row. Try again."));
-          } else if (client && moving) client.unwatchToken(moving.token);
-        } : undefined}
-        onRange={(first, last) => { if (last >= first) client?.setViewport(spec, first, last - first + 1, focused ? "foreground" : "visible"); }}
-        onRanges={ranges => client?.setViewportRanges(spec, ranges, focused ? "foreground" : "visible")}
-        renderListRow={() => null} renderCard={() => null} />
-    </>}
-  </section>;
+  return (
+    <section ref={page} className="key-user-database" aria-label="Database">
+      <DatabaseViewTabs
+        views={client?.schema?.views ?? []}
+        selectedId={viewId}
+        onSelect={(id) => {
+          setRevealAll(false);
+          setHighlighted(undefined);
+          setViewId(id);
+          setSearch("");
+        }}
+        onAdd={() => setViewDialog(true)}
+        onRename={(target, name) =>
+          client && void rowAction(async () => {
+            await client.apply([{ type: "updateView", view: { ...target, name } }]);
+            await client.open();
+          })}
+        onDuplicate={(target) => void rowAction(() => duplicateView(target))}
+        onDelete={(target) =>
+          client && void rowAction(async () => {
+            await client.apply([{ type: "deleteView", viewId: String(target.id) }]);
+          })}
+      />
+      {viewDialog && (
+        <DatabaseViewNameSheet
+          title="Add view"
+          initial=""
+          onSave={saveViewName}
+          onClose={() => setViewDialog(false)}
+        />
+      )}
+      <div className="key-db-row-actions">
+        <Button type="button" disabled={!client?.schema} onClick={() => setBoundOpen(true)}>Add from library…</Button>
+      </div>
+      {boundOpen && client && (
+        <DatabaseBoundSheet
+          invoke={invoke}
+          workspaceId={workspaceId}
+          onSave={async (subjects) => {
+            if (!manualOrder) {
+              setRevealAll(true);
+              client.setViewport({}, 0, 40, focused ? "foreground" : "visible");
+            }
+            const now = Date.now();
+            const writes = subjects.map((subject) => {
+              const id = `r_${crypto.randomUUID()}`;
+              const row: DatabaseRow = {
+                id,
+                rank: "",
+                subject,
+                cells: {},
+                revision: 0,
+                createdAt: now,
+                updatedAt: now,
+              };
+              return client.stageRow({ kind: "insert", before: null, row }, async () => {
+                const [operation] = await prepareInsertDatabaseRow(commands, client, undefined, id);
+                return [{ ...operation, subject } as typeof operation];
+              });
+            });
+            await Promise.all(writes);
+          }}
+          onClose={() => setBoundOpen(false)}
+        />
+      )}
+      {peek && client && (
+        <DatabaseRowPeek
+          key={peek.id}
+          client={client}
+          rowId={peek.id}
+          index={peek.index}
+          total={total ?? 0}
+          spec={spec}
+          invoke={invoke}
+          workspaceId={workspaceId}
+          onClose={() => setPeek(undefined)}
+          onNavigate={async (direction) => {
+            await client.whenSettled();
+            const current = await commands.rowPosition(record.id, peek.id, spec);
+            if (current === null) throw new Error("The row is no longer in this view");
+            const target = current + direction;
+            if (target < 0) return;
+            const window = await commands.window(record.id, spec, target, 1);
+            const row = window.rows[0];
+            if (row) setPeek({ id: row.id, index: target });
+          }}
+        />
+      )}
+      {savedView && client?.schema && (
+        <UserDatabaseToolbar
+          columns={columns}
+          storedColumns={columnList}
+          viewState={viewState}
+          filter={(savedView.filter ?? null) as DatabaseFilter | null}
+          operators={operators}
+          invoke={invoke}
+          workspaceId={workspaceId}
+          search={search}
+          onSearch={(value) => {
+            setRevealAll(false);
+            setSearch(value);
+          }}
+          onViewChange={updateView}
+          onFilter={(filter) => saveView({ ...savedView, filter })}
+          filterRequest={filterRequest}
+        />
+      )}
+      {columnEditor && client && (
+        <DatabaseOptionsSheet
+          key={columnEditor.id}
+          column={columnEditor}
+          onSave={async (column) => {
+            await client.apply([{ type: "updateColumn", column }]);
+          }}
+          onClose={() => setColumnEditor(undefined)}
+        />
+      )}
+      {columnPicker && client && (
+        <DatabaseColumnTypeMenu
+          x={columnPicker.x}
+          y={columnPicker.y}
+          onClose={() => setColumnPicker(undefined)}
+          onChoose={(type) =>
+            void rowAction(async () => {
+              if (columnPicker.column) {
+                const column = columnPicker.column;
+                const config = column.config && typeof column.config === "object" && !Array.isArray(column.config)
+                  ? column.config as Record<string, unknown>
+                  : {};
+                const views = type === column.type ? [] : viewsWithoutColumn(column.id, false);
+                await client.apply([...views.map((view) => ({ type: "updateView" as const, view })), {
+                  type: "updateColumn",
+                  column: {
+                    ...column,
+                    type,
+                    config: type === "lookup" && !config.field && !config.property
+                      ? { ...config, field: "title" }
+                      : config,
+                  },
+                }]);
+              } else {
+                const column = columnOfType(`c_${crypto.randomUUID()}`, type);
+                const saved = client.apply([{ type: "addColumn", column }]);
+                setRenameColumnId(column.id);
+                await saved;
+              }
+            })}
+        />
+      )}
+      {lookupPicker && client && (
+        <DatabaseLookupMenu
+          x={lookupPicker.x}
+          y={lookupPicker.y}
+          onClose={() => setLookupPicker(undefined)}
+          onChoose={(choice) =>
+            void rowAction(async () => {
+              const column = lookupPicker.column;
+              const config = column.config && typeof column.config === "object" && !Array.isArray(column.config)
+                ? { ...column.config as Record<string, unknown> }
+                : {};
+              delete config.field;
+              delete config.property;
+              await client.apply([{ type: "updateColumn", column: { ...column, config: { ...config, ...choice } } }]);
+            })}
+        />
+      )}
+      {revealAll && (
+        <p>
+          Showing all rows to reveal the row.{" "}
+          <Button
+            type="button"
+            onClick={() => {
+              setRevealAll(false);
+              setHighlighted(undefined);
+            }}
+          >
+            Return to view
+          </Button>
+        </p>
+      )}
+      {rowMenu && client && (
+        <ContextMenu
+          x={rowMenu.x}
+          y={rowMenu.y}
+          label="Row"
+          onClose={() => {
+            client.unwatchToken(rowMenu.token);
+            setRowMenu(undefined);
+          }}
+        >
+          {(close) => {
+            const position = () => rowMenu.token.token && client.indexOfToken(rowMenu.token.token);
+            const useRow = (action: (index: number) => void) => {
+              const index = position();
+              if (index === undefined || client.rowAt(index)?.row.id !== rowMenu.id) {
+                reportError("The view changed. Select the row again.");
+                close();
+                return;
+              }
+              action(index);
+              close();
+            };
+            return (
+              <>
+                <Button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => useRow((index) => setPeek({ id: rowMenu.id, index }))}
+                >
+                  Open
+                </Button>
+                <Button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => useRow((index) => addRow({ id: rowMenu.id, index, below: false }))}
+                >
+                  Insert Above
+                </Button>
+                <Button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => useRow((index) => addRow({ id: rowMenu.id, index, below: true }))}
+                >
+                  Insert Below
+                </Button>
+                <Button
+                  type="button"
+                  role="menuitem"
+                  onClick={() =>
+                    useRow((index) => {
+                      const source = client.rowAt(index);
+                      if (!source || source.row.id !== rowMenu.id) {
+                        reportError("The view changed. Try again.");
+                        return;
+                      }
+                      const id = rowMenu.id;
+                      const cells = Object.fromEntries(
+                        columnList.filter((column) => !["lookup", "createdAt", "updatedAt"].includes(column.type)).map(
+                          (column) => [column.id, source.row.cells[column.id] ?? null],
+                        ),
+                      );
+                      if (source.row.subject && client.schema) {
+                        cells[client.schema.titleColumn] = source.refs.find((ref) =>
+                          ref.kind === source.row.subject?.kind && ref.id === source.row.subject?.id
+                        )?.title ?? "";
+                      }
+                      const targetSpec = manualOrder ? spec : {};
+                      if (!manualOrder) {
+                        setRevealAll(true);
+                        client.setViewport(targetSpec, 0, 40, focused ? "foreground" : "visible");
+                      }
+                      const newId = `r_${crypto.randomUUID()}`,
+                        destination = manualOrder ? index + 1 : client.rowCount ?? 0;
+                      lastInserted.current = newId;
+                      const now = Date.now();
+                      const copy: DatabaseRow = {
+                        id: newId,
+                        rank: "",
+                        subject: null,
+                        cells,
+                        revision: 0,
+                        createdAt: now,
+                        updatedAt: now,
+                      };
+                      const operation = client.stageRow({
+                        kind: "insert",
+                        before: client.tokenAt(destination) ?? null,
+                        row: copy,
+                      }, async () => {
+                        const full = await commands.row(client.databaseId, id);
+                        if (!full) {
+                          throw new Error("The row no longer exists.");
+                        }
+                        return prepareAdjacentDatabaseRow(
+                          commands,
+                          client,
+                          id,
+                          true,
+                          newId,
+                          { cells, body: full.body },
+                          manualOrder ? undefined : (index) => {
+                            const aligned = client.alignStagedInsertion(newId, index);
+                            if (aligned !== undefined && lastInserted.current === newId) {
+                              setPosition({ row: aligned, column: 0 });
+                              client.setViewport(targetSpec, aligned, 40, focused ? "foreground" : "visible");
+                              setRevealScroll(aligned);
+                            }
+                          },
+                        );
+                      });
+                      showTitleColumn();
+                      setNewRow(newId);
+                      setPosition({ row: destination, column: 0 });
+                      client.setViewport(targetSpec, destination, 40, focused ? "foreground" : "visible");
+                      setRevealScroll(destination);
+                      void operation.catch(() => {
+                        setNewRow((current) =>
+                          current === newId ? undefined : current
+                        );
+                        reportError("Could not duplicate the row. Try again.");
+                      });
+                    })}
+                >
+                  Duplicate
+                </Button>
+                <Button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => useRow((index) => removeRows(new Map([[rowMenu.id, index]])))}
+                >
+                  Delete
+                </Button>
+              </>
+            );
+          }}
+        </ContextMenu>
+      )}
+      {total !== undefined && (
+        <>
+          <DatabaseView
+            ref={view}
+            rows={[]}
+            range={{
+              total,
+              groups: client?.groups,
+              collapsedGroups: collapsed,
+              onToggleGroup: (group) => {
+                if (spec.group && viewRef.current) {
+                  const key = rangeGroupKey(group.value);
+                  saveView(setGroupCollapsed(viewRef.current, spec.group, key, !collapsed.has(key)));
+                }
+              },
+              renderGroup: (group) => groupLabel(group.value),
+              rowAt: (index) => {
+                const result = client?.rowAt(index);
+                return result ? { ...result.row, index, refs: result.refs } : undefined;
+              },
+            }}
+            rowId={(row) => row.id}
+            rowAttrs={(row) => ({ "data-linked-row": row.id === highlighted ? "true" : undefined })}
+            state={viewState}
+            onChange={updateView}
+            columns={columns}
+            label="Database rows"
+            empty={(spec.filter || spec.search?.trim())
+              ? (
+                <EmptyState
+                  title="No matching rows"
+                  action={
+                    <Button
+                      type="button"
+                      onClick={() => {
+                        setSearch("");
+                        if (viewRef.current) saveView({ ...viewRef.current, filter: null });
+                      }}
+                    >
+                      Clear filter
+                    </Button>
+                  }
+                />
+              )
+              : undefined}
+            isSelected={(row) => selected.has(row.id)}
+            isFocused={(row) => row.index === position.row}
+            onPointer={(row, event) => {
+              if (event.shiftKey && selectionAnchor.current !== undefined) {
+                const anchor = selectionTokens.current.get(selectionAnchor.current.id)?.token;
+                const index = anchor && client?.indexOfToken(anchor);
+                selectRange(index ?? selectionAnchor.current.index, row.index);
+              } else {
+                selectionRequest.current++;
+                selectionAnchor.current = { id: row.id, index: row.index };
+                replaceSelection(selectDatabaseRow(selected, row.id, row.index, event.metaKey || event.ctrlKey));
+              }
+            }}
+            onOpen={(row) => setPeek({ id: row.id, index: row.index })}
+            onRowContextMenu={(row, event) => {
+              if ((event.target as HTMLElement).closest("input, textarea, select, [contenteditable='true']")) return;
+              event.preventDefault();
+              if (!selected.has(row.id) || !selectionTokens.current.get(row.id)?.token) {
+                replaceSelection(new Map([[row.id, row.index]]));
+              }
+              if (!client) return;
+              if (rowMenu) client.unwatchToken(rowMenu.token);
+              setRowMenu({ id: row.id, token: client.watchToken(row.index), x: event.clientX, y: event.clientY });
+            }}
+            renameColumnId={renameColumnId}
+            onColumnRenameStarted={() => setRenameColumnId(undefined)}
+            tableHeaderEnd={
+              <Button
+                type="button"
+                className="key-db-add-column"
+                aria-label="Add column"
+                title="Add column"
+                onClick={(event) => {
+                  const rect = event.currentTarget.getBoundingClientRect();
+                  setColumnPicker({ x: rect.left, y: rect.bottom });
+                }}
+              >
+                <Icon name="plus" size={14} />
+              </Button>
+            }
+            dragHandleOnly
+            tableFooter={
+              <DatabaseNewRow
+                empty={client?.databaseRowCount === 0 && !(spec.filter || spec.search?.trim()) && total === 0}
+                focused={focused}
+                onCreate={(title) => addRow(undefined, title)}
+              />
+            }
+            onDragStart={manualOrder
+              ? (row, event) => {
+                if (!client) return;
+                if (dragging.current) client.unwatchToken(dragging.current.token);
+                dragging.current = {
+                  id: row.id,
+                  token: client.watchToken(row.index),
+                  fallback: client.rowAt(row.index),
+                };
+                event.dataTransfer.effectAllowed = "move";
+                event.dataTransfer.setData("text/plain", row.id);
+              }
+              : undefined}
+            onDragEnd={() => {
+              if (client && dragging.current) client.unwatchToken(dragging.current.token);
+              dragging.current = null;
+            }}
+            onDrop={manualOrder
+              ? (row, event) => {
+                event.preventDefault();
+                const moving = dragging.current;
+                dragging.current = null;
+                if (client && moving && moving.id !== row.id) {
+                  const from = moving.token.token, before = client.tokenAt(row.index);
+                  client.unwatchToken(moving.token);
+                  if (!from || !before) return;
+                  void client.stageRow({ kind: "move", row: from, before, fallback: moving.fallback }, async () => {
+                    const [fromIndex, targetIndex] = await Promise.all([
+                      commands.rowPosition(client.databaseId, moving.id, {}),
+                      commands.rowPosition(client.databaseId, row.id, {}),
+                    ]);
+                    if (fromIndex === null || targetIndex === null) throw new Error("The row no longer exists.");
+                    return prepareMoveDatabaseRow(commands, client, { id: moving.id, index: fromIndex }, {
+                      id: row.id,
+                      index: targetIndex,
+                    });
+                  }).catch(() => reportError("Could not move the row. Try again."));
+                } else if (client && moving) client.unwatchToken(moving.token);
+              }
+              : undefined}
+            onRange={(first, last) => {
+              if (last >= first) {
+                client?.setViewport(spec, first, last - first + 1, focused ? "foreground" : "visible");
+              }
+            }}
+            onRanges={(ranges) => client?.setViewportRanges(spec, ranges, focused ? "foreground" : "visible")}
+            renderListRow={() => null}
+            renderCard={() => null}
+          />
+        </>
+      )}
+    </section>
+  );
 }
