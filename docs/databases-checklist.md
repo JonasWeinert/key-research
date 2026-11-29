@@ -192,3 +192,6 @@ thing (`LibraryHome.tsx`, `LibraryTable.tsx`, `motion/table`, `PropertyEditor.ts
 - [ ] 5b.16 `npm run typecheck`, the full `npm test -w @key/electron`,
       `npm run check:theme-colors`, and the plan's "Progress and deviations" updated with
       what is still visually unverified.
+      BLOCKED: the full Electron test run fails because `src/main/ai/client.test.ts` cannot
+      bind its loopback server in this sandbox (`listen EPERM` on 127.0.0.1). Workspace
+      typecheck and the theme check passed; the other 118 test files (567 tests) passed.

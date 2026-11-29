@@ -321,6 +321,11 @@ what you touched until the last phase.
   do not verify the native app chrome, native Edit menu, drag interactions, open popovers,
   relation/bound pickers, row sheet and note editor, row-link highlighting, split panes, or
   real host data; those remain visually unverified.
+- Final Phase 5b verification: workspace `npm run typecheck` and `npm run check:theme-colors`
+  passed. The full Electron Vitest run passed 118 files / 567 tests but failed all nine tests
+  in `src/main/ai/client.test.ts`: the sandbox denied its loopback server (`listen EPERM` on
+  127.0.0.1). A separate run excluding that one file passed all 118 files / 567 tests. The
+  full-suite checklist item remains open until those tests can run with loopback access.
 - Phases 4 and 5 are implemented and have passed the checks recorded below. No visible
   application or browser was launched. Formulas and global find remain phases 6–7.
 - Snapshot cells use column-position vectors and known select options use indexes.
