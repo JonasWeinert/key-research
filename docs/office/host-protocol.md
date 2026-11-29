@@ -194,6 +194,31 @@ WebSocket for the UI's dev harness, one binary WebSocket message per frame.
   step over it (Shift extends over it whole), Backspace/Delete next to it select it and the next
   press removes it, and typed text never lands inside it (the caret moves after it first). A
   citation keeps its id when `cite.apply` changes its address.
+- **Round-trip mode** (`src/roundtrip.rs`): a Word file without Key's citation data (or whose
+  data says it was saved for a manager, `format`) whose citations are Zotero's (fields or
+  bookmarks), Mendeley's (Desktop fields, Mendeley Cite controls), Word's (`CITATION` + `b:Sources`)
+  or EndNote's opens with them as Key citations: each one's field, control or bookmark is copied
+  whole and kept by number, the Key link in its place ends in `#keyrt-<n>` (kept when `cite.apply`
+  gives it a new address), and its works are `doc:` works (office-kit's `docIdFor`) in Key's data,
+  with the document's style (Zotero's `ZOTERO_PREF_*`, Mendeley's style property, Word's
+  `StyleName`; mapped to Key's styles) and locale. The manager's bibliography field becomes Key's
+  block. Every save (`doc.save`, `doc.autosave`, the engine's Save, `doc.export` of a Word format)
+  writes the citations back: unchanged ones (same works, locators, prefixes, suffixes and style) as
+  their original, byte for byte; edited ones as their original with the manager's code and text
+  rewritten (its other works keep their records: Zotero's `uris`, EndNote's `RecNum`, Word's tags);
+  new ones in the document's main format (Zotero: a field, or a bookmark in bookmarks mode, works
+  as embedded `itemData`; Mendeley: a Desktop field, or a Cite control while its tag fits 1024
+  characters; Word: a `CITATION` field and a new source; EndNote: `EN.CITE` without a record
+  number). The bibliography goes back in the manager's field (the original when its text is the
+  same), a new style into the manager's preferences, and Key's data part stays out unless Key
+  citations of Key's own remain (then with `format`). Citavi, Papers, Paperpile and other managers
+  ("weak") stay as they are; new citations stay Key's. `cite.getData` adds `roundTrip` (`format`,
+  `manager`, `support` full/partial/weak, `converted`, `kept`, `notice`, `docStyle`, `styleId`);
+  `cite.setData` drops it; `cite.list` gives Key citations `origin`; `cite.useKeyFormat` turns the
+  mode off; `doc.open {roundTrip: false}` keeps the citations as they are. `doc.export {citations:
+  zotero|word|plain|key}` (or `params.citations`) writes a Word copy's citations for that manager
+  or as plain text. Test: `--test citations_roundtrip` (and `-- --ignored` with
+  `KEY_DOCX_CITE_CORPUS` for real files).
 - **Citation corpus test**: `cargo test --manifest-path crates/key-office/Cargo.toml -p key-office-docx --test citations_corpus` opens, lists,
   renders, cites, converts, saves and reopens the synthetic documents in
   `crates/key-office/docx/tests/fixtures/citations/` (Zotero in-text, notes and bookmarks modes, Mendeley

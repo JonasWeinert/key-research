@@ -79,6 +79,27 @@ const now = (run: () => void) => {
 };
 const settle = () => new Promise((r) => setTimeout(r, 5));
 
+describe("round-trip documents", () => {
+  it("format in the document's own style, never store the host's round-trip notice, and switch to Key's format", async () => {
+    const doc = new FakeDoc();
+    doc.key([{ id: "vaswani2017" }]);
+    let switched = 0;
+    const target = Object.assign(doc, { useKeyFormat: async () => void switched++ });
+    target.data = { style: "apa", roundTrip: { format: "word", manager: "Word", support: "full", converted: 1, kept: 0, styleId: "ieee" } };
+    const s = new CitationSession(target, devCitationProvider(), { setTimer: now });
+    await s.open();
+    expect(s.state.roundTrip?.manager).toBe("Word");
+    // Key has the document's own style: it is the one, and a Word document offers Word's styles.
+    expect(s.state.style).toBe("ieee");
+    expect(s.state.styles.map((x) => x.id)).toEqual(["apa", "ieee"]);
+    expect(doc.data?.roundTrip).toBeUndefined();
+    await s.useKeyFormat();
+    expect(switched).toBe(1);
+    expect(s.state.roundTrip).toBeUndefined();
+    expect(s.state.styles.map((x) => x.id)).toContain("chicago-note");
+  });
+});
+
 describe("citation refresh", () => {
   it("formats every citation in one batch and rewrites only what changed, with the bibliography", async () => {
     const doc = new FakeDoc();

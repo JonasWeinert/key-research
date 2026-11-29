@@ -32,6 +32,8 @@ export interface CitationTarget {
   setData(data: CitationData): Promise<void>;
   /** Text around the selection, for the finder's header. */
   context?(): Promise<{ before: string; after: string }>;
+  /** Round-trip mode off: the document saves its citations as Key's (DOCX). */
+  useKeyFormat?(): Promise<void>;
 }
 
 export const SOURCE_HREF_PREFIX = "key://source/";

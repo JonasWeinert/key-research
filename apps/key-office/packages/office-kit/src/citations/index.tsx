@@ -9,7 +9,7 @@ import { useEditor, type EditorController, type EditorRegistry } from "../state/
 import { CHECK_PANE, CITATIONS_PANE, controllerFor, releaseController } from "./controller";
 import { CitationBubble } from "./ui/bubble";
 import { useCiteState, useCiteUi } from "./ui/hooks";
-import { flagsOf, ForeignBanner, HoverCard, SuggestMenu } from "./ui/overlays";
+import { flagsOf, ForeignBanner, HoverCard, RoundTripBanner, SuggestMenu } from "./ui/overlays";
 import { CitationsPane } from "./ui/pane";
 import { CheckPane, CitationsGroup, CONVERT_DIALOG, ConvertDialog } from "./ui/panels";
 import "./citations.css";
@@ -100,6 +100,7 @@ export function CitationLayer(): ReactNode {
   const flags = flagsOf(state);
   return (
     <>
+      <RoundTripBanner c={c} state={state} />
       <ForeignBanner c={c} state={state} />
       {createPortal(
         <div className="kd-cite-layer">

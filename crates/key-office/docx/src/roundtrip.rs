@@ -738,7 +738,12 @@ pub fn open(doc: &mut Document) -> Option<RoundTrip> {
     let key_style = key_style_of(format, style.as_deref());
     if !key_style.is_empty() {
         data["style"] = json!(key_style);
-        rt.style_at_open = Some(key_style);
+        // The document's own style when Key ships it; otherwise the session's first style
+        // (Key may have the document's style installed) is the one it started with.
+        let exact = format == "word" || style.as_deref().is_some_and(|s| short_id(s) == key_style);
+        if exact {
+            rt.style_at_open = Some(key_style);
+        }
     }
     if let Some(l) = locale {
         data["locale"] = json!(l);

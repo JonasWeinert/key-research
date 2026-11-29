@@ -2461,9 +2461,13 @@ async function saveDocument(w: ShellWindow, view: OwnedView, saveAs = false): Pr
 }
 /** File › Export: a copy in another format (PDF, Word, OpenDocument, RTF, text …); the document
  *  keeps its own file. */
-const EXPORT_FORMATS: { format: string; label: string }[] = [
+const EXPORT_FORMATS: { format: string; label: string; id?: string; params?: Record<string, unknown> }[] = [
   { format: "pdf", label: "PDF" },
   { format: "docx", label: "Word Document" },
+  // Copies whose citations are another manager's (the office host's round-trip writer).
+  { format: "docx", id: "docx-zotero", label: "Word Document for Zotero", params: { citations: "zotero" } },
+  { format: "docx", id: "docx-word", label: "Word Document with Word Citations", params: { citations: "word" } },
+  { format: "docx", id: "docx-plain", label: "Word Document with Plain Citations", params: { citations: "plain" } },
   { format: "odt", label: "OpenDocument Text" },
   { format: "rtf", label: "Rich Text Format" },
   { format: "html", label: "Web Page" },
@@ -3000,7 +3004,7 @@ function baseMenu() {
               click: () => {
                 const w = focusedShell();
                 const view = views.get(activeViewId(w) ?? "");
-                if (view?.content?.section === "document" && formatOf(view.content) === "docx") void exportDocumentReporting(w, view, f.format);
+                if (view?.content?.section === "document" && formatOf(view.content) === "docx") void exportDocumentReporting(w, view, f.id ?? f.format);
               },
             })),
           },

@@ -123,6 +123,21 @@ function Header({ ctx, setFilter, toggleOrigin }: { ctx: Ctx; setFilter(v: strin
           <Icon name="info" size={12} /> Citations from {listOf(snap.origins.map((o) => o.label))} are formatted separately until converted to Key citations.
         </p>
       )}
+      {snap.roundTrip && snap.roundTrip.support !== "weak" && (
+        <div className="kx-docx-refs-notice" data-kind="roundtrip">
+          <span title={snap.roundTrip.notice}>
+            {snap.roundTrip.manager} document — citations stay {snap.roundTrip.manager}-compatible.
+          </span>
+          <button type="button" onClick={() => void api.useKeyFormat()} title={`Save this document's citations as Key citations from now on (${snap.roundTrip.manager} won't update them)`}>
+            Switch to Key format
+          </button>
+        </div>
+      )}
+      {snap.roundTrip?.support === "weak" && snap.roundTrip.notice && (
+        <p className="kx-docx-refs-note">
+          <Icon name="info" size={12} /> {snap.roundTrip.notice}
+        </p>
+      )}
       {snap.linkable.citations > 0 && (
         <div className="kx-docx-refs-notice">
           <span>
@@ -572,7 +587,7 @@ function citationEntries(ctx: Ctx, c: CitationInfo, works: (WorkInfo | undefined
 function Footer({ api, snap, onCheck }: { api: CitationsApi; snap: CitationsSnapshot; onCheck(): void }) {
   return (
     <div className="kx-docx-refs-foot">
-      <label>
+      <label title={snap.roundTrip && snap.roundTrip.support !== "weak" ? `Saved as ${snap.roundTrip.manager}’s style too` : undefined}>
         <span>Style</span>
         <select aria-label="Citation style" value={snap.style} onChange={(e) => void api.setStyle(e.target.value)}>
           <option value="">Default style</option>

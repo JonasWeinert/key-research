@@ -4,7 +4,7 @@
 // Like notes (note-editor/citations.ts): every citation and the reference list are rendered in
 // one call, so numbering, ibid and disambiguation hold across the document, and again whenever
 // the citations, their order or the style change; the reference checker runs after each render.
-import type { BibliographyUpdate, CiteItemRef, DocCitation } from "../engine/protocol";
+import type { BibliographyUpdate, CiteItemRef, DocCitation, RoundTripInfo } from "../engine/protocol";
 import type { CitationFormatResult, CitationProvider } from "../host/integration";
 import type { CitationData, CitationTarget, NotePlacement } from "./model";
 import { citedIds, cslId, isDocId, itemsOf, PLACEHOLDER, sameText } from "./model";
@@ -60,6 +60,18 @@ export interface CitationState {
   docItems: unknown[];
   /** Confirm / Not the same answers for likely library matches, by work identity. */
   links: NonNullable<CitationData["links"]>;
+  /** The document came with another manager's citations and saves them back in its format. */
+  roundTrip?: RoundTripInfo;
+}
+
+/** Key's styles Word renders (a Word document's citations keep only these). */
+export const WORD_STYLES = ["apa", "chicago-author-date", "harvard-anglia-ruskin-university", "ieee", "modern-language-association", "iso690-author-date-en", "iso690-numeric-en"];
+
+/** The styles a document can take: a Word document's are the ones Word has. */
+export function stylesFor(styles: StyleInfo[], roundTrip?: RoundTripInfo): StyleInfo[] {
+  if (roundTrip?.format !== "word") return styles;
+  const word = styles.filter((s) => WORD_STYLES.includes(s.id));
+  return word.length ? word : styles;
 }
 
 export interface SessionOptions {
@@ -132,9 +144,13 @@ export class CitationSession {
       this.provider.locales?.().catch(() => []) ?? Promise.resolve([]),
     ]);
     if (this.disposed) return;
-    this.data = data ?? {};
+    const { roundTrip, ...stored } = data ?? {};
+    this.data = stored;
     this.lastWritten = this.data.rendered;
-    this.publish({ style: this.data.style || this.provider.defaultStyle(), locale: this.data.locale, styles, locales, ready: true, docItems: this.data.items ?? [], links: this.data.links ?? {} });
+    // A round-trip document formats in its own style: the very one when Key has it installed.
+    const own = roundTrip?.styleId && styles.some((s) => s.id === roundTrip.styleId) ? roundTrip.styleId : undefined;
+    const style = own ?? (this.data.style || this.provider.defaultStyle());
+    this.publish({ style, locale: this.data.locale, styles: stylesFor(styles, roundTrip), locales, ready: true, docItems: this.data.items ?? [], links: this.data.links ?? {}, roundTrip });
     await this.refresh(true);
   }
   dispose(): void {
@@ -420,6 +436,13 @@ export class CitationSession {
       else await this.target.place(key.filter((c) => c.noteIndex > 0).map((c) => c.id), 0);
     }
     await this.refresh(true);
+  }
+  /** Round-trip mode off: the citations are saved as Key's from now on (every style is open). */
+  async useKeyFormat(): Promise<void> {
+    if (!this.current.roundTrip || !this.target.useKeyFormat) return;
+    await this.target.useKeyFormat();
+    const styles = await this.provider.styles().catch(() => this.current.styles);
+    this.publish({ roundTrip: undefined, styles });
   }
   async setLocale(locale: string | undefined): Promise<void> {
     if (locale === this.current.locale) return;
