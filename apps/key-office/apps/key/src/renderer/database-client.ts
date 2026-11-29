@@ -92,7 +92,7 @@ export class DatabaseClient {
   private staleWindows = new Set<number>();
   private cacheRevision?: number;
   private discardStaleOnRefresh = false;
-  private viewport = { offset: 0, count: 0 };
+  private viewports: { offset: number; count: number }[] = [];
   private projected?: RowProjection;
   private projectedSchema?: DatabaseSchema;
   private projectedGroups?: RangeGroup[];
@@ -203,16 +203,18 @@ export class DatabaseClient {
     else { this.invalidateWatches(); this.discardStaleOnRefresh = true; this.refresh(); }
   }
   private updateDesired() {
-    const { offset, count } = this.viewport;
-    const first = Math.max(0, offset - WINDOW);
-    const last = count ? offset + count + WINDOW - 1 : -1;
     const projection = this.projection();
     this.desired = new Set<number>();
-    for (let index = first; index <= last && index < projection.length; index++) {
-      const token = projection.tokenAt(index);
-      if (token && "base" in token) this.desired.add(Math.floor(token.base / WINDOW) * WINDOW);
+    for (const { offset, count } of this.viewports) {
+      if (!count) continue;
+      const first = Math.max(0, offset - WINDOW);
+      const last = offset + count + WINDOW - 1;
+      for (let index = first; index <= last && index < projection.length; index++) {
+        const token = projection.tokenAt(index);
+        if (token && "base" in token) this.desired.add(Math.floor(token.base / WINDOW) * WINDOW);
+      }
     }
-    if (!this.desired.size && (count || !this.opened)) this.desired.add(0);
+    if (!this.desired.size && this.viewports.some(range => range.count)) this.desired.add(0);
     const extras = [...this.windows.keys()].filter(page => !this.desired.has(page));
     const keep = this.pending.some(item => item.intent && item.viewKey === this.viewKey) ? 3 : 0;
     for (const page of extras.slice(0, Math.max(0, extras.length - keep))) { this.windows.delete(page); this.staleWindows.delete(page); }
@@ -221,7 +223,11 @@ export class DatabaseClient {
   setPriority(priority: "foreground" | "visible") { this.priority = priority; }
   /** Requests the visible range and one page of margin on either side. */
   setViewport(view: DatabaseViewSpec, offset: number, count: number, priority: "foreground" | "visible" = "foreground") {
-    if (!Number.isSafeInteger(offset) || offset < 0 || !Number.isSafeInteger(count) || count < 0) throw new Error("Invalid database range");
+    this.setViewportRanges(view, [{ offset, count }], priority);
+  }
+  /** Request separate visible spans without fetching hidden rows between groups. */
+  setViewportRanges(view: DatabaseViewSpec, ranges: { offset: number; count: number }[], priority: "foreground" | "visible" = "foreground") {
+    if (ranges.some(({ offset, count }) => !Number.isSafeInteger(offset) || offset < 0 || !Number.isSafeInteger(count) || count < 0)) throw new Error("Invalid database range");
     this.priority = priority;
     const key = JSON.stringify(view);
     if (key !== this.viewKey) {
@@ -229,7 +235,7 @@ export class DatabaseClient {
       this.viewKey = key;
       this.invalidate();
     }
-    this.viewport = { offset, count };
+    this.viewports = ranges.map(range => ({ ...range }));
     this.updateDesired();
     this.fetchDesired();
     this.notify();

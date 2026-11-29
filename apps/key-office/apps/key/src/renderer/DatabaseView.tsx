@@ -32,7 +32,7 @@ import {
   type SortLevel,
 } from "./database-view-model";
 import "./database-view.css";
-import { rangeSlot, slotForRow, type RangeGroup } from "./database-range-model";
+import { rangeGroupKey, rangeLayout, type RangeGroup } from "./database-range-model";
 
 export type { DatabaseLayout, SortLevel } from "./database-view-model";
 
@@ -371,7 +371,7 @@ export interface RowState {
 interface Props<T> {
   rows: T[];
   /** A host-backed view: row positions are virtual and only nearby rows are resident. */
-  range?: { total: number; rowAt: (index: number) => T | undefined; groups?: RangeGroup[]; renderGroup?: (group: RangeGroup) => ReactNode };
+  range?: { total: number; rowAt: (index: number) => T | undefined; groups?: RangeGroup[]; renderGroup?: (group: RangeGroup) => ReactNode; collapsedGroups?: ReadonlySet<string>; onToggleGroup?: (group: RangeGroup) => void };
   rowId: (row: T) => string;
   state: DatabaseViewState;
   onChange: (patch: Partial<DatabaseViewState>) => void;
@@ -402,6 +402,8 @@ interface Props<T> {
   renderCard: (row: T, state: RowState) => ReactNode;
   /** The visible range changed (indices into `rows`), for paging and prefetch. */
   onRange?: (first: number, last: number) => void;
+  /** Disjoint visible row spans, used when groups hide intervening rows. */
+  onRanges?: (ranges: { offset: number; count: number }[]) => void;
   /** Grouped rows (they arrive ordered by group): each row's group, and its header. */
   groupOf?: (row: T) => string;
   renderGroup?: (key: string, row: T) => ReactNode;
@@ -445,6 +447,7 @@ function DatabaseViewInner<T>(
     listRowHeight = 58,
     renderCard,
     onRange,
+    onRanges,
     groupOf,
     renderGroup,
   }: Props<T>,
@@ -478,12 +481,13 @@ function DatabaseViewInner<T>(
     return out;
   }, [rows, range, groupOf, layout]);
   const rangeGroups = layout === "table" ? range?.groups ?? [] : [];
-  const count = slots ? slots.length : layout === "grid" ? Math.ceil(rowCount / perRow) : rowCount + rangeGroups.length;
+  const groupedLayout = useMemo(() => rangeLayout(rangeGroups, range?.collapsedGroups), [rangeGroups, range?.collapsedGroups]);
+  const count = slots ? slots.length : layout === "grid" ? Math.ceil(rowCount / perRow) : rangeGroups.length ? groupedLayout.count : rowCount;
   const size = layout === "grid" ? CARD_HEIGHT : layout === "table" ? TABLE_ROW : listRowHeight;
   const virtualizer = useVirtualizer({
     count,
     getScrollElement: () => scrollRef.current,
-    estimateSize: (index) => (slots?.[index]?.header !== undefined || (rangeGroups.length > 0 && rangeSlot(index, rangeGroups).kind === "group") ? GROUP_HEAD : size),
+    estimateSize: (index) => (slots?.[index]?.header !== undefined || (rangeGroups.length > 0 && groupedLayout.slotAt(index).kind === "group") ? GROUP_HEAD : size),
     overscan: layout === "grid" ? 3 : 12,
     paddingStart: layout === "grid" ? 14 : 0,
     scrollMargin: 0,
@@ -491,8 +495,8 @@ function DatabaseViewInner<T>(
   useEffect(() => {
     virtualizer.measure();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [layout, perRow, size, slots, range?.groups]);
-  const slotOf = (index: number) => (slots ? Math.max(0, slots.findIndex((s) => s.header === undefined && s.row === index)) : rangeGroups.length ? slotForRow(index, rangeGroups) : Math.floor(index / perRow));
+  }, [layout, perRow, size, slots, range?.groups, range?.collapsedGroups]);
+  const slotOf = (index: number) => (slots ? Math.max(0, slots.findIndex((s) => s.header === undefined && s.row === index)) : rangeGroups.length ? groupedLayout.slotFor(index) : Math.floor(index / perRow));
   useImperativeHandle(
     ref,
     () => ({
@@ -500,20 +504,30 @@ function DatabaseViewInner<T>(
       focus: () => scrollRef.current?.focus(),
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [virtualizer, perRow, slots, rangeGroups],
+    [virtualizer, perRow, slots, groupedLayout],
   );
   const items = virtualizer.getVirtualItems();
   const rangeRow = (slot: number) => {
-    const result = rangeSlot(slot, rangeGroups);
+    const result = groupedLayout.slotAt(slot);
     return result.kind === "row" ? result.index : result.group.offset;
   };
   const first = !items.length ? 0 : slots ? (slots[items[0].index]?.row ?? 0) : rangeGroups.length ? rangeRow(items[0].index) : items[0].index * perRow;
   const last = !items.length ? -1 : slots ? (slots[items[items.length - 1].index]?.row ?? -1) : rangeGroups.length ? Math.min(rowCount - 1, rangeRow(items[items.length - 1].index)) : Math.min(rowCount - 1, (items[items.length - 1].index + 1) * perRow - 1);
-  const latestRange = useRef(onRange);
-  latestRange.current = onRange;
+  const visibleRanges: { offset: number; count: number }[] = [];
+  if (rangeGroups.length) for (const item of items) {
+    const entry = groupedLayout.slotAt(item.index);
+    if (entry.kind !== "row") continue;
+    const previous = visibleRanges.at(-1);
+    if (previous && previous.offset + previous.count === entry.index) previous.count++;
+    else visibleRanges.push({ offset: entry.index, count: 1 });
+  }
+  const rangesKey = JSON.stringify(visibleRanges);
+  const latestRange = useRef({ onRange, onRanges });
+  latestRange.current = { onRange, onRanges };
   useEffect(() => {
-    latestRange.current?.(first, last);
-  }, [first, last]);
+    if (rangeGroups.length && latestRange.current.onRanges) latestRange.current.onRanges(JSON.parse(rangesKey));
+    else latestRange.current.onRange?.(first, last);
+  }, [first, last, rangesKey, rangeGroups.length]);
 
   const resolved = useMemo(() => resolveColumns(columns, state.columns), [columns, state.columns]);
   const table = layout === "table";
@@ -575,10 +589,13 @@ function DatabaseViewInner<T>(
                 );
               }
               if (rangeGroups.length) {
-                const entry = rangeSlot(item.index, rangeGroups);
+                const entry = groupedLayout.slotAt(item.index);
                 if (entry.kind === "group") return <div key={`group:${item.index}`} className="kx-db-group-head" role="presentation" style={{ transform: `translateY(${item.start}px)`, height: GROUP_HEAD, width: tableWidth }}>
-                  {range?.renderGroup ? range.renderGroup(entry.group) : String(entry.group.value ?? "Empty")}
-                  <span className="kx-count">{entry.group.count}</span>
+                  {range?.onToggleGroup ? <Button type="button" className="kx-db-group-toggle" aria-expanded={!range.collapsedGroups?.has(rangeGroupKey(entry.group.value))} onClick={() => range.onToggleGroup?.(entry.group)}>
+                    <Icon name={range.collapsedGroups?.has(rangeGroupKey(entry.group.value)) ? "chevronRight" : "chevronDown"} size={14} />
+                    {range.renderGroup ? range.renderGroup(entry.group) : String(entry.group.value ?? "Empty")}
+                    <span className="kx-count">{entry.group.count}</span>
+                  </Button> : <>{range?.renderGroup ? range.renderGroup(entry.group) : String(entry.group.value ?? "Empty")} <span className="kx-count">{entry.group.count}</span></>}
                 </div>;
               }
               const slot = slots?.[item.index];

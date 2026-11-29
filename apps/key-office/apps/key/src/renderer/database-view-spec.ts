@@ -21,3 +21,17 @@ export function groupLabel(value: unknown): string {
   }
   return String(value);
 }
+
+/** Collapse state is local to each grouping column within a saved view. */
+export function collapsedGroups(view: Record<string, unknown> | undefined, column: string | null | undefined): Set<string> {
+  const all = view?.collapsedGroups;
+  if (!column || !all || typeof all !== "object" || Array.isArray(all)) return new Set();
+  const keys = (all as Record<string, unknown>)[column];
+  return new Set(Array.isArray(keys) ? keys.filter((key): key is string => typeof key === "string") : []);
+}
+export function setGroupCollapsed(view: Record<string, unknown>, column: string, key: string, collapsed: boolean): Record<string, unknown> {
+  const keys = collapsedGroups(view, column);
+  if (collapsed) keys.add(key); else keys.delete(key);
+  const previous = view.collapsedGroups && typeof view.collapsedGroups === "object" && !Array.isArray(view.collapsedGroups) ? view.collapsedGroups : {};
+  return { ...view, collapsedGroups: { ...previous, [column]: [...keys] } };
+}

@@ -82,6 +82,20 @@ describe("database client", () => {
     client.dispose();
   });
 
+  it("requests disjoint visible groups without fetching the hidden span", async () => {
+    const { client, calls } = fixture();
+    await client.open();
+    client.setViewportRanges({ group: "status" }, [{ offset: 0, count: 2 }, { offset: 49_998, count: 2 }]);
+    await settled();
+    const offsets = calls.filter(call => call.command === "store_database_window").map(call => call.args.offset);
+    expect(offsets.sort((a, b) => Number(a) - Number(b))).toEqual([0, 200, 49_600, 49_800]);
+    expect(client.rowAt(0)?.row.id).toBe("r0");
+    expect(client.rowAt(49_999)?.row.id).toBe("r49999");
+    client.setViewportRanges({ group: "status" }, []);
+    expect(client.cachedWindowCount).toBe(0);
+    client.dispose();
+  });
+
   it("refreshes visible ranges on matching database and library events", async () => {
     const { client, calls, listeners, setRevision } = fixture();
     await client.open();

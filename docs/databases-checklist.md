@@ -166,7 +166,7 @@ thing (`LibraryHome.tsx`, `LibraryTable.tsx`, `motion/table`, `PropertyEditor.ts
 - [x] 5b.9 Empty states: a new database opens as an empty table with the title column, the
       "New" row and the caret ready; a filtered view with no results uses `EmptyState` with
       "Clear filter".
-- [ ] 5b.10 Group headers collapse and expand, show counts, and remember their state in the
+- [x] 5b.10 Group headers collapse and expand, show counts, and remember their state in the
       view.
 - [ ] 5b.11 Layouts: the page currently passes `renderListRow` and `renderCard` that return
       null. Either implement list and gallery properly from the same windows, or do not

@@ -19,6 +19,14 @@
   font-size: 12px;
   font-weight: 600;
 }
+.kx-db-group-head .kx-db-group-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+}
 .kx-db-group-head .kx-count {
   color: var(--kx-text-3);
   font-weight: 400;

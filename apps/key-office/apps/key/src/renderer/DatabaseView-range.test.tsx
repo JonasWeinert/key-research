@@ -3,6 +3,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DatabaseView } from "./DatabaseView";
+import { rangeGroupKey } from "./database-range-model";
 
 const virtual = vi.hoisted(() => ({ indices: [0, 1], count: 0 }));
 vi.mock("@tanstack/react-virtual", () => ({
@@ -68,4 +69,19 @@ describe("range-backed database view", () => {
     expect(host.textContent).toContain("row-1");
     expect(onRange).toHaveBeenLastCalledWith(0, 2);
   });
+  it("collapses group rows, reports disjoint ranges, and toggles accessible headers", async () => {
+    const groups = [{ value: "First", count: 1, offset: 0 }, { value: "Hidden", count: 49_998, offset: 1 }, { value: "Last", count: 1, offset: 49_999 }];
+    const onRanges = vi.fn();
+    const toggle = vi.fn();
+    virtual.indices = [0, 1, 2, 3, 4];
+    await act(async () => root.render(<DatabaseView {...props} rows={[]} range={{ total: 50_000, groups, collapsedGroups: new Set([rangeGroupKey("Hidden")]), onToggleGroup: toggle, rowAt: index => ({ id: `row-${index}` }) }} onRanges={onRanges} />));
+    expect(virtual.count).toBe(5);
+    expect(onRanges).toHaveBeenLastCalledWith([{ offset: 0, count: 1 }, { offset: 49_999, count: 1 }]);
+    const button = [...host.querySelectorAll("button")].find(element => element.textContent?.includes("Hidden"));
+    expect(button?.getAttribute("aria-expanded")).toBe("false");
+    expect(button?.textContent).toContain("49998");
+    await act(async () => button?.click());
+    expect(toggle).toHaveBeenCalledWith(groups[1]);
+  });
+
 });

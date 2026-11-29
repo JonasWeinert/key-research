@@ -1,6 +1,6 @@
 import { toast } from "./item-actions";
 import { Button, EmptyState } from "@key/design-system";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { DatabaseView, ContextMenu, type DatabaseColumn, type DatabaseViewHandle } from "./DatabaseView";
 import { DatabaseClient, databaseCommands, type DatabaseRow, type ResolvedDatabaseRef } from "./database-client";
 import { DatabaseCell } from "./DatabaseCell";
@@ -10,7 +10,8 @@ import { stepJournal } from "./library-hygiene";
 import { moveCell, type CellPosition } from "./database-cell-model";
 import { prepareAdjacentDatabaseRow, prepareInsertDatabaseRow, prepareMoveDatabaseRow, selectDatabaseRow } from "./database-rows-model";
 import { columnOfType, columnTypeIcon, columnViewState, createDatabaseOption, removeColumnFromView } from "./database-column-model";
-import { applyViewPatch, groupLabel, viewSpec } from "./database-view-spec";
+import { applyViewPatch, collapsedGroups, groupLabel, setGroupCollapsed, viewSpec } from "./database-view-spec";
+import { rangeGroupKey } from "./database-range-model";
 import { DatabaseViewTabs } from "./DatabaseViewTabs";
 import { DatabaseViewNameSheet } from "./DatabaseViewNameSheet";
 import { UserDatabaseToolbar } from "./DatabaseToolbar";
@@ -113,6 +114,7 @@ export default function UserDatabasePage({ record, workspaceId, invoke, on, visi
   const viewState = columnViewState(savedView);
   const spec = revealAll ? {} : viewSpec(savedView, search);
   const specKey = JSON.stringify(spec);
+  const collapsed = useMemo(() => collapsedGroups(savedView, spec.group), [savedView, spec.group]);
   const replaceSelection = (next: Map<string, number>) => {
     if (client) {
       for (const [id, token] of selectionTokens.current) if (!next.has(id)) { client.unwatchToken(token); selectionTokens.current.delete(id); }
@@ -149,7 +151,14 @@ export default function UserDatabasePage({ record, workspaceId, invoke, on, visi
     return () => { active = false; };
   }, [client, client?.schema, total === undefined, reveal?.token, specKey, savedView?.id, viewId, invoke, workspaceId, record.id]);
   useEffect(() => {
-    if (revealScroll !== undefined && client?.rowAt(revealScroll) && view.current) {
+    if (revealScroll === undefined || !client) return;
+    const group = client.groups.find(group => revealScroll >= group.offset && revealScroll < group.offset + group.count);
+    const key = group && rangeGroupKey(group.value);
+    if (key && spec.group && collapsed.has(key) && viewRef.current) {
+      saveView(setGroupCollapsed(viewRef.current, spec.group, key, false));
+      return;
+    }
+    if (client.rowAt(revealScroll) && view.current) {
       view.current.scrollToIndex(revealScroll);
       setRevealScroll(undefined);
     }
@@ -435,7 +444,7 @@ export default function UserDatabasePage({ record, workspaceId, invoke, on, visi
       </>;
     }}</ContextMenu>}
     {total !== undefined && <>
-      <DatabaseView ref={view} rows={[]} range={{ total, groups: client?.groups, renderGroup: group => groupLabel(group.value), rowAt: index => {
+      <DatabaseView ref={view} rows={[]} range={{ total, groups: client?.groups, collapsedGroups: collapsed, onToggleGroup: group => { if (spec.group && viewRef.current) { const key = rangeGroupKey(group.value); saveView(setGroupCollapsed(viewRef.current, spec.group, key, !collapsed.has(key))); } }, renderGroup: group => groupLabel(group.value), rowAt: index => {
         const result = client?.rowAt(index);
         return result ? { ...result.row, index, refs: result.refs } : undefined;
       } }}
@@ -471,6 +480,7 @@ export default function UserDatabasePage({ record, workspaceId, invoke, on, visi
           } else if (client && moving) client.unwatchToken(moving.token);
         } : undefined}
         onRange={(first, last) => { if (last >= first) client?.setViewport(spec, first, last - first + 1, focused ? "foreground" : "visible"); }}
+        onRanges={ranges => client?.setViewportRanges(spec, ranges, focused ? "foreground" : "visible")}
         renderListRow={() => null} renderCard={() => null} />
     </>}
   </section>;
