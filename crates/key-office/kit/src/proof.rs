@@ -14,13 +14,22 @@
 //! [`Proofer`]: a paragraph's issues come from its cache, or the paragraph is queued for the
 //! proofing worker and the engine asks again once [`Proofer::answered`] moves. Typing never waits
 //! for a dictionary or the spell server.
+//!
+//! Which spell checker spells is Key's choice ([`Engine`], `proof.configure`, Key's Settings ›
+//! Spelling & AutoCorrect): the browser's ([`browser`], Key's default: answers come from Key's
+//! app), macOS's for every language it spells ([`system`], in the text's own language), or, when
+//! nobody chose (tests, the harness, the command line), craft-proof with macOS for the languages
+//! it lacks, as before. Whatever the engine, Key's user dictionary and Ignore All apply, and the
+//! app hears of every change to them (`proof.dictionaryChanged`, `proof.ignored` events) so text
+//! the browser spells (Key's notes) follows.
 
+pub mod browser;
 pub mod system;
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::hash::{Hash, Hasher};
 use std::ops::Range;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, OnceLock, PoisonError};
 
 pub use craft_proof::{Issue, IssueKind, ProofLang};
@@ -30,6 +39,211 @@ const MAX_CACHED: usize = 50_000;
 
 fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     m.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// The spell checker the office editors spell with.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Engine {
+    /// craft-proof (English, the Language packs) with macOS for the languages it has no
+    /// dictionary for: the host on its own, before Key says.
+    Builtin,
+    /// The browser's (Chromium's) checker, through Key's app ([`browser`]). No grammar.
+    Browser,
+    /// macOS's `NSSpellChecker` in the text's language, for every language it spells;
+    /// craft-proof's dictionaries for the rest. Grammar: craft-proof's rules.
+    System,
+}
+
+impl Engine {
+    pub fn parse(s: &str) -> Option<Engine> {
+        Some(match s {
+            "builtin" => Engine::Builtin,
+            "browser" => Engine::Browser,
+            "system" => Engine::System,
+            _ => return None,
+        })
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Engine::Builtin => "builtin",
+            Engine::Browser => "browser",
+            Engine::System => "system",
+        }
+    }
+}
+
+static ENGINE: AtomicU8 = AtomicU8::new(0);
+static GRAMMAR: AtomicBool = AtomicBool::new(true);
+static CHECK: AtomicBool = AtomicBool::new(true);
+/// Bumped when the engine or an option changes.
+static SETTINGS_GENERATION: AtomicU64 = AtomicU64::new(0);
+
+/// The engine spelling now.
+pub fn engine() -> Engine {
+    match ENGINE.load(Ordering::Acquire) {
+        1 => Engine::Browser,
+        2 => Engine::System,
+        _ => Engine::Builtin,
+    }
+}
+
+/// Whether grammar is marked as you type (never with the browser's engine, which has none).
+pub fn grammar() -> bool {
+    engine() != Engine::Browser && GRAMMAR.load(Ordering::Acquire)
+}
+
+/// Check spelling as you type, app-wide (each document can still turn it off for itself).
+pub fn check_as_you_type() -> bool {
+    CHECK.load(Ordering::Acquire)
+}
+
+fn engine_hooks() -> &'static Mutex<Vec<fn()>> {
+    static H: Mutex<Vec<fn()>> = Mutex::new(Vec::new());
+    &H
+}
+
+/// What an engine that keeps its own view of the checker does when Key picks another one
+/// (the DOCX back-end installs WordCraft's provider again).
+pub fn on_engine(hook: fn()) {
+    let mut hooks = lock(engine_hooks());
+    if !hooks.contains(&hook) {
+        hooks.push(hook);
+    }
+}
+
+/// Sets the engine and options (`None`: unchanged); whether anything changed. Documents are
+/// proofed again ([`generation`] moves).
+pub fn set_spelling(engine: Option<Engine>, grammar: Option<bool>, check: Option<bool>) -> bool {
+    let was = (self::engine(), GRAMMAR.load(Ordering::Acquire), check_as_you_type());
+    if let Some(e) = engine {
+        let code = match e {
+            Engine::Builtin => 0,
+            Engine::Browser => 1,
+            Engine::System => 2,
+        };
+        ENGINE.store(code, Ordering::Release);
+        browser::set_listening(e == Engine::Browser);
+    }
+    if let Some(g) = grammar {
+        GRAMMAR.store(g, Ordering::Release);
+    }
+    if let Some(c) = check {
+        CHECK.store(c, Ordering::Release);
+    }
+    let now = (self::engine(), GRAMMAR.load(Ordering::Acquire), check_as_you_type());
+    if now == was {
+        return false;
+    }
+    SETTINGS_GENERATION.fetch_add(1, Ordering::AcqRel);
+    if now.0 != was.0 {
+        let hooks = lock(engine_hooks()).clone();
+        for h in hooks {
+            h();
+        }
+    }
+    true
+}
+
+/// The engine and options as `proof.configure` answers them.
+pub fn spelling_settings() -> serde_json::Value {
+    serde_json::json!({"engine": engine().name(), "grammar": GRAMMAR.load(Ordering::Acquire), "checkAsYouType": check_as_you_type()})
+}
+
+type EventFn = Box<dyn Fn(&serde_json::Value) + Send + Sync>;
+/// Sends the app an event (the first router's sink; nothing before one started).
+static EVENTS: OnceLock<EventFn> = OnceLock::new();
+
+/// Where proofing's events go (once per process).
+pub fn set_events(f: EventFn) {
+    let _ = EVENTS.set(f);
+}
+
+pub(crate) fn emit(event: &serde_json::Value) {
+    if let Some(f) = EVENTS.get() {
+        f(event);
+    }
+}
+
+/// The checkers' answers so far: when it moves, paragraphs that waited are proofed again.
+pub fn answered() -> u64 {
+    system::answered().wrapping_add(browser::browser().answered())
+}
+
+/// Whether no checker has words queued or under way.
+pub fn caught_up() -> bool {
+    system::caught_up() && (engine() != Engine::Browser || browser::browser().caught_up())
+}
+
+/// Whether `lang` is spelled by the chosen engine in place of craft-proof's dictionary.
+pub fn replaces(lang: ProofLang) -> bool {
+    lang != ProofLang::Other
+        && match engine() {
+            Engine::Builtin => false,
+            Engine::Browser => true,
+            Engine::System => system::system().is_some_and(|s| s.spells(lang)),
+        }
+}
+
+/// For a spelling provider (WordCraft's): whether it spells `lang`, asked for languages
+/// craft-proof has no dictionary for.
+pub fn provider_spells(lang: ProofLang) -> bool {
+    match engine() {
+        Engine::Browser => lang != ProofLang::Other,
+        _ => system::system().is_some_and(|s| s.spells(lang)),
+    }
+}
+
+/// For a spelling provider: the chosen engine's answers for `words` in `lang` (`None`: not
+/// known yet; never with `wait`).
+pub fn provider_check(lang: ProofLang, words: &[&str], wait: bool) -> Vec<Option<bool>> {
+    match engine() {
+        Engine::Browser => browser::browser().check(words, wait),
+        _ => match system::system() {
+            Some(s) => s.check(lang, words, wait),
+            None => vec![Some(false); words.len()],
+        },
+    }
+}
+
+/// For a spelling provider: the chosen engine's suggestions (may block).
+pub fn provider_suggest(lang: ProofLang, word: &str, max: usize) -> Vec<String> {
+    match engine() {
+        Engine::Browser => browser::browser().suggest(word, max),
+        _ => system::system().map(|s| s.suggest(lang, word, max)).unwrap_or_default(),
+    }
+}
+
+/// `proof.configure {engine?, grammar?, checkAsYouType?}`, `proof.wanted {max?}` and
+/// `proof.verdicts {words, reset?}`: answered on the router's reader thread, at once (a command
+/// thread may be waiting for verdicts).
+pub fn router_command(command: &str, a: &serde_json::Value) -> Option<Result<serde_json::Value, String>> {
+    Some(match command {
+        "proof.configure" => (|| {
+            let engine = match a.get("engine").and_then(serde_json::Value::as_str) {
+                Some(e) => Some(Engine::parse(e).ok_or_else(|| format!("unknown spelling engine {e:?} (browser, system or builtin)"))?),
+                None => None,
+            };
+            let flag = |k: &str| a.get(k).and_then(serde_json::Value::as_bool);
+            let changed = set_spelling(engine, flag("grammar"), flag("checkAsYouType"));
+            let mut v = spelling_settings();
+            v["changed"] = changed.into();
+            Ok(v)
+        })(),
+        "proof.wanted" => {
+            let max = a.get("max").and_then(serde_json::Value::as_u64).map_or(browser::MAX_TAKE, |m| usize::try_from(m).unwrap_or(usize::MAX));
+            Ok(serde_json::json!({"words": browser::browser().take(max)}))
+        }
+        "proof.verdicts" => {
+            let b = browser::browser();
+            if a.get("reset").and_then(serde_json::Value::as_bool) == Some(true) {
+                b.forget();
+            }
+            b.answer(browser::parse_verdicts(a));
+            Ok(serde_json::json!({"answered": b.answered(), "queued": b.queued()}))
+        }
+        _ => return None,
+    })
 }
 
 /// Tells craft-proof where Key's Language packs are and reads Key's user dictionary (once per
@@ -43,6 +257,7 @@ pub fn configure(settings: &crate::Settings) {
         if let Some(file) = settings.user_dictionary.clone() {
             set_user_dictionary_file(Some(file));
         }
+        set_spelling(settings.spelling.as_deref().and_then(Engine::parse), settings.grammar, settings.check_spelling);
     });
 }
 
@@ -95,10 +310,18 @@ fn ignored() -> &'static Mutex<HashSet<String>> {
 }
 static IGNORE_GENERATION: AtomicU64 = AtomicU64::new(0);
 
+/// Every word Ignore All took this session (`proof.ignored`).
+fn ignored_all() -> &'static Mutex<HashSet<String>> {
+    static I: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
+    I.get_or_init(Mutex::default)
+}
+
 /// A number that changes whenever proofing would answer differently: a word added to the user
 /// dictionary or ignored, the dictionaries or Language packs changed.
 pub fn generation() -> u64 {
-    craft_proof::dictionary_generation().wrapping_add(IGNORE_GENERATION.load(Ordering::Relaxed) << 32)
+    craft_proof::dictionary_generation()
+        .wrapping_add(IGNORE_GENERATION.load(Ordering::Relaxed) << 32)
+        .wrapping_add(SETTINGS_GENERATION.load(Ordering::Relaxed) << 48)
 }
 
 /// Ignore All: `word` is right in every language and document for the rest of the session (not
@@ -110,13 +333,15 @@ pub fn ignore(word: &str) {
     }
     craft_proof::ignore_word(w);
     if let Some(k) = craft_proof::custom_word(w) {
-        lock(ignored()).insert(k);
+        lock(ignored()).insert(k.clone());
+        lock(ignored_all()).insert(k);
     }
     IGNORE_GENERATION.fetch_add(1, Ordering::Relaxed);
     let hooks = lock(ignore_hooks()).clone();
     for h in hooks {
         h(w);
     }
+    emit(&serde_json::json!({"event": "proof.ignored", "word": w}));
 }
 
 /// Add to Dictionary: Key's user dictionary, which every language and document reads, saved to
@@ -127,14 +352,22 @@ pub fn learn(word: &str) -> Result<String, String> {
         return Err(format!("{w:?} isn't a single word of at most {} characters", craft_proof::MAX_CUSTOM_WORD_CHARS));
     }
     craft_proof::add_word(w);
+    emit(&serde_json::json!({"event": "proof.dictionaryChanged", "added": [w]}));
     save(&[])?;
     Ok(w.to_string())
+}
+
+/// An engine added `word` to Key's dictionary itself (WordCraft's Add to Dictionary): the app
+/// hears of it as of any other.
+pub fn learned_elsewhere(word: &str) {
+    emit(&serde_json::json!({"event": "proof.dictionaryChanged", "added": [word]}));
 }
 
 /// Takes a word out of the user dictionary (and its file); whether it was there.
 pub fn forget(word: &str) -> Result<bool, String> {
     let w = word.trim();
     let was = craft_proof::remove_word(w);
+    emit(&serde_json::json!({"event": "proof.dictionaryChanged", "removed": [w]}));
     save(&[w.to_string()])?;
     Ok(was)
 }
@@ -191,6 +424,11 @@ pub fn checked_by(lang: ProofLang) -> &'static str {
     if lang == ProofLang::Other {
         return "none";
     }
+    match engine() {
+        Engine::Browser => return "browser",
+        Engine::System if replaces(lang) => return "system",
+        _ => {}
+    }
     if lang.is_english() || (lang.is_proofed() && craft_proof::missing_dictionary(Some(&lang.tag())).is_none()) {
         return "dictionary";
     }
@@ -213,7 +451,9 @@ pub fn languages(also: &[&str]) -> Vec<serde_json::Value> {
 
 /// The proofing commands every back-end answers alike, on its command thread (they may wait for
 /// the spell server): `proof.languages {also?: [tag]}` → `{languages: [{tag, check}]}`,
-/// `proof.dictionary {add?: [word], remove?: [word]}` → `{words, file}`. `None`: not one of them.
+/// `proof.dictionary {add?: [word], remove?: [word]}` → `{words, file}`, `proof.ignored` →
+/// `{words}` (Ignore All this session), `proof.replacements` → `{entries: [{from, to}]}` (macOS's
+/// text replacements, which Key's AutoCorrect can use). `None`: not one of them.
 pub fn command(command: &str, a: &serde_json::Value) -> Option<Result<serde_json::Value, String>> {
     let strings = |k: &str| -> Vec<String> {
         a.get(k).and_then(serde_json::Value::as_array).map(|v| v.iter().filter_map(|x| x.as_str().map(str::to_string)).collect()).unwrap_or_default()
@@ -232,6 +472,23 @@ pub fn command(command: &str, a: &serde_json::Value) -> Option<Result<serde_json
             }
             Ok(serde_json::json!({"words": craft_proof::user_dictionary(), "file": user_dictionary_file()}))
         })(),
+        "proof.ignoreAll" => match a.get("word").and_then(serde_json::Value::as_str).map(str::trim).filter(|w| !w.is_empty()) {
+            Some(w) => {
+                ignore(w);
+                Ok(serde_json::json!({"ignored": w}))
+            }
+            None => Err("`word` is required".into()),
+        },
+        "proof.ignored" => {
+            let mut words: Vec<String> = lock(ignored_all()).iter().cloned().collect();
+            words.sort_unstable();
+            Ok(serde_json::json!({"words": words}))
+        }
+        "proof.replacements" => {
+            let entries: Vec<serde_json::Value> =
+                key_office_macspell::replacements().into_iter().map(|(from, to)| serde_json::json!({"from": from, "to": to})).collect();
+            Ok(serde_json::json!({"entries": entries}))
+        }
         _ => return None,
     })
 }
@@ -305,46 +562,81 @@ fn message(lang: ProofLang) -> &'static str {
 }
 
 /// The issues of one paragraph, `spans` the language of each byte range (a range in
-/// [`ProofLang::Other`] isn't checked: no-proof runs, fields): craft-proof's spelling and grammar,
-/// and [`system`]'s spelling for the languages it covers. Waits for the spell server; call it off
-/// the command thread ([`Proofer`]) or for an explicit check.
+/// [`ProofLang::Other`] isn't checked: no-proof runs, fields), by the chosen [`Engine`]: the
+/// browser's spelling; or craft-proof's spelling and grammar with [`system`]'s spelling for the
+/// languages it covers (all it spells with [`Engine::System`]). Waits for the checker; call it
+/// off the command thread ([`Proofer`]) or for an explicit check.
 pub fn check_paragraph(text: &str, spans: &[(Range<usize>, ProofLang)]) -> Vec<Issue> {
-    let mut out = craft_proof::check_text_with(text, spans, &craft_proof::Options::default(), true, false);
-    if let Some(sys) = system::system() {
-        let lang_at = |i: usize| spans.iter().find(|(r, _)| r.contains(&i)).map_or(ProofLang::En, |s| s.1);
-        let mut asked: Vec<(ProofLang, Vec<(usize, usize)>)> = Vec::new();
-        let user = user_words();
-        let ignored = lock(ignored()).clone();
-        for (a, b) in craft_proof::words(text) {
-            let lang = lang_at(a);
-            let Some(word) = text.get(a..b) else { continue };
-            if !system_covers(&sys, lang) || accepted(text, a, b, word) {
-                continue;
-            }
-            if craft_proof::custom_word(word).is_some_and(|k| user.contains(&k) || ignored.contains(&k)) {
-                continue;
-            }
-            match asked.iter_mut().find(|(l, _)| *l == lang) {
-                Some((_, v)) => v.push((a, b)),
-                None => asked.push((lang, vec![(a, b)])),
-            }
+    check_paragraph_with(text, spans, true).0
+}
+
+/// [`check_paragraph`], and whether every word was answered: without `wait` the browser's
+/// checker isn't waited for (its words are wanted, and [`answered`] moves when they come).
+pub fn check_paragraph_with(text: &str, spans: &[(Range<usize>, ProofLang)], wait: bool) -> (Vec<Issue>, bool) {
+    let engine = engine();
+    let mut out = if engine == Engine::Browser {
+        Vec::new()
+    } else {
+        let mut found = craft_proof::check_text_with(text, spans, &craft_proof::Options::default(), engine == Engine::Builtin || grammar(), false);
+        if engine == Engine::System {
+            let mut replaced: HashMap<ProofLang, bool> = HashMap::new();
+            found.retain(|i| i.kind != IssueKind::Spelling || !*replaced.entry(i.lang).or_insert_with(|| replaces(i.lang)));
         }
-        for (lang, spans) in asked {
-            let words: Vec<&str> = spans.iter().filter_map(|&(a, b)| text.get(a..b)).collect();
-            for (&(a, b), bad) in spans.iter().zip(sys.check(lang, &words, true)) {
-                if bad == Some(true) {
-                    out.push(Issue { start: a, end: b, kind: IssueKind::Spelling, message: message(lang).into(), suggestions: Vec::new(), lang });
+        found
+    };
+    let sys = system::system();
+    let ours = |lang: ProofLang| match engine {
+        Engine::Builtin => sys.as_ref().is_some_and(|s| system_covers(s, lang)),
+        Engine::Browser | Engine::System => replaces(lang),
+    };
+    let lang_at = |i: usize| spans.iter().find(|(r, _)| r.contains(&i)).map_or(ProofLang::En, |s| s.1);
+    let mut asked: Vec<(ProofLang, Vec<(usize, usize)>)> = Vec::new();
+    let user = user_words();
+    let ignored = lock(ignored()).clone();
+    for (a, b) in craft_proof::words(text) {
+        let lang = lang_at(a);
+        let Some(word) = text.get(a..b) else { continue };
+        if !ours(lang) || accepted(text, a, b, word) {
+            continue;
+        }
+        if craft_proof::custom_word(word).is_some_and(|k| user.contains(&k) || ignored.contains(&k)) {
+            continue;
+        }
+        match asked.iter_mut().find(|(l, _)| *l == lang) {
+            Some((_, v)) => v.push((a, b)),
+            None => asked.push((lang, vec![(a, b)])),
+        }
+    }
+    let mut complete = true;
+    for (lang, spans) in asked {
+        let words: Vec<&str> = spans.iter().filter_map(|&(a, b)| text.get(a..b)).collect();
+        let answers = match (engine, sys.as_ref()) {
+            (Engine::Browser, _) => browser::browser().check(&words, wait),
+            (_, Some(s)) => s.check(lang, &words, true),
+            (_, None) => continue,
+        };
+        for (&(a, b), bad) in spans.iter().zip(answers) {
+            match bad {
+                Some(true) => {
+                    out.push(Issue { start: a, end: b, kind: IssueKind::Spelling, message: message(lang).into(), suggestions: Vec::new(), lang })
                 }
+                Some(false) => {}
+                None => complete = false,
             }
         }
     }
     out.sort_by_key(|i| (i.start, i.end));
-    out
+    (out, complete)
 }
 
-/// Suggestions for a word misspelled in `lang`, best first: macOS's for the languages it spells
-/// for craft-proof, else craft-proof's. May block.
+/// Suggestions for a word misspelled in `lang`, best first, from the checker that marked it:
+/// the browser's, macOS's for the languages it spells, else craft-proof's. May block.
 pub fn suggest(word: &str, lang: ProofLang, max: usize) -> Vec<String> {
+    match engine() {
+        Engine::Browser => return browser::browser().suggest(word, max),
+        Engine::System if replaces(lang) => return system::system().map(|s| s.suggest(lang, word, max)).unwrap_or_default(),
+        _ => {}
+    }
     if let Some(sys) = system::system()
         && system_covers(&sys, lang)
     {
@@ -370,12 +662,19 @@ impl Para {
 
 #[derive(Default)]
 struct State {
-    /// Issues by paragraph key, with the [`generation`] they were found at.
-    done: HashMap<u64, (u64, Arc<Vec<Issue>>)>,
+    /// Issues by paragraph key, with the [`generation`] they were found at and, for a
+    /// paragraph with words still unanswered, the [`answered`] count then.
+    done: HashMap<u64, (u64, Option<u64>, Arc<Vec<Issue>>)>,
     order: VecDeque<u64>,
     queue: VecDeque<(u64, Para)>,
     queued: HashSet<u64>,
     busy: bool,
+}
+
+/// Whether a paragraph's issues found at `f` are out of date at generation `g`: the dictionaries
+/// or the engine changed, or answers came for the words it waited for.
+fn stale(f: &(u64, Option<u64>, Arc<Vec<Issue>>), g: u64) -> bool {
+    f.0 != g || f.1.is_some_and(|at| at != answered())
 }
 
 /// The proofing worker: paragraphs checked off the command threads, their issues kept.
@@ -415,9 +714,10 @@ impl Proofer {
                 (k, p)
             };
             let g = generation();
-            let issues = std::panic::catch_unwind(|| check_paragraph(&para.text, &para.spans)).unwrap_or_default();
+            let at = answered();
+            let (issues, complete) = std::panic::catch_unwind(|| check_paragraph_with(&para.text, &para.spans, false)).unwrap_or((Vec::new(), true));
             let mut s = lock(&self.state);
-            if s.done.insert(key, (g, Arc::new(issues))).is_none() {
+            if s.done.insert(key, (g, (!complete).then_some(at), Arc::new(issues))).is_none() {
                 s.order.push_back(key);
             }
             while s.order.len() > MAX_CACHED {
@@ -437,17 +737,17 @@ impl Proofer {
         let g = generation();
         let mut s = lock(&self.state);
         let found = s.done.get(&key).cloned();
-        if found.as_ref().is_none_or(|(at, _)| *at != g) && s.queued.insert(key) {
+        if found.as_ref().is_none_or(|f| stale(f, g)) && s.queued.insert(key) {
             s.queue.push_back((key, para.clone()));
             self.work.notify_one();
         }
-        found.map(|(_, i)| i)
+        found.map(|(_, _, i)| i)
     }
 
     /// Whether `para`'s issues are up to date.
     pub fn knows(&self, para: &Para) -> bool {
         let g = generation();
-        lock(&self.state).done.get(&para.key()).is_some_and(|(at, _)| *at == g)
+        lock(&self.state).done.get(&para.key()).is_some_and(|f| !stale(f, g))
     }
 
     /// Counts the paragraphs checked: when it moves, ask again.
@@ -505,6 +805,61 @@ mod tests {
         // A paragraph in no language has no marks.
         let none = Para { text: "Qwzx blorft".into(), spans: vec![(0..11, ProofLang::Other)] };
         assert!(check_paragraph(&none.text, &none.spans).is_empty());
+    }
+
+    #[test]
+    fn the_browsers_engine_marks_words_once_the_app_answered() {
+        let _one = lock(&SERIAL);
+        assert!(set_spelling(Some(Engine::Browser), None, None));
+        let text = "A sentense with a mistaek";
+        let spans = [(0..text.len(), ProofLang::En)];
+        // Nothing is known: no marks yet, the paragraph waits, the words are wanted.
+        let (issues, complete) = check_paragraph_with(text, &spans, false);
+        assert!(issues.is_empty() && !complete, "{issues:?}");
+        let wanted = router_command("proof.wanted", &serde_json::json!({})).unwrap().unwrap();
+        let words: Vec<String> = wanted["words"].as_array().unwrap().iter().map(|w| w.as_str().unwrap().to_string()).collect();
+        assert!(words.contains(&"sentense".to_string()) && words.contains(&"mistaek".to_string()), "{words:?}");
+        assert!(!words.contains(&"A".to_string()), "single letters are right without asking");
+        // The app's answers: only the browser's verdicts mark (craft-proof isn't asked).
+        let verdicts: Vec<serde_json::Value> = words
+            .iter()
+            .map(|w| serde_json::json!({"word": w, "misspelled": w == "mistaek", "suggestions": if w == "mistaek" { vec!["mistake"] } else { vec![] }}))
+            .collect();
+        let at = answered();
+        router_command("proof.verdicts", &serde_json::json!({"words": verdicts})).unwrap().unwrap();
+        assert_ne!(answered(), at, "waiting paragraphs are asked again");
+        let (issues, complete) = check_paragraph_with(text, &spans, false);
+        let marked: Vec<&str> = issues.iter().map(|i| &text[i.start..i.end]).collect();
+        assert_eq!((marked, complete), (vec!["mistaek"], true));
+        assert_eq!(suggest("mistaek", ProofLang::En, 3), ["mistake"]);
+        assert_eq!(checked_by(ProofLang::En), "browser");
+        assert!(!grammar(), "the browser's checker has no grammar");
+        // Key's dictionary still applies.
+        learn("Mistaek").unwrap();
+        assert!(check_paragraph_with(text, &spans, false).0.is_empty());
+        forget("mistaek").unwrap();
+        let v = router_command("proof.configure", &serde_json::json!({"engine": "builtin"})).unwrap().unwrap();
+        assert_eq!(v["engine"], "builtin");
+        assert!(router_command("proof.configure", &serde_json::json!({"engine": "hunspell"})).unwrap().is_err());
+        assert_eq!(checked_by(ProofLang::En), "dictionary");
+    }
+
+    #[test]
+    fn the_systems_engine_spells_english_too() {
+        let _one = lock(&SERIAL);
+        if system::system().filter(|s| s.spells(ProofLang::En)).is_none() {
+            eprintln!("skipped: no system spell checker for English here");
+            return;
+        }
+        set_spelling(Some(Engine::System), Some(true), None);
+        assert!(replaces(ProofLang::En));
+        let text = "A sentense with a mistaek";
+        let issues = check_paragraph(text, &[(0..text.len(), ProofLang::En)]);
+        let marked: Vec<&str> = issues.iter().filter(|i| i.kind == IssueKind::Spelling).map(|i| &text[i.start..i.end]).collect();
+        assert_eq!(marked, ["sentense", "mistaek"], "{issues:?}");
+        assert_eq!(checked_by(ProofLang::En), "system");
+        assert!(suggest("mistaek", ProofLang::En, 5).iter().any(|s| s == "mistake"));
+        set_spelling(Some(Engine::Builtin), None, None);
     }
 
     #[test]

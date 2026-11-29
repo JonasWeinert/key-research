@@ -71,6 +71,14 @@ pub fn guesses(word: &str, language: &str) -> Vec<String> {
     imp::guesses(word, language)
 }
 
+/// The text replacements set in System Settings › Keyboard (`omw` → "On my way!"), as
+/// `(replace, with)` pairs sorted by what they replace.
+pub fn replacements() -> Vec<(String, String)> {
+    let mut out = imp::replacements();
+    out.sort();
+    out
+}
+
 /// Where each of `words` lies, in UTF-16 units, in the words joined with line breaks, and that
 /// string: the spell server's ranges are found again in it.
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
@@ -183,10 +191,21 @@ mod imp {
                 .unwrap_or_default()
         })
     }
+
+    pub(super) fn replacements() -> Vec<(String, String)> {
+        let _held = CHECKER.lock().unwrap_or_else(PoisonError::into_inner);
+        autoreleasepool(|_| {
+            let (keys, values) = NSSpellChecker::sharedSpellChecker().userReplacementsDictionary().to_vecs();
+            keys.iter().zip(values.iter()).map(|(k, v)| (k.to_string(), v.to_string())).collect()
+        })
+    }
 }
 
 #[cfg(not(target_os = "macos"))]
 mod imp {
+    pub(super) fn replacements() -> Vec<(String, String)> {
+        Vec::new()
+    }
     pub(super) fn languages() -> Vec<String> {
         Vec::new()
     }

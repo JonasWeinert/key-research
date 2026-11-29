@@ -78,6 +78,8 @@ pub struct DocEntry {
     pub hover: crate::hover::Cache,
     /// The kit's proofing generation the layout's marks were made at (`spell::refresh_dictionary`).
     pub proof_generation: u64,
+    /// Key's app-wide proofing options (check as you type, grammar) last given to the session.
+    pub proof_options: (bool, bool),
     sent: Sent,
 }
 
@@ -102,6 +104,7 @@ impl DocEntry {
             recovery_sent: None,
             hover: Default::default(),
             proof_generation: key_office_kit::proof::generation(),
+            proof_options: crate::spell::options(),
             sent: Sent::default(),
         }
     }

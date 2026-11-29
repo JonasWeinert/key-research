@@ -70,7 +70,9 @@ pub struct Core {
     recovery: Option<Recovery>,
     shows: crate::show::Shows,
     /// The proofing worker's answers and the dictionaries as the decks' marks were last made.
-    proof_seen: (u64, u64),
+    proof_seen: (u64, u64, u64),
+    /// Key's app-wide Check spelling as you type, as last given to the decks.
+    check_seen: bool,
     /// The decoded pictures were trimmed in the current idle stretch.
     pictures_trimmed: bool,
 }
@@ -91,7 +93,8 @@ impl Core {
             saver: None,
             recovery,
             shows: Default::default(),
-            proof_seen: (0, 0),
+            proof_seen: (0, 0, 0),
+            check_seen: key_office_kit::proof::check_as_you_type(),
             pictures_trimmed: false,
         }
     }
@@ -319,13 +322,20 @@ impl Core {
 
     /// Marks the proofing worker found since the last patch go out as `doc.patch` events.
     pub fn proof_tick(&mut self) {
-        let now = (key_office_kit::proof::proofer().answered(), key_office_kit::proof::generation());
+        let now = (key_office_kit::proof::proofer().answered(), key_office_kit::proof::generation(), key_office_kit::proof::answered());
         if now == self.proof_seen {
             return;
         }
         self.proof_seen = now;
+        // Key turned Check spelling as you type on or off for every deck.
+        let check = key_office_kit::proof::check_as_you_type();
+        let check_changed = check != self.check_seen;
+        self.check_seen = check;
         let snaps = self.snaps.clone();
         for e in self.docs.values_mut() {
+            if check_changed {
+                e.proof_on = check;
+            }
             let patch = e.patch(&snaps, false, false);
             if patch.proofing.is_some() || patch.ui_requests.is_some() || patch.changed_pages.is_some() {
                 self.events.push(json!({"event": "doc.patch", "patch": patch}));

@@ -554,41 +554,9 @@ impl Core {
         let j = |v: Value| Ok(Reply::json(v));
         match command {
             "hello" => j(json!({"version": env!("CARGO_PKG_VERSION"), "engine": format!("wordcraft-engine {}", env!("CARGO_PKG_VERSION"))})),
-            "commands.list" => {
-                let reg = wordcraft_engine::cmd::registry();
-                let mut list: Vec<CommandInfo> = reg
-                    .all()
-                    .iter()
-                    .map(|s| CommandInfo {
-                        id: s.id.into(),
-                        label: s.label.into(),
-                        location: s.location.into(),
-                        shortcut: s.shortcut.into(),
-                        params: s.params.into(),
-                        mutates: s.mutates,
-                    })
-                    .collect();
-                list.push(CommandInfo {
-                    id: "view.shownZoom".into(),
-                    label: "Shown Zoom".into(),
-                    location: String::new(),
-                    shortcut: String::new(),
-                    params: r#"{"value": percent} (the zoom a fit mode shows; keeps the fit mode)"#.into(),
-                    mutates: false,
-                });
-                j(to_json(&list))
-            }
+            "commands.list" => j(commands_list()),
             "doc.new" => {
-                let mut s = Session::new(wordcraft_engine::blank_document(&wordcraft_geom::Region::default()));
-                if let Some(t) = arg_str(a, "template").filter(|t| !t.is_empty() && *t != "blank") {
-                    let first = s.document_id();
-                    s.run("file.new", &json!({"template": t})).map_err(|e| e.to_string())?;
-                    if s.document_id() != first {
-                        let _ = s.close_document(first);
-                    }
-                }
-                s.reset_history();
-                s.dirty = false;
+                let mut s = new_session(arg_str(a, "template"))?;
                 self.with_recovery(&mut s);
                 j(self.add(s, "docx"))
             }
@@ -1269,4 +1237,45 @@ impl Core {
             _ => message.to_string(),
         }
     }
+}
+
+/// `doc.new`: a blank document, or one from a template, with no history and nothing unsaved.
+fn new_session(template: Option<&str>) -> Result<Session, String> {
+    let mut s = Session::new(wordcraft_engine::blank_document(&wordcraft_geom::Region::default()));
+    if let Some(t) = template.filter(|t| !t.is_empty() && *t != "blank") {
+        let first = s.document_id();
+        s.run("file.new", &json!({"template": t})).map_err(|e| e.to_string())?;
+        if s.document_id() != first {
+            let _ = s.close_document(first);
+        }
+    }
+    s.reset_history();
+    s.dirty = false;
+    Ok(s)
+}
+
+/// `commands.list`: the engine's registry, and the host's own `view.shownZoom`.
+fn commands_list() -> Value {
+    let reg = wordcraft_engine::cmd::registry();
+    let mut list: Vec<CommandInfo> = reg
+        .all()
+        .iter()
+        .map(|s| CommandInfo {
+            id: s.id.into(),
+            label: s.label.into(),
+            location: s.location.into(),
+            shortcut: s.shortcut.into(),
+            params: s.params.into(),
+            mutates: s.mutates,
+        })
+        .collect();
+    list.push(CommandInfo {
+        id: "view.shownZoom".into(),
+        label: "Shown Zoom".into(),
+        location: String::new(),
+        shortcut: String::new(),
+        params: r#"{"value": percent} (the zoom a fit mode shows; keeps the fit mode)"#.into(),
+        mutates: false,
+    });
+    to_json(&list)
 }

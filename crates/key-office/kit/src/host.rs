@@ -162,6 +162,9 @@ impl Router {
         let tap = Arc::new(Tap { out: sink, waiting: AtomicUsize::new(0), pending: Mutex::new(HashMap::new()) });
         let through: Arc<dyn Sink> = tap.clone();
         let renderer = Renderer::start(through.clone());
+        // Proofing's events (words the browser's checker is wanted for, dictionary changes).
+        let events = tap.clone();
+        crate::proof::set_events(Box::new(move |e| events.out.send(crate::ipc::encode_event(e))));
         let backends = engines.iter().map(|start| start(renderer.clone(), through.clone())).collect();
         Router { shared: Arc::new(Shared { backends, renderer, sink: tap, extension, next: AtomicU64::new(1) }) }
     }
@@ -224,6 +227,11 @@ impl Shared {
             "render.cancel" | "render.release" | "render.stats" => {
                 let result = self.render_control(&env.command, &env.args);
                 self.send(env.id, result);
+            }
+            // Answered at once on this thread: a command thread may wait for the verdicts.
+            "proof.configure" | "proof.wanted" | "proof.verdicts" => {
+                let result = crate::proof::router_command(&env.command, &env.args).unwrap_or_else(|| Err("not a proofing command".into()));
+                self.send(env.id, result.map(Reply::json));
             }
             "host_priority_table" => self.send(env.id, Ok(Reply::json(self.priority_table()))),
             "host.engines" => {
