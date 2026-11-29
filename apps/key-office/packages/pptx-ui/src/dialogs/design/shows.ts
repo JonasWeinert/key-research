@@ -1,6 +1,5 @@
-// The deck's custom shows. The engine keeps them (`show.customShow` writes them) but no query lists
-// them yet: `document.inspect`'s `customShows` is read when the back-end gives it; until then the
-// list is what this window made or changed, plus the show Set Up Slide Show plays.
+// The deck's custom shows, as `document.inspect` lists them (`customShows`); with a back-end that
+// doesn't list them, what this window made or changed, plus the show Set Up Slide Show plays.
 import { arr, num, obj, query, str } from "@key/office-kit/dialogs/engine";
 import type { EditorController } from "@key/office-kit/state/editor";
 

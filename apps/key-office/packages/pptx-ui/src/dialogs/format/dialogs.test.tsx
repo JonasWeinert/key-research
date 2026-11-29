@@ -132,7 +132,7 @@ it("Action Settings keeps an unchanged tab out", async () => {
 
 it("Master Layout reads the surface's placeholders and sends what changed", async () => {
   const log: unknown[] = [];
-  await show("masterLayout", {}, log);
+  await show("masterLayout", {}, log, { "document.inspect": { placeholders: ["title", "body", "dt", "ftr", "sldNum"] } });
   await click("Title");
   await click("OK");
   expect(runs(log)).toEqual([["run", "master.placeholders", { title: false }]]);

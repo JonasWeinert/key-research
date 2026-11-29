@@ -4,7 +4,7 @@ import { query } from "@key/office-kit/dialogs/engine";
 import type { EditorController } from "@key/office-kit/state/editor";
 import type { SelectionGeometry, ShapeFormat } from "../../engine/protocol";
 import type { PptxController } from "../../state/controller";
-import { obj, str } from "./params";
+import { obj } from "./params";
 
 export const deckOf = (editor: EditorController) => editor as PptxController;
 
@@ -45,31 +45,13 @@ export async function inspectShape(editor: EditorController, id: number): Promis
   }
 }
 
-/** The placeholder kinds on the surface being edited (Slide, Handout or Notes Master view): the host
- *  has no query for them, so this selects all on the surface, reads each, and puts the selection back.
- *  Null while text is being edited or when it fails. */
+/** The placeholder kinds on the surface being edited (Slide, Handout or Notes Master view), as
+ *  `document.inspect` lists them (`placeholders`). Null when it fails. */
 export async function surfacePlaceholderKinds(editor: EditorController): Promise<string[] | null> {
-  if (deckSelection(editor).editing) return null;
-  const before = selectedIds(editor.state.selection);
-  const doc = editor.state.doc;
   try {
-    const all = await editor.client.run("cmd.run", { doc, id: "edit.selectAll", params: {} });
-    const ids = selectedIds(all.patch.selection);
-    const kinds: string[] = [];
-    for (const id of ids) {
-      const ph = obj(obj((await inspectShape(editor, id))?.shape).ph);
-      const kind = str(ph.kind);
-      if (kind) kinds.push(kind);
-    }
-    return kinds;
+    const kinds = obj(await query(editor, "document.inspect")).placeholders;
+    return Array.isArray(kinds) ? kinds.filter((k): k is string => typeof k === "string" && k !== "") : null;
   } catch {
     return null;
-  } finally {
-    try {
-      const back = await editor.client.run("cmd.run", { doc, id: "edit.select", params: { ids: before } });
-      editor.apply(back.patch);
-    } catch {
-      /* the selection stays as select-all left it */
-    }
   }
 }
