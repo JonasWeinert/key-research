@@ -192,3 +192,31 @@
 .key-db-row-properties > div > span:first-child { color: var(--kx-text-3); }
 
 .key-user-database .kx-table-row[data-linked-row="true"] { outline: 2px solid var(--kx-accent); outline-offset: -2px; }
+
+/* Cell controls fill the existing table cell, rather than the default form-control size. */
+.key-ui-root .key-db-cell-button.kui-button {
+  display: block;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.key-ui-root .key-db-cell-editor > .kui-input {
+  min-height: 0;
+  padding: 0 3px;
+  border-radius: 0;
+  font: inherit;
+}
+.key-ui-root .key-db-relation-chip.kui-button,
+.key-ui-root .key-db-relation-edit.kui-button {
+  min-height: 0;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 5px;
+  background: var(--kx-fill);
+  font: 12px var(--kx-font);
+}

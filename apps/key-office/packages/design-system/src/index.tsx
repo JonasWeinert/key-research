@@ -1,5 +1,5 @@
 // Key adaptations of beUI's MIT primitives. See PROVENANCE.md and BEUI-LICENSE.txt.
-import {
+import React, {
   cloneElement,
   isValidElement,
   forwardRef,

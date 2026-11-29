@@ -6,8 +6,8 @@ import { DatabaseCell } from "./DatabaseCell";
 import type { DatabaseColumn, DatabaseRow } from "./database-client";
 import type { Invoke } from "./library-api";
 
-const open = vi.hoisted(() => vi.fn());
-vi.mock("./item-actions", () => ({ itemIcon: () => "note", openItemAt: open }));
+const { open, toast } = vi.hoisted(() => ({ open: vi.fn(), toast: vi.fn() }));
+vi.mock("./item-actions", () => ({ itemIcon: () => "note", openItemAt: open, toast }));
 vi.mock("./DatabaseRelationEditor", () => ({ DatabaseRelationEditor: ({ onSave }: { onSave: (v: unknown) => void }) => <button onClick={() => onSave([{ kind: "note", id: "n" }])}>Pick note</button> }));
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const host = document.createElement("div"); document.body.appendChild(host);
@@ -61,6 +61,18 @@ describe("database cells", () => {
     await act(async () => { document.body.querySelector<HTMLInputElement>('.key-db-cell-popup input')!.click(); });
     await act(async () => { [...document.body.querySelectorAll<HTMLButtonElement>(".key-db-cell-popup button")].find(button => button.textContent === "Done")!.click(); });
     expect(result.commit).toHaveBeenCalledWith(["a"]);
+  });
+  it("uses a notice for invalid input and failed saves without exposing host errors", async () => {
+    toast.mockClear();
+    const commit = vi.fn().mockRejectedValue(new Error("internal database failure"));
+    await act(async () => root.render(<DatabaseCell column={column("number")} row={row} position={{ row: 0, column: 0 }} refs={[]} invoke={invoke} workspaceId="w" onSelect={() => {}} onMove={() => {}} onReturn={() => {}} onCommit={commit} />));
+    await act(async () => { keyboard(host.querySelector("button")!, "Enter"); });
+    await act(async () => { const input = host.querySelector("input")!; setInput(input, "bad"); keyboard(input, "Enter"); });
+    expect(toast).toHaveBeenCalledWith("Enter a valid number.");
+    expect(commit).not.toHaveBeenCalled();
+    await act(async () => { const input = host.querySelector("input")!; setInput(input, "2"); keyboard(input, "Enter"); });
+    expect(toast).toHaveBeenCalledWith("Could not save this cell. Try again.");
+    expect(host.textContent).not.toContain("internal database failure");
   });
   it("offers the relation editor and leaves lookup and bound titles read-only", async () => {
     let result = await render("relation", []);

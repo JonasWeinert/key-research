@@ -1,3 +1,5 @@
+import { toast } from "./item-actions";
+import { Button, Input } from "@key/design-system";
 import { useEffect, useRef, useState } from "react";
 import { DatabaseView, DatabaseColumnMenu, DatabaseSortMenu, DatabaseGroupMenu, type DatabaseColumn, type DatabaseViewHandle } from "./DatabaseView";
 import { DatabaseClient, databaseCommands, type DatabaseRow, type ResolvedDatabaseRef } from "./database-client";
@@ -32,7 +34,7 @@ export default function UserDatabasePage({ record, workspaceId, invoke, on, visi
   const [client, setClient] = useState<DatabaseClient>();
   const [, redraw] = useState(0);
   const [position, setPosition] = useState<CellPosition>({ row: 0, column: 0 });
-  const [editError, setEditError] = useState<unknown>(null);
+  const reportError = (message = "Could not update the database. Try again.") => toast(message);
   const [selected, setSelected] = useState<Map<string, number>>(new Map());
   const [busy, setBusy] = useState(false);
   const [canUndo, setCanUndo] = useState(false);
@@ -77,7 +79,7 @@ export default function UserDatabasePage({ record, workspaceId, invoke, on, visi
     if (!client?.schema) return;
     let active = true;
     const types = [...new Set(client.schema.columns.map(column => column.type))];
-    void databaseCommands(invoke, workspaceId).operators(types).then(value => { if (active) setOperators(value); }).catch(error => { if (active) setEditError(error); });
+    void databaseCommands(invoke, workspaceId).operators(types).then(value => { if (active) setOperators(value); }).catch(error => { if (active) reportError(); });
     return () => { active = false; };
   }, [client?.schema, invoke, workspaceId]);
   useEffect(() => {
@@ -85,14 +87,16 @@ export default function UserDatabasePage({ record, workspaceId, invoke, on, visi
     const target = page.current?.querySelector<HTMLElement>(`[data-db-row="${focus.current.row}"][data-db-column="${focus.current.column}"]`);
     if (target) { target.focus(); focus.current = null; }
   });
+  useEffect(() => {
+    if (client?.error != null) toast("Could not load the database. Try again.");
+  }, [client?.error]);
   const total = client?.rowCount;
   const rowAction = async (operation: () => Promise<unknown>) => {
     if (busyRef.current) return;
     busyRef.current = true;
     setBusy(true);
-    setEditError(null);
     try { await operation(); }
-    catch (error) { setEditError(error); }
+    catch { reportError(); }
     finally { busyRef.current = false; setBusy(false); }
   };
   const commands = databaseCommands(invoke, workspaceId);
@@ -115,12 +119,12 @@ export default function UserDatabasePage({ record, workspaceId, invoke, on, visi
       if (!active) return;
       if (index === null && !revealAll && specKey !== "{}") { setRevealAll(true); return; }
       handledReveal.current = reveal.token;
-      if (index === null) { setEditError("This database row no longer exists."); return; }
+      if (index === null) { reportError("This database row no longer exists."); return; }
       setHighlighted(reveal.rowId);
       setPosition({ row: index, column: 0 });
       client.setViewport(spec, index, 40, focused ? "foreground" : "visible");
       setRevealScroll(index);
-    }).catch(error => { if (active) setEditError(error); });
+    }).catch(error => { if (active) reportError(); });
     return () => { active = false; };
   }, [client, client?.schema, total === undefined, reveal?.token, specKey, savedView?.id, viewId, invoke, workspaceId, record.id]);
   useEffect(() => {
@@ -135,9 +139,9 @@ export default function UserDatabasePage({ record, workspaceId, invoke, on, visi
     viewRef.current = next;
     setSavedView(next);
     viewWrites.current++;
-    void client.apply([{ type: "updateView", view: next }]).catch(error => setEditError(error)).finally(() => {
+    void client.apply([{ type: "updateView", view: next }]).catch(() => reportError()).finally(() => {
       viewWrites.current--;
-      if (!viewWrites.current) void client.open().catch(error => setEditError(error));
+      if (!viewWrites.current) void client.open().catch(() => reportError());
     });
   };
   const updateView = (patch: Partial<DatabaseViewState>) => {
@@ -177,54 +181,51 @@ export default function UserDatabasePage({ record, workspaceId, invoke, on, visi
         view.current?.scrollToIndex(next.row);
       }}
       onCommit={async value => {
-        try { setEditError(null); return await client!.apply([{ type: "setCell", rowId: row.id, columnId: column.id, value }]); }
-        catch (error) { setEditError(error); throw error; }
+        return client!.apply([{ type: "setCell", rowId: row.id, columnId: column.id, value }]);
       }} />,
   });
   });
   return <section ref={page} className="key-user-database" aria-label="Database">
     <h1>{record.title || "Untitled database"}</h1>
     <div className="key-db-view-tabs" role="tablist" aria-label="Database views">
-      {client?.schema?.views.map(item => <button type="button" role="tab" key={String(item.id)} aria-selected={item.id === viewId} onClick={() => { setRevealAll(false); setHighlighted(undefined); setViewId(String(item.id)); setSearch(""); setDeleteView(false); }}>{String(item.name ?? "View")}</button>)}
-      <button type="button" onClick={() => setViewDialog("add")}>Add view</button>
-      {savedView && <><button type="button" onClick={() => setViewDialog("rename")}>Rename</button><button type="button" onClick={() => setViewDialog("duplicate")}>Duplicate</button>
-        {!deleteView ? <button type="button" disabled={(client?.schema?.views.length ?? 0) <= 1} onClick={() => setDeleteView(true)}>Delete view…</button> : <><button type="button" onClick={() => client && void rowAction(async () => { await client.apply([{ type: "deleteView", viewId: String(savedView.id) }]); await client.open(); setViewId(undefined); setDeleteView(false); })}>Confirm delete</button><button type="button" onClick={() => setDeleteView(false)}>Cancel</button></>}
+      {client?.schema?.views.map(item => <Button type="button" role="tab" key={String(item.id)} aria-selected={item.id === viewId} onClick={() => { setRevealAll(false); setHighlighted(undefined); setViewId(String(item.id)); setSearch(""); setDeleteView(false); }}>{String(item.name ?? "View")}</Button>)}
+      <Button type="button" onClick={() => setViewDialog("add")}>Add view</Button>
+      {savedView && <><Button type="button" onClick={() => setViewDialog("rename")}>Rename</Button><Button type="button" onClick={() => setViewDialog("duplicate")}>Duplicate</Button>
+        {!deleteView ? <Button type="button" disabled={(client?.schema?.views.length ?? 0) <= 1} onClick={() => setDeleteView(true)}>Delete view…</Button> : <><Button type="button" onClick={() => client && void rowAction(async () => { await client.apply([{ type: "deleteView", viewId: String(savedView.id) }]); await client.open(); setViewId(undefined); setDeleteView(false); })}>Confirm delete</Button><Button type="button" onClick={() => setDeleteView(false)}>Cancel</Button></>}
       </>}
     </div>
     {viewDialog && <DatabaseViewNameSheet key={`${viewDialog}:${viewId ?? ""}`} title={viewDialog === "add" ? "Add view" : viewDialog === "rename" ? "Rename view" : "Duplicate view"} initial={viewDialog === "add" ? "" : `${String(savedView?.name ?? "View")}${viewDialog === "duplicate" ? " copy" : ""}`} onSave={saveViewName} onClose={() => setViewDialog(undefined)} />}
     <div className="key-db-row-actions">
-      <button type="button" disabled={!client || busy} onClick={() => client && void rowAction(() => insertDatabaseRow(commands, client))}>Add row</button>
-      <button type="button" disabled={!client?.schema || busy} onClick={() => setBoundOpen(true)}>Add from library…</button>
-      <button type="button" disabled={!client || busy || !selectedRow || !manualOrder} onClick={() => client && selectedRow && void rowAction(() => insertDatabaseRow(commands, client, { id: selectedRow[0], index: selectedRow[1] }))}>Add row below</button>
-      <button type="button" disabled={!selectedRow} onClick={() => selectedRow && setPeek({ id: selectedRow[0], index: selectedRow[1] })}>Open row</button>
-      <button type="button" disabled={!client || busy || !selected.size} onClick={() => client && void rowAction(async () => {
+      <Button type="button" disabled={!client || busy} onClick={() => client && void rowAction(() => insertDatabaseRow(commands, client))}>Add row</Button>
+      <Button type="button" disabled={!client?.schema || busy} onClick={() => setBoundOpen(true)}>Add from library…</Button>
+      <Button type="button" disabled={!client || busy || !selectedRow || !manualOrder} onClick={() => client && selectedRow && void rowAction(() => insertDatabaseRow(commands, client, { id: selectedRow[0], index: selectedRow[1] }))}>Add row below</Button>
+      <Button type="button" disabled={!selectedRow} onClick={() => selectedRow && setPeek({ id: selectedRow[0], index: selectedRow[1] })}>Open row</Button>
+      <Button type="button" disabled={!client || busy || !selected.size} onClick={() => client && void rowAction(async () => {
         const result = await deleteDatabaseRows(client, selected);
         setSelected(new Map());
         setCanUndo(!!result.entry);
-      })}>Delete {selected.size ? `(${selected.size})` : "rows"}</button>
-      {canUndo && <button type="button" disabled={busy} title="Undo the latest library action" onClick={() => void rowAction(async () => {
+      })}>Delete {selected.size ? `(${selected.size})` : "rows"}</Button>
+      {canUndo && <Button type="button" disabled={busy} title="Undo the latest library action" onClick={() => void rowAction(async () => {
         await undoDatabaseChange(invoke, workspaceId);
         setCanUndo(false);
         client?.refresh();
-      })}>Undo last action</button>}
+      })}>Undo last action</Button>}
     </div>
     {boundOpen && client && <DatabaseBoundSheet invoke={invoke} workspaceId={workspaceId} onSave={async subjects => { await insertBoundDatabaseRows(commands, client, subjects); }} onClose={() => setBoundOpen(false)} />}
     {peek && client && <DatabaseRowPeek key={peek.id} client={client} rowId={peek.id} index={peek.index} spec={spec} invoke={invoke} workspaceId={workspaceId} onClose={() => setPeek(undefined)} />}
     <div className="key-db-row-actions">
-      <button type="button" disabled={!client?.schema} onClick={() => setColumnEditor({ column: newColumn(`c_${crypto.randomUUID()}`), creating: true })}>Add column</button>
+      <Button type="button" disabled={!client?.schema} onClick={() => setColumnEditor({ column: newColumn(`c_${crypto.randomUUID()}`), creating: true })}>Add column</Button>
       {savedView && <DatabaseColumnMenu columns={columns} settings={viewState} onChange={updateView} />}
       {savedView && <DatabaseSortMenu sorts={viewState.sorts} fields={columnList.map(column => [column.id, column.name])} allowEmpty onChange={sorts => updateView({ sorts })} />}
       {savedView && <DatabaseGroupMenu group={viewState.group} fields={columnList.map(column => [column.id, column.name])} onChange={group => updateView({ group })} />}
-      <button type="button" disabled={!savedView || !Object.keys(operators).length} onClick={() => setFilterOpen(true)}>Filter</button>
-      <input aria-label="Search database" placeholder="Search" value={search} onChange={event => { setRevealAll(false); setSearch(event.target.value); }} />
+      <Button type="button" disabled={!savedView || !Object.keys(operators).length} onClick={() => setFilterOpen(true)}>Filter</Button>
+      <Input aria-label="Search database" placeholder="Search" value={search} onChange={event => { setRevealAll(false); setSearch(event.target.value); }} />
     </div>
     {filterOpen && savedView && <DatabaseFilterSheet initial={(savedView.filter ?? null) as DatabaseFilter | null} columns={columnList} operators={operators} invoke={invoke} workspaceId={workspaceId} onClose={() => setFilterOpen(false)} onSave={filter => { saveView({ ...savedView, filter }); setFilterOpen(false); }} />}
     {columnEditor && client?.schema && <DatabaseColumnSheet key={columnEditor.column.id} initial={columnEditor.column} creating={columnEditor.creating} titleColumn={client.schema.titleColumn}
       onSave={async column => { await client.apply([columnEditor.creating ? { type: "addColumn", column } : { type: "updateColumn", column }]); }}
       onDelete={async column => { await client.apply([{ type: "deleteColumn", columnId: column.id }]); }} onClose={() => setColumnEditor(undefined)} />}
-    {revealAll && <p>Showing all rows to reveal the linked row. <button type="button" onClick={() => { setRevealAll(false); setHighlighted(undefined); }}>Return to view</button></p>}
-    {client?.error != null && <p role="alert">{String(client.error)}</p>}
-    {editError != null && <p role="alert">{String(editError)}</p>}
+    {revealAll && <p>Showing all rows to reveal the linked row. <Button type="button" onClick={() => { setRevealAll(false); setHighlighted(undefined); }}>Return to view</Button></p>}
     {total !== undefined && <>
       <p>{total} {total === 1 ? "row" : "rows"}</p>
       <DatabaseView ref={view} rows={[]} range={{ total, groups: client?.groups, renderGroup: group => groupLabel(group.value), rowAt: index => {

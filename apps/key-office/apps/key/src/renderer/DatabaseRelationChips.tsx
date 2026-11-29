@@ -1,3 +1,4 @@
+import { Button } from "@key/design-system";
 import { Icon } from "./icons";
 import { itemIcon, openItemAt } from "./item-actions";
 import { ITEM_KINDS, type ItemKind } from "./note-editor/types";
@@ -26,13 +27,13 @@ export function DatabaseRelationChips({ value, refs, invoke, workspaceId }: { va
     const kind = ITEM_KINDS.includes(item.kind as ItemKind) ? item.kind as ItemKind : undefined;
     const label = relationLabel(item, refs);
     const broken = end?.exists === false;
-    return <button type="button" key={`${item.kind}:${item.id}:${item.anchor ?? ""}:${index}`} className="key-db-relation-chip" data-broken={broken || undefined}
+    return <Button type="button" key={`${item.kind}:${item.id}:${item.anchor ?? ""}:${index}`} className="key-db-relation-chip" data-broken={broken || undefined}
       aria-label={`${label}${broken ? ", missing item" : ""}`} title={broken ? "This item no longer exists" : label} disabled={broken || !kind}
       onMouseDown={event => event.stopPropagation()} onKeyDown={event => event.stopPropagation()}
       onDoubleClick={event => event.stopPropagation()}
       onClick={event => { event.stopPropagation(); openDatabaseReference(item, refs, invoke, workspaceId); }}>
       {kind && <Icon name={itemIcon({ kind, anchor: item.anchor ?? undefined }, end?.detail ?? undefined)} size={12} />}
       <span>{label}</span>{broken && <span>Missing</span>}
-    </button>;
+    </Button>;
   })}</span>;
 }

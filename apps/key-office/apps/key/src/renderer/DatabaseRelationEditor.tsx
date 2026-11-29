@@ -1,3 +1,4 @@
+import { Button, Input } from "@key/design-system";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { databaseCommands, type DatabaseColumn, type DatabaseRef, type ResolvedDatabaseRef } from "./database-client";
@@ -62,12 +63,12 @@ export function DatabaseRelationEditor({ column, value, invoke, workspaceId, onS
     if (event.key === "Tab" && commitOnTab) { event.preventDefault(); onSave(items); onMove(event.shiftKey); }
     else if (event.key === "Escape") { event.preventDefault(); onCancel(); }
   }}>
-    {items.map((item, index) => <button type="button" disabled={disabled} key={`${item.kind}:${item.id}:${item.anchor ?? ""}:${index}`} onClick={() => setItems(items.filter((_, i) => i !== index))} aria-label={`Remove ${names[JSON.stringify(item)] ?? relationLabel(item, refs)}`}>{names[JSON.stringify(item)] ?? relationLabel(item, refs)} ×</button>)}
-    <input ref={input} disabled={disabled} aria-label={`Find items for ${column.name}`} value={query} onChange={event => setQuery(event.target.value)} onKeyDown={event => {
+    {items.map((item, index) => <Button type="button" disabled={disabled} key={`${item.kind}:${item.id}:${item.anchor ?? ""}:${index}`} onClick={() => setItems(items.filter((_, i) => i !== index))} aria-label={`Remove ${names[JSON.stringify(item)] ?? relationLabel(item, refs)}`}>{names[JSON.stringify(item)] ?? relationLabel(item, refs)} ×</Button>)}
+    <Input ref={input} disabled={disabled} aria-label={`Find items for ${column.name}`} value={query} onChange={event => setQuery(event.target.value)} onKeyDown={event => {
       if (event.key !== "Escape" && event.key !== "Tab" && menu.current?.handleKey(event.nativeEvent)) event.preventDefault();
     }} />
-    <button type="button" disabled={disabled} onClick={() => onSave(items)}>Done</button>
-    <button type="button" disabled={disabled} onClick={onCancel}>Cancel</button>
+    <Button type="button" disabled={disabled} onClick={() => onSave(items)}>Done</Button>
+    <Button type="button" disabled={disabled} onClick={onCancel}>Cancel</Button>
     {!disabled && rect && createPortal(<SuggestionMenu ref={menu} state={{ kind: "source", mode: "link", query, rect, loading, items: suggestions, command: item => select(item as SourceRef) }} />, document.body)}
   </div>;
 }

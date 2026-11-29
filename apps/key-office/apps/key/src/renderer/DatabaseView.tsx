@@ -1,3 +1,4 @@
+import { Button, Input, Select } from "@key/design-system";
 // A database view over any kind of row (sources now; notes and records later):
 // virtualized grid, list and table layouts, a toolbar to switch between them, and
 // table columns the user can show, hide, reorder, resize and pin, sorted on several levels
@@ -111,9 +112,9 @@ export function DatabaseToolbar<T>({
       {state.layout === "table" && <DatabaseColumnMenu columns={columns} settings={state} onChange={onChange} footer={columnFooter} />}
       <div className="kx-segmented" role="group" aria-label="Layout">
         {LAYOUTS.filter(([id]) => layouts.includes(id)).map(([id, label, icon]) => (
-          <button key={id} aria-pressed={state.layout === id} aria-label={label} title={label} onClick={() => onChange({ layout: id })}>
+          <Button key={id} aria-pressed={state.layout === id} aria-label={label} title={label} onClick={() => onChange({ layout: id })}>
             <Icon name={icon} size={15} />
-          </button>
+          </Button>
         ))}
       </div>
     </>
@@ -137,9 +138,9 @@ function Popover({
   useDismiss(open, { refs: [ref], anchor: ref, onDismiss: () => setOpen(false) });
   return (
     <div className="kx-menu" ref={ref}>
-      <button className="kx-control" aria-label={label} aria-expanded={open} aria-haspopup="dialog" onClick={() => setOpen(!open)}>
+      <Button className="kx-control" aria-label={label} aria-expanded={open} aria-haspopup="dialog" onClick={() => setOpen(!open)}>
         {summary}
-      </button>
+      </Button>
       {open && (
         <div className={`kx-menu-popover ${className ?? ""}`} role="dialog" aria-label={label}>
           {children(() => setOpen(false))}
@@ -165,14 +166,14 @@ export function DatabaseGroupMenu({ group, fields, onChange }: { group?: string;
     >
       {(close) => (
         <>
-          <button role="menuitemradio" aria-checked={!current} onClick={() => (onChange(undefined), close())}>
+          <Button role="menuitemradio" aria-checked={!current} onClick={() => (onChange(undefined), close())}>
             <Icon name="check" size={12} style={{ visibility: current ? "hidden" : undefined }} /> No grouping
-          </button>
+          </Button>
           <hr />
           {fields.map(([id, name]) => (
-            <button key={id} role="menuitemradio" aria-checked={id === group} onClick={() => (onChange(id), close())}>
+            <Button key={id} role="menuitemradio" aria-checked={id === group} onClick={() => (onChange(id), close())}>
               <Icon name="check" size={12} style={{ visibility: id === group ? undefined : "hidden" }} /> {name}
-            </button>
+            </Button>
           ))}
         </>
       )}
@@ -201,7 +202,7 @@ export function DatabaseSortMenu({ sorts, fields, onChange, allowEmpty = false }
             {sorts.map((level, index) => (
               <div key={level.field} className="kx-sort-level" aria-label={`Sort level ${index + 1}`}>
                 <span className="kx-sort-ordinal">{index === 0 ? "Sort by" : "then by"}</span>
-                <select
+                <Select
                   aria-label={`Sort field ${index + 1}`}
                   value={level.field}
                   onChange={(e) => onChange(sorts.map((s, i) => (i === index ? { ...s, field: e.target.value } : s)))}
@@ -213,8 +214,8 @@ export function DatabaseSortMenu({ sorts, fields, onChange, allowEmpty = false }
                         {name}
                       </option>
                     ))}
-                </select>
-                <button
+                </Select>
+                <Button
                   className="kx-sort-direction"
                   aria-label={`${level.descending ? "Descending" : "Ascending"}, switch direction of ${label(level.field)}`}
                   title={level.descending ? "Descending" : "Ascending"}
@@ -222,22 +223,22 @@ export function DatabaseSortMenu({ sorts, fields, onChange, allowEmpty = false }
                 >
                   <Icon name="chevronDown" size={12} style={{ transform: level.descending ? undefined : "rotate(180deg)" }} />
                   {level.descending ? "Desc" : "Asc"}
-                </button>
-                <button
+                </Button>
+                <Button
                   className="kx-sort-remove"
                   aria-label={`Remove sort by ${label(level.field)}`}
                   disabled={!allowEmpty && sorts.length === 1}
                   onClick={() => onChange(sorts.filter((_, i) => i !== index))}
                 >
                   <Icon name="close" size={11} />
-                </button>
+                </Button>
               </div>
             ))}
           </div>
           <hr />
-          <button disabled={!unused.length} onClick={() => onChange([...sorts, { field: unused[0][0], descending: false }])}>
+          <Button disabled={!unused.length} onClick={() => onChange([...sorts, { field: unused[0][0], descending: false }])}>
             <Icon name="plus" size={13} /> Add sort level
-          </button>
+          </Button>
           <p className="kx-menu-hint">Shift-click a column header to sort within a sort.</p>
         </>
       )}
@@ -303,14 +304,14 @@ export function DatabaseColumnMenu<T>({
               <span className="kx-column-grip" aria-hidden="true">
                 <Icon name="grip" size={12} />
               </span>
-              <input
+              <Input
                 type="checkbox"
                 aria-label={`Show ${r.column.label}`}
                 checked={!r.hidden}
                 onChange={(e) => onChange({ columns: updateColumn(resolved, r.column.id, { hidden: !e.target.checked }) })}
               />
               <span>{r.column.label}</span>
-              <button
+              <Button
                 className="kx-column-pin"
                 aria-label={`${r.pinned ? "Unpin" : "Pin"} ${r.column.label}`}
                 aria-pressed={r.pinned}
@@ -321,9 +322,9 @@ export function DatabaseColumnMenu<T>({
                 }}
               >
                 <Icon name="pin" size={12} />
-              </button>
+              </Button>
               {r.column.onEdit && (
-                <button
+                <Button
                   title="Edit property"
                   aria-label={`Edit ${r.column.label} property`}
                   onClick={(e) => {
@@ -332,7 +333,7 @@ export function DatabaseColumnMenu<T>({
                   }}
                 >
                   <Icon name="chevronRight" size={11} />
-                </button>
+                </Button>
               )}
             </label>
           ))}
@@ -741,7 +742,7 @@ function TableHead<T>({
                 {sorts.length > 1 && <small>{level + 1}</small>}
               </span>
             )}
-            <button
+            <Button
               className="kx-db-head-menu"
               aria-label={`${r.column.label} column options`}
               onPointerDown={(e) => e.stopPropagation()}
@@ -751,7 +752,7 @@ function TableHead<T>({
               }}
             >
               <Icon name="chevronDown" size={10} />
-            </button>
+            </Button>
             <span
               className="kx-db-resize"
               role="separator"
@@ -777,7 +778,7 @@ function TableHead<T>({
           {(close) => {
             const field = menuColumn.column.sortField;
             const item = (text: string, icon: IconName, run: () => void, disabled = false) => (
-              <button
+              <Button
                 key={text}
                 role="menuitem"
                 disabled={disabled}
@@ -788,7 +789,7 @@ function TableHead<T>({
               >
                 <Icon name={icon} size={13} />
                 {text}
-              </button>
+              </Button>
             );
             return [
               field && item("Sort ascending", "chevronUpDown", () => sortBy(field, false, false)),

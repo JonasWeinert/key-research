@@ -1,3 +1,5 @@
+import { toast } from "./item-actions";
+import { Button, Input, Select } from "@key/design-system";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import type { DatabaseColumn, DatabaseRow, ResolvedDatabaseRef } from "./database-client";
@@ -23,7 +25,6 @@ export function DatabaseCell({ column, row, position, onSelect, onMove, onCommit
   const [draft, setDraft] = useState("");
   const [end, setEnd] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
-  const [error, setError] = useState("");
   const input = useRef<HTMLInputElement | HTMLSelectElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const relation = useRef<HTMLSpanElement>(null);
@@ -34,7 +35,6 @@ export function DatabaseCell({ column, row, position, onSelect, onMove, onCommit
   const begin = (typed?: string) => {
     if (!editable) return;
     setRect((button.current ?? relation.current)?.getBoundingClientRect() ?? null);
-    setError("");
     if (column.type === "date") {
       const parts = dateParts(value);
       setDraft(typed ?? parts.start);
@@ -49,14 +49,14 @@ export function DatabaseCell({ column, row, position, onSelect, onMove, onCommit
       const parsed = next !== undefined ? next : column.type === "multiSelect" ? selected : parseCellDraft(column.type, draft, end);
       setEditing(false);
       if (restoreFocus) onReturn();
-      void onCommit(parsed).catch(reason => setError(String(reason)));
+      void onCommit(parsed).catch(() => toast("Could not save this cell. Try again."));
       return true;
-    } catch (reason) { setError(String(reason)); return false; }
+    } catch (reason) { toast(reason instanceof Error ? reason.message : "Check the value and try again."); return false; }
   };
   const key = (event: KeyboardEvent<HTMLElement>) => {
     event.stopPropagation();
     if (editing) {
-      if (event.key === "Escape") { event.preventDefault(); setEditing(false); setError(""); onReturn(); return; }
+      if (event.key === "Escape") { event.preventDefault(); setEditing(false); onReturn(); return; }
       if (column.type === "multiSelect" && event.key === "Tab") {
         event.preventDefault(); if (save()) onMove("Tab", event.shiftKey); return;
       }
@@ -77,7 +77,7 @@ export function DatabaseCell({ column, row, position, onSelect, onMove, onCommit
     if (event.key === "Enter") {
       event.preventDefault();
       if (column.type === "title" && row.subject) { openDatabaseReference(row.subject, refs, invoke, workspaceId); return; }
-      if (column.type === "checkbox" && editable) void onCommit(!value).catch(reason => setError(String(reason)));
+      if (column.type === "checkbox" && editable) void onCommit(!value).catch(() => toast("Could not save this cell. Try again."));
       else begin();
     } else if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Tab"].includes(event.key)) {
       event.preventDefault(); onMove(event.key, event.shiftKey);
@@ -89,25 +89,23 @@ export function DatabaseCell({ column, row, position, onSelect, onMove, onCommit
   if (editing && column.type === "relation" && rect) return createPortal(<div className="key-db-cell-popup" style={{ top: rect.bottom, left: rect.left }}><DatabaseRelationEditor column={column} value={value} refs={refs} invoke={invoke} workspaceId={workspaceId}
     onSave={items => save(items)} onMove={(shift) => onMove("Tab", shift)} onCancel={() => { setEditing(false); onReturn(); }} /></div>, document.body);
   if (editing && column.type === "multiSelect" && rect) return createPortal(<div className="key-db-cell-popup key-db-cell-editor" style={{ top: rect.bottom, left: rect.left }} onKeyDown={key}>
-    {options.map((option, index) => <label key={option.id}><input ref={index === 0 ? input as React.RefObject<HTMLInputElement> : undefined} type="checkbox" checked={selected.includes(option.id)} onChange={event => setSelected(event.target.checked ? [...selected, option.id] : selected.filter(id => id !== option.id))} />{option.name}</label>)}
-    <button type="button" onClick={() => save()}>Done</button><button type="button" onClick={() => { setEditing(false); onReturn(); }}>Cancel</button>
+    {options.map((option, index) => <label key={option.id}><Input ref={index === 0 ? input as React.RefObject<HTMLInputElement> : undefined} type="checkbox" checked={selected.includes(option.id)} onChange={event => setSelected(event.target.checked ? [...selected, option.id] : selected.filter(id => id !== option.id))} />{option.name}</label>)}
+    <Button type="button" onClick={() => save()}>Done</Button><Button type="button" onClick={() => { setEditing(false); onReturn(); }}>Cancel</Button>
   </div>, document.body);
-  if (editing && column.type === "select") return <select ref={input as React.RefObject<HTMLSelectElement>} aria-label={`Edit ${column.name}`} value={draft} onChange={event => { setDraft(event.target.value); save(event.target.value || null); }} onKeyDown={key}>
+  if (editing && column.type === "select") return <Select ref={input as React.RefObject<HTMLSelectElement>} aria-label={`Edit ${column.name}`} value={draft} onChange={event => { setDraft(event.target.value); save(event.target.value || null); }} onKeyDown={key}>
     <option value="">None</option>{options.map(option => <option key={option.id} value={option.id}>{option.name}</option>)}
-  </select>;
+  </Select>;
   if (editing && ["title", "text", "number", "url", "date"].includes(column.type)) return <span className="key-db-cell-editor" onKeyDown={key}>
-    <input ref={input as React.RefObject<HTMLInputElement>} aria-label={`Edit ${column.name}`} value={draft} onChange={event => setDraft(event.target.value)} onBlur={event => { if (!event.currentTarget.parentElement?.contains(event.relatedTarget)) save(undefined, false); }} />
-    {column.type === "date" && <input aria-label={`${column.name} end`} placeholder="End (optional)" value={end} onChange={event => setEnd(event.target.value)} onBlur={event => { if (!event.currentTarget.parentElement?.contains(event.relatedTarget)) save(undefined, false); }} />}
-    {error && <span role="alert">{error}</span>}
+    <Input ref={input as React.RefObject<HTMLInputElement>} aria-label={`Edit ${column.name}`} value={draft} onChange={event => setDraft(event.target.value)} onBlur={event => { if (!event.currentTarget.parentElement?.contains(event.relatedTarget)) save(undefined, false); }} />
+    {column.type === "date" && <Input aria-label={`${column.name} end`} placeholder="End (optional)" value={end} onChange={event => setEnd(event.target.value)} onBlur={event => { if (!event.currentTarget.parentElement?.contains(event.relatedTarget)) save(undefined, false); }} />}
   </span>;
   if (column.type === "relation" || (column.type === "title" && row.subject)) return <span ref={relation} tabIndex={0} role="gridcell" className="key-db-relation-cell" data-db-row={position.row} data-db-column={position.column} onFocus={onSelect} onKeyDown={key} onDoubleClick={event => { event.stopPropagation(); begin(); }}>
     <DatabaseRelationChips value={column.type === "title" ? [row.subject] : value} refs={refs} invoke={invoke} workspaceId={workspaceId} />
-    {column.type === "relation" && editable && <button type="button" className="key-db-relation-edit" aria-label={`Edit ${column.name}`} onMouseDown={event => event.stopPropagation()} onClick={event => { event.stopPropagation(); begin(); }} onKeyDown={event => event.stopPropagation()}>+</button>}
-    {error && <span role="alert">{error}</span>}
+    {column.type === "relation" && editable && <Button type="button" className="key-db-relation-edit" aria-label={`Edit ${column.name}`} onMouseDown={event => event.stopPropagation()} onClick={event => { event.stopPropagation(); begin(); }} onKeyDown={event => event.stopPropagation()}>+</Button>}
   </span>;
-  return <button ref={button} type="button" className="key-db-cell-button" data-db-row={position.row} data-db-column={position.column} onFocus={onSelect} onKeyDown={key}
-    onDoubleClick={event => { event.stopPropagation(); begin(); }} onClick={() => { if (column.type === "checkbox" && editable) void onCommit(!value).catch(reason => setError(String(reason))); }}
+  return <Button ref={button} type="button" className="key-db-cell-button" data-db-row={position.row} data-db-column={position.column} onFocus={onSelect} onKeyDown={key}
+    onDoubleClick={event => { event.stopPropagation(); begin(); }} onClick={() => { if (column.type === "checkbox" && editable) void onCommit(!value).catch(() => toast("Could not save this cell. Try again.")); }}
     aria-label={`${column.name}: ${displayCell(column, row, refs) || "Empty"}${editable ? "" : ", read only"}`}>
-    {column.type === "checkbox" ? (value ? "☑" : "☐") : displayCell(column, row, refs)}{error && <span role="alert">{error}</span>}
-  </button>;
+    {column.type === "checkbox" ? (value ? "☑" : "☐") : displayCell(column, row, refs)}
+  </Button>;
 }

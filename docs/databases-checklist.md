@@ -129,7 +129,7 @@ thing (`LibraryHome.tsx`, `LibraryTable.tsx`, `motion/table`, `PropertyEditor.ts
 `RecordProperties.tsx`, `Inspector.tsx`, `@key/design-system`, the `ContextMenu` in
 `DatabaseView.tsx`, `EmptyState`) and use that; do not invent a parallel look.
 
-- [ ] 5b.1 Components: no raw `<button>`, `<input>` or `<select>` in the database UI; use
+- [x] 5b.1 Components: no raw `<button>`, `<input>` or `<select>` in the database UI; use
       the design system and the app's existing toolbar, menu, popover and sheet components.
       Errors go through the app's notice pattern, worded for a person, never
       `String(error)` in a paragraph.

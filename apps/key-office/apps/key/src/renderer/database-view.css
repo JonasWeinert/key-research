@@ -403,3 +403,13 @@
 .kx-columns-popover > label > .kx-column-pin[aria-pressed="true"] {
   color: var(--kx-accent);
 }
+
+/* The table's compact header affordance uses the shared button primitive. */
+.key-ui-root .kx-db-head-menu.kui-button {
+  display: grid;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: var(--kx-bg-raised);
+}

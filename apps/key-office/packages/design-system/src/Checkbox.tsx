@@ -1,4 +1,5 @@
 // Adapted from beUI Checkbox (MIT; BEUI-LICENSE.txt).
+import React from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 export function Checkbox({
   checked,

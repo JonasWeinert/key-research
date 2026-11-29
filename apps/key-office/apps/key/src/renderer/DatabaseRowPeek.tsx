@@ -1,3 +1,5 @@
+import { toast } from "./item-actions";
+import { Button } from "@key/design-system";
 import { useEffect, useMemo, useRef, useState } from "react";
 import NoteEditor from "./note-editor";
 import { noteSources } from "./note-sources";
@@ -17,7 +19,6 @@ export function DatabaseRowPeek({ client, rowId, index, spec, invoke, workspaceI
   const sources = useMemo(() => noteSources(invoke, workspaceId), [invoke, workspaceId]);
   const [row, setRow] = useState<DatabasePageRow | null>();
   const [refs, setRefs] = useState<ResolvedDatabaseRef[]>([]);
-  const [error, setError] = useState("");
   const [closing, setClosing] = useState(false);
   const container = useRef<HTMLDivElement>(null);
   const writer = useRef<DatabaseRowBodyWriter | undefined>(undefined);
@@ -35,7 +36,7 @@ export function DatabaseRowPeek({ client, rowId, index, spec, invoke, workspaceI
       if (!active) return;
       writer.current = new DatabaseRowBodyWriter(commands, client, rowId, full.body);
       setRefs(ends); setRow(merged);
-    })().catch(reason => { if (active) setError(String(reason)); });
+    })().catch(reason => { if (active) toast("Could not open this row. Try again."); });
     return () => { active = false; alive.current = false; };
   }, [client, rowId, index, commands]);
   const close = async () => {
@@ -44,14 +45,13 @@ export function DatabaseRowPeek({ client, rowId, index, spec, invoke, workspaceI
     if (active && container.current?.contains(active)) active.blur();
     setClosing(true);
     try { await writer.current?.flush(); onClose(); }
-    catch (reason) { setError(String(reason)); setClosing(false); }
+    catch (reason) { toast("Could not save the row. Try again."); setClosing(false); }
   };
   const columns = client.schema?.columns ?? [];
   const titleColumn = columns.find(column => column.id === client.schema?.titleColumn);
   return <GlobalDrawer presentation="window" label="Database row" busy={closing} onClose={() => void close()}>
     <div ref={container} className="key-db-row-peek">
-      <header><h2>{row && titleColumn ? displayCell(titleColumn, row, refs) || "Untitled row" : "Row"}</h2><button type="button" disabled={closing} onClick={() => void close()}>Close</button></header>
-      {error && <p role="alert">{error}</p>}
+      <header><h2>{row && titleColumn ? displayCell(titleColumn, row, refs) || "Untitled row" : "Row"}</h2><Button type="button" disabled={closing} onClick={() => void close()}>Close</Button></header>
       {row === null && <p>This row no longer exists.</p>}
       {row && <>
         <div className="key-db-row-properties">{columns.map((column, columnIndex) => <div key={column.id}><span>{column.name}</span>
@@ -60,10 +60,10 @@ export function DatabaseRowPeek({ client, rowId, index, spec, invoke, workspaceI
               const before = row.cells[column.id];
               setRow(current => current ? { ...current, cells: { ...current.cells, [column.id]: value } } : current);
               try { return await client.apply([{ type: "setCell", rowId, columnId: column.id, value }]); }
-              catch (reason) { setRow(current => current ? { ...current, cells: { ...current.cells, [column.id]: before } } : current); setError(String(reason)); throw reason; }
+              catch (reason) { setRow(current => current ? { ...current, cells: { ...current.cells, [column.id]: before } } : current); throw reason; }
             }} />
         </div>)}</div>
-        <NoteEditor value={row.body} onChange={body => { void writer.current?.write(body).then(() => { if (alive.current) setError(""); }).catch(reason => { if (alive.current) setError(String(reason)); }); }}
+        <NoteEditor value={row.body} onChange={body => { void writer.current?.write(body).catch(() => { if (alive.current) toast("Could not save the row body. Try again."); }); }}
           searchSources={sources.searchSources} resolveSource={sources.resolveSource} onOpenSource={sources.onOpenSource} searchItems={sources.searchItems} searchItemsMore={sources.searchItemsMore} onOpenItem={sources.onOpenItem} media={sources.media}
           citationFinder={sources.citationFinder} citeLabel={sources.citeLabel} formatCitations={sources.formatCitations} formatBibliography={sources.formatBibliography} renderCitations={sources.renderCitations} checkCitations={sources.checkCitations} listCitationStyles={sources.listCitationStyles} restoreSource={sources.restoreSource} placeholder="Start writing…" />
       </>}
