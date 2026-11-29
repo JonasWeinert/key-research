@@ -38,6 +38,9 @@ class ProofStore {
     editor.onPatch((p) => {
       const next = (p as unknown as { proofing?: Proofing }).proofing;
       if (next) this.receive(next);
+      // The host reports Check Spelling as You Type with the commands' states.
+      const on = p.commands?.["proof.check"]?.checked;
+      if (typeof on === "boolean" && on !== this.state.on) this.set({ on });
     });
     editor.subscribeDeck(() => {
       // Another slide: its marks come with the host's next proofing.

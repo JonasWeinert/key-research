@@ -916,7 +916,7 @@ export class CanvasView {
           const b = layout.boxes[d.rect.page];
           const [[x1, y1], [x2, y2]] = d.line;
           const s = layout.s;
-          const t = Math.max(1, d.rect.h * s);
+          const t = Math.max(1, d.thickness ?? d.rect.h * s);
           const len = Math.hypot(x2 - x1, y2 - y1) * s;
           const deg = (Math.atan2(y2 - y1, x2 - x1) * 180) / Math.PI;
           node.style.transformOrigin = "0 50%";

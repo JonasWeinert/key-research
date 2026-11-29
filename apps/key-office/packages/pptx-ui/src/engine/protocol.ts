@@ -582,12 +582,18 @@ export interface HostCommands {
   "show.status": { args: { show: number }; result: ShowStatus };
   /** The current frame fitted in `width`×`height` device pixels, as straight RGBA8 (the binary):
    *  `t` seconds into the playing step, or `transition` progress 0..1 while the slide comes in;
-   *  `slide` draws another slide as it appears (the presenter view's Next). */
+   *  `slide` draws another slide as it appears (the presenter view's Next); `next` the current
+   *  slide as the next click leaves it, when it has a build left. */
   "show.frame": {
-    args: { show: number; width: number; height: number; t?: number; transition?: number; slide?: number };
+    args: { show: number; width: number; height: number; t?: number; transition?: number; slide?: number; next?: boolean };
     result: { w: number; h: number; slide: number; step: number; ended?: boolean };
   };
   "show.end": { args: { show: number }; result: {} };
+  /** Animation Pane ▸ Play From on the canvas: where the slide's "play everything" clock starts
+   *  (`from`: an effect index) and how long it runs; no show needed. */
+  "show.preview": { args: { doc: DocId; slide: number; from?: number }; result: { slide: number; durationMs: number; fromMs: number } };
+  /** The slide at `time` seconds on that clock (fully built past its end), as straight RGBA8. */
+  "show.previewFrame": { args: { doc: DocId; slide: number; time: number; width: number; height: number }; result: { w: number; h: number; slide: number; step: number; done: boolean } };
 
   // Proofing (Key's: craft-proof with Key's Language data and packs, macOS's spell checker for the
   // languages they don't cover; one user dictionary and Ignore All list for every document).
@@ -595,8 +601,9 @@ export interface HostCommands {
   "proof.check": { args: { doc: DocId; value?: boolean }; result: { on: boolean; patch: Patch } };
   /** A mark's corrections, best first (may wait for the spell server). */
   "proof.suggest": { args: { doc: DocId; id: string }; result: { id: string; word: string; lang: string; suggestions: string[] } };
-  /** Change: the marked word becomes `text`, one undo step. */
-  "proof.replace": { args: { doc: DocId; id: string; text: string }; result: { replaced: string; patch: Patch } };
+  /** Change: the marked word becomes `text`, one undo step; Change All: each of `changes` (marks
+   *  on any slide), together one undo step. */
+  "proof.replace": { args: { doc: DocId; id: string; text: string } | { doc: DocId; changes: { id: string; text: string }[] }; result: { replaced: string | number; patch: Patch } };
   /** Ignore All (this session, every document). */
   "proof.ignore": { args: { doc: DocId; id?: string; word?: string }; result: { ignored: string; patch: Patch } };
   /** Add to Dictionary (Key's, every language). */

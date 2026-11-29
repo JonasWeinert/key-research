@@ -112,7 +112,9 @@ export function engineSpelling(editor: EditorController): SpellingSource {
       if (!all) return replace(i, to);
       const list = issuesFromList(await proofHost(editor, "proof.list", {}));
       const every = changeAllOrder(list, i);
-      for (const x of every.length ? every : [i]) await replace(x, x.id === i.id ? to : matchCase(x.word, to));
+      // One undo step for every slide's words (the host's `proof.replace {changes}`).
+      const changes = (every.length ? every : [i]).map((x) => ({ id: x.id, text: x.id === i.id ? to : matchCase(x.word, to) }));
+      await proofHost(editor, "proof.replace", { changes });
     },
     deleteRepeated: (i) => replace(i, i.suggestions[0] ?? i.word),
     ignoreAll: async (i) => {

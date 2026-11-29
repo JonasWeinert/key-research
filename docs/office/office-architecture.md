@@ -123,6 +123,25 @@ Engine change (key-pptx `key/p4`, local): `render::shape_extent` made public.
 | Key | The editor is a lazy chunk (`DocumentPane.tsx`); `revealSlide` asks `doc.slideOf` for keys the slide list doesn't know |
 | Sweep | `office-kit/dev/sweep-kit.mjs` with docx-ui's and pptx-ui's `dev/sweep.mjs` on it |
 
+## Wave 2 backlog (W-BACKLOG, pptx-host)
+
+| Area | As built |
+|---|---|
+| Enabled = runs | DeckCraft's `enabled` for Regroup (the objects the latest Ungroup freed, one selected; it now regroups them under the old name), Delete Layout (unused, not the only one), Edit Photo Album (a slide of an album), Previous / Next Comment, Poster Frame (a video), animation Timing / Effect Options (an animated selection), the Animation Painter (an animated shape), SmartArt Promote / Demote / Remove / Add Picture (a node selected); Split Cells on a plain cell asks for rows × columns (`splitCells`, `table.split {rows, cols}`); parameters that name a target still run (`cmd::names_its_target`). The host steps the ribbon's Previous / Next Comment from the comment they last went to (`DocEntry.comment_at`) and reports `proof.check` with the states |
+| SmartArt | Node commands act on the selected node (a shape of the graphic or the paragraph typed in) and keep it selected |
+| Slides from Outline | Decks without a Title and Content layout use the layout with a title and a body placeholder, else text boxes |
+| Animation preview | Animation Pane ▸ Play From / Play All: `show.preview {doc, slide, from?}` and `show.previewFrame {doc, slide, time, width, height}` (the slide on one "play everything" clock, no show), played in a layer over the slide on the canvas (`pptx-ui/src/canvas/preview.ts`); any click, key, slide change or edit stops it |
+| Dialog state | `document.inspect` lists `customShows`, the current slide's `headerFooter` and the edited surface's `placeholders`; Custom Shows, Header & Footer and the placeholder dialogs start from them (the select-all probe is gone) |
+| Presenting | Show and preview frames on the shared render workers; the presenter view's Next shows the current slide's next build (`show.frame {next: true}`); Morph between any two slides the show shows (`render::render_morph`) |
+| Pointer modes | Set Transparent Color (one click on the selected picture), Draw Table (each drag splits the cells it crosses) and the table Eraser (each click merges across a border) are host modes (`pptx/src/modes.rs`): the command without parameters toggles one, its state is `checked`, Esc / another tool / crop ends it, the pencil's line shows as a line preview |
+| Canvas | Slide squiggles keep 3.5 CSS px at any zoom (`Decoration.thickness`); the notes are the controller's second story (`EditorController.setStory`: focus and caret popovers go to the notes while they are edited), replacing the instance overrides |
+| Spelling | Change All is one undo step across slides (`proof.replace {changes: [{id, text}]}`) |
+
+Gaps left: Draw Table can't draw a new table on an empty slide area (DeckCraft's pencil only splits
+an existing table's cells; a press off a table puts the pencil away); the canvas preview draws the
+slide as the show does (no placeholder prompts while it plays); View › New Window stays declined
+in Word documents (decisions, 2026-11-29).
+
 ## What the spike built and proved
 
 `crates/key-office-host/` (its own Cargo workspace, like `key-desktop-host`):

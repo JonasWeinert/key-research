@@ -3,12 +3,13 @@
 // edge for its duration). Click a row to select its object; reorder by dragging or with ▲▼;
 // each row's menu sets how it starts, its Effect Options and Timing, or removes it.
 //
-// Play From / Play All need the host's `animation.preview` (a preview player); until the slide
-// show window has it they are off with the reason in their tooltip.
+// Play From / Play All play the slide's sequence on the canvas (`canvas/preview.ts`, the host's
+// `show.preview` frames).
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, Choice, NumField, Row, type Option } from "@key/office-kit/dialogs/form";
 import { Glyph, IconButton, Notice, PaneButton, Placeholder, read, useLive } from "@key/office-kit/panes/kit";
 import { useEditorState, type EditorController } from "@key/office-kit/state/editor";
+import { playPreview } from "../canvas/preview";
 import { useDeck, type PptxController } from "../state/controller";
 import { errorOf, pane, runIn, selectionKey } from "./common";
 import { displayName, type ShapeSummary } from "./layers";
@@ -83,7 +84,6 @@ function AnimationPane({ editor }: { editor: EditorController }) {
   const list = useMemo(() => bars(effects), [effects]);
   const secs = rulerSeconds(list);
   const pps = pixelsPerSecond(trackWidth, secs);
-  const canPreview = !!editor.info("animation.preview");
   // Play From starts at the effect last clicked here, else the selected object's first effect.
   const eligible = (i: number) => effects[i] && selected.includes(effects[i]!.shape) && effects[i]!.trigger == null;
   const from = picked != null && eligible(picked) ? picked : effects.findIndex((_, i) => eligible(i));
@@ -110,11 +110,18 @@ function AnimationPane({ editor }: { editor: EditorController }) {
   const label = (e: Effect) => data?.catalog.get(`${CLASS_CODE[e.class] ?? e.class}:${e.effect}`)?.label ?? data?.catalog.get(e.effect)?.label ?? optionLabel(e.effect);
 
   if (error) return <Notice tone="bad">{error}</Notice>;
-  const playTip = canPreview ? undefined : "Previewing animations comes with the slide show window. Use Slide Show › From Current Slide to see them.";
+  const play = async () => {
+    try {
+      setProblem(null);
+      await playPreview(editor as PptxController, from >= 0 ? from : undefined);
+    } catch (e) {
+      setProblem(errorOf(e));
+    }
+  };
   return (
     <div className="kpxp-anim">
       <div className="kdxp-actions kpxp-toolbar">
-        <PaneButton variant="primary" disabled={!canPreview || !effects.length} title={playTip} onClick={() => void act("animation.preview", from >= 0 ? { on: true, from } : { on: true })}>
+        <PaneButton variant="primary" disabled={!effects.length} onClick={() => void play()}>
           <Glyph name="play" size={10} /> {from >= 0 ? "Play From" : "Play All"}
         </PaneButton>
         <span className="kpxp-grow" />

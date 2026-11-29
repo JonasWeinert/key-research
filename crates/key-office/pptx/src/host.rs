@@ -159,7 +159,9 @@ impl Core {
 
     /// One request: `None` when the answer comes later (`doc.autosave`, from its writer).
     pub fn request(&mut self, id: u64, command: &str, a: &Value, bin: &[u8]) -> Option<Result<Reply, String>> {
-        let out = if command == "doc.autosave" {
+        let out = if matches!(command, "show.frame" | "show.previewFrame") && self.renderer.has_workers() {
+            self.frame_later(id, command, a)
+        } else if command == "doc.autosave" {
             std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.autosave(id, a)))
                 .unwrap_or_else(|_| Some(Err("doc.autosave failed inside the presentation editor".into())))
         } else {
@@ -170,6 +172,55 @@ impl Core {
         };
         self.recovery_tick(false);
         out.map(|r| r.map_err(|e| self.branded(&e)))
+    }
+
+    /// `cmd.run`: a host command or the engine's; the ribbon's Previous / Next Comment step from
+    /// the comment they last went to.
+    fn run_command(&mut self, a: &Value) -> Result<Reply, String> {
+        let id = arg_str(a, "id").ok_or("`id` is required")?.to_string();
+        let mut params = params_of(a);
+        let e = self.entry(a)?;
+        e.preview = None;
+        let comment = matches!(id.as_str(), "comment.next" | "comment.prev");
+        // The ribbon's Previous / Next step from the comment they last went to.
+        if comment
+            && params.get("slide").is_none()
+            && params.get("index").is_none()
+            && let (Some((slide, index)), Some(obj)) = (crate::states::comment_focus(&e.s, e.comment_at), params.as_object_mut())
+        {
+            obj.insert("slide".into(), json!(slide));
+            obj.insert("index".into(), json!(index));
+        }
+        let value = host_command(e, &id, &params)?.map_or_else(
+            || {
+                if crate::states::declined(&id) {
+                    return Err(format!("{id}: {}", crate::states::KEY_OWNS_FILES));
+                }
+                e.s.execute(&id, &params).map_err(|e| e.to_string())
+            },
+            Ok,
+        )?;
+        if comment {
+            let at = |k: &str| value.get(k).and_then(Value::as_u64).and_then(|v| usize::try_from(v).ok());
+            e.comment_at = at("slide").zip(at("index"));
+        }
+        Ok(Reply::json(json!({"value": value, "patch": self.patch_of(a, false, true)?})))
+    }
+
+    /// A show frame drawn on the shared render workers (as tiles are), so the command thread goes
+    /// on with the next click or edit while it is drawn; `None` once it is queued.
+    fn frame_later(&mut self, id: u64, command: &str, a: &Value) -> Option<Result<Reply, String>> {
+        let docs = &self.docs;
+        let doc_of = |d: DocId| docs.get(&d).and_then(|e| e.s.active()).map(|st| st.doc.clone());
+        let draw = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.shows.frame(command, a, &doc_of))) {
+            Ok(Ok(draw)) => draw,
+            Ok(Err(e)) => return Some(Err(e)),
+            Err(_) => return Some(Err(format!("{command} failed inside the presentation editor"))),
+        };
+        let doc = a.get("doc").and_then(Value::as_u64).unwrap_or(0) as DocId;
+        let task = key_office_kit::render::Task::new(move || draw().map(|(v, bytes)| Reply::with_bytes(v, bytes)));
+        self.renderer.submit(id, key_office_kit::render::Job::Task { doc, task }, key_office_kit::render::Prio::Caret);
+        None
     }
 
     /// A message with the engine's name replaced by the embedding app's (`KEY_DOCX_APP_NAME`).
@@ -520,22 +571,7 @@ impl Core {
                 );
                 Ok(Reply::with_bytes(json!({"w": img.width, "h": img.height}), img.to_straight()))
             }
-            "cmd.run" => {
-                let id = arg_str(a, "id").ok_or("`id` is required")?.to_string();
-                let params = params_of(a);
-                let e = self.entry(a)?;
-                e.preview = None;
-                let value = host_command(e, &id, &params)?.map_or_else(
-                    || {
-                        if crate::states::declined(&id) {
-                            return Err(format!("{id}: {}", crate::states::KEY_OWNS_FILES));
-                        }
-                        e.s.execute(&id, &params).map_err(|e| e.to_string())
-                    },
-                    Ok,
-                )?;
-                j(json!({"value": value, "patch": self.patch_of(a, false, true)?}))
-            }
+            "cmd.run" => self.run_command(a),
             "cmd.runSteps" => {
                 let steps: Vec<(String, Value)> = a
                     .get("commands")
@@ -561,7 +597,7 @@ impl Core {
                 let ids: Vec<String> = a.get("ids").and_then(|v| serde_json::from_value(v.clone()).ok()).unwrap_or_default();
                 let e = self.entry(a)?;
                 let f = crate::geometry::format_state(&mut e.s);
-                j(to_json(&crate::states::some(&e.s, &f, e.crop.is_some(), &ids)))
+                j(to_json(&crate::states::some(&e.s, &f, e.host_view(), &ids)))
             }
             // Gallery hover: the deck drawn as if the command ran; the document is unchanged.
             "cmd.preview" => {
@@ -767,7 +803,7 @@ impl Core {
             }
             _ => crate::input::up(e, x, y, m, tol)?,
         };
-        let cursor = crate::input::cursor(&e.s);
+        let cursor = crate::modes::cursor(e.mode).unwrap_or_else(|| crate::input::cursor(&e.s));
         let mut r = json!({"cursor": if e.crop.is_some() { "crosshair" } else { cursor }});
         if o.changed || command != "pointer.move" {
             let mut patch = self.patch_of(a, false, false)?;
@@ -789,8 +825,15 @@ impl Core {
 /// Commands the host runs itself through `cmd.run` (`states::HOST_COMMANDS`); `None` for the
 /// engine's.
 fn host_command(e: &mut DocEntry, id: &str, p: &Value) -> Result<Option<Value>, String> {
+    if let Some(mode) = crate::modes::mode_of(id, p) {
+        e.crop = None;
+        return crate::modes::toggle(&mut e.mode, &e.s, mode, p.get("value").and_then(Value::as_bool)).map(Some);
+    }
     Ok(Some(match id {
-        "picture.cropMode" => crate::input::crop_mode(e, p.get("value").and_then(Value::as_bool))?,
+        "picture.cropMode" => {
+            e.mode = None;
+            crate::input::crop_mode(e, p.get("value").and_then(Value::as_bool))?
+        }
         "slide.setTitle" => {
             let text = arg_str(p, "text").ok_or("`text` is required")?;
             let st = e.s.active().ok_or("no presentation open")?;
@@ -811,6 +854,7 @@ fn host_command(e: &mut DocEntry, id: &str, p: &Value) -> Result<Option<Value>, 
             let name = arg_str(p, "tool").ok_or("`tool` is required")?;
             let kind = deckcraft_engine::ToolKind::named(name, arg_str(p, "preset")).ok_or_else(|| format!("unknown tool `{name}`"))?;
             e.s.set_tool(kind);
+            e.mode = None;
             e.s.tool.sticky = p.get("sticky").and_then(Value::as_bool).unwrap_or(false);
             json!({"tool": name})
         }
@@ -921,6 +965,6 @@ impl key_office_kit::host::Backend for Pptx {
         }
     }
     fn priorities(&self) -> Value {
-        json!({"doc.open": "foreground", "doc.openBytes": "foreground", "doc.save": "foreground", "doc.export": "foreground", "cite.list": "background", "show.frame": "foreground", "show.next": "foreground", "show.prev": "foreground", "show.goto": "foreground"})
+        json!({"doc.open": "foreground", "doc.openBytes": "foreground", "doc.save": "foreground", "doc.export": "foreground", "cite.list": "background", "show.frame": "foreground", "show.previewFrame": "foreground", "show.next": "foreground", "show.prev": "foreground", "show.goto": "foreground"})
     }
 }

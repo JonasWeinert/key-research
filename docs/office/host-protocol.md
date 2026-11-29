@@ -33,7 +33,9 @@ Each frame: `u32` little-endian length of a JSON header, the header, then `binar
 - Control frames are at most 1 MiB; larger JSON results set `"json": true` and travel as the binary body.
 
 Requests for one document are handled in order; tile renders may run on worker threads and answer
-out of order (match by `id`). A newer `render.tile` for the same `(doc, page, scale, tx, ty)`
+out of order (match by `id`). So do a deck's `show.frame` and `show.previewFrame`: the PPTX command
+thread takes what the frame needs (the deck, the show's state) and a render worker draws it
+(`render::Job::Task`, priority `caret`, not cached), so the next click or edit doesn't wait for it. A newer `render.tile` for the same `(doc, page, scale, tx, ty)`
 supersedes a waiting one.
 
 Render scheduling follows Key's PDF pipeline: `render.tile`/`render.thumb` take `prio`

@@ -57,6 +57,11 @@ pub struct DocEntry {
     pub proof_lang: Option<(usize, String)>,
     /// Paragraphs of the last patch's marks were still being checked.
     pub proof_pending: bool,
+    /// The comment Previous / Next Comment last went to (`(slide, index)`), where the ribbon's
+    /// buttons step from.
+    pub comment_at: Option<(usize, usize)>,
+    /// Set Transparent Color, Draw Table or the table Eraser ([`crate::modes`]).
+    pub mode: Option<crate::modes::Mode>,
 }
 
 /// The deck's slide revisions by slide id, for thumbnails while a master view shows.
@@ -139,6 +144,18 @@ impl DocEntry {
             proof_lines: Default::default(),
             proof_lang: None,
             proof_pending: false,
+            comment_at: None,
+            mode: None,
+        }
+    }
+
+    /// What the commands' states read beside the session.
+    pub fn host_view(&self) -> crate::states::HostView {
+        crate::states::HostView {
+            crop: self.crop.is_some(),
+            comment_at: self.comment_at,
+            proof_on: self.proof_on,
+            mode: self.mode.map(|m| m.command()),
         }
     }
 
@@ -200,7 +217,7 @@ impl DocEntry {
             dirty: st.is_dirty(),
             current: st.selection.slide,
             selection: crate::geometry::selection(&self.s, self.crop.as_ref()),
-            feedback: crate::geometry::feedback(&self.s),
+            feedback: crate::modes::feedback(self.mode, current, crate::geometry::feedback(&self.s)),
             ..Default::default()
         };
         if full || published.layout_changed || pages != self.sent.pages {
@@ -270,7 +287,7 @@ impl DocEntry {
         if reveal {
             patch.reveal = reveal_rect(&patch);
         }
-        let now = crate::states::all(&self.s, &format, self.crop.is_some());
+        let now = crate::states::all(&self.s, &format, self.host_view());
         let diff: BTreeMap<String, CommandState> = if full {
             now.clone()
         } else {

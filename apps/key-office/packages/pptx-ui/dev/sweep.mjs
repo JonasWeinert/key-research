@@ -127,6 +127,7 @@ const DIALOG_CONTEXT = {
   renameLayout: "slideMaster", masterLayout: "slideMaster",
   handoutPlaceholders: "handoutMaster", notesPlaceholders: "notesMaster",
   zoomInsert: "slides", customShow: "slides", setupShow: "slides",
+  splitCells: "cell",
 };
 /** Dialogs not opened bare: they need what the sweep can't give. */
 const DIALOG_SKIP = { "key-citations.convert": "converts other managers' citations, which decks don't hold (cite.convert skips them all)" };
@@ -190,23 +191,15 @@ const DLG = ".kdx-dialog";
  *  `lead`: files this sweep doesn't own (the canvas's pointer tools, galleries, the kit's ribbon). */
 const KNOWN = [
   { re: /query ribbonLayout: unknown command/, why: "host: no `ribbonLayout` query (the kit's Ribbon asks on every mount)" },
-  { re: /`arrange\.regroup`: nothing to regroup/, why: "engine: arrange.regroup enabled with nothing to regroup" },
-  { re: /`master\.deleteLayout`: slides use this layout/, why: "engine: master.deleteLayout enabled on a layout slides use" },
-  { re: /`insert\.photoAlbumEdit`: this slide is not part of a photo album/, why: "engine: insert.photoAlbumEdit enabled off a photo album" },
-  { re: /`smartArt\.(promote|demote|removeNode|picture)`: index is required/, why: "engine: SmartArt node commands need `index` (no default from the selected node)" },
-  { re: /`table\.split`: that cell isn't merged/, why: "engine: table.split only unmerges (no rows × columns split), enabled on plain cells" },
-  { re: /`animation\.painter`: shape \d+ has no animations to copy|`animation`: no animation to change/, why: "engine: Animations › Timing / Animation Painter enabled on an object without animations" },
-  { re: /`comment\.(prev|next)`: no (more )?comments/, why: "engine: comment.prev / next enabled without a comment to go to" },
-  { re: /`media\.posterFrame`: only videos have poster frames/, why: "engine: media.posterFrame enabled for audio" },
+  { re: /`animation\.painter`: shape \d+ has no animations to copy/, why: "engine: Animation Painter enabled on an object without animations" },
   { re: /`picture\.removeBackground`: no background found/, why: "the sweep's 4 × 4 picture has no background to remove" },
   { re: /`shape\.freeform`: need at least two points/, why: "lead: Shapes › Freeform runs shape.freeform without points (needs the canvas's freeform tool; ribbon/galleries.tsx)" },
-  { re: /`picture\.transparentColor`: give `color`/, why: "lead: Set Transparent Color needs an eyedropper mode on the canvas" },
-  { re: /`table\.drawLine`: missing `from`|`table\.eraseLine`: missing `at`/, why: "lead: Draw Table / Eraser need pen and eraser modes on the canvas" },
 ];
 
 /** Controls whose click leaves the deck as it is on the sweep's context, and why (else a warning). */
 const EXPECTED_NOOP = [
   [/› (Copy|Format Painter|Animation Painter)$/, "a clipboard or painter state, not the deck"],
+  [/› (Draw Table|Eraser)$|Set Transparent Color/, "a pointer mode on the canvas, not the deck"],
   [/Select ▸ Select All/, "everything is already selected"],
   [/Remove All Sections|comments › Delete$/, "nothing to remove"],
   [/Clear All Formatting|Change Case ▸ Sentence case|Decrease List Level|No Recolor|Artistic Effects ▸ None|Reset Picture|Data Labels › None|Text Outline ▸ No Outline/, "already so"],

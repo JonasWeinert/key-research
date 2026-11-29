@@ -50,6 +50,7 @@ pub mod extract;
 pub mod geometry;
 pub mod host;
 pub mod input;
+pub mod modes;
 pub mod notes;
 pub mod protocol;
 pub mod render;

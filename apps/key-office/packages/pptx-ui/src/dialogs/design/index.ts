@@ -4,6 +4,7 @@
 import "./slide-size";
 import "./header-footer";
 import "./table";
+import "./split-cells";
 import "./theme-colors";
 import "./theme-fonts";
 import "./photo-album";

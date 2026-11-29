@@ -840,6 +840,156 @@ fn spelling_marks_come_in_as_typing_goes_on_and_their_commands_fix_them() {
     assert!(p["proofing"]["marks"].as_array().unwrap().is_empty());
 }
 
+/// The ribbon's Previous / Next Comment step from the comment they last went to, and say so in
+/// their states; Check Spelling as You Type is reported with the states.
+#[test]
+fn comment_buttons_step_from_the_last_comment_and_proofing_reports_its_state() {
+    let mut h = H::new();
+    let doc = h.open();
+    let state = |h: &mut H, id: &str| h.call("cmd.states", json!({"doc": doc, "ids": [id]}))[id].clone();
+    assert_eq!(state(&mut h, "comment.next")["enabled"], false, "no comments yet");
+    h.call("cmd.run", json!({"doc": doc, "id": "slide.go", "params": {"index": 1}}));
+    h.call("cmd.run", json!({"doc": doc, "id": "comment.add", "params": {"text": "a"}}));
+    h.call("cmd.run", json!({"doc": doc, "id": "comment.add", "params": {"text": "b"}}));
+    h.call("cmd.run", json!({"doc": doc, "id": "slide.go", "params": {"index": 0}}));
+    let first = h.call("cmd.run", json!({"doc": doc, "id": "comment.next"}))["value"].clone();
+    assert_eq!((first["slide"].as_u64(), first["text"].as_str()), (Some(1), Some("a")));
+    assert_eq!(state(&mut h, "comment.prev")["enabled"], false, "nothing before the first");
+    let second = h.call("cmd.run", json!({"doc": doc, "id": "comment.next"}))["value"].clone();
+    assert_eq!(second["text"], "b", "the second press goes on");
+    assert_eq!(state(&mut h, "comment.next")["enabled"], false, "the last one");
+    assert!(h.try_call("cmd.run", json!({"doc": doc, "id": "comment.next"})).is_err());
+    assert_eq!(state(&mut h, "comment.prev")["enabled"], true);
+    assert_eq!(h.call("cmd.run", json!({"doc": doc, "id": "comment.prev"}))["value"]["text"], "a");
+
+    assert_eq!(state(&mut h, "proof.check")["checked"], true);
+    let p = h.call("proof.check", json!({"doc": doc, "value": false}))["patch"].clone();
+    assert_eq!(p["commands"]["proof.check"]["checked"], false, "{}", p["commands"]);
+}
+
+/// Change All in the Spelling dialog: every slide's words at once, one undo step.
+#[test]
+fn change_all_changes_every_slide_in_one_undo_step() {
+    let mut h = H::new();
+    let doc = h.open();
+    let mut titles = vec![];
+    for slide in [0usize, 1] {
+        h.call("cmd.run", json!({"doc": doc, "id": "slide.go", "params": {"index": slide}}));
+        let shapes = h.shapes(doc, slide);
+        let t = shapes.iter().find(|s| s["placeholder"] == "title" || s["placeholder"] == "ctrTitle").unwrap_or_else(|| panic!("{shapes:?}"))["id"]
+            .as_u64()
+            .unwrap();
+        h.call("cmd.run", json!({"doc": doc, "id": "text.set", "params": {"id": t, "text": "We recieve and recieve"}}));
+        titles.push(t);
+    }
+    let list = h.call("proof.list", json!({"doc": doc}));
+    let ids: Vec<Value> = list.as_array().unwrap().iter().filter(|i| i["word"] == "recieve").map(|i| i["id"].clone()).collect();
+    assert_eq!(ids.len(), 4, "{list}");
+    let changes: Vec<Value> = ids.iter().map(|id| json!({"id": id, "text": "receive"})).collect();
+    h.call("proof.replace", json!({"doc": doc, "changes": changes}));
+    let text = |h: &mut H, slide: usize, id: u64| h.shapes(doc, slide).into_iter().find(|s| s["id"] == id).unwrap()["text"].clone();
+    assert_eq!((text(&mut h, 0, titles[0]), text(&mut h, 1, titles[1])), (json!("We receive and receive"), json!("We receive and receive")));
+    h.call("cmd.run", json!({"doc": doc, "id": "edit.undo"}));
+    assert_eq!(
+        (text(&mut h, 0, titles[0]), text(&mut h, 1, titles[1])),
+        (json!("We recieve and recieve"), json!("We recieve and recieve")),
+        "one undo step"
+    );
+}
+
+/// Set Transparent Color, Draw Table and the table Eraser are pointer modes: the ribbon's
+/// command turns one on, the pointer then does what it says, Esc puts it away.
+#[test]
+fn transparent_colour_draw_table_and_eraser_are_pointer_modes() {
+    const RED: &str = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==";
+    let mut h = H::new();
+    let doc = h.open();
+    let run = |h: &mut H, id: &str, params: Value| h.call("cmd.run", json!({"doc": doc, "id": id, "params": params}));
+    let press = |h: &mut H, x: f64, y: f64, to: (f64, f64)| {
+        let down = h.call("pointer.down", json!({"doc": doc, "page": 0, "x": x, "y": y, "clicks": 1, "button": 0, "mods": {}}));
+        h.call("pointer.move", json!({"doc": doc, "page": 0, "x": to.0, "y": to.1, "buttons": 1, "mods": {}}));
+        let up = h.call("pointer.up", json!({"doc": doc, "page": 0, "x": to.0, "y": to.1, "mods": {}}));
+        (down, up)
+    };
+    let state = |h: &mut H, id: &str| h.call("cmd.states", json!({"doc": doc, "ids": [id]}))[id]["checked"].clone();
+    // Set Transparent Color: refused without a picture, then one click on it.
+    run(&mut h, "edit.deselect", json!({}));
+    assert!(h.try_call("cmd.run", json!({"doc": doc, "id": "picture.transparentColor", "params": {}})).is_err());
+    let pic = run(&mut h, "insert.picture", json!({"data": RED, "name": "red.png", "rect": [100, 100, 200, 200]}))["value"]["id"].clone();
+    run(&mut h, "edit.select", json!({"ids": [pic]}));
+    run(&mut h, "picture.transparentColor", json!({}));
+    assert_eq!(state(&mut h, "picture.transparentColor"), true);
+    let hover = h.call("pointer.move", json!({"doc": doc, "page": 0, "x": 150, "y": 150, "buttons": 0, "mods": {}}));
+    assert_eq!(hover["cursor"], "crosshair");
+    press(&mut h, 150.0, 150.0, (150.0, 150.0));
+    assert_eq!(state(&mut h, "picture.transparentColor"), false, "one click");
+    let shape = h.call("query", json!({"doc": doc, "name": "shape.inspect", "params": {"id": pic}}));
+    assert!(shape.to_string().contains("clearColor"), "{shape}");
+
+    // Draw Table: a drag across a cell splits it; Eraser: a click on that border merges it again.
+    let t = run(&mut h, "insert.table", json!({"rows": 2, "cols": 2, "rect": [300, 200, 200, 100]}))["value"]["id"].clone();
+    let cells = |h: &mut H| {
+        let v = h.call("query", json!({"doc": doc, "name": "shape.inspect", "params": {"id": t}}));
+        v["shape"]["kind"]["Table"]["cols"].as_array().or_else(|| v["shape"]["kind"]["cols"].as_array()).map(Vec::len).unwrap_or(0)
+    };
+    let before = cells(&mut h);
+    run(&mut h, "table.drawLine", json!({}));
+    let (_, up) = press(&mut h, 350.0, 205.0, (350.0, 295.0));
+    assert!(up["patch"].is_object());
+    assert_eq!(cells(&mut h), before + 1, "a new column line");
+    assert_eq!(state(&mut h, "table.drawLine"), true, "the pencil stays on");
+    h.call("input.key", json!({"doc": doc, "key": "Escape", "code": "Escape", "mods": {}}));
+    assert_eq!(state(&mut h, "table.drawLine"), false);
+    run(&mut h, "table.eraseLine", json!({}));
+    press(&mut h, 350.0, 230.0, (350.0, 230.0));
+    assert_eq!(state(&mut h, "table.eraseLine"), true);
+    let undo = h.call("query", json!({"doc": doc, "name": "document.inspect"}))["undo"].clone();
+    assert_eq!(undo, "Table Eraser", "the cells either side of the line merged");
+}
+
+/// A show that jumps to a slide with Morph morphs from the slide it left, neighbour or not.
+#[test]
+fn morph_plays_between_slides_that_are_not_neighbours() {
+    let mut h = H::new();
+    let doc = h.open();
+    h.call("cmd.run", json!({"doc": doc, "id": "slide.go", "params": {"index": 2}}));
+    h.call("cmd.run", json!({"doc": doc, "id": "transition.set", "params": {"kind": "morph", "duration": 1000}}));
+    let show = h.call("show.start", json!({"doc": doc, "from": 0}))["show"].as_u64().unwrap();
+    let s = h.call("show.goto", json!({"show": show, "slide": 2}));
+    assert_eq!((s["transition"]["kind"].as_str(), s["transition"]["from"].as_u64()), (Some("morph"), Some(0)), "{s}");
+    let frame = |h: &mut H, p: f64| {
+        h.try_bin("show.frame", json!({"show": show, "width": 320, "height": 180, "transition": p}), &[]).unwrap().binary.unwrap()
+    };
+    let (start, mid, end) = (frame(&mut h, 0.0), frame(&mut h, 0.5), frame(&mut h, 1.0));
+    assert_eq!(start.len(), 320 * 180 * 4);
+    assert!(mid != start && mid != end, "halfway between the two slides");
+}
+
+/// Play From on the canvas: the slide's sequence on one clock, from the effect asked for.
+#[test]
+fn animations_preview_on_one_clock_without_a_show() {
+    let mut h = H::new();
+    let doc = h.open();
+    h.call("cmd.run", json!({"doc": doc, "id": "slide.go", "params": {"index": 1}}));
+    assert!(h.try_call("show.preview", json!({"doc": doc, "slide": 1})).is_err(), "nothing to preview yet");
+    let bx = h.shape(doc, 1, "Box");
+    h.call("cmd.run", json!({"doc": doc, "id": "edit.select", "params": {"ids": [bx["id"]]}}));
+    h.call("cmd.run", json!({"doc": doc, "id": "animation.add", "params": {"effect": "fade", "class": "entr", "duration": 500}}));
+    h.call("cmd.run", json!({"doc": doc, "id": "animation.add", "params": {"effect": "spin", "class": "emph", "duration": 1000}}));
+    let p = h.call("show.preview", json!({"doc": doc, "slide": 1}));
+    assert_eq!((p["durationMs"].as_f64(), p["fromMs"].as_f64()), (Some(1500.0), Some(0.0)), "{p}");
+    assert_eq!(h.call("show.preview", json!({"doc": doc, "slide": 1, "from": 1}))["fromMs"], 500.0);
+    let frame = |h: &mut H, time: f64| {
+        let r = h.try_bin("show.previewFrame", json!({"doc": doc, "slide": 1, "time": time, "width": 320, "height": 180}), &[]).unwrap();
+        (r.result, r.binary.unwrap_or_default())
+    };
+    let (start, before) = frame(&mut h, 0.0);
+    assert_eq!((start["w"].as_u64(), start["done"].as_bool()), (Some(320), Some(false)), "{start}");
+    let (end, after) = frame(&mut h, 2.0);
+    assert_eq!(end["done"], true);
+    assert_ne!(before, after, "the box faded in");
+}
+
 /// Pixel `(x, y)` of straight RGBA8 `w` wide.
 fn px(bytes: &[u8], w: u64, x: u64, y: u64) -> [u8; 4] {
     let i = ((y * w + x) * 4) as usize;
@@ -876,6 +1026,11 @@ fn a_show_steps_through_clicks_and_slides_with_frames_as_the_show_draws_them() {
     let b: Vec<f64> = bx["box"].as_array().unwrap().iter().map(|v| v.as_f64().unwrap()).collect();
     let (cx, cy) = ((b[0] + b[2] / 2.0) as u64, (b[1] + b[3] / 2.0) as u64);
     let before = px(&end.binary.clone().unwrap(), 960, cx, cy);
+    // The presenter view's Next before the click: this slide with the box built.
+    let ahead = h.try_bin("show.frame", json!({"show": show, "width": 960, "height": 540, "slide": 1, "next": true}), &[]).unwrap();
+    assert_eq!((ahead.result["slide"].as_u64(), ahead.result["step"].as_u64()), (Some(1), Some(1)), "{}", ahead.result);
+    let built_ahead = px(&ahead.binary.clone().unwrap(), 960, cx, cy);
+    assert_ne!(built_ahead, before, "the next build shows the box");
     // The click plays the box's entrance; once it is done, the box shows.
     let s = h.call("show.next", json!({"show": show}));
     assert_eq!((s["action"].as_str(), s["playing"].as_bool()), (Some("playStep"), Some(true)), "{s}");
@@ -884,6 +1039,7 @@ fn a_show_steps_through_clicks_and_slides_with_frames_as_the_show_draws_them() {
     assert_eq!((s["step"].as_u64(), s["playing"].as_bool()), (Some(1), Some(false)), "{s}");
     let built = h.try_bin("show.frame", json!({"show": show, "width": 960, "height": 540}), &[]).unwrap();
     assert_ne!(px(&built.binary.clone().unwrap(), 960, cx, cy), before, "the box appeared at ({cx}, {cy})");
+    assert_eq!(px(&built.binary.clone().unwrap(), 960, cx, cy), built_ahead, "as the presenter view showed it coming");
     // The presenter view's next slide.
     let n = h.try_bin("show.frame", json!({"show": show, "width": 320, "height": 180, "slide": 2}), &[]).unwrap();
     assert_eq!((n.result["slide"].as_u64(), n.result["w"].as_u64()), (Some(2), Some(320)));
@@ -939,6 +1095,9 @@ fn real_decks_open_render_extract_and_round_trip() {
         let keys = |v: &Value| v["slides"].as_array().unwrap().iter().map(|s| s["key"].clone()).collect::<Vec<_>>();
         assert_eq!(keys(&v2), keys(&v), "{}: keys survive the save", f.display());
         let cites = h2.call("cite.list", json!({"doc": v2["doc"]}));
+        // Slides from Outline makes its slides on every deck, whatever its layouts.
+        let made = h2.call("cmd.run", json!({"doc": v2["doc"], "id": "slide.fromOutline", "params": {"text": "Outline title\n\tA point\nSecond"}}));
+        assert_eq!(made["value"]["slides"], 2, "{}: slides from the outline", f.display());
         println!(
             "{:<28} {n:>3} slides  open {opened:>9.1?}  drawn {drawn:>9.1?}  citations {}",
             f.file_name().unwrap().to_string_lossy(),

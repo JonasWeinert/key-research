@@ -150,11 +150,15 @@ fn shape_bodies<'a>(shapes: &'a [Shape], out: &mut Vec<(Place, &'a TextBody)>, d
 
 /// The current slide's text bodies, its notes last.
 fn bodies(st: &DocState) -> Vec<(Place, &TextBody)> {
-    let mut out = Vec::new();
     if st.selection.target != Target::Slides {
-        return out;
+        return Vec::new();
     }
-    let Some(sl) = st.current_slide() else { return out };
+    st.current_slide().map(slide_bodies).unwrap_or_default()
+}
+
+/// A slide's text bodies: its shapes' and cells', and its notes.
+fn slide_bodies(sl: &deckcraft_engine::model::Slide) -> Vec<(Place, &TextBody)> {
+    let mut out = Vec::new();
     shape_bodies(&sl.shapes, &mut out, 0);
     out.push((Place { shape: None, cell: None, notes: true }, &sl.notes));
     out
@@ -280,10 +284,18 @@ pub fn marks(st: &DocState, default: &str, notes_width: f64, cache: &mut Lines) 
 
 /// A mark from its id, as it is in the deck now (the word still there).
 fn find(st: &DocState, id: &str) -> Result<(Place, usize, usize, usize, String), String> {
+    let sl = st.current_slide().ok_or("no slide")?;
+    if st.selection.target != Target::Slides || id.split(':').next() != Some(sl.id.0.to_string().as_str()) {
+        return Err("the mark is on another slide".into());
+    }
+    find_on(sl, id)
+}
+
+/// Mark `id` on slide `sl` (whichever slide is shown): where its word is, and the word.
+fn find_on(sl: &deckcraft_engine::model::Slide, id: &str) -> Result<(Place, usize, usize, usize, String), String> {
     let parts: Vec<&str> = id.split(':').collect();
     let [slide, shape, cell, para, start, end] = parts.as_slice() else { return Err(format!("no proofing mark {id}")) };
     let num = |s: &str| s.parse::<usize>().map_err(|_| format!("no proofing mark {id}"));
-    let sl = st.current_slide().ok_or("no slide")?;
     if sl.id.0.to_string() != *slide {
         return Err("the mark is on another slide".into());
     }
@@ -296,7 +308,7 @@ fn find(st: &DocState, id: &str) -> Result<(Place, usize, usize, usize, String),
         notes: *shape == "n",
     };
     let (para, start, end) = (num(para)?, num(start)?, num(end)?);
-    let body = bodies(st).into_iter().find(|(p, _)| *p == place).map(|(_, b)| b).ok_or("the marked text is gone")?;
+    let body = slide_bodies(sl).into_iter().find(|(p, _)| *p == place).map(|(_, b)| b).ok_or("the marked text is gone")?;
     let word: String =
         body.paragraphs.get(para).ok_or("the marked text is gone")?.text().chars().skip(start).take(end.saturating_sub(start)).collect();
     if word.chars().count() != end - start {
@@ -384,6 +396,33 @@ pub fn dispatch(e: &mut crate::doc::DocEntry, command: &str, a: &Value) -> Resul
             let own = e.sent_proofing().iter().find(|m| m.id == id).filter(|m| m.kind == "grammar").map(|m| m.suggestions.clone());
             let suggestions = own.unwrap_or_else(|| proof::suggest(&word, lang, 8));
             Ok(json!({"id": id, "word": word, "lang": lang.tag(), "suggestions": suggestions}))
+        }
+        // Change All: `changes: [{id, text}]` on any slides, one undo step. Within a paragraph
+        // the later words come first, so the ones still to change keep their places.
+        "proof.replace" if a.get("changes").is_some() => {
+            let list = a.get("changes").and_then(Value::as_array).ok_or("`changes` is a list of {id, text}")?;
+            let st = e.s.active().ok_or("no presentation open")?;
+            let mut todo = Vec::with_capacity(list.len());
+            for c in list {
+                let id = c.get("id").and_then(Value::as_str).ok_or("each change needs an `id`")?;
+                let text = c.get("text").and_then(Value::as_str).ok_or("each change needs a `text`")?.to_string();
+                let slide = id.split(':').next().and_then(|s| s.parse::<u32>().ok());
+                let i = st.doc.slides.iter().position(|sl| Some(sl.id.0) == slide).ok_or_else(|| format!("no proofing mark {id}"))?;
+                let (place, para, start, end, _) = find_on(&st.doc.slides[i], id)?;
+                todo.push((crate::cite::Place { slide: i, shape: place.shape, cell: place.cell }, para, start, end, text));
+            }
+            todo.sort_by(|a, b| (a.0.slide, a.0.shape, a.0.cell, b.1, b.2).cmp(&(b.0.slide, b.0.shape, b.0.cell, a.1, a.2)));
+            let n = todo.len();
+            crate::doc::host_edit(&mut e.s, "Spelling", |p, _| {
+                for (place, para, start, end, text) in &todo {
+                    let body = crate::cite::body_mut(p, place).ok_or("the marked text is gone")?;
+                    let props = deckcraft_engine::model::edit::props_at(body, (*para, start + 1));
+                    deckcraft_engine::model::edit::delete(body, (*para, *start), (*para, *end));
+                    deckcraft_engine::model::edit::insert(body, (*para, *start), text, Some(props));
+                }
+                Ok(())
+            })?;
+            Ok(json!({"replaced": n}))
         }
         "proof.replace" => {
             let id = a.get("id").and_then(Value::as_str).ok_or("`id` is required")?.to_string();

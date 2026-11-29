@@ -45,6 +45,17 @@ export interface Decoration {
   /** A line instead of a box (squiggles under turned text): drawn from the first point to the
    *  second, page points, as a strip `rect.h` points thick centred on it; `rect` is its bounds. */
   line?: [[number, number], [number, number]];
+  /** The line's thickness in CSS pixels whatever the zoom (squiggles), instead of `rect.h` points. */
+  thickness?: number;
+}
+
+/** A text story beside the document's pages (a deck's speaker notes): while it is `active` (being
+ *  edited), `EditorController.focus()` gives it the keyboard and caret popovers open at its caret. */
+export interface TextStory {
+  active(): boolean;
+  focus(): void;
+  /** Its caret in client px, null when it has none. */
+  caretRect(): DOMRect | null;
 }
 
 /** Where and over what the user right-clicked the document. */
@@ -267,8 +278,13 @@ export class EditorController {
   toClient(rect: PageRect | null | undefined): DOMRect | null {
     return rect ? (this.viewportRef?.toClient(rect) ?? null) : null;
   }
-  /** Client rect of the caret (popovers anchored at the caret). */
+  /** Client rect of the caret (popovers anchored at the caret): the story's while one is being
+   *  edited ([`setStory`]), else the page's. */
   caretRect(): DOMRect | null {
+    if (this.story?.active()) {
+      const r = this.story.caretRect();
+      if (r) return r;
+    }
     const c = this.snapshot.selection.caret;
     return c ? this.toClient({ page: c.page, x: c.x, y: c.y, w: 1, h: c.h }) : null;
   }
@@ -305,13 +321,24 @@ export class EditorController {
 
   // ── canvas services (the canvas registers them; anyone may call) ───────
   private focusHandler: (() => void) | null = null;
+  private story: TextStory | null = null;
   /** The canvas registers how to take keyboard focus back (null on unmount). */
   setFocusHandler(handler: (() => void) | null): void {
     this.focusHandler = handler;
   }
-  /** Returns keyboard focus to the document (after a ribbon click, a dialog closed…). */
+  /** A second text story beside the pages (a deck's speaker notes) registers itself; the returned
+   *  function takes it away. One at a time: a newer one replaces it. */
+  setStory(story: TextStory): () => void {
+    this.story = story;
+    return () => {
+      if (this.story === story) this.story = null;
+    };
+  }
+  /** Returns keyboard focus to the document (after a ribbon click, a dialog closed…): to the story
+   *  while it is being edited, else to the pages. */
   focus(): void {
-    this.focusHandler?.();
+    if (this.story?.active()) this.story.focus();
+    else this.focusHandler?.();
   }
   /** Scrolls the document so the page rectangle is visible. */
   reveal(rect: PageRect): void {

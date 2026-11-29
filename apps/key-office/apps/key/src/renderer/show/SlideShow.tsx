@@ -483,7 +483,7 @@ function SlidePicture({ doc, slide, stamp, show, next, small, lazy, laser, laser
     c.height = Math.max(1, Math.round(c.clientHeight * dpr));
     // The show's own frames: the slide now as built so far, the next one as it first appears.
     const own = show !== undefined && (!small || next);
-    const frame = own ? showFrame(doc, show, c.width, c.height, next ? slide : undefined).catch(() => slideThumb(doc, slide, c.width, c.height)) : slideThumb(doc, slide, c.width, c.height);
+    const frame = own ? showFrame(doc, show, c.width, c.height, next ? slide : undefined, next).catch(() => slideThumb(doc, slide, c.width, c.height)) : slideThumb(doc, slide, c.width, c.height);
     void frame.then((f) => (live && f ? drawFrame(c, f) : undefined)).catch(() => undefined);
     return () => {
       live = false;
@@ -503,9 +503,11 @@ function SlidePicture({ doc, slide, stamp, show, next, small, lazy, laser, laser
   );
 }
 
-async function showFrame(doc: number, show: number, w: number, h: number, slide?: number): Promise<Frame | null> {
+/** The show's frame of `slide` (default: the current one); `next` draws what the next click
+ *  shows, the current slide's next build when it has one left. */
+async function showFrame(doc: number, show: number, w: number, h: number, slide?: number, next?: boolean): Promise<Frame | null> {
   const { docxTransport } = await import("../office/transport");
-  const { result, binary } = await docxTransport.invoke("show.frame", { doc, show, width: w, height: h, ...(slide !== undefined ? { slide } : {}) });
+  const { result, binary } = await docxTransport.invoke("show.frame", { doc, show, width: w, height: h, ...(slide !== undefined ? { slide } : {}), ...(next ? { next: true } : {}) });
   const r = (result ?? {}) as { w?: number; h?: number };
   if (!binary || !r.w || !r.h) throw Error("no frame");
   return { kind: "rgba", w: r.w, h: r.h, data: new Uint8ClampedArray(binary.buffer as ArrayBuffer, binary.byteOffset, binary.byteLength) };

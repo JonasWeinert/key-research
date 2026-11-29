@@ -126,10 +126,14 @@ const NO_DOC_CHANGE = new Set([
 
 /** Dialogs whose OK refuses the defaults with a message, as Word does (an empty recipient list). */
 const EXPECT_OK_ERROR = new Set(["recipientList", "newRecipientList"]);
+/** Dialogs whose OK makes a new document (Labels › New Document): Key gives it a tab of its own,
+ *  but the harness puts it in this editor's place, so the sweep cancels them instead. */
+const CANCEL = new Set(["labels"]);
 /** Dialogs whose change isn't on the undo stack (document protection, as in Word). */
 const NO_UNDO = new Set(["lockTracking"]);
-/** Dialogs whose default button keeps them open (Find Next, Insert, Mark). */
-const KEEP_OPEN = new Set(["find", "replace", "goto", "symbol", "specialCharacters", "crossReference", "markEntry", "tocOptions", "captionNumbering", "newLabel"]);
+/** Dialogs whose default button keeps them open (Find Next, Insert, Mark; Manual Hyphenation's Yes
+ *  goes on to the next word). */
+const KEEP_OPEN = new Set(["find", "replace", "goto", "symbol", "specialCharacters", "crossReference", "markEntry", "tocOptions", "captionNumbering", "newLabel", "manualHyphenation"]);
 
 /** Typical values per dialog before OK: [action, label or selector, value]. */
 const FILL = {
@@ -275,7 +279,7 @@ const sweep = new Sweep({ out: OUT, only: ONLY, shots: SHOTS, editor: "__kdxEdit
 async function sweepDialogs(page, doc, docLabel) {
   await prepare(page, doc, "text");
   const ids = await page.evaluate(() => window.__sweep.mod.registeredDialogs());
-  await sweep.sweepDialogs(page, doc, docLabel, { ids, skip: DIALOG_SKIP, context: DIALOG_CONTEXT, defaultContext: "text", fill: FILL, noDocChange: NO_DOC_CHANGE, expectOkError: EXPECT_OK_ERROR, noUndo: NO_UNDO, keepOpen: KEEP_OPEN });
+  await sweep.sweepDialogs(page, doc, docLabel, { ids, skip: DIALOG_SKIP, context: DIALOG_CONTEXT, defaultContext: "text", fill: FILL, noDocChange: NO_DOC_CHANGE, expectOkError: EXPECT_OK_ERROR, noUndo: NO_UNDO, keepOpen: KEEP_OPEN, cancel: CANCEL });
 }
 
 // ── panes ───────────────────────────────────────────────────────────────────────

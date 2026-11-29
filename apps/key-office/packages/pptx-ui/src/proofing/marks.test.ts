@@ -16,9 +16,11 @@ describe("squiggles", () => {
   it("draws each slide mark's lines on the current slide, notes marks left out", () => {
     const d = squiggles(proofing([mark(), mark({ id: "g", kind: "grammar", lines: [[[10, 50], [40, 80]]] }), mark({ id: "n", notes: true })]), 2);
     expect(d).toEqual([
-      { className: "kpx-proof kpx-proof-spelling", rect: { page: 2, x: 100, y: 200, w: 30, h: 2.6 }, line: [[100, 200], [130, 200]] },
-      { className: "kpx-proof kpx-proof-grammar", rect: { page: 2, x: 10, y: 50, w: 30, h: 2.6 }, line: [[10, 50], [40, 80]] },
+      { className: "kpx-proof kpx-proof-spelling", rect: { page: 2, x: 100, y: 200, w: 30, h: 2.6 }, line: [[100, 200], [130, 200]], thickness: 3.5 },
+      { className: "kpx-proof kpx-proof-grammar", rect: { page: 2, x: 10, y: 50, w: 30, h: 2.6 }, line: [[10, 50], [40, 80]], thickness: 3.5 },
     ]);
+    // The same thickness at every zoom: pixels, not slide points.
+    expect(d.every((x) => x.thickness === 3.5)).toBe(true);
   });
   it("draws nothing for another slide or no proofing", () => {
     expect(squiggles(proofing([mark()]), 3)).toEqual([]);

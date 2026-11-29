@@ -77,6 +77,11 @@ pub fn key(e: &mut DocEntry, key: &str, code: &str, m: Modifiers) -> Result<KeyO
         e.crop = None;
         return Ok(KeyOutcome { handled: true, command: Some("picture.cropMode".into()), clipboard: None });
     }
+    // Esc puts a pointer mode away.
+    if let Some(m) = e.mode.filter(|_| name == "Escape" && !dm.cmd && !dm.alt) {
+        e.mode = None;
+        return Ok(KeyOutcome { handled: true, command: Some(m.command().into()), clipboard: None });
+    }
     // Lines in the notes: the engine has no layout of them.
     if let Some(r) = crate::notes::line_key(&mut e.s, e.notes_view.width, &name, dm) {
         r?;
@@ -351,6 +356,11 @@ pub fn down(e: &mut DocEntry, page: usize, x: f64, y: f64, clicks: u32, button: 
         }
         e.crop = None;
     }
+    if button == 0 && crate::modes::down(&mut e.mode, &mut e.s, x, y, tol)? {
+        e.press = None;
+        e.pending_click = None;
+        return Ok(PointerOutcome { changed: true, capture: true, ..Default::default() });
+    }
     if button == 2 {
         e.s.pointer(event(PointerKind::ContextClick, x, y, dm, tol)).map_err(|e| e.to_string())?;
         return Ok(PointerOutcome { changed: true, capture: false, ..Default::default() });
@@ -374,6 +384,9 @@ pub fn moved(e: &mut DocEntry, x: f64, y: f64, m: Modifiers, buttons: u32, tol: 
         c.drag(Point::new(x, y));
         return Ok(PointerOutcome { changed: true, ..Default::default() });
     }
+    if buttons & 1 == 1 && crate::modes::drag(&mut e.mode, x, y) {
+        return Ok(PointerOutcome { changed: true, ..Default::default() });
+    }
     let dragging = buttons & 1 == 1 && e.s.tool.dragging();
     let before = (e.s.active().map(|d| d.revision), crate::geometry::feedback(&e.s), format!("{:?}", e.s.tool.hover));
     let kind = if dragging { PointerKind::Drag } else { PointerKind::Move };
@@ -393,6 +406,9 @@ pub fn up(e: &mut DocEntry, x: f64, y: f64, m: Modifiers, tol: f64) -> Result<Po
         if !steps.is_empty() {
             crate::doc::run_steps(&mut e.s, "Crop", &steps)?;
         }
+        return Ok(PointerOutcome { changed: true, ..Default::default() });
+    }
+    if crate::modes::up(&mut e.mode, &mut e.s, x, y, tol)? {
         return Ok(PointerOutcome { changed: true, ..Default::default() });
     }
     // A click (no drag) on a Key citation asks the UI for its card; ⌘-click on a web link opens it.

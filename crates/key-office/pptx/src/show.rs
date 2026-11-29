@@ -167,7 +167,75 @@ fn fit(pres: &Presentation, width: f64, height: f64) -> Result<(f64, (u32, u32))
     Ok((scale, ((sw * scale).round().max(1.0) as u32, (sh * scale).round().max(1.0) as u32)))
 }
 
+/// A frame to draw (`show.frame`, `show.previewFrame`): what it needs taken on the command thread,
+/// drawn wherever it runs (the render workers, in Key).
+pub type Frame = Box<dyn Fn() -> Result<(Value, Vec<u8>), String> + Send + Sync>;
+
+impl Show {
+    /// `show.frame {width, height, t?, transition?, slide?}` at the show's current state.
+    fn frame(&mut self, pres: &Arc<Presentation>, a: &Value) -> Result<Frame, String> {
+        let (w, h) = (a.get("width").and_then(Value::as_f64).unwrap_or(0.0), a.get("height").and_then(Value::as_f64).unwrap_or(0.0));
+        let (scale, size) = fit(pres, w, h)?;
+        let t = a.get("t").and_then(Value::as_f64).filter(|t| t.is_finite()).unwrap_or(0.0).max(0.0);
+        let progress = a.get("transition").and_then(Value::as_f64).filter(|p| p.is_finite()).map(|p| p.clamp(0.0, 1.0));
+        let st = self.state.clone();
+        let pres = pres.clone();
+        if st.ended {
+            // The end screen: black.
+            return Ok(Box::new(move || {
+                let n = size.0 as usize * size.1 as usize;
+                Ok((json!({"w": size.0, "h": size.1, "slide": st.slide, "step": st.step, "ended": true}), [0u8, 0, 0, 255].repeat(n)))
+            }));
+        }
+        // The presenter view's Next on this slide (`next: true`): as the next click leaves it.
+        let steps = ShowState::steps(&pres, st.slide);
+        if a.get("next").and_then(Value::as_bool) == Some(true)
+            && a.get("slide").and_then(Value::as_u64).is_none_or(|i| i as usize == st.slide)
+            && st.step < steps
+        {
+            let tl = self.timeline(&pres);
+            return Ok(Box::new(move || {
+                let img = slide_frame(&pres, st.slide, &tl, st.step + 1, 0.0, scale, size);
+                Ok((json!({"w": img.width, "h": img.height, "slide": st.slide, "step": st.step + 1}), img.to_straight()))
+            }));
+        }
+        // Another slide (the presenter view's Next): as it appears, before its first click.
+        if let Some(i) = a.get("slide").and_then(Value::as_u64).map(|i| i as usize).filter(|i| *i != st.slide) {
+            if i >= pres.slides.len() {
+                return Err("no such slide".into());
+            }
+            return Ok(Box::new(move || {
+                let tl = ShowState::timeline(&pres, i);
+                let img = slide_frame(&pres, i, &tl, 0, 0.0, scale, size);
+                Ok((json!({"w": img.width, "h": img.height, "slide": i, "step": 0}), img.to_straight()))
+            }));
+        }
+        let tl = self.timeline(&pres);
+        let entering = transition_of(&pres, self);
+        let from = self.from;
+        Ok(Box::new(move || {
+            let img = match (progress, &entering) {
+                (Some(p), Some((kind, option, _, reverse))) if p < 1.0 => {
+                    transition(&pres, from, st.slide, (kind, option, *reverse), p, scale, size, &tl)
+                }
+                _ => slide_frame(&pres, st.slide, &tl, st.step, if st.playing { t } else { 0.0 }, scale, size),
+            };
+            Ok((json!({"w": img.width, "h": img.height, "slide": st.slide, "step": st.step}), img.to_straight()))
+        }))
+    }
+}
+
 impl Shows {
+    /// `show.frame` or `show.previewFrame`, to draw later (off the command thread).
+    pub fn frame(&mut self, command: &str, a: &Value, doc_of: &dyn Fn(DocId) -> Option<Arc<Presentation>>) -> Result<Frame, String> {
+        if command == "show.previewFrame" {
+            return preview_frame(a, doc_of);
+        }
+        let (_, show) = self.get(a)?;
+        let pres = doc_of(show.doc).ok_or("the presentation closed")?;
+        show.frame(&pres, a)
+    }
+
     fn get(&mut self, a: &Value) -> Result<(u64, &mut Show), String> {
         let id = a.get("show").and_then(Value::as_u64).ok_or("`show` is required")?;
         self.shows.get_mut(&id).map(|s| (id, s)).ok_or_else(|| format!("no show {id}"))
@@ -207,6 +275,12 @@ impl Shows {
             self.shows.insert(id, show);
             return Ok((v, Vec::new()));
         }
+        if command == "show.preview" {
+            return preview(a, doc_of);
+        }
+        if command == "show.previewFrame" {
+            return preview_frame(a, doc_of)?();
+        }
         if command == "show.end" {
             let id = a.get("show").and_then(Value::as_u64).ok_or("`show` is required")?;
             self.shows.remove(&id);
@@ -242,37 +316,56 @@ impl Shows {
             }
             "show.status" => Ok((show.status(id, &pres, ShowAction::None), Vec::new())),
             "show.frame" => {
-                let (w, h) = (a.get("width").and_then(Value::as_f64).unwrap_or(0.0), a.get("height").and_then(Value::as_f64).unwrap_or(0.0));
-                let (scale, size) = fit(&pres, w, h)?;
-                let t = a.get("t").and_then(Value::as_f64).filter(|t| t.is_finite()).unwrap_or(0.0).max(0.0);
-                let progress = a.get("transition").and_then(Value::as_f64).filter(|p| p.is_finite()).map(|p| p.clamp(0.0, 1.0));
-                let st = show.state.clone();
-                if st.ended {
-                    // The end screen: black.
-                    let n = size.0 as usize * size.1 as usize;
-                    return Ok((json!({"w": size.0, "h": size.1, "slide": st.slide, "step": st.step, "ended": true}), [0u8, 0, 0, 255].repeat(n)));
-                }
-                // Another slide (the presenter view's Next): as it appears, before its first click.
-                if let Some(i) = a.get("slide").and_then(Value::as_u64).map(|i| i as usize).filter(|i| *i != st.slide) {
-                    if i >= pres.slides.len() {
-                        return Err("no such slide".into());
-                    }
-                    let tl = ShowState::timeline(&pres, i);
-                    let img = slide_frame(&pres, i, &tl, 0, 0.0, scale, size);
-                    return Ok((json!({"w": img.width, "h": img.height, "slide": i, "step": 0}), img.to_straight()));
-                }
-                let tl = show.timeline(&pres);
-                let img = match (progress, transition_of(&pres, show)) {
-                    (Some(p), Some((kind, option, _, reverse))) if p < 1.0 => {
-                        transition(&pres, show.from, st.slide, (&kind, &option, reverse), p, scale, size, &tl)
-                    }
-                    _ => slide_frame(&pres, st.slide, &tl, st.step, if st.playing { t } else { 0.0 }, scale, size),
-                };
-                Ok((json!({"w": img.width, "h": img.height, "slide": st.slide, "step": st.step}), img.to_straight()))
+                let draw = show.frame(&pres, a)?;
+                draw()
             }
             other => Err(format!("`{other}` is not a slide show command")),
         }
     }
+}
+
+/// Animation Pane ▸ Play From / Play All on the editing canvas: the slide's click sequence played
+/// through on one clock ("play everything", no clicks), no show needed. `show.preview {doc, slide,
+/// from?: effect index}` answers where the clock starts and how long it runs; `show.previewFrame
+/// {doc, slide, time: s, width, height}` draws the slide at `time` on it (fully built once past the
+/// end), as straight RGBA8.
+fn preview(a: &Value, doc_of: &dyn Fn(DocId) -> Option<Arc<Presentation>>) -> Result<(Value, Vec<u8>), String> {
+    let (pres, i) = preview_slide(a, doc_of)?;
+    let tl = ShowState::timeline(&pres, i);
+    if tl.is_empty() {
+        return Err("this slide has no animations".into());
+    }
+    let from = match a.get("from").filter(|v| !v.is_null()) {
+        None => 0.0,
+        Some(v) => {
+            let k = v.as_u64().ok_or("`from` must be an effect index")? as usize;
+            tl.start_of(k).ok_or_else(|| format!("no effect {k} in this slide's click sequence"))?
+        }
+    };
+    Ok((json!({"slide": i, "durationMs": (tl.total_duration() * 1000.0).round(), "fromMs": (from * 1000.0).round()}), Vec::new()))
+}
+
+fn preview_slide(a: &Value, doc_of: &dyn Fn(DocId) -> Option<Arc<Presentation>>) -> Result<(Arc<Presentation>, usize), String> {
+    let doc = a.get("doc").and_then(Value::as_u64).ok_or("`doc` is required")?;
+    let pres = doc_of(doc).ok_or_else(|| format!("no open document {doc}"))?;
+    let i = a.get("slide").and_then(Value::as_u64).ok_or("`slide` is required")? as usize;
+    if i >= pres.slides.len() {
+        return Err("no such slide".into());
+    }
+    Ok((pres, i))
+}
+
+fn preview_frame(a: &Value, doc_of: &dyn Fn(DocId) -> Option<Arc<Presentation>>) -> Result<Frame, String> {
+    let (pres, i) = preview_slide(a, doc_of)?;
+    let (w, h) = (a.get("width").and_then(Value::as_f64).unwrap_or(0.0), a.get("height").and_then(Value::as_f64).unwrap_or(0.0));
+    let (scale, size) = fit(&pres, w, h)?;
+    let time = a.get("time").and_then(Value::as_f64).filter(|t| t.is_finite()).unwrap_or(0.0).max(0.0);
+    Ok(Box::new(move || {
+        let tl = ShowState::timeline(&pres, i);
+        let (step, t) = tl.locate(time);
+        let img = slide_frame(&pres, i, &tl, step, t, scale, size);
+        Ok((json!({"w": img.width, "h": img.height, "slide": i, "step": step, "done": step >= tl.steps()}), img.to_straight()))
+    }))
 }
 
 /// A transition frame at progress `p`: the slide left (fully built) going out, the slide entered
@@ -289,8 +382,12 @@ fn transition(
     tl: &Timeline,
 ) -> Image {
     let opts = RenderOpts { scale, size: Some(size), threads: threads(), ..Default::default() };
-    if kind == "morph" && from.is_some_and(|f| f + 1 == to) {
-        return deckcraft_engine::render::render_transition(pres, to, p, &opts);
+    // Morph between the two slides shown, neighbours or not (a jump, a custom show, going back).
+    if kind == "morph"
+        && let Some(f) = from.filter(|f| *f != to)
+        && let Some(img) = deckcraft_engine::render::render_morph(pres, f, to, p, &opts)
+    {
+        return img;
     }
     let built = |i: usize| {
         let tl = ShowState::timeline(pres, i);

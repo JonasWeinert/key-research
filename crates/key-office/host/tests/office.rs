@@ -115,3 +115,18 @@ fn a_deck_saves_and_reopens_by_path() {
     h.router.close();
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// A slide show's frames are drawn on the render workers (as tiles are), not on the deck's
+/// command thread, and answer their requests like any other call.
+#[test]
+fn show_frames_come_from_the_render_workers() {
+    let h = Host::new();
+    let deck = h.call("doc.new", json!({"format": "pptx"}))["doc"].as_u64().unwrap();
+    let show = h.call("show.start", json!({"doc": deck, "from": 0}))["show"].as_u64().unwrap();
+    let rendered = h.stats()["rendered"].as_u64().unwrap();
+    let f = h.call("show.frame", json!({"doc": deck, "show": show, "width": 320, "height": 180}));
+    assert_eq!((f["w"].as_u64(), f["slide"].as_u64()), (Some(320), Some(0)), "{f}");
+    // Not a tile: nothing cached or counted.
+    assert_eq!(h.stats()["rendered"].as_u64(), Some(rendered));
+    h.call("show.end", json!({"show": show, "doc": deck}));
+}

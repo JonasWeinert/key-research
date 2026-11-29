@@ -92,8 +92,49 @@ fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Job {
-    Tile { doc: DocId, page: usize, scale: f32, tx: u32, ty: u32, size: u32, dark: Option<bool> },
-    Thumb { doc: DocId, page: usize, max_w: u32, max_h: u32 },
+    Tile {
+        doc: DocId,
+        page: usize,
+        scale: f32,
+        tx: u32,
+        ty: u32,
+        size: u32,
+        dark: Option<bool>,
+    },
+    Thumb {
+        doc: DocId,
+        page: usize,
+        max_w: u32,
+        max_h: u32,
+    },
+    /// Drawing an engine prepared on its command thread (a slide show's frame): run once on a
+    /// worker, not cached.
+    Task {
+        doc: DocId,
+        task: Task,
+    },
+}
+
+/// What a [`Job::Task`] runs.
+#[derive(Clone)]
+pub struct Task(pub Arc<dyn Fn() -> Result<Reply, String> + Send + Sync>);
+
+impl Task {
+    pub fn new(f: impl Fn() -> Result<Reply, String> + Send + Sync + 'static) -> Task {
+        Task(Arc::new(f))
+    }
+}
+
+impl std::fmt::Debug for Task {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Task")
+    }
+}
+
+impl PartialEq for Task {
+    fn eq(&self, other: &Task) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
 }
 
 /// How urgent a job is, best first (the `prio` argument; Key's `DemandPriority` classes).
@@ -126,7 +167,7 @@ pub type TilePlace = (DocId, usize, u32, u32, u32);
 impl Job {
     pub fn doc(&self) -> DocId {
         match self {
-            Job::Tile { doc, .. } | Job::Thumb { doc, .. } => *doc,
+            Job::Tile { doc, .. } | Job::Thumb { doc, .. } | Job::Task { doc, .. } => *doc,
         }
     }
 
@@ -161,7 +202,7 @@ impl Job {
     fn supersede_key(&self) -> Option<TilePlace> {
         match self {
             Job::Tile { doc, page, scale, tx, ty, .. } => Some((*doc, *page, scale.to_bits(), *tx, *ty)),
-            Job::Thumb { .. } => None,
+            Job::Thumb { .. } | Job::Task { .. } => None,
         }
     }
 }
@@ -335,6 +376,11 @@ impl Renderer {
         r
     }
 
+    /// Whether workers run what is submitted (a renderer from [`Renderer::new`] has none).
+    pub fn has_workers(&self) -> bool {
+        self.workers > 0
+    }
+
     /// Adds an engine's snapshots: documents whose ids [`Ids::alloc`] gave to `kind` are drawn
     /// from them.
     pub fn register(&self, kind: &'static str, source: Arc<dyn TileSource>) {
@@ -455,6 +501,9 @@ impl Renderer {
 
     /// Renders a job now (also used directly by tests).
     pub fn run(&self, job: &Job) -> Result<Reply, String> {
+        if let Job::Task { task, .. } = job {
+            return (task.0)();
+        }
         let doc = job.doc();
         let snap = self.source(doc).and_then(|s| s.snapshot(doc)).ok_or("no such document")?;
         match job {
@@ -488,6 +537,7 @@ impl Renderer {
                 let (px, w, h) = snap.thumb(*page, *max_w, *max_h)?;
                 Ok(Reply::with_bytes(json!({"rev": snap.rev(), "w": w, "h": h}), px))
             }
+            Job::Task { task, .. } => (task.0)(),
         }
     }
 }
@@ -596,5 +646,25 @@ mod tests {
         // Superseded, cancelled, released.
         assert_eq!(lock(&sink.0).len(), 3);
         assert_eq!(r.stats()["cancelled"], 2);
+    }
+
+    #[test]
+    fn a_task_runs_on_a_worker_and_answers_its_request() {
+        let sink = Arc::new(Collect::default());
+        let r = Renderer::start(sink.clone());
+        let main = std::thread::current().id();
+        let task = Task::new(move || {
+            assert_ne!(std::thread::current().id(), main, "drawn off the submitting thread");
+            Ok(Reply::with_bytes(json!({"w": 1, "h": 1}), vec![1, 2, 3, 4]))
+        });
+        r.submit(7, Job::Task { doc: 3, task }, Prio::Caret);
+        let end = Instant::now() + Duration::from_secs(10);
+        while lock(&sink.0).is_empty() {
+            assert!(Instant::now() < end, "no answer");
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        let (h, bin) = crate::ipc::read_frame(&mut lock(&sink.0)[0].as_slice()).unwrap().unwrap();
+        assert_eq!((h["id"].as_u64(), h["result"]["w"].as_u64(), bin.len()), (Some(7), Some(1), 4), "{h}");
+        r.close();
     }
 }
