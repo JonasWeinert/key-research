@@ -65,14 +65,18 @@ it("creates, renames, duplicates and deletes views and sends view controls to th
   expect(host.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe("All");
   await click("Filter"); await click("Save test filter");
   expect(views[0].filter).toEqual({ kind: "condition", column: "title", op: "contains", value: "Row" });
+  expect(host.querySelector('.key-db-toolbar button[data-active="true"]')?.textContent).toContain("1");
   expect(calls.some(call => call.command === "store_database_window" && (call.args?.view as { filter?: unknown })?.filter != null)).toBe(true);
   expect(host.querySelector('[role="option"]')?.getAttribute("draggable")).not.toBe("true");
   await act(async () => { host.querySelector<HTMLButtonElement>('button[aria-label="Sort"]')!.click(); });
   await click("Add sort level"); await click("Add sort level");
   expect(views[0].sorts).toEqual([{ column: "title", descending: false }, { column: "text", descending: false }]);
+  expect(host.querySelector('button[aria-label="Sort"]')?.getAttribute("data-active")).toBe("true");
   await act(async () => { host.querySelector<HTMLButtonElement>('button[aria-label="Group"]')!.click(); });
   await click("Text");
   expect(views[0].group).toBe("text");
+  expect(host.querySelector('button[aria-label="Group"]')?.getAttribute("data-active")).toBe("true");
+  await act(async () => { host.querySelector<HTMLButtonElement>('button[aria-label="Search database"]')!.click(); });
   await act(async () => {
     const input = host.querySelector<HTMLInputElement>('input[aria-label="Search database"]')!;
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "needle");

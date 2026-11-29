@@ -137,7 +137,7 @@ thing (`LibraryHome.tsx`, `LibraryTable.tsx`, `motion/table`, `PropertyEditor.ts
       that header; no separate `h1`). View tabs are a tab strip with a trailing "+";
       double-click a tab to rename in place; Duplicate and Delete are in the tab's context
       menu. No Rename / Duplicate / Delete buttons in the page.
-- [ ] 5b.3 Toolbar: Filter, Sort, Group and Columns are compact controls that show when
+- [x] 5b.3 Toolbar: Filter, Sort, Group and Columns are compact controls that show when
       they are active (a count or tint), opening popovers; search is a field that expands.
       The row count sits quietly in the status area, not as a paragraph above the table.
 - [ ] 5b.4 Rows: a persistent "New" row at the bottom of the table and a keyboard shortcut

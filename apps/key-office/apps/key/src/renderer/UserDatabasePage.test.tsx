@@ -5,6 +5,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Invoke } from "./library-api";
 import UserDatabasePage from "./UserDatabasePage";
 
+const status = vi.hoisted(() => vi.fn());
+vi.mock("./status-bar", () => ({ useStatusItems: status }));
 vi.mock("./DatabaseView", () => ({ DatabaseView: ({ range, onRange }: { range: { rowAt: (index: number) => { id: string } | undefined }; onRange: (first: number, last: number) => void }) => <div data-testid="rows">{range.rowAt(0)?.id}<button onClick={() => onRange(45_000, 45_019)}>Scroll</button>{range.rowAt(45_000)?.id}</div> }));
 const host = document.createElement("div");
 document.body.appendChild(host);
@@ -24,10 +26,11 @@ describe("table database page", () => {
     };
     const on = () => () => {};
     await act(async () => {
-      root.render(<UserDatabasePage record={{ id: "db", kind: "database", title: "Table", body: "", revision: 1, properties: { table: true } }} workspaceId="w" invoke={invoke} on={on} visible />);
+      root.render(<UserDatabasePage viewId="pane" record={{ id: "db", kind: "database", title: "Table", body: "", revision: 1, properties: { table: true } }} workspaceId="w" invoke={invoke} on={on} visible />);
       await new Promise(resolve => setTimeout(resolve, 0));
     });
-    expect(host.textContent).toContain("1 row");
+    expect(status).toHaveBeenLastCalledWith("pane", [{ id: "database-rows", label: "1 row", text: true, priority: 35 }]);
+    expect(host.textContent).not.toContain("1 row");
     expect(host.textContent).toContain("row");
     expect(calls).toContain("store_database_open");
     expect(calls).toContain("store_database_window");

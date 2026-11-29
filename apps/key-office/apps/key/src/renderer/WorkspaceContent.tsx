@@ -548,7 +548,7 @@ export default function WorkspaceContent({
           title={<Input className="key-record-title" aria-label="Page title" placeholder="Untitled" value={title}
             onChange={(event) => { setTitle(event.target.value); setDirty(true); }} />}
         >
-          <UserDatabasePage record={record} workspaceId={workspaceId} invoke={invoke} on={api().on} visible={visible} focused={visible && tabs.activeViewId === viewId} reveal={spec.rowReveal} />
+          <UserDatabasePage viewId={viewId} record={record} workspaceId={workspaceId} invoke={invoke} on={api().on} visible={visible} focused={visible && tabs.activeViewId === viewId} reveal={spec.rowReveal} />
         </ItemPage>
       )}
       {section === "record" && record && !record.properties.sourceType && !isTableDatabase(record) && (

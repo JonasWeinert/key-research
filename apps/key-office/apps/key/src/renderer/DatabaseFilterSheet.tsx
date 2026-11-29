@@ -1,6 +1,5 @@
 import { Button, Input, Select } from "@key/design-system";
 import { useState } from "react";
-import { GlobalDrawer } from "./GlobalDrawer";
 import { DatabaseRelationEditor } from "./DatabaseRelationEditor";
 import { cellOptions } from "./database-cell-model";
 import type { DatabaseColumn, DatabaseFilter } from "./database-client";
@@ -58,9 +57,9 @@ export function DatabaseFilterSheet({ initial, columns, operators, invoke, works
       {editor}<Button type="button" onClick={remove}>Remove</Button>
     </div>;
   };
-  return <GlobalDrawer presentation="sheet" label="Filter database" onClose={onClose}>
+  return <div className="key-db-filter-popover" role="dialog" aria-label="Filter database">
     <div className="key-db-column-sheet"><h2>Filter</h2>{render(filter, setFilter)}
       <footer><Button type="button" onClick={() => onSave(null)}>Clear filter</Button><Button type="button" onClick={onClose}>Cancel</Button><Button type="button" onClick={() => onSave(filter)}>Apply</Button></footer>
     </div>
-  </GlobalDrawer>;
+  </div>;
 }

@@ -23,3 +23,12 @@ it("builds a typed filter tree using host-reported operators", async () => {
   await act(async () => { button("Apply").click(); });
   expect(save).toHaveBeenCalledWith({ kind: "all", filters: [{ kind: "condition", column: "n", op: "greater", value: 25 }] });
 });
+
+it("renders its filter builder as a dialog that can be dismissed", async () => {
+  const close = vi.fn();
+  const invoke: Invoke = async <T,>() => null as T;
+  await act(async () => root.render(<DatabaseFilterSheet initial={null} columns={[]} operators={{}} invoke={invoke} workspaceId="w" onSave={() => {}} onClose={close} />));
+  expect(host.querySelector('[role="dialog"][aria-label="Filter database"]')).not.toBeNull();
+  await act(async () => { [...host.querySelectorAll<HTMLButtonElement>("button")].find(button => button.textContent === "Cancel")!.click(); });
+  expect(close).toHaveBeenCalledOnce();
+});

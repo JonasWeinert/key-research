@@ -1,7 +1,7 @@
 import { toast } from "./item-actions";
 import { Button, Input } from "@key/design-system";
 import { useEffect, useRef, useState } from "react";
-import { DatabaseView, DatabaseColumnMenu, DatabaseSortMenu, DatabaseGroupMenu, type DatabaseColumn, type DatabaseViewHandle } from "./DatabaseView";
+import { DatabaseView, type DatabaseColumn, type DatabaseViewHandle } from "./DatabaseView";
 import { DatabaseClient, databaseCommands, type DatabaseRow, type ResolvedDatabaseRef } from "./database-client";
 import { DatabaseCell } from "./DatabaseCell";
 import { moveCell, type CellPosition } from "./database-cell-model";
@@ -10,7 +10,8 @@ import { columnViewState, newColumn } from "./database-column-model";
 import { applyViewPatch, groupLabel, viewSpec } from "./database-view-spec";
 import { DatabaseViewTabs } from "./DatabaseViewTabs";
 import { DatabaseViewNameSheet } from "./DatabaseViewNameSheet";
-import { DatabaseFilterSheet } from "./DatabaseFilterSheet";
+import { UserDatabaseToolbar } from "./DatabaseToolbar";
+import { useStatusItems } from "./status-bar";
 import { DatabaseBoundSheet } from "./DatabaseBoundSheet";
 import { DatabaseRowPeek } from "./DatabaseRowPeek";
 import type { DatabaseFilter } from "./database-client";
@@ -23,7 +24,7 @@ import type { RecordItem } from "./WorkspaceContent";
 import "./user-database.css";
 
 /** Table records have a host schema; legacy saved views stay in WorkspaceContent. */
-export default function UserDatabasePage({ record, workspaceId, invoke, on, visible, focused = visible, reveal }: {
+export default function UserDatabasePage({ record, workspaceId, invoke, on, visible, focused = visible, reveal, viewId: paneId }: {
   record: RecordItem;
   workspaceId: string;
   invoke: Invoke;
@@ -31,6 +32,7 @@ export default function UserDatabasePage({ record, workspaceId, invoke, on, visi
   visible: boolean;
   focused?: boolean;
   reveal?: { rowId: string; token: string };
+  viewId?: string;
 }) {
   const [client, setClient] = useState<DatabaseClient>();
   const [, redraw] = useState(0);
@@ -43,7 +45,6 @@ export default function UserDatabasePage({ record, workspaceId, invoke, on, visi
   const [savedView, setSavedView] = useState<Record<string, unknown>>();
   const [viewId, setViewId] = useState<string>();
   const [viewDialog, setViewDialog] = useState(false);
-  const [filterOpen, setFilterOpen] = useState(false);
   const [boundOpen, setBoundOpen] = useState(false);
   const [peek, setPeek] = useState<{ id: string; index: number }>();
   const [operators, setOperators] = useState<Record<string, string[]>>({});
@@ -91,6 +92,7 @@ export default function UserDatabasePage({ record, workspaceId, invoke, on, visi
     if (client?.error != null) toast("Could not load the database. Try again.");
   }, [client?.error]);
   const total = client?.rowCount;
+  useStatusItems(paneId, total === undefined ? [] : [{ id: "database-rows", label: `${total.toLocaleString()} ${total === 1 ? "row" : "rows"}`, text: true, priority: 35 }]);
   const rowAction = async (operation: () => Promise<unknown>) => {
     if (busyRef.current) return;
     busyRef.current = true;
@@ -218,21 +220,16 @@ export default function UserDatabasePage({ record, workspaceId, invoke, on, visi
     </div>
     {boundOpen && client && <DatabaseBoundSheet invoke={invoke} workspaceId={workspaceId} onSave={async subjects => { await insertBoundDatabaseRows(commands, client, subjects); }} onClose={() => setBoundOpen(false)} />}
     {peek && client && <DatabaseRowPeek key={peek.id} client={client} rowId={peek.id} index={peek.index} spec={spec} invoke={invoke} workspaceId={workspaceId} onClose={() => setPeek(undefined)} />}
-    <div className="key-db-row-actions">
-      <Button type="button" disabled={!client?.schema} onClick={() => setColumnEditor({ column: newColumn(`c_${crypto.randomUUID()}`), creating: true })}>Add column</Button>
-      {savedView && <DatabaseColumnMenu columns={columns} settings={viewState} onChange={updateView} />}
-      {savedView && <DatabaseSortMenu sorts={viewState.sorts} fields={columnList.map(column => [column.id, column.name])} allowEmpty onChange={sorts => updateView({ sorts })} />}
-      {savedView && <DatabaseGroupMenu group={viewState.group} fields={columnList.map(column => [column.id, column.name])} onChange={group => updateView({ group })} />}
-      <Button type="button" disabled={!savedView || !Object.keys(operators).length} onClick={() => setFilterOpen(true)}>Filter</Button>
-      <Input aria-label="Search database" placeholder="Search" value={search} onChange={event => { setRevealAll(false); setSearch(event.target.value); }} />
-    </div>
-    {filterOpen && savedView && <DatabaseFilterSheet initial={(savedView.filter ?? null) as DatabaseFilter | null} columns={columnList} operators={operators} invoke={invoke} workspaceId={workspaceId} onClose={() => setFilterOpen(false)} onSave={filter => { saveView({ ...savedView, filter }); setFilterOpen(false); }} />}
+    {savedView && client?.schema && <UserDatabaseToolbar columns={columns} storedColumns={columnList} viewState={viewState}
+      filter={(savedView.filter ?? null) as DatabaseFilter | null} operators={operators} invoke={invoke} workspaceId={workspaceId} search={search}
+      onSearch={value => { setRevealAll(false); setSearch(value); }} onViewChange={updateView}
+      onFilter={filter => saveView({ ...savedView, filter })}
+      onAddColumn={() => setColumnEditor({ column: newColumn(`c_${crypto.randomUUID()}`), creating: true })} />}
     {columnEditor && client?.schema && <DatabaseColumnSheet key={columnEditor.column.id} initial={columnEditor.column} creating={columnEditor.creating} titleColumn={client.schema.titleColumn}
       onSave={async column => { await client.apply([columnEditor.creating ? { type: "addColumn", column } : { type: "updateColumn", column }]); }}
       onDelete={async column => { await client.apply([{ type: "deleteColumn", columnId: column.id }]); }} onClose={() => setColumnEditor(undefined)} />}
     {revealAll && <p>Showing all rows to reveal the linked row. <Button type="button" onClick={() => { setRevealAll(false); setHighlighted(undefined); }}>Return to view</Button></p>}
     {total !== undefined && <>
-      <p>{total} {total === 1 ? "row" : "rows"}</p>
       <DatabaseView ref={view} rows={[]} range={{ total, groups: client?.groups, renderGroup: group => groupLabel(group.value), rowAt: index => {
         const window = client?.getWindow(index);
         const row = window?.rows[index % 200];

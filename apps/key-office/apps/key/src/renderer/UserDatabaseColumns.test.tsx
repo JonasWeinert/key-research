@@ -31,7 +31,7 @@ it("routes add, update and delete column actions through apply", async () => {
     root.render(<UserDatabasePage record={{ id: "db", kind: "database", title: "Table", body: "", revision: 1, properties: { table: true } }} workspaceId="w" invoke={invoke} on={on} visible />);
     await new Promise(resolve => setTimeout(resolve, 0));
   });
-  const click = (label: string) => [...host.querySelectorAll<HTMLButtonElement>("button")].find(button => button.textContent === label)!.click();
+  const click = (label: string) => [...host.querySelectorAll<HTMLButtonElement>("button")].find(button => button.textContent?.trim() === label)!.click();
   await act(async () => { click("Add column"); });
   await act(async () => { click("Save test column"); await new Promise(resolve => setTimeout(resolve, 0)); });
   expect(ops[0].type).toBe("addColumn");

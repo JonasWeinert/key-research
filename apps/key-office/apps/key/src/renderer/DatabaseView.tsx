@@ -126,11 +126,13 @@ function Popover({
   label,
   summary,
   className,
+  active,
   children,
 }: {
   label: string;
   summary: ReactNode;
   className?: string;
+  active?: boolean;
   children: (close: () => void) => ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -138,7 +140,7 @@ function Popover({
   useDismiss(open, { refs: [ref], anchor: ref, onDismiss: () => setOpen(false) });
   return (
     <div className="kx-menu" ref={ref}>
-      <Button className="kx-control" aria-label={label} aria-expanded={open} aria-haspopup="dialog" onClick={() => setOpen(!open)}>
+      <Button className="kx-control" data-active={active || undefined} aria-label={label} aria-expanded={open} aria-haspopup="dialog" onClick={() => setOpen(!open)}>
         {summary}
       </Button>
       {open && (
@@ -157,6 +159,7 @@ export function DatabaseGroupMenu({ group, fields, onChange }: { group?: string;
     <Popover
       label="Group"
       className="kx-group-popover"
+      active={!!current}
       summary={
         <>
           <Icon name="layers" size={14} />
@@ -188,6 +191,7 @@ export function DatabaseSortMenu({ sorts, fields, onChange, allowEmpty = false }
     <Popover
       label="Sort"
       className="kx-sort-popover"
+      active={sorts.length > 0}
       summary={
         <>
           <Icon name="sort" size={14} />
@@ -251,23 +255,28 @@ export function DatabaseColumnMenu<T>({
   settings,
   onChange,
   footer,
+  indicateChanges = false,
 }: {
   columns: DatabaseColumn<T>[];
   settings: DatabaseViewState;
   onChange: (patch: Partial<DatabaseViewState>) => void;
   footer?: ReactNode;
+  indicateChanges?: boolean;
 }) {
   const resolved = resolveColumns(columns, settings.columns);
+  const changed = resolved.filter(column => column.hidden || column.pinned).length;
   const [dragging, setDragging] = useState<string>();
   const [over, setOver] = useState<number>();
   return (
     <Popover
       label="Columns"
       className="kx-columns-popover"
+      active={indicateChanges && changed > 0}
       summary={
         <>
           <Icon name="columns" size={14} />
           Columns
+          {indicateChanges && changed > 0 && <span className="kx-count">{changed}</span>}
         </>
       }
     >
