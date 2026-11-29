@@ -1,0 +1,251 @@
+use super::*;
+use crate::LinkInput;
+use rusqlite::Connection;
+
+pub(super) fn sync_row(
+    db: &Connection,
+    database_id: &str,
+    row_id: &str,
+    schema: &Schema,
+    subject: Option<&ItemRef>,
+    cells: &Map<String, Json>,
+) -> Result<()> {
+    let from = ItemRef::new("record", database_id, Some(&format!("row:{row_id}")));
+    let mut links = Vec::new();
+    if let Some(subject) = subject {
+        links.push(LinkInput {
+            from: from.clone(),
+            to: subject.clone(),
+            label: Some("Subject".into()),
+            context: None,
+        });
+    }
+    for col in schema.columns.iter().filter(|c| c.kind == "relation") {
+        if let Some(values) = cells.get(&col.id).and_then(Json::as_array) {
+            for value in values {
+                let to: ItemRef = serde_json::from_value(value.clone()).map_err(e)?;
+                links.push(LinkInput {
+                    from: from.clone(),
+                    to,
+                    label: Some(col.name.clone()),
+                    context: None,
+                });
+            }
+        }
+    }
+    crate::links::write_links(db, &ItemRef::new("row", row_id, None), &links)
+}
+
+pub(super) fn delete_row_links(db: &Connection, database_id: &str, row_id: &str) -> Result<()> {
+    db.execute(
+        "DELETE FROM links WHERE owner_kind='row' AND owner_id=?",
+        [row_id],
+    )
+    .map_err(e)?;
+    db.execute("UPDATE links SET broken_at=?3 WHERE to_kind='record' AND to_id=?1 AND to_anchor=?2 AND broken_at IS NULL", params![database_id, format!("row:{row_id}"), now_ms()]).map_err(e)?;
+    Ok(())
+}
+
+pub(super) fn refs_in_row(row: &SnapshotRow, schema: &Schema) -> Vec<ItemRef> {
+    let mut refs = row.subject.iter().cloned().collect::<Vec<_>>();
+    for col in schema.columns.iter().filter(|c| c.kind == "relation") {
+        if let Some(values) = row.cells.get(&col.id).and_then(Json::as_array) {
+            refs.extend(
+                values
+                    .iter()
+                    .filter_map(|v| serde_json::from_value(v.clone()).ok()),
+            );
+        }
+    }
+    refs
+}
+
+/// Read source fields for all bound rows in a single query; lookup values only live in memory.
+pub(super) fn fill_lookups(
+    db: &Connection,
+    schema: &Schema,
+    rows: &mut [SnapshotRow],
+) -> Result<()> {
+    let columns: Vec<_> = schema
+        .columns
+        .iter()
+        .filter(|c| c.kind == "lookup")
+        .collect();
+    if columns.is_empty() {
+        return Ok(());
+    }
+    let ids: Vec<_> = rows
+        .iter()
+        .filter_map(|r| r.subject.as_ref())
+        .filter(|s| s.kind == "source")
+        .map(|s| &s.id)
+        .collect();
+    let mut statement = db.prepare("SELECT * FROM sources WHERE id IN (SELECT value FROM json_each(?1)) AND trashed_at IS NULL").map_err(e)?;
+    let names: Vec<String> = statement
+        .column_names()
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
+    let mut query = statement
+        .query([serde_json::to_string(&ids).map_err(e)?])
+        .map_err(e)?;
+    let mut subjects = std::collections::HashMap::new();
+    while let Some(row) = query.next().map_err(e)? {
+        let id: String = row.get("id").map_err(e)?;
+        let mut fields = Map::new();
+        for (key, sql) in crate::TEXT_FIELDS.iter().chain(crate::NUMBER_FIELDS.iter()) {
+            if let Some(i) = names.iter().position(|n| n == sql) {
+                let value = match row.get_ref(i).map_err(e)? {
+                    rusqlite::types::ValueRef::Null => Json::Null,
+                    rusqlite::types::ValueRef::Integer(n) => Json::from(n),
+                    rusqlite::types::ValueRef::Real(n) => Json::from(n),
+                    rusqlite::types::ValueRef::Text(s) => {
+                        Json::String(String::from_utf8_lossy(s).into())
+                    }
+                    rusqlite::types::ValueRef::Blob(_) => Json::Null,
+                };
+                fields.insert((*key).into(), value);
+            }
+        }
+        for key in ["creators", "properties", "tags"] {
+            let text: String = row.get(key).map_err(e)?;
+            fields.insert(key.into(), serde_json::from_str(&text).map_err(e)?);
+        }
+        fields.insert("kind".into(), Json::String(row.get("kind").map_err(e)?));
+        subjects.insert(("source".to_string(), id), fields);
+    }
+    drop(query);
+    drop(statement);
+    let note_ids: Vec<_> = rows
+        .iter()
+        .filter_map(|r| r.subject.as_ref())
+        .filter(|s| s.kind == "note")
+        .map(|s| &s.id)
+        .collect();
+    if !note_ids.is_empty() {
+        let mut statement=db.prepare("SELECT id,title,fields,properties FROM notes WHERE id IN (SELECT value FROM json_each(?))").map_err(e)?;
+        let mut query = statement
+            .query([serde_json::to_string(&note_ids).map_err(e)?])
+            .map_err(e)?;
+        while let Some(row) = query.next().map_err(e)? {
+            let id: String = row.get(0).map_err(e)?;
+            let title: String = row.get(1).map_err(e)?;
+            let fields_text: String = row.get(2).map_err(e)?;
+            let properties: String = row.get(3).map_err(e)?;
+            let mut fields: Map<String, Json> = serde_json::from_str(&fields_text).map_err(e)?;
+            fields.insert("title".into(), Json::String(title));
+            fields.insert(
+                "properties".into(),
+                serde_json::from_str(&properties).map_err(e)?,
+            );
+            subjects.insert(("note".to_string(), id), fields);
+        }
+    }
+    let canvas_ids: Vec<_> = rows
+        .iter()
+        .filter_map(|r| r.subject.as_ref())
+        .filter(|s| s.kind == "canvas")
+        .map(|s| &s.id)
+        .collect();
+    if !canvas_ids.is_empty() {
+        let mut statement = db
+            .prepare("SELECT id,title FROM canvases WHERE id IN (SELECT value FROM json_each(?))")
+            .map_err(e)?;
+        let mut query = statement
+            .query([serde_json::to_string(&canvas_ids).map_err(e)?])
+            .map_err(e)?;
+        while let Some(row) = query.next().map_err(e)? {
+            let id: String = row.get(0).map_err(e)?;
+            let title: String = row.get(1).map_err(e)?;
+            let mut fields = Map::new();
+            fields.insert("title".into(), Json::String(title));
+            subjects.insert(("canvas".to_string(), id), fields);
+        }
+    }
+    // The other store-owned subjects expose their columns by camelCase name.
+    for (kind, table) in [
+        ("person", "people"),
+        ("venue", "venues"),
+        ("topic", "topics"),
+        ("file", "linked_files"),
+    ] {
+        let ids: Vec<_> = rows
+            .iter()
+            .filter_map(|r| r.subject.as_ref())
+            .filter(|s| s.kind == kind)
+            .map(|s| &s.id)
+            .collect();
+        if ids.is_empty() {
+            continue;
+        }
+        let present = if kind == "file" {
+            " AND missing_at IS NULL"
+        } else {
+            ""
+        };
+        let mut statement = db
+            .prepare(&format!(
+                "SELECT * FROM {table} WHERE id IN (SELECT value FROM json_each(?)){present}"
+            ))
+            .map_err(e)?;
+        let names: Vec<String> = statement
+            .column_names()
+            .iter()
+            .map(|n| n.to_string())
+            .collect();
+        let mut query = statement
+            .query([serde_json::to_string(&ids).map_err(e)?])
+            .map_err(e)?;
+        while let Some(row) = query.next().map_err(e)? {
+            let id: String = row.get("id").map_err(e)?;
+            let mut fields = Map::new();
+            for (i, name) in names.iter().enumerate() {
+                let mut key = String::new();
+                let mut upper = false;
+                for ch in name.chars() {
+                    if ch == '_' {
+                        upper = true;
+                    } else if upper {
+                        key.extend(ch.to_uppercase());
+                        upper = false;
+                    } else {
+                        key.push(ch);
+                    }
+                }
+                let value = match row.get_ref(i).map_err(e)? {
+                    rusqlite::types::ValueRef::Null => Json::Null,
+                    rusqlite::types::ValueRef::Integer(n) => Json::from(n),
+                    rusqlite::types::ValueRef::Real(n) => Json::from(n),
+                    rusqlite::types::ValueRef::Text(s) => {
+                        Json::String(String::from_utf8_lossy(s).into())
+                    }
+                    rusqlite::types::ValueRef::Blob(_) => continue,
+                };
+                fields.insert(key, value);
+            }
+            subjects.insert((kind.to_string(), id), fields);
+        }
+    }
+    for row in rows {
+        let Some(subject) = row.subject.as_ref() else {
+            continue;
+        };
+        let Some(fields) = subjects.get(&(subject.kind.clone(), subject.id.clone())) else {
+            continue;
+        };
+        for col in &columns {
+            let value = if let Some(property) = col.config.get("property").and_then(Json::as_str) {
+                fields.get("properties").and_then(|p| p.get(property))
+            } else {
+                col.config
+                    .get("field")
+                    .and_then(Json::as_str)
+                    .and_then(|field| fields.get(field))
+            };
+            if let Some(value) = value {
+                row.cells.insert(col.id.clone(), value.clone());
+            }
+        }
+    }
+    Ok(())
+}

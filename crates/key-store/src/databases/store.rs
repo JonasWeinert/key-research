@@ -196,6 +196,37 @@ impl Store {
                 }
             }
         }
+        let old_relations: Vec<_> = old
+            .columns
+            .iter()
+            .filter(|c| c.kind == "relation")
+            .collect();
+        let new_relations: Vec<_> = schema
+            .columns
+            .iter()
+            .filter(|c| c.kind == "relation")
+            .collect();
+        if old_relations != new_relations {
+            let mut stmt = tx
+                .prepare(&format!("SELECT {ROW} FROM db_rows WHERE database_id=?"))
+                .map_err(e)?;
+            let rows = stmt
+                .query_map([id], row)
+                .map_err(e)?
+                .collect::<std::result::Result<Vec<_>, _>>()
+                .map_err(e)?;
+            drop(stmt);
+            for row in rows {
+                super::relations::sync_row(
+                    &tx,
+                    id,
+                    &row.id,
+                    schema,
+                    row.subject.as_ref(),
+                    &row.cells,
+                )?;
+            }
+        }
         tx.execute(
             "UPDATE db_databases SET schema=?2,revision=revision+1,updated_at=?3 WHERE id=?1",
             params![id, serde_json::to_string(schema).map_err(e)?, now_ms()],
@@ -245,7 +276,7 @@ impl Store {
         let mut clean = Map::new();
         for col in &schema.columns {
             if let Some(v) = cells.get(&col.id) {
-                if matches!(col.kind.as_str(), "createdAt" | "updatedAt")
+                if !column_type(&col.kind).unwrap().editable()
                     || !column_type(&col.kind).unwrap().valid(v, &col.config)
                 {
                     return Err(format!("Invalid value for {}", col.name));
@@ -272,7 +303,13 @@ impl Store {
                 }
             }
         }
-        tx.execute("INSERT INTO db_rows(id,database_id,rank,subject_kind,subject_id,cells,body,created_at,updated_at) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?8) ON CONFLICT(id) DO UPDATE SET rank=excluded.rank,subject_kind=excluded.subject_kind,subject_id=excluded.subject_id,cells=excluded.cells,body=excluded.body,revision=db_rows.revision+1,updated_at=excluded.updated_at WHERE db_rows.database_id=excluded.database_id",params![id,database_id,rank,subject.map(|s| &s.kind),subject.map(|s| &s.id),Json::Object(clean).to_string(),body,now]).map_err(e)?;
+        tx.execute("INSERT INTO db_rows(id,database_id,rank,subject_kind,subject_id,cells,body,created_at,updated_at) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?8) ON CONFLICT(id) DO UPDATE SET rank=excluded.rank,subject_kind=excluded.subject_kind,subject_id=excluded.subject_id,cells=excluded.cells,body=excluded.body,revision=db_rows.revision+1,updated_at=excluded.updated_at WHERE db_rows.database_id=excluded.database_id",params![id,database_id,rank,subject.map(|s| &s.kind),subject.map(|s| &s.id),Json::Object(clean.clone()).to_string(),body,now]).map_err(e)?;
+        super::relations::sync_row(&tx, database_id, &id, &schema, subject, &clean)?;
+        tx.execute(
+            "UPDATE links SET broken_at=NULL WHERE to_kind='record' AND to_id=?1 AND to_anchor=?2",
+            params![database_id, format!("row:{id}")],
+        )
+        .map_err(e)?;
         tx.execute(
             "UPDATE db_databases SET revision=revision+1,updated_at=?2 WHERE id=?1",
             params![database_id, now],
@@ -291,12 +328,16 @@ impl Store {
     pub fn delete_database_row(&self, database_id: &str, id: &str) -> Result<Option<JournalEntry>> {
         let (_, entry) =
             self.journaled("database-row", "Delete database row", &[], |db, rec| {
+                let exists: bool = db.query_row("SELECT EXISTS(SELECT 1 FROM db_rows WHERE database_id=?1 AND id=?2)", params![database_id,id], |r|r.get(0)).map_err(e)?;
+                if !exists { return Ok(()); }
                 rec.watch(
                     db,
                     "db_rows",
                     "database_id=? AND id=?",
                     vec![database_id.to_string().into(), id.to_string().into()],
                 )?;
+                rec.watch(db, "links", "(owner_kind='row' AND owner_id=?1) OR (to_kind='record' AND to_id=?2 AND to_anchor=?3)", vec![id.to_string().into(), database_id.to_string().into(), format!("row:{id}").into()])?;
+                super::relations::delete_row_links(db, database_id, id)?;
                 let n = db
                     .execute(
                         "DELETE FROM db_rows WHERE database_id=?1 AND id=?2",
@@ -316,9 +357,25 @@ impl Store {
     }
     pub fn delete_database(&self, id: &str) -> Result<bool> {
         let db = self.db()?;
-        Ok(db
+        let tx = db.unchecked_transaction().map_err(e)?;
+        let exists: bool = tx
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM db_databases WHERE id=?)",
+                [id],
+                |r| r.get(0),
+            )
+            .map_err(e)?;
+        if !exists {
+            tx.commit().map_err(e)?;
+            return Ok(false);
+        }
+        tx.execute("DELETE FROM links WHERE owner_kind='row' AND owner_id IN (SELECT id FROM db_rows WHERE database_id=?)", [id]).map_err(e)?;
+        crate::links::break_links_to(&tx, "record", id)?;
+        let deleted = tx
             .execute("DELETE FROM db_databases WHERE id=?", [id])
             .map_err(e)?
-            > 0)
+            > 0;
+        tx.commit().map_err(e)?;
+        Ok(deleted)
     }
 }

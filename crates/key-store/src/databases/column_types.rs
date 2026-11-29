@@ -18,13 +18,31 @@ impl SortKey {
             (Self::Text(a), Self::Text(b)) => a.cmp(b),
             (Self::Bool(a), Self::Bool(b)) => a.cmp(b),
             (Self::List(a), Self::List(b)) => a.cmp(b),
-            _ => Ordering::Equal,
+            _ => {
+                let rank = |key: &Self| match key {
+                    Self::Number(_) => 0,
+                    Self::Text(_) => 1,
+                    Self::Bool(_) => 2,
+                    Self::List(_) => 3,
+                    Self::Null => 4,
+                };
+                rank(self).cmp(&rank(other))
+            }
         }
     }
 }
 /// Behavior shared by the stored column types. Null is the empty value for every type.
 pub trait ColumnType: Sync {
     fn valid(&self, value: &Json, config: &Json) -> bool;
+    fn editable(&self) -> bool {
+        true
+    }
+    fn valid_filter(&self, op: &str, value: &Json, config: &Json) -> bool {
+        matches!(op, "empty" | "notEmpty") || self.valid(value, config)
+    }
+    fn value<'a>(&self, row: &'a SnapshotRow, col: &Column) -> std::borrow::Cow<'a, Json> {
+        std::borrow::Cow::Borrowed(row.cells.get(&col.id).unwrap_or(&Json::Null))
+    }
     fn sort_key(&self, value: &Json, _config: &Json) -> SortKey {
         basic_key(value)
     }
@@ -370,6 +388,13 @@ impl ColumnType for Select {
 }
 struct MultiSelect;
 impl ColumnType for MultiSelect {
+    fn valid_filter(&self, op: &str, value: &Json, config: &Json) -> bool {
+        if op == "contains" {
+            option(value, config)
+        } else {
+            matches!(op, "empty" | "notEmpty") || self.valid(value, config)
+        }
+    }
     fn valid(&self, v: &Json, c: &Json) -> bool {
         v.is_null() || v.as_array().is_some_and(|a| a.iter().all(|v| option(v, c)))
     }
@@ -403,6 +428,12 @@ impl ColumnType for MultiSelect {
 }
 struct CreatedAt;
 impl ColumnType for CreatedAt {
+    fn editable(&self) -> bool {
+        false
+    }
+    fn value<'a>(&self, row: &'a SnapshotRow, _: &Column) -> std::borrow::Cow<'a, Json> {
+        std::borrow::Cow::Owned(Json::from(row.created_at))
+    }
     fn valid(&self, v: &Json, _: &Json) -> bool {
         v.is_null() || v.is_i64() || v.is_u64()
     }
@@ -412,6 +443,12 @@ impl ColumnType for CreatedAt {
 }
 struct UpdatedAt;
 impl ColumnType for UpdatedAt {
+    fn editable(&self) -> bool {
+        false
+    }
+    fn value<'a>(&self, row: &'a SnapshotRow, _: &Column) -> std::borrow::Cow<'a, Json> {
+        std::borrow::Cow::Owned(Json::from(row.updated_at))
+    }
     fn valid(&self, v: &Json, _: &Json) -> bool {
         v.is_null() || v.is_i64() || v.is_u64()
     }
@@ -431,6 +468,62 @@ pub fn column_type(kind: &str) -> Option<&'static dyn ColumnType> {
         "multiSelect" => Some(&MultiSelect),
         "createdAt" => Some(&CreatedAt),
         "updatedAt" => Some(&UpdatedAt),
+        "relation" => Some(&Relation),
+        "lookup" => Some(&Lookup),
         _ => None,
+    }
+}
+
+struct Relation;
+impl ColumnType for Relation {
+    fn valid(&self, value: &Json, config: &Json) -> bool {
+        value.is_null()
+            || value.as_array().is_some_and(|refs| {
+                refs.iter().all(|v| {
+                    let Ok(item) = serde_json::from_value::<ItemRef>(v.clone()) else {
+                        return false;
+                    };
+                    if item.kind.trim().is_empty()
+                        || item.id.trim().is_empty()
+                        || item.anchor.as_ref().is_some_and(|a| a.trim().is_empty())
+                    {
+                        return false;
+                    }
+                    if let Some(kinds) = config.get("kinds").and_then(Json::as_array) {
+                        if !kinds.iter().any(|k| k.as_str() == Some(&item.kind)) {
+                            return false;
+                        }
+                    }
+                    if let Some(target) = config.get("targetDatabase").and_then(Json::as_str) {
+                        if item.kind != "record"
+                            || item.id != target
+                            || !item
+                                .anchor
+                                .as_deref()
+                                .is_some_and(|a| a.starts_with("row:") && a.len() > 4)
+                        {
+                            return false;
+                        }
+                    }
+                    true
+                })
+            })
+    }
+}
+struct Lookup;
+impl ColumnType for Lookup {
+    fn convert(&self, _: &Json, _: &str, _: &Json) -> Option<Json> {
+        None
+    }
+    fn editable(&self) -> bool {
+        false
+    }
+    fn valid(&self, _: &Json, _: &Json) -> bool {
+        true
+    }
+    fn operators(&self) -> &'static [&'static str] {
+        &[
+            "is", "isNot", "empty", "notEmpty", "contains", "greater", "less",
+        ]
     }
 }

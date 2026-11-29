@@ -432,7 +432,12 @@ mod view_tests {
         let window = start.elapsed();
         assert_eq!(page.rows.len(), 200);
         println!(
-            "50,000 rows x 12 columns (debug): load {load:?}, sort {sort_time:?}, filter {filter_time:?}, cached window {window:?}"
+            "50,000 rows x 12 columns ({}): load {load:?}, sort {sort_time:?}, filter {filter_time:?}, cached window {window:?}",
+            if cfg!(debug_assertions) {
+                "debug"
+            } else {
+                "release"
+            }
         );
         assert!(load < Duration::from_secs(5));
         assert!(sort_time < Duration::from_secs(3));
@@ -540,4 +545,428 @@ fn empty_sorts_last_and_cache_is_bounded() {
         .unwrap();
     }
     assert!(snap.cache_len_for_test() <= 8);
+}
+
+#[test]
+fn relations_bound_lookups_backlinks_and_undo() {
+    use serde_json::json;
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(dir.path()).unwrap();
+    {
+        let db = store.db().unwrap();
+        db.execute("INSERT INTO sources(id,kind,title,year,creators,properties,added_at,updated_at) VALUES ('s','reference','Source',2020,'[{\"literal\":\"Author\"}]','{\"Status\":\"Ready\"}',0,0)",[]).unwrap();
+    }
+    let mut schema = Schema {
+        columns: vec![
+            Column {
+                id: "t".into(),
+                name: "Title".into(),
+                kind: "title".into(),
+                config: json!({}),
+            },
+            Column {
+                id: "r".into(),
+                name: "References".into(),
+                kind: "relation".into(),
+                config: json!({"kinds":["source","record"]}),
+            },
+            Column {
+                id: "year".into(),
+                name: "Year".into(),
+                kind: "lookup".into(),
+                config: json!({"field":"year"}),
+            },
+            Column {
+                id: "prop".into(),
+                name: "Status".into(),
+                kind: "lookup".into(),
+                config: json!({"property":"Status"}),
+            },
+        ],
+        title_column: "t".into(),
+        views: vec![],
+    };
+    store.create_database("db", &schema).unwrap();
+    let source = ItemRef::new("source", "s", None);
+    let target = store
+        .save_database_row(
+            "db",
+            None,
+            "A",
+            None,
+            json!({"t":"Target"}).as_object().unwrap(),
+            "",
+        )
+        .unwrap();
+    let target_ref = ItemRef::new("record", "db", Some(&format!("row:{}", target.id)));
+    let mut snapshot = store.database_snapshot("db").unwrap();
+    let row = snapshot
+        .add_bound_row(
+            &store,
+            "B",
+            Some(&source),
+            json!({"t":"Bound","r":[source.clone(),target_ref.clone()]})
+                .as_object()
+                .unwrap(),
+            "",
+        )
+        .unwrap();
+    assert_eq!(row.cells["year"], 2020);
+    assert_eq!(row.cells["prop"], "Ready");
+    let filtered = snapshot
+        .window(
+            &ViewSpec {
+                filter: Some(ViewFilter::Condition {
+                    column: "year".into(),
+                    op: "greater".into(),
+                    value: json!(2019),
+                }),
+                ..Default::default()
+            },
+            0,
+            10,
+        )
+        .unwrap();
+    assert_eq!(filtered.total, 1);
+
+    assert!(
+        !store
+            .database_row("db", &row.id)
+            .unwrap()
+            .unwrap()
+            .cells
+            .contains_key("year")
+    );
+    let page = snapshot.window(&ViewSpec::default(), 0, 10).unwrap();
+    assert!(
+        page.resolved_refs
+            .iter()
+            .any(|r| r.id == "s" && r.title == "Source" && r.exists)
+    );
+    assert!(
+        page.resolved_refs
+            .iter()
+            .any(|r| r.anchor.as_deref() == target_ref.anchor.as_deref()
+                && r.anchor_label.as_deref() == Some("Target"))
+    );
+    assert!(
+        store
+            .delete_database_row("other", &row.id)
+            .unwrap()
+            .is_none()
+    );
+    assert!(!store.delete_database("other").unwrap());
+    let backlinks = store.item_links("source", "s").unwrap().backlinks;
+    assert_eq!(backlinks.len(), 2);
+    assert!(
+        backlinks
+            .iter()
+            .all(|l| l.from.anchor_label.as_deref() == Some("Bound"))
+    );
+    assert!(
+        snapshot
+            .set_cell(&store, &row.id, "year", json!(2022))
+            .is_err()
+    );
+    assert!(
+        snapshot
+            .add_bound_row(&store, "C", Some(&source), &Map::new(), "")
+            .is_err()
+    );
+    store
+        .delete_database_row("db", &target.id)
+        .unwrap()
+        .unwrap();
+    let broken = store.resolve_item_refs(&[target_ref.clone()]).unwrap();
+    assert!(!broken[0].exists);
+    let outgoing = store.item_links("record", "db").unwrap().outgoing;
+    assert!(
+        outgoing
+            .iter()
+            .any(|l| l.to.anchor == target_ref.anchor && l.broken)
+    );
+    store.undo().unwrap();
+    assert!(store.resolve_item_refs(&[target_ref.clone()]).unwrap()[0].exists);
+    assert!(
+        store
+            .item_links("record", "db")
+            .unwrap()
+            .outgoing
+            .iter()
+            .any(|l| l.to.anchor == target_ref.anchor && !l.broken)
+    );
+    schema.columns[1].name = "Citations".into();
+    store.save_database_schema("db", &schema).unwrap();
+    assert!(
+        store
+            .item_links("source", "s")
+            .unwrap()
+            .backlinks
+            .iter()
+            .any(|l| l.label.as_deref() == Some("Citations"))
+    );
+}
+
+#[test]
+fn missing_relation_and_note_deletion_are_resolved() {
+    use serde_json::json;
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(dir.path()).unwrap();
+    let note = store.save_note(None, None, "A note", "body", None).unwrap();
+    let schema = Schema {
+        columns: vec![
+            Column {
+                id: "t".into(),
+                name: "Title".into(),
+                kind: "title".into(),
+                config: json!({}),
+            },
+            Column {
+                id: "r".into(),
+                name: "Link".into(),
+                kind: "relation".into(),
+                config: json!({}),
+            },
+        ],
+        title_column: "t".into(),
+        views: vec![],
+    };
+    store.create_database("db", &schema).unwrap();
+    let note_ref = ItemRef::new("note", &note.id, None);
+    let missing = ItemRef::new("note", "missing", None);
+    store
+        .save_database_row(
+            "db",
+            None,
+            "A",
+            None,
+            json!({"t":"Row","r":[note_ref.clone(),missing.clone()]})
+                .as_object()
+                .unwrap(),
+            "",
+        )
+        .unwrap();
+    let records = vec![crate::find::PageRecord {
+        id: "workspace".into(),
+        kind: "document".into(),
+        title: "Document".into(),
+    }];
+    let resolved_record = store
+        .resolve_item_refs_with_records(
+            &[
+                ItemRef::new("record", "workspace", None),
+                ItemRef::new("record", "absent", None),
+            ],
+            &records,
+        )
+        .unwrap();
+    assert_eq!(resolved_record[0].title, "Document");
+    assert!(resolved_record[0].exists);
+    assert!(!resolved_record[1].exists);
+    let resolved = store
+        .resolve_item_refs(&[note_ref.clone(), missing])
+        .unwrap();
+    assert_eq!(resolved[0].title, "A note");
+    assert!(resolved[0].exists);
+    assert!(!resolved[1].exists);
+    assert_eq!(
+        store.item_links("note", &note.id).unwrap().backlinks.len(),
+        1
+    );
+    store.delete_note_undoable(&note.id).unwrap().unwrap();
+    assert!(!store.resolve_item_refs(&[note_ref.clone()]).unwrap()[0].exists);
+    assert!(
+        store
+            .item_links("record", "db")
+            .unwrap()
+            .outgoing
+            .iter()
+            .any(|l| l.to.id == note.id && l.broken)
+    );
+    store.undo().unwrap();
+    assert!(store.resolve_item_refs(&[note_ref]).unwrap()[0].exists);
+    assert_eq!(
+        store.item_links("note", &note.id).unwrap().backlinks.len(),
+        1
+    );
+}
+
+#[test]
+fn option_order_drives_grouping_and_descending_sort() {
+    use serde_json::json;
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(dir.path()).unwrap();
+    let config = json!({"options":[{"id":"z","name":"First","color":"red"},{"id":"a","name":"Second","color":"blue"}]});
+    let schema = Schema {
+        columns: vec![
+            Column {
+                id: "t".into(),
+                name: "Title".into(),
+                kind: "title".into(),
+                config: json!({}),
+            },
+            Column {
+                id: "s".into(),
+                name: "Status".into(),
+                kind: "select".into(),
+                config: config.clone(),
+            },
+        ],
+        title_column: "t".into(),
+        views: vec![],
+    };
+    store.create_database("db", &schema).unwrap();
+    for (rank, v) in [
+        ("A", json!({"t":"Empty"})),
+        ("B", json!({"t":"Second","s":"a"})),
+        ("C", json!({"t":"First","s":"z"})),
+    ] {
+        store
+            .save_database_row("db", None, rank, None, v.as_object().unwrap(), "")
+            .unwrap();
+    }
+    let mut snapshot = store.database_snapshot("db").unwrap();
+    let spec = ViewSpec {
+        group: Some("s".into()),
+        ..Default::default()
+    };
+    let page = snapshot.window(&spec, 0, 10).unwrap();
+    assert_eq!(
+        page.rows
+            .iter()
+            .map(|r| r.cells["t"].as_str().unwrap())
+            .collect::<Vec<_>>(),
+        vec!["First", "Second", "Empty"]
+    );
+    assert_eq!(page.groups[0].value, config["options"][0]);
+    assert_eq!(page.groups[1].value, config["options"][1]);
+    assert_eq!(page.groups[2].value, Json::Null);
+    let spec = ViewSpec {
+        sorts: vec![ViewSort {
+            column: "s".into(),
+            descending: true,
+        }],
+        ..Default::default()
+    };
+    let page = snapshot.window(&spec, 0, 10).unwrap();
+    assert_eq!(
+        page.rows
+            .iter()
+            .map(|r| r.cells["t"].as_str().unwrap())
+            .collect::<Vec<_>>(),
+        vec!["Second", "First", "Empty"]
+    );
+}
+
+#[test]
+fn deleting_a_database_drops_owned_links_and_breaks_incoming_row_links() {
+    use serde_json::json;
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(dir.path()).unwrap();
+    let note = store.save_note(None, None, "Target", "", None).unwrap();
+    let schema = Schema {
+        columns: vec![
+            Column {
+                id: "t".into(),
+                name: "Title".into(),
+                kind: "title".into(),
+                config: json!({}),
+            },
+            Column {
+                id: "r".into(),
+                name: "Link".into(),
+                kind: "relation".into(),
+                config: json!({}),
+            },
+        ],
+        title_column: "t".into(),
+        views: vec![],
+    };
+    store.create_database("db", &schema).unwrap();
+    let row = store
+        .save_database_row(
+            "db",
+            None,
+            "A",
+            None,
+            json!({"t":"Row","r":[{"kind":"note","id":note.id}]})
+                .as_object()
+                .unwrap(),
+            "",
+        )
+        .unwrap();
+    let target = ItemRef::new("record", "db", Some(&format!("row:{}", row.id)));
+    let from = ItemRef::new("note", &note.id, None);
+    store
+        .replace_links(
+            &from,
+            &[crate::LinkInput {
+                from: from.clone(),
+                to: target,
+                label: None,
+                context: None,
+            }],
+        )
+        .unwrap();
+    assert_eq!(
+        store.item_links("note", &note.id).unwrap().backlinks.len(),
+        1
+    );
+    assert!(store.delete_database("db").unwrap());
+    let links = store.item_links("note", &note.id).unwrap();
+    assert!(links.backlinks.is_empty());
+    assert!(links.outgoing[0].broken);
+}
+
+#[test]
+fn bound_topic_lookup_reads_subject_fields() {
+    use serde_json::json;
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(dir.path()).unwrap();
+    {
+        let db = store.db().unwrap();
+        db.execute(
+            "INSERT INTO topics(id,name,level) VALUES ('topic','Climate','topic')",
+            [],
+        )
+        .unwrap();
+    }
+    let schema = Schema {
+        columns: vec![
+            Column {
+                id: "t".into(),
+                name: "Title".into(),
+                kind: "title".into(),
+                config: json!({}),
+            },
+            Column {
+                id: "name".into(),
+                name: "Topic".into(),
+                kind: "lookup".into(),
+                config: json!({"field":"name"}),
+            },
+        ],
+        title_column: "t".into(),
+        views: vec![],
+    };
+    store.create_database("db", &schema).unwrap();
+    let mut snapshot = store.database_snapshot("db").unwrap();
+    let row = snapshot
+        .add_bound_row(
+            &store,
+            "A",
+            Some(&ItemRef::new("topic", "topic", None)),
+            &Map::new(),
+            "",
+        )
+        .unwrap();
+    assert_eq!(row.cells["name"], "Climate");
+    assert!(
+        !store
+            .database_row("db", &row.id)
+            .unwrap()
+            .unwrap()
+            .cells
+            .contains_key("name")
+    );
 }

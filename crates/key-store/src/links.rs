@@ -560,22 +560,24 @@ pub(crate) fn sync_highlight_links(db: &Connection, source_id: &str) -> Result<(
 pub(crate) fn write_links(db: &Connection, owner: &ItemRef, links: &[LinkInput]) -> Result<()> {
     db.execute("DELETE FROM links WHERE owner_kind = ?1 AND owner_id = ?2", params![owner.kind, owner.id]).map_err(e)?;
     let now = now_ms();
+    let mut prepared = links.to_vec();
+    for link in &mut prepared {
+        // A source merged into another is linked as the one it became.
+        if link.to.kind == SOURCE { link.to.id = crate::journal::resolve_source(db, &link.to.id)?; }
+        if link.from.kind == SOURCE { link.from.id = crate::journal::resolve_source(db, &link.from.id)?; }
+    }
+    let resolved = if owner.kind == "row" {
+        Some(resolve_item_refs_in(db, &prepared.iter().map(|link| link.to.clone()).collect::<Vec<_>>())?)
+    } else { None };
     let mut insert = db
         .prepare(
             "INSERT INTO links(owner_kind, owner_id, from_kind, from_id, from_anchor, to_kind, to_id, to_anchor, label, context, seq, broken_at, created_at)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
         )
         .map_err(e)?;
-    for (seq, link) in links.iter().enumerate() {
-        // A source merged into another is linked as the one it became.
-        let mut link = link.clone();
-        if link.to.kind == SOURCE {
-            link.to.id = crate::journal::resolve_source(db, &link.to.id)?;
-        }
-        if link.from.kind == SOURCE {
-            link.from.id = crate::journal::resolve_source(db, &link.from.id)?;
-        }
-        let broken = (!target_exists(db, &link.to)?).then_some(now);
+    for (seq, link) in prepared.iter().enumerate() {
+        let exists = match &resolved { Some(ends) => ends[seq].exists, None => target_exists(db, &link.to)? };
+        let broken = (!exists).then_some(now);
         insert
             .execute(params![
                 owner.kind,
@@ -598,6 +600,11 @@ pub(crate) fn write_links(db: &Connection, owner: &ItemRef, links: &[LinkInput])
 }
 
 fn target_exists(db: &Connection, item: &ItemRef) -> Result<bool> {
+    if item.kind == RECORD {
+        if let Some(row) = item.anchor.as_deref().and_then(|a| a.strip_prefix("row:")) {
+            return db.query_row("SELECT EXISTS(SELECT 1 FROM db_rows WHERE database_id=?1 AND id=?2)", params![item.id,row], |r|r.get(0)).map_err(e);
+        }
+    }
     let table = match item.kind.as_str() {
         NOTE => "notes",
         SOURCE => "sources",
@@ -652,7 +659,7 @@ fn query_links(db: &Connection, filter: &str, kind: &str, id: &str, titles: &mut
         .map_err(e)?;
     let mut links = Vec::with_capacity(rows.len());
     for (id, owner, from, to, label, context, broken_at, created_at) in rows {
-        let via = (owner.kind != from.kind || owner.id != from.id).then(|| titles.end(&owner, None)).transpose()?;
+        let via = (owner.kind != "row" && (owner.kind != from.kind || owner.id != from.id)).then(|| titles.end(&owner, None)).transpose()?;
         let from = titles.end(&from, None)?;
         let to = titles.end(&to, label.as_deref())?;
         let broken = broken_at.is_some() || !to.exists;
@@ -736,6 +743,20 @@ fn lookup(db: &Connection, kind: &str, id: &str) -> Result<Option<(String, Optio
 
 fn anchor_label(db: &Connection, item: &ItemRef) -> Result<(Option<String>, bool)> {
     let Some(anchor) = item.anchor.as_deref() else { return Ok((None, true)) };
+    if item.kind == RECORD {
+        if let Some(row_id) = anchor.strip_prefix("row:") {
+            let found: Option<(String,String)> = db.query_row("SELECT d.schema,r.cells FROM db_rows r JOIN db_databases d ON d.id=r.database_id WHERE r.database_id=?1 AND r.id=?2", params![item.id,row_id], |r| Ok((r.get(0)?,r.get(1)?))).optional().map_err(e)?;
+            return match found {
+                Some((schema,cells)) => {
+                    let schema: crate::databases::Schema = serde_json::from_str(&schema).map_err(e)?;
+                    let cells: Json = serde_json::from_str(&cells).map_err(e)?;
+                    let title = cells.get(&schema.title_column).and_then(Json::as_str).filter(|s| !s.trim().is_empty()).unwrap_or("Untitled row");
+                    Ok((Some(title.into()),true))
+                },
+                None => Ok((Some("Missing row".into()),false)),
+            };
+        }
+    }
     if let Some(page) = anchor.strip_prefix("page:").and_then(|p| p.parse::<i64>().ok()) {
         return Ok((Some(format!("p. {}", page + 1)), true));
     }
@@ -814,4 +835,151 @@ fn highlight_page(payload: &Json) -> Option<i64> {
         .pointer("/anchor/pages/0/page")
         .or_else(|| payload.pointer("/range/start/page"))
         .and_then(Json::as_i64)
+}
+
+impl Store {
+    /// Resolves a batch in one query. Workspace record titles are supplied by the host,
+    /// which owns that separate database; row anchors are resolved here.
+    pub fn resolve_item_refs(&self, refs: &[ItemRef]) -> Result<Vec<LinkEnd>> {
+        let db = self.read()?;
+        resolve_item_refs_in(&db, refs)
+    }
+
+    /// Resolve workspace records using the same record list supplied to `find` by the host.
+    pub fn resolve_item_refs_with_records(
+        &self,
+        refs: &[ItemRef],
+        records: &[crate::find::PageRecord],
+    ) -> Result<Vec<LinkEnd>> {
+        let mut ends = self.resolve_item_refs(refs)?;
+        let records: HashMap<_, _> = records
+            .iter()
+            .map(|record| (record.id.as_str(), record))
+            .collect();
+        for end in &mut ends {
+            if end.kind == RECORD {
+                if let Some(record) = records.get(end.id.as_str()) {
+                    end.title = or_untitled(&record.title, "Untitled");
+                    end.detail = Some(record.kind.clone());
+                } else {
+                    end.exists = false;
+                }
+            }
+        }
+        Ok(ends)
+    }
+}
+
+pub(crate) fn resolve_item_refs_in(db: &Connection, refs: &[ItemRef]) -> Result<Vec<LinkEnd>> {
+    if refs.is_empty() {
+        return Ok(Vec::new());
+    }
+    let encoded = serde_json::to_string(refs).map_err(e)?;
+    let mut stmt = db.prepare(
+        "SELECT j.value, s.title, s.kind, n.title, n.body, c.title, p.name, v.name, v.type, t.name, t.level, f.name,
+                r.cells, d.schema, a.payload,
+                CASE WHEN json_extract(j.value,'$.kind')='source' THEN (SELECT text FROM chunks WHERE source_id=s.id AND kind='heading' AND section=json_extract(j.value,'$.anchor') LIMIT 1)
+                     WHEN json_extract(j.value,'$.kind')='file' THEN (SELECT text FROM chunks WHERE file_id=f.id AND kind='heading' AND section=json_extract(j.value,'$.anchor') LIMIT 1) END
+         FROM json_each(?1) j
+         LEFT JOIN sources s ON json_extract(j.value,'$.kind')='source' AND s.id=json_extract(j.value,'$.id') AND s.trashed_at IS NULL
+         LEFT JOIN notes n ON json_extract(j.value,'$.kind')='note' AND n.id=json_extract(j.value,'$.id')
+         LEFT JOIN canvases c ON json_extract(j.value,'$.kind')='canvas' AND c.id=json_extract(j.value,'$.id')
+         LEFT JOIN people p ON json_extract(j.value,'$.kind')='person' AND p.id=json_extract(j.value,'$.id')
+         LEFT JOIN venues v ON json_extract(j.value,'$.kind')='venue' AND v.id=json_extract(j.value,'$.id')
+         LEFT JOIN topics t ON json_extract(j.value,'$.kind')='topic' AND t.id=json_extract(j.value,'$.id')
+         LEFT JOIN linked_files f ON json_extract(j.value,'$.kind')='file' AND f.id=json_extract(j.value,'$.id') AND f.missing_at IS NULL
+         LEFT JOIN db_rows r ON json_extract(j.value,'$.kind')='record' AND r.database_id=json_extract(j.value,'$.id') AND r.id=substr(json_extract(j.value,'$.anchor'),5) AND json_extract(j.value,'$.anchor') LIKE 'row:%'
+         LEFT JOIN db_databases d ON d.id=r.database_id
+         LEFT JOIN annotations a ON json_extract(j.value,'$.kind')='source' AND a.source_id=s.id AND a.id=substr(json_extract(j.value,'$.anchor'),11) AND json_extract(j.value,'$.anchor') LIKE 'highlight:%'") .map_err(e)?;
+    let mut rows = stmt.query([encoded]).map_err(e)?;
+    let mut out = Vec::with_capacity(refs.len());
+    while let Some(r) = rows.next().map_err(e)? {
+        let item: ItemRef = serde_json::from_str(&r.get::<_, String>(0).map_err(e)?).map_err(e)?;
+        let get = |i| r.get::<_, Option<String>>(i).map_err(e);
+        let source = get(1)?;
+        let source_kind = get(2)?;
+        let note = get(3)?;
+        let body = get(4)?;
+        let canvas = get(5)?;
+        let person = get(6)?;
+        let venue = get(7)?;
+        let venue_type = get(8)?;
+        let topic = get(9)?;
+        let topic_level = get(10)?;
+        let file = get(11)?;
+        let found = match item.kind.as_str() {
+            SOURCE => source.map(|s| (or_untitled(&s, "Untitled"), source_kind)),
+            NOTE => note.map(|s| (note_title(&s, body.as_deref().unwrap_or("")), None)),
+            CANVAS => canvas.map(|s| (or_untitled(&s, "Untitled canvas"), None)),
+            super::graph::PERSON => person.map(|s| (s, Some("person".into()))),
+            super::graph::VENUE => venue.map(|s| (s, venue_type)),
+            super::graph::TOPIC => topic.map(|s| (s, topic_level)),
+            super::linked::FILE => file.map(|s| {
+                let detail = Some(super::linked::file_kind(&s).to_string());
+                (s, detail)
+            }),
+            _ => None,
+        };
+        let mut exists = found.is_some() || item.kind == RECORD;
+        let (title, detail) = found.unwrap_or_else(|| ("Missing item".into(), None));
+        let mut label = None;
+        if let Some(anchor) = item.anchor.as_deref() {
+            if item.kind == RECORD && anchor.starts_with("row:") {
+                match (get(12)?, get(13)?) {
+                    (Some(cells), Some(schema)) => {
+                        let schema: crate::databases::Schema =
+                            serde_json::from_str(&schema).map_err(e)?;
+                        let cells: Json = serde_json::from_str(&cells).map_err(e)?;
+                        label = Some(
+                            cells
+                                .get(&schema.title_column)
+                                .and_then(Json::as_str)
+                                .filter(|s| !s.trim().is_empty())
+                                .unwrap_or("Untitled row")
+                                .to_string(),
+                        );
+                    }
+                    _ => {
+                        label = Some("Missing row".into());
+                        exists = false;
+                    }
+                }
+            } else if let Some(page) = anchor
+                .strip_prefix("page:")
+                .and_then(|p| p.parse::<i64>().ok())
+            {
+                label = Some(format!("p. {}", page + 1));
+            } else if anchor.starts_with("highlight:") && item.kind == SOURCE {
+                let payload = get(14)?.and_then(|s| serde_json::from_str::<Json>(&s).ok());
+                exists &= payload.is_some();
+                label = Some(
+                    payload
+                        .as_ref()
+                        .and_then(highlight_text)
+                        .unwrap_or_else(|| "Highlight".into()),
+                );
+            } else if let Some(heading) = anchor
+                .strip_prefix("heading:")
+                .or_else(|| anchor.strip_prefix("slide:"))
+            {
+                label = Some(get(15)?.unwrap_or_else(|| {
+                    if anchor.starts_with("slide:") {
+                        "Slide".into()
+                    } else {
+                        heading.replace('-', " ")
+                    }
+                }));
+            }
+        }
+        out.push(LinkEnd {
+            kind: item.kind,
+            id: item.id,
+            anchor: item.anchor,
+            title,
+            detail,
+            anchor_label: label,
+            exists,
+        });
+    }
+    Ok(out)
 }

@@ -58,6 +58,7 @@ pub struct ViewWindow {
     pub rows: Vec<SnapshotRow>,
     pub groups: Vec<ViewGroup>,
     pub total: usize,
+    pub resolved_refs: Vec<crate::LinkEnd>,
 }
 #[derive(Clone)]
 struct ViewIndex {
@@ -69,6 +70,7 @@ pub struct TableSnapshot {
     pub database: Database,
     rows: Vec<SnapshotRow>,
     cache: std::collections::VecDeque<(String, ViewIndex)>,
+    resolved: std::collections::HashMap<ItemRef, crate::LinkEnd>,
 }
 fn snapshot_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<SnapshotRow> {
     let kind: Option<String> = r.get(2)?;
@@ -110,17 +112,30 @@ impl Store {
             updated_at,
         };
         let mut stmt=tx.prepare("SELECT id,rank,subject_kind,subject_id,cells,revision,created_at,updated_at FROM db_rows WHERE database_id=? ORDER BY rank,id").map_err(e)?;
-        let rows = stmt
+        let mut rows = stmt
             .query_map([id], snapshot_row)
             .map_err(e)?
             .collect::<std::result::Result<Vec<_>, _>>()
             .map_err(e)?;
         drop(stmt);
+        super::relations::fill_lookups(&tx, &database.schema, &mut rows)?;
+        let refs: Vec<ItemRef> = rows
+            .iter()
+            .flat_map(|row| super::relations::refs_in_row(row, &database.schema))
+            .collect::<HashSet<_>>()
+            .into_iter()
+            .collect();
+        let resolved = refs
+            .iter()
+            .cloned()
+            .zip(crate::links::resolve_item_refs_in(&tx, &refs)?)
+            .collect();
         tx.commit().map_err(e)?;
         Ok(TableSnapshot {
             database,
             rows,
             cache: Default::default(),
+            resolved,
         })
     }
 }
@@ -136,9 +151,7 @@ impl CompiledFilter<'_> {
             Self::All(fs) => fs.iter().all(|f| f.matches(row)),
             Self::Any(fs) => fs.iter().any(|f| f.matches(row)),
             Self::Not(f) => !f.matches(row),
-            Self::Condition(c, t, op, v) => {
-                t.matches(&TableSnapshot::value(row, c), op, v, &c.config)
-            }
+            Self::Condition(c, t, op, v) => t.matches(&t.value(row, c), op, v, &c.config),
         }
     }
 }
@@ -161,13 +174,6 @@ impl TableSnapshot {
             .find(|c| c.id == id)
             .ok_or_else(|| format!("Unknown column: {id}"))
     }
-    fn value<'a>(row: &'a SnapshotRow, col: &Column) -> std::borrow::Cow<'a, Json> {
-        match col.kind.as_str() {
-            "createdAt" => std::borrow::Cow::Owned(Json::from(row.created_at)),
-            "updatedAt" => std::borrow::Cow::Owned(Json::from(row.updated_at)),
-            _ => std::borrow::Cow::Borrowed(row.cells.get(&col.id).unwrap_or(&Json::Null)),
-        }
-    }
     fn compile_filter<'a>(&'a self, filter: &'a ViewFilter) -> Result<CompiledFilter<'a>> {
         Ok(match filter {
             ViewFilter::All { filters } => CompiledFilter::All(
@@ -189,12 +195,7 @@ impl TableSnapshot {
                 let col = self.column(column)?;
                 let ty = column_type(&col.kind).ok_or("Unknown column type")?;
                 if !ty.operators().contains(&op.as_str())
-                    || (!matches!(op.as_str(), "empty" | "notEmpty")
-                        && !(if col.kind == "multiSelect" && op == "contains" {
-                            option(value, &col.config)
-                        } else {
-                            ty.valid(value, &col.config)
-                        }))
+                    || !ty.valid_filter(op, value, &col.config)
                 {
                     return Err("Invalid filter".into());
                 }
@@ -240,16 +241,16 @@ impl TableSnapshot {
                 filter.as_ref().is_none_or(|f| f.matches(row))
                     && (search.is_empty()
                         || search_cols.iter().any(|(c, t)| {
-                            t.text(&Self::value(row, c), &c.config)
+                            t.text(&t.value(row, c), &c.config)
                                 .to_lowercase()
                                 .contains(&search)
                         }))
             })
             .map(|(i, row)| {
-                let group_key = group.map(|(c, t)| t.sort_key(&Self::value(row, c), &c.config));
+                let group_key = group.map(|(c, t)| t.sort_key(&t.value(row, c), &c.config));
                 let keys = sorts
                     .iter()
-                    .map(|(c, t, _)| t.sort_key(&Self::value(row, c), &c.config))
+                    .map(|(c, t, _)| t.sort_key(&t.value(row, c), &c.config))
                     .collect::<Vec<_>>();
                 (i, group_key, keys)
             })
@@ -291,7 +292,7 @@ impl TableSnapshot {
                     groups.last_mut().unwrap().count += 1;
                 } else {
                     groups.push(ViewGroup {
-                        value: ty.group(&Self::value(&self.rows[*i], col), &col.config),
+                        value: ty.group(&ty.value(&self.rows[*i], col), &col.config),
                         count: 1,
                         offset,
                     });
@@ -319,17 +320,28 @@ impl TableSnapshot {
         }
         let index = &self.cache.front().unwrap().1;
         let total = index.positions.len();
-        let rows = index
+        let rows: Vec<SnapshotRow> = index
             .positions
             .iter()
             .skip(offset)
             .take(limit)
             .map(|i| self.rows[*i].clone())
             .collect();
+        let refs: Vec<ItemRef> = rows
+            .iter()
+            .flat_map(|row| super::relations::refs_in_row(row, &self.database.schema))
+            .collect::<HashSet<_>>()
+            .into_iter()
+            .collect();
+        let resolved_refs = refs
+            .iter()
+            .filter_map(|item| self.resolved.get(item).cloned())
+            .collect();
         Ok(ViewWindow {
             rows,
             groups: index.groups.clone(),
             total,
+            resolved_refs,
         })
     }
     /// Writes a cell before changing the snapshot, so a failed write cannot corrupt it.
@@ -341,7 +353,7 @@ impl TableSnapshot {
         value: Json,
     ) -> Result<()> {
         let col = self.column(column)?;
-        if matches!(col.kind.as_str(), "createdAt" | "updatedAt")
+        if !column_type(&col.kind).unwrap().editable()
             || !column_type(&col.kind).unwrap().valid(&value, &col.config)
         {
             return Err("Invalid cell value".into());
@@ -382,17 +394,55 @@ impl TableSnapshot {
             column_type(&col.kind).unwrap().normalize(&value),
         );
         let now = now_ms();
+        super::relations::sync_row(
+            &tx,
+            &self.database.id,
+            row_id,
+            &self.database.schema,
+            current.subject.as_ref(),
+            &cells,
+        )?;
         tx.execute("UPDATE db_rows SET cells=?3,revision=revision+1,updated_at=?4 WHERE database_id=?1 AND id=?2",params![self.database.id,row_id,Json::Object(cells.clone()).to_string(),now]).map_err(e)?;
         tx.execute(
             "UPDATE db_databases SET revision=revision+1,updated_at=?2 WHERE id=?1",
             params![self.database.id, now],
         )
         .map_err(e)?;
+        let mut edited = self.rows[pos].clone();
+        for (id, value) in &cells {
+            edited.cells.insert(id.clone(), value.clone());
+        }
+        let mut refs = super::relations::refs_in_row(&edited, &self.database.schema);
+        refs.extend(
+            self.resolved
+                .keys()
+                .filter(|item| {
+                    item.kind == "record"
+                        && item.id == self.database.id
+                        && item.anchor.as_deref() == Some(&format!("row:{row_id}"))
+                })
+                .cloned(),
+        );
+        let resolved = crate::links::resolve_item_refs_in(&tx, &refs)?;
         tx.commit().map_err(e)?;
         let row = &mut self.rows[pos];
+        for col in self
+            .database
+            .schema
+            .columns
+            .iter()
+            .filter(|c| c.kind == "lookup")
+        {
+            if let Some(value) = row.cells.get(&col.id) {
+                cells.insert(col.id.clone(), value.clone());
+            }
+        }
         row.cells = cells;
         row.revision += 1;
         row.updated_at = now;
+        for (item, resolved) in refs.into_iter().zip(resolved) {
+            self.resolved.insert(item, resolved);
+        }
         self.database.revision += 1;
         self.database.updated_at = now;
         self.cache.clear();
@@ -406,10 +456,24 @@ impl TableSnapshot {
         cells: &Map<String, Json>,
         body: &str,
     ) -> Result<SnapshotRow> {
+        self.add_bound_row(store, rank, None, cells, body)
+    }
+    /// Adds a row bound to a subject, or a free row when no subject is supplied.
+    pub fn add_bound_row(
+        &mut self,
+        store: &Store,
+        rank: &str,
+        subject: Option<&ItemRef>,
+        cells: &Map<String, Json>,
+        body: &str,
+    ) -> Result<SnapshotRow> {
+        if subject.is_some_and(|s| s.kind.is_empty() || s.id.is_empty() || s.anchor.is_some()) {
+            return Err("Invalid subject".into());
+        }
         rank_between(Some(rank), None)?;
         for (id, value) in cells {
             let col = self.column(id)?;
-            if matches!(col.kind.as_str(), "createdAt" | "updatedAt")
+            if !column_type(&col.kind).unwrap().editable()
                 || !column_type(&col.kind).unwrap().valid(value, &col.config)
             {
                 return Err("Invalid cell value".into());
@@ -436,22 +500,36 @@ impl TableSnapshot {
         }
         let id = new_id();
         let now = now_ms();
-        tx.execute("INSERT INTO db_rows(id,database_id,rank,cells,body,created_at,updated_at) VALUES (?1,?2,?3,?4,?5,?6,?6)",params![id,self.database.id,rank,Json::Object(cells.clone()).to_string(),body,now]).map_err(e)?;
+        tx.execute("INSERT INTO db_rows(id,database_id,rank,subject_kind,subject_id,cells,body,created_at,updated_at) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?8)",params![id,self.database.id,rank,subject.map(|s|&s.kind),subject.map(|s|&s.id),Json::Object(cells.clone()).to_string(),body,now]).map_err(e)?;
+        super::relations::sync_row(
+            &tx,
+            &self.database.id,
+            &id,
+            &self.database.schema,
+            subject,
+            &cells,
+        )?;
         tx.execute(
             "UPDATE db_databases SET revision=revision+1,updated_at=?2 WHERE id=?1",
             params![self.database.id, now],
         )
         .map_err(e)?;
-        tx.commit().map_err(e)?;
-        let row = SnapshotRow {
+        let mut row = SnapshotRow {
             id,
             rank: rank.into(),
-            subject: None,
+            subject: subject.cloned(),
             cells: cells.clone(),
             revision: 1,
             created_at: now,
             updated_at: now,
         };
+        super::relations::fill_lookups(&tx, &self.database.schema, std::slice::from_mut(&mut row))?;
+        let refs = super::relations::refs_in_row(&row, &self.database.schema);
+        let resolved = crate::links::resolve_item_refs_in(&tx, &refs)?;
+        tx.commit().map_err(e)?;
+        for (item, resolved) in refs.into_iter().zip(resolved) {
+            self.resolved.insert(item, resolved);
+        }
         let pos = self
             .rows
             .partition_point(|r| (&r.rank, &r.id) < (&row.rank, &row.id));
@@ -528,6 +606,8 @@ impl TableSnapshot {
                     "database_id=? AND id=?",
                     vec![self.database.id.clone().into(), row_id.to_string().into()],
                 )?;
+                rec.watch(db, "links", "(owner_kind='row' AND owner_id=?1) OR (to_kind='record' AND to_id=?2 AND to_anchor=?3)", vec![row_id.to_string().into(), self.database.id.clone().into(), format!("row:{row_id}").into()])?;
+                super::relations::delete_row_links(db, &self.database.id, row_id)?;
                 let n = db
                     .execute(
                         "DELETE FROM db_rows WHERE database_id=?1 AND id=?2",
@@ -545,6 +625,16 @@ impl TableSnapshot {
                 Ok(())
             })?;
         self.rows.remove(pos);
+        let anchor = format!("row:{row_id}");
+        for (item, resolved) in &mut self.resolved {
+            if item.kind == "record"
+                && item.id == self.database.id
+                && item.anchor.as_deref() == Some(&anchor)
+            {
+                resolved.exists = false;
+                resolved.anchor_label = Some("Missing row".into());
+            }
+        }
         self.database.revision += 1;
         self.database.updated_at = now;
         self.cache.clear();
