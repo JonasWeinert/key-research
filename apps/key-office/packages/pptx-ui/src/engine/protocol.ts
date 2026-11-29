@@ -83,7 +83,7 @@ export interface Underline {
 export interface SelectionGeometry {
   /** `none`, `slides` (slides selected in the rail or sorter), `shapes`, `text`, `cells`. */
   kind: "none" | "slides" | "shapes" | "text" | "cells";
-  /** The text caret (also at a range's focus end); none in the notes (the UI edits those). */
+  /** The text caret (also at a range's focus end) on the slide; in the notes it is `notes.caret`. */
   caret: Caret | null;
   collapsed: boolean;
   /** Text selection rectangles in reading order (bounding boxes when the text is turned). */
@@ -100,6 +100,9 @@ export interface SelectionGeometry {
   /** Selected text (capped at 10,000 characters). */
   text?: string;
   composition?: Underline[];
+  /** Editing the notes (once `notes.view` gave their width): the caret, selection rectangles and
+   *  composition underlines in the notes area's points (from its top left; `page` is 0). */
+  notes?: { caret: Caret | null; rects: PageRect[]; collapsed: boolean; composition?: Underline[] };
 }
 
 /** What a drag shows besides the selection. */
@@ -289,6 +292,9 @@ export interface Patch {
   title?: string;
   /** The current slide's notes when they (or the current slide) changed; `slide.notes` sets them. */
   notes?: string;
+  /** The notes laid out at the pane's width (`notes.view`), when that changed: their size in points
+   *  and the drawing's revision (draw with `notes.render`). */
+  notesLayout?: { w: number; h: number; rev: number };
 }
 
 export interface CommandInfo {
@@ -502,14 +508,23 @@ export interface HostCommands {
   /** The selection (text, shapes, or slides selected in the rail) as text and HTML. */
   "input.copy": { args: { doc: DocId; cut?: boolean }; result: { html: string; text: string; patch: Patch } };
 
+  // Notes: a text story of their own. The pointer edits them with `story: "notes"` on
+  // `pointer.*` (x, y in the notes area's points, `page` ignored); keys, typing, the input method,
+  // the clipboard and `format.*` then go to them; their geometry is `selection.notes`.
+  /** The notes pane's text width in points: the notes wrap at it. */
+  "notes.view": { args: { doc: DocId; width: number }; result: { patch: Patch } };
+  /** The notes drawn at `scale` device pixels per point (the pane's width by `notesLayout.h`), as
+   *  straight RGBA8 over transparency in the binary. */
+  "notes.render": { args: { doc: DocId; scale: number }; result: { w: number; h: number; rev: number } };
+
   // Pointer (surface points). `tol`: hit tolerance in points (default: 4 px at `zoom`, 1 = 100 %).
   /** `clicks` 2/3: double and triple click (they act at the release); `button` 2: the context click
    *  (selects what's under the pointer before the menu). A press on another surface makes it current. */
-  "pointer.down": { args: { doc: DocId; page: number; x: number; y: number; clicks: number; button: 0 | 1 | 2; mods: Modifiers; tol?: number; zoom?: number }; result: { patch: Patch; cursor: string; capture: boolean } };
+  "pointer.down": { args: { doc: DocId; page: number; x: number; y: number; clicks: number; button: 0 | 1 | 2; mods: Modifiers; tol?: number; zoom?: number; story?: "notes" }; result: { patch: Patch; cursor: string; capture: boolean } };
   /** With `buttons & 1`: a drag (move, resize, rotate, adjust, marquee, draw, text selection, crop);
    *  else a hover (cursor; a patch only when what it shows changed). */
-  "pointer.move": { args: { doc: DocId; page: number; x: number; y: number; mods: Modifiers; buttons: number; tol?: number; zoom?: number }; result: { patch?: Patch; cursor: string } };
-  "pointer.up": { args: { doc: DocId; page: number; x: number; y: number; mods: Modifiers; tol?: number; zoom?: number }; result: { patch: Patch; cursor: string } };
+  "pointer.move": { args: { doc: DocId; page: number; x: number; y: number; mods: Modifiers; buttons: number; tol?: number; zoom?: number; story?: "notes" }; result: { patch?: Patch; cursor: string } };
+  "pointer.up": { args: { doc: DocId; page: number; x: number; y: number; mods: Modifiers; tol?: number; zoom?: number; story?: "notes" }; result: { patch: Patch; cursor: string } };
 
   // Rendering (the kit's shared renderer; tiles cover `PageSize.extent`)
   "render.tile": { args: { doc: DocId; page: number; scale: number; tx: number; ty: number; size: number; prio?: RenderPrio }; result: { rev: number; w: number; h: number } };

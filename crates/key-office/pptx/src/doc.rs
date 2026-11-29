@@ -46,6 +46,8 @@ pub struct DocEntry {
     pub recovery_copied: Option<(Arc<Presentation>, std::time::Instant)>,
     /// When the deck first became dirty since its last copy.
     pub dirty_since: Option<std::time::Instant>,
+    /// The notes pane: the width the notes are laid out at (`notes.view`).
+    pub notes_view: crate::notes::NotesView,
 }
 
 /// The deck's slide revisions by slide id, for thumbnails while a master view shows.
@@ -123,6 +125,7 @@ impl DocEntry {
             recovery_sent: None,
             recovery_copied: None,
             dirty_since: None,
+            notes_view: Default::default(),
         }
     }
 
@@ -219,6 +222,14 @@ impl DocEntry {
             if full || self.sent.notes.as_ref() != Some(&notes) {
                 patch.notes = Some(notes.1.clone());
                 self.sent.notes = Some(notes);
+            }
+        }
+        if let Some(st) = self.s.active() {
+            let width = self.notes_view.width;
+            let changed = self.notes_view.changed(st);
+            patch.notes_layout = if full && changed.is_none() { self.notes_view.now(st) } else { changed };
+            if width >= 1.0 {
+                patch.selection.notes = crate::notes::geometry(st, width);
             }
         }
         if reveal {

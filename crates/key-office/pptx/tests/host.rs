@@ -719,6 +719,62 @@ fn rotation_the_pasteboard_and_slide_master_view() {
     assert_eq!(p["pages"].as_array().unwrap().len(), 3);
 }
 
+#[test]
+fn the_notes_are_a_text_story_of_their_own() {
+    let mut h = H::new();
+    let doc = h.open();
+    h.call("cmd.run", json!({"doc": doc, "id": "slide.go", "params": {"index": 1}}));
+    let p = h.call("notes.view", json!({"doc": doc, "width": 200}))["patch"].clone();
+    let nl = p["notesLayout"].clone();
+    assert_eq!(nl["w"], 200.0, "{p}");
+    assert!(nl["h"].as_f64().unwrap() >= 12.0);
+    let r = h.try_bin("notes.render", json!({"doc": doc, "scale": 2.0}), &[]).unwrap();
+    let (w, hh) = (r.result["w"].as_u64().unwrap(), r.result["h"].as_u64().unwrap());
+    let px = r.binary.unwrap();
+    assert_eq!((w, px.len() as u64), (400, w * hh * 4));
+    assert!(px.chunks(4).any(|c| c[3] > 200 && c[0] < 80), "black text drawn");
+    // A press in the notes puts the caret there: the notes are being edited.
+    let p = h.call("pointer.down", json!({"doc": doc, "page": 1, "story": "notes", "x": 0.5, "y": 4, "clicks": 1, "button": 0, "mods": {}}))["patch"]
+        .clone();
+    h.call("pointer.up", json!({"doc": doc, "page": 1, "story": "notes", "x": 0.5, "y": 4, "mods": {}}));
+    assert_eq!(p["selection"]["editing"]["notes"], true, "{}", p["selection"]);
+    let c = p["selection"]["notes"]["caret"].clone();
+    assert!(c["x"].as_f64().unwrap() < 1.0 && c["h"].as_f64().unwrap() > 8.0, "{c}");
+    let p = h.call("input.text", json!({"doc": doc, "text": "Hi "}))["patch"].clone();
+    assert!(p["notes"].as_str().unwrap().starts_with("Hi Speaker notes"), "{p}");
+    assert!(p.get("changedPages").is_none(), "notes don't redraw the slide: {}", p["changedPages"]);
+    assert!(p["notesLayout"]["rev"].as_u64().unwrap() > nl["rev"].as_u64().unwrap());
+    assert!(p["selection"]["notes"]["caret"]["x"].as_f64().unwrap() > 5.0);
+    // Long enough to wrap: ↓ goes down a line, End to its end, Home back.
+    h.call("input.key", json!({"doc": doc, "key": "End", "code": "End", "mods": {}}));
+    let p = h.call("input.text", json!({"doc": doc, "text": " and much more to say about these results than fits"}))["patch"].clone();
+    assert!(p["notesLayout"]["h"].as_f64().unwrap() > nl["h"].as_f64().unwrap(), "two lines now: {}", p["notesLayout"]);
+    h.call("input.key", json!({"doc": doc, "key": "ArrowUp", "code": "ArrowUp", "mods": {"meta": true}}));
+    let top = h.call("doc.state", json!({"doc": doc}))["selection"]["notes"]["caret"].clone();
+    let p = h.call("input.key", json!({"doc": doc, "key": "ArrowDown", "code": "ArrowDown", "mods": {}}))["patch"].clone();
+    let down = p["selection"]["notes"]["caret"].clone();
+    assert!(down["y"].as_f64().unwrap() > top["y"].as_f64().unwrap() + 5.0, "{top} → {down}");
+    let p = h.call("input.key", json!({"doc": doc, "key": "End", "code": "End", "mods": {"shift": true}}))["patch"].clone();
+    assert_eq!(p["selection"]["collapsed"], false);
+    assert!(!p["selection"]["notes"]["rects"].as_array().unwrap().is_empty());
+    // Formatting: Bold on the selected notes text.
+    let p = h.call("cmd.run", json!({"doc": doc, "id": "format.bold"}))["patch"].clone();
+    assert_eq!(p["format"]["bold"], true, "{}", p["format"]);
+    // A double click selects a word; an input method composes with underlines.
+    let p = h.call("pointer.down", json!({"doc": doc, "page": 1, "story": "notes", "x": 4, "y": 4, "clicks": 2, "button": 0, "mods": {}}))["patch"]
+        .clone();
+    assert_eq!(p["selection"]["text"], "Hi");
+    let p = h.call("input.compose", json!({"doc": doc, "text": "かな"}))["patch"].clone();
+    assert!(p["selection"]["notes"]["composition"].as_array().is_some_and(|u| !u.is_empty()), "{}", p["selection"]);
+    h.call("input.commitComposition", json!({"doc": doc, "text": "仮名"}));
+    let text = h.call("query.text", json!({"doc": doc}))["sections"][1]["notes"][0].clone();
+    assert!(text.as_str().unwrap().starts_with("仮名 Speaker"), "{text}");
+    // Undo takes the composition back.
+    h.call("cmd.run", json!({"doc": doc, "id": "edit.undo"}));
+    let text = h.call("query.text", json!({"doc": doc}))["sections"][1]["notes"][0].clone();
+    assert!(text.as_str().unwrap().starts_with("Hi Speaker"), "{text}");
+}
+
 /// Pixel `(x, y)` of straight RGBA8 `w` wide.
 fn px(bytes: &[u8], w: u64, x: u64, y: u64) -> [u8; 4] {
     let i = ((y * w + x) * 4) as usize;

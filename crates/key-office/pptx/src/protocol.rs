@@ -138,6 +138,10 @@ pub struct SelectionGeometry {
     pub text: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub composition: Option<Vec<Underline>>,
+    /// Editing the notes (with `notes.view` given): `{caret, rects, collapsed, composition?}` in
+    /// the notes area's points (`page` 0).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub notes: Option<Value>,
 }
 
 /// What a drag shows besides the selection: smart guides, the marquee, the shape being drawn,
@@ -370,6 +374,10 @@ pub struct Patch {
     /// The current slide's notes when they changed (plain text; `slide.notes` sets them).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub notes: Option<String>,
+    /// The notes as laid out at the notes pane's width (`notes.view`), when that changed: draw
+    /// them with `notes.render` at `rev`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub notes_layout: Option<crate::notes::NotesLayout>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

@@ -30,6 +30,9 @@
 //!   table borders, drawing); double and triple clicks act at the release as in egui; crop mode
 //!   is the host's ([`crop`]). Hovers report links and Key citations; a click on a citation asks
 //!   for its card (`{kind: "citation", href}`), ⌘-click on a web link `{kind: "openUrl"}`.
+//! - **Notes** ([`notes`]): a second text story laid out at the notes pane's width
+//!   (`notes.view`), drawn by `notes.render`; the pointer (`story: "notes"`), keys, typing, the
+//!   input method and formatting edit them, with their geometry in `selection.notes`.
 //! - **Presenting** ([`show`]): `show.start/next/prev/goto/stepDone/status/frame/end` on
 //!   DeckCraft's show state machine; frames drawn as the show draws them (no prompts or editing
 //!   chrome), animations at a time into the step, transitions composited.
@@ -44,6 +47,7 @@ pub mod extract;
 pub mod geometry;
 pub mod host;
 pub mod input;
+pub mod notes;
 pub mod protocol;
 pub mod render;
 pub mod save;
