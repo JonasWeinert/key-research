@@ -392,12 +392,8 @@ export default function WorkspaceSection({
     void bridge().tabAction("focus-shell", {});
     // The row it was about is the selection (a renamed file's row has a new key).
     setSelected((now) => (now.includes(key) ? now : [key]));
+    // Once, now: a later focus elsewhere (a click into the note that opened) is the user's.
     focusRow(key);
-    // What opened may take the focus a moment later; the tree takes it back unless the
-    // keys have moved on to another row meanwhile.
-    setTimeout(() => {
-      if (!tree$.current?.contains(document.activeElement)) focusRow(key);
-    }, 120);
   };
 
   const openEntry = (entry: WorkspaceEntry, how: { keepFocus?: boolean; beside?: boolean; focusContent?: boolean } = {}) => {
