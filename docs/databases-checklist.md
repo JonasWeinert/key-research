@@ -79,7 +79,7 @@ under "Progress and deviations" as visually unverified; do not launch the app to
       pre-load baseline. Find out whether that is the allocator keeping freed pages or
       retained data: load and drop the same database five times and assert RSS does not
       ratchet upward; fix any real retention; record what you found.
-- [ ] 5.1 `database-client.ts` (pure, vitest): typed wrappers for every `store_database_*`
+- [x] 5.1 `database-client.ts` (pure, vitest): typed wrappers for every `store_database_*`
       command; a window cache keyed by view spec and revision that fetches by range, keeps
       only the windows near the viewport and drops the rest; an optimistic apply queue that
       rebases on the returned revision; refetch of visible windows on `database-changed`
