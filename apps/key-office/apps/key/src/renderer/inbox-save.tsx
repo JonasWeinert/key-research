@@ -46,7 +46,14 @@ const keyOf = (w: InboxWork) => (w.doi ? `doi:${w.doi.toLowerCase()}` : w.ids?.o
 export async function saveToInbox(invoke: Invoke, workspaceId: string, work: InboxWork, origin: InboxOrigin, quiet = false): Promise<StateAnswer & { existed: boolean }> {
   let label = origin.label;
   if (!label && origin.sourceId) label = (await invoke<{ title?: string } | null>("store_source", { id: origin.sourceId }, workspaceId).catch(() => null))?.title;
-  const out = await invoke<StateAnswer & { existed: boolean }>("inbox_save", { work, origin: { ...origin, label: label ?? null } }, workspaceId);
+  // The source move (source_ingest): the work is kept whole with the Inbox item, and a work the
+  // library has is filled in from it instead.
+  const moved = await invoke<{ state: InboxStateName; itemId?: string | null; sourceId?: string | null; existed: boolean }>(
+    "source_ingest",
+    { candidate: { work }, origin: { ...origin, label: label ?? null }, target: { to: "inbox" }, inboxWork: work },
+    workspaceId,
+  );
+  const out: StateAnswer & { existed: boolean } = { state: moved.state, itemId: moved.itemId ?? undefined, sourceId: moved.sourceId ?? undefined, existed: moved.existed };
   states.delete(`${workspaceId}|${keyOf(work)}`);
   feedsChanged();
   if (!quiet) {

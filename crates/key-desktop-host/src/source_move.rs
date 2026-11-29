@@ -72,11 +72,22 @@ pub fn candidate(value: &Json) -> Result<Candidate, String> {
     if let Some(Json::Object(item)) = &csl {
         candidate.fill_from(&from_csl(item));
     }
-    if let Some(work) = work.filter(|w| w.is_object()) {
+    if let Some(mut work) = work.filter(|w| w.is_object()) {
+        // Callers send what they show: empty values are as good as none.
+        strip_nulls(&mut work);
         let work: WebResult = serde_json::from_value(work).map_err(|e| format!("The search result is not readable: {e}"))?;
         candidate.fill_from(&from_work(&work));
     }
     Ok(candidate)
+}
+
+fn strip_nulls(value: &mut Json) {
+    if let Some(map) = value.as_object_mut() {
+        map.retain(|_, v| !v.is_null());
+        for v in map.values_mut() {
+            strip_nulls(v);
+        }
+    }
 }
 
 /// `source_ingest` and the commands around a source's origins.
@@ -154,6 +165,12 @@ mod tests {
         assert_eq!(f["abstract"], "The looked-up abstract");
         assert_eq!(f["url"], "https://example.org/t");
         assert_eq!(f["oaUrl"], "https://example.org/t.pdf");
+    }
+
+    #[test]
+    fn a_work_with_empty_values_is_read() {
+        let c = candidate(&json!({ "work": { "title": "T", "authors": null, "year": null, "ids": { "pmid": null }, "landingUrl": "https://example.org/t" } })).unwrap();
+        assert_eq!(c.clean_fields()["url"], "https://example.org/t");
     }
 
     #[test]
