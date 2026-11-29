@@ -15,7 +15,8 @@ import { FeedsSheet } from "./FeedsManager";
 import { FEED_KIND_ICON, KIND_LABEL, feedsChanged, markInboxSeen, onFeedsChanged, whyHere, type FeedItem, type FeedKind, type FeedWork, type ItemPage, type Subscription } from "./feeds-ui";
 import type { SourceCandidate } from "./source-move";
 import { Icon } from "./icons";
-import { toast } from "./item-actions";
+import { openItemAt, toast } from "./item-actions";
+import { followQuickLook, quickLookEntry, toggleQuickLookEntry, type LookEntry } from "./item-ui";
 import { bridge, type Invoke, type Source } from "./library-api";
 import { addFromSource } from "./add-from-source";
 import { onLibraryChanged } from "./library-nav";
@@ -256,6 +257,42 @@ export default function InboxPage({ invoke, workspaceId, viewId, active }: { inv
     void set([item.id], { read: true }).catch(() => {});
     void bridge().tabAction("open-url", { url, placement: "split", fromViewId: viewId });
   };
+  // Space or ⌘Y: Quick Look on the row, stepping through the Inbox with ↑↓ (the cursor follows).
+  const lookEntryOf = (item: FeedItem): LookEntry => ({
+    key: `inbox:${item.id}`,
+    title: item.work.title,
+    work: { ...item.work, kindLabel: item.inLibrary ? "In your library" : "Inbox item", note: whyHere(item, subscriptions) || undefined },
+  });
+  const lookOptions = () => ({
+    entries: items.map(lookEntryOf),
+    onMove: (entry: LookEntry) => {
+      const id = entry.key.slice("inbox:".length);
+      setSel((s) => ({ ...s, focus: id, anchor: s.selected.size ? s.anchor : id }));
+      list.current?.querySelector(`[data-selected="true"]`)?.scrollIntoView({ block: "nearest" });
+    },
+    onOpen: (entry: LookEntry) => {
+      const item = items.find((i) => `inbox:${i.id}` === entry.key);
+      if (!item) return;
+      if (item.inLibrary) openItemAt({ kind: "source", id: item.inLibrary }, "tab", item.work.title);
+      else open(item);
+    },
+    actions: (entry: LookEntry) => {
+      const item = items.find((i) => `inbox:${i.id}` === entry.key);
+      if (!item) return [];
+      return [
+        { id: "add", label: item.inLibrary ? "In your library" : "Add to library…", icon: "plus" as const, shortcut: "a", disabled: !!item.inLibrary, primary: !item.inLibrary, run: (anchor: HTMLElement | null) => add(item, anchor) },
+        { id: "save", label: item.saved ? "Saved" : "Save for later", icon: "bookmark" as const, shortcut: "s", run: () => save([item]) },
+      ];
+    },
+  });
+  const look = (item: FeedItem | undefined) => {
+    if (!item) return;
+    toggleQuickLookEntry(lookEntryOf(item), { ...lookOptions(), from: list.current?.querySelector(`[data-selected="true"]`) ?? undefined, origin: list.current });
+  };
+  // A click on another row while it is open shows that one.
+  useEffect(() => {
+    if (current && quickLookEntry()?.key.startsWith("inbox:")) followQuickLook(lookEntryOf(current), lookOptions());
+  }, [current?.id, items]);
   /** x: picks the row or takes it out of the picks. */
   const pick = (id: string) =>
     setSel((s) => {
@@ -312,6 +349,10 @@ export default function InboxPage({ invoke, workspaceId, viewId, active }: { inv
       e.preventDefault();
       return setSel((s) => selectAllRows(s, order));
     }
+    if (e.metaKey && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "y") {
+      e.preventDefault();
+      return look(current);
+    }
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     const item = current;
     switch (e.key) {
@@ -342,6 +383,9 @@ export default function InboxPage({ invoke, workspaceId, viewId, active }: { inv
         break;
       case "o":
         if (item) open(item);
+        break;
+      case " ":
+        look(item);
         break;
       case "Escape":
         if (!picked.size) return;
