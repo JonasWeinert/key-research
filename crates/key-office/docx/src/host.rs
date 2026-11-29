@@ -38,6 +38,10 @@ impl Host {
         let out = sink.clone();
         // Crash recovery copies (engine `recovery`), when Key gives them a folder.
         let recovery = std::env::var_os("KEY_DOCX_RECOVERY_DIR").filter(|d| !d.is_empty()).map(std::path::PathBuf::from);
+        // The Language packs Key ships (spelling and hyphenation beyond the embedded English).
+        if let Some(packs) = std::env::var_os("KEY_DOCX_LANGUAGE_PACKS").filter(|d| !d.is_empty()) {
+            wordcraft_engine::proof::packs::set_packs_dir(Some(packs.into()));
+        }
         let commands = std::thread::Builder::new().name("key-docx-commands".into()).spawn(move || {
             let mut core = Core::new(snaps, r, out.clone());
             core.set_recovery_dir(recovery);

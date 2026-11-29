@@ -78,6 +78,11 @@ WebSocket for the UI's dev harness, one binary WebSocket message per frame.
   `open: {recovered: id}`. Closing stdin is the clean shutdown: autosaves under way are
   written, then copies are settled, then the process exits 0 (never kill it while it writes).
   `KEY_DOCX_TRACE=1` prints per-command and per-patch timings on stderr.
+- **Language packs**: `KEY_DOCX_LANGUAGE_PACKS` names a folder of craft-proof Language packs
+  (`<locale>/pack.toml`, `spelling.aff`/`.dic`, `hyphenation.pat`, `LICENCES/`), read for
+  spelling, suggestions and hyphenation of those languages; Key ships its bundled packs there.
+  The embedded Language data (English, de/pl/pt/it patterns) needs the host built with
+  `CRAFT_I18N_DIR`.
 - **Names** (`doc.nameHint {doc}` → `{name}`): what a new document would be called, its title
   property else its first line (≤ 60 characters, cut at a word; `null` with neither). Key names
   an untitled document's file after it, and renames that file while the user hasn't named it.
