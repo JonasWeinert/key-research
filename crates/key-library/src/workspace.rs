@@ -225,11 +225,12 @@ impl Library {
         Ok(records)
     }
     /// Read full visible workspace records for batched database lookups.
-    pub fn full_records_by_id(&self, ids: &[String]) -> Result<Vec<WorkspaceRecord>> {
+    pub fn full_records_by_id(&self, ids: &[String], include_body: bool) -> Result<Vec<WorkspaceRecord>> {
         if ids.is_empty() { return Ok(Vec::new()); }
         let encoded = serde_json::to_string(ids).map_err(err)?;
         let connection = self.connection()?;
-        let mut statement = connection.prepare("SELECT r.id,r.kind,r.document_hash,r.title,r.properties,r.body,r.revision,r.updated_at FROM workspace_records r WHERE r.id IN (SELECT value FROM json_each(?1)) AND (r.document_hash IS NULL OR EXISTS(SELECT 1 FROM documents d WHERE d.hash=r.document_hash AND d.deleted_at IS NULL))").map_err(err)?;
+        let body = if include_body { "r.body" } else { "''" };
+        let mut statement = connection.prepare(&format!("SELECT r.id,r.kind,r.document_hash,r.title,r.properties,{body},r.revision,r.updated_at FROM workspace_records r WHERE r.id IN (SELECT value FROM json_each(?1)) AND (r.document_hash IS NULL OR EXISTS(SELECT 1 FROM documents d WHERE d.hash=r.document_hash AND d.deleted_at IS NULL))")).map_err(err)?;
         let records = statement.query_map([encoded], record).map_err(err)?.collect::<std::result::Result<_, _>>().map_err(err)?;
         Ok(records)
     }
@@ -585,11 +586,12 @@ mod tests {
         assert_eq!((&records[0].id, &records[0].kind, &records[0].title), (&b.id, &b.kind, &b.title));
         assert!(!records.iter().any(|record| record.id == a.id));
         assert!(l.records_by_id(&[]).unwrap().is_empty());
-        let full = l.full_records_by_id(&[a.id.clone(), "missing".into(), a.id.clone()]).unwrap();
+        let full = l.full_records_by_id(&[a.id.clone(), "missing".into(), a.id.clone()], true).unwrap();
         assert_eq!(full.len(), 1);
         assert_eq!(full[0].id, a.id);
         assert_eq!(full[0].body, "body");
-        assert!(l.full_records_by_id(&[]).unwrap().is_empty());
+        assert!(l.full_records_by_id(&[], false).unwrap().is_empty());
+        assert_eq!(l.full_records_by_id(&[a.id.clone()], false).unwrap()[0].body, "");
     }
     #[test]
     fn linked_scan_hashes_changed_bytes_without_touching_originals() {

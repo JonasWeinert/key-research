@@ -862,8 +862,16 @@ fn hydrate_lookups(
         .collect::<std::collections::HashSet<_>>()
         .into_iter()
         .collect::<Vec<_>>();
+    let include_body = schema.columns.iter().any(|column| {
+        column.kind == "lookup"
+            && column
+                .config
+                .get("field")
+                .and_then(serde_json::Value::as_str)
+                == Some("body")
+    });
     let records = library
-        .full_records_by_id(&ids)?
+        .full_records_by_id(&ids, include_body)?
         .into_iter()
         .map(|record| {
             serde_json::to_value(&record)
@@ -1366,7 +1374,7 @@ mod tests {
                 "page",
                 "Alpha",
                 &json!({"status":"waiting"}),
-                "",
+                "workspace body",
                 None,
             )
             .unwrap();
@@ -1376,6 +1384,7 @@ mod tests {
             ("relation", "relation", json!({})),
             ("name", "lookup", json!({"field":"title"})),
             ("status", "lookup", json!({"property":"status"})),
+            ("body", "lookup", json!({"field":"body"})),
         ] {
             schema.columns.push(Column {
                 id: id.into(),
@@ -1419,6 +1428,7 @@ mod tests {
         );
         assert_eq!(result.rows[0].cells["name"], "Alpha");
         assert_eq!(result.rows[0].cells["status"], "waiting");
+        assert_eq!(result.rows[0].cells["body"], "workspace body");
         assert_eq!(result.resolved_refs.len(), 3);
         assert!(
             result
@@ -1482,7 +1492,7 @@ mod tests {
                 "page",
                 "Renamed",
                 &json!({"status":"done"}),
-                "",
+                "workspace body",
                 Some(second.revision),
             )
             .unwrap();
