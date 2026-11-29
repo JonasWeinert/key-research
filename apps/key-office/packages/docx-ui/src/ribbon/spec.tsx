@@ -58,15 +58,18 @@ function StripEnd({ editor }: { editor: EditorController }) {
           ]}
         />
       )}
-      <button
-        type="button"
-        className="kr-strip-btn is-primary"
-        onMouseDown={(e) => e.preventDefault()}
-        onClick={() => void runCommand(editor, "ui.backstage", { open: true, page: "export" })}
-      >
-        <Icon name="share" size={15} />
-        <span>Share</span>
-      </button>
+      {/* A host with Share in its own chrome (Key's tab strip) has no Share here. */}
+      {!editor.host.shareInChrome && (
+        <button
+          type="button"
+          className="kr-strip-btn is-primary"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => void runCommand(editor, "ui.backstage", { open: true, page: "export" })}
+        >
+          <Icon name="share" size={15} />
+          <span>Share</span>
+        </button>
+      )}
     </>
   );
 }

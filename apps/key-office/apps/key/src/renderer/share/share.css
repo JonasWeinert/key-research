@@ -1,0 +1,218 @@
+/* Share (SharePopover.tsx, docs/share.md): the tab strip's button, and the popover with its
+   Send a copy tiles and the Export as, Copy and More rows. The popover looks like Key's menus
+   (menu.css): an opaque raised panel, hairline edge, 10px corners, the pop shadow, the
+   accent highlight one step deeper for hover and the keyboard. */
+
+/* The button: the strip's other controls' size and look (native.css .key-chrome-layout-controls). */
+.key-chrome-layout-controls .kx-share-button[aria-expanded="true"],
+.kx-share-button:active:not(:disabled) {
+  background: var(--kx-fill-2);
+  color: var(--kx-text);
+}
+
+.kx-share {
+  --kx-share-highlight: color-mix(in srgb, var(--kx-accent) 82%, black);
+  --kx-share-highlight-ink: var(--kx-accent-ink);
+  position: fixed;
+  /* Above the still frames of native views (global-drawer.css). */
+  z-index: 950;
+  width: 296px;
+  max-width: calc(100vw - 16px);
+  max-height: calc(100vh - 56px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6px;
+  border-radius: 12px;
+  background: var(--kx-bg-raised);
+  box-shadow: var(--kx-shadow-pop), inset 0 0 0 0.5px var(--kx-line-strong);
+  color: var(--kx-text);
+  font: 13px var(--kx-font);
+  animation: kx-share-in 140ms var(--kx-ease);
+}
+@keyframes kx-share-in {
+  from {
+    opacity: 0;
+    transform: translateY(-3px) scale(0.985);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kx-share {
+    animation: none;
+  }
+}
+
+/* Header: what is shared. */
+.kx-share-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 6px 10px;
+  margin-bottom: 2px;
+  border-bottom: 0.5px solid var(--kx-line);
+}
+.kx-share-badge {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: var(--kx-accent-soft);
+  color: var(--kx-accent-text);
+}
+.kx-share-titles {
+  display: grid;
+  min-width: 0;
+  gap: 1px;
+}
+.kx-share-title {
+  overflow: hidden;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.kx-share-sub {
+  overflow: hidden;
+  color: var(--kx-text-2);
+  font-size: 11.5px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* Sections */
+.kx-share-section {
+  padding: 4px 0 2px;
+}
+.kx-share-section + .kx-share-section {
+  margin-top: 2px;
+  border-top: 0.5px solid var(--kx-line);
+}
+.kx-share-section h3 {
+  margin: 0;
+  padding: 6px 8px 3px;
+  color: var(--kx-text-2);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+/* Send a copy: tiles, as the system's share popovers draw their targets. */
+.kx-share-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 2px;
+  padding: 2px 2px 4px;
+}
+.kx-share-tile {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 5px;
+  min-width: 0;
+  padding: 8px 4px 6px;
+  border: 0;
+  border-radius: 8px;
+  outline: none;
+  background: transparent;
+  color: var(--kx-text);
+  font: inherit;
+  font-size: 11.5px;
+  cursor: default;
+}
+.kx-share-tile-icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: var(--kx-fill);
+  box-shadow: inset 0 0 0 0.5px var(--kx-line);
+  color: var(--kx-text);
+  transition: background 120ms var(--kx-ease);
+}
+.kx-share-tile-label {
+  max-width: 100%;
+  overflow: hidden;
+  line-height: 1.25;
+  text-align: center;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.kx-share-tile:is(:hover, :focus-visible):not(:disabled) .kx-share-tile-icon {
+  background: var(--kx-share-highlight);
+  box-shadow: none;
+  color: var(--kx-share-highlight-ink);
+}
+.kx-share-tile:focus-visible .kx-share-tile-label {
+  color: var(--kx-accent-text);
+}
+
+/* Rows: Export as, Copy, More */
+.kx-share-rows {
+  display: grid;
+}
+.kx-share-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 26px;
+  padding: 2px 8px;
+  border: 0;
+  border-radius: 6px;
+  outline: none;
+  background: transparent;
+  color: var(--kx-text);
+  font: inherit;
+  text-align: left;
+  white-space: nowrap;
+  cursor: default;
+}
+.kx-share-row > svg {
+  flex: none;
+  color: var(--kx-text-2);
+}
+.kx-share-row-text {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+}
+.kx-share-row-label {
+  flex: none;
+}
+.kx-share-row-detail {
+  overflow: hidden;
+  color: var(--kx-text-3);
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+}
+.kx-share-row kbd {
+  flex: none;
+  margin-left: auto;
+  padding-left: 12px;
+  color: var(--kx-text-3);
+  font: 12px var(--kx-font);
+  letter-spacing: 0.04em;
+}
+.kx-share-row.is-more {
+  color: var(--kx-text-2);
+}
+.kx-share-row:is(:hover, :focus-visible):not(:disabled) {
+  background: var(--kx-share-highlight);
+  color: var(--kx-share-highlight-ink);
+}
+.kx-share-row:is(:hover, :focus-visible):not(:disabled) :is(svg, kbd, .kx-share-row-detail) {
+  color: inherit;
+}
+.kx-share :is(.kx-share-row, .kx-share-tile):disabled {
+  color: var(--kx-text-3);
+}
+.kx-share-empty {
+  margin: 0;
+  padding: 12px 8px;
+  color: var(--kx-text-2);
+}

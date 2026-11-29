@@ -3,6 +3,7 @@
 // the same `key://source/<id>?cite=…` links, key-cite rendering every citation of the document
 // in one batch, the notes' reference checker, and the library's hover-card details.
 import { CITATIONS_PANE, type CiteItemRef, type CitationFormatResult, type CitationPickOptions, type CitationProvider, type HostIntegration } from "@key/docx-ui";
+import { openShare } from "../share/share";
 import { listStyles, renderCitations, writeRichClipboard, type StyleList } from "../cite";
 import { describeItem, openItemAt, toast } from "../item-actions";
 import { bridge, shortCreators, type Invoke } from "../library-api";
@@ -37,7 +38,7 @@ export interface IntegrationContext {
   format?: "docx" | "pptx";
 }
 
-/** The pointer's last place, so a menu opened from the editor (Share) opens under it. */
+/** The pointer's last place, so what the editor opens (Share from its File › Export) opens there. */
 let pointer: { x: number; y: number } | undefined;
 if (typeof window !== "undefined") window.addEventListener("pointerdown", (e) => (pointer = { x: e.clientX, y: e.clientY }), true);
 
@@ -62,8 +63,10 @@ export function filePage(context: Pick<IntegrationContext, "workspaceId" | "view
     case "saveAs":
       act("save-document", { viewId, saveAs: true });
       return true;
+    // Export (the engine's File › Export, a menu's): Key's Share for this document, whose
+    // Export as has every format (renderer/share).
     case "export":
-      act("export-document", { viewId, ...(pointer ?? {}) });
+      openShare({ target: { kind: context.format === "pptx" ? "presentation" : "document", title: "", workspaceId, viewId }, at: pointer });
       return true;
     case "print":
       act("print-document", { viewId, ...printRange(params) });
@@ -252,6 +255,8 @@ export function hostIntegration(context: IntegrationContext): HostIntegration {
     },
     onStatus: context.onStatus,
     file: (request) => filePage(context, request.page, request.params),
+    // Share is the tab strip's, for every kind of tab: the ribbon has none of its own.
+    shareInChrome: true,
     notify: (message) => toast(message),
     // File › Open and New from the editor's backstage open a tab of their own, and so does a
     // document a command made (Labels, Envelopes, Merge, Compare into a new document): the

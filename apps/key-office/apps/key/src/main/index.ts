@@ -1,4 +1,4 @@
-import { testMode, testWindowOptions } from "./test-mode";
+import { recordShare, testMode, testWindowOptions } from "./test-mode";
 import { startupMark } from "./startup-marks";
 import { placeSearchResultBeside, placeSearchResultTab } from "../shared/search-preview-model";
 import {
@@ -19,7 +19,7 @@ import {
 import { existsSync } from "node:fs";
 import { join, resolve, basename, dirname, extname } from "node:path";
 import { randomUUID } from "node:crypto";
-import { access, copyFile, mkdtemp, readdir, readFile, realpath, rm, stat } from "node:fs/promises";
+import { access, copyFile, mkdtemp, readdir, readFile, realpath, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { AiService } from "./ai/service";
 import { secrets as secretStore } from "./services/setup";
@@ -38,6 +38,7 @@ import { OfficeHost, WORD_EXTENSIONS, PRESENTATION_EXTENSIONS, isDocumentPath, i
 import { coldViewers } from "./viewer-residency";
 import { DocumentFiles, READ_ONLY_DOCUMENT, type AutosaveResult } from "./document-files";
 import { printPdf } from "./document-print";
+import { ShareCopies, shareFileName, showShareSheet } from "./share";
 import { Launcher, launcherEnabled, moveFolder } from "./launcher";
 import { fatal, installErrorHandlers, notify, serveNotices } from "./app-notices";
 import { serveStatusItems } from "./status-items";
@@ -2556,6 +2557,125 @@ async function exportDocumentReporting(w: ShellWindow, view: OwnedView, format: 
     await dialog.showMessageBox(w.window, { type: "warning", message: `“${view.title}” could not be exported`, detail: error instanceof Error ? error.message : String(error) });
   }
 }
+// ── Share (renderer/share, main/share.ts, docs/share.md) ──
+/** Copies made only to be shared (a document's PDF, a note's Markdown): swept at start, gone at quit. */
+let shareCopiesStore: ShareCopies | undefined;
+const shareCopies = () => (shareCopiesStore ??= new ShareCopies(join(app.getPath("temp"), "key-share")));
+type ExportEntry = { format: string; label: string; id?: string; params?: Record<string, unknown> };
+const CITATION_EXPORT_TITLES: Record<string, string> = { zotero: "Word Document for Zotero", word: "Word Document with Word Citations", plain: "Word Document with Plain Citations" };
+/** What a tab's Share needs that only main knows: a PDF's file and source, a document's file
+ *  and the formats File › Export has for it (the same list), the decks' print layouts, and the
+ *  office actions that export (Export for Zotero / Word / Plain) when that list has no entry
+ *  for them. */
+async function shareInfo(view: OwnedView) {
+  return { title: view.title.replace(/ •$/, ""), ...(await shareInfoOf(view)) };
+}
+async function shareInfoOf(view: OwnedView) {
+  const content = view.content;
+  if (view.kind === "pdf" && view.workspaceId) {
+    const hash = view.source?.hash ?? view.id.split(":").at(-1);
+    const found = await registry.invoke<{ items: { id: string; filePath?: string | null; title?: string }[] }>("store_sources", { ids: [hash], limit: 1, scope: "all" }, view.workspaceId).catch(() => ({ items: [] }));
+    const source = found.items[0];
+    return { kind: "pdf", documentHash: hash, sourceId: view.temp ? undefined : source?.id, path: source?.filePath ?? undefined, temp: !!view.temp, url: view.temp?.url };
+  }
+  if (content?.section === "document") {
+    const entries = exportFormats(content) as ExportEntry[];
+    const deck = formatOf(content) === "pptx";
+    let exportActions: { name: string; title: string; options: { value: string; title: string }[] }[] = [];
+    if (!deck) {
+      const covered = new Set(entries.map((f) => f.params?.citations).filter((v): v is string => typeof v === "string"));
+      const specs = await officeActions.list("docx").catch(() => []);
+      exportActions = specs
+        .filter((a) => a.name === "document.exportFor")
+        .map((a) => {
+          const target = ((a.params as { properties?: Record<string, { enum?: unknown[]; oneOf?: { const?: unknown; title?: string }[]; enumTitles?: string[] }> }).properties ?? {}).target ?? {};
+          const values = (target.enum ?? target.oneOf?.map((o) => o.const) ?? []).filter((v): v is string => typeof v === "string");
+          const titles = target.oneOf ? Object.fromEntries(target.oneOf.map((o) => [String(o.const), o.title])) : {};
+          return { name: a.name, title: a.title, options: values.filter((v) => !covered.has(v)).map((v, i) => ({ value: v, title: titles[v] ?? target.enumTitles?.[i] ?? CITATION_EXPORT_TITLES[v] ?? v })) };
+        })
+        .filter((a) => a.options.length);
+    }
+    return {
+      kind: deck ? "presentation" : "document",
+      path: content.path,
+      sourceId: content.sourceId,
+      fileId: content.fileId,
+      exports: entries.map((f) => ({ id: f.id ?? f.format, label: f.label })),
+      prints: deck ? DECK_PRINTS.map((d) => ({ id: JSON.stringify(d.print), label: d.label })) : undefined,
+      exportActions,
+    };
+  }
+  if (view.kind === "web" && view.web?.url) return { kind: "web", url: properUrlOf(view.web.url) };
+  return { kind: content?.section ?? view.kind };
+}
+/** The share sheet with files (as they are), a document's copy in a format, a text file made
+ *  for it (a note's Markdown), links or text. Copies made for it go a while after it closed. */
+async function shareSheet(w: ShellWindow, p: Record<string, any>) {
+  const at = Number.isFinite(p.x) && Number.isFinite(p.y) ? { x: Number(p.x), y: Number(p.y) } : undefined;
+  let dir: string | undefined;
+  let filePaths: string[] = [];
+  try {
+    if (p.document) {
+      const view = views.get(String(p.document.viewId));
+      const content = view?.content;
+      const doc = content?.docId;
+      if (!view || content?.section !== "document" || doc === undefined || !officeHost.isOpen(doc)) throw Error(`“${view?.title ?? "The document"}” is not open any more`);
+      const deck = formatOf(content) === "pptx";
+      const base = content.path ? basename(content.path, extname(content.path)) : view.title.replace(/ •$/, "") || (deck ? "Untitled presentation" : "Untitled document");
+      if (typeof p.document.format !== "string" && content.path && !READ_ONLY_DOCUMENT.test(content.path)) {
+        // The file as it is: what is typed is saved into it first.
+        await documents.autosave(view).catch(() => undefined);
+        filePaths = [content.path];
+      } else {
+        const wanted = typeof p.document.format === "string" ? p.document.format : deck ? "pptx" : "docx";
+        const kind = (exportFormats(content) as ExportEntry[]).find((f) => (f.id ?? f.format) === wanted);
+        if (!kind) throw Error(`Key can't share ${wanted} copies`);
+        dir = await shareCopies().folder();
+        const path = join(dir, shareFileName(base, kind.format));
+        await officeActions.run("document.export", { doc, format: kind.format, path, ...(kind.params ? { params: kind.params } : {}) });
+        filePaths = [path];
+      }
+    } else if (p.textFile && typeof p.textFile.text === "string") {
+      const path = await shareCopies().text(String(p.textFile.name ?? "Untitled"), String(p.textFile.extension ?? "txt"), p.textFile.text);
+      dir = dirname(path);
+      filePaths = [path];
+    } else if (Array.isArray(p.paths)) {
+      const given = p.paths.filter((path: unknown): path is string => typeof path === "string" && path.startsWith("/")).slice(0, 200);
+      filePaths = (await Promise.all(given.map((path: string) => stat(path).then((s) => (s.isFile() ? path : undefined)).catch(() => undefined)))).filter((path): path is string => !!path);
+      if (given.length && !filePaths.length) throw Error(given.length > 1 ? "The files are not where Key last saw them" : "The file is not where Key last saw it");
+    }
+    const copies = dir;
+    const shown = await showShareSheet(
+      w.window,
+      { filePaths, urls: Array.isArray(p.urls) ? p.urls : [], texts: Array.isArray(p.texts) ? p.texts : [] },
+      { at, record: testMode ? recordShare : undefined, closed: () => copies && shareCopies().release(copies) },
+    );
+    // No share sheet here (not macOS): the file is shown in its folder instead.
+    if (!shown && filePaths[0]) systemShell.showItemInFolder(filePaths[0]);
+    return { shared: shown, filePaths };
+  } catch (error) {
+    if (dir) void shareCopies().remove(dir);
+    throw error;
+  }
+}
+/** Export for Zotero / Word / Plain citations (`document.exportFor`, an office action): a Word
+ *  copy where the person chooses; the document stays as it is. */
+async function shareOfficeExport(w: ShellWindow, p: Record<string, unknown>) {
+  const view = views.get(String(p.viewId));
+  const content = view?.content;
+  const doc = content?.docId;
+  if (!view || content?.section !== "document" || doc === undefined || !officeHost.isOpen(doc)) throw Error("This document is not open any more");
+  const base = content.path ? basename(content.path, extname(content.path)) : view.title.replace(/ •$/, "") || "Untitled document";
+  const label = typeof p.label === "string" ? p.label : String(p.option);
+  const result = await dialog.showSaveDialog(w.window, {
+    defaultPath: join(content.path ? dirname(content.path) : app.getPath("documents"), shareFileName(`${base} (${label.replace(/…$/, "")})`, "docx")),
+    filters: [{ name: "Word Document", extensions: ["docx"] }],
+  });
+  if (result.canceled || !result.filePath) return { path: undefined };
+  await officeActions.run(String(p.action), { doc, target: String(p.option), path: result.filePath });
+  notify("info", `Exported ${basename(result.filePath)}`);
+  return { path: result.filePath };
+}
 /** A document was written to `path`: its tab shows that file now (Save As from the editor too).
  *  `keepName`: Key named it (a new document's first save, or following its title); otherwise
  *  the user chose the name, and it stays. */
@@ -2973,6 +3093,8 @@ function baseMenu() {
               if (view?.content?.section === "document") void saveDocumentReporting(w, view, true);
             },
           },
+          // One Share for every tab (renderer/share): what the focused tab shows, or what is selected in it.
+          { label: "Share…", accelerator: "Alt+CmdOrCtrl+S", click: () => emitTo(focusedShell(), "share", {}) },
           {
             // ⌘P is Open Quickly in Key; the editor's own ⌘P prints when it has the focus.
             label: "Print Document…",
@@ -3164,6 +3286,7 @@ app.on("will-quit", (event) => {
 });
 app.on("before-quit", () => {
   quitRequested = true;
+  void shareCopiesStore?.clear();
   // Before any window starts closing its tabs.
   freezeWindows();
 });
@@ -3173,6 +3296,8 @@ else
     .whenReady()
     .then(async () => {
       startupMark("ready");
+      // Copies an earlier run made to share and could not remove (it crashed or was killed).
+      void shareCopies().sweep().catch(() => undefined);
       const root = resolve(app.getAppPath(), "../../../..");
       workspaceParent =
         process.env.KEY_WORKSPACE_PARENT ?? join(app.getPath("documents"), "Key");
@@ -4279,7 +4404,34 @@ else
             });
             break;
           }
-          // File › Export from the editor (its Share button): Key's menu of formats.
+          // Share (renderer/share): what main knows of a tab, the share sheet, a text file
+          // saved where the person chooses (a note's Markdown), a PDF printed, an office export.
+          case "share-info": {
+            const view = views.get(String(p.viewId));
+            return view ? await shareInfo(view) : null;
+          }
+          case "share-sheet":
+            return shareSheet(w, p);
+          case "share-save": {
+            if (typeof p.text !== "string") throw Error("Nothing to save");
+            const extension = String(p.extension ?? "txt").replace(/[^a-z0-9]/gi, "") || "txt";
+            const result = await dialog.showSaveDialog(w.window, {
+              defaultPath: join(app.getPath("documents"), shareFileName(String(p.name ?? "Untitled"), extension)),
+              filters: [{ name: String(p.filterName ?? extension.toUpperCase()), extensions: [extension] }],
+            });
+            if (result.canceled || !result.filePath) return { path: undefined };
+            await writeFile(result.filePath, p.text, "utf8");
+            notify("info", `Exported ${basename(result.filePath)}`);
+            return { path: result.filePath };
+          }
+          case "share-print": {
+            const path = String(p.path ?? "");
+            if (!/\.pdf$/i.test(path) || !(await stat(path).then((s) => s.isFile()).catch(() => false))) throw Error("Only a PDF on this Mac can be printed from here");
+            return { printed: await printPdf(path, String(p.title || basename(path, ".pdf")).slice(0, 200)) };
+          }
+          case "share-office-export":
+            return shareOfficeExport(w, p);
+          // File › Export from the editor: Key's menu of formats (Share's Export as has the same list).
           case "export-document": {
             const view = views.get(String(p.viewId));
             if (view?.content?.section !== "document") break;
@@ -4546,33 +4698,14 @@ else
             // A browser tab, or a PDF from the web: its page in the system's browser.
             const viewed = views.get(tab.viewId);
             const page = viewed?.web?.url ?? viewed?.temp?.url;
-            // A document: its file is Key's to keep, so what a File tab would offer is here.
+            // A document: its file is Key's to keep, so Save As is here (the rest is Share's).
             const document = viewed?.content?.section === "document" ? viewed : undefined;
-            const documentPath = document?.content?.path;
-            const documentFile = document?.content?.fileId;
-            const documentSource = document?.content?.sourceId;
             Menu.buildFromTemplate([
-              ...(document
-                ? [
-                    { label: "Export As", submenu: EXPORT_FORMATS.map((f) => ({ label: `${f.label}…`, click: () => void exportDocumentReporting(w, document, f.format) })) },
-                    { label: "Save As…", click: () => void saveDocumentReporting(w, document, true) },
-                    { label: "Print…", click: () => void printDocumentReporting(w, document) },
-                    ...(documentPath ? [{ label: "Show in Finder", click: () => systemShell.showItemInFolder(documentPath) }] : []),
-                    ...(documentSource
-                      ? [{ label: "Copy Link", click: () => clipboard.writeText(`key://source/${encodeURIComponent(documentSource)}`) }]
-                      : documentFile
-                        ? [{ label: "Copy Link", click: () => clipboard.writeText(`key://file/${encodeURIComponent(documentFile)}`) }]
-                        : []),
-                    { type: "separator" as const },
-                  ]
-                : []),
-              ...(page
-                ? [
-                    { label: "Open in Default Browser", click: () => void systemShell.openExternal(page) },
-                    { label: "Copy Link", click: () => clipboard.writeText(page) },
-                    { type: "separator" as const },
-                  ]
-                : []),
+              // Export, Print, Show in Finder and Copy Link are Share's (renderer/share), for every kind of tab.
+              { label: "Share…", click: () => emitTo(w, "share", { viewId: tab.viewId, x: Math.round(p.x), y: Math.round(p.y) }) },
+              ...(document ? [{ label: "Save As…", click: () => void saveDocumentReporting(w, document, true) }] : []),
+              ...(page ? [{ label: "Open in Default Browser", click: () => void systemShell.openExternal(page) }] : []),
+              { type: "separator" as const },
               { label: "New Tab to the Right", click: () => { w.state = addWorkspaceTab(w.state, singleWorkspaceTab(homeView().id), { groupId: group.id, index: index + 1 }); layout(w); } },
               { type: "separator" as const },
               { label: tab.pinned ? "Unpin Tab" : "Pin Tab", click: () => pinTab(w, tabId, !tab.pinned) },

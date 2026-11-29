@@ -51,10 +51,13 @@ function StripEnd({ editor }: { editor: EditorController }) {
           spec={[item("show.fromStart", "From Beginning", undefined, { icon: "slideShow" }), item("show.fromCurrent", "From Current Slide", undefined, { icon: "slideShowCurrent" }), item("show.setup", "Set Up Slide Show…", undefined, { icon: "setUpShow" })]}
         />
       )}
-      <button type="button" className="kr-strip-btn is-primary" onMouseDown={(e) => e.preventDefault()} onClick={() => void runCommand(editor, "ui.backstage", { open: true, page: "export" })}>
-        <Icon name="share" size={15} />
-        <span>Share</span>
-      </button>
+      {/* A host with Share in its own chrome (Key's tab strip) has no Share here. */}
+      {!editor.host.shareInChrome && (
+        <button type="button" className="kr-strip-btn is-primary" onMouseDown={(e) => e.preventDefault()} onClick={() => void runCommand(editor, "ui.backstage", { open: true, page: "export" })}>
+          <Icon name="share" size={15} />
+          <span>Share</span>
+        </button>
+      )}
     </>
   );
 }

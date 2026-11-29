@@ -37,6 +37,7 @@ import { SignInCard } from "./SignInCard";
 import { FindPdfBanner } from "./FindPdfBanner";
 import { FIND_PDF_BANNER_HEIGHT, WEB_BAR_HEIGHT } from "../shared/browser-layout";
 import { BiblioSheets } from "./BiblioSheets";
+import { ShareButton, ShareHost } from "./share/SharePopover";
 import { MarkdownExportHost } from "./markdown-export";
 import { FileRenameHost } from "./file-names";
 import { offerTagCleanup, openTagManager, TagManagerHost } from "./tag-manager-open";
@@ -1138,6 +1139,8 @@ export default function App() {
               chromeControl={index === 0 && sidebarCollapsed ? sidebarToggle : undefined}
               trailingControls={
                 <div className="key-chrome-layout-controls">
+                  {/* Share, for whatever the group shows (docs/share.md): the same place on every tab. */}
+                  <ShareButton view={tabs.tabs.find((t) => t.id === group.activeTabId)?.views[0]} focused={tabs.groups.length < 2 || group.id === tabs.activeGroupId} />
                   <button
                     title="Split right (⌘\)"
                     aria-label="Split right"
@@ -1407,6 +1410,7 @@ export default function App() {
         onOpenLibrary={() => action("open-content", { section: "sources", workspaceId })}
       />
       <BiblioSheets invoke={invoke} workspaceId={workspaceId} />
+      <ShareHost invoke={invoke} views={() => tabs.tabs.flatMap((t) => [t.views[0], ...(t.panel ? [t.panel as ViewState] : [])])} activeViewId={tabs.activeViewId} />
       <MarkdownExportHost invoke={invoke} workspaceId={workspaceId} />
       <FileRenameHost invoke={invoke} workspaceId={workspaceId} />
       {zoteroSheet && (

@@ -29,6 +29,8 @@ interface TestState {
   drags: string[][];
   /** Print jobs (main/document-print.ts): printed to a PDF in the run's folder, not a printer. */
   printed: { title: string; output: string; pages?: number }[];
+  /** What the macOS share sheet would have offered (main/share.ts): files, links and texts. */
+  shared: { filePaths: string[]; urls: string[]; texts: string[] }[];
   clipboard: Clip;
   /** The app losing the foreground (as when the person switches apps): dismisses overlays. */
   resignActive(): void;
@@ -40,6 +42,7 @@ const state: TestState = {
   shortcuts: [],
   drags: [],
   printed: [],
+  shared: [],
   clipboard: { types: {} },
   resignActive: () => app.emit("did-resign-active"),
 };
@@ -51,6 +54,12 @@ export const testWindowOptions: { show?: boolean } = testMode ? { show: false } 
 export function recordPrint(job: TestState["printed"][number]) {
   state.printed.push(job);
   note(`print: ${job.title} → ${job.output}`);
+}
+
+/** A share sheet in test mode: what it would have offered (the files exist until it is swept). */
+export function recordShare(job: TestState["shared"][number]) {
+  state.shared.push(job);
+  note(`share: ${[...job.filePaths, ...job.urls].join(", ") || `${job.texts.length} texts`}`);
 }
 
 function note(line: string) {
