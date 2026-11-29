@@ -168,7 +168,7 @@ thing (`LibraryHome.tsx`, `LibraryTable.tsx`, `motion/table`, `PropertyEditor.ts
       "Clear filter".
 - [x] 5b.10 Group headers collapse and expand, show counts, and remember their state in the
       view.
-- [ ] 5b.11 Layouts: the page currently passes `renderListRow` and `renderCard` that return
+- [x] 5b.11 Layouts: the page currently passes `renderListRow` and `renderCard` that return
       null. Either implement list and gallery properly from the same windows, or do not
       offer those layouts for user databases. Do not leave a switch that shows nothing.
 - [ ] 5b.12 Row page: opens as the app's side panel / sheet pattern, with the row's
