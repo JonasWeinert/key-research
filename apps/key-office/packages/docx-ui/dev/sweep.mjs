@@ -877,6 +877,18 @@ const SCENARIOS = [
     const before = (await q("doc.digest")).parts.media;
     await ed.run("insert.picture", {}); await sleep(1500);
     return (await q("doc.digest")).parts.media !== before ? null : "no picture inserted";`],
+  ["Create Link offers the empty text boxes and links to one", "caret", `
+    const esc = async () => ed.apply((await ed.client.run("input.key", { doc: ed.state.doc, key: "Escape", code: "Escape", mods: {} })).patch);
+    await ed.run("caret.docEnd"); await ed.run("insert.textBox", { text: "Full" }); await esc(); await esc();
+    await ed.run("caret.docEnd"); await ed.run("insert.textBox", { text: "Also full" }); await esc(); await esc();
+    await ed.run("caret.docEnd"); await ed.run("insert.textBox", {}); await esc(); await esc();
+    await ed.run("select.objects", { index: 0 });
+    ed.openDialog("linkTextBox"); await sleep(1200);
+    const offered = [...document.querySelectorAll(".kdx-dialog [role=option]")].map((o) => o.textContent.trim());
+    if (offered.length !== 1) return "offered: " + offered.join(", ");
+    [...document.querySelectorAll(".kdx-dialog [data-variant=primary]")].pop().click(); await sleep(600);
+    const err = document.querySelector(".kdx-dialog .kdx-error");
+    return err ? "Link: " + err.textContent : null;`],
   ["Icons lists the library with previews", "text", `
     ed.openDialog("icons"); await sleep(1200);
     const n = document.querySelectorAll(".kdx-dialog svg.kdx-icon-glyph path").length;
