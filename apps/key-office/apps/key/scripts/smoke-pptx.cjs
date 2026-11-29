@@ -101,12 +101,13 @@ async function until(what, check, timeout = 20000) {
     assert.equal(await deck((e) => e.state.dirty), false);
     // The slides keep their ids through the save (links stay good).
     const keys = await deck((e) => e.state.slides.map((s) => s.key ?? null));
-    // Read again once the writing paused: search finds the new title.
-    await until(
-      "the new title in search",
-      async () => (await call("store_find", { text: "East Africa", limit: 8 })).text.find((f) => f.kind === "file" && f.id === file.id),
-      90000,
+    // Read again once the writing paused: the [[ picker offers the slide by its new title.
+    const retitled = await until(
+      "the new title indexed",
+      async () => (await call("store_link_targets", { text: "East Africa", kinds: ["file"], limit: 8 })).find((t) => t.id === file.id),
+      120000,
     );
+    assert.equal(retitled.anchor, notesHit.anchor, "the slide keeps its anchor");
 
     // A note links a slide from the [[ picker; the deck lists the note as a backlink.
     const sidebar = page.locator(".key-sidebar");

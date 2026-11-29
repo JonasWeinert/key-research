@@ -101,10 +101,11 @@ export function DeckEditor({ client, host, open, onReady, onError, className, su
         doc = opened.doc;
         if (gone) return void call(client, "doc.close", { doc }).catch(() => undefined);
         let slides = opened.slides;
-        if (!slides) slides = (await call(client, "slides.list", { doc }).then((r) => r.result as DeckSlide[]).catch(() => undefined)) ?? undefined;
+        if (!slides?.length && opened.pages?.length)
+          slides = (await call(client, "slides.list", { doc }).then((r) => (r.result as { slides?: DeckSlide[] })?.slides).catch(() => undefined)) ?? undefined;
         const pages = opened.pages ?? opened.patch?.pages ?? [];
         // A host without slide lists: the titles from the deck's text (one section per slide).
-        if (!slides) {
+        if (!slides?.length) {
           const text = await call(client, "query.text", { doc }).then((r) => r.result as { sections?: { heading?: string }[] }).catch(() => undefined);
           slides = pages.map((_, index) => ({ index, title: text?.sections?.[index]?.heading || undefined }));
         }
