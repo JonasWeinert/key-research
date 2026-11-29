@@ -450,6 +450,9 @@ textarea:focus-visible {
   font-weight: 600;
   pointer-events: none;
 }
+.key-shell[data-inbox-drop="documents"]::after {
+  content: "Drop to copy into the workspace’s Documents";
+}
 
 /* A sidebar note or canvas an item is dragged over says what dropping does. */
 .kx-nav-item[data-drop-over] {

@@ -14,8 +14,8 @@
 // Must be imported first in main/index.ts: it sets Chromium switches before the app is ready.
 import { app, BaseWindow, BrowserWindow, Menu, clipboard, globalShortcut, ipcMain, nativeImage, screen, session, shell, type NativeImage } from "electron";
 import { execFileSync } from "node:child_process";
-import { appendFileSync } from "node:fs";
-import { join } from "node:path";
+import { appendFileSync, mkdirSync, renameSync } from "node:fs";
+import { basename, join } from "node:path";
 
 export const testMode = process.env.KEY_TEST_MODE === "1";
 
@@ -223,6 +223,13 @@ function installOs() {
   shell.openExternal = record("openExternal") as unknown as typeof shell.openExternal;
   shell.openPath = record("openPath") as typeof shell.openPath;
   shell.showItemInFolder = (path: string) => void record("showItemInFolder")(path);
+  // Move to Trash puts the file in the run's own Trash folder, never the person's.
+  shell.trashItem = async (path: string) => {
+    const trash = join(process.env.KEY_TEST_RUN_DIR || app.getPath("temp"), "Trash");
+    mkdirSync(trash, { recursive: true });
+    renameSync(path, join(trash, `${Date.now()}-${basename(path)}`));
+    await record("trashItem")(path);
+  };
   shell.beep = () => {};
   app.on("web-contents-created", (_event, contents) => {
     contents.startDrag = (item: Electron.Item) => void state.drags.push(item.files ?? [item.file]);
@@ -355,5 +362,14 @@ if (testMode) {
   installNetwork();
   (globalThis as { __keyTest?: TestState }).__keyTest = state;
   legacy();
+  // Files Finder hands Key as it starts (Open With on a closed Key): macOS sends `open-file`
+  // before the app is ready. KEY_TEST_OPEN_FILES (paths, one per line) sends them the same way,
+  // once the main script has registered its handler and before `ready`.
+  const given = (process.env.KEY_TEST_OPEN_FILES ?? "").split("\n").filter(Boolean);
+  if (given.length)
+    setImmediate(() => {
+      note(`open-file before ready (${app.isReady() ? "late" : "on time"}): ${given.join(", ")}`);
+      for (const path of given) app.emit("open-file", { preventDefault() {} }, path);
+    });
   note("test mode on");
 }

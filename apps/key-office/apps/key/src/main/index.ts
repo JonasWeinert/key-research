@@ -37,6 +37,7 @@ import { OfficeActions } from "./office-actions";
 import { OfficeHost, WORD_EXTENSIONS, PRESENTATION_EXTENSIONS, isDocumentPath, isPresentationPath, officeKind, type OfficeKind } from "./office-host";
 import { coldViewers } from "./viewer-residency";
 import { DocumentFiles, READ_ONLY_DOCUMENT, type AutosaveResult } from "./document-files";
+import { OpenFileQueue, addFilesToWorkspace, clipboardFilePaths, duplicateFiles, filePathsPlist, renameFile } from "./workspace-drop";
 import { printPdf } from "./document-print";
 import { ShareCopies, shareFileName, showShareSheet } from "./share";
 import { Launcher, launcherEnabled, moveFolder } from "./launcher";
@@ -2333,6 +2334,8 @@ const PRESENTATION_FILTERS = [
   { name: "PowerPoint Template", extensions: ["potx"] },
   { name: "PowerPoint Show", extensions: ["ppsx"] },
 ];
+/** The strings of a renderer's list argument. */
+const strings = (value: unknown): string[] => (Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : []);
 /** The editor a tab's document is in: its file's, else what the tab was made as. */
 function formatOf(content: { path?: string; format?: OfficeKind } | undefined): OfficeKind {
   return (content?.path ? officeKind(content.path) : undefined) ?? content?.format ?? "docx";
@@ -3141,7 +3144,16 @@ function baseMenu() {
               },
             })),
           },
-          { label: "Save Page to Library", accelerator: "CmdOrCtrl+D", click: () => void savePageToLibrary() },
+          {
+            label: "Save Page to Library",
+            accelerator: "CmdOrCtrl+D",
+            // ⌘D in the sidebar (the window's own page has the focus) duplicates what is selected there.
+            click: () => {
+              const w = focusedShell();
+              if (w && !w.window.isDestroyed() && w.window.webContents.isFocused()) return emitTo(w, "command", "duplicate");
+              void savePageToLibrary();
+            },
+          },
           { type: "separator" },
           {
             label: "Move Tab to New Window",
@@ -4338,6 +4350,67 @@ else
           case "choose-document":
             await chooseDocument(w);
             break;
+          // Documents dropped from Finder on the sidebar or the window, or pasted after a Copy in
+          // Finder: copied into the workspace (main/workspace-drop.ts) and, one at a time, opened.
+          // Files Key already tracks come back to be asked about first (`tracked: "ask"`).
+          case "workspace-add-files": {
+            const workspaceId = String(p.workspaceId ?? w.workspaceId ?? "");
+            if (!workspaceId) throw Error("Choose a workspace to add documents to.");
+            const result = await addFilesToWorkspace(
+              { invoke: (command, args, id) => registry.invoke(command, args, id) },
+              {
+                workspaceId,
+                paths: strings(p.paths),
+                folderId: typeof p.folderId === "string" ? p.folderId : undefined,
+                dir: typeof p.dir === "string" ? p.dir : undefined,
+                tracked: p.tracked === "copy" || p.tracked === "keep" ? p.tracked : "ask",
+              },
+            );
+            if (result.ask) return result;
+            if (result.added.some((a) => a.copied) && result.folder) emit("linked-folders-changed", { workspaceId, folderId: result.folder.id });
+            if (p.open !== false && result.added.length === 1 && officeHost.available()) openDocument(w, { path: result.added[0].path, workspaceId });
+            return result;
+          }
+          // The sidebar keeps the keyboard after a row opened something (Space, a click), or
+          // hands it to what opened (⌘↓, a double-click).
+          case "focus-shell":
+            if (!w.window.isDestroyed()) w.window.webContents.focus();
+            return true;
+          case "focus-content":
+            focusShown(w);
+            return true;
+          // The sidebar's file commands (renderer/LinkedFolders): Finder's Copy and Paste of
+          // files, Duplicate, Rename and Move to Trash.
+          case "clipboard-files":
+            return { files: clipboardFilePaths(clipboard.read("NSFilenamesPboardType"), clipboard.read("public.file-url")), text: clipboard.readText() };
+          case "clipboard-write-files":
+            clipboard.writeBuffer("NSFilenamesPboardType", Buffer.from(filePathsPlist(strings(p.paths))));
+            return true;
+          case "files-duplicate": {
+            const workspaceId = String(p.workspaceId ?? w.workspaceId ?? "");
+            const copies = await duplicateFiles((command, args, id) => registry.invoke(command, args, id), workspaceId, strings(p.paths));
+            emit("linked-folders-changed", { workspaceId });
+            return copies;
+          }
+          case "file-rename": {
+            const workspaceId = String(p.workspaceId ?? w.workspaceId ?? "");
+            const path = String(p.path ?? "");
+            const open = [...views.values()].find((v) => v.content?.section === "document" && v.content.path && resolve(v.content.path) === resolve(path));
+            if (open) throw Error(`“${basename(path)}” is open in a tab. Close it first, or rename it with Save As.`);
+            const to = await renameFile((command, args, id) => registry.invoke(command, args, id), workspaceId, path, String(p.name ?? ""));
+            emit("linked-folders-changed", { workspaceId });
+            return to;
+          }
+          case "files-trash": {
+            const workspaceId = String(p.workspaceId ?? w.workspaceId ?? "");
+            const trashed: string[] = [];
+            for (const path of strings(p.paths)) {
+              await systemShell.trashItem(path);
+              trashed.push(path);
+            }
+            emit("linked-folders-changed", { workspaceId });
+            return trashed;
+          }
           case "save-document": {
             const view = views.get(String(p.viewId));
             if (view) return { saved: await saveDocument(w, view, Boolean(p.saveAs)), path: view.content?.path };
@@ -4816,7 +4889,7 @@ else
         layout(w);
         return snapshot(w);
       });
-      if (!first) return;
+      if (!first) return givenFiles.ready();
       // Tabs exist before the page loads, so nothing opened early lands in front of them.
       if (restoring[0]) await restoreTabs(first, restoring[0].tabs);
       if (!allTabs(first.state).length) home(first);
@@ -4826,6 +4899,8 @@ else
       layout(first);
       for (const saved of restoring.slice(1)) createShell({ saved });
       if (restoring.length > 1) first.window.focus();
+      // Files Finder gave Key while it started (Open With, the Dock) open now, in front.
+      givenFiles.ready();
       void reopenUnsavedDocuments(first)
         .then(() => layout(first))
         .catch((error) => console.warn(`[key] unsaved documents could not be reopened: ${error instanceof Error ? error.message : error}`));
@@ -4841,29 +4916,34 @@ app.on("window-all-closed", () => {
 app.on("activate", () => {
   if (launcherMode && launcher && !liveShells().length && !launcher.isOpen()) launcher.show();
 });
-// Files given to Key (dropped on the Dock icon): added to the front workspace, or, with none
-// open, the workspaces window asks which one.
+// Files given to Key (Finder's Open With, a double-click when Key is the default app, the Dock
+// icon): a document opens where it is, in a tab of the front workspace (docs/office/decisions.md:
+// Key doesn't copy or import it; inside a linked folder or as a library source's file it is that
+// file). Anything else joins the front workspace's library; with no workspace open, the
+// workspaces window asks which one. On a cold start macOS sends these before the app is ready:
+// they wait until the first window has loaded (main/workspace-drop.ts's OpenFileQueue).
+const givenFiles = new OpenFileQueue((path) => {
+  const w = focusedShell();
+  // A document opens in the editor; anything else joins the library.
+  if (w && isDocumentPath(path) && officeHost?.available()) {
+    try {
+      openDocument(w, { path });
+    } catch (e) {
+      emit("operation-error", String(e));
+    }
+    return;
+  }
+  if (w?.workspaceId)
+    void registry
+      .invoke("store_import_files", { paths: [path], collectionId: null }, w.workspaceId)
+      .then(() => {
+        emit("library-changed");
+        void openContent(w, { section: "sources", workspaceId: w.workspaceId }).then(() => layout(w));
+      })
+      .catch((e) => emit("operation-error", String(e)));
+  else launcher?.takeFiles([path]);
+});
 app.on("open-file", (event, path) => {
   event.preventDefault();
-  void app.whenReady().then(() => setTimeout(() => {
-    const w = focusedShell();
-    // A document opens in the editor; anything else joins the library.
-    if (w && isDocumentPath(path) && officeHost?.available()) {
-      try {
-        openDocument(w, { path });
-      } catch (e) {
-        emit("operation-error", String(e));
-      }
-      return;
-    }
-    if (w?.workspaceId)
-      void registry
-        .invoke("store_import_files", { paths: [path], collectionId: null }, w.workspaceId)
-        .then(() => {
-          emit("library-changed");
-          void openContent(w, { section: "sources", workspaceId: w.workspaceId }).then(() => layout(w));
-        })
-        .catch((e) => emit("operation-error", String(e)));
-    else launcher?.takeFiles([path]);
-  }, launcher ? 0 : 1500));
+  givenFiles.add(path);
 });

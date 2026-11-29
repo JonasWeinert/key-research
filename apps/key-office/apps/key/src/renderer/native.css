@@ -3702,6 +3702,55 @@ button.kx-note-source:hover {
 .kx-workspace-end[data-drop="after"] {
   box-shadow: inset 0 2px 0 var(--kx-accent);
 }
+/* The tree's keyboard (tree-keys.ts): the focused row has a ring, selected rows a fill
+   (the accent's while the sidebar has the keys, grey otherwise, as in Finder). Rows are
+   focused as treeitems, so their own buttons never draw a ring. */
+.kx-workspace-tree [role="treeitem"] {
+  outline: none;
+}
+.kx-workspace-tree [role="treeitem"]:focus-visible > :is(.kx-tree-row, .kx-nav-item, .kx-renaming) {
+  box-shadow: inset 0 0 0 2px var(--kx-accent);
+}
+.kx-workspace-tree :is(.kx-tree-row, .kx-nav-item)[data-selected] {
+  background: var(--kx-fill-2);
+}
+.kx-workspace-tree:focus-within :is(.kx-tree-row, .kx-nav-item)[data-selected] {
+  background: var(--kx-accent-soft);
+}
+/* A drag of documents from Finder over the section's top level: the whole tree takes it. */
+.kx-workspace-tree[data-file-drop] {
+  border-radius: 8px;
+  background: var(--kx-accent-soft);
+  box-shadow: inset 0 0 0 2px var(--kx-accent);
+}
+.kx-workspace-tree .kx-renaming {
+  display: flex;
+  align-items: center;
+}
+.kx-rename {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+.kx-rename .kx-tree-input[aria-invalid] {
+  border-color: var(--kx-red);
+}
+.kx-rename-problem {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 5;
+  max-width: 240px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: var(--kx-bg);
+  box-shadow: var(--kx-shadow-pop);
+  color: var(--kx-red);
+  font-size: 11.5px;
+  line-height: 1.35;
+  white-space: normal;
+}
 
 /* ── The sidebar as a macOS source list ──
    One grid for every row: section headers sit at the left edge; each row keeps a 12px

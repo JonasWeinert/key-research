@@ -3,10 +3,16 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { ContextMenu } from "./DatabaseView";
 import { Icon, type IconName } from "./icons";
 import { setItemDrag } from "./item-links";
-import { toast } from "./item-actions";
+import { openItemAt, toast } from "./item-actions";
 import { EmptyState } from "./explain";
-import { itemAttrs } from "./item-ui";
-import type { Invoke } from "./library-api";
+import { itemAttrs, itemMenuEntries, selectItems, showMenu, type MenuEntry } from "./item-ui";
+import { bridge, type Invoke, type Note } from "./library-api";
+import { linkedFile, openLinkedFile, type LinkedFile } from "./linked-files";
+import { notesChanged } from "./note-events";
+import { isPresentationFile } from "./office/open";
+import RenameField from "./RenameField";
+import { addDocuments, dragDocumentKind, dragHasFiles, dropFiles, type FileTarget } from "./workspace-files";
+import { SHORTCUTS, clickSelection, isLinkedKey, nameProblem, rangeOf, treeCommand, typeAhead, type LinkedRows, type TreeHost } from "./tree-keys";
 import {
   ROOT,
   addFolder,
@@ -27,7 +33,8 @@ import {
 /** A note, canvas, page or document listed in the Workspace section. */
 export interface WorkspaceEntry {
   key: string;
-  kind: "note" | "canvas" | "record";
+  /** "file": a document filed into one of the section's folders (`file:<linked file id>`). */
+  kind: "note" | "canvas" | "record" | "file";
   id: string;
   title: string;
   icon: IconName;
@@ -57,17 +64,31 @@ const LAYOUT_KEY = "sidebar.workspace";
 type Place = "before" | "inside" | "after";
 /** The sidebar's grid (native.css): a 12px gutter, then the icon; 12px per level. */
 const indent = (depth: number) => `min(${2 + depth * 12}px, 40%)`;
+/** Typed letters within this long are one type-ahead search. */
+const TYPE_AHEAD_MS = 900;
+const isFileKey = (key: string) => key.startsWith("file:");
+const fileEntry = (file: Pick<LinkedFile, "id" | "name">): WorkspaceEntry => ({
+  key: `file:${file.id}`,
+  kind: "file",
+  id: file.id,
+  title: file.name,
+  icon: isPresentationFile(file.name) ? "fileSlides" : "fileDoc",
+  type: "document",
+});
 
 /**
  * The sidebar's Workspace section: the workspace's notes, canvases, pages and documents
  * in an order and folders the user arranges by dragging, like Finder or Notion. The
  * arrangement is stored in the workspace (`store_ui_set`), so every window shows the same.
+ * Documents dropped from Finder are copied into the workspace (workspace-files.ts): onto a
+ * folder here they are filed into it too. The tree takes the keys of Finder and VS Code on a
+ * Mac (tree-keys.ts), across these rows and the linked folders' (LinkedFolders).
  */
 export default function WorkspaceSection({
   invoke,
   workspaceId,
   name,
-  entries,
+  entries: given,
   currentKey,
   onOpen,
   itemDrop,
@@ -100,10 +121,21 @@ export default function WorkspaceSection({
   const [opened, setOpened] = useState<Set<string>>(new Set());
   const [renaming, setRenaming] = useState<string>();
   const [drop, setDrop] = useState<{ key: string; place: Place }>();
-  const [menu, setMenu] = useState<{ key: string; x: number; y: number }>();
+  /** A drag of documents from Finder: the folder it would land in ("@root": the section). */
+  const [fileDrop, setFileDrop] = useState<string>();
   const [viewMenu, setViewMenu] = useState<{ x: number; y: number }>();
+  const [selected, setSelected] = useState<string[]>([]);
+  const [focusKey, setFocusKey] = useState<string>();
+  const anchor = useRef<string | undefined>(undefined);
+  const typed = useRef<{ text: string; at: number }>({ text: "", at: 0 });
+  /** What ⌘C copied here (items), told apart from the system clipboard by its text. */
+  const clip = useRef<{ keys: string[]; text: string } | undefined>(undefined);
+  const linkedRows = useRef<LinkedRows | undefined>(undefined);
+  const tree$ = useRef<HTMLElement>(null);
   const dragging = useRef<string | null>(null);
   const hoverOpen = useRef<{ key: string; timer: number } | null>(null);
+  /** Documents filed into folders here: their linked files, by id (null: gone). */
+  const [files, setFiles] = useState<Map<string, LinkedFile | null>>(new Map());
 
   useEffect(() => {
     try {
@@ -116,6 +148,8 @@ export default function WorkspaceSection({
     } catch {
       setOpened(new Set());
     }
+    setSelected([]);
+    setFocusKey(undefined);
   }, [openKey]);
   const toggle = (key: string, open?: boolean) =>
     setOpened((now) => {
@@ -146,8 +180,28 @@ export default function WorkspaceSection({
     if (message && undo) toast(message, () => save(undo));
   };
 
+  // Documents filed into folders: their names, read again when a linked folder changes.
+  const fileIds = useMemo(() => [...new Set(Object.values(layout.children).flat().filter(isFileKey).map((k) => k.slice(5)))], [layout.children]);
+  const readFiles = useCallback(
+    (ids: string[]) => {
+      if (!workspaceId || !ids.length) return;
+      void Promise.all(ids.map((id) => linkedFile(invoke, workspaceId, id).catch(() => null))).then((found) =>
+        setFiles((now) => {
+          const next = new Map(now);
+          ids.forEach((id, i) => next.set(id, found[i] && !found[i]!.missing ? found[i] : null));
+          return next;
+        }),
+      );
+    },
+    [invoke, workspaceId],
+  );
+  useEffect(() => readFiles(fileIds.filter((id) => !files.has(id))), [fileIds]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => bridge().on("linked-folders-changed", () => readFiles(fileIds)), [readFiles, fileIds]);
+  const entries = useMemo(() => [...given, ...fileIds.flatMap((id) => (files.get(id) ? [fileEntry(files.get(id)!)] : []))], [given, fileIds, files]);
+
   const byKey = useMemo(() => new Map(entries.map((e) => [e.key, e])), [entries]);
-  const tree = useMemo(() => buildTree(layout, entries.map((e) => e.key)), [layout, entries]);
+  // Filed documents still being looked up stay where they are filed.
+  const tree = useMemo(() => buildTree(layout, [...entries.map((e) => e.key), ...fileIds.filter((id) => !files.has(id)).map((id) => `file:${id}`)]), [layout, entries, fileIds, files]);
   const label = (key: string) => (isFolder(key) ? (layout.folders[key]?.name ?? "Folder") : (byKey.get(key)?.title ?? ""));
   const shown: Tree = useMemo(() => {
     if (view.sort === "manual") return tree;
@@ -183,19 +237,69 @@ export default function WorkspaceSection({
     if (parent !== ROOT) toggle(parent, true);
     save(next);
     setRenaming(key);
+    setSelected([key]);
+    setFocusKey(key);
   };
-  const deleteFolder = (key: string) => {
+  const deleteFolders = (keys: string[]) => {
     const before = layout;
-    save(removeFolder(layout, shown, key), before, `Removed the folder ${label(key)}; its items moved up`);
+    let next = layout;
+    for (const key of keys) next = removeFolder(next, buildTree(next, entries.map((e) => e.key)), key);
+    save(next, before, keys.length === 1 ? `Removed the folder ${label(keys[0])}; its items moved up` : `Removed ${keys.length} folders; their items moved up`);
+  };
+  /** Files keys into a folder (ROOT: the top), after `after` when given; the new ones are listed when they arrive. */
+  const fileInto = (folder: string, keys: string[], after?: string) => {
+    if (!keys.length) return;
+    const children = Object.fromEntries(tree);
+    for (const k of Object.keys(children)) children[k] = children[k].filter((c) => !keys.includes(c));
+    const list = [...(children[folder] ?? [])];
+    const at = after && list.includes(after) ? list.indexOf(after) + 1 : list.length;
+    list.splice(at, 0, ...keys);
+    if (folder !== ROOT) toggle(folder, true);
+    save({ ...layout, children: { ...children, [folder]: list } });
   };
   const newNoteIn = async (folder: string) => {
     const note = await onNewNote();
     if (!note) return;
     // The new note isn't listed yet: file it by key, the tree picks it up when it arrives.
-    const list = [...(tree.get(folder) ?? []), `note:${note.id}`];
-    toggle(folder, true);
-    save({ ...layout, children: { ...Object.fromEntries(tree), [folder]: list } });
+    if (folder !== ROOT) fileInto(folder, [`note:${note.id}`]);
   };
+  /** The folder a row stands for when something goes "into" it: itself, or the one it is in. */
+  const folderAt = (key?: string) => (!key || isLinkedKey(key) ? ROOT : isFolder(key) ? key : (parentOf(shown, key) ?? ROOT));
+
+  // ── Documents from Finder ──
+  /** Documents added for a folder here are filed into it (they live in Documents). */
+  const filed = (folder: string, result: Awaited<ReturnType<typeof addDocuments>>) => {
+    if (!result || folder === ROOT) return;
+    const ids = result.added.map((a) => a.fileId).filter((id): id is string => !!id);
+    setFiles((now) => {
+      const next = new Map(now);
+      for (const a of result.added) if (a.fileId) next.set(a.fileId, { id: a.fileId, name: a.name, absPath: a.path } as LinkedFile);
+      return next;
+    });
+    fileInto(folder, ids.map((id) => `file:${id}`));
+  };
+  const fileDropProps = (folder: string) => ({
+    onDragOver: (e: React.DragEvent<HTMLElement>) => {
+      if (!workspaceId || !dragHasFiles(e.dataTransfer) || dragDocumentKind(e.dataTransfer) === "none") return false;
+      e.preventDefault();
+      e.stopPropagation();
+      e.dataTransfer.dropEffect = "copy";
+      setFileDrop(folder === ROOT ? "@root" : folder);
+      if (folder !== ROOT && !opened.has(folder) && hoverOpen.current?.key !== folder) {
+        if (hoverOpen.current) clearTimeout(hoverOpen.current.timer);
+        hoverOpen.current = { key: folder, timer: window.setTimeout(() => toggle(folder, true), 650) };
+      }
+      return true;
+    },
+    onDrop: (e: React.DragEvent<HTMLElement>) => {
+      if (!workspaceId || !dragHasFiles(e.dataTransfer) || dragDocumentKind(e.dataTransfer) === "none") return false;
+      e.preventDefault();
+      e.stopPropagation();
+      setFileDrop(undefined);
+      void dropFiles(invoke, workspaceId, e.dataTransfer, {}, { alwaysAsk: e.altKey }).then((result) => filed(folder, result));
+      return true;
+    },
+  });
 
   const dragProps = (key: string, depth: number) => ({
     draggable: renaming !== key,
@@ -213,14 +317,16 @@ export default function WorkspaceSection({
       dragging.current = null;
       setDrop(undefined);
     },
-    "data-drop": drop?.key === key ? drop.place : undefined,
+    "data-drop": drop?.key === key ? drop.place : fileDrop === key ? "inside" : undefined,
     "data-depth": depth,
   });
-  /** Rows take rows dragged within the section; other item drops go to `fallback` (a note or canvas row). */
+  /** Rows take rows dragged within the section and documents from Finder; other item drops go to `fallback` (a note or canvas row). */
   const dropProps = (key: string | null, fallback?: Record<string, unknown>) => {
     const other = (name: string, e: React.DragEvent) => (fallback?.[name] as ((e: React.DragEvent) => void) | undefined)?.(e);
+    const files = fileDropProps(folderAt(key ?? undefined));
     return {
       onDragOver: (e: React.DragEvent<HTMLElement>) => {
+        if (files.onDragOver(e)) return;
         if (!e.dataTransfer.types.includes(NODE_DRAG_TYPE) || !dragging.current) return other("onDragOver", e);
         if (key && descendants(shown, dragging.current).has(key)) return;
         e.preventDefault();
@@ -240,11 +346,13 @@ export default function WorkspaceSection({
       onDragLeave: (e: React.DragEvent<HTMLElement>) => {
         if (e.currentTarget.contains(e.relatedTarget as Node)) return;
         setDrop(undefined);
+        setFileDrop(undefined);
         if (hoverOpen.current) clearTimeout(hoverOpen.current.timer);
         hoverOpen.current = null;
         other("onDragLeave", e);
       },
       onDrop: (e: React.DragEvent<HTMLElement>) => {
+        if (files.onDrop(e)) return;
         const moving = e.dataTransfer.getData(NODE_DRAG_TYPE);
         if (!moving) return other("onDrop", e);
         e.preventDefault();
@@ -256,22 +364,373 @@ export default function WorkspaceSection({
     };
   };
 
+  // ── Selection and the keyboard ──
+  const rowEls = () => [...(tree$.current?.querySelectorAll<HTMLElement>("[data-tree-key]") ?? [])];
+  const order = () => rowEls().map((el) => el.dataset.treeKey!);
+  const focusRow = (key: string | undefined) => {
+    if (!key) return;
+    setFocusKey(key);
+    requestAnimationFrame(() => {
+      const el = rowEls().find((r) => r.dataset.treeKey === key);
+      el?.focus({ preventScroll: true });
+      el?.scrollIntoView({ block: "nearest" });
+    });
+  };
+  const choose = (keys: string[], focus?: string) => {
+    setSelected(keys);
+    if (focus) focusRow(focus);
+  };
+  // What is selected here is what the inspector, ⌘K and the item shortcuts act on.
+  useEffect(() => {
+    const items = selected.flatMap((k) => {
+      const entry = byKey.get(k);
+      return entry ? [{ kind: entry.kind, id: entry.id, title: entry.title }] : [];
+    });
+    if (items.length) selectItems(items);
+  }, [selected, byKey]);
+  const keepFocus = (key: string) => {
+    void bridge().tabAction("focus-shell", {});
+    // The row it was about is the selection (a renamed file's row has a new key).
+    setSelected((now) => (now.includes(key) ? now : [key]));
+    focusRow(key);
+    // What opened may take the focus a moment later; the tree takes it back unless the
+    // keys have moved on to another row meanwhile.
+    setTimeout(() => {
+      if (!tree$.current?.contains(document.activeElement)) focusRow(key);
+    }, 120);
+  };
+
+  const openEntry = (entry: WorkspaceEntry, how: { keepFocus?: boolean; beside?: boolean; focusContent?: boolean } = {}) => {
+    if (how.beside) openItemAt({ kind: entry.kind, id: entry.id }, "split", entry.title, workspaceId, invoke);
+    else if (entry.kind === "file" && workspaceId) void openLinkedFile(invoke, workspaceId, entry.id, entry.title);
+    else onOpen(entry);
+    if (how.focusContent) setTimeout(() => void bridge().tabAction("focus-content", {}), 60);
+    else if (how.keepFocus) keepFocus(entry.key);
+  };
+  const open = (key: string, how: { keepFocus: boolean; beside: boolean; focusContent?: boolean }) => {
+    if (isLinkedKey(key)) return linkedRows.current?.open(key, how);
+    if (isFolder(key)) return toggle(key, true);
+    const entry = byKey.get(key);
+    if (entry) openEntry(entry, how);
+  };
+
+  const canRename = (key: string) => (isLinkedKey(key) ? !!linkedRows.current?.canRename(key) : isFolder(key) || ["note", "canvas", "file"].includes(byKey.get(key)?.kind ?? ""));
+  const startRename = (key: string | undefined) => {
+    if (!key) return;
+    if (canRename(key)) setRenaming(key);
+    else if (byKey.get(key)?.kind === "record") toast("Rename a page from its title");
+  };
+  /** Renames a row here; throws when it can't (a file name taken meanwhile). */
+  const rename = async (key: string, next: string) => {
+    if (!workspaceId) return;
+    if (isFolder(key)) return save(renameFolder(layout, key, next));
+    const entry = byKey.get(key);
+    if (!entry) return;
+    if (entry.kind === "note") {
+      const note = await invoke<Note>("store_note", { id: entry.id }, workspaceId);
+      await invoke("store_note_save", { id: entry.id, sourceId: note.sourceId ?? null, title: next, body: note.body }, workspaceId);
+      notesChanged();
+    } else if (entry.kind === "canvas") {
+      await invoke("store_canvas_save", { id: entry.id, title: next }, workspaceId);
+      window.dispatchEvent(new Event("key:canvases-changed"));
+    } else if (entry.kind === "file") {
+      const file = files.get(entry.id);
+      if (!file) return;
+      await bridge().tabAction("file-rename", { workspaceId, path: file.absPath, name: next });
+      readFiles([entry.id]);
+    }
+  };
+  const siblingsOf = (key: string) => {
+    const parent = parentOf(shown, key) ?? ROOT;
+    return (shown.get(parent) ?? []).filter((k) => k !== key && isFolder(k) === isFolder(key)).map(label);
+  };
+  const checkName = (key: string) => (next: string) => nameProblem(next, { siblings: siblingsOf(key), isFile: isFileKey(key), unique: isFolder(key) || isFileKey(key) });
+
+  /** ⌘⌫: notes are deleted (Undo brings them back), canvases too (Undo saves them again),
+   *  folders go (their items move up), filed documents leave the folder (the file stays). */
+  const trash = async (keys: string[]) => {
+    if (!workspaceId) return;
+    const linked = keys.filter(isLinkedKey);
+    if (linked.length) linkedRows.current?.trash(linked);
+    const own = keys.filter((k) => !isLinkedKey(k));
+    const folders = own.filter(isFolder);
+    const filedDocs = own.filter(isFileKey);
+    const notes = own.filter((k) => byKey.get(k)?.kind === "note").map((k) => byKey.get(k)!);
+    const canvases = own.filter((k) => byKey.get(k)?.kind === "canvas").map((k) => byKey.get(k)!);
+    const pages = own.filter((k) => byKey.get(k)?.kind === "record");
+    if (pages.length && pages.length === own.length) return toast(pages.length === 1 ? "Delete a page from the page itself" : "Delete pages from the pages themselves");
+    if (folders.length || filedDocs.length) {
+      const before = layout;
+      let next = layout;
+      for (const key of folders) next = removeFolder(next, buildTree(next, entries.map((e) => e.key)), key);
+      if (filedDocs.length) next = { ...next, children: Object.fromEntries(Object.entries(next.children).map(([k, list]) => [k, list.filter((c) => !filedDocs.includes(c))])) };
+      const what = folders.length && !filedDocs.length ? (folders.length === 1 ? `the folder ${label(folders[0])}; its items moved up` : `${folders.length} folders; their items moved up`) : filedDocs.length === 1 && !folders.length ? `“${label(filedDocs[0])}” from the folder (the file stays in Documents)` : `${folders.length + filedDocs.length} items`;
+      save(next, before, `Removed ${what}`);
+    }
+    const snapshots: { id: string; title: string; doc: unknown }[] = [];
+    for (const c of canvases) {
+      const saved = await invoke<{ id: string; title: string; doc: unknown }>("store_canvas", { id: c.id }, workspaceId).catch(() => undefined);
+      if (saved) snapshots.push(saved);
+      await invoke("store_canvas_delete", { id: c.id }, workspaceId);
+    }
+    for (const n of notes) await invoke("store_note_delete", { id: n.id }, workspaceId);
+    if (notes.length) notesChanged();
+    if (canvases.length) window.dispatchEvent(new Event("key:canvases-changed"));
+    const gone = [...notes, ...canvases];
+    if (gone.length)
+      toast(gone.length === 1 ? `Deleted “${gone[0].title}”` : `Deleted ${gone.length} items`, async () => {
+        // Deleting a note is a step of the library's journal; a canvas is saved again as it was.
+        for (let i = 0; i < notes.length; i++) await invoke("store_undo", {}, workspaceId);
+        for (const c of snapshots) await invoke("store_canvas_save", { id: c.id, title: c.title, doc: c.doc }, workspaceId);
+        notesChanged();
+        window.dispatchEvent(new Event("key:canvases-changed"));
+      });
+    const remaining = order().filter((k) => !keys.includes(k));
+    setSelected([]);
+    if (focusKey && keys.includes(focusKey)) setFocusKey(remaining[Math.min(order().indexOf(focusKey), remaining.length - 1)]);
+  };
+
+  /** ⌘D: a copy beside each note, canvas or filed document (“… copy”); ⌘V of copied items puts the copies `into` a folder. */
+  const duplicate = async (keys: string[], into?: string) => {
+    if (!workspaceId) return;
+    const linked = keys.filter(isLinkedKey);
+    if (linked.length) linkedRows.current?.duplicate(linked);
+    let made = 0;
+    for (const key of keys.filter((k) => !isLinkedKey(k))) {
+      const entry = byKey.get(key);
+      const folder = into ?? parentOf(shown, key) ?? ROOT;
+      const after = into ? undefined : key;
+      if (entry?.kind === "note") {
+        const note = await invoke<Note>("store_note", { id: entry.id }, workspaceId);
+        const copy = await invoke<Note>("store_note_save", { id: null, sourceId: null, title: `${entry.title} copy`, body: note.body }, workspaceId);
+        fileInto(folder, [`note:${copy.id}`], after);
+        made++;
+      } else if (entry?.kind === "canvas") {
+        const canvas = await invoke<{ doc: unknown }>("store_canvas", { id: entry.id }, workspaceId);
+        const copy = await invoke<{ id: string }>("store_canvas_save", { id: null, title: `${entry.title} copy`, doc: canvas.doc }, workspaceId);
+        fileInto(folder, [`canvas:${copy.id}`], after);
+        made++;
+      } else if (entry?.kind === "file") {
+        const file = files.get(entry.id);
+        if (!file) continue;
+        const [copy] = (await bridge().tabAction("files-duplicate", { workspaceId, paths: [file.absPath] })) as unknown as string[];
+        const found = copy ? await invoke<{ id?: string; name: string; absPath: string } | null>("store_document_file", { path: copy }, workspaceId).catch(() => null) : null;
+        if (found?.id) {
+          setFiles((now) => new Map(now).set(found.id!, found as LinkedFile));
+          if (folder !== ROOT) fileInto(folder, [`file:${found.id}`], after);
+        }
+        made++;
+      } else if (entry || isFolder(key)) toast(isFolder(key) ? "Folders can’t be duplicated yet" : "Pages can’t be duplicated yet");
+    }
+    if (made) {
+      notesChanged();
+      window.dispatchEvent(new Event("key:canvases-changed"));
+    }
+  };
+
+  /** Where ⌘V puts documents, and the folder here they are filed into. */
+  const pasteTarget = (key?: string): { target: FileTarget; folder: string } =>
+    key && isLinkedKey(key) ? { target: linkedRows.current?.target(key) ?? {}, folder: ROOT } : { target: {}, folder: folderAt(key) };
+  const paste = async (data: DataTransfer | null) => {
+    if (!workspaceId) return;
+    const key = focusKey;
+    const text = data?.getData("text/plain") ?? "";
+    // Items this section copied: a duplicate of each in the folder.
+    if (clip.current && clip.current.text === text) {
+      const listed = new Set(entries.map((e) => e.key));
+      return duplicate(clip.current.keys.filter((k) => listed.has(k)), folderAt(key));
+    }
+    // Files copied in Finder (or here): documents are copied in.
+    const pasted = [...(data?.files ?? [])].map((f) => bridge().pathForFile(f)).filter(Boolean);
+    const paths = pasted.length ? pasted : ((await bridge().tabAction("clipboard-files", {})) as unknown as { files: string[] }).files;
+    if (!paths.length) return;
+    const { target, folder } = pasteTarget(key);
+    const result = await addDocuments(workspaceId, paths, target, { tracked: "copy", open: false });
+    if (result?.unsupported.length && !result.added.length) toast("Key pastes Word, OpenDocument, RTF and PowerPoint files here");
+    filed(folder, result);
+  };
+  const copy = (e: React.ClipboardEvent) => {
+    const keys = selected.length ? selected : focusKey ? [focusKey] : [];
+    if (!keys.length) return;
+    e.preventDefault();
+    const linked = keys.filter(isLinkedKey);
+    const docs = keys.filter(isFileKey).map((k) => files.get(k.slice(5))?.absPath).filter((p): p is string => !!p);
+    const paths = [...(linkedRows.current?.paths(linked) ?? []), ...docs];
+    if (paths.length) {
+      // Files go on the clipboard as Finder's, to paste here or in Finder.
+      clip.current = undefined;
+      void bridge().tabAction("clipboard-write-files", { paths });
+      return toast(paths.length === 1 ? `Copied “${paths[0].split("/").pop()}”` : `Copied ${paths.length} files`);
+    }
+    const items = keys.flatMap((k) => (byKey.get(k) ? [byKey.get(k)!] : []));
+    if (!items.length) return;
+    const text = items.map((i) => `key://${i.kind}/${i.id}`).join("\n");
+    e.clipboardData.setData("text/plain", text);
+    e.clipboardData.setData("text/html", items.map((i) => `<a href="key://${i.kind}/${i.id}">${i.title.replace(/[<&]/g, (c) => (c === "<" ? "&lt;" : "&amp;"))}</a>`).join(", "));
+    clip.current = { keys: items.map((i) => i.key), text };
+    toast(items.length === 1 ? `Copied “${items[0].title}”` : `Copied ${items.length} items`);
+  };
+
+  const onTreeKey = (e: React.KeyboardEvent<HTMLElement>) => {
+    if (renaming || (e.target as HTMLElement).closest("input, textarea, [contenteditable='true']")) return;
+    const command = treeCommand(e.nativeEvent);
+    if (!command) return;
+    const rows = order();
+    const current = (e.target as HTMLElement).closest<HTMLElement>("[data-tree-key]")?.dataset.treeKey ?? focusKey ?? rows[0];
+    if (!current) return;
+    const at = rows.indexOf(current);
+    const targets = selected.includes(current) ? selected : [current];
+    const moveTo = (key: string | undefined, extend: boolean) => {
+      if (!key) return;
+      if (extend) choose(rangeOf(rows, anchor.current ?? current, key), key);
+      else {
+        anchor.current = key;
+        choose([key], key);
+      }
+    };
+    const el = rowEls()[at];
+    switch (command.type) {
+      case "move":
+        moveTo(rows[Math.max(0, Math.min(rows.length - 1, at + command.delta))], command.extend);
+        break;
+      case "edge":
+        moveTo(command.end ? rows.at(-1) : rows[0], command.extend);
+        break;
+      case "expand":
+        if (el?.getAttribute("aria-expanded") === "false") (isLinkedKey(current) ? linkedRows.current?.toggle(current, true) : toggle(current, true));
+        else if (el?.getAttribute("aria-expanded") === "true") {
+          const level = Number(el.getAttribute("aria-level"));
+          const next = rowEls()[at + 1];
+          if (next && Number(next.getAttribute("aria-level")) > level) moveTo(next.dataset.treeKey, false);
+        }
+        break;
+      case "collapse":
+        if (el?.getAttribute("aria-expanded") === "true") (isLinkedKey(current) ? linkedRows.current?.toggle(current, false) : toggle(current, false));
+        else moveTo(el?.parentElement?.closest<HTMLElement>("[data-tree-key]")?.dataset.treeKey, false);
+        break;
+      case "rename":
+        startRename(current);
+        break;
+      case "open":
+        for (const key of command.keepFocus ? [current] : targets) open(key, { keepFocus: command.keepFocus, beside: command.beside, focusContent: !command.keepFocus });
+        break;
+      case "trash":
+        void trash(targets).catch((err) => toast(String(err).replace(/^Error: /, "")));
+        break;
+      case "duplicate":
+        void duplicate(targets).catch((err) => toast(String(err).replace(/^Error: /, "")));
+        break;
+      case "newNote":
+        void newNoteIn(folderAt(current));
+        break;
+      case "selectAll":
+        choose(rows);
+        break;
+      case "clear":
+        if (!selected.length) return;
+        setSelected([]);
+        break;
+      case "type": {
+        const now = Date.now();
+        typed.current = { text: now - typed.current.at < TYPE_AHEAD_MS ? typed.current.text + command.text : command.text, at: now };
+        const labels = rowEls().map((r) => r.dataset.treeLabel ?? "");
+        const found = typeAhead(labels, at, typed.current.text);
+        if (found >= 0) moveTo(rows[found], false);
+        break;
+      }
+    }
+    e.preventDefault();
+    e.stopPropagation();
+  };
+  // ⌘D comes from the menu bar (its Save Page to Library shortcut) when the sidebar has the keys.
+  useEffect(
+    () =>
+      bridge().on("command", (name) => {
+        if (name !== "duplicate" || !tree$.current?.contains(document.activeElement)) return;
+        const keys = selected.length ? selected : focusKey ? [focusKey] : [];
+        void duplicate(keys).catch((err) => toast(String(err).replace(/^Error: /, "")));
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [selected, focusKey, byKey, shown],
+  );
+
+  const host: TreeHost = {
+    selected: new Set(selected),
+    focusKey,
+    renaming,
+    setRenaming,
+    rowProps: (key, text) => ({
+      "data-tree-key": key,
+      "data-tree-label": text,
+      tabIndex: focusKey === key ? 0 : -1,
+      "aria-selected": selected.includes(key),
+      onFocus: (e: React.FocusEvent) => {
+        if (e.target === e.currentTarget && focusKey !== key) setFocusKey(key);
+      },
+    }),
+    press: (key, e) => {
+      const next = clickSelection(order(), selected, anchor.current, key, { meta: e.metaKey || e.ctrlKey, shift: e.shiftKey });
+      anchor.current = next.anchor;
+      setSelected(next.selected);
+      setFocusKey(key);
+      return !(e.metaKey || e.ctrlKey || e.shiftKey);
+    },
+    register: (rows) => void (linkedRows.current = rows),
+    keepFocus,
+  };
+
+  /** A row's menu: its own commands with their shortcuts, then every item's. */
+  const rowMenu = (key: string, point: { x: number; y: number }) => {
+    if (!selected.includes(key)) {
+      anchor.current = key;
+      setSelected([key]);
+    }
+    setFocusKey(key);
+    const keys = selected.includes(key) ? selected : [key];
+    const entry = byKey.get(key);
+    const own: (MenuEntry | "-")[] = isFolder(key)
+      ? [
+          { label: "New note here", icon: "note", shortcut: SHORTCUTS.newNote, run: () => void newNoteIn(key) },
+          { label: "New folder inside", icon: "folder", run: () => newFolder(key) },
+          { label: "Rename", icon: "pen", shortcut: SHORTCUTS.rename, run: () => setRenaming(key) },
+          ...(parentOf(shown, key) !== ROOT ? [{ label: "Move to top level", icon: "arrowRight" as const, run: () => place([key], null, "after") }] : []),
+          "-",
+          { label: "Remove folder", icon: "trash", shortcut: SHORTCUTS.trash, run: () => deleteFolders(keys.filter(isFolder)) },
+        ]
+      : [
+          ...(entry && canRename(key) ? [{ label: "Rename", icon: "pen" as const, shortcut: SHORTCUTS.rename, run: () => setRenaming(key) }] : []),
+          ...(entry && entry.kind !== "record" ? [{ label: "Duplicate", icon: "copy" as const, shortcut: SHORTCUTS.duplicate, run: () => void duplicate(keys) }] : []),
+          ...(entry?.kind === "file"
+            ? [{ label: "Remove from folder", icon: "close" as const, shortcut: SHORTCUTS.trash, run: () => void trash(keys) }]
+            : entry && entry.kind !== "record"
+              ? [{ label: keys.length > 1 ? `Delete ${keys.length} items` : "Delete", icon: "trash" as const, shortcut: SHORTCUTS.trash, run: () => void trash(keys) }]
+              : []),
+        ];
+    if (isFolder(key)) return showMenu({ ...point, entries: own });
+    const items = keys.flatMap((k) => (byKey.get(k) ? [{ item: { kind: byKey.get(k)!.kind, id: byKey.get(k)!.id }, title: byKey.get(k)!.title }] : []));
+    // The common menu's own delete is replaced by the row's (with its shortcut and Undo).
+    const common = itemMenuEntries(items, own).filter((m) => m === "-" || !(m.icon === "trash" && !own.includes(m)));
+    showMenu({ ...point, entries: common.filter((m, i, all) => m !== "-" || (i > 0 && all[i - 1] !== "-" && i < all.length - 1)) });
+  };
+
   const row = (key: string, depth: number): ReactNode => {
     if (!visible(key)) return null;
+    const isSelected = selected.includes(key);
     if (isFolder(key)) {
       const open = opened.has(key) || view.filter !== "all";
       const kids = shown.get(key) ?? [];
       const name = label(key);
       return (
-        <div key={key} role="treeitem" aria-level={depth + 1} aria-expanded={open} aria-selected={false}>
+        <div key={key} role="treeitem" aria-level={depth + 1} aria-expanded={open} {...host.rowProps(key, name)}>
           <div
             className="kx-tree-row kx-folder-row"
+            data-selected={isSelected || undefined}
             style={{ paddingLeft: indent(depth) }}
             {...dragProps(key, depth)}
             {...dropProps(key)}
             onContextMenu={(e) => {
               e.preventDefault();
-              setMenu({ key, x: e.clientX, y: e.clientY });
+              rowMenu(key, { x: e.clientX, y: e.clientY });
             }}
           >
             <button className="kx-tree-disclosure" tabIndex={-1} aria-label={open ? `Collapse ${name}` : `Expand ${name}`} onClick={() => toggle(key)}>
@@ -280,26 +739,16 @@ export default function WorkspaceSection({
             {renaming === key ? (
               <>
                 <Icon name="folder" />
-                <FolderName
-                  initial={name}
-                  onDone={(next) => {
-                    setRenaming(undefined);
-                    if (next && next !== name) save(renameFolder(layout, key, next));
-                  }}
-                />
+                <RenameField initial={name} label="Folder name" check={checkName(key)} commit={(next) => rename(key, next)} onDone={() => (setRenaming(undefined), focusRow(key))} />
               </>
             ) : (
               <button
                 className="kx-tree-label"
-                title={`${name} · double-click to rename, drag to move`}
-                onClick={() => toggle(key)}
-                onDoubleClick={() => setRenaming(key)}
-                onKeyDown={(e) => {
-                  if (e.key === "F2" || (e.key === "Enter" && e.metaKey)) setRenaming(key);
-                  else if (e.key === "ArrowRight") toggle(key, true);
-                  else if (e.key === "ArrowLeft") toggle(key, false);
-                  else return;
-                  e.preventDefault();
+                tabIndex={-1}
+                title={`${name} · Return to rename, drag to move`}
+                onClick={(e) => {
+                  if (host.press(key, e) && e.detail < 2) toggle(key);
+                  focusRow(key);
                 }}
               >
                 <Icon name="folder" />
@@ -309,7 +758,7 @@ export default function WorkspaceSection({
             )}
             {renaming !== key && (
               <span className="kx-tree-actions">
-                <button aria-label={`More for ${name}`} title="More" onClick={(e) => setMenu({ key, x: e.currentTarget.getBoundingClientRect().left, y: e.currentTarget.getBoundingClientRect().bottom + 4 })}>
+                <button tabIndex={-1} aria-label={`More for ${name}`} title="More" onClick={(e) => rowMenu(key, { x: e.currentTarget.getBoundingClientRect().left, y: e.currentTarget.getBoundingClientRect().bottom + 4 })}>
                   <Icon name="more" size={11} />
                 </button>
               </span>
@@ -320,7 +769,7 @@ export default function WorkspaceSection({
               {kids.map((k) => row(k, depth + 1))}
               {!kids.length && (
                 <p className="key-sidebar-hint kx-folder-empty" style={{ paddingLeft: `calc(${indent(depth + 1)} + 12px)` }}>
-                  Drag items here
+                  Drag items or documents here
                 </p>
               )}
             </div>
@@ -330,29 +779,55 @@ export default function WorkspaceSection({
     }
     const entry = byKey.get(key);
     if (!entry) return null;
-    const fallback = entry.kind === "record" ? undefined : itemDrop(entry);
+    const fallback = entry.kind === "record" || entry.kind === "file" ? undefined : itemDrop(entry);
     return (
-      <div key={key} role="treeitem" aria-level={depth + 1} aria-selected={currentKey === key}>
-        <button
-          className="kx-nav-item kx-workspace-item"
-          aria-current={currentKey === key ? "page" : undefined}
-          style={{ paddingLeft: `calc(${indent(depth)} + 12px)` }}
-          title={entry.title}
-          onClick={() => onOpen(entry)}
-          {...(fallback ?? {})}
-          {...itemAttrs({ kind: entry.kind, id: entry.id, title: entry.title })}
-          {...dragProps(key, depth)}
-          {...dropProps(key, fallback)}
-        >
-          <Icon name={entry.icon} />
-          <span>{entry.title}</span>
-        </button>
+      <div key={key} role="treeitem" aria-level={depth + 1} {...host.rowProps(key, entry.title)}>
+        {renaming === key ? (
+          <div className="kx-nav-item kx-workspace-item kx-renaming" style={{ paddingLeft: `calc(${indent(depth)} + 12px)` }}>
+            <Icon name={entry.icon} />
+            <RenameField
+              initial={entry.title}
+              isFile={entry.kind === "file"}
+              label={entry.kind === "file" ? "File name" : "Name"}
+              check={checkName(key)}
+              commit={(next) => rename(key, next)}
+              onDone={() => (setRenaming(undefined), focusRow(key))}
+            />
+          </div>
+        ) : (
+          <button
+            className="kx-nav-item kx-workspace-item"
+            tabIndex={-1}
+            data-selected={isSelected || undefined}
+            aria-current={currentKey === key ? "page" : undefined}
+            style={{ paddingLeft: `calc(${indent(depth)} + 12px)` }}
+            title={entry.title}
+            onClick={(e) => {
+              // A click opens and keeps the keyboard here (VS Code); ⌘ and ⇧ only select.
+              if (!host.press(key, e)) return focusRow(key);
+              if (e.detail < 2) openEntry(entry, { keepFocus: true });
+            }}
+            onDoubleClick={() => void bridge().tabAction("focus-content", {})}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              rowMenu(key, { x: e.clientX, y: e.clientY });
+            }}
+            {...(fallback ?? {})}
+            {...itemAttrs({ kind: entry.kind, id: entry.id, title: entry.title })}
+            {...dragProps(key, depth)}
+            {...dropProps(key, fallback)}
+          >
+            <Icon name={entry.icon} />
+            <span>{entry.title}</span>
+          </button>
+        )}
       </div>
     );
   };
 
   const top = shown.get(ROOT) ?? [];
-  const menuKey = menu?.key;
+  const rootDrop = fileDropProps(ROOT);
   return (
     <section className="kx-workspace-section" aria-label="Workspace items">
       <div className="key-sidebar-section kx-top-section kx-workspace-heading">
@@ -397,9 +872,35 @@ export default function WorkspaceSection({
           ]}
         </ContextMenu>
       )}
-      <nav className="kx-tree kx-workspace-tree" role="tree" aria-label="Workspace">
+      <nav
+        ref={tree$}
+        className="kx-tree kx-workspace-tree"
+        role="tree"
+        aria-label="Workspace"
+        aria-multiselectable
+        data-file-drop={fileDrop === "@root" || undefined}
+        // Tab reaches the tree once: its focused row, or (before there is one) the tree itself,
+        // which hands the focus to its first row.
+        tabIndex={focusKey && order().includes(focusKey) ? -1 : 0}
+        onFocus={(e) => {
+          if (e.target === e.currentTarget) focusRow(order()[0]);
+        }}
+        onKeyDown={onTreeKey}
+        onCopy={(e) => {
+          if ((e.target as HTMLElement).closest("input, textarea") || document.getSelection()?.toString()) return;
+          copy(e);
+        }}
+        onPaste={(e) => {
+          if ((e.target as HTMLElement).closest("input, textarea")) return;
+          e.preventDefault();
+          void paste(e.clipboardData).catch((err) => toast(String(err).replace(/^Error: /, "")));
+        }}
+        onDragOver={(e) => void rootDrop.onDragOver(e)}
+        onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node) && setFileDrop(undefined)}
+        onDrop={(e) => void rootDrop.onDrop(e)}
+      >
         {top.map((key) => row(key, 0))}
-        {view.filter === "all" && <LinkedFolders invoke={invoke} workspaceId={workspaceId} />}
+        {view.filter === "all" && <LinkedFolders invoke={invoke} workspaceId={workspaceId} tree={host} />}
         {workspaceId && !entries.length && (
           <EmptyState help="empty.notes-list" icon="note" compact className="kx-notes-empty" action={{ label: "New note", icon: "plus", onClick: () => void onNewNote() }} />
         )}
@@ -407,56 +908,6 @@ export default function WorkspaceSection({
         {/* The rest of the section takes a row dropped at the end of the top level. */}
         <div className="kx-workspace-end" data-drop={drop?.key === "@end" ? "after" : undefined} {...dropProps(null)} />
       </nav>
-      {menu && menuKey && (
-        <ContextMenu x={menu.x} y={menu.y} label={`${label(menuKey)} folder`} onClose={() => setMenu(undefined)}>
-          {(close) => {
-            const item = (text: string, icon: IconName, run: () => void) => (
-              <button
-                key={text}
-                role="menuitem"
-                onClick={() => {
-                  close();
-                  run();
-                }}
-              >
-                <Icon name={icon} size={13} />
-                {text}
-              </button>
-            );
-            return [
-              item("New note here", "note", () => void newNoteIn(menuKey)),
-              item("New folder inside", "folder", () => newFolder(menuKey)),
-              item("Rename", "doc", () => setRenaming(menuKey)),
-              parentOf(shown, menuKey) !== ROOT && item("Move to top level", "arrowRight", () => place([menuKey], null, "after")),
-              <hr key="rule" />,
-              item("Remove folder", "trash", () => deleteFolder(menuKey)),
-            ];
-          }}
-        </ContextMenu>
-      )}
     </section>
-  );
-}
-
-function FolderName({ initial, onDone }: { initial: string; onDone: (name: string) => void }) {
-  const done = useRef(false);
-  const finish = (name: string) => {
-    if (done.current) return;
-    done.current = true;
-    onDone(name.trim());
-  };
-  return (
-    <input
-      className="kx-tree-input"
-      autoFocus
-      aria-label="Folder name"
-      defaultValue={initial}
-      onFocus={(e) => e.currentTarget.select()}
-      onBlur={(e) => finish(e.target.value)}
-      onKeyDown={(e) => {
-        if (e.key === "Enter") finish(e.currentTarget.value);
-        if (e.key === "Escape") finish(initial);
-      }}
-    />
   );
 }

@@ -49,6 +49,8 @@ import { STATUS_BAR_HEIGHT } from "../shared/status-items";
 import { StatusBar } from "./status-bar";
 import { InboxRow } from "./inbox-row";
 import { zoteroWorkspaceOf } from "./zotero-workspace";
+import TrackedFileSheetHost from "./TrackedFileSheet";
+import { dragDocumentKind, dropFiles } from "./workspace-files";
 // Loaded on first use: most sessions never open these.
 const Settings = lazyComponent(() => import("./Settings").then((m) => m.default));
 const WorkspaceSettings = lazyComponent(() => import("./WorkspaceSettings").then((m) => m.default));
@@ -551,7 +553,7 @@ export default function App() {
   }, [activeView?.id, activeView?.content?.record?.id, tabs.workspaceId]);
   // A sidebar canvas or note takes dropped items without being opened.
   const [dropOver, setDropOver] = useState<string>();
-  const [inboxDrop, setInboxDrop] = useState(false);
+  const [inboxDrop, setInboxDrop] = useState<false | "inbox" | "documents">(false);
   const dropTarget = (target: { kind: "canvas" | "note"; id: string; title: string }) => ({
     "data-drop-over": dropOver === `${target.kind}:${target.id}` || undefined,
     "data-drop-label": target.kind === "canvas" ? `Add to ${target.title}` : `Link in ${target.title} · ⌥ embed · ⌘ cite`,
@@ -798,23 +800,24 @@ export default function App() {
       className="key-shell"
       data-sidebar={sidebarCollapsed ? "collapsed" : "open"}
       data-inbox-drop={inboxDrop || undefined}
-      // Files and links dropped where nothing else takes them go to the library's Inbox.
+      // Files and links dropped where nothing else takes them go to the library's Inbox; Word,
+      // OpenDocument, RTF and PowerPoint files are copied into the workspace's Documents
+      // folder instead (workspace-files.ts), and one of them opens.
       onDragOver={(e) => {
         if (e.defaultPrevented || !workspaceId || !hasExternalDrop(e.dataTransfer)) return setInboxDrop(false);
         e.preventDefault();
         e.dataTransfer.dropEffect = "copy";
-        setInboxDrop(true);
+        setInboxDrop(dragDocumentKind(e.dataTransfer) === "all" ? "documents" : "inbox");
       }}
       onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node) && setInboxDrop(false)}
       onDrop={(e) => {
         setInboxDrop(false);
         if (e.defaultPrevented || !workspaceId || !hasExternalDrop(e.dataTransfer)) return;
         e.preventDefault();
-        void importDrop(invoke, workspaceId, e.dataTransfer, () => inboxCollection(invoke, workspaceId))
-          .then((items) => items.length && toast(`Added ${describeCount(items)} to the Inbox`))
-          .catch((error) => setError(String(error)));
+        void dropFiles(invoke, workspaceId, e.dataTransfer, {}, { alwaysAsk: e.altKey });
       }}
     >
+      <TrackedFileSheetHost />
       <GlobalDrawerHost />
       <TabSwitcher tabs={tabs.tabs} groups={tabs.groups.map((g) => g.id)} />
       <AddFromSourceHost invoke={invoke} />
@@ -981,7 +984,7 @@ export default function App() {
               entries={workspaceEntries}
               currentKey={currentEntry}
               onOpen={(entry) =>
-                sidebarClick({ kind: entry.kind, id: entry.id, title: entry.title }, () => {
+                sidebarClick({ kind: entry.kind as "note" | "canvas" | "record", id: entry.id, title: entry.title }, () => {
                   if (entry.kind === "note") openNote(entry);
                   else if (entry.kind === "canvas") openCanvas(entry);
                   else {

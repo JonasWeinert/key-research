@@ -1,0 +1,61 @@
+/* The sheet asking about documents dropped from a place Key tracks (TrackedFileSheet). */
+.key-global-drawer.key-modal:has(.kx-tracked-sheet) {
+  --kx-modal-width: 460px;
+}
+.kx-tracked-sheet > header {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+}
+.kx-tracked-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  background: var(--kx-accent-soft);
+  color: var(--kx-accent-text);
+}
+.kx-tracked-sheet > header p {
+  max-width: 380px;
+  line-height: 1.45;
+}
+.kx-tracked-list {
+  margin: 0 20px;
+  padding: 4px;
+  max-height: 200px;
+  overflow: auto;
+  list-style: none;
+  border: 1px solid var(--kx-line);
+  border-radius: 8px;
+  background: var(--kx-bg-sunken);
+}
+.kx-tracked-list li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 8px;
+  align-items: center;
+  padding: 5px 8px;
+  font-size: 12px;
+  color: var(--kx-text);
+}
+.kx-tracked-list li > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kx-tracked-list li > small {
+  grid-column: 2;
+  color: var(--kx-text-2);
+  font-size: 11px;
+}
+.kx-tracked-list li > svg {
+  color: var(--kx-text-2);
+}
+.kx-tracked-remember {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--kx-text-2);
+  font-size: 12px;
+}
