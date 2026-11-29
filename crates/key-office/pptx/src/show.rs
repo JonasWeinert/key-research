@@ -377,8 +377,12 @@ fn transition(
     tl: &Timeline,
 ) -> Image {
     let opts = RenderOpts { scale, size: Some(size), threads: threads(), ..Default::default() };
-    if kind == "morph" && from.is_some_and(|f| f + 1 == to) {
-        return deckcraft_engine::render::render_transition(pres, to, p, &opts);
+    // Morph between the two slides shown, neighbours or not (a jump, a custom show, going back).
+    if kind == "morph"
+        && let Some(f) = from.filter(|f| *f != to)
+        && let Some(img) = deckcraft_engine::render::render_morph(pres, f, to, p, &opts)
+    {
+        return img;
     }
     let built = |i: usize| {
         let tl = ShowState::timeline(pres, i);

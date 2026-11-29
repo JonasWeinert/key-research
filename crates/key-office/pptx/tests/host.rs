@@ -867,6 +867,22 @@ fn comment_buttons_step_from_the_last_comment_and_proofing_reports_its_state() {
     assert_eq!(p["commands"]["proof.check"]["checked"], false, "{}", p["commands"]);
 }
 
+/// A show that jumps to a slide with Morph morphs from the slide it left, neighbour or not.
+#[test]
+fn morph_plays_between_slides_that_are_not_neighbours() {
+    let mut h = H::new();
+    let doc = h.open();
+    h.call("cmd.run", json!({"doc": doc, "id": "slide.go", "params": {"index": 2}}));
+    h.call("cmd.run", json!({"doc": doc, "id": "transition.set", "params": {"kind": "morph", "duration": 1000}}));
+    let show = h.call("show.start", json!({"doc": doc, "from": 0}))["show"].as_u64().unwrap();
+    let s = h.call("show.goto", json!({"show": show, "slide": 2}));
+    assert_eq!((s["transition"]["kind"].as_str(), s["transition"]["from"].as_u64()), (Some("morph"), Some(0)), "{s}");
+    let frame = |h: &mut H, p: f64| h.try_bin("show.frame", json!({"show": show, "width": 320, "height": 180, "transition": p}), &[]).unwrap().binary.unwrap();
+    let (start, mid, end) = (frame(&mut h, 0.0), frame(&mut h, 0.5), frame(&mut h, 1.0));
+    assert_eq!(start.len(), 320 * 180 * 4);
+    assert!(mid != start && mid != end, "halfway between the two slides");
+}
+
 /// Play From on the canvas: the slide's sequence on one clock, from the effect asked for.
 #[test]
 fn animations_preview_on_one_clock_without_a_show() {
