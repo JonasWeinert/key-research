@@ -1,25 +1,5 @@
-/* The citation finder (CiteFinder.tsx): the search window's chrome at a citation's size.
-   Its height is fixed, so the list never makes the window jump while typing. */
-.key-global-drawer.key-modal:has(.kx-cf) {
-  --kx-modal-width: min(720px, 92vw);
-  --kx-modal-min-height: min(76vh, 660px);
-  height: min(76vh, 660px, var(--kx-modal-max-height));
-  overflow: hidden;
-  background: var(--kx-bg-raised);
-}
-.kx-palette.kx-cf,
-.key-modal .kx-palette.kx-cf {
-  max-height: none;
-}
-.kx-cf {
-  display: flex;
-  flex-direction: column;
-  box-sizing: border-box;
-  width: 100%;
-  height: 100%;
-  min-height: 0;
-  padding: 12px 14px 10px;
-}
+/* The citation's parts in the search picker's cite mode (search-picker/CiteTray.tsx and the
+   cite rows): where it goes, the read query, the works as chips, a chip's details, the preview. */
 
 /* Header: what it does, and where in the text */
 .kx-cf-head {
@@ -68,37 +48,7 @@
   background: var(--kx-accent);
   vertical-align: -0.15em;
 }
-
 /* The search field, as in the search window */
-.kx-cf-field .kx-search {
-  --kx-search-line: 36px;
-  width: 100%;
-}
-.kx-cf-field .kx-search > svg {
-  left: 11px;
-}
-.kx-cf-field .kx-search-field {
-  min-height: 36px;
-  max-height: calc(3 * 28px + 8px);
-  padding-left: 32px;
-  border-radius: 9px;
-  font-size: 15px;
-}
-.kx-cf-field .kx-search-input,
-.kx-cf-field .kx-search-input:focus {
-  min-height: 28px;
-  padding: 4px 0;
-  font-size: 15px;
-  line-height: 20px;
-}
-.kx-cf-field .kx-search-input[data-empty] {
-  height: 28px;
-}
-.kx-cf .kx-search .kx-search-input:is(:focus, :focus-visible) {
-  border: 0;
-  outline: none;
-  box-shadow: none;
-}
 
 /* What the query was read as */
 .kx-cf-read {
@@ -288,15 +238,7 @@
     grid-template-columns: 1fr 1fr;
   }
 }
-
 /* Results */
-.kx-cf-list {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  padding: 4px 0 6px;
-  outline: none;
-}
 .kx-cf-row {
   cursor: default;
 }
@@ -385,9 +327,3 @@
   opacity: 0.45;
 }
 /* Matches in titles: the search's own highlight (not the browser's yellow), in both themes. */
-.kx-cf mark {
-  border-radius: 3px;
-  padding: 0 1px;
-  background: color-mix(in srgb, var(--kx-amber) 30%, transparent);
-  color: inherit;
-}
