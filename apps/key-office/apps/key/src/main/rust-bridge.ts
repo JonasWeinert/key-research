@@ -481,8 +481,13 @@ export class RustHost {
               ? { result: response.result, binary: bytes }
               : (bytes ?? response.result),
         );
-      else
-        this.settle(request, undefined, new Error(response.error ?? `${this.label}: the operation failed`));
+      else {
+        // SQLite names no file and no cause for this one: say what was asked, so it can be traced.
+        const failure = response.error ?? `${this.label}: the operation failed`;
+        const unopened = /unable to open database file/.test(failure);
+        if (unopened) console.warn(`${this.label}: ${request.command} failed: ${failure}`);
+        this.settle(request, undefined, new Error(unopened ? `${failure} (while running ${request.command})` : failure));
+      }
       this.drain();
     }
   }

@@ -4,10 +4,11 @@
 // PDF and attaches it. When none can be had that way, the landing page opens in the in-app
 // browser (through the library's proxy when one covers the site), where a PDF captured is
 // attached to the same source.
-import { useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { toast } from "./item-actions";
 import { bridge, type Invoke, type Source } from "./library-api";
 import { libraryChanged } from "./library-nav";
+import { openKeySettings } from "./settings-catalog";
 import { workspaceSettings } from "./workspace-settings-api";
 import "./find-pdf.css";
 
@@ -26,6 +27,38 @@ export interface FindPdfResult {
 }
 
 const VIA: Record<string, string> = { openalex: "OpenAlex", unpaywall: "Unpaywall", arxiv: "arXiv", pmc: "PubMed Central", source: "the reference’s link" };
+
+/** Find PDF ended on the publisher's page and no browser with Key's extension is connected:
+ * with it, Key fetches the PDF through the person's own browser (open access the chain
+ * missed, and what their library subscribes to). */
+export const needsExtension = (result?: FindPdfResult) => result?.status === "browser" && result.browserRoute?.reason === "not-connected";
+export const EXTENSION_HINT = "With Key’s browser extension, PDFs are fetched for you through your own browser, with your library’s access.";
+/** The button that goes with the hint: Settings › Library access, where the extension is set up. */
+export const extensionAction = { label: "Set up…", run: () => openKeySettings("access") };
+
+/** The browser Find PDF goes through when the open-access chain has no copy (its name), if one
+ * with Key's extension is connected. */
+export function useAccessBrowser() {
+  const [browser, setBrowser] = useState<string>();
+  useEffect(() => {
+    const api = bridge() as unknown as { access?(action: string): Promise<{ available?: boolean; browsers?: { name: string; connected: boolean }[] }>; on(event: string, cb: () => void): () => void };
+    let live = true;
+    const read = () =>
+      void api
+        .access?.("status")
+        .then((status) => live && setBrowser(status?.available ? status.browsers?.find((b) => b.connected)?.name : undefined))
+        .catch(() => undefined);
+    read();
+    const off = api.on("access-changed", read);
+    return () => {
+      live = false;
+      off();
+    };
+  }, []);
+  return browser;
+}
+/** What Find PDF is doing, for the line shown while it runs. */
+export const findingPdfLabel = (browser?: string) => (browser ? `Looking for the PDF: open access first, then through ${browser} with your library’s access…` : "Looking for a free, legal (open-access) PDF…");
 
 /** One sentence for what happened. */
 export function findPdfMessage(result: FindPdfResult) {
@@ -60,7 +93,7 @@ export async function findPdf(invoke: Invoke, workspaceId: string, source: Pick<
   const result = await findPdfRequest(invoke, workspaceId, source.id, { title: source.title, through: "one" });
   if (result.status === "attached") libraryChanged();
   if (result.status === "browser" && result.url && options.browse !== false) await browseForPdf(result.url, workspaceId, source).catch(() => undefined);
-  if (!options.quiet) toast(findPdfMessage(result));
+  if (!options.quiet) needsExtension(result) ? toast(`${findPdfMessage(result)} ${EXTENSION_HINT}`, undefined, extensionAction) : toast(findPdfMessage(result));
   return result;
 }
 
@@ -134,11 +167,13 @@ export async function findPdfs(invoke: Invoke, workspaceId: string, sources: (Pi
   const pages: FindPdfPageRow[] = [];
   // What the person's browser needs before it can fetch more (a sign-in), said once at the end.
   let browserNote = "";
+  let unconnected = false;
   set({ done: 0, total: wanted.length, found, running: true });
   for (const [i, source] of wanted.entries()) {
     if (cancelled) break;
     const result = await findPdfRequest(invoke, workspaceId, source.id, { title: source.title, through: "many" }).catch(() => undefined);
     if (result?.browserRoute?.message && (result.browserRoute.reason === "needs-you" || result.browserRoute.reason === "refused")) browserNote = result.browserRoute.message;
+    if (needsExtension(result)) unconnected = true;
     if (result?.status === "attached") found++;
     else if (result?.savedPage) savedPages++;
     if (result?.status === "browser" && result.url) pages.push({ id: source.id, title: source.title || "Untitled", url: result.url, savedPage: result.savedPage });
@@ -154,7 +189,8 @@ export async function findPdfs(invoke: Invoke, workspaceId: string, sources: (Pi
     pages.length ? `${pages.length} on the publisher’s page` : "",
     savedPages ? `${savedPages} keep${savedPages === 1 ? "s" : ""} a saved page` : "",
   ].filter(Boolean);
-  toast(browserNote ? `${parts.join("; ")}. ${browserNote}` : parts.join("; "));
+  if (unconnected && pages.length) toast(`${parts.join("; ")}. ${EXTENSION_HINT}`, undefined, extensionAction);
+  else toast(browserNote ? `${parts.join("; ")}. ${browserNote}` : parts.join("; "));
   return { found, total: wanted.length, pages: pages.length, savedPages };
 }
 

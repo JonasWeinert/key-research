@@ -23,6 +23,15 @@ export function WorkReferences({ invoke, workspaceId, sourceId, graph, hasWork, 
   const extra = extraLookup.status === "ready" ? extraLookup.value : undefined;
   // Added from here: the chooser offers this source's collections (add-from-source.tsx).
   const origin = { workspaceId, sourceId };
+  // Cited works whose titles the source's own lookup could not fetch (OpenAlex was busy) are
+  // asked for while the list is on screen, and show a placeholder line until they arrive.
+  const untitled = graph.references.filter((r) => r.origin === "openalex" && r.title == null && !r.text).length;
+  const [titles] = useRetryingLookup<{ filled: number; remaining: number }>(untitled ? `${sourceId}:${untitled}` : null, async () => {
+    const result = await invoke<{ filled: number; remaining: number }>("store_openalex_cited", { id: sourceId }, workspaceId);
+    onChanged();
+    return result;
+  });
+  const fetching = titles.status === "loading";
   const row = (key: string, work: Work) => <SourceListItem key={key} work={work} invoke={invoke} workspaceId={workspaceId} origin={origin} onAdded={onChanged} />;
   // Works already in the library first, each group in the bibliography's order.
   const references = [...graph.references.filter((r) => r.matchedSourceId), ...graph.references.filter((r) => !r.matchedSourceId)];
@@ -38,7 +47,7 @@ export function WorkReferences({ invoke, workspaceId, sourceId, graph, hasWork, 
           </h3>
           <ul className="kx-work-list">
             {shown.map((work) => (
-              row(`${work.origin}:${work.seq}`, work)
+              row(`${work.origin}:${work.seq}`, work.origin === "openalex" && work.title == null ? { ...work, pending: fetching } : work)
             ))}
           </ul>
           {references.length > SHOWN && (

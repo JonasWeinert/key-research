@@ -778,11 +778,33 @@ pub fn dispatch(library: &Library, command: &str, args: &Json) -> Option<Result<
             let related: Vec<String> = record["related_works"].as_array().into_iter().flatten().filter_map(Json::as_str).map(|w| w.rsplit('/').next().unwrap_or("").to_string()).collect();
             json_output(json!({ "countsByYear": record["counts_by_year"], "related": described(store, &related, &options)? }))
         })(),
+        // The titles of what a source cites, for the ones its lookup could not fetch (OpenAlex
+        // was busy): asked for when its references are on screen. An error is retried there.
+        "store_openalex_cited" => (|| {
+            let id: String = arg(args, "id")?;
+            let options = openalex.options();
+            let mut filled = 0;
+            for _ in 0..4 {
+                let ids = store.cites_without_details(&id, 50)?;
+                if ids.is_empty() {
+                    break;
+                }
+                let filter = format!("openalex:{}", ids.join("|"));
+                let page = get_now("works", &[("filter", &filter), ("per-page", "50"), ("select", CITED_FIELDS)], &options).map_err(|f| f.message())?;
+                let works = page["results"].as_array().cloned().unwrap_or_default();
+                store.apply_openalex_cited(&id, &works)?;
+                filled += works.len();
+                let returned: std::collections::HashSet<&str> = works.iter().filter_map(|w| w["id"].as_str()).map(|w| w.rsplit('/').next().unwrap_or("")).collect();
+                let unknown: Vec<String> = ids.into_iter().filter(|w| !returned.contains(w.as_str())).collect();
+                store.mark_cited_unknown(&id, &unknown)?;
+            }
+            json_output(json!({ "filled": filled, "remaining": store.cites_without_details(&id, 1)?.len() }))
+        })(),
         // One cited or related work's abstract and links, when the user opens it (not stored).
         "store_openalex_work" => (|| {
             let work: String = arg(args, "openalexId")?;
             let options = openalex.options();
-            let record = get_now(&format!("works/{work}"), &[("select", "id,doi,abstract_inverted_index,open_access,cited_by_count")], &options);
+            let record = get_now(&format!("works/{work}"), &[("select", "id,doi,display_name,abstract_inverted_index,open_access,cited_by_count")], &options);
             let record = match record {
                 Ok(record) => record,
                 Err(Fail::NotFound) => return json_output(json!({ "abstract": null })),
@@ -791,6 +813,7 @@ pub fn dispatch(library: &Library, command: &str, args: &Json) -> Option<Result<
             json_output(json!({
                 "abstract": record.get("abstract_inverted_index").and_then(key_store::abstract_text),
                 "doi": record["doi"].as_str().map(bare_doi),
+                "title": record["display_name"],
                 "oaUrl": record["open_access"]["oa_url"],
                 "citedByCount": record["cited_by_count"],
             }))

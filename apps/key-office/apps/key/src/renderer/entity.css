@@ -594,3 +594,9 @@
 .kx-source-item[draggable="true"] > .kx-work-head {
   cursor: default;
 }
+/* A cited work whose title is still being fetched. */
+.kx-work-title-skeleton {
+  display: block;
+  width: min(60%, 320px);
+  margin: 4px 0;
+}

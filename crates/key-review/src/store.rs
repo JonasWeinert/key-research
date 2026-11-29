@@ -67,7 +67,7 @@ pub fn ensure_schema(conn: &Connection) -> Result<()> {
 impl Reviews {
     pub fn open(dir: &Path) -> Result<Self> {
         std::fs::create_dir_all(dir).map_err(e)?;
-        let conn = Connection::open(dir.join("reviews.sqlite3")).map_err(e)?;
+        let conn = Connection::open(dir.join("reviews.sqlite3")).map_err(|error| format!("{error}: {}", dir.join("reviews.sqlite3").display()))?;
         conn.execute_batch("PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA foreign_keys = OFF;").map_err(e)?;
         Self::with(conn)
     }

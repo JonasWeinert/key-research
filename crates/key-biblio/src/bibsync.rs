@@ -186,7 +186,7 @@ const LINK_COLUMNS: &str = "id, path, collection_id, options, paused, add_new_si
 
 impl State {
     fn open(root: &Path) -> Result<State, String> {
-        let db = Connection::open(root.join(DB_FILE)).map_err(e)?;
+        let db = Connection::open(root.join(DB_FILE)).map_err(|error| format!("{error}: {}", root.join(DB_FILE).display()))?;
         db.execute_batch(
             "PRAGMA journal_mode = WAL;
              CREATE TABLE IF NOT EXISTS links(

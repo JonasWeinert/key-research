@@ -543,7 +543,8 @@ impl Store {
         register_vector_extension();
         let root = dir.as_ref().to_path_buf();
         std::fs::create_dir_all(&root).map_err(e)?;
-        let conn = Connection::open(root.join("key.db")).map_err(e)?;
+        // SQLite's own message names no file: say which one could not be opened.
+        let conn = Connection::open(root.join("key.db")).map_err(|error| format!("{error}: {}", root.join("key.db").display()))?;
         conn.execute_batch(
             "PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;",
         )
@@ -578,7 +579,7 @@ impl Store {
         conn.execute("DELETE FROM source_key_changes WHERE seq <= (SELECT max(seq) FROM source_key_changes) - 20000", []).map_err(e)?;
         let readers = (0..READERS)
             .map(|_| {
-                let reader = Connection::open(root.join("key.db")).map_err(e)?;
+                let reader = Connection::open(root.join("key.db")).map_err(|error| format!("{error}: {}", root.join("key.db").display()))?;
                 formula::register(&reader)?;
                 duplicates::register(&reader)?;
                 cancel::install(&reader);

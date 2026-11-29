@@ -568,6 +568,16 @@ impl Store {
             .map_err(e)
     }
 
+    /// Cited works OpenAlex was asked about and did not return (it merged or removed them):
+    /// they are not asked about again, and show without a title.
+    pub fn mark_cited_unknown(&self, id: &str, works: &[String]) -> Result<()> {
+        let db = self.db()?;
+        for work in works {
+            db.execute("UPDATE source_cites SET title = '' WHERE source_id = ?1 AND openalex_id = ?2 AND title IS NULL", params![id, work]).map_err(e)?;
+        }
+        Ok(())
+    }
+
     /// Titles, authors, year and DOI of cited works (from a `works?filter=openalex:…` page).
     pub fn apply_openalex_cited(&self, id: &str, works: &[Json]) -> Result<()> {
         let db = self.db()?;

@@ -53,7 +53,7 @@ impl Writer {
         if let Some(writer) = registry.get(root).and_then(Weak::upgrade) {
             return Ok(writer);
         }
-        let mut conn = Connection::open(root.join("library.sqlite3")).map_err(err)?;
+        let mut conn = Connection::open(root.join("library.sqlite3")).map_err(|error| format!("{error}: {}", root.join("library.sqlite3").display()))?;
         conn.busy_timeout(Duration::from_secs(5)).map_err(err)?;
         conn.execute_batch("PRAGMA foreign_keys=ON; PRAGMA synchronous=FULL;")
             .map_err(err)?;

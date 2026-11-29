@@ -1010,6 +1010,12 @@ fn openalex_work_fills_blanks_and_links_people_venue_topics_and_citations() {
     assert_eq!(matched.len(), 1);
     assert_eq!(matched[0].matched_source_id.as_deref(), Some(cited.id.as_str()));
     assert!(graph.references.iter().filter(|r| r.title.is_some()).count() >= 40);
+    // What OpenAlex did not return is not asked about again.
+    let unknown = store.cites_without_details(&source.id, 50).unwrap();
+    assert!(!unknown.is_empty() && unknown.len() < 47);
+    store.mark_cited_unknown(&source.id, &unknown).unwrap();
+    assert!(store.cites_without_details(&source.id, 50).unwrap().is_empty());
+    assert!(store.source_graph(&source.id).unwrap().references.iter().filter(|r| r.title.as_deref().is_some_and(|t| !t.is_empty())).count() >= 40);
     assert_eq!(store.source_graph(&cited.id).unwrap().cited_by[0].id, source.id);
     let backlinks = store.item_links("source", &cited.id).unwrap().backlinks;
     assert_eq!(backlinks[0].from.id, source.id);

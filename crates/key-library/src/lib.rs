@@ -491,7 +491,9 @@ impl Library {
         self.passage_reader()?.passage(id)
     }
     fn connection(&self) -> Result<Connection> {
-        let c = Connection::open(self.root.join("library.sqlite3")).map_err(err)?;
+        // SQLite's own message names no file: say which one could not be opened.
+        let file = self.root.join("library.sqlite3");
+        let c = Connection::open(&file).map_err(|error| format!("{error}: {}", file.display()))?;
         c.busy_timeout(Duration::from_secs(5)).map_err(err)?;
         c.pragma_update(None, "foreign_keys", "ON").map_err(err)?;
         c.pragma_update(None, "synchronous", "FULL").map_err(err)?;
