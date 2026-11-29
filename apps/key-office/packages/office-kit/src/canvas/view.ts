@@ -681,6 +681,9 @@ export class CanvasView {
         p.el.style.transform = `translate(${b.x}px, ${b.y}px)`;
         p.el.style.width = `${b.w}px`;
         p.el.style.height = `${b.h}px`;
+        // A slide whose shapes reach off it: its tiles cover the pasteboard too, unclipped.
+        const e = this.state.pages[i]?.extent;
+        p.el.classList.toggle("has-extent", !!e && (e.x < 0 || e.y < 0 || e.w > this.state.pages[i].w + 0.5 || e.h > this.state.pages[i].h + 0.5));
         for (const t of p.tiles.values()) this.positionTile(t);
         p.layoutVersion = this.layoutVersion;
       }

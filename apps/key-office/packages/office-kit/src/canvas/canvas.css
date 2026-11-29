@@ -84,6 +84,11 @@
   box-shadow: var(--kdx-page-shadow);
   contain: strict;
 }
+/* A slide with content on the pasteboard (PPTX `extent`): its tiles show beyond the slide. */
+.kdx-page.has-extent {
+  overflow: visible;
+  contain: layout style;
+}
 .kdx-dark-pages .kdx-page {
   background: var(--kdx-paper-dark);
 }

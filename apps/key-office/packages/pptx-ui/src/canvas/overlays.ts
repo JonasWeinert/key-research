@@ -100,7 +100,7 @@ export function slideOverlays(o: OverlayInput): Record<string, Decoration[]> {
     const hair = 1 / Math.max(0.01, scale);
     o.guides.forEach((g, i) => {
       const pos = f?.guideDrag && f.guideDrag[0] === i ? f.guideDrag[1] : g.pos;
-      guides.push({ className: "kpx-guide", rect: g.vertical ? { page, x: pos, y: ext.y, w: hair, h: ext.h } : { page, x: ext.x, y: pos, w: ext.w, h: hair } });
+      guides.push({ className: g.vertical ? "kpx-guide is-v" : "kpx-guide is-h", rect: g.vertical ? { page, x: pos, y: ext.y, w: hair, h: ext.h } : { page, x: ext.x, y: pos, w: ext.w, h: hair } });
     });
   }
   out["pptx.guides"] = guides;

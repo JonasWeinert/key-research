@@ -45,9 +45,15 @@ registerUiCommand("view.gridlines", (e, p) => {
 });
 
 // View › Guides: the deck's drawing guides are shown; Add Guide shows them too.
-registerUiCommand("view.guides", (e, p) => {
+registerUiCommand("view.guides", async (e, p) => {
   const d = deck(e);
-  d.setChrome({ guides: value<boolean>(p) ?? !d.chrome.guides });
+  const on = value<boolean>(p) ?? !d.chrome.guides;
+  // A deck without guides gets PowerPoint's two centre ones (DeckCraft's View › Guides).
+  if (on && !(d.deck.deckView?.guides ?? []).length) {
+    const { patch } = await d.client.run("cmd.run", { doc: d.state.doc, id: "guide.add", params: { defaults: true } });
+    d.apply(patch);
+  }
+  d.setChrome({ guides: on });
 });
 registerUiCommand("guide.add", async (e, p) => {
   const d = deck(e);

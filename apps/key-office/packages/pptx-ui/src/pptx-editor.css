@@ -587,6 +587,12 @@
   pointer-events: none;
 }
 .kpx-guide {
-  outline: 0.5px dashed var(--kx-text-2);
+  box-sizing: border-box;
   pointer-events: none;
+}
+.kpx-guide.is-v {
+  border-left: 1px dashed var(--kx-text-2);
+}
+.kpx-guide.is-h {
+  border-top: 1px dashed var(--kx-text-2);
 }
