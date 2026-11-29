@@ -68,6 +68,24 @@ Measured after the move (release, `CRAFT_I18N_DIR` set in both; footprint, RSS i
 | Key, two long EndNote documents open (`bench-docx.cjs`, 2 runs each) | 411–424 MB | 427–432 MB |
 | Typing in the 208-page document: round trip / caret p50 | 5.4–5.8 / 18.4–19.2 ms | 5.6–5.7 / 18.9 ms |
 
+Again with decks in Key (release, `bench-docx.cjs` with `--deck`: the two EndNote documents, then
+presmethods.pptx opened beside them and typed in; 3 runs; office host footprint, RSS in brackets):
+
+| | Before | After the picture fix (key-pptx `images::decode_for`, `release_unused_pictures`) |
+|---|---|---|
+| Typing in the 208-page document: round trip / caret p50 | 5.7 / 18.7 ms | 5.4–5.7 / 18.9–19.0 ms |
+| Office host, two documents open | 434 MB (538) | 415–423 MB (533–535) |
+| … and the deck open and drawn | 600 MB (709) | 418–426 MB (541–542) |
+| … after typing on its slide / idle | 669 / 683 MB | 485–495 / 450–459 MB |
+| Deck: slide / rail drawn; typing round trip / caret p50 | 690 / 699 ms; 4.7 / 21.5 ms | 532 / 541–543 ms; 4.8–5.1 / 21.9 ms |
+
+The deck's slide 1 is a 324 KB metafile layout picture: the six render workers each decoded their
+own copy (+225 MB for one slide, the freed copies resident) and a closed deck's pictures stayed
+in DeckCraft's 512 MB cache. Now one thread decodes and the others wait, `doc.close` releases the
+closed deck's pictures and the PPTX back-end trims them to 48 MB once drawing has idled 20 s.
+Typing on a slide grows the shared tile cache to its 64 MB budget (trimmed when idle), as typing
+in a document does.
+
 Differences from the plan: document ids come from one allocator (no 2⁴⁰ split); the PPTX
 command thread blocks on its queue (the DOCX back-end's idle tick trims the shared cache), and
 `doc.close` releases a document in its engine, not in the router.

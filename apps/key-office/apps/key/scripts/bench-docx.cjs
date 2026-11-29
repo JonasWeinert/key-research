@@ -4,10 +4,12 @@
 // scrolling and while a side pane is dragged wider, and RSS (and macOS footprint) of the shell
 // renderer, key-office-host, key-desktop-host and the GPU process, also over an idle stretch.
 //
-//   node scripts/bench-docx.cjs [--docs a.docx,b.docx] [--idle-seconds 30] [--out file.json] [--label text]
+//   node scripts/bench-docx.cjs [--docs a.docx,b.docx] [--deck talk.pptx] [--idle-seconds 30] [--out file.json] [--label text]
 //
-// The documents default to KEY_DOCX_BENCH_DOCS (comma-separated). They are copied to a temp
-// folder first, so the originals are never written. KEY_OFFICE_HOST_EXECUTABLE picks the host
+// The documents default to KEY_DOCX_BENCH_DOCS (comma-separated), the deck to KEY_DOCX_BENCH_DECK.
+// With a deck, a stage after the documents opens it in a tab beside them (time to its slide and
+// rail drawn, memory with both engines busy) and types in its first slide's text. They are copied
+// to a temp folder first, so the originals are never written. KEY_OFFICE_HOST_EXECUTABLE picks the host
 // (default: the release build beside the debug one, else debug).
 const { copyFileSync, existsSync, mkdtempSync, writeFileSync } = require("node:fs");
 const { tmpdir } = require("node:os");
@@ -21,7 +23,8 @@ const docs = String(opt("--docs", process.env.KEY_DOCX_BENCH_DOCS ?? ""))
   .filter(Boolean);
 if (docs.length < 2) throw Error("Give two or more documents: --docs long.docx,other.docx (or KEY_DOCX_BENCH_DOCS)");
 const IDLE_S = Number(opt("--idle-seconds", 30));
-/** --only scroll,typing,zoom,resize,tabs,idle: just those stages (after opening the first document). */
+const DECK = opt("--deck", process.env.KEY_DOCX_BENCH_DECK ?? "");
+/** --only scroll,typing,zoom,resize,tabs,deck,idle: just those stages (after opening the first document). */
 const ONLY = opt("--only", "");
 const want = (stage) => !ONLY || ONLY.split(",").includes(stage);
 const root = path.resolve(__dirname, "../../../../..");
@@ -52,6 +55,8 @@ async function memory(app, mainPid, stage) {
     copyFileSync(d, to);
     return to;
   });
+  const deckFile = DECK ? path.join(temp, `deck-${path.basename(DECK)}`) : null;
+  if (deckFile) copyFileSync(DECK, deckFile);
   const { app, shell, mainPid } = await launch({ profile: path.join(temp, "profile"), workspaces: path.join(temp, "workspaces"), env: { KEY_OFFICE_HOST_EXECUTABLE: host, KEY_OPENALEX_ENABLED: "0" }, size: [1440, 920] });
   try {
     const page = shell;
@@ -325,6 +330,48 @@ async function memory(app, mainPid, stage) {
     }
 
     }
+    if (deckFile && want("deck")) {
+    // ── a deck beside the documents: open, draw, type on a slide ────────
+    c0 = await counters();
+    const t0 = Date.now();
+    await page.evaluate(({ path, id }) => window.key.tabAction("open-document", { path, workspaceId: id }), { path: deckFile, id: ws.id });
+    const deckTab = (await page.evaluate(() => window.key.tabs())).tabs.find((t) => t.views[0]?.kind === "presentation");
+    const viewId = deckTab.views[0].id;
+    await page.waitForFunction((id) => !!window.__keyDeck?.[id], viewId, { timeout: 120000 });
+    const editorMs = Date.now() - t0;
+    const deckSettled = (timeout = 60000) =>
+      page.waitForFunction((id) => window.__kdxPerf?.settled(window.__keyDeck[id].state.doc), viewId, { polling: "raf", timeout });
+    await deckSettled();
+    const firstSlideMs = Date.now() - t0;
+    await page.locator(".kpx-rail:visible .kpx-thumb-img").first().waitFor({ timeout: 60000 }).catch(() => {});
+    const railMs = Date.now() - t0;
+    const slides = await page.evaluate((id) => window.__keyDeck[id].deck.slides.length, viewId);
+    result.stages.openDeck = { editorMs, firstSlideMs, railMs, slides, counters: delta(c0, await counters()) };
+    await memory(app, mainPid, "openDeck");
+    // The insertion point at the end of the first slide's title (else its first text).
+    const editing = await page.evaluate(async (id) => {
+      const e = window.__keyDeck[id];
+      await e.revealSlide?.(0);
+      const r = await e.client.run("query", { doc: e.state.doc, name: "slide.inspect", params: { index: 0 } });
+      const text = (r.shapes ?? []).filter((sh) => sh.text !== undefined || sh.placeholder);
+      const sh = text.find((x) => /title/i.test(String(x.placeholder ?? ""))) ?? text[0];
+      if (!sh) return false;
+      await e.run("text.edit", { id: sh.id, end: true });
+      e.focus();
+      return true;
+    }, viewId).catch(() => false);
+    if (editing) {
+      await delay(300);
+      await page.evaluate(() => window.__kdxPerf.reset());
+      c0 = await counters();
+      await page.keyboard.type(" and the quick brown fox".repeat(2), { delay: 35 });
+      await delay(800);
+      const typing = await page.evaluate(() => window.__kdxPerf.summary());
+      const pick = (s) => Object.fromEntries(Object.entries(s).map(([k, v]) => [k, { p50: +v.p50.toFixed(1), p95: +v.p95.toFixed(1), max: +v.max.toFixed(1), n: v.count }]));
+      result.stages.deckTyping = { typing: pick(typing), counters: delta(c0, await counters()) };
+      await memory(app, mainPid, "deckTyped");
+    }
+    }
     if (want("idle")) {
     // ── idle ─────────────────────────────────────────────────────────
     const t0 = Date.now();
@@ -367,6 +414,8 @@ async function memory(app, mainPid, stage) {
   safe(() => line("open B first tiles", `${s.openB.firstTilesMs} ms`));
   safe(() => line("tab switches to tiles", s.switch.ms.join(" / ") + " ms"));
   if (s.switchCold) safe(() => line("to the oldest of 3 tabs / back", s.switchCold.ms.join(" / ") + " ms"));
+  if (s.openDeck) safe(() => line("deck: editor / slide / rail", `${s.openDeck.editorMs} / ${s.openDeck.firstSlideMs} / ${s.openDeck.railMs} ms (${s.openDeck.slides} slides)`));
+  if (s.deckTyping) safe(() => line("deck typing round trip / caret p50", `${s.deckTyping.typing.roundTrip.p50} / ${s.deckTyping.typing.caret.p50} ms (p95 ${s.deckTyping.typing.roundTrip.p95} / ${s.deckTyping.typing.caret.p95})`));
   } catch {}
   console.log("\nRSS MiB (footprint)    renderer        docx-host       desktop-host    gpu");
   for (const m of result.memory) console.log(`${m.stage.padEnd(22)} ${`${m.renderer} (${m.rendererFp})`.padEnd(15)} ${`${m.officeHost} (${m.officeHostFp})`.padEnd(15)} ${`${m.desktopHost} (${m.desktopHostFp})`.padEnd(15)} ${m.gpu} (${m.gpuFp})`);
