@@ -11,7 +11,7 @@ with `BLOCKED:` saying why, and go on to the next.
       position (no string-keyed map per row), select and multi-select values as option
       indexes in memory, sort keys and search text freed after each evaluation. Public
       window and row shapes stay as they are. All existing database tests pass.
-- [ ] 4.2 RSS measurement in the 50,000-row performance tests (before load, after load, peak
+- [x] 4.2 RSS measurement in the 50,000-row performance tests (before load, after load, peak
       during a sort, after ten different filters, after 1,000 cell edits, after drop), debug
       and release, numbers recorded in the plan. Targets: at most 1 KB per row after load,
       peak under twice that, no growth across rounds, back down after drop.

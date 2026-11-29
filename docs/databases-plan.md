@@ -298,6 +298,22 @@ what you touched until the last phase.
 
 ## Progress and deviations
 
+- Phase 4.1–4.2: snapshot cells now use column-position vectors and known select options
+  use indexes; removed options and old/deleted cells retain their original values so public
+  row shapes round-trip. Conversion loads 256 temporary rows at a time to avoid retaining
+  all JSON maps at once. This batching does not yet release the connection or provide an
+  early window, so it does not implement 4.4. All 18 database tests passed in debug.
+- The isolated 50,000 × 12 RSS test samples the process during sorting and repeats ten
+  filters and 1,000 edits twice. In decimal MB, debug RSS was 14.11 before, 57.75 loaded,
+  68.62 sort peak, 95.73 after filters, 97.30 after edits, 98.57 and 98.58 after the
+  repeated rounds, and 68.83 after drop. Release RSS was 9.50, 52.66, 61.62, 88.06,
+  89.59, 90.87, 90.87 and 61.13 MB respectively. Both isolated runs passed the target
+  checks; repeated-round assertions allow 8 MB allocator variation. RSS fell after drop
+  but did not return to its baseline, as the process allocator retained freed pages.
+  Debug timings were 757.8 ms load, 66.9 ms sort, 11.1 ms filter and 0.946 ms cached
+  window; release timings were 111.2 ms, 10.2 ms, 2.1 ms and 0.214 ms. Release testing
+  was explicitly authorized by the user for this run.
+
 - Phase 4 remains **incomplete**. This run records the two decisions above and adds
   the workspace-identity lifecycle: `store_database_create`, `store_database_open`,
   `store_database_row`, and `store_database_delete`. Create saves the marked record first;

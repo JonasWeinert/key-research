@@ -245,30 +245,41 @@ impl Store {
             updated_at,
         };
         let mut stmt=tx.prepare("SELECT id,rank,subject_kind,subject_id,cells,revision,created_at,updated_at FROM db_rows WHERE database_id=? ORDER BY rank,id").map_err(e)?;
-        let mut rows = stmt
-            .query_map([id], snapshot_row)
-            .map_err(e)?
-            .collect::<std::result::Result<Vec<_>, _>>()
-            .map_err(e)?;
+        let mut query = stmt.query_map([id], snapshot_row).map_err(e)?;
+        let mut rows = Vec::new();
+        let mut refs = HashSet::new();
+        loop {
+            let mut chunk = query
+                .by_ref()
+                .take(256)
+                .collect::<std::result::Result<Vec<_>, _>>()
+                .map_err(e)?;
+            if chunk.is_empty() {
+                break;
+            }
+            super::relations::fill_lookups(&tx, &database.schema, &mut chunk)?;
+            if resolve {
+                refs.extend(
+                    chunk
+                        .iter()
+                        .flat_map(|row| super::relations::refs_in_row(row, &database.schema)),
+                );
+            }
+            rows.extend(
+                chunk
+                    .into_iter()
+                    .map(|row| CompactRow::from_public(row, &database.schema)),
+            );
+        }
+        drop(query);
         drop(stmt);
-        super::relations::fill_lookups(&tx, &database.schema, &mut rows)?;
-        let refs: Vec<ItemRef> = rows
-            .iter()
-            .filter(|_| resolve)
-            .flat_map(|row| super::relations::refs_in_row(row, &database.schema))
-            .collect::<HashSet<_>>()
-            .into_iter()
-            .collect();
+        let refs: Vec<ItemRef> = refs.into_iter().collect();
         let resolved = refs
             .iter()
             .cloned()
             .zip(crate::links::resolve_item_refs_in(&tx, &refs)?)
             .collect();
         tx.commit().map_err(e)?;
-        let rows = rows
-            .into_iter()
-            .map(|row| CompactRow::from_public(row, &database.schema))
-            .collect();
         Ok(TableSnapshot {
             database,
             rows,

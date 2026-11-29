@@ -475,8 +475,92 @@ mod view_tests {
         assert!(snapshot.move_row(&store, &b.id, &rank).is_err());
         assert_eq!(store.database_snapshot("db").unwrap().len(), 2);
     }
+    #[cfg(target_os = "macos")]
+    fn resident_bytes() -> u64 {
+        // PROC_PIDTASKINFO includes the current resident size, unlike getrusage's peak.
+        #[repr(C)]
+        struct TaskInfo {
+            virtual_size: u64,
+            resident_size: u64,
+            total_user: u64,
+            total_system: u64,
+            threads_user: u64,
+            threads_system: u64,
+            policy: i32,
+            faults: i32,
+            pageins: i32,
+            cow_faults: i32,
+            messages_sent: i32,
+            messages_received: i32,
+            syscalls_mach: i32,
+            syscalls_unix: i32,
+            csw: i32,
+            threadnum: i32,
+            numrunning: i32,
+            priority: i32,
+        }
+        #[link(name = "proc")]
+        unsafe extern "C" {
+            fn proc_pidinfo(
+                pid: i32,
+                flavor: i32,
+                arg: u64,
+                buffer: *mut std::ffi::c_void,
+                size: i32,
+            ) -> i32;
+        }
+        let mut info = std::mem::MaybeUninit::<TaskInfo>::uninit();
+        let size = std::mem::size_of::<TaskInfo>() as i32;
+        let result = unsafe {
+            proc_pidinfo(
+                std::process::id() as i32,
+                4,
+                0,
+                info.as_mut_ptr().cast(),
+                size,
+            )
+        };
+        assert_eq!(result, size, "proc_pidinfo failed");
+        unsafe { info.assume_init().resident_size }
+    }
+    #[cfg(target_os = "linux")]
+    fn resident_bytes() -> u64 {
+        let status = std::fs::read_to_string("/proc/self/status").unwrap();
+        status
+            .lines()
+            .find_map(|line| line.strip_prefix("VmRSS:"))
+            .unwrap()
+            .split_whitespace()
+            .next()
+            .unwrap()
+            .parse::<u64>()
+            .unwrap()
+            * 1024
+    }
+
     #[test]
     fn snapshot_performance_50000_rows() {
+        // Isolate RSS from the other tests and their allocator caches.
+        const CHILD: &str = "KEY_DATABASE_RSS_CHILD";
+        if std::env::var_os(CHILD).is_none() {
+            let output = std::process::Command::new(std::env::current_exe().unwrap())
+                .args([
+                    "--exact",
+                    "databases::tests::view_tests::snapshot_performance_50000_rows",
+                    "--nocapture",
+                    "--test-threads=1",
+                ])
+                .env(CHILD, "1")
+                .output()
+                .unwrap();
+            print!("{}", String::from_utf8_lossy(&output.stdout));
+            eprint!("{}", String::from_utf8_lossy(&output.stderr));
+            assert!(
+                output.status.success(),
+                "isolated snapshot benchmark failed"
+            );
+            return;
+        }
         let dir = tempfile::tempdir().unwrap();
         let store = Store::open(dir.path()).unwrap();
         let mut schema = schema();
@@ -512,10 +596,14 @@ mod view_tests {
             drop(stmt);
             tx.commit().unwrap();
         }
+        #[cfg(any(target_os = "macos", target_os = "linux"))]
+        let before = resident_bytes();
         let start = Instant::now();
         let mut snapshot = store.database_snapshot("performance").unwrap();
         let load = start.elapsed();
         assert_eq!(snapshot.len(), 50_000);
+        #[cfg(any(target_os = "macos", target_os = "linux"))]
+        let loaded = resident_bytes();
         let sort = ViewSpec {
             sorts: vec![ViewSort {
                 column: "n".into(),
@@ -523,8 +611,27 @@ mod view_tests {
             }],
             ..Default::default()
         };
+        #[cfg(any(target_os = "macos", target_os = "linux"))]
+        let (sampling, sampler) = {
+            let running = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true));
+            let flag = running.clone();
+            let handle = std::thread::spawn(move || {
+                let mut peak = 0;
+                while flag.load(std::sync::atomic::Ordering::Relaxed) {
+                    peak = peak.max(resident_bytes());
+                    std::thread::sleep(Duration::from_millis(1));
+                }
+                peak.max(resident_bytes())
+            });
+            (running, handle)
+        };
         let start = Instant::now();
         let sorted = snapshot.window(&sort, 0, 200).unwrap();
+        #[cfg(any(target_os = "macos", target_os = "linux"))]
+        let peak = {
+            sampling.store(false, std::sync::atomic::Ordering::Relaxed);
+            sampler.join().unwrap()
+        };
         let sort_time = start.elapsed();
         assert_eq!(sorted.rows[0].cells["n"], 0);
         let filter = ViewSpec {
@@ -551,6 +658,63 @@ mod view_tests {
                 "release"
             }
         );
+        #[cfg(any(target_os = "macos", target_os = "linux"))]
+        {
+            let run_filters = |snapshot: &mut TableSnapshot| {
+                for i in 0..10 {
+                    let spec = ViewSpec {
+                        filter: Some(ViewFilter::Condition {
+                            column: "n".into(),
+                            op: "greater".into(),
+                            value: json!(i * 2000),
+                        }),
+                        ..Default::default()
+                    };
+                    snapshot.window(&spec, 0, 0).unwrap();
+                }
+            };
+            run_filters(&mut snapshot);
+            let filtered_rss = resident_bytes();
+            for i in 0..1000 {
+                snapshot
+                    .set_cell(&store, &format!("r{i}"), "n", json!(i))
+                    .unwrap();
+            }
+            let edited_rss = resident_bytes();
+            run_filters(&mut snapshot);
+            let filtered_again = resident_bytes();
+            for i in 0..1000 {
+                snapshot
+                    .set_cell(&store, &format!("r{i}"), "n", json!(i + 1))
+                    .unwrap();
+            }
+            let edited_again = resident_bytes();
+            drop((sorted, filtered, page, snapshot));
+            let dropped = resident_bytes();
+            println!(
+                "RSS bytes: before {before}, loaded {loaded}, sort peak {peak}, filters {filtered_rss}, edits {edited_rss}, filters again {filtered_again}, edits again {edited_again}, dropped {dropped}"
+            );
+            assert!(
+                loaded.saturating_sub(before) <= 50_000_000,
+                "loaded snapshot exceeded 1 KB per row"
+            );
+            assert!(
+                peak.saturating_sub(before) <= 100_000_000,
+                "sort peak exceeded 2 KB per row"
+            );
+            assert!(
+                filtered_again <= filtered_rss + 8_000_000,
+                "filter rounds grew resident memory"
+            );
+            assert!(
+                edited_again <= edited_rss + 8_000_000,
+                "edit rounds grew resident memory"
+            );
+            assert!(
+                dropped < edited_again,
+                "RSS did not fall after dropping the snapshot"
+            );
+        }
         assert!(load < Duration::from_secs(5));
         assert!(sort_time < Duration::from_secs(3));
         assert!(filter_time < Duration::from_secs(3));
