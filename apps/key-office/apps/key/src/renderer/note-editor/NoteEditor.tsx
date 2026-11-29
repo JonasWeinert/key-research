@@ -17,6 +17,8 @@ import { CalloutView, ImageView, ItemEmbedView, SourceEmbedView, SourceQuoteView
 import { NoteRuntimeExtension } from "./runtime";
 import { CitationRefresh, citationAt, noteCitations, placeCitation, removeCitation } from "./citations";
 import { CitationPicker } from "./CitationPicker";
+import { noteCitationsApi } from "./citations-api";
+import { closeCitationCard } from "./citation-card";
 import { CheckPanel } from "./CheckPanel";
 import type { NoteRuntime, UrlPromptRequest } from "./runtime";
 import { Callout, ItemEmbed, NoteBibliography, NoteImage, SourceEmbed, SourceQuote, Toggle, VideoEmbed, buildSchemaExtensions, serializeNote } from "./schema";
@@ -151,7 +153,7 @@ function DropChoice({ editor, choice, onClose }: { editor: NonNullable<ReturnTyp
 /** The host's citation finder, asked for a new citation at `picker.range` or the one there. */
 function finderRequest(
   editor: NonNullable<ReturnType<typeof useEditor>>,
-  picker: { range: { from: number; to: number }; initial: NoteCiteItem[]; text?: string },
+  picker: { range: { from: number; to: number }; initial: NoteCiteItem[]; text?: string; commit?: (items: NoteCiteItem[] | null) => void },
   style: NoteCiteStyle | undefined,
   close: () => void,
 ): CitationFinderRequest {
@@ -168,11 +170,15 @@ function finderRequest(
     locale: style?.locale || undefined,
     onCommit: (items) => {
       close();
+      if (picker.commit) return picker.commit(items);
       if (editor.isDestroyed) return;
       if (items.length) placeCitation(editor, picker.range, items, editing ? picker.text : undefined);
       else if (editing) removeCitation(editor, picker.range);
     },
-    onCancel: close,
+    onCancel: () => {
+      close();
+      picker.commit?.(null);
+    },
   };
 }
 
@@ -185,7 +191,7 @@ export default function NoteEditor(props: NoteEditorProps): JSX.Element {
   const [prompt, setPrompt] = useState<{ request: UrlPromptRequest; rect: DOMRect | null } | null>(null);
   const [dropChoice, setDropChoice] = useState<{ items: DraggedItem[]; from: number; to: number; rect: DOMRect } | null>(null);
   const editorRef = useRef<ReturnType<typeof useEditor>>(null);
-  const [citePicker, setCitePicker] = useState<{ range: { from: number; to: number }; initial: NoteCiteItem[]; text?: string; rect: DOMRect } | null>(null);
+  const [citePicker, setCitePicker] = useState<{ range: { from: number; to: number }; initial: NoteCiteItem[]; text?: string; rect: DOMRect; commit?: (items: NoteCiteItem[] | null) => void } | null>(null);
   const [checkPanel, setCheckPanel] = useState<DOMRect | null>(null);
 
   const controller = useMemo<MenuController>(
@@ -253,6 +259,18 @@ export default function NoteEditor(props: NoteEditorProps): JSX.Element {
         if (!editor || editor.isDestroyed) return;
         const at = range.to > range.from ? citationAt(editor.state.doc, range.from) : undefined;
         setCitePicker({ range, initial: at?.items ?? [], text: at?.text, rect: caretRect(editor, range.from) });
+      },
+      chooseWorks: (initial, at) =>
+        new Promise((resolve) => {
+          const editor = editorRef.current;
+          if (!editor || editor.isDestroyed || !propsRef.current.citationFinder) return resolve(null);
+          setCitePicker({ range: at, initial, rect: caretRect(editor, at.from), commit: resolve });
+        }),
+      get describeWorks() {
+        return propsRef.current.describeWorks;
+      },
+      get showWork() {
+        return propsRef.current.showWork;
       },
       openCheck: () => {
         const editor = editorRef.current;
@@ -365,6 +383,17 @@ export default function NoteEditor(props: NoteEditorProps): JSX.Element {
 
   // unmount: save what is left
   useEffect(() => () => flush(), [flush]);
+
+  // The note's citations, for the host's Citations pane and status item (one API with documents).
+  useEffect(() => {
+    const report = propsRef.current.onCitations;
+    if (!editor || !report) return;
+    report(noteCitationsApi(editor));
+    return () => {
+      closeCitationCard(editor, true);
+      report(null);
+    };
+  }, [editor]);
 
   useEffect(() => {
     if (!editor || editor.isDestroyed || editor.isEditable !== !!props.readOnly) return;

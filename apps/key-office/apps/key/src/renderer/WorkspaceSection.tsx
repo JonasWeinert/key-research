@@ -11,7 +11,7 @@ import { linkedFile, openLinkedFile, type LinkedFile } from "./linked-files";
 import { notesChanged } from "./note-events";
 import { isPresentationFile } from "./office/open";
 import RenameField from "./RenameField";
-import { addDocuments, dragDocumentKind, dragHasFiles, dropFiles, type FileTarget } from "./workspace-files";
+import { addDocuments, dragDocumentKind, dragHasFiles, dragPassedOn, dropFiles, onDragEnded, type FileTarget } from "./workspace-files";
 import { SHORTCUTS, clickSelection, isLinkedKey, nameProblem, rangeOf, treeCommand, typeAhead, type LinkedRows, type TreeHost } from "./tree-keys";
 import {
   ROOT,
@@ -134,6 +134,18 @@ export default function WorkspaceSection({
   const tree$ = useRef<HTMLElement>(null);
   const dragging = useRef<string | null>(null);
   const hoverOpen = useRef<{ key: string; timer: number } | null>(null);
+  // The highlights go when the drag ends anywhere (a linked folder's row stops the drop it
+  // takes, so the section never hears of it); the section's own also while a row takes the drag.
+  useEffect(
+    () =>
+      onDragEnded(() => {
+        setFileDrop(undefined);
+        if (hoverOpen.current) clearTimeout(hoverOpen.current.timer);
+        hoverOpen.current = null;
+      }),
+    [],
+  );
+  const rootPassed = useMemo(() => dragPassedOn(() => setFileDrop((at) => (at === "@root" ? undefined : at))), []);
   /** Documents filed into folders here: their linked files, by id (null: gone). */
   const [files, setFiles] = useState<Map<string, LinkedFile | null>>(new Map());
 
@@ -284,6 +296,8 @@ export default function WorkspaceSection({
       e.preventDefault();
       e.stopPropagation();
       e.dataTransfer.dropEffect = "copy";
+      // A row that stands for the section (the space after the last row) is the section's own.
+      if (folder === ROOT) rootPassed.took(e);
       setFileDrop(folder === ROOT ? "@root" : folder);
       if (folder !== ROOT && !opened.has(folder) && hoverOpen.current?.key !== folder) {
         if (hoverOpen.current) clearTimeout(hoverOpen.current.timer);
@@ -891,7 +905,11 @@ export default function WorkspaceSection({
           e.preventDefault();
           void paste(e.clipboardData).catch((err) => toast(String(err).replace(/^Error: /, "")));
         }}
-        onDragOver={(e) => void rootDrop.onDragOver(e)}
+        onDragOverCapture={rootPassed.capture}
+        onDragOver={(e) => {
+          rootPassed.took(e);
+          void rootDrop.onDragOver(e);
+        }}
         onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node) && setFileDrop(undefined)}
         onDrop={(e) => void rootDrop.onDrop(e)}
       >

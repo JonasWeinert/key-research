@@ -261,8 +261,8 @@ const HOUSE_STYLE = `<?xml version="1.0" encoding="utf-8"?>
     await picker.getByRole("button", { name: "Insert", exact: true }).click();
     const doeCite = editor.locator("a", { hasText: "see Doe, 2020, pp. 7–9" });
     await doeCite.waitFor();
-    // Clicking a citation edits it: the author is named in the sentence.
-    await doeCite.click();
+    // A click shows its card (as in documents); a double click edits it: the author is named in the sentence.
+    await doeCite.dblclick();
     const edit = page.getByRole("dialog", { name: "Edit citation" });
     await edit.waitFor();
     await edit.getByRole("button", { name: /^Measuring attention/ }).click();

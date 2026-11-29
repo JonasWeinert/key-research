@@ -1599,3 +1599,14 @@
 .ne-check-actions .ne-check-fix {
   color: var(--kx-accent-text);
 }
+
+/* The citations the Citations pane marks (a work's citations, the current one stronger), as the
+ * office editors' marks over citations. */
+.ne-prose .ne-cite-mark {
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--kx-accent) 10%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--kx-accent) 34%, transparent);
+}
+.ne-prose .ne-cite-mark.is-current {
+  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--kx-accent) 80%, transparent), 0 0 0 4px color-mix(in srgb, var(--kx-accent) 16%, transparent);
+}

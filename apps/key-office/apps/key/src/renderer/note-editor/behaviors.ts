@@ -4,6 +4,7 @@ import type { Node as PMNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { citationAt } from "./citations";
+import { citationClicked, citationPointerOut, citationPointerOver, closeCitationCard } from "./citation-card";
 import { getRuntime } from "./runtime";
 import { peekSource, sourceLine, subscribeSources } from "./sourceCache";
 import { itemFromHref } from "./types";
@@ -98,17 +99,35 @@ export const SourceLinks = Extension.create({
         props: {
           decorations: (state) => sourceLinkKey.getState(state),
           handleDOMEvents: {
+            mouseover: (view, event) => citationPointerOver(editor, view, event),
+            mouseout: (_view, event) => {
+              const from = (event.target as HTMLElement | null)?.closest?.("a[href]");
+              if (from && !from.contains(event.relatedTarget as Node | null)) citationPointerOut(editor);
+              return false;
+            },
+            dblclick: (view, event) => {
+              const anchor = (event.target as HTMLElement | null)?.closest?.("a[href]");
+              if (!anchor || !editor.isEditable || event.metaKey || event.ctrlKey) return false;
+              const citation = citationAt(view.state.doc, view.posAtDOM(anchor, 0));
+              if (!citation) return false;
+              event.preventDefault();
+              closeCitationCard(editor, true);
+              getRuntime(editor)?.pickCitation({ from: citation.from, to: citation.to });
+              return true;
+            },
             click: (view, event) => {
               const anchor = (event.target as HTMLElement | null)?.closest?.("a[href]");
               if (!anchor) return false;
               event.preventDefault();
               const href = anchor.getAttribute("href") ?? "";
               const item = itemFromHref(href);
-              // A citation opens the citation picker to change it; ⌘-click opens the source.
+              // A citation shows its card, selected whole (as in documents), or without the host's
+              // card opens the citation finder to change it; ⌘-click opens the source.
               if (item?.kind === "source" && editor.isEditable && !(event.metaKey || event.ctrlKey)) {
                 const pos = view.posAtDOM(anchor, 0);
                 const citation = citationAt(view.state.doc, pos);
                 if (citation) {
+                  if (event.detail > 1 || citationClicked(editor, view, anchor as HTMLElement)) return true;
                   getRuntime(editor)?.pickCitation({ from: citation.from, to: citation.to });
                   return true;
                 }

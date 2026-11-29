@@ -18,6 +18,7 @@ export { CitationSession, type CitationState, type CiteIssue } from "./session";
 export { controllerFor, CHECK_PANE, CITATIONS_PANE } from "./controller";
 export { CitationsStatusItem } from "./ui/panels";
 export { citationsApi, type CitationsApi, type CitationsSnapshot, type CitationInfo, type WorkInfo, type ConvertMode } from "./api";
+export { citationCountLabel, citationsPaneTip, isCitationsPaneKey, CITATIONS_PANE_SHORTCUT } from "./surface";
 export { citeHref, parseCiteHref } from "./model";
 export type { CitationTarget } from "./model";
 

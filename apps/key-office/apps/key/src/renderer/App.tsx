@@ -50,7 +50,7 @@ import { StatusBar } from "./status-bar";
 import { InboxRow } from "./inbox-row";
 import { zoteroWorkspaceOf } from "./zotero-workspace";
 import TrackedFileSheetHost from "./TrackedFileSheet";
-import { dragDocumentKind, dropFiles } from "./workspace-files";
+import { dragDocumentKind, dragPassedOn, dropFiles, onDragEnded } from "./workspace-files";
 // Loaded on first use: most sessions never open these.
 const Settings = lazyComponent(() => import("./Settings").then((m) => m.default));
 const WorkspaceSettings = lazyComponent(() => import("./WorkspaceSettings").then((m) => m.default));
@@ -554,6 +554,10 @@ export default function App() {
   // A sidebar canvas or note takes dropped items without being opened.
   const [dropOver, setDropOver] = useState<string>();
   const [inboxDrop, setInboxDrop] = useState<false | "inbox" | "documents">(false);
+  // The window's drop overlay goes when the drag ends anywhere (a sidebar row stops the drop it
+  // takes, so the window's own onDrop never hears of it), and while a target inside takes the drag.
+  useEffect(() => onDragEnded(() => setInboxDrop(false)), []);
+  const inboxPassed = useMemo(() => dragPassedOn(() => setInboxDrop(false)), []);
   const dropTarget = (target: { kind: "canvas" | "note"; id: string; title: string }) => ({
     "data-drop-over": dropOver === `${target.kind}:${target.id}` || undefined,
     "data-drop-label": target.kind === "canvas" ? `Add to ${target.title}` : `Link in ${target.title} · ⌥ embed · ⌘ cite`,
@@ -803,7 +807,9 @@ export default function App() {
       // Files and links dropped where nothing else takes them go to the library's Inbox; Word,
       // OpenDocument, RTF and PowerPoint files are copied into the workspace's Documents
       // folder instead (workspace-files.ts), and one of them opens.
+      onDragOverCapture={inboxPassed.capture}
       onDragOver={(e) => {
+        inboxPassed.took(e);
         if (e.defaultPrevented || !workspaceId || !hasExternalDrop(e.dataTransfer)) return setInboxDrop(false);
         e.preventDefault();
         e.dataTransfer.dropEffect = "copy";

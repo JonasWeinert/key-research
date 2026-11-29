@@ -1,0 +1,207 @@
+/* One item's details (item-detail.tsx): Quick Look, the picker's details, cards. No frame. */
+
+.kx-detail {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  color: var(--kx-text);
+  font-size: 13px;
+}
+.kx-detail .kx-item-head {
+  padding: 0 0 10px;
+}
+.kx-detail[data-size="look"] .kx-item-title {
+  font-size: 19px;
+  line-height: 1.25;
+  font-weight: 650;
+  -webkit-line-clamp: 3;
+}
+.kx-detail[data-size="look"] .kx-item-subtitle {
+  font-size: 12.5px;
+}
+.kx-detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 0 0 12px;
+}
+.kx-detail-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  padding-top: 12px;
+  border-top: 0.5px solid var(--kx-line);
+}
+.kx-detail[data-size="look"][data-media] .kx-detail-body {
+  display: grid;
+  grid-template-columns: minmax(180px, 42%) minmax(0, 1fr);
+  align-items: start;
+  gap: 20px;
+}
+.kx-detail-text {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+/* A first page: paper on the surface, its real colours (document content). */
+.kx-detail-page {
+  position: relative;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.kx-detail-page img,
+.kx-detail-page-blank {
+  display: block;
+  width: 100%;
+  max-height: 62vh;
+  object-fit: contain;
+  object-position: top center;
+  border-radius: 4px;
+  box-shadow: var(--kx-shadow-card);
+  background: var(--kx-bg);
+}
+.kx-detail-page-blank {
+  aspect-ratio: 1 / 1.3;
+  background: var(--kx-fill);
+  box-shadow: none;
+  animation: kx-detail-shimmer 1.2s ease-in-out infinite alternate;
+}
+.kx-detail-page img {
+  animation: kx-detail-fade 160ms var(--kx-ease);
+}
+.kx-detail-page figcaption {
+  color: var(--kx-text-3);
+  font-size: 11.5px;
+}
+.kx-detail[data-size="pane"] .kx-detail-page,
+.kx-detail[data-size="card"] .kx-detail-page {
+  order: 2;
+  align-items: flex-start;
+}
+.kx-detail[data-size="pane"] .kx-detail-page img,
+.kx-detail[data-size="pane"] .kx-detail-page-blank {
+  width: min(100%, 260px);
+}
+.kx-detail[data-size="card"] .kx-detail-page img,
+.kx-detail[data-size="card"] .kx-detail-page-blank {
+  width: min(100%, 160px);
+}
+
+.kx-detail-facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 5px 14px;
+  margin: 0;
+}
+.kx-detail-facts > div {
+  display: contents;
+}
+.kx-detail-facts dt {
+  color: var(--kx-text-3);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.kx-detail-facts dd {
+  margin: 0;
+  color: var(--kx-text);
+  font-size: 12.5px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.kx-detail-id,
+.kx-detail-url {
+  color: var(--kx-text-2);
+  font-variant-numeric: tabular-nums;
+}
+.kx-detail-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.kx-detail-tags span {
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--kx-fill);
+  color: var(--kx-text-2);
+  font-size: 11.5px;
+  line-height: 18px;
+}
+.kx-detail-warning {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--kx-red);
+  font-weight: 600;
+  font-size: 12.5px;
+}
+.kx-detail-abstract h3 {
+  margin: 0 0 4px;
+  color: var(--kx-text-2);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.kx-detail-abstract p {
+  margin: 0;
+  color: var(--kx-text);
+  font-size: 13px;
+  line-height: 1.55;
+  white-space: pre-line;
+}
+.kx-detail[data-size="look"] .kx-detail-abstract p {
+  font-size: 13.5px;
+  max-width: 68ch;
+}
+.kx-detail[data-size="card"] .kx-detail-abstract p {
+  display: -webkit-box;
+  -webkit-line-clamp: 6;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.kx-detail .kx-item-summary {
+  -webkit-line-clamp: unset;
+}
+.kx-detail[data-size="look"] .kx-item-minimap {
+  height: 46vh;
+}
+.kx-detail[data-size="look"] .kx-item-quote blockquote {
+  font-size: 17px;
+}
+.kx-detail-skeleton {
+  display: block;
+  height: 10px;
+  border-radius: 5px;
+  background: var(--kx-fill);
+  animation: kx-detail-shimmer 1.2s ease-in-out infinite alternate;
+}
+.kx-detail-skeleton-block {
+  height: 160px;
+  border-radius: 8px;
+}
+@keyframes kx-detail-shimmer {
+  from {
+    opacity: 0.55;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes kx-detail-fade {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kx-detail-skeleton,
+  .kx-detail-page-blank,
+  .kx-detail-page img {
+    animation: none;
+  }
+}

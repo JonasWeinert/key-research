@@ -21,6 +21,7 @@ import { convertEntries as cardConvertEntries, documentLibraryWorks, type CardRe
 import { prefetchAbstracts } from "./work-details";
 import "../reader-panel.css";
 import "../reference-aside.css";
+import "./docx.css";
 
 type Tab = "references" | "text";
 const TAB_KEY = "key.docx.citations.tab";
@@ -60,7 +61,9 @@ export const whereLabel = (c: Pick<CitationInfo, "noteIndex" | "page" | "slide" 
 const byline = (w: WorkInfo) => [w.authors, w.year, w.container].filter(Boolean).join(" · ");
 const notIn = (w: WorkInfo) => w.status === "none" || w.status === "likely";
 
-function CitationsPanel({ api, invoke, workspaceId, cards, onKeyDown }: { api: CitationsApi; invoke: Invoke; workspaceId: string; cards: WorkCards; onKeyDown?: (e: KeyboardEvent<HTMLDivElement>) => void }) {
+/** The Citations pane over any writing surface's citations (a document, a deck, a note): only
+ *  `CitationsApi` drives it. */
+export function CitationsPanel({ api, invoke, workspaceId, cards, onKeyDown }: { api: CitationsApi; invoke: Invoke; workspaceId: string; cards: WorkCards; onKeyDown?: (e: KeyboardEvent<HTMLDivElement>) => void }) {
   const snap = useSyncExternalStore(api.subscribe, api.snapshot);
   const [tab, setTab] = useState<Tab>(readTab);
   const [filter, setFilter] = useState("");
