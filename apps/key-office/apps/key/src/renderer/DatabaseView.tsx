@@ -353,6 +353,8 @@ export interface RowState {
 
 interface Props<T> {
   rows: T[];
+  /** A host-backed view: row positions are virtual and only nearby rows are resident. */
+  range?: { total: number; rowAt: (index: number) => T | undefined };
   rowId: (row: T) => string;
   state: DatabaseViewState;
   onChange: (patch: Partial<DatabaseViewState>) => void;
@@ -392,6 +394,7 @@ const GRID_PAD = 20;
 function DatabaseViewInner<T>(
   {
     rows,
+    range,
     rowId,
     state,
     onChange,
@@ -425,10 +428,12 @@ function DatabaseViewInner<T>(
     return () => observer.disconnect();
   }, []);
   const layout = state.layout;
+  const rowCount = range?.total ?? rows.length;
+  const rowAt = (index: number) => range ? range.rowAt(index) : rows[index];
   const perRow = layout === "grid" ? Math.max(1, Math.floor((width - GRID_PAD * 2 + CARD_GAP) / (CARD_MIN + CARD_GAP))) : 1;
   // With groups, a header slot goes before the first row of each.
   const slots = useMemo<Slot[] | undefined>(() => {
-    if (!groupOf || layout === "grid") return undefined;
+    if (range || !groupOf || layout === "grid") return undefined;
     const out: Slot[] = [];
     let previous: string | undefined;
     rows.forEach((row, index) => {
@@ -438,8 +443,8 @@ function DatabaseViewInner<T>(
       previous = key;
     });
     return out;
-  }, [rows, groupOf, layout]);
-  const count = slots ? slots.length : layout === "grid" ? Math.ceil(rows.length / perRow) : rows.length;
+  }, [rows, range, groupOf, layout]);
+  const count = slots ? slots.length : layout === "grid" ? Math.ceil(rowCount / perRow) : rowCount;
   const size = layout === "grid" ? CARD_HEIGHT : layout === "table" ? TABLE_ROW : listRowHeight;
   const virtualizer = useVirtualizer({
     count,
@@ -465,7 +470,7 @@ function DatabaseViewInner<T>(
   );
   const items = virtualizer.getVirtualItems();
   const first = !items.length ? 0 : slots ? (slots[items[0].index]?.row ?? 0) : items[0].index * perRow;
-  const last = !items.length ? -1 : slots ? (slots[items[items.length - 1].index]?.row ?? -1) : Math.min(rows.length - 1, (items[items.length - 1].index + 1) * perRow - 1);
+  const last = !items.length ? -1 : slots ? (slots[items[items.length - 1].index]?.row ?? -1) : Math.min(rowCount - 1, (items[items.length - 1].index + 1) * perRow - 1);
   const latestRange = useRef(onRange);
   latestRange.current = onRange;
   useEffect(() => {
@@ -503,7 +508,7 @@ function DatabaseViewInner<T>(
       aria-multiselectable
       data-layout={layout}
     >
-      {!rows.length && empty ? (
+      {!rowCount && empty ? (
         empty
       ) : (
         <>
@@ -511,7 +516,7 @@ function DatabaseViewInner<T>(
           <div className="kx-db-body" style={{ height: virtualizer.getTotalSize(), width: table ? tableWidth : undefined }}>
             {items.map((item) => {
               if (layout === "grid") {
-                const slice = rows.slice(item.index * perRow, item.index * perRow + perRow);
+                const slice = Array.from({ length: perRow }, (_, i) => rowAt(item.index * perRow + i)).filter((row): row is T => row !== undefined);
                 return (
                   <div
                     key={item.key}
@@ -527,7 +532,7 @@ function DatabaseViewInner<T>(
                 );
               }
               const slot = slots?.[item.index];
-              const row = rows[slot ? slot.row : item.index];
+              const row = rowAt(slot ? slot.row : item.index);
               if (!row) return null;
               if (slot?.header !== undefined)
                 return (

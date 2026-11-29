@@ -522,7 +522,7 @@ export default function WorkspaceContent({
         />
       )}
       {section === "record" && record && workspaceId && isTableDatabase(record) && (
-        <UserDatabasePage record={record} workspaceId={workspaceId} invoke={invoke} on={api().on} />
+        <UserDatabasePage record={record} workspaceId={workspaceId} invoke={invoke} on={api().on} visible={visible} />
       )}
       {section === "record" && record && !record.properties.sourceType && !isTableDatabase(record) && (
         // A workspace page is an item page too: its header is saved with its properties.

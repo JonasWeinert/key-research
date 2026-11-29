@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Invoke } from "./library-api";
 import UserDatabasePage from "./UserDatabasePage";
 
-vi.mock("./DatabaseView", () => ({ DatabaseView: ({ rows }: { rows: { id: string }[] }) => <div data-testid="rows">{rows.map(row => row.id).join(",")}</div> }));
+vi.mock("./DatabaseView", () => ({ DatabaseView: ({ range, onRange }: { range: { rowAt: (index: number) => { id: string } | undefined }; onRange: (first: number, last: number) => void }) => <div data-testid="rows">{range.rowAt(0)?.id}<button onClick={() => onRange(45_000, 45_019)}>Scroll</button>{range.rowAt(45_000)?.id}</div> }));
 const host = document.createElement("div");
 document.body.appendChild(host);
 const root = createRoot(host);
@@ -23,7 +23,7 @@ describe("table database page", () => {
     };
     const on = () => () => {};
     await act(async () => {
-      root.render(<UserDatabasePage record={{ id: "db", kind: "database", title: "Table", body: "", revision: 1, properties: { table: true } }} workspaceId="w" invoke={invoke} on={on} />);
+      root.render(<UserDatabasePage record={{ id: "db", kind: "database", title: "Table", body: "", revision: 1, properties: { table: true } }} workspaceId="w" invoke={invoke} on={on} visible />);
       await new Promise(resolve => setTimeout(resolve, 0));
     });
     expect(host.textContent).toContain("Table");
@@ -31,5 +31,29 @@ describe("table database page", () => {
     expect(host.textContent).toContain("row");
     expect(calls).toContain("store_database_open");
     expect(calls).toContain("store_database_window");
+  });
+  it("fetches the range reported by the shared view", async () => {
+    const offsets: number[] = [];
+    const invoke: Invoke = async <T,>(command: string, args?: Record<string, unknown>) => {
+      if (command === "store_database_open") return { revision: 1, rowCount: 50_000, schema: { columns: [{ id: "title", name: "Title", type: "title", config: {} }], titleColumn: "title", views: [] } } as T;
+      if (command === "store_database_window") {
+        const offset = args?.offset as number;
+        offsets.push(offset);
+        return { revision: 1, rows: [{ id: `row-${offset}`, rank: "A", subject: null, cells: {}, revision: 1, createdAt: 0, updatedAt: 0 }], groups: [], total: 50_000, resolvedRefs: [] } as T;
+      }
+      throw new Error(command);
+    };
+    const on = () => () => {};
+    await act(async () => {
+      root.render(<UserDatabasePage record={{ id: "db", kind: "database", title: "Table", body: "", revision: 1, properties: { table: true } }} workspaceId="w" invoke={invoke} on={on} visible />);
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
+    await act(async () => {
+      host.querySelector("button")!.click();
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
+    expect(offsets).toContain(45_000);
+    expect(host.textContent).toContain("row-45000");
+    expect(host.textContent).not.toContain("row-0");
   });
 });

@@ -81,6 +81,7 @@ export class DatabaseClient {
   }
   get schema() { return this.opened?.schema; }
   get revision() { return this.opened?.revision; }
+  get rowCount() { return this.opened?.rowCount; }
   get cachedWindowCount() { return this.windows.size; }
   /** Row positions and groups are always those supplied by the host. */
   getWindow(offset: number): DatabaseWindow | undefined {
