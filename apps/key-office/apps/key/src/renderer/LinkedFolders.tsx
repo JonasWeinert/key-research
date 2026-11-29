@@ -9,11 +9,33 @@ import { itemAttrs, itemMenuEntries, showMenu, type MenuEntry } from "./item-ui"
 import { bridge, type Invoke } from "./library-api";
 import { ensureFileId, fileShowsAs, linkedEntries, linkedFolders, type LinkedEntries, type LinkedFile, type LinkedFolder } from "./linked-files";
 import { setItemDrag } from "./note-editor";
+import { isPresentationFile } from "./office/open";
+import RenameField from "./RenameField";
+import { SHORTCUTS, nameProblem, type LinkedRows, type TreeHost } from "./tree-keys";
+import { dragDocumentKind, dragHasFiles, dropFiles, type FileTarget } from "./workspace-files";
 import "./linked-folders.css";
 
 /** The sidebar's grid, as in the Workspace section: 2px, then 12px per level. */
 const indent = (depth: number) => `min(${2 + depth * 12}px, 40%)`;
-const FILE_ICON: Record<string, IconName> = { markdown: "fileMarkdown", text: "doc", pdf: "filePdf", image: "image", other: "doc" };
+const FILE_ICON: Record<string, IconName> = { markdown: "fileMarkdown", text: "doc", pdf: "filePdf", image: "image", other: "doc", document: "fileDoc" };
+const fileIcon = (file: Pick<LinkedFile, "kind" | "name">) => (isPresentationFile(file.name) ? "fileSlides" : (FILE_ICON[fileShowsAs(file)] ?? "doc"));
+
+// Rows in the sidebar tree's keys (tree-keys.ts): "lf:<folder>" a linked folder, "ld:<folder>:<dir>"
+// a folder in it, "lfile:<folder>:<path>" a file.
+const rootKey = (folderId: string) => `lf:${folderId}`;
+const dirKey = (folderId: string, dir: string) => `ld:${folderId}:${dir}`;
+const fileKey = (folderId: string, path: string) => `lfile:${folderId}:${path}`;
+function parseKey(key: string): { type: "lf" | "ld" | "lfile"; folderId: string; path: string } | undefined {
+  const m = /^(lf|ld|lfile):([^:]+)(?::([\s\S]*))?$/.exec(key);
+  return m ? { type: m[1] as "lf" | "ld" | "lfile", folderId: m[2], path: m[3] ?? "" } : undefined;
+}
+/** The open-folder key LinkedFolders stores for a row's key. */
+const openKeyOf = (key: string) => {
+  const p = parseKey(key);
+  return !p ? key : p.type === "lf" ? p.folderId : `${p.folderId}:${p.path}`;
+};
+const parentDir = (path: string) => (path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "");
+const errorText = (e: unknown) => String(e instanceof Error ? e.message : e).replace(/^Error: /, "");
 
 const readOpen = (key: string) => {
   try {
@@ -23,12 +45,14 @@ const readOpen = (key: string) => {
   }
 };
 
-export default function LinkedFolders({ invoke, workspaceId }: { invoke?: Invoke; workspaceId?: string }) {
+export default function LinkedFolders({ invoke, workspaceId, tree }: { invoke?: Invoke; workspaceId?: string; tree?: TreeHost }) {
   const [folders, setFolders] = useState<LinkedFolder[]>([]);
   const storageKey = `key:linked-open:${workspaceId ?? ""}`;
   const [open, setOpen] = useState(() => readOpen(storageKey));
   /** Bumped when a folder's files change, so open levels re-read. */
   const [generation, setGeneration] = useState(0);
+  /** A drag of documents from Finder: the row (folder) it would land in. */
+  const [dropAt, setDropAt] = useState<string>();
 
   const reload = useCallback(() => {
     if (!invoke || !workspaceId) return setFolders([]);
@@ -91,6 +115,97 @@ export default function LinkedFolders({ invoke, workspaceId }: { invoke?: Invoke
     return () => window.removeEventListener("key:link-folder", onLink);
   });
 
+  // ── The tree's keys for these rows (WorkspaceSection runs them) ──
+  const absPath = (folderId: string, path: string) => {
+    const folder = folders.find((f) => f.id === folderId);
+    return folder ? (path ? `${folder.path.replace(/\/$/, "")}/${path}` : folder.path) : undefined;
+  };
+  const openFileAt = async (folderId: string, path: string, placement: "tab" | "split" = "tab") => {
+    if (!invoke || !workspaceId) return;
+    try {
+      const file = await invoke<LinkedFile>("store_linked_file_at", { folderId, path }, workspaceId);
+      openItemAt({ kind: "file", id: file.id }, placement, file.name, workspaceId, invoke);
+    } catch (e) {
+      toast(errorText(e));
+    }
+  };
+  const trashFiles = async (paths: string[]) => {
+    if (!paths.length || !workspaceId) return;
+    try {
+      await bridge().tabAction("files-trash", { workspaceId, paths });
+      toast(paths.length === 1 ? `Moved “${paths[0].split("/").pop()}” to the Trash` : `Moved ${paths.length} files to the Trash`, undefined, {
+        label: "Show Trash",
+        run: () => void bridge().openPath(`${paths[0].split("/").slice(0, 3).join("/")}/.Trash`),
+      });
+    } catch (e) {
+      toast(errorText(e));
+    }
+  };
+  const duplicateFiles = async (paths: string[]) => {
+    if (!paths.length || !workspaceId) return;
+    try {
+      const copies = (await bridge().tabAction("files-duplicate", { workspaceId, paths })) as unknown as string[];
+      toast(copies.length === 1 ? `Duplicated as “${copies[0].split("/").pop()}”` : `Duplicated ${copies.length} files`);
+    } catch (e) {
+      toast(errorText(e));
+    }
+  };
+  const target = (key: string): FileTarget => {
+    const p = parseKey(key);
+    const folder = p && folders.find((f) => f.id === p.folderId);
+    if (!p || !folder) return {};
+    const dir = p.type === "lfile" ? parentDir(p.path) : p.path;
+    return { folderId: folder.id, dir, label: dir ? dir.split("/").pop() : folder.name };
+  };
+  const rows: LinkedRows = {
+    open: (key, how) => {
+      const p = parseKey(key);
+      if (!p) return;
+      if (p.type !== "lfile") return toggle(openKeyOf(key), true);
+      void openFileAt(p.folderId, p.path, how.beside ? "split" : "tab").then(() => {
+        if (how.keepFocus) tree?.keepFocus(key);
+        else void bridge().tabAction("focus-content", {});
+      });
+    },
+    toggle: (key, value) => toggle(openKeyOf(key), value),
+    canRename: (key) => parseKey(key)?.type === "lfile" && !folders.find((f) => f.id === parseKey(key)?.folderId)?.missing,
+    trash: (keys) => {
+      const files = keys.filter((k) => parseKey(k)?.type === "lfile");
+      if (files.length < keys.length) toast("Linked folders stay where they are: unlink one from its menu");
+      void trashFiles(files.map((k) => absPath(parseKey(k)!.folderId, parseKey(k)!.path)).filter((p): p is string => !!p));
+    },
+    duplicate: (keys) => void duplicateFiles(keys.filter((k) => parseKey(k)?.type === "lfile").map((k) => absPath(parseKey(k)!.folderId, parseKey(k)!.path)).filter((p): p is string => !!p)),
+    paths: (keys) => keys.map((k) => parseKey(k)).flatMap((p) => (p ? [absPath(p.folderId, p.path)].filter((x): x is string => !!x) : [])),
+    target,
+  };
+  useEffect(() => {
+    tree?.register(rows);
+    return () => tree?.register(undefined);
+  });
+
+  /** A row that takes documents from Finder: copied into that folder (workspace-files.ts). */
+  const dropProps = (key: string) => ({
+    onDragOver: (e: React.DragEvent<HTMLElement>) => {
+      if (!workspaceId || !dragHasFiles(e.dataTransfer) || dragDocumentKind(e.dataTransfer) === "none") return;
+      e.preventDefault();
+      e.stopPropagation();
+      e.dataTransfer.dropEffect = "copy";
+      setDropAt(key);
+    },
+    onDragLeave: (e: React.DragEvent<HTMLElement>) => {
+      if (!e.currentTarget.contains(e.relatedTarget as Node)) setDropAt((at) => (at === key ? undefined : at));
+    },
+    onDrop: (e: React.DragEvent<HTMLElement>) => {
+      if (!invoke || !workspaceId || !dragHasFiles(e.dataTransfer) || dragDocumentKind(e.dataTransfer) === "none") return;
+      e.preventDefault();
+      e.stopPropagation();
+      setDropAt(undefined);
+      toggle(openKeyOf(key), true);
+      void dropFiles(invoke, workspaceId, e.dataTransfer, target(key), { alwaysAsk: e.altKey });
+    },
+  });
+  const context = { invoke: invoke!, workspaceId: workspaceId!, open, toggle, generation, tree, dropAt, dropProps, openFileAt, trashFiles, duplicateFiles, absPath };
+
   const folderMenu = (folder: LinkedFolder, e: MouseEvent) => {
     e.preventDefault();
     const entries: (MenuEntry | "-")[] = [
@@ -105,6 +220,7 @@ export default function LinkedFolders({ invoke, workspaceId }: { invoke?: Invoke
         run: () => void run("store_linked_set", { id: folder.id, indexed: !folder.indexed }),
       },
       "-",
+      { label: "Paste documents", icon: "copy", shortcut: SHORTCUTS.paste, run: () => document.execCommand("paste") },
       { label: "Reveal in Finder", icon: "folder", run: () => void bridge().revealPath(folder.path) },
       {
         label: "Unlink folder…",
@@ -121,82 +237,87 @@ export default function LinkedFolders({ invoke, workspaceId }: { invoke?: Invoke
   if (!workspaceId) return null;
   return (
     <>
-          {folders.map((folder) => {
-            const expanded = open.has(folder.id);
-            const status = folder.missing
-              ? "Not connected"
-              : folder.indexed && folder.pendingFiles > 0
-                ? `Indexing ${folder.pendingFiles}`
-                : folder.tracked
-                  ? String(folder.files || "")
-                  : "";
-            return (
-              <div key={folder.id} role="treeitem" aria-expanded={expanded} aria-level={1} data-folder-id={folder.id}>
-                <div className="kx-tree-row" style={{ paddingLeft: indent(0) }} data-missing={folder.missing || undefined} onContextMenu={(e) => folderMenu(folder, e)}>
-                  <button className="kx-tree-disclosure" aria-label={expanded ? `Collapse ${folder.name}` : `Expand ${folder.name}`} tabIndex={-1} onClick={() => toggle(folder.id)}>
-                    <Icon name="chevronRight" size={10} style={{ transform: expanded ? "rotate(90deg)" : undefined }} />
-                  </button>
-                  <button
-                    className="kx-tree-label"
-                    onClick={() => toggle(folder.id)}
-                    onKeyDown={(e) => {
-                      if (e.key === "ArrowRight") toggle(folder.id, true);
-                      else if (e.key === "ArrowLeft") toggle(folder.id, false);
-                      else return;
-                      e.preventDefault();
-                    }}
-                    title={`${folder.path}${folder.missing ? " · not available (an unmounted drive?)" : ""}${folder.indexed ? " · searchable" : folder.tracked ? "" : " · not tracked"}`}
-                  >
-                    <span className="kx-linked-icon">
-                      <Icon name="folder" />
-                      <Icon name="link" size={9} />
-                    </span>
-                    <span>{folder.name}</span>
-                    {folder.indexed && <Icon name="search" size={10} className="kx-linked-badge" aria-label="Searchable" />}
-                    <small title={folder.missing ? "Key cannot find this folder. If it is on an external or network drive, connect it and Key picks it up again; if it moved, use Locate in its menu." : undefined}>{status}</small>
-                  </button>
-                  <span className="kx-tree-actions">
-                    <button
-                      aria-label={`More for ${folder.name}`}
-                      title="More"
-                      onClick={(e) => {
-                        const rect = e.currentTarget.getBoundingClientRect();
-                        folderMenu(folder, { preventDefault() {}, clientX: rect.left, clientY: rect.bottom + 4 } as MouseEvent);
-                      }}
-                    >
-                      <Icon name="more" size={11} />
-                    </button>
-                  </span>
-                </div>
-                {expanded && (
-                  <Level invoke={invoke!} workspaceId={workspaceId} folder={folder} dir="" depth={1} open={open} toggle={toggle} generation={generation} />
-                )}
-              </div>
-            );
-          })}
+      {folders.map((folder) => {
+        const expanded = open.has(folder.id);
+        const key = rootKey(folder.id);
+        const status = folder.missing ? "Not connected" : folder.indexed && folder.pendingFiles > 0 ? `Indexing ${folder.pendingFiles}` : folder.tracked ? String(folder.files || "") : "";
+        return (
+          <div key={folder.id} role="treeitem" aria-expanded={expanded} aria-level={1} data-folder-id={folder.id} {...(tree?.rowProps(key, folder.name) ?? {})}>
+            <div
+              className="kx-tree-row"
+              style={{ paddingLeft: indent(0) }}
+              data-missing={folder.missing || undefined}
+              data-selected={tree?.selected.has(key) || undefined}
+              data-drop={dropAt === key ? "inside" : undefined}
+              onContextMenu={(e) => folderMenu(folder, e)}
+              {...(folder.missing ? {} : dropProps(key))}
+            >
+              <button className="kx-tree-disclosure" aria-label={expanded ? `Collapse ${folder.name}` : `Expand ${folder.name}`} tabIndex={-1} onClick={() => toggle(folder.id)}>
+                <Icon name="chevronRight" size={10} style={{ transform: expanded ? "rotate(90deg)" : undefined }} />
+              </button>
+              <button
+                className="kx-tree-label"
+                tabIndex={tree ? -1 : undefined}
+                onClick={(e) => {
+                  if ((!tree || tree.press(key, e)) && e.detail < 2) toggle(folder.id);
+                }}
+                onKeyDown={(e) => {
+                  // Without the tree's keys (a page of its own), the arrows still open and close it.
+                  if (tree) return;
+                  if (e.key === "ArrowRight") toggle(folder.id, true);
+                  else if (e.key === "ArrowLeft") toggle(folder.id, false);
+                  else return;
+                  e.preventDefault();
+                }}
+                title={`${folder.path}${folder.missing ? " · not available (an unmounted drive?)" : ""}${folder.indexed ? " · searchable" : folder.tracked ? "" : " · not tracked"}`}
+              >
+                <span className="kx-linked-icon">
+                  <Icon name="folder" />
+                  <Icon name="link" size={9} />
+                </span>
+                <span>{folder.name}</span>
+                {folder.indexed && <Icon name="search" size={10} className="kx-linked-badge" aria-label="Searchable" />}
+                <small title={folder.missing ? "Key cannot find this folder. If it is on an external or network drive, connect it and Key picks it up again; if it moved, use Locate in its menu." : undefined}>{status}</small>
+              </button>
+              <span className="kx-tree-actions">
+                <button
+                  tabIndex={-1}
+                  aria-label={`More for ${folder.name}`}
+                  title="More"
+                  onClick={(e) => {
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    folderMenu(folder, { preventDefault() {}, clientX: rect.left, clientY: rect.bottom + 4 } as MouseEvent);
+                  }}
+                >
+                  <Icon name="more" size={11} />
+                </button>
+              </span>
+            </div>
+            {expanded && <Level {...context} folder={folder} dir="" depth={1} />}
+          </div>
+        );
+      })}
     </>
   );
 }
 
-function Level({
-  invoke,
-  workspaceId,
-  folder,
-  dir,
-  depth,
-  open,
-  toggle,
-  generation,
-}: {
+type LevelContext = {
   invoke: Invoke;
   workspaceId: string;
-  folder: LinkedFolder;
-  dir: string;
-  depth: number;
   open: Set<string>;
   toggle: (key: string, value?: boolean) => void;
   generation: number;
-}) {
+  tree?: TreeHost;
+  dropAt?: string;
+  dropProps: (key: string) => Record<string, unknown>;
+  openFileAt: (folderId: string, path: string, placement?: "tab" | "split") => Promise<void>;
+  trashFiles: (paths: string[]) => Promise<void>;
+  duplicateFiles: (paths: string[]) => Promise<void>;
+  absPath: (folderId: string, path: string) => string | undefined;
+};
+
+function Level(props: LevelContext & { folder: LinkedFolder; dir: string; depth: number }) {
+  const { invoke, workspaceId, folder, dir, depth, open, toggle, generation, tree, dropAt, dropProps } = props;
   const [entries, setEntries] = useState<LinkedEntries>();
   const [error, setError] = useState("");
   useEffect(() => {
@@ -213,79 +334,119 @@ function Level({
     };
   }, [invoke, workspaceId, folder.id, folder.tracked, dir, generation]);
 
-  const openFile = async (file: LinkedFile, placement: "tab" | "split" = "tab") => {
-    try {
-      const withId = await ensureFileId(invoke, workspaceId, file);
-      openItemAt({ kind: "file", id: withId.id }, placement, withId.name, workspaceId, invoke);
-    } catch (e) {
-      toast(String(e).replace(/^Error: /, ""));
-    }
-  };
-
   if (error) return <p className="key-sidebar-hint kx-tree-hint" style={{ paddingLeft: indent(depth) }}>{folder.missing ? "The folder is not available." : error}</p>;
   if (!entries) return null;
   if (!entries.dirs.length && !entries.files.length)
     return <p className="key-sidebar-hint kx-tree-hint" style={{ paddingLeft: indent(depth) }}>{folder.missing ? "The folder is not available." : "Empty"}</p>;
+  const names = [...entries.dirs.map((d) => d.name), ...entries.files.map((f) => f.name)];
   return (
     <div role="group">
       {entries.dirs.map((sub) => {
-        const key = `${folder.id}:${sub.path}`;
-        const expanded = open.has(key);
+        const openKey = `${folder.id}:${sub.path}`;
+        const key = dirKey(folder.id, sub.path);
+        const expanded = open.has(openKey);
         return (
-          <div key={sub.path} role="treeitem" aria-expanded={expanded} aria-level={depth + 1}>
-            <div className="kx-tree-row" style={{ paddingLeft: indent(depth) }}>
-              <button className="kx-tree-disclosure" tabIndex={-1} aria-label={expanded ? `Collapse ${sub.name}` : `Expand ${sub.name}`} onClick={() => toggle(key)}>
+          <div key={sub.path} role="treeitem" aria-expanded={expanded} aria-level={depth + 1} {...(tree?.rowProps(key, sub.name) ?? {})}>
+            <div className="kx-tree-row" style={{ paddingLeft: indent(depth) }} data-selected={tree?.selected.has(key) || undefined} data-drop={dropAt === key ? "inside" : undefined} {...dropProps(key)}>
+              <button className="kx-tree-disclosure" tabIndex={-1} aria-label={expanded ? `Collapse ${sub.name}` : `Expand ${sub.name}`} onClick={() => toggle(openKey)}>
                 <Icon name="chevronRight" size={10} style={{ transform: expanded ? "rotate(90deg)" : undefined }} />
               </button>
-              <button className="kx-tree-label" onClick={() => toggle(key)} title={sub.path}>
+              <button
+                className="kx-tree-label"
+                tabIndex={tree ? -1 : undefined}
+                onClick={(e) => {
+                  if ((!tree || tree.press(key, e)) && e.detail < 2) toggle(openKey);
+                }}
+                title={sub.path}
+              >
                 <Icon name="folder" />
                 <span>{sub.name}</span>
               </button>
             </div>
-            {expanded && <Level invoke={invoke} workspaceId={workspaceId} folder={folder} dir={sub.path} depth={depth + 1} open={open} toggle={toggle} generation={generation} />}
+            {expanded && <Level {...props} dir={sub.path} depth={depth + 1} />}
           </div>
         );
       })}
-      {entries.files.map((file) => {
-        const item = file.id ? { kind: "file" as const, id: file.id, title: file.name } : undefined;
-        const shows = fileShowsAs(file);
-        return (
-          <div key={file.path} role="treeitem" aria-level={depth + 1}>
-            <div className="kx-tree-row" style={{ paddingLeft: indent(depth) }}>
-              <span className="kx-tree-disclosure" />
-              <button
-                className="kx-tree-label kx-linked-file-row"
-                data-kind={shows}
-                data-linked-path={file.path}
-                {...(item ? itemAttrs(item) : {})}
-                draggable={!!item}
-                onDragStart={(e) => {
-                  if (!item) return;
-                  setItemDrag(e.dataTransfer, [{ ...item, detail: shows }]);
-                }}
-                onClick={(e) => void openFile(file, e.altKey ? "split" : "tab")}
-                onContextMenu={async (e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  const point = { x: e.clientX, y: e.clientY };
-                  const withId = await ensureFileId(invoke, workspaceId, file).catch(() => undefined);
-                  if (!withId) return;
-                  const extra: MenuEntry[] = [
-                    { label: "Open in default app", icon: "external", run: () => void bridge().openPath(withId.absPath) },
-                    { label: "Reveal in Finder", icon: "folder", run: () => void bridge().revealPath(withId.absPath) },
-                  ];
-                  showMenu({ ...point, entries: itemMenuEntries([{ item: { kind: "file", id: withId.id }, title: withId.name }], extra) });
-                }}
-                title={`${file.path}${file.indexed ? " · searchable" : ""}`}
-              >
-                <Icon name={FILE_ICON[shows] ?? "doc"} />
-                <span>{file.name}</span>
-              </button>
-            </div>
-          </div>
-        );
-      })}
+      {entries.files.map((file) => (
+        <FileRow key={file.path} {...props} file={file} siblings={names.filter((n) => n !== file.name)} />
+      ))}
       {entries.truncated && <p className="key-sidebar-hint kx-tree-hint" style={{ paddingLeft: indent(depth) }}>Showing the first 5,000 files.</p>}
+    </div>
+  );
+}
+
+function FileRow({ invoke, workspaceId, folder, depth, tree, file, siblings, openFileAt, trashFiles, duplicateFiles, dropAt, dropProps }: LevelContext & { folder: LinkedFolder; depth: number; file: LinkedFile; siblings: string[] }) {
+  const item = file.id ? { kind: "file" as const, id: file.id, title: file.name } : undefined;
+  const shows = fileShowsAs(file);
+  const key = fileKey(folder.id, file.path);
+  const renaming = tree?.renaming === key;
+  const openFile = (placement: "tab" | "split" = "tab") => openFileAt(folder.id, file.path, placement);
+  const rename = async (name: string) => {
+    const to = (await bridge().tabAction("file-rename", { workspaceId, path: file.absPath, name })) as unknown as string;
+    // The row follows the file to its new name.
+    const rel = to && to.startsWith(folder.path) ? to.slice(folder.path.replace(/\/$/, "").length + 1) : undefined;
+    if (rel) requestAnimationFrame(() => tree?.keepFocus(fileKey(folder.id, rel)));
+  };
+  return (
+    <div role="treeitem" aria-level={depth + 1} {...(tree?.rowProps(key, file.name) ?? {})}>
+      <div className="kx-tree-row" style={{ paddingLeft: indent(depth) }} data-selected={tree?.selected.has(key) || undefined} data-drop={dropAt === key ? "inside" : undefined} {...dropProps(key)}>
+        <span className="kx-tree-disclosure" />
+        {renaming ? (
+          <span className="kx-tree-label kx-linked-file-row" data-kind={shows}>
+            <Icon name={fileIcon(file)} />
+            <RenameField
+              initial={file.name}
+              isFile
+              label="File name"
+              check={(name) => nameProblem(name, { siblings, isFile: true, unique: true })}
+              commit={rename}
+              onDone={() => {
+                tree?.setRenaming(undefined);
+                tree?.keepFocus(key);
+              }}
+            />
+          </span>
+        ) : (
+          <button
+            className="kx-tree-label kx-linked-file-row"
+            tabIndex={tree ? -1 : undefined}
+            data-kind={shows}
+            data-linked-path={file.path}
+            {...(item ? itemAttrs(item) : {})}
+            draggable={!!item}
+            onDragStart={(e) => {
+              if (!item) return;
+              setItemDrag(e.dataTransfer, [{ ...item, detail: shows }]);
+            }}
+            onClick={(e) => {
+              if (tree && !tree.press(key, e)) return;
+              if (e.detail > 1) return;
+              void openFile(e.altKey ? "split" : "tab").then(() => tree?.keepFocus(key));
+            }}
+            onDoubleClick={() => void bridge().tabAction("focus-content", {})}
+            onContextMenu={async (e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              const point = { x: e.clientX, y: e.clientY };
+              const withId = await ensureFileId(invoke, workspaceId, file).catch(() => undefined);
+              if (!withId) return;
+              const extra: (MenuEntry | "-")[] = [
+                { label: "Rename", icon: "pen", shortcut: SHORTCUTS.rename, disabled: folder.missing, run: () => tree?.setRenaming(key) },
+                { label: "Duplicate", icon: "copy", shortcut: SHORTCUTS.duplicate, run: () => void duplicateFiles([withId.absPath]) },
+                { label: "Copy file", icon: "copy", shortcut: SHORTCUTS.copy, run: () => void bridge().tabAction("clipboard-write-files", { paths: [withId.absPath] }).then(() => toast(`Copied “${withId.name}”`)) },
+                { label: "Open in default app", icon: "external", run: () => void bridge().openPath(withId.absPath) },
+                { label: "Reveal in Finder", icon: "folder", run: () => void bridge().revealPath(withId.absPath) },
+                { label: "Move to Trash", icon: "trash", shortcut: SHORTCUTS.trash, run: () => void trashFiles([withId.absPath]) },
+              ];
+              showMenu({ ...point, entries: itemMenuEntries([{ item: { kind: "file", id: withId.id }, title: withId.name }], extra) });
+            }}
+            title={`${file.path}${file.indexed ? " · searchable" : ""}`}
+          >
+            <Icon name={fileIcon(file)} />
+            <span>{file.name}</span>
+          </button>
+        )}
+      </div>
     </div>
   );
 }
