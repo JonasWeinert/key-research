@@ -16,7 +16,7 @@
 // tab's business: the document opens again by itself, from the recovery copy the engine kept
 // of it when it had unsaved changes (`doc.recovery` names it), and saves itself as usual. A
 // document that brings the engine down again at once gets the banner instead.
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DocxEditor, EngineClient, setTileBudget, type DocxOpen, type EditorController } from "@key/docx-ui";
 import { MAX_RENDER_BYTES } from "@key-reader/performance/render-budget";
 import { Icon } from "../icons";
@@ -26,11 +26,15 @@ import { CiteFinder } from "../cite-finder/CiteFinder";
 import { hostIntegration, type PickRequest } from "./integration";
 import { DocumentWorkCard, WorkCards } from "./work-card";
 import { DOCUMENT_REVEAL_EVENT, revealInDeck, revealInDocument, takeDocumentReveal, type DocumentPlace } from "./reveal";
-import { PptxEditor, type PptxController, type PptxOpen } from "@key/pptx-ui";
+import type { PptxController, PptxOpen } from "@key/pptx-ui";
 import { isPresentationFile } from "./open";
 import { docxAvailable, docxTransport, onDocxEvent } from "./transport";
 import { setDocumentEditor } from "./editors";
 import "./docx.css";
+
+// The presentation editor is its own chunk, loaded when the first deck opens: Word tabs don't pay
+// for PowerPoint's ribbon, panes and dialogs.
+const PptxEditor = lazy(() => import("@key/pptx-ui").then((m) => ({ default: m.PptxEditor })));
 
 // Document canvases share the page-pixel budget PDF readers use (performance/render-budget.ts).
 setTileBudget(MAX_RENDER_BYTES);
@@ -409,7 +413,9 @@ export default function DocumentPane({ invoke, workspaceId, viewId, path, templa
       )}
       {!stopped &&
         (deck ? (
-          <PptxEditor key={epoch} className="kx-docx-editor" client={client} host={integration} open={open as PptxOpen} onReady={ready} onError={failed} suspended={suspended} />
+          <Suspense fallback={<div className="kdx-editor kdx-editor-loading kx-docx-editor" aria-busy="true" />}>
+            <PptxEditor key={epoch} className="kx-docx-editor" client={client} host={integration} open={open as PptxOpen} onReady={ready} onError={failed} suspended={suspended} />
+          </Suspense>
         ) : (
           <DocxEditor key={epoch} className="kx-docx-editor" client={client} host={integration} open={open} onReady={ready} onError={failed} suspended={suspended} />
         ))}
