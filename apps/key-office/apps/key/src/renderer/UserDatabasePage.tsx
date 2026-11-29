@@ -379,7 +379,16 @@ export default function UserDatabasePage({ record, workspaceId, invoke, on, visi
       });
       await Promise.all(writes);
     }} onClose={() => setBoundOpen(false)} />}
-    {peek && client && <DatabaseRowPeek key={peek.id} client={client} rowId={peek.id} index={peek.index} spec={spec} invoke={invoke} workspaceId={workspaceId} onClose={() => setPeek(undefined)} />}
+    {peek && client && <DatabaseRowPeek key={peek.id} client={client} rowId={peek.id} index={peek.index} total={total ?? 0} spec={spec} invoke={invoke} workspaceId={workspaceId} onClose={() => setPeek(undefined)} onNavigate={async direction => {
+      await client.whenSettled();
+      const current = await commands.rowPosition(record.id, peek.id, spec);
+      if (current === null) throw new Error("The row is no longer in this view");
+      const target = current + direction;
+      if (target < 0) return;
+      const window = await commands.window(record.id, spec, target, 1);
+      const row = window.rows[0];
+      if (row) setPeek({ id: row.id, index: target });
+    }} />}
     {savedView && client?.schema && <UserDatabaseToolbar columns={columns} storedColumns={columnList} viewState={viewState}
       filter={(savedView.filter ?? null) as DatabaseFilter | null} operators={operators} invoke={invoke} workspaceId={workspaceId} search={search}
       onSearch={value => { setRevealAll(false); setSearch(value); }} onViewChange={updateView}

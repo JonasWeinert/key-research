@@ -9,12 +9,13 @@ import { createDatabaseOption } from "./database-column-model";
 import { displayCell } from "./database-cell-model";
 import { databaseCommands, type DatabaseClient, type DatabasePageRow, type DatabaseRef, type DatabaseViewSpec, type ResolvedDatabaseRef } from "./database-client";
 import { relationItems } from "./DatabaseRelationChips";
+import { Icon } from "./icons";
 import { DatabaseRowBodyWriter } from "./database-row-body";
 import type { Invoke } from "./library-api";
 
 /** Row properties and markdown body are read only when the row page is opened. */
-export function DatabaseRowPeek({ client, rowId, index, spec, invoke, workspaceId, onClose }: {
-  client: DatabaseClient; rowId: string; index: number; spec: DatabaseViewSpec; invoke: Invoke; workspaceId: string; onClose: () => void;
+export function DatabaseRowPeek({ client, rowId, index, total, spec, invoke, workspaceId, onClose, onNavigate }: {
+  client: DatabaseClient; rowId: string; index: number; total: number; spec: DatabaseViewSpec; invoke: Invoke; workspaceId: string; onClose: () => void; onNavigate: (direction: -1 | 1) => Promise<void>;
 }) {
   const commands = useMemo(() => databaseCommands(invoke, workspaceId), [invoke, workspaceId]);
   const sources = useMemo(() => noteSources(invoke, workspaceId), [invoke, workspaceId]);
@@ -40,19 +41,28 @@ export function DatabaseRowPeek({ client, rowId, index, spec, invoke, workspaceI
     })().catch(reason => { if (active) toast("Could not open this row. Try again."); });
     return () => { active = false; alive.current = false; };
   }, [client, rowId, index, commands]);
-  const close = async () => {
+  const leave = async (action: () => void | Promise<void>) => {
     if (closing) return;
     const active = document.activeElement as HTMLElement | null;
     if (active && container.current?.contains(active)) active.blur();
     setClosing(true);
-    try { await writer.current?.flush(); onClose(); }
-    catch (reason) { toast("Could not save the row. Try again."); setClosing(false); }
+    try { await writer.current?.flush(); await action(); }
+    catch { toast("Could not save or navigate the row. Try again."); }
+    finally { if (alive.current) setClosing(false); }
   };
+  const close = () => leave(onClose);
   const columns = client.schema?.columns ?? [];
   const titleColumn = columns.find(column => column.id === client.schema?.titleColumn);
-  return <GlobalDrawer presentation="window" label="Database row" busy={closing} onClose={() => void close()}>
+  return <GlobalDrawer presentation="sheet" label="Database row" busy={closing} onClose={() => void close()}>
     <div ref={container} className="key-db-row-peek">
-      <header><h2>{row && titleColumn ? displayCell(titleColumn, row, refs) || "Untitled row" : "Row"}</h2><Button type="button" disabled={closing} onClick={() => void close()}>Close</Button></header>
+      <header>
+        <h2>{row && titleColumn ? displayCell(titleColumn, row, refs) || "Untitled row" : "Row"}</h2>
+        <div className="key-db-row-navigation">
+          <Button type="button" aria-label="Previous row" title="Previous row" disabled={closing || index <= 0} onClick={() => void leave(() => onNavigate(-1))}><Icon name="chevronUp" size={16} /></Button>
+          <Button type="button" aria-label="Next row" title="Next row" disabled={closing || index >= total - 1} onClick={() => void leave(() => onNavigate(1))}><Icon name="chevronDown" size={16} /></Button>
+          <Button type="button" disabled={closing} onClick={() => void close()}>Close</Button>
+        </div>
+      </header>
       {row === null && <p>This row no longer exists.</p>}
       {row && <>
         <div className="key-db-row-properties">{columns.map((column, columnIndex) => <div key={column.id}><span>{column.name}</span>

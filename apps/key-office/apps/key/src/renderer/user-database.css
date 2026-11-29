@@ -181,6 +181,7 @@
   gap: 16px;
 }
 .key-db-row-peek > header h2 { margin: 0; }
+.key-db-row-navigation { display: flex; align-items: center; gap: 4px; }
 .key-db-row-properties { display: grid; gap: 4px; }
 .key-db-row-properties > div {
   display: grid;

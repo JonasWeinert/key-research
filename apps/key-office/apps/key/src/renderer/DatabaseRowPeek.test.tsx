@@ -6,7 +6,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { DatabaseRowPeek } from "./DatabaseRowPeek";
 import type { DatabaseClient } from "./database-client";
 import type { Invoke } from "./library-api";
-vi.mock("./GlobalDrawer", () => ({ GlobalDrawer: ({ children }: { children: ReactNode }) => <div>{children}</div> }));
+vi.mock("./GlobalDrawer", () => ({ GlobalDrawer: ({ children, presentation }: { children: ReactNode; presentation: string }) => <div data-presentation={presentation}>{children}</div> }));
 vi.mock("./note-sources", () => ({ noteSources: () => ({ searchSources: async () => [], resolveSource: async () => undefined, onOpenSource: () => {}, searchItems: async () => [], onOpenItem: () => {} }) }));
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const host = document.createElement("div"); document.body.appendChild(host); const root = createRoot(host);
@@ -22,7 +22,7 @@ it("loads row properties and embeds the note editor, saving the body through app
   };
   const client = { databaseId: "db", revision: 1, schema: { titleColumn: "title", columns: [{ id: "title", name: "Title", type: "title", config: {} }, { id: "status", name: "Status", type: "text", config: {} }], views: [] }, apply: vi.fn() } as unknown as DatabaseClient;
   const close = vi.fn();
-  await act(async () => { root.render(<DatabaseRowPeek client={client} rowId="r" index={0} spec={{}} invoke={invoke} workspaceId="w" onClose={close} />); });
+  await act(async () => { root.render(<DatabaseRowPeek client={client} rowId="r" index={0} total={1} onNavigate={async () => {}} spec={{}} invoke={invoke} workspaceId="w" onClose={close} />); });
   await vi.waitFor(() => expect(host.querySelector(".ProseMirror")).not.toBeNull());
   expect(host.textContent).toContain("Row title");
   expect(host.textContent).toContain("Ready");
@@ -43,11 +43,41 @@ it("saves the editor's final flush even when the peek unmounts", async () => {
     throw Error(command);
   };
   const client = { databaseId: "db", revision: 1, schema: { titleColumn: "title", columns: [{ id: "title", name: "Title", type: "title", config: {} }], views: [] } } as unknown as DatabaseClient;
-  await act(async () => { root.render(<DatabaseRowPeek client={client} rowId="r" index={0} spec={{}} invoke={invoke} workspaceId="w" onClose={() => {}} />); });
+  await act(async () => { root.render(<DatabaseRowPeek client={client} rowId="r" index={0} total={1} onNavigate={async () => {}} spec={{}} invoke={invoke} workspaceId="w" onClose={() => {}} />); });
   await vi.waitFor(() => expect(host.querySelector(".ProseMirror")).not.toBeNull());
   const editor = (host.querySelector(".ProseMirror") as HTMLElement & { editor: Editor }).editor;
   await act(async () => { editor.commands.insertContentAt(editor.state.doc.firstChild!.nodeSize - 1, " after"); });
   await act(async () => { root.render(null); });
   await vi.waitFor(() => expect(writes.length).toBeGreaterThan(0));
   expect(writes.at(-1)).toEqual([{ type: "setBody", rowId: "r", body: "Before after" }]);
+});
+
+it("waits for the final body save before navigating and keeps the row open on failure", async () => {
+  let finish!: () => void;
+  let fail = true;
+  const pending = new Promise<void>(resolve => { finish = resolve; });
+  const writes: string[] = [];
+  const row = { id: "r", databaseId: "db", rank: "A", subject: null, cells: { title: "Row" }, body: "Before", revision: 1, createdAt: 0, updatedAt: 0 };
+  const invoke: Invoke = async <T,>(command: string, args?: Record<string, unknown>) => {
+    if (command === "store_database_row") return row as T;
+    if (command === "store_database_window") return { revision: 1, rows: [row], total: 3, groups: [], resolvedRefs: [] } as T;
+    if (command === "store_database_apply") { writes.push(String((args!.ops as { body: string }[])[0].body)); await pending; if (fail) throw Error("save failed"); return { revision: 2 } as T; }
+    throw Error(command);
+  };
+  const client = { databaseId: "db", revision: 1, schema: { titleColumn: "title", columns: [{ id: "title", name: "Title", type: "title", config: {} }], views: [] } } as unknown as DatabaseClient;
+  const navigate = vi.fn(async () => {});
+  await act(async () => { root.render(<DatabaseRowPeek client={client} rowId="r" index={1} total={3} onNavigate={navigate} spec={{}} invoke={invoke} workspaceId="w" onClose={() => {}} />); });
+  await vi.waitFor(() => expect(host.querySelector(".ProseMirror")).not.toBeNull());
+  expect(host.querySelector('[data-presentation="sheet"]')).not.toBeNull();
+  const editor = (host.querySelector(".ProseMirror") as HTMLElement & { editor: Editor }).editor;
+  await act(async () => { editor.view.dom.focus(); editor.commands.insertContentAt(editor.state.doc.firstChild!.nodeSize - 1, " after"); });
+  await act(async () => { host.querySelector<HTMLButtonElement>('button[aria-label="Next row"]')!.click(); });
+  expect(navigate).not.toHaveBeenCalled();
+  await act(async () => { finish(); await new Promise(resolve => setTimeout(resolve, 0)); });
+  expect(navigate).not.toHaveBeenCalled();
+  expect(host.textContent).toContain("Row");
+  fail = false;
+  await act(async () => { host.querySelector<HTMLButtonElement>('button[aria-label="Next row"]')!.click(); await new Promise(resolve => setTimeout(resolve, 0)); });
+  expect(navigate).toHaveBeenCalledWith(1);
+  expect(writes.at(-1)).toBe("Before after");
 });
