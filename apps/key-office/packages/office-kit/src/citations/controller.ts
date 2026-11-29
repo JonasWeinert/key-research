@@ -8,6 +8,7 @@ import type { Decoration, DocumentPointerEvent, EditorController } from "../stat
 import { DocLibrary, type DocWork } from "./library";
 import { type CitationTarget, citedCounts, cslAuthors, cslTitle, cslYear, isDocId, originName, locatorLabel, sameItems, sameText, splitLocator } from "./model";
 import { CitationSession, type KeyCitation } from "./session";
+import { isCitationsPaneKey } from "./surface";
 
 export interface Suggestion {
   id: string;
@@ -821,7 +822,7 @@ export class CitationController {
 
   private key(e: KeyboardEvent): boolean {
     // ⌃⌘⇧C: the Citations pane, shown or hidden.
-    if (e.code === "KeyC" && e.metaKey && e.ctrlKey && e.shiftKey && !e.altKey) {
+    if (isCitationsPaneKey(e)) {
       this.editor.togglePane(CITATIONS_PANE);
       return true;
     }

@@ -62,21 +62,28 @@ export function citeHref(items: CiteItemRef[]): string {
   return `${SOURCE_HREF_PREFIX}${encodeURIComponent(list[0].id)}?cite=${encode(JSON.stringify(list))}`;
 }
 
+/** The works a citation address's `cite` parameter names; null without one (a plain source
+ *  link). Every writing surface reads citations with this: notes, documents and decks. */
+export function citeParamItems(href: string | null | undefined): CiteItemRef[] | null {
+  const query = href?.split("#")[0].split("?")[1];
+  const raw = query?.split("&").find((p) => p.startsWith("cite="))?.slice(5);
+  if (!raw) return null;
+  try {
+    const items = JSON.parse(decodeURIComponent(raw)) as CiteItemRef[];
+    const valid = Array.isArray(items) ? items.filter((i) => i && typeof i.id === "string" && i.id) : [];
+    return valid.length ? valid : null;
+  } catch {
+    return null;
+  }
+}
+
 /** The works a Key citation address names (its `cite` parameter, or the source and page). */
 export function parseCiteHref(href: string | null | undefined): CiteItemRef[] | null {
   if (!href?.startsWith(SOURCE_HREF_PREFIX)) return null;
+  const cited = citeParamItems(href);
+  if (cited) return cited;
   const [path, query = ""] = href.split("#")[0].split("?");
   const params = query.split("&");
-  const raw = params.find((p) => p.startsWith("cite="))?.slice(5);
-  if (raw) {
-    try {
-      const items = JSON.parse(decodeURIComponent(raw)) as CiteItemRef[];
-      const valid = Array.isArray(items) ? items.filter((i) => i && typeof i.id === "string" && i.id) : [];
-      if (valid.length) return valid;
-    } catch {
-      // fall through to the source in the path
-    }
-  }
   const id = decodeURIComponent(path.slice(SOURCE_HREF_PREFIX.length));
   if (!id) return null;
   const page = params.find((p) => p.startsWith("page="))?.slice(5);

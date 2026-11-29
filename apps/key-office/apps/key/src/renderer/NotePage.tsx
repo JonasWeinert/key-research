@@ -1,7 +1,9 @@
 // A note in its own tab, as a page: an optional cover and icon, a large title, its
 // properties (Author, then any field or property the user adds) and the block editor,
 // saved as Markdown as you type. Works for standalone notes and for notes on a source.
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { NoteCitationsPane, useNoteCitations } from "./note-citations";
+import "./note-citations.css";
 import { Icon } from "./icons";
 import "./entity.css";
 import { ItemPage, ItemProperties, type AppearancePatch } from "./ItemPage";
@@ -44,6 +46,9 @@ export default function NotePage({ invoke, workspaceId, noteId, viewId }: { invo
     editorApi.current?.focus();
   };
   const toggleLibrary = () => (library ? closeLibrary() : setLibrary(true));
+  // The Citations pane, the card over citations and the "N citations" status item, as a document's.
+  const citations = useNoteCitations(viewId, useCallback(() => editorApi.current?.focus(), []));
+  const describeWorks = useCallback((ids: string[]) => import("./cite-finder/library").then((m) => m.describeWorks(invoke, workspaceId, ids)), [invoke, workspaceId]);
 
   useEffect(() => {
     let current = true;
@@ -128,6 +133,7 @@ export default function NotePage({ invoke, workspaceId, noteId, viewId }: { invo
       onPointerMove={fading.onPointerMove}
       onKeyDown={(e) => {
         fading.onKeyDown(e);
+        if (citations.onKeyDown(e)) return;
         if (!isLibraryShortcut(e)) return;
         e.preventDefault();
         // From the note it opens the panel, or goes back to it; from inside the panel it closes.
@@ -246,6 +252,9 @@ export default function NotePage({ invoke, workspaceId, noteId, viewId }: { invo
               void saveMeta({ appearance: { citationStyle: next.style ?? null, citationLocale: next.locale ?? null } as AppearancePatch });
             }}
             onOpenItem={sources.onOpenItem}
+            describeWorks={describeWorks}
+            showWork={citations.cards.show}
+            onCitations={citations.onCitations}
             className="kx-note-page-editor"
             apiRef={editorApi}
           />
@@ -263,6 +272,7 @@ export default function NotePage({ invoke, workspaceId, noteId, viewId }: { invo
           )}
         </ItemPage>
       </div>
+      <NoteCitationsPane citations={citations} invoke={invoke} workspaceId={workspaceId} />
     </div>
   );
 }

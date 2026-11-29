@@ -1,6 +1,6 @@
 import { Extension } from "@tiptap/core";
 import type { Editor } from "@tiptap/core";
-import type { DraggedItem, ItemLink, NoteCheckIssue, NoteCheckRequest, NoteCiteRequest, NoteCiteResult, NoteCiteStyle, SourceRef } from "./types";
+import type { CitedWork, DraggedItem, ItemLink, NoteCheckIssue, NoteCheckRequest, NoteCiteItem, NoteCiteRequest, NoteCiteResult, NoteCiteStyle, SourceRef, WorkCardHandle, WorkCardRequest } from "./types";
 
 /** What the @ source picker inserts when an item is chosen. */
 export type PickMode = "link" | "embed" | "quote" | "cite" | "map";
@@ -38,6 +38,12 @@ export interface NoteRuntime {
   restoreSource?(id: string): Promise<void>;
   /** Opens the citation picker: a new citation at `range` (a trigger to replace), or the citation there. */
   pickCitation(range: { from: number; to: number }): void;
+  /** Works picked in the citation finder (the Citations pane's Replace); null when cancelled. */
+  chooseWorks(initial: NoteCiteItem[], at: { from: number; to: number }): Promise<NoteCiteItem[] | null>;
+  /** Short details of cited works (absent: the host gives none). */
+  describeWorks?(ids: string[]): Promise<CitedWork[]>;
+  /** The host's card over a citation's works. */
+  showWork?(request: WorkCardRequest): WorkCardHandle | void;
   /** Opens the "Check references" panel. */
   openCheck(): void;
   /** Items dropped in at [from, to): offers to turn the links into embeds or citations. */

@@ -1,0 +1,36 @@
+/* The Citations pane beside a note (note-citations.tsx): the document tab's pane, in the note's
+   tab. Narrow tabs lay it over the note, as the library panel does. */
+.kx-note-citations {
+  position: relative;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: 320px;
+  max-width: calc(100% - 48px);
+  height: 100%;
+  min-height: 0;
+  border-left: 0.5px solid var(--kx-line-strong);
+  background: var(--kx-bg);
+  color: var(--kx-text);
+  animation: kx-note-citations-in 0.18s var(--kx-ease);
+}
+@keyframes kx-note-citations-in {
+  from {
+    opacity: 0;
+    transform: translateX(8px);
+  }
+}
+@container kx-note-shell (max-width: 720px) {
+  .kx-note-citations {
+    position: absolute;
+    inset: 0 0 0 auto;
+    z-index: 30;
+    border-left: 0;
+    box-shadow: var(--kx-shadow-pop);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kx-note-citations {
+    animation: none;
+  }
+}
