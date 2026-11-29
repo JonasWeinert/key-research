@@ -306,9 +306,17 @@ pub fn restore_sources(saved: &[u8], kept: &KeptSources, sources_edited: bool, s
             changed.push((p.clone(), bytes));
         }
     }
-    // The part's content type: plain XML (the default for .xml), not an override of its own.
+    if let Some(ct) = plain_xml_type(&mut z, &item) {
+        changed.push(ct);
+    }
+    rewrite_entries(&mut z, saved.len(), &changed)
+}
+
+/// `[Content_Types].xml` without an override giving the sources part `item` a type of its own:
+/// plain XML (the default for .xml), as Word's validator wants. `None` when it has none.
+fn plain_xml_type(z: &mut zip::ZipArchive<Cursor<&[u8]>>, item: &str) -> Option<(String, Vec<u8>)> {
     let ct_name = "[Content_Types].xml";
-    let ct = String::from_utf8_lossy(&entry(&mut z, ct_name)?).into_owned();
+    let ct = String::from_utf8_lossy(&entry(z, ct_name)?).into_owned();
     let part = format!("/{item}");
     let mut fixed = ct.clone();
     let mut search = 0;
@@ -321,13 +329,24 @@ pub fn restore_sources(saved: &[u8], kept: &KeptSources, sources_edited: bool, s
         }
         search = end;
     }
-    if fixed != ct {
-        changed.push((ct_name.to_string(), fixed.into_bytes()));
-    }
+    (fixed != ct).then(|| (ct_name.to_string(), fixed.into_bytes()))
+}
+
+/// A saved package whose Word sources part Key made (no file had one): only its content type
+/// fixed. `None` when nothing changes.
+pub fn sources_content_type(saved: &[u8]) -> Option<Vec<u8>> {
+    let mut z = zip::ZipArchive::new(Cursor::new(saved)).ok()?;
+    let (item, _) = sources_names(&mut z)?;
+    let ct = plain_xml_type(&mut z, &item)?;
+    rewrite_entries(&mut z, saved.len(), &[ct])
+}
+
+/// The package with `changed` entries replaced (the others copied as they are).
+fn rewrite_entries(z: &mut zip::ZipArchive<Cursor<&[u8]>>, size: usize, changed: &[(String, Vec<u8>)]) -> Option<Vec<u8>> {
     if changed.is_empty() {
         return None;
     }
-    let mut w = zip::ZipWriter::new(Cursor::new(Vec::with_capacity(saved.len())));
+    let mut w = zip::ZipWriter::new(Cursor::new(Vec::with_capacity(size)));
     for i in 0..z.len() {
         let name = z.by_index_raw(i).ok()?.name().to_string();
         if let Some((_, b)) = changed.iter().find(|(k, _)| *k == name) {

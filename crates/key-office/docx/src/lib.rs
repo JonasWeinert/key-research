@@ -17,6 +17,7 @@ pub mod pointer;
 pub mod protocol;
 pub mod query;
 pub mod render;
+pub mod roundtrip;
 pub mod spell;
 pub mod states;
 

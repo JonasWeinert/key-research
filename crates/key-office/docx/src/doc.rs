@@ -69,6 +69,9 @@ pub struct DocEntry {
     /// Word's sources part as the file had it, and the sources and citation style as they
     /// opened: saves put it back (see `package::restore_sources`).
     pub kept_sources: Option<(crate::package::KeptSources, Vec<wordcraft_doc::Source>, Option<String>)>,
+    /// Round-trip mode: the file's other manager's citations are Key's for the session and go
+    /// back to that manager's format on every save (see `roundtrip`).
+    pub roundtrip: Option<crate::roundtrip::RoundTrip>,
     /// The recovery record last announced (`doc.recovery`).
     pub recovery_sent: Option<String>,
     /// What hovering needs from the whole document (`hover::at`).
@@ -91,6 +94,7 @@ impl DocEntry {
             cites: Default::default(),
             stats_pending: false,
             kept_sources: None,
+            roundtrip: None,
             recovery_sent: None,
             hover: Default::default(),
             sent: Sent::default(),

@@ -275,7 +275,20 @@ fn deck_slides(h: &H, doc: u64) {
 #[test]
 fn citations_are_listed_converted_inserted_and_their_bibliography_kept() {
     let h = H::new();
-    let doc = h.run("document.open", json!({"path": format!("{CITATIONS}/zotero-intext.docx")}))["doc"].as_u64().unwrap();
+    // Round-trip mode: Zotero's citations are Key's while the file is open, saved back as Zotero's.
+    let rt = h.run("document.open", json!({"path": format!("{CITATIONS}/zotero-intext.docx")}))["doc"].as_u64().unwrap();
+    let listed = h.run("citations.list", json!({"doc": rt}));
+    assert_eq!(listed["roundTrip"]["manager"], "Zotero", "{listed}");
+    assert!(listed["citations"].as_array().unwrap().iter().all(|c| c["kind"] == "key" && c["origin"] == "Zotero"), "{listed}");
+    let for_word = tmp("zotero-for-word.docx");
+    h.run("document.exportFor", json!({"doc": rt, "target": "word", "path": for_word}));
+    let copy = h.run("document.open", json!({"path": for_word, "roundTrip": false}))["doc"].as_u64().unwrap();
+    assert!(h.run("citations.list", json!({"doc": copy}))["citations"].as_array().unwrap().iter().all(|c| c["kind"] == "word"));
+    assert_eq!(h.run("citations.useKeyFormat", json!({"doc": rt}))["was"], "Zotero");
+    assert!(h.run("citations.list", json!({"doc": rt}))["roundTrip"].is_null());
+
+    // Kept as Zotero's.
+    let doc = h.run("document.open", json!({"path": format!("{CITATIONS}/zotero-intext.docx"), "roundTrip": false}))["doc"].as_u64().unwrap();
     let list = h.run("citations.list", json!({"doc": doc}))["citations"].as_array().unwrap().clone();
     assert!(!list.is_empty());
     assert!(list.iter().all(|c| c["kind"] == "zotero" && c["foreign"] == json!(true)), "{list:?}");

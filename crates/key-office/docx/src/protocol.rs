@@ -202,6 +202,9 @@ pub struct DocCitation {
     /// For kind "other": the manager that wrote it, when known (RefWorks, Papers, Paperpile…).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub manager: Option<String>,
+    /// Round-trip mode: the manager a Key citation is saved back as ("Zotero", "Word"…).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub origin: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub href: Option<String>,
     pub text: String,
