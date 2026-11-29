@@ -91,7 +91,7 @@ under "Progress and deviations" as visually unverified; do not launch the app to
 - [x] 5.3 Table layout on `DatabaseView.tsx` fed by ranges from the client instead of a
       full row array (extend the component; do not fork it; the source library keeps
       working and its tests pass). The first window paints before anything else loads.
-- [ ] 5.4 Cell renderers and inline editors for every column type, with keyboard movement
+- [x] 5.4 Cell renderers and inline editors for every column type, with keyboard movement
       between cells (arrows, Tab, Shift-Tab, Enter, Escape) and type-to-edit.
 - [ ] 5.5 Rows: add (at end and below the current row), select one or many, delete with
       undo through the existing undo command, drag to reorder when the view is unsorted.

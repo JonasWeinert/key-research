@@ -1,6 +1,8 @@
-import { useEffect, useState } from "react";
-import { DatabaseView, type DatabaseColumn } from "./DatabaseView";
-import { DatabaseClient, databaseCommands, type DatabaseRow } from "./database-client";
+import { useEffect, useRef, useState } from "react";
+import { DatabaseView, type DatabaseColumn, type DatabaseViewHandle } from "./DatabaseView";
+import { DatabaseClient, databaseCommands, type DatabaseRow, type ResolvedDatabaseRef } from "./database-client";
+import { DatabaseCell } from "./DatabaseCell";
+import { moveCell, type CellPosition } from "./database-cell-model";
 import type { Invoke } from "./library-api";
 import type { RecordItem } from "./WorkspaceContent";
 import "./user-database.css";
@@ -15,6 +17,11 @@ export default function UserDatabasePage({ record, workspaceId, invoke, on, visi
 }) {
   const [client, setClient] = useState<DatabaseClient>();
   const [, redraw] = useState(0);
+  const [position, setPosition] = useState<CellPosition>({ row: 0, column: 0 });
+  const [editError, setEditError] = useState<unknown>(null);
+  const view = useRef<DatabaseViewHandle>(null);
+  const page = useRef<HTMLElement>(null);
+  const focus = useRef<CellPosition | null>(null);
   useEffect(() => {
     let active = true;
     const next = new DatabaseClient(databaseCommands(invoke, workspaceId), workspaceId, record.id, on);
@@ -24,23 +31,44 @@ export default function UserDatabasePage({ record, workspaceId, invoke, on, visi
     void next.open().catch(error => { if (active) { next.error = error; redraw(n => n + 1); } });
     return () => { active = false; off(); next.dispose(); };
   }, [invoke, workspaceId, record.id, on]);
+  useEffect(() => {
+    if (!focus.current) return;
+    const target = page.current?.querySelector<HTMLButtonElement>(`[data-db-row="${focus.current.row}"][data-db-column="${focus.current.column}"]`);
+    if (target) { target.focus(); focus.current = null; }
+  });
   const total = client?.rowCount;
-  const columns: DatabaseColumn<DatabaseRow>[] = (client?.schema?.columns ?? []).map(column => ({
+  type IndexedRow = DatabaseRow & { index: number; refs: ResolvedDatabaseRef[] };
+  const columnList = client?.schema?.columns ?? [];
+  const columns: DatabaseColumn<IndexedRow>[] = columnList.map((column, index) => ({
     id: column.id, label: column.name, width: 180,
-    render: row => {
-      const value = row.cells[column.id];
-      return value == null ? "" : typeof value === "string" ? value : JSON.stringify(value);
-    },
+    render: row => <DatabaseCell column={column} row={row} position={{ row: row.index, column: index }} refs={row.refs} invoke={invoke} workspaceId={workspaceId}
+      onSelect={() => setPosition({ row: row.index, column: index })}
+      onReturn={() => { focus.current = { row: row.index, column: index }; setPosition({ row: row.index, column: index }); }}
+      onMove={(key, shift) => {
+        const next = moveCell({ row: row.index, column: index }, key, shift, total ?? 0, columnList.length);
+        focus.current = next;
+        setPosition(next);
+        view.current?.scrollToIndex(next.row);
+      }}
+      onCommit={async value => {
+        try { setEditError(null); return await client!.apply([{ type: "setCell", rowId: row.id, columnId: column.id, value }]); }
+        catch (error) { setEditError(error); throw error; }
+      }} />,
   }));
-  return <section className="key-user-database" aria-label="Database">
+  return <section ref={page} className="key-user-database" aria-label="Database">
     <h1>{record.title || "Untitled database"}</h1>
     {client?.error != null && <p role="alert">{String(client.error)}</p>}
+    {editError != null && <p role="alert">{String(editError)}</p>}
     {total !== undefined && <>
       <p>{total} {total === 1 ? "row" : "rows"}</p>
-      <DatabaseView rows={[]} range={{ total, rowAt: index => client?.getWindow(index)?.rows[index % 200] }}
+      <DatabaseView ref={view} rows={[]} range={{ total, rowAt: index => {
+        const window = client?.getWindow(index);
+        const row = window?.rows[index % 200];
+        return row ? { ...row, index, refs: window!.resolvedRefs } : undefined;
+      } }}
         rowId={row => row.id} state={{ layout: "table", columns: [], sorts: [] }}
         onChange={() => {}} columns={columns} label="Database rows" empty={<p>No rows</p>}
-        isSelected={() => false} isFocused={() => false} onPointer={() => {}} onOpen={() => {}}
+        isSelected={() => false} isFocused={row => row.index === position.row} onPointer={() => {}} onOpen={() => {}}
         onRange={(first, last) => { if (last >= first) client?.setViewport({}, first, last - first + 1, visible ? "foreground" : "visible"); }}
         renderListRow={() => null} renderCard={() => null} />
     </>}

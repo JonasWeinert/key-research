@@ -1,0 +1,94 @@
+// @vitest-environment jsdom
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { DatabaseCell } from "./DatabaseCell";
+import type { DatabaseColumn, DatabaseRow } from "./database-client";
+import type { Invoke } from "./library-api";
+
+vi.mock("./DatabaseRelationEditor", () => ({ DatabaseRelationEditor: ({ onSave }: { onSave: (v: unknown) => void }) => <button onClick={() => onSave([{ kind: "note", id: "n" }])}>Pick note</button> }));
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+const host = document.createElement("div"); document.body.appendChild(host);
+const root = createRoot(host);
+afterEach(async () => { await act(async () => root.render(null)); });
+const row: DatabaseRow = { id: "r", rank: "A", subject: null, cells: {}, revision: 1, createdAt: 0, updatedAt: 0 };
+const column = (type: string, config: unknown = {}): DatabaseColumn => ({ id: "c", name: "Field", type, config });
+const invoke: Invoke = async <T,>() => null as T;
+const keyboard = (target: Element, key: string, options: KeyboardEventInit = {}) => target.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, ...options }));
+const setInput = (input: HTMLInputElement, value: string) => {
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+};
+async function render(type: string, value: unknown = null, config: unknown = {}, subject: DatabaseRow["subject"] = null) {
+  const commit = vi.fn(async () => {}), move = vi.fn(), back = vi.fn();
+  await act(async () => root.render(<DatabaseCell column={column(type, config)} row={{ ...row, subject, cells: { c: value } }} position={{ row: 0, column: 0 }} refs={[]} invoke={invoke} workspaceId="w" onSelect={() => {}} onMove={move} onReturn={back} onCommit={commit} />));
+  return { commit, move, back };
+}
+
+describe("database cells", () => {
+  it("starts on typing, commits text, cancels with Escape and moves with arrows", async () => {
+    const { commit, move, back } = await render("text", "old");
+    await act(async () => { keyboard(host.querySelector("button")!, "x"); });
+    const input = host.querySelector("input")!;
+    expect(input.value).toBe("x");
+    await act(async () => { setInput(input, "new"); keyboard(input, "Enter"); });
+    expect(commit).toHaveBeenCalledWith("new");
+    expect(back).toHaveBeenCalled();
+    await act(async () => { keyboard(host.querySelector("button")!, "ArrowRight"); });
+    expect(move).toHaveBeenCalledWith("ArrowRight", false);
+    await act(async () => { keyboard(host.querySelector("button")!, "Enter"); });
+    await act(async () => { keyboard(host.querySelector("input")!, "Escape"); });
+    expect(commit).toHaveBeenCalledTimes(1);
+  });
+  it("commits typed numbers, checkboxes, select and multi-select values", async () => {
+    let result = await render("number", 1);
+    await act(async () => { keyboard(host.querySelector("button")!, "Enter"); });
+    await act(async () => { const input = host.querySelector("input")!; setInput(input, "2.5"); keyboard(input, "Tab"); });
+    expect(result.commit).toHaveBeenCalledWith(2.5);
+    expect(result.move).toHaveBeenCalledWith("Tab", false);
+    result = await render("checkbox", false);
+    await act(async () => { host.querySelector("button")!.click(); });
+    expect(result.commit).toHaveBeenCalledWith(true);
+    const config = { options: [{ id: "a", name: "Ready" }, { id: "b", name: "Done" }] };
+    result = await render("select", null, config);
+    await act(async () => { keyboard(host.querySelector("button")!, "Enter"); });
+    await act(async () => { const select = host.querySelector("select")!; select.value = "a"; select.dispatchEvent(new Event("change", { bubbles: true })); });
+    expect(result.commit).toHaveBeenCalledWith("a");
+    result = await render("multiSelect", [], config);
+    await act(async () => { keyboard(host.querySelector("button")!, "Enter"); });
+    await act(async () => { document.body.querySelector<HTMLInputElement>('.key-db-cell-popup input')!.click(); });
+    await act(async () => { [...document.body.querySelectorAll<HTMLButtonElement>(".key-db-cell-popup button")].find(button => button.textContent === "Done")!.click(); });
+    expect(result.commit).toHaveBeenCalledWith(["a"]);
+  });
+  it("offers the relation editor and leaves lookup and bound titles read-only", async () => {
+    let result = await render("relation", []);
+    await act(async () => { keyboard(host.querySelector("button")!, "Enter"); });
+    await act(async () => { [...document.body.querySelectorAll("button")].find(button => button.textContent === "Pick note")!.click(); });
+    expect(result.commit).toHaveBeenCalledWith([{ kind: "note", id: "n" }]);
+    result = await render("lookup", "Result");
+    await act(async () => { keyboard(host.querySelector("button")!, "Enter"); });
+    expect(host.querySelector("input")).toBeNull();
+    result = await render("title", "unused", {}, { kind: "note", id: "bound" });
+    await act(async () => { keyboard(host.querySelector("button")!, "Enter"); });
+    expect(host.querySelector("input")).toBeNull();
+    expect(result.commit).not.toHaveBeenCalled();
+  });
+  it("commits date ranges and URL values and leaves timestamps read-only", async () => {
+    let result = await render("date", { start: "2024-01-01", end: "2024-01-02" });
+    await act(async () => { keyboard(host.querySelector("button")!, "Enter"); });
+    await act(async () => {
+      const inputs = host.querySelectorAll("input");
+      setInput(inputs[1], "2024-01-03");
+      keyboard(inputs[1], "Enter");
+    });
+    expect(result.commit).toHaveBeenCalledWith({ start: "2024-01-01", end: "2024-01-03" });
+    result = await render("url", "https://example.org");
+    await act(async () => { keyboard(host.querySelector("button")!, "Enter"); });
+    await act(async () => { const input = host.querySelector("input")!; setInput(input, " "); keyboard(input, "Enter"); });
+    expect(result.commit).toHaveBeenCalledWith(null);
+    result = await render("createdAt", null);
+    await act(async () => { keyboard(host.querySelector("button")!, "Enter"); });
+    expect(host.querySelector("input")).toBeNull();
+    expect(result.commit).not.toHaveBeenCalled();
+  });
+});

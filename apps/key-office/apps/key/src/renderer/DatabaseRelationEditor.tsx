@@ -1,0 +1,59 @@
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { databaseCommands, type DatabaseColumn, type DatabaseRef } from "./database-client";
+import { linkTargets, targetRef } from "./item-links";
+import { SuggestionMenu, type SuggestionMenuHandle } from "./note-editor/SuggestionMenu";
+import type { SourceRef } from "./note-editor/types";
+import type { Invoke } from "./library-api";
+import "./note-editor/note-editor.css";
+
+/** Uses the same suggestion menu and target search as the note editor's [[ picker. */
+export function DatabaseRelationEditor({ column, value, invoke, workspaceId, onSave, onCancel, onMove }: {
+  column: DatabaseColumn; value: unknown; invoke: Invoke; workspaceId: string;
+  onSave: (value: DatabaseRef[]) => void; onCancel: () => void; onMove: (shift: boolean) => void;
+}) {
+  const [items, setItems] = useState<DatabaseRef[]>(Array.isArray(value) ? value : []);
+  const [query, setQuery] = useState("");
+  const [suggestions, setSuggestions] = useState<SourceRef[]>([]);
+  const [loading, setLoading] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  const menu = useRef<SuggestionMenuHandle>(null);
+  const [rect, setRect] = useState<DOMRect | null>(null);
+  const config = (column.config ?? {}) as { kinds?: string[]; targetDatabase?: string };
+  useEffect(() => { input.current?.focus(); setRect(input.current?.getBoundingClientRect() ?? null); }, []);
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    const search = async (): Promise<SourceRef[]> => {
+      if (config.targetDatabase) {
+        if (config.kinds && !config.kinds.includes("record")) return [];
+        const commands = databaseCommands(invoke, workspaceId);
+        const opened = await commands.open(config.targetDatabase);
+        const page = await commands.window(config.targetDatabase, { search: query }, 0, 30);
+        return page.rows.map(row => ({ id: config.targetDatabase!, itemKind: "record" as const, anchor: `row:${row.id}`, title: String(row.cells[opened.schema.titleColumn] ?? "Untitled") }));
+      }
+      return (await linkTargets(invoke, workspaceId, query.trim(), config.kinds, 12)).map(targetRef);
+    };
+    void search().then(found => { if (active) setSuggestions(found); }).catch(() => { if (active) setSuggestions([]); }).finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [invoke, workspaceId, query, config.targetDatabase, JSON.stringify(config.kinds)]);
+  const select = (ref: SourceRef) => {
+    const item: DatabaseRef = { kind: ref.itemKind ?? "source", id: ref.id, ...(ref.anchor ? { anchor: ref.anchor } : {}) };
+    setItems(current => current.some(old => old.kind === item.kind && old.id === item.id && old.anchor === item.anchor) ? current : [...current, item]);
+    setQuery("");
+    input.current?.focus();
+  };
+  return <div className="key-db-cell-editor" onKeyDown={event => {
+    event.stopPropagation();
+    if (event.key === "Tab") { event.preventDefault(); onSave(items); onMove(event.shiftKey); }
+    else if (event.key === "Escape") { event.preventDefault(); onCancel(); }
+  }}>
+    {items.map((item, index) => <button type="button" key={`${item.kind}:${item.id}:${item.anchor ?? ""}:${index}`} onClick={() => setItems(items.filter((_, i) => i !== index))} aria-label={`Remove ${item.id}`}>{item.id} ×</button>)}
+    <input ref={input} aria-label={`Find items for ${column.name}`} value={query} onChange={event => setQuery(event.target.value)} onKeyDown={event => {
+      if (event.key !== "Escape" && event.key !== "Tab" && menu.current?.handleKey(event.nativeEvent)) event.preventDefault();
+    }} />
+    <button type="button" onClick={() => onSave(items)}>Done</button>
+    <button type="button" onClick={onCancel}>Cancel</button>
+    {rect && createPortal(<SuggestionMenu ref={menu} state={{ kind: "source", mode: "link", query, rect, loading, items: suggestions, command: item => select(item as SourceRef) }} />, document.body)}
+  </div>;
+}
