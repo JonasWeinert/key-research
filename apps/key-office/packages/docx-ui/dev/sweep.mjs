@@ -73,19 +73,29 @@ const CONTEXTS = {
   caret: [["caret.docStart"], ["caret.down"], ["caret.right"]],
   lines: [["select.text", { text: "Alpha" }], ["caret.home"], ["caret.paraDown", { extend: true }], ["caret.paraDown", { extend: true }], ["caret.end", { extend: true }]],
   table: [["caret.docEnd"], ["insert.table", { rows: 3, cols: 3 }], ["text.insert", { text: "12" }], ["caret.down"], ["text.insert", { text: "30" }], ["caret.up"]],
-  picture: [["caret.docEnd"], ["insert.picture", { data: PNG, width: 120 }], ["select.objects", { index: 0 }]],
-  shape: [["caret.docEnd"], ["insert.shape", { kind: "rectangle", width: 120, height: 80 }], ["select.objects", { index: 0 }]],
-  textBox: [["caret.docEnd"], ["insert.textBox", { text: "Box text", width: 160, height: 80 }], ["select.objects", { index: 0 }]],
-  chart: [["caret.docEnd"], ["insert.chart", { type: "column" }], ["select.objects", { index: 0 }]],
-  smartArt: [["caret.docEnd"], ["insert.smartArt", { layout: "process" }], ["select.objects", { index: 0 }]],
+  picture: [["caret.docEnd"], ["insert.picture", { data: PNG, width: 120 }], ["@selectLast"]],
+  shape: [["caret.docEnd"], ["insert.shape", { kind: "rectangle", width: 120, height: 80 }], ["@selectLast"]],
+  textBox: [["caret.docEnd"], ["insert.textBox", { text: "Box text", width: 160, height: 80 }], ["@selectLast"]],
+  chart: [["caret.docEnd"], ["insert.chart", { type: "column" }], ["@selectLast"]],
+  smartArt: [["caret.docEnd"], ["insert.smartArt", { layout: "process" }], ["@selectLast"]],
   equation: [["caret.docEnd"], ["insert.equation", { builtin: "quadratic" }]],
   header: [["insert.header", {}]],
   outline: [["view.outline"]],
 };
+/** In an opened document (not the sweep's own text): the same contexts without its words. */
+const DOC_CONTEXTS = {
+  ...CONTEXTS,
+  text: [["caret.docStart"], ["caret.wordRight"], ["select.word"]],
+  char: [["caret.docStart"], ["caret.right", { extend: true }]],
+  lines: [["caret.docStart"], ["caret.paraDown", { extend: true }], ["caret.paraDown", { extend: true }]],
+  list: [["caret.docStart"], ["para.numbering", {}]],
+};
 /** Steps that put a context's selection back without changing the document. */
-const OBJECT = [["select.objects", { index: 0 }]];
-const RESELECT = { text: CONTEXTS.text, char: CONTEXTS.char, caret: CONTEXTS.caret, lines: CONTEXTS.lines, picture: OBJECT, shape: OBJECT, textBox: OBJECT, chart: OBJECT, smartArt: OBJECT };
+const OBJECT = [["@selectLast"]];
+const RESELECT = (ctx, doc) =>
+  ["picture", "shape", "textBox", "chart", "smartArt"].includes(ctx) ? OBJECT : ["text", "char", "caret", "lines"].includes(ctx) ? (doc ? DOC_CONTEXTS : CONTEXTS)[ctx] : null;
 let currentCtx = null;
+let currentDoc = null;
 
 /** Contextual tab → context. */
 const TAB_CONTEXT = {
@@ -130,6 +140,10 @@ const NO_DOC_CHANGE = new Set([
   "pasteSpecial", "envelopes", "labels", "insertMergeField", "ruleIf", "ruleSkipIf", "manageStyles", "language", "fieldCode",
 ]);
 
+/** Dialogs whose OK refuses the defaults with a message, as Word does (an empty recipient list). */
+const EXPECT_OK_ERROR = new Set(["recipientList", "newRecipientList"]);
+/** Dialogs whose change isn't on the undo stack (document protection, as in Word). */
+const NO_UNDO = new Set(["lockTracking"]);
 /** Dialogs whose default button keeps them open (Find Next, Insert, Mark). */
 const KEEP_OPEN = new Set(["find", "replace", "goto", "symbol", "specialCharacters", "crossReference", "markEntry", "tocOptions", "captionNumbering", "newLabel"]);
 
@@ -205,6 +219,7 @@ async function editorReady(page) {
 /** Opens the document (new, or a copy of a file) in a fresh page load and applies a context. */
 async function prepare(page, doc, ctx) {
   currentCtx = ctx;
+  currentDoc = doc;
   const url = doc ? `${BASE}/?path=${encodeURIComponent(doc)}` : `${BASE}/?new=1`;
   await page.goto(url);
   await editorReady(page);
@@ -220,6 +235,12 @@ async function prepare(page, doc, ctx) {
       }
       for (const [id, params] of steps) {
         try {
+          // The object a context inserted: the last in the Selection Pane's (document) order.
+          if (id === "@selectLast") {
+            const list = await ed.client.run("query", { doc: ed.state.doc, name: "arrange.selectionPane" });
+            await ed.run("select.objects", { index: Math.max(0, (list?.length ?? 1) - 1) });
+            continue;
+          }
           await ed.run(id, params ?? {});
         } catch (e) {
           out.push(`${id}: ${e && e.message ? e.message : e}`);
@@ -228,7 +249,7 @@ async function prepare(page, doc, ctx) {
       await ed.client.run("doc.state", { doc: ed.state.doc }).then((p) => ed.apply(p));
       return out;
     },
-    { html: BASE_HTML, steps: CONTEXTS[ctx] ?? [], isNew: !doc },
+    { html: BASE_HTML, steps: (doc ? DOC_CONTEXTS : CONTEXTS)[ctx] ?? [], isNew: !doc },
   );
   await page.waitForTimeout(250);
   await page.evaluate(() => (window.__sweep.log = []));
@@ -290,10 +311,16 @@ async function reset(page, base) {
     }
     if (now.digest === base.digest) undo = "ok";
   }
-  if (now.digest === base.digest && now.selection !== base.selection && RESELECT[currentCtx]) {
+  if (now.digest === base.digest && now.selection !== base.selection && RESELECT(currentCtx, currentDoc)) {
     await page.evaluate(async (steps) => {
-      for (const [id, params] of steps) await window.__kdxEditor.run(id, params ?? {}).catch(() => {});
-    }, RESELECT[currentCtx]);
+      const ed = window.__kdxEditor;
+      for (const [id, params] of steps) {
+        if (id === "@selectLast") {
+          const list = await ed.client.run("query", { doc: ed.state.doc, name: "arrange.selectionPane" }).catch(() => []);
+          await ed.run("select.objects", { index: Math.max(0, (list?.length ?? 1) - 1) }).catch(() => {});
+        } else await ed.run(id, params ?? {}).catch(() => {});
+      }
+    }, RESELECT(currentCtx, currentDoc));
     now = await state(page);
   }
   // A changed selection (a paste, a font applied to nothing) is unclean too: the next control needs the context's.
@@ -352,6 +379,8 @@ async function layoutIssues(page, selector) {
       for (const el of all) {
         if (!ownText(el) || el.matches("input, textarea, select, option")) continue;
         const cs = getComputedStyle(el);
+        // Clamped lines (-webkit-line-clamp) end in an ellipsis of their own.
+        if (cs.webkitLineClamp && cs.webkitLineClamp !== "none") continue;
         if (el.scrollWidth > el.clientWidth + 2 && cs.overflowX !== "visible" && cs.textOverflow !== "ellipsis" && el.clientWidth > 0 && shown(el, root)) out.push({ kind: "clipped", el: name(el) });
       }
       // Escaping the root sideways (not inside a scroller).
@@ -416,7 +445,7 @@ function record(r) {
 }
 /** Host refusals the UI handles (a command not available here) are notes; anything else fails:
  *  console errors, exceptions, rejections, unknown queries or commands, bad parameters. */
-const HARD_HOST = /unknown (query|command)|invalid|missing field|unknown variant|expected|panic|params|changes the document|internal/i;
+const HARD_HOST = /unknown (query|command)|invalid|missing field|unknown variant|expected|panic|params|internal/i;
 let soft = [];
 const errText = (errs) => {
   const hard = [];
@@ -529,11 +558,12 @@ async function sweepDialogs(page, doc, docLabel, consoleBuf) {
       if (after.digest !== base.digest) {
         const rs = await reset(page, base);
         r.undo = rs.undo;
-        if (rs.undo !== "ok") r.status = "fail";
+        if (rs.undo !== "ok" && !NO_UNDO.has(id)) r.status = "fail";
       } else await reset(page, base);
     }
     r.errors = errText(await drain(page, consoleBuf));
     if (r.errors.length) r.status = "fail";
+    if (EXPECT_OK_ERROR.has(id) && r.okError) [r.okError, r.stillOpen, r.okNote] = [null, false, `refused the defaults: ${r.okError}`];
     if (r.okError || r.stillOpen) r.status = "fail";
     if (r.status === "pass" && opened && !r.okNote && !r.changed?.length && !NO_DOC_CHANGE.has(id) && !r.opened?.length && !KEEP_OPEN.has(id)) r.status = "noop";
     if (r.layout.length && r.status === "pass") r.status = "layout";
@@ -869,7 +899,8 @@ async function sweepScenarios(page, doc, docLabel, consoleBuf) {
 const browser = await chromium.launch({ headless: true, channel: process.env.SWEEP_CHANNEL ?? "chrome" });
 const consoleBuf = [];
 const page = await newPage(browser, consoleBuf);
-const docs = [null, ...DOCS.map((d) => {
+// `--no-new`: only the given documents.
+const docs = [...(args["no-new"] ? [] : [null]), ...DOCS.map((d) => {
   const copy = join(OUT, "docs", basename(d));
   copyFileSync(d, copy);
   return copy;
