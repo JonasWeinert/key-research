@@ -24,10 +24,11 @@ export async function addWork(invoke: Invoke, workspaceId: string, hit: WebHit, 
   const out = await addWorkToLibrary(invoke, workspaceId, hit as unknown as Record<string, unknown>, { collectionId: options.collectionId ?? null, origin: options.origin ?? { kind: "cite-finder" } });
   const source = out.source;
   const existed = out.existed;
-  if (!source) throw Error("The work could not be added");
-  if (!existed) {
+  const sourceId = out.sourceId ?? source?.id;
+  if (!sourceId) throw Error("The work could not be added");
+  if (!existed && source) {
     if (hit.pdfUrl) void invoke("library_download_pdf", { url: hit.pdfUrl, sourceId: source.id }, workspaceId).catch(() => {});
     else void findPdfAfterAdd(invoke, workspaceId, source.id).catch(() => {});
   }
-  return { sourceId: source.id, source, existed };
+  return { sourceId, source, existed };
 }

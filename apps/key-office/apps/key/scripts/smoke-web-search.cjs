@@ -206,6 +206,27 @@ const fixtures = path.resolve(__dirname, "../../../../../crates/key-desktop-host
     assert.equal(protein?.doi, "10.1038/s41586-021-03819-2");
     assert.equal(protein?.pmid, "34265844");
     assert.equal(items.filter((s) => (s.doi ?? "").toLowerCase().includes("n19-1423")).length, 1, "nothing added twice");
+
+    // Quick Look on a result (Space): Add to library keeps its abstract and link; the library's
+    // copy of GPT-3 (same title, year and author) is filled in rather than added again.
+    await gpt.locator(".kx-found-open").focus();
+    await page.keyboard.press(" ");
+    const look = page.locator(".kx-look");
+    await look.waitFor();
+    await look.getByRole("button", { name: "Add to library" }).click();
+    let gptSources = [];
+    for (let i = 0; i < 80; i++) {
+      gptSources = (await call("store_sources", { scope: "all", limit: 50 })).items.filter((s) => /few-shot learners/i.test(s.title));
+      if (gptSources[0]?.abstract) break;
+      await page.waitForTimeout(250);
+    }
+    assert.equal(gptSources.length, 1, "Quick Look's add reconciles with the library's copy");
+    assert.match(gptSources[0].abstract ?? "", /^Recent work has demonstrated substantial gains/, "Quick Look's add keeps the abstract");
+    assert.match(gptSources[0].url ?? "", /semanticscholar\.org\/paper\//, "and the link");
+    assert.equal(gptSources[0].arxivId, "2005.14165");
+    assert.equal((await call("source_origins", { id: gptSources[0].id })).fields.abstract?.origin?.kind, "quicklook");
+    await page.keyboard.press("Escape");
+    await look.waitFor({ state: "detached" });
     // A new search finds them in the library.
     await field.fill("attention again");
     await field.press("Escape");
@@ -227,7 +248,8 @@ const fixtures = path.resolve(__dirname, "../../../../../crates/key-desktop-host
     const fullText = tab.locator('.kx-token[data-field="fulltext"]');
     await fullText.waitFor();
     assert.equal(await authorToken.getAttribute("data-inactive"), null, "the author applies to the web");
-    assert.equal(await fullText.getAttribute("data-inactive"), "true", "full text is not for the web");
+    // Greyed once the Web pill's providers say what they can filter by.
+    await tab.locator('.kx-token[data-field="fulltext"][data-inactive="true"]').waitFor();
     assert.match(await fullText.getAttribute("title"), /Not available for web search/);
     await page.waitForFunction(() => document.querySelectorAll(".kx-web-hit").length > 0 && !document.querySelector(".kx-web-skeleton"));
     await page.waitForTimeout(600);

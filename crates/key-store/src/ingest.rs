@@ -879,6 +879,19 @@ impl Store {
             return Ok(None);
         }
         let found = self.find_duplicates_for(std::slice::from_ref(&work))?.into_iter().next().unwrap_or_default();
+        // A preprint and a published version are two works, unless the library's copy has no
+        // identifier to say which it is: then the same title, year and first author are one work.
+        for version in found.iter().filter(|m| m.kind == crate::duplicates::MatchKind::Version) {
+            let Some(source) = self.source(&version.source_id)? else { continue };
+            let bare = ["doi", "arxivId", "pmid", "pmcid", "isbn", "openalexId"].iter().all(|f| source.field(f).is_none_or(|v| v.trim().is_empty()));
+            let same_title = crate::normalize::title_key(source.title()) == crate::normalize::title_key(work.title.as_deref().unwrap_or(""));
+            let same_year = source.fields.get("year").and_then(Json::as_i64).is_some_and(|y| Some(y) == work.year);
+            let first = |list: &[Creator]| family_names(list).into_iter().next().filter(|f| !f.is_empty());
+            let same_author = first(&source.creators).is_some_and(|f| Some(f) == first(&work.creators));
+            if bare && same_title && same_year && same_author {
+                return Ok(Some((Matched { id: source.id, by: "title".into(), certain: false }, None)));
+            }
+        }
         let Some(best) = found.into_iter().find(|m| m.kind != crate::duplicates::MatchKind::Version) else { return Ok(None) };
         if best.kind == crate::duplicates::MatchKind::Exact {
             return Ok(Some((Matched { id: best.source_id, by: "identifier".into(), certain: true }, None)));
@@ -1166,6 +1179,15 @@ mod tests {
         let other = store.ingest(&request(json!({"title": "Poverty traps and growth in rural areas", "year": 2006, "authors": ["Someone Else"]}), "database")).unwrap();
         assert!(other.created);
         assert_ne!(other.source_id.as_deref(), Some(existing.id.as_str()));
+        // An arXiv record of a work the library has without any identifier is that work…
+        let bare = source(&store, json!({"kind": "reference", "title": "Language models are few-shot learners.", "year": 2020, "creators": [{"family": "Brown", "given": "Tom"}]}));
+        let preprint = store.ingest(&request(json!({"title": "Language Models are Few-Shot Learners", "year": 2020, "authors": ["Tom B. Brown"], "arxivId": "2005.14165"}), "web-search")).unwrap();
+        assert_eq!(preprint.source_id.as_deref(), Some(bare.id.as_str()));
+        assert_eq!(store.source(&bare.id).unwrap().unwrap().field("arxivId"), Some("2005.14165"));
+        // … but a published version with its DOI stays apart from the preprint.
+        let published = source(&store, json!({"kind": "reference", "title": "Deep residual learning for image recognition", "year": 2016, "doi": "10.1109/cvpr.2016.90", "creators": [{"family": "He"}]}));
+        let arxiv = store.ingest(&request(json!({"title": "Deep residual learning for image recognition", "year": 2016, "authors": ["Kaiming He"], "arxivId": "1512.03385"}), "web-search")).unwrap();
+        assert_ne!(arxiv.source_id.as_deref(), Some(published.id.as_str()));
     }
 
     #[test]

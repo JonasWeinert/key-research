@@ -35,6 +35,8 @@ import {
   type LookRequest,
 } from "./quick-look-model";
 import "./quick-look.css";
+// Add to library / Inbox for web results and linked files (the source move).
+import "./source-move-look";
 
 type Frame = { id: string; image: string; x: number; y: number; width: number; height: number };
 
