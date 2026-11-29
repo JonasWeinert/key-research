@@ -890,7 +890,8 @@ pub(crate) fn resolve_item_refs_in(db: &Connection, refs: &[ItemRef]) -> Result<
          LEFT JOIN linked_files f ON json_extract(j.value,'$.kind')='file' AND f.id=json_extract(j.value,'$.id') AND f.missing_at IS NULL
          LEFT JOIN db_rows r ON json_extract(j.value,'$.kind')='record' AND r.database_id=json_extract(j.value,'$.id') AND r.id=substr(json_extract(j.value,'$.anchor'),5) AND json_extract(j.value,'$.anchor') LIKE 'row:%'
          LEFT JOIN db_databases d ON d.id=r.database_id
-         LEFT JOIN annotations a ON json_extract(j.value,'$.kind')='source' AND a.source_id=s.id AND a.id=substr(json_extract(j.value,'$.anchor'),11) AND json_extract(j.value,'$.anchor') LIKE 'highlight:%'") .map_err(e)?;
+         LEFT JOIN annotations a ON json_extract(j.value,'$.kind')='source' AND a.source_id=s.id AND a.id=substr(json_extract(j.value,'$.anchor'),11) AND json_extract(j.value,'$.anchor') LIKE 'highlight:%'
+         ORDER BY CAST(j.key AS INTEGER)") .map_err(e)?;
     let mut rows = stmt.query([encoded]).map_err(e)?;
     let mut out = Vec::with_capacity(refs.len());
     while let Some(r) = rows.next().map_err(e)? {
