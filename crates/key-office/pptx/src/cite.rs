@@ -1,0 +1,566 @@
+//! Key citations on slides (docs/office/office-architecture.md, C). PPTX has no fields: a
+//! citation is a run whose hyperlink is Key's address (`key://source/<id>?cite=…`, as in notes
+//! and DOCX), its text the formatted citation; consecutive runs with the same address are one
+//! citation. Key's document citation data (style, locale, CSL-JSON of document-only works) is the
+//! deck tag `KEY_CITATION_DATA`; each shape holding citations lists the works it cites in its tag
+//! `KEY_CITATIONS` (for readers that don't parse text); the bibliography is a text box tagged
+//! `KEY_BIBLIOGRAPHY`, which `cite.apply` rewrites. Tags travel in `p:custDataLst`.
+//!
+//! The commands are the DOCX host's `cite.*` that make sense on slides: `list`, `at`, `insert`,
+//! `apply`, `select`, `remove`, `insertBibliography`, `setData`, `getData`, `context`. Each edit is
+//! one undo step (`mergeUndo` joins the previous one).
+
+use std::sync::Arc;
+
+use deckcraft_engine::model::text::{Action, Hyperlink, Paragraph, Run, TextBody};
+use deckcraft_engine::model::{Presentation, Shape, ShapeId, ShapeKind, edit as ed};
+use deckcraft_engine::{DocState, Session, Target, TextSel};
+use key_office_kit::cite::{is_key_link, items_of_href};
+use serde_json::{Value, json};
+
+use crate::doc::{DocEntry, host_edit};
+use crate::protocol::{DocCitation, PageRect};
+
+pub const DATA_TAG: &str = "KEY_CITATION_DATA";
+pub const SHAPE_TAG: &str = "KEY_CITATIONS";
+pub const BIB_TAG: &str = "KEY_BIBLIOGRAPHY";
+
+/// Where a text body is: a shape's text (or a table cell's) on a slide, or the slide's notes.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Place {
+    pub slide: usize,
+    pub shape: Option<ShapeId>,
+    pub cell: Option<(usize, usize)>,
+}
+
+#[derive(Clone, Debug)]
+pub struct Found {
+    pub id: String,
+    pub href: String,
+    pub text: String,
+    pub place: Place,
+    pub para: usize,
+    pub start: usize,
+    pub end: usize,
+    before: String,
+    after: String,
+}
+
+fn url_of(r: &Run) -> Option<&str> {
+    match &r.props.link.as_ref()?.action {
+        Action::Url { url } if is_key_link(url) => Some(url.as_str()),
+        _ => None,
+    }
+}
+
+/// Citations in one paragraph: (href, text, start, end) in characters.
+fn in_paragraph(p: &Paragraph) -> Vec<(String, String, usize, usize)> {
+    let mut out: Vec<(String, String, usize, usize)> = Vec::new();
+    let mut at = 0;
+    let mut open = false;
+    for r in &p.runs {
+        let n = r.char_len();
+        match url_of(r) {
+            Some(u) => match out.last_mut() {
+                Some(last) if open && last.0 == u => {
+                    last.1.push_str(r.content());
+                    last.3 = at + n;
+                }
+                _ => {
+                    out.push((u.to_string(), r.content().to_string(), at, at + n));
+                    open = true;
+                }
+            },
+            None => open = false,
+        }
+        at += n;
+    }
+    out
+}
+
+fn snippet(p: &Paragraph, start: usize, end: usize) -> (String, String) {
+    let t: Vec<char> = p.text().chars().collect();
+    let b: String = t[start.saturating_sub(60).min(t.len())..start.min(t.len())].iter().collect();
+    let a: String = t[end.min(t.len())..(end + 60).min(t.len())].iter().collect();
+    (b, a)
+}
+
+fn scan_body(body: &TextBody, place: &Place, out: &mut Vec<Found>) {
+    for (pi, p) in body.paragraphs.iter().enumerate() {
+        for (href, text, start, end) in in_paragraph(p) {
+            let (before, after) = snippet(p, start, end);
+            out.push(Found { id: String::new(), href, text, place: place.clone(), para: pi, start, end, before, after });
+        }
+    }
+}
+
+fn scan_shapes(shapes: &[Shape], slide: usize, out: &mut Vec<Found>, depth: usize) {
+    if depth > 64 {
+        return;
+    }
+    for sh in shapes {
+        if let Some(t) = &sh.text {
+            scan_body(t, &Place { slide, shape: Some(sh.id), cell: None }, out);
+        }
+        match &sh.kind {
+            ShapeKind::Group { children, .. } => scan_shapes(children, slide, out, depth + 1),
+            ShapeKind::Table(t) => {
+                for (r, row) in t.rows.iter().enumerate() {
+                    for (c, cell) in row.cells.iter().enumerate() {
+                        scan_body(&cell.text, &Place { slide, shape: Some(sh.id), cell: Some((r, c)) }, out);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+/// Every Key citation in the deck, slide by slide (shapes, then the notes), with ids that stay
+/// the same while the deck is open.
+pub fn find(e: &mut DocEntry) -> Vec<Found> {
+    let Some(st) = e.s.active() else { return vec![] };
+    let mut out = Vec::new();
+    for (i, s) in st.doc.slides.iter().enumerate() {
+        scan_shapes(&s.shapes, i, &mut out, 0);
+        scan_body(&s.notes, &Place { slide: i, shape: None, cell: None }, &mut out);
+    }
+    let keys: Vec<String> = out.iter().map(|f| format!("key\u{1}{}", f.href)).collect();
+    for (f, id) in out.iter_mut().zip(e.cites.assign(&keys)) {
+        f.id = id;
+    }
+    out
+}
+
+/// The body at a place, to edit.
+fn body_mut<'a>(p: &'a mut Presentation, place: &Place) -> Option<&'a mut TextBody> {
+    let slide = Arc::make_mut(p.slides.get_mut(place.slide)?);
+    let Some(id) = place.shape else { return Some(&mut slide.notes) };
+    let sh = slide.shape_mut(id)?;
+    match place.cell {
+        Some((r, c)) => match &mut sh.kind {
+            ShapeKind::Table(t) => t.rows.get_mut(r)?.cells.get_mut(c).map(|c| &mut c.text),
+            _ => None,
+        },
+        None => sh.text.as_mut(),
+    }
+}
+
+/// A text selection on the citation's text (its slide made current).
+fn text_sel(f: &Found) -> TextSel {
+    TextSel {
+        shape: f.place.shape.unwrap_or_default(),
+        anchor: (f.para, f.start),
+        caret: (f.para, f.end),
+        cell: f.place.cell,
+        notes: f.place.shape.is_none(),
+        line_end: None,
+    }
+}
+
+/// The citation's rectangles on its slide (none in the notes).
+fn rects_of(tmp: &mut DocState, f: &Found) -> Vec<PageRect> {
+    if f.place.shape.is_none() {
+        return vec![];
+    }
+    tmp.selection.slide = f.place.slide;
+    tmp.selection.target = Target::Slides;
+    let ts = text_sel(f);
+    let Some((l, m)) = deckcraft_engine::cmd::text::text_frame(tmp, &ts) else { return vec![] };
+    let pos = |p: (usize, usize)| deckcraft_text::Pos { para: p.0, ch: p.1 };
+    l.selection_rects(pos(ts.anchor), pos(ts.caret))
+        .into_iter()
+        .map(|r| {
+            let pts = [
+                m * r.origin(),
+                m * deckcraft_engine::geom::Point::new(r.x1, r.y1),
+                m * deckcraft_engine::geom::Point::new(r.x1, r.y0),
+                m * deckcraft_engine::geom::Point::new(r.x0, r.y1),
+            ];
+            let (x0, x1) = pts.iter().fold((f64::MAX, f64::MIN), |(a, b), p| (a.min(p.x), b.max(p.x)));
+            let (y0, y1) = pts.iter().fold((f64::MAX, f64::MIN), |(a, b), p| (a.min(p.y), b.max(p.y)));
+            PageRect { page: f.place.slide, x: x0, y: y0, w: x1 - x0, h: y1 - y0 }
+        })
+        .collect()
+}
+
+fn to_citation(f: &Found, p: &Presentation, rects: Vec<PageRect>) -> DocCitation {
+    let where_ = rects.first().copied().map(|first| {
+        rects.iter().fold(first, |a, r| {
+            let (x0, y0) = (a.x.min(r.x), a.y.min(r.y));
+            let (x1, y1) = ((a.x + a.w).max(r.x + r.w), (a.y + a.h).max(r.y + r.h));
+            PageRect { page: a.page, x: x0, y: y0, w: x1 - x0, h: y1 - y0 }
+        })
+    });
+    DocCitation {
+        id: f.id.clone(),
+        kind: "key".into(),
+        href: Some(f.href.clone()),
+        text: f.text.clone(),
+        items: Some(items_of_href(&f.href)),
+        note_index: 0,
+        where_,
+        rects: (!rects.is_empty()).then_some(rects),
+        before: Some(f.before.clone()),
+        after: Some(f.after.clone()),
+        slide: f.place.slide,
+        slide_id: p.slides.get(f.place.slide).map_or(0, |s| u64::from(s.id.0)),
+        shape: f.place.shape.map(|s| s.0),
+        cell: f.place.cell.map(|(r, c)| [r, c]),
+        notes: f.place.shape.is_none(),
+    }
+}
+
+/// The citations as the UI lists them.
+pub fn list(e: &mut DocEntry) -> Vec<DocCitation> {
+    let found = find(e);
+    let Some(st) = e.s.active() else { return vec![] };
+    let mut tmp = DocState::new((*st.doc).clone(), None, String::new());
+    found.iter().map(|f| to_citation(f, &st.doc, rects_of(&mut tmp, f))).collect()
+}
+
+/// The citation at the caret, or around or inside the selection.
+fn at_selection(e: &mut DocEntry) -> Option<Found> {
+    let found = find(e);
+    let st = e.s.active()?;
+    let ts = st.selection.text.as_ref()?;
+    let place = Place { slide: st.selection.slide, shape: (!ts.notes).then_some(ts.shape), cell: ts.cell };
+    let (a, b) = ts.ordered();
+    found.into_iter().find(|f| {
+        f.place == place
+            && a.0 == f.para
+            && b.0 == f.para
+            && f.start <= a.1.max(f.start)
+            && a.1 <= f.end
+            && b.1 >= f.start
+            && (b.1 <= f.end || a.1 < f.end)
+    })
+}
+
+fn link(href: &str) -> Hyperlink {
+    Hyperlink {
+        action: Action::Url { url: href.to_string() },
+        tooltip: String::new(),
+        highlight_click: false,
+        sound: None,
+        stop_sound: false,
+        zoom_return: None,
+    }
+}
+
+/// Replaces characters `start..end` of paragraph `para` with `text` linked to `href`, in the
+/// formatting of the text there (without its link). Returns the new end.
+fn put_citation(body: &mut TextBody, para: usize, start: usize, end: usize, text: &str, href: &str) -> (usize, usize) {
+    // A rewritten citation keeps its own look (its first character's), a new one takes the text's.
+    let mut props = ed::props_at(body, (para, if end > start { start + 1 } else { start }));
+    let at = if end > start { ed::delete(body, (para, start), (para, end)) } else { (para, start) };
+    props.link = Some(link(href));
+    ed::insert(body, at, text, Some(props))
+}
+
+/// Each shape's `KEY_CITATIONS` tag: the works its text cites, space-separated (none: no tag).
+fn retag(p: &mut Presentation) {
+    fn works(sh: &Shape) -> Vec<String> {
+        let mut out: Vec<String> = Vec::new();
+        let mut bodies: Vec<&TextBody> = sh.text.iter().collect();
+        if let ShapeKind::Table(t) = &sh.kind {
+            bodies.extend(t.rows.iter().flat_map(|r| r.cells.iter().map(|c| &c.text)));
+        }
+        for b in bodies {
+            for para in &b.paragraphs {
+                for (href, ..) in in_paragraph(para) {
+                    for it in items_of_href(&href) {
+                        if !out.contains(&it.id) {
+                            out.push(it.id);
+                        }
+                    }
+                }
+            }
+        }
+        out
+    }
+    fn fix(shapes: &mut [Shape], depth: usize) {
+        if depth > 64 {
+            return;
+        }
+        for sh in shapes {
+            let want = works(sh).join(" ");
+            let have = sh.tags.iter().find(|(k, _)| k == SHAPE_TAG).map(|(_, v)| v.as_str()).unwrap_or("");
+            if want != have {
+                sh.tags.retain(|(k, _)| k != SHAPE_TAG);
+                if !want.is_empty() {
+                    sh.tags.push((SHAPE_TAG.into(), want));
+                }
+            }
+            if let ShapeKind::Group { children, .. } = &mut sh.kind {
+                fix(children, depth + 1);
+            }
+        }
+    }
+    for i in 0..p.slides.len() {
+        // Only slides whose tags change are copied.
+        let mut copy = (*p.slides[i]).clone();
+        fix(&mut copy.shapes, 0);
+        if copy.shapes != p.slides[i].shapes {
+            p.slides[i] = Arc::new(copy);
+        }
+    }
+}
+
+/// `mergeUndo`: the step just made joins the one before it (the edit this render follows).
+fn merge_undo(s: &mut Session, merge: bool) {
+    if !merge {
+        return;
+    }
+    if let Some(st) = s.active_mut()
+        && st.history.undo.len() >= 2
+    {
+        st.history.undo.pop();
+    }
+}
+
+fn found_by_id(e: &mut DocEntry, id: &str) -> Result<Found, String> {
+    find(e).into_iter().find(|f| f.id == id).ok_or_else(|| format!("no citation {id}"))
+}
+
+fn arg_str<'a>(a: &'a Value, k: &str) -> Option<&'a str> {
+    a.get(k).and_then(Value::as_str)
+}
+
+/// The bibliography's paragraphs: one per entry, in the text box's first paragraph's look.
+fn bib_paragraphs(entries: &[Value], base: &Paragraph, hanging: bool) -> Vec<Paragraph> {
+    let props = base.runs.first().map(|r| r.props.clone()).unwrap_or_default();
+    entries
+        .iter()
+        .map(|e| {
+            let mut p = Paragraph {
+                runs: vec![Run { props: props.clone(), ..Run::new(e.get("text").and_then(Value::as_str).unwrap_or("")) }],
+                ..base.clone()
+            };
+            if hanging {
+                p.props.indent = Some(-18.0);
+                p.props.margin_left = Some(18.0);
+            }
+            p
+        })
+        .collect()
+}
+
+fn rewrite_bibliography(p: &mut Presentation, entries: &[Value], hanging: bool) -> bool {
+    let mut done = false;
+    for i in 0..p.slides.len() {
+        let has = p.slides[i].shapes.iter().any(|sh| sh.tags.iter().any(|(k, _)| k == BIB_TAG));
+        if !has {
+            continue;
+        }
+        let slide = Arc::make_mut(&mut p.slides[i]);
+        for sh in slide.shapes.iter_mut().filter(|sh| sh.tags.iter().any(|(k, _)| k == BIB_TAG)) {
+            let body = sh.text.get_or_insert_with(TextBody::default);
+            let base = body.paragraphs.first().cloned().unwrap_or_default();
+            body.paragraphs = bib_paragraphs(entries, &base, hanging);
+            if body.paragraphs.is_empty() {
+                body.paragraphs.push(base);
+            }
+            done = true;
+        }
+    }
+    done
+}
+
+/// A caret or selection in the same paragraph keeps its place when a citation's text changes.
+fn map_caret(sel: &mut deckcraft_engine::Selection, f: &Found, new_end: usize) {
+    let Some(t) = sel.text.as_mut() else { return };
+    let same = (!t.notes).then_some(t.shape) == f.place.shape && t.cell == f.place.cell && sel.slide == f.place.slide;
+    if !same {
+        return;
+    }
+    let shift = |p: (usize, usize)| {
+        if p.0 != f.para || p.1 <= f.start {
+            p
+        } else if p.1 >= f.end {
+            (p.0, p.1 - f.end + new_end)
+        } else {
+            (p.0, new_end)
+        }
+    };
+    t.anchor = shift(t.anchor);
+    t.caret = shift(t.caret);
+}
+
+pub fn dispatch(e: &mut DocEntry, command: &str, a: &Value) -> Result<Value, String> {
+    match command {
+        "cite.list" => Ok(serde_json::to_value(list(e)).unwrap_or(Value::Null)),
+        "cite.at" => {
+            let f = at_selection(e);
+            let st = e.s.active().ok_or("no presentation open")?;
+            Ok(f.map_or(Value::Null, |f| serde_json::to_value(to_citation(&f, &st.doc, vec![])).unwrap_or(Value::Null)))
+        }
+        "cite.insert" => {
+            let href = arg_str(a, "href").ok_or("`href` is required")?.to_string();
+            let text = arg_str(a, "text").ok_or("`text` is required")?.to_string();
+            if !is_key_link(&href) {
+                return Err("a citation's address is key://source/…".into());
+            }
+            // A selected shape with text: the citation goes at its end.
+            let st = e.s.active().ok_or("no presentation open")?;
+            if st.selection.text.is_none() {
+                let [id] = st.selection.shapes.as_slice() else { return Err("put the insertion point in text first".into()) };
+                let id = id.0;
+                e.s.execute("text.edit", &json!({"id": id, "end": true})).map_err(|e| e.to_string())?;
+            }
+            let slide = e.s.active().map_or(0, |d| d.selection.slide);
+            let (place, para, start) = host_edit(&mut e.s, "Insert Citation", |p, sel| {
+                let ts = sel.text.clone().ok_or("put the insertion point in text first")?;
+                let place = Place { slide: sel.slide, shape: (!ts.notes).then_some(ts.shape), cell: ts.cell };
+                let (a, b) = ts.ordered();
+                let body = body_mut(p, &place).ok_or("this text can't hold a citation")?;
+                if body.paragraphs.is_empty() {
+                    body.paragraphs.push(Paragraph::default());
+                }
+                // A range over several paragraphs is cut back to them first.
+                let (a, b) = if a.0 != b.0 { (ed::delete(body, a, b), ed::delete(body, a, a)) } else { (a, b) };
+                let end = put_citation(body, a.0, a.1, b.1.max(a.1), &text, &href);
+                if let Some(t) = sel.text.as_mut() {
+                    t.anchor = end;
+                    t.caret = end;
+                    t.line_end = None;
+                }
+                retag(p);
+                Ok((place, a.0, a.1))
+            })?;
+            let _ = slide;
+            let id = find(e).into_iter().find(|f| f.place == place && f.para == para && f.start == start).map(|f| f.id).unwrap_or_default();
+            Ok(json!({"id": id}))
+        }
+        "cite.apply" => {
+            let updates: Vec<Value> = a.get("updates").and_then(Value::as_array).cloned().unwrap_or_default();
+            let found = find(e);
+            // Last first, so earlier offsets in the same paragraph stay right.
+            let mut todo: Vec<(Found, String, String)> = Vec::new();
+            for u in &updates {
+                let id = arg_str(u, "id").ok_or("each update needs an `id`")?;
+                let f = found.iter().find(|f| f.id == id).ok_or_else(|| format!("no citation {id}"))?.clone();
+                let text = arg_str(u, "text").unwrap_or(&f.text).to_string();
+                let href = arg_str(u, "href").map_or_else(|| f.href.clone(), str::to_string);
+                todo.push((f, text, href));
+            }
+            todo.sort_by_key(|x| std::cmp::Reverse((x.0.place.slide, x.0.para, x.0.start)));
+            let bib = a.get("bibliography").cloned().filter(|b| !b.is_null());
+            let rekeys: Vec<(String, String)> = todo.iter().filter(|(f, _, h)| *h != f.href).map(|(f, _, h)| (f.id.clone(), h.clone())).collect();
+            host_edit(&mut e.s, "Update Citations", |p, sel| {
+                for (f, text, href) in &todo {
+                    if f.text == *text && f.href == *href {
+                        continue;
+                    }
+                    let body = body_mut(p, &f.place).ok_or("a citation's text is gone")?;
+                    let end = put_citation(body, f.para, f.start, f.end, text, href);
+                    map_caret(sel, f, end.1);
+                }
+                if let Some(b) = &bib {
+                    let entries = b.get("entries").and_then(Value::as_array).cloned().unwrap_or_default();
+                    rewrite_bibliography(p, &entries, b.get("hangingIndent").and_then(Value::as_bool).unwrap_or(false));
+                }
+                retag(p);
+                Ok(())
+            })?;
+            for (id, href) in rekeys {
+                e.cites.rekey(&id, format!("key\u{1}{href}"));
+            }
+            merge_undo(&mut e.s, a.get("mergeUndo").and_then(Value::as_bool).unwrap_or(false));
+            Ok(json!({}))
+        }
+        "cite.select" => {
+            let f = found_by_id(e, arg_str(a, "id").ok_or("`id` is required")?)?;
+            let ts = text_sel(&f);
+            e.s.select(|_, sel| {
+                sel.target = Target::Slides;
+                sel.slide = f.place.slide;
+                sel.shapes = f.place.shape.into_iter().collect();
+                sel.cells = None;
+                sel.text = Some(ts);
+            })
+            .map_err(|e| e.to_string())?;
+            Ok(json!({}))
+        }
+        "cite.remove" => {
+            let f = found_by_id(e, arg_str(a, "id").ok_or("`id` is required")?)?;
+            host_edit(&mut e.s, "Remove Citation", |p, sel| {
+                let body = body_mut(p, &f.place).ok_or("the citation's text is gone")?;
+                let at = ed::delete(body, (f.para, f.start), (f.para, f.end));
+                map_caret(sel, &f, at.1);
+                retag(p);
+                Ok(())
+            })?;
+            merge_undo(&mut e.s, a.get("mergeUndo").and_then(Value::as_bool).unwrap_or(false));
+            Ok(json!({}))
+        }
+        "cite.insertBibliography" => {
+            let entries: Vec<Value> = a.get("entries").and_then(Value::as_array).cloned().unwrap_or_default();
+            let hanging = a.get("hangingIndent").and_then(Value::as_bool).unwrap_or(false);
+            let st = e.s.active().ok_or("no presentation open")?;
+            if st.doc.slides.iter().any(|s| s.shapes.iter().any(|sh| sh.tags.iter().any(|(k, _)| k == BIB_TAG))) {
+                host_edit(&mut e.s, "Update Bibliography", |p, _| {
+                    rewrite_bibliography(p, &entries, hanging);
+                    Ok(())
+                })?;
+                return Ok(json!({}));
+            }
+            let size = st.doc.slide_size;
+            let rect = [size.width * 0.08, size.height * 0.18, size.width * 0.84, size.height * 0.72];
+            let text = entries.iter().filter_map(|x| x.get("text").and_then(Value::as_str)).collect::<Vec<_>>().join("\n");
+            crate::doc::as_one_step(&mut e.s, "Insert Bibliography", |s| {
+                let r = s.execute("insert.textBox", &json!({"rect": rect, "text": text})).map_err(|e| e.to_string())?;
+                let id = r.get("id").and_then(Value::as_u64).ok_or("the bibliography's text box wasn't made")? as u32;
+                s.execute("text.exit", &json!({})).map_err(|e| e.to_string())?;
+                s.edit(|p, sel| {
+                    let slide = Arc::make_mut(p.slides.get_mut(sel.slide).ok_or(deckcraft_engine::EngineError::NoDocument)?);
+                    if let Some(sh) = slide.shape_mut(ShapeId(id)) {
+                        sh.tags.push((BIB_TAG.into(), "1".into()));
+                        sh.name = "Bibliography".into();
+                        if let Some(body) = sh.text.as_mut() {
+                            let base = body.paragraphs.first().cloned().unwrap_or_default();
+                            body.paragraphs = bib_paragraphs(&entries, &base, hanging);
+                        }
+                    }
+                    Ok(())
+                })
+                .map_err(|e| e.to_string())
+            })?;
+            Ok(json!({}))
+        }
+        "cite.setData" => {
+            let data = a.get("data").cloned().unwrap_or(Value::Null).to_string();
+            // Not an undo step: Key's data about the citations, not an edit the user made.
+            e.s.edit(|p, _| {
+                p.tags.retain(|(k, _)| k != DATA_TAG);
+                p.tags.push((DATA_TAG.into(), data));
+                Ok(())
+            })
+            .map_err(|e| e.to_string())?;
+            Ok(json!({}))
+        }
+        "cite.getData" => {
+            let st = e.s.active().ok_or("no presentation open")?;
+            Ok(st.doc.tags.iter().find(|(k, _)| k == DATA_TAG).and_then(|(_, v)| serde_json::from_str(v).ok()).unwrap_or(Value::Null))
+        }
+        "cite.context" => {
+            let st = e.s.active().ok_or("no presentation open")?;
+            let Some(ts) = &st.selection.text else { return Ok(json!({"before": "", "after": ""})) };
+            let body = deckcraft_engine::cmd::text::body_of(st, ts);
+            let (a0, b0) = ts.ordered();
+            let para = body.and_then(|b| b.paragraphs.get(a0.0));
+            let t: Vec<char> = para.map(|p| p.text().chars().collect()).unwrap_or_default();
+            let before: String = t[a0.1.saturating_sub(80).min(t.len())..a0.1.min(t.len())].iter().collect();
+            let end = if b0.0 == a0.0 { b0.1 } else { t.len() };
+            let after: String = t[end.min(t.len())..(end + 80).min(t.len())].iter().collect();
+            Ok(json!({"before": before, "after": after}))
+        }
+        // Decks have no other managers' citations to convert.
+        "cite.convert" => {
+            let ids: Vec<Value> =
+                a.get("conversions").and_then(Value::as_array).map(|c| c.iter().filter_map(|x| x.get("id").cloned()).collect()).unwrap_or_default();
+            Ok(json!({"skipped": ids}))
+        }
+        other => Err(format!("`{other}` is not a citation command of the presentation editor")),
+    }
+}
