@@ -298,9 +298,9 @@ what you touched until the last phase.
 
 ## Progress and deviations
 
-- Phase 4 remains **incomplete**. Items 4.1–4.5, 4.7–4.8 and 4.10–4.13 have
-  passed their focused tests. The renderer and tab-lifecycle wiring are still phase 5.
-  No visible application or browser was launched.
+- Phase 4 is complete: items 4.1–4.13 have passed their focused tests and been
+  committed. The renderer and tab-lifecycle wiring are still phase 5. No visible
+  application or browser was launched.
 - Snapshot cells use column-position vectors and known select options use indexes.
   Removed options and old/deleted cells retain their original values so public row shapes
   round-trip; retained extra-cell keys are interned across rows, including across load chunks.
@@ -324,36 +324,44 @@ what you touched until the last phase.
   discard. The startup and post-delete orphan sweeps run on an idle thread, yielding between
   database identities; deleting one orphan's schema and links is still a single transaction.
   Only absent raw workspace records are swept, so records hidden by trash remain protected.
-- Item 4.6 is **blocked** by the existing links representation: it does not identify the
-  relation column owning a link, so renaming or deleting a relation column currently
-  forces a database-wide resync even though no rows were written. That conflicts with the requirement that link
-  syncing in interactive apply be proportional to rows written. A tested store-only batch
-  prototype supports the listed operations, stale cell merges, rollback and journaled row
-  deletions, but it is not a host command; do not use it as the completed apply interface.
-  A durable column mapping, migration of existing links and a cleanup strategy remain to be
-  designed and tested. Item 4.9 has tested event framing, immediate delivery and Electron
-  forwarding, but remains blocked until apply can emit the event after commit.
+- `store_database_apply` commits its operations and row-owned links together. Older base
+  revisions merge at cell granularity; a later write to the same cell wins. Column names
+  are resolved from the current schema when backlinks are listed. Relation links store
+  `<database id>/<column id>` in indexed `owner_part`, with no column name in `label`;
+  rename does not rewrite links and deletion uses one indexed statement, with the source
+  database checked as well because accepted IDs can contain `/`. Type conversions
+  resync only the rows they write. Legacy untagged rows are resynced in 16-row idle
+  transactions on first open, with a current-schema fallback for backlinks until repaired.
+  Journal replay clears the first-open marker. Apply invalidates the snapshot and emits
+  `database-changed` only after the transaction commits; failed applies emit nothing.
+- The migration adds a monotonic link-ID counter. SQLite could otherwise reuse an ID after
+  deleting a link, and undo could replace a later, unrelated link with that ID. The counter
+  starts above live IDs and IDs retained in old journal payloads. The migration also adds
+  an incoming row-anchor index for deletion. A direct, test-only dependency on the already
+  present `rusqlite` crate lets the host test inspect and simulate legacy link state; it
+  does not introduce a new crate or installed package.
 - Host-dispatch measurement, with 50,000 rows, two relation columns containing one to
-  three refs each, and 3,000 sources: debug open **10.070 ms**, first 200-row window
-  **10.551 ms**, combined **20.621 ms**, RSS **39.08 MB before / 52.07 MB after**;
-  release open **13.028 ms**, window **9.774 ms**, combined **22.801 ms**, RSS
-  **28.77 MB before / 44.94 MB after**. Each window resolved 800 distinct refs. The
+  three refs each, and 3,000 sources: debug open **10.586 ms**, first 200-row window
+  **9.933 ms**, combined **20.519 ms**, RSS **39.50 MB before / 52.05 MB after**;
+  release open **18.281 ms**, window **16.227 ms**, combined **34.508 ms**, RSS
+  **28.70 MB before / 53.49 MB after**. Each window resolved 800 distinct refs. The
   window arrives while the remaining snapshot can still be loading, so the RSS after it
   is not the full-snapshot peak. Both are isolated headless host-dispatch tests; network
   lookups and connector checks were disabled for the fixture.
 - The isolated 50,000 × 12 RSS test samples the process during sorting and repeats ten
-  filters and 1,000 edits twice. In decimal MB, debug RSS was 13.84 before, 58.16 loaded,
-  67.52 sort peak, 96.08 after filters, 97.63 after edits, 98.89 and 98.89 after the
-  repeated rounds, and 69.14 after drop. Release RSS was 9.42, 53.10, 62.00, 88.44,
+  filters and 1,000 edits twice. In decimal MB, debug RSS was 14.35 before, 58.72 loaded,
+  69.60 sort peak, 96.58 after filters, 98.17 after edits, 99.43 and 99.43 after the
+  repeated rounds, and 69.68 after drop. Release RSS was 9.42, 53.10, 62.00, 88.44,
   90.00, 91.26, 91.26 and 61.51 MB respectively. Both isolated runs passed the target
   checks; repeated-round assertions allow 8 MB allocator variation. RSS fell after drop
   but did not return to baseline, as the process allocator retained freed pages. Debug
-  timings were 757.2 ms load, 64.9 ms sort, 10.8 ms filter and 0.857 ms cached window;
+  timings were 759.7 ms load, 68.7 ms sort, 10.9 ms filter and 0.901 ms cached window;
   release timings were 111.2 ms, 8.7 ms, 2.3 ms and 0.263 ms. The user authorized
   release tests for this run.
-- Focused tests passed for 24 key-store database tests, 17 host database tests, the host
-  priority and event tests, the workspace-record batch lookup, both host benchmarks, and
-  Electron typecheck. The worktree needed local ignored `apps/key/node_modules` symlinks
+- Focused tests passed for 32 key-store database tests, 28 link-related tests, six
+  journal tests, 19 host database tests, the host priority and event tests, the dispatch
+  contract test, the workspace-record batch lookup, both host benchmarks, and Electron
+  typecheck. The worktree needed local ignored `apps/key/node_modules` symlinks
   to the already-installed Electron workspace copies of `@tauri-apps/api` and `pdfjs-dist`
   for shared-reader imports to resolve; no packages were installed. Other pre-existing
   compiler warnings remain in key-review, key-desktop-host and the PDFium build script.
