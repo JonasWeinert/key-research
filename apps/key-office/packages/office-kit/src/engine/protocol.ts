@@ -297,6 +297,12 @@ export interface HostCommands {
   "cmd.run": { args: { doc: DocId; id: string; params?: unknown }; result: { value: unknown; patch: Patch } };
   /** Runs commands as one undo step, all or nothing (a dialog's OK): on an error nothing is applied. */
   "cmd.runSteps": { args: { doc: DocId; commands: { id: string; params?: unknown }[] }; result: { values: unknown[]; patch: Patch } };
+  // Proofing both editors answer alike (the office kit's, crates/key-office/kit/src/proof.rs).
+  /** The proofing languages the Language dialog lists (`also`: a document's own, when not among
+   *  them), with how each is spelled: Key's dictionaries, macOS's spell checker, or not at all. */
+  "proof.languages": { args: { doc: DocId; also?: string[] }; result: { languages: { tag: string; check: "dictionary" | "system" | "none" }[] } };
+  /** Key's user dictionary (every document and deck reads it, Add to Dictionary writes it). */
+  "proof.dictionary": { args: { doc: DocId; add?: string[]; remove?: string[] }; result: { words: string[]; file: string | null } };
   /** States for these commands (ribbon tab shown, menu opened). */
   "cmd.states": { args: { doc: DocId; ids: string[] }; result: Record<string, CommandState> };
   /** Live preview (gallery hover): renders as if `id` ran, without changing the document. `null` id ends it. */

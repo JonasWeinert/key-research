@@ -457,32 +457,27 @@ const TrackChangesOptions: DialogComponent = ({ editor, close }) => {
 // ── Language ────────────────────────────────────────────────────────────
 // The dialog's body is the office kit's (`@key/office-kit/dialogs/shared`); this is Word's binding.
 
-const LANGUAGES = [
-  "en-US", "en-GB", "en-AU", "en-CA", "en-IN", "en-IE", "en-NZ", "en-ZA", "de-DE", "fr-FR", "es-ES", "es-MX", "es-419", "es-UY", "it-IT", "pt-BR",
-  "pt-PT", "nl-NL", "sv-SE", "da-DK", "nb-NO", "fi-FI", "et-EE", "pl-PL", "cs-CZ", "uk-UA", "ru-RU", "sr-Cyrl-RS", "sr-Latn-RS", "el-GR", "tr-TR",
-  "ja-JP", "zh-CN", "zh-TW", "ko-KR", "id-ID", "ar-SA", "he-IL",
-];
-
-/** Word's Language dialog: the caret's language in, one `review.language` out (the whole document: only what changed). */
+/** Word's Language dialog: the caret's language in, one `review.language` out (the whole document:
+ *  only what changed). The languages are the host's (`proof.languages`), as PowerPoint's are;
+ *  Apply to chooses the selection or the whole document, as in PowerPoint. */
 export const docxLanguage: LanguageBinding = {
-  languages: LANGUAGES,
-  start(editor) {
+  start(editor, props) {
     const extra = editor.state.format.extra ?? {};
-    return { lang: editor.state.format.lang || "en-US", noProof: bool(extra.noProof), detect: bool(extra.detectLanguage), whole: false };
+    return { lang: editor.state.format.lang || "en-US", noProof: bool(extra.noProof), detect: false, whole: props.scope === "all", canSelect: true };
   },
-  detect: true,
-  scope: { kind: "check", label: "Apply to the whole document" },
+  detect: false,
+  scope: { kind: "radio", selected: "Selected text", whole: "Whole document" },
   titles: { selected: "Mark selected text as", whole: "Mark the whole document as" },
-  ok({ state: { lang, noProof, touched, detect, whole }, start, run }) {
-    if (!whole) return run("review.language", { lang, noProof, detect });
+  ok({ state: { lang, noProof, touched, whole }, start, run }) {
+    if (!whole) return run("review.language", { lang, noProof });
     // Whole document: send only what changed, so runs that differ elsewhere are kept.
-    const v: Record<string, unknown> = { scope: "document", detect };
+    const v: Record<string, unknown> = { scope: "document" };
     if (lang !== start.lang || !touched) v.lang = lang;
     if (touched) v.noProof = noProof;
     return run("review.language", v);
   },
-  async setDefault({ editor, state: { lang, detect } }) {
-    await engine(editor, "review.language", { lang, default: true, detect });
+  async setDefault({ editor, state: { lang } }) {
+    await engine(editor, "review.language", { lang, default: true });
     return `${languageName(lang)} is now the document's default language.`;
   },
 };

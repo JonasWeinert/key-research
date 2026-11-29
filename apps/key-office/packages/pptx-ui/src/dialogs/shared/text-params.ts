@@ -207,12 +207,6 @@ export function tabsDialogParams(basis: TabStop[], defaultBasis: number, stops: 
 }
 
 // ── Language ───────────────────────────────────────────────────────────
-/** DeckCraft's proofing languages (egui's `squiggles::LANGS`). */
-export const DECK_LANGUAGES = [
-  "en-US", "en-GB", "en-AU", "en-CA", "es-ES", "es-MX", "fr-FR", "fr-CA", "de-DE", "de-CH", "it-IT", "nl-NL", "pt-BR", "pt-PT", "pl-PL", "sv-SE",
-  "da-DK", "nb-NO", "fi-FI", "cs-CZ", "uk-UA", "ru-RU", "be-BY", "sr-Cyrl-RS", "sr-Latn-RS", "tr-TR", "el-GR", "ja-JP", "zh-CN", "ko-KR", "ar-SA", "he-IL",
-];
-
 /** Do Not Check Spelling of a shape's first run (`shape.inspect` JSON), when it says. */
 export function firstRunNoProof(inspected: unknown): boolean | undefined {
   const shape = obj(obj(inspected).shape);

@@ -1,6 +1,6 @@
 // Spelling and grammar marks on the slide, the pure parts: the squiggles the canvas draws from
 // `patch.proofing` (a strip along each from–to line, so marks under turned text follow it), the
-// mark under a right-click, and the context menu's proofing rows.
+// mark under a right-click.
 import type { Decoration } from "@key/office-kit/state/editor";
 import type { Caret, ProofMark, Proofing } from "../engine/protocol";
 
@@ -99,23 +99,5 @@ export function contextMark(request: { hover?: unknown; at?: { page: number; x: 
   return caret && caret.page === proofing.surface ? markAtCaret(proofing.marks, caret) : null;
 }
 
-/** The state the context menu shows for a mark: its corrections still coming, known, or failed. */
-export type Suggestions = string[] | "checking";
-
-/** The proofing rows' content, before they become menu items (tested without the kit's menus). */
-export interface ProofRows {
-  heading: string;
-  suggestions: Suggestions;
-  /** Ignore All and Add to Dictionary (spelling only, as Word and PowerPoint offer them). */
-  dictionary: boolean;
-}
-
-export function proofRows(mark: ProofMark, suggestions: Suggestions): ProofRows {
-  const spelling = mark.kind !== "grammar";
-  const own = !spelling && mark.suggestions?.length ? mark.suggestions : null;
-  return {
-    heading: spelling ? "Possible spelling mistake" : mark.message || "Possible grammar issue",
-    suggestions: own ?? (suggestions === "checking" ? "checking" : suggestions.slice(0, 6)),
-    dictionary: spelling,
-  };
-}
+// The context menu's rows for a mark are the office kit's (`@key/office-kit/proofing/menu`).
+export { proofRows, type ProofRows, type Suggestions } from "@key/office-kit/proofing/menu";

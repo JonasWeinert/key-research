@@ -14,8 +14,8 @@ export function formatInputDialog(id: string, params: unknown): string | null {
   switch (id) {
     case "shape.altText": return has(p, "text") || has(p, "decorative") ? null : "altText";
     case "font.replace": return has(p, "from") && has(p, "to") ? null : "replaceFonts";
-    // Reading commands the ribbon, the status bar and F7 run to open their dialogs.
-    case "review.spelling": return bare(p) ? "spelling" : null;
+    // Reading commands the ribbon and the status bar run to open their dialogs (Spelling & Grammar
+    // is the office kit's pane, `review.spelling` a UI command).
     case "review.accessibility": return bare(p) ? "accessibility" : null;
     case "smartArt.nodes": return bare(p) ? "smartArtText" : null;
     case "smartArt.setNodes": return has(p, "nodes") || has(p, "lines") || has(p, "text") || has(p, "title") ? null : "smartArtText";

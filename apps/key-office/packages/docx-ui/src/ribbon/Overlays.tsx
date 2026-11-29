@@ -12,6 +12,8 @@ import { bulletsMenu, fmt, fontColor, highlight, numberingMenu } from "./tabs/ho
 import { activeContexts } from "./tabs";
 import { wrapMenu } from "./tabs/page";
 import { ask, runCommand } from "@key/office-kit/ribbon/util";
+import { proofMenuItems } from "@key/office-kit/proofing";
+import { docxProofActions } from "../proofing";
 
 // ── mini toolbar ─────────────────────────────────────────────────────
 function MiniBar({ editor }: { editor: EditorController }) {
@@ -150,14 +152,8 @@ function buildMenu(s: EditorSnapshot, issue: Issue | null, synonyms: string[], h
   const ctx = activeContexts(s);
   const object = ctx.has("picture") || ctx.has("shape") || ctx.has("chart") || ctx.has("smartArt");
   const out: MenuItem[] = [];
-  if (issue && !object) {
-    out.push({ kind: "heading", label: issue.kind === "spelling" ? "Possible spelling mistake" : (issue.message ?? "Possible grammar issue") });
-    const sugg = issue.suggestions ?? [];
-    if (!sugg.length) out.push({ kind: "heading", label: "(no suggestions)" });
-    for (const t of sugg.slice(0, 6)) out.push(item("review.applySuggestion", t, { text: t }));
-    if (issue.kind === "spelling") out.push(item("review.ignoreAll", "Ignore All"), item("review.addToDictionary", "Add to Dictionary"));
-    out.push(sep);
-  }
+  // The proofing rows are the office kit's, as the deck editor's context menu has them.
+  if (issue && !object) out.push(...proofMenuItems({ kind: issue.kind ?? "spelling", message: issue.message, suggestions: issue.suggestions }, issue.suggestions ?? [], docxProofActions));
   out.push(
     item("edit.cut", "Cut", undefined, { icon: "cut" }),
     item("edit.copy", "Copy", undefined, { icon: "copy" }),

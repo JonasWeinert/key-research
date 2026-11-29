@@ -1,5 +1,5 @@
-// Language (Review › Language, the status bar's language): the office kit's Language dialog bound
-// to DeckCraft (egui's dialogs/body.rs `dlg_language`, dialogs/language.rs, status.rs). It opens
+// Language (Review › Language, the status bar's language): the office kit's Language dialog (the
+// host's languages, as Word's lists them) bound to DeckCraft (egui's dialogs/body.rs `dlg_language`, dialogs/language.rs, status.rs). It opens
 // on the selection's proofing language and Do Not Check Spelling; Apply to: the selected text, or
 // the whole presentation (all there is with nothing selected, and what Set for All Text… opens on).
 // OK runs `format.language` or `format.languageAll` with `{lang, noProof}`.
@@ -8,7 +8,7 @@ import { registerLanguageDialog, type LanguageBinding } from "@key/office-kit/di
 import type { EditorController } from "@key/office-kit/state/editor";
 import type { SelectionGeometry } from "../../engine/protocol";
 import { pptxRegistry } from "../../state/controller";
-import { DECK_LANGUAGES, firstRunNoProof } from "./text-params";
+import { firstRunNoProof } from "./text-params";
 
 const selection = (editor: EditorController) => editor.state.selection as unknown as Partial<SelectionGeometry>;
 
@@ -20,7 +20,6 @@ function shapeOf(editor: EditorController): number | undefined {
 }
 
 export const pptxLanguage: LanguageBinding = {
-  languages: DECK_LANGUAGES,
   start(editor, props) {
     const s = selection(editor);
     const canSelect = s.kind === "text" || s.kind === "cells" || (s.shapes?.length ?? 0) > 0;

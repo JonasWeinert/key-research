@@ -3,6 +3,12 @@
 //! for the languages craft-proof has no dictionary for ([`system`]), with one user dictionary and
 //! one Ignore All list for every document.
 //!
+//! What both editors offer the same way lives here: the proofing languages listed in the Language
+//! dialog ([`LANGUAGES`], [`languages`]), Key's user dictionary file (`KEY_OFFICE_USER_DICTIONARY`,
+//! read at [`configure`], written by [`learn`] and [`forget`]; the DOCX engine's Add to Dictionary
+//! writes the same file), Ignore All ([`ignore`], which an engine with its own list joins with
+//! [`on_ignore`]) and the host commands both back-ends answer alike ([`command`]).
+//!
 //! An engine that draws the marks itself (the DOCX back-end, in WordCraft's layout) installs
 //! [`system`] as its provider. An engine whose marks the UI draws (the PPTX back-end) asks the
 //! [`Proofer`]: a paragraph's issues come from its cache, or the paragraph is queued for the
@@ -26,14 +32,59 @@ fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     m.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// Tells craft-proof where Key's Language packs are (once per process; every engine calls it).
+/// Tells craft-proof where Key's Language packs are and reads Key's user dictionary (once per
+/// process; every engine calls it).
 pub fn configure(settings: &crate::Settings) {
     static DONE: OnceLock<()> = OnceLock::new();
     DONE.get_or_init(|| {
         if let Some(packs) = settings.language_packs.clone() {
             craft_proof::packs::set_packs_dir(Some(packs));
         }
+        if let Some(file) = settings.user_dictionary.clone() {
+            set_user_dictionary_file(Some(file));
+        }
     });
+}
+
+fn dictionary_file() -> &'static Mutex<Option<std::path::PathBuf>> {
+    static F: Mutex<Option<std::path::PathBuf>> = Mutex::new(None);
+    &F
+}
+
+/// Key's user dictionary file: its words are read now and every word added or taken out is
+/// written to it (`None`: words are kept for the session only).
+pub fn set_user_dictionary_file(file: Option<std::path::PathBuf>) {
+    if let Some(f) = &file {
+        craft_proof::load_user_dictionary(f);
+    }
+    *lock(dictionary_file()) = file;
+}
+
+/// The file Add to Dictionary writes (an engine that saves the dictionary itself, as the DOCX
+/// engine does, is given this one).
+pub fn user_dictionary_file() -> Option<std::path::PathBuf> {
+    lock(dictionary_file()).clone()
+}
+
+/// Writes the user dictionary to its file (merging words another process saved), `removed`
+/// staying out.
+fn save(removed: &[String]) -> Result<(), String> {
+    let Some(file) = user_dictionary_file() else { return Ok(()) };
+    craft_proof::save_user_dictionary(&file, removed).map_err(|e| format!("Key's dictionary couldn't be saved to {}: {e}", file.display()))
+}
+
+/// What an engine with an Ignore All list of its own (WordCraft's layout) does when a word is
+/// ignored anywhere.
+pub fn on_ignore(hook: fn(&str)) {
+    let mut hooks = lock(ignore_hooks());
+    if !hooks.contains(&hook) {
+        hooks.push(hook);
+    }
+}
+
+fn ignore_hooks() -> &'static Mutex<Vec<fn(&str)>> {
+    static H: Mutex<Vec<fn(&str)>> = Mutex::new(Vec::new());
+    &H
 }
 
 /// Words Ignore All took this session in the languages [`system`] spells (craft-proof keeps its
@@ -62,16 +113,127 @@ pub fn ignore(word: &str) {
         lock(ignored()).insert(k);
     }
     IGNORE_GENERATION.fetch_add(1, Ordering::Relaxed);
+    let hooks = lock(ignore_hooks()).clone();
+    for h in hooks {
+        h(w);
+    }
 }
 
-/// Add to Dictionary: Key's user dictionary, which every language and document reads.
+/// Add to Dictionary: Key's user dictionary, which every language and document reads, saved to
+/// its file. The word is known for the session even when the file can't be written (the error).
 pub fn learn(word: &str) -> Result<String, String> {
     let w = word.trim();
     if craft_proof::custom_word(w).is_none() {
         return Err(format!("{w:?} isn't a single word of at most {} characters", craft_proof::MAX_CUSTOM_WORD_CHARS));
     }
     craft_proof::add_word(w);
+    save(&[])?;
     Ok(w.to_string())
+}
+
+/// Takes a word out of the user dictionary (and its file); whether it was there.
+pub fn forget(word: &str) -> Result<bool, String> {
+    let w = word.trim();
+    let was = craft_proof::remove_word(w);
+    save(&[w.to_string()])?;
+    Ok(was)
+}
+
+/// The proofing languages the Language dialogs list (Word's and PowerPoint's most used; a
+/// document's own language is listed besides when it isn't one of them).
+pub const LANGUAGES: &[&str] = &[
+    "en-US",
+    "en-GB",
+    "en-AU",
+    "en-CA",
+    "en-IN",
+    "en-IE",
+    "en-NZ",
+    "en-ZA",
+    "de-DE",
+    "de-CH",
+    "fr-FR",
+    "fr-CA",
+    "es-ES",
+    "es-MX",
+    "es-419",
+    "es-UY",
+    "it-IT",
+    "pt-BR",
+    "pt-PT",
+    "nl-NL",
+    "sv-SE",
+    "da-DK",
+    "nb-NO",
+    "fi-FI",
+    "et-EE",
+    "pl-PL",
+    "cs-CZ",
+    "uk-UA",
+    "ru-RU",
+    "be-BY",
+    "sr-Cyrl-RS",
+    "sr-Latn-RS",
+    "el-GR",
+    "tr-TR",
+    "ja-JP",
+    "zh-CN",
+    "zh-TW",
+    "ko-KR",
+    "id-ID",
+    "ar-SA",
+    "he-IL",
+];
+
+/// How text in `lang` is spelled: with a dictionary of Key's (embedded or a Language pack),
+/// by macOS's spell checker, or not at all.
+pub fn checked_by(lang: ProofLang) -> &'static str {
+    if lang == ProofLang::Other {
+        return "none";
+    }
+    if lang.is_english() || (lang.is_proofed() && craft_proof::missing_dictionary(Some(&lang.tag())).is_none()) {
+        return "dictionary";
+    }
+    match system::system() {
+        Some(sys) if system_covers(&sys, lang) => "system",
+        _ => "none",
+    }
+}
+
+/// [`LANGUAGES`] (and `also`, when not among them) with how each is checked: `{tag, check}`.
+pub fn languages(also: &[&str]) -> Vec<serde_json::Value> {
+    let mut tags: Vec<&str> = LANGUAGES.to_vec();
+    for t in also {
+        if !t.is_empty() && !tags.iter().any(|x| x.eq_ignore_ascii_case(t)) {
+            tags.push(t);
+        }
+    }
+    tags.into_iter().map(|t| serde_json::json!({"tag": t, "check": checked_by(ProofLang::from_tag(Some(t)))})).collect()
+}
+
+/// The proofing commands every back-end answers alike, on its command thread (they may wait for
+/// the spell server): `proof.languages {also?: [tag]}` → `{languages: [{tag, check}]}`,
+/// `proof.dictionary {add?: [word], remove?: [word]}` → `{words, file}`. `None`: not one of them.
+pub fn command(command: &str, a: &serde_json::Value) -> Option<Result<serde_json::Value, String>> {
+    let strings = |k: &str| -> Vec<String> {
+        a.get(k).and_then(serde_json::Value::as_array).map(|v| v.iter().filter_map(|x| x.as_str().map(str::to_string)).collect()).unwrap_or_default()
+    };
+    Some(match command {
+        "proof.languages" => {
+            let also = strings("also");
+            Ok(serde_json::json!({"languages": languages(&also.iter().map(String::as_str).collect::<Vec<_>>())}))
+        }
+        "proof.dictionary" => (|| {
+            for w in strings("add") {
+                learn(&w)?;
+            }
+            for w in strings("remove") {
+                forget(&w)?;
+            }
+            Ok(serde_json::json!({"words": craft_proof::user_dictionary(), "file": user_dictionary_file()}))
+        })(),
+        _ => return None,
+    })
 }
 
 /// Whether [`system`] spells `lang` for craft-proof: a language it has no dictionary for now.
@@ -371,5 +533,61 @@ mod tests {
         assert!(check_paragraph("the grumblewort grows", &[(0..21, ProofLang::En)]).iter().all(|i| i.kind != IssueKind::Spelling));
         assert!(learn("two words").is_err());
         assert!(!suggest("sentense", ProofLang::En, 5).is_empty());
+    }
+
+    #[test]
+    fn add_to_dictionary_writes_keys_file_and_a_new_process_reads_it() {
+        let _one = lock(&SERIAL);
+        let dir = std::env::temp_dir().join(format!("key-office-dict-{}", std::process::id()));
+        let file = dir.join("custom-dictionary.txt");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        // A word another process saved before this one started.
+        std::fs::write(&file, "zorblax\n").unwrap();
+        set_user_dictionary_file(Some(file.clone()));
+        assert!(check_paragraph("a zorblax here", &[(0..14, ProofLang::En)]).iter().all(|i| i.kind != IssueKind::Spelling));
+        assert_eq!(learn("Quibblewort").unwrap(), "Quibblewort");
+        let saved = std::fs::read_to_string(&file).unwrap();
+        assert!(saved.lines().any(|l| l == "quibblewort") && saved.lines().any(|l| l == "zorblax"), "{saved}");
+        // `proof.dictionary` lists, adds and removes the same words.
+        let v = command("proof.dictionary", &serde_json::json!({"remove": ["zorblax"]})).unwrap().unwrap();
+        let words: Vec<&str> = v["words"].as_array().unwrap().iter().filter_map(|w| w.as_str()).collect();
+        assert!(words.contains(&"quibblewort") && !words.contains(&"zorblax"), "{v}");
+        assert!(!std::fs::read_to_string(&file).unwrap().contains("zorblax"));
+        assert!(!check_paragraph("a zorblax here", &[(0..14, ProofLang::En)]).is_empty());
+        forget("quibblewort").unwrap();
+        set_user_dictionary_file(None);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    static HOOKED: Mutex<Vec<String>> = Mutex::new(Vec::new());
+    fn hook(w: &str) {
+        lock(&HOOKED).push(w.to_string());
+    }
+
+    #[test]
+    fn ignore_all_reaches_every_engines_list() {
+        let _one = lock(&SERIAL);
+        on_ignore(hook);
+        on_ignore(hook);
+        ignore("  Flumpish ");
+        assert_eq!(*lock(&HOOKED), ["Flumpish"], "each hook once, with the trimmed word");
+    }
+
+    #[test]
+    fn both_editors_list_the_same_languages_and_how_each_is_checked() {
+        let _one = lock(&SERIAL);
+        let v = command("proof.languages", &serde_json::json!({"also": ["kl-GL", "en-us"]})).unwrap().unwrap();
+        let list = v["languages"].as_array().unwrap();
+        assert_eq!(list.len(), LANGUAGES.len() + 1, "a document's own language is added once");
+        let check = |tag: &str| list.iter().find(|l| l["tag"] == tag).map(|l| l["check"].as_str().unwrap().to_string()).unwrap();
+        assert_eq!(check("en-US"), "dictionary");
+        assert_eq!(check("en-GB"), "dictionary");
+        assert!(["system", "none"].contains(&check("kl-GL").as_str()));
+        assert!(command("proof.nothing", &serde_json::json!({})).is_none());
+        // Every tag is one craft-proof reads.
+        for t in LANGUAGES {
+            assert!(craft_proof::lang::normalize_tag(t).is_some(), "{t}");
+        }
     }
 }

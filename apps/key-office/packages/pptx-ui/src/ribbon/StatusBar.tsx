@@ -5,7 +5,8 @@ import { StatusBarFrame, StatusItem as Item, ZoomSlider, type StatusChoice } fro
 import { runCommand } from "@key/office-kit/ribbon/util";
 import { CitationsStatusItem } from "@key/office-kit/citations";
 import { useEditorState } from "@key/office-kit/state/editor";
-import { useProofing } from "../proofing";
+import { LanguageStatus, ProofingStatus, proofingStatus } from "@key/office-kit/proofing";
+import { deckProofingStatus, useProofing } from "../proofing";
 import type { ProofState } from "../proofing/state";
 import { useDeck, usePptx } from "../state/controller";
 
@@ -14,16 +15,9 @@ const ITEMS: StatusChoice[] = [
   ["slide", "Slide Number", 85], ["proofing", "Spelling Check", 45], ["language", "Language", 30], ["citations", "Citations", 70], ["notes", "Notes", 65], ["comments", "Comments", 40],
   ["views", "View Shortcuts", 60], ["zoom", "Zoom Slider", 50], ["zoomPct", "Zoom", 80], ["fit", "Fit to Window", 55],
 ];
-const LANG_NAMES: Record<string, string> = { "en-US": "English (US)", "en-GB": "English (UK)", "de-DE": "German", "fr-FR": "French", "es-ES": "Spanish", "it-IT": "Italian", "nl-NL": "Dutch", "pl-PL": "Polish", "pt-BR": "Portuguese (Brazil)" };
-
-/** The proofing item: issues on this slide, none, or still checking (the host's `pending`). */
-export function proofingItem({ proofing, on }: ProofState): { icon: "proofingIssues" | "proofingOk"; label?: string; tip: string } {
-  if (!on) return { icon: "proofingOk", tip: "Check Spelling as You Type is off. Click to check the presentation." };
-  const n = proofing?.marks.length ?? 0;
-  if (n) return { icon: "proofingIssues", tip: `${n} proofing ${n === 1 ? "issue" : "issues"} on this slide. Click to check the presentation.` };
-  if (!proofing || proofing.pending) return { icon: "proofingOk", label: "Checking…", tip: "Checking spelling…" };
-  return { icon: "proofingOk", tip: "No proofing errors on this slide" };
-}
+/** The proofing item: issues on this slide, none, or still checking (the host's `pending`); the
+ *  office kit's item, as the DOCX editor's status bar has it. */
+export const proofingItem = (state: ProofState) => proofingStatus(deckProofingStatus(state));
 
 export function StatusBar() {
   const editor = usePptx();
@@ -47,8 +41,8 @@ export function StatusBar() {
       start={(cell) => (
         <>
           {cell("slide", <Item label={mode === "sorter" && selected > 1 ? `${selected} slides selected` : `Slide ${count ? current + 1 : 0} of ${count}`} tip="Go to a slide" onClick={() => void runCommand(editor, "view.normal")} />)}
-          {cell("proofing", <Item {...proofingItem(proof)} onClick={() => void runCommand(editor, "ui.dialog", { name: "spelling" })} />)}
-          {cell("language", <Item label={lang ? (LANG_NAMES[lang] ?? lang) : "Language"} tip="Set the proofing language" onClick={() => void runCommand(editor, "format.language")} />)}
+          {cell("proofing", <ProofingStatus editor={editor} state={deckProofingStatus(proof)} />)}
+          {cell("language", <LanguageStatus editor={editor} lang={lang} />)}
         </>
       )}
       end={(cell) => (

@@ -5,6 +5,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, expect, it } from "vitest";
 import { pptxRegistry } from "../../state/controller";
 import "./index";
+import "../../proofing";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 Element.prototype.scrollIntoView = function () {};
@@ -73,7 +74,7 @@ async function click(text: string) {
 const runs = (log: unknown[]) => log.filter((l) => (l as unknown[])[0] === "run");
 
 it("opens every Format dialog", async () => {
-  for (const id of ["sizePosition", "altText", "columns", "bullets", "replaceFonts", "spelling", "accessibility", "renameSection", "renameShape", "renameLayout", "comment", "action", "masterLayout", "handoutPlaceholders", "notesPlaceholders", "pictureCompress", "chartElements", "mediaOptions"]) {
+  for (const id of ["sizePosition", "altText", "columns", "bullets", "replaceFonts", "accessibility", "renameSection", "renameShape", "renameLayout", "comment", "action", "masterLayout", "handoutPlaceholders", "notesPlaceholders", "pictureCompress", "chartElements", "mediaOptions"]) {
     await show(id, {}, []);
     expect(document.body.querySelector("[role=dialog]"), id).toBeTruthy();
     act(() => root?.unmount());
@@ -138,15 +139,26 @@ it("Master Layout reads the surface's placeholders and sends what changed", asyn
   expect(runs(log)).toEqual([["run", "master.placeholders", { title: false }]]);
 });
 
-it("Spelling shows the word and changes it", async () => {
+it("Spelling & Grammar walks the deck in the office kit's pane and changes the word", async () => {
   const log: unknown[] = [];
-  const teh = { id: "10:5::0:4:7", kind: "spelling", word: "teh", message: "", lang: "en-US", slide: 0, slideId: 10, shape: 5, cell: null, notes: false, para: 0, start: 4, end: 7, suggestions: ["the", "ten"] };
-  await show("spelling", {}, log, { "proof.list": [teh] });
-  expect(document.body.textContent).toContain("teh");
+  const teh = { id: "10:5::0:4:7", kind: "spelling", word: "teh", message: "", lang: "en-US", slide: 0, slideId: 10, shape: 5, cell: null, notes: false, para: 0, start: 4, end: 7, suggestions: ["the", "ten"], before: "See ", after: " end" };
+  const ed = fake(log, { "proof.list": [teh] });
+  const { deckSpelling } = await import("./spelling-source");
+  const source = deckSpelling(ed as never);
+  const issue = await source.next(true);
+  expect(issue).toMatchObject({ word: "teh", kind: "spelling", suggestions: ["the", "ten"], before: "See ", after: " end", where: "Slide 1" });
+  // Shown selected where it is.
   expect(log).toContainEqual(["run", "text.edit", { id: 5, at: [0, 4] }]);
   expect(log).toContainEqual(["run", "text.select", { anchor: [0, 4], caret: [0, 7] }]);
-  await click("Change");
+  await source.change(issue!, "the", false);
   expect(log).toContainEqual(["proof.replace", "10:5::0:4:7", undefined]);
+  // Ignore Once skips it; the check is then complete.
+  await source.ignoreOnce(issue!);
+  expect(await source.next(false)).toBeNull();
+  expect(source.left?.()).toBe(0);
+  // `review.spelling` (the ribbon, F7, the status bar) opens the shared pane.
+  await pptxRegistry.uiCommand("review.spelling")!(ed as never, {});
+  expect(log).toContainEqual(["pane", "proofing"]);
 });
 
 it("New Comment without text opens the dialog, with text goes to the engine", async () => {

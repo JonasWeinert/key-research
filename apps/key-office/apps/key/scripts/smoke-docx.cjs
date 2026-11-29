@@ -13,6 +13,7 @@ const { execFileSync } = require("node:child_process");
 const { existsSync, mkdtempSync, mkdirSync, writeFileSync } = require("node:fs");
 const { tmpdir } = require("node:os");
 const path = require("node:path");
+const { checkProofing } = require("./lib/proofing.cjs");
 const assert = require("node:assert/strict");
 
 /** The smallest Word document: one empty paragraph. */
@@ -159,6 +160,9 @@ const documentXml = (file) => execFileSync("unzip", ["-p", file, "word/document.
     await page.waitForFunction(() => !!document.activeElement?.closest(".kd-cite-bubble"));
     await page.keyboard.press("Escape");
     await page.locator(".kd-cite-bubble").waitFor({ state: "detached" });
+
+    // Proofing as the deck editor has it (scripts/lib/proofing.cjs).
+    await checkProofing({ app, page, editor, focus: () => page.locator("textarea.kdx-input").focus(), word: "Zwonkleword" });
 
     // Key's office action cites a library work at the document's end, formatted by key-cite, and
     // puts a bibliography in (main/office-actions.ts over the host's citations.* actions); the

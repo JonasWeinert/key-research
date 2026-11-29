@@ -95,6 +95,13 @@ WebSocket for the UI's dev harness, one binary WebSocket message per frame.
   timed out on (a call that found nothing after ≥ 400 ms) are asked again, up to 3 times. `review.issues`/`review.spelling`/`review.suggestions`
   wait for answers; suggestions are the checker's guesses. `KEY_DOCX_SYSTEM_SPELLING=0` turns it
   off.
+- **Shared proofing** (both back-ends, the kit's `proof::command`): `proof.languages {doc,
+  also?: [tag]}` → `{languages: [{tag, check: "dictionary"|"system"|"none"}]}` (the Language
+  dialog's list), `proof.dictionary {doc, add?: [word], remove?: [word]}` → `{words, file}` (Key's
+  user dictionary). `KEY_OFFICE_USER_DICTIONARY` names the file: read at start, written by Add to
+  Dictionary in any document or deck (`review.addToDictionary`, `proof.learn`). Ignore All in
+  either reaches both; documents re-mark on the idle tick when a deck changes the dictionaries.
+  See [proofing.md](proofing.md).
 - **Recovery**: with `KEY_DOCX_RECOVERY_DIR` set, every document keeps the engine's crash
   recovery copy there (`crates/engine/src/recovery`: a dirty document is copied at most every
   10 s on a worker; ticked after each request for it and when idle). `doc.close` deletes its copy;

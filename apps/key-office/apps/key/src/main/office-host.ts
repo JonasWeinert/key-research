@@ -78,12 +78,13 @@ export class OfficeHost {
 
   /** `onSaved`: a document was written to `path` (by the main process or by the editor's own
    *  Save As), so the tab showing it follows the file. `recoveryDir`: where the engine keeps
-   *  copies of unsaved changes for after a crash. `beforeClose`: a page went with documents
+   *  copies of unsaved changes for after a crash. `userDictionary`: Key's user dictionary file,
+   *  which Add to Dictionary in every document and deck writes. `beforeClose`: a page went with documents
    *  still open (a reload, a crash): they are saved before they close. */
   constructor(
     private readonly executable: string,
     private readonly onSaved?: (doc: number, path: string) => void,
-    private readonly options: { recoveryDir?: string; beforeClose?: (doc: number) => Promise<unknown> } = {},
+    private readonly options: { recoveryDir?: string; userDictionary?: string; beforeClose?: (doc: number) => Promise<unknown> } = {},
   ) {}
 
   /** Documents closing because their page went (awaited before a clean shutdown). */
@@ -103,6 +104,7 @@ export class OfficeHost {
       label: "The document engine",
       env: {
         ...(this.options.recoveryDir ? { KEY_DOCX_RECOVERY_DIR: this.options.recoveryDir } : {}),
+        ...(this.options.userDictionary ? { KEY_OFFICE_USER_DICTIONARY: this.options.userDictionary } : {}),
         // New comments and tracked changes are signed with the Mac user's name, and the engine's
         // messages speak of Key rather than WordCraft.
         KEY_DOCX_AUTHOR: userFullName(),

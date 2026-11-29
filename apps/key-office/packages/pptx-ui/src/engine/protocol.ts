@@ -613,7 +613,7 @@ export interface HostCommands {
   /** Every issue in the deck, checked now (the Spelling pane, F7); `suggestions` adds corrections. */
   "proof.list": {
     args: { doc: DocId; suggestions?: boolean };
-    result: (Omit<ProofMark, "lines"> & { slide: number; slideId: number; shape: number | null; cell: [number, number] | null; notes: boolean })[];
+    result: (Omit<ProofMark, "lines"> & { slide: number; slideId: number; shape: number | null; cell: [number, number] | null; notes: boolean; before?: string; after?: string })[];
   };
 
   // Queries

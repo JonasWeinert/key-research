@@ -6,25 +6,19 @@
 import type { ReactNode } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { DialogComponent, EditorController, EditorRegistry } from "../../state/editor";
+import { checkNote, languageName, QUICK_LANGUAGES, sameLanguage, useProofLanguages, type ProofLanguage } from "../../proofing/languages";
 import { Btn, Check, dialog, errorText, ListBox, Radios, Row, Section, Sheet, useRun } from "../form";
 
-/** The language's name in the interface language (the tag itself when the runtime doesn't know it). */
-export function languageName(tag: string): string {
-  try {
-    const names = new Intl.DisplayNames([typeof navigator !== "undefined" ? navigator.language : "en"], { type: "language" });
-    return names.of(tag) ?? tag;
-  } catch {
-    return tag;
-  }
-}
+export { languageName, sameLanguage };
 
-/** Same language, or `a` is the bare language of region tag `b` (`en` / `en-US`). */
-export const sameLanguage = (a: string, b: string) => a.toLowerCase() === b.toLowerCase() || (a.split("-").length === 1 && b.toLowerCase().startsWith(`${a.toLowerCase()}-`));
-
-/** The languages listed: `tags`, plus `own` when it isn't among them, by name. */
-export function languageList(tags: string[], own: string): { key: string; label: string; detail: string }[] {
-  const all = tags.some((t) => sameLanguage(own, t)) ? tags : [...tags, own];
-  return all.map((t) => ({ key: t, label: languageName(t), detail: t })).sort((a, b) => a.label.localeCompare(b.label));
+/** The languages listed: `tags` (or the host's languages, with how each is spelled), plus `own`
+ *  when it isn't among them, by name. */
+export function languageList(tags: (string | ProofLanguage)[], own: string): { key: string; label: string; detail: string }[] {
+  const list: ProofLanguage[] = tags.map((t) => (typeof t === "string" ? { tag: t, check: "dictionary" } : t));
+  const all = list.some((t) => sameLanguage(own, t.tag)) ? list : [...list, { tag: own, check: "dictionary" as const }];
+  return all
+    .map((t) => ({ key: t.tag, label: languageName(t.tag), detail: [t.tag, checkNote(t.check)].filter(Boolean).join(" · ") }))
+    .sort((a, b) => a.label.localeCompare(b.label));
 }
 
 /** Where the selection stands as the dialog opens. */
@@ -59,8 +53,9 @@ export interface LanguageContext {
 
 /** How an editor drives the Language dialog. */
 export interface LanguageBinding {
-  /** The languages listed (tags). */
-  languages: string[];
+  /** The languages listed while the host's (`proof.languages`, the same in every editor) aren't
+   *  known (tests, an older host). */
+  languages?: string[];
   /** Read on each render, as the editor's state stands; the dialog keeps the first. */
   start(editor: EditorController, props: Record<string, unknown>): LanguageStart;
   /** What the editor reads later (PowerPoint's Do Not Check Spelling from the shape). */
@@ -91,7 +86,8 @@ export function LanguageDialog({ editor, props: given, close, binding }: { edito
   const [status, setStatus] = useState<string | null>(null);
   const { run, error, setError } = useRun(editor, close);
   const initialLang = start.lang;
-  const list = useMemo(() => languageList(binding.languages, initialLang), [binding.languages, initialLang]);
+  const host = useProofLanguages(editor, initialLang);
+  const list = useMemo(() => languageList(host ?? binding.languages ?? QUICK_LANGUAGES, initialLang), [host, binding.languages, initialLang]);
   const picked = list.find((l) => sameLanguage(lang, l.key))?.key ?? null;
 
   useEffect(() => {

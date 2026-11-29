@@ -1205,3 +1205,66 @@ fn real_decks_open_render_extract_and_round_trip() {
         );
     }
 }
+
+/// The runs of a shape as `shape.inspect` reports them: (text, lang, noProof).
+fn run_langs(h: &mut H, doc: u64, id: u64) -> Vec<(String, Option<String>, bool)> {
+    let v = h.call("query", json!({"doc": doc, "name": "shape.inspect", "params": {"id": id}}));
+    let mut out = Vec::new();
+    for p in v["shape"]["text"]["paragraphs"].as_array().cloned().unwrap_or_default() {
+        for r in p["runs"].as_array().cloned().unwrap_or_default() {
+            let text = r["text"].as_str().unwrap_or("").to_string();
+            out.push((text, r["props"]["lang"].as_str().map(str::to_string), r["props"]["noProof"] == json!(true)));
+        }
+    }
+    out
+}
+
+#[test]
+fn proofing_language_and_do_not_check_save_as_drawingml_and_reopen() {
+    let mut h = H::new();
+    let doc = h.open();
+    h.call("cmd.run", json!({"doc": doc, "id": "slide.go", "params": {"index": 1}}));
+    let title = h.shape(doc, 1, "Title 1")["id"].as_u64().unwrap();
+    // Every text French, then the title's first word German and not checked.
+    h.call("cmd.run", json!({"doc": doc, "id": "format.languageAll", "params": {"lang": "fr-FR"}}));
+    h.call("cmd.run", json!({"doc": doc, "id": "text.edit", "params": {"id": title, "at": [0, 0]}}));
+    h.call("cmd.run", json!({"doc": doc, "id": "text.select", "params": {"anchor": [0, 0], "caret": [0, 3]}}));
+    h.call("cmd.run", json!({"doc": doc, "id": "format.language", "params": {"lang": "de-DE", "noProof": true}}));
+    let runs = run_langs(&mut h, doc, title);
+    assert_eq!(runs.first().map(|r| (r.1.as_deref(), r.2)), Some((Some("de-DE"), true)), "{runs:?}");
+    assert!(runs.iter().skip(1).all(|r| r.1.as_deref() == Some("fr-FR") && !r.2), "{runs:?}");
+    let dir = temp("lang");
+    let out = dir.join("lang.pptx");
+    h.call("doc.save", json!({"doc": doc, "path": out.to_string_lossy()}));
+    let slide2 = zip_part(&std::fs::read(&out).unwrap(), "ppt/slides/slide2.xml");
+    assert!(slide2.contains(r#"lang="de-DE""#) && slide2.contains(r#"noProof="1""#) && slide2.contains(r#"lang="fr-FR""#), "{slide2}");
+    // Reopened: the same runs, and the deck's language is what unmarked text is checked in.
+    let mut h2 = H::new();
+    let d2 = h2.call("doc.open", json!({"path": out.to_string_lossy()}))["doc"].as_u64().unwrap();
+    h2.call("cmd.run", json!({"doc": d2, "id": "slide.go", "params": {"index": 1}}));
+    let t2 = h2.shape(d2, 1, "Title 1")["id"].as_u64().unwrap();
+    assert_eq!(run_langs(&mut h2, d2, t2), runs);
+    // Not checked: the German run has no marks however it is spelt.
+    let listed = h2.call("proof.list", json!({"doc": d2}));
+    assert!(listed.as_array().unwrap().iter().all(|i| !(i["slide"] == 1 && i["shape"] == json!(t2) && i["start"].as_u64() < Some(3))), "{listed}");
+    // And the French ones are checked in French.
+    assert!(
+        listed.as_array().unwrap().iter().filter(|i| i["slide"] == 1).all(|i| i["lang"].as_str().unwrap().eq_ignore_ascii_case("fr-FR")),
+        "{listed}"
+    );
+}
+
+#[test]
+fn a_deck_answers_the_shared_proofing_commands_and_the_engines_add_to_dictionary_is_keys() {
+    let mut h = H::new();
+    let doc = h.open();
+    let langs = h.call("proof.languages", json!({"doc": doc}));
+    assert_eq!(langs["languages"].as_array().unwrap().len(), key_office_kit::proof::LANGUAGES.len());
+    assert_eq!(langs["languages"][0], json!({"tag": "en-US", "check": "dictionary"}));
+    // DeckCraft's own Add to Dictionary (the command search finds it) adds to Key's dictionary.
+    h.call("cmd.run", json!({"doc": doc, "id": "review.addToDictionary", "params": {"word": "Snorfblat"}}));
+    let words = h.call("proof.dictionary", json!({"doc": doc}));
+    assert!(words["words"].as_array().unwrap().iter().any(|w| w == "snorfblat"), "{words}");
+    h.call("proof.dictionary", json!({"doc": doc, "remove": ["snorfblat"]}));
+    assert!(!key_office_kit::proof::check_paragraph("a snorfblat", &[(0..11, key_office_kit::proof::ProofLang::En)]).is_empty());
+}

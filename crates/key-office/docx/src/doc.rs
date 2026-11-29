@@ -76,11 +76,15 @@ pub struct DocEntry {
     pub recovery_sent: Option<String>,
     /// What hovering needs from the whole document (`hover::at`).
     pub hover: crate::hover::Cache,
+    /// The kit's proofing generation the layout's marks were made at (`spell::refresh_dictionary`).
+    pub proof_generation: u64,
     sent: Sent,
 }
 
 impl DocEntry {
     pub fn new(id: DocId, s: Session, format: &str) -> Self {
+        let mut s = s;
+        crate::spell::prepare(&mut s);
         DocEntry {
             id,
             s,
@@ -97,6 +101,7 @@ impl DocEntry {
             roundtrip: None,
             recovery_sent: None,
             hover: Default::default(),
+            proof_generation: key_office_kit::proof::generation(),
             sent: Sent::default(),
         }
     }
