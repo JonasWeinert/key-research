@@ -20,8 +20,11 @@ export interface EditorSnapshot {
   commands: Record<string, CommandState>;
   /** Panes shown on the right (or left for navigation), by id. */
   panes: string[];
-  /** The open modal dialog, if any. */
+  /** The topmost open modal dialog, if any. */
   dialog: { id: string; props?: Record<string, unknown> } | null;
+  /** Every open dialog, bottom first: one opened while another is open (TOC › Modify, Styles ›
+   *  Modify › Format) shows over it, and closing it shows its parent again. */
+  dialogs: OpenDialog[];
   /** Bumped when pages must be redrawn: page index → revision to draw at least. */
   pageRevs: number[];
   /** The document's context menu (the canvas opens it on a right click; RibbonOverlays draws it). */
@@ -47,6 +50,13 @@ export interface ContextMenuRequest {
   hover: Hover | null;
   /** The click's place in page points. */
   at: { page: number; x: number; y: number } | null;
+}
+
+/** An open dialog: `key` tells two of the same dialog apart. */
+export interface OpenDialog {
+  key: number;
+  id: string;
+  props?: Record<string, unknown>;
 }
 
 /** A dialog: rendered as a Key sheet; resolves by calling `close`. */
@@ -111,6 +121,14 @@ export function paneFor(id: string): PaneDefinition | undefined {
 export function registeredUiCommands(): string[] {
   return [...uiCommands.keys()];
 }
+/** Every registered dialog id (the dev sweep walks them). */
+export function registeredDialogs(): string[] {
+  return [...dialogs.keys()];
+}
+/** Every registered pane. */
+export function registeredPanes(): PaneDefinition[] {
+  return [...panes.values()];
+}
 
 type Listener = () => void;
 
@@ -157,6 +175,7 @@ export class EditorController {
       commands: p.commands ?? {},
       panes: [],
       dialog: null,
+      dialogs: [],
       pageRevs: (p.pages ?? initial.pages).map(() => p.rev),
       contextMenu: null,
       highlights: null,
@@ -300,11 +319,22 @@ export class EditorController {
     const states = await this.client.run("cmd.states", { doc: this.snapshot.doc, ids });
     this.set({ commands: { ...this.snapshot.commands, ...states } });
   }
+  private dialogKey = 0;
+  /** Opens a dialog over any already open (a dialog that hands over to another closes itself first). */
   openDialog(id: string, props?: Record<string, unknown>): void {
-    this.set({ dialog: { id, props } });
+    this.setDialogs([...this.snapshot.dialogs, { key: ++this.dialogKey, id, props }]);
   }
-  closeDialog(): void {
-    this.set({ dialog: null });
+  /** Closes the dialog `key` (and any it opened), else the topmost one. */
+  closeDialog(key?: number): void {
+    const list = this.snapshot.dialogs;
+    if (!list.length) return;
+    const at = key === undefined ? list.length - 1 : list.findIndex((d) => d.key === key);
+    if (at < 0) return;
+    this.setDialogs(list.slice(0, at));
+  }
+  private setDialogs(dialogs: OpenDialog[]): void {
+    const top = dialogs[dialogs.length - 1];
+    this.set({ dialogs, dialog: top ? { id: top.id, props: top.props } : null });
   }
   togglePane(id: string, show?: boolean): void {
     const shown = this.snapshot.panes.includes(id);

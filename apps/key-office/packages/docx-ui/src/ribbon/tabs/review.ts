@@ -68,7 +68,7 @@ export const references: TabDef = {
               dialogFor("references.sources", "createSource", "Add New Source…"),
             ];
           }, { size: "small", icon: "citation", cmd: "references.citation", keytip: "WC" }),
-          small("references.sources", { label: "Manage Sources", cmd: "ui.dialog", params: { name: "sources" }, icon: "manageSources", keytip: "M" }),
+          small("references.sources", { label: "Manage Sources", cmd: "ui.dialog", params: { name: "sourceManager" }, icon: "manageSources", keytip: "M" }),
         ),
         stack(
           menu("Style", CITATION_STYLES.map((style) => item("references.citationStyle", style, { style }, { checked: valueIs("references.citationStyle", style) })), { size: "small", icon: "citationStyle", cmd: "references.citationStyle", keytip: "L" }),
@@ -124,7 +124,7 @@ export const mailings: TabDef = {
             item("mailings.start", label, { kind }, { checked: valueIs("mailings.start", kind) })),
         ], { size: "large", icon: "startMerge", cmd: "mailings.start", keytip: "S" }),
         menu("Select\nRecipients", [dialogFor("mailings.recipients", "newRecipientList", "Type a New List…"), item("ui.openRecipientList", "Use an Existing List…")], { size: "large", icon: "recipients", cmd: "mailings.recipients", keytip: "R" }),
-        big("mailings.editRecipients", { label: "Edit\nRecipient List", cmd: "ui.dialog", params: { name: "recipients" }, icon: "editRecipients", keytip: "D" }),
+        big("mailings.editRecipients", { label: "Edit\nRecipient List", cmd: "ui.dialog", params: { name: "recipientList" }, icon: "editRecipients", keytip: "D" }),
       ],
     },
     {
@@ -138,7 +138,7 @@ export const mailings: TabDef = {
           return fields.length ? fields.map((f) => item("mailings.insertField", f, { field: f })) : [heading("Select recipients to list their fields")];
         }, { size: "large", icon: "insertMergeField", cmd: "mailings.insertField", keytip: "I" }),
         stack(
-          menu("Rules", ["IF", "SKIPIF", "NEXTIF", "NEXT", "MERGEREC"].map((rule) => (rule === "NEXT" || rule === "MERGEREC" ? item("mailings.rules", rule === "NEXT" ? "Next Record" : "Merge Record #", { rule }) : dialog("mergeRule", rule === "IF" ? "If…Then…Else…" : rule === "SKIPIF" ? "Skip Record If…" : "Next Record If…", { rule }))), { size: "small", icon: "rules", cmd: "mailings.rules", keytip: "RU" }),
+          menu("Rules", ["IF", "SKIPIF", "NEXTIF", "NEXT", "MERGEREC"].map((rule) => (rule === "NEXT" || rule === "MERGEREC" ? item("mailings.rules", rule === "NEXT" ? "Next Record" : "Merge Record #", { rule }) : dialog(rule === "IF" ? "ruleIf" : "ruleSkipIf", rule === "IF" ? "If…Then…Else…" : rule === "SKIPIF" ? "Skip Record If…" : "Next Record If…", { rule }))), { size: "small", icon: "rules", cmd: "mailings.rules", keytip: "RU" }),
           small("mailings.matchFields", { label: "Match Fields", cmd: "ui.dialog", params: { name: "matchFields" }, icon: "matchFields", keytip: "T" }),
         ),
       ],
@@ -258,7 +258,7 @@ export const review: TabDef = {
       id: "protect", title: "Protect", icon: "restrictEditing",
       controls: [
         big("review.blockAuthors", { label: "Block\nAuthors", keytip: "PB", when: (s) => "review.blockAuthors" in s.commands }),
-        big("review.restrict", { label: "Restrict\nEditing", cmd: "ui.dialog", params: { name: "restrict" }, icon: "restrictEditing", keytip: "PE" }),
+        big("review.restrict", { label: "Restrict\nEditing", icon: "restrictEditing", keytip: "PE" }),
       ],
     },
     { id: "ink", title: "Ink", icon: "hideInk", controls: [toggle("review.hideInk", { size: "large", label: "Hide\nInk", keytip: "IH" })] },

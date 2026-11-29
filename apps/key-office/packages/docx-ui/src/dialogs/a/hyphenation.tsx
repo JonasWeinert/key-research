@@ -48,6 +48,7 @@ const HyphenationDialog: DialogComponent = ({ editor, close }) => {
           disabled={!f}
           onClick={async () => {
             if (f) await editor.run("layout.hyphenation", hyphenationParams(f));
+            close();
             editor.openDialog("manualHyphenation");
           }}
         >

@@ -413,12 +413,12 @@ function LanguagePane({ editor, o, options }: { editor: EditorController; o: Opt
       </Section>
       <Section title="Your languages" note="English, the languages of this document and every installed language pack. Language packs add spelling dictionaries and hyphenation.">
         {!p && <div className="kdxb-loading">Loading…</div>}
-        {p?.languages.map((l) => {
+        {p?.languages.map((l, i) => {
           const tag = tagOf(l);
           const running = l.pack ? p.installing.find((i) => i.locale === l.pack) : undefined;
           const err = l.pack ? p.errors[l.pack] : undefined;
           return (
-            <div key={tag} className="kbs-lang">
+            <div key={`${tag}:${l.pack ?? ""}:${i}`} className="kbs-lang">
               <span>
                 <strong>
                   {languageName(tag)}
@@ -480,8 +480,8 @@ function LanguagePane({ editor, o, options }: { editor: EditorController; o: Opt
         <Row label="Dictionaries folder">
           <TextSetting value={str(o.dictionariesFolder)} placeholder="None" onCommit={(t) => void options({ dictionariesFolder: t.trim() || "auto" })} />
         </Row>
-        {arr<Opts>(o.dictionaries).map((d) => (
-          <Row key={str(d.language)} label={languageName(str(d.language))}>
+        {arr<Opts>(o.dictionaries).map((d, i) => (
+          <Row key={`${str(d.language)}:${str(d.file)}:${i}`} label={languageName(str(d.language))}>
             <span className="kbs-faint" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", direction: "rtl", maxWidth: 320 }} title={str(d.file)}>
               {d.file ? str(d.file) : "No dictionary found"}
             </span>

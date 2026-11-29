@@ -21,7 +21,7 @@ const hexOf = (c: unknown): string | null => {
 };
 
 /** UTF-8 byte offsets of the paragraph's U+FFFC characters, in order (the engine's `object_offsets`). */
-function objectOffsets(text: string): number[] {
+export function objectOffsets(text: string): number[] {
   const out: number[] = [];
   let byte = 0;
   for (const ch of text) {
@@ -35,7 +35,7 @@ function objectOffsets(text: string): number[] {
 const samePath = (a: number[], b: number[]) => a.length === b.length && a.every((v, i) => v === b[i]);
 const storyKey = (s: unknown) => JSON.stringify(s ?? "body");
 
-async function paragraph(editor: EditorController, story: unknown, path: number[]): Promise<{ text: string; objects?: Obj[] } | null> {
+export async function paragraph(editor: EditorController, story: unknown, path: number[]): Promise<{ text: string; objects?: Obj[] } | null> {
   try {
     const r = await query<{ paragraph?: { text: string; objects?: Obj[] } }>(editor, "document.paragraph", { story, path });
     return r?.paragraph ?? null;
@@ -45,7 +45,7 @@ async function paragraph(editor: EditorController, story: unknown, path: number[
 }
 
 /** The objects the selection holds (egui `selected_all`), else the text box the caret is typing in. */
-async function selectedObjects(editor: EditorController): Promise<Obj[]> {
+export async function selectedObjects(editor: EditorController): Promise<Obj[]> {
   const sel = await query<{ anchor: Pos; focus: Pos } | null>(editor, "selection");
   if (!sel) return [];
   const [a, b] = order(sel.anchor, sel.focus);
@@ -175,8 +175,12 @@ export async function shapeFormat(editor: EditorController): Promise<ShapeFormat
 
   const float = (first.float ?? {}) as Record<string, unknown>;
   // A text box is a shape with its own story; its body settings (anchor, direction) live in the
-  // story's part, which no query reports: the selects start without a current value.
-  const textBox = shapes.some((o) => isShape(o) && o.story != null) ? { anchor: "", vert: "" } : null;
+  // story's part: the host's `textBox.body` reads them.
+  let textBox: { anchor: string; vert: string; anchorMixed?: boolean; vertMixed?: boolean } | null = null;
+  if (shapes.some((o) => isShape(o) && o.story != null)) {
+    const body = await query<{ anchor: string; vert: string; anchorMixed?: boolean; vertMixed?: boolean } | null>(editor, "textBox.body").catch(() => null);
+    textBox = body ? { anchor: body.anchor, vert: body.vert, anchorMixed: body.anchorMixed, vertMixed: body.vertMixed } : { anchor: "", vert: "" };
+  }
   const layout: ShapeFormat["layout"] = { width: Number(first.w ?? 0), height: Number(first.h ?? 0), rotation: norm(Number(float.rot ?? 0)), textBox };
 
   let theme: string[] | undefined;

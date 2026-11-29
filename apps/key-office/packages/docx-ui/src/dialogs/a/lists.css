@@ -27,3 +27,9 @@
 .kdx-list-bar { position: absolute; right: 0; top: 7px; height: 4px; border-radius: 2px; background: var(--kdx-paper-ink); opacity: 0.45; }
 .kdx-list-bar-inline { position: static; display: inline-block; width: 400px; margin-left: 2px; }
 .kdx-list-preview-row { overflow: hidden; }
+
+/* Define New Number Format's preview: three numbered items. */
+.kdx-number-sample { display: grid; gap: 8px; padding: 10px 16px; color: var(--kdx-paper-ink); font-size: 12px; }
+.kdx-number-sample > div { display: flex; align-items: center; gap: 10px; }
+.kdx-number-sample > div > span:first-child { min-width: 36px; text-align: right; }
+.kdx-number-sample-line { flex: 1; height: 4px; border-radius: 2px; background: var(--kdx-paper-grey); }

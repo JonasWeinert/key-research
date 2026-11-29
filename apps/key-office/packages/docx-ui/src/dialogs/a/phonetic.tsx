@@ -50,7 +50,8 @@ const PhoneticDialog: DialogComponent = ({ editor, close }) => {
   const set = (p: Partial<Form>) => setF((x) => (x ? { ...x, ...p } : x));
   const ok = async () => {
     if (!f) return;
-    await editor.run("format.phonetic", { ruby: f.ruby, align: f.align || "center", size: f.size ?? 12, offset: f.offset ?? 0 });
+    // As Word: no ruby text over text without a guide leaves it alone.
+    if (f.ruby.trim() || f.existing) await editor.run("format.phonetic", { ruby: f.ruby, align: f.align || "center", size: f.size ?? 12, offset: f.offset ?? 0 });
     close();
   };
   return (
