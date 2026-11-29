@@ -2857,6 +2857,85 @@ fn benchmark_report(payload: serde_json::Value) {
 mod tests {
     use super::*;
 
+    #[cfg(target_os = "macos")]
+    fn benchmark_resident_bytes() -> u64 {
+        #[repr(C)]
+        struct TaskInfo {
+            virtual_size: u64, resident_size: u64, total_user: u64, total_system: u64,
+            threads_user: u64, threads_system: u64, policy: i32, faults: i32, pageins: i32,
+            cow_faults: i32, messages_sent: i32, messages_received: i32, syscalls_mach: i32,
+            syscalls_unix: i32, csw: i32, threadnum: i32, numrunning: i32, priority: i32,
+        }
+        #[link(name = "proc")]
+        unsafe extern "C" { fn proc_pidinfo(pid: i32, flavor: i32, arg: u64, buffer: *mut std::ffi::c_void, size: i32) -> i32; }
+        let mut info = std::mem::MaybeUninit::<TaskInfo>::uninit();
+        let size = std::mem::size_of::<TaskInfo>() as i32;
+        assert_eq!(unsafe { proc_pidinfo(std::process::id() as i32, 4, 0, info.as_mut_ptr().cast(), size) }, size);
+        unsafe { info.assume_init().resident_size }
+    }
+    #[cfg(target_os = "linux")]
+    fn benchmark_resident_bytes() -> u64 {
+        let status = std::fs::read_to_string("/proc/self/status").unwrap();
+        status.lines().find_map(|line| line.strip_prefix("VmRSS:")).unwrap().split_whitespace().next().unwrap().parse::<u64>().unwrap() * 1024
+    }
+
+    #[test]
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
+    fn database_host_dispatch_performance_50000_rows() {
+        const CHILD: &str = "KEY_DATABASE_HOST_BENCH_CHILD";
+        if std::env::var_os(CHILD).is_none() {
+            let output = std::process::Command::new(std::env::current_exe().unwrap())
+                .args(["--exact", "backend::tests::database_host_dispatch_performance_50000_rows", "--nocapture", "--test-threads=1"])
+                .env(CHILD, "1").env("KEY_OPENALEX_ENABLED", "0").env("KEY_INDEX_EMBEDDINGS", "0")
+                .env("KEY_CONNECTORS_NO_AUTO_CHECK", "1").env("KEY_FEEDS_START_DELAY_MS", "3600000")
+                .output().unwrap();
+            print!("{}", String::from_utf8_lossy(&output.stdout));
+            eprint!("{}", String::from_utf8_lossy(&output.stderr));
+            assert!(output.status.success(), "isolated host benchmark failed");
+            return;
+        }
+        use key_store::databases::{Column, Schema};
+        let root = tempfile::tempdir().unwrap();
+        let store = key_store::Store::open(root.path()).unwrap();
+        let library = key_library::Library::open(root.path()).unwrap();
+        let record = library.save_record(None, "database", "Benchmark", &serde_json::json!({"table":true}), "", None).unwrap();
+        let schema = Schema { columns: vec![
+            Column { id:"title".into(), name:"Title".into(), kind:"title".into(), config:serde_json::json!({}) },
+            Column { id:"a".into(), name:"First".into(), kind:"relation".into(), config:serde_json::json!({}) },
+            Column { id:"b".into(), name:"Second".into(), kind:"relation".into(), config:serde_json::json!({}) },
+        ], title_column:"title".into(), views:vec![] };
+        store.create_database(&record.id, &schema).unwrap();
+        let sources = (0..3000).map(|i| serde_json::from_value(serde_json::json!({"kind":"web", "title":format!("Source {i}"), "indexStatus":"done"})).unwrap()).collect();
+        let ids = store.insert_sources(sources).unwrap();
+        assert_eq!(ids.len(), 3000);
+        for i in 0..50_000 {
+            let refs = |seed: usize, count: usize| (0..count).map(|j| serde_json::json!({"kind":"source", "id":ids[(seed + j) % ids.len()]})).collect::<Vec<_>>();
+            let cells = serde_json::json!({"title":format!("Row {i}"), "a":refs(i * 3, i % 3 + 1), "b":refs(i * 3 + 1200, (i + 1) % 3 + 1)});
+            store.save_database_row(&record.id, Some(&format!("r{i:05}")), &format!("A{i:05}A"), None, cells.as_object().unwrap(), "").unwrap();
+        }
+        drop((store, library));
+        let host = Host::new(root.path().to_path_buf()).unwrap();
+        let runtime = tokio::runtime::Builder::new_multi_thread().worker_threads(2).build().unwrap();
+        let headers = http::HeaderMap::new();
+        let before = benchmark_resident_bytes();
+        let start = std::time::Instant::now();
+        let open = runtime.block_on(host.dispatch("store_database_open", &serde_json::json!({"databaseId":record.id}), &[], &headers)).unwrap();
+        let open_time = start.elapsed();
+        let ipc::Output::Json(open) = open else { panic!("expected JSON open"); };
+        assert_eq!(open["rowCount"], 50_000);
+        let start_window = std::time::Instant::now();
+        let window = runtime.block_on(host.dispatch("store_database_window", &serde_json::json!({"databaseId":record.id,"view":{},"offset":0,"limit":200}), &[], &headers)).unwrap();
+        let window_time = start_window.elapsed();
+        let after = benchmark_resident_bytes();
+        let ipc::Output::Json(window) = window else { panic!("expected JSON window"); };
+        assert_eq!(window["total"], 50_000);
+        assert_eq!(window["rows"].as_array().unwrap().len(), 200);
+        let refs = window["resolvedRefs"].as_array().unwrap();
+        assert!(refs.len() >= 200 && refs.iter().all(|end| end["exists"] == true));
+        println!("Host dispatch, 50,000 rows x 2 relations ({}): open {open_time:?}, first window {window_time:?}, combined {:?}, {} refs, RSS before {before} bytes, after {after} bytes", if cfg!(debug_assertions) { "debug" } else { "release" }, open_time + window_time, refs.len());
+        assert!(open_time + window_time < std::time::Duration::from_secs(20));
+    }
+
     fn document(id: &str) -> DocumentDto {
         DocumentDto {
             id: id.to_owned(),

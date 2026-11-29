@@ -298,6 +298,15 @@ what you touched until the last phase.
 
 ## Progress and deviations
 
+- Host-dispatch measurement, with 50,000 rows, two relation columns containing one to
+  three refs each, and 3,000 sources: debug open **11.321 ms**, first 200-row window
+  **17.054 ms**, combined **28.375 ms**, RSS **39.90 MB before / 51.71 MB after**;
+  release open **13.338 ms**, window **9.297 ms**, combined **22.635 ms**, RSS
+  **28.82 MB before / 46.38 MB after**. Each window resolved 800 distinct refs. The
+  window arrives while the remaining snapshot can still be loading, so the RSS after it
+  is not the full-snapshot peak. Both are isolated headless host-dispatch tests; network
+  lookups and connector checks were disabled for the fixture.
+
 - Phase 4.1–4.2: snapshot cells now use column-position vectors and known select options
   use indexes; removed options and old/deleted cells retain their original values so public
   row shapes round-trip. Conversion loads 256 temporary rows at a time to avoid retaining

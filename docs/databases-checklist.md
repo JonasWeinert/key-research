@@ -55,7 +55,7 @@ with `BLOCKED:` saying why, and go on to the next.
       (released), for the main process to call from the same policy as
       `viewer-residency.ts`. Wiring the tab lifecycle is phase 5; the command and its test
       are here.
-- [ ] 4.12 End-to-end measurement through host dispatch: 50,000 rows, two relation columns
+- [x] 4.12 End-to-end measurement through host dispatch: 50,000 rows, two relation columns
       of 1–3 refs to 3,000 sources, open plus first window of 200 rows, time and RSS, debug
       and release, recorded in the plan.
 - [ ] 4.13 "Progress and deviations" in the plan lists every `store_database_*` command with
