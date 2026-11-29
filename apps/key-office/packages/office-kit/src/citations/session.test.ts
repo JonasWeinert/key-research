@@ -3,6 +3,8 @@ import type { BibliographyUpdate, DocCitation } from "../engine/protocol";
 import { devCitationProvider } from "./dev-provider";
 import { citeHref, parseCiteHref, splitLocator, type CitationData, type CitationTarget, type NotePlacement } from "./model";
 import { CitationSession } from "./session";
+import { CITATIONS_PANE, CONVERT_DIALOG, CitationController } from "./controller";
+import type { EditorController } from "../state/editor";
 
 /** An in-memory document: citations in order, a revision, data, and a log of writes. */
 class FakeDoc implements CitationTarget {
@@ -220,6 +222,86 @@ describe("citation refresh", () => {
     await s.remove(c.id);
     await settle();
     expect(doc.bibliography?.entries).toEqual([]);
+  });
+});
+
+describe("editing a citation", () => {
+  it("keeps one citation when its works are edited in the bubble and the document refreshes", async () => {
+    // Reported: editing a citation duplicated the entries in it. A bubble edit rewrites the one
+    // citation's address with its current text; the refresh after formats it once.
+    const doc = new FakeDoc();
+    const c = doc.key([{ id: "vaswani2017" }]);
+    doc.key([{ id: "doe2020" }]);
+    const s = new CitationSession(doc, devCitationProvider(), { setTimer: now });
+    await s.open();
+    await s.edit(c.id, [{ id: "vaswani2017", locator: "5" }], { merge: true });
+    await s.edit(c.id, [{ id: "vaswani2017", locator: "5" }, { id: "doe2020" }], { merge: true });
+    await settle();
+    await s.refresh(true);
+    expect(doc.cites.map((x) => x.text)).toEqual(["(Vaswani & Shazeer, 2017, p. 5; Doe, 2020)", "(Doe, 2020)"]);
+    expect(s.state.citations.map((x) => x.items.map((i) => i.id))).toEqual([["vaswani2017", "doe2020"], ["doe2020"]]);
+    // Each write named the citation once.
+    for (const a of doc.applies) expect(new Set(a.updates.map((u) => u.id)).size).toBe(a.updates.length);
+  });
+});
+
+/** The controller over a FakeDoc, with an editor that records the sheets and panes it opens. */
+function controllerOver(doc: FakeDoc) {
+  const opened: { id: string; props?: Record<string, unknown> }[] = [];
+  const panes: string[] = [];
+  const off = () => () => {};
+  const editor = {
+    registry: { citationTarget: () => doc },
+    host: { notify: () => {} },
+    state: { rev: 1, selection: { collapsed: true, rects: [] }, panes: [] },
+    onPatch: off,
+    onText: off,
+    onKey: off,
+    onPointer: off,
+    openDialog: (id: string, props?: Record<string, unknown>) => opened.push({ id, props }),
+    togglePane: (id: string) => panes.push(id),
+    focus: () => {},
+    setDecorations: () => {},
+    toClient: () => null,
+  } as unknown as EditorController;
+  const c = new CitationController(editor, devCitationProvider());
+  return { c, opened, panes };
+}
+
+describe("changing the style", () => {
+  it("asks to convert other managers' citations first, and changes it once they are", async () => {
+    const doc = new FakeDoc();
+    doc.key([{ id: "vaswani2017" }]);
+    doc.add("zotero", { text: "(Okafor, 2023)", items: [{ id: "http://zotero.org/users/1/items/AB" }], embedded: [{ id: "AB", title: "Open Shelves", author: [{ family: "Okafor", given: "Chidi" }], issued: { "date-parts": [[2023]] } }] });
+    const { c, opened } = controllerOver(doc);
+    await c.session.open();
+    expect(await c.chooseStyle("ieee")).toBe(false);
+    expect(opened).toEqual([{ id: CONVERT_DIALOG, props: { style: "ieee" } }]);
+    expect(c.session.state.style).toBe("apa");
+    expect(doc.cites[0].text).toBe("(Vaswani & Shazeer, 2017)");
+    c.dispose();
+  });
+
+  it("changes it at once when every citation is Key's (a round-trip document lists its citations as Key's)", async () => {
+    const doc = new FakeDoc();
+    doc.key([{ id: "vaswani2017" }]);
+    doc.key([{ id: "doe2020" }]);
+    const { c, opened } = controllerOver(doc);
+    await c.session.open();
+    expect(await c.chooseStyle("ieee")).toBe(true);
+    await settle();
+    expect(opened).toEqual([]);
+    expect(doc.cites.map((x) => x.text)).toEqual(["[1]", "[2]"]);
+    c.dispose();
+  });
+
+  it("shows and hides the Citations pane with ⌃⌘⇧C", async () => {
+    const doc = new FakeDoc();
+    const { c, panes } = controllerOver(doc);
+    const handled = (c as unknown as { key(e: Partial<KeyboardEvent>): boolean }).key({ code: "KeyC", key: "C", metaKey: true, ctrlKey: true, shiftKey: true, altKey: false });
+    expect(handled).toBe(true);
+    expect(panes).toEqual([CITATIONS_PANE]);
+    c.dispose();
   });
 });
 

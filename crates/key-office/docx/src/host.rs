@@ -1109,6 +1109,7 @@ fn paste(s: &mut Session, a: &Value, bin: &[u8]) -> Result<(), String> {
         Some("merge") => "edit.pasteMerge",
         _ => "edit.paste",
     };
+    crate::cite::leave_for_typing(s);
     s.run(id, &params).map_err(|e| e.to_string())?;
     Ok(())
 }

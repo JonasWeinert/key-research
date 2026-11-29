@@ -1,8 +1,10 @@
 // The status bar: page X of Y, word count, proofing, language, Track Changes, missing fonts on
-// the left; Focus, the view buttons and the zoom slider on the right. Right-click chooses which
-// items show (Word's Customize Status Bar). The frame is the office kit's.
+// the left; Citations (their count; shows the pane), Focus, the view buttons and the zoom slider
+// on the right. Right-click chooses which items show (Word's Customize Status Bar). The frame is
+// the office kit's.
 import { StatusBarFrame, StatusItem as Item, ZoomSlider, type StatusChoice } from "@key/office-kit/ribbon/status";
 import { runCommand } from "@key/office-kit/ribbon/util";
+import { CitationsStatusItem } from "@key/office-kit/citations";
 import { useEditor, useEditorState } from "../state/editor";
 
 export { sliderToZoom, zoomToSlider } from "@key/office-kit/ribbon/status";
@@ -10,7 +12,7 @@ export { sliderToZoom, zoomToSlider } from "@key/office-kit/ribbon/status";
 // Priorities: what stays when the bar is short of room (the page and the zoom longest).
 const ITEMS: StatusChoice[] = [
   ["page", "Page Number", 85], ["words", "Word Count", 75], ["proofing", "Spelling and Grammar Check", 45], ["language", "Language", 30],
-  ["track", "Track Changes", 40], ["fonts", "Missing Fonts", 55], ["focus", "Focus", 35], ["views", "View Shortcuts", 60], ["zoom", "Zoom Slider", 50], ["zoomPct", "Zoom", 80],
+  ["track", "Track Changes", 40], ["fonts", "Missing Fonts", 55], ["citations", "Citations", 70], ["focus", "Focus", 35], ["views", "View Shortcuts", 60], ["zoom", "Zoom Slider", 50], ["zoomPct", "Zoom", 80],
 ];
 
 const LANG_NAMES: Record<string, string> = { "en-US": "English (US)", "en-GB": "English (UK)", "de-DE": "German", "fr-FR": "French", "es-ES": "Spanish", "it-IT": "Italian", "nl-NL": "Dutch", "pl-PL": "Polish", "pt-BR": "Portuguese (Brazil)" };
@@ -52,6 +54,7 @@ export function StatusBar() {
       )}
       end={(cell) => (
         <>
+          {cell("citations", <CitationsStatusItem />)}
           {cell("focus", <Item icon="focusMode" label="Focus" pressed={mode === "focus"} tip="Focus" onClick={() => void runCommand(editor, "view.focus")} />)}
           {cell(
             "views",

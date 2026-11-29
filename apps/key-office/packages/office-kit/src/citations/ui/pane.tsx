@@ -475,7 +475,7 @@ function Footer({ c }: { c: CitationController }) {
     <div className="kd-cpane-foot">
       <label className="kd-cite-style">
         <span>Style</span>
-        <select aria-label="Citation style" value={state.style} onChange={(e) => void c.session.setStyle(e.target.value)}>
+        <select aria-label="Citation style" value={state.style} onChange={(e) => void c.chooseStyle(e.target.value)}>
           <option value="">Default style</option>
           {state.style && !state.styles.some((s) => s.id === state.style) && <option value={state.style}>{state.style}</option>}
           {state.styles.map((s) => (

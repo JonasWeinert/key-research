@@ -156,6 +156,8 @@ export interface CitationsApi {
   /** Takes the work out of every Key citation. */
   removeWork(key: string): Promise<void>;
   insertCitation(): Promise<void>;
+  /** Changes the style; while other managers' citations aren't Key citations, the convert sheet
+   *  asks to convert them first (the style changes after, or not at all). */
   setStyle(style: string): Promise<void>;
   insertBibliography(): Promise<void>;
   refresh(): Promise<void>;
@@ -374,7 +376,7 @@ function createApi(c: CitationController): CitationsApi {
       if (id) await c.removeWork(id);
     },
     insertCitation: () => c.insertCitation(),
-    setStyle: (style) => c.session.setStyle(style),
+    setStyle: async (style) => void (await c.chooseStyle(style)),
     insertBibliography: () => c.session.insertBibliography(),
     refresh: () => c.session.refresh(true),
     check: async () => void (await c.session.check()),

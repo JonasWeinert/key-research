@@ -68,10 +68,12 @@ export type AnyCitation = { foreign: false; c: KeyCitation } | { foreign: true; 
 
 export const CHECK_PANE = "key-citations.check";
 export const CITATIONS_PANE = "key-citations.pane";
+export const CONVERT_DIALOG = "key-citations.convert";
 const MAX_QUERY = 60;
 const DECORATIONS = "key-citations";
 
 const controllers = new WeakMap<EditorController, CitationController>();
+
 
 /** The document's citation controller; null when the host app supplies no citation provider. */
 export function controllerFor(editor: EditorController): CitationController | null {
@@ -495,6 +497,21 @@ export class CitationController {
     this.closeBubble(true);
     await this.session.remove(b.citationId);
   }
+  /** Changes the document's style (every path: ribbon, panes, `ui.cite.style`). Other managers'
+   *  citations keep their manager's formatting until converted, so while there are any the
+   *  convert sheet explains and asks first (Convert, then the style; Cancel keeps the style as it
+   *  was). A document edited in its manager's format (round trip) lists its citations as Key's:
+   *  no question there, except for citations of managers it can't write back (they stay
+   *  foreign). True when the style changed now. */
+  async chooseStyle(style: string): Promise<boolean> {
+    if (style === this.session.state.style) return false;
+    if (this.session.state.foreign.length) {
+      this.editor.openDialog(CONVERT_DIALOG, { style });
+      return false;
+    }
+    await this.session.setStyle(style);
+    return true;
+  }
   async convert(ids?: string[], mode: "keep" | "library" | "inbox" = "library"): Promise<void> {
     await this.convertCitations(ids ?? this.session.state.foreign.map((f) => f.id), mode);
     this.editor.focus();
@@ -803,6 +820,11 @@ export class CitationController {
   }
 
   private key(e: KeyboardEvent): boolean {
+    // ⌃⌘⇧C: the Citations pane, shown or hidden.
+    if (e.code === "KeyC" && e.metaKey && e.ctrlKey && e.shiftKey && !e.altKey) {
+      this.editor.togglePane(CITATIONS_PANE);
+      return true;
+    }
     // ⌃⌘C: cite here, or the bubble of the citation the caret is in (as in notes; ⌘⇧C is Copy Formatting).
     if (e.code === "KeyC" && e.metaKey && e.ctrlKey && !e.altKey) {
       void this.insertCitation();

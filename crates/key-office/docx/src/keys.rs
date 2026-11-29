@@ -160,6 +160,11 @@ pub fn handle(keys: &mut Keys, s: &mut Session, key: &str, code: &str, m: Modifi
     if name == "Escape" && !cmd && !m.alt && !m.shift {
         return escape(s);
     }
+    // Enter and Tab never split a citation: they go after it, as typing does.
+    if matches!(name.as_str(), "Enter" | "Tab") && !cmd && !m.alt && s.math.is_none() && wordcraft_engine::cmd::objects::object_selection(s).is_none()
+    {
+        crate::cite::leave_for_typing(s);
+    }
     // Shift+Delete with a selection cuts (Word for Windows).
     if name == "Delete" && m.shift && !cmd && !m.alt {
         if !s.sel.is_collapsed() {

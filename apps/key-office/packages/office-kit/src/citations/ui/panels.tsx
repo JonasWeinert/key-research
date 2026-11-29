@@ -1,13 +1,29 @@
 // References › Citations, the Check References pane and the Convert Citations sheet.
 import { useEffect, useState } from "react";
 import type { EditorController } from "../../state/editor";
-import { CHECK_PANE, CITATIONS_PANE, type CitationController } from "../controller";
-import { useEditorState } from "../../state/editor";
+import { CHECK_PANE, CITATIONS_PANE, CONVERT_DIALOG, type CitationController } from "../controller";
+import { useEditor, useEditorState } from "../../state/editor";
+import { StatusItem } from "../../ribbon/status";
+import { Sheet } from "../../dialogs/Sheet";
 import { originName } from "../model";
 import { Icon, type IconName } from "./icons";
 import { useCiteState, useController } from "./hooks";
 
-export const CONVERT_DIALOG = "key-citations.convert";
+export { CONVERT_DIALOG };
+
+/** The status bar's Citations item (documents and decks): how many citations there are, and the
+ *  Citations pane, open or closed (⌃⌘⇧C does the same). Always there, so the pane is a click away
+ *  whatever ribbon tab shows. */
+export function CitationsStatusItem() {
+  const editor = useEditor();
+  const c = useController(editor);
+  const state = useCiteState(c);
+  const open = useEditorState((s) => s.panes.includes(CITATIONS_PANE));
+  if (!c || !state) return null;
+  const count = state.citations.length + state.foreign.length;
+  const label = !state.ready ? "Citations" : count === 1 ? "1 citation" : `${count.toLocaleString()} citations`;
+  return <StatusItem icon="citation" label={label} pressed={open} tip={`${open ? "Hide" : "Show"} the Citations pane (⌃⌘⇧C)`} onClick={() => editor.togglePane(CITATIONS_PANE)} />;
+}
 
 function GroupButton({ icon, label, title, onClick, disabled, large, badge, pressed, badgeTone, iconOnly }: { icon: IconName; label: string; title?: string; onClick(): void; disabled?: boolean; large?: boolean; badge?: number; pressed?: boolean; badgeTone?: "count"; iconOnly?: boolean }) {
   return (
@@ -47,7 +63,7 @@ export function CitationsGroup({ editor, compact }: { editor: EditorController; 
       iconOnly={compact}
       icon="pane"
       label="Citations"
-      title="Citations: every citation and source in this document"
+      title="Citations: every citation and source in this document (⌃⌘⇧C)"
       badge={count}
       badgeTone="count"
       pressed={paneOpen}
@@ -70,7 +86,7 @@ export function CitationsGroup({ editor, compact }: { editor: EditorController; 
   const style = (
     <label className="kd-cite-style" title="Citation style">
       {!compact && <span>Style</span>}
-      <select aria-label="Citation style" value={state.style} onChange={(e) => void c.session.setStyle(e.target.value)}>
+      <select aria-label="Citation style" value={state.style} onChange={(e) => void c.chooseStyle(e.target.value)}>
         {/* "" = the style chosen in Key's Settings (as notes' "Default style"). */}
         <option value="">Default style</option>
         {state.style && !state.styles.some((s) => s.id === state.style) && <option value={state.style}>{state.style}</option>}
@@ -204,10 +220,13 @@ export function CheckPane({ editor }: { editor: EditorController; close: () => v
   );
 }
 
-export function ConvertDialog({ editor, close }: { editor: EditorController; props?: Record<string, unknown>; close: () => void }) {
+/** Convert Citations; opened for a style change (`props.style`), it says why first and changes the
+ *  style once the citations are converted (Cancel keeps the style as it was). */
+export function ConvertDialog({ editor, props, close }: { editor: EditorController; props?: Record<string, unknown>; close: () => void }) {
   const c = useController(editor);
   const state = useCiteState(c);
-  const [busy, setBusy] = useState(false);
+  const forStyle = typeof props?.style === "string" ? props.style : null;
+  const styleName = forStyle === null ? "" : forStyle === "" ? "the default style" : `“${state?.styles.find((s) => s.id === forStyle)?.title ?? forStyle}”`;
   const [done, setDone] = useState(false);
   const foreign = state?.foreign ?? [];
   const kinds = [...new Set(foreign.map((f) => (f.kind === "other" ? `other:${f.manager ?? ""}` : f.kind)))];
@@ -221,67 +240,73 @@ export function ConvertDialog({ editor, close }: { editor: EditorController; pro
   const none = works.filter((w) => w && w.csl && (w.status === "none" || w.status === "likely" || w.status === "unknown")).length;
   const bare = works.filter((w) => !w || (!w.csl && w.status !== "certain")).length;
   const run = async (ctl: CitationController) => {
-    setBusy(true);
-    try {
-      await ctl.convertCitations(ids, mode);
-      setDone(true);
-    } finally {
-      setBusy(false);
+    await ctl.convertCitations(ids, mode);
+    if (forStyle !== null) {
+      // Converted: now every Key citation, the converted ones too, takes the style.
+      await ctl.session.setStyle(forStyle);
+      close();
+      return;
     }
+    setDone(true);
   };
+  const title = forStyle !== null ? "Convert citations to change the style" : "Convert citations to Key";
   return (
-    <div className="kd-cite-sheet" role="dialog" aria-label="Convert citations">
-      <h2>Convert citations to Key</h2>
-      {done ? (
-        <p>Done. The Citations pane shows what each citation cites now.</p>
-      ) : (
-        <>
-          <p>Key citations are formatted in this document’s style with your other citations. Works already in your library are cited from it; choose what happens to the others.</p>
-          <ul className="kd-cite-sheet-list">
-            {kinds.map((kind) => {
-              const list = foreign.filter((f) => kindOf(f) === kind);
-              return (
-                <li key={kind}>
-                  <label className="kd-cite-check">
-                    <input type="checkbox" checked={chosen.has(kind)} onChange={(e) => setChosen((s) => (e.target.checked ? new Set([...s, kind]) : new Set([...s].filter((k) => k !== kind))))} />
-                    {list.length} {originName(list[0])} citation{list.length === 1 ? "" : "s"}
-                  </label>
-                </li>
-              );
-            })}
-          </ul>
-          <p className="kd-cite-sheet-note">
-            {works.length} works: {inLib} in your library{likely ? `, ${likely} likely (confirm them in the Citations pane)` : ""}, {none} not{bare ? `; ${bare} without details stay as they are` : ""}.
-          </p>
-          <div className="kd-cite-sheet-list" role="radiogroup" aria-label="Works not in your library">
-            <label className="kd-cite-check">
-              <input type="radio" name="kd-convert-mode" checked={mode === "keep"} onChange={() => setMode("keep")} /> Keep them in this document only
-            </label>
-            <label className="kd-cite-check">
-              <input type="radio" name="kd-convert-mode" checked={mode === "library"} disabled={!c?.provider.addWorks} onChange={() => setMode("library")} /> Add them to your library
-            </label>
-            <label className="kd-cite-check">
-              <input type="radio" name="kd-convert-mode" checked={mode === "inbox"} disabled={!c?.provider.addWorks} onChange={() => setMode("inbox")} /> Send them to your Inbox to review
-            </label>
-          </div>
-        </>
-      )}
-      <div className="kd-cite-sheet-actions">
+    <Sheet
+      title={title}
+      name="key-citations-convert"
+      width={480}
+      close={close}
+      noCancel={done}
+      cancelLabel={forStyle !== null ? "Cancel" : "Keep as they are"}
+      okLabel={done ? "Done" : forStyle !== null ? `Convert ${ids.length} and Change Style` : `Convert ${ids.length}`}
+      okDisabled={!done && (!c || !ids.length)}
+      onOk={done ? close : () => (c ? run(c) : undefined)}
+    >
+      <div className="kd-cite-sheet">
         {done ? (
-          <button type="button" className="kd-cite-submit" onClick={close}>
-            Done
-          </button>
+          <p>Done. The Citations pane shows what each citation cites now.</p>
         ) : (
           <>
-            <button type="button" className="kd-cite-cancel" onClick={close}>
-              Keep as they are
-            </button>
-            <button type="button" className="kd-cite-submit" disabled={!c || busy || !ids.length} onClick={() => c && void run(c)}>
-              {busy ? "Converting…" : `Convert ${ids.length}`}
-            </button>
+            {forStyle !== null && (
+              <p className="kd-cite-sheet-why">
+                Only Key citations follow the document’s style. This document’s {listOf(kinds.map((k) => originName(foreign.find((f) => kindOf(f) === k)!)))} citations were
+                formatted by {kinds.length === 1 ? "that manager" : "those managers"} and keep their formatting until they are Key citations. Convert them, and every citation and the
+                bibliography is formatted in {styleName}.
+              </p>
+            )}
+            <p>Key citations are formatted in this document’s style with your other citations. Works already in your library are cited from it; choose what happens to the others.</p>
+            <ul className="kd-cite-sheet-list">
+              {kinds.map((kind) => {
+                const list = foreign.filter((f) => kindOf(f) === kind);
+                return (
+                  <li key={kind}>
+                    <label className="kd-cite-check">
+                      <input type="checkbox" checked={chosen.has(kind)} onChange={(e) => setChosen((s) => (e.target.checked ? new Set([...s, kind]) : new Set([...s].filter((k) => k !== kind))))} />
+                      {list.length} {originName(list[0])} citation{list.length === 1 ? "" : "s"}
+                    </label>
+                  </li>
+                );
+              })}
+            </ul>
+            <p className="kd-cite-sheet-note">
+              {works.length} works: {inLib} in your library{likely ? `, ${likely} likely (confirm them in the Citations pane)` : ""}, {none} not{bare ? `; ${bare} without details stay as they are` : ""}.
+            </p>
+            <div className="kd-cite-sheet-list" role="radiogroup" aria-label="Works not in your library">
+              <label className="kd-cite-check">
+                <input type="radio" name="kd-convert-mode" checked={mode === "keep"} onChange={() => setMode("keep")} /> Keep them in this document only
+              </label>
+              <label className="kd-cite-check">
+                <input type="radio" name="kd-convert-mode" checked={mode === "library"} disabled={!c?.provider.addWorks} onChange={() => setMode("library")} /> Add them to your library
+              </label>
+              <label className="kd-cite-check">
+                <input type="radio" name="kd-convert-mode" checked={mode === "inbox"} disabled={!c?.provider.addWorks} onChange={() => setMode("inbox")} /> Send them to your Inbox to review
+              </label>
+            </div>
           </>
         )}
       </div>
-    </div>
+    </Sheet>
   );
 }
+
+const listOf = (names: string[]) => (names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`);

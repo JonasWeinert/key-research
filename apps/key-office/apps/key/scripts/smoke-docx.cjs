@@ -3,8 +3,10 @@
 // key-office-host), typing reaches the engine, ⌃⌘C opens Key's citation finder, two works go
 // into one citation (the second at a page the query names), the citation is formatted by
 // key-cite in the library's style, Key's citations.cite office action cites a work and adds a
-// bibliography, the tab shows unsaved
-// changes, File › Save writes the file (the tab's dot goes) and the saved document.xml holds
+// bibliography, typing over a word inside a citation leaves it one citation, the status bar's
+// Citations item and ⌃⌘⇧C show and hide the pane, its list scrolls and a click on a row puts its
+// card away, a style change with a Zotero citation in the document asks to convert it first, the
+// tab shows unsaved changes, File › Save writes the file (the tab's dot goes) and the saved document.xml holds
 // the text and the `key://source/…?cite=` link. Needs the host built: npm run build:backend.
 const { electron } = require("./lib/launch.cjs");
 const { execFileSync } = require("node:child_process");
@@ -169,6 +171,87 @@ const documentXml = (file) => execFileSync("unzip", ["-p", file, "word/document.
     const listed = await page.evaluate((doc) => window.key.officeAction("citations.list", { doc }), docId);
     assert.ok(listed.hasBibliography && listed.citations.some((c) => c.id === byAction.id), "the action's citation and bibliography are in the document");
     await page.waitForFunction((id) => window.__keyDocx[id].state.dirty, viewId);
+
+    // Typing over a word inside a citation's text (the user editing its display text) goes after
+    // it: the citation stays one, and the next render doesn't write it twice.
+    const keyCitations = () => editor((e) => e.client.run("cite.list", { doc: e.state.doc }).then((l) => l.filter((c) => c.kind === "key")));
+    const before = (await keyCitations()).length;
+    await editor((e) => e.run("select.range", { anchor: { block: 0, off: 26 }, focus: { block: 0, off: 29 } }));
+    await page.locator("textarea.kdx-input").focus();
+    await page.keyboard.type("Roe");
+    await page.waitForTimeout(1600);
+    await editor((e) => e.run("ui.cite.refresh", {}));
+    await page.waitForTimeout(400);
+    const after = await keyCitations();
+    assert.equal(after.length, before, `one citation still: ${JSON.stringify(after.map((c) => c.text))}`);
+    assert.equal(after.filter((c) => c.href === cited.href).length, 1);
+    assert.match(after.find((c) => c.href === cited.href).after, /^Roe/, "the typing went after it");
+
+    // The status bar's Citations item: the count, and the pane shown or hidden; ⌃⌘⇧C too.
+    const status = page.locator(".kr-status").getByRole("button", { name: /citations?$/ });
+    await status.waitFor();
+    assert.match(await status.innerText(), /^\d+ citations?$/);
+    await status.click();
+    await pane.waitFor({ state: "detached" });
+    await page.locator("textarea.kdx-input").focus();
+    await page.keyboard.press("Control+Meta+Shift+c");
+    await pane.waitFor();
+    await page.keyboard.press("Control+Meta+Shift+c");
+    await pane.waitFor({ state: "detached" });
+    await status.click();
+    await pane.waitFor();
+
+    // Many citations: the pane's list scrolls (the wheel over a row), and a click on a row puts
+    // its card away (and jumps to it as before).
+    await editor(async (e, href) => {
+      await e.run("caret.docStart", {});
+      for (let i = 0; i < 14; i++) {
+        const { patch } = await e.client.run("cite.insert", { doc: e.state.doc, href, text: "(…)" });
+        e.apply(patch);
+        const space = await e.client.run("input.text", { doc: e.state.doc, text: " " });
+        e.apply(space.patch);
+      }
+    }, cited.href);
+    await pane.getByRole("tab", { name: /In text/ }).click();
+    await page.waitForFunction(() => document.querySelectorAll(".kx-docx-refs .key-ref-list li").length >= 16);
+    const scroller = pane.locator(".key-side-panel-body");
+    const sbox = await scroller.boundingBox();
+    await page.mouse.move(sbox.x + sbox.width / 2, sbox.y + sbox.height / 2);
+    await page.mouse.wheel(0, 600);
+    await page.waitForFunction(() => (document.querySelector(".kx-docx-refs .key-side-panel-body")?.scrollTop ?? 0) > 0);
+    const lastRow = pane.locator(".key-ref-list li").last();
+    await lastRow.scrollIntoViewIfNeeded();
+    await lastRow.locator(".key-ref-row > button").hover();
+    await card.waitFor();
+    await lastRow.locator(".key-ref-row > button").click();
+    await card.waitFor({ state: "detached" });
+    await page.waitForTimeout(700);
+    assert.equal(await card.count(), 0, "the card stays away after the click");
+
+    // A style change while another manager's citation isn't a Key citation: the convert sheet says
+    // why and asks first; Cancel keeps the style, Convert converts and then changes it.
+    const zotero = `ADDIN ZOTERO_ITEM CSL_CITATION {"citationID":"z1","citationItems":[{"id":7,"uris":["http://zotero.org/users/1/items/ABCD"],"itemData":{"id":7,"type":"book","title":"Kilns and glazes","author":[{"family":"Roe","given":"Rita"}],"issued":{"date-parts":[[2019]]}}}],"properties":{"noteIndex":0}}`;
+    await editor(async (e, instr) => {
+      await e.run("caret.docStart", {});
+      await e.run("insert.field", { instr, result: "(Roe 2019)" });
+    }, zotero);
+    await pane.getByRole("tab", { name: /In text/ }).click();
+    await pane.locator(".key-ref-list li", { hasText: "Kilns and glazes" }).waitFor();
+    const styleSelect = pane.getByRole("combobox", { name: "Citation style" });
+    const styleWas = await styleSelect.inputValue();
+    const otherStyle = (await styleSelect.locator("option").evaluateAll((o) => o.map((x) => x.value))).find((v) => v && v !== styleWas);
+    await styleSelect.selectOption(otherStyle);
+    const ask = page.getByRole("dialog", { name: "Convert citations to change the style" });
+    await ask.getByText(/Only Key citations follow the document’s style/).waitFor();
+    await ask.getByRole("button", { name: "Cancel" }).click();
+    await ask.waitFor({ state: "detached" });
+    assert.equal(await styleSelect.inputValue(), styleWas, "Cancel keeps the style");
+    await styleSelect.selectOption(otherStyle);
+    await ask.getByRole("button", { name: "Convert 1 and Change Style" }).click();
+    await ask.waitFor({ state: "detached" });
+    await page.waitForFunction((style) => document.querySelector(".kx-docx-refs select[aria-label='Citation style']")?.value === style, otherStyle);
+    const converted = await editor((e) => e.client.run("cite.list", { doc: e.state.doc }));
+    assert.ok(converted.every((c) => c.kind === "key"), "the Zotero citation is a Key citation now");
 
     // File › Save: written in place, the tab's unsaved mark goes.
     await app.evaluate(({ Menu }) => {
