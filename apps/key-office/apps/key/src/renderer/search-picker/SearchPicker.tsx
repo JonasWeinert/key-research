@@ -40,6 +40,7 @@ import { useCite, useDescribedWorks, type CiteOptions, type Locator } from "./us
 import { CiteTray } from "./CiteTray";
 import { RowView, hasDetail, webLink, type Group, type Row, type RowContext, type RowHandlers } from "./picker-rows";
 import { PickerDetail } from "./PickerDetail";
+import { KeyHints, pickerHints } from "./KeyHints";
 import "../palette.css";
 import "../search-popup.css";
 import "../cite-finder/cite-finder.css";
@@ -186,6 +187,8 @@ export function SearchPicker(props: SearchPickerProps) {
   const [detail, setDetail] = useState<{ row: Row; index: number } | null>(null);
   /** Cite mode: the work in the citation whose locator, prefix and suffix are open. */
   const [chip, setChip] = useState<string | null>(null);
+  /** The list of every shortcut ("?" in the footer, ⌘/). */
+  const [help, setHelp] = useState(false);
   const [recents] = useState(() => readRecents(workspaceId));
   const input = useRef<HTMLTextAreaElement>(null);
   const list = useRef<HTMLDivElement>(null);
@@ -456,6 +459,11 @@ export function SearchPicker(props: SearchPickerProps) {
   const onKey = (e: KeyboardEvent<HTMLElement>) => {
     const n = rows.length;
     if (e.key === "Escape") {
+      if (help) {
+        e.stopPropagation();
+        setHelp(false);
+        return true;
+      }
       if (chip) {
         e.stopPropagation();
         setChip(null);
@@ -472,6 +480,7 @@ export function SearchPicker(props: SearchPickerProps) {
       pills[Number(e.key) - 1]?.onClick({ metaKey: false, shiftKey: false });
       return true;
     }
+    if (e.key === "/" && e.metaKey) return setHelp((open) => !open), true;
     if (e.key === "i" && e.metaKey && narrow) return openDetail(current), true;
     if (e.key === "c" && e.metaKey && e.shiftKey && !citing) return copyRow(current), true;
     if (e.key === "Enter" && e.metaKey && e.shiftKey && expand) return expand(), true;
@@ -633,32 +642,11 @@ export function SearchPicker(props: SearchPickerProps) {
     </section>
   );
 
+  const { hints, all } = pickerHints({ mode, online, narrow, editing, expand: !!expand });
+  const keyHints = <KeyHints hints={hints} all={all} title={citing ? "Citing: keyboard shortcuts" : "Search: keyboard shortcuts"} open={help} onOpen={setHelp} />;
   const footer = citing ? null : (
     <footer className="kx-palette-foot kx-picker-foot">
-      <span className="kx-picker-keys">
-        {online ? (
-          <>
-            <kbd>↩</kbd> add to library · <kbd>⌘↩</kbd> open page
-          </>
-        ) : (
-          <>
-            <kbd>↩</kbd> open · <kbd>⌘↩</kbd> beside
-          </>
-        )}{" "}
-        · <kbd>⇥</kbd> {online ? "library" : "online"} · <kbd>⌘1–9</kbd> pills · <kbd>⌘⇧C</kbd> copy citation
-        {!online && (
-          <>
-            {" "}
-            · <kbd>⌘Y</kbd> quick look
-          </>
-        )}
-        {narrow && (
-          <>
-            {" "}
-            · <kbd>⌘I</kbd> details
-          </>
-        )}
-      </span>
+      {keyHints}
       <span className="kx-spacer" />
       {expand && (
         <button type="button" className="kx-palette-expand" title="Open this search in its own tab (⌘⇧↩)" onMouseDown={(e) => e.preventDefault()} onClick={expand}>
@@ -705,7 +693,7 @@ export function SearchPicker(props: SearchPickerProps) {
           )}
         </div>
       </div>
-      {citing && options && <CiteTray cite={cite} options={options} input={input} open={chip} onOpen={setChip} onCancel={onClose} />}
+      {citing && options && <CiteTray cite={cite} options={options} input={input} open={chip} onOpen={setChip} onCancel={onClose} hints={keyHints} />}
       {footer}
     </div>
   );

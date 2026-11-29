@@ -1,7 +1,7 @@
 // Cite mode's tray under the results: where the citation goes, its works as chips in order
 // (←→ move between them, ⌥←→ reorder, ⌫ removes, a click opens the locator, prefix and
 // suffix), the citation as the document will show it, and Cancel · Insert.
-import { useId, useRef, useState, type DragEvent, type KeyboardEvent, type RefObject } from "react";
+import { useId, useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { Icon } from "../icons";
 import { LOCATOR_LABELS, locatorText } from "../cite-finder/query";
 import type { CitedWork } from "../cite-finder/library";
@@ -11,7 +11,7 @@ import { typeIcon } from "./picker-rows";
 const chipName = (work: CitedWork | undefined, id: string) => (work ? [work.authors || work.title, work.year].filter(Boolean).join(" ") : id.startsWith("doc:") ? "Work in this document only" : "Loading…");
 const ellipsis = (text: string, max: number, end: boolean) => (text.length <= max ? text : end ? `…${text.slice(-max).replace(/^\S*\s/, "")}` : `${text.slice(0, max).replace(/\s\S*$/, "")}…`);
 
-export function CiteTray({ cite, options, input, open, onOpen, onCancel }: { cite: CiteState; options: CiteOptions; input: RefObject<HTMLTextAreaElement | null>; open: string | null; onOpen(id: string | null): void; onCancel(): void }) {
+export function CiteTray({ cite, options, input, open, onOpen, onCancel, hints }: { cite: CiteState; options: CiteOptions; input: RefObject<HTMLTextAreaElement | null>; open: string | null; onOpen(id: string | null): void; onCancel(): void; /** The footer's key hints and "?" (KeyHints). */ hints: ReactNode }) {
   const editing = options.mode === "edit";
   const [dragging, setDragging] = useState<string | null>(null);
   const basketRef = useRef<HTMLDivElement>(null);
@@ -191,9 +191,7 @@ export function CiteTray({ cite, options, input, open, onOpen, onCancel }: { cit
         </div>
       )}
       <footer className="kx-palette-foot kx-cf-foot">
-        <span className="kx-cf-keys">
-          <kbd>↩</kbd> add · <kbd>␣</kbd> toggle · <kbd>⌘↩</kbd> {label.toLowerCase()} · <kbd>⇥</kbd> library/online · <kbd>⌥←→</kbd> reorder
-        </span>
+        {hints}
         <span className="kx-spacer" />
         {editing && (
           <button type="button" className="kx-cf-plain" data-danger onClick={cite.removeCitation}>

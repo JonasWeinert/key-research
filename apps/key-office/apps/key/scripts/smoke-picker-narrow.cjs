@@ -98,6 +98,50 @@ const fixtures = path.resolve(__dirname, "../../../../../crates/key-desktop-host
     await shot("search-wide-online-light");
     await picker.getByRole("tab", { name: "Library" }).click();
 
+    // The footer's hints: whole hints only, the least important dropping out first as the
+    // window narrows; "?" (and ⌘/) lists them all.
+    const footerHints = () =>
+      picker.locator(".kx-key-hints").first().evaluate((box) => {
+        const r = box.getBoundingClientRect();
+        return Array.from(box.querySelectorAll(".kx-key-hint")).map((el) => {
+          const h = el.getBoundingClientRect();
+          return { text: el.textContent.trim(), shown: h.top < r.bottom - 1, whole: h.top >= r.bottom - 1 || (h.left >= r.left - 0.5 && h.right <= r.right + 0.5 && h.bottom <= r.bottom + 0.5) };
+        });
+      });
+    const seen = {};
+    for (const [w, h] of [[1440, 900], [1024, 760], [800, 760]]) {
+      await size(w, h);
+      const hints = await footerHints();
+      assert.ok(hints.every((x) => x.whole), `no hint cut at ${w}: ${JSON.stringify(hints)}`);
+      const shown = hints.filter((x) => x.shown).map((x) => x.text);
+      // What is left out is always the tail (least important first).
+      assert.deepEqual(shown, hints.slice(0, shown.length).map((x) => x.text), `hints drop from the end at ${w}`);
+      assert.ok(shown.length >= 2 && /open/.test(shown[0]), `the first hints stay at ${w}`);
+      seen[w] = shown.length;
+      await page.locator(".kx-picker-foot").screenshot({ path: path.join(shots, `footer-${w}.png`) });
+    }
+    assert.ok(seen[1440] >= seen[1024] && seen[1024] >= seen[800], `fewer hints as it narrows: ${JSON.stringify(seen)}`);
+    assert.ok(seen[800] < (await footerHints()).length, "some hints left out at 800");
+    await page.keyboard.press("Meta+Slash");
+    const help = picker.getByRole("dialog", { name: "Search: keyboard shortcuts" });
+    await help.waitFor();
+    for (const text of ["quick look", "copy citation", "these shortcuts"]) await help.getByText(text).first().waitFor();
+    // The list is whole inside the window.
+    const inside = await page.evaluate(() => {
+      const list = document.querySelector(".kx-key-help-popover").getBoundingClientRect();
+      const frame = document.querySelector(".key-modal:has(.kx-picker)").getBoundingClientRect();
+      return list.left >= frame.left && list.right <= frame.right && list.top >= frame.top && list.bottom <= frame.bottom;
+    });
+    assert.ok(inside, "the shortcut list fits inside the picker");
+    await shot("footer-help-800-light");
+    await page.keyboard.press("Escape");
+    await help.waitFor({ state: "detached" });
+    assert.equal(await picker.count(), 1, "Esc closed the list, not the picker");
+    await picker.getByRole("button", { name: "All keyboard shortcuts" }).click();
+    await help.waitFor();
+    await picker.getByRole("button", { name: "All keyboard shortcuts" }).click();
+    await help.waitFor({ state: "detached" });
+
     // ── Narrow: one column; a click slides to the details.
     await size(800, 760);
     assert.equal(await picker.getAttribute("data-wide"), null, "one column at 800");
