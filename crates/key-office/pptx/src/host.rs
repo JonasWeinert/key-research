@@ -159,7 +159,9 @@ impl Core {
 
     /// One request: `None` when the answer comes later (`doc.autosave`, from its writer).
     pub fn request(&mut self, id: u64, command: &str, a: &Value, bin: &[u8]) -> Option<Result<Reply, String>> {
-        let out = if command == "doc.autosave" {
+        let out = if matches!(command, "show.frame" | "show.previewFrame") && self.renderer.has_workers() {
+            self.frame_later(id, command, a)
+        } else if command == "doc.autosave" {
             std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.autosave(id, a)))
                 .unwrap_or_else(|_| Some(Err("doc.autosave failed inside the presentation editor".into())))
         } else {
@@ -170,6 +172,22 @@ impl Core {
         };
         self.recovery_tick(false);
         out.map(|r| r.map_err(|e| self.branded(&e)))
+    }
+
+    /// A show frame drawn on the shared render workers (as tiles are), so the command thread goes
+    /// on with the next click or edit while it is drawn; `None` once it is queued.
+    fn frame_later(&mut self, id: u64, command: &str, a: &Value) -> Option<Result<Reply, String>> {
+        let docs = &self.docs;
+        let doc_of = |d: DocId| docs.get(&d).and_then(|e| e.s.active()).map(|st| st.doc.clone());
+        let draw = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.shows.frame(command, a, &doc_of))) {
+            Ok(Ok(draw)) => draw,
+            Ok(Err(e)) => return Some(Err(e)),
+            Err(_) => return Some(Err(format!("{command} failed inside the presentation editor"))),
+        };
+        let doc = a.get("doc").and_then(Value::as_u64).unwrap_or(0) as DocId;
+        let task = key_office_kit::render::Task::new(move || draw().map(|(v, bytes)| Reply::with_bytes(v, bytes)));
+        self.renderer.submit(id, key_office_kit::render::Job::Task { doc, task }, key_office_kit::render::Prio::Caret);
+        None
     }
 
     /// A message with the engine's name replaced by the embedding app's (`KEY_DOCX_APP_NAME`).
