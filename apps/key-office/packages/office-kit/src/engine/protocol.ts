@@ -228,6 +228,10 @@ export interface DocCitation {
   /** Its paragraph's text just before and after it (up to 60 characters each). */
   before?: string;
   after?: string;
+  /** Decks: the slide it is on (0-based; `where` is on that slide unless it is in the notes). */
+  slide?: number;
+  /** Decks: it is in the slide's speaker notes. */
+  notes?: boolean;
 }
 
 /** Same shape as Key's note `CiteItem` (renderer/cite.ts). */

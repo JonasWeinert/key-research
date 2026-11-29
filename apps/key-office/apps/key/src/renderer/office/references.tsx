@@ -46,6 +46,9 @@ export function DocumentCitationsPane({ editor, invoke, workspaceId, cards }: Ci
   return <CitationsPanel api={api} invoke={invoke} workspaceId={workspaceId} cards={cards} />;
 }
 
+/** Where a citation is: its footnote and page in a document, its slide (or the slide's notes) in a deck. */
+export const whereLabel = (c: Pick<CitationInfo, "noteIndex" | "page" | "slide" | "inNotes">) =>
+  c.slide !== undefined ? `slide ${c.slide + 1}${c.inNotes ? " · notes" : ""}` : [c.noteIndex > 0 ? `note ${c.noteIndex}` : "", c.page !== undefined ? `p. ${c.page + 1}` : ""].filter(Boolean).join(" · ");
 const byline = (w: WorkInfo) => [w.authors, w.year, w.container].filter(Boolean).join(" · ");
 const notIn = (w: WorkInfo) => w.status === "none" || w.status === "likely";
 
@@ -494,7 +497,7 @@ function InText({ ctx, header }: { ctx: Ctx; header: ReactNode }) {
                   // The snippet under it shows the citation in its sentence.
                   text: c.before || c.after ? "" : c.text || "(…)",
                   cited: c.text,
-                  trailing: <span className="key-ref-page">{[c.noteIndex > 0 ? `note ${c.noteIndex}` : "", c.page !== undefined ? `p. ${c.page + 1}` : ""].filter(Boolean).join(" · ")}</span>,
+                  trailing: <span className="key-ref-page">{whereLabel(c)}</span>,
                 };
               })
             : undefined

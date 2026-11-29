@@ -31,6 +31,9 @@ export interface KeyCitation {
   rects?: DocCitation["rects"];
   before?: string;
   after?: string;
+  /** Decks: its slide, and whether it is in the slide's notes. */
+  slide?: number;
+  notes?: boolean;
 }
 
 export interface CitationState {
@@ -198,7 +201,7 @@ export class CitationSession {
       }
       const items = itemsOf(c, (h) => this.provider.parse(h));
       if (!items.length) continue;
-      key.push({ id: c.id, items, noteIndex: c.noteIndex, text: c.text, href: c.href, where: c.where, rects: c.rects, before: c.before, after: c.after });
+      key.push({ id: c.id, items, noteIndex: c.noteIndex, text: c.text, href: c.href, where: c.where, rects: c.rects, before: c.before, after: c.after, ...(c.slide !== undefined ? { slide: c.slide } : {}), ...(c.notes ? { notes: true } : {}) });
       order.push(c.id);
     }
     return { key, foreign, order };
