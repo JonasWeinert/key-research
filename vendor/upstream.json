@@ -105,7 +105,7 @@
     "path": "vendor/key-pptx",
     "repository": "https://github.com/JonasWeinert/key-pptx",
     "branch": "main",
-    "commit": "73bfc68fba830fc6392dcfd66918e1720b2fd2b0",
+    "commit": "aedf59d8420a2a3590de81ba0af4c99303e1d6df",
     "upstream": {
       "repository": "https://github.com/storytold/deckcraft",
       "branch": "main",
