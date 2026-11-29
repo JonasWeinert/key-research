@@ -149,6 +149,7 @@ export default function SearchField({
   onAddIdentifier,
   menu = "dropdown",
   onFieldKey,
+  aside,
 }: {
   invoke: Invoke;
   workspaceId: string;
@@ -177,6 +178,9 @@ export default function SearchField({
   menu?: "dropdown" | "inline";
   /** Keys the field does not use itself; return true when handled. */
   onFieldKey?: (e: KeyboardEvent<HTMLTextAreaElement>) => boolean;
+  /** Beside the field on its row (the search picker's Library | Online toggle); the inline
+   *  suggestions stay on the row under both. */
+  aside?: ReactNode;
 }) {
   const fields = useFilterFields(invoke, workspaceId);
   const [building, setBuilding] = useState(false);
@@ -440,8 +444,7 @@ export default function SearchField({
       ))}
     </div>
   );
-  return (
-    <>
+  const form = (
     <form
       ref={formRef}
       className="kx-search"
@@ -561,7 +564,18 @@ export default function SearchField({
         </div>
       )}
     </form>
-    {stripRow}
+  );
+  return (
+    <>
+      {aside ? (
+        <div className="kx-search-row">
+          {form}
+          {aside}
+        </div>
+      ) : (
+        form
+      )}
+      {stripRow}
     </>
   );
 }

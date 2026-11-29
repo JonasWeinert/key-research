@@ -1,10 +1,12 @@
 // Run serially: native windows and focus are shared with other GUI checks.
-// The search window (⌘⇧F, ⌘P): sized to the app window at two sizes and steady while
-// typing; results grouped by kind with the highlighted one previewed beside them (one pane
-// when narrow); typed filters offered as chips and applied with ⇥ (a custom property with a
+// The search window (⌘⇧F, ⌘P), the search picker in search mode: sized to the app window at
+// two sizes and steady while typing; the field and Library | Online on one row; results
+// grouped by kind with the highlighted one previewed beside them (one pane when narrow); kind
+// pills (⌘1–9); typed filters offered as chips and applied with ⇥ (a custom property with a
 // number comparison, a select property by name, a negated tag), the filter builder making
-// the same token; the Web pill asking a local mock of OpenAlex and Semantic Scholar (never
-// without it), "In library" badges, Add to library and Add to Inbox.
+// the same token; Online asking a local mock of OpenAlex and Semantic Scholar (never before
+// it is chosen), engine pills, links and abstracts in the rows, "In library" badges, Add to
+// library and Add to Inbox.
 const { electron } = require("./lib/launch.cjs");
 const { mkdtemp, mkdir, readFile } = require("node:fs/promises");
 const { createServer } = require("node:http");
@@ -92,14 +94,26 @@ const fixtures = path.resolve(__dirname, "../../../../../crates/key-desktop-host
     const firstMs = Date.now() - typedAt;
     await popup.locator('.kx-spot-group[data-group="note"] .kx-spot-row', { hasText: "Interaction notes" }).waitFor();
     assert.equal((await frame()).h, box.h, "the height holds while typing");
-    // The highlighted result is previewed; ⌘2 jumps to the second group.
+    // The field and Library | Online share the first row, the field taking most of it.
+    const row = await popup.locator(".kx-search-row").evaluate((el) => {
+      const field = el.querySelector(".kx-search").getBoundingClientRect();
+      const tabs = el.querySelector('[role="tablist"]').getBoundingClientRect();
+      return { field: field.width, tabs: tabs.width, sameRow: Math.abs(field.top + field.height / 2 - (tabs.top + tabs.height / 2)) < 6, total: el.getBoundingClientRect().width };
+    });
+    assert.ok(row.sameRow && row.field / row.total > 0.7 && row.field / row.total < 0.9, `field ${row.field} and toggle ${row.tabs} of ${row.total}`);
+    assert.equal(await popup.getByRole("tab", { name: "Library" }).getAttribute("aria-selected"), "true", "Library by default");
+    // The highlighted result is previewed; ⌘3 (the Notes pill) shows only notes, ⌘1 all again.
     await popup.locator(".kx-spot-preview .kx-item-head").waitFor();
-    await page.keyboard.press("Meta+2");
+    await page.keyboard.press("Meta+3");
+    await popup.locator('.kx-picker-pills button[data-kind="note"][aria-pressed="true"]').waitFor();
+    await popup.locator('.kx-spot-group[data-group="source"]').waitFor({ state: "detached" });
     await popup.locator('.kx-spot-group[data-group="note"] .kx-spot-row--item:has([aria-selected="true"])').waitFor();
+    await page.keyboard.press("Meta+1");
+    await popup.locator('.kx-spot-group[data-group="source"] .kx-spot-row').first().waitFor();
     await shot(page, "1-popup-large");
-    // No web search without the pill: only the offer to search.
-    await popup.locator(".kx-spot-row", { hasText: "Search the web for" }).waitFor();
-    assert.deepEqual(log, [], "nothing asked of the web while Web is off");
+    // Nothing goes online before Online is chosen: only the offer to search there.
+    await popup.locator(".kx-spot-row", { hasText: "Search online for" }).waitFor();
+    assert.deepEqual(log, [], "nothing asked of the web while Library is chosen");
 
     // Typed filters: a custom number property with a comparison, applied with ⇥.
     await field.fill("rating>3");
@@ -141,14 +155,25 @@ const fixtures = path.resolve(__dirname, "../../../../../crates/key-desktop-host
     await builder.waitFor({ state: "detached" });
     await popup.locator(".kx-search-clear").click();
 
-    // The Web pill: the mock is asked, BERT shows "In library", the others can be added.
+    // Online (⇥): the mock is asked, BERT shows "In library", the others can be added.
     await field.fill("attention");
-    await popup.locator('.kx-web-pill button[data-kind="web"]').click();
+    await field.press("Tab");
+    await popup.getByRole("tab", { name: "Online", selected: true }).waitFor();
     const webGroup = popup.locator('.kx-spot-group[data-group="web"]');
     const attention = webGroup.locator(".kx-spot-row--web", { hasText: "Attention Is All You Need" });
     await attention.waitFor();
     assert.ok(log.some((l) => l.startsWith("/works")), "OpenAlex asked");
     await webGroup.locator(".kx-spot-row--web", { hasText: "BERT" }).locator(".kx-spot-badge[data-state=in]").waitFor();
+    // A row says more than the title: its link and a little of the abstract or its type.
+    assert.ok((await attention.locator(".kx-picker-web-meta").innerText()).length > 0, "the row's link and facts");
+    // The engines that answered are pills; one shows only what it found.
+    const pills = popup.locator(".kx-picker-pills .kx-picker-pill-group button");
+    assert.ok((await pills.count()) >= 3, "All results and an engine pill each");
+    await popup.locator(".kx-picker-databases", { hasText: "Search literature databases" }).waitFor();
+    await pills.nth(1).click();
+    await page.waitForFunction(() => document.querySelectorAll(".kx-picker-pills .kx-picker-pill-group button")[1]?.getAttribute("aria-pressed") === "true");
+    await pills.nth(0).click();
+    await attention.waitFor();
     await attention.hover();
     const preview = popup.locator(".kx-spot-preview .kx-spot-web");
     await preview.locator(".kx-web-preview-title", { hasText: "Attention Is All You Need" }).waitFor();
@@ -163,6 +188,8 @@ const fixtures = path.resolve(__dirname, "../../../../../crates/key-desktop-host
     await webGroup.locator(".kx-spot-row--web", { hasText: "Attention Is All You Need" }).locator(".kx-spot-badge[data-state=in]").waitFor({ timeout: 20000 });
     const sources = await call("store_sources", { text: "Attention Is All You Need" }).catch(() => call("store_search", { text: "Attention Is All You Need" }));
     assert.ok(JSON.stringify(sources).includes("Attention Is All You Need"), "added to the library");
+    // Back to the library (remembered for the next search) before closing.
+    await popup.getByRole("tab", { name: "Library" }).click();
     await page.keyboard.press("Escape");
     await popup.waitFor({ state: "detached" });
 
