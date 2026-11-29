@@ -232,7 +232,8 @@ export function openItemAt(item: ItemLink, placement: Placement = "tab", title?:
   const action = (name: string, payload: Record<string, unknown>) => void bridge().tabAction(name, { ...payload, ...where });
   switch (item.kind) {
     case "note":
-      return action("open-content", { section: "note", workspaceId, noteId: item.id, title });
+      // A note at a heading (`heading:<slug>`): the note scrolls to it once shown (NotePage's reveal).
+      return action("open-content", { section: "note", workspaceId, noteId: item.id, title, ...(item.anchor?.startsWith("heading:") ? { reveal: item.anchor } : {}) });
     case "canvas":
       return action("open-content", { section: "canvas", workspaceId, canvasId: item.id, title });
     case "record":

@@ -1,4 +1,8 @@
 import type { ReactNode, Ref } from "react";
+import type { CitationsApi } from "@key/office-kit/citations/surface";
+import type { CitedWork, WorkCardHandle, WorkCardRequest } from "@key/office-kit/host/integration";
+
+export type { CitationsApi, CitedWork, WorkCardHandle, WorkCardRequest };
 
 /** What a link can point at. Highlights and pages are a source with an anchor; `file` is a
  * file in a linked folder. */
@@ -86,6 +90,9 @@ export interface NoteCiteItem {
   suffix?: string;
   /** "(2021)": the author is named in the sentence. */
   suppressAuthor?: boolean;
+  /** "Doe": the author alone; "Doe (2021)": named in the sentence (documents write these too). */
+  authorOnly?: boolean;
+  narrative?: boolean;
 }
 export interface NoteCiteStyle {
   style?: string;
@@ -163,6 +170,15 @@ export interface NoteEditorProps {
   restoreSource?: (id: string) => Promise<void>;
   /** The host's citation finder (Key's CiteFinder) in place of the built-in picker. */
   citationFinder?: (request: CitationFinderRequest) => ReactNode;
+  /** Short details of the works cited (titles, authors, whether the library has them), for the
+   *  Citations pane and the card over a citation. */
+  describeWorks?: (ids: string[]) => Promise<CitedWork[]>;
+  /** The host's card over a citation's works (Key: the readers' citation card, as in documents):
+   *  shown on hover, and pinned on a click (Enter, ⌃⌘C or a double click then edit it). */
+  showWork?: (request: WorkCardRequest) => WorkCardHandle | void;
+  /** Receives the note's citations — every writing surface's one API (the office kit's
+   *  CitationsApi): the Citations pane, the status item and the card drive the note with it. */
+  onCitations?: (api: CitationsApi | null) => void;
   placeholder?: string;
   autoFocus?: boolean;
   /** Shows the note without editing it (a canvas card); links and media still work. */

@@ -6,6 +6,7 @@ import { useEditor, useEditorState } from "../../state/editor";
 import { StatusItem } from "../../ribbon/status";
 import { Sheet } from "../../dialogs/Sheet";
 import { originName } from "../model";
+import { citationCountLabel, citationsPaneTip } from "../surface";
 import { Icon, type IconName } from "./icons";
 import { useCiteState, useController } from "./hooks";
 
@@ -20,9 +21,8 @@ export function CitationsStatusItem() {
   const state = useCiteState(c);
   const open = useEditorState((s) => s.panes.includes(CITATIONS_PANE));
   if (!c || !state) return null;
-  const count = state.citations.length + state.foreign.length;
-  const label = !state.ready ? "Citations" : count === 1 ? "1 citation" : `${count.toLocaleString()} citations`;
-  return <StatusItem icon="citation" label={label} pressed={open} tip={`${open ? "Hide" : "Show"} the Citations pane (⌃⌘⇧C)`} onClick={() => editor.togglePane(CITATIONS_PANE)} />;
+  const label = citationCountLabel({ ready: state.ready, citations: [...state.citations, ...state.foreign] });
+  return <StatusItem icon="citation" label={label} pressed={open} tip={citationsPaneTip(open)} onClick={() => editor.togglePane(CITATIONS_PANE)} />;
 }
 
 function GroupButton({ icon, label, title, onClick, disabled, large, badge, pressed, badgeTone, iconOnly }: { icon: IconName; label: string; title?: string; onClick(): void; disabled?: boolean; large?: boolean; badge?: number; pressed?: boolean; badgeTone?: "count"; iconOnly?: boolean }) {

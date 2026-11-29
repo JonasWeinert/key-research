@@ -6,6 +6,7 @@ import { retractionOf } from "./library-hygiene";
 import { bridge, shortCreators, type Invoke, type Source, type SourcePage } from "./library-api";
 import type { ItemLink, NoteCheckIssue, NoteCiteRequest, NoteCiteResult, NoteMediaHost, SourceRef } from "./note-editor";
 import type { Found } from "./unified-search";
+import { noteHeadings, splitHeadingQuery } from "./heading-anchors";
 
 type OpenSource = (source: unknown, hit?: unknown) => Promise<unknown>;
 
@@ -20,6 +21,25 @@ export function sourceRef(source: Source): SourceRef {
 }
 
 /** A search entry as the note pickers show and insert it. */
+/** The headings of notes whose title matches `title` that match `heading` (all of them when it is
+ *  empty), as link targets `key://note/<id>#heading:<slug>`. */
+export async function noteHeadingRefs(invoke: Invoke, workspaceId: string, split: { title: string; heading: string }): Promise<SourceRef[]> {
+  const { searchTitles } = await import("./unified-search");
+  const notes = split.title ? (await searchTitles(invoke, workspaceId, split.title, { kinds: ["note"], limit: 4 })).filter((f) => f.kind === "note") : [];
+  const words = split.heading.toLowerCase();
+  const out: SourceRef[] = [];
+  for (const found of notes) {
+    const note = await invoke<{ id: string; title: string; body: string } | null>("store_note", { id: found.id }, workspaceId).catch(() => null);
+    if (!note) continue;
+    for (const h of noteHeadings(note.body)) {
+      if (words && !h.text.toLowerCase().includes(words)) continue;
+      out.push({ id: note.id, title: h.text, detail: `Heading in ${note.title || "Untitled"}`, itemKind: "note", anchor: h.anchor });
+      if (out.length >= 8) return out;
+    }
+  }
+  return out;
+}
+
 function foundRef(found: Found): SourceRef {
   return {
     id: found.id,
@@ -58,6 +78,9 @@ export function noteSources(invoke: Invoke, workspaceId: string) {
     // The pickers search everything: titles and details at once, the text and meaning after.
     searchItems: async (query: string): Promise<SourceRef[]> => {
       const { searchTitles } = await import("./unified-search");
+      // "Plan#Methods": a heading of a note, as documents' headings are linked.
+      const split = splitHeadingQuery(query);
+      if (split) return noteHeadingRefs(invoke, workspaceId, split);
       return (await searchTitles(invoke, workspaceId, query, { limit: 6 })).map(foundRef);
     },
     searchItemsMore: async (query: string): Promise<SourceRef[]> => {

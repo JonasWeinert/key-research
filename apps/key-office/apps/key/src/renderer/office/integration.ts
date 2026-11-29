@@ -11,7 +11,7 @@ import { onLibraryChanged } from "../library-nav";
 import { describeWorks } from "../cite-finder/library";
 import { addWorks, importEmbedded, isDocumentWork, matchWorks } from "./works";
 import { CITATION_STYLE_EVENT, citeHref, citeItemsOf } from "../note-editor/citations";
-import { itemFromHref, type NoteCheckIssue, type NoteCiteItem } from "../note-editor/types";
+import { itemFromHref, type NoteCheckIssue } from "../note-editor/types";
 import { noteSources } from "../note-sources";
 import { citationsPaneFor } from "./references";
 import type { WorkCards } from "./work-card";
@@ -112,8 +112,6 @@ export function citedItems(href: string): CiteItemRef[] | null {
   return [{ id: item.id, ...(page !== undefined && page >= 0 ? { locator: String(page + 1) } : {}) }];
 }
 
-/** Notes' items carry what their links keep; the rest of a CiteItemRef is not in the address. */
-const noteItem = ({ id, locator, label, prefix, suffix, suppressAuthor }: CiteItemRef): NoteCiteItem => ({ id, locator, label, prefix, suffix, suppressAuthor });
 
 /** Settings › Citations' styles and chosen style, per library, read again when the choice changes. */
 class StyleCache {
@@ -178,7 +176,7 @@ export function citationProvider(context: Pick<IntegrationContext, "invoke" | "w
         missing: out.missing,
       };
     },
-    href: (items) => citeHref(items.map(noteItem)),
+    href: (items) => citeHref(items),
     parse: citedItems,
     // The document keeps its own works' CSL-JSON already.
     cslJson: async (ids) => {

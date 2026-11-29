@@ -8,8 +8,10 @@
 import { Extension } from "@tiptap/core";
 import type { Editor } from "@tiptap/core";
 import type { Node as PMNode } from "@tiptap/pm/model";
+import { citeHref as sharedCiteHref, citeParamItems } from "@key/office-kit/citations/model";
+import { citationMarks, citationUnit } from "./citation-unit";
 import { getRuntime } from "./runtime";
-import { itemFromHref, SOURCE_HREF_PREFIX } from "./types";
+import { itemFromHref } from "./types";
 import type { NoteCheckIssue, NoteCiteItem, NoteCiteResult } from "./types";
 
 /** Fired on window when the chosen citation style or language changes. */
@@ -38,40 +40,14 @@ export const looksLikeCitation = (text: string) => {
 const pageOf = (anchor?: string) => (anchor?.startsWith("page:") ? Number(anchor.slice(5)) : undefined);
 
 // ── The `cite` parameter ──────────────────────────────────────────────────────
-
-const encode = (text: string) => encodeURIComponent(text).replace(/[()'!*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
-
-/** Only what is set, so plain citations stay short. */
-function compact(item: NoteCiteItem): NoteCiteItem {
-  const out: NoteCiteItem = { id: item.id };
-  for (const key of ["locator", "label", "prefix", "suffix"] as const) {
-    const value = item[key]?.trim();
-    if (value && !(key === "label" && value === "page")) out[key] = value;
-  }
-  if (item.suppressAuthor) out.suppressAuthor = true;
-  return out;
-}
+// One address for citations on every writing surface (notes, documents, decks): the office
+// kit's model writes and reads it, so a citation copied between them stays the same citation.
 
 /** The link a citation of these works makes. */
-export function citeHref(items: NoteCiteItem[]): string {
-  const list = items.filter((i) => i.id).map(compact);
-  if (!list.length) throw Error("A citation needs a source");
-  return `${SOURCE_HREF_PREFIX}${encodeURIComponent(list[0].id)}?cite=${encode(JSON.stringify(list))}`;
-}
+export const citeHref = (items: NoteCiteItem[]): string => sharedCiteHref(items);
 
 /** The works a citation link's `cite` parameter names, if it has one. */
-export function citeItemsOf(href: string | null | undefined): NoteCiteItem[] | null {
-  const query = href?.split("#")[0].split("?")[1];
-  const raw = query?.split("&").find((p) => p.startsWith("cite="))?.slice(5);
-  if (!raw) return null;
-  try {
-    const items = JSON.parse(decodeURIComponent(raw)) as NoteCiteItem[];
-    const valid = Array.isArray(items) ? items.filter((i) => i && typeof i.id === "string" && i.id) : [];
-    return valid.length ? valid : null;
-  } catch {
-    return null;
-  }
-}
+export const citeItemsOf = (href: string | null | undefined): NoteCiteItem[] | null => citeParamItems(href);
 
 // ── Finding citations ─────────────────────────────────────────────────────────
 
@@ -149,6 +125,8 @@ export interface CiteState {
   issues?: NoteCheckIssue[];
   /** The render failed (the engine is unavailable): the block says so. */
   failed?: boolean;
+  /** The engine is formatting the citations. */
+  rendering?: boolean;
 }
 const states = new WeakMap<Editor, { state: CiteState; listeners: Set<() => void> }>();
 function entry(editor: Editor) {
@@ -180,19 +158,20 @@ export async function refreshCitations(editor: Editor) {
   const ids = citedSources(editor.state.doc);
   const bibliography = hasBibliography(editor.state.doc);
   if (!links.length && !(bibliography && ids.length)) {
-    publish(editor, { bibliography: bibliography ? { entries: [], hangingIndent: true } : undefined, issues: [], failed: false });
+    publish(editor, { bibliography: bibliography ? { entries: [], hangingIndent: true } : undefined, issues: [], failed: false, rendering: false });
     return;
   }
   const key = citationKey(editor.state.doc, style);
   let out: NoteCiteResult;
+  publish(editor, { rendering: true });
   try {
     out = await runtime.renderNote({ ...style, citations: links.map((l) => ({ items: l.items })), ids, bibliography });
   } catch {
-    if (!editor.isDestroyed) publish(editor, { failed: true });
+    if (!editor.isDestroyed) publish(editor, { failed: true, rendering: false });
     return;
   }
   if (editor.isDestroyed) return;
-  publish(editor, { bibliography: out.bibliography, style: out.style, failed: false });
+  publish(editor, { bibliography: out.bibliography, style: out.style, failed: false, rendering: false });
   // The note changed while the engine worked: the next pass picks it up.
   if (citationKey(editor.state.doc, runtime.citationStyle()) !== key) return;
   if (editor.isEditable) {
@@ -308,21 +287,24 @@ export const CitationRefresh = Extension.create({
   onDestroy() {
     (this.storage as { stop?: () => void }).stop?.();
   },
-  addKeyboardShortcuts() {
-    // ⌃⌘C: cite here, or change the citation the cursor is in (⌘⇧C copies a reference app-wide).
-    return {
-      "Ctrl-Mod-c": () => {
-        const runtime = getRuntime(this.editor);
-        if (!runtime || !this.editor.isEditable) return false;
-        const { from, to } = this.editor.state.selection;
-        // A selection stays: the citation goes after it.
-        const at = citationAt(this.editor.state.doc, from);
-        runtime.pickCitation(at ? { from: at.from, to: at.to } : { from: to, to });
-        return true;
-      },
-    };
-  },
   addStorage() {
     return {} as { stop?: () => void };
+  },
+  // A citation is one unit (citation-unit.ts), and the citations the Citations pane lights up.
+  // ⌃⌘C: cite here, or change the citation the cursor is in (⌘⇧C copies a reference app-wide);
+  // ⌃⌘⇧C is left to the note's tab (the Citations pane). Not a keymap binding: ProseMirror's
+  // keymap runs a binding without Shift for the same keys with it.
+  addProseMirrorPlugins() {
+    const editor = this.editor;
+    const cite = () => {
+      const runtime = getRuntime(editor);
+      if (!runtime || !editor.isEditable) return false;
+      const { from, to } = editor.state.selection;
+      // A selection stays: the citation goes after it.
+      const at = citationAt(editor.state.doc, from);
+      runtime.pickCitation(at ? { from: at.from, to: at.to } : { from: to, to });
+      return true;
+    };
+    return [citationUnit((c) => getRuntime(editor)?.pickCitation(c), cite), citationMarks()];
   },
 });

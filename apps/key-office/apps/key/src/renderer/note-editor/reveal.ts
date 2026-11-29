@@ -1,6 +1,7 @@
 // Finding a passage in a note (a quoted highlight) and bringing it into view, selected.
 import type { Editor } from "@tiptap/core";
 import { TextSelection } from "@tiptap/pm/state";
+import { headingAnchors } from "../heading-anchors";
 
 const fold = (c: string) => (/[“”"‘’]/.test(c) ? "" : /\s/.test(c) ? " " : c.toLowerCase());
 
@@ -25,7 +26,29 @@ function flatten(editor: Editor) {
   return { flat, at };
 }
 
+/** A heading by its anchor (`heading:<slug>`, numbered as documents number repeats): brought to
+ *  the top of the view with the caret at its start. */
+export function revealHeading(editor: Editor, anchor: string) {
+  const texts: { text: string; pos: number }[] = [];
+  editor.state.doc.descendants((node, pos) => {
+    if (node.type.name === "heading") texts.push({ text: node.textContent, pos });
+    return !node.isTextblock;
+  });
+  const anchors = headingAnchors(texts.map((t) => t.text));
+  const i = anchors.indexOf(anchor);
+  if (i < 0) return false;
+  const pos = texts[i].pos + 1;
+  editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, pos)).scrollIntoView());
+  editor.view.focus();
+  requestAnimationFrame(() => {
+    const dom = editor.view.nodeDOM(texts[i].pos);
+    (dom instanceof Element ? dom : null)?.scrollIntoView({ block: "start", behavior: "smooth" });
+  });
+  return true;
+}
+
 export function revealText(editor: Editor, text: string) {
+  if (text.startsWith("heading:")) return revealHeading(editor, text);
   const probe = [...text].map(fold).join("").replace(/ +/g, " ").trim();
   if (!probe) return false;
   const { flat, at } = flatten(editor);
