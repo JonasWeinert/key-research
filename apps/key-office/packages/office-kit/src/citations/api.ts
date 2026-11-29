@@ -25,6 +25,9 @@ export interface CitationInfo {
   after?: string;
   /** Page it is on (0-based), if laid out. */
   page?: number;
+  /** Decks: the slide it is on (0-based), and whether it is in that slide's notes. */
+  slide?: number;
+  inNotes?: boolean;
   /** Footnote number (note styles), 0 in the text. */
   noteIndex: number;
   /** The works it cites, in order: their `WorkInfo.key` (null: a work without details). */
@@ -174,6 +177,11 @@ export function apiFor(c: CitationController): CitationsApi {
 }
 
 const pageOf = (a: AnyCitation) => a.c.where?.page;
+/** A deck's citation: its slide, and whether it is in the notes (DOCX: nothing). */
+const slideOf = (a: AnyCitation): { slide?: number; inNotes?: boolean } => {
+  const c = a.c as { slide?: number; notes?: boolean };
+  return c.slide === undefined ? {} : { slide: c.slide, ...(c.notes ? { inNotes: true } : {}) };
+};
 const rectsOf = (a: AnyCitation) => (a.c.rects?.length ? a.c.rects : a.c.where ? [a.c.where] : []);
 const text = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : undefined);
 
@@ -256,6 +264,7 @@ function createApi(c: CitationController): CitationsApi {
         before: a.c.before,
         after: a.c.after,
         page: pageOf(a),
+        ...slideOf(a),
         noteIndex: a.c.noteIndex,
         works: list.map((w) => w?.key ?? null),
         items,

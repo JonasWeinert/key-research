@@ -235,6 +235,18 @@ export default function DocumentPane({ invoke, workspaceId, viewId, path, templa
     [viewId],
   );
   useEffect(() => () => setDocumentEditor(viewId, null), [viewId]);
+  // A slide show of this deck ended (main/slide-show.ts): the deck shows the slide it ended on.
+  useEffect(
+    () =>
+      bridge().on("show-ended", (value) => {
+        const { viewId: target, slide } = (value ?? {}) as { viewId?: string; slide?: number };
+        const editor = editorRef.current;
+        if (target !== viewId || !deck || !editor || typeof slide !== "number") return;
+        void (editor as PptxController).goTo(slide);
+        editor.focus();
+      }),
+    [viewId],
+  );
   // Another app changed the file (main/document-files.ts watches it): reload, or ask.
   useEffect(
     () =>
@@ -281,8 +293,8 @@ export default function DocumentPane({ invoke, workspaceId, viewId, path, templa
   const ready = (editor: OfficeEditor) => {
     doc.current = editor.state.doc;
     editorRef.current = editor;
-    // Key's Document panels (the inspector's Info) read Word documents' editors.
-    if (!deck) setDocumentEditor(viewId, editor as EditorController);
+    // Key's Document panels (the inspector's Info) read the tab's editor.
+    setDocumentEditor(viewId, editor as EditorController);
     status.current = { dirty: editor.state.dirty, title: editor.state.title };
     saver.current.paused = false;
     setDisk(null);

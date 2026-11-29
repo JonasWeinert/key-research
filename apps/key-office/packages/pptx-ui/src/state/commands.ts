@@ -101,3 +101,9 @@ registerUiCommand("ui.backstage", (e, p) => {
   if (e.host.file?.({ page, params: (p as Record<string, unknown>) ?? {} })) return;
   e.host.notify?.("Files are managed by the app this presentation is open in.", "info");
 });
+
+// Rehearse Timings: the show from the start, timing each slide (the host's show window keeps them).
+registerUiCommand("ui.show.rehearse", (e) => {
+  if (e.host.present) return e.host.present({ doc: e.state.doc, from: 0, rehearse: true });
+  e.host.notify?.("Rehearsing needs the app's slide show.", "info");
+});

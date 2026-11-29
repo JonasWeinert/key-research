@@ -260,6 +260,16 @@ export function hostIntegration(context: IntegrationContext): HostIntegration {
       void bridge()
         .tabAction("open-document", { workspaceId, ...("path" in open ? { path: open.path } : "doc" in open ? { hostDoc: open.doc, title: open.title } : { template: open.template }) })
         .catch((e) => toast(String(e).replace(/^Error: /, ""))),
+    // Slide Show: Key's show window full screen on the chosen display, the presenter view on the
+    // other (main/slide-show.ts).
+    ...(context.format === "pptx"
+      ? {
+          present: (request: { doc: number; from: number; rehearse?: boolean }) =>
+            void bridge()
+              .tabAction("start-show", { viewId: context.viewId, from: request.from, ...(request.rehearse ? { rehearse: true } : {}) })
+              .catch((e) => toast(String(e).replace(/^Error: /, ""))),
+        }
+      : {}),
     // Electron's clipboard, so word processors get RTF.
     clipboard: { write: (data) => void writeRichClipboard(data) },
   };

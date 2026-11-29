@@ -1,0 +1,224 @@
+/* A slide show's windows (SlideShow.tsx). The slides are document content: drawn as they are,
+   on the show's backdrop. The presenter view is app chrome on the dark theme's tokens. */
+.kx-show {
+  position: fixed;
+  inset: 0;
+  background: var(--kx-show-backdrop);
+  cursor: none;
+  overflow: hidden;
+  user-select: none;
+}
+.kx-show:hover {
+  cursor: default;
+}
+.kx-show[data-laser] {
+  cursor: none;
+}
+.kx-show-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.kx-show-gone {
+  display: grid;
+  place-items: center;
+  color: var(--kx-text-2);
+  font: 15px var(--kx-font);
+}
+.kx-show-end {
+  position: absolute;
+  top: 24px;
+  left: 0;
+  right: 0;
+  text-align: center;
+  color: var(--kx-text-2);
+  font: 15px var(--kx-font);
+}
+.kx-show-blank {
+  position: absolute;
+  inset: 0;
+  background: var(--kx-show-backdrop);
+}
+.kx-show[data-blank="white"] .kx-show-blank {
+  background: var(--kx-show-blank-white);
+}
+.kx-show-laser {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  border-radius: 50%;
+  background: var(--kx-show-laser);
+  box-shadow: 0 0 10px 4px var(--kx-show-laser-glow);
+  pointer-events: none;
+}
+.kx-show-error {
+  position: absolute;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 8px 14px;
+  border-radius: 8px;
+  background: var(--kx-bg-raised);
+  color: var(--kx-red);
+  font: 13px var(--kx-font);
+}
+
+.kx-presenter {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 12px;
+  padding: 14px 18px;
+  background: var(--kx-bg-sunken);
+  color: var(--kx-text);
+  font: 13px var(--kx-font);
+  user-select: none;
+}
+.kx-presenter button {
+  font: inherit;
+  color: var(--kx-text);
+  background: var(--kx-fill);
+  border: 0;
+  border-radius: 6px;
+  padding: 4px 10px;
+  cursor: default;
+}
+.kx-presenter button:hover {
+  background: var(--kx-fill-2);
+}
+.kx-presenter button[aria-pressed="true"] {
+  background: var(--kx-accent-soft);
+  color: var(--kx-accent-text);
+}
+.kx-presenter-bar {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.kx-presenter-timer {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.kx-presenter-elapsed {
+  font: 600 22px var(--kx-font-display);
+  font-variant-numeric: tabular-nums;
+  min-width: 4.5em;
+}
+.kx-presenter-count,
+.kx-presenter-clock {
+  color: var(--kx-text-2);
+  font-variant-numeric: tabular-nums;
+}
+.kx-presenter-actions {
+  margin-left: auto;
+  display: flex;
+  gap: 6px;
+}
+.kx-presenter-end {
+  color: var(--kx-red) !important;
+}
+.kx-presenter-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: 18px;
+  min-height: 0;
+}
+.kx-presenter-current {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  gap: 8px;
+  min-height: 0;
+}
+.kx-presenter-nav {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+.kx-presenter-slide {
+  position: relative;
+  min-height: 0;
+  background: var(--kx-show-backdrop);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.kx-presenter-slide[data-laser] {
+  cursor: crosshair;
+}
+.kx-presenter-slide canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.kx-presenter-ended {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--kx-text-2);
+}
+.kx-presenter-side {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  gap: 14px;
+  min-height: 0;
+}
+.kx-presenter-next h2 {
+  margin: 0 0 6px;
+  font: 600 12px var(--kx-font);
+  color: var(--kx-text-2);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.kx-presenter-next .kx-presenter-slide {
+  aspect-ratio: 16 / 9;
+}
+.kx-presenter-notes {
+  position: relative;
+  overflow: auto;
+  white-space: pre-wrap;
+  line-height: 1.4;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: var(--kx-bg);
+  user-select: text;
+}
+.kx-presenter-notes-size {
+  position: sticky;
+  top: 0;
+  float: right;
+  display: flex;
+  gap: 4px;
+  font-size: 12px;
+}
+.kx-presenter-none {
+  margin: 0;
+  color: var(--kx-text-3);
+}
+.kx-presenter-strip {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+.kx-presenter-strip .kx-presenter-thumb {
+  flex: none;
+  display: grid;
+  gap: 4px;
+  padding: 4px;
+  background: transparent;
+  color: var(--kx-text-2);
+  font-size: 11px;
+}
+.kx-presenter-thumb[aria-current="true"] {
+  background: var(--kx-accent-soft);
+  color: var(--kx-accent-text);
+}
+.kx-presenter-thumb .kx-presenter-slide {
+  width: 120px;
+  height: 68px;
+}

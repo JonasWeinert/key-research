@@ -1,10 +1,12 @@
-import React from "react";
+import React, { lazy, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import "./chrome-tokens.css";
 import { openLayers, trackDetailsMenus } from "@key-reader/ui/dismiss";
 import App from "./App";
 import { preloadNoteEditorWhenIdle } from "./note-editor";
 import QuickCapture from "./QuickCapture";
+// A deck's slide show and presenter view (main/slide-show.ts): their own small page.
+const SlideShow = lazy(() => import("./show/SlideShow"));
 import "@key/design-system/styles.css";
 import "./design-shell.css";
 import "./native.css";
@@ -25,10 +27,18 @@ trackDetailsMenus("details.kx-menu, details.key-library-tools-menu");
 (window as unknown as { __keyOpenOverlays?: () => number }).__keyOpenOverlays = openLayers;
 // The note editor is out of the startup bundle; fetch it once the shell has settled so the
 // first note or source page shows its editor at once, without shifting the page.
-if (location.hash !== "#capture") preloadNoteEditorWhenIdle();
+if (location.hash !== "#capture" && location.hash !== "#show") preloadNoteEditorWhenIdle();
 createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
-    {location.hash === "#capture" ? <QuickCapture /> : <App />}
+    {location.hash === "#capture" ? (
+      <QuickCapture />
+    ) : location.hash === "#show" ? (
+      <Suspense fallback={null}>
+        <SlideShow />
+      </Suspense>
+    ) : (
+      <App />
+    )}
   </React.StrictMode>,
 );
 
