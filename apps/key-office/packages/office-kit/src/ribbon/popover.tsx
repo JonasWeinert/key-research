@@ -45,7 +45,9 @@ export function Popover({ anchor, placement = "below", onClose, children, classN
     const place = () => {
       const a = rectOf(anchor);
       const w = el.offsetWidth;
-      const h = el.offsetHeight;
+      // The content's own height: the max-height set below mustn't feed back into the placement
+      // (a tall menu would flip between below and above on every resize).
+      const h = Math.max(el.offsetHeight, el.scrollHeight);
       const vw = window.innerWidth;
       const vh = window.innerHeight;
       let left: number;

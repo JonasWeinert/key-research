@@ -1,7 +1,8 @@
 // Spelling (Review › Proofing › Spelling, F7, the status bar's proofing item): PowerPoint's walk
 // through the presentation's misspelt and repeated words — slides, tables and notes — one at a
 // time, each shown selected on its slide. Ignore / Ignore All / Add / Change / Change All, and for a
-// repeated word Delete. The words come from `SpellingSource` (spelling-source.ts).
+// repeated word Delete; a grammar issue shows its rule and its fixes. The words come from
+// `SpellingSource` (spelling-source.ts: the host's proofing).
 import { useCallback, useEffect, useRef, useState } from "react";
 import { errorText } from "@key/office-kit/dialogs/engine";
 import { ListBox, TextInput } from "@key/office-kit/dialogs/fields";
@@ -9,14 +10,14 @@ import { Button, Note, Sheet } from "@key/office-kit/dialogs/Sheet";
 import type { DialogComponent } from "@key/office-kit/state/editor";
 import { registerDialog } from "../../state/controller";
 import { issueKey, nextIssue, type SpellingIssue } from "./params";
-import { engineSpelling, type DictionaryInfo } from "./spelling-source";
+import { engineSpelling, type DictionaryInfo, type HostIssue } from "./spelling-source";
 import "./format.css";
 
 const where = (i: SpellingIssue) => `Slide ${i.slide + 1}${i.notes ? ", notes" : i.row !== undefined ? ", table" : ""}`;
 
 const SpellingDialog: DialogComponent = ({ editor, close }) => {
   const source = useRef(engineSpelling(editor)).current;
-  const [list, setList] = useState<SpellingIssue[] | null>(null);
+  const [list, setList] = useState<HostIssue[] | null>(null);
   const [at, setAt] = useState(-1);
   const [dict, setDict] = useState<DictionaryInfo | null>(null);
   const [to, setTo] = useState("");
@@ -60,12 +61,18 @@ const SpellingDialog: DialogComponent = ({ editor, close }) => {
     }
   };
   const ignore = () => issue && act(async () => void ignoreOnce.current.add(issueKey(issue)), at + 1);
-  const ignoreEvery = () => issue && act(async () => void ignoreAll.current.push(issue.word));
+  const ignoreEvery = () =>
+    issue &&
+    act(async () => {
+      ignoreAll.current.push(issue.word);
+      await source.ignoreAll(issue);
+    });
   const add = () => issue && act(() => source.addToDictionary(issue.word));
   const change = (all: boolean) => issue && to.trim() && act(() => source.change(issue, to.trim(), all));
   const remove = () => issue && act(() => source.deleteRepeated(issue));
 
   const done = list !== null && !issue;
+  const grammar = issue?.kind === "grammar";
   const left = (list ?? []).filter((i) => !ignoreOnce.current.has(issueKey(i))).length;
   return (
     <Sheet title="Spelling" width={480} close={close} name="spelling" noCancel okLabel={done ? "OK" : "Close"} onOk={close} error={error}>
@@ -80,7 +87,7 @@ const SpellingDialog: DialogComponent = ({ editor, close }) => {
         <div className="kpx-fmt-spell">
           <div className="kpx-fmt-spell-main">
             <div className="kpx-fmt-spell-head">
-              <span>{issue.repeated ? "Repeated Word" : "Not in Dictionary"}</span>
+              <span>{issue.repeated ? "Repeated Word" : grammar ? issue.message || "Grammar" : "Not in Dictionary"}</span>
               <small>
                 {where(issue)}
                 {issue.lang ? ` · ${issue.lang}` : ""}
@@ -114,11 +121,11 @@ const SpellingDialog: DialogComponent = ({ editor, close }) => {
             ) : (
               <>
                 <Button onClick={() => void ignore()} disabled={busy}>Ignore</Button>
-                <Button onClick={() => void ignoreEvery()} disabled={busy}>Ignore All</Button>
-                <Button onClick={() => void add()} disabled={busy}>Add</Button>
+                {!grammar && <Button onClick={() => void ignoreEvery()} disabled={busy}>Ignore All</Button>}
+                {!grammar && <Button onClick={() => void add()} disabled={busy}>Add</Button>}
                 <span className="kpx-fmt-spell-gap" />
                 <Button variant="primary" onClick={() => void change(false)} disabled={busy || !to.trim() || to.trim() === issue.word}>Change</Button>
-                <Button onClick={() => void change(true)} disabled={busy || !to.trim() || to.trim() === issue.word || !!issue.notes}>Change All</Button>
+                <Button onClick={() => void change(true)} disabled={busy || !to.trim() || to.trim() === issue.word}>Change All</Button>
               </>
             )}
           </div>

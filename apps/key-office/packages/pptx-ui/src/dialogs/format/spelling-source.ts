@@ -1,11 +1,12 @@
-// Where the Spelling dialog gets its words and how it changes them: today DeckCraft's own commands
-// (`review.spelling`, `review.dictionary`, `review.spellingChange`, `review.addToDictionary`,
-// `slide.notes`). The host's spelling protocol replaces this one adapter when it lands; the dialog
-// only talks to `SpellingSource`.
-import { query } from "@key/office-kit/dialogs/engine";
+// Where the Spelling dialog gets its words and how it changes them: the host's proofing (the same
+// checker, user dictionary and Ignore All list the squiggles use): `proof.list {suggestions}` for
+// every issue in the deck, `proof.replace` / `proof.ignore` / `proof.learn` on one, and `slide.go`
+// + `text.edit` + `text.select` to show it. The dialog only talks to `SpellingSource`.
 import type { EditorController } from "@key/office-kit/state/editor";
+import type { HostCommands } from "../../engine/protocol";
+import { proofHost } from "../../proofing/state";
 import { deckOf } from "./common";
-import { arrOf, obj, orderIssues, parseIssues, repeatedGap, replaceInNotes, spellingChangeParams, str, type SpellingIssue } from "./params";
+import type { SpellingIssue } from "./params";
 
 export interface DictionaryInfo {
   available: boolean;
@@ -16,71 +17,117 @@ export interface DictionaryInfo {
   folders: string[];
 }
 
+/** An issue as the host lists it: what `proof.*` take (`id`, valid while its slide is shown). */
+export interface HostIssue extends SpellingIssue {
+  id: string;
+  kind: "spelling" | "grammar";
+  message: string;
+}
+
 export interface SpellingSource {
   /** Every issue in the presentation (slides, tables, notes), leaving out `ignore`. */
-  check(ignore: string[]): Promise<SpellingIssue[]>;
+  check(ignore: string[]): Promise<HostIssue[]>;
   dictionary(): Promise<DictionaryInfo | null>;
   /** Changes this word (or, with `all`, every one) to `to`. */
-  change(issue: SpellingIssue, to: string, all: boolean): Promise<void>;
+  change(issue: HostIssue, to: string, all: boolean): Promise<void>;
   /** Deletes a repeated word and the space before it. */
-  deleteRepeated(issue: SpellingIssue): Promise<void>;
+  deleteRepeated(issue: HostIssue): Promise<void>;
+  /** Ignore All: the word is right everywhere for the rest of the session. */
+  ignoreAll(issue: HostIssue): Promise<void>;
   addToDictionary(word: string): Promise<void>;
   /** Shows the issue: its slide, and the word selected in its text. */
-  reveal(issue: SpellingIssue): Promise<void>;
+  reveal(issue: HostIssue): Promise<void>;
+}
+
+type Listed = HostCommands["proof.list"]["result"][number];
+
+/** `proof.list`'s items as the dialog's issues, in the host's reading order (slide, shapes, notes). */
+export function issuesFromList(list: unknown, ignore: string[] = []): HostIssue[] {
+  if (!Array.isArray(list)) return [];
+  const skip = new Set(ignore.map((w) => w.toLowerCase()));
+  return (list as Listed[])
+    .filter((x) => x && typeof x.id === "string" && !skip.has(String(x.word).toLowerCase()))
+    .map((x) => ({
+      id: x.id,
+      kind: x.kind === "grammar" ? "grammar" : "spelling",
+      message: x.message ?? "",
+      slide: x.slide,
+      shape: typeof x.shape === "number" ? x.shape : undefined,
+      row: x.cell ? x.cell[0] : undefined,
+      col: x.cell ? x.cell[1] : undefined,
+      notes: x.notes || undefined,
+      para: x.para,
+      start: x.start,
+      end: x.end,
+      word: x.word,
+      lang: x.lang,
+      suggestions: Array.isArray(x.suggestions) ? x.suggestions.filter((s): s is string => typeof s === "string") : [],
+    }));
+}
+
+/** `to` in the case of the word it replaces (Change All: "Recieve" → "Receive", "RECIEVE" → "RECEIVE"). */
+export function matchCase(word: string, to: string): string {
+  const letters = [...word].filter((c) => c.toLowerCase() !== c.toUpperCase());
+  if (letters.length > 1 && letters.every((c) => c === c.toUpperCase())) return to.toUpperCase();
+  const first = letters[0];
+  if (!first || !to) return to;
+  const head = first === first.toUpperCase() ? to[0].toUpperCase() : to[0].toLowerCase();
+  return head + to.slice(1);
+}
+
+const placeKey = (i: HostIssue) => `${i.notes ? "n" : (i.shape ?? "")}:${i.row ?? ""}:${i.col ?? ""}`;
+
+/** Change All's order: every issue of `issue`'s word (any case), slide by slide, and within a
+ *  paragraph from its end, so a replacement never moves the characters of one still to come. */
+export function changeAllOrder(list: HostIssue[], issue: HostIssue): HostIssue[] {
+  const word = issue.word.toLowerCase();
+  const same = list.filter((i) => i.kind === issue.kind && i.word.toLowerCase() === word);
+  const at = new Map<string, number>();
+  list.forEach((i) => !at.has(`${i.slide}|${placeKey(i)}`) && at.set(`${i.slide}|${placeKey(i)}`, at.size));
+  return same.sort((a, b) => a.slide - b.slide || at.get(`${a.slide}|${placeKey(a)}`)! - at.get(`${b.slide}|${placeKey(b)}`)! || b.para - a.para || b.start - a.start);
+}
+
+/** `text.edit` for an issue's text: its shape (and cell), or the notes, with the caret at the word. */
+export function editParams(i: SpellingIssue): Record<string, unknown> | null {
+  if (i.notes) return { notes: true, at: [i.para, i.start] };
+  if (i.shape === undefined) return null;
+  return { id: i.shape, at: [i.para, i.start], ...(i.row !== undefined && i.col !== undefined ? { cell: [i.row, i.col] } : {}) };
 }
 
 export function engineSpelling(editor: EditorController): SpellingSource {
-  const notesOf = async (slide: number) => str(obj(await query(editor, "slide.inspect", { index: slide })).notes) ?? "";
-  const rewriteNotes = async (i: SpellingIssue, word: string, to: string, start: number) => {
-    const next = replaceInNotes(await notesOf(i.slide), i.para, start, word, to);
-    if (next === null) throw new Error(`“${word}” is no longer in the notes.`);
-    await editor.run("slide.notes", { index: i.slide, text: next });
+  const d = deckOf(editor);
+  /** `proof.*` ids name the slide shown: go there first. */
+  const show = async (slide: number) => {
+    if (d.deck.current !== slide) await d.goTo(slide);
+  };
+  const replace = async (i: HostIssue, to: string) => {
+    await show(i.slide);
+    await proofHost(editor, "proof.replace", { id: i.id, text: to });
   };
   return {
-    check: async (ignore) => orderIssues(parseIssues(await query(editor, "review.spelling", ignore.length ? { ignore } : {}))),
-    dictionary: async () => {
-      try {
-        const v = obj(await query(editor, "review.dictionary", {}));
-        return { available: v.available === true, lang: str(v.lang) ?? "en-US", found: str(v.found) ?? null, folders: arrOf(v.folders).filter((f): f is string => typeof f === "string") };
-      } catch {
-        return null;
-      }
-    },
+    check: async (ignore) => issuesFromList(await proofHost(editor, "proof.list", { suggestions: true }), ignore),
+    // The host's checker has Key's dictionaries (and macOS's for the rest): nothing to install.
+    dictionary: async () => null,
     change: async (i, to, all) => {
-      if (i.notes && !all) return rewriteNotes(i, i.word, to, i.start);
-      await editor.run("review.spellingChange", spellingChangeParams(i, to, all));
+      if (!all) return replace(i, to);
+      const list = issuesFromList(await proofHost(editor, "proof.list", {}));
+      const every = changeAllOrder(list, i);
+      for (const x of every.length ? every : [i]) await replace(x, x.id === i.id ? to : matchCase(x.word, to));
     },
-    deleteRepeated: async (i) => {
-      const from = i.deleteFrom ?? i.start;
-      if (i.notes) {
-        const line = (await notesOf(i.slide)).split("\n")[i.para];
-        return rewriteNotes(i, repeatedGap(i, line), "", from);
-      }
-      let paragraph: string | undefined;
-      if (i.row === undefined && i.shape !== undefined) {
-        try {
-          const t = obj(await query(editor, "text.get", { id: i.shape }));
-          paragraph = str(obj(arrOf(t.paragraphs)[i.para]).text);
-        } catch {
-          /* spaces, as most repeated words are */
-        }
-      }
-      await editor.run("review.spellingChange", { ...spellingChangeParams({ ...i, start: from }, ""), word: repeatedGap(i, paragraph) });
+    deleteRepeated: (i) => replace(i, i.suggestions[0] ?? i.word),
+    ignoreAll: async (i) => {
+      await proofHost(editor, "proof.ignore", { word: i.word });
     },
     addToDictionary: async (word) => {
-      await editor.run("review.addToDictionary", { word });
+      await proofHost(editor, "proof.learn", { word });
     },
     reveal: async (i) => {
-      const d = deckOf(editor);
-      if (d.deck.current !== i.slide) await d.goTo(i.slide);
-      if (i.notes) {
-        if (!d.chrome.notes) d.setChrome({ notes: true });
-        return;
-      }
-      if (i.shape === undefined) return;
+      await show(i.slide);
+      if (i.notes && !d.chrome.notes) d.setChrome({ notes: true });
+      const edit = editParams(i);
+      if (!edit) return;
       try {
-        const cell = i.row !== undefined && i.col !== undefined ? { cell: [i.row, i.col] } : {};
-        await editor.run("text.edit", { id: i.shape, at: [i.para, i.start], ...cell });
+        await editor.run("text.edit", edit);
         await editor.run("text.select", { anchor: [i.para, i.start], caret: [i.para, i.end] });
       } catch {
         /* the slide is shown either way */

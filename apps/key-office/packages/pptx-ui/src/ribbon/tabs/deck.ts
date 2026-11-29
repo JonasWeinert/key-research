@@ -2,6 +2,7 @@
 // {design,transitions,animations,slide_show,review,view}.rs).
 import { big, item, menu, sep, small, split, stack, type CheckControl, type MenuItem, type NumberControl, type TabDef } from "@key/office-kit/ribbon/model";
 import { animationEffectMenu, colorsMenu, effectsMenu, fontsMenu, transitionEffectMenu } from "../../dialogs/design/effect-menus";
+import { proofingOn } from "../../proofing/state";
 
 const value = <T,>(cmd: string, key: string) => (s: { commands: Record<string, { value?: unknown }> }) => ((s.commands[cmd]?.value as Record<string, unknown> | undefined)?.[key] as T | undefined) ?? null;
 const seconds = (ms: number | null) => (ms == null ? null : ms / 1000);
@@ -150,11 +151,19 @@ export const slideShow: TabDef = {
   ],
 };
 
+/** Check Spelling as You Type: the host's `proof.check` (run by the proofing module's UI command;
+ *  the host's command states don't list it, so it is always available and its state is the UI's). */
+const checkAsYouType: CheckControl = {
+  type: "check", cmd: "proof.check", label: "Check Spelling as You Type", keytip: "Y",
+  tip: "Mark misspelt words on the slide and in the notes as you type",
+  enabled: () => true, checked: (_s, editor) => proofingOn(editor), apply: (on) => ({ value: on }),
+};
+
 export const review: TabDef = {
   name: "Review",
   keytip: "R",
   groups: [
-    { id: "proofing", title: "Proofing", icon: "spelling", controls: [big("review.spelling", { cmd: "ui.dialog", params: { name: "spelling" }, label: "Spelling", icon: "spelling", keytip: "S" }), stack(small("review.thesaurus", { label: "Thesaurus", icon: "thesaurus", keytip: "E" }), small("review.dictionary", { label: "Dictionary", icon: "readMode" }))] },
+    { id: "proofing", title: "Proofing", icon: "spelling", controls: [big("review.spelling", { cmd: "ui.dialog", params: { name: "spelling" }, label: "Spelling", icon: "spelling", keytip: "S" }), stack(small("review.thesaurus", { label: "Thesaurus", icon: "thesaurus", keytip: "E" }), small("review.dictionary", { label: "Dictionary", icon: "readMode" }), checkAsYouType)] },
     { id: "accessibility", title: "Accessibility", icon: "accessibility", controls: [big("review.accessibility", { cmd: "ui.dialog", params: { name: "accessibility" }, label: "Check\nAccessibility", icon: "accessibility", keytip: "A1" })] },
     { id: "language", title: "Language", icon: "language", controls: [menu("Language", [item("format.language", "Set Proofing Language…"), item("format.languageAll", "Set for All Text…")], { size: "large", icon: "language", cmd: "format.language", keytip: "U" })] },
     {

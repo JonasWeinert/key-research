@@ -1,8 +1,9 @@
 // The slide's context menu (the canvas opens it on a right click): what PowerPoint offers over a
-// shape, over text, and over the empty slide.
+// shape, over text, and over the empty slide; over a marked word, its corrections first.
 import { MenuPopover } from "@key/office-kit/ribbon/Menu";
 import { item, sep, sub, type MenuItem } from "@key/office-kit/ribbon/model";
 import { useEditorState } from "@key/office-kit/state/editor";
+import { attachProofing, useProofMenu } from "../proofing";
 import type { PptxController } from "../state/controller";
 import { LAYOUTS } from "./galleries";
 import { arrangeMenu } from "./tabs/home";
@@ -47,7 +48,9 @@ function menuFor(editor: PptxController): MenuItem[] {
 }
 
 export function SlideMenus({ editor }: { editor: PptxController }) {
+  attachProofing(editor);
   const request = useEditorState((s) => s.contextMenu);
+  const proof = useProofMenu(editor, request);
   if (!request) return null;
-  return <MenuPopover anchor={{ x: request.clientX, y: request.clientY }} spec={menuFor(editor)} onClose={() => editor.closeContextMenu()} label="Slide" />;
+  return <MenuPopover anchor={{ x: request.clientX, y: request.clientY }} spec={[...proof, ...menuFor(editor)]} onClose={() => editor.closeContextMenu()} label="Slide" />;
 }

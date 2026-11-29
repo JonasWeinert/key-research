@@ -31,6 +31,8 @@ function fake(log: unknown[], answers: Record<string, unknown> = {}) {
       run: async (cmd: string, a: { id?: string; name?: string; params?: unknown }) => {
         log.push([cmd, a.id ?? a.name, a.params]);
         if (cmd === "query") return a.name! in answers ? answers[a.name!] : a.name === "shape.inspect" ? inspect : null;
+        // Host commands outside the engine (`proof.*`) answer by their name.
+        if (cmd.startsWith("proof.")) return cmd in answers ? answers[cmd] : { patch: {} };
         if (cmd === "cmd.run") return { value: null, patch: { selection: { shapes: [5] } } };
         return {};
       },
@@ -138,11 +140,13 @@ it("Master Layout reads the surface's placeholders and sends what changed", asyn
 
 it("Spelling shows the word and changes it", async () => {
   const log: unknown[] = [];
-  await show("spelling", {}, log, { "review.spelling": [{ slide: 0, shape: 5, para: 0, start: 4, end: 7, word: "teh", suggestions: ["the", "ten"] }], "review.dictionary": { available: true, lang: "en-US" } });
+  const teh = { id: "10:5::0:4:7", kind: "spelling", word: "teh", message: "", lang: "en-US", slide: 0, slideId: 10, shape: 5, cell: null, notes: false, para: 0, start: 4, end: 7, suggestions: ["the", "ten"] };
+  await show("spelling", {}, log, { "proof.list": [teh] });
   expect(document.body.textContent).toContain("teh");
-  await click("Change");
-  expect(log).toContainEqual(["run", "review.spellingChange", { shape: 5, word: "teh", to: "the", para: 0, start: 4 }]);
+  expect(log).toContainEqual(["run", "text.edit", { id: 5, at: [0, 4] }]);
   expect(log).toContainEqual(["run", "text.select", { anchor: [0, 4], caret: [0, 7] }]);
+  await click("Change");
+  expect(log).toContainEqual(["proof.replace", "10:5::0:4:7", undefined]);
 });
 
 it("New Comment without text opens the dialog, with text goes to the engine", async () => {
