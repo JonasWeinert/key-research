@@ -67,7 +67,10 @@ It uses Playwright from `KEY_REPO`'s node_modules and the installed Google Chrom
 and contextual tabs, their menus, galleries and palettes), every registered dialog (opened by its
 `ui.dialog` id in the context it needs, filled with typical values, OK, then undo), every pane and
 File page, and a few cross-part scenarios (nested dialogs, Customize Ribbon, Split Cells, Format
-Shape, Insert Pictures). Each action is checked against the host's `doc.digest` (which parts of the
+Shape, Insert Pictures) and canvas interactions (table handles and their drag feedback, crop mode,
+hover tips, other managers' citations under the pointer and their context menu, the Navigation
+pane's find highlights, underline styles and the italic caret, New Window and Load System Fonts,
+Insert Cells). Each action is checked against the host's `doc.digest` (which parts of the
 document changed, and that undo put them back), console errors, unhandled rejections, failed host
 calls and layout breakage (overflow, clipped text, overlapping labels), with light and dark
 screenshots.

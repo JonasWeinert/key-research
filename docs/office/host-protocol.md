@@ -102,7 +102,34 @@ WebSocket for the UI's dev harness, one binary WebSocket message per frame.
 - **View extras** (`view.extra`): fit, singleColumn, multiPage, readMode, focusMode, fullScreen,
   hideWhiteSpace, fieldCodes, showMarkup, darkMode, tableGridlines, panes.
 - **Host commands through `cmd.run`**: `view.shownZoom {value: percent}` sets the shown zoom
-  keeping the fit mode. `cmd.runSteps` runs several commands as one undo step.
+  keeping the fit mode. `picture.cropMode {value?}` turns crop mode on for the selected unturned
+  picture (an error says why not) or off; `ui.crop`/`picture.cropMode` states say whether it is
+  on. `find.highlight {value?}` highlights every match of the current search (the engine's
+  Reading Highlight flag; the Navigation pane turns it on while its box has a search).
+  `cmd.runSteps` runs several commands as one undo step.
+- **Handles** (`selection.handles`): besides an object's frame (`picture`, `shape`, …), the
+  caret's table sends `tableMove` (where the table starts) and `tableResize` (where it ends), each
+  the handle's own square; `pointer.move` without buttons answers `handles` for a table under the
+  pointer. While a table handle or border is dragged, `tableOutline` (where the table goes) or
+  `guideV`/`guideH` (where the border goes) follow the pointer. In crop mode the picture's frame
+  is `crop` (8 crop marks; its sides and corners drag), its whole source `cropSource` and the
+  cropped-away parts `cropShade`; a drop is one `picture.crop`; Enter or Esc (`input.key`), a press
+  off the picture or Crop again leave crop mode.
+- **Hovers** (`pointer.move` without buttons, `hover`): `link`; `citation` (Key's, by `href`, or
+  another manager's field, by `citationId` from `cite.list`); `footnote` (a note reference:
+  `note`, `text` the note's text); `revision` (`action` Inserted/Deleted/Formatted/Moved/Moved
+  from, `author`, `date`, `text` the changed run); `comment` (`commentId`, `author`, `date`,
+  `text` the comment); `field` (`field` its name, `text` its code). The whole-document parts
+  (citations, comment ranges) are found once per revision (`hover.rs`).
+- **Find** (`patch.find`): with highlighting on, `{rects, match, current, count}` (≤ 5000 matches
+  of the body, `match[i]` the match of rect `i`, `current` the selected match) whenever it
+  changes; `null` when it goes off.
+- **Formatting state**: `format.underline` is the style's name (`single`, `double`, `thick`,
+  `dotted`, `dash`, `dotDash`, `dotDotDash`, `wave`, `doubleWave`, `words`, `none`; null when
+  mixed), `doubleStrike` is reported, and the caret carries `slant` (0.2 rad) in italic text.
+- **Requests the host answers**: Load System Installed Fonts rescans the font folders, lays out
+  again and sends a `message`; View › New Window is disabled with a reason, and run anyway sends
+  a `message` (Key shows a document in one tab).
 - **Queries**: `query {name: "names"}` lists them: host names (`para.state`, `char.state`,
   `styles.get`, `bookmarks.list`, `page.setup`, `fields.list`, `session.props`, `doc.props`,
   `doc.settings`, `view`, `selection`, `ruler`, `protection.state`, `selection.altText`,
