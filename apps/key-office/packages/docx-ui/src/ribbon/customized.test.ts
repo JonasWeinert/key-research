@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyLayout, parseLayout } from "./customized";
+import { applyLayout, parseLayout } from "@key/office-kit/ribbon/customized";
 import { TABS } from "./tabs";
 
 describe("customized ribbon", () => {

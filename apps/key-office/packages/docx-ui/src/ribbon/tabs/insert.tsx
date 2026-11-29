@@ -2,9 +2,9 @@
 // (crates/ui-egui/src/ribbon/insert.rs).
 import { useState } from "react";
 import { useEditor } from "../../state/editor";
-import { big, dialog, dialogFor, heading, item, menu, sep, small, split, stack, sub, type MenuItem, type TabDef } from "../model";
-import { MenuRows } from "../Menu";
-import { ask, runCommand } from "../util";
+import { big, dialog, dialogFor, heading, item, menu, sep, small, split, stack, sub, type MenuItem, type TabDef } from "@key/office-kit/ribbon/model";
+import { MenuRows } from "@key/office-kit/ribbon/Menu";
+import { ask, runCommand } from "@key/office-kit/ribbon/util";
 
 /** Word's table grid: hover to size the table, click to insert it. */
 function TableGrid({ close }: { close: () => void }) {

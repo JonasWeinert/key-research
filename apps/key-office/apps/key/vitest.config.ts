@@ -7,6 +7,8 @@ export default defineConfig({
     alias: {
       "@key-reader": resolve(__dirname, "../../../key/src"),
       "@key/docx-ui": resolve(__dirname, "../../packages/docx-ui/src"),
+      "@key/office-kit": resolve(__dirname, "../../packages/office-kit/src"),
+      "@key/pptx-ui": resolve(__dirname, "../../packages/pptx-ui/src"),
       "@tauri-apps/api/core": resolve(__dirname, "src/renderer/tauri-shim.ts"),
       "@tauri-apps/api/event": resolve(__dirname, "src/renderer/events-shim.ts"),
     },

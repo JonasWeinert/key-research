@@ -9,7 +9,12 @@
     "noEmit": true,
     "skipLibCheck": true,
     "isolatedModules": true,
-    "noUnusedLocals": true
+    "noUnusedLocals": true,
+    "resolveJsonModule": true,
+    "paths": {
+      "@key/office-kit": ["../office-kit/src/index.ts"],
+      "@key/office-kit/*": ["../office-kit/src/*"]
+    }
   },
   "include": ["src", "dev"]
 }

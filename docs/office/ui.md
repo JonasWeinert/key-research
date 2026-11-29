@@ -1,8 +1,21 @@
-# @key/docx-ui: module map
+# @key/office-kit and @key/docx-ui: module map
 
-Everything lives in `apps/key-office/packages/docx-ui/src`. The seams are `engine/protocol.ts` (host
-contract), `engine/client.ts`, `host/integration.ts` (what Key supplies) and
-`state/editor.ts` (shared state, dialog/pane/`ui.*` registries). Change those additively.
+The office editors share one frame, `@key/office-kit` (`apps/key-office/packages/office-kit/src`);
+`@key/docx-ui` (`packages/docx-ui/src`) and `@key/pptx-ui` (`packages/pptx-ui/src`) are what is
+Word's and PowerPoint's on top of it. The seams are the kit's `engine/protocol.ts` (the shared
+host contract; each editor adds its own commands to `HostCommands` by declaration merging, as
+docx-ui's `engine/protocol.ts` does), `engine/client.ts`, `host/integration.ts` (what Key
+supplies) and `state/editor.ts` (`EditorController`, its snapshot and hooks, and
+`EditorRegistry`). Change those additively.
+
+Each editor kind has a registry (`new EditorRegistry(kitRegistry)`: docx-ui's `docxRegistry` in
+`state/editor.ts`) that its dialogs, panes, `ui.*` commands, ribbon groups and input dialogs go
+into, and that names its ribbon (`registry.ribbon`, a `RibbonSpec`: tabs, contextual tabs, Quick
+Access Toolbar, the strip's buttons), its citation target (`registry.citationTarget`) and the
+pane column's accessory. Lookups fall back to `kitRegistry`, which holds the kit's own `ui.*`
+commands (the ribbon's, the canvas's). docx-ui's `state/editor.ts`, `dialogs/shared`,
+`dialogs/b/kit` and `panes/kit` bind the kit's helpers to `docxRegistry`.
+
 A host can draw panes itself (`HostIntegration.panes`, by pane id, in the editor's pane column)
 and the card over cited works (`CitationProvider.showWork`); both read and drive the document's
 citations through `citationsApi(editor)` (`citations/api.ts`). Key draws the Citations pane and
@@ -12,23 +25,35 @@ harness and hosts without them.
 A host that manages files itself (Key) sets `HostIntegration.file`: no File tab, and every File
 page request goes to it first (`backstage/host-file.ts`); a page it hands back shows alone.
 
-| Folder | Owner area | What |
-|---|---|---|
-| `engine/` | shared | Protocol types, client, WebSocket transport (dev) |
-| `state/` | shared | `EditorController`, registries, hooks |
-| `canvas/` | Canvas | `DocumentView`: virtual page list, tile cache, caret/selection/handles overlays, pointer, scroll/zoom, rulers, `InputSink` (hidden textarea: typing, IME, clipboard, keys) |
-| `ribbon/` | Ribbon | Tabs, groups, controls (buttons, split buttons, toggles, galleries, font/size boxes, colour pickers), contextual tabs, Quick Access Toolbar, keytips (Alt/⌥ badges), mini toolbar, context menus, status bar, command search ("Tell me") |
-| `icons/` | Ribbon | Key-style icon set for every ribbon command |
-| `dialogs/` | Dialogs A/B | One file per dialog, registered with `registerDialog` |
-| `panes/` | Dialogs B | Navigation, Styles, Comments, Reviewing, Selection, Proofing, Thesaurus… (`registerPane`) |
-| `backstage/` | Dialogs B | File: New, Open, Info, Save As, Export (PDF), Print, Options |
-| `citations/` | Citations | `@` trigger (several works with `;`), finder bridge, citation bubble, hover cards, the Citations pane (origins, library status, add to library/Inbox, convert with or without adding, document-only `doc:` works), bibliography, refresh, References › Citations group |
-| `DocxEditor.tsx` | Canvas | Top-level component composing the above |
-| `index.ts` | shared | Public exports |
+| Package › folder | What |
+|---|---|
+| kit `engine/` | Shared protocol types, client, WebSocket transport (dev) |
+| kit `state/` | `EditorController`, `EditorRegistry`, hooks |
+| kit `canvas/` | `DocumentView`/`CanvasView`: virtual page list or one page at a time (`single`: a slide on its pasteboard), tile cache, caret/selection/handles overlays, pointer, scroll/zoom, rulers, `InputSink` (hidden textarea: typing, IME, clipboard, keys), `ThumbStore` (page thumbnails for lists) |
+| kit `ribbon/` | The ribbon framework: tab strip, groups that fold, controls (buttons, split buttons, toggles, galleries, font/size boxes, colour pickers), menus, popovers, tooltips, keytips (Alt/⌥ badges), command search ("Tell me"), Quick Access Toolbar, the status bar's frame (`status.tsx`) |
+| kit `icons/` | Key-style icon set for every ribbon command |
+| kit `dialogs/` | Dialog kit: `Sheet`, fields, colour, units, prompts, child dialogs (`index.ts`), and the form kit (`form.tsx`) |
+| kit `panes/` | Pane column (`column.tsx`) and pane building blocks (`kit.tsx`) |
+| kit `citations/` | `@` trigger (several works with `;`), finder bridge, citation bubble, hover cards, the Citations pane, bibliography, refresh; format-free behind `CitationTarget`; `registerCitations(registry, {tab, after})` |
+| kit `dev/host-plugin.ts` | Starts `key-office-host --dev-ws` for the dev harnesses |
+| docx `ribbon/` | Word's tabs and contextual tabs (`tabs/`), its `RibbonSpec` (`spec.tsx`), mini toolbar and context menus (`Overlays.tsx`), status bar |
+| docx `dialogs/` | One file per dialog, registered with `registerDialog` |
+| docx `panes/` | Navigation, Styles, Comments, Reviewing, Selection, Proofing, Thesaurus… (`registerPane`) |
+| docx `backstage/` | File: New, Open, Info, Save As, Export (PDF), Print, Options |
+| docx `citations/` | The DOCX citation target (`cite.*` host commands) and the References › Citations group |
+| docx `DocxEditor.tsx` | Top-level component composing the above |
+| docx `index.ts` | Public exports |
+| pptx `engine/deck.ts` | Reads the PPTX back-end's patches (`engine/protocol.ts`, the host's contract) onto the kit's: slides, sections, current slide, notes, feedback; the deck's own view kept in `view.extra.deck` |
+| pptx `state/` | `PptxController` (the kit's controller on `pptxRegistry`, plus the deck and the chrome: Normal / Slide Sorter / Reading View, notes pane, zoom shown), the views and slide commands DeckCraft leaves to its front end (`commands.ts`) |
+| pptx `canvas/SlideView.tsx` | The current slide on its pasteboard: the kit's `CanvasView` in `single` mode, fit to the window until the user zooms |
+| pptx `rail/` | The slide rail (virtualised, sections, drag to move, ⇧/⌘ selection, context menu), slide pictures by slide id (`thumbs.tsx`) |
+| pptx `notes/`, `sorter/` | The notes pane under the slide; Slide Sorter |
+| pptx `ribbon/` | PowerPoint's tabs and contextual tabs from DeckCraft's command locations (`tabs/`, checked by `tabs.test.ts` against the registry fixture), galleries (layouts, themes, variants, transitions, animations, shapes, quick styles), its `RibbonSpec`, the slide's context menu, status bar |
+| pptx `PptxEditor.tsx` | Opens the deck (requests without a `doc` name `format: "pptx"` or a `.pptx` file) and lays out the views |
 
 ## Fidelity reference
 
-The egui front end in `crates/ui-egui/src` is the behavioural reference: `ribbon/*.rs` for tabs,
+For decks it is DeckCraft's (`vendor/key-pptx/crates/ui-egui/src`). For DOCX, the egui front end in `crates/ui-egui/src` is the behavioural reference: `ribbon/*.rs` for tabs,
 groups and controls; `dialogs/*` for dialogs; `canvas/*` for pointer and caret behaviour;
 `keys.rs` for keyboard handling; `app/commands.rs` for `ui.*` commands. Port behaviour, not
 look: the look is Key's (tokens from Key's `native.css`, Key's design-system controls, icons in

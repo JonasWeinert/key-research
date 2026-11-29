@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import locations from "./__fixtures__/command-locations.json";
 import { ALL_TABS, findCommand, parseLocation, searchEntries } from "./tabs";
-import { commandIds } from "./model";
+import { commandIds } from "@key/office-kit/ribbon/model";
 
 /** Commands that are reached another way, grouped by how. */
 const ELSEWHERE: Record<string, string[]> = {

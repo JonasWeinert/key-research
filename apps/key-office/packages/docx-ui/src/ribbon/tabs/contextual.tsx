@@ -2,12 +2,12 @@
 // SmartArt Design, Equation, Header & Footer and Outlining
 // (crates/ui-egui/src/ribbon/{table,picture,shape,charts}.rs, equation_tab.rs).
 import { useEffect, useRef, useState } from "react";
-import { Icon } from "../../icons";
+import { Icon } from "@key/office-kit/icons";
 import { useEditor, type EditorController } from "../../state/editor";
-import { MenuPopover } from "../Menu";
-import { big, dialog, dialogFor, extra, heading, ico, item, menu, row, sep, small, split, stack, sub, toggle, valueIs, type CheckControl, type ColorControl, type MenuItem, type NumberControl, type TabDef } from "../model";
+import { MenuPopover } from "@key/office-kit/ribbon/Menu";
+import { big, dialog, dialogFor, extra, heading, ico, item, menu, row, sep, small, split, stack, sub, toggle, valueIs, type CheckControl, type ColorControl, type MenuItem, type NumberControl, type TabDef } from "@key/office-kit/ribbon/model";
 import { dashItems, paletteItem, weightItems } from "../samples";
-import { ask, runCommand } from "../util";
+import { ask, runCommand } from "@key/office-kit/ribbon/util";
 import { arrangeGroup, textDirectionMenu } from "./page";
 
 const look = (key: string, label: string): CheckControl => ({

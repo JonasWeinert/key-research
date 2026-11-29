@@ -1,0 +1,417 @@
+/* PowerPoint's Normal view on the office kit's frame: the slide rail, the slide on its pasteboard,
+   the notes under it, Slide Sorter and Reading View. Colours only from Key's --kx-* tokens;
+   slide pictures are document content and keep their own colours. */
+
+.kpx-workspace {
+  flex: 1;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+}
+.kpx-stage {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.kpx-document[hidden] {
+  display: none;
+}
+.kpx-slideview {
+  flex: 1;
+}
+
+/* ── the slide rail ─────────────────────────────────────────────── */
+.kpx-rail {
+  flex: none;
+  width: 196px;
+  display: flex;
+  min-height: 0;
+  border-right: 1px solid var(--kx-line);
+  background: var(--kx-bg);
+}
+.kpx-rail-scroll {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  outline: none;
+  overscroll-behavior: contain;
+}
+.kpx-rail-scroll::-webkit-scrollbar {
+  width: 8px;
+}
+.kpx-rail-scroll::-webkit-scrollbar-thumb {
+  border-radius: 4px;
+  background: var(--kx-fill-2);
+}
+.kpx-rail-content {
+  position: relative;
+}
+.kpx-rail-item {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 0;
+  padding-left: 6px;
+  cursor: default;
+  user-select: none;
+}
+.kpx-rail-num {
+  flex: none;
+  width: 26px;
+  padding-right: 6px;
+  text-align: right;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+  color: var(--kx-text-3);
+}
+.kpx-rail-item.is-current .kpx-rail-num {
+  color: var(--kx-accent-text);
+  font-weight: 600;
+}
+.kpx-rail-item.is-hidden .kpx-rail-num {
+  text-decoration: line-through;
+}
+.kpx-rail-star {
+  display: block;
+  font-size: 9px;
+  color: var(--kx-text-3);
+}
+.kpx-rail-thumb,
+.kpx-sorter-thumb {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--kx-bg-raised);
+  box-shadow: 0 0 0 1px var(--kx-line);
+  transition: box-shadow 120ms var(--kx-ease);
+}
+.kpx-rail-item:hover .kpx-rail-thumb,
+.kpx-sorter-item:hover .kpx-sorter-thumb {
+  box-shadow: 0 0 0 1px var(--kx-line-strong);
+}
+.kpx-rail-item.is-selected .kpx-rail-thumb,
+.kpx-sorter-item.is-selected .kpx-sorter-thumb {
+  box-shadow: 0 0 0 2px var(--kx-accent-soft), 0 0 0 1px var(--kx-accent);
+}
+.kpx-rail-item.is-current .kpx-rail-thumb,
+.kpx-sorter-item.is-current .kpx-sorter-thumb {
+  box-shadow: 0 0 0 2px var(--kx-accent);
+}
+.kpx-rail-scroll:not(:focus-within) .kpx-rail-item.is-current .kpx-rail-thumb {
+  box-shadow: 0 0 0 2px var(--kx-line-strong);
+}
+.kpx-rail-item.is-hidden .kpx-thumb-img,
+.kpx-sorter-item.is-hidden .kpx-thumb-img {
+  opacity: 0.45;
+}
+.kpx-thumb-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.kpx-thumb-blank {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 30%, var(--kx-fill) 50%, transparent 70%) var(--kx-bg-raised);
+  background-size: 300% 100%;
+  animation: kpx-shimmer 1.4s linear infinite;
+}
+@keyframes kpx-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kpx-thumb-blank {
+    animation: none;
+  }
+}
+.kpx-rail-section,
+.kpx-sorter-section {
+  position: absolute;
+  left: 10px;
+  right: 8px;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--kx-text-2);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.kpx-rail-section::before,
+.kpx-sorter-section::before {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin-right: 6px;
+  border-radius: 2px;
+  background: var(--kx-accent);
+}
+.kpx-rail-drop {
+  position: absolute;
+  left: 34px;
+  right: 8px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--kx-accent);
+  pointer-events: none;
+}
+
+/* ── the notes ──────────────────────────────────────────────────── */
+.kpx-notes {
+  position: relative;
+  flex: none;
+  display: flex;
+  min-height: 48px;
+  border-top: 1px solid var(--kx-line);
+  background: var(--kx-bg);
+}
+.kpx-notes-edge {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -3px;
+  height: 6px;
+  cursor: ns-resize;
+  z-index: 1;
+}
+.kpx-notes-edge:hover {
+  background: color-mix(in srgb, var(--kx-accent) 30%, transparent);
+}
+.kpx-notes-text {
+  flex: 1;
+  min-width: 0;
+  resize: none;
+  border: 0;
+  outline: none;
+  padding: 10px 18px;
+  background: transparent;
+  color: var(--kx-text);
+  font: 13px/1.5 var(--kx-font);
+}
+.kpx-notes-text::placeholder {
+  color: var(--kx-text-3);
+}
+
+/* ── Slide Sorter ──────────────────────────────────────────────── */
+.kpx-sorter {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  outline: none;
+  background: var(--kx-bg-sunken);
+  overscroll-behavior: contain;
+}
+.kpx-sorter-content {
+  position: relative;
+}
+.kpx-sorter-item {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  user-select: none;
+}
+.kpx-sorter-num {
+  display: flex;
+  gap: 6px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--kx-text-3);
+}
+.kpx-sorter-item.is-current .kpx-sorter-num {
+  color: var(--kx-accent-text);
+  font-weight: 600;
+}
+.kpx-sorter-item.is-hidden .kpx-sorter-num {
+  text-decoration: line-through;
+}
+.kpx-sorter-section {
+  left: 28px;
+  height: 26px;
+  font-size: 12px;
+}
+.kpx-sorter-drop {
+  position: absolute;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--kx-accent);
+  pointer-events: none;
+}
+
+/* ── Reading View: the slide alone ─────────────────────────────── */
+.kpx-editor[data-mode="reading"] .kdx-docview {
+  background: var(--kx-bg-sunken);
+}
+
+/* ── the ribbon's PowerPoint galleries ─────────────────────────── */
+.kpx-gallery-face {
+  display: grid;
+  place-items: center;
+  gap: 2px;
+  color: var(--kx-text-2);
+}
+.kpx-layout-tile {
+  width: 84px;
+  height: 48px;
+}
+.kpx-layout-img {
+  display: block;
+  width: 84px;
+  height: 48px;
+  object-fit: contain;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px var(--kx-line);
+}
+.kpx-layout-slide {
+  fill: var(--kx-bg-raised);
+  stroke: var(--kx-line-strong);
+}
+.kpx-layout-box {
+  fill: none;
+  stroke: var(--kx-text-3);
+  stroke-dasharray: 2 1.5;
+  stroke-width: 0.8;
+}
+.kpx-layout-box.is-title {
+  fill: var(--kx-fill);
+}
+.kpx-theme-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  width: 76px;
+  height: 46px;
+  padding: 5px 6px;
+  border-radius: 3px;
+  background: var(--kx-bg-raised);
+  box-shadow: inset 0 0 0 1px var(--kx-line);
+}
+.kpx-theme-aa {
+  font: 600 15px/1 var(--kx-font-display);
+  color: var(--kx-text);
+}
+.kpx-theme-bars {
+  display: flex;
+  gap: 2px;
+}
+.kpx-theme-bars > span {
+  flex: 1;
+  height: 4px;
+  border-radius: 1px;
+}
+.kpx-theme-tile .kpx-theme-bars > span:nth-child(1) { background: var(--kx-cover-0); }
+.kpx-theme-tile .kpx-theme-bars > span:nth-child(2) { background: var(--kx-cover-1); }
+.kpx-theme-tile .kpx-theme-bars > span:nth-child(3) { background: var(--kx-cover-2); }
+.kpx-theme-tile .kpx-theme-bars > span:nth-child(4) { background: var(--kx-cover-3); }
+.kpx-theme-tile.is-v1 .kpx-theme-bars > span:nth-child(1),
+.kpx-theme-tile.is-v4 .kpx-theme-bars > span:nth-child(2) { background: var(--kx-cover-4); }
+.kpx-theme-tile.is-v2 .kpx-theme-bars > span:nth-child(1),
+.kpx-theme-tile.is-v5 .kpx-theme-bars > span:nth-child(3) { background: var(--kx-cover-5); }
+.kpx-theme-tile.is-v3 {
+  background: var(--kx-text);
+}
+.kpx-theme-tile.is-v3 .kpx-theme-aa {
+  color: var(--kx-bg);
+}
+.kpx-variant-tile {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  width: 56px;
+  height: 34px;
+  padding: 4px;
+  border-radius: 3px;
+  background: var(--kx-bg-raised);
+  box-shadow: inset 0 0 0 1px var(--kx-line);
+}
+.kpx-variant-tile > span {
+  flex: 1;
+  height: 6px;
+  border-radius: 1px;
+}
+.kpx-variant-tile.is-v0 > span { background: var(--kx-cover-0); }
+.kpx-variant-tile.is-v1 > span { background: var(--kx-cover-1); }
+.kpx-variant-tile.is-v2 > span { background: var(--kx-cover-2); }
+.kpx-variant-tile.is-v3 > span { background: var(--kx-cover-3); }
+.kpx-variant-tile > span:nth-child(2) { opacity: 0.7; }
+.kpx-variant-tile > span:nth-child(3) { opacity: 0.45; }
+.kpx-anim-tile {
+  display: grid;
+  place-items: center;
+  color: var(--kx-text-2);
+}
+.kpx-anim-tile.is-entrance { color: var(--kx-green); }
+.kpx-anim-tile.is-emphasis { color: var(--kx-amber); }
+.kpx-anim-tile.is-exit { color: var(--kx-red); }
+.kpx-anim-tile.is-path { color: var(--kx-indigo); }
+.kpx-qs-tile {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 26px;
+  border-radius: 3px;
+  font-size: 9px;
+  font-weight: 600;
+  color: var(--kx-text);
+  box-shadow: inset 0 0 0 1.5px var(--kx-cover-0);
+}
+.kpx-qs-tile.is-accent1 { box-shadow: inset 0 0 0 1.5px var(--kx-cover-1); }
+.kpx-qs-tile.is-accent2 { box-shadow: inset 0 0 0 1.5px var(--kx-cover-2); }
+.kpx-qs-tile.is-accent3 { box-shadow: inset 0 0 0 1.5px var(--kx-cover-3); }
+.kpx-qs-tile.is-accent4 { box-shadow: inset 0 0 0 1.5px var(--kx-cover-4); }
+.kpx-qs-tile.is-accent5 { box-shadow: inset 0 0 0 1.5px var(--kx-cover-5); }
+.kpx-qs-tile.is-accent6 { box-shadow: inset 0 0 0 1.5px var(--kx-text-2); }
+.kpx-qs-tile:is(.is-row1, .is-row2, .is-row3, .is-row4, .is-row5) {
+  color: var(--kx-cover-ink);
+  background: var(--kx-cover-0);
+}
+.kpx-qs-tile.is-row1.is-accent1, .kpx-qs-tile.is-row2.is-accent1, .kpx-qs-tile.is-row3.is-accent1, .kpx-qs-tile.is-row4.is-accent1, .kpx-qs-tile.is-row5.is-accent1 { background: var(--kx-cover-1); }
+.kpx-qs-tile.is-row1.is-accent2, .kpx-qs-tile.is-row2.is-accent2, .kpx-qs-tile.is-row3.is-accent2, .kpx-qs-tile.is-row4.is-accent2, .kpx-qs-tile.is-row5.is-accent2 { background: var(--kx-cover-2); }
+.kpx-qs-tile.is-row1.is-accent3, .kpx-qs-tile.is-row2.is-accent3, .kpx-qs-tile.is-row3.is-accent3, .kpx-qs-tile.is-row4.is-accent3, .kpx-qs-tile.is-row5.is-accent3 { background: var(--kx-cover-3); }
+.kpx-qs-tile.is-row1.is-accent4, .kpx-qs-tile.is-row2.is-accent4, .kpx-qs-tile.is-row3.is-accent4, .kpx-qs-tile.is-row4.is-accent4, .kpx-qs-tile.is-row5.is-accent4 { background: var(--kx-cover-4); }
+.kpx-qs-tile.is-row1.is-accent5, .kpx-qs-tile.is-row2.is-accent5, .kpx-qs-tile.is-row3.is-accent5, .kpx-qs-tile.is-row4.is-accent5, .kpx-qs-tile.is-row5.is-accent5 { background: var(--kx-cover-5); }
+.kpx-qs-tile.is-row1.is-accent6, .kpx-qs-tile.is-row2.is-accent6, .kpx-qs-tile.is-row3.is-accent6, .kpx-qs-tile.is-row4.is-accent6, .kpx-qs-tile.is-row5.is-accent6 { background: var(--kx-text-2); color: var(--kx-bg); }
+.kpx-qs-tile:is(.is-row2, .is-row4) { opacity: 0.78; }
+.kpx-qs-tile:is(.is-row3, .is-row5) { opacity: 0.6; }
+
+/* The Present split on the ribbon strip. */
+.kr-strip-split {
+  display: inline-flex;
+}
+.kr-strip-split > .kr-strip-btn:first-child {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.kr-strip-more {
+  padding: 0 4px;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+/* Drag feedback on the slide: smart guides and the marquee. */
+.kpx-smart-guide {
+  outline: 0.5px solid var(--kx-red);
+  pointer-events: none;
+}
+.kpx-marquee {
+  background: color-mix(in srgb, var(--kx-accent) 12%, transparent);
+  box-shadow: inset 0 0 0 1px var(--kx-accent);
+  pointer-events: none;
+}

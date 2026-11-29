@@ -15,6 +15,10 @@
       "@key-reader/*": ["../../../key/src/*"],
       "@key/docx-ui": ["../../packages/docx-ui/src/index.ts"],
       "@key/docx-ui/*": ["../../packages/docx-ui/src/*"],
+      "@key/office-kit": ["../../packages/office-kit/src/index.ts"],
+      "@key/office-kit/*": ["../../packages/office-kit/src/*"],
+      "@key/pptx-ui": ["../../packages/pptx-ui/src/index.ts"],
+      "@key/pptx-ui/*": ["../../packages/pptx-ui/src/*"],
       // The editor packages' sources import React from outside this package: its types are ours.
       "react": ["../../node_modules/@types/react/index.d.ts"],
       "react/jsx-runtime": ["../../node_modules/@types/react/jsx-runtime.d.ts"],
