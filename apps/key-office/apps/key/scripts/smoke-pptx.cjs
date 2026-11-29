@@ -152,6 +152,18 @@ async function until(what, check, timeout = 20000) {
     assert.deepEqual(readdirSync(documents.path).filter((n) => n.endsWith(".pptx")), ["Field trip plan.pptx"]);
     await shot(page, "3-new");
 
+    // Decks are viewers like PDFs and documents: a third deck puts the least recently used one
+    // away (its slides are dropped; it draws again when shown).
+    const spare = path.join(temp, "Spare.pptx");
+    writePptx(spare, [{ title: "Spare", body: ["Nothing here."] }]);
+    await page.evaluate(({ path, id }) => window.key.tabAction("open-document", { path, workspaceId: id }), { path: spare, id: ws.id });
+    const spareId = (await until("the third deck's tab", () => deckTab("Spare.pptx"))).views[0].id;
+    await page.waitForFunction((id) => !!window.__keyDeck?.[id], spareId, { timeout: 30000 });
+    await until("the first deck put away", async () => (await deckTab("Talk.pptx")).views[0].suspended === true);
+    // (Only a put-away deck empties its canvases.)
+    await until("its slides dropped", () => page.evaluate(() => [...document.querySelectorAll("[data-testid=kdk-deck] .kx-deck-canvas canvas")].some((c) => c.width === 0)));
+    await page.evaluate((id) => window.key.tabAction("close-view", { viewId: id }), spareId);
+
     // Closing saves what is left, without asking.
     await page.evaluate((id) => window.key.tabAction("close-view", { viewId: id }), freshId);
     await page.evaluate((id) => window.key.tabAction("close-view", { viewId: id }), viewId);
