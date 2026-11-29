@@ -1,0 +1,16 @@
+// @vitest-environment jsdom
+import { act, type ReactNode } from "react";
+import { createRoot } from "react-dom/client";
+import { afterEach, expect, it, vi } from "vitest";
+import { DatabaseViewNameSheet } from "./DatabaseViewNameSheet";
+vi.mock("./GlobalDrawer", () => ({ GlobalDrawer: ({ children }: { children: ReactNode }) => <div>{children}</div> }));
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+const host = document.createElement("div"); document.body.appendChild(host); const root = createRoot(host);
+afterEach(async () => { await act(async () => root.render(null)); });
+it("trims and saves a view name", async () => {
+  const save = vi.fn(async () => {}), close = vi.fn();
+  await act(async () => root.render(<DatabaseViewNameSheet title="Add view" initial="  Research  " onSave={save} onClose={close} />));
+  await act(async () => { host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
+  expect(save).toHaveBeenCalledWith("Research");
+  expect(close).toHaveBeenCalled();
+});

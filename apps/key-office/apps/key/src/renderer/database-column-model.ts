@@ -21,7 +21,10 @@ export function moveOption(options: CellOption[], index: number, delta: number):
 export function columnViewState(view: Record<string, unknown> | undefined): DatabaseViewState {
   const columns = Array.isArray(view?.columns) ? view.columns.filter((entry): entry is ColumnSetting =>
     !!entry && typeof entry === "object" && typeof entry.id === "string") : [];
-  return { layout: "table", columns, sorts: [] };
+  const sorts = Array.isArray(view?.sorts) ? view.sorts.filter((entry): entry is { column: string; descending?: boolean } =>
+    !!entry && typeof entry === "object" && typeof entry.column === "string")
+    .map(entry => ({ field: entry.column, descending: !!entry.descending })) : [];
+  return { layout: "table", columns, sorts, group: typeof view?.group === "string" ? view.group : undefined };
 }
 export function withColumnSettings(view: Record<string, unknown>, columns: ColumnSetting[]): Record<string, unknown> {
   return { ...view, columns };

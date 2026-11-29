@@ -31,6 +31,7 @@ import {
   type SortLevel,
 } from "./database-view-model";
 import "./database-view.css";
+import { rangeSlot, slotForRow, type RangeGroup } from "./database-range-model";
 
 export type { DatabaseLayout, SortLevel } from "./database-view-model";
 
@@ -105,8 +106,8 @@ export function DatabaseToolbar<T>({
 }) {
   return (
     <>
-      {groupFields && state.layout !== "grid" && <GroupMenu group={state.group} fields={groupFields} onChange={(group) => onChange({ group })} />}
-      <SortMenu sorts={state.sorts} fields={sortFields} onChange={(sorts) => onChange({ sorts })} />
+      {groupFields && state.layout !== "grid" && <DatabaseGroupMenu group={state.group} fields={groupFields} onChange={(group) => onChange({ group })} />}
+      <DatabaseSortMenu sorts={state.sorts} fields={sortFields} onChange={(sorts) => onChange({ sorts })} />
       {state.layout === "table" && <DatabaseColumnMenu columns={columns} settings={state} onChange={onChange} footer={columnFooter} />}
       <div className="kx-segmented" role="group" aria-label="Layout">
         {LAYOUTS.filter(([id]) => layouts.includes(id)).map(([id, label, icon]) => (
@@ -149,7 +150,7 @@ function Popover({
 }
 
 /** Group by: none or one field; rows then come under a header per value. */
-function GroupMenu({ group, fields, onChange }: { group?: string; fields: [string, string][]; onChange: (group: string | undefined) => void }) {
+export function DatabaseGroupMenu({ group, fields, onChange }: { group?: string; fields: [string, string][]; onChange: (group: string | undefined) => void }) {
   const current = fields.find(([id]) => id === group);
   return (
     <Popover
@@ -179,7 +180,7 @@ function GroupMenu({ group, fields, onChange }: { group?: string; fields: [strin
   );
 }
 
-function SortMenu({ sorts, fields, onChange }: { sorts: SortLevel[]; fields: [string, string][]; onChange: (sorts: SortLevel[]) => void }) {
+export function DatabaseSortMenu({ sorts, fields, onChange, allowEmpty = false }: { sorts: SortLevel[]; fields: [string, string][]; onChange: (sorts: SortLevel[]) => void; allowEmpty?: boolean }) {
   const label = (field: string) => fields.find(([id]) => id === field)?.[1] ?? field;
   const unused = fields.filter(([id]) => !sorts.some((s) => s.field === id));
   return (
@@ -225,7 +226,7 @@ function SortMenu({ sorts, fields, onChange }: { sorts: SortLevel[]; fields: [st
                 <button
                   className="kx-sort-remove"
                   aria-label={`Remove sort by ${label(level.field)}`}
-                  disabled={sorts.length === 1}
+                  disabled={!allowEmpty && sorts.length === 1}
                   onClick={() => onChange(sorts.filter((_, i) => i !== index))}
                 >
                   <Icon name="close" size={11} />
@@ -355,7 +356,7 @@ export interface RowState {
 interface Props<T> {
   rows: T[];
   /** A host-backed view: row positions are virtual and only nearby rows are resident. */
-  range?: { total: number; rowAt: (index: number) => T | undefined };
+  range?: { total: number; rowAt: (index: number) => T | undefined; groups?: RangeGroup[]; renderGroup?: (group: RangeGroup) => ReactNode };
   rowId: (row: T) => string;
   state: DatabaseViewState;
   onChange: (patch: Partial<DatabaseViewState>) => void;
@@ -447,12 +448,13 @@ function DatabaseViewInner<T>(
     });
     return out;
   }, [rows, range, groupOf, layout]);
-  const count = slots ? slots.length : layout === "grid" ? Math.ceil(rowCount / perRow) : rowCount;
+  const rangeGroups = layout === "table" ? range?.groups ?? [] : [];
+  const count = slots ? slots.length : layout === "grid" ? Math.ceil(rowCount / perRow) : rowCount + rangeGroups.length;
   const size = layout === "grid" ? CARD_HEIGHT : layout === "table" ? TABLE_ROW : listRowHeight;
   const virtualizer = useVirtualizer({
     count,
     getScrollElement: () => scrollRef.current,
-    estimateSize: (index) => (slots?.[index]?.header !== undefined ? GROUP_HEAD : size),
+    estimateSize: (index) => (slots?.[index]?.header !== undefined || (rangeGroups.length > 0 && rangeSlot(index, rangeGroups).kind === "group") ? GROUP_HEAD : size),
     overscan: layout === "grid" ? 3 : 12,
     paddingStart: layout === "grid" ? 14 : 0,
     scrollMargin: 0,
@@ -460,8 +462,8 @@ function DatabaseViewInner<T>(
   useEffect(() => {
     virtualizer.measure();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [layout, perRow, size, slots]);
-  const slotOf = (index: number) => (slots ? Math.max(0, slots.findIndex((s) => s.header === undefined && s.row === index)) : Math.floor(index / perRow));
+  }, [layout, perRow, size, slots, range?.groups]);
+  const slotOf = (index: number) => (slots ? Math.max(0, slots.findIndex((s) => s.header === undefined && s.row === index)) : rangeGroups.length ? slotForRow(index, rangeGroups) : Math.floor(index / perRow));
   useImperativeHandle(
     ref,
     () => ({
@@ -469,11 +471,15 @@ function DatabaseViewInner<T>(
       focus: () => scrollRef.current?.focus(),
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [virtualizer, perRow, slots],
+    [virtualizer, perRow, slots, rangeGroups],
   );
   const items = virtualizer.getVirtualItems();
-  const first = !items.length ? 0 : slots ? (slots[items[0].index]?.row ?? 0) : items[0].index * perRow;
-  const last = !items.length ? -1 : slots ? (slots[items[items.length - 1].index]?.row ?? -1) : Math.min(rowCount - 1, (items[items.length - 1].index + 1) * perRow - 1);
+  const rangeRow = (slot: number) => {
+    const result = rangeSlot(slot, rangeGroups);
+    return result.kind === "row" ? result.index : result.group.offset;
+  };
+  const first = !items.length ? 0 : slots ? (slots[items[0].index]?.row ?? 0) : rangeGroups.length ? rangeRow(items[0].index) : items[0].index * perRow;
+  const last = !items.length ? -1 : slots ? (slots[items[items.length - 1].index]?.row ?? -1) : rangeGroups.length ? Math.min(rowCount - 1, rangeRow(items[items.length - 1].index)) : Math.min(rowCount - 1, (items[items.length - 1].index + 1) * perRow - 1);
   const latestRange = useRef(onRange);
   latestRange.current = onRange;
   useEffect(() => {
@@ -537,8 +543,15 @@ function DatabaseViewInner<T>(
                   </div>
                 );
               }
+              if (rangeGroups.length) {
+                const entry = rangeSlot(item.index, rangeGroups);
+                if (entry.kind === "group") return <div key={`group:${item.index}`} className="kx-db-group-head" role="presentation" style={{ transform: `translateY(${item.start}px)`, height: GROUP_HEAD, width: tableWidth }}>
+                  {range?.renderGroup ? range.renderGroup(entry.group) : String(entry.group.value ?? "Empty")}
+                  <span className="kx-count">{entry.group.count}</span>
+                </div>;
+              }
               const slot = slots?.[item.index];
-              const row = rowAt(slot ? slot.row : item.index);
+              const row = rowAt(slot ? slot.row : rangeGroups.length ? rangeRow(item.index) : item.index);
               if (!row) return null;
               if (slot?.header !== undefined)
                 return (

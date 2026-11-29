@@ -20,6 +20,7 @@ it("moves focus between cells and applies typed edits", async () => {
   const calls: { command: string; args?: Record<string, unknown> }[] = [];
   const invoke: Invoke = async <T,>(command: string, args?: Record<string, unknown>) => {
     calls.push({ command, args });
+    if (command === "store_database_operators") return { title: ["is", "contains"], text: ["is", "contains"] } as T;
     if (command === "store_database_open") return { revision: 1, rowCount: 2, schema: { columns: [{ id: "title", name: "Title", type: "title", config: {} }, { id: "text", name: "Text", type: "text", config: {} }], titleColumn: "title", views: [] } } as T;
     if (command === "store_database_window") return { revision: 1, rows: [0, 1].map(i => ({ id: `r${i}`, rank: `${i}`, subject: null, cells: { title: `Row ${i}`, text: "old" }, revision: 1, createdAt: 0, updatedAt: 0 })), groups: [], total: 2, resolvedRefs: [] } as T;
     if (command === "store_database_apply") return { revision: 1, rows: [], deletedRowIds: [], entry: null } as T;
@@ -53,6 +54,7 @@ it("selects several rows, deletes them together, and invokes library undo", asyn
   const calls: { command: string; args?: Record<string, unknown> }[] = [];
   const invoke: Invoke = async <T,>(command: string, args?: Record<string, unknown>) => {
     calls.push({ command, args });
+    if (command === "store_database_operators") return { title: ["is", "contains"], text: ["is", "contains"] } as T;
     if (command === "store_database_open") return { revision, rowCount: rows.length, schema: { columns: [{ id: "title", name: "Title", type: "title", config: {} }], titleColumn: "title", views: [] } } as T;
     if (command === "store_database_window") return { revision, rows: rows.slice(args?.offset as number, (args?.offset as number) + (args?.limit as number)), groups: [], total: rows.length, resolvedRefs: [] } as T;
     if (command === "store_database_apply") {
@@ -86,6 +88,7 @@ it("adds rows at the end and below a selection and drags before a row", async ()
   const calls: { command: string; args?: Record<string, unknown> }[] = [];
   const invoke: Invoke = async <T,>(command: string, args?: Record<string, unknown>) => {
     calls.push({ command, args });
+    if (command === "store_database_operators") return { title: ["is", "contains"], text: ["is", "contains"] } as T;
     if (command === "store_database_open") return { revision: 1, rowCount: rows.length, schema: { columns: [{ id: "title", name: "Title", type: "title", config: {} }], titleColumn: "title", views: [] } } as T;
     if (command === "store_database_window") return { revision: 1, rows: rows.slice(args?.offset as number, (args?.offset as number) + (args?.limit as number)), groups: [], total: rows.length, resolvedRefs: [] } as T;
     if (command === "store_database_rank_between") return "B" as T;
@@ -118,6 +121,7 @@ it("persists column visibility through the active view", async () => {
   let view: Record<string, unknown> = { id: "all", name: "All", layout: "table", columns: [{ id: "title", width: 240 }, { id: "text", width: 180 }], sorts: [], filter: null, group: null };
   const ops: unknown[] = [];
   const invoke: Invoke = async <T,>(command: string, args?: Record<string, unknown>) => {
+    if (command === "store_database_operators") return { title: ["is", "contains"], text: ["is", "contains"] } as T;
     if (command === "store_database_open") return { revision, rowCount: 1, schema: { columns: [{ id: "title", name: "Title", type: "title", config: {} }, { id: "text", name: "Text", type: "text", config: {} }], titleColumn: "title", views: [view] } } as T;
     if (command === "store_database_window") return { revision, rows: [{ id: "r0", rank: "A", subject: null, cells: { title: "Row" }, revision: 1, createdAt: 0, updatedAt: 0 }], groups: [], total: 1, resolvedRefs: [] } as T;
     if (command === "store_database_apply") {

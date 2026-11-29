@@ -7,7 +7,7 @@ function fixture() {
   const window = vi.fn(async (_id: string, _view: unknown, offset: number, limit: number) => ({ revision: 1, rows: rows.slice(offset, offset + limit), groups: [], total: rows.length, resolvedRefs: [] }));
   const rankBetween = vi.fn(async (left: string | null, right: string | null) => `${left ?? "_"}-${right ?? "_"}`);
   const apply = vi.fn(async (ops: unknown) => ({ revision: 2, rows: [], deletedRowIds: [], entry: null, ops }));
-  return { commands: { window, rankBetween } as unknown as ReturnType<typeof databaseCommands>, client: { databaseId: "db", rowCount: 4, apply } as unknown as DatabaseClient, window, rankBetween, apply };
+  return { commands: { window, rankBetween } as unknown as ReturnType<typeof databaseCommands>, client: { databaseId: "db", rowCount: 4, databaseRowCount: 4, apply } as unknown as DatabaseClient, window, rankBetween, apply };
 }
 describe("database row actions", () => {
   it("selects one or toggles several without retaining rows", () => {

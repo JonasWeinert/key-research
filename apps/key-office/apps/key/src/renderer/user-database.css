@@ -116,3 +116,30 @@
 }
 .key-db-option input { flex: 1; }
 .key-db-column-sheet footer { justify-content: flex-end; }
+.key-db-view-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 20px 12px;
+  overflow-x: auto;
+}
+.key-db-view-tabs button {
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 5px;
+  color: var(--kx-text-2);
+  background: transparent;
+  font: 12px var(--kx-font);
+  white-space: nowrap;
+}
+.key-db-view-tabs button[aria-selected="true"] {
+  color: var(--kx-text);
+  background: var(--kx-fill);
+}
+.key-db-filter-condition {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 0;
+}

@@ -1,0 +1,65 @@
+import { useState } from "react";
+import { GlobalDrawer } from "./GlobalDrawer";
+import { DatabaseRelationEditor } from "./DatabaseRelationEditor";
+import { cellOptions } from "./database-cell-model";
+import type { DatabaseColumn, DatabaseFilter } from "./database-client";
+import type { Invoke } from "./library-api";
+
+const OP_LABELS: Record<string, string> = { is: "is", isNot: "is not", empty: "is empty", notEmpty: "is not empty", contains: "contains", greater: "is greater than", less: "is less than" };
+function initialValue(column: DatabaseColumn, op: string): unknown {
+  if (op === "empty" || op === "notEmpty") return null;
+  if (["number", "createdAt", "updatedAt"].includes(column.type)) return 0;
+  if (column.type === "checkbox") return false;
+  if (column.type === "relation" || (column.type === "multiSelect" && op !== "contains")) return [];
+  if (column.type === "select" || column.type === "multiSelect") return cellOptions(column)[0]?.id ?? null;
+  return "";
+}
+function condition(column: DatabaseColumn, operators: Record<string, string[]>): DatabaseFilter {
+  const op = operators[column.type]?.[0] ?? "is";
+  return { kind: "condition", column: column.id, op, value: initialValue(column, op) };
+}
+
+export function DatabaseFilterSheet({ initial, columns, operators, invoke, workspaceId, onSave, onClose }: {
+  initial: DatabaseFilter | null; columns: DatabaseColumn[]; operators: Record<string, string[]>; invoke: Invoke; workspaceId: string;
+  onSave: (filter: DatabaseFilter | null) => void; onClose: () => void;
+}) {
+  const [filter, setFilter] = useState<DatabaseFilter>(initial ?? { kind: "all", filters: [] });
+  const render = (node: DatabaseFilter, set: (filter: DatabaseFilter) => void, remove?: () => void): React.ReactNode => {
+    if (node.kind === "not") return <fieldset><legend>Not</legend>{render(node.filter, filter => set({ kind: "not", filter }), remove)}{remove && <button type="button" onClick={remove}>Remove not</button>}</fieldset>;
+    if (node.kind === "all" || node.kind === "any") return <fieldset>
+      <legend><select aria-label="Match conditions" value={node.kind} onChange={event => set({ ...node, kind: event.target.value as "all" | "any" })}><option value="all">Match all</option><option value="any">Match any</option></select></legend>
+      {node.filters.map((child, index) => <div key={index}>{render(child, filter => set({ ...node, filters: node.filters.map((old, i) => i === index ? filter : old) }), () => set({ ...node, filters: node.filters.filter((_, i) => i !== index) }))}</div>)}
+      <button type="button" disabled={!columns.length} onClick={() => set({ ...node, filters: [...node.filters, condition(columns[0], operators)] })}>Add condition</button>
+      <button type="button" onClick={() => set({ ...node, filters: [...node.filters, { kind: "any", filters: [] }] })}>Add group</button>
+      <button type="button" disabled={!columns.length} onClick={() => set({ ...node, filters: [...node.filters, { kind: "not", filter: condition(columns[0], operators) }] })}>Add not</button>
+      {remove && <button type="button" onClick={remove}>Remove group</button>}
+    </fieldset>;
+    if (node.kind !== "condition") return null;
+    const column = columns.find(item => item.id === node.column);
+    if (!column) return <div>Missing column <button type="button" onClick={remove}>Remove</button></div>;
+    const options = cellOptions(column);
+    const change = (value: unknown) => set({ ...node, value });
+    let editor: React.ReactNode = null;
+    if (node.op !== "empty" && node.op !== "notEmpty") {
+      if (column.type === "checkbox") editor = <select aria-label="Filter value" value={String(node.value)} onChange={event => change(event.target.value === "true")}><option value="true">Checked</option><option value="false">Unchecked</option></select>;
+      else if (column.type === "select" || (column.type === "multiSelect" && node.op === "contains")) editor = <select aria-label="Filter value" value={String(node.value ?? "")} onChange={event => change(event.target.value || null)}><option value="">Choose…</option>{options.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select>;
+      else if (column.type === "multiSelect") editor = <div>{options.map(item => <label key={item.id}><input type="checkbox" checked={Array.isArray(node.value) && node.value.includes(item.id)} onChange={event => { const current = Array.isArray(node.value) ? node.value as string[] : []; change(event.target.checked ? [...current, item.id] : current.filter(id => id !== item.id)); }} />{item.name}</label>)}</div>;
+      else if (column.type === "relation") editor = <DatabaseRelationEditor column={column} value={node.value} invoke={invoke} workspaceId={workspaceId} onSave={change} onCancel={() => {}} onMove={() => {}} />;
+      else if (column.type === "lookup") editor = <>
+        <select aria-label="Filter value type" value={typeof node.value === "number" ? "number" : typeof node.value === "boolean" ? "boolean" : "text"} onChange={event => change(event.target.value === "number" ? 0 : event.target.value === "boolean" ? false : "")}><option value="text">Text</option><option value="number">Number</option><option value="boolean">Checkbox</option></select>
+        {typeof node.value === "boolean" ? <select aria-label="Filter value" value={String(node.value)} onChange={event => change(event.target.value === "true")}><option value="true">Checked</option><option value="false">Unchecked</option></select> : <input aria-label="Filter value" type={typeof node.value === "number" ? "number" : "text"} value={String(node.value ?? "")} onChange={event => change(typeof node.value === "number" ? Number(event.target.value) : event.target.value)} />}
+      </>;
+      else editor = <input aria-label="Filter value" type={["number", "createdAt", "updatedAt"].includes(column.type) ? "number" : "text"} value={String(node.value ?? "")} onChange={event => change(["number", "createdAt", "updatedAt"].includes(column.type) ? (event.target.value === "" ? null : Number(event.target.value)) : event.target.value)} />;
+    }
+    return <div className="key-db-filter-condition">
+      <select aria-label="Filter column" value={node.column} onChange={event => { const next = columns.find(item => item.id === event.target.value); if (next) set(condition(next, operators)); }}>{columns.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select>
+      <select aria-label="Filter operator" value={node.op} onChange={event => set({ ...node, op: event.target.value, value: initialValue(column, event.target.value) })}>{(operators[column.type] ?? []).map(op => <option key={op} value={op}>{OP_LABELS[op] ?? op}</option>)}</select>
+      {editor}<button type="button" onClick={remove}>Remove</button>
+    </div>;
+  };
+  return <GlobalDrawer presentation="sheet" label="Filter database" onClose={onClose}>
+    <div className="key-db-column-sheet"><h2>Filter</h2>{render(filter, setFilter)}
+      <footer><button type="button" onClick={() => onSave(null)}>Clear filter</button><button type="button" onClick={onClose}>Cancel</button><button type="button" onClick={() => onSave(filter)}>Apply</button></footer>
+    </div>
+  </GlobalDrawer>;
+}

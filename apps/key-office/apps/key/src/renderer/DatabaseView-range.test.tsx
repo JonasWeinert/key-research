@@ -57,4 +57,15 @@ describe("range-backed database view", () => {
     expect(host.textContent).toContain("No rows");
     expect(host.querySelector('[role="columnheader"]')).not.toBeNull();
   });
+  it("places host-provided group headers without materializing rows", async () => {
+    virtual.indices = [0, 1, 2, 3];
+    const onRange = vi.fn();
+    const groups = [{ value: "Ready", count: 2, offset: 0 }, { value: "Done", count: 1, offset: 2 }];
+    await act(async () => root.render(<DatabaseView {...props} rows={[]} range={{ total: 3, groups, rowAt: index => ({ id: `row-${index}` }) }} onRange={onRange} />));
+    expect(virtual.count).toBe(5);
+    expect(host.textContent).toContain("Ready");
+    expect(host.textContent).toContain("Done");
+    expect(host.textContent).toContain("row-1");
+    expect(onRange).toHaveBeenLastCalledWith(0, 2);
+  });
 });

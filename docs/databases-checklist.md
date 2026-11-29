@@ -97,7 +97,7 @@ under "Progress and deviations" as visually unverified; do not launch the app to
       undo through the existing undo command, drag to reorder when the view is unsorted.
 - [x] 5.6 Columns: add, rename, change type, edit select options (name, colour, order),
       delete, reorder, resize, hide and pin, all saved through apply.
-- [ ] 5.7 Views: tabs with add, rename, duplicate, delete; filter builder over the typed
+- [x] 5.7 Views: tabs with add, rename, duplicate, delete; filter builder over the typed
       operators each column type reports; multi-level sort; group; a search field.
 - [ ] 5.8 Relation cells: chips with icons and titles from the window's resolved refs,
       click opens the item, broken refs shown as such, editing through the existing item

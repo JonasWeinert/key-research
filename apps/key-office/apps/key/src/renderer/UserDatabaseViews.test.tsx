@@ -1,0 +1,69 @@
+// @vitest-environment jsdom
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { afterEach, expect, it, vi } from "vitest";
+import UserDatabasePage from "./UserDatabasePage";
+import type { Invoke } from "./library-api";
+vi.mock("@tanstack/react-virtual", () => ({ useVirtualizer: () => ({ getVirtualItems: () => [{ index: 0, key: 0, start: 0 }], getTotalSize: () => 34, scrollToIndex: () => {}, measure: () => {} }) }));
+vi.mock("./DatabaseViewNameSheet", () => ({ DatabaseViewNameSheet: ({ title, onSave, onClose }: { title: string; onSave: (name: string) => Promise<void>; onClose: () => void }) => <button onClick={() => void onSave(title === "Add view" ? "New view" : title === "Rename view" ? "Renamed" : "Copy").then(onClose)}>Confirm {title}</button> }));
+vi.mock("./DatabaseFilterSheet", () => ({ DatabaseFilterSheet: ({ onSave }: { onSave: (value: unknown) => void }) => <button onClick={() => onSave({ kind: "condition", column: "title", op: "contains", value: "Row" })}>Save test filter</button> }));
+class Observer { observe() {} disconnect() {} }
+vi.stubGlobal("ResizeObserver", Observer);
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+const host = document.createElement("div"); document.body.appendChild(host);
+const root = createRoot(host);
+afterEach(async () => { await act(async () => root.render(null)); });
+
+it("creates, renames, duplicates and deletes views and sends view controls to the host", async () => {
+  let revision = 1;
+  let views: Record<string, unknown>[] = [{ id: "all", name: "All", layout: "table", filter: null, sorts: [], group: null, columns: [{ id: "title", width: 180 }, { id: "text", width: 180 }] }];
+  const calls: { command: string; args?: Record<string, unknown> }[] = [];
+  const invoke: Invoke = async <T,>(command: string, args?: Record<string, unknown>) => {
+    calls.push({ command, args });
+    if (command === "store_database_operators") return { title: ["is", "contains"], text: ["is", "contains"] } as T;
+    if (command === "store_database_open") return { revision, rowCount: 1, schema: { columns: [{ id: "title", name: "Title", type: "title", config: {} }, { id: "text", name: "Text", type: "text", config: {} }], titleColumn: "title", views } } as T;
+    if (command === "store_database_window") return { revision, rows: [{ id: "r", rank: "A", subject: null, cells: { title: "Row", text: "Text" }, revision: 1, createdAt: 0, updatedAt: 0 }], groups: [], total: 1, resolvedRefs: [] } as T;
+    if (command === "store_database_apply") {
+      for (const operation of args!.ops as { type: string; view?: Record<string, unknown>; viewId?: string }[]) {
+        if (operation.type === "addView") views = [...views, operation.view!];
+        if (operation.type === "updateView") views = views.map(view => view.id === operation.view!.id ? operation.view! : view);
+        if (operation.type === "deleteView") views = views.filter(view => view.id !== operation.viewId);
+      }
+      revision++;
+      return { revision, rows: [], deletedRowIds: [], entry: null } as T;
+    }
+    throw Error(command);
+  };
+  const on = () => () => {};
+  const button = (label: string) => [...document.querySelectorAll<HTMLButtonElement>("button")].find(element => element.textContent?.trim() === label)!;
+  const click = async (label: string) => { await act(async () => { button(label).click(); await new Promise(resolve => setTimeout(resolve, 0)); }); };
+  await act(async () => {
+    root.render(<UserDatabasePage record={{ id: "db", kind: "database", title: "Table", body: "", revision: 1, properties: { table: true } }} workspaceId="w" invoke={invoke} on={on} visible />);
+    await new Promise(resolve => setTimeout(resolve, 0));
+  });
+  await click("Add view"); await click("Confirm Add view");
+  expect(views.map(view => view.name)).toEqual(["All", "New view"]);
+  await click("Rename"); await click("Confirm Rename view");
+  expect(views[1].name).toBe("Renamed");
+  await click("Duplicate"); await click("Confirm Duplicate view");
+  expect(views.map(view => view.name)).toEqual(["All", "Renamed", "Copy"]);
+  await click("Delete view…"); await click("Confirm delete");
+  expect(views.map(view => view.name)).toEqual(["All", "Renamed"]);
+  await click("Filter"); await click("Save test filter");
+  expect(views[0].filter).toEqual({ kind: "condition", column: "title", op: "contains", value: "Row" });
+  expect(calls.some(call => call.command === "store_database_window" && (call.args?.view as { filter?: unknown })?.filter != null)).toBe(true);
+  expect(host.querySelector('[role="option"]')?.getAttribute("draggable")).not.toBe("true");
+  await act(async () => { host.querySelector<HTMLButtonElement>('button[aria-label="Sort"]')!.click(); });
+  await click("Add sort level"); await click("Add sort level");
+  expect(views[0].sorts).toEqual([{ column: "title", descending: false }, { column: "text", descending: false }]);
+  await act(async () => { host.querySelector<HTMLButtonElement>('button[aria-label="Group"]')!.click(); });
+  await click("Text");
+  expect(views[0].group).toBe("text");
+  await act(async () => {
+    const input = host.querySelector<HTMLInputElement>('input[aria-label="Search database"]')!;
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "needle");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    await new Promise(resolve => setTimeout(resolve, 0));
+  });
+  expect(calls.some(call => call.command === "store_database_window" && (call.args?.view as { search?: string })?.search === "needle")).toBe(true);
+});

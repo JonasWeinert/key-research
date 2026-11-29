@@ -20,7 +20,7 @@ export async function insertDatabaseRow(commands: Commands, client: DatabaseClie
     left = window.rows[0].rank;
     right = window.rows[1]?.rank ?? null;
   } else {
-    let count = client.rowCount ?? 0;
+    let count = client.databaseRowCount ?? 0;
     for (let attempt = 0; attempt < 3; attempt++) {
       const window = await commands.window(client.databaseId, manual, Math.max(0, count - 1), 1);
       if (window.total === 0) break;

@@ -45,6 +45,7 @@ describe("database client", () => {
     await commands.row("db", "row");
     await commands.resolve([{ kind: "record", id: "db", anchor: "row:row" }]);
     await commands.rankBetween("A", "C");
+    await commands.operators(["number"]);
     await commands.residency("db", "putAway");
     await commands.delete("db");
     expect(calls).toEqual([
@@ -55,6 +56,7 @@ describe("database client", () => {
       ["store_database_row", { databaseId: "db", rowId: "row" }, "workspace"],
       ["store_database_resolve", { refs: [{ kind: "record", id: "db", anchor: "row:row" }] }, "workspace"],
       ["store_database_rank_between", { left: "A", right: "C" }, "workspace"],
+      ["store_database_operators", { types: ["number"] }, "workspace"],
       ["store_database_residency", { databaseId: "db", state: "putAway" }, "workspace"],
       ["store_database_delete", { databaseId: "db" }, "workspace"],
     ]);
@@ -133,6 +135,18 @@ describe("database client", () => {
     await settled();
     expect(client.getWindow(0)).toBeUndefined();
     expect(client.cachedWindowCount).toBe(3);
+    client.dispose();
+  });
+
+  it("exposes the host's filtered total and group metadata for the current view", async () => {
+    const { client, commands } = fixture();
+    vi.spyOn(commands, "window").mockResolvedValue({ revision: 1, rows: [row(0)], total: 1, groups: [{ value: "Ready", offset: 0, count: 1 }], resolvedRefs: [] });
+    await client.open();
+    client.setViewport({ group: "status", search: "Ready" }, 0, 1);
+    await settled();
+    expect(client.rowCount).toBe(1);
+    expect(client.databaseRowCount).toBe(50_000);
+    expect(client.groups).toEqual([{ value: "Ready", offset: 0, count: 1 }]);
     client.dispose();
   });
 

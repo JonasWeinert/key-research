@@ -2976,6 +2976,9 @@ mod tests {
         let created = call("store_database_create", serde_json::json!({"title":"Table"}));
         let rank = call("store_database_rank_between", serde_json::json!({"left":"A","right":"C"}));
         assert_eq!(rank, "B");
+        let operators = call("store_database_operators", serde_json::json!({"types":["number","checkbox"]}));
+        assert!(operators["number"].as_array().unwrap().contains(&serde_json::json!("greater")));
+        assert!(!operators["checkbox"].as_array().unwrap().contains(&serde_json::json!("greater")));
         let id = created["id"].as_str().unwrap();
         assert_eq!(created["kind"], "database");
         assert_eq!(created["properties"]["table"], true);
@@ -3144,11 +3147,20 @@ impl Host {
     }
     /// Workspace-library commands and reader commands for sources that live in key-store.
     async fn library_dispatch(&self, command: &str, args: &serde_json::Value) -> Option<Result<Output, String>> {
-        if matches!(command, "store_database_create" | "store_database_open" | "store_database_delete" | "store_database_row" | "store_database_window" | "store_database_residency" | "store_database_apply" | "store_database_rank_between") {
+        if matches!(command, "store_database_create" | "store_database_open" | "store_database_delete" | "store_database_row" | "store_database_window" | "store_database_residency" | "store_database_apply" | "store_database_rank_between" | "store_database_operators") {
             return Some(tokio::task::block_in_place(|| {
                 let store = &self.library.store;
                 let library = self.search.library();
                 match command {
+                    "store_database_operators" => {
+                        let types: Vec<String> = arg(args, "types")?;
+                        let mut result = serde_json::Map::new();
+                        for kind in types {
+                            let ty = key_store::databases::column_type(&kind).ok_or("Unknown database column type")?;
+                            result.insert(kind, serde_json::json!(ty.operators()));
+                        }
+                        json_output(result)
+                    }
                     "store_database_rank_between" => {
                         let left: Option<String> = arg(args, "left")?;
                         let right: Option<String> = arg(args, "right")?;

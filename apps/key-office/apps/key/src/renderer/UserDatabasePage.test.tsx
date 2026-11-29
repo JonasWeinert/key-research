@@ -17,7 +17,8 @@ describe("table database page", () => {
     const calls: string[] = [];
     const invoke: Invoke = async <T,>(command: string) => {
       calls.push(command);
-      if (command === "store_database_open") return { revision: 1, rowCount: 1, schema: { columns: [{ id: "title", name: "Title", type: "title", config: {} }], titleColumn: "title", views: [] } } as T;
+      if (command === "store_database_operators") return { title: ["is", "contains"], text: ["is", "contains"] } as T;
+    if (command === "store_database_open") return { revision: 1, rowCount: 1, schema: { columns: [{ id: "title", name: "Title", type: "title", config: {} }], titleColumn: "title", views: [] } } as T;
       if (command === "store_database_window") return { revision: 1, rows: [{ id: "row", rank: "A", subject: null, cells: { title: "Example" }, revision: 1, createdAt: 0, updatedAt: 0 }], groups: [], total: 1, resolvedRefs: [] } as T;
       throw new Error(command);
     };
@@ -35,7 +36,8 @@ describe("table database page", () => {
   it("fetches the range reported by the shared view", async () => {
     const offsets: number[] = [];
     const invoke: Invoke = async <T,>(command: string, args?: Record<string, unknown>) => {
-      if (command === "store_database_open") return { revision: 1, rowCount: 50_000, schema: { columns: [{ id: "title", name: "Title", type: "title", config: {} }], titleColumn: "title", views: [] } } as T;
+      if (command === "store_database_operators") return { title: ["is", "contains"], text: ["is", "contains"] } as T;
+    if (command === "store_database_open") return { revision: 1, rowCount: 50_000, schema: { columns: [{ id: "title", name: "Title", type: "title", config: {} }], titleColumn: "title", views: [] } } as T;
       if (command === "store_database_window") {
         const offset = args?.offset as number;
         offsets.push(offset);

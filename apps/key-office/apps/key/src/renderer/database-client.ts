@@ -1,5 +1,6 @@
 // Host-backed user databases. Rows remain in the host; only nearby windows are kept here.
 import type { Invoke } from "./library-api";
+import type { RangeGroup } from "./database-range-model";
 
 export interface DatabaseRef { kind: string; id: string; anchor?: string | null }
 export interface ResolvedDatabaseRef extends DatabaseRef { title: string; exists: boolean; detail?: string | null; anchorLabel?: string | null }
@@ -35,6 +36,7 @@ export function databaseCommands(invoke: Invoke, workspaceId: string) {
     row: (databaseId: string, rowId: string) => invoke<DatabasePageRow | null>("store_database_row", { databaseId, rowId }, workspaceId),
     resolve: (refs: DatabaseRef[]) => invoke<ResolvedDatabaseRef[]>("store_database_resolve", { refs }, workspaceId),
     rankBetween: (left: string | null, right: string | null) => invoke<string>("store_database_rank_between", { left, right }, workspaceId),
+    operators: (types: string[]) => invoke<Record<string, string[]>>("store_database_operators", { types }, workspaceId),
     residency: (databaseId: string, state: DatabaseResidency) => invoke<null>("store_database_residency", { databaseId, state }, workspaceId),
     delete: (databaseId: string) => invoke<boolean>("store_database_delete", { databaseId }, workspaceId),
   };
@@ -61,6 +63,8 @@ export class DatabaseClient {
   private listeners = new Set<() => void>();
   private offs: (() => void)[];
   private priority: "foreground" | "visible" = "foreground";
+  private windowTotal?: number;
+  private windowGroups: RangeGroup[] = [];
   error: unknown = null;
 
   constructor(private commands: Commands, private workspaceId: string, readonly databaseId: string, on: OnEvent) {
@@ -83,7 +87,9 @@ export class DatabaseClient {
   }
   get schema() { return this.opened?.schema; }
   get revision() { return this.opened?.revision; }
-  get rowCount() { return this.opened?.rowCount; }
+  get rowCount() { return this.windowTotal ?? this.opened?.rowCount; }
+  get databaseRowCount() { return this.opened?.rowCount; }
+  get groups() { return this.windowGroups; }
   get cachedWindowCount() { return this.windows.size; }
   /** Row positions and groups are always those supplied by the host. */
   getWindow(offset: number): DatabaseWindow | undefined {
@@ -118,7 +124,7 @@ export class DatabaseClient {
     this.fetchDesired();
     this.notify();
   }
-  private invalidate() { this.epoch++; this.windows.clear(); this.inFlight.clear(); }
+  private invalidate() { this.epoch++; this.windows.clear(); this.inFlight.clear(); this.windowTotal = undefined; this.windowGroups = []; }
   refresh() {
     if (this.disposed) return;
     this.invalidate();
@@ -142,6 +148,8 @@ export class DatabaseClient {
           this.invalidate();
         }
         if (this.desired.has(offset)) this.windows.set(offset, window);
+        this.windowTotal = window.total;
+        this.windowGroups = window.groups;
         this.error = null;
         this.notify();
         this.fetchDesired();

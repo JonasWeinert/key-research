@@ -1,0 +1,25 @@
+// @vitest-environment jsdom
+import { act, type ReactNode } from "react";
+import { createRoot } from "react-dom/client";
+import { afterEach, expect, it, vi } from "vitest";
+import { DatabaseFilterSheet } from "./DatabaseFilterSheet";
+import type { Invoke } from "./library-api";
+vi.mock("./GlobalDrawer", () => ({ GlobalDrawer: ({ children }: { children: ReactNode }) => <div>{children}</div> }));
+vi.mock("./DatabaseRelationEditor", () => ({ DatabaseRelationEditor: () => null }));
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+const host = document.createElement("div"); document.body.appendChild(host);
+const root = createRoot(host);
+afterEach(async () => { await act(async () => root.render(null)); });
+it("builds a typed filter tree using host-reported operators", async () => {
+  const save = vi.fn();
+  const invoke: Invoke = async <T,>() => null as T;
+  await act(async () => root.render(<DatabaseFilterSheet initial={null} columns={[{ id: "n", name: "Number", type: "number", config: {} }]} operators={{ number: ["is", "greater", "empty"] }} invoke={invoke} workspaceId="w" onSave={save} onClose={() => {}} />));
+  const button = (text: string) => [...host.querySelectorAll<HTMLButtonElement>("button")].find(element => element.textContent === text)!;
+  await act(async () => { button("Add condition").click(); });
+  const operator = host.querySelector<HTMLSelectElement>('select[aria-label="Filter operator"]')!;
+  expect([...operator.options].map(option => option.value)).toEqual(["is", "greater", "empty"]);
+  await act(async () => { operator.value = "greater"; operator.dispatchEvent(new Event("change", { bubbles: true })); });
+  await act(async () => { const input = host.querySelector<HTMLInputElement>('input[aria-label="Filter value"]')!; Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "25"); input.dispatchEvent(new Event("input", { bubbles: true })); });
+  await act(async () => { button("Apply").click(); });
+  expect(save).toHaveBeenCalledWith({ kind: "all", filters: [{ kind: "condition", column: "n", op: "greater", value: 25 }] });
+});

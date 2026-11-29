@@ -406,6 +406,8 @@ The implemented host commands and JSON shapes are:
   → `null`. Putting it away drops the snapshot and cancels an in-flight initial load.
 - `store_database_rank_between`: `{left: string | null, right: string | null}` → a
   fractional rank string strictly between the supplied bounds. Either bound may be null.
+- `store_database_operators`: `{types: string[]}` → an object mapping each requested
+  column type to its supported filter operator strings.
 - `store_database_delete`: `{databaseId: string}` → boolean indicating whether a marked
   table record was deleted. It removes that record before its schema. Legacy saved-view
   records are not deleted by this command.
