@@ -43,10 +43,17 @@ page request goes to it first (`backstage/host-file.ts`); a page it hands back s
 | docx `citations/` | The DOCX citation target (`cite.*` host commands) and the References › Citations group |
 | docx `DocxEditor.tsx` | Top-level component composing the above |
 | docx `index.ts` | Public exports |
+| pptx `engine/deck.ts` | Reads the PPTX back-end's patches (`engine/protocol.ts`, the host's contract) onto the kit's: slides, sections, current slide, notes, feedback; the deck's own view kept in `view.extra.deck` |
+| pptx `state/` | `PptxController` (the kit's controller on `pptxRegistry`, plus the deck and the chrome: Normal / Slide Sorter / Reading View, notes pane, zoom shown), the views and slide commands DeckCraft leaves to its front end (`commands.ts`) |
+| pptx `canvas/SlideView.tsx` | The current slide on its pasteboard: the kit's `CanvasView` in `single` mode, fit to the window until the user zooms |
+| pptx `rail/` | The slide rail (virtualised, sections, drag to move, ⇧/⌘ selection, context menu), slide pictures by slide id (`thumbs.tsx`) |
+| pptx `notes/`, `sorter/` | The notes pane under the slide; Slide Sorter |
+| pptx `ribbon/` | PowerPoint's tabs and contextual tabs from DeckCraft's command locations (`tabs/`, checked by `tabs.test.ts` against the registry fixture), galleries (layouts, themes, variants, transitions, animations, shapes, quick styles), its `RibbonSpec`, the slide's context menu, status bar |
+| pptx `PptxEditor.tsx` | Opens the deck (requests without a `doc` name `format: "pptx"` or a `.pptx` file) and lays out the views |
 
 ## Fidelity reference
 
-The egui front end in `crates/ui-egui/src` is the behavioural reference: `ribbon/*.rs` for tabs,
+For decks it is DeckCraft's (`vendor/key-pptx/crates/ui-egui/src`). For DOCX, the egui front end in `crates/ui-egui/src` is the behavioural reference: `ribbon/*.rs` for tabs,
 groups and controls; `dialogs/*` for dialogs; `canvas/*` for pointer and caret behaviour;
 `keys.rs` for keyboard handling; `app/commands.rs` for `ui.*` commands. Port behaviour, not
 look: the look is Key's (tokens from Key's `native.css`, Key's design-system controls, icons in
