@@ -58,7 +58,7 @@ import { properUrlOf, ProxyService, withLibraryAccess, type ProxyOp } from "./br
 import { proxyForHost, toProxy } from "./browser/proxies";
 import { AccessRoute } from "./access-route";
 import { BrowserBridge } from "./browser-bridge/bridge";
-import { bridgeBrowser, installedBridgeBrowsers, openInBrowser } from "./browser-bridge/browsers";
+import { activateBrowser, bridgeBrowser, installedBridgeBrowsers, openInBrowser } from "./browser-bridge/browsers";
 import { simulateNetwork } from "./browser/network";
 import { importProxies } from "./browser/proxy-import";
 import { WebSources } from "./web-sources";
@@ -3468,13 +3468,29 @@ else
         started: (contents) => findPdfSaving(contents),
         file: (_contents, path, ok) => emit("browser-notice", { message: ok ? `Downloaded “${basename(path)}” to Downloads` : `The download of “${basename(path)}” did not finish`, path: ok ? path : undefined }),
       });
-      proxyService = await new ProxyService(join(app.getPath("userData"), "library-proxies.json")).load();
+      // Library proxies (the person's own, from Zotero and its browser connector): kept and
+      // imported for the addresses Find PDF opens in the person's browser (access-route.ts).
+      // Key's own browser does not go through them any more: it is used where a page or PDF
+      // opens as it is (on campus, open access). Hence the store without its routing.
+      proxyService = await new ProxyService(join(app.getPath("userData"), "library-proxies.json"), false).load();
       proxyService.onChange(() => emit("proxies-changed"));
+      // Zotero's proxies are looked for by themselves, shortly after the start (read only).
+      if (!isTestRun()) setTimeout(() => void importLibraryProxies({ follow: true }).catch(() => undefined), 8000);
       // Institutional access: PDFs fetched through the person's own browser (the Key
       // extension), routed by the library host. Not in test runs: they must not listen on
       // the extension's fixed local address.
       if (!isTestRun()) {
-        browserBridge = await new BrowserBridge({ file: join(app.getPath("userData"), "browser-bridge.json"), incoming: join(browserCache(), "from-browser") }).start();
+        browserBridge = await new BrowserBridge({
+          file: join(app.getPath("userData"), "browser-bridge.json"),
+          incoming: join(browserCache(), "from-browser"),
+          // The extension's folder for that kind of browser, shown in Finder (until it is in the stores).
+          revealExtension: (kind) => {
+            const folder = app.isPackaged ? join(process.resourcesPath, "browser-extension", kind) : join(resolve(app.getAppPath(), "../.."), "extensions/key-browser/dist", kind);
+            if (!existsSync(join(folder, "manifest.json"))) return false;
+            systemShell.showItemInFolder(join(folder, "manifest.json"));
+            return true;
+          },
+        }).start();
         browserBridge.onChange(() => emit("access-changed"));
         app.on("will-quit", () => browserBridge?.stop());
       }
@@ -3484,10 +3500,18 @@ else
           bridge,
           settings: () => appSettings.get().access,
           routes: (args, workspaceId) => registry.invoke("web_access_routes", args, workspaceId),
+          // Said in every window of Key, until it is over (renderer: App.tsx).
+          needsYou: (need) => emit("access-needs-you", need),
+          // The person's own library proxy (from Zotero) for the site, when they have one.
           savedProxy: (url) => {
             const proxy = proxyService && proxyForHost(proxyService.data.proxies, hostOfUrl(url));
             const through = proxy && toProxy(proxy, url);
             return through ? { url: through, name: proxy.name } : undefined;
+          },
+          // Key's own browser, off screen: the PDF where the page gives it as it is.
+          direct: async (url) => {
+            const file = await browserService.downloadPdf(url, { timeoutMs: 25_000 }).catch(() => undefined);
+            return file?.path;
           },
         });
       // Passkey sign-ins in browser tabs (browser/sign-in.ts).
@@ -4024,37 +4048,30 @@ else
       });
       // Institutional access (Settings › Library access): the institution lookup, the browsers
       // with the Key extension, and connecting one.
-      let signInEndpointsKnown = false;
       ipcMain.handle("key:access", async (event, action, payload) => {
         const w = shell(event.sender.id);
         const workspaceId = w.workspaceId;
         if (action === "status") {
-          // The publishers' sign-in addresses, once a library host is there to ask: saved
-          // proxies are never applied to them.
-          if (!signInEndpointsKnown && workspaceId)
-            void registry
-              .invoke<{ signInEndpoints?: string[] }>("web_access_platforms", {}, workspaceId)
-              .then((known) => (proxyService?.setSignInEndpoints(known.signInEndpoints ?? []), (signInEndpointsKnown = true)))
-              .catch(() => undefined);
           const status = browserBridge?.status() ?? { listening: false, browsers: [] };
           const installed = installedBridgeBrowsers();
           return { ...status, available: !!accessRoute?.available(), installed: installed.map((b) => ({ id: b.id, name: b.name })), settings: appSettings.get().access };
         }
         if (action === "institutions") return registry.invoke("web_access_institutions", { query: String(payload ?? "").slice(0, 200) }, workspaceId);
         if (action === "platforms") return registry.invoke("web_access_platforms", {}, workspaceId);
-        if (action === "pair" || action === "extension") {
+        if (action === "pair") {
           const browser = bridgeBrowser(String(payload ?? ""));
           if (!browser) throw Error("Unknown browser");
-          if (action === "extension") {
-            // The extension's folder for this browser, shown in Finder (until it is in the stores).
-            const folder = app.isPackaged ? join(process.resourcesPath, "browser-extension", browser.kind) : join(resolve(app.getAppPath(), "../.."), "extensions/key-browser/dist", browser.kind);
-            if (!existsSync(join(folder, "manifest.json"))) throw Error("The extension is not part of this build of Key");
-            systemShell.showItemInFolder(join(folder, "manifest.json"));
-            return { folder, kind: browser.kind };
-          }
           if (!browserBridge?.status().listening) throw Error("Key could not open its local address for the extension. Is another copy of Key running?");
-          await openInBrowser(browser, browserBridge.beginPairing({ id: browser.id, name: browser.name }));
+          // Key's own page in that browser: it walks through installing the extension and connects.
+          await openInBrowser(browser, browserBridge.beginPairing(browser));
           return {};
+        }
+        if (action === "show") {
+          // The tab that waits for the person, in front, in its browser.
+          const browser = browserBridge?.show(String(payload ?? ""));
+          const app = browser && bridgeBrowser(browser.id);
+          if (app) await activateBrowser(app);
+          return { shown: !!browser };
         }
         if (action === "unpair") return browserBridge?.unpair(String(payload ?? ""));
         if (action === "retry") return void accessRoute?.forget();

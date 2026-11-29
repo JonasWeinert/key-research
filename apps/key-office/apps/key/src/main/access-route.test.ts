@@ -16,7 +16,7 @@ const elsevier: AccessRoutes = {
 };
 const ok: FetchResult = { ok: true, path: "/tmp/a.pdf", from: "https://x/a.pdf", bytes: 10, browser: "chrome" };
 
-function setup(answers: FetchResult[], over: Partial<{ settings: AccessSetting; connected: boolean; routes: AccessRoutes; saved: { url: string; name: string } }> = {}) {
+function setup(answers: FetchResult[], over: Partial<{ settings: AccessSetting; connected: boolean; routes: AccessRoutes; saved: { url: string; name: string }; direct: (url: string) => Promise<string | undefined> }> = {}) {
   let now = 0;
   const pacer = new Pacer(() => now, () => 0);
   const fetchPdf = vi.fn(async (_url: string, _options?: FetchOptions) => answers.shift() ?? ({ ok: false, reason: "failed", detail: "none left" } as FetchResult));
@@ -26,6 +26,7 @@ function setup(answers: FetchResult[], over: Partial<{ settings: AccessSetting; 
     settings: () => over.settings ?? DEFAULT_ACCESS,
     routes: async () => over.routes ?? elsevier,
     savedProxy: () => over.saved,
+    direct: over.direct,
     pacer,
     sleep,
   });
@@ -46,13 +47,40 @@ describe("AccessRoute", () => {
   it("fetches through the first route and hands the PDF's file on", async () => {
     const { route, fetchPdf } = setup([ok]);
     expect(await route.fetch("w", "https://doi.org/10.1/x")).toEqual({ status: "fetched", path: "/tmp/a.pdf", from: "https://x/a.pdf", browser: "Google Chrome", route: "Library proxy · LSE", publisher: "elsevier" });
-    expect(fetchPdf).toHaveBeenCalledWith(elsevier.routes[0].url, expect.objectContaining({ browser: "chrome", waitForPersonMs: 0 }));
+    expect(fetchPdf).toHaveBeenCalledWith(elsevier.routes[0].url, expect.objectContaining({ browser: "chrome", stay: false, waitForPersonMs: 180_000 }));
   });
 
-  it("puts Key's own saved proxy first", async () => {
+  it("puts the person's own library proxy (from Zotero) before the ways the host knows", async () => {
     const { route, fetchPdf } = setup([ok], { saved: { url: "https://www-sciencedirect-com.lse.idm.oclc.org/science/article/pii/S1", name: "lse.idm.oclc.org" } });
     expect(await route.fetch("w", "https://doi.org/10.1/x")).toMatchObject({ status: "fetched", route: "Library proxy · lse.idm.oclc.org" });
     expect(fetchPdf.mock.calls[0][0]).toBe("https://www-sciencedirect-com.lse.idm.oclc.org/science/article/pii/S1");
+  });
+
+  const wiley: AccessRoutes = { target: "https://onlinelibrary.wiley.com/doi/10.1111/x", platform: { id: "wiley", name: "Wiley Online Library" }, routes: [{ kind: "proxy", url: "https://lse.idm.oclc.org/login?url=https://onlinelibrary.wiley.com/doi/10.1111/x", label: "Library proxy · LSE" }], pace: { min: 2, max: 3 } };
+
+  it("tries the page as it is in Key's own browser first, and needs no other browser when that gives the PDF", async () => {
+    const direct = vi.fn(async () => "/tmp/direct/Article.pdf");
+    const { route, fetchPdf } = setup([ok], { routes: wiley, direct });
+    expect(await route.fetch("w", "https://doi.org/10.1111/x")).toEqual({ status: "fetched", path: "/tmp/direct/Article.pdf", from: wiley.target, browser: "Key’s own browser", route: "The page as it is", publisher: "wiley" });
+    expect(direct).toHaveBeenCalledWith(wiley.target);
+    expect(fetchPdf).not.toHaveBeenCalled();
+  });
+
+  it("goes on to the person's browser when Key's own gets no PDF, after the publisher's pause", async () => {
+    const direct = vi.fn(async () => undefined);
+    const { route, fetchPdf, sleep } = setup([ok], { routes: wiley, direct });
+    expect(await route.fetch("w", "https://doi.org/10.1111/x")).toMatchObject({ status: "fetched", browser: "Google Chrome" });
+    expect(direct).toHaveBeenCalledTimes(1);
+    expect(fetchPdf).toHaveBeenCalledTimes(1);
+    expect(sleep).toHaveBeenCalledWith(2000);
+  });
+
+  it("does not ask a publisher that refuses Key's own browser from it", async () => {
+    const direct = vi.fn(async () => "/tmp/never.pdf");
+    const { route, fetchPdf } = setup([ok], { direct });
+    expect(await route.fetch("w", "https://doi.org/10.1016/x")).toMatchObject({ status: "fetched", browser: "Google Chrome" });
+    expect(direct).not.toHaveBeenCalled();
+    expect(fetchPdf).toHaveBeenCalledTimes(1);
   });
 
   it("tries the next route when the page shows no PDF, and at most two", async () => {
@@ -100,8 +128,35 @@ describe("AccessRoute", () => {
     batch.route.forget();
     const single = setup([{ ok: false, reason: "needs-you", detail: "", browser: "chrome" }, ok]);
     await single.route.fetch("w", "https://doi.org/10.1/x", { interactive: true });
-    expect(single.fetchPdf.mock.calls[0][1]).toMatchObject({ waitForPersonMs: 240_000 });
+    expect(single.fetchPdf.mock.calls[0][1]).toMatchObject({ waitForPersonMs: 600_000, stay: true });
     expect(await single.route.fetch("w", "https://doi.org/10.1/y", { interactive: true })).toMatchObject({ status: "fetched" });
+  });
+
+  it("tells the person when the tab needs them, and when that is over", async () => {
+    const said: unknown[] = [];
+    const { route, fetchPdf } = setup([]);
+    (route as unknown as { deps: { needsYou(n: unknown): void } }).deps.needsYou = (need) => void said.push(need);
+    fetchPdf.mockImplementation(async (_url, options) => {
+      options?.onNeedsYou?.({ jobId: "j1", what: "sign-in", host: "login.lse.example", browser: { id: "chrome", name: "Google Chrome" } });
+      options?.onNeedsYou?.({ jobId: "j1", what: "page", host: "www.sciencedirect.com", browser: { id: "chrome", name: "Google Chrome" } });
+      return ok;
+    });
+    expect(await route.fetch("w", "https://doi.org/10.1/x", { interactive: true, title: "A paper" })).toMatchObject({ status: "fetched" });
+    expect(said).toEqual([
+      { jobId: "j1", what: "sign-in", host: "login.lse.example", browser: { id: "chrome", name: "Google Chrome" }, title: "A paper" },
+      { jobId: "j1", what: "page", host: "www.sciencedirect.com", browser: { id: "chrome", name: "Google Chrome" }, title: "A paper" },
+      { jobId: "j1", over: true },
+    ]);
+  });
+
+  it("does not try another way after the person was asked and the page still had no PDF", async () => {
+    const { route, fetchPdf } = setup([]);
+    fetchPdf.mockImplementation(async (_url, options) => {
+      options?.onNeedsYou?.({ jobId: "j1", what: "page", host: "x", browser: { id: "chrome", name: "Google Chrome" } });
+      return { ok: false, reason: "no-pdf", detail: "", browser: "chrome" };
+    });
+    expect(await route.fetch("w", "https://doi.org/10.1/x", { interactive: true })).toMatchObject({ status: "failed", reason: "no-pdf" });
+    expect(fetchPdf).toHaveBeenCalledTimes(1);
   });
 
   it("falls back to the page as it is when the host cannot route", async () => {
@@ -112,7 +167,7 @@ describe("AccessRoute", () => {
   });
 
   it("says what happened in a sentence", () => {
-    expect(browserRouteMessage({ status: "failed", reason: "needs-you", detail: "", browser: "Firefox", host: "login.x.edu" })).toBe("Firefox is asked to sign in at login.x.edu. Sign in there, then find the PDF again.");
+    expect(browserRouteMessage({ status: "failed", reason: "needs-you", detail: "", browser: "Firefox", host: "login.x.edu" })).toBe("Firefox was asked to sign in at login.x.edu and nobody did. Sign in there, then find the PDF again.");
     expect(browserRouteMessage({ status: "skipped", reason: "off", detail: "" })).toBe("");
   });
 });

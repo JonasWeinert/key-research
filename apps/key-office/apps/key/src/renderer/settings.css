@@ -127,6 +127,9 @@
 .kx-settings-glyph[data-section="web"] {
   --glyph: var(--kx-green);
 }
+.kx-settings-glyph[data-section="access"] {
+  --glyph: var(--kx-indigo);
+}
 .kx-settings-glyph[data-section="services"] {
   --glyph: var(--kx-amber);
 }

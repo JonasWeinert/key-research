@@ -3,12 +3,13 @@
 // is fetched through the person's own browser, where they are signed in to their library and
 // the publisher accepts the browser (browser-bridge). The address is routed by the library host
 // (key-scholar-access: the library's proxy, else the publisher's institutional sign-in, else
-// the page as it is); a saved library proxy of Key's own (Settings › Library access) goes
-// first. Fetches from one publisher are spaced (Settings; 2–3 seconds, 5–7 for Elsevier), and a
+// the page as it is); a library proxy the person has themselves (imported from Zotero) goes
+// first. Before any of that, Key's own browser tries the page as it is, off screen: on the
+// library's network that is all it takes. Fetches from one publisher are spaced (Settings; 2–3 seconds, 5–7 for Elsevier), and a
 // publisher that refuses, or asks for the person when nobody is there, is left alone for a
 // while. Without a connected browser nothing changes: the page opens in Key's browser as before.
 import type { AccessSetting } from "../shared/access";
-import type { BrowserBridge, FetchFailure } from "./browser-bridge/bridge";
+import type { BrowserBridge, FetchFailure, PersonNeeded } from "./browser-bridge/bridge";
 import { Pacer } from "./browser-bridge/pace";
 
 export interface AccessRoutes {
@@ -27,6 +28,12 @@ export type BrowserRouteResult =
  * person during a batch (they sign in, then find again). */
 const REST_AFTER_REFUSAL = 15;
 const REST_AFTER_NEEDS_YOU = 5;
+/** How long a fetch waits for the person in their browser. */
+const WAIT_FOR_ONE = 10 * 60_000;
+const WAIT_IN_A_RUN = 3 * 60_000;
+/** Publishers that refuse Key's own browser whatever the network (docs/institutional-access.md):
+ * not asked from it, so each article costs them one request, not two. */
+const REFUSES_KEY = new Set(["elsevier"]);
 
 const hostOf = (url: string | undefined) => {
   try {
@@ -47,8 +54,15 @@ export class AccessRoute {
       settings(): AccessSetting;
       /** The library host's routing (web_access_routes). */
       routes(args: Record<string, unknown>, workspaceId: string): Promise<AccessRoutes>;
-      /** The address through a saved library proxy of Key's, when one covers its site. */
-      savedProxy(url: string): { url: string; name: string } | undefined;
+      /** The address through a library proxy the person has themselves (from Zotero), when one
+       * covers its site: it goes before the ways the host knows. */
+      savedProxy?(url: string): { url: string; name: string } | undefined;
+      /** Key's own browser, off screen: the PDF at `url` when the page gives it as it is (on
+       * campus, or open after all), in a temporary folder of its own; nothing otherwise. */
+      direct?(url: string): Promise<string | undefined>;
+      /** A fetch waits for the person in their browser (to sign in, pass a check, click through
+       * to the PDF): Key says so, with the way to that tab. `over`: it no longer waits. */
+      needsYou?(need: (PersonNeeded & { title: string }) | { jobId: string; over: true }): void;
       pacer?: Pacer;
       sleep?(ms: number): Promise<void>;
     },
@@ -68,13 +82,13 @@ export class AccessRoute {
 
   /** The PDF of the article whose page is at `landing`, through the connected browser.
    * `interactive`: the person asked for this one article and is there to sign in if needed. */
-  fetch(workspaceId: string, landing: string, options: { interactive?: boolean } = {}): Promise<BrowserRouteResult> {
+  fetch(workspaceId: string, landing: string, options: { interactive?: boolean; title?: string } = {}): Promise<BrowserRouteResult> {
     const run = this.chain.then(() => this.fetchNow(workspaceId, landing, options));
     this.chain = run.catch(() => undefined);
     return run;
   }
 
-  private async fetchNow(workspaceId: string, landing: string, options: { interactive?: boolean }): Promise<BrowserRouteResult> {
+  private async fetchNow(workspaceId: string, landing: string, options: { interactive?: boolean; title?: string }): Promise<BrowserRouteResult> {
     const settings = this.deps.settings();
     const browser = settings.browserRoute ? this.deps.bridge.connected(settings.browser) : undefined;
     if (!browser) return { status: "skipped", reason: settings.browserRoute ? "not-connected" : "off", detail: "No browser is connected" };
@@ -87,8 +101,19 @@ export class AccessRoute {
     const resting = this.pacer.restingBecause(publisher);
     if (resting) return { status: "skipped", reason: "resting", detail: resting, browser: browser.name, publisher };
 
-    // Key's own saved proxy first, then the host's routes; the same address is tried once.
-    const saved = this.deps.savedProxy(target);
+    // First Key's own browser, without anyone's sign-in: on the library's network (and for
+    // what is open after all) the page gives its PDF as it is, and no other browser is needed.
+    // Not where the publisher refuses Key's browser outright.
+    if (this.deps.direct && !REFUSES_KEY.has(publisher)) {
+      const wait = this.pacer.wait(publisher);
+      if (wait) await (this.deps.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms))))(wait);
+      const path = await this.deps.direct(target).catch(() => undefined);
+      this.pacer.done(publisher, found.pace);
+      if (path) return { status: "fetched", path, from: target, browser: "Key’s own browser", route: "The page as it is", publisher };
+    }
+    // Then the person's browser: their own library proxy (from Zotero) first, then the host's
+    // ways in its order; the same address is tried once.
+    const saved = this.deps.savedProxy?.(target);
     const routes = [...(saved ? [{ kind: "proxy" as const, url: saved.url, label: `Library proxy · ${saved.name}` }] : []), ...found.routes].filter((route, index, all) => /^https:\/\//i.test(route.url) && all.findIndex((r) => r.url === route.url) === index);
     let last: BrowserRouteResult = { status: "failed", reason: "no-pdf", detail: "No way to the article was found", browser: browser.name, publisher };
     // Two ways at most: a page that shows no PDF through the proxy may show it after the
@@ -96,13 +121,25 @@ export class AccessRoute {
     for (const route of routes.slice(0, 2)) {
       const wait = this.pacer.wait(publisher);
       if (wait) await (this.deps.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms))))(wait);
-      const result = await this.deps.bridge.fetchPdf(route.url, { browser: browser.id, waitForPersonMs: options.interactive ? 4 * 60_000 : 0, timeoutMs: 90_000 });
+      // The person is told when the tab needs them and taken there on request. For one article
+      // they asked for, it waits ten minutes, also on a page they have to click through; in a
+      // run over many, three minutes for a sign-in or a check (the run goes on after it).
+      const waiting = new Set<string>();
+      const result = await this.deps.bridge.fetchPdf(route.url, {
+        browser: browser.id,
+        stay: !!options.interactive,
+        waitForPersonMs: options.interactive ? WAIT_FOR_ONE : WAIT_IN_A_RUN,
+        timeoutMs: 90_000,
+        onNeedsYou: (need) => (waiting.add(need.jobId), this.deps.needsYou?.({ ...need, title: options.title ?? "" })),
+      });
+      for (const jobId of waiting) this.deps.needsYou?.({ jobId, over: true });
       this.pacer.done(publisher, found.pace);
       if (result.ok) return { status: "fetched", path: result.path, from: result.from, browser: browser.name, route: route.label, publisher };
       last = { status: "failed", reason: result.reason, detail: result.detail, browser: browser.name, publisher, host: result.host };
       if (result.reason === "refused") this.pacer.rest(publisher, REST_AFTER_REFUSAL, `${found.platform?.name ?? publisher} refused a request a moment ago; Key asks it again later`);
       else if (result.reason === "needs-you" && !options.interactive) this.pacer.rest(publisher, REST_AFTER_NEEDS_YOU, `${browser.name} has to be signed in at ${result.host || "your library"} first`);
-      if (result.reason !== "no-pdf") break;
+      // Another way only after a page that plainly had no PDF; not after the person was asked.
+      if (result.reason !== "no-pdf" || waiting.size) break;
     }
     return last;
   }
@@ -113,7 +150,7 @@ export function browserRouteMessage(result: Exclude<BrowserRouteResult, { status
   const browser = result.browser ?? "Your browser";
   switch (result.reason) {
     case "needs-you":
-      return `${browser} is asked to sign in${result.host ? ` at ${result.host}` : ""}. Sign in there, then find the PDF again.`;
+      return `${browser} was asked to sign in${result.host ? ` at ${result.host}` : ""} and nobody did. Sign in there, then find the PDF again.`;
     case "refused":
       return `The publisher refused ${browser}'s request. Key leaves it alone for a while.`;
     case "resting":

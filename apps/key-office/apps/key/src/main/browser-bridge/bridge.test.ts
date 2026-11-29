@@ -78,6 +78,28 @@ describe("BrowserBridge", () => {
     expect((await call("/next", { token })).status).toBe(401);
   });
 
+  it("walks the person through installing the extension, for their kind of browser", async () => {
+    const chrome = (await call(new URL(bridge.beginPairing({ id: "chrome", name: "Google Chrome", kind: "chrome" })).pathname)).body.toString();
+    expect(chrome).toContain("Accessing full texts through your institution requires the Key browser extension.");
+    expect(chrome).toContain("chrome://extensions");
+    expect(chrome).not.toContain("about:debugging");
+    const firefox = (await call(new URL(bridge.beginPairing({ id: "firefox", name: "Firefox", kind: "firefox" })).pathname)).body.toString();
+    expect(firefox).toContain("about:debugging#/runtime/this-firefox");
+    expect(firefox).toContain("Connect Firefox to Key");
+  });
+
+  it("shows the extension's folder from the connect page, and only for a live link", async () => {
+    bridge.stop();
+    const shown: string[] = [];
+    bridge = await new BrowserBridge({ file: join(dir, "bridge.json"), incoming: join(dir, "incoming"), port, revealExtension: (kind) => (shown.push(kind), true) }).start();
+    const path = new URL(bridge.beginPairing({ id: "firefox", name: "Firefox", kind: "firefox" })).pathname;
+    expect((await call(`${path}/folder`, { method: "POST", origin: `http://127.0.0.1:${port}` })).status).toBe(204);
+    expect(shown).toEqual(["firefox"]);
+    expect((await call("/pair/not-a-code/folder", { method: "POST" })).status).toBe(404);
+    expect((await call(`${path}/folder`, { method: "POST", origin: "https://evil.example" })).status).toBe(403);
+    expect(shown).toEqual(["firefox"]);
+  });
+
   it("keeps the pairing across a restart", async () => {
     const { token } = await pair();
     void call("/next", { token });
@@ -130,6 +152,46 @@ describe("BrowserBridge", () => {
     expect(await fetching).toMatchObject({ ok: false, reason: "needs-you", host: "login.library.example" });
     // Its tab is closed.
     expect(JSON.parse((await next).body.toString())).toEqual({ kind: "cancel", for: job.id });
+  });
+
+  it("says what the person is needed for, once per need, and takes them to the tab", async () => {
+    const { token } = await pair();
+    const poll = call("/next", { token });
+    await new Promise((r) => setTimeout(r, 30));
+    const needs: string[] = [];
+    const fetching = bridge.fetchPdf("https://publisher.example/article", { stay: true, waitForPersonMs: 5000, onNeedsYou: (n) => void needs.push(`${n.what} ${n.host} ${n.browser.name} ${n.jobId.length}`) });
+    const job = JSON.parse((await poll).body.toString());
+    expect(job).toMatchObject({ kind: "pdf", stay: true });
+    const say = (detail: string) => call(`/status/${job.id}`, { method: "POST", token, body: JSON.stringify({ status: "needs-you", detail }) });
+    await say("sign-in|login.library.example");
+    await say("sign-in|login.library.example");
+    await say("page|www.publisher.example");
+    expect(needs).toEqual(["sign-in login.library.example Google Chrome 36", "page www.publisher.example Google Chrome 36"]);
+    // Show: the extension is asked to bring that tab forward, and Key learns which browser.
+    const next = call("/next", { token });
+    expect(bridge.show(job.id)).toMatchObject({ id: "chrome", name: "Google Chrome" });
+    expect(JSON.parse((await next).body.toString())).toEqual({ kind: "show", for: job.id });
+    await call(`/result/${job.id}`, { method: "POST", token, body: Buffer.from("%PDF-1.4") });
+    expect(await fetching).toMatchObject({ ok: true });
+    expect(bridge.show(job.id)).toBeUndefined();
+  });
+
+  it("gives a waiting job up when it is cancelled, or when the person does not come", async () => {
+    const { token } = await pair();
+    let poll = call("/next", { token });
+    await new Promise((r) => setTimeout(r, 30));
+    const cancelled = bridge.fetchPdf("https://publisher.example/a", { stay: true, waitForPersonMs: 5000 });
+    const first = JSON.parse((await poll).body.toString());
+    bridge.cancel(first.id);
+    expect(await cancelled).toMatchObject({ ok: false, reason: "closed" });
+    // A page to click through that nobody clicks: no PDF.
+    poll = call("/next", { token });
+    await new Promise((r) => setTimeout(r, 30));
+    const waited = bridge.fetchPdf("https://publisher.example/b", { stay: true, waitForPersonMs: 80 });
+    let job = JSON.parse((await poll).body.toString());
+    if (job.kind !== "pdf") job = JSON.parse((await call("/next", { token })).body.toString());
+    await call(`/status/${job.id}`, { method: "POST", token, body: JSON.stringify({ status: "needs-you", detail: "page|www.publisher.example" }) });
+    expect(await waited).toMatchObject({ ok: false, reason: "no-pdf", host: "www.publisher.example" });
   });
 
   it("waits for the person when asked to, and takes the PDF that follows", async () => {

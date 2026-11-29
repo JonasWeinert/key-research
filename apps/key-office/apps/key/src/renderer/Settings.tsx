@@ -2,6 +2,7 @@
 // Settings, with a search over the sections. Everything here applies to Key on this Mac;
 // what belongs to one workspace is in Workspace Settings (WorkspaceSettings.tsx), which uses
 // the same frame. Sections are listed in settings-catalog.ts. Styles in settings.css.
+import { InstitutionalAccess } from "./InstitutionalAccess";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { GlobalDrawer } from "./GlobalDrawer";
 import { Icon, type IconName } from "./icons";
@@ -239,6 +240,11 @@ export default function Settings({
         <>
           <WebSearchSettings invoke={invoke} settings={settings} onSettings={onSettings} onOpenServices={() => onSection("services")} />
           <BrowserSettings settings={settings} onSettings={onSettings} />
+        </>
+      )}
+      {section === "access" && (
+        <>
+          <InstitutionalAccess settings={settings} onSettings={onSettings} />
         </>
       )}
       {section === "services" && (

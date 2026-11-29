@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "Key",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Lets the Key app fetch article PDFs through this browser, with your library sign-ins.",
   "permissions": ["tabs", "tabGroups", "webRequest", "webRequestBlocking", "storage", "alarms", "<all_urls>"],
   "background": { "scripts": ["background.js"], "persistent": true },

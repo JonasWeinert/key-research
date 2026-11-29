@@ -4,6 +4,9 @@
 // tab group. A PDF answer is handed to Key and the tab closed. An article page is searched for
 // its PDF (find-pdf.js) and the tab sent on to it, twice at most. A page that asks the person
 // for a sign-in or a check is reported and left open for them; the extension answers neither.
+// A job marked `stay` (the person asked for this one article) also waits on a page that shows
+// no PDF by itself: Key tells the person, who clicks through to it in the tab; a PDF reached
+// there, or in a tab opened from there, is the job's.
 // State lives in session storage: Chromium stops the worker between events.
 const api = globalThis.browser ?? globalThis.chrome;
 const FIREFOX = typeof api.webRequest.filterResponseData === "function";
@@ -40,14 +43,16 @@ async function update(tabId, change) {
   await save(all);
   return all[tabId];
 }
+/** Ends the job of `tabId`: all its tabs (its own, and those opened from it) are let go. */
 async function finish(tabId, status, detail, { close = true } = {}) {
   const all = await jobs();
   const job = all[tabId];
   if (!job) return;
-  delete all[tabId];
+  const tabs = Object.keys(all).filter((id) => all[id].id === job.id).map(Number);
+  for (const id of tabs) delete all[id];
   await save(all);
   if (status) await report(job.id, status, detail);
-  if (close) await api.tabs.remove(tabId).catch(() => undefined);
+  if (close) for (const id of tabs) await api.tabs.remove(id).catch(() => undefined);
 }
 
 async function keyGroup(windowId, tabId) {
@@ -59,7 +64,7 @@ async function keyGroup(windowId, tabId) {
 
 async function begin(job) {
   const all = await jobs();
-  const mine = Object.entries(all).find(([, j]) => j.id === job.for);
+  const mine = Object.entries(all).find(([, j]) => j.id === job.for && !j.child);
   // Key asks to see a job's tab (the person is to finish something there), or to drop it.
   if (job.kind === "show" && mine) {
     const tab = await api.tabs.update(Number(mine[0]), { active: true }).catch(() => undefined);
@@ -70,7 +75,7 @@ async function begin(job) {
   if (job.kind !== "pdf" || !job.id || !/^https:\/\//.test(job.url ?? "")) return;
   const target = (await api.windows.getAll({ windowTypes: ["normal"] })).find((w) => !w.incognito)?.id;
   const tab = target === undefined ? (await api.windows.create(FIREFOX ? { url: job.url } : { url: job.url, focused: false })).tabs[0] : await api.tabs.create({ url: job.url, active: false, windowId: target });
-  all[tab.id] = { id: job.id, url: job.url, followed: 0, started: Date.now() };
+  all[tab.id] = { id: job.id, url: job.url, followed: 0, started: Date.now(), stay: job.stay === true };
   await save(all);
   await keyGroup(tab.windowId, tab.id).catch(() => undefined);
   await report(job.id, "opened");
@@ -196,7 +201,30 @@ api.tabs.onUpdated.addListener((tabId, change, tab) => {
       await report(job.id, "page", host);
       return api.tabs.update(tabId, { url: seen.pdf });
     }
+    // No PDF to be found on the page. For one article the person asked for, the tab stays:
+    // they may have to click through to it. In a run over many, the job ends here.
+    if (job.stay) return report(job.id, "needs-you", `page|${host}`);
     await finish(tabId, "no-pdf", host);
   })();
 });
-api.tabs.onRemoved.addListener((tabId) => void finish(tabId, "closed", "", { close: false }));
+// A tab opened from a waiting job's tab (a PDF link that opens a new tab) belongs to the job.
+api.tabs.onCreated.addListener((tab) => {
+  if (tab.openerTabId === undefined) return;
+  void (async () => {
+    const all = await jobs();
+    const job = all[tab.openerTabId];
+    if (!job?.stay) return;
+    all[tab.id] = { ...job, child: true, delivering: false };
+    await save(all);
+  })();
+});
+api.tabs.onRemoved.addListener((tabId) => {
+  void (async () => {
+    const all = await jobs();
+    const job = all[tabId];
+    if (!job) return;
+    // A tab opened from the job's tab going away is nothing; the job's own tab going ends it.
+    if (job.child) return void (delete all[tabId], await save(all));
+    await finish(tabId, "closed", "", { close: false });
+  })();
+});
