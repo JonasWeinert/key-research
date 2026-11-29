@@ -314,7 +314,7 @@ async function state(page) {
       parts: { deck, slide, file },
       undoLabel: doc?.undo ?? null,
       dialogs: ed.state.dialogs.map((x) => x.id),
-      registered: ed.state.dialogs.map((x) => !!S.ctl.pptxRegistry.dialogFor(x.id)),
+      registered: ed.state.dialogs.map((x) => !!ed.registry.dialogFor(x.id)),
       panes: [...ed.state.panes],
       view: JSON.stringify({ mode: ed.chrome.mode, notes: ed.chrome.notes, deck: ed.deck.deckView?.mode ?? "slides", rulers: ed.state.view.rulers, gridlines: ed.state.view.gridlines }),
       mode: ed.chrome.mode,
@@ -406,7 +406,7 @@ async function sweepRibbon(page, doc, label) {
 async function sweepDialogs(page, doc, label) {
   sweep.part = "dialogs";
   await prepare(page, doc, "slide");
-  const ids = await page.evaluate(() => window.__sweep.ctl.pptxRegistry.registeredDialogs());
+  const ids = await page.evaluate(() => window.__sweep.ed.registry.registeredDialogs());
   await sweep.sweepDialogs(page, doc, label, {
     ids,
     skip: DIALOG_SKIP,
@@ -426,7 +426,7 @@ async function sweepDialogs(page, doc, label) {
 async function sweepPanes(page, doc, label) {
   sweep.part = "panes";
   await prepare(page, doc, "slide");
-  const panes = await page.evaluate(() => window.__sweep.ctl.pptxRegistry.registeredPanes().map((p) => p.id));
+  const panes = await page.evaluate(() => window.__sweep.ed.registry.registeredPanes().map((p) => p.id));
   for (const ctx of ["shape", "picture", "text"]) {
     const before = sweep.results.length;
     await sweep.sweepPanes(page, doc, label, panes, ctx);
