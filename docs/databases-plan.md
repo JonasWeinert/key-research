@@ -298,6 +298,39 @@ what you touched until the last phase.
 
 ## Progress and deviations
 
+- Phase 4 remains **incomplete**. Items 4.1–4.5, 4.7–4.8 and 4.10–4.12 have
+  passed their focused tests. The renderer and tab-lifecycle wiring are still phase 5.
+  No visible application or browser was launched.
+- Snapshot cells use column-position vectors and known select options use indexes.
+  Removed options and old/deleted cells retain their original values so public row shapes
+  round-trip. Temporary sort keys and search text are discarded. The host keeps a 256 MiB
+  estimated-size LRU including view indexes, skips shown snapshots, expires inactive ones,
+  and reloads evicted entries. Residency is supplied by a host command; the main process
+  does not yet call it. Loading reads 256 rows per transaction, releases the connection
+  between chunks, yields at the scheduler's non-interactive checkpoints, and can answer an
+  ordinary first window from the first chunk. A revision change during loading restarts it.
+- Windows resolve only their returned rows' refs and lookups in batches, including workspace
+  records. A lookup-dependent filter, sort, group or search currently makes a temporary
+  hydrated copy of the full snapshot for each evaluation. That copy is not charged to the
+  resident cache budget and can exceed the normal transient memory target; replace it with
+  a generation-aware bounded strategy before building large lookup-heavy views. Relation
+  title indexes are generation-sensitive, while cell-only indexes survive library changes;
+  titles used to build those indexes are then released. A conservative read-only allowlist
+  controls host generation, and background `library_changed()` also advances it.
+- Journal undo and redo discard all database snapshots, including any initial load in
+  flight, rather than identifying only the affected database. Residency marks survive that
+  discard. The startup and post-delete orphan sweeps run on an idle thread, yielding between
+  database identities; deleting one orphan's schema and links is still a single transaction.
+  Only absent raw workspace records are swept, so records hidden by trash remain protected.
+- Item 4.6 is **blocked** by the existing links representation: it does not identify the
+  relation column owning a link, so renaming, deleting or changing a relation column
+  currently forces a database-wide resync. That conflicts with the requirement that link
+  syncing in interactive apply be proportional to rows written. A tested store-only batch
+  prototype supports the listed operations, stale cell merges, rollback and journaled row
+  deletions, but it is not a host command; do not use it as the completed apply interface.
+  A durable column mapping, migration of existing links and a cleanup strategy remain to be
+  designed and tested. Item 4.9 has tested event framing, immediate delivery and Electron
+  forwarding, but remains blocked until apply can emit the event after commit.
 - Host-dispatch measurement, with 50,000 rows, two relation columns containing one to
   three refs each, and 3,000 sources: debug open **11.321 ms**, first 200-row window
   **17.054 ms**, combined **28.375 ms**, RSS **39.90 MB before / 51.71 MB after**;
@@ -306,49 +339,52 @@ what you touched until the last phase.
   window arrives while the remaining snapshot can still be loading, so the RSS after it
   is not the full-snapshot peak. Both are isolated headless host-dispatch tests; network
   lookups and connector checks were disabled for the fixture.
-
-- Phase 4.1–4.2: snapshot cells now use column-position vectors and known select options
-  use indexes; removed options and old/deleted cells retain their original values so public
-  row shapes round-trip. Conversion loads 256 temporary rows at a time to avoid retaining
-  all JSON maps at once. This batching does not yet release the connection or provide an
-  early window, so it does not implement 4.4. All 18 database tests passed in debug.
 - The isolated 50,000 × 12 RSS test samples the process during sorting and repeats ten
   filters and 1,000 edits twice. In decimal MB, debug RSS was 14.11 before, 57.75 loaded,
   68.62 sort peak, 95.73 after filters, 97.30 after edits, 98.57 and 98.58 after the
   repeated rounds, and 68.83 after drop. Release RSS was 9.50, 52.66, 61.62, 88.06,
   89.59, 90.87, 90.87 and 61.13 MB respectively. Both isolated runs passed the target
   checks; repeated-round assertions allow 8 MB allocator variation. RSS fell after drop
-  but did not return to its baseline, as the process allocator retained freed pages.
-  Debug timings were 757.8 ms load, 66.9 ms sort, 11.1 ms filter and 0.946 ms cached
-  window; release timings were 111.2 ms, 10.2 ms, 2.1 ms and 0.214 ms. Release testing
-  was explicitly authorized by the user for this run.
+  but did not return to baseline, as the process allocator retained freed pages. Debug
+  timings were 757.8 ms load, 66.9 ms sort, 11.1 ms filter and 0.946 ms cached window;
+  release timings were 111.2 ms, 10.2 ms, 2.1 ms and 0.214 ms. The user authorized
+  release tests for this run.
+- Focused tests passed for 23 key-store database tests, 17 host database tests, the host
+  priority and event tests, the workspace-record batch lookup, both host benchmarks, and
+  Electron typecheck. The worktree needed local ignored `apps/key/node_modules` symlinks
+  to the already-installed Electron workspace copies of `@tauri-apps/api` and `pdfjs-dist`
+  for shared-reader imports to resolve; no packages were installed. Other pre-existing
+  compiler warnings remain in key-review, key-desktop-host and the PDFium build script.
 
-- Phase 4 remains **incomplete**. This run records the two decisions above and adds
-  the workspace-identity lifecycle: `store_database_create`, `store_database_open`,
-  `store_database_row`, and `store_database_delete`. Create saves the marked record first;
-  open heals a missing schema; delete permanently removes the marked record first; a
-  startup and post-delete sweep removes schemas only if the raw workspace record is absent.
-  Workspace records have no general delete/restore API today; document trash retains its
-  record, and the sweep explicitly preserves it. The lifecycle is serialized within one
-  host, not across separate host processes. Tests cover both interrupted write sequences,
-  owned-link cleanup, legacy records and a trashed document.
-- The open command currently loads a fresh unresolved snapshot and returns its schema,
-  revision and row count; row reads include body. There is no snapshot map or eviction,
-  window, complete transactional apply, generation-based invalidation, database event,
-  or Electron forwarding. The current unresolved load still fills lookups eagerly and the
-  older snapshot path holds resolved titles. Relation sorting by resolved title and
-  generation-sensitive indexes need implementation. Undo/redo must drop affected snapshots.
-  The new open path and synchronous startup sweep do not yet satisfy the memory and
-  scheduling requirements; do not build the renderer on this partial interface.
-- The existing store batch API merges **cell edits only** against current rows and rewrites
-  links in one transaction; it is not the complete phase-4 apply API and is not wired to a
-  host command. A rollback test exists. The requested stale-edit host tests, rename and
-  deletion invalidation tests, eviction test, and end-to-end 50,000-row host measurement
-  in debug and release are outstanding. No new host timing or RSS measurements were made.
-- The previous store-only 50,000-row relation benchmark with two relation columns measured
-  **518.8 ms load + 18.3 ms first 200-row window in debug**, and **85.1 ms + 3.87 ms in
-  release**. It excludes host dispatch, workspace lookup and events, so it is not the
-  requested end-to-end measurement. No visible app or browser was launched.
+The implemented host commands and JSON shapes are:
+
+- `store_database_create`: `{title: string}` → a workspace record
+  `{id, kind, documentHash, title, properties, body, revision, updatedAt}`; `properties.table`
+  is `true` and `documentHash` may be `null`.
+- `store_database_open`: `{databaseId: string}` → `{schema, revision, rowCount}`.
+  The default schema is created if a marked workspace record has no schema. `schema` is
+  `{columns: [{id, name, type, config}], titleColumn, views}`; column ids, names and
+  types are strings, config and view entries are JSON values.
+- `store_database_window`: `{databaseId: string, view: ViewSpec, offset: usize, limit: usize}`
+  → `{revision, rows, groups, total, resolvedRefs}`. Each row is
+  `{id, rank, subject, cells, revision, createdAt, updatedAt}` and omits body; `subject`
+  is an `ItemRef` or `null`, `cells` is a JSON object, and each group is
+  `{value, count, offset}`. `ViewSpec` is `{filter?: ViewFilter | null,
+  sorts?: [{column: string, descending?: boolean}], group?: string | null,
+  search?: string}`; `{}` requests manual order. `ViewFilter` is
+  `{kind: "all" | "any", filters: ViewFilter[]}`, `{kind: "not", filter: ViewFilter}`,
+  or `{kind: "condition", column: string, op: string, value: JSON}`. Refs are distinct
+  and not ordered; each resolved ref is `{kind, id, title, exists, anchor?, detail?,
+  anchorLabel?}`.
+- `store_database_row`: `{databaseId: string, rowId: string}` → `null` or
+  `{id, databaseId, rank, subject, cells, body, revision, createdAt, updatedAt}`.
+- `store_database_resolve`: `{refs: ItemRef[]}` → an array of resolved refs in the same
+  order, with the resolved-ref shape above. An `ItemRef` is `{kind, id, anchor?}`.
+- `store_database_residency`: `{databaseId: string, state: "shown" | "warm" | "putAway"}`
+  → `null`. Putting it away drops the snapshot and cancels an in-flight initial load.
+- `store_database_delete`: `{databaseId: string}` → boolean indicating whether a marked
+  table record was deleted. It removes that record before its schema. Legacy saved-view
+  records are not deleted by this command.
 
 - Phases 1 and 2 are implemented in key-store. Migration 015 adds database and row
   storage plus column-id history so deleted ids cannot expose their old cells. Schema and
@@ -374,17 +410,10 @@ what you touched until the last phase.
   Lookup configuration uses `field` or `property`; source fields include `creators` and
   `containerTitle`, notes expose their fields and properties, and other store-owned kinds
   expose their stored fields. Lookup results live in the snapshot, not the row JSON.
-- A batch resolver returns link ends, and windows include `resolvedRefs`. Workspace record
-  metadata belongs to key-library; `resolve_item_refs_with_records` accepts the same
-  `PageRecord` list used by find. Without that list, plain workspace record titles and
-  existence cannot be verified. Workspace-record lookup fields and the bound title's
-  presentation need the host/renderer integration. The snapshot currently resolves its
-  distinct refs at open, caches them by full ref, and refreshes its own edits. That cache
-  can retain refs removed by later edits. It does not yet invalidate linked-item data on
-  external changes; the planned host cache, change-log
-  invalidation and event belong to phase 4. Relation search uses the cached titles and row
-  anchor labels, subject to that same invalidation limit. The cost of opening a
-  relation-heavy database has not been benchmarked.
+- The store batch resolver accepts the same `PageRecord` list as find for workspace
+  metadata. The original standalone store snapshot API still has an eager resolved path;
+  the host uses chunked unresolved snapshots and per-window resolution described above.
+  Relation search and sorting use resolved titles, with host generation invalidation.
 - Relation schema changes resynchronize row-owned links, including labels; consequently
   deleting or renaming a relation column scans its database even though ordinary column
   deletion is O(1). The links schema has no column-id field with which to update those
@@ -393,7 +422,7 @@ what you touched until the last phase.
   NOT tree. Database views use a separate typed `all` / `any` / `not` / condition tree;
   typed-query and filter-builder integration is still to be designed. The original snapshot
   edit methods still reject stale edits; the separate batch cell API described above merges them.
-- The 50,000-row × 12-column test uses a shuffled numeric sort key. The latest debug run
+- Earlier 50,000-row × 12-column measurements used a shuffled numeric sort key. That debug run
   measured **575.8 ms load, 82.3 ms sort, 25.0 ms filter, and 0.420 ms for a cached
   200-row window**. The last release run measured **90.1 ms load, 18.5 ms sort, 9.4 ms filter, and 0.228 ms for a cached window**, all within the release budgets. These measurements are for a database without
   relation or lookup columns; load includes schema lookup and JSON parsing, sort and filter
@@ -402,9 +431,9 @@ what you touched until the last phase.
   The user explicitly authorized the release test for this run despite the general rule.
   The subsequent change only orders batch-resolver results; this benchmark has no refs and
   does not execute that query.
-- The phase-3 database tests (14), journal tests (6), and existing backlink and canvas-link
-  tests passed in debug. The filtered release performance test passed. Current phase-4
-  work and remaining host gaps are described above. Renderer, formulas, global find and
+- The earlier phase-3 database tests (14), journal tests (6), and existing backlink and
+  canvas-link tests passed in debug. Current phase-4 work and remaining host gaps are
+  described above. Renderer, formulas, global find and
   row pages (phases 5–7) have not been started. No new dependencies were added.
 - The sandbox denied writes to the worktree's normal Git index and HEAD lock. The commits
   were made using a temporary index and the branch ref was updated through the common Git

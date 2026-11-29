@@ -2936,6 +2936,55 @@ mod tests {
         assert!(open_time + window_time < std::time::Duration::from_secs(20));
     }
 
+    #[test]
+    fn documented_database_command_shapes_match_dispatch() {
+        const CHILD: &str = "KEY_DATABASE_SHAPES_CHILD";
+        if std::env::var_os(CHILD).is_none() {
+            let output = std::process::Command::new(std::env::current_exe().unwrap())
+                .args(["--exact", "backend::tests::documented_database_command_shapes_match_dispatch", "--nocapture", "--test-threads=1"])
+                .env(CHILD, "1").env("KEY_OPENALEX_ENABLED", "0").env("KEY_INDEX_EMBEDDINGS", "0")
+                .env("KEY_CONNECTORS_NO_AUTO_CHECK", "1").env("KEY_FEEDS_START_DELAY_MS", "3600000")
+                .output().unwrap();
+            print!("{}", String::from_utf8_lossy(&output.stdout));
+            eprint!("{}", String::from_utf8_lossy(&output.stderr));
+            assert!(output.status.success(), "database command shape test failed");
+            return;
+        }
+        let source = include_str!("backend.rs");
+        let plan = include_str!("../../../docs/databases-plan.md");
+        let commands = source.split('"').filter(|part| part.starts_with("store_database_") && part.len() > "store_database_".len() && part.chars().all(|c| c.is_ascii_lowercase() || c == '_')).collect::<std::collections::HashSet<_>>();
+        for command in commands { assert!(plan.contains(&format!("`{command}`")), "missing command {command} in plan"); }
+        let root = tempfile::tempdir().unwrap();
+        let host = Host::new(root.path().to_path_buf()).unwrap();
+        let runtime = tokio::runtime::Builder::new_multi_thread().worker_threads(2).build().unwrap();
+        let headers = http::HeaderMap::new();
+        let call = |name: &str, args: serde_json::Value| {
+            let result = runtime.block_on(host.dispatch(name, &args, &[], &headers)).unwrap();
+            let ipc::Output::Json(value) = result else { panic!("expected JSON for {name}") };
+            value
+        };
+        let created = call("store_database_create", serde_json::json!({"title":"Table"}));
+        let id = created["id"].as_str().unwrap();
+        assert_eq!(created["kind"], "database");
+        assert_eq!(created["properties"]["table"], true);
+        for key in ["documentHash", "body", "revision", "updatedAt"] { assert!(created.get(key).is_some(), "missing {key}"); }
+        let row = host.library.store.save_database_row(id, None, "A", None, serde_json::json!({"title":"Row"}).as_object().unwrap(), "Body").unwrap();
+        let opened = call("store_database_open", serde_json::json!({"databaseId":id}));
+        assert_eq!(opened["rowCount"], 1);
+        assert!(opened["schema"].is_object() && opened["revision"].is_i64());
+        let window = call("store_database_window", serde_json::json!({"databaseId":id, "view":{}, "offset":0, "limit":10}));
+        for key in ["revision", "rows", "groups", "total", "resolvedRefs"] { assert!(window.get(key).is_some(), "missing {key}"); }
+        assert_eq!(window["rows"][0]["id"], row.id);
+        assert!(window["rows"][0].get("body").is_none());
+        let detailed = call("store_database_row", serde_json::json!({"databaseId":id, "rowId":row.id}));
+        assert_eq!(detailed["databaseId"], id);
+        assert_eq!(detailed["body"], "Body");
+        assert!(call("store_database_row", serde_json::json!({"databaseId":id, "rowId":"missing"})).is_null());
+        assert_eq!(call("store_database_resolve", serde_json::json!({"refs":[]})), serde_json::json!([]));
+        assert!(call("store_database_residency", serde_json::json!({"databaseId":id, "state":"putAway"})).is_null());
+        assert_eq!(call("store_database_delete", serde_json::json!({"databaseId":id})), true);
+    }
+
     fn document(id: &str) -> DocumentDto {
         DocumentDto {
             id: id.to_owned(),
