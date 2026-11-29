@@ -179,7 +179,7 @@ thing (`LibraryHome.tsx`, `LibraryTable.tsx`, `motion/table`, `PropertyEditor.ts
 - [x] 5b.14 Code shape: split `UserDatabasePage.tsx` into the page, view tabs, toolbar and
       a table hook; format like the rest of the renderer (no several-hundred-character
       lines); pure logic stays in `*-model.ts` with tests.
-- [ ] 5b.15 Look at it, headlessly. Find out whether the renderer can be rendered in
+- [x] 5b.15 Look at it, headlessly. Find out whether the renderer can be rendered in
       headless Chrome with a mocked `invoke` (see `main/test-mode.ts`, `DesignSpecimen.tsx`,
       the vite config, any existing mock or specimen route, and whether Playwright or
       puppeteer is already installed). If it can: add a specimen for the database page with

@@ -19,8 +19,11 @@
   font-size: 12px;
   font-weight: 600;
 }
-.kx-db-group-head .kx-db-group-toggle {
+.key-ui-root .kx-db-group-head .kx-db-group-toggle.kui-button[data-size] {
   display: inline-flex;
+  min-height: 0;
+  border: 0;
+  background: transparent;
   align-items: center;
   gap: 6px;
   padding: 0;
