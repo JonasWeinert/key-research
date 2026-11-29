@@ -265,8 +265,8 @@ fn save_schema_in(db: &rusqlite::Connection, id: &str, schema: &Schema) -> Resul
             .any(|column| column.id == previous.id && column.kind == "relation")
         {
             db.execute(
-                "DELETE FROM links WHERE owner_kind='row' AND owner_part=?1",
-                [format!("{id}/{}", previous.id)],
+                "DELETE FROM links WHERE owner_kind='row' AND owner_part=?1 AND from_kind='record' AND from_id=?2",
+                params![format!("{id}/{}", previous.id), id],
             )
             .map_err(e)?;
         }

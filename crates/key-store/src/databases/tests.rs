@@ -167,8 +167,8 @@ mod store_tests {
             assert_eq!(stored, ("db/rel".into(), None));
             let plan: String = db
                 .query_row(
-                    "EXPLAIN QUERY PLAN DELETE FROM links WHERE owner_kind='row' AND owner_part=?1",
-                    ["db/rel"],
+                    "EXPLAIN QUERY PLAN DELETE FROM links WHERE owner_kind='row' AND owner_part=?1 AND from_kind='record' AND from_id=?2",
+                    ["db/rel", "db"],
                     |r| r.get(3),
                 )
                 .unwrap();
@@ -222,6 +222,55 @@ mod store_tests {
         let links = store.item_links("note", &note.id).unwrap().backlinks;
         assert_eq!(links.len(), 1);
         assert_eq!(links[0].label.as_deref(), Some("Subject"));
+    }
+
+    #[test]
+    fn deleting_a_relation_column_cannot_remove_another_databases_colliding_owner_part() {
+        let root = tempfile::tempdir().unwrap();
+        let store = Store::open(root.path()).unwrap();
+        let note = store.save_note(None, None, "Linked", "", None).unwrap();
+        for (database, column, row) in [("a/b", "c", "one"), ("a", "b/c", "two")] {
+            let mut schema = schema();
+            schema.columns.push(Column {
+                id: column.into(),
+                name: "Relation".into(),
+                kind: "relation".into(),
+                config: json!({}),
+            });
+            store.create_database(database, &schema).unwrap();
+            let mut cells = serde_json::Map::new();
+            cells.insert("title".into(), json!("Row"));
+            cells.insert(column.into(), json!([{"kind":"note","id":note.id}]));
+            store
+                .save_database_row(database, Some(row), "A", None, &cells, "")
+                .unwrap();
+        }
+        assert_eq!(
+            store.item_links("note", &note.id).unwrap().backlinks.len(),
+            2
+        );
+        let base = store.database("a/b").unwrap().unwrap().revision;
+        store
+            .apply_database_ops(
+                "a/b",
+                base,
+                &[DatabaseOp::DeleteColumn {
+                    column_id: "c".into(),
+                }],
+            )
+            .unwrap();
+        let links = store.item_links("note", &note.id).unwrap().backlinks;
+        assert_eq!(links.len(), 1);
+        assert_eq!(links[0].from.id, "a");
+        let db = store.db().unwrap();
+        let physical: i64 = db
+            .query_row(
+                "SELECT count(*) FROM links WHERE owner_part='a/b/c'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(physical, 1);
     }
 
     #[test]
