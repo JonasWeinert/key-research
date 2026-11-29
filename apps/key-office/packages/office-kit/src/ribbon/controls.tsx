@@ -233,6 +233,7 @@ export function ColorButton({ c, compact }: { c: ColorControl; compact: boolean 
   const [open, setOpen] = useState(false);
   const previewing = useRef(false);
   const shown = displayColor(last);
+  const current = useEditorState((s) => (c.current ? c.current(s, editor) : undefined));
   const preview = (color: string | null | undefined) => {
     if (color === undefined) {
       if (previewing.current) void editor.preview(null).catch(() => {});
@@ -286,7 +287,7 @@ export function ColorButton({ c, compact }: { c: ColorControl; compact: boolean 
               palette={c.palette}
               autoLabel={c.autoLabel}
               noneLabel={c.noneLabel}
-              current={last}
+              current={c.current ? current : last}
               onPreview={preview}
               onPick={(color) => {
                 previewing.current = false;

@@ -1,12 +1,13 @@
 // Format Shape › Effects (egui format_shape.rs `effects_tab`, effect_presets.rs, three_d.rs):
 // Shadow, Reflection, Glow and Soft Edges presets with their sliders, 3-D Format and 3-D Rotation.
-// Every control runs `shape.effects`; the *Props keys adjust the current effect.
-import { Choice, NumField, Row, type Option } from "@key/office-kit/dialogs/form";
+// Every control runs `shape.effects`; the *Props keys adjust the current effect. The effects are the
+// patch's (resolved, a theme's included), nothing pressed where the selected shapes differ.
+import { Choice, Row, type Option } from "@key/office-kit/dialogs/form";
 import { ColorInput } from "@key/office-kit/dialogs/color";
-import { css } from "@key/office-kit/panes/fill-line";
+import { css, PresetSelect } from "@key/office-kit/panes/fill-line";
 import { PaneButton } from "@key/office-kit/panes/kit";
-import { effectsView, hexParam, presetLabel, type Bevel } from "./model";
-import { Group, SliderRow, Strip } from "./fields";
+import { hexParam, presetLabel, selectionEffects, type Bevel } from "./model";
+import { Group, MaybeNum, SliderRow, Strip } from "./fields";
 import type { Inspected, Run } from "./format-shape";
 
 const SHADOWS = [
@@ -43,7 +44,8 @@ const named = (list: string[], extra?: string): Option<string>[] => {
 };
 
 export function EffectsTab({ data, run }: { data: Inspected; run: Run }) {
-  const fx = effectsView(data.shape.effects, data.theme);
+  const fx = selectionEffects(data.format, data.shape, data.theme);
+  const mixed = fx.mixed;
   const effects = (p: Record<string, unknown>) => void run("shape.effects", p);
   const props = (key: string, p: Record<string, unknown>) => effects({ [key]: p });
   const s = fx.shadow;
@@ -51,8 +53,9 @@ export function EffectsTab({ data, run }: { data: Inspected; run: Run }) {
   const g = fx.glow;
   return (
     <>
+      {mixed && <p className="kpxp-hint">The selected shapes have different effects.</p>}
       <Group title="Shadow">
-        <Strip label="Shadow presets" value={s?.preset ?? "none"} options={SHADOWS.map((o) => ({ ...o, face: <span className="kpxp-fx" data-shadow={o.value} /> }))} onPick={(shadow) => effects({ shadow })} />
+        <Strip label="Shadow presets" value={mixed ? null : (s?.preset ?? "none")} options={SHADOWS.map((o) => ({ ...o, face: <span className="kpxp-fx" data-shadow={o.value} /> }))} onPick={(shadow) => effects({ shadow })} />
         {s && (
           <>
             <Row label="Color">
@@ -67,7 +70,7 @@ export function EffectsTab({ data, run }: { data: Inspected; run: Run }) {
         )}
       </Group>
       <Group title="Reflection">
-        <Strip label="Reflection presets" value={r ? reflectionPreset(r.size) : "none"} options={REFLECTIONS.map((o) => ({ ...o, face: <span className="kpxp-fx" data-reflection={o.value} /> }))} onPick={(reflection) => effects({ reflection })} />
+        <Strip label="Reflection presets" value={mixed ? null : r ? reflectionPreset(r.size) : "none"} options={REFLECTIONS.map((o) => ({ ...o, face: <span className="kpxp-fx" data-reflection={o.value} /> }))} onPick={(reflection) => effects({ reflection })} />
         {r && (
           <>
             <SliderRow label="Transparency" value={r.transparency} min={0} max={100} unit="%" onCommit={(v) => props("reflectionProps", { transparency: v / 100 })} />
@@ -78,7 +81,7 @@ export function EffectsTab({ data, run }: { data: Inspected; run: Run }) {
         )}
       </Group>
       <Group title="Glow">
-        <Strip label="Glow presets" value={g ? (GLOWS.includes(g.radius) ? g.radius : null) : 0} options={GLOWS.map((v) => ({ value: v, label: v ? `${v} pt glow` : "No glow", face: <span className="kpxp-fx" data-glow={v ? "on" : "none"} style={{ ["--kpxp-r" as string]: `${Math.min(6, v / 3)}px` }} /> }))} onPick={(v) => effects(v ? { glowProps: { radius: v } } : { glow: "none" })} />
+        <Strip label="Glow presets" value={mixed ? null : g ? (GLOWS.includes(g.radius) ? g.radius : null) : 0} options={GLOWS.map((v) => ({ value: v, label: v ? `${v} pt glow` : "No glow", face: <span className="kpxp-fx" data-glow={v ? "on" : "none"} style={{ ["--kpxp-r" as string]: `${Math.min(6, v / 3)}px` }} /> }))} onPick={(v) => effects(v ? { glowProps: { radius: v } } : { glow: "none" })} />
         {g && (
           <>
             <Row label="Color">
@@ -90,10 +93,10 @@ export function EffectsTab({ data, run }: { data: Inspected; run: Run }) {
         )}
       </Group>
       <Group title="Soft Edges">
-        <Strip label="Soft edge presets" value={SOFT_EDGES.includes(fx.softEdge) ? fx.softEdge : null} options={SOFT_EDGES.map((v) => ({ value: v, label: v ? `${v} pt soft edges` : "No soft edges", face: <span className="kpxp-fx" data-soft={v ? "on" : "none"} style={{ ["--kpxp-r" as string]: `${Math.min(6, v / 2)}px` }} /> }))} onPick={(softEdges) => effects({ softEdges })} />
-        <SliderRow label="Size" value={fx.softEdge} min={0} max={100} unit="pt" digits={1} onCommit={(softEdges) => effects({ softEdges })} />
+        <Strip label="Soft edge presets" value={!mixed && SOFT_EDGES.includes(fx.softEdge) ? fx.softEdge : null} options={SOFT_EDGES.map((v) => ({ value: v, label: v ? `${v} pt soft edges` : "No soft edges", face: <span className="kpxp-fx" data-soft={v ? "on" : "none"} style={{ ["--kpxp-r" as string]: `${Math.min(6, v / 2)}px` }} /> }))} onPick={(softEdges) => effects({ softEdges })} />
+        {!mixed && <SliderRow label="Size" value={fx.softEdge} min={0} max={100} unit="pt" digits={1} onCommit={(softEdges) => effects({ softEdges })} />}
       </Group>
-      <ThreeDSections data={data} run={run} />
+      <ThreeDSections data={data} run={run} mixed={mixed} />
       <div className="kdxp-actions">
         <PaneButton onClick={() => effects({ reset: true })}>Reset Effects</PaneButton>
       </div>
@@ -108,20 +111,22 @@ function reflectionPreset(size: number): string | null {
   return "full";
 }
 
-function ThreeDSections({ data, run }: { data: Inspected; run: Run }) {
-  const t = effectsView(data.shape.effects, data.theme).threeD;
+/** 3-D Format and 3-D Rotation from the first shape's model (the patch says only whether there is
+ *  3-D); blank and "Mixed" where the selected shapes' effects differ. */
+function ThreeDSections({ data, run, mixed }: { data: Inspected; run: Run; mixed: boolean }) {
+  const t = selectionEffects(data.format, data.shape, data.theme).threeD;
   const three = (p: Record<string, unknown>) => void run("shape.effects", { threeD: p });
   const num = (label: string, value: number, key: string, unit: string, min = -4000, max = 4000) => (
     <Row label={label}>
-      <NumField value={value} onChange={(v) => v !== value && three({ [key]: v })} min={min} max={max} step={1} unit={unit} digits={1} width={60} />
+      <MaybeNum value={mixed ? null : value} onChange={(v) => (mixed || v !== value) && three({ [key]: v })} min={min} max={max} step={1} unit={unit} digits={1} width={60} />
     </Row>
   );
+  const select = (value: string, options: Option<string>[], apply: (v: string) => void) =>
+    mixed ? <PresetSelect value="" options={options} mixed onChange={apply} /> : <Choice value={value} options={options} onChange={apply} />;
   const bevel = (label: string, key: "bevelTop" | "bevelBottom", b: Bevel | null) => (
     <>
-      <Row label={label}>
-        <Choice value={b?.preset ?? "none"} options={named(["none", ...BEVELS], b?.preset)} onChange={(v) => three({ [key]: v })} />
-      </Row>
-      {b && (
+      <Row label={label}>{select(b?.preset ?? "none", named(["none", ...BEVELS], b?.preset), (v) => three({ [key]: v }))}</Row>
+      {b && !mixed && (
         <>
           {num("Width", b.w, `${key}W`, "pt", 0, 1584)}
           {num("Height", b.h, `${key}H`, "pt", 0, 1584)}
@@ -136,23 +141,17 @@ function ThreeDSections({ data, run }: { data: Inspected; run: Run }) {
         {bevel("Bottom bevel", "bevelBottom", t.bottom)}
         {num("Depth", t.depth, "depth", "pt", 0, 1584)}
         {num("Contour", t.contour, "contour", "pt", 0, 1584)}
-        <Row label="Material">
-          <Choice value={t.material} options={named(MATERIALS, t.material)} onChange={(material) => three({ material })} />
-        </Row>
-        <Row label="Lighting">
-          <Choice value={t.lighting} options={named(LIGHTS, t.lighting)} onChange={(lighting) => three({ lighting })} />
-        </Row>
+        <Row label="Material">{select(t.material, named(MATERIALS, t.material), (material) => three({ material }))}</Row>
+        <Row label="Lighting">{select(t.lighting, named(LIGHTS, t.lighting), (lighting) => three({ lighting }))}</Row>
       </Group>
       <Group title="3-D Rotation">
-        <Row label="Presets">
-          <Choice value={t.camera} options={named(CAMERAS, t.camera)} onChange={(camera) => three({ camera })} />
-        </Row>
+        <Row label="Presets">{select(t.camera, named(CAMERAS, t.camera), (camera) => three({ camera }))}</Row>
         {num("X Rotation", t.rotX, "rotX", "°", 0, 359.9)}
         {num("Y Rotation", t.rotY, "rotY", "°", 0, 359.9)}
         {num("Z Rotation", t.rotZ, "rotZ", "°", 0, 359.9)}
         {num("Distance from ground", t.z, "z", "pt")}
         <Row>
-          <PaneButton disabled={!t.present} onClick={() => three({ reset: true })}>
+          <PaneButton disabled={!t.present && !mixed} onClick={() => three({ reset: true })}>
             Reset 3-D
           </PaneButton>
         </Row>

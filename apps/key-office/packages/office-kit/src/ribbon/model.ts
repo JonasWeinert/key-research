@@ -78,6 +78,10 @@ export interface ColorControl extends Common {
   extra?: MenuSpec;
   /** Remember key for the last colour. */
   remember: string;
+  /** The selection's colour (`#RRGGBB`, `auto`, a highlight id; null when it is mixed or has
+   *  none): the palette marks it. Without it the palette marks the last colour picked. The bar
+   *  keeps showing the colour the button applies. */
+  current?: Read<string | null>;
 }
 
 /** The kit's own galleries (`galleries.tsx`). */

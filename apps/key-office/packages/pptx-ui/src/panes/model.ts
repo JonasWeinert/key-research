@@ -2,6 +2,7 @@
 // colour references, fills, lines, effects, text bodies, 3-D XML) and the command parameters
 // they write back. Pure: the panes and their tests use it.
 import type { GradStop, Gradient, GradientKind, ShapeFill } from "@key/office-kit/panes/fill-line";
+import type { ShapeFormat } from "../engine/protocol";
 
 // ── colours ─────────────────────────────────────────────────────────────
 
@@ -110,8 +111,8 @@ export function hexParam(hex: string, transparency = 0): unknown {
 
 // ── fills ───────────────────────────────────────────────────────────────
 
-/** The fill kinds of Format Shape's radios. */
-export type FillKind = "auto" | "none" | "solid" | "gradient" | "picture" | "pattern" | "background" | "group";
+/** The fill kinds of Format Shape's radios (`mixed`: the selected shapes' fills differ). */
+export type FillKind = "auto" | "none" | "solid" | "gradient" | "picture" | "pattern" | "background" | "group" | "mixed";
 /** A stop remembers the reference it came from, so an untouched stop keeps its theme colour. */
 type SourcedStop = GradStop & { src?: { color: string; transparency: number; ref: unknown } };
 
@@ -422,7 +423,7 @@ export interface TextBoxView {
   warp: string;
 }
 
-const DIRECTION_PARAM: Record<string, string> = { horizontal: "horizontal", vertical: "rotate90", vertical270: "rotate270", stacked: "stacked", eaVertical: "rotate90", mongolianVertical: "rotate90", wordArtVertRtl: "stacked" };
+const DIRECTION_PARAM: Record<string, string> = { horizontal: "horizontal", vertical: "rotate90", vertical270: "rotate270", stacked: "stacked", eaVertical: "rotate90", mongolianVertical: "rotate90", stackedRtl: "stacked", wordArtVertRtl: "stacked" };
 const AUTOFIT_PARAM: Record<string, string> = { none: "none", shrink: "shrink", shape: "resize" };
 
 /** A text body's box settings (`text.body`), as Text Box's controls take them (their params' names). */
@@ -499,3 +500,87 @@ export function pictureAdjust(kind: unknown): PictureView | null {
     crop: { left: pct(n(crop[0], 0)), top: pct(n(crop[1], 0)), right: pct(n(crop[2], 0)), bottom: pct(n(crop[3], 0)) },
   };
 }
+
+// ── the selection as the patch reports it ───────────────────────────────
+// `format.shape` (`ShapeFormat`) has the selected shapes' resolved fill, line, effects and text
+// body, null and named in `mixed` where several shapes differ. The panes read it first and the
+// first shape's model (`shape.inspect`) for what it doesn't carry: theme links to keep, 3-D, a
+// shadow's or glow's transparency.
+
+/** The selected shapes don't share any of `keys`. */
+export const mixedIn = (f: ShapeFormat | null | undefined, ...keys: string[]) => !!f?.mixed?.some((k) => keys.includes(k));
+
+/** The fill Format Shape shows: mixed across shapes, else the patch's (`fillDetail`), else the
+ *  model's. A shape without a fill of its own shows Automatic (its style's), as before. */
+export function selectionFill(format: ShapeFormat | null | undefined, shape: Record<string, unknown>, theme: Theme): FillView {
+  if (mixedIn(format, "fill", "fillDetail")) return { kind: "mixed", model: null };
+  if (shape.fill == null) return fillView(null, theme);
+  return fillView(format?.fillDetail ?? shape.fill, theme);
+}
+
+/** The line Format Shape shows, and which of its fields the selected shapes don't share. */
+export type LineField = "kind" | "width" | "style" | "transparency";
+export interface SelectionLine extends LineView {
+  /** `kind` (and colour), `width`, `style` (dash, cap, join, compound, arrows), `transparency`. */
+  mixed: Set<LineField>;
+}
+export function selectionLine(format: ShapeFormat | null | undefined, shape: Record<string, unknown>, theme: Theme): SelectionLine {
+  const own = (shape.line ?? {}) as Record<string, unknown>;
+  const merged: Record<string, unknown> = { ...own };
+  if (format) {
+    // The resolved width and style (a theme line's 0.75 pt, its dash): what is drawn.
+    if (typeof format.lineWidth === "number") merged.width = format.lineWidth;
+    for (const [k, v] of Object.entries(format.lineStyle ?? {})) if (v != null) merged[k] = v;
+  }
+  const lv = lineView(merged, theme, format?.line);
+  if (format && lv.kind === "auto" && typeof format.lineTransparency === "number") lv.transparency = Math.round(format.lineTransparency * 100);
+  const mixed = new Set<LineField>();
+  if (mixedIn(format, "line")) mixed.add("kind");
+  if (mixedIn(format, "lineWidth")) mixed.add("width");
+  if (mixedIn(format, "lineStyle")) mixed.add("style");
+  if (mixedIn(format, "lineTransparency")) mixed.add("transparency");
+  return { ...lv, mixed };
+}
+
+/** The effects Format Shape shows; `mixed` when the selected shapes' effects differ. */
+export interface SelectionEffects extends EffectsView {
+  mixed: boolean;
+}
+type ShapeEffects = NonNullable<ShapeFormat["effects"]>;
+export function selectionEffects(format: ShapeFormat | null | undefined, shape: Record<string, unknown>, theme: Theme): SelectionEffects {
+  const own = effectsView(shape.effects, theme);
+  if (mixedIn(format, "effects")) return { shadow: null, reflection: null, glow: null, softEdge: 0, threeD: own.threeD, mixed: true };
+  const fx = format?.effects as ShapeEffects | undefined;
+  if (!fx) return { ...own, mixed: false };
+  // The resolved effects (a theme's effect style included); the model's own where it has them,
+  // for what the summary lacks (a colour's transparency, the shadow's alignment).
+  const n = (v: unknown, d = 0) => (typeof v === "number" && Number.isFinite(v) ? v : d);
+  let shadow = own.shadow;
+  if (fx.shadow === "none") shadow = null;
+  else if (!shadow && fx.shadowProps) {
+    const p = fx.shadowProps;
+    const preset = fx.shadow === "inner" ? "inner" : n(p.dist) === 0 ? "center" : n(p.dir) === 90 ? "bottom" : "outer";
+    shadow = { preset, color: p.color, ref: null, transparency: 0, size: Math.round(n(p.sx, 1) * 100), blur: r1(n(p.blur)), angle: Math.round(n(p.dir)), distance: r1(n(p.dist)) };
+  }
+  let reflection = own.reflection;
+  if (!fx.reflection) reflection = null;
+  else if (!reflection) {
+    const rf = (fx.reflectionProps ?? {}) as Record<string, unknown>;
+    reflection = { transparency: percentOf(n(rf.startAlpha, 0.5)), size: Math.round(n(rf.endPos, 0.35) * 100), distance: r1(n(rf.dist)), blur: r1(n(rf.blur)) };
+  }
+  let glow = own.glow;
+  if (!fx.glow) glow = null;
+  else if (!glow) glow = { radius: r1(n(fx.glow.radius)), color: fx.glow.color, ref: null, transparency: 0 };
+  return { shadow, reflection, glow, softEdge: r1(n(fx.softEdges, own.softEdge)), threeD: own.threeD, mixed: false };
+}
+
+/** The text box Format Shape shows: the patch's resolved body (the layout's anchor and insets
+ *  included), else the model's own; `mixed` when the selected shapes' bodies differ. */
+export function selectionTextBox(format: ShapeFormat | null | undefined, shape: Record<string, unknown>): TextBoxView & { mixed: boolean } {
+  if (mixedIn(format, "textBody")) return { ...textBoxView(null), mixed: true };
+  const body = format?.textBody ?? (shape.text as { body?: unknown } | null | undefined)?.body;
+  return { ...textBoxView({ body }), mixed: false };
+}
+
+/** A frame field (`x`, `y`, `w`, `h`, `rotation`) unless the selected shapes differ. */
+export const frameField = (format: ShapeFormat | null | undefined, key: "x" | "y" | "w" | "h" | "rotation", value: number): number | null => (mixedIn(format, key) ? null : value);

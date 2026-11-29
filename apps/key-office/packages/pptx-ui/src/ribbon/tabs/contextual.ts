@@ -5,6 +5,7 @@ import { big, heading, ico, item, menu, row, sep, small, split, stack, sub, type
 import type { EditorSnapshot } from "@key/office-kit/state/editor";
 import { chartElementsMenu } from "../../dialogs/format/chart-elements";
 import { arrangeMenu, effectsMenu, fontColor, shapeFill, shapeOutline } from "./home";
+import { frameSize } from "./format-state";
 
 /** Picture Format › Artistic Effects (`picture.artisticEffect`). */
 const artisticMenu: MenuItem[] = ([
@@ -40,10 +41,10 @@ const placeholderMenu: MenuItem[] = ([
   ["content", "Content", "textBox"], ["text", "Text", "textBox"], ["picture", "Picture", "picture"], ["chart", "Chart", "chart"], ["table", "Table", "insertTable"], ["media", "Media", "video"],
 ] as const).map(([kind, label, icon]) => item("master.insertPlaceholder", label, { kind }, { icon }));
 
-const shape = (s: EditorSnapshot) => (s.format.extra?.shape ?? null) as { w?: number; h?: number; rotation?: number } | null;
+/** Height / Width: the selected shape's frame, blank when the selected shapes differ. */
 const size = (key: "w" | "h", label: string, keytip: string): NumberControl => ({
   type: "number", cmd: "shape.resize", label, keytip, unit: "length", step: 7.2, min: 1, width: 72,
-  value: (s) => shape(s)?.[key] ?? null, apply: (pt) => ({ [key]: pt }),
+  value: (s) => frameSize(s.format, key), apply: (pt) => ({ [key]: pt }),
 });
 
 const arrange = (): TabDef["groups"][number] => ({

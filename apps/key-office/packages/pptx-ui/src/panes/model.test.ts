@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { effectsView, fillParams, fillView, firstRun, gradientParam, hexParam, lineView, parseThreeD, pictureAdjust, refParam, resolveColor, textBoxView } from "./model";
+import { effectsView, fillParams, fillView, firstRun, frameField, gradientParam, hexParam, lineView, parseThreeD, pictureAdjust, refParam, resolveColor, selectionEffects, selectionFill, selectionLine, selectionTextBox, textBoxView } from "./model";
 
 const THEME = ["#000000", "#FFFFFF", "#1E2B3C", "#EDEBE7", "#2E6FD8", "#F26B1D", "#2EA36F", "#8A5CD8", "#D83F6B", "#E3B21C", "#2E6FD8", "#7A5BA6"];
 const rgb = (r: number, g: number, b: number, mods?: { op: string; val: number }[]) => ({ base: { kind: "rgb", rgb: { r, g, b, a: 255 } }, ...(mods ? { mods } : {}) });
@@ -86,5 +86,57 @@ describe("lines, effects, text and pictures", () => {
   it("reads a picture's adjustments", () => {
     expect(pictureAdjust({ type: "picture", fill: { adjust: { brightness: 0.2, contrast: -0.1, saturation: 1.5, grayscale: false }, alpha: 0.7, crop: [0.1, 0.05, 0, 0] } })).toEqual({ brightness: 20, contrast: -10, saturation: 150, transparency: 30, grayscale: false, crop: { left: 10, top: 5, right: 0, bottom: 0 } });
     expect(pictureAdjust({ type: "shape" })).toBeNull();
+  });
+});
+
+describe("the selection as the patch reports it", () => {
+  const format = {
+    id: 3, kind: "shape", name: "Rectangle 3", preset: "rect", x: 60, y: 60, w: 200, h: 120, rotation: 0, flipH: false, flipV: false,
+    fill: "#2E6FD8", line: "#000000", lineWidth: 3, altText: "", locked: false, placeholder: null, count: 1,
+    fillDetail: { kind: "gradient", rotateWithShape: true, shape: { angle: 45, kind: "linear", scaled: false }, stops: [{ color: scheme("accent1"), pos: 0 }, { color: scheme("accent2"), pos: 1 }] },
+    lineTransparency: 0.25,
+    lineStyle: { dash: { kind: "preset", name: "dash" }, cap: "round", join: null, compound: null, head: null, tail: { kind: "triangle", w: "med", len: "med" } },
+    effects: { shadow: "outer" as const, shadowProps: { color: "#000000", blur: 4, dist: 3, dir: 45, sx: 1, sy: 1 }, glow: { color: "#FFC000", radius: 8 }, softEdges: 2.5, reflection: false, bevel: null, threeD: false },
+    textBody: { anchor: "middle", vert: "vertical270", autofit: { kind: "shape" }, wrap: false, insetL: 10, insetT: 2, insetR: 10, insetB: 2, columns: 2, colSpacing: 6 },
+  };
+  const own = { fill: { kind: "gradient" }, line: null, effects: null, text: { body: { anchor: null } } };
+
+  it("reads the fill from the patch, and mixed across shapes", () => {
+    const g = selectionFill(format, own, THEME);
+    expect(g.kind).toBe("gradient");
+    expect(g.model).toMatchObject({ type: "gradient", kind: "linear", angle: 45, stops: [{ pos: 0, color: "2E6FD8" }, { pos: 100, color: "F26B1D" }] });
+    expect(selectionFill({ ...format, fill: null, fillDetail: undefined, mixed: ["fill", "fillDetail"] }, own, THEME).kind).toBe("mixed");
+    // No fill of its own: Automatic (the style's), as the model says.
+    expect(selectionFill(format, { fill: null }, THEME).kind).toBe("auto");
+  });
+
+  it("reads the resolved line width and style", () => {
+    const l = selectionLine(format, own, THEME);
+    expect(l).toMatchObject({ kind: "auto", color: "#000000", width: 3, dash: "dash", cap: "round", transparency: 25, head: null, tail: { kind: "triangle" } });
+    expect([...l.mixed]).toEqual([]);
+    const m = selectionLine({ ...format, line: null, lineWidth: null, lineStyle: undefined, mixed: ["line", "lineWidth", "lineStyle"] }, own, THEME);
+    expect([...m.mixed].sort()).toEqual(["kind", "style", "width"]);
+  });
+
+  it("reads resolved effects, the model's where it has them", () => {
+    const fx = selectionEffects(format, own, THEME);
+    expect(fx.mixed).toBe(false);
+    expect(fx.shadow).toMatchObject({ preset: "outer", color: "#000000", size: 100, blur: 4, angle: 45, distance: 3 });
+    expect(fx.glow).toMatchObject({ radius: 8, color: "#FFC000" });
+    expect(fx.softEdge).toBe(2.5);
+    expect(fx.reflection).toBeNull();
+    // The model's own shadow keeps its transparency.
+    const withOwn = selectionEffects(format, { effects: { outerShadow: { color: rgb(0, 0, 0, [{ op: "alpha", val: 40000 }]), blur: 4, dist: 3, dir: 45, sx: 1 } } }, THEME);
+    expect(withOwn.shadow?.transparency).toBe(60);
+    expect(selectionEffects({ ...format, effects: { ...format.effects, shadow: "none" } }, { effects: { outerShadow: { blur: 1 } } }, THEME).shadow).toBeNull();
+    expect(selectionEffects({ ...format, effects: undefined, mixed: ["effects"] }, own, THEME)).toMatchObject({ mixed: true, shadow: null, glow: null });
+  });
+
+  it("reads the resolved text box", () => {
+    expect(selectionTextBox(format, own)).toMatchObject({ mixed: false, anchor: "middle", direction: "rotate270", autofit: "resize", wrap: false, margins: { left: 10, top: 2, right: 10, bottom: 2 }, columns: 2, spacing: 6 });
+    expect(selectionTextBox(null, { text: { body: { anchor: "bottom" } } }).anchor).toBe("bottom");
+    expect(selectionTextBox({ ...format, textBody: undefined, mixed: ["textBody"] }, own).mixed).toBe(true);
+    expect(frameField({ ...format, mixed: ["w"] }, "w", 200)).toBeNull();
+    expect(frameField(format, "h", 120)).toBe(120);
   });
 });

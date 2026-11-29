@@ -2,12 +2,17 @@
 // groups PowerPoint has, Key's look.
 import { big, dialogFor, heading, ico, item, menu, row, sep, small, split, stack, sub, type ColorControl, type MenuItem, type Read, type TabDef } from "@key/office-kit/ribbon/model";
 import { HIGHLIGHTS } from "@key/office-kit/ribbon/colors";
+import { DASHES } from "@key/office-kit/panes/fill-line";
 import type { EditorController, EditorSnapshot } from "@key/office-kit/state/editor";
 import { LAYOUTS } from "../galleries";
 import { TableGrid } from "../../dialogs/design/table-grid";
+import {
+  anchorIs, capsOf, characterSpacingIs, columnsAre, dashIs, deckUnderline, directionIs, effectsOn, fillColor, highlightColor, lineColor, lineSpacingIs, lineWidthIs, noEffects,
+  pressed, shapeOf, textColor, type EffectKey,
+} from "./format-state";
 
-/** Pressed from the command state when the host sends one, else from the formatting. */
-export const fmt = (cmd: string, key: keyof EditorSnapshot["format"]): Read<boolean> => (s) => s.commands[cmd]?.checked ?? !!s.format[key];
+/** Pressed from the formatting (not where the selection is mixed), else from the command state. */
+export const fmt = (cmd: string, key: keyof EditorSnapshot["format"]): Read<boolean> => pressed(cmd, key);
 const alignIs = (a: string): Read<boolean> => (s) => s.format.align === a;
 
 export const pasteMenu: MenuItem[] = [
@@ -47,31 +52,38 @@ export const sectionMenu: MenuItem[] = [
   item("section.removeAll", "Remove All Sections"),
 ];
 
+/** Small Caps / All Caps (`format.caps`): checked from the selection, a checked one turns caps off. */
+const capsItem = (caps: "small" | "all", label: string): MenuItem =>
+  item("format.caps", label, { caps }, {
+    checked: (s) => capsOf(s.format) === caps,
+    action: (e) => void e.run("format.caps", { caps: capsOf(e.state.format) === caps ? "none" : caps }).catch((err: unknown) => e.host.notify?.(err instanceof Error ? err.message : String(err), "error")),
+  });
 export const caseMenu: MenuItem[] = [
   item("format.case", "Sentence case.", { mode: "sentence" }),
   item("format.case", "lowercase", { mode: "lower" }),
   item("format.case", "UPPERCASE", { mode: "upper" }),
   item("format.case", "Capitalize Each Word", { mode: "title" }),
   item("format.case", "tOGGLE cASE", { mode: "toggle" }),
+  sep,
+  capsItem("small", "Small Caps"),
+  capsItem("all", "All Caps"),
 ];
 export const spacingMenu: MenuItem[] = [
-  item("format.spacing", "Very Tight", { pt: -3 }),
-  item("format.spacing", "Tight", { pt: -1.5 }),
-  item("format.spacing", "Normal", { pt: 0 }),
-  item("format.spacing", "Loose", { pt: 3 }),
-  item("format.spacing", "Very Loose", { pt: 6 }),
+  ...([["Very Tight", -3], ["Tight", -1.5], ["Normal", 0], ["Loose", 3], ["Very Loose", 6]] as const).map(([label, pt]) => item("format.spacing", label, { pt }, { checked: characterSpacingIs(pt) })),
   sep,
   item("format.fontDialog", "More Spacing…", { tab: "advanced" }),
 ];
+/** Checked when the selection's underline (the DOCX protocol's name) is DeckCraft's `style`. */
+const underlineIs = (style: string): Read<boolean> => (s) => deckUnderline(s.format.underline) === style;
 export const underlineMenu: MenuItem[] = [
-  item("format.underline", "Underline", { on: true, style: "sng" }, { icon: "underline" }),
-  item("format.underline", "Double Underline", { on: true, style: "dbl" }, { icon: "doubleUnderline" }),
-  item("format.underline", "Thick Underline", { on: true, style: "heavy" }),
-  item("format.underline", "Dotted Underline", { on: true, style: "dotted" }),
-  item("format.underline", "Dashed Underline", { on: true, style: "dash" }),
-  item("format.underline", "Wavy Underline", { on: true, style: "wavy" }),
+  item("format.underline", "Underline", { on: true, style: "sng" }, { icon: "underline", checked: underlineIs("sng") }),
+  item("format.underline", "Double Underline", { on: true, style: "dbl" }, { icon: "doubleUnderline", checked: underlineIs("dbl") }),
+  item("format.underline", "Thick Underline", { on: true, style: "heavy" }, { checked: underlineIs("heavy") }),
+  item("format.underline", "Dotted Underline", { on: true, style: "dotted" }, { checked: underlineIs("dotted") }),
+  item("format.underline", "Dashed Underline", { on: true, style: "dash" }, { checked: underlineIs("dash") }),
+  item("format.underline", "Wavy Underline", { on: true, style: "wavy" }, { checked: underlineIs("wavy") }),
   sep,
-  item("format.underline", "No Underline", { on: false }),
+  item("format.underline", "No Underline", { on: false }, { checked: underlineIs("none") }),
 ];
 export const bulletsMenu: MenuItem[] = [
   item("format.bullets", "None", { on: false }),
@@ -92,23 +104,23 @@ export const numberingMenu: MenuItem[] = [
   dialogFor("format.numbering", "bullets", "Bullets and Numbering…", { tab: "numbered" }),
 ];
 export const lineSpacingMenu: MenuItem[] = [
-  ...[1.0, 1.5, 2.0, 2.5, 3.0].map((v) => item("format.lineSpacing", v.toFixed(1), { lines: v }, { checked: (s) => s.format.lineSpacing === v })),
+  ...[1.0, 1.5, 2.0, 2.5, 3.0].map((v) => item("format.lineSpacing", v.toFixed(1), { lines: v }, { checked: lineSpacingIs(v) })),
   sep,
   item("format.paragraphDialog", "Line Spacing Options…"),
 ];
 export const directionMenu: MenuItem[] = [
-  item("format.direction", "Horizontal", { dir: "horizontal" }),
-  item("format.direction", "Rotate all text 90°", { dir: "rotate90" }),
-  item("format.direction", "Rotate all text 270°", { dir: "rotate270" }),
-  item("format.direction", "Stacked", { dir: "stacked" }),
+  item("format.direction", "Horizontal", { dir: "horizontal" }, { checked: directionIs("horizontal") }),
+  item("format.direction", "Rotate all text 90°", { dir: "rotate90" }, { checked: directionIs("rotate90") }),
+  item("format.direction", "Rotate all text 270°", { dir: "rotate270" }, { checked: directionIs("rotate270") }),
+  item("format.direction", "Stacked", { dir: "stacked" }, { checked: directionIs("stacked") }),
 ];
 export const anchorMenu: MenuItem[] = [
-  item("format.anchor", "Top", { anchor: "top" }, { icon: "cellTopCenter" }),
-  item("format.anchor", "Middle", { anchor: "middle" }, { icon: "cellCenter" }),
-  item("format.anchor", "Bottom", { anchor: "bottom" }, { icon: "cellBottomCenter" }),
+  item("format.anchor", "Top", { anchor: "top" }, { icon: "cellTopCenter", checked: anchorIs("top") }),
+  item("format.anchor", "Middle", { anchor: "middle" }, { icon: "cellCenter", checked: anchorIs("middle") }),
+  item("format.anchor", "Bottom", { anchor: "bottom" }, { icon: "cellBottomCenter", checked: anchorIs("bottom") }),
 ];
 export const columnsMenu: MenuItem[] = [
-  ...[1, 2, 3].map((count) => item("format.columns", count === 1 ? "One Column" : `${count === 2 ? "Two" : "Three"} Columns`, { count }, { icon: count === 1 ? "columnsOne" : count === 2 ? "columns" : "columnsThree" })),
+  ...[1, 2, 3].map((count) => item("format.columns", count === 1 ? "One Column" : `${count === 2 ? "Two" : "Three"} Columns`, { count }, { icon: count === 1 ? "columnsOne" : count === 2 ? "columns" : "columnsThree", checked: columnsAre(count) })),
   sep,
   // With neither count nor spacing the engine asks for its Columns dialog.
   item("format.columns", "More Columns…", {}),
@@ -162,31 +174,42 @@ export const arrangeMenu: MenuItem[] = [
 ];
 
 export const fontColor: ColorControl = {
-  type: "color", cmd: "format.color", label: "Font Color", icon: "fontColor", keytip: "FC", initial: "C00000", remember: "pptx.fontColor",
+  type: "color", cmd: "format.color", label: "Font Color", icon: "fontColor", keytip: "FC", initial: "C00000", remember: "pptx.fontColor", current: textColor,
   autoLabel: "Automatic", apply: (c) => ({ color: c && c !== "auto" ? (c.startsWith("#") ? c : `#${c}`) : "tx1" }),
 };
 export const highlight: ColorControl = {
   type: "color", cmd: "format.highlight", label: "Text Highlight Color", icon: "highlight", keytip: "I", initial: "yellow", remember: "pptx.highlight",
-  palette: "highlight", noneLabel: "No Color",
+  palette: "highlight", noneLabel: "No Color", current: highlightColor,
   // The palette's ids are Word's (brightGreen, gray50…); DeckCraft takes any colour as hex.
   apply: (c) => (c && c !== "none" ? { color: `#${HIGHLIGHTS.find((h) => h.id === c)?.hex ?? c.replace("#", "")}` } : {}),
 };
 export const shapeFill: ColorControl = {
   type: "color", cmd: "shape.fill", label: "Shape Fill", icon: "shapeFill", keytip: "SF", initial: "4472C4", remember: "pptx.shapeFill",
-  noneLabel: "No Fill", apply: (c) => (c ? { color: c.startsWith("#") ? c : `#${c}` } : { none: true }),
+  noneLabel: "No Fill", current: fillColor, apply: (c) => (c ? { color: c.startsWith("#") ? c : `#${c}` } : { none: true }),
 };
 export const shapeOutline: ColorControl = {
   type: "color", cmd: "shape.line", label: "Shape Outline", icon: "shapeOutline", keytip: "SO", initial: "2F528F", remember: "pptx.shapeLine",
-  noneLabel: "No Outline", apply: (c) => (c ? { color: c.startsWith("#") ? c : `#${c}` } : { none: true }),
-  extra: [sep, sub("Weight", [0.25, 0.5, 0.75, 1, 1.5, 2.25, 3, 4.5, 6].map((w) => item("shape.line", `${w} pt`, { width: w }))), sub("Dashes", ["solid", "dot", "dash", "lgDash", "dashDot", "sysDot", "sysDash"].map((dash) => item("shape.line", dash, { dash })))],
+  noneLabel: "No Outline", current: lineColor, apply: (c) => (c ? { color: c.startsWith("#") ? c : `#${c}` } : { none: true }),
+  extra: [
+    sep,
+    sub("Weight", [0.25, 0.5, 0.75, 1, 1.5, 2.25, 3, 4.5, 6].map((w) => item("shape.line", `${w} pt`, { width: w }, { checked: lineWidthIs(w) }))),
+    sub("Dashes", ["solid", "dot", "sysDot", "dash", "dashDot", "lgDash", "sysDash"].map((dash) => item("shape.line", String(DASHES.find((d) => d.value === dash)?.label ?? dash), { dash }, { checked: dashIs(dash) }))),
+  ],
 };
+/** One Shape Effects row: checked while the selected shapes have it; a checked row takes it off. */
+const effect = (key: EffectKey, label: string, on: Record<string, unknown>, off: Record<string, unknown>): MenuItem =>
+  item("shape.effects", label, on, {
+    checked: (s) => !!effectsOn(shapeOf(s.format))?.[key],
+    action: (e) => void e.run("shape.effects", effectsOn(shapeOf(e.state.format))?.[key] ? off : on).catch((err: unknown) => e.host.notify?.(err instanceof Error ? err.message : String(err), "error")),
+  });
 export const effectsMenu: MenuItem[] = [
-  item("shape.effects", "Shadow", { shadow: "outer" }),
-  item("shape.effects", "Reflection", { reflection: "tight" }),
-  item("shape.effects", "Glow", { glow: 5 }),
-  item("shape.effects", "Soft Edges", { softEdges: 5 }),
+  effect("shadow", "Shadow", { shadow: "outer" }, { shadow: "none" }),
+  effect("reflection", "Reflection", { reflection: "tight" }, { reflection: "none" }),
+  effect("glow", "Glow", { glow: 5 }, { glow: "none" }),
+  effect("softEdges", "Soft Edges", { softEdges: 5 }, { softEdges: 0 }),
   sep,
-  item("shape.effects", "No Effects", { none: true }),
+  // The engine has no `none`: every effect off (kept as the shape's own, so a theme's effects stay off too).
+  item("shape.effects", "No Effects", { shadow: "none", reflection: "none", glow: "none", softEdges: 0, bevel: "none" }, { checked: (s) => noEffects(shapeOf(s.format)) }),
 ];
 
 export const home: TabDef = {
@@ -262,7 +285,7 @@ export const home: TabDef = {
             ico("format.alignCenter", { icon: "alignCenter", toggle: true, checked: alignIs("center"), keytip: "AC" }),
             ico("format.alignRight", { icon: "alignRight", toggle: true, checked: alignIs("right"), keytip: "AR" }),
             ico("format.justify", { icon: "justify", toggle: true, checked: alignIs("justify"), keytip: "AJ" }),
-            menu("Align", [item("format.align", "Distributed", { align: "distributed" }), item("format.align", "Justify Low", { align: "justifyLow" })], { size: "icon", icon: "distribute", cmd: "format.align" }),
+            menu("Align", [item("format.align", "Distributed", { align: "distributed" }, { checked: alignIs("distribute") }), item("format.align", "Justify Low", { align: "justifyLow" }, { checked: alignIs("justLow") })], { size: "icon", icon: "distribute", cmd: "format.align" }),
             menu("Columns", columnsMenu, { size: "icon", icon: "columns", cmd: "format.columns" }),
           ),
           row(

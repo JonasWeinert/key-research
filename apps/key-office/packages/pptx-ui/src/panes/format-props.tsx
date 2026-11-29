@@ -1,15 +1,17 @@
 // Format Shape › Size & Properties (size, rotation, scale, lock aspect ratio, position, alt text),
 // Text Box (alignment, direction, autofit, margins, wrap, columns), Text Options (text fill,
 // transparency, outline, shadow, transform) and Picture (corrections, colour, transparency, crop).
+// Frame, text box and text colour come from the patch, blank where the selected shapes differ.
 import { useEffect, useRef, useState } from "react";
-import { Check, Choice, LengthField, NumField, Radios, Row, type Option } from "@key/office-kit/dialogs/form";
+import { Check, Choice, NumField, Radios, Row, type Option } from "@key/office-kit/dialogs/form";
+import { Check as TriCheck } from "@key/office-kit/dialogs/fields";
 import { ColorInput } from "@key/office-kit/dialogs/color";
-import { TransparencyRow, css } from "@key/office-kit/panes/fill-line";
+import { PresetSelect, TransparencyRow, css } from "@key/office-kit/panes/fill-line";
 import { PaneButton, read, useLive } from "@key/office-kit/panes/kit";
 import type { EditorController } from "@key/office-kit/state/editor";
-import { firstRun, pictureAdjust, presetLabel, textBoxView } from "./model";
+import { firstRun, frameField, pictureAdjust, presetLabel, selectionTextBox } from "./model";
 import { remember, remembered } from "./common";
-import { Group, SliderRow } from "./fields";
+import { Group, MaybeLength, MaybeNum, SliderRow } from "./fields";
 import type { Inspected, Run } from "./format-shape";
 
 // ── Size & Properties ───────────────────────────────────────────────────
@@ -30,17 +32,21 @@ export function SizeTab({ data, run, hasText }: { data: Inspected; run: Run; has
   const size = (p: Record<string, unknown>) => void run("shape.sizePosition", lock ? { ...p, lockAspect: true } : p);
   const [dx, dy] = center && single ? [box.w / 2, box.h / 2] : [0, 0];
   const pct = (cur: number, b: number) => (b > 0 ? Math.round((cur / b) * 1000) / 10 : 100);
+  // The first shape's frame, blank where the selected shapes differ (a value typed there applies to all).
+  const f = data.format;
+  const [h, w, rot] = [frameField(f, "h", box.h), frameField(f, "w", box.w), frameField(f, "rotation", Math.round(rotation * 10) / 10)];
+  const [x, y] = [frameField(f, "x", box.x + dx), frameField(f, "y", box.y + dy)];
   return (
     <>
       <Group title="Size">
         <Row label="Height">
-          <LengthField value={box.h} min={0} onChange={(h) => Math.abs(h - box.h) > 0.005 && size({ h })} />
+          <MaybeLength value={h} min={0} onChange={(v) => (h == null || Math.abs(v - box.h) > 0.005) && size({ h: v })} />
         </Row>
         <Row label="Width">
-          <LengthField value={box.w} min={0} onChange={(w) => Math.abs(w - box.w) > 0.005 && size({ w })} />
+          <MaybeLength value={w} min={0} onChange={(v) => (w == null || Math.abs(v - box.w) > 0.005) && size({ w: v })} />
         </Row>
         <Row label="Rotation">
-          <NumField value={Math.round(rotation * 10) / 10} onChange={(rot) => rot !== rotation && void run("shape.sizePosition", { rot })} min={-3600} max={3600} step={1} unit="°" digits={1} width={64} />
+          <MaybeNum value={rot} onChange={(v) => (rot == null || v !== rotation) && void run("shape.sizePosition", { rot: v })} min={-3600} max={3600} step={1} unit="°" digits={1} width={64} />
         </Row>
         <Row label="Scale Height" disabled={!single}>
           <NumField value={pct(box.h, base.h)} disabled={!single} onChange={(v) => v > 0 && v !== pct(box.h, base.h) && size({ h: (base.h * v) / 100 })} min={1} max={10000} step={1} unit="%" digits={1} width={64} />
@@ -54,10 +60,10 @@ export function SizeTab({ data, run, hasText }: { data: Inspected; run: Run; has
       </Group>
       <Group title="Position">
         <Row label="Horizontal">
-          <LengthField value={box.x + dx} min={-100000} onChange={(x) => Math.abs(x - box.x - dx) > 0.005 && void run("shape.sizePosition", { x: x - dx })} />
+          <MaybeLength value={x} min={-100000} onChange={(v) => (x == null || Math.abs(v - box.x - dx) > 0.005) && void run("shape.sizePosition", { x: v - dx })} />
         </Row>
         <Row label="Vertical">
-          <LengthField value={box.y + dy} min={-100000} onChange={(y) => Math.abs(y - box.y - dy) > 0.005 && void run("shape.sizePosition", { y: y - dy })} />
+          <MaybeLength value={y} min={-100000} onChange={(v) => (y == null || Math.abs(v - box.y - dy) > 0.005) && void run("shape.sizePosition", { y: v - dy })} />
         </Row>
         <Row label="From" disabled={!single}>
           <Choice
@@ -137,34 +143,37 @@ const AUTOFITS: Option<string>[] = [
   { value: "resize", label: "Resize shape to fit text" },
 ];
 
+/** The text box's settings: the patch's resolved body (what is drawn: the layout's anchor and
+ *  insets included), blank and "Mixed" where the selected shapes' bodies differ. */
 export function TextBoxSection({ data, run }: { data: Inspected; run: Run }) {
-  const tb = textBoxView(data.shape.text);
+  const tb = selectionTextBox(data.format, data.shape);
+  const m = tb.mixed;
   const margin = (key: keyof typeof tb.margins) => (
     <Row label={`${key.charAt(0).toUpperCase()}${key.slice(1)} margin`}>
-      <LengthField value={tb.margins[key]} min={0} onChange={(v) => Math.abs(v - tb.margins[key]) > 0.005 && void run("format.margins", { [key]: Math.max(0, v) })} />
+      <MaybeLength value={m ? null : tb.margins[key]} min={0} onChange={(v) => (m || Math.abs(v - tb.margins[key]) > 0.005) && void run("format.margins", { [key]: Math.max(0, v) })} />
     </Row>
   );
   return (
     <Group title="Text Box">
       <Row label="Vertical alignment">
-        <Choice value={tb.anchor} options={ANCHORS} onChange={(anchor) => anchor !== tb.anchor && void run("format.anchor", { anchor })} />
+        <PresetSelect value={m ? "" : tb.anchor} options={ANCHORS} mixed={m} onChange={(anchor) => void run("format.anchor", { anchor })} />
       </Row>
       <Row label="Text direction">
-        <Choice value={tb.direction} options={DIRECTIONS} onChange={(dir) => dir !== tb.direction && void run("format.direction", { dir })} />
+        <PresetSelect value={m ? "" : tb.direction} options={DIRECTIONS} mixed={m} onChange={(dir) => void run("format.direction", { dir })} />
       </Row>
-      <Radios value={tb.autofit} options={AUTOFITS} onChange={(mode) => mode !== tb.autofit && void run("format.autofit", { mode })} />
+      <Radios value={m ? "" : tb.autofit} options={AUTOFITS} onChange={(mode) => (m || mode !== tb.autofit) && void run("format.autofit", { mode })} />
       {margin("left")}
       {margin("right")}
       {margin("top")}
       {margin("bottom")}
       <Row>
-        <Check checked={tb.wrap} onChange={(on) => void run("format.wrap", { on })} label="Wrap text in shape" />
+        {m ? <TriCheck checked={null} onChange={(on) => void run("format.wrap", { on })} label="Wrap text in shape" /> : <Check checked={tb.wrap} onChange={(on) => void run("format.wrap", { on })} label="Wrap text in shape" />}
       </Row>
       <Row label="Columns">
-        <NumField value={tb.columns} onChange={(count) => count !== tb.columns && void run("format.columns", { count: Math.round(count) })} min={1} max={16} step={1} digits={0} width={44} />
+        <MaybeNum value={m ? null : tb.columns} onChange={(count) => (m || count !== tb.columns) && void run("format.columns", { count: Math.round(count) })} min={1} max={16} step={1} digits={0} width={44} />
       </Row>
-      <Row label="Spacing" disabled={tb.columns < 2}>
-        <LengthField value={tb.spacing} min={0} disabled={tb.columns < 2} onChange={(spacing) => Math.abs(spacing - tb.spacing) > 0.005 && void run("format.columns", { spacing })} />
+      <Row label="Spacing" disabled={!m && tb.columns < 2}>
+        <MaybeLength value={m ? null : tb.spacing} min={0} disabled={!m && tb.columns < 2} onChange={(spacing) => (m || Math.abs(spacing - tb.spacing) > 0.005) && void run("format.columns", { spacing })} />
       </Row>
     </Group>
   );
@@ -175,11 +184,13 @@ export function TextBoxSection({ data, run }: { data: Inspected; run: Run }) {
 export function TextFillTab({ data, run }: { data: Inspected; run: Run }) {
   const r = firstRun(data.shape.text, data.theme);
   const outline = r.outline;
+  // The selection's resolved text colour (blank where it is mixed), else the first run's.
+  const color = data.text ? (data.text.color ? css(data.text.color) : "") : css(r.color);
   return (
     <>
       <Group title="Text Fill">
         <Row label="Color">
-          <ColorInput value={css(r.color)} empty="auto" label="Text color" onChange={(c) => void run("format.color", { color: c.startsWith("#") ? c : "tx1" })} />
+          <ColorInput value={color} empty="auto" label="Text color" onChange={(c) => void run("format.color", { color: c.startsWith("#") ? c : "tx1" })} />
         </Row>
         <TransparencyRow value={r.transparency} onCommit={(t) => void run("format.textTransparency", { value: t / 100 })} />
       </Group>
@@ -218,7 +229,8 @@ const warpLabel = (w: string) => (w === "textNoShape" ? "No Transform" : presetL
 
 export function TextEffectsTab({ data, run }: { data: Inspected; run: Run }) {
   const r = firstRun(data.shape.text, data.theme);
-  const warp = textBoxView(data.shape.text).warp;
+  const tb = selectionTextBox(data.format, data.shape);
+  const warp = tb.warp;
   const options: Option<string>[] = (WARPS.includes(warp) ? WARPS : [...WARPS, warp]).map((w) => ({ value: w, label: warpLabel(w) }));
   return (
     <>
@@ -229,7 +241,7 @@ export function TextEffectsTab({ data, run }: { data: Inspected; run: Run }) {
       </Group>
       <Group title="Transform">
         <Row label="Warp">
-          <Choice value={warp} options={options} onChange={(preset) => preset !== warp && void run("format.textWarp", { preset: preset === "textNoShape" ? "none" : preset })} />
+          <PresetSelect value={tb.mixed ? "" : warp} options={options} mixed={tb.mixed} onChange={(preset) => void run("format.textWarp", { preset: preset === "textNoShape" ? "none" : preset })} />
         </Row>
       </Group>
     </>

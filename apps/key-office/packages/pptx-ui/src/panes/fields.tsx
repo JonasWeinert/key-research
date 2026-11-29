@@ -1,7 +1,8 @@
 // Small controls PowerPoint's panes add to the kit's rows: a slider with a number that applies once
-// a drag ends, and a section heading over a raised group of rows.
+// a drag ends, a section heading over a raised group of rows, and number boxes left blank where
+// the selected shapes differ.
 import { useState, type ReactNode } from "react";
-import { NumField, Row } from "@key/office-kit/dialogs/form";
+import { fromUnit, LengthField, NumField, Row, toUnit, units } from "@key/office-kit/dialogs/form";
 import { PaneSection } from "@key/office-kit/panes/kit";
 import { ShapeGroup } from "@key/office-kit/panes/fill-line";
 
@@ -53,5 +54,53 @@ export function Strip<T extends string | number>({ label, value, options, onPick
         </button>
       ))}
     </div>
+  );
+}
+
+interface NumProps {
+  onChange: (v: number) => void;
+  min?: number;
+  max?: number;
+  step?: number;
+  unit?: string;
+  disabled?: boolean;
+  width?: number;
+  digits?: number;
+}
+
+/** A number box, blank while the selected shapes differ (`value` null); a number typed there applies to all. */
+export function MaybeNum({ value, ...rest }: NumProps & { value: number | null }) {
+  return value == null ? <BlankNum {...rest} /> : <NumField value={value} {...rest} />;
+}
+
+/** A length in the user's units (points in and out), blank while the selected shapes differ. */
+export function MaybeLength({ value, onChange, min = 0, max, disabled }: { value: number | null; onChange: (pt: number) => void; min?: number; max?: number; disabled?: boolean }) {
+  if (value != null) return <LengthField value={value} onChange={onChange} min={min} max={max} disabled={disabled} />;
+  const u = units();
+  return <BlankNum onChange={(v) => onChange(fromUnit(v, u))} min={toUnit(min, u)} max={max == null ? undefined : toUnit(max, u)} unit={u === "in" ? "″" : u} disabled={disabled} />;
+}
+
+function BlankNum({ onChange, min, max, unit, disabled, width }: NumProps) {
+  const [text, setText] = useState("");
+  const commit = () => {
+    const n = parseFloat(text.replace(",", "."));
+    setText("");
+    if (Number.isFinite(n)) onChange(Math.min(max ?? Infinity, Math.max(min ?? -Infinity, n)));
+  };
+  return (
+    <span className="kdxb-num">
+      <input
+        className="kdxb-input"
+        inputMode="decimal"
+        aria-description="Mixed"
+        disabled={disabled}
+        style={width ? { width } : undefined}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => e.key === "Enter" && commit()}
+      />
+      {unit && <small>{unit}</small>}
+    </span>
   );
 }

@@ -1,8 +1,10 @@
 // Format Shape pane (egui format_shape.rs): Shape Options (Fill & Line, Effects, Size &
 // Properties), Text Options (Text Fill & Outline, Text Effects, Text Box) and, for a picture,
-// Picture (corrections, colour, transparency, crop). It reads the selected shape's model
-// (`shape.inspect`) and the deck's theme, and refreshes on every patch; each change runs one
-// command (one undo step), a drag once, when it ends. Opened by `ui.pane {id: "formatShape"}`
+// Picture (corrections, colour, transparency, crop). It reads the selection as the patch reports it
+// (`format.shape`: resolved fill, line, effects and text body, blank where several shapes differ),
+// the first selected shape's model (`shape.inspect`) for what that doesn't carry, and the deck's
+// theme, and refreshes on every patch; each change runs one command (one undo step), a drag once,
+// when it ends. Opened by `ui.pane {id: "formatShape"}`
 // (ribbon launchers, the context menu) and by the engine's `{kind: "pane", id: "format"}`.
 import "./format-shape.css";
 import { useState } from "react";
@@ -11,18 +13,21 @@ import { ColorInput } from "@key/office-kit/dialogs/color";
 import { DASHES, FillSection, PresetSelect, SolidFill, TransparencyRow, css, type ShapeFill } from "@key/office-kit/panes/fill-line";
 import { Notice, PaneButton, PaneTabs, Placeholder, read, useLive } from "@key/office-kit/panes/kit";
 import { useEditorState, type EditorController } from "@key/office-kit/state/editor";
-import type { ShapeFormat } from "../engine/protocol";
+import type { FormatState, ShapeFormat } from "../engine/protocol";
 import { deckTheme, errorOf, selectedIds, selectionKey, onEditor, pane, pickPicture, remember, remembered, runIn, selectedShape } from "./common";
 import { EffectsTab } from "./format-effects";
 import { PictureTab, SizeTab, TextBoxSection, TextFillTab, TextEffectsTab } from "./format-props";
-import { fillParams, fillView, hexParam, lineView, refParam, type FillView, type PatternView, type PictureFillView, type Theme } from "./model";
-import { Group } from "./fields";
+import { fillParams, hexParam, refParam, selectionFill, selectionLine, type FillView, type PatternView, type PictureFillView, type Theme } from "./model";
+import { Group, MaybeNum } from "./fields";
 
-/** The selected shape's model (`shape.inspect`), the patch's summary of it and the deck's theme. */
+/** The selected shape's model (`shape.inspect`), the patch's summary of the selected shapes, the
+ *  selection's text formatting and the deck's theme. */
 export interface Inspected {
   shape: Record<string, unknown>;
   box: { x: number; y: number; w: number; h: number };
   format: ShapeFormat | null;
+  /** The text's formatting where the selection agrees (null fields are mixed). */
+  text: FormatState | null;
   theme: Theme;
 }
 export type Run = (id: string, params: unknown) => Promise<void>;
@@ -36,7 +41,7 @@ async function inspect(editor: EditorController): Promise<Inspected | null> {
   const id = selectedIds(editor.state.selection)[0] ?? format?.id;
   if (id == null) return null;
   const [found, theme] = await Promise.all([read<{ shape: Record<string, unknown>; box: Inspected["box"] }>(editor, "shape.inspect", { id }), deckTheme(editor)]);
-  return found?.shape ? { shape: found.shape, box: found.box, format, theme } : null;
+  return found?.shape ? { shape: found.shape, box: found.box, format, text: (editor.state.format as unknown as FormatState) ?? null, theme } : null;
 }
 
 const kindOf = (s: Record<string, unknown>) => String((s.kind as { type?: string } | undefined)?.type ?? "shape");
@@ -114,7 +119,8 @@ function takesBackground(shape: Record<string, unknown>): boolean {
 
 function FillAndLine({ editor, data, run }: { editor: EditorController; data: Inspected; run: Run }) {
   const { shape, theme, format } = data;
-  const fv: FillView = membersHaveBackground(shape) ? { kind: "background", model: null } : fillView(shape.fill, theme);
+  const fv: FillView = membersHaveBackground(shape) ? { kind: "background", model: null } : selectionFill(format, shape, theme);
+  const mixed = fv.kind === "mixed";
   const current = fv.kind === "picture" ? PICTURE : fv.kind === "pattern" ? PATTERN : fv.kind === "background" ? BACKGROUND : fv.kind === "auto" || fv.kind === "group" ? AUTOMATIC : undefined;
   const more: Option<number>[] = [{ value: PICTURE, label: "Picture or texture fill" }, { value: PATTERN, label: "Pattern fill" }];
   if (takesBackground(shape)) more.push({ value: BACKGROUND, label: "Slide background fill" });
@@ -138,7 +144,7 @@ function FillAndLine({ editor, data, run }: { editor: EditorController; data: In
     ) : null;
   return (
     <>
-      <FillSection fill={fv.model} mixed={false} theme={theme} apply={(f: ShapeFill) => void run("shape.fill", fillParams(f, fv))} more={{ options: more, current, onPick: (k) => void pick(k), body }} />
+      <FillSection fill={fv.model} mixed={mixed} theme={theme} apply={(f: ShapeFill) => void run("shape.fill", fillParams(f, fv))} more={{ options: more, current, onPick: (k) => void pick(k), body }} />
       <LineSection data={data} run={run} />
     </>
   );
@@ -261,8 +267,10 @@ const SIZES = opts([["Small", "sm"], ["Medium", "med"], ["Large", "lg"]]);
 const NO_LINE = 0, SOLID_LINE = 1, GRADIENT_LINE = 2, AUTO_LINE = 3;
 
 function LineSection({ data, run }: { data: Inspected; run: Run }) {
-  const lv = lineView(data.shape.line, data.theme, data.format?.line);
-  const kind = lv.kind === "none" ? NO_LINE : lv.kind === "solid" ? SOLID_LINE : lv.kind === "gradient" ? GRADIENT_LINE : lv.kind === "auto" ? AUTO_LINE : -1;
+  const lv = selectionLine(data.format, data.shape, data.theme);
+  const mixedKind = lv.mixed.has("kind");
+  const mixedStyle = lv.mixed.has("style");
+  const kind = mixedKind ? -1 : lv.kind === "none" ? NO_LINE : lv.kind === "solid" ? SOLID_LINE : lv.kind === "gradient" ? GRADIENT_LINE : lv.kind === "auto" ? AUTO_LINE : -1;
   const line = (p: Record<string, unknown>) => void run("shape.line", p);
   const options: Option<number>[] = [{ value: NO_LINE, label: "No line" }, { value: SOLID_LINE, label: "Solid line" }];
   if (kind === GRADIENT_LINE) options.push({ value: GRADIENT_LINE, label: "Gradient line", disabled: true });
@@ -284,40 +292,46 @@ function LineSection({ data, run }: { data: Inspected; run: Run }) {
       {drawn && kind !== GRADIENT_LINE && (
         <>
           <Row label="Color">
-            <ColorInput value={css(lv.color)} empty="none" emptyLabel="No Outline" label="Line color" onChange={(c) => line(c.startsWith("#") ? { color: hexParam(c, lv.transparency) } : { none: true })} />
+            <ColorInput value={mixedKind ? "" : css(lv.color)} empty="none" emptyLabel="No Outline" label="Line color" onChange={(c) => line(c.startsWith("#") ? { color: hexParam(c, mixedKind ? 0 : lv.transparency) } : { none: true })} />
           </Row>
-          <TransparencyRow value={lv.transparency} disabled={kind !== SOLID_LINE} onCommit={(t) => line({ color: refParam(lv.ref, t) })} />
+          {mixedKind || lv.mixed.has("transparency") ? (
+            <Row label="Transparency" disabled>
+              <MaybeNum value={null} onChange={() => {}} disabled unit="%" width={44} />
+            </Row>
+          ) : (
+            <TransparencyRow value={lv.transparency} disabled={kind !== SOLID_LINE} onCommit={(t) => line({ color: refParam(lv.ref, t) })} />
+          )}
         </>
       )}
       {drawn && (
         <>
           <Row label="Width">
-            <NumField value={lv.width} onChange={(w) => w !== lv.width && line({ width: w })} min={0} max={1584} step={0.25} unit="pt" digits={2} width={56} />
+            <MaybeNum value={lv.mixed.has("width") ? null : lv.width} onChange={(w) => (lv.mixed.has("width") || w !== lv.width) && line({ width: w })} min={0} max={1584} step={0.25} unit="pt" digits={2} width={56} />
           </Row>
           <Row label="Compound type">
-            <PresetSelect value={lv.compound} options={COMPOUNDS} onChange={(compound) => line({ compound })} />
+            <PresetSelect value={mixedStyle ? "" : lv.compound} options={COMPOUNDS} mixed={mixedStyle} onChange={(compound) => line({ compound })} />
           </Row>
           <Row label="Dash type">
-            <PresetSelect value={lv.dash} options={DASHES} onChange={(dash) => line({ dash })} />
+            <PresetSelect value={mixedStyle ? "" : lv.dash} options={DASHES} mixed={mixedStyle} onChange={(dash) => line({ dash })} />
           </Row>
           <Row label="Cap type">
-            <PresetSelect value={lv.cap} options={CAPS} onChange={(cap) => line({ cap })} />
+            <PresetSelect value={mixedStyle ? "" : lv.cap} options={CAPS} mixed={mixedStyle} onChange={(cap) => line({ cap })} />
           </Row>
           <Row label="Join type">
-            <PresetSelect value={lv.join} options={JOINS} onChange={(join) => line({ join })} />
+            <PresetSelect value={mixedStyle ? "" : lv.join} options={JOINS} mixed={mixedStyle} onChange={(join) => line({ join })} />
           </Row>
           <Row label="Begin arrow type">
-            <PresetSelect value={lv.head?.kind ?? "none"} options={ARROWS} custom="Other" onChange={(head) => line({ head })} />
+            <PresetSelect value={mixedStyle ? "" : lv.head?.kind ?? "none"} options={ARROWS} custom="Other" mixed={mixedStyle} onChange={(head) => line({ head })} />
           </Row>
-          {lv.head && (
+          {lv.head && !mixedStyle && (
             <Row label="Begin arrow size">
               <PresetSelect value={lv.head.w} options={SIZES} onChange={(headSize) => line({ headSize })} />
             </Row>
           )}
           <Row label="End arrow type">
-            <PresetSelect value={lv.tail?.kind ?? "none"} options={ARROWS} custom="Other" onChange={(tail) => line({ tail })} />
+            <PresetSelect value={mixedStyle ? "" : lv.tail?.kind ?? "none"} options={ARROWS} custom="Other" mixed={mixedStyle} onChange={(tail) => line({ tail })} />
           </Row>
-          {lv.tail && (
+          {lv.tail && !mixedStyle && (
             <Row label="End arrow size">
               <PresetSelect value={lv.tail.w} options={SIZES} onChange={(tailSize) => line({ tailSize })} />
             </Row>
