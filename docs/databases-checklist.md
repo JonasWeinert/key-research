@@ -95,7 +95,7 @@ under "Progress and deviations" as visually unverified; do not launch the app to
       between cells (arrows, Tab, Shift-Tab, Enter, Escape) and type-to-edit.
 - [x] 5.5 Rows: add (at end and below the current row), select one or many, delete with
       undo through the existing undo command, drag to reorder when the view is unsorted.
-- [ ] 5.6 Columns: add, rename, change type, edit select options (name, colour, order),
+- [x] 5.6 Columns: add, rename, change type, edit select options (name, colour, order),
       delete, reorder, resize, hide and pin, all saved through apply.
 - [ ] 5.7 Views: tabs with add, rename, duplicate, delete; filter builder over the typed
       operators each column type reports; multi-level sort; group; a search field.

@@ -51,6 +51,7 @@ export interface DatabaseColumn<T> {
   render: (row: T) => ReactNode;
   /** Adds "Edit property…" to the column's menu. */
   onEdit?: () => void;
+  editLabel?: string;
 }
 
 const LAYOUTS: [DatabaseLayout, string, IconName][] = [
@@ -106,7 +107,7 @@ export function DatabaseToolbar<T>({
     <>
       {groupFields && state.layout !== "grid" && <GroupMenu group={state.group} fields={groupFields} onChange={(group) => onChange({ group })} />}
       <SortMenu sorts={state.sorts} fields={sortFields} onChange={(sorts) => onChange({ sorts })} />
-      {state.layout === "table" && <ColumnMenu columns={columns} settings={state} onChange={onChange} footer={columnFooter} />}
+      {state.layout === "table" && <DatabaseColumnMenu columns={columns} settings={state} onChange={onChange} footer={columnFooter} />}
       <div className="kx-segmented" role="group" aria-label="Layout">
         {LAYOUTS.filter(([id]) => layouts.includes(id)).map(([id, label, icon]) => (
           <button key={id} aria-pressed={state.layout === id} aria-label={label} title={label} onClick={() => onChange({ layout: id })}>
@@ -243,7 +244,7 @@ function SortMenu({ sorts, fields, onChange }: { sorts: SortLevel[]; fields: [st
   );
 }
 
-function ColumnMenu<T>({
+export function DatabaseColumnMenu<T>({
   columns,
   settings,
   onChange,
@@ -512,11 +513,12 @@ function DatabaseViewInner<T>(
       aria-multiselectable
       data-layout={layout}
     >
-      {!rowCount && empty ? (
+      {!rowCount && empty && !(range && table) ? (
         empty
       ) : (
         <>
           {table && <TableHead resolved={resolved} visible={visible} width={tableWidth} sorts={state.sorts} onChange={onChange} onResized={setResized} />}
+          {!rowCount && empty}
           <div className="kx-db-body" style={{ height: virtualizer.getTotalSize(), width: table ? tableWidth : undefined }}>
             {items.map((item) => {
               if (layout === "grid") {
@@ -783,7 +785,7 @@ function TableHead<T>({
               item(menuColumn.pinned ? "Unpin column" : "Pin column", "pin", () => set(menuColumn.column.id, { pinned: !menuColumn.pinned })),
               item("Hide column", "close", () => set(menuColumn.column.id, { hidden: true }), visible.length <= 1),
               item("Reset width", "columns", () => set(menuColumn.column.id, { width: menuColumn.column.width })),
-              menuColumn.column.onEdit && item("Edit property…", "gear", () => menuColumn.column.onEdit?.()),
+              menuColumn.column.onEdit && item(menuColumn.column.editLabel ?? "Edit property…", "gear", () => menuColumn.column.onEdit?.()),
             ];
           }}
         </ContextMenu>

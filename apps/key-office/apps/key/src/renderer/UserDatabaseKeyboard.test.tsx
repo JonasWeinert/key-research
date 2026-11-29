@@ -112,3 +112,33 @@ it("adds rows at the end and below a selection and drags before a row", async ()
   expect(calls.filter(call => call.command === "store_database_rank_between")[2].args).toEqual({ left: null, right: "A" });
   expect(calls.filter(call => call.command === "store_database_apply").at(-1)?.args?.ops).toEqual([{ type: "moveRow", rowId: "r1", rank: "B" }]);
 });
+
+it("persists column visibility through the active view", async () => {
+  let revision = 1;
+  let view: Record<string, unknown> = { id: "all", name: "All", layout: "table", columns: [{ id: "title", width: 240 }, { id: "text", width: 180 }], sorts: [], filter: null, group: null };
+  const ops: unknown[] = [];
+  const invoke: Invoke = async <T,>(command: string, args?: Record<string, unknown>) => {
+    if (command === "store_database_open") return { revision, rowCount: 1, schema: { columns: [{ id: "title", name: "Title", type: "title", config: {} }, { id: "text", name: "Text", type: "text", config: {} }], titleColumn: "title", views: [view] } } as T;
+    if (command === "store_database_window") return { revision, rows: [{ id: "r0", rank: "A", subject: null, cells: { title: "Row" }, revision: 1, createdAt: 0, updatedAt: 0 }], groups: [], total: 1, resolvedRefs: [] } as T;
+    if (command === "store_database_apply") {
+      const operation = (args!.ops as { type: string; view: Record<string, unknown> }[])[0];
+      ops.push(operation); view = operation.view; revision++;
+      return { revision, rows: [], deletedRowIds: [], entry: null } as T;
+    }
+    throw Error(command);
+  };
+  const on = () => () => {};
+  await act(async () => {
+    root.render(<UserDatabasePage record={{ id: "db", kind: "database", title: "Table", body: "", revision: 1, properties: { table: true } }} workspaceId="w" invoke={invoke} on={on} visible />);
+    await new Promise(resolve => setTimeout(resolve, 0));
+  });
+  await act(async () => { host.querySelector<HTMLButtonElement>('button[aria-label="Columns"]')!.click(); });
+  await act(async () => { host.querySelector<HTMLInputElement>('input[aria-label="Show Text"]')!.click(); await new Promise(resolve => setTimeout(resolve, 0)); });
+  expect(ops).toEqual([{ type: "updateView", view: { ...view, columns: [{ id: "title", width: 240, hidden: false, pinned: false }, { id: "text", width: 180, hidden: true, pinned: false }] } }]);
+  await act(async () => { host.querySelector<HTMLInputElement>('input[aria-label="Show Text"]')!.click(); await new Promise(resolve => setTimeout(resolve, 0)); });
+  await act(async () => { host.querySelector<HTMLButtonElement>('button[aria-label="Text column options"]')!.click(); });
+  await act(async () => { [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find(button => button.textContent?.includes("Pin column"))!.click(); await new Promise(resolve => setTimeout(resolve, 0)); });
+  expect((view.columns as { id: string; pinned?: boolean }[]).find(column => column.id === "text")?.pinned).toBe(true);
+  await act(async () => { host.querySelector<HTMLElement>('[aria-label="Resize Text column"]')!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true })); await new Promise(resolve => setTimeout(resolve, 0)); });
+  expect((view.columns as { id: string; width?: number }[]).find(column => column.id === "text")?.width).toBe(200);
+});

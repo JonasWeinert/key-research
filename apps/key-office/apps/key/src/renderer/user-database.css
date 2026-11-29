@@ -80,3 +80,39 @@
 .key-db-row-actions button:disabled {
   opacity: 0.5;
 }
+.key-db-column-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px;
+  color: var(--kx-text);
+  font: 13px var(--kx-font);
+}
+.key-db-column-sheet label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.key-db-column-sheet input,
+.key-db-column-sheet select,
+.key-db-column-sheet button {
+  min-width: 0;
+  padding: 6px;
+  border: 1px solid var(--kx-line);
+  border-radius: 5px;
+  color: var(--kx-text);
+  background: var(--kx-bg-raised);
+  font: inherit;
+}
+.key-db-column-sheet fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  border: 1px solid var(--kx-line);
+}
+.key-db-option, .key-db-column-sheet footer {
+  display: flex;
+  gap: 6px;
+}
+.key-db-option input { flex: 1; }
+.key-db-column-sheet footer { justify-content: flex-end; }

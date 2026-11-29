@@ -51,4 +51,10 @@ describe("range-backed database view", () => {
     expect(host.textContent).toContain("a");
     expect(host.textContent).toContain("b");
   });
+  it("keeps column controls visible for an empty host-backed table", async () => {
+    virtual.indices = [];
+    await act(async () => root.render(<DatabaseView {...props} rows={[]} range={{ total: 0, rowAt: () => undefined }} empty={<p>No rows</p>} />));
+    expect(host.textContent).toContain("No rows");
+    expect(host.querySelector('[role="columnheader"]')).not.toBeNull();
+  });
 });
