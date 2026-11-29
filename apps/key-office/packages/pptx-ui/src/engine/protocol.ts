@@ -401,6 +401,34 @@ export interface MasterInfo {
 
 export type RenderPrio = "caret" | "visible" | "prefetch" | "background";
 
+/** Where a slide show is (`show.*`), after the call that answered it. The UI's clock drives it:
+ *  `playStep` → frames at `t` into the step until `stepMs`, then `show.stepDone`; `slide` → the
+ *  transition's frames (`transition: 0..1` over `durationMs`), then the first step when `playing`
+ *  says it starts by itself; `end` → the black end screen; `exit` → close the show. */
+export interface ShowStatus {
+  show: number;
+  /** The slide shown (index) and its engine id. */
+  slide: number;
+  slideId: number | null;
+  /** The main step that plays next or is playing; `== steps` when the slide is fully built. */
+  step: number;
+  steps: number;
+  playing: boolean;
+  ended: boolean;
+  action: "none" | "playStep" | "finishStep" | "stepBack" | "slide" | "end" | "exit";
+  /** The slide that follows in the show (for the presenter view's Next). */
+  next: number | null;
+  /** The playing step's length. */
+  stepMs?: number;
+  /** The transition entering the slide (`action: "slide"`): `from` the slide left (null: from
+   *  black); `reverse` when going back plays the left slide's transition backwards. */
+  transition?: { kind: string; option: string; durationMs: number; from: number | null; reverse: boolean };
+  /** Advance Slide After (with Use Timings). */
+  advanceAfterMs?: number;
+  /** `show.start`: the slides the show visits (hidden ones left out); absent for a custom show. */
+  order?: number[];
+}
+
 type Opened = DocInfo & { patch: Patch };
 
 /** Every PPTX host command: args → result. Binary payloads are noted. */
@@ -490,6 +518,27 @@ export interface HostCommands {
   "render.cancel": { args: { doc: DocId; tiles?: { page: number; scale: number; tx: number; ty: number }[] }; result: { cancelled: number } };
   "render.release": { args: { doc: DocId }; result: { cancelled: number } };
   "render.stats": { args: {}; result: Record<string, number> };
+
+  // Presenting: DeckCraft's show state machine; frames drawn as the show draws them (no
+  // placeholder prompts or editing chrome), shapes as their animations have them.
+  /** From slide `from` (default: the show's first), or custom show `custom`. */
+  "show.start": { args: { doc: DocId; from?: number; custom?: string }; result: ShowStatus };
+  /** Click / → / Space: finish the playing step, else play the next, else the next slide. */
+  "show.next": { args: { show: number }; result: ShowStatus };
+  /** ← / Backspace: undo the last step, else the previous slide fully built. */
+  "show.prev": { args: { show: number }; result: ShowStatus };
+  "show.goto": { args: { show: number; slide: number }; result: ShowStatus };
+  /** The playing step's time ran out (may start the next automatic step). */
+  "show.stepDone": { args: { show: number }; result: ShowStatus };
+  "show.status": { args: { show: number }; result: ShowStatus };
+  /** The current frame fitted in `width`×`height` device pixels, as straight RGBA8 (the binary):
+   *  `t` seconds into the playing step, or `transition` progress 0..1 while the slide comes in;
+   *  `slide` draws another slide as it appears (the presenter view's Next). */
+  "show.frame": {
+    args: { show: number; width: number; height: number; t?: number; transition?: number; slide?: number };
+    result: { w: number; h: number; slide: number; step: number; ended?: boolean };
+  };
+  "show.end": { args: { show: number }; result: {} };
 
   // Queries
   "query.text": { args: { doc: DocId }; result: DeckText };

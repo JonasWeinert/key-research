@@ -68,12 +68,13 @@ pub struct Core {
     settings: key_office_kit::Settings,
     saver: Option<Saver>,
     recovery: Option<Recovery>,
+    shows: crate::show::Shows,
 }
 
 impl Core {
     pub fn new(snaps: Arc<Snaps>, renderer: Arc<Renderer>, sink: Arc<dyn Sink>, settings: key_office_kit::Settings) -> Core {
         let recovery = settings.recovery_dir.as_deref().map(Recovery::start);
-        Core { docs: Docs::new(), snaps, renderer, sink, events: Vec::new(), settings, saver: None, recovery }
+        Core { docs: Docs::new(), snaps, renderer, sink, events: Vec::new(), settings, saver: None, recovery, shows: Default::default() }
     }
 
     fn entry(&mut self, a: &Value) -> Result<&mut DocEntry, String> {
@@ -364,6 +365,7 @@ impl Core {
                     }
                 }
                 self.renderer.forget(id);
+                self.shows.forget(id);
                 j(json!({}))
             }
             "doc.state" => j(to_json(&self.patch_of(a, true, false)?)),
@@ -631,6 +633,11 @@ impl Core {
                 }
                 j(v)
             }
+            c if c.starts_with("show.") => {
+                let docs = &self.docs;
+                let (v, bytes) = self.shows.dispatch(c, a, &|d| docs.get(&d).and_then(|e| e.s.active()).map(|st| st.doc.clone()))?;
+                Ok(if bytes.is_empty() { Reply::json(v) } else { Reply::with_bytes(v, bytes) })
+            }
             other => Err(format!("`{other}` is not in the presentation editor's commands")),
         }
     }
@@ -804,6 +811,6 @@ impl key_office_kit::host::Backend for Pptx {
         }
     }
     fn priorities(&self) -> Value {
-        json!({"doc.open": "foreground", "doc.openBytes": "foreground", "doc.save": "foreground", "doc.export": "foreground", "cite.list": "background"})
+        json!({"doc.open": "foreground", "doc.openBytes": "foreground", "doc.save": "foreground", "doc.export": "foreground", "cite.list": "background", "show.frame": "foreground", "show.next": "foreground", "show.prev": "foreground", "show.goto": "foreground"})
     }
 }

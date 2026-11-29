@@ -719,6 +719,65 @@ fn rotation_the_pasteboard_and_slide_master_view() {
     assert_eq!(p["pages"].as_array().unwrap().len(), 3);
 }
 
+/// Pixel `(x, y)` of straight RGBA8 `w` wide.
+fn px(bytes: &[u8], w: u64, x: u64, y: u64) -> [u8; 4] {
+    let i = ((y * w + x) * 4) as usize;
+    [bytes[i], bytes[i + 1], bytes[i + 2], bytes[i + 3]]
+}
+
+#[test]
+fn a_show_steps_through_clicks_and_slides_with_frames_as_the_show_draws_them() {
+    let mut h = H::new();
+    let doc = h.open();
+    // Slide 2 fades in and its box flies in on a click.
+    h.call("cmd.run", json!({"doc": doc, "id": "slide.go", "params": {"index": 1}}));
+    h.call("cmd.run", json!({"doc": doc, "id": "transition.set", "params": {"kind": "fade", "duration": 500}}));
+    let bx = h.shape(doc, 1, "Box");
+    h.call("cmd.run", json!({"doc": doc, "id": "edit.select", "params": {"ids": [bx["id"]]}}));
+    h.call("cmd.run", json!({"doc": doc, "id": "animation.add", "params": {"effect": "appear", "class": "entr"}}));
+    h.call("cmd.run", json!({"doc": doc, "id": "edit.deselect"}));
+    let s = h.call("show.start", json!({"doc": doc, "from": 0}));
+    let show = s["show"].as_u64().unwrap();
+    assert_eq!((s["slide"].as_u64(), s["action"].as_str()), (Some(0), Some("slide")), "{s}");
+    assert_eq!(s["order"], json!([0, 1, 2]));
+    // A frame: the slide fitted in the window, no placeholder prompts.
+    let f = h.try_bin("show.frame", json!({"show": show, "width": 480, "height": 480}), &[]).unwrap();
+    assert_eq!((f.result["w"].as_u64(), f.result["h"].as_u64()), (Some(480), Some(270)));
+    assert_eq!(f.binary.clone().unwrap().len(), 480 * 270 * 4);
+    // Next: slide 2 with its fade from slide 1, the box not there yet.
+    let s = h.call("show.next", json!({"show": show}));
+    assert_eq!((s["slide"].as_u64(), s["action"].as_str(), s["steps"].as_u64()), (Some(1), Some("slide"), Some(1)), "{s}");
+    assert_eq!(s["transition"]["kind"], "fade");
+    assert_eq!((s["transition"]["durationMs"].as_u64(), s["transition"]["from"].as_u64()), (Some(500), Some(0)));
+    let mid = h.try_bin("show.frame", json!({"show": show, "width": 960, "height": 540, "transition": 0.5}), &[]).unwrap();
+    let end = h.try_bin("show.frame", json!({"show": show, "width": 960, "height": 540}), &[]).unwrap();
+    assert_ne!(mid.binary.clone().unwrap(), end.binary.clone().unwrap(), "halfway through the fade differs from the slide");
+    let b: Vec<f64> = bx["box"].as_array().unwrap().iter().map(|v| v.as_f64().unwrap()).collect();
+    let (cx, cy) = ((b[0] + b[2] / 2.0) as u64, (b[1] + b[3] / 2.0) as u64);
+    let before = px(&end.binary.clone().unwrap(), 960, cx, cy);
+    // The click plays the box's entrance; once it is done, the box shows.
+    let s = h.call("show.next", json!({"show": show}));
+    assert_eq!((s["action"].as_str(), s["playing"].as_bool()), (Some("playStep"), Some(true)), "{s}");
+    assert!(s["stepMs"].as_f64().is_some());
+    let s = h.call("show.stepDone", json!({"show": show}));
+    assert_eq!((s["step"].as_u64(), s["playing"].as_bool()), (Some(1), Some(false)), "{s}");
+    let built = h.try_bin("show.frame", json!({"show": show, "width": 960, "height": 540}), &[]).unwrap();
+    assert_ne!(px(&built.binary.clone().unwrap(), 960, cx, cy), before, "the box appeared at ({cx}, {cy})");
+    // The presenter view's next slide.
+    let n = h.try_bin("show.frame", json!({"show": show, "width": 320, "height": 180, "slide": 2}), &[]).unwrap();
+    assert_eq!((n.result["slide"].as_u64(), n.result["w"].as_u64()), (Some(2), Some(320)));
+    // Back undoes the step; goto and the end of the show.
+    assert_eq!(h.call("show.prev", json!({"show": show}))["action"], "stepBack");
+    let s = h.call("show.goto", json!({"show": show, "slide": 2}));
+    assert_eq!(s["slide"], 2);
+    assert_eq!(h.call("show.next", json!({"show": show}))["action"], "end");
+    let f = h.try_bin("show.frame", json!({"show": show, "width": 16, "height": 9}), &[]).unwrap();
+    assert_eq!(f.result["ended"], true);
+    assert_eq!(h.call("show.next", json!({"show": show}))["action"], "exit");
+    h.call("show.end", json!({"show": show}));
+    assert!(h.try_call("show.next", json!({"show": show})).is_err());
+}
+
 /// Real decks: `KEY_PPTX_CORPUS=<folder> cargo test … --test host -- --ignored --nocapture`.
 #[test]
 #[ignore]

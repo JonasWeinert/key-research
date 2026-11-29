@@ -30,6 +30,9 @@
 //!   table borders, drawing); double and triple clicks act at the release as in egui; crop mode
 //!   is the host's ([`crop`]). Hovers report links and Key citations; a click on a citation asks
 //!   for its card (`{kind: "citation", href}`), ⌘-click on a web link `{kind: "openUrl"}`.
+//! - **Presenting** ([`show`]): `show.start/next/prev/goto/stepDone/status/frame/end` on
+//!   DeckCraft's show state machine; frames drawn as the show draws them (no prompts or editing
+//!   chrome), animations at a time into the step, transitions composited.
 //! - **Citations** ([`cite`]): run links to `key://source/…`, works per shape in `KEY_CITATIONS`,
 //!   Key's data in the deck tag `KEY_CITATION_DATA`, the bibliography a text box `KEY_BIBLIOGRAPHY`.
 #![deny(clippy::unwrap_used, clippy::expect_used)]
@@ -44,6 +47,7 @@ pub mod input;
 pub mod protocol;
 pub mod render;
 pub mod save;
+pub mod show;
 pub mod slides;
 pub mod states;
 
