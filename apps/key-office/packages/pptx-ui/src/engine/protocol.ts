@@ -295,6 +295,40 @@ export interface Patch {
   /** The notes laid out at the pane's width (`notes.view`), when that changed: their size in points
    *  and the drawing's revision (draw with `notes.render`). */
   notesLayout?: { w: number; h: number; rev: number };
+  /** The current slide's spelling and grammar marks (shapes, table cells, notes) when they changed.
+   *  Never waited for: paragraphs still being checked set `pending`, and their marks follow in a
+   *  `doc.patch` event. The word the caret is in isn't marked while it is typed. */
+  proofing?: Proofing;
+}
+
+/** Spelling (red) and grammar (blue) marks of slide `surface`. */
+export interface Proofing {
+  surface: number;
+  marks: ProofMark[];
+  pending: boolean;
+}
+
+export interface ProofMark {
+  /** What `proof.*` take. */
+  id: string;
+  kind: "spelling" | "grammar";
+  word: string;
+  message: string;
+  /** The language it was checked in (BCP 47). */
+  lang: string;
+  /** Where: a shape's text (`shape`), a table cell (`shape` + `cell`) or the notes (`notes`). */
+  shape?: number;
+  cell?: [number, number];
+  notes?: boolean;
+  /** Paragraph and characters `start..end` of that text. */
+  para: number;
+  start: number;
+  end: number;
+  /** The squiggle, a from–to pair under each line: slide points; notes points for notes marks
+   *  (none until `notes.view` gave the notes' width). */
+  lines: [Pt, Pt][];
+  /** A grammar rule's own fixes. */
+  suggestions?: string[];
 }
 
 export interface CommandInfo {
@@ -554,6 +588,24 @@ export interface HostCommands {
     result: { w: number; h: number; slide: number; step: number; ended?: boolean };
   };
   "show.end": { args: { show: number }; result: {} };
+
+  // Proofing (Key's: craft-proof with Key's Language data and packs, macOS's spell checker for the
+  // languages they don't cover; one user dictionary and Ignore All list for every document).
+  /** Check Spelling as You Type on (default) or off; no `value` toggles. */
+  "proof.check": { args: { doc: DocId; value?: boolean }; result: { on: boolean; patch: Patch } };
+  /** A mark's corrections, best first (may wait for the spell server). */
+  "proof.suggest": { args: { doc: DocId; id: string }; result: { id: string; word: string; lang: string; suggestions: string[] } };
+  /** Change: the marked word becomes `text`, one undo step. */
+  "proof.replace": { args: { doc: DocId; id: string; text: string }; result: { replaced: string; patch: Patch } };
+  /** Ignore All (this session, every document). */
+  "proof.ignore": { args: { doc: DocId; id?: string; word?: string }; result: { ignored: string; patch: Patch } };
+  /** Add to Dictionary (Key's, every language). */
+  "proof.learn": { args: { doc: DocId; id?: string; word?: string }; result: { added: string; patch: Patch } };
+  /** Every issue in the deck, checked now (the Spelling pane, F7); `suggestions` adds corrections. */
+  "proof.list": {
+    args: { doc: DocId; suggestions?: boolean };
+    result: (Omit<ProofMark, "lines"> & { slide: number; slideId: number; shape: number | null; cell: [number, number] | null; notes: boolean })[];
+  };
 
   // Queries
   "query.text": { args: { doc: DocId }; result: DeckText };

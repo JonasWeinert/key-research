@@ -346,6 +346,21 @@ mod tests {
     }
 
     #[test]
+    fn german_is_spelled_by_macos_where_craft_proof_has_no_dictionary() {
+        let _one = lock(&SERIAL);
+        let de = ProofLang::from_tag(Some("de-DE"));
+        if system::system().filter(|s| s.spells(de)).is_none() {
+            eprintln!("skipped: no system spell checker for German here");
+            return;
+        }
+        let text = "Das ist ein Fehlr im Satz";
+        let issues = check_paragraph(text, &[(0..text.len(), de)]);
+        let words: Vec<&str> = issues.iter().filter(|i| i.kind == IssueKind::Spelling).map(|i| &text[i.start..i.end]).collect();
+        assert_eq!(words, ["Fehlr"], "{issues:?}");
+        assert!(suggest("Fehlr", de, 5).iter().any(|s| s == "Fehler"));
+    }
+
+    #[test]
     fn ignore_all_and_add_to_dictionary_apply_everywhere() {
         let _one = lock(&SERIAL);
         let g = generation();

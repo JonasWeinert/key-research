@@ -378,6 +378,9 @@ pub struct Patch {
     /// them with `notes.render` at `rev`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub notes_layout: Option<crate::notes::NotesLayout>,
+    /// The current slide's spelling and grammar marks (shapes, cells, notes), when they changed.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub proofing: Option<crate::spell::Proofing>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

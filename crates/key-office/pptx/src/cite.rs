@@ -133,7 +133,7 @@ pub fn find(e: &mut DocEntry) -> Vec<Found> {
 }
 
 /// The body at a place, to edit.
-fn body_mut<'a>(p: &'a mut Presentation, place: &Place) -> Option<&'a mut TextBody> {
+pub(crate) fn body_mut<'a>(p: &'a mut Presentation, place: &Place) -> Option<&'a mut TextBody> {
     let slide = Arc::make_mut(p.slides.get_mut(place.slide)?);
     let Some(id) = place.shape else { return Some(&mut slide.notes) };
     let sh = slide.shape_mut(id)?;
