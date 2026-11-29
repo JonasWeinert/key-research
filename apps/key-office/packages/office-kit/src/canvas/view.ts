@@ -901,8 +901,22 @@ export class CanvasView {
       marks.map((d) => d.rect),
       layout,
       (node, n) => {
-        const cls = `kdx-deco ${marks[n].className}`;
+        const d = marks[n];
+        const cls = `kdx-deco ${d.className}`;
         if (node.className !== cls) node.className = cls;
+        if (d.line) {
+          // A strip along the line, turned to its angle about its start.
+          const b = layout.boxes[d.rect.page];
+          const [[x1, y1], [x2, y2]] = d.line;
+          const s = layout.s;
+          const t = Math.max(1, d.rect.h * s);
+          const len = Math.hypot(x2 - x1, y2 - y1) * s;
+          const deg = (Math.atan2(y2 - y1, x2 - x1) * 180) / Math.PI;
+          node.style.transformOrigin = "0 50%";
+          node.style.transform = `translate(${b.x + x1 * s}px, ${b.y + y1 * s - t / 2}px) rotate(${deg}deg)`;
+          node.style.width = `${len}px`;
+          node.style.height = `${t}px`;
+        } else if (node.style.transformOrigin) node.style.transformOrigin = "";
       },
     );
     const selRects = sel.collapsed ? [] : sel.rects.filter((r) => visible.has(r.page));
