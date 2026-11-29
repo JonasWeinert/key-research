@@ -16,6 +16,8 @@ import { noteSources } from "../note-sources";
 import { citationsPaneFor } from "./references";
 import type { WorkCards } from "./work-card";
 import { SHOW_DOCUMENT_INFO } from "./editors";
+import { getSpelling, openSpellingSettings, setSpelling } from "../spelling/client";
+import { cleanEntries } from "../../shared/spelling";
 
 /** What the editor asks the citation finder (DocumentPane shows Key's CiteFinder). The document's
  *  style and language, when the editor passes them, are the preview's. */
@@ -83,6 +85,13 @@ export function filePage(context: Pick<IntegrationContext, "workspaceId" | "view
     case "close":
       act("close-view", { viewId });
       return true;
+    // Proofing and Language options are Key's, for every editor: Settings › Spelling & AutoCorrect.
+    case "options":
+      if (params?.pane === "proofing" || params?.pane === "language") {
+        openSpellingSettings();
+        return true;
+      }
+      return false;
     default:
       return false;
   }
@@ -233,6 +242,15 @@ export function citationProvider(context: Pick<IntegrationContext, "invoke" | "w
 
 export { importEmbedded };
 
+/** Key's spelling setup as the office editors reach it. */
+export const proofing: NonNullable<HostIntegration["proofing"]> = {
+  openSettings: () => openSpellingSettings(),
+  addAutoCorrect: async (from, to) => {
+    const s = await getSpelling();
+    await setSpelling({ autocorrect: { ...s.autocorrect, entries: cleanEntries([...s.autocorrect.entries.filter((e) => e.from !== from), { from, to }]) } });
+  },
+};
+
 export function hostIntegration(context: IntegrationContext): HostIntegration {
   const { invoke, workspaceId } = context;
   const citations = citationProvider(context);
@@ -261,6 +279,9 @@ export function hostIntegration(context: IntegrationContext): HostIntegration {
     file: (request) => filePage(context, request.page, request.params),
     // Share is the tab strip's, for every kind of tab: the ribbon has none of its own.
     shareInChrome: true,
+    // Spelling and AutoCorrect are Key's, one setup for every editor (main/spelling.ts): the
+    // editors' Proofing options, AutoCorrect Options and Custom Dictionary open Key Settings.
+    proofing,
     notify: (message) => toast(message),
     // File › Open and New from the editor's backstage open a tab of their own, and so does a
     // document a command made (Labels, Envelopes, Merge, Compare into a new document): the

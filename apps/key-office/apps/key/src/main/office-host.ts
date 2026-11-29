@@ -84,7 +84,19 @@ export class OfficeHost {
   constructor(
     private readonly executable: string,
     private readonly onSaved?: (doc: number, path: string) => void,
-    private readonly options: { recoveryDir?: string; userDictionary?: string; beforeClose?: (doc: number) => Promise<unknown> } = {},
+    private readonly options: {
+      recoveryDir?: string;
+      userDictionary?: string;
+      beforeClose?: (doc: number) => Promise<unknown>;
+      /** Key's spelling choice for the host's environment, read each time it starts (main/spelling.ts). */
+      spellingEnv?: () => Record<string, string>;
+      /** Proofing's events (`proof.wanted`, `proof.dictionaryChanged`, `proof.ignored`). */
+      onProof?: (name: string, result: Record<string, unknown>) => void;
+      /** The process just started (before its first request is answered). */
+      onStart?: () => void;
+      /** A page opened a document (Key's AutoCorrect list goes into its engine). */
+      onOpened?: (doc: number) => void;
+    } = {},
   ) {}
 
   /** Documents closing because their page went (awaited before a clean shutdown). */
@@ -98,7 +110,8 @@ export class OfficeHost {
   }
 
   private process(): RustHost {
-    this.host ??= new RustHost({
+    if (this.host) return this.host;
+    this.host = new RustHost({
       executable: this.executable,
       args: [],
       label: "The document engine",
@@ -109,11 +122,16 @@ export class OfficeHost {
         // messages speak of Key rather than WordCraft.
         KEY_DOCX_AUTHOR: userFullName(),
         KEY_DOCX_APP_NAME: "Key",
+        ...(this.options.spellingEnv?.() ?? {}),
       },
       onEvent: (name, result) => this.event(name, result),
       onExit: (error) => this.exited(error),
     });
-    return this.host;
+    const host = this.host;
+    queueMicrotask(() => {
+      if (this.host === host) this.options.onStart?.();
+    });
+    return host;
   }
 
   /** One call; answers `{ result, binary? }`. */
@@ -315,6 +333,7 @@ export class OfficeHost {
         this.owners.get(d)?.docs.delete(d);
         connection.docs.add(d);
         this.owners.set(d, connection);
+        this.options.onOpened?.(d);
       }
       if (request.command === "doc.close" && typeof request.args?.doc === "number") this.forget(request.args.doc);
       if (request.command === "doc.save" && typeof request.args?.doc === "number") this.saved(request.args.doc, (result as { path?: unknown })?.path);
@@ -348,6 +367,7 @@ export class OfficeHost {
       // Which recovery copy is this document's: the tab reopens it after the engine restarts.
       this.toOwner(event.doc, { event: "doc.recovery", doc: event.doc, id: (result as { id?: unknown }).id ?? null });
     } else if (name === "log") (event.level === "error" ? console.error : console.warn)(`[key-office-host] ${event.message ?? ""}`);
+    else if (name.startsWith("proof.")) this.options.onProof?.(name, (result ?? {}) as Record<string, unknown>);
   }
 
   private toOwner(doc: number, event: Record<string, unknown>): void {

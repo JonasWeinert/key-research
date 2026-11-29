@@ -58,7 +58,9 @@ export function docxSpelling(editor: EditorController): SpellingSource {
       await engine(editor, "edit.replaceAll", { text: i.word, with: to, wholeWord: true, matchCase: true });
       wrap = true;
     },
-    addToAutoCorrect: async (i, to) => void (await engine(editor, "tools.autocorrect", { add: { from: i.word, to } })),
+    // The host's one list when it keeps one (Key), else the engine's.
+    addToAutoCorrect: async (i, to) =>
+      editor.host?.proofing?.addAutoCorrect ? editor.host?.proofing.addAutoCorrect(i.word, to) : void (await engine(editor, "tools.autocorrect", { add: { from: i.word, to } })),
     autoCorrectOptions: () => editor.openDialog("autoCorrect"),
     readAloud: () => void editor.run("review.readAloud", {}),
     async stale(i) {

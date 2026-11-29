@@ -4,11 +4,17 @@ The DOCX and PPTX editors check spelling and grammar with the same checker, dict
 They also offer the same commands, labels and keys. This page lists what differed (audit of
 2026-11-29), what is shared now and where, and what still differs.
 
+In Key the checker is Key's app-wide choice, and the dictionary, Ignore All, AutoCorrect and the
+options are shared with notes and text fields: [docs/spelling.md](../spelling.md). Key Settings ›
+Spelling & AutoCorrect takes the place of the editors' Custom Dictionary, AutoCorrect Options and
+File › Options › Proofing / Language (`HostIntegration.proofing`). The rest of this page holds as
+it is.
+
 ## Where it lives
 
 | Part | Shared | DOCX | PPTX |
 |---|---|---|---|
-| Checker | `crates/key-office/kit/src/proof.rs` (craft-proof with Key's Language data and packs) and `proof/system.rs` (macOS's `NSSpellChecker` for the languages craft-proof has no dictionary for) | WordCraft's layout through its provider seam (`docx/src/spell.rs`); WordCraft draws the squiggles | The kit's `Proofer` worker (`pptx/src/spell.rs`); the UI draws the squiggles from `patch.proofing` |
+| Checker | `crates/key-office/kit/src/proof.rs`: Key's engine (`proof::Engine`): the browser's (`proof/browser.rs`, answers from Key's app), macOS's for every language (`proof/system.rs`), or, with no choice made, craft-proof with macOS for the languages it has no dictionary for | WordCraft's layout through its provider seam (`docx/src/spell.rs`); WordCraft draws the squiggles | The kit's `Proofer` worker (`pptx/src/spell.rs`); the UI draws the squiggles from `patch.proofing` |
 | Language list | `proof::LANGUAGES`, `proof.languages` | answered by `Core::dispatch` | answered by `spell::dispatch` |
 | User dictionary | `proof::learn` / `forget` / `set_user_dictionary_file`, `proof.dictionary`, file `KEY_OFFICE_USER_DICTIONARY` (Key: `userData/custom-dictionary.txt`) | each session's `user_dict_path` is the same file (`spell::prepare`) | `proof.learn`; DeckCraft's own `review.addToDictionary` is redirected to it |
 | Ignore All | `proof::ignore` plus `proof::on_ignore` hooks | `review.ignoreAll` also reaches the kit's list; the kit's reaches WordCraft's (`spell::install`, `spell::host_command`) | `proof.ignore` |
@@ -17,7 +23,7 @@ They also offer the same commands, labels and keys. This page lists what differe
 | Language menu | `languageMenuItems` | Review › Language (plus Language Preferences…) | Review › Language |
 | Language dialog | `office-kit/src/dialogs/shared/language.tsx` (lists the host's languages) | `docxLanguage` binding | `pptxLanguage` binding |
 | Spelling & Grammar pane | `office-kit/src/proofing/pane.tsx` (`registerSpellingPane`, `SpellingSource`, F7 / ⇧F7 `attachProofingKeys`) | `docx-ui/src/proofing` (`docxSpelling`: WordCraft's `review.spelling` walk) | `pptx-ui/src/dialogs/format/spelling-source.ts` (`deckSpelling`: `proof.list` walk) |
-| Custom Dictionary | `office-kit/src/proofing/dictionary.tsx` | Language menu | Language menu, `review.dictionary` |
+| Custom Dictionary | Key Settings › Spelling & AutoCorrect (`office-kit/src/proofing/dictionary.tsx` without a host) | Language menu | Language menu, `review.dictionary` |
 | Status bar | `office-kit/src/proofing/status.tsx` (`ProofingStatus`, `LanguageStatus`) | issues in the document | issues on the slide |
 
 ## Differences found, and what both do now
@@ -54,21 +60,23 @@ They also offer the same commands, labels and keys. This page lists what differe
   is gone from the dialog.
 - **Set As Default** exists only in DOCX. DeckCraft has no default language for new text apart from
   Set for All Text….
-- **AutoCorrect Options.** Only DOCX has the dialog. The lists are the engines' own, so an entry
-  added in one editor doesn't correct in the other.
+- **AutoCorrect Options.** In Key: one list (Settings), given to both engines; the engines' other
+  rules (two initial capitals, days, ordinals…) keep their own defaults. Without a host only DOCX
+  has the dialog.
 - **Thesaurus.** DOCX has a pane, PPTX a dialog.
 - **Mark grammar errors as you type** and the "ignore words in UPPERCASE / with numbers / internet
   addresses" options are DOCX's (File › Options). PPTX always uses craft-proof's defaults (all three
   on).
-- **Check Spelling as You Type** is per document in both; Word and PowerPoint make it app-wide.
+- **Check Spelling as You Type** is app-wide in Key (Settings); each document can still turn it
+  off for itself (Review › Proofing).
 - **The DOCX pane walks the caret's story.** Text in headers, footnotes or text boxes is checked
   when the caret is in them. The PPTX pane walks the whole deck, notes included.
-- **macOS grammar** isn't used. `macspell` asks `NSSpellChecker` for spelling only.
+- **macOS grammar** isn't used. With the system engine grammar is craft-proof's rules: WordCraft
+  has no seam for another grammar checker. `macspell` asks `NSSpellChecker` for spelling and text
+  replacements.
 - **Hyphenation** is DOCX-only.
-- **Key's notes** use Chromium's spell checker in the note editor (`spellcheck` on the ProseMirror
-  view, macOS's `NSSpellChecker` underneath). They have no suggestions menu and don't read Key's
-  user dictionary. Sharing it would need a spelling context menu in the note editor and Key's words
-  given to the Electron session (`session.addWordToSpellCheckerDictionary` adds to macOS's own
-  learned words, which every app sees).
+- **Key's notes** use Chromium's spell checker (macOS's `NSSpellChecker` underneath). They now
+  have a spelling context menu and read Key's dictionary: its words are given to Chromium, which
+  teaches macOS (docs/spelling.md).
 - Pack languages come back from craft-proof with lower-case regions (`fr-fr`) in PPTX marks and the
   pane's badge; names are shown through `Intl.DisplayNames`, which doesn't mind.

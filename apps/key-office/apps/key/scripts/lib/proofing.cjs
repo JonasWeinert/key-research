@@ -32,7 +32,8 @@ async function checkProofing({ app, page, editor, focus, word }) {
   await until("the pane's check", async () => /Not in Dictionary|Grammar|check is complete/.test(await pane.innerText()) || undefined);
   const languages = await editor((e) => e.client.run("proof.languages", { doc: e.state.doc }));
   assert.equal(languages.languages.length, LANGUAGES, "the same languages in every editor");
-  assert.deepEqual(languages.languages[0], { tag: "en-US", check: "dictionary" });
+  // Key spells with the browser's checker unless Settings say macOS (main/spelling.ts).
+  assert.deepEqual(languages.languages[0], { tag: "en-US", check: "browser" });
   const added = await editor((e, w) => e.client.run("proof.dictionary", { doc: e.state.doc, add: [w] }), word);
   const userData = await app.evaluate(({ app }) => app.getPath("userData"));
   assert.equal(added.file, path.join(userData, "custom-dictionary.txt"));

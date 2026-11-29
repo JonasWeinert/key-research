@@ -163,6 +163,18 @@ export function OptionsPage({ editor, pane: initial }: { editor: EditorControlle
         </Section>
       </>
     );
+  } else if ((pane === "proofing" || pane === "language") && editor.host.proofing) {
+    // The host keeps spelling, AutoCorrect, the dictionary and languages for every editor.
+    const host = editor.host.proofing;
+    body = (
+      <Section title={pane === "proofing" ? "Proofing" : "Language"} note="Spelling, grammar, AutoCorrect, the custom dictionary and proofing languages are set for every document, presentation and note in one place.">
+        <Row label="Spelling & AutoCorrect">
+          <Btn size="small" onClick={() => host.openSettings(pane === "proofing" ? "spelling" : "language")}>
+            Open Settings…
+          </Btn>
+        </Row>
+      </Section>
+    );
   } else if (pane === "proofing") {
     body = <Proofing o={o} options={options} openTool={openTool} />;
   } else if (pane === "save") {

@@ -169,8 +169,20 @@ export interface StatusBarHost {
   end: HTMLElement;
 }
 
+/** The host's own spelling and AutoCorrect setup (Key: Settings › Spelling & AutoCorrect, one for
+ *  every editor). With it the editors' Proofing options, AutoCorrect Options, Custom Dictionary
+ *  and Language Preferences open the host's settings instead of their own dialogs, and Add to
+ *  AutoCorrect adds to the host's list. */
+export interface ProofingHost {
+  /** Opens the host's settings at `topic`. */
+  openSettings(topic?: "spelling" | "dictionary" | "autocorrect" | "language"): void;
+  /** Adds an entry to the host's AutoCorrect list (the engine gets it from the host). */
+  addAutoCorrect?(from: string, to: string): Promise<void>;
+}
+
 export interface HostIntegration {
   citations?: CitationProvider;
+  proofing?: ProofingHost;
   /** The host's status bar; without it the editor draws its own. */
   statusBar?: StatusBarHost;
   /** Panes the host renders itself, by pane id: one replaces the built-in pane with that id in the

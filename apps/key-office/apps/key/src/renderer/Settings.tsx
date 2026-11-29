@@ -16,6 +16,7 @@ import ServiceKeys from "./ServiceKeys";
 import DatabaseConnectorsSettings from "./DatabaseConnectorsSettings";
 import AiSetup from "./AiSetup";
 import CitationSettings from "./CitationSettings";
+import SpellingSettings from "./SpellingSettings";
 import { APP_GROUPS, APP_SECTIONS, WORKSPACE_SECTIONS, matches, openWorkspaceSettings, type SectionInfo, type SettingsSection } from "./settings-catalog";
 import { Explain, Glossary, Hint, resetTips, setTipsShown, useTips } from "./explain";
 import { hintText, type ExplainId, type HintId } from "./help-content";
@@ -231,6 +232,7 @@ export default function Settings({
       {section === "general" && <General settings={settings} onSettings={onSettings} onShowWelcome={onShowWelcome} onClose={onClose} />}
       {section === "workspaces" && <Workspaces invoke={invoke} workspaces={workspaces} onOpenLibrary={onOpenLibrary} onChanged={onWorkspacesChanged} />}
       {section === "citations" && <CitationSettings invoke={invoke} workspaceId={host} style={settings.citationStyle || "apa"} locale={settings.citationLocale || "en-US"} onChange={(patch) => onSettings(patch)} />}
+      {section === "spelling" && <SpellingSettings />}
       {section === "search" && <SearchSettings invoke={invoke} workspaceId={host} info={info} settings={settings} onSettings={onSettings} />}
       {section === "privacy" && <PrivacySettings settings={settings} onSettings={onSettings} />}
       {section === "web" && (

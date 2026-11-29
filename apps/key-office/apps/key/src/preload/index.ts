@@ -20,6 +20,8 @@ contextBridge.exposeInMainWorld("key", {
   moveWorkspace: (workspaceId: string) => ipcRenderer.invoke("key:move-workspace", workspaceId),
   appSettings: () => ipcRenderer.invoke("key:app-settings"),
   setAppSettings: (patch: unknown) => ipcRenderer.invoke("key:set-app-settings", patch),
+  // Spelling & AutoCorrect, one setup for every editor (main/spelling.ts).
+  spelling: (action: string, payload?: unknown) => ipcRenderer.invoke("key:spelling", action, payload),
   tabs: () => ipcRenderer.invoke("key:tabs"),
   openSources: (id?: string) => ipcRenderer.invoke("key:open-sources", id),
   importZotero: (options?: unknown) => ipcRenderer.invoke("key:import-zotero", options),
@@ -156,6 +158,8 @@ contextBridge.exposeInMainWorld("key", {
         "show-ended",
         // Share (renderer/share): ⌥⌘S, File › Share…, a tab's menu.
         "share",
+        // Spelling & AutoCorrect changed (a setting, Key's dictionary, Ignore All).
+        "spelling-changed",
       ].includes(event)
     )
       throw Error("Unknown event");

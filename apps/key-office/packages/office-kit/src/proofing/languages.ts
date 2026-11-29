@@ -21,7 +21,8 @@ export const sameLanguage = (a: string, b: string) => a.toLowerCase() === b.toLo
 export const QUICK_LANGUAGES = ["en-US", "en-GB", "de-DE", "fr-FR", "es-ES", "it-IT", "nl-NL", "pl-PL", "pt-BR"];
 
 /** How text in a language is spelled. */
-export type LanguageCheck = "dictionary" | "system" | "none";
+/** "browser": Chromium's checker spells every language (Key's default engine). */
+export type LanguageCheck = "dictionary" | "system" | "browser" | "none";
 
 export interface ProofLanguage {
   tag: string;

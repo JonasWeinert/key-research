@@ -153,9 +153,12 @@ export function deckSpelling(editor: EditorController): SpellingSource {
       const changes = (every.length ? every : [issue]).map((x) => ({ id: x.id, text: x.id === issue.id ? to : matchCase(x.word, to) }));
       await proofHost(editor, "proof.replace", { changes });
     },
+    // The host's one list when it keeps one (Key), else the engine's.
     async addToAutoCorrect(i, to) {
+      if (editor.host?.proofing?.addAutoCorrect) return editor.host?.proofing.addAutoCorrect(i.word, to);
       await editor.run("text.autocorrect", { add: [i.word, to] });
     },
+    ...(editor.host?.proofing ? { autoCorrectOptions: () => editor.host?.proofing?.openSettings("autocorrect") } : {}),
     left: () => list.filter((i) => !skip.has(keyOf(i))).length,
   };
 }

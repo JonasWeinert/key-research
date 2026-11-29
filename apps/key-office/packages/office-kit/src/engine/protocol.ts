@@ -300,7 +300,7 @@ export interface HostCommands {
   // Proofing both editors answer alike (the office kit's, crates/key-office/kit/src/proof.rs).
   /** The proofing languages the Language dialog lists (`also`: a document's own, when not among
    *  them), with how each is spelled: Key's dictionaries, macOS's spell checker, or not at all. */
-  "proof.languages": { args: { doc: DocId; also?: string[] }; result: { languages: { tag: string; check: "dictionary" | "system" | "none" }[] } };
+  "proof.languages": { args: { doc: DocId; also?: string[] }; result: { languages: { tag: string; check: "dictionary" | "system" | "browser" | "none" }[] } };
   /** Key's user dictionary (every document and deck reads it, Add to Dictionary writes it). */
   "proof.dictionary": { args: { doc: DocId; add?: string[]; remove?: string[] }; result: { words: string[]; file: string | null } };
   /** States for these commands (ribbon tab shown, menu opened). */
