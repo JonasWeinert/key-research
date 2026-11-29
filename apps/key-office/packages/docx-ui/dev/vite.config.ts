@@ -1,6 +1,6 @@
-// Dev harness: `npm run dev` in packages/key-docx-ui. Loads Key's tokens and design system from
-// the Key repo (KEY_REPO, default /Users/jonas/Documents/GitHub/GPUIPDF) and starts
-// key-docx-host --dev-ws (or connects to KEY_DOCX_WS), see dev/README.md.
+// Dev harness: `npm run dev -w @key/docx-ui` in apps/key-office. Loads Key's tokens and design
+// system from this checkout and starts key-office-host --dev-ws (or connects to KEY_DOCX_WS), see
+// dev/README.md.
 import react from "@vitejs/plugin-react";
 import { existsSync } from "node:fs";
 import { dirname, resolve } from "node:path";
@@ -9,11 +9,12 @@ import { defineConfig } from "vite";
 import { hostPlugin } from "./host-plugin";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const keyRepo = process.env.KEY_REPO ?? "/Users/jonas/Documents/GitHub/GPUIPDF";
+// apps/key-office/packages/docx-ui/dev → the repository root.
+const keyRepo = resolve(here, "../../../../..");
 const keyOffice = resolve(keyRepo, "apps/key-office");
 const designSystem = resolve(keyOffice, "packages/design-system/src");
 const nativeCss = resolve(keyOffice, "apps/key/src/renderer/native.css");
-if (!existsSync(nativeCss)) console.warn(`[key-docx dev] Key's native.css not found at ${nativeCss}; set KEY_REPO`);
+if (!existsSync(nativeCss)) console.warn(`[docx-ui dev] Key's native.css not found at ${nativeCss}`);
 
 export default defineConfig({
   root: here,
@@ -28,7 +29,7 @@ export default defineConfig({
   },
   server: {
     port: Number(process.env.PORT ?? 5199),
-    fs: { allow: [resolve(here, ".."), keyRepo] },
+    fs: { allow: [keyRepo] },
   },
   optimizeDeps: { exclude: ["@key/design-system"] },
 });

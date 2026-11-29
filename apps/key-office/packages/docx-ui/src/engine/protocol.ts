@@ -1,6 +1,6 @@
-// The contract between @key/docx-ui and key-docx-host. This file is the source of truth: the
-// host's serde types (crates/key-host/src/protocol.rs) mirror it field for field (camelCase).
-// Transport: Key's framed stdio protocol (docs/key/host-protocol.md); every request is
+// The contract between @key/docx-ui and key-office-host's DOCX back-end. This file is the source of truth: the
+// host's serde types (crates/key-office/docx/src/protocol.rs) mirror it field for field (camelCase).
+// Transport: Key's framed stdio protocol (docs/office/host-protocol.md); every request is
 // `{ command, args }` plus optional binary bytes, every answer `{ ok, result }` plus optional bytes.
 // Additive changes only (new optional fields, new commands); never rename or repurpose a field.
 
@@ -301,7 +301,7 @@ export interface HostCommands {
   "query.styles": { args: { doc: DocId }; result: { name: string; kind: "paragraph" | "character" | "table" | "list" | "linked"; quick: boolean; builtIn: boolean; inUse: boolean }[] };
   "query.fonts": { args: {}; result: { family: string; installed: boolean; cloud?: boolean }[] };
   /** Headings; `level` from 0 (Heading 1). `anchor` is Key's link anchor (`heading:<slug>`, numbered
-   *  `-2`, `-3`… for repeats), the same `key-docx-host --extract` gives the search index. */
+   *  `-2`, `-3`… for repeats), the same `key-office-host --extract` gives the search index. */
   "query.outline": { args: { doc: DocId }; result: { level: number; text: string; page: number; target: unknown; anchor: string }[] };
   "query.comments": { args: { doc: DocId }; result: unknown[] };
   "query.revisions": { args: { doc: DocId }; result: unknown[] };

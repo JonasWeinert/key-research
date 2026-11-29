@@ -2,8 +2,8 @@
 // a long document, types into its middle with real key events and prints window.__kdxPerf.
 // Usage: npm run dev (in another shell), then `node dev/bench.mjs [url]`.
 import { createRequire } from "node:module";
-const keyRepo = process.env.KEY_REPO ?? "/Users/jonas/Documents/GitHub/GPUIPDF";
-const require = createRequire(`${keyRepo}/apps/key-office/package.json`);
+// Playwright from the apps/key-office workspace this package is in.
+const require = createRequire(new URL("../../../package.json", import.meta.url));
 const { chromium } = require("playwright");
 
 const url = process.argv[2] ?? "http://localhost:5199/?new=1";

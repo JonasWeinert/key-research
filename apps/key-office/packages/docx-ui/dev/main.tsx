@@ -92,12 +92,12 @@ function Harness() {
     setOpen({ bytes: new Uint8Array(await file.arrayBuffer()), name: file.name });
   }, []);
 
-  if (!conn) return <div className="kdx-harness-wait">Connecting to key-docx-host…</div>;
+  if (!conn) return <div className="kdx-harness-wait">Connecting to key-office-host…</div>;
   return (
     <div className="kdx-harness key-shell">
       <header className="kdx-harness-bar">
         <span className="kdx-harness-badge" data-kind={conn.label} title={conn.detail}>
-          {conn.label === "host" ? "key-docx-host" : "mock host"}
+          {conn.label === "host" ? "key-office-host" : "mock host"}
         </span>
         <label className="kdx-harness-button">
           Open…

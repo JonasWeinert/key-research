@@ -1,5 +1,5 @@
-// Transport over key-docx-host's dev WebSocket (`--dev-ws <port>`): one binary WebSocket message
-// per frame, byte-identical to the stdio framing (docs/key/host-protocol.md): a u32 little-endian
+// Transport over key-office-host's dev WebSocket (`--dev-ws <port>`): one binary WebSocket message
+// per frame, byte-identical to the stdio framing (docs/office/host-protocol.md): a u32 little-endian
 // length of a JSON header, the header, then `binaryLength` bytes. Events arrive with `id: 0`.
 import type { Transport } from "./client";
 import type { HostEvent } from "./protocol";

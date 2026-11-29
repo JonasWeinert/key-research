@@ -6,7 +6,7 @@ export default defineConfig({
     dedupe: ["react", "react-dom"],
     alias: {
       "@key-reader": resolve(__dirname, "../../../key/src"),
-      "@key/docx-ui": resolve(__dirname, "../../../../vendor/key-docx/packages/key-docx-ui/src"),
+      "@key/docx-ui": resolve(__dirname, "../../packages/docx-ui/src"),
       "@tauri-apps/api/core": resolve(__dirname, "src/renderer/tauri-shim.ts"),
       "@tauri-apps/api/event": resolve(__dirname, "src/renderer/events-shim.ts"),
     },

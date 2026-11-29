@@ -11,7 +11,7 @@
 //
 // Parts: ribbon, dialogs, panes, backstage, layout (ribbon tabs at a narrow width). `--only`
 // filters dialog/pane/tab ids by substring; `--shots 0` skips screenshots. Uses Playwright from
-// KEY_REPO's node_modules and the installed Google Chrome (SWEEP_CHANNEL), always headless.
+// the apps/key-office workspace's node_modules and the installed Google Chrome (SWEEP_CHANNEL), always headless.
 import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { basename, dirname, join, resolve } from "node:path";
@@ -20,8 +20,8 @@ import { tmpdir } from "node:os";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const src = resolve(here, "../src");
-const keyRepo = process.env.KEY_REPO ?? "/Users/jonas/Documents/GitHub/GPUIPDF";
-const require = createRequire(`${keyRepo}/apps/key-office/package.json`);
+// Playwright from the apps/key-office workspace this package is in.
+const require = createRequire(new URL("../../../package.json", import.meta.url));
 const { chromium } = require("playwright");
 
 const args = Object.fromEntries(

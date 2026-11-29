@@ -1,4 +1,4 @@
-// How @key/docx-ui reaches key-docx-host. The host app supplies a Transport: Key wires it to its
+// How @key/docx-ui reaches key-office-host. The host app supplies a Transport: Key wires it to its
 // Electron main process (which runs the host over stdio); the dev harness uses a WebSocket to
 // `dev/server.mjs`, which runs the same binary.
 import type { Args, CommandName, HostEvent, Result } from "./protocol";

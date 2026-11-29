@@ -1,27 +1,27 @@
 # @key/docx-ui dev harness
 
 The real `DocxEditor` in a browser, with Key's tokens and design system, talking to
-`key-docx-host` over its dev WebSocket.
+`key-office-host` over its dev WebSocket.
 
 ## Run
 
 ```sh
-# once: build the host (any branch that has crates/key-host)
-CARGO_TARGET_DIR=/Users/jonas/Documents/GitHub/key-docx/target cargo build -p key-docx-host
+# once: build the host (from the repository root; or any CARGO_TARGET_DIR, see below)
+CARGO_TARGET_DIR=apps/key/src-tauri/target cargo build --manifest-path crates/key-office/Cargo.toml -p key-office-host
 
-cd packages/key-docx-ui
+cd apps/key-office
 npm install
-npm run dev            # http://localhost:5199
+npm run dev -w @key/docx-ui   # http://localhost:5199
 ```
 
-`npm run dev` starts `key-docx-host --dev-ws 47615` itself (release build if there is one, else
-debug) and stops it with the server. The page's badge says which host it uses.
+`npm run dev` starts `key-office-host --dev-ws 47615` itself (release build if there is one, else
+debug) and stops it with the server. The page's badge says which host it uses. Tokens
+(`native.css`) and `@key/design-system` come from this checkout.
 
 | Variable | Default | |
 |---|---|---|
-| `KEY_REPO` | `/Users/jonas/Documents/GitHub/GPUIPDF` | Key's repo: `native.css` tokens and `@key/design-system` are aliased from it |
-| `CARGO_TARGET_DIR` | `/Users/jonas/Documents/GitHub/key-docx/target` | where to look for `key-docx-host` |
-| `KEY_DOCX_HOST` | | an explicit host binary |
+| `CARGO_TARGET_DIR` | | where else to look for `key-office-host` (before `apps/key/src-tauri/target`) |
+| `KEY_OFFICE_HOST` | | an explicit host binary |
 | `KEY_DOCX_WS` | | connect to a host you run yourself (`ws://127.0.0.1:8790`) instead of spawning one |
 | `KEY_DOCX_WS_PORT` | `47615` | port for the spawned host |
 | `KEY_DOCX_MOCK=1` | | use the in-browser mock host (no binary needed; layout work only) |
@@ -50,16 +50,16 @@ node dev/bench.mjs                      # long new document, typing + arrow keys
 node dev/bench.mjs "http://localhost:5199/?path=/abs/big.docx"
 ```
 
-It uses Playwright from `KEY_REPO`'s node_modules and the installed Google Chrome
+It uses Playwright from the `apps/key-office` workspace and the installed Google Chrome
 (`BENCH_CHANNEL` to change).
 
 ## Notes for other parts
 
-- Teammates' registrations (dialogs, panes, ribbon groups) load through `DocxEditor`'s imports, so
-  merging a branch into `team/canvas` (or this branch into yours) shows its work here.
+- Registrations (dialogs, panes, ribbon groups) load through `DocxEditor`'s imports, so a branch's
+  work shows here once it is merged into yours.
 - The citations dev provider (`src/citations/dev-provider.ts`) is picked up automatically when it
   exists.
-- Tests: `npx vitest run` (tile maths, viewport, transport framing, input ordering).
+- Tests: `npm test -w @key/docx-ui` (tile maths, viewport, transport framing, input ordering).
 
 ## UI sweep
 
