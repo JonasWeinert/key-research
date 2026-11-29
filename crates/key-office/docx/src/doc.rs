@@ -16,6 +16,12 @@ use crate::protocol::{
 use crate::render::{RenderSnap, Snapshots};
 use crate::states;
 
+/// The most find matches highlighted.
+const MAX_FIND_HIGHLIGHTS: usize = 5000;
+
+/// The caret's slant in italic text, radians (about the 12° of a typical italic).
+const ITALIC_CARET_SLANT: f32 = 0.2;
+
 /// What the last patch told the UI.
 #[derive(Default)]
 struct Sent {
@@ -33,6 +39,9 @@ struct Sent {
     words_at: Option<std::time::Instant>,
     /// Proofing issues and missing fonts, counted with the words.
     checks: Option<(usize, usize)>,
+    /// The find highlights' rects, for the layout and revision they were found in.
+    find_rects: Option<(usize, u64, Vec<PageRect>, Vec<usize>, Vec<(wordcraft_doc::Pos, wordcraft_doc::Pos)>)>,
+    find: Option<Value>,
 }
 
 /// A live preview (gallery hover): the document as the command would leave it.
@@ -62,6 +71,8 @@ pub struct DocEntry {
     pub kept_sources: Option<(crate::package::KeptSources, Vec<wordcraft_doc::Source>, Option<String>)>,
     /// The recovery record last announced (`doc.recovery`).
     pub recovery_sent: Option<String>,
+    /// What hovering needs from the whole document (`hover::at`).
+    pub hover: crate::hover::Cache,
     sent: Sent,
 }
 
@@ -81,6 +92,7 @@ impl DocEntry {
             stats_pending: false,
             kept_sources: None,
             recovery_sent: None,
+            hover: Default::default(),
             sent: Sent::default(),
         }
     }
@@ -106,6 +118,7 @@ impl DocEntry {
     pub fn patch(&mut self, snaps: &Snapshots, full: bool, reveal: bool) -> Patch {
         let trace = std::env::var_os("KEY_DOCX_TRACE").is_some();
         let t0 = std::time::Instant::now();
+        host_requests(&mut self.s);
         let layout = self.shown_layout();
         let t_layout = t0.elapsed();
         let pages: Vec<PageSize> = layout.pages.iter().map(|p| PageSize { w: p.w, h: p.h }).collect();
@@ -161,9 +174,18 @@ impl DocEntry {
         let t_pages = t0.elapsed();
         patch.selection = self.selection(&layout);
         patch.format = self.format_state(&layout);
+        // Word slants the caret in italic text.
+        if patch.format.italic == Some(true)
+            && patch.selection.collapsed
+            && self.s.math.is_none()
+            && let Some(c) = patch.selection.caret.as_mut()
+        {
+            c.slant = Some(ITALIC_CARET_SLANT);
+        }
         let t_format = t0.elapsed();
         // Commands.
-        let now = states::all(&mut self.s);
+        let mut now = states::all(&mut self.s);
+        now.extend(self.host_states());
         if trace {
             eprintln!(
                 "patch: layout {:?} pages {:?} sel+format {:?} states {:?}",
@@ -197,6 +219,15 @@ impl DocEntry {
             patch.title = Some(title.clone());
         }
         self.sent.title = title;
+        let find = self.find_highlights(&layout);
+        if full || self.sent.find != find {
+            patch.find = match &find {
+                Some(v) => Some(v.clone()),
+                None if full || self.sent.find.is_some() => Some(Value::Null),
+                None => None,
+            };
+        }
+        self.sent.find = find;
         let sel = self.s.sel.clone();
         if reveal && self.sent.sel.as_ref() != Some(&sel) {
             patch.reveal = patch
@@ -208,6 +239,45 @@ impl DocEntry {
         }
         self.sent.sel = Some(sel);
         patch
+    }
+
+    /// States of the commands the host runs itself: Crop (crop mode on the page).
+    pub fn host_states(&self) -> Vec<(String, CommandState)> {
+        let cropping = self.pointer.crop.is_some();
+        let picture = matches!(wordcraft_engine::cmd::objects::object_selection(&self.s), Some((_, wordcraft_doc::InlineObject::Image { .. })));
+        let st = CommandState {
+            enabled: picture || cropping,
+            reason: (!picture && !cropping).then(|| "select a picture first".into()),
+            checked: Some(cropping),
+            value: None,
+        };
+        ["ui.crop", "picture.cropMode"].into_iter().map(|id| (id.to_string(), st.clone())).collect()
+    }
+
+    /// Every match of the search on the pages when highlighting is on (Navigation pane search,
+    /// Find's Reading Highlight): `{rects, match, current, count}`.
+    fn find_highlights(&mut self, layout: &Arc<DocLayout>) -> Option<Value> {
+        if !self.s.find.highlight || self.preview.is_some() || self.s.find.query.is_empty() {
+            self.sent.find_rects = None;
+            return None;
+        }
+        let key = (Arc::as_ptr(layout) as usize, self.s.rev());
+        let fresh = self.s.find.highlights.is_none();
+        if fresh || self.sent.find_rects.as_ref().is_none_or(|(l, r, ..)| (*l, *r) != key) {
+            let found: Vec<_> = self.s.find_highlights().iter().take(MAX_FIND_HIGHLIGHTS).cloned().collect();
+            let (mut rects, mut of) = (Vec::new(), Vec::new());
+            for (i, (a, b)) in found.iter().enumerate() {
+                for (page, r) in layout.selection_rects(&self.s.doc, a, b, self.s.page_hint) {
+                    rects.push(PageRect { page, x: r.x, y: r.y, w: r.w, h: r.h });
+                    of.push(i);
+                }
+            }
+            self.sent.find_rects = Some((key.0, key.1, rects, of, found));
+        }
+        let (_, _, rects, of, found) = self.sent.find_rects.as_ref()?;
+        let (a, b) = self.s.sel.ordered();
+        let current = found.iter().position(|(x, y)| *x == a && *y == b);
+        Some(json!({"rects": rects, "match": of, "current": current, "count": found.len()}))
     }
 
     fn selection(&mut self, layout: &DocLayout) -> SelectionGeometry {
@@ -290,6 +360,44 @@ impl DocEntry {
             let text = s.selected_text();
             g.text = Some(text.chars().take(10_000).collect());
         }
+        // Crop mode: crop marks on the frame, the source around it dimmed.
+        if self.preview.is_none()
+            && let Some(p) = crate::pointer::crop_picture(s, &mut self.pointer, layout)
+        {
+            let f = self.pointer.crop_frame.unwrap_or(p.frame);
+            let src = p.source;
+            let rect = |x0: f32, y0: f32, x1: f32, y1: f32| PageRect { page: p.page, x: x0, y: y0, w: (x1 - x0).max(0.0), h: (y1 - y0).max(0.0) };
+            handles.retain(|h| h.kind != "picture");
+            handles.insert(0, Handle { kind: "crop".into(), rect: rect(f.x0, f.y0, f.x1, f.y1), rotation: None });
+            handles.push(Handle { kind: "cropSource".into(), rect: rect(src.x0, src.y0, src.x1, src.y1), rotation: None });
+            for r in [
+                rect(src.x0, src.y0, src.x1, f.y0),
+                rect(src.x0, f.y1, src.x1, src.y1),
+                rect(src.x0, f.y0, f.x0, f.y1),
+                rect(f.x1, f.y0, src.x1, f.y1),
+            ] {
+                if r.w > 0.01 && r.h > 0.01 {
+                    handles.push(Handle { kind: "cropShade".into(), rect: r, rotation: None });
+                }
+            }
+        }
+        // The caret's table: its move handle where it starts, its resize handle where it ends.
+        if object.is_none()
+            && self.preview.is_none()
+            && let Some((tp, _, _)) = sel.focus.path.cell()
+        {
+            let story = sel.focus.story;
+            let from = g.caret.as_ref().map_or(hint, |c| c.page);
+            for page in table_pages(layout, story, &tp, from) {
+                let (m, z) = wordcraft_engine::cmd::table_mouse::caret_handles(layout, doc, story, &tp, page);
+                for (kind, r) in [("tableMove", m), ("tableResize", z)] {
+                    if let Some(r) = r {
+                        handles.push(Handle { kind: kind.into(), rect: PageRect { page, x: r.x, y: r.y, w: r.w, h: r.h }, rotation: None });
+                    }
+                }
+            }
+        }
+        handles.extend(self.pointer.table_live.iter().cloned());
         if let Some((page, r, deg)) = self.pointer.live
             && let Some(h) = handles.first_mut()
             && matches!(h.kind.as_str(), "picture" | "shape" | "textBox" | "chart")
@@ -423,9 +531,10 @@ impl DocEntry {
             size: st.get("size").and_then(Value::as_f64).map(|v| v as f32),
             bold: b("bold"),
             italic: b("italic"),
-            underline: Some(if b("underline") == Some(true) { "single" } else { "none" }.into()),
+            // The style's name (`single`, `double`, `wave`, `dotted`…), as `format.underline` takes it; null when mixed.
+            underline: str_("underlineStyle"),
             strike: b("strike"),
-            double_strike: Some(false),
+            double_strike: b("doubleStrike"),
             superscript: b("superscript"),
             subscript: b("subscript"),
             small_caps: b("smallCaps"),
@@ -441,6 +550,26 @@ impl DocEntry {
             extra: Some(extra),
         }
     }
+}
+
+/// The pages table `tp` of `story` is drawn on, around page `from` (they are consecutive).
+fn table_pages(layout: &DocLayout, story: StoryRef, tp: &wordcraft_doc::Path, from: usize) -> Vec<usize> {
+    let on = |p: usize| {
+        layout
+            .pages
+            .get(p)
+            .is_some_and(|pg| pg.items.iter().any(|it| matches!(it, Placed::Cell { table, story: st, .. } if *st == story && table == tp)))
+    };
+    let Some(start) = (from.saturating_sub(1)..(from + 2).min(layout.pages.len())).find(|&p| on(p)) else { return Vec::new() };
+    let mut first = start;
+    while first > 0 && on(first - 1) {
+        first -= 1;
+    }
+    let mut last = start;
+    while last + 1 < layout.pages.len() && on(last + 1) {
+        last += 1;
+    }
+    (first..=last).collect()
 }
 
 fn rects(r: Vec<(usize, wordcraft_geom::Rect)>) -> Vec<PageRect> {
@@ -494,6 +623,37 @@ pub fn contexts(s: &Session) -> Vec<&'static str> {
         out.push("headerFooter");
     }
     out
+}
+
+/// Engine requests the host answers itself, replaced by what the UI shows instead:
+/// - Load System Installed Fonts: the host is native and already uses every installed font;
+///   it scans the font folders again (fonts installed since it started) and lays out again.
+/// - View › New Window: Key shows a document in one tab (see docs/key/decisions.md).
+pub fn host_requests(s: &mut Session) {
+    if !s.ui_requests.iter().any(|r| matches!(r.get("open").and_then(Value::as_str), Some("loadSystemFonts" | "newWindow"))) {
+        return;
+    }
+    let requests = std::mem::take(&mut s.ui_requests);
+    for r in requests {
+        match r.get("open").and_then(Value::as_str) {
+            Some("loadSystemFonts") => {
+                let faces = load_system_fonts();
+                s.relayout();
+                s.ui_requests.push(json!({"kind": "message", "level": "info", "text": format!(
+                    "Key uses the fonts installed on this computer: {faces} font faces are available, fonts installed since Key started included."
+                )}));
+            }
+            Some("newWindow") => s.ui_requests.push(json!({"kind": "message", "level": "info", "text": NEW_WINDOW_DECLINED})),
+            _ => s.ui_requests.push(r),
+        }
+    }
+}
+
+/// Why View › New Window does nothing in Key (also the command's disabled reason).
+pub const NEW_WINDOW_DECLINED: &str = "Key shows each document in one tab, so New Window isn't available. Scroll the tab, or use the Navigation pane to move between parts of the document.";
+
+fn load_system_fonts() -> usize {
+    wordcraft_fonts::FontDb::global().load_system_fonts()
 }
 
 /// An engine UI request as the protocol's `UiRequest`: `{open: X, …}` becomes a dialog request.

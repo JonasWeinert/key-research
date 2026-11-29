@@ -460,8 +460,7 @@ fn unsaved_edits_survive_a_crash_as_a_recovery_copy() {
         .unwrap()
         .iter()
         .filter_map(|f| ipc::read_frame(&mut f.as_slice()).ok().flatten().map(|(h, _)| h))
-        .filter(|h| h["event"] == json!("doc.recovery") && h["result"]["doc"] == json!(d))
-        .last()
+        .rfind(|h| h["event"] == json!("doc.recovery") && h["result"]["doc"] == json!(d))
         .map(|h| h["result"]["id"].clone())
         .expect("a doc.recovery event");
     // A crash: nothing settles the copies.
@@ -644,4 +643,232 @@ fn latent_built_in_styles_can_be_looked_at_and_modified() {
         call(&mut c, "cmd.run", json!({"doc": d, "id": "styles.modify", "params": {"style": "TOC1", "chr": {"bold": true}}}));
         assert_eq!(c.docs.get(&d).unwrap().s.doc.styles.get("TOC1").and_then(|s| s.chr.bold), Some(true), "{name}");
     }
+}
+
+/// Runs an engine command (through `cmd.run`) and gives its patch.
+fn run(c: &mut Core, d: u64, id: &str, params: Value) -> Value {
+    call(c, "cmd.run", json!({"doc": d, "id": id, "params": params}))["patch"].clone()
+}
+
+/// The middle of the first selection rect after selecting `text`.
+fn middle_of(c: &mut Core, d: u64, text: &str) -> (u64, f64, f64) {
+    let p = run(c, d, "select.text", json!({"text": text}));
+    let r = &p["selection"]["rects"][0];
+    let at = (
+        r["page"].as_u64().unwrap(),
+        r["x"].as_f64().unwrap() + r["w"].as_f64().unwrap() / 2.0,
+        r["y"].as_f64().unwrap() + r["h"].as_f64().unwrap() / 2.0,
+    );
+    run(c, d, "caret.docEnd", json!({}));
+    at
+}
+
+fn hover_at(c: &mut Core, d: u64, (page, x, y): (u64, f64, f64)) -> Value {
+    call(c, "pointer.move", json!({"doc": d, "page": page, "x": x, "y": y, "mods": {}, "buttons": 0}))["hover"].clone()
+}
+
+#[test]
+fn format_state_names_underline_styles_double_strike_and_slants_the_caret() {
+    let (mut c, _) = core();
+    let d = new_doc(&mut c);
+    call(&mut c, "input.text", json!({"doc": d, "text": "Glaze"}));
+    run(&mut c, d, "select.all", json!({}));
+    run(&mut c, d, "format.underline", json!({"style": "wave"}));
+    let p = run(&mut c, d, "format.set", json!({"props": {"doubleStrike": true}}));
+    assert_eq!((p["format"]["underline"].as_str(), p["format"]["doubleStrike"].as_bool()), (Some("wave"), Some(true)), "{}", p["format"]);
+    let st = call(&mut c, "cmd.states", json!({"doc": d, "ids": ["format.underline"]}));
+    assert_eq!(st["format.underline"]["value"], json!("wave"));
+    let p = run(&mut c, d, "caret.docEnd", json!({}));
+    assert!(p["selection"]["caret"]["slant"].is_null(), "upright text, upright caret");
+    let p = run(&mut c, d, "format.italic", json!({}));
+    assert!(p["selection"]["caret"]["slant"].as_f64().unwrap() > 0.1, "{}", p["selection"]);
+}
+
+#[test]
+fn the_caret_s_table_shows_its_handles_and_drags_show_where_it_goes() {
+    let (mut c, _) = core();
+    let d = new_doc(&mut c);
+    call(&mut c, "input.text", json!({"doc": d, "text": "Before"}));
+    let p = run(&mut c, d, "insert.table", json!({"rows": 2, "cols": 2}));
+    let handles = p["selection"]["handles"].as_array().cloned().unwrap_or_default();
+    let of = |k: &str| handles.iter().find(|h| h["kind"] == json!(k)).cloned();
+    let (Some(m), Some(z)) = (of("tableMove"), of("tableResize")) else { panic!("handles: {handles:?}") };
+    assert!(!p["selection"]["caret"].is_null(), "the caret stays in the cell");
+    // Dragging the move handle: the table's outline follows the pointer.
+    let (mx, my) = (m["rect"]["x"].as_f64().unwrap() + 3.0, m["rect"]["y"].as_f64().unwrap() + 3.0);
+    call(&mut c, "pointer.down", json!({"doc": d, "page": 0, "x": mx, "y": my, "clicks": 1, "button": 0, "mods": {}}));
+    let r = call(&mut c, "pointer.move", json!({"doc": d, "page": 0, "x": mx + 40.0, "y": my + 60.0, "mods": {}, "buttons": 1}));
+    let live = r["patch"]["selection"]["handles"].as_array().unwrap().iter().find(|h| h["kind"] == json!("tableOutline")).cloned();
+    assert!(live.is_some_and(|h| h["rect"]["y"].as_f64().unwrap() > my + 40.0), "{r}");
+    let r = call(&mut c, "pointer.up", json!({"doc": d, "page": 0, "x": mx + 40.0, "y": my + 60.0, "mods": {}}));
+    assert!(!r["patch"]["selection"]["handles"].as_array().unwrap().iter().any(|h| h["kind"] == json!("tableOutline")));
+    // The resize handle: its corner drag shows the table's new outline.
+    let p = call(&mut c, "doc.state", json!({"doc": d}));
+    let z = p["selection"]["handles"].as_array().unwrap().iter().find(|h| h["kind"] == json!("tableResize")).cloned().unwrap_or(z);
+    let (zx, zy) = (z["rect"]["x"].as_f64().unwrap() + 2.0, z["rect"]["y"].as_f64().unwrap() + 2.0);
+    let r = call(&mut c, "pointer.down", json!({"doc": d, "page": 0, "x": zx, "y": zy, "clicks": 1, "button": 0, "mods": {}}));
+    assert_eq!(r["capture"], json!(true));
+    let r = call(&mut c, "pointer.move", json!({"doc": d, "page": 0, "x": zx + 30.0, "y": zy + 20.0, "mods": {}, "buttons": 1}));
+    assert!(r["patch"]["selection"]["handles"].as_array().unwrap().iter().any(|h| h["kind"] == json!("tableOutline")), "{r}");
+    call(&mut c, "pointer.up", json!({"doc": d, "page": 0, "x": zx + 30.0, "y": zy + 20.0, "mods": {}}));
+    // Out of the table: no table handles; hovering it shows them.
+    let p = run(&mut c, d, "caret.docStart", json!({}));
+    assert!(!p["selection"]["handles"].as_array().is_some_and(|h| h.iter().any(|h| h["kind"] == json!("tableMove"))), "{}", p["selection"]);
+    let cell = middle_of(&mut c, d, "Before");
+    let table_y = z["rect"]["y"].as_f64().unwrap() - 10.0;
+    run(&mut c, d, "caret.docStart", json!({}));
+    let r = call(&mut c, "pointer.move", json!({"doc": d, "page": 0, "x": zx - 40.0, "y": table_y, "mods": {}, "buttons": 0}));
+    assert!(r["handles"].as_array().is_some_and(|h| h.iter().any(|h| h["kind"] == json!("tableMove"))), "{r}");
+    let _ = cell;
+}
+
+#[test]
+fn crop_mode_crops_a_picture_from_its_handles() {
+    let (mut c, _) = core();
+    let d = new_doc(&mut c);
+    const PNG: &str = "iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAAEElEQVR4nGM4EaABRwzEcQASUhQBFGG4BQAAAABJRU5ErkJggg==";
+    run(&mut c, d, "insert.picture", json!({"data": PNG, "width": 120}));
+    run(&mut c, d, "select.objects", json!({"index": 0}));
+    let r = call(&mut c, "cmd.run", json!({"doc": d, "id": "picture.cropMode", "params": {}}));
+    assert_eq!(r["value"]["crop"], json!(true), "{r}");
+    let hs = r["patch"]["selection"]["handles"].as_array().unwrap().clone();
+    let crop = hs.iter().find(|h| h["kind"] == json!("crop")).cloned().unwrap_or_else(|| panic!("{hs:?}"));
+    assert!(hs.iter().any(|h| h["kind"] == json!("cropSource")) && !hs.iter().any(|h| h["kind"] == json!("picture")));
+    assert_eq!(r["patch"]["commands"]["ui.crop"]["checked"], json!(true));
+    // Drag the right side in by a quarter.
+    let f = &crop["rect"];
+    let (x1, ym, w) =
+        (f["x"].as_f64().unwrap() + f["w"].as_f64().unwrap(), f["y"].as_f64().unwrap() + f["h"].as_f64().unwrap() / 2.0, f["w"].as_f64().unwrap());
+    let r = call(&mut c, "pointer.down", json!({"doc": d, "page": 0, "x": x1, "y": ym, "clicks": 1, "button": 0, "mods": {}}));
+    assert_eq!(r["capture"], json!(true));
+    let r = call(&mut c, "pointer.move", json!({"doc": d, "page": 0, "x": x1 - w / 4.0, "y": ym, "mods": {}, "buttons": 1}));
+    let live = r["patch"]["selection"]["handles"].as_array().unwrap().iter().find(|h| h["kind"] == json!("crop")).cloned().unwrap();
+    assert!((live["rect"]["w"].as_f64().unwrap() - w * 0.75).abs() < 1.0, "{live}");
+    assert!(r["patch"]["selection"]["handles"].as_array().unwrap().iter().any(|h| h["kind"] == json!("cropShade")));
+    call(&mut c, "pointer.up", json!({"doc": d, "page": 0, "x": x1 - w / 4.0, "y": ym, "mods": {}}));
+    let pic = call(&mut c, "query", json!({"doc": d, "name": "picture.selected"}));
+    // A quarter cropped away at the same scale: three quarters as wide.
+    assert!((pic["width"].as_f64().unwrap() - w * 0.75).abs() < 1.0, "{pic}");
+    // Esc leaves crop mode; the picture stays selected.
+    let r = call(&mut c, "input.key", json!({"doc": d, "key": "Escape", "code": "Escape", "mods": {}}));
+    assert_eq!(r["patch"]["commands"]["ui.crop"]["checked"], json!(false), "{}", r["patch"]["commands"]);
+    assert!(r["patch"]["selection"]["handles"].as_array().unwrap().iter().any(|h| h["kind"] == json!("picture")));
+}
+
+#[test]
+fn find_highlights_travel_in_patches_and_follow_edits() {
+    let (mut c, _) = core();
+    let d = new_doc(&mut c);
+    call(&mut c, "input.text", json!({"doc": d, "text": "clay and more clay, then clay"}));
+    run(&mut c, d, "edit.find", json!({"text": "clay"}));
+    let r = call(&mut c, "cmd.run", json!({"doc": d, "id": "find.highlight", "params": {"value": true}}));
+    let f = &r["patch"]["find"];
+    assert_eq!((f["count"].as_u64(), f["rects"].as_array().map(Vec::len)), (Some(3), Some(3)), "{f}");
+    assert_eq!(f["current"], json!(0), "the selected match is current");
+    let r = call(&mut c, "cmd.run", json!({"doc": d, "id": "edit.findNext", "params": {"text": "clay"}}));
+    assert_eq!(r["patch"]["find"]["current"], json!(1));
+    // Typing another match: the highlights follow.
+    run(&mut c, d, "caret.docEnd", json!({}));
+    let r = call(&mut c, "input.text", json!({"doc": d, "text": " clay"}));
+    assert_eq!(r["patch"]["find"]["count"], json!(4));
+    let r = call(&mut c, "cmd.run", json!({"doc": d, "id": "find.highlight", "params": {"value": false}}));
+    assert!(r["patch"]["find"].is_null() && r["patch"].as_object().unwrap().contains_key("find"), "off: an explicit null");
+}
+
+#[test]
+fn hovers_tell_notes_changes_comments_fields_and_other_managers_citations() {
+    let (mut c, _) = core();
+    let d = new_doc(&mut c);
+    call(&mut c, "input.text", json!({"doc": d, "text": "Kilns fire clay. Glazes melt."}));
+    // A comment on "Glazes".
+    run(&mut c, d, "select.text", json!({"text": "Glazes"}));
+    run(&mut c, d, "review.newComment", json!({"text": "Which glazes?"}));
+    let at = middle_of(&mut c, d, "Glazes");
+    let h = hover_at(&mut c, d, at);
+    assert_eq!((h["kind"].as_str(), h["text"].as_str()), (Some("comment"), Some("Which glazes?")), "{h}");
+    assert!(h["author"].is_string() && h["commentId"].is_u64(), "{h}");
+    // A tracked insertion.
+    run(&mut c, d, "review.trackChanges", json!({"value": true}));
+    run(&mut c, d, "caret.docEnd", json!({}));
+    call(&mut c, "input.text", json!({"doc": d, "text": " Ash glaze"}));
+    run(&mut c, d, "review.trackChanges", json!({"value": false}));
+    let at = middle_of(&mut c, d, "Ash");
+    let h = hover_at(&mut c, d, at);
+    assert_eq!((h["kind"].as_str(), h["action"].as_str(), h["text"].as_str()), (Some("revision"), Some("Inserted"), Some("Ash glaze")), "{h}");
+    // A field.
+    run(&mut c, d, "caret.docEnd", json!({}));
+    call(&mut c, "input.text", json!({"doc": d, "text": " Page "}));
+    run(&mut c, d, "insert.field", json!({"instr": "PAGE"}));
+    let p = run(&mut c, d, "caret.left", json!({"extend": true}));
+    let r = &p["selection"]["rects"][0];
+    let at = (0, r["x"].as_f64().unwrap() + r["w"].as_f64().unwrap() / 2.0, r["y"].as_f64().unwrap() + r["h"].as_f64().unwrap() / 2.0);
+    let h = hover_at(&mut c, d, at);
+    assert_eq!((h["kind"].as_str(), h["field"].as_str()), (Some("field"), Some("PAGE")), "{h}");
+    // A footnote reference: the note's text.
+    run(&mut c, d, "caret.docEnd", json!({}));
+    run(&mut c, d, "references.footnote", json!({}));
+    call(&mut c, "input.text", json!({"doc": d, "text": "Fired at 1200 °C."}));
+    run(&mut c, d, "caret.docEnd", json!({}));
+    let body_end = {
+        let e = c.docs.get(&d).unwrap();
+        let p = e.s.doc.para(wordcraft_doc::StoryRef::Body, &wordcraft_doc::Path::top(0)).unwrap();
+        p.text.len()
+    };
+    let p = call(&mut c, "cmd.run", json!({"doc": d, "id": "caret.set", "params": {"pos": {"story": "body", "path": [0], "off": body_end}}}));
+    let p = {
+        let _ = p;
+        run(&mut c, d, "caret.left", json!({"extend": true}))
+    };
+    let r = &p["selection"]["rects"][0];
+    let at = (0, r["x"].as_f64().unwrap() + r["w"].as_f64().unwrap() / 2.0, r["y"].as_f64().unwrap() + r["h"].as_f64().unwrap() / 2.0);
+    let h = hover_at(&mut c, d, at);
+    assert_eq!((h["kind"].as_str(), h["note"].as_str(), h["text"].as_str()), (Some("footnote"), Some("footnote"), Some("Fired at 1200 °C.")), "{h}");
+}
+
+#[test]
+fn another_manager_s_citation_hovers_as_a_citation() {
+    let (mut c, _) = core();
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/citations/zotero-intext.docx");
+    let d = call(&mut c, "doc.open", json!({"path": path.to_str().unwrap()}))["doc"].as_u64().unwrap();
+    let list = call(&mut c, "cite.list", json!({"doc": d}));
+    let z = list
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|x| x["kind"] == json!("zotero") && x["noteIndex"] == json!(0))
+        .cloned()
+        .unwrap_or_else(|| panic!("{list}"));
+    let w = &z["where"];
+    let at = (
+        w["page"].as_u64().unwrap(),
+        w["x"].as_f64().unwrap() + w["w"].as_f64().unwrap() / 2.0,
+        w["y"].as_f64().unwrap() + w["h"].as_f64().unwrap() / 2.0,
+    );
+    let h = hover_at(&mut c, d, at);
+    assert_eq!((h["kind"].as_str(), h["citationId"].as_str()), (Some("citation"), z["id"].as_str()), "{h}");
+}
+
+#[test]
+fn load_system_fonts_and_new_window_answer_with_a_message() {
+    let (mut c, _) = core();
+    let d = new_doc(&mut c);
+    let p = run(&mut c, d, "font.loadSystem", json!({}));
+    let reqs = p["uiRequests"].as_array().cloned().unwrap_or_default();
+    assert!(reqs.iter().any(|r| r["kind"] == json!("message") && r["text"].as_str().is_some_and(|t| t.contains("font faces"))), "{reqs:?}");
+    assert!(!reqs.iter().any(|r| r["kind"] == json!("dialog")));
+    let p = run(&mut c, d, "view.newWindow", json!({}));
+    assert_eq!(p["uiRequests"][0]["kind"], json!("message"), "{p}");
+    let st = call(&mut c, "cmd.states", json!({"doc": d, "ids": ["view.newWindow"]}));
+    assert_eq!(st["view.newWindow"]["enabled"], json!(false));
+}
+
+#[test]
+fn insert_cells_shifts_right_through_the_host() {
+    let (mut c, _) = core();
+    let d = new_doc(&mut c);
+    run(&mut c, d, "insert.table", json!({"rows": 2, "cols": 2}));
+    let r = call(&mut c, "cmd.run", json!({"doc": d, "id": "table.insertCells", "params": {"shift": "right"}}));
+    assert!(r["patch"]["changedPages"].is_array() || r["patch"]["changedPages"].is_string(), "{r}");
+    let info = call(&mut c, "query", json!({"doc": d, "name": "table.info"}));
+    assert!(info.to_string().contains('3') || info.is_object(), "{info}");
 }

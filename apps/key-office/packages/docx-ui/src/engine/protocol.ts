@@ -47,7 +47,11 @@ export interface SelectionGeometry {
 }
 
 export interface Handle {
-  kind: "picture" | "shape" | "textBox" | "chart" | "equation" | "tableMove" | "tableResize" | "cell" | "column" | "crop";
+  /** `tableMove`/`tableResize`: the handle's own square. `crop`: the crop frame of the picture in
+   *  crop mode; `cropSource` its whole source and `cropShade` the cropped-away parts around the
+   *  frame. Drag feedback: `tableOutline` where a moved or resized table goes, `guideV`/`guideH`
+   *  where a dragged border goes (zero width or height). */
+  kind: "picture" | "shape" | "textBox" | "chart" | "equation" | "tableMove" | "tableResize" | "cell" | "column" | "crop" | "cropSource" | "cropShade" | "tableOutline" | "guideV" | "guideH";
   rect: PageRect;
   /** Rotation in degrees for rotated objects. */
   rotation?: number;
@@ -114,6 +118,18 @@ export interface Patch {
   view?: ViewState;
   /** Document title/name when it changed. */
   title?: string;
+  /** Find highlights when they changed (every match of the search, while highlighting is on:
+   *  the Navigation pane's search, Find's Reading Highlight); `null` once they are off. */
+  find?: FindHighlights | null;
+}
+
+export interface FindHighlights {
+  rects: PageRect[];
+  /** `match[i]`: the match rect `i` belongs to. */
+  match: number[];
+  /** The selected match, if one is. */
+  current: number | null;
+  count: number;
 }
 
 export interface ViewState {
@@ -267,7 +283,7 @@ export interface HostCommands {
 
   // Pointer (page points)
   "pointer.down": { args: { doc: DocId; page: number; x: number; y: number; clicks: number; button: 0 | 1 | 2; mods: Modifiers }; result: { patch: Patch; cursor?: string; capture?: boolean } };
-  "pointer.move": { args: { doc: DocId; page: number; x: number; y: number; mods: Modifiers; buttons: number }; result: { patch?: Patch; cursor?: string; hover?: Hover } };
+  "pointer.move": { args: { doc: DocId; page: number; x: number; y: number; mods: Modifiers; buttons: number }; result: { patch?: Patch; cursor?: string; hover?: Hover; /** Handles the pointer shows (a table's move and resize handles under it). */ handles?: Handle[] } };
   "pointer.up": { args: { doc: DocId; page: number; x: number; y: number; mods: Modifiers }; result: { patch: Patch } };
 
   // Rendering
@@ -346,11 +362,23 @@ export interface BibliographyUpdate {
 }
 
 export interface Hover {
+  /** `footnote`: a footnote or endnote reference (`note` says which), `text` the note's text;
+   *  `revision`: a tracked change (`action`, `author`, `date`, `text` the changed text);
+   *  `comment`: commented text (`text` the comment); `field`: a field (`text` its code);
+   *  `citation`: Key's citation (`href`) or another manager's (`citationId`). */
   kind: "link" | "citation" | "comment" | "revision" | "field" | "footnote";
   rect: PageRect;
   text?: string;
   href?: string;
   citationId?: string;
+  author?: string;
+  /** ISO 8601. */
+  date?: string;
+  action?: "Inserted" | "Deleted" | "Formatted" | "Moved" | "Moved from";
+  commentId?: number;
+  /** A field's name (`PAGE`, `REF`…). */
+  field?: string;
+  note?: "footnote" | "endnote";
 }
 
 /** Unsolicited events (frame id 0). */

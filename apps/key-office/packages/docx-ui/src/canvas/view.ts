@@ -115,6 +115,8 @@ export class CanvasView {
   private pointer: { id: number; lastClientX: number; lastClientY: number; mods: Modifiers; buttons: number; page: number; autoscroll: number } | null = null;
   private clicks = { count: 0, t: 0, x: 0, y: 0 };
   private hover: Hover | null = null;
+  /** Handles the pointer shows (a table's move and resize handles under it), from `pointer.move`. */
+  private hoverHandles: Handle[] = [];
   private hoverTimer = 0;
   private overlayKey = "";
   private unsubs: (() => void)[] = [];
@@ -846,7 +848,9 @@ export class CanvasView {
     const visible = new Set(pagesIn(layout, v.left, v.top, v.right, v.bottom));
     const key = `${this.layoutVersion}|${[...visible].join(",")}`;
     const deco = this.state.decorations;
-    if (key === this.overlayKey && this.lastSel === sel && this.lastHl === hl && this.lastDeco === deco) return;
+    const hovered = this.hoverHandles;
+    if (key === this.overlayKey && this.lastSel === sel && this.lastHl === hl && this.lastDeco === deco && this.lastHoverHandles === hovered) return;
+    this.lastHoverHandles = hovered;
     this.overlayKey = key;
     this.lastSel = sel;
     this.lastHl = hl;
@@ -870,10 +874,15 @@ export class CanvasView {
       "kdx-hit",
       found.map((f) => f.r),
       layout,
-      (node, n) => node.classList.toggle("kdx-hit-current", hl?.current === found[n].i),
+      // The host's highlights say which match each rect is of; the find UI's are rects.
+      (node, n) => node.classList.toggle("kdx-hit-current", hl?.current != null && (hl.match ? hl.match[found[n].i] === hl.current : hl.current === found[n].i)),
     );
-    this.drawHandles(sel.handles ?? [], visible);
+    const own = sel.handles ?? [];
+    // A hovered table's handles, unless the selection shows that table's already.
+    const extra = hovered.filter((h) => !own.some((o) => o.kind === h.kind && o.rect.page === h.rect.page && Math.abs(o.rect.x - h.rect.x) < 0.5 && Math.abs(o.rect.y - h.rect.y) < 0.5));
+    this.drawHandles(extra.length ? [...own, ...extra] : own, visible);
   }
+  private lastHoverHandles: Handle[] = [];
   private lastSel: unknown = null;
   private lastHl: unknown = null;
   private lastDeco: unknown = null;
@@ -890,6 +899,12 @@ export class CanvasView {
       frame.style.transform = `translate(${c.x}px, ${c.y}px)${h.rotation ? ` rotate(${h.rotation}deg)` : ""}`;
       frame.style.width = `${c.w}px`;
       frame.style.height = `${c.h}px`;
+      if (h.kind === "guideV" || h.kind === "guideH") {
+        frame.className = `kdx-guide kdx-guide-${h.kind === "guideV" ? "v" : "h"} kdx-guide-drag`;
+        frame.style.width = h.kind === "guideV" ? "0" : `${c.w}px`;
+        frame.style.height = h.kind === "guideV" ? `${c.h}px` : "0";
+        continue;
+      }
       if (h.kind === "picture" || h.kind === "shape" || h.kind === "textBox" || h.kind === "chart" || h.kind === "equation") {
         for (const pos of ["nw", "n", "ne", "e", "se", "s", "sw", "w"]) el("span", `kdx-grip kdx-grip-${pos}`, frame);
         if (h.kind !== "equation" && h.kind !== "chart") el("span", "kdx-grip kdx-grip-rotate", frame);
@@ -942,7 +957,9 @@ export class CanvasView {
     const sel = this.state.selection;
     const c = sel.caret;
     const composing = this.drawPreedit();
-    const show = this.focused && sel.collapsed && !!c && !(sel.handles?.length) && !composing;
+    // An object's frame stands for the caret; a table's handles, find marks and drag guides don't.
+    const object = sel.handles?.some((h) => OBJECT_HANDLES.has(h.kind));
+    const show = this.focused && sel.collapsed && !!c && !object && !composing;
     if (!show || !c) {
       this.caret.set(null, this.caretCause, this.viewRect());
       return;
@@ -1092,7 +1109,10 @@ export class CanvasView {
       patchOf: (r) => r.patch,
       then: (r) => {
         this.scroller.style.cursor = cssCursor(r.cursor);
-        if (buttons === 0) this.setHover(r.hover ?? null, clientX, clientY);
+        if (buttons === 0) {
+          this.setHover(r.hover ?? null, clientX, clientY);
+          this.setHoverHandles(r.handles ?? []);
+        }
       },
       failed: () => {},
     });
@@ -1123,8 +1143,19 @@ export class CanvasView {
   };
 
   private onPointerLeave = () => {
-    if (!this.pointer) this.setHover(null, 0, 0);
+    if (!this.pointer) {
+      this.setHover(null, 0, 0);
+      this.setHoverHandles([]);
+    }
   };
+
+  private setHoverHandles(handles: Handle[]): void {
+    const key = (l: Handle[]) => l.map((h) => `${h.kind}:${h.rect.page}:${h.rect.x.toFixed(1)}:${h.rect.y.toFixed(1)}`).join("|");
+    if (key(handles) === key(this.hoverHandles)) return;
+    this.hoverHandles = handles;
+    this.dirty.overlay = true;
+    this.schedule();
+  }
 
   /** While drag-selecting past an edge, scrolls and extends the selection every frame. */
   private autoscroll(): void {
@@ -1177,13 +1208,7 @@ export class CanvasView {
     if (!r) return;
     const t = this.tooltip;
     t.replaceChildren();
-    if (hover.kind === "link") {
-      if (hover.href) el("div", "kdx-tooltip-title", t).textContent = hover.href;
-      el("div", "kdx-tooltip-hint", t).textContent = navigator.platform.startsWith("Mac") ? "⌘-click to follow link" : "Ctrl+click to follow link";
-    } else {
-      if (!hover.text) return;
-      el("div", "kdx-tooltip-title", t).textContent = hover.text;
-    }
+    if (!fillTooltip(t, hover)) return;
     const root = this.root.getBoundingClientRect();
     t.style.display = "";
     const below = r.bottom + 6 - root.top;
@@ -1194,6 +1219,46 @@ export class CanvasView {
     clearTimeout(this.hoverTimer);
     this.tooltip.style.display = "none";
   }
+}
+
+/** Handle kinds that are a selected object's frame: the caret hides while one shows. */
+const OBJECT_HANDLES = new Set<Handle["kind"]>(["picture", "shape", "textBox", "chart", "equation", "crop"]);
+
+/** A date as Word's ScreenTips show it (local, date and time), or the text as it came. */
+export function tipDate(iso: string | undefined): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+}
+
+/** The ScreenTip's lines for a hover, as Word words them: title (who, when, where to) and body. */
+export function tooltipLines(hover: Hover, mac: boolean): { title: string; body?: string; hint?: string } | null {
+  const who = [hover.author, tipDate(hover.date)].filter(Boolean).join(", ");
+  switch (hover.kind) {
+    case "link":
+      return { title: hover.href ?? hover.text ?? "", hint: mac ? "⌘-click to follow link" : "Ctrl+click to follow link" };
+    case "revision":
+      return { title: who || "Tracked change", body: `${hover.action ?? "Changed"}${hover.text ? `: ${hover.text}` : ""}` };
+    case "comment":
+      return hover.text ? { title: who || "Comment", body: hover.text } : null;
+    case "footnote":
+      return hover.text ? { title: hover.note === "endnote" ? "Endnote" : "Footnote", body: hover.text } : null;
+    case "field":
+      return hover.text ? { title: `Field: ${hover.field ?? "field"}`, body: hover.text, hint: mac ? "⌥F9 shows every field's code" : "Alt+F9 shows every field's code" } : null;
+    default:
+      return hover.text ? { title: hover.text } : null;
+  }
+}
+
+function fillTooltip(t: HTMLElement, hover: Hover): boolean {
+  const lines = tooltipLines(hover, typeof navigator !== "undefined" && navigator.platform.startsWith("Mac"));
+  if (!lines || !lines.title) return false;
+  t.dataset.kind = hover.kind;
+  el("div", "kdx-tooltip-title", t).textContent = lines.title;
+  if (lines.body) el("div", "kdx-tooltip-body", t).textContent = lines.body;
+  if (lines.hint) el("div", "kdx-tooltip-hint", t).textContent = lines.hint;
+  return true;
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, parent?: HTMLElement): HTMLElementTagNameMap[K] {

@@ -893,6 +893,171 @@ const SCENARIOS = [
     ed.openDialog("icons"); await sleep(1200);
     const n = document.querySelectorAll(".kdx-dialog svg.kdx-icon-glyph path").length;
     return n > 50 ? null : n + " glyph paths";`],
+  // ── canvas interactions: handles, crop, hover tips, find, formatting state, engine requests ──
+  ["Table handles show with the caret; dragging them shows where the table goes", "table", `
+    const kinds = () => [...document.querySelectorAll(".kdx-handles > *")].map((n) => [...n.classList].find((c) => c.startsWith("kdx-handle-") || c === "kdx-guide-drag"));
+    await sleep(300);
+    if (!kinds().includes("kdx-handle-tableMove") || !kinds().includes("kdx-handle-tableResize")) return "handles: " + kinds().join(",");
+    const m = ed.state.selection.handles.find((h) => h.kind === "tableMove").rect;
+    const P = (c, a) => ed.client.run(c, { doc: ed.state.doc, mods: {}, ...a }).then((r) => (r.patch && ed.apply(r.patch), r));
+    await P("pointer.down", { page: m.page, x: m.x + 3, y: m.y + 3, clicks: 1, button: 0 });
+    await P("pointer.move", { page: m.page, x: m.x + 50, y: m.y + 80, buttons: 1 }); await sleep(200);
+    const moving = kinds().includes("kdx-handle-tableOutline");
+    await P("pointer.up", { page: m.page, x: m.x + 3, y: m.y + 3 }); await sleep(200);
+    if (!moving) return "no outline while dragging the move handle: " + kinds().join(",");
+    if (kinds().includes("kdx-handle-tableOutline")) return "the outline stayed after the drop";
+    // The resize handle: the table's new outline while it is dragged.
+    const cells = ed.state.selection.handles.filter((h) => h.kind === "tableResize");
+    const z = cells[0].rect;
+    await P("pointer.down", { page: z.page, x: z.x + 2, y: z.y + 2, clicks: 1, button: 0 });
+    await P("pointer.move", { page: z.page, x: z.x + 30, y: z.y + 20, buttons: 1 }); await sleep(200);
+    const resizing = kinds().includes("kdx-handle-tableOutline");
+    await P("pointer.up", { page: z.page, x: z.x + 2, y: z.y + 2 });
+    return resizing ? null : "no outline while dragging the resize handle";`],
+  ["Rotating a shape turns its frame while the handle is dragged", "shape", `
+    await sleep(300);
+    const f = ed.state.selection.handles?.find((h) => h.kind === "shape")?.rect;
+    if (!f) return "no shape frame: " + JSON.stringify(ed.state.selection.handles);
+    const zoom = ed.state.view.zoom || 1;
+    const P = (c, a) => ed.client.run(c, { doc: ed.state.doc, mods: {}, ...a }).then((r) => (r.patch && ed.apply(r.patch), r));
+    const cx = f.x + f.w / 2, top = f.y - 18 / zoom;
+    const d = await P("pointer.down", { page: f.page, x: cx, y: top, clicks: 1, button: 0 });
+    if (d.cursor !== "grab") return "rotate handle cursor: " + d.cursor;
+    const m = await P("pointer.move", { page: f.page, x: f.x + f.w + 60, y: f.y + f.h / 2, buttons: 1 }); await sleep(200);
+    const frame = document.querySelector(".kdx-handle-shape");
+    const turned = (frame?.style.transform ?? "").includes("rotate(");
+    await P("pointer.up", { page: f.page, x: f.x + f.w + 60, y: f.y + f.h / 2 }); await sleep(200);
+    if (!turned || m.cursor !== "grabbing") return "while dragging: " + frame?.style.transform + " cursor " + m.cursor;
+    const after = ed.state.selection.handles?.find((h) => h.kind === "shape");
+    return after?.rotation > 45 ? null : "after the drop: " + JSON.stringify(after);`],
+  ["Crop mode: crop marks, a side dragged in, Esc leaves it", "picture", `
+    await ed.run("ui.crop"); await sleep(300);
+    const has = (k) => !!document.querySelector(".kdx-handle-" + k);
+    if (!has("crop") || !has("cropSource") || ed.state.commands["ui.crop"]?.checked !== true) return "not in crop mode";
+    if (document.querySelectorAll(".kdx-crop").length !== 8) return "crop marks: " + document.querySelectorAll(".kdx-crop").length;
+    const f = ed.state.selection.handles.find((h) => h.kind === "crop").rect;
+    const P = (c, a) => ed.client.run(c, { doc: ed.state.doc, mods: {}, ...a }).then((r) => (r.patch && ed.apply(r.patch), r));
+    const y = f.y + f.h / 2;
+    await P("pointer.down", { page: f.page, x: f.x + f.w, y, clicks: 1, button: 0 });
+    await P("pointer.move", { page: f.page, x: f.x + f.w * 0.6, y, buttons: 1 }); await sleep(200);
+    if (!has("cropShade")) return "no shade while dragging";
+    await P("pointer.up", { page: f.page, x: f.x + f.w * 0.6, y }); await sleep(200);
+    const pic = await q("picture.selected");
+    if (Math.abs(pic.width - f.w * 0.6) > 1.5) return "width after the crop: " + pic.width + " (was " + f.w + ")";
+    const k = await ed.client.run("input.key", { doc: ed.state.doc, key: "Escape", code: "Escape", mods: {} }); ed.apply(k.patch); await sleep(200);
+    if (has("crop") || !has("picture")) return "Esc didn't leave crop mode";
+    await ed.run("edit.undo"); await sleep(200);
+    return Math.abs((await q("picture.selected")).width - f.w) < 1.5 ? null : "undo didn't put the crop back";`],
+  ["Hover tips: comment, tracked change, field and footnote", "caret", `
+    await ed.run("review.trackChanges", { value: false }); await ed.run("caret.docEnd");
+    await ed.run("text.insert", { text: " Kiln comment" }); await ed.run("select.text", { text: "Kiln comment" });
+    await ed.run("review.newComment", { text: "Check the kiln" }); await ed.run("caret.docEnd");
+    await ed.run("review.trackChanges", { value: true }); await ed.run("text.insert", { text: " Ash insert" }); await ed.run("review.trackChanges", { value: false });
+    await ed.run("text.insert", { text: " " }); await ed.run("insert.field", { instr: "DATE" });
+    await ed.run("caret.docEnd"); await ed.run("insert.bookmark", { name: "SweepEnd" });
+    await ed.run("references.footnote"); await ed.run("text.insert", { text: "A note text" });
+    // Where everything is now (the note may have pushed lines onto the next page).
+    await ed.run("edit.goto", { bookmark: "SweepEnd" });
+    const rectOf = async (text) => { await ed.run("select.text", { text }); return ed.state.selection.rects[0]; };
+    const want = [["comment", await rectOf("Kiln comment"), "Check the kiln"], ["revision", await rectOf("Ash insert"), "Inserted: "]];
+    await ed.run("caret.right"); await ed.run("caret.right"); await ed.run("caret.right", { extend: true });
+    want.push(["field", ed.state.selection.rects[0], "DATE"]);
+    await ed.run("edit.goto", { bookmark: "SweepEnd" });
+    // Past the bookmark's markers (they take no room) onto the reference mark.
+    for (let i = 0; i < 3 && !ed.state.selection.rects.length; i++) await ed.run("caret.right", { extend: true });
+    if (!ed.state.selection.rects.length) {
+      await ed.run("edit.goto", { bookmark: "SweepEnd" });
+      for (let i = 0; i < 3 && !ed.state.selection.rects.length; i++) await ed.run("caret.left", { extend: true });
+    }
+    if (!ed.state.selection.rects[0]) return "footnote ref not selected: " + JSON.stringify(ed.state.selection).slice(0, 300);
+    want.push(["footnote", ed.state.selection.rects[0], "A note text"]);
+    await ed.run("caret.docEnd"); await sleep(300);
+    const scroller = document.querySelector(".kdx-docview .kdx-scroller") ?? document.querySelector(".kdx-docview > div");
+    const tipAt = async (rect) => {
+      // On screen first, below the banners over the page's top.
+      const box = (document.querySelector(".kdx-docview") ?? document.body).getBoundingClientRect();
+      const r0 = ed.toClient(rect);
+      const sc = document.querySelector(".kdx-content")?.parentElement;
+      if (r0 && sc && (r0.top < box.top + 120 || r0.bottom > box.bottom - 40)) { sc.scrollTo({ top: sc.scrollTop + r0.top - (box.top + box.height / 2), behavior: "instant" }); await sleep(900); }
+      const r = ed.toClient(rect);
+      if (!r) return "(not on screen)";
+      // At the canvas itself: a banner over the page's top (other managers' citations) would take a real pointer.
+      const target = document.querySelector(".kdx-content") ?? scroller;
+      document.querySelector(".kdx-tooltip") && (document.querySelector(".kdx-tooltip").style.display = "none");
+      target.dispatchEvent(new PointerEvent("pointermove", { clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, bubbles: true, pointerId: 1 }));
+      await sleep(900);
+      const t = document.querySelector(".kdx-tooltip");
+      return t && t.style.display !== "none" ? t.textContent : "(no tip over " + (target.className || target.tagName) + " at " + Math.round(r.left) + "," + Math.round(r.top) + ")";
+    };
+    const out = [];
+    for (const [kind, rect, text] of want) {
+      const tip = await tipAt(rect);
+      if (!tip.includes(text)) out.push(kind + ": " + tip);
+    }
+    return out.length ? out.join("; ") : null;`],
+  ["The Navigation pane's search highlights every match", "text", `
+    ed.togglePane("navigation", true); await sleep(600);
+    const input = document.querySelector("[data-pane=navigation] input") ?? [...document.querySelectorAll("input")].find((i) => i.placeholder === "Search document");
+    if (!input) return "no search box";
+    const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
+    set.call(input, "e"); input.dispatchEvent(new Event("input", { bubbles: true })); await sleep(1200);
+    const hits = document.querySelectorAll(".kdx-hit").length;
+    const rows = [...document.querySelectorAll("[role=listbox][aria-label=Results] [role=option]")].length;
+    const count = ed.state.highlights?.count;
+    if (!(hits >= 2) || rows !== Math.min(count, 500)) return "hits " + hits + ", rows " + rows + ", count " + count;
+    if (!document.querySelector(".kdx-hit-current")) return "no current match";
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); await sleep(500);
+    const active = [...document.querySelectorAll("[aria-label=Results] [role=option]")].findIndex((o) => o.getAttribute("aria-selected") === "true");
+    if (active !== ed.state.highlights?.current) return "active row " + active + " vs current " + ed.state.highlights?.current;
+    set.call(input, ""); input.dispatchEvent(new Event("input", { bubbles: true })); await sleep(800);
+    return document.querySelectorAll(".kdx-hit").length ? "highlights stayed after clearing" : null;`],
+  ["Underline styles, double strikethrough and the italic caret reach the UI", "text", `
+    await ed.run("format.underline", { style: "wave" }); await ed.run("format.set", { props: { doubleStrike: true } });
+    if (ed.state.format.underline !== "wave" || ed.state.format.doubleStrike !== true) return "format: " + ed.state.format.underline + " " + ed.state.format.doubleStrike;
+    ed.openDialog("font"); await sleep(900);
+    const sel = [...document.querySelectorAll(".kdx-dialog select")].find((x) => [...x.options].some((o) => o.value === "doubleWave"));
+    const dbl = [...document.querySelectorAll(".kdx-dialog label")].find((l) => /Double strikethrough/i.test(l.textContent))?.querySelector("input");
+    const shown = [sel?.value, dbl?.checked];
+    ed.closeDialog(); await sleep(200);
+    if (shown[0] !== "wave" || shown[1] !== true) return "Font dialog shows " + shown.join(", ");
+    // Inside the italic text: collapsed to its start, one character in.
+    await ed.run("format.italic", { value: true }); await ed.run("caret.left"); await ed.run("caret.right"); await sleep(100);
+    return ed.state.selection.caret?.slant > 0 ? null : "caret not slanted in italic text";`],
+  ["New Window and Load System Fonts answer with a message", "text", `
+    const seen = []; const apply = ed.apply.bind(ed);
+    ed.apply = (p) => (seen.push(...(p.uiRequests ?? [])), apply(p));
+    await ed.run("view.newWindow"); await ed.run("font.loadSystem"); await sleep(300); ed.apply = apply;
+    const msgs = seen.filter((r) => r.kind === "message").map((r) => r.text);
+    if (msgs.length !== 2) return "requests: " + JSON.stringify(seen);
+    return ed.state.commands["view.newWindow"]?.enabled === false ? null : "New Window still enabled";`],
+  ["Insert Cells › Shift cells right", "table", `
+    const before = (await q("table.info"));
+    ed.openDialog("insertCells"); await sleep(600);
+    const radio = [...document.querySelectorAll(".kdx-dialog label")].find((l) => l.textContent.trim() === "Shift cells right")?.querySelector("input");
+    if (!radio) return "no Shift cells right";
+    radio.click(); await sleep(100);
+    [...document.querySelectorAll(".kdx-dialog [data-variant=primary]")].pop().click(); await sleep(800);
+    const after = await q("table.info");
+    return JSON.stringify(after) !== JSON.stringify(before) ? null : "table unchanged: " + JSON.stringify(after).slice(0, 200);`],
+  ["Other managers' citations hover as citations and right-click offers citation entries", "caret", `
+    const list = await ed.client.run("cite.list", { doc: ed.state.doc });
+    const c = list.find((x) => x.kind !== "key" && x.where && x.noteIndex === 0);
+    if (!c) return null;
+    await ed.client.run("cite.select", { doc: ed.state.doc, id: c.id }).then((r) => ed.apply(r.patch)); await sleep(500);
+    await ed.run("caret.right"); await sleep(300);
+    const w = c.where;
+    const h = (await ed.client.run("pointer.move", { doc: ed.state.doc, page: w.page, x: w.x + w.w / 2, y: w.y + w.h / 2, mods: {}, buttons: 0 })).hover;
+    if (h?.kind !== "citation" || h.citationId !== c.id) return c.kind + " hover: " + JSON.stringify(h);
+    const cur = (await ed.client.run("cite.list", { doc: ed.state.doc })).find((x) => x.id === c.id).where;
+    const r = ed.toClient(cur);
+    if (!r) return "citation not on screen";
+    const x = r.left + r.width / 2, y = r.top + r.height / 2;
+    const t = document.elementFromPoint(x, y);
+    t.dispatchEvent(new PointerEvent("pointermove", { clientX: x, clientY: y, bubbles: true, pointerId: 1 })); await sleep(500);
+    t.dispatchEvent(new MouseEvent("contextmenu", { clientX: x, clientY: y, bubbles: true, button: 2 })); await sleep(900);
+    const items = [...document.querySelectorAll(".kr-menu [role=menuitem], .kr-popover [role=menuitem]")].map((i) => i.textContent.trim());
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    return items.some((i) => i.startsWith("Edit Citation")) ? null : c.kind + " menu: " + items.slice(0, 12).join(" | ");`],
 ];
 
 async function sweepScenarios(page, doc, docLabel, consoleBuf) {

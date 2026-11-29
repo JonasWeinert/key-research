@@ -30,7 +30,7 @@ export interface EditorSnapshot {
   /** The document's context menu (the canvas opens it on a right click; RibbonOverlays draws it). */
   contextMenu: ContextMenuRequest | null;
   /** Find/Replace highlights the canvas draws (the find UI sets them); `current` is the selected match. */
-  highlights: { rects: PageRect[]; current: number | null } | null;
+  highlights: { rects: PageRect[]; current: number | null; match?: number[]; count?: number } | null;
   /** Marks other parts draw over the document (citations as objects), by owner; the canvas draws
    *  them under the selection, each rectangle with its class (styled by the owner's CSS). */
   decorations: Record<string, Decoration[]>;
@@ -277,7 +277,7 @@ export class EditorController {
     if (this.snapshot.contextMenu) this.set({ contextMenu: null });
   }
   /** Find highlights to draw (null clears them). */
-  setHighlights(highlights: { rects: PageRect[]; current: number | null } | null): void {
+  setHighlights(highlights: { rects: PageRect[]; current: number | null; match?: number[]; count?: number } | null): void {
     this.set({ highlights });
   }
   /** Replaces what `owner` draws over the document (null or [] clears it). */
@@ -356,6 +356,8 @@ export class EditorController {
     if (patch.view) next.view = patch.view;
     if (patch.title) next.title = patch.title;
     if (patch.commands) next.commands = { ...s.commands, ...patch.commands };
+    // The host's find highlights (`current`/`match` index matches, not rects).
+    if (patch.find !== undefined) next.highlights = patch.find ? { rects: patch.find.rects, current: patch.find.current, match: patch.find.match, count: patch.find.count } : null;
     const pages = patch.pages ?? s.pages;
     if (patch.changedPages || patch.pages) {
       const revs = pages.map((_, i) => s.pageRevs[i] ?? patch.rev);

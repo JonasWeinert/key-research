@@ -359,18 +359,18 @@ const TableToTextDialog: DialogComponent = ({ editor, close }) => {
   );
 };
 
-/** Insert Cells (Rows & Columns' launcher): Word's entire-row and entire-column choices, above
- *  and to the left of the selection as Word places them. (Shifting single cells isn't offered:
- *  the engine has no partial row.) */
+/** Insert Cells (Rows & Columns' launcher), Word's four choices: new cells before the selected
+ *  ones with the row's cells moving right, or (as Word does for Shift cells down) entire rows
+ *  above, or entire columns to the left (`table.insertCells`). */
 const InsertCellsDialog: DialogComponent = ({ editor, close }) => {
   useNeedsTable(editor, close);
-  const [what, setWhat] = useState<"row" | "column">("row");
+  const [shift, setShift] = useState<"right" | "down" | "row" | "column">("down");
   return (
     <Sheet
       title="Insert Cells"
       width={340}
       onOk={async () => {
-        await editor.run(what === "row" ? "table.insertRowAbove" : "table.insertColumnLeft", {});
+        await editor.run("table.insertCells", { shift });
         close();
       }}
       close={close}
@@ -378,9 +378,11 @@ const InsertCellsDialog: DialogComponent = ({ editor, close }) => {
     >
       <Section plain>
         <Radios
-          value={what}
-          onChange={setWhat}
+          value={shift}
+          onChange={setShift}
           options={[
+            ["right", "Shift cells right"],
+            ["down", "Shift cells down"],
             ["row", "Insert entire row"],
             ["column", "Insert entire column"],
           ]}

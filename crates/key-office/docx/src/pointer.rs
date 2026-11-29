@@ -11,7 +11,10 @@ use wordcraft_engine::Session;
 use wordcraft_layout::DocLayout;
 use wordcraft_layout::hit::ObjectHit;
 
-use crate::protocol::{Hover, Modifiers, PageRect};
+use wordcraft_engine::cmd::table_resize::{Edge, ResizeTarget};
+
+use crate::crop::Sides;
+use crate::protocol::{Handle, Hover, Modifiers, PageRect};
 
 /// The command modifier: ⌘ on macOS, Ctrl elsewhere.
 pub fn cmd_key(m: &Modifiers) -> bool {
@@ -62,12 +65,20 @@ enum Gesture {
         extend: bool,
         handle: bool,
         movable: bool,
+        /// The table's drawn geometry (the move handle's outline follows it).
+        geom: Box<ResizeTarget>,
     },
     TableResize {
         page: usize,
         from: (f32, f32),
         shift: bool,
         ctrl: bool,
+        target: Box<ResizeTarget>,
+    },
+    /// A crop handle (0..8 clockwise from the top left) of the picture in crop mode.
+    Crop {
+        handle: usize,
+        moved: bool,
     },
     /// A whole-document selection from a press: the release is not a click.
     Hold,
@@ -78,6 +89,12 @@ pub struct PointerState {
     gesture: Option<Gesture>,
     /// The object frame as the drag would leave it: (page, rect, degrees).
     pub live: Option<(usize, wordcraft_geom::Rect, f32)>,
+    /// Feedback for a table drag the UI draws: where the table or a border goes.
+    pub table_live: Vec<Handle>,
+    /// The picture in crop mode (Picture Format › Crop).
+    pub crop: Option<Pos>,
+    /// Its crop frame as the handle being dragged would leave it.
+    pub crop_frame: Option<Sides>,
 }
 
 impl PointerState {
@@ -94,6 +111,54 @@ pub struct Outcome {
     pub hover: Option<Hover>,
     /// UI requests the host adds (open a link, show a citation).
     pub requests: Vec<Value>,
+    /// Handles the pointer shows (a table's move and resize handles under it).
+    pub handles: Vec<Handle>,
+}
+
+fn page_rect(page: usize, r: &wordcraft_geom::Rect) -> PageRect {
+    PageRect { page, x: r.x, y: r.y, w: r.w, h: r.h }
+}
+
+fn mark(kind: &str, page: usize, r: &wordcraft_geom::Rect) -> Handle {
+    Handle { kind: kind.into(), rect: page_rect(page, r), rotation: None }
+}
+
+/// The crop handle of the picture in crop mode at (x, y): its index, 0..8 clockwise from the
+/// top left.
+fn crop_handle_at(s: &Session, frame: &Sides, x: f32, y: f32) -> Option<usize> {
+    let e = edge(s) * 1.6;
+    let r = wordcraft_geom::Rect::new(frame.x0, frame.y0, frame.w(), frame.h());
+    handle_points(&r).iter().position(|(hx, hy)| (x - hx).abs() <= e && (y - hy).abs() <= e).or_else(|| {
+        // Anywhere along a side, as Word's crop bars.
+        let inside_x = x > frame.x0 + e && x < frame.x1 - e;
+        let inside_y = y > frame.y0 + e && y < frame.y1 - e;
+        if inside_x && (y - frame.y0).abs() <= e {
+            Some(1)
+        } else if inside_y && (x - frame.x1).abs() <= e {
+            Some(3)
+        } else if inside_x && (y - frame.y1).abs() <= e {
+            Some(5)
+        } else if inside_y && (x - frame.x0).abs() <= e {
+            Some(7)
+        } else {
+            None
+        }
+    })
+}
+
+const CROP_CURSORS: [&str; 8] = ["nwse-resize", "ns-resize", "nesw-resize", "ew-resize", "nwse-resize", "ns-resize", "nesw-resize", "ew-resize"];
+
+/// The picture in crop mode, while it is still the selection (crop mode ends otherwise).
+pub fn crop_picture(s: &Session, st: &mut PointerState, layout: &DocLayout) -> Option<crate::crop::Picture> {
+    let at = st.crop.clone()?;
+    match crate::crop::picture(s, layout) {
+        Ok(p) if p.pos == at => Some(p),
+        _ => {
+            st.crop = None;
+            st.crop_frame = None;
+            None
+        }
+    }
 }
 
 fn edge(s: &Session) -> f32 {
@@ -276,9 +341,26 @@ pub fn down(s: &mut Session, st: &mut PointerState, page: usize, x: f32, y: f32,
     let mut out = Outcome::default();
     st.gesture = None;
     st.live = None;
+    st.table_live.clear();
+    st.crop_frame = None;
     let layout = s.layout();
     let clicks = clicks.clamp(1, 3) as u8;
     let cmd = cmd_key(&mods);
+    // Crop mode: its handles crop, a press on the picture keeps it, one off the picture leaves it.
+    if let Some(p) = crop_picture(s, st, &layout) {
+        if button == 0 && page == p.page {
+            if let Some(h) = crop_handle_at(s, &p.frame, x, y) {
+                st.gesture = Some(Gesture::Crop { handle: h, moved: false });
+                out.capture = true;
+                out.cursor = Some(CROP_CURSORS[h].into());
+                return out;
+            }
+            if x >= p.frame.x0 && x <= p.frame.x1 && y >= p.frame.y0 && y <= p.frame.y1 {
+                return out;
+            }
+        }
+        st.crop = None;
+    }
     if button == 2 {
         secondary(s, &layout, page, x, y);
         return out;
@@ -309,7 +391,7 @@ pub fn down(s: &mut Session, st: &mut PointerState, page: usize, x: f32, y: f32,
                     let _ = s.run("table.selectAt", &json!({"page": page, "x": x, "y": y, "reach": reach, "extend": extend}));
                 }
                 let movable = wordcraft_engine::cmd::table_mouse::movable(&t.geom);
-                st.gesture = Some(Gesture::TableSelect { page, from: (x, y), sent: (x, y), reach, extend, handle, movable });
+                st.gesture = Some(Gesture::TableSelect { page, from: (x, y), sent: (x, y), reach, extend, handle, movable, geom: Box::new(t.geom) });
                 out.capture = true;
                 out.cursor = Some(if handle { "move" } else { "default" }.into());
                 return out;
@@ -317,12 +399,12 @@ pub fn down(s: &mut Session, st: &mut PointerState, page: usize, x: f32, y: f32,
         }
     }
     // Table borders.
-    if wordcraft_engine::cmd::table_resize::resize_target(&layout, &s.doc, page, x, y, reach).is_some() {
+    if let Some(target) = wordcraft_engine::cmd::table_resize::resize_target(&layout, &s.doc, page, x, y, reach) {
         if clicks == 2 {
             let _ = s.run("table.fitColumn", &json!({"page": page, "x": x, "y": y, "reach": reach}));
             return out;
         }
-        st.gesture = Some(Gesture::TableResize { page, from: (x, y), shift: mods.shift, ctrl: cmd });
+        st.gesture = Some(Gesture::TableResize { page, from: (x, y), shift: mods.shift, ctrl: cmd, target: Box::new(target) });
         out.capture = true;
         return out;
     }
@@ -667,21 +749,46 @@ pub fn moved(s: &mut Session, st: &mut PointerState, page: usize, x: f32, y: f32
             }
             (false, out)
         }
-        Gesture::TableSelect { page: p0, from, sent, reach, extend, handle, movable } => {
+        Gesture::TableSelect { page: p0, from, sent, reach, extend, handle, movable, geom } => {
             if handle {
                 out.cursor = Some("move".into());
-                return (false, out);
+                // Where the table goes: its outline, dashed.
+                if movable {
+                    let (tx, ty) = wordcraft_engine::cmd::table_mouse::moved_to(&layout, p0, &geom, x - from.0, y - from.1);
+                    let r = wordcraft_geom::Rect::new(tx, ty, geom.right() - geom.left(), geom.bottom() - geom.top());
+                    st.table_live = vec![mark("tableOutline", p0, &r)];
+                }
+                return (true, out);
             }
             if (x, y) != sent && page == p0 {
                 let _ = s.run("table.selectAt", &json!({"page": p0, "x": from.0, "y": from.1, "toX": x, "toY": y, "reach": reach, "extend": extend}));
-                st.gesture = Some(Gesture::TableSelect { page: p0, from, sent: (x, y), reach, extend, handle, movable });
+                st.gesture = Some(Gesture::TableSelect { page: p0, from, sent: (x, y), reach, extend, handle, movable, geom });
                 return (true, out);
             }
             (false, out)
         }
-        Gesture::TableResize { .. } => {
-            out.cursor = Some("col-resize".into());
-            (false, out)
+        Gesture::TableResize { page: p0, target, .. } => {
+            // Where the border goes: a dashed line (the corner: the table's new outline).
+            let (left, top, right, bottom) = (target.left(), target.top(), target.right(), target.bottom());
+            let (live, cursor) = match target.edge {
+                Edge::Column(_) => (mark("guideV", p0, &wordcraft_geom::Rect::new(x, top, 0.0, bottom - top)), "col-resize"),
+                Edge::Row(_) => (mark("guideH", p0, &wordcraft_geom::Rect::new(left, y, right - left, 0.0)), "row-resize"),
+                Edge::Corner => {
+                    let (w, h) = ((x - left).max(4.0), (y - top).max(4.0));
+                    (mark("tableOutline", p0, &wordcraft_geom::Rect::new(left, top, w, h)), "nwse-resize")
+                }
+            };
+            st.table_live = vec![live];
+            out.cursor = Some(cursor.into());
+            (true, out)
+        }
+        Gesture::Crop { handle: h, .. } => {
+            if let Some(p) = crop_picture(s, st, &layout) {
+                st.crop_frame = Some(crate::crop::dragged(&p, h, x, y));
+                st.gesture = Some(Gesture::Crop { handle: h, moved: true });
+            }
+            out.cursor = Some(CROP_CURSORS[h].into());
+            (true, out)
         }
         Gesture::Object(mut d) => {
             d.moved = true;
@@ -755,7 +862,19 @@ pub fn up(s: &mut Session, st: &mut PointerState, page: usize, x: f32, y: f32, m
     let out = Outcome::default();
     let g = st.gesture.take();
     st.live = None;
+    st.table_live.clear();
+    let crop_frame = st.crop_frame.take();
     match g {
+        Some(Gesture::Crop { handle: h, moved }) => {
+            let layout = s.layout();
+            if moved
+                && crop_frame.is_some()
+                && let Some(p) = crop_picture(s, st, &layout)
+            {
+                let frame = crate::crop::dragged(&p, h, x, y);
+                let _ = s.run("picture.crop", &crate::crop::params(&p, frame));
+            }
+        }
         Some(Gesture::Object(mut d)) => {
             if !d.moved {
                 return out;
@@ -802,7 +921,7 @@ pub fn up(s: &mut Session, st: &mut PointerState, page: usize, x: f32, y: f32, m
                 let _ = s.run(id, &json!({"page": p0, "x": from.0, "y": from.1, "toX": x, "toY": y, "reach": reach, "extend": extend}));
             }
         }
-        Some(Gesture::TableResize { page: p0, from, shift, ctrl }) => {
+        Some(Gesture::TableResize { page: p0, from, shift, ctrl, .. }) => {
             if (x - from.0).abs() >= 0.25 || (y - from.1).abs() >= 0.25 {
                 let _ = s.run("table.resizeDrag", &json!({"page": p0, "x": from.0, "y": from.1, "toX": x, "toY": y, "shift": shift, "ctrl": ctrl}));
             }
@@ -821,6 +940,22 @@ pub fn up(s: &mut Session, st: &mut PointerState, page: usize, x: f32, y: f32, m
 fn hover(s: &mut Session, page: usize, x: f32, y: f32, mods: Modifiers, out: &mut Outcome) {
     let layout = s.layout();
     let reach = 3.0 / s.view.zoom.max(0.1);
+    // A table under the pointer shows its move and resize handles, as in Word (the caret's
+    // table shows them anyway: they come with the selection).
+    let story = s.sel.focus.story;
+    let caret_table = s.sel.focus.path.cell().map(|(tp, _, _)| tp);
+    if let Some(g) = wordcraft_engine::cmd::table_mouse::handle_table(&layout, &s.doc, story, page, x, y, reach)
+        && caret_table.as_ref() != Some(&g.table)
+    {
+        out.handles.push(mark("tableMove", page, &wordcraft_engine::cmd::table_mouse::handle(&g)));
+    }
+    if let Some(g) = wordcraft_engine::cmd::table_resize::table_under(&layout, &s.doc, page, x, y, reach)
+        && g.ends_here
+        && g.resizable_columns()
+        && caret_table.as_ref() != Some(&g.table)
+    {
+        out.handles.push(mark("tableResize", page, &g.handle()));
+    }
     if let Some(t) = wordcraft_engine::cmd::table_mouse::target_at(&layout, &s.doc, s.sel.focus.story, page, x, y, reach) {
         use wordcraft_engine::cmd::table_mouse::Spot;
         out.cursor = Some(
@@ -866,8 +1001,8 @@ fn hover(s: &mut Session, page: usize, x: f32, y: f32, mods: Modifiers, out: &mu
                 kind: if key { "citation" } else { "link" }.into(),
                 rect,
                 text: Some(s.doc.para_at(&a).and_then(|p| p.text.get(a.off..b.off)).unwrap_or("").to_string()),
-                citation_id: None,
                 href: Some(link),
+                ..Default::default()
             });
         }
         out.cursor = Some(if cmd_key(&mods) { "pointer" } else { "text" }.into());

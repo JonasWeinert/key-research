@@ -3,9 +3,11 @@
 #![deny(clippy::unwrap_used, clippy::expect_used)]
 
 pub mod cite;
+pub mod crop;
 pub mod doc;
 pub mod extract;
 pub mod host;
+pub mod hover;
 pub mod ipc;
 pub mod keys;
 pub mod managers;
