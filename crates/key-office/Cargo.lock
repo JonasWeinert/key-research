@@ -2200,6 +2200,8 @@ name = "key-office-kit"
 version = "0.1.0"
 dependencies = [
  "base64 0.23.1",
+ "craft-proof",
+ "key-office-macspell",
  "memmap2",
  "rustix",
  "serde",
@@ -2222,6 +2224,7 @@ version = "0.1.0"
 dependencies = [
  "base64 0.23.1",
  "chrono",
+ "deckcraft-anim",
  "deckcraft-color",
  "deckcraft-engine",
  "deckcraft-format",

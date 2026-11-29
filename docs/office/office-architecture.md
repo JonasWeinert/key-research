@@ -84,6 +84,21 @@ command thread blocks on its queue (the DOCX back-end's idle tick trims the shar
 | `crates/key-index` | `DocumentSection.notes`; `chunk_document` puts every slide in the picker and its notes in its passages |
 | `scripts/smoke-pptx.cjs`, `scripts/lib/pptx.cjs` | A hand-written deck through the flows above |
 
+## Wave 2: the PPTX host to DOCX's standard (pptx-host, P4)
+
+| Area | As built |
+|---|---|
+| Spelling | The kit's `proof` module, which every engine shares. It holds macOS's spell checker (moved from the DOCX back-end, which now installs it as WordCraft's provider), Language packs (`configure`), Ignore All and Add to Dictionary (one list and one user dictionary per process), and a proofing worker (`Proofer`) that checks paragraphs off the command threads. The PPTX back-end's `patch.proofing` carries the current slide's marks (shapes, cells, notes) with their squiggles. Patches never wait: checks still running set `pending`, and their results go out as `doc.patch` events on the idle tick, which runs every 60 ms while a check is pending. Commands: `proof.suggest/replace/ignore/learn/list/check` |
+| Notes | A second text story. `notes.view {width}` lays the notes out at the pane's width in DeckCraft's text engine (the notes master's style, 12 pt, black), and `notes.render` draws them. `pointer.* {story: "notes"}`, keys, typing, IME and `format.*` edit them; the host handles the line keys (↑↓, Home/End, ⌘←/→). Geometry goes out in `selection.notes` and `notesLayout` |
+| changedRects | Per changed slide, the boxes (outline, effects, text overflow, table rows) of the shapes that changed, came, went or moved in z-order, plus the shapes whose editing began or ended. The whole extent goes out when the master, layout, background or colours change. A slide whose picture didn't change (a notes edit) keeps its tile revision and isn't in `changedPages` |
+| Crop | Crop mode works on turned and flipped pictures, in the picture's own space |
+| `cite.setData` | Part of the undo step it follows. The same data again is no edit |
+| Format state | Mixed (null) values across a text range or several shapes, text colour, highlight, underline style names, and for shapes: fill and line transparency, the fill's detail, line style, effects, text body and `mixed` |
+| Presenting | `show.start/next/prev/goto/stepDone/status/frame/end` on DeckCraft's `ShowState`. Frames are drawn as in the show (no prompts or chrome), with animation state at `t` and transitions composited |
+| Citations | Runs linked to Key's address carry their text's colour and underline (drawn as text, not as links) |
+
+Engine change (key-pptx `key/p4`, local): `render::shape_extent` made public.
+
 ## What the spike built and proved
 
 `crates/key-office-host/` (its own Cargo workspace, like `key-desktop-host`):

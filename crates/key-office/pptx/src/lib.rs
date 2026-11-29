@@ -30,6 +30,15 @@
 //!   table borders, drawing); double and triple clicks act at the release as in egui; crop mode
 //!   is the host's ([`crop`]). Hovers report links and Key citations; a click on a citation asks
 //!   for its card (`{kind: "citation", href}`), ⌘-click on a web link `{kind: "openUrl"}`.
+//! - **Notes** ([`notes`]): a second text story laid out at the notes pane's width
+//!   (`notes.view`), drawn by `notes.render`; the pointer (`story: "notes"`), keys, typing, the
+//!   input method and formatting edit them, with their geometry in `selection.notes`.
+//! - **Spelling** ([`spell`]): marks as you type on the slide and in the notes from the kit's
+//!   proofing worker (`patch.proofing`, never waiting; `doc.patch` events as checks finish), and
+//!   `proof.suggest/replace/ignore/learn/list/check`.
+//! - **Presenting** ([`show`]): `show.start/next/prev/goto/stepDone/status/frame/end` on
+//!   DeckCraft's show state machine; frames drawn as the show draws them (no prompts or editing
+//!   chrome), animations at a time into the step, transitions composited.
 //! - **Citations** ([`cite`]): run links to `key://source/…`, works per shape in `KEY_CITATIONS`,
 //!   Key's data in the deck tag `KEY_CITATION_DATA`, the bibliography a text box `KEY_BIBLIOGRAPHY`.
 #![deny(clippy::unwrap_used, clippy::expect_used)]
@@ -41,10 +50,13 @@ pub mod extract;
 pub mod geometry;
 pub mod host;
 pub mod input;
+pub mod notes;
 pub mod protocol;
 pub mod render;
 pub mod save;
+pub mod show;
 pub mod slides;
+pub mod spell;
 pub mod states;
 
 pub use extract::{extract, slide_text};

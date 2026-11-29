@@ -68,12 +68,26 @@ pub struct Core {
     settings: key_office_kit::Settings,
     saver: Option<Saver>,
     recovery: Option<Recovery>,
+    shows: crate::show::Shows,
+    /// The proofing worker's answers and the dictionaries as the decks' marks were last made.
+    proof_seen: (u64, u64),
 }
 
 impl Core {
     pub fn new(snaps: Arc<Snaps>, renderer: Arc<Renderer>, sink: Arc<dyn Sink>, settings: key_office_kit::Settings) -> Core {
         let recovery = settings.recovery_dir.as_deref().map(Recovery::start);
-        Core { docs: Docs::new(), snaps, renderer, sink, events: Vec::new(), settings, saver: None, recovery }
+        Core {
+            docs: Docs::new(),
+            snaps,
+            renderer,
+            sink,
+            events: Vec::new(),
+            settings,
+            saver: None,
+            recovery,
+            shows: Default::default(),
+            proof_seen: (0, 0),
+        }
     }
 
     fn entry(&mut self, a: &Value) -> Result<&mut DocEntry, String> {
@@ -230,6 +244,28 @@ impl Core {
     pub fn idle(&mut self) {
         self.renderer.idle();
         self.recovery_tick(false);
+        self.proof_tick();
+    }
+
+    /// Whether marks are still coming: the command loop then ticks sooner.
+    pub fn proof_waiting(&self) -> bool {
+        self.docs.values().any(|e| e.proof_pending)
+    }
+
+    /// Marks the proofing worker found since the last patch go out as `doc.patch` events.
+    pub fn proof_tick(&mut self) {
+        let now = (key_office_kit::proof::proofer().answered(), key_office_kit::proof::generation());
+        if now == self.proof_seen {
+            return;
+        }
+        self.proof_seen = now;
+        let snaps = self.snaps.clone();
+        for e in self.docs.values_mut() {
+            let patch = e.patch(&snaps, false, false);
+            if patch.proofing.is_some() || patch.ui_requests.is_some() || patch.changed_pages.is_some() {
+                self.events.push(json!({"event": "doc.patch", "patch": patch}));
+            }
+        }
     }
 
     pub fn flush_events(&mut self) {
@@ -364,6 +400,7 @@ impl Core {
                     }
                 }
                 self.renderer.forget(id);
+                self.shows.forget(id);
                 j(json!({}))
             }
             "doc.state" => j(to_json(&self.patch_of(a, true, false)?)),
@@ -607,6 +644,7 @@ impl Core {
                 j(r)
             }
             "pointer.down" | "pointer.move" | "pointer.up" => self.pointer(command, a),
+            "notes.view" | "notes.render" => self.notes_command(command, a),
             "query.text" => {
                 let e = self.entry(a)?;
                 let st = e.s.active().ok_or("no presentation open")?;
@@ -631,11 +669,86 @@ impl Core {
                 }
                 j(v)
             }
+            c if c.starts_with("show.") => self.show_command(c, a),
+            c if c.starts_with("proof.") => self.proof_command(c, a),
             other => Err(format!("`{other}` is not in the presentation editor's commands")),
         }
     }
 
+    /// `proof.*` ([`crate::spell::dispatch`]), with the patch after the ones that change something.
+    fn proof_command(&mut self, command: &str, a: &Value) -> Result<Reply, String> {
+        let e = self.entry(a)?;
+        let mut v = crate::spell::dispatch(e, command, a)?;
+        if command != "proof.list" && command != "proof.suggest" {
+            v["patch"] = to_json(&self.patch_of(a, false, false)?);
+        }
+        Ok(Reply::json(v))
+    }
+
+    /// `show.*` on the decks' current state.
+    fn show_command(&mut self, command: &str, a: &Value) -> Result<Reply, String> {
+        let docs = &self.docs;
+        let (v, bytes) = self.shows.dispatch(command, a, &|d| docs.get(&d).and_then(|e| e.s.active()).map(|st| st.doc.clone()))?;
+        Ok(if bytes.is_empty() { Reply::json(v) } else { Reply::with_bytes(v, bytes) })
+    }
+
+    /// `notes.view {width}` (the notes pane's text width) and `notes.render {scale}`.
+    fn notes_command(&mut self, command: &str, a: &Value) -> Result<Reply, String> {
+        if command == "notes.view" {
+            let width = arg_f64(a, "width")?;
+            if !(1.0..=10_000.0).contains(&width) {
+                return Err("`width` must be 1 to 10000 points".into());
+            }
+            let e = self.entry(a)?;
+            e.notes_view.width = width;
+            return Ok(Reply::json(json!({"patch": self.patch_of(a, false, false)?})));
+        }
+        let scale = arg_f64(a, "scale")?;
+        let e = self.entry(a)?;
+        let width = e.notes_view.width;
+        if width < 1.0 {
+            return Err("give the notes pane's width first (notes.view)".into());
+        }
+        let st = e.s.active().ok_or("no presentation open")?;
+        let (px, w, h) = crate::notes::render(st, width, scale)?;
+        Ok(Reply::with_bytes(json!({"w": w, "h": h, "rev": e.notes_view.rev}), px))
+    }
+
+    /// The pointer in the notes area (`story: "notes"`, notes points): places the caret, drags a
+    /// selection, double and triple clicks select a word and a paragraph.
+    fn notes_pointer(&mut self, command: &str, a: &Value) -> Result<Reply, String> {
+        let (x, y) = (arg_f64(a, "x")?, arg_f64(a, "y")?);
+        let m = mods(a);
+        let e = self.entry(a)?;
+        e.preview = None;
+        e.crop = None;
+        let width = e.notes_view.width;
+        if width < 1.0 {
+            return Err("give the notes pane's width first (notes.view)".into());
+        }
+        match command {
+            "pointer.down" => {
+                let clicks = a.get("clicks").and_then(Value::as_u64).unwrap_or(1) as u32;
+                crate::notes::pointer(&mut e.s, width, x, y, clicks, m.shift)?;
+                e.press = Some((x, y));
+            }
+            "pointer.move" if a.get("buttons").and_then(Value::as_u64).unwrap_or(0) & 1 == 1 && e.press.is_some() => {
+                crate::notes::pointer(&mut e.s, width, x, y, 1, true)?;
+            }
+            "pointer.move" => return Ok(Reply::json(json!({"cursor": "text"}))),
+            _ => e.press = None,
+        }
+        let mut r = json!({"cursor": "text", "patch": self.patch_of(a, false, false)?});
+        if command == "pointer.down" {
+            r["capture"] = json!(true);
+        }
+        Ok(Reply::json(r))
+    }
+
     fn pointer(&mut self, command: &str, a: &Value) -> Result<Reply, String> {
+        if arg_str(a, "story") == Some("notes") {
+            return self.notes_pointer(command, a);
+        }
         let page = a.get("page").and_then(Value::as_u64).ok_or("`page` is required")? as usize;
         let (x, y) = (arg_f64(a, "x")?, arg_f64(a, "y")?);
         let m = mods(a);
@@ -764,12 +877,16 @@ pub fn start(renderer: Arc<Renderer>, sink: Arc<dyn Sink>) -> Arc<dyn key_office
     renderer.register(KIND, Arc::new(crate::render::PptxTiles(snaps.clone())));
     let (tx, rx) = std::sync::mpsc::channel::<(key_office_kit::ipc::Envelope, Vec<u8>)>();
     let settings = key_office_kit::Settings::from_env();
+    // Key's Language packs for spelling (the DOCX back-end says the same; once per process).
+    key_office_kit::proof::configure(&settings);
     let thread = std::thread::Builder::new()
         .name("key-pptx-commands".into())
         .spawn(move || {
             let mut core = Core::new(snaps, renderer, sink.clone(), settings);
             loop {
-                match rx.recv_timeout(std::time::Duration::from_millis(400)) {
+                // Sooner while proofing marks are still coming in.
+                let wait = if core.proof_waiting() { 60 } else { 400 };
+                match rx.recv_timeout(std::time::Duration::from_millis(wait)) {
                     Ok((env, bin)) => {
                         if let Some(result) = core.request(env.id, &env.command, &env.args, &bin) {
                             sink.send(encode_response(env.id, result));
@@ -804,6 +921,6 @@ impl key_office_kit::host::Backend for Pptx {
         }
     }
     fn priorities(&self) -> Value {
-        json!({"doc.open": "foreground", "doc.openBytes": "foreground", "doc.save": "foreground", "doc.export": "foreground", "cite.list": "background"})
+        json!({"doc.open": "foreground", "doc.openBytes": "foreground", "doc.save": "foreground", "doc.export": "foreground", "cite.list": "background", "show.frame": "foreground", "show.next": "foreground", "show.prev": "foreground", "show.goto": "foreground"})
     }
 }

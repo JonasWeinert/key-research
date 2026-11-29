@@ -83,7 +83,7 @@ export interface Underline {
 export interface SelectionGeometry {
   /** `none`, `slides` (slides selected in the rail or sorter), `shapes`, `text`, `cells`. */
   kind: "none" | "slides" | "shapes" | "text" | "cells";
-  /** The text caret (also at a range's focus end); none in the notes (the UI edits those). */
+  /** The text caret (also at a range's focus end) on the slide; in the notes it is `notes.caret`. */
   caret: Caret | null;
   collapsed: boolean;
   /** Text selection rectangles in reading order (bounding boxes when the text is turned). */
@@ -100,6 +100,9 @@ export interface SelectionGeometry {
   /** Selected text (capped at 10,000 characters). */
   text?: string;
   composition?: Underline[];
+  /** Editing the notes (once `notes.view` gave their width): the caret, selection rectangles and
+   *  composition underlines in the notes area's points (from its top left; `page` is 0). */
+  notes?: { caret: Caret | null; rects: PageRect[]; collapsed: boolean; composition?: Underline[] };
 }
 
 /** What a drag shows besides the selection. */
@@ -120,18 +123,23 @@ export interface Feedback {
   guideDrag?: [number, number];
 }
 
-/** Formatting of the selection (`null` = mixed or none). Text fields as the DOCX protocol names them. */
+/** Formatting of the selection (`null` = mixed or none). Text fields as the DOCX protocol names them.
+ *  A text range, or shapes selected (all their text, table cells included), report a value only
+ *  where everything selected agrees; a caret reports the text typed there. */
 export interface FormatState {
   font: string | null;
   size: number | null;
   bold: boolean | null;
   italic: boolean | null;
-  /** `single` or `none`. */
+  /** The style as the DOCX protocol names it: `single`, `double`, `thick`, `dotted`, `dash`,
+   *  `dotDash`, `dotDotDash`, `wave`, `doubleWave`, `words`… or `none`. */
   underline: string | null;
   strike: boolean | null;
   superscript: boolean | null;
   subscript: boolean | null;
+  /** `#RRGGBB` (the run's resolved text colour). */
   color: string | null;
+  /** `#RRGGBB`, or `none`. */
   highlight: string | null;
   align: "left" | "center" | "right" | "justify" | "distribute" | null;
   /** DeckCraft's spacing: `{lines: n}` or `{points: n}`. */
@@ -140,7 +148,8 @@ export interface FormatState {
   lang: string | null;
   /** The selected shape (the first of several, or the one whose text is edited). */
   shape?: ShapeFormat;
-  /** `painter`: Format Painter is on. */
+  /** `painter`: Format Painter is on; `underlineColor` (`#RRGGBB` or null: the text's),
+   *  `characterSpacing` (pt), `caps` (`none`|`small`|`all` or null), each where the selection agrees. */
   extra?: Record<string, unknown>;
 }
 
@@ -167,6 +176,28 @@ export interface ShapeFormat {
   placeholder: string | null;
   /** How many shapes are selected. */
   count: number;
+  /** A solid fill's / line's transparency (0 opaque … 1 clear). */
+  fillTransparency?: number;
+  lineTransparency?: number;
+  /** The fill as the model has it (gradient stops, picture, pattern) for the Format Shape pane. */
+  fillDetail?: unknown;
+  /** The outline's `{dash, cap, join, compound, head, tail}`. */
+  lineStyle?: { dash?: unknown; cap?: unknown; join?: unknown; compound?: unknown; head?: unknown; tail?: unknown };
+  effects?: {
+    shadow: "none" | "outer" | "inner";
+    shadowProps?: { color: string; blur: number; dist: number; dir: number; sx: number; sy: number } | null;
+    glow: { color: string; radius: number } | null;
+    softEdges: number;
+    reflection: boolean;
+    reflectionProps?: unknown;
+    bevel: string | null;
+    threeD: boolean;
+  };
+  /** The text box's resolved body properties (insets, anchor, wrap, autofit, vert, columns…). */
+  textBody?: Record<string, unknown>;
+  /** Several shapes selected: the fields they don't share (null here; the frame's numbers are the
+   *  first shape's): `fill`, `line`, `lineWidth`, `effects`, `x`, `w`, `rotation`… */
+  mixed?: string[];
 }
 
 /** What a command is right now. */
@@ -239,6 +270,10 @@ export interface Patch {
   pages?: PageSize[];
   /** Surfaces whose picture changed. Slides that only moved don't count: tiles are cached by slide id. */
   changedPages?: number[] | "all";
+  /** Where the changed surfaces' pictures differ, in slide points (tiles start at the surface's
+   *  `extent` corner); a surface changed as a whole has its whole extent here. Tiles of a changed
+   *  surface that no rect touches are still right: keep them (carry them to `rev`). A slide whose
+   *  picture didn't change (its notes did) isn't in `changedPages`. */
   changedRects?: PageRect[];
   /** The slides, when the list changed (order, titles, layouts, hidden, sections, thumbnails). */
   slides?: SlideInfo[];
@@ -257,6 +292,43 @@ export interface Patch {
   title?: string;
   /** The current slide's notes when they (or the current slide) changed; `slide.notes` sets them. */
   notes?: string;
+  /** The notes laid out at the pane's width (`notes.view`), when that changed: their size in points
+   *  and the drawing's revision (draw with `notes.render`). */
+  notesLayout?: { w: number; h: number; rev: number };
+  /** The current slide's spelling and grammar marks (shapes, table cells, notes) when they changed.
+   *  Never waited for: paragraphs still being checked set `pending`, and their marks follow in a
+   *  `doc.patch` event. The word the caret is in isn't marked while it is typed. */
+  proofing?: Proofing;
+}
+
+/** Spelling (red) and grammar (blue) marks of slide `surface`. */
+export interface Proofing {
+  surface: number;
+  marks: ProofMark[];
+  pending: boolean;
+}
+
+export interface ProofMark {
+  /** What `proof.*` take. */
+  id: string;
+  kind: "spelling" | "grammar";
+  word: string;
+  message: string;
+  /** The language it was checked in (BCP 47). */
+  lang: string;
+  /** Where: a shape's text (`shape`), a table cell (`shape` + `cell`) or the notes (`notes`). */
+  shape?: number;
+  cell?: [number, number];
+  notes?: boolean;
+  /** Paragraph and characters `start..end` of that text. */
+  para: number;
+  start: number;
+  end: number;
+  /** The squiggle, a from–to pair under each line: slide points; notes points for notes marks
+   *  (none until `notes.view` gave the notes' width). */
+  lines: [Pt, Pt][];
+  /** A grammar rule's own fixes. */
+  suggestions?: string[];
 }
 
 export interface CommandInfo {
@@ -369,6 +441,34 @@ export interface MasterInfo {
 
 export type RenderPrio = "caret" | "visible" | "prefetch" | "background";
 
+/** Where a slide show is (`show.*`), after the call that answered it. The UI's clock drives it:
+ *  `playStep` → frames at `t` into the step until `stepMs`, then `show.stepDone`; `slide` → the
+ *  transition's frames (`transition: 0..1` over `durationMs`), then the first step when `playing`
+ *  says it starts by itself; `end` → the black end screen; `exit` → close the show. */
+export interface ShowStatus {
+  show: number;
+  /** The slide shown (index) and its engine id. */
+  slide: number;
+  slideId: number | null;
+  /** The main step that plays next or is playing; `== steps` when the slide is fully built. */
+  step: number;
+  steps: number;
+  playing: boolean;
+  ended: boolean;
+  action: "none" | "playStep" | "finishStep" | "stepBack" | "slide" | "end" | "exit";
+  /** The slide that follows in the show (for the presenter view's Next). */
+  next: number | null;
+  /** The playing step's length. */
+  stepMs?: number;
+  /** The transition entering the slide (`action: "slide"`): `from` the slide left (null: from
+   *  black); `reverse` when going back plays the left slide's transition backwards. */
+  transition?: { kind: string; option: string; durationMs: number; from: number | null; reverse: boolean };
+  /** Advance Slide After (with Use Timings). */
+  advanceAfterMs?: number;
+  /** `show.start`: the slides the show visits (hidden ones left out); absent for a custom show. */
+  order?: number[];
+}
+
 type Opened = DocInfo & { patch: Patch };
 
 /** Every PPTX host command: args → result. Binary payloads are noted. */
@@ -442,14 +542,23 @@ export interface HostCommands {
   /** The selection (text, shapes, or slides selected in the rail) as text and HTML. */
   "input.copy": { args: { doc: DocId; cut?: boolean }; result: { html: string; text: string; patch: Patch } };
 
+  // Notes: a text story of their own. The pointer edits them with `story: "notes"` on
+  // `pointer.*` (x, y in the notes area's points, `page` ignored); keys, typing, the input method,
+  // the clipboard and `format.*` then go to them; their geometry is `selection.notes`.
+  /** The notes pane's text width in points: the notes wrap at it. */
+  "notes.view": { args: { doc: DocId; width: number }; result: { patch: Patch } };
+  /** The notes drawn at `scale` device pixels per point (the pane's width by `notesLayout.h`), as
+   *  straight RGBA8 over transparency in the binary. */
+  "notes.render": { args: { doc: DocId; scale: number }; result: { w: number; h: number; rev: number } };
+
   // Pointer (surface points). `tol`: hit tolerance in points (default: 4 px at `zoom`, 1 = 100 %).
   /** `clicks` 2/3: double and triple click (they act at the release); `button` 2: the context click
    *  (selects what's under the pointer before the menu). A press on another surface makes it current. */
-  "pointer.down": { args: { doc: DocId; page: number; x: number; y: number; clicks: number; button: 0 | 1 | 2; mods: Modifiers; tol?: number; zoom?: number }; result: { patch: Patch; cursor: string; capture: boolean } };
+  "pointer.down": { args: { doc: DocId; page: number; x: number; y: number; clicks: number; button: 0 | 1 | 2; mods: Modifiers; tol?: number; zoom?: number; story?: "notes" }; result: { patch: Patch; cursor: string; capture: boolean } };
   /** With `buttons & 1`: a drag (move, resize, rotate, adjust, marquee, draw, text selection, crop);
    *  else a hover (cursor; a patch only when what it shows changed). */
-  "pointer.move": { args: { doc: DocId; page: number; x: number; y: number; mods: Modifiers; buttons: number; tol?: number; zoom?: number }; result: { patch?: Patch; cursor: string } };
-  "pointer.up": { args: { doc: DocId; page: number; x: number; y: number; mods: Modifiers; tol?: number; zoom?: number }; result: { patch: Patch; cursor: string } };
+  "pointer.move": { args: { doc: DocId; page: number; x: number; y: number; mods: Modifiers; buttons: number; tol?: number; zoom?: number; story?: "notes" }; result: { patch?: Patch; cursor: string } };
+  "pointer.up": { args: { doc: DocId; page: number; x: number; y: number; mods: Modifiers; tol?: number; zoom?: number; story?: "notes" }; result: { patch: Patch; cursor: string } };
 
   // Rendering (the kit's shared renderer; tiles cover `PageSize.extent`)
   "render.tile": { args: { doc: DocId; page: number; scale: number; tx: number; ty: number; size: number; prio?: RenderPrio }; result: { rev: number; w: number; h: number } };
@@ -458,6 +567,45 @@ export interface HostCommands {
   "render.cancel": { args: { doc: DocId; tiles?: { page: number; scale: number; tx: number; ty: number }[] }; result: { cancelled: number } };
   "render.release": { args: { doc: DocId }; result: { cancelled: number } };
   "render.stats": { args: {}; result: Record<string, number> };
+
+  // Presenting: DeckCraft's show state machine; frames drawn as the show draws them (no
+  // placeholder prompts or editing chrome), shapes as their animations have them.
+  /** From slide `from` (default: the show's first), or custom show `custom`. */
+  "show.start": { args: { doc: DocId; from?: number; custom?: string }; result: ShowStatus };
+  /** Click / → / Space: finish the playing step, else play the next, else the next slide. */
+  "show.next": { args: { show: number }; result: ShowStatus };
+  /** ← / Backspace: undo the last step, else the previous slide fully built. */
+  "show.prev": { args: { show: number }; result: ShowStatus };
+  "show.goto": { args: { show: number; slide: number }; result: ShowStatus };
+  /** The playing step's time ran out (may start the next automatic step). */
+  "show.stepDone": { args: { show: number }; result: ShowStatus };
+  "show.status": { args: { show: number }; result: ShowStatus };
+  /** The current frame fitted in `width`×`height` device pixels, as straight RGBA8 (the binary):
+   *  `t` seconds into the playing step, or `transition` progress 0..1 while the slide comes in;
+   *  `slide` draws another slide as it appears (the presenter view's Next). */
+  "show.frame": {
+    args: { show: number; width: number; height: number; t?: number; transition?: number; slide?: number };
+    result: { w: number; h: number; slide: number; step: number; ended?: boolean };
+  };
+  "show.end": { args: { show: number }; result: {} };
+
+  // Proofing (Key's: craft-proof with Key's Language data and packs, macOS's spell checker for the
+  // languages they don't cover; one user dictionary and Ignore All list for every document).
+  /** Check Spelling as You Type on (default) or off; no `value` toggles. */
+  "proof.check": { args: { doc: DocId; value?: boolean }; result: { on: boolean; patch: Patch } };
+  /** A mark's corrections, best first (may wait for the spell server). */
+  "proof.suggest": { args: { doc: DocId; id: string }; result: { id: string; word: string; lang: string; suggestions: string[] } };
+  /** Change: the marked word becomes `text`, one undo step. */
+  "proof.replace": { args: { doc: DocId; id: string; text: string }; result: { replaced: string; patch: Patch } };
+  /** Ignore All (this session, every document). */
+  "proof.ignore": { args: { doc: DocId; id?: string; word?: string }; result: { ignored: string; patch: Patch } };
+  /** Add to Dictionary (Key's, every language). */
+  "proof.learn": { args: { doc: DocId; id?: string; word?: string }; result: { added: string; patch: Patch } };
+  /** Every issue in the deck, checked now (the Spelling pane, F7); `suggestions` adds corrections. */
+  "proof.list": {
+    args: { doc: DocId; suggestions?: boolean };
+    result: (Omit<ProofMark, "lines"> & { slide: number; slideId: number; shape: number | null; cell: [number, number] | null; notes: boolean })[];
+  };
 
   // Queries
   "query.text": { args: { doc: DocId }; result: DeckText };
@@ -477,7 +625,8 @@ export interface HostCommands {
   "cite.remove": { args: { doc: DocId; id: string; mergeUndo?: boolean }; result: { patch: Patch } };
   /** A text box of the entries on the current slide (or the existing bibliography rewritten). */
   "cite.insertBibliography": { args: { doc: DocId; entries: BibliographyEntry[]; hangingIndent: boolean }; result: { patch: Patch } };
-  /** Not an undo step. */
+  /** Part of the undo step it follows (the insert or edit whose render wrote it): undoing that step
+   *  takes the data back too. The same data again changes nothing. */
   "cite.setData": { args: { doc: DocId; data: CiteData }; result: { patch: Patch } };
   "cite.getData": { args: { doc: DocId }; result: CiteData | null };
   "cite.context": { args: { doc: DocId }; result: { before: string; after: string } };

@@ -98,6 +98,15 @@ fn center(b: &Value) -> (f64, f64) {
     (b[0] + b[2] / 2.0, b[1] + b[3] / 2.0)
 }
 
+/// The first value under `key` anywhere in `v`.
+fn find_key(v: &Value, key: &str) -> Option<Value> {
+    match v {
+        Value::Object(m) => m.get(key).cloned().or_else(|| m.values().find_map(|x| find_key(x, key))),
+        Value::Array(a) => a.iter().find_map(|x| find_key(x, key)),
+        _ => None,
+    }
+}
+
 fn zip_part(bytes: &[u8], name: &str) -> String {
     let mut z = zip::ZipArchive::new(std::io::Cursor::new(bytes)).unwrap();
     let mut s = String::new();
@@ -179,6 +188,93 @@ fn typing_edits_a_placeholder_with_a_caret_and_only_its_slide_changes() {
     assert!(p["selection"]["composition"].as_array().is_some_and(|u| !u.is_empty()), "{}", p["selection"]);
     h.call("input.commitComposition", json!({"doc": doc, "text": "仮名"}));
     assert_eq!(h.shape(doc, 1, "Title 1")["text"], "Results so fa仮名");
+}
+
+#[test]
+fn edits_tell_where_a_slide_changed() {
+    let mut h = H::new();
+    let doc = h.open();
+    h.call("cmd.run", json!({"doc": doc, "id": "slide.go", "params": {"index": 1}}));
+    let title = h.shape(doc, 1, "Title 1");
+    let tb: Vec<f64> = title["box"].as_array().unwrap().iter().map(|v| v.as_f64().unwrap()).collect();
+    h.call("cmd.run", json!({"doc": doc, "id": "text.edit", "params": {"id": title["id"], "end": true}}));
+    let p = h.call("input.text", json!({"doc": doc, "text": "!"}))["patch"].clone();
+    assert_eq!(p["changedPages"], json!([1]));
+    let rects = p["changedRects"].as_array().unwrap();
+    assert!(!rects.is_empty());
+    for r in rects {
+        assert_eq!(r["page"], 1);
+        let (y, hh) = (r["y"].as_f64().unwrap(), r["h"].as_f64().unwrap());
+        // Typing in the title touches the title, not the body below it.
+        assert!(y >= tb[1] - 10.0 && y + hh <= tb[1] + tb[3] + 10.0, "{r} vs title box {tb:?}");
+        assert!(hh < 540.0 / 2.0, "not the whole slide: {r}");
+    }
+    // Moving a shape: where it was and where it is.
+    h.call("cmd.run", json!({"doc": doc, "id": "text.exit"}));
+    let bx = h.shape(doc, 1, "Box");
+    let b: Vec<f64> = bx["box"].as_array().unwrap().iter().map(|v| v.as_f64().unwrap()).collect();
+    let p = h.call(
+        "cmd.run",
+        json!({"doc": doc, "id": "shape.setBounds", "params": {"x": b[0] + 100.0, "y": b[1], "w": b[2], "h": b[3], "ids": [bx["id"]]}}),
+    )["patch"]
+        .clone();
+    let rects = p["changedRects"].as_array().unwrap();
+    let covers = |x: f64| rects.iter().any(|r| r["x"].as_f64().unwrap() <= x && x <= r["x"].as_f64().unwrap() + r["w"].as_f64().unwrap());
+    assert!(covers(b[0] + 1.0) && covers(b[0] + b[2] + 99.0), "old and new place: {rects:?}");
+    // Notes don't draw on the slide: its tiles stay as they are.
+    let p = h.call("cmd.run", json!({"doc": doc, "id": "slide.notes", "params": {"text": "New notes"}}))["patch"].clone();
+    assert!(p.get("changedPages").is_none(), "{p}");
+    assert_eq!(p["notes"], "New notes");
+    // A new background changes the whole slide.
+    let p = h.call("cmd.run", json!({"doc": doc, "id": "design.background", "params": {"color": "#203040"}}))["patch"].clone();
+    if p["changedPages"] == json!([1]) {
+        let r = &p["changedRects"][0];
+        assert!(r["w"].as_f64().unwrap() >= 960.0 && r["h"].as_f64().unwrap() >= 540.0, "{p}");
+    }
+}
+
+#[test]
+fn the_format_state_is_mixed_where_the_selection_differs() {
+    let mut h = H::new();
+    let doc = h.open();
+    h.call("cmd.run", json!({"doc": doc, "id": "slide.go", "params": {"index": 1}}));
+    let title = h.shape(doc, 1, "Title 1")["id"].as_u64().unwrap();
+    h.call("cmd.run", json!({"doc": doc, "id": "text.edit", "params": {"id": title, "end": true}}));
+    // "Results": "Res" bold, red and highlighted.
+    h.call("cmd.run", json!({"doc": doc, "id": "text.select", "params": {"anchor": [0, 0], "caret": [0, 3]}}));
+    h.call("cmd.run", json!({"doc": doc, "id": "format.bold"}));
+    h.call("cmd.run", json!({"doc": doc, "id": "format.color", "params": {"color": "#C00000"}}));
+    let f = h.call("cmd.run", json!({"doc": doc, "id": "format.highlight", "params": {"color": "#FFFF00"}}))["patch"]["format"].clone();
+    assert_eq!((f["bold"].as_bool(), f["color"].as_str(), f["highlight"].as_str()), (Some(true), Some("#C00000"), Some("#FFFF00")), "{f}");
+    // Over the whole word: bold, colour and highlight are mixed; the font and size aren't.
+    let f = h.call("cmd.run", json!({"doc": doc, "id": "text.select", "params": {"anchor": [0, 0], "caret": [0, 7]}}))["patch"]["format"].clone();
+    assert!(f["bold"].is_null() && f["color"].is_null() && f["highlight"].is_null(), "{f}");
+    assert!(f["font"].is_string() && f["size"].is_number(), "{f}");
+    assert_eq!(h.call("cmd.states", json!({"doc": doc, "ids": ["format.bold"]}))["format.bold"]["checked"], false, "mixed shows unchecked");
+    // At a caret in the plain part: the text typed there.
+    let f = h.call("cmd.run", json!({"doc": doc, "id": "text.select", "params": {"anchor": [0, 6], "caret": [0, 6]}}))["patch"]["format"].clone();
+    assert_eq!((f["bold"].as_bool(), f["highlight"].as_str()), (Some(false), Some("none")), "{f}");
+    assert_ne!(f["color"], json!("#C00000"));
+    // Shapes: the title and the box differ in fill; their text is mixed too.
+    h.call("cmd.run", json!({"doc": doc, "id": "text.exit"}));
+    let bx = h.shape(doc, 1, "Box")["id"].as_u64().unwrap();
+    h.call("cmd.run", json!({"doc": doc, "id": "edit.select", "params": {"ids": [bx]}}));
+    let f = h.call("cmd.run", json!({"doc": doc, "id": "shape.fill", "params": {"color": "#00B050"}}))["patch"]["format"].clone();
+    assert_eq!(f["shape"]["fill"], "#00B050");
+    assert_eq!(f["shape"]["effects"]["shadow"], "none", "{}", f["shape"]);
+    assert!(f["shape"]["lineStyle"].is_object());
+    h.call("cmd.run", json!({"doc": doc, "id": "shape.effects", "params": {"shadow": "outer"}}));
+    let f = h.call("cmd.run", json!({"doc": doc, "id": "edit.select", "params": {"ids": [bx, title]}}))["patch"]["format"].clone();
+    let sf = &f["shape"];
+    assert_eq!(sf["count"], 2);
+    assert!(sf["fill"].is_null(), "{sf}");
+    let mixed: Vec<&str> = sf["mixed"].as_array().unwrap().iter().filter_map(Value::as_str).collect();
+    assert!(mixed.contains(&"fill") && mixed.contains(&"effects") && mixed.contains(&"y"), "{mixed:?}");
+    assert!(f["bold"].is_null(), "the title's text is partly bold: {f}");
+    // One shape alone has its effects.
+    let f = h.call("cmd.run", json!({"doc": doc, "id": "edit.select", "params": {"ids": [bx]}}))["patch"]["format"].clone();
+    assert_eq!(f["shape"]["effects"]["shadow"], "outer", "{}", f["shape"]);
+    assert!(f["shape"].get("mixed").is_none());
 }
 
 #[test]
@@ -422,7 +518,11 @@ fn citations_on_slides_insert_list_update_and_round_trip() {
     assert_eq!(h.call("cite.getData", json!({"doc": doc}))["style"], "ieee");
     let at = h.call("cite.select", json!({"doc": doc, "id": id}))["patch"].clone();
     assert_eq!(at["selection"]["text"], " [1]");
+    // Drawn in the text's own look, not as a hyperlink.
+    assert_eq!(at["format"]["underline"], "none", "{}", at["format"]);
     assert_eq!(h.call("cite.at", json!({"doc": doc}))["id"], json!(id));
+    let plain = h.call("cmd.run", json!({"doc": doc, "id": "text.select", "params": {"anchor": [0, 0], "caret": [0, 5]}}))["patch"]["format"].clone();
+    assert_eq!(at["format"]["color"], plain["color"], "the citation has the text's colour");
     // Saved and reopened: the link, the shape's tag and the deck's data.
     let dir = temp("cite");
     let out = dir.join("cited.pptx");
@@ -449,6 +549,36 @@ fn citations_on_slides_insert_list_update_and_round_trip() {
     assert!(h2.call("cite.list", json!({"doc": d2})).as_array().unwrap().is_empty());
     h2.call("cmd.run", json!({"doc": d2, "id": "edit.undo"}));
     assert_eq!(h2.call("cite.list", json!({"doc": d2})).as_array().unwrap().len(), 1);
+}
+
+#[test]
+fn citation_data_is_part_of_the_step_it_follows() {
+    let mut h = H::new();
+    let doc = h.open();
+    h.call("cmd.run", json!({"doc": doc, "id": "slide.go", "params": {"index": 1}}));
+    let body = h.shape(doc, 1, "Content Placeholder 2")["id"].as_u64().unwrap();
+    h.call("cmd.run", json!({"doc": doc, "id": "text.edit", "params": {"id": body, "at": [0, 11]}}));
+    let data = |n: &str| json!({"style": "apa", "items": [{"id": n, "title": "A study"}]});
+    h.call("cite.setData", json!({"doc": doc, "data": data("doc:0")}));
+    let href = "key://source/8f2c1a?cite=%5B%7B%22id%22%3A%228f2c1a%22%7D%5D";
+    h.call("cite.insert", json!({"doc": doc, "href": href, "text": " (Smith 2020)"}));
+    // The render after the insert writes the data: no step of its own.
+    let p = h.call("cite.setData", json!({"doc": doc, "data": data("doc:1")}))["patch"].clone();
+    assert_eq!(p["dirty"], true);
+    assert_eq!(h.call("cite.getData", json!({"doc": doc}))["items"][0]["id"], "doc:1");
+    // One undo takes the insert and its data back; redo brings both.
+    h.call("cmd.run", json!({"doc": doc, "id": "edit.undo"}));
+    assert!(h.call("cite.list", json!({"doc": doc})).as_array().unwrap().is_empty());
+    assert_eq!(h.call("cite.getData", json!({"doc": doc}))["items"][0]["id"], "doc:0", "the data as it was before the insert");
+    h.call("cmd.run", json!({"doc": doc, "id": "edit.redo"}));
+    assert_eq!(h.call("cite.list", json!({"doc": doc})).as_array().unwrap().len(), 1);
+    assert_eq!(h.call("cite.getData", json!({"doc": doc}))["items"][0]["id"], "doc:1");
+    // The same data again is no change: a saved deck stays clean.
+    let out = temp("setdata").join("d.pptx");
+    h.call("doc.save", json!({"doc": doc, "path": out.to_string_lossy()}));
+    let p = h.call("cite.setData", json!({"doc": doc, "data": data("doc:1")}))["patch"].clone();
+    assert_eq!(p["dirty"], false);
+    assert!(h.try_call("cite.setData", json!({"doc": doc, "data": "x"})).is_err(), "data is an object");
 }
 
 #[test]
@@ -480,6 +610,45 @@ fn crop_mode_crops_a_picture_on_the_slide_in_one_step() {
     assert_eq!(p["commands"]["picture.cropMode"]["checked"], false);
     h.call("cmd.run", json!({"doc": doc, "id": "edit.undo"}));
     assert_eq!(h.shape(doc, 2, "Picture 3")["box"], pic["box"]);
+}
+
+#[test]
+fn a_turned_picture_crops_in_its_own_space() {
+    let mut h = H::new();
+    let doc = h.open();
+    h.call("cmd.run", json!({"doc": doc, "id": "slide.go", "params": {"index": 2}}));
+    let id = h.shape(doc, 2, "Picture 3")["id"].as_u64().unwrap();
+    h.call("cmd.run", json!({"doc": doc, "id": "edit.select", "params": {"ids": [id]}}));
+    h.call("cmd.run", json!({"doc": doc, "id": "shape.rotate", "params": {"deg": 90, "ids": [id]}}));
+    let before = h.shape(doc, 2, "Picture 3")["box"].clone();
+    let (cx, cy) = center(&before);
+    let bw = before[2].as_f64().unwrap();
+    let p = h.call("cmd.run", json!({"doc": doc, "id": "picture.cropMode"}))["patch"].clone();
+    let hs = p["selection"]["handles"].as_array().unwrap().clone();
+    assert_eq!(hs[0]["kind"], "crop");
+    assert!((hs[0]["rotation"].as_f64().unwrap() - 90.0).abs() < 1e-6, "the frame turns with the picture: {}", hs[0]);
+    assert!((hs[1]["rotation"].as_f64().unwrap() - 90.0).abs() < 1e-6, "and so does the whole picture behind it");
+    // The picture's left side (mark 7, W) is at the top on the slide after a quarter turn clockwise.
+    let w = hs[0]["resize"][7].clone();
+    let (x, y) = (w[0].as_f64().unwrap(), w[1].as_f64().unwrap());
+    assert!((x - cx).abs() < 1e-6 && (y - (cy - bw / 2.0)).abs() < 1e-6, "W mark at the top: ({x}, {y}) centre ({cx}, {cy})");
+    // Drag it 40 pt down the slide: 40 pt into the picture from its left.
+    h.call("pointer.down", json!({"doc": doc, "page": 2, "x": x, "y": y, "clicks": 1, "button": 0, "mods": {}}));
+    h.call("pointer.move", json!({"doc": doc, "page": 2, "x": x + 15.0, "y": y + 40.0, "mods": {}, "buttons": 1}));
+    h.call("pointer.up", json!({"doc": doc, "page": 2, "x": x + 15.0, "y": y + 40.0, "mods": {}}));
+    let after = h.call("query", json!({"doc": doc, "name": "shape.inspect", "params": {"id": id}}));
+    let b = h.shape(doc, 2, "Picture 3")["box"].clone();
+    assert!((b[2].as_f64().unwrap() - (bw - 40.0)).abs() < 1e-6, "40 pt narrower in its own width: {b}");
+    // The picture's right side stays where it was on the slide: the centre moved 20 pt down.
+    let (nx, ny) = center(&b);
+    assert!((nx - cx).abs() < 1e-6 && (ny - (cy + 20.0)).abs() < 1e-6, "({nx}, {ny}) from ({cx}, {cy})");
+    let crop = find_key(&after, "crop").unwrap_or_else(|| panic!("no crop in {after}"));
+    assert!((crop[0].as_f64().unwrap() - 40.0 / bw).abs() < 1e-6, "the picture's left cut: {crop}");
+    assert_eq!(crop[2].as_f64().unwrap(), 0.0, "{crop}");
+    // One undo step puts it back.
+    h.call("input.key", json!({"doc": doc, "key": "Escape", "code": "Escape", "mods": {}}));
+    h.call("cmd.run", json!({"doc": doc, "id": "edit.undo"}));
+    assert_eq!(h.shape(doc, 2, "Picture 3")["box"], before);
 }
 
 #[test]
@@ -552,6 +721,182 @@ fn rotation_the_pasteboard_and_slide_master_view() {
     let p = h.call("cmd.run", json!({"doc": doc, "id": "view.closeMaster"}))["patch"].clone();
     assert_eq!(p["view"]["mode"], "slides");
     assert_eq!(p["pages"].as_array().unwrap().len(), 3);
+}
+
+#[test]
+fn the_notes_are_a_text_story_of_their_own() {
+    let mut h = H::new();
+    let doc = h.open();
+    h.call("cmd.run", json!({"doc": doc, "id": "slide.go", "params": {"index": 1}}));
+    let p = h.call("notes.view", json!({"doc": doc, "width": 200}))["patch"].clone();
+    let nl = p["notesLayout"].clone();
+    assert_eq!(nl["w"], 200.0, "{p}");
+    assert!(nl["h"].as_f64().unwrap() >= 12.0);
+    let r = h.try_bin("notes.render", json!({"doc": doc, "scale": 2.0}), &[]).unwrap();
+    let (w, hh) = (r.result["w"].as_u64().unwrap(), r.result["h"].as_u64().unwrap());
+    let px = r.binary.unwrap();
+    assert_eq!((w, px.len() as u64), (400, w * hh * 4));
+    assert!(px.chunks(4).any(|c| c[3] > 200 && c[0] < 80), "black text drawn");
+    // A press in the notes puts the caret there: the notes are being edited.
+    let p = h.call("pointer.down", json!({"doc": doc, "page": 1, "story": "notes", "x": 0.5, "y": 4, "clicks": 1, "button": 0, "mods": {}}))["patch"]
+        .clone();
+    h.call("pointer.up", json!({"doc": doc, "page": 1, "story": "notes", "x": 0.5, "y": 4, "mods": {}}));
+    assert_eq!(p["selection"]["editing"]["notes"], true, "{}", p["selection"]);
+    let c = p["selection"]["notes"]["caret"].clone();
+    assert!(c["x"].as_f64().unwrap() < 1.0 && c["h"].as_f64().unwrap() > 8.0, "{c}");
+    let p = h.call("input.text", json!({"doc": doc, "text": "Hi "}))["patch"].clone();
+    assert!(p["notes"].as_str().unwrap().starts_with("Hi Speaker notes"), "{p}");
+    assert!(p.get("changedPages").is_none(), "notes don't redraw the slide: {}", p["changedPages"]);
+    assert!(p["notesLayout"]["rev"].as_u64().unwrap() > nl["rev"].as_u64().unwrap());
+    assert!(p["selection"]["notes"]["caret"]["x"].as_f64().unwrap() > 5.0);
+    // Long enough to wrap: ↓ goes down a line, End to its end, Home back.
+    h.call("input.key", json!({"doc": doc, "key": "End", "code": "End", "mods": {}}));
+    let p = h.call("input.text", json!({"doc": doc, "text": " and much more to say about these results than fits"}))["patch"].clone();
+    assert!(p["notesLayout"]["h"].as_f64().unwrap() > nl["h"].as_f64().unwrap(), "two lines now: {}", p["notesLayout"]);
+    h.call("input.key", json!({"doc": doc, "key": "ArrowUp", "code": "ArrowUp", "mods": {"meta": true}}));
+    let top = h.call("doc.state", json!({"doc": doc}))["selection"]["notes"]["caret"].clone();
+    let p = h.call("input.key", json!({"doc": doc, "key": "ArrowDown", "code": "ArrowDown", "mods": {}}))["patch"].clone();
+    let down = p["selection"]["notes"]["caret"].clone();
+    assert!(down["y"].as_f64().unwrap() > top["y"].as_f64().unwrap() + 5.0, "{top} → {down}");
+    let p = h.call("input.key", json!({"doc": doc, "key": "End", "code": "End", "mods": {"shift": true}}))["patch"].clone();
+    assert_eq!(p["selection"]["collapsed"], false);
+    assert!(!p["selection"]["notes"]["rects"].as_array().unwrap().is_empty());
+    // Formatting: Bold on the selected notes text.
+    let p = h.call("cmd.run", json!({"doc": doc, "id": "format.bold"}))["patch"].clone();
+    assert_eq!(p["format"]["bold"], true, "{}", p["format"]);
+    // A double click selects a word; an input method composes with underlines.
+    let p = h.call("pointer.down", json!({"doc": doc, "page": 1, "story": "notes", "x": 4, "y": 4, "clicks": 2, "button": 0, "mods": {}}))["patch"]
+        .clone();
+    assert_eq!(p["selection"]["text"], "Hi");
+    let p = h.call("input.compose", json!({"doc": doc, "text": "かな"}))["patch"].clone();
+    assert!(p["selection"]["notes"]["composition"].as_array().is_some_and(|u| !u.is_empty()), "{}", p["selection"]);
+    h.call("input.commitComposition", json!({"doc": doc, "text": "仮名"}));
+    let text = h.call("query.text", json!({"doc": doc}))["sections"][1]["notes"][0].clone();
+    assert!(text.as_str().unwrap().starts_with("仮名 Speaker"), "{text}");
+    // Undo takes the composition back.
+    h.call("cmd.run", json!({"doc": doc, "id": "edit.undo"}));
+    let text = h.call("query.text", json!({"doc": doc}))["sections"][1]["notes"][0].clone();
+    assert!(text.as_str().unwrap().starts_with("Hi Speaker"), "{text}");
+}
+
+/// The marks once the proofing worker has caught up (as the idle tick sends them).
+fn settled_marks(h: &mut H, doc: u64) -> Vec<Value> {
+    assert!(key_office_kit::proof::proofer().settle(std::time::Duration::from_secs(60)));
+    h.core.proof_tick();
+    h.core.flush_events();
+    let p = h.call("doc.state", json!({"doc": doc}));
+    assert_eq!(p["proofing"]["pending"], false, "{}", p["proofing"]);
+    p["proofing"]["marks"].as_array().unwrap().clone()
+}
+
+#[test]
+fn spelling_marks_come_in_as_typing_goes_on_and_their_commands_fix_them() {
+    let mut h = H::new();
+    let doc = h.open();
+    h.call("cmd.run", json!({"doc": doc, "id": "slide.go", "params": {"index": 1}}));
+    let title = h.shape(doc, 1, "Title 1")["id"].as_u64().unwrap();
+    h.call("cmd.run", json!({"doc": doc, "id": "text.edit", "params": {"id": title, "end": true}}));
+    let p = h.call("input.text", json!({"doc": doc, "text": " we recieve"}))["patch"].clone();
+    // Typing never waits for the checker; the word being typed isn't marked yet.
+    let now: Vec<Value> = p["proofing"]["marks"].as_array().cloned().unwrap_or_default();
+    assert!(now.iter().all(|m| m["word"] != "recieve"), "{now:?}");
+    h.call("input.text", json!({"doc": doc, "text": " it"}));
+    let marks = settled_marks(&mut h, doc);
+    let m = marks.iter().find(|m| m["word"] == "recieve").unwrap_or_else(|| panic!("{marks:?}")).clone();
+    assert_eq!((m["kind"].as_str(), m["shape"].as_u64()), (Some("spelling"), Some(title)));
+    assert!(!m["lines"].as_array().unwrap().is_empty(), "a squiggle under it: {m}");
+    // The idle tick sent the marks as an event.
+    assert!(h.events("doc.patch").iter().any(|e| e["patch"]["proofing"].is_object()));
+    // Suggestions, and Change.
+    let s = h.call("proof.suggest", json!({"doc": doc, "id": m["id"]}));
+    assert!(s["suggestions"].as_array().unwrap().iter().any(|x| x == "receive"), "{s}");
+    h.call("proof.replace", json!({"doc": doc, "id": m["id"], "text": "receive"}));
+    assert_eq!(h.shape(doc, 1, "Title 1")["text"], "Results we receive it");
+    assert!(settled_marks(&mut h, doc).iter().all(|m| m["word"] != "recieve"));
+    h.call("cmd.run", json!({"doc": doc, "id": "edit.undo"}));
+    assert_eq!(h.shape(doc, 1, "Title 1")["text"], "Results we recieve it", "Change is one undo step");
+    // In the notes too, with squiggles in the notes' own points.
+    h.call("notes.view", json!({"doc": doc, "width": 300}));
+    h.call("pointer.down", json!({"doc": doc, "page": 1, "story": "notes", "x": 299, "y": 4, "clicks": 1, "button": 0, "mods": {}}));
+    h.call("input.key", json!({"doc": doc, "key": "End", "code": "End", "mods": {"meta": true}}));
+    h.call("input.text", json!({"doc": doc, "text": " with a wrdz grumblewort here"}));
+    let marks = settled_marks(&mut h, doc);
+    let n = marks.iter().find(|m| m["word"] == "wrdz").unwrap_or_else(|| panic!("{marks:?}")).clone();
+    assert_eq!(n["notes"], true);
+    let y = n["lines"][0][0][1].as_f64().unwrap();
+    assert!(y > 0.0 && y < 100.0, "in the notes area: {n}");
+    // Ignore All and Add to Dictionary: gone everywhere.
+    h.call("proof.ignore", json!({"doc": doc, "id": n["id"]}));
+    h.call("proof.learn", json!({"doc": doc, "word": "grumblewort"}));
+    let marks = settled_marks(&mut h, doc);
+    assert!(marks.iter().all(|m| m["word"] != "wrdz" && m["word"] != "grumblewort"), "{marks:?}");
+    // The Spelling pane's list covers every slide, checked at once.
+    let all = h.call("proof.list", json!({"doc": doc, "suggestions": true}));
+    let r = all.as_array().unwrap().iter().find(|i| i["word"] == "recieve").unwrap_or_else(|| panic!("{all}")).clone();
+    assert_eq!(r["slide"], 1);
+    assert!(r["suggestions"].as_array().unwrap().iter().any(|x| x == "receive"));
+    // Off: no marks.
+    let p = h.call("proof.check", json!({"doc": doc, "value": false}))["patch"].clone();
+    assert!(p["proofing"]["marks"].as_array().unwrap().is_empty());
+}
+
+/// Pixel `(x, y)` of straight RGBA8 `w` wide.
+fn px(bytes: &[u8], w: u64, x: u64, y: u64) -> [u8; 4] {
+    let i = ((y * w + x) * 4) as usize;
+    [bytes[i], bytes[i + 1], bytes[i + 2], bytes[i + 3]]
+}
+
+#[test]
+fn a_show_steps_through_clicks_and_slides_with_frames_as_the_show_draws_them() {
+    let mut h = H::new();
+    let doc = h.open();
+    // Slide 2 fades in and its box flies in on a click.
+    h.call("cmd.run", json!({"doc": doc, "id": "slide.go", "params": {"index": 1}}));
+    h.call("cmd.run", json!({"doc": doc, "id": "transition.set", "params": {"kind": "fade", "duration": 500}}));
+    let bx = h.shape(doc, 1, "Box");
+    h.call("cmd.run", json!({"doc": doc, "id": "edit.select", "params": {"ids": [bx["id"]]}}));
+    h.call("cmd.run", json!({"doc": doc, "id": "animation.add", "params": {"effect": "appear", "class": "entr"}}));
+    h.call("cmd.run", json!({"doc": doc, "id": "edit.deselect"}));
+    let s = h.call("show.start", json!({"doc": doc, "from": 0}));
+    let show = s["show"].as_u64().unwrap();
+    assert_eq!((s["slide"].as_u64(), s["action"].as_str()), (Some(0), Some("slide")), "{s}");
+    assert_eq!(s["order"], json!([0, 1, 2]));
+    // A frame: the slide fitted in the window, no placeholder prompts.
+    let f = h.try_bin("show.frame", json!({"show": show, "width": 480, "height": 480}), &[]).unwrap();
+    assert_eq!((f.result["w"].as_u64(), f.result["h"].as_u64()), (Some(480), Some(270)));
+    assert_eq!(f.binary.clone().unwrap().len(), 480 * 270 * 4);
+    // Next: slide 2 with its fade from slide 1, the box not there yet.
+    let s = h.call("show.next", json!({"show": show}));
+    assert_eq!((s["slide"].as_u64(), s["action"].as_str(), s["steps"].as_u64()), (Some(1), Some("slide"), Some(1)), "{s}");
+    assert_eq!(s["transition"]["kind"], "fade");
+    assert_eq!((s["transition"]["durationMs"].as_u64(), s["transition"]["from"].as_u64()), (Some(500), Some(0)));
+    let mid = h.try_bin("show.frame", json!({"show": show, "width": 960, "height": 540, "transition": 0.5}), &[]).unwrap();
+    let end = h.try_bin("show.frame", json!({"show": show, "width": 960, "height": 540}), &[]).unwrap();
+    assert_ne!(mid.binary.clone().unwrap(), end.binary.clone().unwrap(), "halfway through the fade differs from the slide");
+    let b: Vec<f64> = bx["box"].as_array().unwrap().iter().map(|v| v.as_f64().unwrap()).collect();
+    let (cx, cy) = ((b[0] + b[2] / 2.0) as u64, (b[1] + b[3] / 2.0) as u64);
+    let before = px(&end.binary.clone().unwrap(), 960, cx, cy);
+    // The click plays the box's entrance; once it is done, the box shows.
+    let s = h.call("show.next", json!({"show": show}));
+    assert_eq!((s["action"].as_str(), s["playing"].as_bool()), (Some("playStep"), Some(true)), "{s}");
+    assert!(s["stepMs"].as_f64().is_some());
+    let s = h.call("show.stepDone", json!({"show": show}));
+    assert_eq!((s["step"].as_u64(), s["playing"].as_bool()), (Some(1), Some(false)), "{s}");
+    let built = h.try_bin("show.frame", json!({"show": show, "width": 960, "height": 540}), &[]).unwrap();
+    assert_ne!(px(&built.binary.clone().unwrap(), 960, cx, cy), before, "the box appeared at ({cx}, {cy})");
+    // The presenter view's next slide.
+    let n = h.try_bin("show.frame", json!({"show": show, "width": 320, "height": 180, "slide": 2}), &[]).unwrap();
+    assert_eq!((n.result["slide"].as_u64(), n.result["w"].as_u64()), (Some(2), Some(320)));
+    // Back undoes the step; goto and the end of the show.
+    assert_eq!(h.call("show.prev", json!({"show": show}))["action"], "stepBack");
+    let s = h.call("show.goto", json!({"show": show, "slide": 2}));
+    assert_eq!(s["slide"], 2);
+    assert_eq!(h.call("show.next", json!({"show": show}))["action"], "end");
+    let f = h.try_bin("show.frame", json!({"show": show, "width": 16, "height": 9}), &[]).unwrap();
+    assert_eq!(f.result["ended"], true);
+    assert_eq!(h.call("show.next", json!({"show": show}))["action"], "exit");
+    h.call("show.end", json!({"show": show}));
+    assert!(h.try_call("show.next", json!({"show": show})).is_err());
 }
 
 /// Real decks: `KEY_PPTX_CORPUS=<folder> cargo test … --test host -- --ignored --nocapture`.
