@@ -22,6 +22,7 @@ struct CacheEntry {
     loading: bool,
     failure: Option<String>,
     resolved_generation: Option<u64>,
+    resolved_ready: bool,
     token: u64,
 }
 #[derive(Clone, Copy, Debug, serde::Deserialize, PartialEq, Eq)]
@@ -279,6 +280,7 @@ impl Lifecycle {
                 loading,
                 failure: None,
                 resolved_generation: None,
+                resolved_ready: false,
                 token,
             },
         );
@@ -607,10 +609,14 @@ impl Lifecycle {
                     .map_err(|_| "Database lifecycle lock poisoned")?;
                 continue;
             }
-            if entry.snapshot.view_uses_relation_titles(view)
-                && entry.resolved_generation != Some(crate::events::generation())
+            let needs_lookups = entry.snapshot.view_uses_lookups(view);
+            let needs_titles = entry.snapshot.view_uses_relation_titles(view);
+            let generation = crate::events::generation();
+            if needs_titles
+                && (entry.resolved_generation != Some(generation)
+                    || (!entry.resolved_ready
+                        && (needs_lookups || !entry.snapshot.has_cached_view(view)?)))
             {
-                let generation = crate::events::generation();
                 let token = entry.token;
                 drop(cache);
                 let Some(refs) = self.refs_in_steps(id, token, generation)? else {
@@ -637,18 +643,24 @@ impl Lifecycle {
                 else {
                     continue;
                 };
-                entry.snapshot.update_resolved_refs(&refs, ends)?;
+                let invalidate = entry.resolved_generation != Some(generation);
+                entry
+                    .snapshot
+                    .install_resolved_refs(&refs, ends, invalidate)?;
                 entry.resolved_generation = Some(generation);
+                entry.resolved_ready = true;
                 continue;
             }
             let schema = entry.snapshot.database.schema.clone();
-            let needs_lookups = entry.snapshot.view_uses_lookups(view);
             let mut working = needs_lookups.then(|| entry.snapshot.lookup_working_copy());
             let raw = if needs_lookups {
-                None
+                Ok(None)
             } else {
-                Some(entry.snapshot.window(view, offset, limit)?)
+                entry.snapshot.window(view, offset, limit).map(Some)
             };
+            entry.snapshot.clear_resolved_refs();
+            entry.resolved_ready = false;
+            let raw = raw?;
             let total = entry.total;
             entry.last_used = Instant::now();
             cache.enforce_budget(Some(id));
@@ -1309,6 +1321,21 @@ mod tests {
             .unwrap();
         assert_eq!(found.total, 1);
         assert_eq!(found.rows[0].id, "a");
+        {
+            let mut cache = lifecycle.0.cache.lock().unwrap();
+            let entry = cache.entries.get_mut(&table.id).unwrap();
+            assert!(!entry.resolved_ready);
+            assert!(entry.snapshot.has_cached_view(&sort).unwrap());
+            assert!(entry.snapshot.has_cached_view(&search).unwrap());
+            assert!(
+                entry
+                    .snapshot
+                    .window(&sort, 0, 10)
+                    .unwrap()
+                    .resolved_refs
+                    .is_empty()
+            );
+        }
         store.delete(&[a.id.clone()]).unwrap();
         crate::events::library_changed();
         let deleted = lifecycle

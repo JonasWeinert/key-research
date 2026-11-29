@@ -682,6 +682,16 @@ impl TableSnapshot {
         refs: &[ItemRef],
         ends: Vec<crate::LinkEnd>,
     ) -> Result<()> {
+        self.install_resolved_refs(refs, ends, true)
+    }
+    /// Load temporary titles for an index evaluation, invalidating dependent indexes
+    /// only when the source generation changed.
+    pub fn install_resolved_refs(
+        &mut self,
+        refs: &[ItemRef],
+        ends: Vec<crate::LinkEnd>,
+        invalidate: bool,
+    ) -> Result<()> {
         if refs.len() != ends.len()
             || refs.iter().zip(&ends).any(|(item, end)| {
                 item.kind != end.kind || item.id != end.id || item.anchor != end.anchor
@@ -694,8 +704,19 @@ impl TableSnapshot {
         for (item, end) in refs.iter().cloned().zip(ends) {
             self.put_resolved(item, end);
         }
-        self.cache.retain(|(_, index)| !index.resolved_dependent);
+        if invalidate {
+            self.cache.retain(|(_, index)| !index.resolved_dependent);
+        }
         Ok(())
+    }
+    /// Resolved titles are temporary evaluation data, never snapshot residency.
+    pub fn clear_resolved_refs(&mut self) {
+        self.resolved = Default::default();
+        self.resolved_heap_bytes = 0;
+    }
+    pub fn has_cached_view(&self, spec: &ViewSpec) -> Result<bool> {
+        let key = serde_json::to_string(spec).map_err(e)?;
+        Ok(self.cache.iter().any(|(candidate, _)| candidate == &key))
     }
     #[cfg(test)]
     pub(super) fn cache_len_for_test(&self) -> usize {
