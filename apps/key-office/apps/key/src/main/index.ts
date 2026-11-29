@@ -1,10 +1,12 @@
 import { recordShare, testMode, testWindowOptions } from "./test-mode";
+import { routeDatabaseHistory } from "./database-edit-menu";
 import { startupMark } from "./startup-marks";
 import { placeSearchResultBeside, placeSearchResultTab } from "../shared/search-preview-model";
 import {
   app,
   BrowserWindow,
   WebContentsView,
+  webContents,
   ipcMain,
   dialog,
   Menu,
@@ -3221,7 +3223,28 @@ function baseMenu() {
           { label: "Close Window", accelerator: "CmdOrCtrl+Shift+W", click: () => focusedShell()?.window.close() },
         ],
       },
-      { role: "editMenu" },
+      {
+        label: "Edit",
+        submenu: [
+          ...([true, false] as const).map((undo): MenuItemConstructorOptions => ({
+            label: undo ? "Undo" : "Redo", accelerator: undo ? "CmdOrCtrl+Z" : "CmdOrCtrl+Shift+Z",
+            click: () => {
+              const w = focusedShell();
+              const focused = webContents.getFocusedWebContents() ?? (w && views.get(activeViewId(w) ?? "")?.view?.webContents) ?? w?.window.webContents;
+              routeDatabaseHistory(w && views.get(activeViewId(w) ?? "")?.content, undo,
+                (value) => w.window.webContents.send("database-history", value),
+                (value) => value ? focused?.undo() : focused?.redo());
+            },
+          })),
+          { type: "separator" },
+          { role: "cut" }, { role: "copy" }, { role: "paste" }, { role: "pasteAndMatchStyle" },
+          { role: "delete" }, { role: "selectAll" },
+          ...(process.platform === "darwin" ? [
+            { type: "separator" as const },
+            { label: "Speech", submenu: [{ role: "startSpeaking" as const }, { role: "stopSpeaking" as const }] },
+          ] : []),
+        ],
+      },
       {
         label: "View",
         submenu: [
@@ -3469,6 +3492,10 @@ else
         },
       });
       if (testMode) (globalThis as { __keyShows?: () => unknown }).__keyShows = () => slideShows.list();
+      ipcMain.on("key:native-edit-history", (event, undo: unknown) => {
+        if (undo === true) event.sender.undo();
+        else if (undo === false) event.sender.redo();
+      });
       ipcMain.on("key:docx-connect", (event) => officeHost.connect(event.sender));
       ipcMain.handle("key:docx-available", () => officeHost.available());
       // Office actions (main/office-actions.ts): the catalogue, and one run by name.

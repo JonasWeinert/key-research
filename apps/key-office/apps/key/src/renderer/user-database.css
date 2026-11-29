@@ -299,3 +299,32 @@
   background: var(--kx-bg-raised);
   box-shadow: var(--kx-shadow-pop);
 }
+
+.key-db-row-affordances {
+  display: inline-flex;
+  align-items: center;
+  float: right;
+  height: 100%;
+  opacity: 0;
+}
+.kx-table-row:hover .key-db-row-affordances,
+.key-db-row-affordances:focus-within { opacity: 1; }
+.key-ui-root .key-db-row-affordances .kui-button {
+  min-height: 0;
+  padding: 2px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--kx-text-3);
+}
+.key-ui-root .key-db-new-row.kui-button {
+  justify-content: flex-start;
+  width: 100%;
+  min-height: 34px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--kx-text-3);
+  font: 12px var(--kx-font);
+}

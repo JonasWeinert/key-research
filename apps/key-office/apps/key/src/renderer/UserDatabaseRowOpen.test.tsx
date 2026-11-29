@@ -20,6 +20,6 @@ it("opens a selected database row in its peek", async () => {
   const on = () => () => {};
   await act(async () => { root.render(<UserDatabasePage record={{ id: "db", kind: "database", title: "Table", body: "", revision: 1, properties: { table: true } }} invoke={invoke} workspaceId="w" on={on} visible />); await new Promise(resolve => setTimeout(resolve, 0)); });
   await act(async () => { host.querySelector('[data-db-row="0"]')!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true })); });
-  await act(async () => { [...host.querySelectorAll<HTMLButtonElement>("button")].find(button => button.textContent === "Open row")!.click(); });
+  await act(async () => { host.querySelector<HTMLButtonElement>('button[aria-label="Open row"]')!.click(); });
   expect(host.textContent).toContain("Peek r");
 });

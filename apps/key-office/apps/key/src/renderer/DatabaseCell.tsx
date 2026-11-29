@@ -9,7 +9,7 @@ import { DatabaseRelationChips, openDatabaseReference } from "./DatabaseRelation
 import type { Invoke } from "./library-api";
 
 /** One typed cell. The host validates committed values and merges stale cell writes. */
-export function DatabaseCell({ column, row, position, onSelect, onMove, onCommit, onReturn, invoke, workspaceId, refs }: {
+export function DatabaseCell({ column, row, position, onSelect, onMove, onCommit, onReturn, invoke, workspaceId, refs, editOnMount, onEditStarted }: {
   column: DatabaseColumn;
   row: DatabaseRow;
   position: { row: number; column: number };
@@ -20,6 +20,8 @@ export function DatabaseCell({ column, row, position, onSelect, onMove, onCommit
   invoke: Invoke;
   workspaceId: string;
   refs: ResolvedDatabaseRef[];
+  editOnMount?: boolean;
+  onEditStarted?: () => void;
 }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
@@ -44,6 +46,11 @@ export function DatabaseCell({ column, row, position, onSelect, onMove, onCommit
     } else setDraft(typed ?? (value == null ? "" : String(value)));
     setEditing(true);
   };
+  useEffect(() => {
+    if (editOnMount) { begin(); onEditStarted?.(); }
+    // A newly inserted row is edited once, after its cell mounts.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editOnMount]);
   const save = (next?: unknown, restoreFocus = true): boolean => {
     try {
       const parsed = next !== undefined ? next : column.type === "multiSelect" ? selected : parseCellDraft(column.type, draft, end);

@@ -140,7 +140,7 @@ thing (`LibraryHome.tsx`, `LibraryTable.tsx`, `motion/table`, `PropertyEditor.ts
 - [x] 5b.3 Toolbar: Filter, Sort, Group and Columns are compact controls that show when
       they are active (a count or tint), opening popovers; search is a field that expands.
       The row count sits quietly in the status area, not as a paragraph above the table.
-- [ ] 5b.4 Rows: a persistent "New" row at the bottom of the table and a keyboard shortcut
+- [x] 5b.4 Rows: a persistent "New" row at the bottom of the table and a keyboard shortcut
       add a row and put the caret in its title cell. Hovering a row shows a drag handle and
       an open (peek) affordance in the title cell. Row context menu: Open, Insert Above,
       Insert Below, Duplicate, Delete. Delete and Backspace delete selected rows;

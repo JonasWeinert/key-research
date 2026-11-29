@@ -895,6 +895,13 @@ impl TableSnapshot {
             index.positions.iter().position(|position| self.rows[*position].id == row_id)
         }))
     }
+    /// Identities in a previously evaluated view, without materializing row cells.
+    pub fn cached_row_ids(&self, spec: &ViewSpec, offset: usize, limit: usize) -> Result<Option<Vec<String>>> {
+        let key = serde_json::to_string(spec).map_err(e)?;
+        Ok(self.cache.iter().find(|(candidate, _)| candidate == &key).map(|(_, index)| {
+            index.positions.iter().skip(offset).take(limit).map(|position| self.rows[*position].id.clone()).collect()
+        }))
+    }
     #[cfg(test)]
     pub(super) fn cache_len_for_test(&self) -> usize {
         self.cache.len()

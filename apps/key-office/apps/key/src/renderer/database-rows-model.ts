@@ -22,7 +22,7 @@ export function selectDatabaseRow(selected: Map<string, number>, id: string, ind
 }
 
 /** Positions come from host windows; rank construction stays in the store. */
-export async function insertDatabaseRow(commands: Commands, client: DatabaseClient, after?: { id: string; index: number }) {
+export async function insertDatabaseRow(commands: Commands, client: DatabaseClient, after?: { id: string; index: number }, rowId?: string) {
   let left: string | null = null, right: string | null = null;
   if (after) {
     const window = await commands.window(client.databaseId, manual, after.index, 2);
@@ -33,7 +33,20 @@ export async function insertDatabaseRow(commands: Commands, client: DatabaseClie
     left = await lastRank(commands, client);
   }
   const rank = await commands.rankBetween(left, right);
-  return client.apply([{ type: "addRow", rank }]);
+  return client.apply([{ type: "addRow", rank, ...(rowId ? { rowId } : {}) }]);
+}
+/** Insert adjacent to an identity in manual order, even when the displayed view is sorted. */
+export async function insertAdjacentDatabaseRow(commands: Commands, client: DatabaseClient, rowId: string, below: boolean, newId: string, copy?: { cells: Record<string, unknown>; body: string }) {
+  const position = await commands.rowPosition(client.databaseId, rowId, manual);
+  if (position === null) throw new Error("The row no longer exists.");
+  const start = Math.max(0, position - 1);
+  const window = await commands.window(client.databaseId, manual, start, 3);
+  const index = position - start;
+  if (window.rows[index]?.id !== rowId) throw new Error("The row order changed. Try again.");
+  const left = below ? window.rows[index].rank : window.rows[index - 1]?.rank ?? null;
+  const right = below ? window.rows[index + 1]?.rank ?? null : window.rows[index].rank;
+  const rank = await commands.rankBetween(left, right);
+  return client.apply([{ type: "addRow", rowId: newId, rank, ...(copy ?? {}) }]);
 }
 export async function insertBoundDatabaseRows(commands: Commands, client: DatabaseClient, subjects: DatabaseRef[]) {
   if (!subjects.length) return;

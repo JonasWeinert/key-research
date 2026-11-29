@@ -26,6 +26,7 @@ fn read_only(command: &str) -> bool {
         "store_database_open"
             | "store_database_window"
             | "store_database_row_position"
+            | "store_database_row_ids"
             | "store_database_row"
             | "store_database_resolve"
             | "store_database_residency"
@@ -164,6 +165,7 @@ mod tests {
         let before = super::generation();
         drop(super::CommandGeneration::new("store_database_window"));
         drop(super::CommandGeneration::new("store_database_row_position"));
+        drop(super::CommandGeneration::new("store_database_row_ids"));
         drop(super::CommandGeneration::new("store_database_rank_between"));
         drop(super::CommandGeneration::new("store_database_operators"));
         assert_eq!(super::generation(), before);

@@ -381,6 +381,9 @@ interface Props<T> {
   onOpen: (row: T) => void;
   onDragStart?: (row: T, event: React.DragEvent) => void;
   onDrop?: (row: T, event: React.DragEvent) => void;
+  onRowContextMenu?: (row: T, event: React.MouseEvent) => void;
+  dragHandleOnly?: boolean;
+  tableFooter?: ReactNode;
   /** Extra attributes on each row or card (the item it shows, for previews and menus). */
   rowAttrs?: (row: T) => Record<string, string | undefined>;
   /** List layout: the row element itself, absolutely placed at `top`. */
@@ -421,6 +424,9 @@ function DatabaseViewInner<T>(
     onOpen,
     onDragStart,
     onDrop,
+    onRowContextMenu,
+    dragHandleOnly,
+    tableFooter,
     rowAttrs,
     renderListRow,
     listRowHeight = 58,
@@ -512,7 +518,8 @@ function DatabaseViewInner<T>(
     "data-focused": isFocused(row),
     onMouseDown: (e: React.MouseEvent) => onPointer(row, e),
     onDoubleClick: () => onOpen(row),
-    draggable: !!onDragStart,
+    draggable: !!onDragStart && !dragHandleOnly,
+    onContextMenu: onRowContextMenu ? (e: React.MouseEvent) => onRowContextMenu(row, e) : undefined,
     onDragStart: onDragStart ? (e: React.DragEvent) => onDragStart(row, e) : undefined,
     onDragOver: onDrop ? (e: React.DragEvent) => e.preventDefault() : undefined,
     onDrop: onDrop ? (e: React.DragEvent) => onDrop(row, e) : undefined,
@@ -592,6 +599,7 @@ function DatabaseViewInner<T>(
               );
             })}
           </div>
+          {table && tableFooter}
         </>
       )}
     </div>

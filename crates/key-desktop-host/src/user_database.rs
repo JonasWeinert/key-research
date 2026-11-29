@@ -795,6 +795,17 @@ impl Lifecycle {
             if let Some(position) = entry.snapshot.cached_row_position(view, row_id)? { return Ok(position); }
         }
     }
+    /// Select identities from the host's complete evaluated view, including unloaded rows.
+    pub fn row_ids(&self, store: &Store, library: &key_library::Library, id: &str, view: &ViewSpec, offset: usize, limit: usize) -> Result<Vec<String>, String> {
+        loop {
+            self.window(store, library, id, view, usize::MAX, 0)?;
+            let cache = self.0.cache.lock().map_err(|_| "Database lifecycle lock poisoned")?;
+            let Some(entry) = cache.entries.get(id).filter(|entry| !entry.loading) else { continue };
+            if (entry.snapshot.view_uses_lookups(view) || entry.snapshot.view_uses_relation_titles(view))
+                && entry.resolved_generation != Some(crate::events::generation()) { continue; }
+            if let Some(ids) = entry.snapshot.cached_row_ids(view, offset, limit)? { return Ok(ids); }
+        }
+    }
     pub fn open(
         &self,
         store: &Store,
@@ -1144,6 +1155,9 @@ mod tests {
         assert_eq!(lifecycle.row_position(&store, &library, &table.id, &filtered, "c").unwrap(), Some(0));
         assert_eq!(lifecycle.row_position(&store, &library, &table.id, &filtered, "a").unwrap(), None);
         assert_eq!(lifecycle.row_position(&store, &library, &table.id, &sorted, "missing").unwrap(), None);
+        assert_eq!(lifecycle.row_ids(&store, &library, &table.id, &sorted, 0, usize::MAX).unwrap(), vec!["b", "c", "a"]);
+        assert_eq!(lifecycle.row_ids(&store, &library, &table.id, &sorted, 1, 2).unwrap(), vec!["c", "a"]);
+        assert_eq!(lifecycle.row_ids(&store, &library, &table.id, &filtered, 0, usize::MAX).unwrap(), vec!["c"]);
     }
 
     #[test]

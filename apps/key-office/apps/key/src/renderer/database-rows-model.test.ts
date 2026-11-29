@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { deleteDatabaseRows, insertBoundDatabaseRows, insertDatabaseRow, moveDatabaseRow, selectDatabaseRow, undoDatabaseChange } from "./database-rows-model";
+import { deleteDatabaseRows, insertAdjacentDatabaseRow, insertBoundDatabaseRows, insertDatabaseRow, moveDatabaseRow, selectDatabaseRow, undoDatabaseChange } from "./database-rows-model";
 import type { DatabaseClient, DatabaseRow, databaseCommands } from "./database-client";
 import type { Invoke } from "./library-api";
 const rows = ["A", "B", "C", "D"].map((rank, i): DatabaseRow => ({ id: `r${i}`, rank, subject: null, cells: {}, revision: 1, createdAt: 0, updatedAt: 0 }));
@@ -7,7 +7,8 @@ function fixture() {
   const window = vi.fn(async (_id: string, _view: unknown, offset: number, limit: number) => ({ revision: 1, rows: rows.slice(offset, offset + limit), groups: [], total: rows.length, resolvedRefs: [] }));
   const rankBetween = vi.fn(async (left: string | null, right: string | null) => `${left ?? "_"}-${right ?? "_"}`);
   const apply = vi.fn(async (ops: unknown) => ({ revision: 2, rows: [], deletedRowIds: [], entry: null, ops }));
-  return { commands: { window, rankBetween } as unknown as ReturnType<typeof databaseCommands>, client: { databaseId: "db", rowCount: 4, databaseRowCount: 4, apply } as unknown as DatabaseClient, window, rankBetween, apply };
+  const rowPosition = vi.fn(async (_id: string, rowId: string) => rows.findIndex(row => row.id === rowId));
+  return { commands: { window, rankBetween, rowPosition } as unknown as ReturnType<typeof databaseCommands>, client: { databaseId: "db", rowCount: 4, databaseRowCount: 4, apply } as unknown as DatabaseClient, window, rankBetween, apply };
 }
 describe("database row actions", () => {
   it("selects one or toggles several without retaining rows", () => {
@@ -25,6 +26,15 @@ describe("database row actions", () => {
     expect(f.rankBetween).toHaveBeenLastCalledWith("B", "C");
     expect(f.apply).toHaveBeenLastCalledWith([{ type: "addRow", rank: "B-C" }]);
     await expect(insertDatabaseRow(f.commands, f.client, { id: "stale", index: 1 })).rejects.toThrow("row order changed");
+  });
+  it("inserts above or duplicates below a row using manual host positions", async () => {
+    const f = fixture();
+    await insertAdjacentDatabaseRow(f.commands, f.client, "r1", false, "new");
+    expect(f.rankBetween).toHaveBeenLastCalledWith("A", "B");
+    expect(f.apply).toHaveBeenLastCalledWith([{ type: "addRow", rowId: "new", rank: "A-B" }]);
+    await insertAdjacentDatabaseRow(f.commands, f.client, "r1", true, "copy", { cells: { title: "Copy" }, body: "Notes" });
+    expect(f.rankBetween).toHaveBeenLastCalledWith("B", "C");
+    expect(f.apply).toHaveBeenLastCalledWith([{ type: "addRow", rowId: "copy", rank: "B-C", cells: { title: "Copy" }, body: "Notes" }]);
   });
   it("moves before the target while skipping the moving row", async () => {
     const f = fixture();

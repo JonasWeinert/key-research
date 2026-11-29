@@ -83,6 +83,7 @@ contextBridge.exposeInMainWorld("key", {
   statusItems: () => ipcRenderer.invoke("key:status-items"),
   invokeStatusItem: (viewId: string, id: string) => ipcRenderer.invoke("key:status-item-invoke", viewId, id),
   notices: () => ipcRenderer.invoke("key:notices"),
+  nativeEditHistory: (undo: boolean) => ipcRenderer.send("key:native-edit-history", undo),
   // The DOCX editor's engine (main/office-host.ts): `connect` asks for a MessagePort of this
   // page's own, which arrives as a window message `{ type: "key:docx-port" }` carrying it
   // (renderer/office/transport.ts), so tiles never pass through the bridge or the library's IPC.
@@ -113,6 +114,7 @@ contextBridge.exposeInMainWorld("key", {
         "property-definitions-changed",
         "library-changed",
         "database-changed",
+        "database-history",
         "fill-progress",
         "open-settings",
         "open-workspace-settings",
