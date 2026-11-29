@@ -318,9 +318,22 @@ function StructureButton({ st, compact }: { st: NonNullable<EqGallery["structure
     <>
       <button ref={ref} type="button" className={`kr-btn ${compact ? "is-small" : "is-large"}${open ? " is-open" : ""}`} data-kt={st.label} onMouseDown={(e) => e.preventDefault()} onClick={() => setOpen(true)} aria-haspopup="menu">
         {!compact && <span className="kr-btn-icon"><span className="kr-eq-glyph">{STRUCT_GLYPH[st.id] ?? "□"}</span></span>}
-        <span className="kr-btn-label"><span>{st.label}<Icon name="chevronDown" size={9} className="kr-caret" /></span></span>
+        <span className="kr-btn-label">{labelLines(st.label, compact)}</span>
       </button>
       {open && <MenuPopover anchor={ref.current} spec={spec} onClose={() => setOpen(false)} label={st.label} />}
+    </>
+  );
+}
+/** A large button's label as Word sets it: a name of more than one word on two lines (at its
+ *  last space: "Large / Operator", "Limit and / Log"), the menu's caret after the last. */
+function labelLines(label: string, compact: boolean) {
+  const caret = <Icon name="chevronDown" size={9} className="kr-caret" />;
+  const at = label.lastIndexOf(" ");
+  if (compact || at < 0) return <span>{label}{caret}</span>;
+  return (
+    <>
+      <span>{label.slice(0, at)}</span>
+      <span>{label.slice(at + 1)}{caret}</span>
     </>
   );
 }

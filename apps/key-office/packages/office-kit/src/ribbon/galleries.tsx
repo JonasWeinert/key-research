@@ -61,6 +61,10 @@ function styleLook(name: string): CSSProperties {
   return {};
 }
 
+/** The style tile's sample, in letter pairs: as many pairs as fit the tile show, as in Word's
+ *  gallery (a large style shows "AaBb"), and none is cut through. */
+const SAMPLE = ["Aa", "Bb", "Cc", "Dd"];
+
 async function loadStyles(editor: EditorController): Promise<GalleryTile[]> {
   let styles: StyleInfo[] = [];
   try {
@@ -77,7 +81,9 @@ async function loadStyles(editor: EditorController): Promise<GalleryTile[]> {
       params: { style: s.name },
       face: (
         <span className="kr-style-tile">
-          <span className="kr-style-sample" style={styleLook(s.name)}>AaBbCcDd</span>
+          <span className="kr-style-sample" style={styleLook(s.name)} aria-hidden="true">
+            {SAMPLE.map((pair) => <span key={pair}>{pair}</span>)}
+          </span>
           <span className="kr-style-name">{s.name}</span>
         </span>
       ),

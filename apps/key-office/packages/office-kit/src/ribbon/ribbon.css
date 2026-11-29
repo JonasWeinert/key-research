@@ -464,7 +464,7 @@
   justify-content: flex-start;
   height: 76px;
   min-width: 46px;
-  max-width: 82px;
+  max-width: 92px;
   padding: 4px 4px 2px;
   gap: 3px;
   white-space: normal;
@@ -479,6 +479,9 @@
   display: flex;
   flex-direction: column;
   align-items: center;
+  /* Never wider than the button: a long line ends in an ellipsis instead of running into the
+     next control. */
+  max-width: 100%;
   font-size: 11.5px;
   line-height: 13.5px;
   text-align: center;
@@ -847,7 +850,12 @@
   box-shadow: var(--kx-shadow-sm);
   text-align: left;
 }
+/* The sample's letter pairs wrap onto a second line that its one-line box hides: a large style
+   shows the pairs that fit, none cut through. */
 .kr-style-sample {
+  display: flex;
+  flex-wrap: wrap;
+  height: 1.2em;
   font-family: var(--kx-font-serif);
   font-size: 13px;
   line-height: 1.2;
