@@ -30,6 +30,12 @@ pub trait Snap: Send + Sync {
     fn page_size(&self, page: usize) -> Option<(f32, f32)>;
     /// The revision the page last changed at (tiles of unchanged pages stay cached across edits).
     fn page_rev(&self, page: usize) -> u64;
+    /// What the page is, for the tile cache: its index by default. An engine whose pages move
+    /// (slides inserted, deleted or reordered) gives each its own stable id, so a page that only
+    /// moved keeps its cached tiles.
+    fn page_key(&self, page: usize) -> u64 {
+        page as u64
+    }
     /// Straight RGBA8 of `w`×`h` device pixels whose top left is (`x0`, `y0`) device pixels from
     /// the page's top left, at `scale` device pixels per point. One pixel more or less is fixed
     /// up with [`fit`].
@@ -160,7 +166,8 @@ impl Job {
     }
 }
 
-type CacheKey = (DocId, usize, u64, u32, u32, u32, u32, bool);
+/// (doc, page key, page revision, scale bits, tx, ty, size, dark).
+type CacheKey = (DocId, u64, u64, u32, u32, u32, u32, bool);
 
 /// Cached pixels: in an anonymous mapping of their own, so evicting or trimming a tile returns its
 /// memory to the system at once (freed megabyte-sized heap buffers stay resident).
@@ -454,7 +461,7 @@ impl Renderer {
             Job::Tile { page, scale, tx, ty, size, dark, .. } => {
                 let (pw, ph) = snap.page_size(*page).ok_or("no such page")?;
                 let dark = dark.unwrap_or(snap.default_dark());
-                let key: CacheKey = (doc, *page, snap.page_rev(*page), scale.to_bits(), *tx, *ty, *size, dark);
+                let key: CacheKey = (doc, snap.page_key(*page), snap.page_rev(*page), scale.to_bits(), *tx, *ty, *size, dark);
                 if let Some((bytes, w, h)) = lock(&self.cache).get(&key) {
                     lock(&self.stats).cache_hits += 1;
                     return Ok(Reply::with_bytes(json!({"rev": snap.rev(), "w": w, "h": h}), bytes[..(w * h * 4) as usize].to_vec()));
@@ -538,7 +545,7 @@ mod tests {
     fn the_cache_keeps_its_budget_and_drops_the_least_recently_used() {
         let mut c = Cache::new(3 * 100);
         let px = || (mapped(&[0u8; 100]).unwrap(), 5, 5);
-        let key = |page: usize| (1, page, 1, 0, 0, 0, 512, false);
+        let key = |page: u64| (1, page, 1, 0, 0, 0, 512, false);
         c.put(key(1), px());
         c.put(key(2), px());
         c.put(key(3), px());

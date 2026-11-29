@@ -1,0 +1,597 @@
+//! The PPTX back-end through its protocol, on the synthetic deck `fixtures/basic.pptx`
+//! (`make_fixtures.py`) and, with `KEY_PPTX_CORPUS=<folder>`, on real decks.
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
+use std::io::Read;
+use std::sync::Arc;
+
+use key_office_kit::ipc::{self, Memory, Reply};
+use key_office_kit::render::{CACHE_BYTES, Job, Renderer};
+use key_office_pptx::Core;
+use key_office_pptx::render::{PptxTiles, Snaps};
+use serde_json::{Value, json};
+
+const BASIC: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/basic.pptx");
+
+struct H {
+    core: Core,
+    sink: Arc<Memory>,
+    renderer: Arc<Renderer>,
+    next: u64,
+}
+
+impl H {
+    fn new() -> H {
+        H::with(Default::default())
+    }
+    fn with(settings: key_office_kit::Settings) -> H {
+        let sink = Arc::new(Memory::default());
+        // No workers: tests render with `Renderer::run`.
+        let renderer = Arc::new(Renderer::new(sink.clone(), CACHE_BYTES));
+        let snaps = Arc::new(Snaps::default());
+        renderer.register("pptx", Arc::new(PptxTiles(snaps.clone())));
+        H { core: Core::new(snaps, renderer.clone(), sink.clone(), settings), sink, renderer, next: 1 }
+    }
+    fn try_bin(&mut self, cmd: &str, args: Value, bin: &[u8]) -> Result<Reply, String> {
+        self.next += 1;
+        let r = self.core.request(self.next, cmd, &args, bin).unwrap_or_else(|| Ok(Reply::json(json!({"later": self.next}))));
+        self.core.flush_events();
+        r
+    }
+    fn try_call(&mut self, cmd: &str, args: Value) -> Result<Value, String> {
+        self.try_bin(cmd, args, &[]).map(|r| r.result)
+    }
+    fn call(&mut self, cmd: &str, args: Value) -> Value {
+        self.try_call(cmd, args.clone()).unwrap_or_else(|e| panic!("{cmd} {args}: {e}"))
+    }
+    fn open(&mut self) -> u64 {
+        self.call("doc.open", json!({"path": BASIC}))["doc"].as_u64().unwrap()
+    }
+    /// What the writer threads answered for request `id`.
+    fn answer(&self, id: u64) -> Value {
+        let end = std::time::Instant::now() + std::time::Duration::from_secs(30);
+        loop {
+            for f in self.sink.0.lock().unwrap().iter() {
+                let (h, _) = ipc::read_frame(&mut f.as_slice()).unwrap().unwrap();
+                if h["id"].as_u64() == Some(id) {
+                    return h;
+                }
+            }
+            assert!(std::time::Instant::now() < end, "no answer to {id}");
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+    }
+    fn events(&self, name: &str) -> Vec<Value> {
+        self.sink
+            .0
+            .lock()
+            .unwrap()
+            .iter()
+            .filter_map(|f| ipc::read_frame(&mut f.as_slice()).ok().flatten().map(|(h, _)| h))
+            .filter(|h| h["id"] == json!(0) && h["result"]["event"] == json!(name))
+            .map(|h| h["result"].clone())
+            .collect()
+    }
+    fn shapes(&mut self, doc: u64, index: usize) -> Vec<Value> {
+        self.call("query", json!({"doc": doc, "name": "slide.inspect", "params": {"index": index}}))["shapes"].as_array().unwrap().clone()
+    }
+    fn shape(&mut self, doc: u64, index: usize, name: &str) -> Value {
+        self.shapes(doc, index).into_iter().find(|s| s["name"] == json!(name)).unwrap_or_else(|| panic!("no shape {name}"))
+    }
+    fn stats(&self) -> Value {
+        self.renderer.stats()
+    }
+    fn tile(&self, doc: u64, page: usize) -> Result<Reply, String> {
+        self.renderer.run(&Job::Tile { doc, page, scale: 1.0, tx: 0, ty: 0, size: 512, dark: None })
+    }
+}
+
+fn temp(name: &str) -> std::path::PathBuf {
+    let d = std::env::temp_dir().join(format!("key-pptx-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&d);
+    std::fs::create_dir_all(&d).unwrap();
+    d
+}
+
+fn center(b: &Value) -> (f64, f64) {
+    let b: Vec<f64> = b.as_array().unwrap().iter().map(|v| v.as_f64().unwrap()).collect();
+    (b[0] + b[2] / 2.0, b[1] + b[3] / 2.0)
+}
+
+fn zip_part(bytes: &[u8], name: &str) -> String {
+    let mut z = zip::ZipArchive::new(std::io::Cursor::new(bytes)).unwrap();
+    let mut s = String::new();
+    z.by_name(name).unwrap().read_to_string(&mut s).unwrap();
+    s
+}
+
+#[test]
+fn a_deck_opens_with_its_slides_keys_notes_and_layouts() {
+    let mut h = H::new();
+    let v = h.call("doc.open", json!({"path": BASIC}));
+    let doc = v["doc"].as_u64().unwrap();
+    let slides = v["slides"].as_array().unwrap();
+    assert_eq!(slides.len(), 3);
+    // Link keys are the file's slide ids.
+    assert_eq!(slides.iter().map(|s| s["key"].as_str().unwrap()).collect::<Vec<_>>(), ["256", "257", "258"]);
+    assert_eq!(slides[1]["title"], "Results");
+    assert_eq!(slides[1]["hasNotes"], true);
+    assert_eq!(v["patch"]["dirty"], false, "keys given on open are not an edit");
+    assert!(v["patch"]["commands"]["slide.new"]["enabled"].as_bool().unwrap());
+    assert_eq!(v["patch"]["commands"]["file.close"]["enabled"], false, "Key closes decks itself");
+    let masters = h.call("masters.list", json!({"doc": doc}));
+    assert_eq!(masters[0]["layouts"].as_array().unwrap().len(), 2);
+    assert_eq!(h.call("doc.nameHint", json!({"doc": doc}))["name"], "Synthetic Deck");
+    // The index's anchors resolve to the slides.
+    let text = h.call("query.text", json!({"doc": doc}));
+    let sec = &text["sections"][1];
+    assert_eq!((sec["anchor"].as_str(), sec["heading"].as_str()), (Some("slide:257"), Some("Results")));
+    assert_eq!(sec["notes"][0], "Speaker notes for the results");
+    assert_eq!(text["sections"][2]["altText"][0], "A red square");
+    assert!(text["sections"][2]["paragraphs"].as_array().unwrap().contains(&json!("D")), "table cells are indexed");
+    assert_eq!(h.call("doc.slideOf", json!({"doc": doc, "anchor": "slide:258"}))["index"], 2);
+    // `--extract` gives the same anchors without opening the deck for editing.
+    let x = key_office_pptx::extract(std::path::Path::new(BASIC)).unwrap();
+    assert_eq!(x["sections"][1]["anchor"], "slide:257");
+}
+
+#[test]
+fn typing_edits_a_placeholder_with_a_caret_and_only_its_slide_changes() {
+    let mut h = H::new();
+    let doc = h.open();
+    h.call("cmd.run", json!({"doc": doc, "id": "slide.go", "params": {"index": 1}}));
+    let title = h.shape(doc, 1, "Title 1")["id"].as_u64().unwrap();
+    let p = h.call("cmd.run", json!({"doc": doc, "id": "text.edit", "params": {"id": title, "end": true}}))["patch"].clone();
+    assert_eq!(p["selection"]["kind"], "text");
+    let c0 = p["selection"]["caret"].clone();
+    assert!(c0["h"].as_f64().unwrap() > 10.0, "a caret as tall as the title's text: {c0}");
+    // Render the other slides' tiles, then type.
+    h.tile(doc, 0).unwrap();
+    h.tile(doc, 2).unwrap();
+    let p = h.call("input.text", json!({"doc": doc, "text": " so far"}))["patch"].clone();
+    assert!(p["selection"]["caret"]["x"].as_f64().unwrap() > c0["x"].as_f64().unwrap(), "the caret moved on");
+    assert_eq!(p["changedPages"], json!([1]), "only the edited slide changed");
+    assert_eq!(p["dirty"], true);
+    assert_eq!(p["slides"][1]["title"], "Results so far");
+    let hits = h.stats()["cacheHits"].as_u64().unwrap();
+    h.tile(doc, 0).unwrap();
+    h.tile(doc, 2).unwrap();
+    assert_eq!(h.stats()["cacheHits"].as_u64().unwrap(), hits + 2, "the other slides kept their tiles");
+    // Keys go through the engine's keymap: Shift+Left selects, Backspace deletes.
+    let p = h.call("input.key", json!({"doc": doc, "key": "ArrowLeft", "code": "ArrowLeft", "mods": {"shift": true}}))["patch"].clone();
+    assert_eq!(p["selection"]["collapsed"], false);
+    assert_eq!(p["selection"]["text"], "r");
+    assert!(!p["selection"]["rects"].as_array().unwrap().is_empty());
+    h.call("input.key", json!({"doc": doc, "key": "Backspace", "code": "Backspace", "mods": {}}));
+    assert_eq!(h.shape(doc, 1, "Title 1")["text"], "Results so fa");
+    // ⌘Z undoes the deletion; the whole typing is one more step.
+    h.call("input.key", json!({"doc": doc, "key": "z", "code": "KeyZ", "mods": {"meta": true}}));
+    assert_eq!(h.shape(doc, 1, "Title 1")["text"], "Results so far");
+    // An input method's composition shows underlined, then commits as one step (over the "r"
+    // the undo selected again).
+    let p = h.call("input.compose", json!({"doc": doc, "text": "かな"}))["patch"].clone();
+    assert!(p["selection"]["composition"].as_array().is_some_and(|u| !u.is_empty()), "{}", p["selection"]);
+    h.call("input.commitComposition", json!({"doc": doc, "text": "仮名"}));
+    assert_eq!(h.shape(doc, 1, "Title 1")["text"], "Results so fa仮名");
+}
+
+#[test]
+fn pointer_gestures_select_move_resize_and_multi_select_shapes() {
+    let mut h = H::new();
+    let doc = h.open();
+    h.call("cmd.run", json!({"doc": doc, "id": "slide.go", "params": {"index": 1}}));
+    let bx = h.shape(doc, 1, "Box");
+    let (x, y) = center(&bx["box"]);
+    let mods = json!({});
+    let r = h.call("pointer.down", json!({"doc": doc, "page": 1, "x": x, "y": y, "clicks": 1, "button": 0, "mods": mods}));
+    assert_eq!(r["capture"], true);
+    for k in 1..=5 {
+        let r = h.call("pointer.move", json!({"doc": doc, "page": 1, "x": x + 8.0 * k as f64, "y": y + 4.0 * k as f64, "mods": mods, "buttons": 1}));
+        assert!(r["patch"].is_object());
+    }
+    let r = h.call("pointer.up", json!({"doc": doc, "page": 1, "x": x + 40.0, "y": y + 20.0, "mods": mods}));
+    let handles = r["patch"]["selection"]["handles"].as_array().unwrap().clone();
+    assert_eq!(handles.len(), 1);
+    assert_eq!(handles[0]["kind"], "shape");
+    assert_eq!(handles[0]["resize"].as_array().unwrap().len(), 8);
+    let moved = h.shape(doc, 1, "Box");
+    let (bx0, bx1) = (bx["box"][0].as_f64().unwrap(), moved["box"][0].as_f64().unwrap());
+    assert!(bx1 > bx0 + 30.0, "moved right: {bx0} → {bx1}");
+    // The drag is one undo step.
+    h.call("cmd.run", json!({"doc": doc, "id": "edit.undo"}));
+    assert_eq!(h.shape(doc, 1, "Box")["box"], bx["box"]);
+    h.call("cmd.run", json!({"doc": doc, "id": "edit.redo"}));
+
+    // Resize from the SE handle.
+    let se = handles[0]["resize"][4].clone();
+    let (sx, sy) = (se[0].as_f64().unwrap(), se[1].as_f64().unwrap());
+    h.call("pointer.down", json!({"doc": doc, "page": 1, "x": sx, "y": sy, "clicks": 1, "button": 0, "mods": mods}));
+    h.call("pointer.move", json!({"doc": doc, "page": 1, "x": sx + 30.0, "y": sy + 15.0, "mods": mods, "buttons": 1}));
+    h.call("pointer.up", json!({"doc": doc, "page": 1, "x": sx + 30.0, "y": sy + 15.0, "mods": mods}));
+    let resized = h.shape(doc, 1, "Box");
+    assert!(resized["box"][2].as_f64().unwrap() > moved["box"][2].as_f64().unwrap() + 20.0, "wider: {}", resized["box"]);
+
+    // Shift-click adds the title to the selection.
+    let (tx, ty) = center(&h.shape(doc, 1, "Title 1")["box"]);
+    h.call("pointer.down", json!({"doc": doc, "page": 1, "x": tx, "y": ty, "clicks": 1, "button": 0, "mods": {"shift": true}}));
+    let r = h.call("pointer.up", json!({"doc": doc, "page": 1, "x": tx, "y": ty, "mods": {"shift": true}}));
+    assert_eq!(r["patch"]["selection"]["shapes"].as_array().unwrap().len(), 2);
+    assert_eq!(r["patch"]["format"]["shape"]["count"], 2);
+
+    // A hover over a selected shape's handle shows a resize cursor.
+    let hs = r["patch"]["selection"]["handles"][0]["resize"][3].clone();
+    let r = h.call("pointer.move", json!({"doc": doc, "page": 1, "x": hs[0], "y": hs[1], "mods": mods, "buttons": 0}));
+    assert_eq!(r["cursor"], "ew-resize");
+
+    // A double click in a shape's text puts the caret there and selects the word.
+    h.call("pointer.down", json!({"doc": doc, "page": 1, "x": tx, "y": ty, "clicks": 1, "button": 0, "mods": mods}));
+    h.call("pointer.up", json!({"doc": doc, "page": 1, "x": tx, "y": ty, "mods": mods}));
+    let (wx, wy) = center(&h.shape(doc, 1, "Box")["box"]);
+    h.call("pointer.down", json!({"doc": doc, "page": 1, "x": wx, "y": wy, "clicks": 1, "button": 0, "mods": mods}));
+    h.call("pointer.up", json!({"doc": doc, "page": 1, "x": wx, "y": wy, "mods": mods}));
+    h.call("pointer.down", json!({"doc": doc, "page": 1, "x": wx, "y": wy, "clicks": 2, "button": 0, "mods": mods}));
+    let r = h.call("pointer.up", json!({"doc": doc, "page": 1, "x": wx, "y": wy, "mods": mods}));
+    assert_eq!(r["patch"]["selection"]["kind"], "text");
+    assert_eq!(r["patch"]["selection"]["text"], "Box");
+}
+
+#[test]
+fn slide_operations_are_commands_and_tiles_follow_slides_by_id() {
+    let mut h = H::new();
+    let doc = h.open();
+    for i in 0..3 {
+        h.tile(doc, i).unwrap();
+    }
+    let rendered = h.stats()["rendered"].as_u64().unwrap();
+    // A slide from the Title and Content layout, first.
+    let p = h.call("cmd.run", json!({"doc": doc, "id": "slide.new", "params": {"layout": "Title and Content", "at": 0, "title": "Agenda"}}))["patch"]
+        .clone();
+    let slides = p["slides"].as_array().unwrap().clone();
+    assert_eq!(slides.len(), 4);
+    assert_eq!((slides[0]["title"].as_str(), slides[0]["layout"].as_str()), (Some("Agenda"), Some("Title and Content")));
+    assert_eq!(p["changedPages"], json!([0]), "the slides that moved didn't change");
+    assert_eq!(p["pages"].as_array().unwrap().len(), 4);
+    // The old slides' tiles are still cached, now at indices 1..4.
+    for i in 1..4 {
+        h.tile(doc, i).unwrap();
+    }
+    assert_eq!(h.stats()["rendered"].as_u64().unwrap(), rendered, "no slide was drawn again");
+    // Duplicate: a new key; move, hide, a section.
+    let p = h.call("cmd.run", json!({"doc": doc, "id": "slide.duplicate", "params": {"index": 2}}))["patch"].clone();
+    let keys: Vec<String> = p["slides"].as_array().unwrap().iter().map(|s| s["key"].as_str().unwrap().to_string()).collect();
+    assert_eq!(keys.len(), 5);
+    let unique: std::collections::HashSet<&String> = keys.iter().collect();
+    assert_eq!(unique.len(), 5, "every slide has its own key: {keys:?}");
+    assert_eq!(keys[2], "257", "the original keeps its key");
+    h.call("cmd.run", json!({"doc": doc, "id": "slide.move", "params": {"from": 4, "to": 0}}));
+    h.call("cmd.run", json!({"doc": doc, "id": "slide.hide", "params": {"index": 0, "hidden": true}}));
+    let p = h.call("cmd.run", json!({"doc": doc, "id": "section.add", "params": {"name": "Results", "at": 2}}))["patch"].clone();
+    assert_eq!(p["slides"][0]["hidden"], true);
+    assert!(p["sections"].as_array().unwrap().iter().any(|s| s["name"] == "Results"), "{}", p["sections"]);
+    h.call("cmd.run", json!({"doc": doc, "id": "slide.go", "params": {"index": 0}}));
+    let st = h.call("cmd.states", json!({"doc": doc, "ids": ["slide.hide"]}));
+    assert_eq!(st["slide.hide"]["checked"], true);
+    let list = h.call("slides.list", json!({"doc": doc}));
+    assert_eq!(list["slides"].as_array().unwrap().len(), 5);
+    // Delete through runSteps as one undo step.
+    h.call(
+        "cmd.runSteps",
+        json!({"doc": doc, "commands": [{"id": "slide.delete", "params": {"index": 0}}, {"id": "slide.delete", "params": {"index": 0}}]}),
+    );
+    assert_eq!(h.call("slides.list", json!({"doc": doc}))["slides"].as_array().unwrap().len(), 3);
+    h.call("cmd.run", json!({"doc": doc, "id": "edit.undo"}));
+    assert_eq!(h.call("slides.list", json!({"doc": doc}))["slides"].as_array().unwrap().len(), 5);
+    // A failed step leaves the deck as it was.
+    assert!(
+        h.try_call("cmd.runSteps", json!({"doc": doc, "commands": [{"id": "slide.delete", "params": {"index": 0}}, {"id": "no.such"}]})).is_err()
+    );
+    assert_eq!(h.call("slides.list", json!({"doc": doc}))["slides"].as_array().unwrap().len(), 5);
+    // A slide's notes and title, headless.
+    h.call("cmd.run", json!({"doc": doc, "id": "slide.notes", "params": {"index": 1, "text": "Say this"}}));
+    h.call("cmd.run", json!({"doc": doc, "id": "slide.setTitle", "params": {"key": "257", "text": "Findings"}}));
+    let p = h.call("doc.state", json!({"doc": doc}));
+    let s = p["slides"].as_array().unwrap().iter().find(|s| s["key"] == "257").unwrap().clone();
+    assert_eq!(s["title"], "Findings");
+}
+
+#[test]
+fn a_save_keeps_what_deckcraft_does_not_model_and_reopens() {
+    let mut h = H::new();
+    let doc = h.open();
+    h.call("cmd.run", json!({"doc": doc, "id": "slide.go", "params": {"index": 1}}));
+    let id = h.shape(doc, 1, "Box")["id"].as_u64().unwrap();
+    h.call("cmd.run", json!({"doc": doc, "id": "shape.move", "params": {"dx": 12, "dy": 0, "ids": [id]}}));
+    let dir = temp("save");
+    let out = dir.join("saved.pptx");
+    let r = h.call("doc.save", json!({"doc": doc, "path": out.to_string_lossy()}));
+    assert_eq!(r["patch"]["dirty"], false);
+    let bytes = std::fs::read(&out).unwrap();
+    let slide2 = zip_part(&bytes, "ppt/slides/slide2.xml");
+    assert!(slide2.contains("urn:key:test:widget") && slide2.contains("kept as it was"), "the unknown graphic frame was kept: {slide2}");
+    // Reopened: the moved shape, the kept object, the keys.
+    let mut h2 = H::new();
+    let v = h2.call("doc.open", json!({"path": out.to_string_lossy()}));
+    let d2 = v["doc"].as_u64().unwrap();
+    assert_eq!(v["slides"].as_array().unwrap().iter().map(|s| s["key"].as_str().unwrap()).collect::<Vec<_>>(), ["256", "257", "258"]);
+    assert_eq!(h2.shape(d2, 1, "Box")["box"][0], 112.0);
+    assert_eq!(h2.shape(d2, 1, "Widget")["kind"], "object");
+    // Saved again, the kept XML is still there.
+    let out2 = dir.join("again.pptx");
+    h2.call("doc.save", json!({"doc": d2, "path": out2.to_string_lossy()}));
+    assert!(zip_part(&std::fs::read(&out2).unwrap(), "ppt/slides/slide2.xml").contains("kept as it was"));
+    let pdf = h.try_bin("doc.export", json!({"doc": doc, "format": "pdf"}), &[]).unwrap();
+    assert!(pdf.binary.unwrap().starts_with(b"%PDF"));
+}
+
+#[test]
+fn autosave_writes_off_the_command_thread_and_mark_saved_makes_it_clean() {
+    let mut h = H::new();
+    let dir = temp("autosave");
+    let path = dir.join("deck.pptx");
+    std::fs::copy(BASIC, &path).unwrap();
+    let doc = h.call("doc.open", json!({"path": path.to_string_lossy()}))["doc"].as_u64().unwrap();
+    assert_eq!(h.call("doc.autosave", json!({"doc": doc}))["saved"], false, "nothing to save");
+    h.call("cmd.run", json!({"doc": doc, "id": "slide.hide", "params": {"index": 0}}));
+    let meta = std::fs::metadata(&path).unwrap();
+    let mtime = meta.modified().unwrap().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as i64;
+    let later = h.call("doc.autosave", json!({"doc": doc, "expect": {"mtime": mtime, "size": meta.len()}}))["later"].as_u64().unwrap();
+    let a = h.answer(later);
+    assert_eq!(a["ok"], true, "{a}");
+    let revision = a["result"]["revision"].as_u64().unwrap();
+    let p = h.call("doc.markSaved", json!({"doc": doc, "revision": revision}))["patch"].clone();
+    assert_eq!(p["dirty"], false);
+    // Another app changed the file: the next autosave refuses.
+    h.call("cmd.run", json!({"doc": doc, "id": "slide.hide", "params": {"index": 1}}));
+    let later = h.call("doc.autosave", json!({"doc": doc, "expect": {"mtime": 1, "size": 1}}))["later"].as_u64().unwrap();
+    let a = h.answer(later);
+    assert!(a["error"].as_str().unwrap().starts_with("CHANGED_ON_DISK:"), "{a}");
+    assert!(
+        h.try_call("doc.autosave", json!({"doc": doc, "path": dir.join("x.ppt").to_string_lossy()}))
+            .unwrap_err()
+            .starts_with("AUTOSAVE_UNSUPPORTED:")
+    );
+}
+
+#[test]
+fn unsaved_edits_survive_as_a_recovery_copy() {
+    let root = temp("recovery");
+    let settings = key_office_kit::Settings { recovery_dir: Some(root.clone()), ..Default::default() };
+    let mut h = H::with(settings.clone());
+    let doc = h.open();
+    h.call("cmd.run", json!({"doc": doc, "id": "slide.new", "params": {"title": "Unsaved"}}));
+    h.core.recovery_tick(true);
+    h.core.flush_events();
+    let ev = h.events("doc.recovery");
+    let id = ev.last().unwrap()["id"].as_str().unwrap().to_string();
+    // The host stops without saving (stdin closed): the copy stays.
+    h.core.finish();
+    let mut h2 = H::with(settings);
+    let list = h2.call("doc.recoverable", json!({"format": "pptx"}));
+    let found = list.as_array().unwrap().iter().find(|c| c["id"] == json!(id)).expect("listed").clone();
+    assert_eq!(found["path"], BASIC);
+    let v = h2.call("doc.openRecovered", json!({"id": id}));
+    assert_eq!(v["patch"]["dirty"], true);
+    assert_eq!(v["slides"].as_array().unwrap().len(), 4);
+    assert_eq!(v["recovered"]["id"], json!(id));
+    h2.call("doc.discardRecovered", json!({"id": id}));
+    let d = v["doc"].as_u64().unwrap();
+    h2.call("doc.close", json!({"doc": d}));
+    h2.core.finish();
+    assert!(!h2.call("doc.recoverable", json!({})).as_array().unwrap().iter().any(|c| c["id"] == json!(id)));
+}
+
+#[test]
+fn citations_on_slides_insert_list_update_and_round_trip() {
+    let mut h = H::new();
+    let doc = h.open();
+    h.call("cmd.run", json!({"doc": doc, "id": "slide.go", "params": {"index": 1}}));
+    let body = h.shape(doc, 1, "Content Placeholder 2")["id"].as_u64().unwrap();
+    h.call("cmd.run", json!({"doc": doc, "id": "text.edit", "params": {"id": body, "at": [0, 11]}}));
+    let href = "key://source/8f2c1a?cite=%5B%7B%22id%22%3A%228f2c1a%22%7D%5D";
+    let r = h.call("cite.insert", json!({"doc": doc, "href": href, "text": " (Smith 2020)"}));
+    let id = r["id"].as_str().unwrap().to_string();
+    assert!(!id.is_empty());
+    // Typing after it isn't part of it.
+    h.call("input.text", json!({"doc": doc, "text": "!"}));
+    let list = h.call("cite.list", json!({"doc": doc}));
+    let c = &list[0];
+    assert_eq!((c["id"].as_str(), c["text"].as_str(), c["slide"].as_u64()), (Some(id.as_str()), Some(" (Smith 2020)"), Some(1)));
+    assert_eq!(c["items"][0]["id"], "8f2c1a");
+    assert!(c["where"]["w"].as_f64().unwrap() > 10.0, "{c}");
+    assert_eq!(h.shape(doc, 1, "Content Placeholder 2")["text"], "First point (Smith 2020)!\nSecond point");
+    // One batch rewrite (Key's formatter), joined to the insert's undo step.
+    h.call("cite.apply", json!({"doc": doc, "updates": [{"id": id, "text": " [1]"}], "mergeUndo": true}));
+    let list = h.call("cite.list", json!({"doc": doc}));
+    assert_eq!((list[0]["id"].as_str(), list[0]["text"].as_str()), (Some(id.as_str()), Some(" [1]")));
+    // Over it, the pointer shows a citation; a click asks for its card.
+    let w = list[0]["where"].clone();
+    let (cx, cy) = (w["x"].as_f64().unwrap() + w["w"].as_f64().unwrap() / 2.0, w["y"].as_f64().unwrap() + w["h"].as_f64().unwrap() / 2.0);
+    h.call("cmd.run", json!({"doc": doc, "id": "text.exit"}));
+    let r = h.call("pointer.move", json!({"doc": doc, "page": 1, "x": cx, "y": cy, "mods": {}, "buttons": 0}));
+    assert_eq!((r["hover"]["kind"].as_str(), r["hover"]["href"].as_str()), (Some("citation"), Some(href)), "{r}");
+    h.call("pointer.down", json!({"doc": doc, "page": 1, "x": cx, "y": cy, "clicks": 1, "button": 0, "mods": {}}));
+    let r = h.call("pointer.up", json!({"doc": doc, "page": 1, "x": cx, "y": cy, "mods": {}}));
+    assert_eq!(r["patch"]["uiRequests"][0], json!({"kind": "citation", "href": href}));
+    h.call("cite.setData", json!({"doc": doc, "data": {"style": "ieee", "items": [{"id": "doc:1", "title": "A study"}]}}));
+    assert_eq!(h.call("cite.getData", json!({"doc": doc}))["style"], "ieee");
+    let at = h.call("cite.select", json!({"doc": doc, "id": id}))["patch"].clone();
+    assert_eq!(at["selection"]["text"], " [1]");
+    assert_eq!(h.call("cite.at", json!({"doc": doc}))["id"], json!(id));
+    // Saved and reopened: the link, the shape's tag and the deck's data.
+    let dir = temp("cite");
+    let out = dir.join("cited.pptx");
+    h.call("doc.save", json!({"doc": doc, "path": out.to_string_lossy()}));
+    let bytes = std::fs::read(&out).unwrap();
+    assert!(zip_part(&bytes, "ppt/slides/_rels/slide2.xml.rels").contains("key://source/8f2c1a"));
+    let mut h2 = H::new();
+    let d2 = h2.call("doc.open", json!({"path": out.to_string_lossy()}))["doc"].as_u64().unwrap();
+    let list = h2.call("cite.list", json!({"doc": d2}));
+    assert_eq!(list.as_array().unwrap().len(), 1);
+    assert_eq!(list[0]["href"], href);
+    assert_eq!(h2.call("cite.getData", json!({"doc": d2}))["items"][0]["id"], "doc:1");
+    let mut z = zip::ZipArchive::new(std::io::Cursor::new(&bytes)).unwrap();
+    let tags: Vec<String> = (0..z.len())
+        .filter_map(|i| {
+            let mut f = z.by_index(i).ok()?;
+            let mut s = String::new();
+            (f.name().starts_with("ppt/tags/") && f.read_to_string(&mut s).is_ok()).then_some(s)
+        })
+        .collect();
+    assert!(tags.iter().any(|t| t.contains("KEY_CITATIONS") && t.contains("8f2c1a")), "the shape lists the works it cites in its tags: {tags:?}");
+    // Removed: gone, and undo brings it back.
+    h2.call("cite.remove", json!({"doc": d2, "id": list[0]["id"]}));
+    assert!(h2.call("cite.list", json!({"doc": d2})).as_array().unwrap().is_empty());
+    h2.call("cmd.run", json!({"doc": d2, "id": "edit.undo"}));
+    assert_eq!(h2.call("cite.list", json!({"doc": d2})).as_array().unwrap().len(), 1);
+}
+
+#[test]
+fn crop_mode_crops_a_picture_on_the_slide_in_one_step() {
+    let mut h = H::new();
+    let doc = h.open();
+    h.call("cmd.run", json!({"doc": doc, "id": "slide.go", "params": {"index": 2}}));
+    let pic = h.shape(doc, 2, "Picture 3");
+    let id = pic["id"].as_u64().unwrap();
+    h.call("cmd.run", json!({"doc": doc, "id": "edit.select", "params": {"ids": [id]}}));
+    let p = h.call("cmd.run", json!({"doc": doc, "id": "picture.cropMode"}))["patch"].clone();
+    let hs = p["selection"]["handles"].as_array().unwrap();
+    assert_eq!(hs[0]["kind"], "crop");
+    assert!(hs.iter().any(|h| h["kind"] == "cropSource"));
+    assert_eq!(p["commands"]["picture.cropMode"]["checked"], true);
+    // Drag the left crop mark 60 pt in.
+    let w = hs[0]["resize"][7].clone();
+    let (x, y) = (w[0].as_f64().unwrap(), w[1].as_f64().unwrap());
+    h.call("pointer.down", json!({"doc": doc, "page": 2, "x": x, "y": y, "clicks": 1, "button": 0, "mods": {}}));
+    let r = h.call("pointer.move", json!({"doc": doc, "page": 2, "x": x + 60.0, "y": y, "mods": {}, "buttons": 1}));
+    assert!(r["patch"]["selection"]["handles"].as_array().unwrap().iter().any(|h| h["kind"] == "cropShade"));
+    h.call("pointer.up", json!({"doc": doc, "page": 2, "x": x + 60.0, "y": y, "mods": {}}));
+    let after = h.shape(doc, 2, "Picture 3");
+    assert!((after["box"][0].as_f64().unwrap() - (pic["box"][0].as_f64().unwrap() + 60.0)).abs() < 1e-6, "{}", after["box"]);
+    let crop = h.call("query", json!({"doc": doc, "name": "shape.inspect", "params": {"id": id}}));
+    assert!(crop.to_string().contains("0.25"), "a quarter cut off on the left: {crop}");
+    // Enter leaves crop mode; undo puts the picture back in one step.
+    let p = h.call("input.key", json!({"doc": doc, "key": "Enter", "code": "Enter", "mods": {}}))["patch"].clone();
+    assert_eq!(p["commands"]["picture.cropMode"]["checked"], false);
+    h.call("cmd.run", json!({"doc": doc, "id": "edit.undo"}));
+    assert_eq!(h.shape(doc, 2, "Picture 3")["box"], pic["box"]);
+}
+
+#[test]
+fn a_new_deck_and_its_previews() {
+    let mut h = H::new();
+    let v = h.call("doc.new", json!({"format": "pptx"}));
+    let doc = v["doc"].as_u64().unwrap();
+    assert_eq!(v["patch"]["dirty"], false);
+    assert_eq!(v["slides"].as_array().unwrap().len(), 1);
+    assert!(v["slides"][0]["key"].as_str().unwrap().starts_with('s'));
+    // A gallery hover draws the deck as if the command ran, and changes nothing.
+    let p = h.call("cmd.preview", json!({"doc": doc, "id": "design.background", "params": {"color": "#FF0000"}}))["patch"].clone();
+    assert_eq!(p["changedPages"], json!([0]));
+    assert_eq!(p["dirty"], false);
+    let red = |r: Reply| {
+        let px = r.binary.unwrap();
+        (px[0], px[1], px[2])
+    };
+    assert_eq!(red(h.tile(doc, 0).unwrap()), (255, 0, 0), "the preview is drawn");
+    let p = h.call("cmd.preview", json!({"doc": doc, "id": null}))["patch"].clone();
+    assert_eq!(p["changedPages"], json!([0]));
+    assert_ne!(red(h.tile(doc, 0).unwrap()), (255, 0, 0), "and the deck again once it ends");
+    // States: a ribbon toggle and the tool.
+    h.call("cmd.run", json!({"doc": doc, "id": "tool.select", "params": {"tool": "ellipse"}}));
+    let st = h.call("cmd.states", json!({"doc": doc, "ids": ["tool.select", "format.bold", "slide.new"]}));
+    assert_eq!(st["tool.select"]["value"]["preset"], "ellipse");
+    assert_eq!(st["slide.new"]["enabled"], true);
+    let thumb = h.renderer.run(&Job::Thumb { doc, page: 0, max_w: 160, max_h: 90 }).unwrap();
+    assert_eq!(thumb.result["w"], 160);
+    let lt = h.try_bin("layout.thumb", json!({"doc": doc, "master": 0, "layout": 1, "maxW": 96, "maxH": 54}), &[]).unwrap();
+    assert!(lt.binary.unwrap().len() > 96 * 4);
+}
+
+#[test]
+fn rotation_the_pasteboard_and_slide_master_view() {
+    let mut h = H::new();
+    let doc = h.open();
+    h.call("cmd.run", json!({"doc": doc, "id": "slide.go", "params": {"index": 1}}));
+    let id = h.shape(doc, 1, "Box")["id"].as_u64().unwrap();
+    let p = h.call("cmd.run", json!({"doc": doc, "id": "edit.select", "params": {"ids": [id]}}))["patch"].clone();
+    let rot = p["selection"]["handles"][0]["rotate"].clone();
+    let (rx, ry) = (rot[0].as_f64().unwrap(), rot[1].as_f64().unwrap());
+    let (cx, cy) = center(&h.shape(doc, 1, "Box")["box"]);
+    // Drag the rotate handle a quarter turn about the centre.
+    h.call("pointer.down", json!({"doc": doc, "page": 1, "x": rx, "y": ry, "clicks": 1, "button": 0, "mods": {}}));
+    let r = h.call("pointer.move", json!({"doc": doc, "page": 1, "x": cx + (cy - ry), "y": cy, "mods": {}, "buttons": 1}));
+    assert!(r["patch"].is_object());
+    let r = h.call("pointer.up", json!({"doc": doc, "page": 1, "x": cx + (cy - ry), "y": cy, "mods": {}}));
+    let turned = r["patch"]["selection"]["handles"][0]["rotation"].as_f64().unwrap();
+    assert!((turned - 90.0).abs() < 1.0, "a quarter turn: {turned}");
+    // Off the slide's right edge: the tiles' extent grows onto the pasteboard.
+    let p = h.call("cmd.run", json!({"doc": doc, "id": "shape.setBounds", "params": {"x": 900, "y": 380, "w": 160, "h": 80, "ids": [id]}}))["patch"]
+        .clone();
+    let ext = &p["pages"][1]["extent"];
+    assert!(ext["w"].as_f64().unwrap() > 960.0, "{ext}");
+    assert_eq!(p["pages"][0]["extent"]["w"], 960.0, "the other slides keep theirs");
+    let tiles = h.renderer.run(&Job::Tile { doc, page: 1, scale: 1.0, tx: 2, ty: 0, size: 512, dark: None }).unwrap();
+    assert!(tiles.result["w"].as_u64().unwrap() > 0);
+    // Slide Master view: the surfaces are the master and its layouts.
+    let p = h.call("cmd.run", json!({"doc": doc, "id": "view.slideMaster"}))["patch"].clone();
+    assert_eq!(p["view"]["mode"], "slideMaster");
+    assert_eq!(p["pages"].as_array().unwrap().len(), 3);
+    assert_eq!(p["view"]["surfaces"][2]["name"], "Title and Content", "{}", p["view"]);
+    // It opens on the current slide's layout; a press on another layout edits that one.
+    assert_eq!(p["view"]["current"], 2, "{}", p["view"]);
+    let p = h.call("pointer.down", json!({"doc": doc, "page": 1, "x": 5, "y": 5, "clicks": 1, "button": 0, "mods": {}}))["patch"].clone();
+    assert_eq!(p["view"]["current"], 1, "{}", p["view"]);
+    h.call("pointer.up", json!({"doc": doc, "page": 1, "x": 5, "y": 5, "mods": {}}));
+    h.tile(doc, 1).unwrap();
+    let p = h.call("cmd.run", json!({"doc": doc, "id": "view.closeMaster"}))["patch"].clone();
+    assert_eq!(p["view"]["mode"], "slides");
+    assert_eq!(p["pages"].as_array().unwrap().len(), 3);
+}
+
+/// Real decks: `KEY_PPTX_CORPUS=<folder> cargo test … --test host -- --ignored --nocapture`.
+#[test]
+#[ignore]
+fn real_decks_open_render_extract_and_round_trip() {
+    let Ok(dir) = std::env::var("KEY_PPTX_CORPUS") else { return };
+    let mut files: Vec<_> =
+        std::fs::read_dir(&dir).unwrap().flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|e| e == "pptx")).collect();
+    files.sort();
+    let out = temp("corpus");
+    for f in files {
+        let t0 = std::time::Instant::now();
+        let mut h = H::new();
+        let v = h.call("doc.open", json!({"path": f.to_string_lossy()}));
+        let doc = v["doc"].as_u64().unwrap();
+        let n = v["slides"].as_array().unwrap().len();
+        let opened = t0.elapsed();
+        for i in 0..n {
+            h.tile(doc, i).unwrap_or_else(|e| panic!("{} slide {i}: {e}", f.display()));
+        }
+        let drawn = t0.elapsed();
+        let x = key_office_pptx::extract(&f).unwrap();
+        let text = h.call("query.text", json!({"doc": doc}));
+        assert_eq!(
+            x["sections"].as_array().unwrap().iter().map(|s| s["anchor"].clone()).collect::<Vec<_>>(),
+            text["sections"].as_array().unwrap().iter().map(|s| s["anchor"].clone()).collect::<Vec<_>>(),
+            "{}: the index and the editor agree",
+            f.display()
+        );
+        // An edit on every slide, saved and reopened.
+        for i in 0..n {
+            let _ = h.try_call("cmd.run", json!({"doc": doc, "id": "slide.notes", "params": {"index": i, "text": format!("Note {i}")}}));
+        }
+        let saved = out.join(f.file_name().unwrap());
+        h.call("doc.save", json!({"doc": doc, "path": saved.to_string_lossy()}));
+        let mut h2 = H::new();
+        let v2 = h2.call("doc.open", json!({"path": saved.to_string_lossy()}));
+        assert_eq!(v2["slides"].as_array().unwrap().len(), n);
+        let keys = |v: &Value| v["slides"].as_array().unwrap().iter().map(|s| s["key"].clone()).collect::<Vec<_>>();
+        assert_eq!(keys(&v2), keys(&v), "{}: keys survive the save", f.display());
+        let cites = h2.call("cite.list", json!({"doc": v2["doc"]}));
+        println!(
+            "{:<28} {n:>3} slides  open {opened:>9.1?}  drawn {drawn:>9.1?}  citations {}",
+            f.file_name().unwrap().to_string_lossy(),
+            cites.as_array().unwrap().len()
+        );
+    }
+}

@@ -5,9 +5,12 @@ process starts with stdio pipes, exactly like `key-desktop-host`
 (`apps/key-office/apps/key/src/main/rust-bridge.ts`, `main/office-host.ts`). It runs every office
 document in one process: the DOCX back-end (`crates/key-office/docx`, WordCraft) and the PPTX
 back-end (`crates/key-office/pptx`, DeckCraft) behind one router and one renderer
-(`crates/key-office/kit`). This file is the DOCX protocol; PPTX answers the same envelope with
-the commands its back-end has so far (`doc.new {format: "pptx"}`, `doc.open`, `doc.openBytes`,
-`doc.state`, `doc.save`, `doc.close`, `cmd.run`, `commands.list`, `query.text`; slides are pages).
+(`crates/key-office/kit`). This file is the DOCX protocol; PPTX answers the same envelope and the
+same commands where the two have the same thing (documents, autosave, recovery, `cmd.*`,
+`input.*`, `pointer.*`, `render.*`, `cite.*`), plus slides (`slides.list`, `doc.slideOf`,
+`masters.list`, `layout.thumb`; slides are pages, tiles cached by slide id), defined in
+[`apps/key-office/packages/pptx-ui/src/engine/protocol.ts`](../../apps/key-office/packages/pptx-ui/src/engine/protocol.ts)
+and described in `crates/key-office/pptx/src/lib.rs`.
 
 Routing: a request with `doc` goes to the engine that owns that document (ids are unique across
 engines); one without goes by its `path`, `name` or `fileName` extension, or by `format`, and

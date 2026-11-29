@@ -191,25 +191,8 @@ pub struct Modifiers {
     pub meta: bool,
 }
 
-#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
-#[serde(rename_all = "camelCase")]
-pub struct CiteItemRef {
-    pub id: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub locator: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub label: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub prefix: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub suffix: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub suppress_author: Option<bool>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub author_only: Option<bool>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub narrative: Option<bool>,
-}
+/// Shared with every engine (the kit's).
+pub use key_office_kit::cite::CiteItemRef;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]

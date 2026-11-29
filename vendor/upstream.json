@@ -104,15 +104,15 @@
     "kind": "submodule",
     "path": "vendor/key-pptx",
     "repository": "https://github.com/JonasWeinert/key-pptx",
-    "branch": "main",
-    "commit": "8493197eecf29ea8ddee3d423888d7ca9dae7dcb",
+    "branch": "key/p1",
+    "commit": "73bfc68fba830fc6392dcfd66918e1720b2fd2b0",
     "upstream": {
       "repository": "https://github.com/storytold/deckcraft",
       "branch": "main",
       "commit": "51da74cb3ed3052699c7235555cbb36248297ad3"
     },
     "license": "MIT OR Apache-2.0 (Key uses MIT)",
-    "patchNotes": "Key's changes are the fork's own commits on top of upstream (git log upstream/main..HEAD in vendor/key-pptx): engine patches only (docs/key/engine-changes.md there once it has any). Key's PPTX host back-end is Key's own code (crates/key-office/pptx).",
+    "patchNotes": "Key's changes are the fork's own commits on top of upstream (git log upstream/main..HEAD in vendor/key-pptx): engine patches only, listed in docs/key/engine-changes.md there. Key's PPTX host back-end is Key's own code (crates/key-office/pptx).",
     "test": [
       "cargo",
       "test",
