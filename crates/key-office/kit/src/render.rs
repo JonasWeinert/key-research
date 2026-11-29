@@ -92,11 +92,27 @@ fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Job {
-    Tile { doc: DocId, page: usize, scale: f32, tx: u32, ty: u32, size: u32, dark: Option<bool> },
-    Thumb { doc: DocId, page: usize, max_w: u32, max_h: u32 },
+    Tile {
+        doc: DocId,
+        page: usize,
+        scale: f32,
+        tx: u32,
+        ty: u32,
+        size: u32,
+        dark: Option<bool>,
+    },
+    Thumb {
+        doc: DocId,
+        page: usize,
+        max_w: u32,
+        max_h: u32,
+    },
     /// Drawing an engine prepared on its command thread (a slide show's frame): run once on a
     /// worker, not cached.
-    Task { doc: DocId, task: Task },
+    Task {
+        doc: DocId,
+        task: Task,
+    },
 }
 
 /// What a [`Job::Task`] runs.

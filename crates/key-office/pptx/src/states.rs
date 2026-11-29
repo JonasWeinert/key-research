@@ -38,7 +38,11 @@ pub fn comment_focus(s: &Session, at: Option<(usize, usize)>) -> Option<(usize, 
 fn comment_step(s: &Session, (slide, index): (usize, usize), forward: bool) -> Option<String> {
     let st = s.active()?;
     let found = st.doc.slides.iter().enumerate().any(|(i, sl)| {
-        if forward { (i == slide && index + 1 < sl.comments.len()) || (i > slide && !sl.comments.is_empty()) } else { (i == slide && index > 0) || (i < slide && !sl.comments.is_empty()) }
+        if forward {
+            (i == slide && index + 1 < sl.comments.len()) || (i > slide && !sl.comments.is_empty())
+        } else {
+            (i == slide && index > 0) || (i < slide && !sl.comments.is_empty())
+        }
     });
     (!found).then(|| if forward { deckcraft_engine::cmd::NO_NEXT_COMMENT } else { deckcraft_engine::cmd::NO_PREVIOUS_COMMENT }.to_string())
 }

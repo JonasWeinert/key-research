@@ -151,7 +151,12 @@ impl DocEntry {
 
     /// What the commands' states read beside the session.
     pub fn host_view(&self) -> crate::states::HostView {
-        crate::states::HostView { crop: self.crop.is_some(), comment_at: self.comment_at, proof_on: self.proof_on, mode: self.mode.map(|m| m.command()) }
+        crate::states::HostView {
+            crop: self.crop.is_some(),
+            comment_at: self.comment_at,
+            proof_on: self.proof_on,
+            mode: self.mode.map(|m| m.command()),
+        }
     }
 
     /// The proofing marks the UI was last sent.

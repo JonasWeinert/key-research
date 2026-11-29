@@ -174,6 +174,39 @@ impl Core {
         out.map(|r| r.map_err(|e| self.branded(&e)))
     }
 
+    /// `cmd.run`: a host command or the engine's; the ribbon's Previous / Next Comment step from
+    /// the comment they last went to.
+    fn run_command(&mut self, a: &Value) -> Result<Reply, String> {
+        let id = arg_str(a, "id").ok_or("`id` is required")?.to_string();
+        let mut params = params_of(a);
+        let e = self.entry(a)?;
+        e.preview = None;
+        let comment = matches!(id.as_str(), "comment.next" | "comment.prev");
+        // The ribbon's Previous / Next step from the comment they last went to.
+        if comment
+            && params.get("slide").is_none()
+            && params.get("index").is_none()
+            && let (Some((slide, index)), Some(obj)) = (crate::states::comment_focus(&e.s, e.comment_at), params.as_object_mut())
+        {
+            obj.insert("slide".into(), json!(slide));
+            obj.insert("index".into(), json!(index));
+        }
+        let value = host_command(e, &id, &params)?.map_or_else(
+            || {
+                if crate::states::declined(&id) {
+                    return Err(format!("{id}: {}", crate::states::KEY_OWNS_FILES));
+                }
+                e.s.execute(&id, &params).map_err(|e| e.to_string())
+            },
+            Ok,
+        )?;
+        if comment {
+            let at = |k: &str| value.get(k).and_then(Value::as_u64).and_then(|v| usize::try_from(v).ok());
+            e.comment_at = at("slide").zip(at("index"));
+        }
+        Ok(Reply::json(json!({"value": value, "patch": self.patch_of(a, false, true)?})))
+    }
+
     /// A show frame drawn on the shared render workers (as tiles are), so the command thread goes
     /// on with the next click or edit while it is drawn; `None` once it is queued.
     fn frame_later(&mut self, id: u64, command: &str, a: &Value) -> Option<Result<Reply, String>> {
@@ -538,36 +571,7 @@ impl Core {
                 );
                 Ok(Reply::with_bytes(json!({"w": img.width, "h": img.height}), img.to_straight()))
             }
-            "cmd.run" => {
-                let id = arg_str(a, "id").ok_or("`id` is required")?.to_string();
-                let mut params = params_of(a);
-                let e = self.entry(a)?;
-                e.preview = None;
-                let comment = matches!(id.as_str(), "comment.next" | "comment.prev");
-                // The ribbon's Previous / Next step from the comment they last went to.
-                if comment
-                    && params.get("slide").is_none()
-                    && params.get("index").is_none()
-                    && let (Some((slide, index)), Some(obj)) = (crate::states::comment_focus(&e.s, e.comment_at), params.as_object_mut())
-                {
-                    obj.insert("slide".into(), json!(slide));
-                    obj.insert("index".into(), json!(index));
-                }
-                let value = host_command(e, &id, &params)?.map_or_else(
-                    || {
-                        if crate::states::declined(&id) {
-                            return Err(format!("{id}: {}", crate::states::KEY_OWNS_FILES));
-                        }
-                        e.s.execute(&id, &params).map_err(|e| e.to_string())
-                    },
-                    Ok,
-                )?;
-                if comment {
-                    let at = |k: &str| value.get(k).and_then(Value::as_u64).and_then(|v| usize::try_from(v).ok());
-                    e.comment_at = at("slide").zip(at("index"));
-                }
-                j(json!({"value": value, "patch": self.patch_of(a, false, true)?}))
-            }
+            "cmd.run" => self.run_command(a),
             "cmd.runSteps" => {
                 let steps: Vec<(String, Value)> = a
                     .get("commands")

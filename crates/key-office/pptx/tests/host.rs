@@ -876,7 +876,9 @@ fn change_all_changes_every_slide_in_one_undo_step() {
     for slide in [0usize, 1] {
         h.call("cmd.run", json!({"doc": doc, "id": "slide.go", "params": {"index": slide}}));
         let shapes = h.shapes(doc, slide);
-        let t = shapes.iter().find(|s| s["placeholder"] == "title" || s["placeholder"] == "ctrTitle").unwrap_or_else(|| panic!("{shapes:?}"))["id"].as_u64().unwrap();
+        let t = shapes.iter().find(|s| s["placeholder"] == "title" || s["placeholder"] == "ctrTitle").unwrap_or_else(|| panic!("{shapes:?}"))["id"]
+            .as_u64()
+            .unwrap();
         h.call("cmd.run", json!({"doc": doc, "id": "text.set", "params": {"id": t, "text": "We recieve and recieve"}}));
         titles.push(t);
     }
@@ -888,7 +890,11 @@ fn change_all_changes_every_slide_in_one_undo_step() {
     let text = |h: &mut H, slide: usize, id: u64| h.shapes(doc, slide).into_iter().find(|s| s["id"] == id).unwrap()["text"].clone();
     assert_eq!((text(&mut h, 0, titles[0]), text(&mut h, 1, titles[1])), (json!("We receive and receive"), json!("We receive and receive")));
     h.call("cmd.run", json!({"doc": doc, "id": "edit.undo"}));
-    assert_eq!((text(&mut h, 0, titles[0]), text(&mut h, 1, titles[1])), (json!("We recieve and recieve"), json!("We recieve and recieve")), "one undo step");
+    assert_eq!(
+        (text(&mut h, 0, titles[0]), text(&mut h, 1, titles[1])),
+        (json!("We recieve and recieve"), json!("We recieve and recieve")),
+        "one undo step"
+    );
 }
 
 /// Set Transparent Color, Draw Table and the table Eraser are pointer modes: the ribbon's
@@ -951,7 +957,9 @@ fn morph_plays_between_slides_that_are_not_neighbours() {
     let show = h.call("show.start", json!({"doc": doc, "from": 0}))["show"].as_u64().unwrap();
     let s = h.call("show.goto", json!({"show": show, "slide": 2}));
     assert_eq!((s["transition"]["kind"].as_str(), s["transition"]["from"].as_u64()), (Some("morph"), Some(0)), "{s}");
-    let frame = |h: &mut H, p: f64| h.try_bin("show.frame", json!({"show": show, "width": 320, "height": 180, "transition": p}), &[]).unwrap().binary.unwrap();
+    let frame = |h: &mut H, p: f64| {
+        h.try_bin("show.frame", json!({"show": show, "width": 320, "height": 180, "transition": p}), &[]).unwrap().binary.unwrap()
+    };
     let (start, mid, end) = (frame(&mut h, 0.0), frame(&mut h, 0.5), frame(&mut h, 1.0));
     assert_eq!(start.len(), 320 * 180 * 4);
     assert!(mid != start && mid != end, "halfway between the two slides");

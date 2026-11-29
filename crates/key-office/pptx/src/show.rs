@@ -189,7 +189,10 @@ impl Show {
         }
         // The presenter view's Next on this slide (`next: true`): as the next click leaves it.
         let steps = ShowState::steps(&pres, st.slide);
-        if a.get("next").and_then(Value::as_bool) == Some(true) && a.get("slide").and_then(Value::as_u64).is_none_or(|i| i as usize == st.slide) && st.step < steps {
+        if a.get("next").and_then(Value::as_bool) == Some(true)
+            && a.get("slide").and_then(Value::as_u64).is_none_or(|i| i as usize == st.slide)
+            && st.step < steps
+        {
             let tl = self.timeline(&pres);
             return Ok(Box::new(move || {
                 let img = slide_frame(&pres, st.slide, &tl, st.step + 1, 0.0, scale, size);
@@ -212,7 +215,9 @@ impl Show {
         let from = self.from;
         Ok(Box::new(move || {
             let img = match (progress, &entering) {
-                (Some(p), Some((kind, option, _, reverse))) if p < 1.0 => transition(&pres, from, st.slide, (kind, option, *reverse), p, scale, size, &tl),
+                (Some(p), Some((kind, option, _, reverse))) if p < 1.0 => {
+                    transition(&pres, from, st.slide, (kind, option, *reverse), p, scale, size, &tl)
+                }
                 _ => slide_frame(&pres, st.slide, &tl, st.step, if st.playing { t } else { 0.0 }, scale, size),
             };
             Ok((json!({"w": img.width, "h": img.height, "slide": st.slide, "step": st.step}), img.to_straight()))

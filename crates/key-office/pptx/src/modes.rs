@@ -53,7 +53,9 @@ pub fn toggle(current: &mut Option<Mode>, s: &Session, mode: Mode, value: Option
 }
 
 fn picture_selected(s: &Session) -> bool {
-    s.active().is_some_and(|d| d.selection.shapes.iter().any(|id| d.shape(*id).is_some_and(|sh| matches!(sh.kind, deckcraft_engine::model::ShapeKind::Picture { .. }))))
+    s.active().is_some_and(|d| {
+        d.selection.shapes.iter().any(|id| d.shape(*id).is_some_and(|sh| matches!(sh.kind, deckcraft_engine::model::ShapeKind::Picture { .. })))
+    })
 }
 
 /// A press in a mode at slide point `(x, y)`: what the pointer then does. `Ok(true)` when the mode
