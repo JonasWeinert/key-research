@@ -24,7 +24,9 @@ const OutlineDialog: DialogComponent = ({ editor, props, close }) => {
       okLabel="Insert"
       okDisabled={!text.trim()}
       onOk={async () => {
-        await editor.run("slide.fromOutline", { text, markdown });
+        const made = (await editor.run("slide.fromOutline", { text, markdown })) as { slides?: number } | undefined;
+        // The engine answers how many slides it made; none (some decks' layouts) isn't an error there.
+        if (made && made.slides === 0) throw new Error("No slides were made from this outline with this presentation's layouts.");
         close();
       }}
       footerStart={

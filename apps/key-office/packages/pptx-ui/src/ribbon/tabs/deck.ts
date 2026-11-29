@@ -1,7 +1,7 @@
 // Design, Transitions, Animations, Slide Show, Review and View (crates/ui-egui/src/ribbon/
 // {design,transitions,animations,slide_show,review,view}.rs).
 import { big, item, menu, sep, small, split, stack, type CheckControl, type MenuItem, type NumberControl, type TabDef } from "@key/office-kit/ribbon/model";
-import { animationEffectMenu, colorsMenu, fontsMenu, transitionEffectMenu } from "../../dialogs/design/effect-menus";
+import { animationEffectMenu, colorsMenu, effectsMenu, fontsMenu, transitionEffectMenu } from "../../dialogs/design/effect-menus";
 
 const value = <T,>(cmd: string, key: string) => (s: { commands: Record<string, { value?: unknown }> }) => ((s.commands[cmd]?.value as Record<string, unknown> | undefined)?.[key] as T | undefined) ?? null;
 const seconds = (ms: number | null) => (ms == null ? null : ms / 1000);
@@ -57,7 +57,7 @@ export const design: TabDef = {
         stack(
           menu("Colors", colorsMenu, { size: "small", icon: "themeColors", cmd: "design.colors" }),
           menu("Fonts", fontsMenu, { size: "small", icon: "themeFonts", cmd: "design.fonts" }),
-          menu("Effects", [item("design.effects", "Office", { name: "Office" }), item("design.effects", "Subtle", { name: "Subtle Solids" })], { size: "small", icon: "effects", cmd: "design.effects" }),
+          menu("Effects", effectsMenu, { size: "small", icon: "effects", cmd: "design.effects" }),
         ),
       ],
     },

@@ -15,6 +15,7 @@ export function designInputDialog(id: string, params: unknown): string | null {
     case "design.slideSize": return any(p, ["preset", "w", "h", "orientation"]) ? null : "slideSize";
     case "design.headerFooter": return none(p) ? "headerFooter" : null;
     case "insert.table": return has(p, "rows") && has(p, "cols") ? null : "table";
+    case "insert.icon": return has(p, "name") ? null : "icons";
     case "insert.zoom": return any(p, ["slides", "sections"]) || p.kind === "summary" ? null : "zoomInsert";
     case "show.setup": return none(p) ? "setupShow" : null;
     case "show.customShow": return has(p, "name") ? null : "customShow";

@@ -1,7 +1,7 @@
 // Ribbon menus built from the engine when opened: Transitions' and Animations' Effect Options list
 // the current effect's own options (`transition.list` / `animation.list`, egui
-// `transition_effect_rows` / `animation_effect_rows`), and Design's Colors and Fonts the theme
-// gallery's schemes (`design.themes`), each ending with the row that opens its dialog.
+// `transition_effect_rows` / `animation_effect_rows`), and Design's Colors, Fonts and Effects the
+// theme gallery's schemes (`design.themes`), Colors and Fonts ending with the row that opens their dialog.
 import { arr, obj, query, str } from "@key/office-kit/dialogs/engine";
 import { heading, item, sep, type MenuItem, type MenuSpec } from "@key/office-kit/ribbon/model";
 import type { EditorController } from "@key/office-kit/state/editor";
@@ -67,5 +67,14 @@ export const fontsMenu: MenuSpec = async (_s, editor) => {
     ];
   } catch {
     return [more];
+  }
+};
+
+export const effectsMenu: MenuSpec = async (_s, editor) => {
+  try {
+    const names = arr(obj(await query(editor, "design.themes")).effectSchemes).map((n) => str(n)).filter(Boolean);
+    return names.length ? names.map((name) => item("design.effects", name, { name }, { preview: true })) : [heading("This theme has no effect schemes")];
+  } catch {
+    return [heading("This theme has no effect schemes")];
   }
 };

@@ -185,7 +185,8 @@ export function SlideSorter({ editor }: { editor: PptxController }) {
         setDrop(null);
       }}
       onDoubleClick={(e) => {
-        const t = (e.target as HTMLElement).closest<HTMLElement>("[data-slide]");
+        // The press captured the pointer, so the click lands on the sorter itself: find the slide under it.
+        const t = (e.target as HTMLElement).closest<HTMLElement>("[data-slide]") ?? document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>("[data-slide]");
         if (t) void editor.goTo(Number(t.dataset.slide)).then(() => editor.run("view.normal"));
       }}
     >

@@ -17,6 +17,10 @@ export function formatInputDialog(id: string, params: unknown): string | null {
     // Reading commands the ribbon, the status bar and F7 run to open their dialogs.
     case "review.spelling": return bare(p) ? "spelling" : null;
     case "review.accessibility": return bare(p) ? "accessibility" : null;
+    case "smartArt.nodes": return bare(p) ? "smartArtText" : null;
+    case "smartArt.setNodes": return has(p, "nodes") || has(p, "lines") || has(p, "text") || has(p, "title") ? null : "smartArtText";
+    case "review.thesaurus": return has(p, "word") ? null : "thesaurus";
+    case "review.dictionary": return bare(p) ? "dictionary" : null;
     case "shape.action": return has(p, "action") ? null : "action";
     case "section.rename": return has(p, "name") ? null : "renameSection";
     case "shape.rename": return has(p, "name") ? null : "renameShape";

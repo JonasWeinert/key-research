@@ -58,3 +58,18 @@ describe("dialog params", () => {
     expect(isMarkdownName("notes.txt")).toBe(false);
   });
 });
+
+describe("Insert › Icons", () => {
+  it("opens the icon picker without a name", async () => {
+    const { designInputDialog } = await import("./input-dialogs");
+    expect(designInputDialog("insert.icon", {})).toBe("icons");
+    expect(designInputDialog("insert.icon", { name: "star" })).toBeNull();
+  });
+  it("filters the library by category and text", async () => {
+    const { filterIcons, iconsOf } = await import("./icons");
+    const list = iconsOf([{ name: "arrow-up", label: "Arrow up", category: "Arrows" }, { name: "star", label: "Star", category: "Marks" }, { label: "nameless" }]);
+    expect(list).toHaveLength(2);
+    expect(filterIcons(list, "Arrows", "").map((i) => i.name)).toEqual(["arrow-up"]);
+    expect(filterIcons(list, "", "sta").map((i) => i.name)).toEqual(["star"]);
+  });
+});

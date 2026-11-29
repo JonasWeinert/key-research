@@ -17,3 +17,5 @@ import "./placeholders";
 import "./picture-compress";
 import "./chart-elements";
 import "./media-options";
+import "./thesaurus";
+import "./smart-art-text";

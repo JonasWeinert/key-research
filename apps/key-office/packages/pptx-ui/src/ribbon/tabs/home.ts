@@ -1,7 +1,8 @@
 // Home and Insert (crates/ui-egui/src/ribbon/{home,insert}.rs): DeckCraft's command ids, the
 // groups PowerPoint has, Key's look.
 import { big, dialogFor, heading, ico, item, menu, row, sep, small, split, stack, sub, type ColorControl, type MenuItem, type Read, type TabDef } from "@key/office-kit/ribbon/model";
-import type { EditorSnapshot } from "@key/office-kit/state/editor";
+import { HIGHLIGHTS } from "@key/office-kit/ribbon/colors";
+import type { EditorController, EditorSnapshot } from "@key/office-kit/state/editor";
 import { LAYOUTS } from "../galleries";
 import { TableGrid } from "../../dialogs/design/table-grid";
 
@@ -11,7 +12,7 @@ const alignIs = (a: string): Read<boolean> => (s) => s.format.align === a;
 
 export const pasteMenu: MenuItem[] = [
   item("edit.paste", "Use Destination Theme", undefined, { icon: "paste" }),
-  item("edit.paste", "Keep Source Formatting", { keepSource: true }, { icon: "pasteMerge" }),
+  item("edit.pasteSpecial", "Keep Source Formatting", { as: "keepSource" }, { icon: "pasteMerge" }),
   item("edit.pasteText", "Keep Text Only", undefined, { icon: "pasteText" }),
   sep,
   item("edit.pasteSpecial", "Paste Special…"),
@@ -26,10 +27,23 @@ export const newSlideMenu: MenuItem[] = [
   item("slide.reuse", "Reuse Slides…", undefined, { icon: "duplicateSlide" }),
 ];
 export const layoutMenu: MenuItem[] = [heading("Office Theme"), { kind: "gallery", gallery: "pptx.layouts" }];
+/** The section the current slide is in (Remove Section acts on it, as in PowerPoint). */
+function currentSection(editor: EditorController): number | null {
+  const d = (editor as EditorController & { deck?: { slides: { section: number | null }[]; current: number } }).deck;
+  return d?.slides[d.current]?.section ?? null;
+}
 export const sectionMenu: MenuItem[] = [
   item("section.add", "Add Section", undefined, { icon: "section" }),
   item("section.rename", "Rename Section…"),
-  item("section.remove", "Remove Section"),
+  {
+    cmd: "section.remove",
+    label: "Remove Section",
+    action: (e) => {
+      const index = currentSection(e);
+      if (index === null) e.host.notify?.("The current slide isn't in a section.", "info");
+      else void e.run("section.remove", { index }).catch((err: unknown) => e.host.notify?.(err instanceof Error ? err.message : String(err), "error"));
+    },
+  },
   item("section.removeAll", "Remove All Sections"),
 ];
 
@@ -153,7 +167,9 @@ export const fontColor: ColorControl = {
 };
 export const highlight: ColorControl = {
   type: "color", cmd: "format.highlight", label: "Text Highlight Color", icon: "highlight", keytip: "I", initial: "yellow", remember: "pptx.highlight",
-  palette: "highlight", noneLabel: "No Color", apply: (c) => (c && c !== "none" ? { color: c } : {}),
+  palette: "highlight", noneLabel: "No Color",
+  // The palette's ids are Word's (brightGreen, gray50…); DeckCraft takes any colour as hex.
+  apply: (c) => (c && c !== "none" ? { color: `#${HIGHLIGHTS.find((h) => h.id === c)?.hex ?? c.replace("#", "")}` } : {}),
 };
 export const shapeFill: ColorControl = {
   type: "color", cmd: "shape.fill", label: "Shape Fill", icon: "shapeFill", keytip: "SF", initial: "4472C4", remember: "pptx.shapeFill",
@@ -168,7 +184,7 @@ export const effectsMenu: MenuItem[] = [
   item("shape.effects", "Shadow", { shadow: "outer" }),
   item("shape.effects", "Reflection", { reflection: "tight" }),
   item("shape.effects", "Glow", { glow: 5 }),
-  item("shape.effects", "Soft Edges", { softEdge: 5 }),
+  item("shape.effects", "Soft Edges", { softEdges: 5 }),
   sep,
   item("shape.effects", "No Effects", { none: true }),
 ];
