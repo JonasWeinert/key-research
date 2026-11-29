@@ -23,6 +23,7 @@ const { execFileSync } = require("node:child_process");
 const { existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, utimesSync } = require("node:fs");
 const { tmpdir } = require("node:os");
 const path = require("node:path");
+const { checkProofing } = require("./lib/proofing.cjs");
 const assert = require("node:assert/strict");
 
 /** A deck's speaker notes as saved, slide by slide. */
@@ -228,6 +229,10 @@ async function until(what, check, timeout = 20000) {
       return text.sections.length === 4 && last.heading === "References" && last.paragraphs.some((p) => /Doe/.test(p) && /Bed nets and childhood malaria/.test(p));
     });
     await shot(page, "6-bibliography");
+
+    // ── Proofing as the document editor has it (scripts/lib/proofing.cjs) ──
+    await checkProofing({ app, page, editor: deck, focus: () => page.locator("[data-testid=kpx-slide]:visible").click({ position: { x: 4, y: 4 } }), word: "Zebrafinch" });
+    await deck((e) => e.run("text.exit").catch(() => undefined));
 
     // ── The slide show and the presenter view ──
     const showPages = () => app.windows().filter((w) => w.url().includes("#show"));
