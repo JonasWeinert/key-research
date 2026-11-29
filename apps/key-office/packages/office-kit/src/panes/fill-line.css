@@ -1,0 +1,65 @@
+/* Format Shape's fill and line blocks, Word's and PowerPoint's (tokens only; tiles and swatches
+   show document colours). */
+
+.kdxp-shape-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--kx-bg-raised);
+  box-shadow: var(--kx-shadow-card);
+}
+.kdxp-shape-group .kdxb-row { min-height: 30px; padding: 2px 0; gap: 8px; }
+.kdxp-shape-group .kdxb-row + .kdxb-row { box-shadow: none; }
+.kdxp-shape-group .kdxb-radios { margin-bottom: 4px; }
+.kdxp-shape-range { flex: 1; min-width: 60px; accent-color: var(--kx-accent); }
+.kdxp-shape-caption { color: var(--kx-text-2); font-size: 11.5px; }
+.kdxp-shape-menu { position: relative; display: inline-flex; }
+.kdxp-shape-tiles {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 20;
+  display: grid;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 10px;
+  background: var(--kx-bg-raised);
+  box-shadow: var(--kx-shadow-pop);
+}
+.kdxp-shape-tile {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  box-shadow: inset 0 0 0 0.5px var(--kx-line-strong);
+  cursor: default;
+}
+.kdxp-shape-tile:hover, .kdxp-shape-tile:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--kx-accent); }
+.kdxp-shape-stops { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
+.kdxp-shape-stops-row { display: flex; align-items: center; gap: 2px; }
+.kdxp-shape-bar {
+  position: relative;
+  flex: 1;
+  height: 14px;
+  margin: 0 8px 10px;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 0.5px var(--kx-line-strong);
+  cursor: copy;
+}
+.kdxp-shape-stop {
+  position: absolute;
+  top: 10px;
+  width: 12px;
+  height: 12px;
+  padding: 0;
+  border: 2px solid var(--kx-bg-raised);
+  border-radius: 3px;
+  box-shadow: 0 0 0 0.5px var(--kx-line-strong), var(--kx-shadow-sm);
+  transform: translateX(-50%);
+  cursor: ew-resize;
+}
+.kdxp-shape-stop[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--kx-accent); }
+.kdxp-shape-stop:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--kx-accent), 0 0 0 5px var(--kx-accent-soft); }
