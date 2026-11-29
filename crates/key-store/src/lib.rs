@@ -2,6 +2,7 @@
 // columns plus user JSON properties), collections, notes, annotations and the
 // chunked text of documents and notes that full-text and vector search run over.
 mod analysis;
+pub mod databases;
 pub mod cancel;
 pub mod citation_keys;
 mod filters;
@@ -102,6 +103,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("migrations/012_match_keys.sql"),
     include_str!("migrations/013_documents.sql"),
     include_str!("migrations/014_library_documents.sql"),
+    include_str!("migrations/015_databases.sql"),
 ];
 /// The migration after which existing sources are linked to the new people and venue tables.
 const GRAPH_MIGRATION: usize = 10;
