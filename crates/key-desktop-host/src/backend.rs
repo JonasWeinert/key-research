@@ -2998,9 +2998,7 @@ impl Host {
                 match command {
                     "store_database_create" => json_output(self.user_databases.create(store, library, &arg::<String>(args, "title")?)?),
                     "store_database_open" => {
-                        let snapshot = self.user_databases.open(store, library, &arg::<String>(args, "databaseId")?)?;
-                        let row_count = snapshot.len();
-                        json_output(serde_json::json!({"schema": snapshot.database.schema, "revision": snapshot.database.revision, "rowCount": row_count}))
+                        json_output(self.user_databases.open(store, library, &arg::<String>(args, "databaseId")?)?)
                     }
                     "store_database_delete" => json_output(self.user_databases.delete(store, library, &arg::<String>(args, "databaseId")?)?),
                     "store_database_row" => {

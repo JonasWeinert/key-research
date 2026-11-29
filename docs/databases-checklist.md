@@ -15,7 +15,7 @@ with `BLOCKED:` saying why, and go on to the next.
       during a sort, after ten different filters, after 1,000 cell edits, after drop), debug
       and release, numbers recorded in the plan. Targets: at most 1 KB per row after load,
       peak under twice that, no growth across rounds, back down after drop.
-- [ ] 4.3 Host snapshot map: one entry per open database, estimated size per snapshot, one
+- [x] 4.3 Host snapshot map: one entry per open database, estimated size per snapshot, one
       budget (256 MB) with least-recently-used eviction of snapshots that are not shown, an
       idle timer for the rest, transparent reload on the next request. Tests: eviction then
       reload gives the same window; the budget evicts the oldest unshown snapshot.

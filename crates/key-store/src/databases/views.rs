@@ -196,6 +196,8 @@ pub struct TableSnapshot {
     rows: Vec<CompactRow>,
     cache: std::collections::VecDeque<(String, ViewIndex)>,
     resolved: std::collections::HashMap<ItemRef, crate::LinkEnd>,
+    row_heap_bytes: usize,
+    resolved_heap_bytes: usize,
 }
 fn snapshot_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<SnapshotRow> {
     let kind: Option<String> = r.get(2)?;
@@ -218,6 +220,74 @@ fn snapshot_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<SnapshotRow> {
         updated_at: r.get(7)?,
     })
 }
+fn json_heap_size(value: &Json) -> usize {
+    use std::mem::size_of;
+    match value {
+        Json::String(s) => s.capacity(),
+        Json::Array(items) => {
+            items.capacity() * size_of::<Json>() + items.iter().map(json_heap_size).sum::<usize>()
+        }
+        Json::Object(map) => map
+            .iter()
+            .map(|(key, value)| {
+                key.capacity() + size_of::<(String, Json)>() + json_heap_size(value) + 32
+            })
+            .sum(),
+        _ => 0,
+    }
+}
+fn item_ref_heap_size(item: &ItemRef) -> usize {
+    item.kind.capacity() + item.id.capacity() + item.anchor.as_ref().map_or(0, String::capacity)
+}
+fn link_end_heap_size(end: &crate::LinkEnd) -> usize {
+    end.kind.capacity()
+        + end.id.capacity()
+        + end.title.capacity()
+        + end.anchor.as_ref().map_or(0, String::capacity)
+        + end.detail.as_ref().map_or(0, String::capacity)
+        + end.anchor_label.as_ref().map_or(0, String::capacity)
+}
+impl CompactRow {
+    fn heap_size(&self) -> usize {
+        use std::mem::size_of;
+        self.id.capacity()
+            + self.rank.capacity()
+            + self.subject.as_ref().map_or(0, item_ref_heap_size)
+            + self.cells.capacity() * size_of::<StoredCell>()
+            + self
+                .cells
+                .iter()
+                .map(|cell| match cell {
+                    StoredCell::Value(value) => json_heap_size(value),
+                    StoredCell::MultiSelect(values) => {
+                        values.capacity() * size_of::<OptionCell>()
+                            + values
+                                .iter()
+                                .map(|v| match v {
+                                    OptionCell::Unknown(v) => json_heap_size(v),
+                                    _ => 0,
+                                })
+                                .sum::<usize>()
+                    }
+                    _ => 0,
+                })
+                .sum::<usize>()
+            + self.extra.as_ref().map_or(0, |map| {
+                map.iter()
+                    .map(|(key, value)| {
+                        key.capacity() + size_of::<(String, Json)>() + json_heap_size(value) + 32
+                    })
+                    .sum()
+            })
+    }
+}
+fn resolved_entry_size(item: &ItemRef, end: &crate::LinkEnd) -> usize {
+    std::mem::size_of::<(ItemRef, crate::LinkEnd)>()
+        + item_ref_heap_size(item)
+        + link_end_heap_size(end)
+        + 16
+}
+
 impl Store {
     /// One ordered query reads all row metadata and cells, without bodies.
     pub fn database_snapshot(&self, id: &str) -> Result<TableSnapshot> {
@@ -274,17 +344,24 @@ impl Store {
         drop(query);
         drop(stmt);
         let refs: Vec<ItemRef> = refs.into_iter().collect();
-        let resolved = refs
+        let resolved: std::collections::HashMap<ItemRef, crate::LinkEnd> = refs
             .iter()
             .cloned()
             .zip(crate::links::resolve_item_refs_in(&tx, &refs)?)
             .collect();
         tx.commit().map_err(e)?;
+        let row_heap_bytes = rows.iter().map(CompactRow::heap_size).sum();
+        let resolved_heap_bytes = resolved
+            .iter()
+            .map(|(item, end)| resolved_entry_size(item, end))
+            .sum();
         Ok(TableSnapshot {
             database,
             rows,
             cache: Default::default(),
             resolved,
+            row_heap_bytes,
+            resolved_heap_bytes,
         })
     }
 }
@@ -311,6 +388,36 @@ impl CompiledFilter<'_> {
     }
 }
 impl TableSnapshot {
+    /// Estimated resident bytes, including cached view indexes. Updated without scanning rows.
+    pub fn estimated_size(&self) -> usize {
+        use std::mem::size_of;
+        size_of::<Self>()
+            + self.rows.capacity() * size_of::<CompactRow>()
+            + self.row_heap_bytes
+            + self.resolved_heap_bytes
+            + self
+                .cache
+                .iter()
+                .map(|(key, index)| {
+                    key.capacity()
+                        + index.positions.capacity() * size_of::<usize>()
+                        + index.groups.capacity() * size_of::<ViewGroup>()
+                        + index
+                            .groups
+                            .iter()
+                            .map(|group| json_heap_size(&group.value))
+                            .sum::<usize>()
+                })
+                .sum::<usize>()
+            + serde_json::to_vec(&self.database).map_or(0, |schema| schema.len() * 2)
+    }
+    fn put_resolved(&mut self, item: ItemRef, end: crate::LinkEnd) {
+        if let Some((old_item, old)) = self.resolved.remove_entry(&item) {
+            self.resolved_heap_bytes -= resolved_entry_size(&old_item, &old);
+        }
+        self.resolved_heap_bytes += resolved_entry_size(&item, &end);
+        self.resolved.insert(item, end);
+    }
     /// Distinct refs needed to search relation titles throughout this snapshot.
     pub fn refs(&self) -> Vec<ItemRef> {
         self.rows
@@ -338,7 +445,9 @@ impl TableSnapshot {
         {
             return Err("Resolved refs do not match request".into());
         }
-        self.resolved.extend(refs.iter().cloned().zip(ends));
+        for (item, end) in refs.iter().cloned().zip(ends) {
+            self.put_resolved(item, end);
+        }
         self.cache.clear();
         Ok(())
     }
@@ -641,9 +750,11 @@ impl TableSnapshot {
         row.revision += 1;
         row.updated_at = now;
         for (item, resolved) in refs.into_iter().zip(resolved) {
-            self.resolved.insert(item, resolved);
+            self.put_resolved(item, resolved);
         }
+        self.row_heap_bytes -= self.rows[pos].heap_size();
         self.rows[pos] = CompactRow::from_public(row, &self.database.schema);
+        self.row_heap_bytes += self.rows[pos].heap_size();
         self.database.revision += 1;
         self.database.updated_at = now;
         self.cache.clear();
@@ -729,15 +840,14 @@ impl TableSnapshot {
         let resolved = crate::links::resolve_item_refs_in(&tx, &refs)?;
         tx.commit().map_err(e)?;
         for (item, resolved) in refs.into_iter().zip(resolved) {
-            self.resolved.insert(item, resolved);
+            self.put_resolved(item, resolved);
         }
         let pos = self
             .rows
             .partition_point(|r| (&r.rank, &r.id) < (&row.rank, &row.id));
-        self.rows.insert(
-            pos,
-            CompactRow::from_public(row.clone(), &self.database.schema),
-        );
+        let compact = CompactRow::from_public(row.clone(), &self.database.schema);
+        self.row_heap_bytes += compact.heap_size();
+        self.rows.insert(pos, compact);
         self.database.revision += 1;
         self.database.updated_at = now;
         self.cache.clear();
@@ -772,12 +882,14 @@ impl TableSnapshot {
         .map_err(e)?;
         tx.commit().map_err(e)?;
         let mut row = self.rows.remove(pos);
+        self.row_heap_bytes -= row.heap_size();
         row.rank = rank.into();
         row.revision += 1;
         row.updated_at = now;
         let pos = self
             .rows
             .partition_point(|r| (&r.rank, &r.id) < (&row.rank, &row.id));
+        self.row_heap_bytes += row.heap_size();
         self.rows.insert(pos, row);
         self.database.revision += 1;
         self.database.updated_at = now;
@@ -828,6 +940,7 @@ impl TableSnapshot {
                 .map_err(e)?;
                 Ok(())
             })?;
+        self.row_heap_bytes -= self.rows[pos].heap_size();
         self.rows.remove(pos);
         let anchor = format!("row:{row_id}");
         for (item, resolved) in &mut self.resolved {
@@ -836,7 +949,9 @@ impl TableSnapshot {
                 && item.anchor.as_deref() == Some(&anchor)
             {
                 resolved.exists = false;
+                self.resolved_heap_bytes -= resolved_entry_size(item, resolved);
                 resolved.anchor_label = Some("Missing row".into());
+                self.resolved_heap_bytes += resolved_entry_size(item, resolved);
             }
         }
         self.database.revision += 1;
@@ -862,6 +977,42 @@ impl ViewWindow {
 mod compact_tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn estimated_size_tracks_cached_indexes_and_row_edits() {
+        let root = tempfile::tempdir().unwrap();
+        let store = Store::open(root.path()).unwrap();
+        let schema = Schema {
+            columns: vec![Column {
+                id: "title".into(),
+                name: "Title".into(),
+                kind: "title".into(),
+                config: json!({}),
+            }],
+            title_column: "title".into(),
+            views: vec![],
+        };
+        store.create_database("db", &schema).unwrap();
+        let row = store
+            .save_database_row(
+                "db",
+                None,
+                "A",
+                None,
+                json!({"title":"x"}).as_object().unwrap(),
+                "",
+            )
+            .unwrap();
+        let mut snapshot = store.database_snapshot_unresolved("db").unwrap();
+        let initial = snapshot.estimated_size();
+        snapshot.window(&ViewSpec::default(), 0, 1).unwrap();
+        let indexed = snapshot.estimated_size();
+        assert!(indexed > initial);
+        snapshot
+            .set_cell(&store, &row.id, "title", json!("a".repeat(4096)))
+            .unwrap();
+        assert!(snapshot.estimated_size() > initial + 4000);
+    }
 
     #[test]
     fn compact_cells_preserve_public_values_and_option_order() {
