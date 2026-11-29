@@ -1,15 +1,17 @@
-// The status bar: Slide x of y, proofing and language on the left; Notes, Comments, the view
-// buttons (Normal, Slide Sorter, Reading View, Slide Show), the zoom slider and Fit to Window on
-// the right. Right-click chooses which items show. The frame is the office kit's.
+// The status bar: Slide x of y, proofing and language on the left; Citations (their count; shows
+// the pane), Notes, Comments, the view buttons (Normal, Slide Sorter, Reading View, Slide Show),
+// the zoom slider and Fit to Window on the right. Right-click chooses which items show. The frame
+// is the office kit's.
 import { StatusBarFrame, StatusItem as Item, ZoomSlider } from "@key/office-kit/ribbon/status";
 import { runCommand } from "@key/office-kit/ribbon/util";
+import { CitationsStatusItem } from "@key/office-kit/citations";
 import { useEditorState } from "@key/office-kit/state/editor";
 import { useProofing } from "../proofing";
 import type { ProofState } from "../proofing/state";
 import { useDeck, usePptx } from "../state/controller";
 
 const ITEMS: [string, string][] = [
-  ["slide", "Slide Number"], ["proofing", "Spelling Check"], ["language", "Language"], ["notes", "Notes"], ["comments", "Comments"],
+  ["slide", "Slide Number"], ["proofing", "Spelling Check"], ["language", "Language"], ["citations", "Citations"], ["notes", "Notes"], ["comments", "Comments"],
   ["views", "View Shortcuts"], ["zoom", "Zoom Slider"], ["zoomPct", "Zoom"], ["fit", "Fit to Window"],
 ];
 const LANG_NAMES: Record<string, string> = { "en-US": "English (US)", "en-GB": "English (UK)", "de-DE": "German", "fr-FR": "French", "es-ES": "Spanish", "it-IT": "Italian", "nl-NL": "Dutch", "pl-PL": "Polish", "pt-BR": "Portuguese (Brazil)" };
@@ -51,6 +53,7 @@ export function StatusBar() {
       )}
       end={(on) => (
         <>
+          {on("citations") && <CitationsStatusItem />}
           {on("notes") && <Item icon="notes" label="Notes" pressed={notes && mode === "normal"} tip="Show or hide the notes under the slide" onClick={() => void runCommand(editor, "view.notesPane")} />}
           {on("comments") && <Item icon="comment" label="Comments" pressed={commentsOn} tip="Show the comments" onClick={() => void runCommand(editor, "ui.pane", { id: "comments" })} />}
           {on("views") && (

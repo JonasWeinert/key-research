@@ -552,13 +552,8 @@
 
 /* ── Convert Citations sheet ──────────────────────────────────────────── */
 .kd-cite-sheet {
-  width: min(440px, calc(100vw - 32px));
   color: var(--kx-text);
   font: 13px var(--kx-font);
-}
-.kd-cite-sheet h2 {
-  margin: 0 0 8px;
-  font: 600 15px var(--kx-font-display);
 }
 .kd-cite-sheet p {
   margin: 0 0 10px;
@@ -579,12 +574,6 @@
 }
 .kd-cite-sheet-note {
   font-size: 12px;
-}
-.kd-cite-sheet-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 6px;
-  margin-top: 6px;
 }
 
 /* ── citations as objects: marks the canvas draws over them ───────────── */

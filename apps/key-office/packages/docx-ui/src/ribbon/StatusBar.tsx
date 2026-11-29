@@ -1,15 +1,17 @@
 // The status bar: page X of Y, word count, proofing, language, Track Changes, missing fonts on
-// the left; Focus, the view buttons and the zoom slider on the right. Right-click chooses which
-// items show (Word's Customize Status Bar). The frame is the office kit's.
+// the left; Citations (their count; shows the pane), Focus, the view buttons and the zoom slider
+// on the right. Right-click chooses which items show (Word's Customize Status Bar). The frame is
+// the office kit's.
 import { StatusBarFrame, StatusItem as Item, ZoomSlider } from "@key/office-kit/ribbon/status";
 import { runCommand } from "@key/office-kit/ribbon/util";
+import { CitationsStatusItem } from "@key/office-kit/citations";
 import { useEditor, useEditorState } from "../state/editor";
 
 export { sliderToZoom, zoomToSlider } from "@key/office-kit/ribbon/status";
 
 const ITEMS: [string, string][] = [
   ["page", "Page Number"], ["words", "Word Count"], ["proofing", "Spelling and Grammar Check"], ["language", "Language"],
-  ["track", "Track Changes"], ["fonts", "Missing Fonts"], ["focus", "Focus"], ["views", "View Shortcuts"], ["zoom", "Zoom Slider"], ["zoomPct", "Zoom"],
+  ["track", "Track Changes"], ["fonts", "Missing Fonts"], ["citations", "Citations"], ["focus", "Focus"], ["views", "View Shortcuts"], ["zoom", "Zoom Slider"], ["zoomPct", "Zoom"],
 ];
 
 const LANG_NAMES: Record<string, string> = { "en-US": "English (US)", "en-GB": "English (UK)", "de-DE": "German", "fr-FR": "French", "es-ES": "Spanish", "it-IT": "Italian", "nl-NL": "Dutch", "pl-PL": "Polish", "pt-BR": "Portuguese (Brazil)" };
@@ -50,6 +52,7 @@ export function StatusBar() {
       )}
       end={(on) => (
         <>
+          {on("citations") && <CitationsStatusItem />}
           {on("focus") && <Item icon="focusMode" label="Focus" pressed={mode === "focus"} tip="Focus" onClick={() => void runCommand(editor, "view.focus")} />}
           {on("views") && (
             <span className="kr-status-views">

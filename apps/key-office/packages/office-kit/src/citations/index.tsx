@@ -16,6 +16,7 @@ import "./citations.css";
 
 export { CitationSession, type CitationState, type CiteIssue } from "./session";
 export { controllerFor, CHECK_PANE, CITATIONS_PANE } from "./controller";
+export { CitationsStatusItem } from "./ui/panels";
 export { citationsApi, type CitationsApi, type CitationsSnapshot, type CitationInfo, type WorkInfo, type ConvertMode } from "./api";
 export { citeHref, parseCiteHref } from "./model";
 export type { CitationTarget } from "./model";
@@ -76,7 +77,7 @@ export function registerCitations(registry: EditorRegistry, where: { tab: string
     "ui.cite.style",
     withController((c, _e, params) => {
       const style = (params as { value?: string } | undefined)?.value;
-      if (style) return c.session.setStyle(style);
+      if (style) return c.chooseStyle(style);
     }),
   );
 }

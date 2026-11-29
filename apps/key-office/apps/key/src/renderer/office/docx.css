@@ -53,19 +53,31 @@
 }
 
 /* The Citations pane (references.tsx): the readers' side panel and reference list, filling the
-   editor's pane body; the switch stays on top and the document's actions at the bottom. */
+   editor's pane body; the switch stays on top and the document's actions at the bottom. The
+   side panel's body is the one scroller: the pane body around it doesn't scroll (the body
+   contains its overscroll, so a scroller outside it never got the wheel). */
 .kdxp-scroll:has(> .kx-docx-refs) {
+  display: flex;
+  flex-direction: column;
   padding: 0;
+  overflow: hidden;
 }
 .kx-docx-refs {
   display: flex;
-  min-height: 100%;
+  flex: 1;
+  min-height: 0;
   flex-direction: column;
   background: var(--kx-bg);
 }
 .kx-docx-refs > .kx-docx-refs-panel {
   flex: 1;
+  min-height: 0;
   --kx-panel-inset: 14px;
+}
+/* Hundreds of rows (a long EndNote document): rows out of view skip layout and paint. */
+.kx-docx-refs .key-ref-list > li {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 96px;
 }
 .kx-docx-refs-panel > .key-side-panel-head {
   position: sticky;
@@ -366,9 +378,8 @@
   gap: 4px;
 }
 .kx-docx-refs-foot {
-  position: sticky;
-  bottom: 0;
   display: flex;
+  flex: none;
   flex-direction: column;
   gap: 6px;
   padding: 8px 12px 10px;

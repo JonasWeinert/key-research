@@ -10,7 +10,7 @@
 // its card (which then follows ↑↓), Escape closes the card.
 // Everything goes through the editor's citations API (`citationsApi`, @key/docx-ui).
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
-import { citationsApi, type CitationInfo, type CitationsApi, type CitationsSnapshot, type EditorController, type WorkInfo } from "@key/docx-ui";
+import { citationsApi, CITATIONS_PANE, type CitationInfo, type CitationsApi, type CitationsSnapshot, type EditorController, type WorkInfo } from "@key/docx-ui";
 import { SidePanel } from "@key-reader/ui/SidePanel";
 import { ReferenceList } from "@key-reader/pdfjs/ReferenceList";
 import { Icon } from "../icons";
@@ -43,7 +43,15 @@ export interface CitationsPaneProps {
 export function DocumentCitationsPane({ editor, invoke, workspaceId, cards }: CitationsPaneProps) {
   const api = citationsApi(editor);
   if (!api) return <p className="kx-docx-refs-empty">Citations need Key’s library.</p>;
-  return <CitationsPanel api={api} invoke={invoke} workspaceId={workspaceId} cards={cards} />;
+  // ⌃⌘⇧C hides it from here too (in the text, the editor's citations take it), back to the text.
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.code !== "KeyC" || !e.metaKey || !e.ctrlKey || !e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    cards.close();
+    editor.togglePane(CITATIONS_PANE, false);
+    editor.focus();
+  };
+  return <CitationsPanel api={api} invoke={invoke} workspaceId={workspaceId} cards={cards} onKeyDown={onKeyDown} />;
 }
 
 /** Where a citation is: its footnote and page in a document, its slide (or the slide's notes) in a deck. */
@@ -52,7 +60,7 @@ export const whereLabel = (c: Pick<CitationInfo, "noteIndex" | "page" | "slide" 
 const byline = (w: WorkInfo) => [w.authors, w.year, w.container].filter(Boolean).join(" · ");
 const notIn = (w: WorkInfo) => w.status === "none" || w.status === "likely";
 
-function CitationsPanel({ api, invoke, workspaceId, cards }: { api: CitationsApi; invoke: Invoke; workspaceId: string; cards: WorkCards }) {
+function CitationsPanel({ api, invoke, workspaceId, cards, onKeyDown }: { api: CitationsApi; invoke: Invoke; workspaceId: string; cards: WorkCards; onKeyDown?: (e: KeyboardEvent<HTMLDivElement>) => void }) {
   const snap = useSyncExternalStore(api.subscribe, api.snapshot);
   const [tab, setTab] = useState<Tab>(readTab);
   const [filter, setFilter] = useState("");
@@ -75,7 +83,7 @@ function CitationsPanel({ api, invoke, workspaceId, cards }: { api: CitationsApi
   const ctx: Ctx = { api, snap, invoke, workspaceId, cards, filter, origins, picked, setPicked };
   const header = <Header ctx={ctx} setFilter={setFilter} toggleOrigin={(o) => setOrigins((l) => (l.includes(o) ? l.filter((x) => x !== o) : [...l, o]))} />;
   return (
-    <div className="kx-docx-refs" data-picking={picked.size ? "" : undefined}>
+    <div className="kx-docx-refs" data-picking={picked.size ? "" : undefined} onKeyDown={onKeyDown}>
       <SidePanel
         label="Citations"
         className="key-reader-panel kx-docx-refs-panel"
@@ -247,6 +255,15 @@ function useRowCard(ctx: Ctx) {
       }, 420);
     },
     leave: hide,
+    /** A click on the row: its card goes (a pending one doesn't come). */
+    dismiss: () => {
+      clearTimeout(timer.current);
+      over.current = false;
+      card.current?.close();
+      card.current = null;
+      const open = ctx.cards.get();
+      if (open) ctx.cards.close(open.id);
+    },
   };
 }
 
@@ -333,7 +350,10 @@ function References({ ctx, header }: { ctx: Ctx; header: ReactNode }) {
             {!snap.works.length && <p>Type @ in the text or press ⌃⌘C to cite a source.</p>}
           </div>
         }
-        onSelect={(w) => api.focusWork(w.key)}
+        onSelect={(w) => {
+          card.dismiss();
+          api.focusWork(w.key);
+        }}
         onPointerEnter={(w, row) => card.enter({ workKey: w.key }, row)}
         onPointerLeave={card.leave}
         aside={(w) => {
@@ -512,7 +532,10 @@ function InText({ ctx, header }: { ctx: Ctx; header: ReactNode }) {
             {!snap.citations.length && <p>Type @ in the text or press ⌃⌘C to cite a source.</p>}
           </div>
         }
-        onSelect={(c) => void api.showCitation(c.id)}
+        onSelect={(c) => {
+          card.dismiss();
+          void api.showCitation(c.id);
+        }}
         onPointerEnter={(c, row) => card.enter({ citationId: c.id }, row)}
         onPointerLeave={card.leave}
         aside={(c) => (
