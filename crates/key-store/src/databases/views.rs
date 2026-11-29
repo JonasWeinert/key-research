@@ -243,7 +243,7 @@ impl TableSnapshot {
                 filter.as_ref().is_none_or(|f| f.matches(row))
                     && (search.is_empty()
                         || search_cols.iter().any(|(c, t)| {
-                            t.text(&t.value(row, c), &c.config)
+                            t.search_text(&t.value(row, c), &c.config, &self.resolved)
                                 .to_lowercase()
                                 .contains(&search)
                         }))

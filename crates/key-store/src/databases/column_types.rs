@@ -82,6 +82,14 @@ pub trait ColumnType: Sync {
             v => v.to_string(),
         }
     }
+    fn search_text(
+        &self,
+        value: &Json,
+        config: &Json,
+        _resolved: &std::collections::HashMap<ItemRef, crate::LinkEnd>,
+    ) -> String {
+        self.text(value, config)
+    }
     fn convert(&self, value: &Json, _from: &str, config: &Json) -> Option<Json> {
         self.valid(value, config).then(|| value.clone())
     }
@@ -479,6 +487,38 @@ pub fn column_type(kind: &str) -> Option<&'static dyn ColumnType> {
 
 struct Relation;
 impl ColumnType for Relation {
+    fn search_text(
+        &self,
+        value: &Json,
+        _: &Json,
+        resolved: &std::collections::HashMap<ItemRef, crate::LinkEnd>,
+    ) -> String {
+        value
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|v| {
+                let item = ItemRef {
+                    kind: v.get("kind")?.as_str()?.to_string(),
+                    id: v.get("id")?.as_str()?.to_string(),
+                    anchor: v.get("anchor").and_then(Json::as_str).map(str::to_string),
+                };
+                Some(
+                    resolved
+                        .get(&item)
+                        .map(|end| {
+                            format!(
+                                "{} {}",
+                                end.title,
+                                end.anchor_label.as_deref().unwrap_or("")
+                            )
+                        })
+                        .unwrap_or(item.id),
+                )
+            })
+            .collect::<Vec<_>>()
+            .join(" ")
+    }
     fn valid(&self, value: &Json, config: &Json) -> bool {
         value.is_null()
             || value.as_array().is_some_and(|refs| {
