@@ -68,7 +68,10 @@ export interface DeckPatch extends Omit<Patch, "selection" | "format" | "view"> 
 }
 
 export interface DeckState {
+  /** What the rail shows: the slides, or in a master view its surfaces (masters and layouts). */
   slides: SlideInfo[];
+  /** The deck's slides, kept while a master view shows other surfaces. */
+  deckSlides: SlideInfo[];
   sections: SectionInfo[];
   /** The slide shown on the canvas (its index). */
   current: number;
@@ -102,9 +105,21 @@ export function slidesFromPages(pages: PageSize[], old: SlideInfo[], rev: number
   return pages.map((_, i) => old[i] ?? { id: -(i + 1), key: "", index: i, title: "", layout: "", hidden: false, section: null, thumbRev: rev, hasNotes: false });
 }
 
+/** A master view's surfaces as rail items (negative ids: not slides). */
+function surfacesFrom(view: DeckView, pages: PageSize[], rev: number): SlideInfo[] {
+  const names = (view.surfaces ?? []) as { kind?: string; name?: string | null }[];
+  return pages.map((_, i) => ({ id: -(i + 1), key: "", index: i, title: names[i]?.name ?? "", layout: names[i]?.kind ?? "", hidden: false, section: null, thumbRev: rev, hasNotes: false }));
+}
+
 /** The deck's state after a patch. */
 export function nextDeck(prev: DeckState, p: DeckPatch, pages: PageSize[]): DeckState {
-  const slides = p.slides ?? (pages.length !== prev.slides.length ? slidesFromPages(pages, prev.slides, p.rev) : prev.slides);
+  const view = p.view ?? prev.deckView;
+  const master = !!view && view.mode !== "slides" && view.mode !== "normal";
+  const deckSlides = p.slides ?? prev.deckSlides;
+  let slides: SlideInfo[];
+  if (master) slides = p.pages || p.view || pages.length !== prev.slides.length ? surfacesFrom(view, pages, p.rev) : prev.slides;
+  else if (deckSlides.length === pages.length && deckSlides.length) slides = deckSlides;
+  else slides = pages.length !== prev.slides.length || prev.slides === prev.deckSlides ? slidesFromPages(pages, prev.slides.length === pages.length ? prev.slides : [], p.rev) : prev.slides;
   const count = slides.length;
   const current = clamp(p.current ?? p.view?.current ?? prev.current, count);
   let selected = prev.selected;
@@ -116,6 +131,7 @@ export function nextDeck(prev: DeckState, p: DeckPatch, pages: PageSize[]): Deck
   if (!selected.includes(current) || selected.some((i) => i >= count)) selected = [current];
   return {
     slides,
+    deckSlides,
     sections: p.sections ?? prev.sections,
     current,
     selected,
@@ -146,9 +162,22 @@ export interface DeckText {
   sections: { anchor: string; heading: string; paragraphs: string[]; notes: string[]; hidden: boolean }[];
 }
 
+/** A slide master and its layouts (`masters.list`). */
+export interface MasterInfo {
+  index: number;
+  id: number;
+  name: string;
+  theme: string;
+  layouts: { index: number; id: number; name: string; kind: string; used: number }[];
+}
+
 declare module "@key/office-kit/engine/protocol" {
   interface HostCommands {
     "query.text": { args: { doc: DocId }; result: DeckText };
+    "masters.list": { args: { doc: DocId }; result: MasterInfo[] };
+    /** A layout's (or the master's) picture for the New Slide and Layout galleries; RGBA bytes. */
+    "layout.thumb": { args: { doc: DocId; master: number; layout?: number; maxW: number; maxH: number }; result: { w: number; h: number } };
+    "slides.list": { args: { doc: DocId }; result: { slides: SlideInfo[]; sections: SectionInfo[] } };
   }
 }
 

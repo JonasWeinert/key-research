@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { nextDeck, sharedPatch, slideIndex, type DeckPatch, type DeckState, type SlideInfo } from "./deck";
 
-const empty: DeckState = { slides: [], sections: [], current: 0, selected: [0], notes: null, deckView: null, feedback: null };
+const empty: DeckState = { slides: [], deckSlides: [], sections: [], current: 0, selected: [0], notes: null, deckView: null, feedback: null };
 const view = { mode: "normal" as const, zoom: 1.5, showMarks: false, rulers: false, gridlines: false, navigationPane: false, extra: { notesPane: true } };
 const slide = (index: number, id: number, key = ""): SlideInfo => ({ id, key, index, title: `S${index}`, layout: "", hidden: false, section: null, thumbRev: 1, hasNotes: false });
 
@@ -42,5 +42,19 @@ describe("deck patches", () => {
     expect(slideIndex(slides, { slideId: "2" })).toBe(1);
     expect(slideIndex(slides, { slideId: "zz" })).toBeNull();
     expect(slideIndex(slides, 5)).toBeNull();
+  });
+});
+
+describe("master views", () => {
+  it("shows the surfaces in the rail and keeps the slides for later", () => {
+    const slides = [slide(0, 10), slide(1, 11)];
+    const two = [{ w: 960, h: 540 }, { w: 960, h: 540 }];
+    const d = nextDeck(empty, { doc: 1, rev: 1, dirty: false, slides, pages: two, current: 0 }, two);
+    const three = [...two, { w: 960, h: 540 }];
+    const m = nextDeck(d, { doc: 1, rev: 2, dirty: false, pages: three, view: { mode: "slideMaster", current: 1, surfaces: [{ name: "Office Theme" }, { name: "Title Slide" }, { name: "Blank" }] }, current: 1 }, three);
+    expect(m.slides.map((s) => s.title)).toEqual(["Office Theme", "Title Slide", "Blank"]);
+    expect(m.deckSlides).toBe(slides);
+    const back = nextDeck(m, { doc: 1, rev: 3, dirty: false, pages: two, view: { mode: "slides", current: 0 }, current: 0 }, two);
+    expect(back.slides).toBe(slides);
   });
 });

@@ -227,14 +227,23 @@ export interface Area {
   bottom: number;
 }
 
+/** Where a page's tiles start, content px from the page's box (its `extent`'s origin; 0 without one). */
+export function tileOffset(layout: Layout, size: PageSize | undefined): { x: number; y: number } {
+  const e = size?.extent;
+  return e ? { x: e.x * layout.s, y: e.y * layout.s } : { x: 0, y: 0 };
+}
+
 /** Tiles of `page` intersecting `area` (content px), flagged when they intersect `view`, nearest
  *  the view's centre first. */
 export function tilesIn(layout: Layout, pages: PageSize[], page: number, area: Area, view: Area): (TileKey & { inView: boolean })[] {
-  const b = layout.boxes[page];
+  const box = layout.boxes[page];
   const size = pages[page];
-  if (!b || !size) return [];
+  if (!box || !size) return [];
   const d = layout.dpr;
-  const { w: pw, h: ph } = pagePixels(size, layout.scale);
+  // Tiles cover the page, or its extent (onto the pasteboard), from the extent's origin.
+  const o = tileOffset(layout, size);
+  const b = o.x || o.y ? { ...box, x: box.x + o.x, y: box.y + o.y } : box;
+  const { w: pw, h: ph } = pagePixels(size.extent ?? size, layout.scale);
   const x0 = Math.max(0, (area.left - b.x) * d);
   const y0 = Math.max(0, (area.top - b.y) * d);
   const x1 = Math.min(pw, (area.right - b.x) * d);

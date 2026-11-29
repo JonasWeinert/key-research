@@ -3,7 +3,7 @@
 // slide on its pasteboard with the notes under it, the pane columns either side, the status bar
 // below; Slide Sorter and Reading View in its place; dialogs and the slide's context menu over
 // them.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { TileSurface } from "@key/office-kit/canvas/tiles";
 import { DialogHost } from "@key/office-kit/dialogs/host";
 import type { EngineClient } from "@key/office-kit/engine/client";
@@ -126,6 +126,15 @@ function DeckShell({ editor, className, tiles, suspended, onReplace }: { editor:
   const mode = useDeck((_d, c) => c.mode, editor);
   const notes = useDeck((_d, c) => c.notes, editor);
   const [closed, setClosed] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  // Leaving full screen (Esc) ends the show.
+  useEffect(() => {
+    const off = () => {
+      if (!document.fullscreenElement && editor.chrome.mode === "reading") editor.setChrome({ mode: "normal" });
+    };
+    document.addEventListener("fullscreenchange", off);
+    return () => document.removeEventListener("fullscreenchange", off);
+  }, [editor]);
 
   // Engine requests the UI handles itself.
   useEffect(
@@ -141,6 +150,19 @@ function DeckShell({ editor, className, tiles, suspended, onReplace }: { editor:
         }
         if (r.kind === "citation" && typeof r.href === "string") {
           editor.host.openLink?.(r.href);
+          return true;
+        }
+        // Slide Show until the show window comes (wave 3): Reading View at the slide, full screen.
+        if (r.kind === "startShow") {
+          const from = typeof r.from === "number" ? r.from : editor.deck.current;
+          void editor.goTo(from).then(() => {
+            editor.setChrome({ mode: "reading" });
+            void root.current?.requestFullscreen?.().catch(() => {});
+          });
+          return true;
+        }
+        if (r.kind === "pane" && typeof r.id === "string") {
+          editor.togglePane(r.id, true);
           return true;
         }
         if (r.kind === "openDocument" && typeof r.doc === "number") {
@@ -179,7 +201,7 @@ function DeckShell({ editor, className, tiles, suspended, onReplace }: { editor:
 
   return (
     <EditorContext.Provider value={editor}>
-      <div className={`kdx-editor kpx-editor key-ui-root ${className ?? ""}`} data-mode={mode}>
+      <div ref={root} className={`kdx-editor kpx-editor key-ui-root ${className ?? ""}`} data-mode={mode}>
         <div className="kdx-editor-body">
           {mode !== "reading" && <PaneColumn side="left" editor={editor} />}
           <div className="kdx-editor-center">

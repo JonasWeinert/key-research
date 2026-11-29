@@ -5,7 +5,7 @@
 import type { Handle, Hover, Modifiers, PageRect, PageSize, Patch } from "../engine/protocol";
 import type { EditorController, EditorSnapshot } from "../state/editor";
 import { CaretView, type CaretCause } from "./caret";
-import { clampZoom, fitZoom, layoutPages, pageAt, pagesIn, revealScroll, TILE, tilesIn, toContent, toPage, type Arrangement, type Layout } from "./geometry";
+import { clampZoom, fitZoom, layoutPages, pageAt, pagesIn, revealScroll, TILE, tileOffset, tilesIn, toContent, toPage, type Arrangement, type Layout } from "./geometry";
 import { InputQueue, type Op } from "./input-queue";
 import { InputSink } from "./input-sink";
 import { perf } from "./perf";
@@ -85,6 +85,9 @@ export const modsOf = (e: { shiftKey: boolean; altKey: boolean; ctrlKey: boolean
   ctrl: e.ctrlKey || undefined,
   meta: e.metaKey || undefined,
 });
+
+/** Selections drawn as a frame with resize and rotate grips. */
+const FRAMES = new Set(["picture", "shape", "textBox", "chart", "equation", "placeholder", "table", "group", "media", "smartArt", "ink", "object", "connector"]);
 
 export class CanvasView {
   readonly root: HTMLElement;
@@ -730,16 +733,17 @@ export class CanvasView {
   private positionTile(t: TileEntry): void {
     const s = this.layout.s;
     const st = t.el.style;
+    const o = tileOffset(this.layout, this.state.pages[t.page]);
     if (t.scale.toFixed(4) === this.layout.scale.toFixed(4)) {
       const d = this.layout.dpr;
-      st.left = `${(t.tx * TILE) / d}px`;
-      st.top = `${(t.ty * TILE) / d}px`;
+      st.left = `${o.x + (t.tx * TILE) / d}px`;
+      st.top = `${o.y + (t.ty * TILE) / d}px`;
       st.width = `${t.w / d}px`;
       st.height = `${t.h / d}px`;
       st.zIndex = "1";
     } else {
-      st.left = `${((t.tx * TILE) / t.scale) * s}px`;
-      st.top = `${((t.ty * TILE) / t.scale) * s}px`;
+      st.left = `${o.x + ((t.tx * TILE) / t.scale) * s}px`;
+      st.top = `${o.y + ((t.ty * TILE) / t.scale) * s}px`;
       st.width = `${(t.w / t.scale) * s}px`;
       st.height = `${(t.h / t.scale) * s}px`;
       st.zIndex = "0";
@@ -784,8 +788,9 @@ export class CanvasView {
       if (!covered) {
         for (const e of this.store.entriesOf(i)) {
           if (p.tiles.has(e.key) || e.scale.toFixed(4) === layout.scale.toFixed(4)) continue;
-          const x0 = layout.boxes[i].x + ((e.tx * TILE) / e.scale) * layout.s;
-          const y0 = layout.boxes[i].y + ((e.ty * TILE) / e.scale) * layout.s;
+          const o = tileOffset(layout, pages[i]);
+          const x0 = layout.boxes[i].x + o.x + ((e.tx * TILE) / e.scale) * layout.s;
+          const y0 = layout.boxes[i].y + o.y + ((e.ty * TILE) / e.scale) * layout.s;
           const x1 = x0 + (e.w / e.scale) * layout.s;
           const y1 = y0 + (e.h / e.scale) * layout.s;
           if (x1 < v.left || x0 > v.right || y1 < v.top || y0 > v.bottom) continue;
@@ -842,12 +847,14 @@ export class CanvasView {
       const d = layout.dpr;
       const dist = (t: { page: number; tx: number; ty: number }) => {
         const b = layout.boxes[t.page];
-        return (b.x + ((t.tx + 0.5) * TILE) / d - c.x) ** 2 + (b.y + ((t.ty + 0.5) * TILE) / d - c.y) ** 2;
+        const o = tileOffset(layout, pages[t.page]);
+        return (b.x + o.x + ((t.tx + 0.5) * TILE) / d - c.x) ** 2 + (b.y + o.y + ((t.ty + 0.5) * TILE) / d - c.y) ** 2;
       };
       inView.sort((a, b) => dist(a) - dist(b));
       if (inView[0]) inView[0].prio = "caret";
       const ct = layout.boxes[this.state.selection.caret!.page];
-      if (ct) this.caretTile = tileKey(this.state.selection.caret!.page, layout.scale, Math.floor(((c.x - ct.x) * d) / TILE), Math.floor(((c.y - ct.y) * d) / TILE));
+      const co = tileOffset(layout, pages[this.state.selection.caret!.page]);
+      if (ct) this.caretTile = tileKey(this.state.selection.caret!.page, layout.scale, Math.floor(((c.x - ct.x - co.x) * d) / TILE), Math.floor(((c.y - ct.y - co.y) * d) / TILE));
     }
     this.store.demand([...inView, ...later], layout.scale);
   }
@@ -937,15 +944,30 @@ export class CanvasView {
         frame.style.height = h.kind === "guideV" ? `${c.h}px` : "0";
         continue;
       }
-      if (h.kind === "picture" || h.kind === "shape" || h.kind === "textBox" || h.kind === "chart" || h.kind === "equation") {
+      if (h.editing) frame.classList.add("is-editing");
+      if (h.locked) frame.classList.add("is-locked");
+      if (h.ends?.length) {
+        // A line: grips at its ends, no frame.
+        frame.classList.add("is-line");
+        for (const [x, y] of h.ends) {
+          const g = el("span", "kdx-grip kdx-grip-end", frame);
+          g.style.left = `${(x - h.rect.x) * layout.s}px`;
+          g.style.top = `${(y - h.rect.y) * layout.s}px`;
+        }
+      } else if (FRAMES.has(h.kind)) {
         for (const pos of ["nw", "n", "ne", "e", "se", "s", "sw", "w"]) el("span", `kdx-grip kdx-grip-${pos}`, frame);
-        if (h.kind !== "equation" && h.kind !== "chart") el("span", "kdx-grip kdx-grip-rotate", frame);
+        if (h.kind !== "equation" && h.kind !== "chart" && h.kind !== "table" && !h.editing) el("span", "kdx-grip kdx-grip-rotate", frame);
       } else if (h.kind === "crop") {
         for (const pos of ["nw", "n", "ne", "e", "se", "s", "sw", "w"]) el("span", `kdx-crop kdx-crop-${pos}`, frame);
       } else if (h.kind === "tableMove") {
         el("span", "kdx-table-move", frame);
       } else if (h.kind === "tableResize") {
         el("span", "kdx-table-resize", frame);
+      }
+      for (const [x, y] of h.adjust ?? []) {
+        const g = el("span", "kdx-grip kdx-grip-adjust", frame);
+        g.style.left = `${(x - h.rect.x) * layout.s}px`;
+        g.style.top = `${(y - h.rect.y) * layout.s}px`;
       }
     }
   }

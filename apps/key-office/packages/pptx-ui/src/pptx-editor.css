@@ -270,6 +270,14 @@
   width: 84px;
   height: 48px;
 }
+.kpx-layout-img {
+  display: block;
+  width: 84px;
+  height: 48px;
+  object-fit: contain;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px var(--kx-line);
+}
 .kpx-layout-slide {
   fill: var(--kx-bg-raised);
   stroke: var(--kx-line-strong);
@@ -395,4 +403,15 @@
   padding: 0 4px;
   border-top-left-radius: 0;
   border-bottom-left-radius: 0;
+}
+
+/* Drag feedback on the slide: smart guides and the marquee. */
+.kpx-smart-guide {
+  outline: 0.5px solid var(--kx-red);
+  pointer-events: none;
+}
+.kpx-marquee {
+  background: color-mix(in srgb, var(--kx-accent) 12%, transparent);
+  box-shadow: inset 0 0 0 1px var(--kx-accent);
+  pointer-events: none;
 }

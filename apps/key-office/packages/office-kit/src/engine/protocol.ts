@@ -23,6 +23,10 @@ export interface PageSize {
   /** Points. */
   w: number;
   h: number;
+  /** What `render.tile` covers, in page points, when it isn't the page (a slide's shapes reaching
+   *  onto the pasteboard): tile `(tx, ty)` at `scale` holds the pixels from
+   *  `(extent.x + tx·size/scale, extent.y + ty·size/scale)`. */
+  extent?: { x: number; y: number; w: number; h: number };
 }
 
 export interface Caret {
@@ -54,10 +58,22 @@ export interface Handle {
    *  crop mode; `cropSource` its whole source and `cropShade` the cropped-away parts around the
    *  frame. Drag feedback: `tableOutline` where a moved or resized table goes, `guideV`/`guideH`
    *  where a dragged border goes (zero width or height). */
-  kind: "picture" | "shape" | "textBox" | "chart" | "equation" | "tableMove" | "tableResize" | "cell" | "column" | "crop" | "cropSource" | "cropShade" | "tableOutline" | "guideV" | "guideH";
+  kind: "picture" | "shape" | "textBox" | "chart" | "equation" | "tableMove" | "tableResize" | "cell" | "column" | "crop" | "cropSource" | "cropShade" | "tableOutline" | "guideV" | "guideH"
+    // Slides (PPTX): object frames, table cells, Edit Points.
+    | "placeholder" | "table" | "group" | "media" | "line" | "connector" | "smartArt" | "ink" | "object" | "cells" | "points";
   rect: PageRect;
-  /** Rotation in degrees for rotated objects. */
+  /** Rotation in degrees for rotated objects (about the rect's centre). */
   rotation?: number;
+  /** The shape's id (PPTX). */
+  id?: number;
+  /** Yellow adjust handles, page points (shape adjustments, WordArt warp). */
+  adjust?: [number, number][];
+  /** A line's two ends, page points (its frame has no resize grips then). */
+  ends?: [number, number][];
+  /** The box whose text is being edited: drawn dashed, no rotate grip. */
+  editing?: boolean;
+  /** Locked: grips greyed. */
+  locked?: boolean;
 }
 
 /** Formatting at the caret or across the selection (`null` = mixed). */

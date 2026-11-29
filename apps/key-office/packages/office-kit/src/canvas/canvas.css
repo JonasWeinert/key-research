@@ -192,6 +192,36 @@
   background: var(--kx-accent);
   box-shadow: 0 0 0 1.5px var(--kx-bg-raised), var(--kx-shadow-sm);
 }
+/* Slides: adjust handles (yellow in PowerPoint; Key's amber), line ends, a box being typed in
+   (dashed, as PowerPoint draws it), locked objects (greyed grips). */
+.kdx-grip-adjust {
+  width: 8px;
+  height: 8px;
+  margin: -4px 0 0 -4px;
+  border-radius: 1.5px;
+  transform: rotate(45deg);
+  background: var(--kx-amber);
+  box-shadow: 0 0 0 1px var(--kx-bg-raised), var(--kx-shadow-sm);
+}
+.kdx-handle.is-line {
+  box-shadow: none;
+}
+.kdx-handle.is-editing {
+  box-shadow: none;
+  outline: 1px dashed var(--kx-accent);
+}
+.kdx-handle.is-locked .kdx-grip {
+  background: var(--kx-fill-2);
+  box-shadow: 0 0 0 1px var(--kx-text-3);
+}
+.kdx-handle-points {
+  box-shadow: none;
+}
+.kdx-handle-cells {
+  box-shadow: none;
+  background: color-mix(in srgb, var(--kx-accent) 18%, transparent);
+  mix-blend-mode: multiply;
+}
 .kdx-crop {
   position: absolute;
   background: var(--kdx-ink);

@@ -6,8 +6,8 @@ import { useContext, useSyncExternalStore } from "react";
 import type { EngineClient } from "@key/office-kit/engine/client";
 import type { DocId, PageSize, Patch, ViewState } from "@key/office-kit/engine/protocol";
 import type { HostIntegration } from "@key/office-kit/host/integration";
-import { EditorContext, EditorController, EditorRegistry, kitRegistry, useEditor, type DialogComponent, type PaneDefinition, type UiCommand } from "@key/office-kit/state/editor";
-import { clamp, nextDeck, sharedPatch, slideIndex, type DeckPatch, type DeckState } from "../engine/deck";
+import { EditorContext, EditorController, EditorRegistry, kitRegistry, useEditor, type Decoration, type DialogComponent, type PaneDefinition, type UiCommand } from "@key/office-kit/state/editor";
+import { clamp, nextDeck, sharedPatch, slideIndex, type DeckPatch, type DeckState, type Feedback } from "../engine/deck";
 
 export const pptxRegistry = new EditorRegistry(kitRegistry);
 export function registerUiCommand(id: string, run: UiCommand): void {
@@ -63,7 +63,7 @@ export class PptxController extends EditorController {
     const view = { ...INITIAL_VIEW, rulers: stored("rulers", false), gridlines: stored("gridlines", false), extra: { notesPane: stored("notes", true) } };
     super(client, host, { ...initial, patch: { ...sharedPatch(initial.patch, view), view } }, pptxRegistry);
     const pages = initial.patch.pages ?? initial.pages;
-    this.deckState = nextDeck({ slides: [], sections: [], current: 0, selected: [0], notes: null, deckView: null, feedback: null }, initial.patch, pages);
+    this.deckState = nextDeck({ slides: [], deckSlides: [], sections: [], current: 0, selected: [0], notes: null, deckView: null, feedback: null }, initial.patch, pages);
     this.chromeState = { mode: "normal", notes: stored("notes", true), notesHeight: stored("notesHeight", 96), sorterSize: stored("sorterSize", 200), shownZoom: 1 };
   }
 
@@ -102,7 +102,13 @@ export class PptxController extends EditorController {
     this.told = p.current !== undefined || p.view?.current !== undefined;
     const before = this.deckState;
     this.deckState = nextDeck(before, p, p.pages ?? this.state.pages);
-    super.apply(sharedPatch(p, this.state.view));
+    const shared = sharedPatch(p, this.state.view);
+    // The host keeps tiles by slide id and doesn't list slides that only moved; the canvas keeps
+    // them by index, so an index now holding another slide is redrawn.
+    const moved = movedIndices(before.slides, this.deckState.slides);
+    if (moved.length && shared.changedPages !== "all") shared.changedPages = [...new Set([...(shared.changedPages ?? []), ...moved])];
+    super.apply(shared);
+    if (p.feedback !== undefined) this.setDecorations("pptx.feedback", feedbackRects(this.deckState.feedback, this.deckState.current));
     if (this.deckState !== before) for (const l of this.deckListeners) l();
   }
 
@@ -155,6 +161,23 @@ export class PptxController extends EditorController {
   selectedIndices(): number[] {
     return this.deckState.selected.length ? this.deckState.selected : [this.deckState.current];
   }
+}
+
+/** Drag feedback as rectangles the canvas draws: smart guides (hairlines) and the marquee. */
+export function feedbackRects(f: Feedback | null, page: number): Decoration[] {
+  if (!f) return [];
+  const out: Decoration[] = [];
+  for (const g of f.guides ?? [])
+    out.push({ className: "kpx-smart-guide", rect: g.vertical ? { page, x: g.pos, y: Math.min(g.from, g.to), w: 0.01, h: Math.abs(g.to - g.from) } : { page, x: Math.min(g.from, g.to), y: g.pos, w: Math.abs(g.to - g.from), h: 0.01 } });
+  if (f.marquee) out.push({ className: "kpx-marquee", rect: f.marquee });
+  return out;
+}
+
+/** Indices whose slide is another one than before (moved, inserted, deleted). */
+export function movedIndices(before: { id: number }[], after: { id: number }[]): number[] {
+  const out: number[] = [];
+  for (let i = 0; i < after.length; i++) if (before[i] && before[i].id !== after[i].id && after[i].id >= 0) out.push(i);
+  return out;
 }
 
 export function usePptx(): PptxController {

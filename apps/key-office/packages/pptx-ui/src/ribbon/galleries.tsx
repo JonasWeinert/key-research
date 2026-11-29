@@ -2,6 +2,8 @@
 // animations, shapes and shape quick styles. Lists come from the engine (`transition.list`,
 // `animation.list`, `design.themes`, `design.variants`, `shape.presets`) when it answers them as
 // queries, else from DeckCraft's own names (crates/engine/src/cmd/{transition,animation}.rs).
+import { useEffect, useState } from "react";
+import { rgbaImage } from "@key/office-kit/canvas/tiles";
 import { Icon, type IconName } from "@key/office-kit/icons";
 import { registerGallery, SHAPE_PATHS, shapeFace, type GalleryTile } from "@key/office-kit/ribbon/galleries";
 import { ask } from "@key/office-kit/ribbon/util";
@@ -40,6 +42,39 @@ export function layoutFace(kind: string) {
         <rect key={i} className={`kpx-layout-box${k === "t" ? " is-title" : k ? " is-content" : ""}`} x={x} y={y} width={w} height={h} rx="0.8" />
       ))}
     </svg>
+  );
+}
+
+/** A layout's own picture from the host (`layout.thumb`), the drawn outline until it comes. */
+function LayoutThumb({ editor, master, layout, kind }: { editor: EditorController; master: number; layout: number; kind: string }) {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    let made: string | null = null;
+    editor.client
+      .call("layout.thumb", { doc: editor.state.doc, master, layout, maxW: 192, maxH: 120 })
+      .then(async ({ result, binary }) => {
+        if (!binary || !result.w) return;
+        const { url } = await rgbaImage(binary, result.w, result.h);
+        made = url;
+        if (live) setUrl(url);
+        else URL.revokeObjectURL(url);
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+      if (made) URL.revokeObjectURL(made);
+    };
+  }, [editor, master, layout]);
+  return url ? <img className="kpx-layout-img" src={url} alt="" draggable={false} /> : layoutFace(kind);
+}
+
+/** The deck's layouts by master (`masters.list`), else the built-in kinds. */
+async function layoutTiles(editor: EditorController, cmd: "slide.new" | "slide.layout"): Promise<GalleryTile[]> {
+  const masters = await editor.client.run("masters.list", { doc: editor.state.doc }).catch(() => null);
+  if (!masters?.length) return LAYOUTS.map((l): GalleryTile => ({ key: l.kind, label: l.label, cmd, params: { layout: l.kind }, preview: false, face: layoutFace(l.kind), section: "Office Theme" }));
+  return masters.flatMap((m) =>
+    m.layouts.map((l): GalleryTile => ({ key: `${m.id}.${l.id}`, label: l.name, cmd, params: { layout: l.name }, preview: false, face: <LayoutThumb editor={editor} master={m.index} layout={l.index} kind={l.kind} />, section: m.name || m.theme })),
   );
 }
 
@@ -113,13 +148,14 @@ registerGallery("pptx.layouts", {
   tile: [96, 70],
   caption: true,
   current: (s) => (s.format.extra?.layout as string | undefined) ?? null,
-  load: () => LAYOUTS.map((l): GalleryTile => ({ key: l.kind, label: l.label, cmd: "slide.layout", params: { layout: l.kind }, preview: false, face: layoutFace(l.kind) })),
+  key: (s) => s.pages.length,
+  load: (editor) => layoutTiles(editor, "slide.layout"),
 });
 registerGallery("pptx.newSlide", {
   columns: 3,
   tile: [96, 70],
   caption: true,
-  load: () => LAYOUTS.map((l): GalleryTile => ({ key: l.kind, label: l.label, cmd: "slide.new", params: { layout: l.kind }, preview: false, face: layoutFace(l.kind), section: "Office Theme" })),
+  load: (editor) => layoutTiles(editor, "slide.new"),
 });
 registerGallery("pptx.themes", {
   columns: 4,
