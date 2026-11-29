@@ -95,9 +95,9 @@ const assert = require("node:assert/strict");
     await row("Board").hover();
     await page.waitForTimeout(100);
     await page.keyboard.press("Space");
-    await page.locator(".kx-quick-look", { hasText: "Board" }).waitFor();
+    await page.locator(".kx-look", { hasText: "Board" }).waitFor();
     await page.keyboard.press("Escape");
-    await page.locator(".kx-quick-look").waitFor({ state: "detached" });
+    await page.locator(".kx-look").waitFor({ state: "detached" });
 
     // The inspector follows the focused pane.
     await send("toggle-inspector");

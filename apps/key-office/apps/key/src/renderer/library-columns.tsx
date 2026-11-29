@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { DatabaseColumn, SortLevel } from "./DatabaseView";
 import type { ColumnSetting } from "./database-view-model";
 import { Icon } from "./icons";
-import { KIND_ICON, bridge, itemTypeLabel, relativeDate, shortCreators, type Collection, type Source } from "./library-api";
+import { KIND_ICON, itemTypeLabel, relativeDate, shortCreators, type Collection, type Source } from "./library-api";
 import { type PropertyDefinition } from "./PropertySheets";
 import { FormulaValue } from "./formula-display";
 import { indexLabel } from "./SourceInspector";
@@ -11,6 +11,7 @@ import { ZoteroMark, isZoteroSource } from "./zotero-badge";
 import type { Invoke, ZoteroSyncStatus } from "./library-api";
 import { ReadingStatusControl, STATUS_LABEL, statusOf } from "./reading-ui";
 import { FillCellMark } from "./fill-cells";
+import { useThumbnail } from "./thumbnails";
 
 export const SOURCE_SORTS: [string, string][] = [
   ["added", "Date added"],
@@ -242,34 +243,11 @@ function PropertyCell({ definition: d, source, onCommit }: { definition: Propert
   );
 }
 
-// Quick Look thumbnails, kept for the session; a miss is remembered so it isn't retried.
-const thumbnails = new Map<string, Promise<string | null>>();
-function useThumbnail(path?: string) {
-  const [url, setUrl] = useState<string | null>(null);
-  useEffect(() => {
-    setUrl(null);
-    if (!path || !bridge()?.thumbnail) return;
-    let live = true;
-    let pending = thumbnails.get(path);
-    if (!pending) {
-      pending = bridge()
-        .thumbnail(path, 360)
-        .catch(() => null);
-      thumbnails.set(path, pending);
-    }
-    void pending.then((value) => live && setUrl(value));
-    return () => {
-      live = false;
-    };
-  }, [path]);
-  return url;
-}
-
 const coverTone = (id: string) => [...id].reduce((sum, c) => sum + c.charCodeAt(0), 0) % 6;
 
 /** A grid card: the file's first page where Quick Look has one, otherwise a typeset cover. */
 export function SourceCard({ source }: { source: Source }) {
-  const thumbnail = useThumbnail(source.filePath && source.kind !== "web" ? source.filePath : undefined);
+  const thumbnail = useThumbnail(source.filePath && source.kind !== "web" ? source.filePath : undefined, 360);
   const meta = [shortCreators(source.creators), source.year].filter(Boolean).join(" · ");
   return (
     <>

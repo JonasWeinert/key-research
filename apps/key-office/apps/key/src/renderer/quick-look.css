@@ -1,0 +1,177 @@
+/* Quick Look (quick-look.tsx): a floating panel over the window, no scrim (the list behind
+   keeps the keyboard). Above native views' still frames and above modals it was opened over
+   (the search popup); its own menus and Share hang above it. */
+
+.kx-look {
+  position: fixed;
+  z-index: 1010;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  width: min(880px, calc(100vw - 64px));
+  max-height: min(86vh, 920px);
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  border-radius: 14px;
+  background: var(--kx-bg-raised);
+  box-shadow: var(--kx-shadow-pop), inset 0 0 0 0.5px var(--kx-line-strong);
+  color: var(--kx-text);
+  font: 13px var(--kx-font);
+  overflow: hidden;
+  will-change: transform, opacity;
+}
+@media (max-width: 640px) {
+  .kx-look {
+    width: calc(100vw - 32px);
+  }
+}
+.kx-look-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
+  padding: 6px 10px 0;
+}
+.kx-look-close {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--kx-fill);
+  color: var(--kx-text-2);
+}
+.kx-look-close:hover {
+  background: var(--kx-fill-2);
+  color: var(--kx-text);
+}
+.kx-look-place {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  color: var(--kx-text-3);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+.kx-look-steps {
+  display: inline-flex;
+  border-radius: 6px;
+  background: var(--kx-fill);
+}
+.kx-look-steps button {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--kx-text-2);
+}
+.kx-look-steps button:disabled {
+  color: var(--kx-text-3);
+  opacity: 0.5;
+}
+.kx-look-steps button:not(:disabled):hover {
+  color: var(--kx-text);
+}
+.kx-look-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 6px 24px 18px;
+}
+.kx-look-content {
+  animation: kx-look-swap 140ms var(--kx-ease);
+}
+@keyframes kx-look-swap {
+  from {
+    opacity: 0.4;
+  }
+}
+.kx-look-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px;
+  border: 0.5px solid var(--kx-line-strong);
+  border-radius: 7px;
+  background: var(--kx-bg-raised);
+  color: var(--kx-text);
+  font: inherit;
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+.kx-look-action:hover:not(:disabled) {
+  background: var(--kx-fill);
+}
+.kx-look-action:disabled {
+  color: var(--kx-text-3);
+}
+.kx-look-action.kx-primary {
+  border-color: transparent;
+  background: var(--kx-accent);
+  color: var(--kx-accent-ink);
+}
+.kx-look-action.kx-primary:hover:not(:disabled) {
+  background: var(--kx-accent);
+  filter: brightness(1.06);
+}
+.kx-look-action.kx-accent {
+  border-color: var(--kx-accent);
+  color: var(--kx-accent-text);
+}
+.kx-look-action.kx-look-icon {
+  width: 28px;
+  padding: 0;
+  justify-content: center;
+  color: var(--kx-text-2);
+}
+.kx-look-action kbd,
+.kx-look-keys kbd {
+  font: inherit;
+  font-size: 11px;
+  opacity: 0.7;
+}
+.kx-look-keys {
+  display: flex;
+  justify-content: center;
+  gap: 16px;
+  padding: 7px 12px 8px;
+  border-top: 0.5px solid var(--kx-line);
+  color: var(--kx-text-3);
+  font-size: 11.5px;
+}
+.kx-look-keys kbd {
+  display: inline-block;
+  min-width: 14px;
+  margin-right: 2px;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--kx-fill);
+  color: var(--kx-text-2);
+  text-align: center;
+  opacity: 1;
+}
+
+/* What opens from it sits above it. */
+html.kx-look-open .kx-item-menu,
+html.kx-look-open .kx-share,
+html.kx-look-open .kx-toasts {
+  z-index: 1020;
+}
+html.kx-look-open .kx-hover-card {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kx-look-content {
+    animation: none;
+  }
+}

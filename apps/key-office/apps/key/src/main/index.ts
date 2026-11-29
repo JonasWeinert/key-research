@@ -2394,7 +2394,7 @@ async function reopenUnsavedDocuments(w: ShellWindow) {
   for (const copy of copies) openDocument(w, { recovered: copy.id, format: copy.format, title: copy.format === "pptx" ? "Recovered presentation" : "Recovered document" });
   if (copies.length) notify("info", copies.length === 1 ? "Reopened a new document Key kept when it last closed unexpectedly" : `Reopened ${copies.length} new documents Key kept when it last closed unexpectedly`);
 }
-/** Decks' thumbnails by file, size and change time (each is a deck opened, drawn and closed). */
+/** Decks' and documents' first pages by file, size and change time (each is opened, drawn and closed). */
 const deckThumbnails = new Map<string, Promise<string | undefined>>();
 function deckThumbnail(path: string, edge: number): Promise<string | undefined> {
   return stat(path).then((s) => {
@@ -3890,8 +3890,12 @@ else
           const drawn = await deckThumbnail(String(path), edge).catch(() => undefined);
           if (drawn) return drawn;
         }
-        const image = await nativeImage.createThumbnailFromPath(String(path), { width: edge, height: edge });
-        return image.isEmpty() ? null : image.toDataURL();
+        const image = await nativeImage.createThumbnailFromPath(String(path), { width: edge, height: edge }).catch(() => undefined);
+        if (image && !image.isEmpty()) return image.toDataURL();
+        // A document the system draws no page for (OpenDocument, RTF without a generator, a
+        // headless run): its first page from the document engine, as the editor draws it.
+        if (isDocumentPath(String(path)) && officeHost.available()) return (await deckThumbnail(String(path), edge).catch(() => undefined)) ?? null;
+        return null;
       });
       // Citations go on the clipboard as plain text, HTML and RTF (word processors take RTF).
       ipcMain.handle("key:write-clipboard", (event, data: { text?: unknown; html?: unknown; rtf?: unknown }) => {
