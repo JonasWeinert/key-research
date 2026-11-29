@@ -184,6 +184,50 @@ on the same cell; different cells both survive), not rejected.
 An event tells open views a database changed (database id and new revision), including when
 a linked item was renamed or deleted. Extend `events.rs` to carry a payload if needed.
 
+## Memory and scheduling
+
+The app already has one scheduler for the Electron build: priority classes in
+`crates/key-store/src/priority.rs` (interactive, foreground, visible, background, idle; a
+thread carries its class, the connection pool serves best class first, background loops call
+`yield_if_needed()`), the per-command table in `crates/key-desktop-host/src/priority.rs` that
+the Electron bridge reads (`rust-bridge.ts`, `x-key-class`), and viewer residency in
+`apps/key-office/apps/key/src/main/viewer-residency.ts` (shown viewers hot, the two most
+recent warm, the rest put away). Databases join these; they do not get rules of their own.
+
+Scheduling:
+- Every database command is in the host's priority table. Applying an edit and the read
+  behind a click or keystroke are interactive. Windows for the focused view are foreground;
+  the renderer sends windows for a shown but unfocused view as visible. Nothing a database
+  does on the interactive path may wait on the network or scan another table.
+- Loading a snapshot runs at the class of the request that needs it, in steps (rows are read
+  in chunks, with the first window answered from the first chunk when the view has no sort,
+  filter or group), so a large database opening in a background tab never holds a connection
+  an interactive command is waiting for.
+- Work nobody waits on runs at background or idle class and yields between small steps: the
+  orphan sweep, lazy pruning of deleted columns' cells, rebuilding indexes after the
+  generation moved for views that are not shown, and later the row formula worker.
+- Link syncing inside `apply` stays in the interactive transaction but must be proportional
+  to the rows written, never to the database.
+
+Memory:
+- Snapshot residency follows viewer residency, not only a timer: a shown database tab is
+  hot, the most recently used ones stay warm, a tab that is put away releases its snapshot
+  (the host gets told, as it is for PDF readers), and the idle timer covers what is left.
+- One budget for all snapshots (start at 256 MB of estimated size); over it, the least
+  recently used snapshot that is not shown is dropped. A single database over the budget is
+  the case the SQL-backed window answer is for; until that exists, it loads and logs it.
+- The snapshot must not store what it can share: column ids are interned (cells in a
+  per-row vector indexed by column position, not a string-keyed map), select values are
+  option indexes, sort keys and search text are built per evaluation and freed after, and
+  the view-index LRU counts toward the budget.
+- Measure resident memory (RSS), not only time, in the performance tests: before load,
+  after load, peak during a sort, after ten different filters, after an edit burst of 1,000
+  cells, and after the snapshot is dropped (it must come back down). Targets for 50,000
+  rows × 12 columns: at most 1 KB per row resident after load (50 MB), a transient peak under
+  twice that, and no growth across repeated filter and edit rounds. Record the numbers.
+- The renderer holds only the windows it is showing plus a small margin; scrolling must not
+  accumulate rows. Check the renderer's heap after scrolling a 50,000-row view end to end.
+
 ## Renderer (`apps/key-office/apps/key/src/renderer`)
 
 - A database record with a schema opens the new database page; one without (legacy saved
