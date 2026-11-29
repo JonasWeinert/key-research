@@ -626,16 +626,34 @@ fn debug_hash(h: &mut impl Hasher, args: std::fmt::Arguments<'_>) {
 }
 
 fn item_print(it: &Placed, h: &mut impl Hasher) {
+    let rect = |r: &wordcraft_geom::Rect, h: &mut _| [r.x, r.y, r.w, r.h].map(f32::to_bits).hash(h);
     match it {
+        // The common items hashed field by field (formatting every item of every page cost
+        // milliseconds a keystroke on a long document).
         Placed::Lines { story, path, para, l0, l1, x, y, turn } => {
             0u8.hash(h);
-            (Arc::as_ptr(para) as usize, l0, l1, x.to_bits(), y.to_bits()).hash(h);
-            debug_hash(h, format_args!("{story:?}{path:?}{turn:?}"));
+            (Arc::as_ptr(para) as usize, l0, l1, x.to_bits(), y.to_bits(), story, path, turn).hash(h);
         }
-        Placed::Graphic { rect, graphic, path, off, spin, .. } => {
+        Placed::Graphic { rect: r, graphic, path, off, spin, .. } => {
             1u8.hash(h);
-            (Arc::as_ptr(graphic) as usize, off).hash(h);
-            debug_hash(h, format_args!("{rect:?}{path:?}{spin:?}"));
+            (Arc::as_ptr(graphic) as usize, off, path).hash(h);
+            rect(r, h);
+            debug_hash(h, format_args!("{spin:?}"));
+        }
+        Placed::Cell { rect: r, covered, table, row, cell, story, clip } => {
+            3u8.hash(h);
+            (covered, table, row, cell, story, clip).hash(h);
+            rect(r, h);
+        }
+        Placed::Rule { x0, y0, x1, y1, border } => {
+            4u8.hash(h);
+            [x0, y0, x1, y1, &border.width, &border.space].map(|v| v.to_bits()).hash(h);
+            (border.style, border.color).hash(h);
+        }
+        Placed::Fill { rect: r, color } => {
+            5u8.hash(h);
+            color.hash(h);
+            rect(r, h);
         }
         Placed::Clip { rect, spin, items } => {
             2u8.hash(h);
