@@ -181,9 +181,6 @@
   transform: scaleX(1);
   opacity: 1;
 }
-.kr-ribbon.is-collapsed:not(.is-peek) .kr-tab.is-current::after {
-  opacity: 0;
-}
 .kr-tab-file {
   color: var(--kx-text);
 }
@@ -304,29 +301,317 @@
   color: inherit;
 }
 
+/* ── modes: the compact strip and the full ribbon ────────────────── */
+/* Both share the strip: its middle cross-fades (tabs ⇄ section selector and controls) and the
+   groups below open and close with their height, which the document follows. Transitions, so
+   a switch reversed halfway turns back from where it is. */
+.kr-ribbon {
+  --kr-mode-ms: 260ms;
+}
+.kr-strip-mid {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 100%;
+  display: grid;
+  grid-template: "mid" 100% / minmax(0, 1fr);
+}
+/* Coming in: after the leaving part has mostly gone, so the two never read over each other. */
+.kr-strip-mid > * {
+  grid-area: mid;
+  min-width: 0;
+  transition:
+    opacity 170ms var(--kx-ease) 70ms,
+    transform var(--kr-mode-ms) var(--kx-ease);
+}
+.kr-ribbon.is-compact .kr-tabs,
+.kr-ribbon.is-full .kr-compact {
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 90ms var(--kx-ease),
+    transform var(--kr-mode-ms) var(--kx-ease);
+}
+.kr-ribbon.is-compact .kr-tabs {
+  transform: translateY(-3px);
+}
+.kr-ribbon.is-full .kr-compact {
+  transform: translateY(5px);
+}
+.kr-ribbon-body-wrap {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows var(--kr-mode-ms) var(--kx-ease);
+}
+.kr-ribbon.is-compact .kr-ribbon-body-wrap {
+  grid-template-rows: 0fr;
+}
+.kr-ribbon-body-clip {
+  min-height: 0;
+  overflow: hidden;
+}
+.kr-ribbon-body-wrap .kr-ribbon-body {
+  transition:
+    opacity 200ms var(--kx-ease),
+    transform var(--kr-mode-ms) var(--kx-ease);
+}
+.kr-ribbon.is-compact .kr-ribbon-body {
+  opacity: 0;
+  transform: translateY(-10px);
+}
+/* The switch: the same place in both modes, its chevron turning. */
+.kr-mode-toggle {
+  position: relative;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin-left: 5px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: var(--kr-radius);
+  background: transparent;
+  color: var(--kx-text-2);
+  transition: background 90ms var(--kx-ease), color 90ms var(--kx-ease);
+}
+.kr-mode-toggle::before {
+  content: "";
+  position: absolute;
+  left: -5px;
+  top: 5px;
+  bottom: 5px;
+  width: 0.5px;
+  background: var(--kx-line-strong);
+}
+.kr-mode-toggle:hover {
+  background: var(--kx-fill);
+  color: var(--kx-text);
+}
+.kr-mode-toggle:active {
+  background: var(--kx-fill-2);
+}
+.kr-mode-toggle:focus-visible,
+.kr-section-btn:focus-visible {
+  outline: 2px solid var(--kx-accent);
+  outline-offset: -2px;
+}
+.kr-mode-chevron {
+  transition: transform var(--kr-mode-ms) var(--kx-ease);
+}
+.kr-ribbon.is-full .kr-mode-chevron {
+  transform: rotate(180deg);
+}
+
+/* ── the compact strip ───────────────────────────────────────────── */
+.kr-compact {
+  --kr-row: 24px;
+  display: flex;
+  align-items: center;
+  height: 100%;
+  min-width: 0;
+}
+.kr-section-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  max-width: 190px;
+  height: 26px;
+  padding: 0 7px 0 8px;
+  border: 0;
+  border-radius: 7px;
+  background: var(--kx-fill);
+  color: var(--kx-text);
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background 90ms var(--kx-ease), color 120ms var(--kx-ease);
+}
+.kr-section-btn:hover,
+.kr-section-btn.is-open {
+  background: var(--kx-fill-2);
+}
+.kr-section-btn.is-contextual {
+  background: var(--kx-accent-soft);
+  color: var(--kx-accent-text);
+}
+.kr-section-btn .kr-caret {
+  margin-left: 1px;
+  color: inherit;
+  opacity: 0.6;
+}
+.kr-section-face {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  animation: kr-section-in 180ms var(--kx-ease);
+}
+.kr-section-face > .kr-icon {
+  opacity: 0.8;
+}
+.kr-section-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@keyframes kr-section-in {
+  from {
+    opacity: 0;
+    transform: translateY(2px);
+  }
+}
+.kr-compact-divider {
+  flex: none;
+  width: 0.5px;
+  height: 16px;
+  margin: 0 7px;
+  background: var(--kx-line-strong);
+}
+.kr-compact-items {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  overflow: hidden;
+  animation: kr-compact-in 200ms var(--kx-ease);
+}
+@keyframes kr-compact-in {
+  from {
+    opacity: 0;
+    transform: translateX(-6px);
+  }
+}
+.kr-ci {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+}
+.kr-ci[hidden] {
+  display: none;
+}
+.kr-compact-sep {
+  display: block;
+  width: 0.5px;
+  height: 16px;
+  margin: 0 4px;
+  background: var(--kx-line-strong);
+}
+.kr-compact .kr-btn.is-icon {
+  width: 26px;
+}
+/* An icon that opens a menu shows its caret in the strip (the ribbon's fixed icon width hides it). */
+.kr-compact .kr-btn.is-icon:has(> .kr-caret) {
+  width: auto;
+  gap: 1px;
+  padding: 0 3px 0 5px;
+}
+.kr-compact .kr-compact-group .kr-btn-label {
+  font-weight: 500;
+}
+.kr-compact .kr-compact-group .kr-caret {
+  margin-left: -1px;
+}
+.kr-compact-more {
+  position: relative;
+  flex: none;
+  color: var(--kx-text-2);
+}
+.kr-compact-more:hover {
+  color: var(--kx-text);
+}
+/* Entries the width leaves out are in "More": a dot says so. */
+.kr-compact-more.has-hidden::after {
+  content: "";
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--kx-accent);
+}
+.kr-section-menu {
+  min-width: 210px;
+}
+.kr-section-row.is-contextual:not(:hover):not(:focus) .kr-icon,
+.kr-section-row.is-contextual:not(:hover):not(:focus) .kr-menu-label {
+  color: var(--kx-accent-text);
+}
+.kr-section-row.is-current .kr-menu-label {
+  font-weight: 600;
+}
+.kr-compact-popover .kr-group {
+  min-height: 86px;
+}
+/* "More": every group of the section, full size, wrapped. */
+.kr-palette-popover {
+  padding: 8px;
+  max-width: min(780px, calc(100vw - 32px));
+}
+.kr-palette-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 0 2px 7px 4px;
+}
+.kr-palette-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.kr-palette-title .kr-icon {
+  color: var(--kx-text-2);
+}
+.kr-palette-expand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 22px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--kx-accent-text) !important;
+  font-size: 12px;
+  font-weight: 500;
+}
+.kr-palette-expand:hover {
+  background: var(--kx-fill);
+}
+.kr-palette-shortcut {
+  color: var(--kx-text-3);
+  font-variant-numeric: tabular-nums;
+}
+.kr-palette {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.kr-palette-group {
+  padding: 4px 0 2px;
+  border-radius: 8px;
+  background: var(--kx-bg);
+  box-shadow: inset 0 0 0 0.5px var(--kx-line);
+}
+.kr-palette-group .kr-group {
+  min-height: 86px;
+}
+
 /* ── body and groups ─────────────────────────────────────────────── */
 .kr-ribbon-body {
   position: relative;
   display: flex;
   align-items: stretch;
   height: 96px;
-  padding: 3px 26px 3px 4px;
+  padding: 3px 8px 3px 4px;
   background: var(--kx-bg);
   border-top: 0.5px solid var(--kx-line);
-}
-.kr-ribbon.is-collapsed.is-peek .kr-ribbon-body {
-  position: absolute;
-  top: 34px;
-  left: 0;
-  right: 0;
-  box-shadow: var(--kx-shadow-lift);
-  animation: kr-drop 140ms var(--kx-ease);
-}
-@keyframes kr-drop {
-  /* Opacity only: a moving or scaling popover over the page tiles can leave tile pixels drawn over it (macOS compositing). */
-  from {
-    opacity: 0;
-  }
 }
 .kr-ribbon-groups {
   display: flex;
@@ -334,24 +619,6 @@
   min-width: 0;
   flex: 1;
   overflow: hidden;
-}
-.kr-ribbon-pin {
-  position: absolute;
-  right: 5px;
-  bottom: 5px;
-  width: 18px;
-  height: 18px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border: 0;
-  border-radius: 5px;
-  background: transparent;
-  color: var(--kx-text-2);
-}
-.kr-ribbon-pin:hover {
-  background: var(--kx-fill);
-  color: var(--kx-text);
 }
 .kr-group {
   position: relative;
@@ -1637,8 +1904,16 @@
   .kr-popover,
   .kr-mini,
   .kr-tooltip,
-  .kr-ribbon-body {
+  .kr-ribbon-body,
+  .kr-compact-items,
+  .kr-section-face {
     animation: none !important;
+  }
+  .kr-ribbon-body-wrap,
+  .kr-ribbon-body,
+  .kr-strip-mid > *,
+  .kr-mode-chevron {
+    transition: none !important;
   }
   .kr-tab::after {
     transition: none;

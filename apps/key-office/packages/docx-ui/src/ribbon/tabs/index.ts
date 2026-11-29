@@ -10,6 +10,7 @@ import { home } from "./home";
 import { insert } from "./insert";
 import { design, draw, layout } from "./page";
 import { developer, help, mailings, references, review, view } from "./review";
+import "./compact";
 
 /** The built-in tabs after File, in Word's order. */
 export const TABS: TabDef[] = [home, insert, draw, design, layout, references, mailings, review, view, developer, help];
