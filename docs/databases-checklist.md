@@ -116,3 +116,79 @@ under "Progress and deviations" as visually unverified; do not launch the app to
       the existing `LibraryTable` and database-view-model tests all pass.
 - [x] 5.14 "Progress and deviations" updated, including the list of what is visually
       unverified.
+
+## Phase 5b: interface quality
+
+Review of phase 5: the page works but is scaffolding. `UserDatabasePage.tsx` is two rows of
+raw `<button>`s ("Add row", "Add row below", "Open row", "Delete", "Undo last action",
+"Rename", "Duplicate", "Delete view…"), errors are `String(error)` paragraphs, actions wait
+on a `busy` flag, and the window size 200 is hard-coded in the page. Key's bar is a premium
+macOS app: direct manipulation, menus where a Mac user expects them, nothing that jumps or
+waits for local work. Before each item, find how the rest of the app already does the same
+thing (`LibraryHome.tsx`, `LibraryTable.tsx`, `motion/table`, `PropertyEditor.tsx`,
+`RecordProperties.tsx`, `Inspector.tsx`, `@key/design-system`, the `ContextMenu` in
+`DatabaseView.tsx`, `EmptyState`) and use that; do not invent a parallel look.
+
+- [ ] 5b.1 Components: no raw `<button>`, `<input>` or `<select>` in the database UI; use
+      the design system and the app's existing toolbar, menu, popover and sheet components.
+      Errors go through the app's notice pattern, worded for a person, never
+      `String(error)` in a paragraph.
+- [ ] 5b.2 Header: the record's title and icon are edited the way other records' are (reuse
+      that header; no separate `h1`). View tabs are a tab strip with a trailing "+";
+      double-click a tab to rename in place; Duplicate and Delete are in the tab's context
+      menu. No Rename / Duplicate / Delete buttons in the page.
+- [ ] 5b.3 Toolbar: Filter, Sort, Group and Columns are compact controls that show when
+      they are active (a count or tint), opening popovers; search is a field that expands.
+      The row count sits quietly in the status area, not as a paragraph above the table.
+- [ ] 5b.4 Rows: a persistent "New" row at the bottom of the table and a keyboard shortcut
+      add a row and put the caret in its title cell. Hovering a row shows a drag handle and
+      an open (peek) affordance in the title cell. Row context menu: Open, Insert Above,
+      Insert Below, Duplicate, Delete. Delete and Backspace delete selected rows;
+      Shift-click selects a range; Cmd-A selects all (by view, not by loaded window: the
+      host resolves the ids). Undo is the app's standard undo (Cmd-Z, Edit menu): find how
+      `store_undo` is wired and join it. No Add row below / Open row / Delete / Undo
+      buttons in the page.
+- [ ] 5b.5 Columns: a "+" at the end of the header opens a type picker and creates the
+      column with its name in edit mode. A header's menu has Rename (in place), Type,
+      Sort Ascending / Descending, Filter, Hide, Pin, Delete. Headers show a type icon.
+      The column sheet remains only where a sheet is right (editing select options).
+- [ ] 5b.6 Cells: selects and multi-selects are coloured pills; checkboxes use the app's
+      checkbox, centred; numbers are right-aligned with tabular figures and the column's
+      format; dates are shown in the user's locale and edited with a date picker; URLs are
+      links with an open affordance; empty cells are blank. Editors open in place with no
+      layout shift. The select editor is a popover with type-to-filter and "create option"
+      inline.
+- [ ] 5b.7 Filter: a popover building conditions as rows (column, operator, value editor of
+      the column's type), with nested groups available; active filters show as chips under
+      the toolbar that can be edited or removed directly. No full sheet for a simple filter.
+- [ ] 5b.8 Optimistic: remove the `busy` gate. Adding, deleting, moving and editing show at
+      once from the client's optimistic state and roll back with a notice on failure.
+- [ ] 5b.9 Empty states: a new database opens as an empty table with the title column, the
+      "New" row and the caret ready; a filtered view with no results uses `EmptyState` with
+      "Clear filter".
+- [ ] 5b.10 Group headers collapse and expand, show counts, and remember their state in the
+      view.
+- [ ] 5b.11 Layouts: the page currently passes `renderListRow` and `renderCard` that return
+      null. Either implement list and gallery properly from the same windows, or do not
+      offer those layouts for user databases. Do not leave a switch that shows nothing.
+- [ ] 5b.12 Row page: opens as the app's side panel / sheet pattern, with the row's
+      properties editable through the same cell editors and the body in the note editor;
+      next / previous row moves within the current view.
+- [ ] 5b.13 The window size lives in the client only: the page asks the client for
+      `rowAt(index)`; no `% 200` anywhere else.
+- [ ] 5b.14 Code shape: split `UserDatabasePage.tsx` into the page, view tabs, toolbar and
+      a table hook; format like the rest of the renderer (no several-hundred-character
+      lines); pure logic stays in `*-model.ts` with tests.
+- [ ] 5b.15 Look at it, headlessly. Find out whether the renderer can be rendered in
+      headless Chrome with a mocked `invoke` (see `main/test-mode.ts`, `DesignSpecimen.tsx`,
+      the vite config, any existing mock or specimen route, and whether Playwright or
+      puppeteer is already installed). If it can: add a specimen for the database page with
+      fixture data (about 200 rows, every column type, a group, a filter, a broken ref),
+      take screenshots in light and dark at 1280×800 into a scratch directory under /tmp
+      (not committed), open the images and look at them yourself, and fix what looks wrong:
+      alignment, spacing, truncation, contrast, focus rings. Repeat until it looks like the
+      library table's sibling. If it cannot be done without a visible window or a new
+      dependency, add a BLOCKED line saying exactly why.
+- [ ] 5b.16 `npm run typecheck`, the full `npm test -w @key/electron`,
+      `npm run check:theme-colors`, and the plan's "Progress and deviations" updated with
+      what is still visually unverified.
