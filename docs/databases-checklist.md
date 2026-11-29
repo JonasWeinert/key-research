@@ -99,11 +99,9 @@ under "Progress and deviations" as visually unverified; do not launch the app to
       delete, reorder, resize, hide and pin, all saved through apply.
 - [x] 5.7 Views: tabs with add, rename, duplicate, delete; filter builder over the typed
       operators each column type reports; multi-level sort; group; a search field.
-- [ ] 5.8 Relation cells: chips with icons and titles from the window's resolved refs,
+- [x] 5.8 Relation cells: chips with icons and titles from the window's resolved refs,
       click opens the item, broken refs shown as such, editing through the existing item
       picker (the one `[[` and search use) limited by the column's config.
-      Not blocked, only ordered: finish 5.12 (row anchors in the record opener), then make
-      a relation chip to a database row open that database at the row, test it and tick this.
 - [x] 5.9 Bound rows: "Add from library…" binds sources or other items as rows; the title
       cell shows and opens the item; lookup columns choose a field of the subject.
 - [x] 5.10 A row opens as a page (peek) with its properties and body; body saved through

@@ -1,0 +1,20 @@
+// @vitest-environment jsdom
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { afterEach, expect, it, vi } from "vitest";
+import { DatabaseRelationChips } from "./DatabaseRelationChips";
+import type { Invoke } from "./library-api";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+const host = document.createElement("div"); document.body.appendChild(host); const root = createRoot(host);
+const action = vi.fn();
+(window as unknown as { key: unknown }).key = { tabAction: action };
+afterEach(async () => { await act(async () => root.render(null)); action.mockReset(); });
+it("opens a relation chip for a database row with its row anchor", async () => {
+  const invoke: Invoke = async <T,>() => null as T;
+  const ref = { kind: "record", id: "table", anchor: "row:row-42" };
+  await act(async () => root.render(<DatabaseRelationChips invoke={invoke} workspaceId="w" value={[ref]} refs={[{ ...ref, title: "Table", anchorLabel: "Target row", exists: true }]} />));
+  expect(host.textContent).toContain("Target row");
+  await act(async () => host.querySelector<HTMLButtonElement>("button")!.click());
+  expect(action).toHaveBeenCalledWith("open-content", { section: "record", workspaceId: "w", record: { id: "table" }, reveal: "row:row-42" });
+});
