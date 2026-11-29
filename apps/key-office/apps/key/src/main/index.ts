@@ -3701,6 +3701,7 @@ else
           if (
             [
               "workspace_save_record",
+              "store_database_create",
               "workspace_save_entry",
               "workspace_set_project_membership",
               "store_tag_apply",

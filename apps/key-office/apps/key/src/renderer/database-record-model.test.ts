@@ -1,0 +1,25 @@
+import { describe, expect, it } from "vitest";
+import { createTableDatabase, isTableDatabase } from "./database-record-model";
+import type { Invoke } from "./library-api";
+
+describe("table database records", () => {
+  it("routes only the explicit table marker to the new page", () => {
+    expect(isTableDatabase({ kind: "database", properties: { table: true } })).toBe(true);
+    expect(isTableDatabase({ kind: "database", properties: { view: {} } })).toBe(false);
+    expect(isTableDatabase({ kind: "database", properties: { table: "true" } })).toBe(false);
+    expect(isTableDatabase({ kind: "page", properties: { table: true } })).toBe(false);
+  });
+  it("creates through the host before adding project membership", async () => {
+    const calls: unknown[][] = [];
+    const invoke: Invoke = async <T>(command: string, args?: Record<string, unknown>, workspaceId?: string) => {
+      calls.push([command, args, workspaceId]);
+      return { id: "db", kind: "database", properties: { table: true } } as T;
+    };
+    const result = await createTableDatabase(invoke, "workspace", "project");
+    expect(result.id).toBe("db");
+    expect(calls).toEqual([
+      ["store_database_create", { title: "Untitled database" }, "workspace"],
+      ["workspace_set_project_membership", { projectId: "project", recordId: "db", present: true }, "workspace"],
+    ]);
+  });
+});

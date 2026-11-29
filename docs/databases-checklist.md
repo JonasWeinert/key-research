@@ -85,7 +85,7 @@ under "Progress and deviations" as visually unverified; do not launch the app to
       rebases on the returned revision; refetch of visible windows on `database-changed`
       and `library-changed`. Test: scrolling a 50,000-row view end to end leaves the cache
       at its bound.
-- [ ] 5.2 A database record marked `table` opens the new database page; unmarked legacy
+- [x] 5.2 A database record marked `table` opens the new database page; unmarked legacy
       saved-view records keep today's UI untouched. "New database" wherever records are
       created creates a marked one through `store_database_create`.
 - [ ] 5.3 Table layout on `DatabaseView.tsx` fed by ranges from the client instead of a

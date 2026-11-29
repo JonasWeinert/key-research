@@ -43,6 +43,7 @@ import { FileRenameHost } from "./file-names";
 import { offerTagCleanup, openTagManager, TagManagerHost } from "./tag-manager-open";
 import { newReview, openReviewFile, ReviewSheetsHost, ReviewsRow } from "./review/review-entry";
 import { openDatabaseSearch } from "./db-search-entry";
+import { createTableDatabase } from "./database-record-model";
 import { libraryChanged, selectLibrary } from "./library-nav";
 import { GROUP_GAP, MAX_GROUPS, TAB_STRIP_HEIGHT, dragGroupSash, groupBody, layoutGroups, layoutPanel, type Rect } from "../shared/tab-model";
 import { STATUS_BAR_HEIGHT } from "../shared/status-items";
@@ -506,6 +507,14 @@ export default function App() {
     setCreateMenu(false);
     if (!workspaceId) {
       setError("Choose a workspace to create an item.");
+      return;
+    }
+    if (kind === "database") {
+      void task(async () => {
+        const record = await createTableDatabase(invoke, workspaceId, projectId);
+        setRefreshKey(k => k + 1);
+        await api().tabAction("open-content", { section: "record", workspaceId, projectId, record });
+      });
       return;
     }
     action("open-content", {

@@ -1,0 +1,18 @@
+.key-user-database {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  color: var(--kx-text);
+  background: var(--kx-bg);
+}
+.key-user-database > h1 {
+  margin: 24px 20px 8px;
+  font: 600 24px var(--kx-font);
+}
+.key-user-database > p {
+  margin: 0 20px 12px;
+  color: var(--kx-text-3);
+  font: 12px var(--kx-font);
+}

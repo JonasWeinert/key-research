@@ -1,4 +1,6 @@
 import HomeView from "./HomeView";
+import UserDatabasePage from "./UserDatabasePage";
+import { isTableDatabase } from "./database-record-model";
 import { Button, Input, Textarea, Select } from "@key/design-system";
 import { lazyComponent } from "./lazy";
 import SourcePage, { type DockedPanel } from "./SourcePage";
@@ -494,7 +496,7 @@ export default function WorkspaceContent({
           <Button onClick={() => setError("")}>Dismiss</Button>
         </div>
       )}
-      {section === "record" && record && !!record.properties.sourceType && (
+      {section === "record" && record && !!record.properties.sourceType && !isTableDatabase(record) && (
         <EntryDetails
           embedded
           entry={record}
@@ -519,7 +521,10 @@ export default function WorkspaceContent({
           }}
         />
       )}
-      {section === "record" && record && !record.properties.sourceType && (
+      {section === "record" && record && workspaceId && isTableDatabase(record) && (
+        <UserDatabasePage record={record} workspaceId={workspaceId} invoke={invoke} on={api().on} />
+      )}
+      {section === "record" && record && !record.properties.sourceType && !isTableDatabase(record) && (
         // A workspace page is an item page too: its header is saved with its properties.
         <ItemPage
           kind="record"
