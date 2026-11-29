@@ -1,0 +1,72 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import NoteEditor from "./note-editor";
+import { noteSources } from "./note-sources";
+import { GlobalDrawer } from "./GlobalDrawer";
+import { DatabaseCell } from "./DatabaseCell";
+import { displayCell } from "./database-cell-model";
+import { databaseCommands, type DatabaseClient, type DatabasePageRow, type DatabaseRef, type DatabaseViewSpec, type ResolvedDatabaseRef } from "./database-client";
+import { relationItems } from "./DatabaseRelationChips";
+import { DatabaseRowBodyWriter } from "./database-row-body";
+import type { Invoke } from "./library-api";
+
+/** Row properties and markdown body are read only when the row page is opened. */
+export function DatabaseRowPeek({ client, rowId, index, spec, invoke, workspaceId, onClose }: {
+  client: DatabaseClient; rowId: string; index: number; spec: DatabaseViewSpec; invoke: Invoke; workspaceId: string; onClose: () => void;
+}) {
+  const commands = useMemo(() => databaseCommands(invoke, workspaceId), [invoke, workspaceId]);
+  const sources = useMemo(() => noteSources(invoke, workspaceId), [invoke, workspaceId]);
+  const [row, setRow] = useState<DatabasePageRow | null>();
+  const [refs, setRefs] = useState<ResolvedDatabaseRef[]>([]);
+  const [error, setError] = useState("");
+  const [closing, setClosing] = useState(false);
+  const container = useRef<HTMLDivElement>(null);
+  const writer = useRef<DatabaseRowBodyWriter | undefined>(undefined);
+  const alive = useRef(true);
+  useEffect(() => {
+    let active = true;
+    alive.current = true;
+    void (async () => {
+      const [full, window] = await Promise.all([commands.row(client.databaseId, rowId), commands.window(client.databaseId, spec, index, 1).catch(() => null)]);
+      if (!full) { if (active) setRow(null); return; }
+      const visible = window?.rows[0]?.id === rowId ? window.rows[0] : undefined;
+      const merged = visible ? { ...full, cells: { ...full.cells, ...visible.cells } } : full;
+      const items: DatabaseRef[] = [...(full.subject ? [full.subject] : []), ...(client.schema?.columns.filter(column => column.type === "relation").flatMap(column => relationItems(full.cells[column.id])) ?? [])];
+      const ends = visible && window ? window.resolvedRefs : await commands.resolve(items);
+      if (!active) return;
+      writer.current = new DatabaseRowBodyWriter(commands, client, rowId, full.body);
+      setRefs(ends); setRow(merged);
+    })().catch(reason => { if (active) setError(String(reason)); });
+    return () => { active = false; alive.current = false; };
+  }, [client, rowId, index, commands]);
+  const close = async () => {
+    if (closing) return;
+    const active = document.activeElement as HTMLElement | null;
+    if (active && container.current?.contains(active)) active.blur();
+    setClosing(true);
+    try { await writer.current?.flush(); onClose(); }
+    catch (reason) { setError(String(reason)); setClosing(false); }
+  };
+  const columns = client.schema?.columns ?? [];
+  const titleColumn = columns.find(column => column.id === client.schema?.titleColumn);
+  return <GlobalDrawer presentation="window" label="Database row" busy={closing} onClose={() => void close()}>
+    <div ref={container} className="key-db-row-peek">
+      <header><h2>{row && titleColumn ? displayCell(titleColumn, row, refs) || "Untitled row" : "Row"}</h2><button type="button" disabled={closing} onClick={() => void close()}>Close</button></header>
+      {error && <p role="alert">{error}</p>}
+      {row === null && <p>This row no longer exists.</p>}
+      {row && <>
+        <div className="key-db-row-properties">{columns.map((column, columnIndex) => <div key={column.id}><span>{column.name}</span>
+          <DatabaseCell column={column} row={row} refs={refs} position={{ row: 0, column: columnIndex }} invoke={invoke} workspaceId={workspaceId} onSelect={() => {}} onMove={() => {}} onReturn={() => {}}
+            onCommit={async value => {
+              const before = row.cells[column.id];
+              setRow(current => current ? { ...current, cells: { ...current.cells, [column.id]: value } } : current);
+              try { return await client.apply([{ type: "setCell", rowId, columnId: column.id, value }]); }
+              catch (reason) { setRow(current => current ? { ...current, cells: { ...current.cells, [column.id]: before } } : current); setError(String(reason)); throw reason; }
+            }} />
+        </div>)}</div>
+        <NoteEditor value={row.body} onChange={body => { void writer.current?.write(body).then(() => { if (alive.current) setError(""); }).catch(reason => { if (alive.current) setError(String(reason)); }); }}
+          searchSources={sources.searchSources} resolveSource={sources.resolveSource} onOpenSource={sources.onOpenSource} searchItems={sources.searchItems} searchItemsMore={sources.searchItemsMore} onOpenItem={sources.onOpenItem} media={sources.media}
+          citationFinder={sources.citationFinder} citeLabel={sources.citeLabel} formatCitations={sources.formatCitations} formatBibliography={sources.formatBibliography} renderCitations={sources.renderCitations} checkCitations={sources.checkCitations} listCitationStyles={sources.listCitationStyles} restoreSource={sources.restoreSource} placeholder="Start writing…" />
+      </>}
+    </div>
+  </GlobalDrawer>;
+}

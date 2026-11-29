@@ -9,6 +9,7 @@ import { applyViewPatch, groupLabel, viewSpec } from "./database-view-spec";
 import { DatabaseViewNameSheet } from "./DatabaseViewNameSheet";
 import { DatabaseFilterSheet } from "./DatabaseFilterSheet";
 import { DatabaseBoundSheet } from "./DatabaseBoundSheet";
+import { DatabaseRowPeek } from "./DatabaseRowPeek";
 import type { DatabaseFilter } from "./database-client";
 import { DatabaseColumnSheet } from "./DatabaseColumnSheet";
 import type { DatabaseColumn as StoredColumn } from "./database-client";
@@ -40,6 +41,7 @@ export default function UserDatabasePage({ record, workspaceId, invoke, on, visi
   const [deleteView, setDeleteView] = useState(false);
   const [filterOpen, setFilterOpen] = useState(false);
   const [boundOpen, setBoundOpen] = useState(false);
+  const [peek, setPeek] = useState<{ id: string; index: number }>();
   const [operators, setOperators] = useState<Record<string, string[]>>({});
   const [search, setSearch] = useState("");
   const viewRef = useRef<Record<string, unknown> | undefined>(undefined);
@@ -164,6 +166,7 @@ export default function UserDatabasePage({ record, workspaceId, invoke, on, visi
       <button type="button" disabled={!client || busy} onClick={() => client && void rowAction(() => insertDatabaseRow(commands, client))}>Add row</button>
       <button type="button" disabled={!client?.schema || busy} onClick={() => setBoundOpen(true)}>Add from library…</button>
       <button type="button" disabled={!client || busy || !selectedRow || !manualOrder} onClick={() => client && selectedRow && void rowAction(() => insertDatabaseRow(commands, client, { id: selectedRow[0], index: selectedRow[1] }))}>Add row below</button>
+      <button type="button" disabled={!selectedRow} onClick={() => selectedRow && setPeek({ id: selectedRow[0], index: selectedRow[1] })}>Open row</button>
       <button type="button" disabled={!client || busy || !selected.size} onClick={() => client && void rowAction(async () => {
         const result = await deleteDatabaseRows(client, selected);
         setSelected(new Map());
@@ -176,6 +179,7 @@ export default function UserDatabasePage({ record, workspaceId, invoke, on, visi
       })}>Undo last action</button>}
     </div>
     {boundOpen && client && <DatabaseBoundSheet invoke={invoke} workspaceId={workspaceId} onSave={async subjects => { await insertBoundDatabaseRows(commands, client, subjects); }} onClose={() => setBoundOpen(false)} />}
+    {peek && client && <DatabaseRowPeek key={peek.id} client={client} rowId={peek.id} index={peek.index} spec={spec} invoke={invoke} workspaceId={workspaceId} onClose={() => setPeek(undefined)} />}
     <div className="key-db-row-actions">
       <button type="button" disabled={!client?.schema} onClick={() => setColumnEditor({ column: newColumn(`c_${crypto.randomUUID()}`), creating: true })}>Add column</button>
       {savedView && <DatabaseColumnMenu columns={columns} settings={viewState} onChange={updateView} />}
@@ -200,7 +204,7 @@ export default function UserDatabasePage({ record, workspaceId, invoke, on, visi
         rowId={row => row.id} state={viewState}
         onChange={updateView} columns={columns} label="Database rows" empty={<p>No rows</p>}
         isSelected={row => selected.has(row.id)} isFocused={row => row.index === position.row}
-        onPointer={(row, event) => setSelected(previous => selectDatabaseRow(previous, row.id, row.index, event.metaKey || event.ctrlKey))} onOpen={() => {}}
+        onPointer={(row, event) => setSelected(previous => selectDatabaseRow(previous, row.id, row.index, event.metaKey || event.ctrlKey))} onOpen={row => setPeek({ id: row.id, index: row.index })}
         onDragStart={manualOrder ? (row, event) => { dragging.current = { id: row.id, index: row.index }; event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", row.id); } : undefined}
         onDrop={manualOrder ? (row, event) => {
           event.preventDefault();

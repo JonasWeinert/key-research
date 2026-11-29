@@ -107,7 +107,7 @@ under "Progress and deviations" as visually unverified; do not launch the app to
       are implemented and tested; leave this open until row anchors are handled.
 - [x] 5.9 Bound rows: "Add from library…" binds sources or other items as rows; the title
       cell shows and opens the item; lookup columns choose a field of the subject.
-- [ ] 5.10 A row opens as a page (peek) with its properties and body; body saved through
+- [x] 5.10 A row opens as a page (peek) with its properties and body; body saved through
       apply. Use the note editor if it embeds cleanly, else plain text and say so.
 - [ ] 5.11 Residency and priority: the main process includes database tabs in the
       `viewer-residency.ts` policy and calls `store_database_residency`; windows for a

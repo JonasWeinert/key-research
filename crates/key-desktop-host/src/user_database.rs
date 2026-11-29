@@ -949,7 +949,16 @@ impl Lifecycle {
             .lock()
             .map_err(|_| "Database lifecycle lock poisoned")?;
         Self::ensure_schema(store, library, database_id)?;
-        store.database_row(database_id, row_id)
+        let Some(mut row) = store.database_row(database_id, row_id)? else { return Ok(None) };
+        let schema = store.database(database_id)?.ok_or("Unknown database")?.schema;
+        let mut public = SnapshotRow {
+            id: row.id.clone(), rank: row.rank.clone(), subject: row.subject.clone(),
+            cells: row.cells.clone(), revision: row.revision,
+            created_at: row.created_at, updated_at: row.updated_at,
+        };
+        hydrate_lookups(store, library, &schema, std::slice::from_mut(&mut public))?;
+        row.cells = public.cells;
+        Ok(Some(row))
     }
     pub fn delete(
         &self,
@@ -1766,6 +1775,10 @@ mod tests {
         assert_eq!(result.rows[0].cells["name"], "Alpha");
         assert_eq!(result.rows[0].cells["status"], "waiting");
         assert_eq!(result.rows[0].cells["body"], "workspace body");
+        let full = lifecycle.row(&store, &library, &table.id, &result.rows[0].id).unwrap().unwrap();
+        assert_eq!(full.cells["name"], "Alpha");
+        assert_eq!(full.cells["status"], "waiting");
+        assert_eq!(full.cells["body"], "workspace body");
         assert_eq!(result.resolved_refs.len(), 3);
         assert!(
             result

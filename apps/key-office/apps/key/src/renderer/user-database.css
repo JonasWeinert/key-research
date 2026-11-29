@@ -166,3 +166,27 @@
 }
 .key-db-relation-chip > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .key-db-relation-chip[data-broken] { color: var(--kx-text-3); text-decoration: line-through; }
+.key-db-row-peek {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  padding: 20px;
+  color: var(--kx-text);
+}
+.key-db-row-peek > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.key-db-row-peek > header h2 { margin: 0; }
+.key-db-row-properties { display: grid; gap: 4px; }
+.key-db-row-properties > div {
+  display: grid;
+  grid-template-columns: minmax(100px, 160px) minmax(0, 1fr);
+  align-items: center;
+  min-height: 32px;
+  border-bottom: 1px solid var(--kx-line);
+}
+.key-db-row-properties > div > span:first-child { color: var(--kx-text-3); }

@@ -400,6 +400,7 @@ The implemented host commands and JSON shapes are:
   apply, renderers receive `database-changed` with `{workspaceId, databaseId, revision}`.
 - `store_database_row`: `{databaseId: string, rowId: string}` → `null` or
   `{id, databaseId, rank, subject, cells, body, revision, createdAt, updatedAt}`.
+  `cells` includes the row's resolved lookup values; the body is loaded on this request.
 - `store_database_resolve`: `{refs: ItemRef[]}` → an array of resolved refs in the same
   order, with the resolved-ref shape above. An `ItemRef` is `{kind, id, anchor?}`.
 - `store_database_residency`: `{databaseId: string, state: "shown" | "warm" | "putAway"}`
