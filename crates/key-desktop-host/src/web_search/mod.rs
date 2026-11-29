@@ -8,6 +8,7 @@
 // made with a key are counted; the app reads and clears the counts with `web_key_usage` and
 // shows them in Settings. Nothing here goes to the network unless the user searches the web
 // or adds a work.
+pub mod access;
 pub mod brave;
 pub mod engines;
 pub mod exa;
@@ -112,6 +113,8 @@ pub struct WebSearch {
     providers: Vec<Arc<dyn Provider>>,
     options: Mutex<Options>,
     cache: TtlCache<WebPage>,
+    /// Answers of the institutional access lookups (access.rs), kept in memory only.
+    access_cache: TtlCache<Vec<u8>>,
     running: Mutex<HashMap<String, CancellationSource>>,
     fallbacks: Mutex<HashMap<String, Arc<Flight>>>,
     usage: Mutex<HashMap<String, Usage>>,
@@ -132,6 +135,7 @@ impl WebSearch {
             providers,
             options: Default::default(),
             cache: TtlCache::new(Duration::from_secs(10 * 60), 200),
+            access_cache: TtlCache::new(Duration::from_secs(30 * 60), 300),
             running: Default::default(),
             fallbacks: Default::default(),
             usage: Default::default(),
@@ -764,6 +768,8 @@ pub fn dispatch(web: &WebSearch, library: &dyn Library, command: &str, args: &Js
         "web_read_identifiers" => arg::<String>(args, "text").and_then(|text| json_output(key_store::smart_query::read_identifiers(&text))),
         // What was asked with the user's keys since the last read (Settings shows the usage).
         "web_key_usage" => json_output(web.take_usage()),
+        // Signed-in routes to an article through the reader's institution (access.rs).
+        _ if command.starts_with("web_access_") => return access::dispatch(web, command, args),
         _ => return None,
     };
     Some(result)

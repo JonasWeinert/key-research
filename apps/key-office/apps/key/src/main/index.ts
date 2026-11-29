@@ -43,7 +43,7 @@ import { OpenFileQueue, addFilesToWorkspace, clipboardFilePaths, duplicateFiles,
 import { printPdf } from "./document-print";
 import { ShareCopies, shareFileName, showShareSheet } from "./share";
 import { Launcher, launcherEnabled, moveFolder } from "./launcher";
-import { fatal, installErrorHandlers, notify, serveNotices } from "./app-notices";
+import { fatal, installErrorHandlers, notify, serveNotices, isTestRun } from "./app-notices";
 import { serveStatusItems } from "./status-items";
 import { STATUS_BAR_HEIGHT } from "../shared/status-items";
 import { registerMediaScheme, routeEmbeddedMedia, serveNoteMedia } from "./note-media";
@@ -53,6 +53,10 @@ import { browserSession, clearBrowsingData } from "./browser/profile";
 import { createWebTab, type WebTabState } from "./browser/tab";
 import { SignInService, signInDiagnostics, type SignInOp } from "./browser/sign-in";
 import { properUrlOf, ProxyService, withLibraryAccess, type ProxyOp } from "./browser/proxy-service";
+import { proxyForHost, toProxy } from "./browser/proxies";
+import { AccessRoute } from "./access-route";
+import { BrowserBridge } from "./browser-bridge/bridge";
+import { bridgeBrowser, installedBridgeBrowsers, openInBrowser } from "./browser-bridge/browsers";
 import { simulateNetwork } from "./browser/network";
 import { importProxies } from "./browser/proxy-import";
 import { WebSources } from "./web-sources";
@@ -1106,6 +1110,16 @@ let tempPdfs: TempPdfs;
 let webSources: WebSources;
 let browserService: BrowserService;
 let proxyService: ProxyService | undefined;
+const hostOfUrl = (url: string) => {
+  try {
+    return new URL(url).hostname.toLowerCase();
+  } catch {
+    return "";
+  }
+};
+// PDFs through the person's own browser (browser-bridge, access-route).
+let browserBridge: BrowserBridge | undefined;
+let accessRoute: AccessRoute | undefined;
 let signInService: SignInService | undefined;
 let webSearchService: WebSearch | undefined;
 let keyedServices: KeyedServices | undefined;
@@ -3454,6 +3468,26 @@ else
       });
       proxyService = await new ProxyService(join(app.getPath("userData"), "library-proxies.json")).load();
       proxyService.onChange(() => emit("proxies-changed"));
+      // Institutional access: PDFs fetched through the person's own browser (the Key
+      // extension), routed by the library host. Not in test runs: they must not listen on
+      // the extension's fixed local address.
+      if (!isTestRun()) {
+        browserBridge = await new BrowserBridge({ file: join(app.getPath("userData"), "browser-bridge.json"), incoming: join(browserCache(), "from-browser") }).start();
+        browserBridge.onChange(() => emit("access-changed"));
+        app.on("will-quit", () => browserBridge?.stop());
+      }
+      const bridge = browserBridge;
+      if (bridge)
+        accessRoute = new AccessRoute({
+          bridge,
+          settings: () => appSettings.get().access,
+          routes: (args, workspaceId) => registry.invoke("web_access_routes", args, workspaceId),
+          savedProxy: (url) => {
+            const proxy = proxyService && proxyForHost(proxyService.data.proxies, hostOfUrl(url));
+            const through = proxy && toProxy(proxy, url);
+            return through ? { url: through, name: proxy.name } : undefined;
+          },
+        });
       // Passkey sign-ins in browser tabs (browser/sign-in.ts).
       signInService = new SignInService(() => ({ notice: appSettings.get().signInNotice, browser: appSettings.get().signInBrowser }));
       signInService.install(join(__dirname, "../preload"));
@@ -3502,6 +3536,20 @@ else
         invoke: (c, a, w, o) => registry.invoke(c, a, w, o),
         emit,
         anyWorkspace: () => focusedShell()?.workspaceId,
+        accessRoute: () => accessRoute,
+        attachPdf: async (workspaceId, sourceId, path, title) => {
+          // Under the source's title, from a folder of its own: the library keeps its own copy.
+          const directory = await mkdtemp(join(tmpdir(), "key-browser-pdf-"));
+          try {
+            const named = join(directory, `${safeFileName(title || "Article").replace(/\.pdf$/i, "").slice(0, 120) || "Article"}.pdf`);
+            await copyFile(path, named);
+            await registry.invoke("store_attach_file", { id: sourceId, path: named, keepPrevious: true }, workspaceId);
+          } finally {
+            await rm(directory, { recursive: true, force: true });
+            // The fetched file had a folder of its own.
+            await rm(dirname(path), { recursive: true, force: true });
+          }
+        },
       }));
       routeEmbeddedMedia();
       ai = new AiService({
@@ -3757,7 +3805,8 @@ else
         }
       });
       ipcMain.handle("key:app-settings", async (event) => {
-        shell(event.sender.id);
+        // A workspace window, or the workspaces window (its first-use tips read the settings).
+        if (!launcher?.owns(event.sender)) shell(event.sender.id);
         const settings = publicSettings(appSettings.get());
         // Automated checks run on fresh profiles; onboarding would cover what they test.
         if (process.env.KEY_SKIP_ONBOARDING) settings.onboarded = true;
@@ -3964,6 +4013,44 @@ else
       ipcMain.handle("key:import-zotero", async (event, options) => {
         shell(event.sender.id);
         return importZotero(options);
+      });
+      // Institutional access (Settings › Library access): the institution lookup, the browsers
+      // with the Key extension, and connecting one.
+      let signInEndpointsKnown = false;
+      ipcMain.handle("key:access", async (event, action, payload) => {
+        const w = shell(event.sender.id);
+        const workspaceId = w.workspaceId;
+        if (action === "status") {
+          // The publishers' sign-in addresses, once a library host is there to ask: saved
+          // proxies are never applied to them.
+          if (!signInEndpointsKnown && workspaceId)
+            void registry
+              .invoke<{ signInEndpoints?: string[] }>("web_access_platforms", {}, workspaceId)
+              .then((known) => (proxyService?.setSignInEndpoints(known.signInEndpoints ?? []), (signInEndpointsKnown = true)))
+              .catch(() => undefined);
+          const status = browserBridge?.status() ?? { listening: false, browsers: [] };
+          const installed = installedBridgeBrowsers();
+          return { ...status, available: !!accessRoute?.available(), installed: installed.map((b) => ({ id: b.id, name: b.name })), settings: appSettings.get().access };
+        }
+        if (action === "institutions") return registry.invoke("web_access_institutions", { query: String(payload ?? "").slice(0, 200) }, workspaceId);
+        if (action === "platforms") return registry.invoke("web_access_platforms", {}, workspaceId);
+        if (action === "pair" || action === "extension") {
+          const browser = bridgeBrowser(String(payload ?? ""));
+          if (!browser) throw Error("Unknown browser");
+          if (action === "extension") {
+            // The extension's folder for this browser, shown in Finder (until it is in the stores).
+            const folder = app.isPackaged ? join(process.resourcesPath, "browser-extension", browser.kind) : join(resolve(app.getAppPath(), "../.."), "extensions/key-browser/dist", browser.kind);
+            if (!existsSync(join(folder, "manifest.json"))) throw Error("The extension is not part of this build of Key");
+            systemShell.showItemInFolder(join(folder, "manifest.json"));
+            return { folder, kind: browser.kind };
+          }
+          if (!browserBridge?.status().listening) throw Error("Key could not open its local address for the extension. Is another copy of Key running?");
+          await openInBrowser(browser, browserBridge.beginPairing({ id: browser.id, name: browser.name }));
+          return {};
+        }
+        if (action === "unpair") return browserBridge?.unpair(String(payload ?? ""));
+        if (action === "retry") return void accessRoute?.forget();
+        throw Error("Unknown access action");
       });
       // Library proxies for the in-app browser (Settings › Library access).
       ipcMain.handle("key:proxies", async (event, action, payload) => {

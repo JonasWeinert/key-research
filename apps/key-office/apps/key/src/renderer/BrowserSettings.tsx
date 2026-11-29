@@ -1,3 +1,4 @@
+import { InstitutionalAccess } from "./InstitutionalAccess";
 import { useEffect, useState } from "react";
 import { Group, Row } from "./Settings";
 import LibraryAccess from "./LibraryAccess";
@@ -146,6 +147,7 @@ export default function BrowserSettings({ settings, onSettings }: { settings?: A
         </button>
       </Row>
     </Group>
+    {settings && onSettings && <InstitutionalAccess settings={settings} onSettings={onSettings} />}
     {settings && onSettings && <SignInSettings settings={settings} onSettings={onSettings} />}
     <LibraryAccess />
     </>

@@ -1,0 +1,242 @@
+{
+  "observed_at": "2026-09-13",
+  "note": "URL construction only. Synthetic target, no login or PDF access verified.",
+  "results": [
+    {
+      "platform": "cambridge",
+      "request": {
+        "IDPEntityId": "https://lse.ac.uk/idp",
+        "SPEntityId": "https://shibboleth.cambridge.org/shibboleth-sp",
+        "targetURL": "https://www.cambridge.org/test.pdf"
+      },
+      "response": [
+        {
+          "strength": 9,
+          "url": "https://shibboleth.cambridge.org/Shibboleth.sso/discovery?entityID=https%3A%2F%2Flse.ac.uk%2Fidp&target=https%3A%2F%2Fwww.cambridge.org%2Ftest.pdf"
+        },
+        {
+          "strength": 3,
+          "url": "https://gate.library.lse.ac.uk/idp/profile/SAML2/Unsolicited/SSO?providerId=https%3A%2F%2Fshibboleth.cambridge.org%2Fshibboleth-sp&target=https%3A%2F%2Fwww.cambridge.org%2Ftest.pdf"
+        },
+        {
+          "strength": 1,
+          "url": "https://gate.library.lse.ac.uk/idp/profile/Shibboleth/SSO?target=https%3A%2F%2Fwww.cambridge.org%2Ftest.pdf&shire=https%3A%2F%2Fshibboleth.cambridge.org%2FShibboleth.sso%2FSAML%2FPOST&providerId=https%3A%2F%2Fshibboleth.cambridge.org%2Fshibboleth-sp"
+        }
+      ],
+      "status": "observed"
+    },
+    {
+      "platform": "wk-library",
+      "request": {
+        "IDPEntityId": "https://lse.ac.uk/idp",
+        "SPEntityId": "https://sp.silverchair.com/wk/production/shibboleth",
+        "targetURL": "https://healthlibrary.com/test.pdf"
+      },
+      "response": [
+        {
+          "strength": 9,
+          "url": "https://lwwhealthlibrary.com/Shibboleth.sso/Login?entityID=https%3A%2F%2Flse.ac.uk%2Fidp&target=https%3A%2F%2Fhealthlibrary.com%2Ftest.pdf"
+        },
+        {
+          "strength": 3,
+          "url": "https://gate.library.lse.ac.uk/idp/profile/SAML2/Unsolicited/SSO?providerId=https%3A%2F%2Fsp.silverchair.com%2Fwk%2Fproduction%2Fshibboleth&target=https%3A%2F%2Fhealthlibrary.com%2Ftest.pdf"
+        },
+        {
+          "strength": 1,
+          "url": "https://gate.library.lse.ac.uk/idp/profile/Shibboleth/SSO?target=https%3A%2F%2Fhealthlibrary.com%2Ftest.pdf&shire=https%3A%2F%2Flwwhealthlibrary.com%2FShibboleth.sso%2FSAML%2FPOST&providerId=https%3A%2F%2Fsp.silverchair.com%2Fwk%2Fproduction%2Fshibboleth"
+        }
+      ],
+      "status": "observed"
+    },
+    {
+      "platform": "brill",
+      "request": {
+        "IDPEntityId": "https://lse.ac.uk/idp",
+        "SPEntityId": "https://brill.com/saml/sp",
+        "targetURL": "https://brill.com/test.pdf"
+      },
+      "response": [
+        {
+          "strength": 3,
+          "url": "https://gate.library.lse.ac.uk/idp/profile/SAML2/Unsolicited/SSO?providerId=https%3A%2F%2Fbrill.com%2Fsaml%2Fsp&target=https%3A%2F%2Fbrill.com%2Ftest.pdf"
+        }
+      ],
+      "status": "observed"
+    },
+    {
+      "platform": "acs",
+      "request": {
+        "IDPEntityId": "https://lse.ac.uk/idp",
+        "SPEntityId": "https://sp.silverchair.com/acs/production/shibboleth",
+        "targetURL": "https://pubs.acs.org/test.pdf"
+      },
+      "response": [
+        {
+          "strength": 3,
+          "url": "https://gate.library.lse.ac.uk/idp/profile/SAML2/Unsolicited/SSO?providerId=https%3A%2F%2Fsp.silverchair.com%2Facs%2Fproduction%2Fshibboleth&target=https%3A%2F%2Fpubs.acs.org%2Ftest.pdf"
+        },
+        {
+          "strength": 1,
+          "url": "https://gate.library.lse.ac.uk/idp/profile/Shibboleth/SSO?target=https%3A%2F%2Fpubs.acs.org%2Ftest.pdf&shire=https%3A%2F%2Fpubs.acs.org%2FShibboleth.sso%2FSAML%2FPOST&providerId=https%3A%2F%2Fsp.silverchair.com%2Facs%2Fproduction%2Fshibboleth"
+        }
+      ],
+      "status": "observed"
+    },
+    {
+      "platform": "muse",
+      "request": {
+        "IDPEntityId": "https://lse.ac.uk/idp",
+        "SPEntityId": "https://muse.jhu.edu/shibboleth",
+        "targetURL": "https://muse.jhu.edu/test.pdf"
+      },
+      "response": [
+        {
+          "strength": 3,
+          "url": "https://gate.library.lse.ac.uk/idp/profile/SAML2/Unsolicited/SSO?providerId=https%3A%2F%2Fmuse.jhu.edu%2Fshibboleth&target=https%3A%2F%2Fmuse.jhu.edu%2Ftest.pdf"
+        },
+        {
+          "strength": 1,
+          "url": "https://gate.library.lse.ac.uk/idp/profile/Shibboleth/SSO?target=https%3A%2F%2Fmuse.jhu.edu%2Ftest.pdf&shire=https%3A%2F%2Fmuse.jhu.edu%2FShibboleth.sso%2FSAML%2FPOST&providerId=https%3A%2F%2Fmuse.jhu.edu%2Fshibboleth"
+        }
+      ],
+      "status": "observed"
+    },
+    {
+      "platform": "aip",
+      "request": {
+        "IDPEntityId": "https://lse.ac.uk/idp",
+        "SPEntityId": "https://sp.silverchair.com/aipp/production/shibboleth",
+        "targetURL": "https://pubs.aip.org/test.pdf"
+      },
+      "response": [
+        {
+          "strength": 3,
+          "url": "https://gate.library.lse.ac.uk/idp/profile/SAML2/Unsolicited/SSO?providerId=https%3A%2F%2Fsp.silverchair.com%2Faipp%2Fproduction%2Fshibboleth&target=https%3A%2F%2Fpubs.aip.org%2Ftest.pdf"
+        },
+        {
+          "strength": 1,
+          "url": "https://gate.library.lse.ac.uk/idp/profile/Shibboleth/SSO?target=https%3A%2F%2Fpubs.aip.org%2Ftest.pdf&shire=https%3A%2F%2Fpubs.aip.org%2FShibboleth.sso%2FSAML%2FPOST&providerId=https%3A%2F%2Fsp.silverchair.com%2Faipp%2Fproduction%2Fshibboleth"
+        }
+      ],
+      "status": "observed"
+    },
+    {
+      "platform": "mit",
+      "request": {
+        "IDPEntityId": "https://lse.ac.uk/idp",
+        "SPEntityId": "https://sp.silverchair.com/mitp/production/shibboleth",
+        "targetURL": "https://direct.mit.edu/test.pdf"
+      },
+      "response": [
+        {
+          "strength": 3,
+          "url": "https://gate.library.lse.ac.uk/idp/profile/SAML2/Unsolicited/SSO?providerId=https%3A%2F%2Fsp.silverchair.com%2Fmitp%2Fproduction%2Fshibboleth&target=https%3A%2F%2Fdirect.mit.edu%2Ftest.pdf"
+        },
+        {
+          "strength": 1,
+          "url": "https://gate.library.lse.ac.uk/idp/profile/Shibboleth/SSO?target=https%3A%2F%2Fdirect.mit.edu%2Ftest.pdf&shire=https%3A%2F%2Fdirect.mit.edu%2FShibboleth.sso%2FSAML%2FPOST&providerId=https%3A%2F%2Fsp.silverchair.com%2Fmitp%2Fproduction%2Fshibboleth"
+        }
+      ],
+      "status": "observed"
+    },
+    {
+      "platform": "hein",
+      "request": {
+        "IDPEntityId": "https://lse.ac.uk/idp",
+        "SPEntityId": "https://heinonline.org/entity",
+        "targetURL": "https://heinonline.org/test.pdf"
+      },
+      "response": [
+        {
+          "strength": 3,
+          "url": "https://gate.library.lse.ac.uk/idp/profile/SAML2/Unsolicited/SSO?providerId=https%3A%2F%2Fheinonline.org%2Fentity&target=https%3A%2F%2Fheinonline.org%2Ftest.pdf"
+        }
+      ],
+      "status": "observed"
+    },
+    {
+      "platform": "proquest",
+      "request": {
+        "IDPEntityId": "https://lse.ac.uk/idp",
+        "SPEntityId": "https://shibboleth-sp.prod.proquest.com/shibboleth",
+        "targetURL": "https://www.proquest.com/test.pdf"
+      },
+      "response": [
+        {
+          "strength": 10,
+          "url": "https://shibboleth-sp.prod.proquest.com/Shibboleth.sso/DS?SAMLDS=1&entityID=https%3A%2F%2Flse.ac.uk%2Fidp&target=https://www.proquest.com/test.pdf"
+        },
+        {
+          "strength": 3,
+          "url": "https://gate.library.lse.ac.uk/idp/profile/SAML2/Unsolicited/SSO?providerId=https%3A%2F%2Fshibboleth-sp.prod.proquest.com%2Fshibboleth&target=https%3A%2F%2Fwww.proquest.com%2Ftest.pdf"
+        },
+        {
+          "strength": 1,
+          "url": "https://gate.library.lse.ac.uk/idp/profile/Shibboleth/SSO?target=https%3A%2F%2Fwww.proquest.com%2Ftest.pdf&shire=https%3A%2F%2Fshibboleth-sp.prod.proquest.com%2FShibboleth.sso%2FSAML%2FPOST&providerId=https%3A%2F%2Fshibboleth-sp.prod.proquest.com%2Fshibboleth"
+        }
+      ],
+      "status": "observed"
+    },
+    {
+      "platform": "ebook-central",
+      "request": {
+        "IDPEntityId": "https://lse.ac.uk/idp",
+        "SPEntityId": "https://sp.eblib.com/shibboleth",
+        "targetURL": "https://ebookcentral.proquest.com/test.pdf"
+      },
+      "response": [
+        {
+          "strength": 3,
+          "url": "https://gate.library.lse.ac.uk/idp/profile/SAML2/Unsolicited/SSO?providerId=https%3A%2F%2Fsp.eblib.com%2Fshibboleth&target=https%3A%2F%2Febookcentral.proquest.com%2Ftest.pdf"
+        },
+        {
+          "strength": 1,
+          "url": "https://gate.library.lse.ac.uk/idp/profile/Shibboleth/SSO?target=https%3A%2F%2Febookcentral.proquest.com%2Ftest.pdf&shire=https%3A%2F%2Fsp.eblib.com%2FShibboleth.sso%2FSAML%2FPOST&providerId=https%3A%2F%2Fsp.eblib.com%2Fshibboleth"
+        }
+      ],
+      "status": "observed"
+    },
+    {
+      "platform": "wos",
+      "request": {
+        "IDPEntityId": "https://lse.ac.uk/idp",
+        "SPEntityId": "https://sp.tshhosting.com/shibboleth",
+        "targetURL": "https://www.webofscience.com/test.pdf"
+      },
+      "response": [
+        {
+          "strength": 3,
+          "url": "https://gate.library.lse.ac.uk/idp/profile/SAML2/Unsolicited/SSO?providerId=https%3A%2F%2Fsp.tshhosting.com%2Fshibboleth&target=https%3A%2F%2Fwww.webofscience.com%2Ftest.pdf"
+        },
+        {
+          "strength": 1,
+          "url": "https://gate.library.lse.ac.uk/idp/profile/Shibboleth/SSO?target=https%3A%2F%2Fwww.webofscience.com%2Ftest.pdf&shire=https%3A%2F%2Fwww.webofknowledge.com%2F%3Fauth%3DShibboleth&providerId=https%3A%2F%2Fsp.tshhosting.com%2Fshibboleth"
+        }
+      ],
+      "status": "observed"
+    },
+    {
+      "platform": "nejm",
+      "request": {
+        "IDPEntityId": "https://lse.ac.uk/idp",
+        "SPEntityId": "https://www.nejm.org/shibboleth",
+        "targetURL": "https://www.nejm.org/test.pdf"
+      },
+      "response": [
+        {
+          "strength": 10,
+          "url": "http://www.nejm.org/action/ssostart?idp=https%3A%2F%2Flse.ac.uk%2Fidp&redirectUri=https://www.nejm.org/test.pdf"
+        },
+        {
+          "strength": 3,
+          "url": "https://gate.library.lse.ac.uk/idp/profile/SAML2/Unsolicited/SSO?providerId=https%3A%2F%2Fwww.nejm.org%2Fshibboleth&target=https%3A%2F%2Fwww.nejm.org%2Ftest.pdf"
+        },
+        {
+          "strength": 1,
+          "url": "https://gate.library.lse.ac.uk/idp/profile/Shibboleth/SSO?target=https%3A%2F%2Fwww.nejm.org%2Ftest.pdf&shire=https%3A%2F%2Fwww.nejm.org%2Faction%2FsamlACS&providerId=https%3A%2F%2Fwww.nejm.org%2Fshibboleth"
+        }
+      ],
+      "status": "observed"
+    }
+  ]
+}

@@ -1,0 +1,685 @@
+[
+  {
+    "id": "tandf",
+    "name": "Taylor & Francis",
+    "hosts": [
+      "www.tandfonline.com",
+      "tandfonline.com"
+    ],
+    "auth": "template",
+    "endpoint": "https://www.tandfonline.com/action/ssostart",
+    "entity_param": "idp",
+    "target_param": "redirectUri",
+    "relative": true,
+    "sp": "",
+    "evidence": "documented",
+    "source": "https://www.ukfederation.org.uk/content/Documents/WAYFlessServices",
+    "notes": ""
+  },
+  {
+    "id": "wiley",
+    "name": "Wiley Online Library",
+    "hosts": [
+      "onlinelibrary.wiley.com"
+    ],
+    "auth": "template",
+    "endpoint": "https://onlinelibrary.wiley.com/action/ssostart",
+    "entity_param": "idp",
+    "target_param": "redirectUri",
+    "relative": true,
+    "sp": "",
+    "evidence": "documented",
+    "source": "https://onlinelibrary.wiley.com/library-info/resources/technical-information",
+    "notes": ""
+  },
+  {
+    "id": "elsevier",
+    "name": "ScienceDirect",
+    "hosts": [
+      "www.sciencedirect.com",
+      "sciencedirect.com",
+      "linkinghub.elsevier.com"
+    ],
+    "auth": "template",
+    "endpoint": "https://auth.elsevier.com/ShibAuth/institutionLogin",
+    "entity_param": "entityID",
+    "target_param": "appReturnURL",
+    "relative": false,
+    "sp": "",
+    "evidence": "documented",
+    "source": "https://www.elsevier.support/elsevieraccess/answer/how-can-i-build-a-wayfless-url-to-elsevier-products",
+    "notes": ""
+  },
+  {
+    "id": "springer",
+    "name": "Springer Nature Link",
+    "hosts": [
+      "link.springer.com",
+      "link.springernature.com"
+    ],
+    "auth": "template",
+    "endpoint": "https://fsso.springer.com/federation/init",
+    "entity_param": "entityId",
+    "target_param": "returnUrl",
+    "relative": false,
+    "sp": "https://fsso.springer.com",
+    "evidence": "wugen-observed",
+    "source": "https://wugen.ukfederation.org.uk/",
+    "notes": ""
+  },
+  {
+    "id": "bmc",
+    "name": "BioMed Central",
+    "hosts": [
+      "biomedcentral.com",
+      "biomedical-engineering-online.biomedcentral.com"
+    ],
+    "auth": "none",
+    "endpoint": "",
+    "entity_param": "entityID",
+    "target_param": "target",
+    "relative": false,
+    "sp": "",
+    "evidence": "documented",
+    "source": "https://wugen.ukfederation.org.uk/",
+    "notes": "Open-access host; preserve publisher and repository links."
+  },
+  {
+    "id": "nature",
+    "name": "Nature",
+    "hosts": [
+      "www.nature.com",
+      "nature.com"
+    ],
+    "auth": "template",
+    "endpoint": "https://sp.nature.com/saml/login",
+    "entity_param": "idp",
+    "target_param": "targetUrl",
+    "relative": false,
+    "sp": "https://secure.nature.com/shibboleth",
+    "evidence": "wugen-observed",
+    "source": "https://wugen.ukfederation.org.uk/",
+    "notes": ""
+  },
+  {
+    "id": "sage",
+    "name": "SAGE Journals",
+    "hosts": [
+      "journals.sagepub.com"
+    ],
+    "auth": "template",
+    "endpoint": "https://journals.sagepub.com/action/ssostart",
+    "entity_param": "idp",
+    "target_param": "redirectUri",
+    "relative": true,
+    "sp": "",
+    "evidence": "documented",
+    "source": "https://www.ukfederation.org.uk/content/Services/2008-08-12-sage",
+    "notes": ""
+  },
+  {
+    "id": "oup",
+    "name": "Oxford Academic",
+    "hosts": [
+      "academic.oup.com"
+    ],
+    "auth": "oup",
+    "endpoint": "",
+    "entity_param": "entityID",
+    "target_param": "target",
+    "relative": false,
+    "sp": "https://oup-sp.sams-sigma.com/shibboleth",
+    "evidence": "login-redirect-observed",
+    "source": "https://help.citylit.ac.uk/hc/en-gb/articles/12642597136669-Student-Centre-Library-online-resources",
+    "notes": ""
+  },
+  {
+    "id": "cambridge",
+    "name": "Cambridge Core",
+    "hosts": [
+      "www.cambridge.org",
+      "cambridge.org"
+    ],
+    "auth": "cambridge",
+    "endpoint": "",
+    "entity_param": "entityID",
+    "target_param": "target",
+    "relative": false,
+    "sp": "https://shibboleth.cambridge.org/shibboleth-sp",
+    "evidence": "publisher article login bridge observed",
+    "source": "https://www.cambridge.org/core/journals/journal-of-american-studies/article/1E4368D610A957B84F6DA3A58B8BF164",
+    "notes": "Uses Cambridge CJOShibb2 and Core SeamlessAccess receivers before returning to the resource; no institution-specific customer ID required."
+  },
+  {
+    "id": "ieee",
+    "name": "IEEE Xplore",
+    "hosts": [
+      "ieeexplore.ieee.org"
+    ],
+    "auth": "template",
+    "endpoint": "https://ieeexplore.ieee.org/servlet/wayf.jsp",
+    "entity_param": "entityId",
+    "target_param": "url",
+    "relative": false,
+    "sp": "https://ieeexplore.ieee.org/shibboleth-sp",
+    "evidence": "community",
+    "source": "https://github.com/szulwm/WAYFless",
+    "notes": ""
+  },
+  {
+    "id": "lww",
+    "name": "Lippincott / Wolters Kluwer",
+    "hosts": [
+      "journals.lww.com"
+    ],
+    "auth": "none",
+    "endpoint": "",
+    "entity_param": "entityID",
+    "target_param": "target",
+    "relative": false,
+    "sp": "",
+    "evidence": "documented",
+    "source": "https://wugen.ukfederation.org.uk/",
+    "notes": ""
+  },
+  {
+    "id": "ovid",
+    "name": "Ovid",
+    "hosts": [
+      "ovid.com"
+    ],
+    "auth": "ovid",
+    "endpoint": "",
+    "entity_param": "entityID",
+    "target_param": "target",
+    "relative": false,
+    "sp": "",
+    "evidence": "community",
+    "source": "https://github.com/szulwm/WAYFless",
+    "notes": "The documented Ovid community login opens its database list; PDF deep-link return is not established."
+  },
+  {
+    "id": "wk-library",
+    "name": "Wolters Kluwer Health Library",
+    "hosts": [
+      "lwwhealthlibrary.com",
+      "healthlibrary.com"
+    ],
+    "auth": "wugen",
+    "endpoint": "",
+    "entity_param": "entityID",
+    "target_param": "target",
+    "relative": false,
+    "sp": "https://sp.silverchair.com/wk/production/shibboleth",
+    "evidence": "documented",
+    "source": "https://wugen.ukfederation.org.uk/",
+    "notes": ""
+  },
+  {
+    "id": "degruyter",
+    "name": "De Gruyter Brill",
+    "hosts": [
+      "www.degruyterbrill.com",
+      "degruyterbrill.com",
+      "www.degruyter.com",
+      "degruyter.com"
+    ],
+    "auth": "template",
+    "endpoint": "https://connect.liblynx.com/wayfless/degruyter",
+    "entity_param": "entityID",
+    "target_param": "target",
+    "relative": false,
+    "sp": "",
+    "evidence": "documented",
+    "source": "https://www.degruyterbrill.com",
+    "notes": ""
+  },
+  {
+    "id": "brill",
+    "name": "Brill",
+    "hosts": [
+      "brill.com",
+      "brill.nl",
+      "brillonline.com"
+    ],
+    "auth": "wugen",
+    "endpoint": "",
+    "entity_param": "entityID",
+    "target_param": "target",
+    "relative": false,
+    "sp": "https://brill.com/saml/sp",
+    "evidence": "wugen-observed",
+    "source": "https://wugen.ukfederation.org.uk/",
+    "notes": "Legacy Brill platform. SAML login-only routes do not establish deep-link return behavior."
+  },
+  {
+    "id": "acs",
+    "name": "ACS Publications",
+    "hosts": [
+      "pubs.acs.org"
+    ],
+    "auth": "wugen",
+    "endpoint": "",
+    "entity_param": "entityID",
+    "target_param": "target",
+    "relative": false,
+    "sp": "https://sp.silverchair.com/acs/production/shibboleth",
+    "evidence": "wugen-observed",
+    "source": "https://wugen.ukfederation.org.uk/",
+    "notes": "Current Silverchair SP; historical Atypon syntax retained only in audit."
+  },
+  {
+    "id": "rsc",
+    "name": "Royal Society of Chemistry",
+    "hosts": [
+      "pubs.rsc.org"
+    ],
+    "auth": "template",
+    "endpoint": "https://www.rsc.org/rsc-id/account/checkfederatedaccess",
+    "entity_param": "instituteurl",
+    "target_param": "returnurl",
+    "relative": false,
+    "sp": "",
+    "evidence": "community",
+    "source": "https://github.com/szulwm/WAYFless",
+    "notes": ""
+  },
+  {
+    "id": "emerald",
+    "name": "Emerald Insight",
+    "hosts": [
+      "www.emerald.com",
+      "emerald.com",
+      "emeraldinsight.com"
+    ],
+    "auth": "template",
+    "endpoint": "https://www.emerald.com/Shibboleth.sso/Login",
+    "entity_param": "entityID",
+    "target_param": "target",
+    "relative": false,
+    "sp": "",
+    "evidence": "documented",
+    "source": "https://emeraldpublishinggroup.freshdesk.com/support/solutions/articles/36000054051-creating-a-wayfless-url-on-emerald-insight",
+    "notes": ""
+  },
+  {
+    "id": "jstor",
+    "name": "JSTOR",
+    "hosts": [
+      "www.jstor.org",
+      "jstor.org"
+    ],
+    "auth": "jstor",
+    "endpoint": "https://shibbolethsp.jstor.org/start",
+    "entity_param": "entityID",
+    "target_param": "target",
+    "relative": false,
+    "sp": "",
+    "evidence": "documented",
+    "source": "https://support.jstor.org/hc/en-us/articles/115005162028-Access-Management-Shibboleth-OpenAthens",
+    "notes": ""
+  },
+  {
+    "id": "acm",
+    "name": "ACM Digital Library",
+    "hosts": [
+      "dl.acm.org"
+    ],
+    "auth": "template",
+    "endpoint": "https://dl.acm.org/action/ssostart",
+    "entity_param": "idp",
+    "target_param": "redirectUri",
+    "relative": true,
+    "sp": "",
+    "evidence": "community",
+    "source": "https://github.com/szulwm/WAYFless",
+    "notes": ""
+  },
+  {
+    "id": "apa",
+    "name": "APA PsycNet",
+    "hosts": [
+      "psycnet.apa.org"
+    ],
+    "auth": "apa",
+    "endpoint": "https://sso.apa.org/apasso/openid_connect_login",
+    "entity_param": "entityID",
+    "target_param": "target",
+    "relative": false,
+    "sp": "http://my.apa.org/openathens/oa/metadata",
+    "evidence": "wugen-observed",
+    "source": "https://wugen.ukfederation.org.uk/",
+    "notes": ""
+  },
+  {
+    "id": "muse",
+    "name": "Project MUSE",
+    "hosts": [
+      "muse.jhu.edu"
+    ],
+    "auth": "wugen",
+    "endpoint": "",
+    "entity_param": "entityID",
+    "target_param": "target",
+    "relative": false,
+    "sp": "https://muse.jhu.edu/shibboleth",
+    "evidence": "wugen-observed",
+    "source": "https://wugen.ukfederation.org.uk/",
+    "notes": ""
+  },
+  {
+    "id": "aip",
+    "name": "AIP Publishing",
+    "hosts": [
+      "pubs.aip.org",
+      "aip.scitation.org"
+    ],
+    "auth": "wugen",
+    "endpoint": "",
+    "entity_param": "entityID",
+    "target_param": "target",
+    "relative": false,
+    "sp": "https://sp.silverchair.com/aipp/production/shibboleth",
+    "evidence": "documented",
+    "source": "https://wugen.ukfederation.org.uk/",
+    "notes": ""
+  },
+  {
+    "id": "annual",
+    "name": "Annual Reviews",
+    "hosts": [
+      "www.annualreviews.org",
+      "annualreviews.org"
+    ],
+    "auth": "template",
+    "endpoint": "https://www.annualreviews.org/session/ext/shib",
+    "entity_param": "entityId",
+    "target_param": "url",
+    "relative": false,
+    "sp": "https://www.annualreviews.org/shib",
+    "evidence": "wugen-observed",
+    "source": "https://wugen.ukfederation.org.uk/",
+    "notes": "Current Ingenta Edify authentication; replaces historic Atypon syntax."
+  },
+  {
+    "id": "asce",
+    "name": "ASCE Library",
+    "hosts": [
+      "ascelibrary.org"
+    ],
+    "auth": "template",
+    "endpoint": "https://ascelibrary.org/action/ssostart",
+    "entity_param": "idp",
+    "target_param": "redirectUri",
+    "relative": true,
+    "sp": "",
+    "evidence": "community",
+    "source": "https://github.com/szulwm/WAYFless",
+    "notes": ""
+  },
+  {
+    "id": "siam",
+    "name": "SIAM",
+    "hosts": [
+      "epubs.siam.org"
+    ],
+    "auth": "template",
+    "endpoint": "https://epubs.siam.org/action/ssostart",
+    "entity_param": "idp",
+    "target_param": "redirectUri",
+    "relative": true,
+    "sp": "",
+    "evidence": "community",
+    "source": "https://github.com/szulwm/WAYFless",
+    "notes": ""
+  },
+  {
+    "id": "royal-society",
+    "name": "Royal Society Publishing",
+    "hosts": [
+      "royalsocietypublishing.org"
+    ],
+    "auth": "template",
+    "endpoint": "https://royalsocietypublishing.org/Shibboleth.sso/Login",
+    "entity_param": "entityID",
+    "target_param": "target",
+    "relative": false,
+    "sp": "https://sp.silverchair.com/trs/production/shibboleth",
+    "evidence": "documented",
+    "source": "https://royalsociety.org/journals/librarians/account-management/manage-account/",
+    "notes": ""
+  },
+  {
+    "id": "mit",
+    "name": "MIT Press Direct",
+    "hosts": [
+      "direct.mit.edu"
+    ],
+    "auth": "wugen",
+    "endpoint": "",
+    "entity_param": "entityID",
+    "target_param": "target",
+    "relative": false,
+    "sp": "https://sp.silverchair.com/mitp/production/shibboleth",
+    "evidence": "wugen-observed",
+    "source": "https://wugen.ukfederation.org.uk/",
+    "notes": ""
+  },
+  {
+    "id": "iop",
+    "name": "IOPscience",
+    "hosts": [
+      "iopscience.iop.org"
+    ],
+    "auth": "template",
+    "endpoint": "https://myiopscience.iop.org/signin",
+    "entity_param": "entity",
+    "target_param": "target",
+    "relative": false,
+    "sp": "https://ticket.iop.org/shibboleth",
+    "evidence": "community",
+    "source": "https://github.com/szulwm/WAYFless",
+    "notes": ""
+  },
+  {
+    "id": "hein",
+    "name": "HeinOnline",
+    "hosts": [
+      "heinonline.org"
+    ],
+    "auth": "wugen",
+    "endpoint": "",
+    "entity_param": "entityID",
+    "target_param": "target",
+    "relative": false,
+    "sp": "https://heinonline.org/entity",
+    "evidence": "wugen-observed",
+    "source": "https://wugen.ukfederation.org.uk/",
+    "notes": ""
+  },
+  {
+    "id": "proquest",
+    "name": "ProQuest",
+    "hosts": [
+      "www.proquest.com",
+      "search.proquest.com"
+    ],
+    "auth": "wugen",
+    "endpoint": "",
+    "entity_param": "entityID",
+    "target_param": "target",
+    "relative": false,
+    "sp": "https://shibboleth-sp.prod.proquest.com/shibboleth",
+    "evidence": "documented",
+    "source": "https://wugen.ukfederation.org.uk/",
+    "notes": "Session-dependent. Per-institution accountid links require separate configuration."
+  },
+  {
+    "id": "ebook-central",
+    "name": "ProQuest Ebook Central",
+    "hosts": [
+      "ebookcentral.proquest.com"
+    ],
+    "auth": "wugen",
+    "endpoint": "",
+    "entity_param": "entityID",
+    "target_param": "target",
+    "relative": false,
+    "sp": "https://sp.eblib.com/shibboleth",
+    "evidence": "documented",
+    "source": "https://wugen.ukfederation.org.uk/",
+    "notes": "DRM/download workflows may require browser interaction."
+  },
+  {
+    "id": "ebsco",
+    "name": "EBSCO",
+    "hosts": [
+      "ebscohost.com",
+      "research.ebsco.com"
+    ],
+    "auth": "ebsco",
+    "endpoint": "",
+    "entity_param": "entityID",
+    "target_param": "target",
+    "relative": false,
+    "sp": "",
+    "evidence": "community",
+    "source": "https://github.com/szulwm/WAYFless",
+    "notes": "Session-specific PDF URLs; institution customer-ID override may be needed."
+  },
+  {
+    "id": "scopus",
+    "name": "Scopus",
+    "hosts": [
+      "www.scopus.com",
+      "scopus.com"
+    ],
+    "auth": "template",
+    "endpoint": "https://auth.elsevier.com/ShibAuth/institutionLogin",
+    "entity_param": "entityID",
+    "target_param": "appReturnURL",
+    "relative": false,
+    "sp": "",
+    "evidence": "documented",
+    "source": "https://www.elsevier.support/elsevieraccess/answer/how-can-i-build-a-wayfless-url-to-elsevier-products",
+    "notes": "Index/service destination, not a primary PDF host."
+  },
+  {
+    "id": "scival",
+    "name": "SciVal",
+    "hosts": [
+      "www.scival.com",
+      "scival.com"
+    ],
+    "auth": "template",
+    "endpoint": "https://auth.elsevier.com/ShibAuth/institutionLogin",
+    "entity_param": "entityID",
+    "target_param": "appReturnURL",
+    "relative": false,
+    "sp": "",
+    "evidence": "documented",
+    "source": "https://www.elsevier.support/elsevieraccess/answer/how-can-i-build-a-wayfless-url-to-elsevier-products",
+    "notes": "Index/service destination, not a primary PDF host."
+  },
+  {
+    "id": "reaxys",
+    "name": "Reaxys",
+    "hosts": [
+      "www.reaxys.com",
+      "reaxys.com"
+    ],
+    "auth": "reaxys",
+    "endpoint": "https://auth.elsevier.com/ShibAuth/institutionLogin",
+    "entity_param": "entityID",
+    "target_param": "appReturnURL",
+    "relative": false,
+    "sp": "",
+    "evidence": "documented",
+    "source": "https://www.elsevier.support/elsevieraccess/answer/how-can-i-build-a-wayfless-url-to-elsevier-products",
+    "notes": "Index/service destination, not a primary PDF host. Reaxys uses a separate sign-in callback."
+  },
+  {
+    "id": "wos",
+    "name": "Web of Science",
+    "hosts": [
+      "www.webofscience.com",
+      "webofknowledge.com"
+    ],
+    "auth": "wugen",
+    "endpoint": "",
+    "entity_param": "entityID",
+    "target_param": "target",
+    "relative": false,
+    "sp": "https://sp.tshhosting.com/shibboleth",
+    "evidence": "wugen-observed",
+    "source": "https://wugen.ukfederation.org.uk/",
+    "notes": "Citation index; prefer the actual publisher for PDFs."
+  },
+  {
+    "id": "boa",
+    "name": "British Online Archives",
+    "hosts": [
+      "www.britishonlinearchives.co.uk",
+      "britishonlinearchives.co.uk"
+    ],
+    "auth": "template",
+    "endpoint": "https://www.britishonlinearchives.co.uk/wayfless",
+    "entity_param": "entityID",
+    "target_param": "target",
+    "relative": false,
+    "sp": "",
+    "evidence": "documented",
+    "source": "https://www.ukfederation.org.uk/content/Documents/WAYFlessServices",
+    "notes": ""
+  },
+  {
+    "id": "westlaw",
+    "name": "Thomson Reuters / Westlaw",
+    "hosts": [
+      "westlaw.com"
+    ],
+    "auth": "template",
+    "endpoint": "https://signon.thomsonreuters.com/federation/UKF",
+    "entity_param": "entityID",
+    "target_param": "returnto",
+    "relative": false,
+    "sp": "",
+    "evidence": "documented",
+    "source": "https://www.ukfederation.org.uk/content/Documents/WAYFlessServices",
+    "notes": "UK Federation-specific service. Not a primary scholarly PDF host."
+  },
+  {
+    "id": "mdpi",
+    "name": "MDPI",
+    "hosts": [
+      "www.mdpi.com",
+      "mdpi.com"
+    ],
+    "auth": "none",
+    "endpoint": "",
+    "entity_param": "entityID",
+    "target_param": "target",
+    "relative": false,
+    "sp": "",
+    "evidence": "documented",
+    "source": "https://wugen.ukfederation.org.uk/",
+    "notes": ""
+  },
+  {
+    "id": "nejm",
+    "name": "New England Journal of Medicine",
+    "hosts": [
+      "www.nejm.org",
+      "nejm.org"
+    ],
+    "auth": "template",
+    "endpoint": "https://www.nejm.org/action/ssostart",
+    "entity_param": "idp",
+    "target_param": "redirectUri",
+    "relative": true,
+    "sp": "https://www.nejm.org/shibboleth",
+    "evidence": "chrome-login-observed",
+    "source": "https://www.nejm.org/action/ssostart?redirectUri=",
+    "notes": "Publisher-start route replaces IdP fallback rejected for invalid RelayState. LSE reaches terms acceptance; Tübingen reaches login. PDF return unverified."
+  }
+]

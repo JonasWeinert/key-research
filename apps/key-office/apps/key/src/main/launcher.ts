@@ -108,6 +108,10 @@ export class Launcher {
   changed() {
     if (this.window && !this.window.isDestroyed()) this.window.webContents.send("launcher-changed");
   }
+  /** Whether `sender` is the workspaces window's own page. */
+  owns(sender: Electron.WebContents) {
+    return this.isOpen() && sender === this.window!.webContents;
+  }
   isOpen() {
     return !!this.window && !this.window.isDestroyed();
   }

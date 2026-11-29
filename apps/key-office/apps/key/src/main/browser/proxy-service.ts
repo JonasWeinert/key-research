@@ -13,6 +13,7 @@ import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { net, powerMonitor, type OnHeadersReceivedListenerDetails, type WebContents } from "electron";
 import { browserSession, observeResponses } from "./profile";
+import { isIdentityUrl } from "./sign-in-entry";
 import { classifyPage, classifyProbe, classifyResponse, pageFacts, PAGE_ACCESS_SCRIPT, sameSite, signInPage, type AccessVerdict } from "./access";
 import { choose, decide, learn, mayProbe, newNetwork, type Decision, type DecisionWhy, type LearnedNetwork, type ProxyMode, type Route } from "./access-state";
 import { currentNetwork, watchNetwork, type NetworkInfo } from "./network";
@@ -122,6 +123,17 @@ async function unwrap<T>(result: Promise<AccessRun<T>>) {
 /** Judges a page loaded off screen (a saved page): its access, learned for the network. */
 export function judgeLoadedPage(contents: WebContents, requested: string) {
   return current?.judgePage(contents, requested) ?? Promise.resolve(undefined);
+}
+
+/** An address that is part of a sign-in whatever its host: an identity provider's, or a
+ * SAML / Shibboleth step of a publisher. */
+export function signInAddress(url: string) {
+  if (isIdentityUrl(url)) return true;
+  try {
+    return /\/(ShibAuth|Shibboleth\.sso|SHIRE|saml2?|simplesaml|idp\/profile|adfs\/ls)(\/|$)|\/(ssostart|institutionLogin|wayf)\b/i.test(new URL(url).pathname);
+  } catch {
+    return false;
+  }
 }
 
 export class ProxyService {
@@ -316,6 +328,15 @@ export class ProxyService {
     return toProxy(proxy, url);
   }
 
+  private signInEndpoints: string[] = [];
+  /** The publishers' institutional sign-in addresses (the library host's list: key-scholar-access). */
+  setSignInEndpoints(endpoints: string[]) {
+    this.signInEndpoints = endpoints.filter((e) => /^https:\/\//i.test(e)).map((e) => e.toLowerCase());
+  }
+  private publisherSignIn(url: string) {
+    const address = url.split(/[?#]/)[0].toLowerCase();
+    return this.signInEndpoints.some((endpoint) => address === endpoint || address.startsWith(endpoint.endsWith("/") ? endpoint : `${endpoint}/`));
+  }
   private redirectFor(tab: TabState, url: string) {
     const { prefs, proxies } = this.data;
     const host = hostOf(url);
@@ -324,6 +345,10 @@ export class ProxyService {
     if (tab.attempt && (tab.attempt.host !== host || now - tab.attempt.at > ATTEMPT_MS) && !signInPage(url)) tab.attempt = undefined;
     if (tab.notice && tab.notice.host !== host) tab.notice = undefined;
     if (!host || tab.bypass === host || prefs.excluded.includes(host)) return undefined;
+    // A sign-in is never sent through a proxy: the institution's own page, and a publisher's
+    // institutional sign-in, must be reached at their real addresses (through a proxy the
+    // sign-in comes back to an address the institution did not send it from, and fails).
+    if (this.publisherSignIn(url) || signInAddress(url)) return undefined;
     if (findProxied(proxies, url)) return undefined;
     const proxy = proxyForHost(proxies, host);
     if (!proxy || proxyHost(proxy) === host) return undefined;

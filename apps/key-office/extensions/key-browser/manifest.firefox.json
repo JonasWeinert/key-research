@@ -1,0 +1,10 @@
+{
+  "manifest_version": 2,
+  "name": "Key",
+  "version": "0.1.0",
+  "description": "Lets the Key app fetch article PDFs through this browser, with your library sign-ins.",
+  "permissions": ["tabs", "tabGroups", "webRequest", "webRequestBlocking", "storage", "alarms", "<all_urls>"],
+  "background": { "scripts": ["background.js"], "persistent": true },
+  "content_scripts": [{ "matches": ["http://127.0.0.1/*"], "js": ["pair.js"], "run_at": "document_end" }],
+  "browser_specific_settings": { "gecko": { "id": "browser@key.app", "strict_min_version": "115.0" } }
+}

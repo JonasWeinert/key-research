@@ -2363,6 +2363,7 @@ dependencies = [
  "key-reference",
  "key-review",
  "key-safe-http",
+ "key-scholar-access",
  "key-semantic-search",
  "key-store",
  "key-zotero",
@@ -2491,6 +2492,15 @@ dependencies = [
  "tempfile",
  "url",
  "zed-reqwest",
+]
+
+[[package]]
+name = "key-scholar-access"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "url",
 ]
 
 [[package]]

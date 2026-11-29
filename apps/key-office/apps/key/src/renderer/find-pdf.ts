@@ -15,7 +15,11 @@ export interface FindPdfResult {
   status: "attached" | "hasFile" | "browser" | "notFound";
   /** The source keeps a saved web page as its full text (and still has no PDF). */
   savedPage?: boolean;
-  via?: "openalex" | "unpaywall" | "arxiv" | "pmc" | "source";
+  via?: "openalex" | "unpaywall" | "arxiv" | "pmc" | "source" | "browser";
+  /** The browser the PDF came through (Settings › Web › Library access). */
+  browser?: string;
+  /** The browser was tried and brought no PDF: why, in a sentence. */
+  browserRoute?: { reason: string; browser?: string; message: string };
   url?: string;
   source?: Source;
   tried?: { url: string; via: string; reason: string }[];
@@ -27,10 +31,11 @@ const VIA: Record<string, string> = { openalex: "OpenAlex", unpaywall: "Unpaywal
 export function findPdfMessage(result: FindPdfResult) {
   switch (result.status) {
     case "attached":
-      return `Found an open-access PDF via ${VIA[result.via ?? ""] ?? "the web"}`;
+      return result.via === "browser" ? `Found the PDF through ${result.browser ?? "your browser"}` : `Found an open-access PDF via ${VIA[result.via ?? ""] ?? "the web"}`;
     case "hasFile":
       return "This source has its file already";
     case "browser":
+      if (result.browserRoute?.message) return `${result.browserRoute.message} The publisher’s page is open: a PDF you open there is attached to this source.`;
       return result.tried?.length
         ? "No open-access PDF could be downloaded. The publisher’s page is open: a PDF you open there is attached to this source."
         : "No open-access copy is known. The publisher’s page is open: a PDF you open there is attached to this source.";
@@ -39,8 +44,10 @@ export function findPdfMessage(result: FindPdfResult) {
   }
 }
 
-export function findPdfRequest(invoke: Invoke, workspaceId: string, sourceId: string) {
-  return invoke<FindPdfResult>("web_find_pdf", { id: sourceId }, workspaceId);
+/** `through`: "one" when the person asked for this source (a sign-in their browser needs is
+ * waited for), "many" in a run over several. */
+export function findPdfRequest(invoke: Invoke, workspaceId: string, sourceId: string, options: { title?: string; through?: "one" | "many" } = {}) {
+  return invoke<FindPdfResult>("web_find_pdf", { id: sourceId, title: options.title ?? "", through: options.through ?? "many" }, workspaceId);
 }
 
 /** Opens the landing page in the in-app browser, set to attach the PDF captured there. */
@@ -50,7 +57,7 @@ export function browseForPdf(url: string, workspaceId: string, source: Pick<Sour
 
 /** Find PDF for one source: attached, or its landing page opened in the browser. */
 export async function findPdf(invoke: Invoke, workspaceId: string, source: Pick<Source, "id" | "title">, options: { browse?: boolean; quiet?: boolean } = {}) {
-  const result = await findPdfRequest(invoke, workspaceId, source.id);
+  const result = await findPdfRequest(invoke, workspaceId, source.id, { title: source.title, through: "one" });
   if (result.status === "attached") libraryChanged();
   if (result.status === "browser" && result.url && options.browse !== false) await browseForPdf(result.url, workspaceId, source).catch(() => undefined);
   if (!options.quiet) toast(findPdfMessage(result));
@@ -125,10 +132,13 @@ export async function findPdfs(invoke: Invoke, workspaceId: string, sources: (Pi
   let savedPages = 0;
   let notFound = 0;
   const pages: FindPdfPageRow[] = [];
+  // What the person's browser needs before it can fetch more (a sign-in), said once at the end.
+  let browserNote = "";
   set({ done: 0, total: wanted.length, found, running: true });
   for (const [i, source] of wanted.entries()) {
     if (cancelled) break;
-    const result = await findPdfRequest(invoke, workspaceId, source.id).catch(() => undefined);
+    const result = await findPdfRequest(invoke, workspaceId, source.id, { title: source.title, through: "many" }).catch(() => undefined);
+    if (result?.browserRoute?.message && (result.browserRoute.reason === "needs-you" || result.browserRoute.reason === "refused")) browserNote = result.browserRoute.message;
     if (result?.status === "attached") found++;
     else if (result?.savedPage) savedPages++;
     if (result?.status === "browser" && result.url) pages.push({ id: source.id, title: source.title || "Untitled", url: result.url, savedPage: result.savedPage });
@@ -144,7 +154,7 @@ export async function findPdfs(invoke: Invoke, workspaceId: string, sources: (Pi
     pages.length ? `${pages.length} on the publisher’s page` : "",
     savedPages ? `${savedPages} keep${savedPages === 1 ? "s" : ""} a saved page` : "",
   ].filter(Boolean);
-  toast(parts.join("; "));
+  toast(browserNote ? `${parts.join("; ")}. ${browserNote}` : parts.join("; "));
   return { found, total: wanted.length, pages: pages.length, savedPages };
 }
 

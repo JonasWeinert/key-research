@@ -1,0 +1,167 @@
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { request as httpRequest } from "node:http";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { allowedRequest, BrowserBridge } from "./bridge";
+
+let dir: string;
+let bridge: BrowserBridge;
+let port: number;
+const base = () => `http://127.0.0.1:${port}`;
+
+/** A request as the extension (or a web page, with `origin`) would make it. */
+function call(path: string, init: { method?: string; token?: string; origin?: string; body?: string | Buffer; host?: string } = {}) {
+  return new Promise<{ status: number; body: Buffer }>((resolve, reject) => {
+    const request = httpRequest(
+      { host: "127.0.0.1", port, path, method: init.method ?? "GET", headers: { host: init.host ?? `127.0.0.1:${port}`, ...(init.token ? { authorization: `Bearer ${init.token}` } : {}), ...(init.origin ? { origin: init.origin } : {}) } },
+      (response) => {
+        const parts: Buffer[] = [];
+        response.on("data", (c: Buffer) => parts.push(c));
+        response.on("end", () => resolve({ status: response.statusCode ?? 0, body: Buffer.concat(parts) }));
+      },
+    );
+    request.on("error", reject);
+    request.end(init.body);
+  });
+}
+async function pair(id = "chrome", name = "Google Chrome") {
+  const url = bridge.beginPairing({ id, name });
+  const page = (await call(new URL(url).pathname)).body.toString("utf8");
+  const token = /data-key-token="([^"]+)"/.exec(page)![1];
+  return { url, token };
+}
+
+beforeEach(async () => {
+  dir = await mkdtemp(join(tmpdir(), "key-bridge-"));
+  port = 48000 + Math.floor(Math.random() * 1500);
+  bridge = await new BrowserBridge({ file: join(dir, "bridge.json"), incoming: join(dir, "incoming"), port }).start();
+});
+afterEach(async () => {
+  bridge.stop();
+  await rm(dir, { recursive: true, force: true });
+});
+
+describe("allowedRequest", () => {
+  it("answers this server's own address only, and never a web page", () => {
+    expect(allowedRequest({ host: "127.0.0.1:47615" })).toBe(true);
+    expect(allowedRequest({ host: "127.0.0.1:47615", origin: "chrome-extension://abcdef" })).toBe(true);
+    expect(allowedRequest({ host: "127.0.0.1:47615", origin: "moz-extension://abcdef" })).toBe(true);
+    expect(allowedRequest({ host: "127.0.0.1:47615", origin: "https://evil.example" })).toBe(false);
+    expect(allowedRequest({ host: "evil.example" })).toBe(false);
+    expect(allowedRequest({ host: "localhost:47615" })).toBe(false);
+  });
+});
+
+describe("BrowserBridge", () => {
+  it("answers nothing without a token, and nothing to a web page", async () => {
+    expect((await call("/next?browser=chrome")).status).toBe(401);
+    expect((await call("/next?browser=chrome", { token: "x".repeat(43) })).status).toBe(401);
+    const { token } = await pair();
+    expect((await call("/next?browser=chrome", { token, origin: "https://evil.example" })).status).toBe(403);
+    expect((await call("/status/abc", { method: "POST", token, host: "evil.example" })).status).toBe(403);
+  });
+
+  it("pairs a browser when its extension first uses the token from Key's page", async () => {
+    expect(bridge.status().browsers).toEqual([]);
+    const { url, token } = await pair();
+    expect(bridge.status().browsers).toEqual([]);
+    const poll = call("/next?browser=chrome&version=0.1.0", { token });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(bridge.status().browsers).toMatchObject([{ id: "chrome", name: "Google Chrome", connected: true, version: "0.1.0" }]);
+    expect(JSON.parse(await readFile(join(dir, "bridge.json"), "utf8")).browsers[0].token).toBe(token);
+    // The page says so, and no longer carries the token.
+    expect(JSON.parse((await call(`${new URL(url).pathname}/state`)).body.toString())).toEqual({ paired: true });
+    expect((await call(new URL(url).pathname)).body.toString()).not.toContain("data-key-token");
+    await bridge.unpair("chrome");
+    expect((await poll).status).toBe(204);
+    expect((await call("/next", { token })).status).toBe(401);
+  });
+
+  it("keeps the pairing across a restart", async () => {
+    const { token } = await pair();
+    void call("/next", { token });
+    await new Promise((r) => setTimeout(r, 50));
+    bridge.stop();
+    bridge = await new BrowserBridge({ file: join(dir, "bridge.json"), incoming: join(dir, "incoming"), port }).start();
+    expect(bridge.status().browsers).toMatchObject([{ id: "chrome", connected: false }]);
+  });
+
+  it("says so when no browser is connected", async () => {
+    expect(await bridge.fetchPdf("https://publisher.example/article")).toMatchObject({ ok: false, reason: "not-connected" });
+  });
+
+  it("hands a job to the waiting extension and takes its PDF", async () => {
+    const { token } = await pair();
+    const poll = call("/next", { token });
+    await new Promise((r) => setTimeout(r, 30));
+    const seen: string[] = [];
+    const fetching = bridge.fetchPdf("https://publisher.example/article", { onStatus: (s) => seen.push(s) });
+    const job = JSON.parse((await poll).body.toString());
+    expect(job).toMatchObject({ kind: "pdf", url: "https://publisher.example/article" });
+    await call(`/status/${job.id}`, { method: "POST", token, body: JSON.stringify({ status: "opened" }) });
+    expect((await call(`/result/${job.id}?from=${encodeURIComponent("https://cdn.example/a.pdf")}`, { method: "POST", token, body: Buffer.from("%PDF-1.7 test") })).status).toBe(204);
+    const result = await fetching;
+    expect(result).toMatchObject({ ok: true, from: "https://cdn.example/a.pdf", bytes: 13, browser: "chrome" });
+    expect(result.ok && (await readFile(result.path, "latin1"))).toBe("%PDF-1.7 test");
+    expect(seen).toEqual(["opened"]);
+    // The job is over: nothing more is taken for it.
+    expect((await call(`/result/${job.id}`, { method: "POST", token, body: Buffer.from("%PDF-again") })).status).toBe(410);
+  });
+
+  it("refuses a file that is not a PDF", async () => {
+    const { token } = await pair();
+    const poll = call("/next", { token });
+    await new Promise((r) => setTimeout(r, 30));
+    const fetching = bridge.fetchPdf("https://publisher.example/article", { timeoutMs: 300 });
+    const job = JSON.parse((await poll).body.toString());
+    expect((await call(`/result/${job.id}`, { method: "POST", token, body: Buffer.from("<html>Sign in</html>") })).status).toBe(400);
+    expect(await fetching).toMatchObject({ ok: false, reason: "timeout" });
+  });
+
+  it("ends a job at once when the page asks for the person and nobody is waiting", async () => {
+    const { token } = await pair();
+    const poll = call("/next", { token });
+    await new Promise((r) => setTimeout(r, 30));
+    const fetching = bridge.fetchPdf("https://publisher.example/article");
+    const job = JSON.parse((await poll).body.toString());
+    const next = call("/next", { token });
+    await call(`/status/${job.id}`, { method: "POST", token, body: JSON.stringify({ status: "needs-you", detail: "sign-in|login.library.example" }) });
+    expect(await fetching).toMatchObject({ ok: false, reason: "needs-you", host: "login.library.example" });
+    // Its tab is closed.
+    expect(JSON.parse((await next).body.toString())).toEqual({ kind: "cancel", for: job.id });
+  });
+
+  it("waits for the person when asked to, and takes the PDF that follows", async () => {
+    const { token } = await pair();
+    const poll = call("/next", { token });
+    await new Promise((r) => setTimeout(r, 30));
+    const fetching = bridge.fetchPdf("https://publisher.example/article", { waitForPersonMs: 5000 });
+    const job = JSON.parse((await poll).body.toString());
+    await call(`/status/${job.id}`, { method: "POST", token, body: JSON.stringify({ status: "needs-you", detail: "check|publisher.example" }) });
+    await call(`/result/${job.id}`, { method: "POST", token, body: Buffer.from("%PDF-1.4") });
+    expect(await fetching).toMatchObject({ ok: true });
+  });
+
+  it("reports a refusal and a page without a PDF", async () => {
+    const { token } = await pair();
+    for (const [status, detail, reason, host] of [
+      ["refused", "403|www.publisher.example", "refused", "www.publisher.example"],
+      ["no-pdf", "www.publisher.example", "no-pdf", "www.publisher.example"],
+    ] as const) {
+      const poll = call("/next", { token });
+      await new Promise((r) => setTimeout(r, 30));
+      const fetching = bridge.fetchPdf("https://publisher.example/article");
+      const job = JSON.parse((await poll).body.toString());
+      await call(`/status/${job.id}`, { method: "POST", token, body: JSON.stringify({ status, detail }) });
+      expect(await fetching).toMatchObject({ ok: false, reason, host });
+    }
+  });
+
+  it("fetches only https addresses", async () => {
+    const { token } = await pair();
+    void call("/next", { token });
+    await new Promise((r) => setTimeout(r, 30));
+    expect(await bridge.fetchPdf("file:///etc/passwd")).toMatchObject({ ok: false, reason: "failed" });
+  });
+});

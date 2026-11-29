@@ -7,6 +7,8 @@ import { dirname, join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { isTestRun } from './app-notices'
 import { DEFAULT_SPELLING, sanitizeSpelling, type SpellingSetting } from '../shared/spelling'
+import { DEFAULT_ACCESS, sanitizeAccess, type AccessSetting } from '../shared/access'
+export type { AccessInstitution, AccessSetting, PaceRange } from '../shared/access'
 
 /** Set by whoever launched the app (a smoke opting in to downloads); wins over the setting. */
 const launchedAutoDownload = process.env.KEY_MODELS_AUTO_DOWNLOAD
@@ -57,6 +59,9 @@ export interface AppSettings {
   webEngines: WebEnginesSetting
   /** Spelling & AutoCorrect, for every editor (main/spelling.ts, docs/spelling.md). */
   spelling: SpellingSetting
+  /** Institutional access: the institution, and the browser route for PDFs and its pace
+   *  (main/access-route.ts, docs/institutional-access.md). */
+  access: AccessSetting
 }
 export interface WebEnginesSetting {
   order: string[]
@@ -80,7 +85,7 @@ export interface WebProviderSetting {
   /** A self-hosted engine's address (SearXNG). */
   baseUrl?: string
 }
-const DEFAULTS: AppSettings = { webEngines: { order: [], fallback: 'next', scholarly: false }, theme: 'system', onboarded: false, layoutModel: true, modelsAutoDownload: true, modelsOwnSourcesOnly: false, zoteroSync: false, openalex: true, openalexMailto: '', openalexApiKey: '', webProviders: {}, addFromSource: 'ask', citationStyle: 'apa', citationLocale: 'en-US', findPdfOnAdd: false, openAtLaunch: 'workspaces', signInNotice: true, signInBrowser: 'default', tips: { seen: [], off: false }, readingMode: { pdf: false, web: false }, spelling: DEFAULT_SPELLING }
+const DEFAULTS: AppSettings = { webEngines: { order: [], fallback: 'next', scholarly: false }, theme: 'system', onboarded: false, layoutModel: true, modelsAutoDownload: true, modelsOwnSourcesOnly: false, zoteroSync: false, openalex: true, openalexMailto: '', openalexApiKey: '', webProviders: {}, addFromSource: 'ask', citationStyle: 'apa', citationLocale: 'en-US', findPdfOnAdd: false, openAtLaunch: 'workspaces', signInNotice: true, signInBrowser: 'default', tips: { seen: [], off: false }, readingMode: { pdf: false, web: false }, spelling: DEFAULT_SPELLING, access: DEFAULT_ACCESS }
 
 export class AppSettingsStore {
   private value: AppSettings = { ...DEFAULTS }
@@ -133,6 +138,7 @@ function sanitize(input: AppSettings): AppSettings {
     readingMode: { pdf: input.readingMode?.pdf === true, web: input.readingMode?.web === true },
     webEngines: webEngines(input.webEngines),
     spelling: sanitizeSpelling(input.spelling),
+    access: sanitizeAccess(input.access),
   }
 }
 

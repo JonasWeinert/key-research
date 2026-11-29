@@ -96,7 +96,7 @@ const BACKGROUND_QUEUED = 64;
 /** Waiting this long counts as one class better, so background work still moves. */
 const AGING_MS = 2000;
 /** Network commands, until the host's table says otherwise. */
-const SLOW_FALLBACK = /^(web_search|web_lookup|web_find_pdf|web_add_identifiers|scholarly_|global_search|store_zotero_|store_import_zotero|feeds_refresh|feeds_discover|feeds_subscribe|store_openalex_)/;
+const SLOW_FALLBACK = /^(web_search|web_lookup|web_find_pdf|web_access_|web_add_identifiers|scholarly_|global_search|store_zotero_|store_import_zotero|feeds_refresh|feeds_discover|feeds_subscribe|store_openalex_)/;
 
 /** One supervised host per workspace. Failed operations are never replayed implicitly. */
 export class RustHost {

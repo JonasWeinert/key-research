@@ -411,6 +411,8 @@ export interface AppSettings {
   signInNotice?: boolean;
   /** The browser passkey sign-ins are finished in. */
   signInBrowser?: "default" | "chrome" | "edge" | "brave" | "arc" | "vivaldi" | "chromium" | "firefox" | "safari";
+  /** Institutional access: the institution, and the browser route for PDFs and its pace. */
+  access?: import("../shared/access").AccessSetting;
 }
 export interface AppInfo {
   version: string;

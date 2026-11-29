@@ -1,0 +1,202 @@
+// The Key browser extension's worker, one source for Chromium and Firefox. See README.md.
+//
+// A job from Key is an article's address. It opens in a background tab inside a collapsed "Key"
+// tab group. A PDF answer is handed to Key and the tab closed. An article page is searched for
+// its PDF (find-pdf.js) and the tab sent on to it, twice at most. A page that asks the person
+// for a sign-in or a check is reported and left open for them; the extension answers neither.
+// State lives in session storage: Chromium stops the worker between events.
+const api = globalThis.browser ?? globalThis.chrome;
+const FIREFOX = typeof api.webRequest.filterResponseData === "function";
+const NAME = FIREFOX ? "firefox" : "chrome";
+const KEY = "http://127.0.0.1:47615";
+const VERSION = api.runtime.getManifest().version;
+
+// ── Key, and the token that pairs this browser with it ──
+const token = async () => (await api.storage.local.get("token")).token;
+async function key(path, init = {}) {
+  const secret = await token();
+  if (!secret) throw Error("not paired");
+  return fetch(`${KEY}${path}`, { cache: "no-store", ...init, headers: { ...(init.headers ?? {}), authorization: `Bearer ${secret}` } });
+}
+const report = (id, status, detail = "") => key(`/status/${id}`, { method: "POST", body: JSON.stringify({ status, detail }) }).catch(() => undefined);
+
+api.runtime.onMessage.addListener((message, sender, respond) => {
+  // Only Key's own pairing page (pair.js runs nowhere else).
+  if (typeof message?.keyPair !== "string" || !/^http:\/\/127\.0\.0\.1:47615\/pair\//.test(sender.url ?? "")) return undefined;
+  api.storage.local.set({ token: message.keyPair }).then(() => {
+    respond(true);
+    void poll();
+  });
+  return true;
+});
+
+// ── Jobs ──
+const jobs = async () => (await api.storage.session.get("jobs")).jobs ?? {};
+const save = (all) => api.storage.session.set({ jobs: all });
+async function update(tabId, change) {
+  const all = await jobs();
+  if (!all[tabId]) return undefined;
+  Object.assign(all[tabId], change);
+  await save(all);
+  return all[tabId];
+}
+async function finish(tabId, status, detail, { close = true } = {}) {
+  const all = await jobs();
+  const job = all[tabId];
+  if (!job) return;
+  delete all[tabId];
+  await save(all);
+  if (status) await report(job.id, status, detail);
+  if (close) await api.tabs.remove(tabId).catch(() => undefined);
+}
+
+async function keyGroup(windowId, tabId) {
+  if (!api.tabs.group || !api.tabGroups) return;
+  const [existing] = await api.tabGroups.query({ windowId, title: "Key" });
+  const groupId = await api.tabs.group(existing ? { tabIds: [tabId], groupId: existing.id } : { tabIds: [tabId], createProperties: { windowId } });
+  await api.tabGroups.update(groupId, { title: "Key", color: "grey", collapsed: true });
+}
+
+async function begin(job) {
+  const all = await jobs();
+  const mine = Object.entries(all).find(([, j]) => j.id === job.for);
+  // Key asks to see a job's tab (the person is to finish something there), or to drop it.
+  if (job.kind === "show" && mine) {
+    const tab = await api.tabs.update(Number(mine[0]), { active: true }).catch(() => undefined);
+    if (tab) await api.windows.update(tab.windowId, { focused: true }).catch(() => undefined);
+    return;
+  }
+  if (job.kind === "cancel" && mine) return finish(Number(mine[0]), "", "");
+  if (job.kind !== "pdf" || !job.id || !/^https:\/\//.test(job.url ?? "")) return;
+  const target = (await api.windows.getAll({ windowTypes: ["normal"] })).find((w) => !w.incognito)?.id;
+  const tab = target === undefined ? (await api.windows.create(FIREFOX ? { url: job.url } : { url: job.url, focused: false })).tabs[0] : await api.tabs.create({ url: job.url, active: false, windowId: target });
+  all[tab.id] = { id: job.id, url: job.url, followed: 0, started: Date.now() };
+  await save(all);
+  await keyGroup(tab.windowId, tab.id).catch(() => undefined);
+  await report(job.id, "opened");
+}
+
+// Jobs come over a standing request to Key (answered with one, or empty after 20 seconds), so
+// Key never opens an address in the browser, which would bring the browser forward.
+let polling = false;
+async function poll() {
+  if (polling || !(await token())) return;
+  polling = true;
+  try {
+    for (;;) {
+      const response = await key(`/next?browser=${NAME}&version=${VERSION}`);
+      if (response.status === 200) await begin(await response.json()).catch(() => undefined);
+      else if (response.status === 401) {
+        // Key no longer knows this token (it was unpaired there): forget it.
+        await api.storage.local.remove("token");
+        break;
+      } else if (response.status !== 204) break;
+    }
+  } catch {
+    /* Key is not running: the alarm tries again */
+  }
+  polling = false;
+}
+api.alarms.create("key-poll", { periodInMinutes: 0.5 });
+api.alarms.onAlarm.addListener(() => void poll());
+api.runtime.onStartup.addListener(() => void poll());
+api.runtime.onInstalled.addListener(() => void poll());
+void poll();
+
+// ── The PDF ──
+async function hand(tabId, job, url, blob) {
+  try {
+    const head = new TextDecoder("latin1").decode(await blob.slice(0, 5).arrayBuffer());
+    if (head !== "%PDF-") throw Error(`not a PDF (${blob.size} bytes)`);
+    const sent = await key(`/result/${job.id}?from=${encodeURIComponent(url)}`, { method: "POST", headers: { "content-type": "application/pdf" }, body: blob });
+    if (!sent.ok) throw Error(`Key answered ${sent.status}`);
+    await finish(tabId, "", "");
+  } catch (error) {
+    await finish(tabId, "failed", String(error.message ?? error));
+  }
+}
+
+/** Chromium: the PDF fetched again, with the browser's cookies. */
+async function refetch(tabId, job, url) {
+  if (job.delivering) return;
+  await update(tabId, { delivering: true });
+  await report(job.id, "fetching", new URL(url).hostname);
+  const blob = await fetch(url, { credentials: "include" }).then((r) => r.blob()).catch(() => new Blob([]));
+  await hand(tabId, job, url, blob);
+}
+
+/** Firefox: the bytes of the tab's own response, copied as they pass. */
+function capture(details, job) {
+  const filter = api.webRequest.filterResponseData(details.requestId);
+  const chunks = [];
+  filter.ondata = (event) => {
+    chunks.push(event.data);
+    filter.write(event.data);
+  };
+  filter.onstop = () => {
+    filter.close();
+    void update(details.tabId, { delivering: true })
+      .then(() => report(job.id, "fetching", new URL(details.url).hostname))
+      .then(() => hand(details.tabId, job, details.url, new Blob(chunks)));
+  };
+  filter.onerror = () => void refetch(details.tabId, job, details.url);
+}
+
+api.webRequest.onHeadersReceived.addListener(
+  (details) => {
+    if (details.tabId < 0) return undefined;
+    const type = details.responseHeaders?.find((h) => h.name.toLowerCase() === "content-type")?.value ?? "";
+    const work = (async () => {
+      const job = (await jobs())[details.tabId];
+      if (!job || job.delivering) return;
+      if (/application\/(x-)?pdf/i.test(type) && details.statusCode === 200) return FIREFOX ? capture(details, job) : refetch(details.tabId, job, details.url);
+      // The site says no (or: slow down). Key is told and does not ask it again for a while.
+      if ([401, 403, 429, 503].includes(details.statusCode)) await update(details.tabId, { refused: details.statusCode, refusedBy: new URL(details.url).hostname });
+      else await update(details.tabId, { refused: undefined });
+    })().catch(() => undefined);
+    // Firefox waits for this before the response flows, so the copy starts at its first byte.
+    return FIREFOX ? work.then(() => ({})) : undefined;
+  },
+  { urls: ["<all_urls>"], types: ["main_frame"] },
+  FIREFOX ? ["blocking", "responseHeaders"] : ["responseHeaders"],
+);
+
+/** What the page in the tab is (find-pdf.js, run in the page's isolated world). */
+async function look(tabId) {
+  if (api.scripting) {
+    await api.scripting.executeScript({ target: { tabId }, files: ["find-pdf.js"] });
+    const [answer] = await api.scripting.executeScript({ target: { tabId }, func: () => globalThis.keyFindPdf(document) });
+    return answer?.result;
+  }
+  await api.tabs.executeScript(tabId, { file: "find-pdf.js" });
+  const [answer] = await api.tabs.executeScript(tabId, { code: "keyFindPdf(document)" });
+  return answer;
+}
+
+// A page instead of a PDF: its PDF link is followed, or the person is needed, or there is none.
+api.tabs.onUpdated.addListener((tabId, change, tab) => {
+  if (change.status !== "complete") return;
+  void (async () => {
+    const job = (await jobs())[tabId];
+    if (!job || job.delivering) return;
+    const host = (() => {
+      try {
+        return new URL(tab.url ?? "").hostname;
+      } catch {
+        return "";
+      }
+    })();
+    const seen = await look(tabId).catch(() => undefined);
+    // A check or a sign-in is the person's to answer, in the tab; what follows it is watched.
+    if (seen?.check) return report(job.id, "needs-you", `check|${host}`);
+    if (seen?.signIn) return report(job.id, "needs-you", `sign-in|${host}`);
+    if (job.refused) return finish(tabId, "refused", `${job.refused}|${job.refusedBy ?? host}`);
+    if (seen?.pdf && job.followed < 2) {
+      await update(tabId, { followed: job.followed + 1 });
+      await report(job.id, "page", host);
+      return api.tabs.update(tabId, { url: seen.pdf });
+    }
+    await finish(tabId, "no-pdf", host);
+  })();
+});
+api.tabs.onRemoved.addListener((tabId) => void finish(tabId, "closed", "", { close: false }));
