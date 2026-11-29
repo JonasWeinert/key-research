@@ -377,7 +377,7 @@ const sweep = new Sweep({ out: OUT, only: ONLY, shots: SHOTS, editor: "__kpxEdit
 // ── ribbon ──────────────────────────────────────────────────────────────────────────────
 /** Commands the sweep never clicks: they replace or close the deck, write files or leave the page. */
 const RIBBON_SKIP = {
-  label: /^(Collapse the ribbon|Pin the ribbon)$/,
+  label: /^(Show Compact Toolbar|Show Full Ribbon)$/,
   cmd: /^(file\.(save|saveAs|saveTemplate|close|open|new|exit|print|export|revert|adopt)|ui\.(newDocument|openDocument|backstage)|doc\.close|app\.)/,
 };
 

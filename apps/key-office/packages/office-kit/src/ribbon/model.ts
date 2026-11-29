@@ -233,7 +233,42 @@ export interface TabDef {
   /** Contextual tab: shown for a selection, with an accent label. */
   contextual?: string;
   groups: GroupDef[];
+  /** The compact strip's section selector shows it (default: the first group's icon). */
+  icon?: IconName;
+  /** The compact strip's controls for this tab, most important first within each group (see
+   *  `CompactRef`); without it the strip takes the first controls of the tab's groups. */
+  compact?: CompactRef[];
+  /** The tab as more than one compact section (Word's Home: Format and Paragraph); each selects
+   *  this tab in the full ribbon. */
+  sections?: CompactSectionDef[];
 }
+
+// ── the compact strip ─────────────────────────────────────────────────
+/**
+ * One entry of the compact strip: a command id that a control of the tab runs (its `cmd` or
+ * `about`; the first such control), `group:<id>` for a group as one dropdown (built-in or
+ * contributed: the citations' `group:key-citations`), `|` between runs, or an object to show
+ * the control's label (`label: true`), to give a control of its own, or to rank it apart from
+ * its group (`priority`: as a group's, higher stays longer as the strip narrows; default the
+ * group's). References that find nothing are left out, so a list may name controls that are
+ * only sometimes there.
+ */
+export type CompactRef = string | { ref: string; label?: boolean; priority?: number } | { control: Control; label?: boolean; priority?: number };
+
+/** A section of the compact strip (`TabDef.sections`). */
+export interface CompactSectionDef {
+  id: string;
+  label: string;
+  icon: IconName;
+  /** Keytip in the section menu (default the tab's). */
+  keytip?: string;
+  items: CompactRef[];
+  /** The groups its "More" palette shows (default every group of the tab). */
+  groups?: string[];
+}
+
+/** How the ribbon shows: the slim compact strip or the full ribbon. */
+export type RibbonMode = "compact" | "full";
 
 // ── helpers for the tab files ─────────────────────────────────────────
 /** `about` records the named command when the options run another (a `ui.dialog` for it). */
@@ -315,6 +350,8 @@ export interface RibbonSpec {
   engineLayout?: boolean;
   /** Buttons after the command search at the strip's end (Comments, Share…). */
   StripEnd?: ComponentType<{ editor: EditorController }>;
+  /** The mode a new user sees (default "compact"); the user's choice is remembered per editor kind. */
+  defaultMode?: RibbonMode;
   /** Bumped to draw the shown tab's body again (Word: References learns the document has Word citations). */
   useTabVersion?(editor: EditorController, tab: TabDef): number;
 }

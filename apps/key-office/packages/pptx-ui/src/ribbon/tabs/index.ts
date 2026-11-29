@@ -6,6 +6,7 @@ import type { EditorSnapshot } from "@key/office-kit/state/editor";
 import { chartDesign, handoutMaster, notesMaster, pictureFormat, playback, shapeFormat, slideMaster, smartArtDesign, tableDesign, tableLayout } from "./contextual";
 import { animations, design, review, slideShow, transitions, view } from "./deck";
 import { home, insert } from "./home";
+import "./compact";
 
 export { parseLocation, type ControlHit, type SearchEntry } from "@key/office-kit/ribbon/search";
 

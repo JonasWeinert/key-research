@@ -20,12 +20,13 @@ function visible(el: HTMLElement): boolean {
   return r.width > 0 && r.height > 0 && !el.closest("[hidden]") && !(el as HTMLButtonElement).disabled;
 }
 
-function collect(root: HTMLElement, level: "tabs" | "controls"): Badge[] {
+function collect(root: HTMLElement, level: "tabs" | "controls", extra: HTMLElement[] = []): Badge[] {
   if (level === "tabs") {
-    const els = [...root.querySelectorAll<HTMLElement>("[data-tab-keytip], [data-qat-keytip]")].filter(visible);
+    const els = [root, ...extra].flatMap((r) => [...r.querySelectorAll<HTMLElement>("[data-tab-keytip], [data-qat-keytip]")]).filter(visible);
     return els.map((el) => ({ key: (el.dataset.tabKeytip ?? el.dataset.qatKeytip)!, el, rect: el.getBoundingClientRect() }));
   }
-  const body = root.querySelector<HTMLElement>(".kr-ribbon-body");
+  // The shown mode's controls: the full ribbon's groups or the compact strip.
+  const body = root.querySelector<HTMLElement>("[data-keytip-scope]") ?? root.querySelector<HTMLElement>(".kr-ribbon-body");
   if (!body) return [];
   const els = [...body.querySelectorAll<HTMLElement>("[data-kt]")].filter(visible);
   const taken = new Set<string>();
@@ -64,8 +65,20 @@ function press(el: HTMLElement) {
   el.click();
 }
 
+export interface KeytipOptions {
+  /** More places with first-level badges (the compact strip's section menu, a portal). */
+  extraRoots?: () => HTMLElement[];
+  /** Called as the level changes, before the badges are read (the compact strip opens its
+   *  section menu for the first level). */
+  onLevel?: (level: Mode["level"]) => void;
+  /** Whether what `onLevel` opened has drawn (badges are read once it holds, or after ~10 frames). */
+  ready?: (level: Mode["level"]) => boolean;
+}
+
 /** Keytips over the ribbon at `root`; `onTab` selects a tab (by its element's click). */
-export function useKeytips(root: RefObject<HTMLElement | null>, enabled: boolean) {
+export function useKeytips(root: RefObject<HTMLElement | null>, enabled: boolean, options: KeytipOptions = {}) {
+  const opts = useRef(options);
+  opts.current = options;
   const [mode, setMode] = useState<Mode>({ level: "off" });
   const [typed, setTyped] = useState("");
   const [badges, setBadges] = useState<Badge[]>([]);
@@ -142,12 +155,23 @@ export function useKeytips(root: RefObject<HTMLElement | null>, enabled: boolean
   }, [enabled, mode, typed, badges]);
 
   useEffect(() => {
+    opts.current.onLevel?.(mode.level);
     if (mode.level === "off" || !root.current) {
       setBadges([]);
       return;
     }
-    // Wait a frame so a tab just selected has drawn its controls.
-    const raf = requestAnimationFrame(() => root.current && setBadges(collect(root.current, mode.level as "tabs" | "controls")));
+    // Wait for a tab or section just selected (or the section menu) to draw.
+    let frames = 0;
+    let raf = 0;
+    const read = () => {
+      frames++;
+      if (frames < 2 || (frames < 12 && opts.current.ready && !opts.current.ready(mode.level))) {
+        raf = requestAnimationFrame(read);
+        return;
+      }
+      if (root.current) setBadges(collect(root.current, mode.level as "tabs" | "controls", opts.current.extraRoots?.() ?? []));
+    };
+    raf = requestAnimationFrame(read);
     return () => cancelAnimationFrame(raf);
   }, [mode, root]);
 
@@ -161,7 +185,12 @@ function KeytipLayer({ badges, typed }: { badges: Badge[]; typed: string }) {
       {badges
         .filter((b) => b.key.startsWith(typed))
         .map((b, i) => (
-          <span key={i} className="kr-keytip" style={{ left: b.rect.left + b.rect.width / 2, top: b.el.dataset.tabKeytip || b.el.dataset.qatKeytip ? b.rect.bottom - 4 : b.rect.bottom - 8 }}>
+          <span
+            key={i}
+            className="kr-keytip"
+            // Menu rows (the compact strip's sections) carry theirs at the end, centred.
+            style={b.el.dataset.keytipEnd !== undefined ? { left: b.rect.right - 20, top: b.rect.top + b.rect.height / 2 - 8 } : { left: b.rect.left + b.rect.width / 2, top: b.el.dataset.tabKeytip || b.el.dataset.qatKeytip ? b.rect.bottom - 4 : b.rect.bottom - 8 }}
+          >
             <b>{typed}</b>
             {b.key.slice(typed.length)}
           </span>

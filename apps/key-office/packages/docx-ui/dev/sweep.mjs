@@ -317,7 +317,7 @@ async function sweepBackstage(page, doc, docLabel) {
 
 // ── ribbon ──────────────────────────────────────────────────────────────────────
 /** Commands the sweep never clicks: they replace or close the document, write files or leave the page. */
-const RIBBON_SKIP = { label: /^(Collapse the ribbon|Pin the ribbon)$/, cmd: /^(file\.(save|saveAs|close|open|new|exit|print)|ui\.(newDocument|openDocument)|doc\.close|app\.)/ };
+const RIBBON_SKIP = { label: /^(Show Compact Toolbar|Show Full Ribbon)$/, cmd: /^(file\.(save|saveAs|close|open|new|exit|print)|ui\.(newDocument|openDocument)|doc\.close|app\.)/ };
 
 async function sweepRibbon(page, doc, docLabel) {
   await prepare(page, doc, "text");

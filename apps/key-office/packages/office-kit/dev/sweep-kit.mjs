@@ -89,8 +89,12 @@ export class Sweep {
   // ── pages ─────────────────────────────────────────────────────────────────
   initScript() {
     return `
-// Every load starts from the default UI (no remembered tab, collapsed ribbon, QAT or panes).
-try { for (const k of Object.keys(localStorage)) if (!/^kdx-theme$/.test(k)) localStorage.removeItem(k); } catch {}
+// Every load starts from the default UI (no remembered tab, QAT or panes), with the full ribbon
+// (the sweeps walk its tabs and groups).
+try {
+  for (const k of Object.keys(localStorage)) if (!/^kdx-theme$/.test(k)) localStorage.removeItem(k);
+  for (const ns of ["key-docx", "key-pptx"]) localStorage.setItem(ns + ".ribbonMode", '"full"');
+} catch {}
 window.__sweep = window.__sweep || { log: [] };
 Object.defineProperty(window.__sweep, "ed", { get: () => window[${JSON.stringify(this.editor)}], configurable: true });
 window.addEventListener("unhandledrejection", (e) => window.__sweep.log.push({ kind: "rejection", text: String(e.reason && e.reason.message || e.reason) }));
