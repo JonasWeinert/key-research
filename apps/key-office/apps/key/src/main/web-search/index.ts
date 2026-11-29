@@ -50,13 +50,15 @@ export class WebSearch {
   }
 
   /** After the host's open-access chain answered "the PDF is behind the publisher's page"
-   * (`status: "browser"`): the PDF through the person's own browser, where one with the Key
-   * extension is connected (their library sign-in). Find PDF for a library source and for bare
+   * (`status: "browser"`): Key's own browser off screen, then the person's own browser where one
+   * with the Key extension is connected (their library sign-in). Find PDF for a library source and for bare
    * metadata (a review's record) both end here. `through`: "one" when the person asked for
    * this article and is there to sign in, else a run over many. */
   private async throughBrowser(result: { status?: string; url?: unknown }, workspaceId: string, through: unknown, title: unknown) {
     const route = this.deps.accessRoute?.();
-    if (result?.status !== "browser" || typeof result.url !== "string" || !route?.available()) return undefined;
+    // Also with no browser connected: Key's own browser tries first either way, and the answer
+    // then says that none is connected (the extension is offered).
+    if (result?.status !== "browser" || typeof result.url !== "string" || !route) return undefined;
     return route.fetch(workspaceId, result.url, { interactive: through === "one", title: typeof title === "string" ? title : "" }).catch(() => undefined);
   }
   /** What the browser route left to say about a PDF it did not bring. */

@@ -42,12 +42,19 @@ describe("Find PDF through the browser", () => {
       }
   });
 
-  it("does not touch the browser when none is connected", async () => {
+  it("asks the route also when no browser is connected, and passes on that none is", async () => {
+    // Key's own browser tries first either way; "not-connected" is what offers the extension.
+    const none: BrowserRouteResult = { status: "skipped", reason: "not-connected", detail: "No browser is connected" };
     for (const command of ["web_find_pdf", "web_find_pdf_for"]) {
-      const { search, fetch } = setup(behindPage, got, false);
-      expect(await search.handle(command, { id: "s1" }, "w")).toEqual(behindPage);
-      expect(fetch).not.toHaveBeenCalled();
+      const { search, fetch } = setup(behindPage, none, false);
+      expect(await search.handle(command, { id: "s1" }, "w")).toMatchObject({ status: "browser", url: "https://doi.org/10.1016/x", browserRoute: { reason: "not-connected" } });
+      expect(fetch).toHaveBeenCalledTimes(1);
     }
+    // What Key's own browser brought is attached like any other.
+    const own: BrowserRouteResult = { status: "fetched", path: "/tmp/direct/Article.pdf", from: "https://publisher.example/a", browser: "Key’s own browser", route: "The page as it is" };
+    const { search, attachPdf } = setup(behindPage, own, false);
+    expect(await search.handle("web_find_pdf", { id: "s1", title: "A paper" }, "w")).toMatchObject({ status: "attached", via: "browser", browser: "Key’s own browser" });
+    expect(attachPdf).toHaveBeenCalledWith("w", "s1", "/tmp/direct/Article.pdf", "A paper");
   });
 
   it("keeps the publisher's page as the way on, with why the browser brought nothing", async () => {

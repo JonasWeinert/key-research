@@ -99,8 +99,18 @@ Before the person's browser is used, Key's own browser tries the page as it is, 
 open after all, the page gives its PDF and nothing else is needed. No tab is opened and nothing
 is left behind when it brings no PDF. It is paced like any other fetch, and skipped for
 publishers that refuse Key's browser whatever the network (Elsevier), so those get one request
-per article, not two. It runs only as part of the browser route, so with no browser connected
-the publisher's page opens in a Key tab as before.
+per article, not two.
+
+It runs whether or not a browser is connected, and through no proxy and no sign-in. Where the
+site's addresses give the PDF's own address (`key-scholar-access` `direct_pdf`: Wiley's
+`/doi/pdfdirect/…`, Springer's `/content/pdf/….pdf`, the `/doi/pdf/…` of the Atypon sites and
+so on), that address is asked first and the page second. The library host's open-access chain
+uses the same rules for an open copy it knows only by its page.
+
+With no browser connected the route then answers `not-connected`: the publisher's page opens
+in a Key tab as before, and Key offers its browser extension (the source's page, the notice
+after Find PDF). When a tab in the person's browser needs them and Key is not the app in
+front, the system's notification says so too; a click brings that tab forward.
 
 ## Connecting a browser
 

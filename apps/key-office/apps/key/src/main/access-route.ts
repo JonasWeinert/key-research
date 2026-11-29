@@ -4,10 +4,12 @@
 // the publisher accepts the browser (browser-bridge). The address is routed by the library host
 // (key-scholar-access: the library's proxy, else the publisher's institutional sign-in, else
 // the page as it is); a library proxy the person has themselves (imported from Zotero) goes
-// first. Before any of that, Key's own browser tries the page as it is, off screen: on the
-// library's network that is all it takes. Fetches from one publisher are spaced (Settings; 2–3 seconds, 5–7 for Elsevier), and a
+// first. Before any of that, and whether or not a browser is connected, Key's own browser tries
+// the page as it is, off screen, through no proxy and no sign-in: on the library's network
+// (and for what is open after all) that is all it takes. Fetches from one publisher are spaced (Settings; 2–3 seconds, 5–7 for Elsevier), and a
 // publisher that refuses, or asks for the person when nobody is there, is left alone for a
-// while. Without a connected browser nothing changes: the page opens in Key's browser as before.
+// while. Without a connected browser the answer says so ("not-connected": the extension is
+// offered) and the page opens in Key's browser as before.
 import type { AccessSetting } from "../shared/access";
 import type { BrowserBridge, FetchFailure, PersonNeeded } from "./browser-bridge/bridge";
 import { Pacer } from "./browser-bridge/pace";
@@ -16,6 +18,8 @@ export interface AccessRoutes {
   /** The address the routes lead to (a DOI's first hop, resolved by the host). */
   target?: string;
   platform?: { id: string; name: string };
+  /** The article's PDF itself, where its site's addresses give it (key-scholar-access). */
+  pdf?: string;
   routes: { kind: "proxy" | "saml" | "direct"; url: string; label: string; evidence?: string; loginUrl?: string }[];
   pace: { min: number; max: number };
 }
@@ -91,7 +95,6 @@ export class AccessRoute {
   private async fetchNow(workspaceId: string, landing: string, options: { interactive?: boolean; title?: string }): Promise<BrowserRouteResult> {
     const settings = this.deps.settings();
     const browser = settings.browserRoute ? this.deps.bridge.connected(settings.browser) : undefined;
-    if (!browser) return { status: "skipped", reason: settings.browserRoute ? "not-connected" : "off", detail: "No browser is connected" };
     const institution = settings.institution;
     const found = await this.deps
       .routes({ url: landing, ...(institution ? { institution: { entityId: institution.entityId, name: institution.name, domain: institution.domain } } : {}), pace: settings.pace }, workspaceId)
@@ -99,18 +102,23 @@ export class AccessRoute {
     const target = found.target ?? landing;
     const publisher = found.platform?.id ?? (hostOf(target) || "unknown");
     const resting = this.pacer.restingBecause(publisher);
-    if (resting) return { status: "skipped", reason: "resting", detail: resting, browser: browser.name, publisher };
+    if (resting) return { status: "skipped", reason: "resting", detail: resting, browser: browser?.name, publisher };
 
     // First Key's own browser, without anyone's sign-in: on the library's network (and for
     // what is open after all) the page gives its PDF as it is, and no other browser is needed.
     // Not where the publisher refuses Key's browser outright.
     if (this.deps.direct && !REFUSES_KEY.has(publisher)) {
-      const wait = this.pacer.wait(publisher);
-      if (wait) await (this.deps.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms))))(wait);
-      const path = await this.deps.direct(target).catch(() => undefined);
-      this.pacer.done(publisher, found.pace);
-      if (path) return { status: "fetched", path, from: target, browser: "Key’s own browser", route: "The page as it is", publisher };
+      // The PDF's own address first, where the site's addresses give it, then the page.
+      for (const address of [...new Set([found.pdf, target].filter((a): a is string => !!a))]) {
+        const wait = this.pacer.wait(publisher);
+        if (wait) await (this.deps.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms))))(wait);
+        const path = await this.deps.direct(address).catch(() => undefined);
+        this.pacer.done(publisher, found.pace);
+        if (path) return { status: "fetched", path, from: address, browser: "Key’s own browser", route: address === target ? "The page as it is" : "The PDF’s own address", publisher };
+      }
     }
+    // No browser with Key's extension to go on with (or the person turned that way off).
+    if (!browser) return { status: "skipped", reason: settings.browserRoute ? "not-connected" : "off", detail: "No browser is connected", publisher };
     // Then the person's browser: their own library proxy (from Zotero) first, then the host's
     // ways in its order; the same address is tried once.
     const saved = this.deps.savedProxy?.(target);

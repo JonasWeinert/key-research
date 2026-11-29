@@ -34,7 +34,7 @@ function setup(answers: FetchResult[], over: Partial<{ settings: AccessSetting; 
 }
 
 describe("AccessRoute", () => {
-  it("does nothing without a connected browser, or when turned off", async () => {
+  it("asks no other browser without a connected one, or when turned off", async () => {
     const none = setup([], { connected: false });
     expect(none.route.available()).toBe(false);
     expect(await none.route.fetch("w", "https://doi.org/10.1/x")).toMatchObject({ status: "skipped", reason: "not-connected" });
@@ -42,6 +42,33 @@ describe("AccessRoute", () => {
     expect(off.route.available()).toBe(false);
     expect(await off.route.fetch("w", "https://doi.org/10.1/x")).toMatchObject({ status: "skipped", reason: "off" });
     expect(off.fetchPdf).not.toHaveBeenCalled();
+  });
+
+  it("asks Key’s own browser for the PDF’s own address before the page", async () => {
+    const withPdf = { ...wiley, pdf: "https://onlinelibrary.wiley.com/doi/pdfdirect/10.1111/x?download=true" };
+    const direct = vi.fn(async (url: string) => (url === withPdf.pdf ? "/tmp/direct/Article.pdf" : undefined));
+    const first = setup([], { connected: false, routes: withPdf, direct });
+    expect(await first.route.fetch("w", "https://doi.org/10.1111/x")).toMatchObject({ status: "fetched", path: "/tmp/direct/Article.pdf", from: withPdf.pdf, route: "The PDF’s own address" });
+    expect(direct).toHaveBeenCalledTimes(1);
+    // That address gave no PDF: the page is asked next.
+    const page = vi.fn(async (url: string) => (url === withPdf.target ? "/tmp/direct/Page.pdf" : undefined));
+    const second = setup([], { connected: false, routes: withPdf, direct: page });
+    expect(await second.route.fetch("w", "https://doi.org/10.1111/x")).toMatchObject({ status: "fetched", path: "/tmp/direct/Page.pdf", from: withPdf.target, route: "The page as it is" });
+    expect(page.mock.calls.map((c) => c[0])).toEqual([withPdf.pdf, withPdf.target]);
+  });
+
+  it("tries Key’s own browser first even with no browser connected or the way turned off", async () => {
+    const direct = vi.fn(async () => "/tmp/direct/Article.pdf");
+    const none = setup([], { connected: false, routes: wiley, direct });
+    expect(await none.route.fetch("w", "https://doi.org/10.1111/x")).toMatchObject({ status: "fetched", path: "/tmp/direct/Article.pdf", browser: "Key’s own browser" });
+    const off = setup([], { settings: { ...DEFAULT_ACCESS, browserRoute: false }, routes: wiley, direct });
+    expect(await off.route.fetch("w", "https://doi.org/10.1111/x")).toMatchObject({ status: "fetched", browser: "Key’s own browser" });
+    // The page gave no PDF: then it says that no browser is connected.
+    const nothing = vi.fn(async () => undefined);
+    const still = setup([], { connected: false, routes: wiley, direct: nothing });
+    expect(await still.route.fetch("w", "https://doi.org/10.1111/x")).toMatchObject({ status: "skipped", reason: "not-connected" });
+    expect(nothing).toHaveBeenCalledTimes(1);
+    expect(still.fetchPdf).not.toHaveBeenCalled();
   });
 
   it("fetches through the first route and hands the PDF's file on", async () => {

@@ -14,6 +14,7 @@ import {
   nativeImage,
   globalShortcut,
   nativeTheme,
+  Notification,
   type MenuItemConstructorOptions,
 } from "electron";
 import { existsSync } from "node:fs";
@@ -57,7 +58,7 @@ import { SignInService, signInDiagnostics, type SignInOp } from "./browser/sign-
 import { properUrlOf, ProxyService, withLibraryAccess, type ProxyOp } from "./browser/proxy-service";
 import { proxyForHost, toProxy } from "./browser/proxies";
 import { AccessRoute } from "./access-route";
-import { BrowserBridge } from "./browser-bridge/bridge";
+import { BrowserBridge, type PersonNeeded } from "./browser-bridge/bridge";
 import { activateBrowser, bridgeBrowser, installedBridgeBrowsers, openInBrowser } from "./browser-bridge/browsers";
 import { simulateNetwork } from "./browser/network";
 import { importProxies } from "./browser/proxy-import";
@@ -1122,6 +1123,29 @@ const hostOfUrl = (url: string) => {
 // PDFs through the person's own browser (browser-bridge, access-route).
 let browserBridge: BrowserBridge | undefined;
 let accessRoute: AccessRoute | undefined;
+/** A fetch waits for the person in their browser while Key is not in front (they are in
+ * another app, or in that browser): the system says so, and a click brings the waiting tab
+ * forward. With Key in front its own notice does (renderer: App.tsx). */
+const accessNotifications = new Map<string, Notification>();
+function accessNotification(need: (PersonNeeded & { title: string }) | { jobId: string; over: true }) {
+  if ("over" in need) {
+    accessNotifications.get(need.jobId)?.close();
+    accessNotifications.delete(need.jobId);
+    return;
+  }
+  if (testMode || !Notification.isSupported() || BrowserWindow.getFocusedWindow()) return;
+  const article = need.title ? `“${need.title.length > 60 ? `${need.title.slice(0, 58)}…` : need.title}”` : "an article";
+  const what = need.what === "check" ? `${need.host || "The site"} wants to check that you are human` : need.what === "page" ? `${need.host || "The page"} does not show the PDF by itself` : `Sign in${need.host ? ` at ${need.host}` : ""}`;
+  const notification = new Notification({ title: `${need.browser.name} needs you to get a PDF`, body: `${what} to get ${article}. Click to go to the tab.` });
+  notification.on("click", () => {
+    const browser = browserBridge?.show(need.jobId);
+    const app = browser && bridgeBrowser(browser.id);
+    if (app) void activateBrowser(app);
+  });
+  accessNotifications.get(need.jobId)?.close();
+  accessNotifications.set(need.jobId, notification);
+  notification.show();
+}
 let signInService: SignInService | undefined;
 let webSearchService: WebSearch | undefined;
 let keyedServices: KeyedServices | undefined;
@@ -3501,7 +3525,10 @@ else
           settings: () => appSettings.get().access,
           routes: (args, workspaceId) => registry.invoke("web_access_routes", args, workspaceId),
           // Said in every window of Key, until it is over (renderer: App.tsx).
-          needsYou: (need) => emit("access-needs-you", need),
+          needsYou: (need) => {
+            emit("access-needs-you", need);
+            accessNotification(need);
+          },
           // The person's own library proxy (from Zotero) for the site, when they have one.
           savedProxy: (url) => {
             const proxy = proxyService && proxyForHost(proxyService.data.proxies, hostOfUrl(url));

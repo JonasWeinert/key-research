@@ -7,6 +7,7 @@ pub mod auth;
 pub mod doi;
 pub mod institution;
 pub mod pace;
+pub mod pdf;
 pub mod proxy;
 pub mod registry;
 mod routes;
@@ -16,6 +17,7 @@ use serde::{Deserialize, Serialize};
 
 pub use institution::search_institutions;
 pub use pace::{PaceOverrides, default_pace, pace};
+pub use pdf::direct_pdf;
 pub use registry::{platform_for, platforms, sign_in_endpoints, sign_in_hosts};
 pub use routes::routes;
 
@@ -172,6 +174,10 @@ pub struct Routes {
     pub target: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub platform: Option<PlatformRef>,
+    /// The article's PDF itself, where the site's addresses give it (`pdf::direct_pdf`): a
+    /// candidate to try before the page, not a claim that it opens.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pdf: Option<String>,
     pub routes: Vec<Route>,
     /// Why a route is missing or limited, in words for the reader.
     #[serde(skip_serializing_if = "Vec::is_empty")]

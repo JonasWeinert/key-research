@@ -19,13 +19,13 @@ pub fn routes(transport: &dyn Transport, target_url: &str, institution: Option<&
     let target = match doi::doi_path(given) {
         Some(path) => match doi::first_hop(transport, &path) {
             Ok(hop) => hop,
-            Err(e) => return Routes { target: given.into(), platform: None, routes: vec![direct(given)], notes: vec![format!("Couldn't find where this DOI points: {e}")] },
+            Err(e) => return Routes { target: given.into(), platform: None, pdf: None, routes: vec![direct(given)], notes: vec![format!("Couldn't find where this DOI points: {e}")] },
         },
         None => given.to_string(),
     };
     let target = target.as_str();
     let platform = platform_for(target);
-    let mut out = Routes { target: target.into(), platform: platform.map(PlatformRef::from), ..Default::default() };
+    let mut out = Routes { target: target.into(), platform: platform.map(PlatformRef::from), pdf: crate::pdf::direct_pdf(target), ..Default::default() };
 
     if let Some(saved) = saved_proxy {
         match auth::configured_route(target, saved) {

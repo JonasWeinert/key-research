@@ -24,6 +24,10 @@ Nothing here derives from that project's discovery, resolution, metadata or brow
 code, and the `translators`, `selectors` and `pdf` fields of its publisher records were
 dropped when the data was copied.
 
+`pdf.rs` (the address of an article's PDF built from the address of its page) is Key's own:
+each rule is a publisher's public address scheme, written from the publishers' sites and not
+from that project's PDF discovery, which adapts Zotero's translators under the AGPL.
+
 ## Data
 
 - `data/publishers.json`: platforms, their hosts and how each starts an institutional sign-in.
