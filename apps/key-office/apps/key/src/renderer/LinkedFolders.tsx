@@ -12,7 +12,7 @@ import { setItemDrag } from "./note-editor";
 import { isPresentationFile } from "./office/open";
 import RenameField from "./RenameField";
 import { SHORTCUTS, nameProblem, type LinkedRows, type TreeHost } from "./tree-keys";
-import { dragDocumentKind, dragHasFiles, dropFiles, type FileTarget } from "./workspace-files";
+import { dragDocumentKind, dragHasFiles, dropFiles, onDragEnded, type FileTarget } from "./workspace-files";
 import "./linked-folders.css";
 
 /** The sidebar's grid, as in the Workspace section: 2px, then 12px per level. */
@@ -53,6 +53,7 @@ export default function LinkedFolders({ invoke, workspaceId, tree }: { invoke?: 
   const [generation, setGeneration] = useState(0);
   /** A drag of documents from Finder: the row (folder) it would land in. */
   const [dropAt, setDropAt] = useState<string>();
+  useEffect(() => onDragEnded(() => setDropAt(undefined)), []);
 
   const reload = useCallback(() => {
     if (!invoke || !workspaceId) return setFolders([]);

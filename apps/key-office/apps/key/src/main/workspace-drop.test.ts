@@ -107,6 +107,24 @@ describe("addFilesToWorkspace", () => {
     expect(readdirSync(f.documents).sort()).toEqual(["Chapter.docx", "Paper.docx", "Source.docx"]);
   });
 
+  it("asks about tracked decks like Word files, in every format Key opens", async () => {
+    const f = fixture();
+    const decks = ["Talk.pptx", "Talk.pptm", "Talk.potx", "Talk.ppsx", "Talk.ppt"].map((n) => join(f.linked, "Drafts", n));
+    for (const p of decks) writeFileSync(p, "deck");
+    writeFileSync(join(f.zotero, "storage/ABCD1234/Slides.pptx"), "deck");
+    writeFileSync(join(f.outside, "Loose.pptx"), "deck");
+    const paths = [...decks, join(f.zotero, "storage/ABCD1234/Slides.pptx")];
+    const asked = await addFilesToWorkspace(f.deps, { workspaceId: "w", paths: [...paths, join(f.outside, "Loose.pptx")] });
+    expect(asked.ask?.map((a) => [a.name, a.place.kind])).toEqual([...decks.map((p) => [p.split("/").pop(), "linked"]), ["Slides.pptx", "zotero"]]);
+    expect(readdirSync(f.documents)).toEqual([]);
+    // A deck nobody tracks is copied without asking, as a Word file is.
+    const loose = await addFilesToWorkspace(f.deps, { workspaceId: "w", paths: [join(f.outside, "Loose.pptx")] });
+    expect(loose.ask).toBeUndefined();
+    expect(loose.added).toMatchObject([{ name: "Loose.pptx", copied: true }]);
+    const kept = await addFilesToWorkspace(f.deps, { workspaceId: "w", paths, tracked: "keep" });
+    expect(kept.added.map((a) => [a.path, a.copied])).toEqual(paths.map((p) => [p, false]));
+  });
+
   it("does not copy a file onto itself", async () => {
     const f = fixture();
     writeFileSync(join(f.documents, "Here.docx"), "a");
