@@ -80,9 +80,12 @@ export interface ColorControl extends Common {
   remember: string;
 }
 
-export type GalleryKind =
+/** The kit's own galleries (`galleries.tsx`). */
+export type BuiltInGallery =
   | "styles" | "styleSets" | "tableStyles" | "bullets" | "numbering" | "multilevel" | "themes" | "themeColors" | "themeFonts"
   | "pictureStyles" | "shapes" | "wordArt" | "equations" | "pens" | "smartArtLayouts" | "chartTypes";
+/** A built-in gallery, or one an editor registers (`registerGallery`: PowerPoint's transitions, layouts…). */
+export type GalleryKind = BuiltInGallery | (string & {});
 
 /** Gallery shown in the ribbon (styles, table styles, style sets) with a "more" button that drops it down. */
 export interface GalleryControl extends Common {
@@ -98,6 +101,8 @@ export interface GalleryControl extends Common {
 /** Font name / size combo boxes. */
 export interface ComboControl extends Common {
   type: "font" | "fontSize";
+  /** The command's params for a value (default `{name}` for fonts, `{size}` for sizes). */
+  apply?: (value: string) => unknown;
 }
 
 /** A labelled number field (indents, spacing, cell size, picture size). */
@@ -300,6 +305,8 @@ export interface RibbonSpec {
   qat: { defaults: string[]; choices: [string, string][] };
   /** Remembered choices (tab, QAT, collapsed) are kept under this name (default "key-docx"). */
   storage?: string;
+  /** A File tab opening `ui.backstage` (default true; never when the host manages files). */
+  fileTab?: boolean;
   /** Buttons after the command search at the strip's end (Comments, Share…). */
   StripEnd?: ComponentType<{ editor: EditorController }>;
   /** Bumped to draw the shown tab's body again (Word: References learns the document has Word citations). */

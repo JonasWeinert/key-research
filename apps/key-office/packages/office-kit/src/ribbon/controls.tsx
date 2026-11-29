@@ -506,10 +506,10 @@ export function FontBox({ c, compact, width }: { c?: ComboControl; compact?: boo
           ...all.map((f) => ({ value: f, label: f, font: f, section: "All Fonts" })),
         ];
       }}
-      onPreview={(v) => void editor.preview(v ? "format.font" : null, v ? { name: v } : undefined).catch(() => {})}
+      onPreview={(v) => void editor.preview(v ? "format.font" : null, v ? (c?.apply?.(v) ?? { name: v }) : undefined).catch(() => {})}
       onCommit={(v) => {
         remember("recentFonts", [v, ...remembered<string[]>("recentFonts", []).filter((f) => f !== v)].slice(0, 5));
-        void runCommand(editor, "format.font", { name: v });
+        void runCommand(editor, "format.font", c?.apply?.(v) ?? { name: v });
       }}
     />
   );

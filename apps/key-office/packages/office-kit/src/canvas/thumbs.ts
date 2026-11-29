@@ -1,7 +1,8 @@
 // Page thumbnails for lists of pages (PPTX's slide rail and sorter): `render.thumb` at background
 // priority, one image per page at the page's revision, a few requests at a time, the least
 // recently shown dropped first. A page whose revision moved on keeps its old image until the new
-// one arrives.
+// one arrives. Images are kept by a key the caller gives (a slide's id, so moving slides keeps
+// their pictures; the page index by default).
 import type { EngineClient } from "../engine/client";
 import type { DocId } from "../engine/protocol";
 import { rgbaImage } from "./tiles";
@@ -14,9 +15,10 @@ interface Thumb {
 }
 
 export class ThumbStore {
-  private thumbs = new Map<number, Thumb>();
-  private wanted = new Map<number, number>();
-  private inFlight = new Set<number>();
+  private thumbs = new Map<string, Thumb>();
+  /** key → the page to draw and the revision wanted. */
+  private wanted = new Map<string, { page: number; rev: number }>();
+  private inFlight = new Set<string>();
   private listeners = new Set<() => void>();
   private destroyed = false;
   version = 0;
@@ -36,37 +38,29 @@ export class ThumbStore {
   };
 
   /** The image to show for `page` now (maybe an older revision's), asking for `rev` if needed. */
-  get(page: number, rev: number, aspect: number): Thumb | undefined {
-    const t = this.thumbs.get(page);
+  get(page: number, rev: number, aspect: number, key: string = String(page)): Thumb | undefined {
+    const t = this.thumbs.get(key);
     if (t) {
       // Most recently shown last.
-      this.thumbs.delete(page);
-      this.thumbs.set(page, t);
+      this.thumbs.delete(key);
+      this.thumbs.set(key, t);
     }
-    if ((!t || t.rev < rev) && (this.wanted.get(page) ?? -1) < rev) {
-      this.wanted.set(page, rev);
+    const want = this.wanted.get(key);
+    if ((!t || t.rev < rev) && (!want || want.rev < rev || want.page !== page)) {
+      this.wanted.set(key, { page, rev });
       this.pump(aspect);
     }
     return t;
   }
 
-  /** Pages from `count` on are gone (slides deleted). */
-  truncate(count: number): void {
-    for (const [p, t] of this.thumbs)
-      if (p >= count) {
-        URL.revokeObjectURL(t.url);
-        this.thumbs.delete(p);
-      }
-  }
-
   private aspect = 0.5625;
   private pump(aspect?: number): void {
     if (aspect) this.aspect = aspect;
-    for (const [page, rev] of this.wanted) {
+    for (const [key, { page, rev }] of this.wanted) {
       if (this.inFlight.size >= this.parallel) return;
-      if (this.inFlight.has(page)) continue;
-      this.wanted.delete(page);
-      this.inFlight.add(page);
+      if (this.inFlight.has(key)) continue;
+      this.wanted.delete(key);
+      this.inFlight.add(key);
       const maxW = this.aspect <= 1 ? this.size : Math.round(this.size / this.aspect);
       const maxH = this.aspect <= 1 ? Math.round(this.size * this.aspect) : this.size;
       void this.client
@@ -75,11 +69,11 @@ export class ThumbStore {
           if (this.destroyed || !binary || !result.w || !result.h) return;
           const { url } = await rgbaImage(binary, result.w, result.h);
           if (this.destroyed) return URL.revokeObjectURL(url);
-          const old = this.thumbs.get(page);
+          const old = this.thumbs.get(key);
           if (old) URL.revokeObjectURL(old.url);
-          this.thumbs.set(page, { rev: Math.max(rev, result.rev), url, w: result.w, h: result.h });
+          this.thumbs.set(key, { rev, url, w: result.w, h: result.h });
           while (this.thumbs.size > this.max) {
-            const [first, t] = this.thumbs.entries().next().value as [number, Thumb];
+            const [first, t] = this.thumbs.entries().next().value as [string, Thumb];
             URL.revokeObjectURL(t.url);
             this.thumbs.delete(first);
           }
@@ -88,7 +82,7 @@ export class ThumbStore {
         })
         .catch(() => {})
         .finally(() => {
-          this.inFlight.delete(page);
+          this.inFlight.delete(key);
           this.pump();
         });
     }

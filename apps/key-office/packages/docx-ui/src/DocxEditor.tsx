@@ -13,8 +13,9 @@ import type { DocInfo, Patch } from "./engine/protocol";
 import type { HostIntegration } from "@key/office-kit/host/integration";
 import { flushCommentDrafts, PaneColumn } from "./panes";
 import { Ribbon, RibbonOverlays, StatusBar } from "./ribbon";
-import { dialogFor, docxRegistry, EditorContext, EditorController, type OpenDialog, registeredUiCommands, registerUiCommand, useEditorState } from "./state/editor";
-import "./docx-editor.css";
+import { DialogHost } from "@key/office-kit/dialogs/host";
+import { docxRegistry, EditorContext, EditorController, registerUiCommand } from "./state/editor";
+import "@key/office-kit/frame.css";
 
 /** What the editor opens: a file, bytes, a new document, a crash recovery copy (`recovered`, a
  *  `doc.recoverable` id: it opens dirty, with the file it had), or a document the host already
@@ -48,24 +49,12 @@ interface Shell {
 }
 const shells = new WeakMap<EditorController, Shell>();
 
-// ── ui.* commands the shell implements ─────────────────────────────────
-// Dialogs A registers ui.dialog itself; this is the fallback without it.
-if (!registeredUiCommands().includes("ui.dialog"))
-  registerUiCommand("ui.dialog", (editor, params) => {
-    const p = (params ?? {}) as { name?: string; id?: string } & Record<string, unknown>;
-    const id = p.name ?? p.id;
-    if (id) editor.openDialog(id, p);
-  });
+// ── ui.* commands the shell implements (ui.dialog, ui.pane, ui.focusDocument: the kit's DialogHost) ──
 registerUiCommand("ui.backstage", (editor, params) => {
   const p = (params ?? {}) as { open?: boolean; page?: string } & Record<string, unknown>;
   if ((p.open ?? true) && fileByHost(editor, p.page ?? "home", p)) return;
   shells.get(editor)?.setBackstage({ open: p.open ?? true, page: p.page, params: p });
 });
-registerUiCommand("ui.pane", (editor, params) => {
-  const p = (params ?? {}) as { id?: string; show?: boolean };
-  if (p.id) editor.togglePane(p.id, p.show);
-});
-registerUiCommand("ui.focusDocument", (editor) => editor.focus());
 registerUiCommand("ui.openDocument", (editor, params) => {
   const path = (params as { path?: string } | undefined)?.path;
   if (!path) return;
@@ -240,28 +229,4 @@ function EditorShell({ editor, className, onReplace, tiles, suspended }: { edito
       </div>
     </EditorContext.Provider>
   );
-}
-
-/** The open dialogs, each over the one it was opened from. Each dialog draws its own Key sheet
- *  (dialogs/shared/Sheet: backdrop, Esc, focus); this only mounts them and gives focus back to the
- *  document when the last one closes. */
-function DialogHost({ editor }: { editor: EditorController }) {
-  const dialogs = useEditorState((s) => s.dialogs);
-  return (
-    <>
-      {dialogs.map((d) => (
-        <OpenDialogView key={d.key} editor={editor} entry={d} />
-      ))}
-    </>
-  );
-}
-
-function OpenDialogView({ editor, entry }: { editor: EditorController; entry: OpenDialog }) {
-  const Component = dialogFor(entry.id);
-  const close = useCallback(() => {
-    editor.closeDialog(entry.key);
-    if (!editor.state.dialogs.length) editor.focus();
-  }, [editor, entry.key]);
-  if (!Component) return null;
-  return <Component editor={editor} props={entry.props} close={close} />;
 }

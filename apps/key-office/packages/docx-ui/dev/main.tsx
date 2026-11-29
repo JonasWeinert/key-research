@@ -13,7 +13,7 @@ import { WebSocketTransport } from "@key/office-kit/engine/transport-ws";
 import type { CitationProvider, HostIntegration } from "@key/office-kit/host/integration";
 import type { EditorController } from "../src/state/editor";
 import { MockHost } from "./mock-host";
-import "./harness.css";
+import "../../office-kit/dev/harness.css";
 
 type Theme = "system" | "light" | "dark";
 const params = new URLSearchParams(location.search);

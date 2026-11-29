@@ -229,7 +229,8 @@ export interface CiteItemRef {
 /** Every host command: args → result. Binary payloads are noted. */
 export interface HostCommands {
   hello: { args: {}; result: { version: string; engine: string } };
-  "commands.list": { args: {}; result: CommandInfo[] };
+  /** Without a document the router goes by `format` (DOCX when absent). */
+  "commands.list": { args: { format?: string }; result: CommandInfo[] };
 
   // Documents
   /** A new document: `format` picks the engine (`"pptx"`; DOCX without), `template` a template file. */
@@ -258,12 +259,12 @@ export interface HostCommands {
   /** After a written autosave: clean when nothing changed since `revision`; the document's file is `path` now. */
   "doc.markSaved": { args: { doc: DocId; revision: number; path?: string }; result: { patch: Patch } };
   /** Recovery copies an earlier run left (needs `KEY_DOCX_RECOVERY_DIR`), newest first. */
-  "doc.recoverable": { args: {}; result: RecoveryCopy[] };
+  "doc.recoverable": { args: { format?: string }; result: RecoveryCopy[] };
   /** Opens a recovery copy as a new, dirty document (its original file as `path` when known). */
-  "doc.openRecovered": { args: { id: string }; result: DocInfo & { patch: Patch; recovered: RecoveryCopy } };
+  "doc.openRecovered": { args: { id: string; format?: string }; result: DocInfo & { patch: Patch; recovered: RecoveryCopy } };
   /** What a new document would be called: its title property, else its first line (≤ 60 characters); null while it has neither. */
   "doc.nameHint": { args: { doc: DocId }; result: { name: string | null } };
-  "doc.discardRecovered": { args: { id: string }; result: {} };
+  "doc.discardRecovered": { args: { id: string; format?: string }; result: {} };
 
   // Commands
   "cmd.run": { args: { doc: DocId; id: string; params?: unknown }; result: { value: unknown; patch: Patch } };
@@ -286,10 +287,10 @@ export interface HostCommands {
   /** Copy/cut: the selection as html, text and rtf. */
   "input.copy": { args: { doc: DocId; cut?: boolean }; result: { html: string; text: string; rtf?: string; patch: Patch } };
 
-  // Pointer (page points)
-  "pointer.down": { args: { doc: DocId; page: number; x: number; y: number; clicks: number; button: 0 | 1 | 2; mods: Modifiers }; result: { patch: Patch; cursor?: string; capture?: boolean } };
-  "pointer.move": { args: { doc: DocId; page: number; x: number; y: number; mods: Modifiers; buttons: number }; result: { patch?: Patch; cursor?: string; hover?: Hover; /** Handles the pointer shows (a table's move and resize handles under it). */ handles?: Handle[] } };
-  "pointer.up": { args: { doc: DocId; page: number; x: number; y: number; mods: Modifiers }; result: { patch: Patch } };
+  // Pointer (page points; `zoom`: the zoom shown, for engines whose hits allow a few screen px)
+  "pointer.down": { args: { doc: DocId; page: number; x: number; y: number; clicks: number; button: 0 | 1 | 2; mods: Modifiers; zoom?: number }; result: { patch: Patch; cursor?: string; capture?: boolean } };
+  "pointer.move": { args: { doc: DocId; page: number; x: number; y: number; mods: Modifiers; buttons: number; zoom?: number }; result: { patch?: Patch; cursor?: string; hover?: Hover; /** Handles the pointer shows (a table's move and resize handles under it). */ handles?: Handle[] } };
+  "pointer.up": { args: { doc: DocId; page: number; x: number; y: number; mods: Modifiers; zoom?: number }; result: { patch: Patch } };
 
   // Rendering
   /** Tile `size`×`size` px at `scale` px/pt; binary payload: straight RGBA8, row-major, `w`×`h`. */

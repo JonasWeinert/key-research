@@ -41,6 +41,10 @@ export interface CanvasOptions {
   single?: { page: number; fit?: string; pad?: number };
   /** Tell the host the zoom a fit mode shows (`view.shownZoom`; default true). */
   reportZoom?: boolean;
+  /** Called with the zoom shown (1 = 100 %) whenever a layout changes it. */
+  onShownZoom?: (zoom: number) => void;
+  /** Send the zoom with pointer calls (`zoom`, 1 = 100 %), so the host's hit tolerance is in screen px. */
+  pointerZoom?: boolean;
 }
 
 const CURSORS: Record<string, string> = {
@@ -565,6 +569,10 @@ export class CanvasView {
       this.gesture = null;
     }
     this.restoreAnchor(prev);
+    if (this.options.onShownZoom && Math.abs(zoom - this.lastShown) > 0.0005) {
+      this.lastShown = zoom;
+      this.options.onShownZoom(zoom);
+    }
     if (this.options.reportZoom !== false && !this.live && (fit || auto !== null) && !this.zoomOverride && Math.abs(zoom - this.reportedShownZoom) > 0.004 && Math.abs(zoom - v.zoom) > 0.004) {
       this.reportedShownZoom = Math.round(zoom * 1000) / 1000;
       this.reportedZooms = [...this.reportedZooms.slice(-15), this.reportedShownZoom];
@@ -577,6 +585,7 @@ export class CanvasView {
     return true;
   }
   private lastPages: PageSize[] | null = null;
+  private lastShown = 0;
   /** The opening zoom is automatic until the user zooms (see ensureLayout). */
   private autoZoom = true;
   private reportedZooms: number[] = [];
@@ -1054,6 +1063,9 @@ export class CanvasView {
   };
 
   // ── pointer ─────────────────────────────────────────────────────────
+  private pointerExtra(): { zoom?: number } {
+    return this.options.pointerZoom ? { zoom: Math.round(this.zoom * 1000) / 1000 } : {};
+  }
   private hit(clientX: number, clientY: number): { page: number; x: number; y: number } | null {
     if (!this.layout) return null;
     const box = this.scroller.getBoundingClientRect();
@@ -1100,7 +1112,7 @@ export class CanvasView {
     this.setCause("pointer");
     this.send({
       kind: "down",
-      send: () => this.editor.client.run("pointer.down", { doc, page: at.page, x: at.x, y: at.y, clicks, button, mods }),
+      send: () => this.editor.client.run("pointer.down", { doc, page: at.page, x: at.x, y: at.y, clicks, button, mods, ...this.pointerExtra() }),
       patchOf: (r) => r.patch,
       then: (r) => {
         if (r.cursor) this.scroller.style.cursor = cssCursor(r.cursor);
@@ -1128,7 +1140,7 @@ export class CanvasView {
     this.send({
       kind: "move",
       hover: buttons === 0,
-      send: () => this.editor.client.run("pointer.move", { doc, page: at.page, x: at.x, y: at.y, mods, buttons }),
+      send: () => this.editor.client.run("pointer.move", { doc, page: at.page, x: at.x, y: at.y, mods, buttons, ...this.pointerExtra() }),
       patchOf: (r) => r.patch,
       then: (r) => {
         this.scroller.style.cursor = cssCursor(r.cursor);
@@ -1157,7 +1169,7 @@ export class CanvasView {
     this.setCause("pointer");
     this.send({
       kind: "up",
-      send: () => this.editor.client.run("pointer.up", { doc, page: at.page, x: at.x, y: at.y, mods }),
+      send: () => this.editor.client.run("pointer.up", { doc, page: at.page, x: at.x, y: at.y, mods, ...this.pointerExtra() }),
       patchOf: (r) => r.patch,
       then: () => {
         this.editor.notifyPointer({ type: "click", hover, mods, clientX: e.clientX, clientY: e.clientY, clicks });

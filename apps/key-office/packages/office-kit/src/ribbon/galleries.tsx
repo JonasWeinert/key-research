@@ -8,7 +8,7 @@ import { Icon, type IconName } from "../icons";
 import { useEditor, useEditorState, type EditorController, type EditorSnapshot } from "../state/editor";
 import { THEMES } from "./colors";
 import { MenuPopover } from "./Menu";
-import type { GalleryKind, MenuItem, MenuSpec } from "./model";
+import type { BuiltInGallery, GalleryKind, MenuItem, MenuSpec } from "./model";
 import { ask, runCommand } from "./util";
 
 export interface GalleryTile {
@@ -24,7 +24,7 @@ export interface GalleryTile {
   section?: string;
 }
 
-interface GalleryConfig {
+export interface GalleryConfig {
   columns: number;
   /** Tile size in px (inline and dropped down). */
   tile: [number, number];
@@ -159,7 +159,8 @@ const listFace = (marks: string[], indent: boolean) => (
 );
 
 // ── shapes, objects ───────────────────────────────────────────────────
-const SHAPE_PATHS: { kind: string; label: string; d: string; section: string }[] = [
+/** Shapes the Shapes galleries offer: a kind, its label, its outline in the 16-unit icon grid. */
+export const SHAPE_PATHS: { kind: string; label: string; d: string; section: string }[] = [
   { kind: "line", label: "Line", d: "M3 13 13 3", section: "Lines" },
   { kind: "arrow", label: "Arrow", d: "M3 13 13 3M8.5 3H13V7.5", section: "Lines" },
   { kind: "straightConnector", label: "Straight Connector", d: "M3 13 13 3", section: "Lines" },
@@ -173,7 +174,7 @@ const SHAPE_PATHS: { kind: string; label: string; d: string; section: string }[]
   { kind: "star", label: "Star", d: "M8 2 9.6 6.2 14 6.4 10.5 9.1 11.8 13.5 8 11 4.2 13.5 5.5 9.1 2 6.4 6.4 6.2Z", section: "Basic Shapes" },
   { kind: "heart", label: "Heart", d: "M8 13.4C5.4 11.6 2.25 9.3 2.25 6.2 2.25 4.3 3.7 2.85 5.45 2.85 6.6 2.85 7.5 3.45 8 4.3 8.5 3.45 9.4 2.85 10.55 2.85 12.3 2.85 13.75 4.3 13.75 6.2 13.75 9.3 10.6 11.6 8 13.4Z", section: "Basic Shapes" },
 ];
-const shapeFace = (d: string) => (
+export const shapeFace = (d: string) => (
   <svg className="kr-shape-tile" viewBox="0 0 16 16" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
     <path d={d} />
   </svg>
@@ -204,7 +205,7 @@ const STYLE_SETS = ["default", "basic", "lines", "shaded", "casual", "centered",
 
 const caps = (s: string) => s.replace(/^./, (c) => c.toUpperCase()).replace(/([a-z])([A-Z])/g, "$1 $2");
 
-export const GALLERIES: Record<GalleryKind, GalleryConfig> = {
+export const GALLERIES: Record<BuiltInGallery, GalleryConfig> = {
   styles: { columns: 6, tile: [76, 54], load: loadStyles, current: (s) => s.format.style, key: (s) => s.rev },
   tableStyles: { columns: 7, tile: [64, 46], load: loadTableStyles, current: (s) => s.commands["table.style"]?.value as string | undefined },
   styleSets: {
@@ -390,10 +391,20 @@ export const GALLERIES: Record<GalleryKind, GalleryConfig> = {
   },
 };
 
+const registered = new Map<string, GalleryConfig>();
+/** Adds a gallery an editor's tabs name by `kind` (PowerPoint's transitions, animations, layouts). */
+export function registerGallery(kind: string, config: GalleryConfig): void {
+  registered.set(kind, config);
+}
+const EMPTY: GalleryConfig = { columns: 4, tile: [64, 48], load: () => [] };
+function galleryConfig(kind: GalleryKind): GalleryConfig {
+  return (GALLERIES as Record<string, GalleryConfig>)[kind] ?? registered.get(kind) ?? EMPTY;
+}
+
 /** Loads a gallery's tiles (reloading when its key changes). */
 export function useGallery(kind: GalleryKind): GalleryTile[] {
   const editor = useEditor();
-  const cfg = GALLERIES[kind];
+  const cfg = galleryConfig(kind);
   const key = useEditorState((s) => (cfg.key ? cfg.key(s) : 0));
   const [tiles, setTiles] = useState<GalleryTile[]>(() => {
     const r = cfg.load(editor);
@@ -477,7 +488,7 @@ export function Tile({ tile, size, current, caption, onPick, preview }: { tile: 
 export function GalleryGrid({ kind, close }: { kind: GalleryKind | "custom"; close: () => void }) {
   const editor = useEditor();
   const tiles = useGallery(kind === "custom" ? "shapes" : kind);
-  const cfg = GALLERIES[kind === "custom" ? "shapes" : kind];
+  const cfg = galleryConfig(kind === "custom" ? "shapes" : kind);
   const current = useEditorState((s) => cfg.current?.(s));
   const preview = usePreview();
   const sections = [...new Set(tiles.map((t) => t.section ?? ""))];
@@ -515,7 +526,7 @@ export function GalleryGrid({ kind, close }: { kind: GalleryKind | "custom"; clo
 export function RibbonGallery({ kind, rows = 1, tileWidth, footer, label, compact, columns: wide = 5 }: { kind: GalleryKind; rows?: number; tileWidth?: number; footer?: MenuSpec; label: string; compact: boolean; columns?: number }) {
   const editor = useEditor();
   const tiles = useGallery(kind);
-  const cfg = GALLERIES[kind];
+  const cfg = galleryConfig(kind);
   // Compact: the styles galleries keep two columns rather than folding to a button.
   const columns = compact ? 2 : wide;
   const size: [number, number] = [tileWidth ?? cfg.tile[0], rows > 1 ? Math.floor(58 / rows) : cfg.tile[1]];

@@ -599,7 +599,7 @@ export function Ribbon() {
         )}
         <div ref={tabsBox} className="kr-tabs" role="tablist" aria-label="Ribbon tabs">
           {/* A host that manages files (Key: `host.file`) has no File tab. */}
-          {!editor.host.file && (
+          {!editor.host.file && spec.fileTab !== false && (
             <button
               type="button"
               role="tab"

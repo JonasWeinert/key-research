@@ -12,6 +12,15 @@ export function canvasOf(editor: EditorController): CanvasView | undefined {
   return views.get(editor);
 }
 
+/** Makes `view` the canvas `canvasOf(editor)` answers (a view an editor mounts itself, as
+ *  pptx-ui's slide canvas does); the returned function forgets it. */
+export function registerCanvas(editor: EditorController, view: CanvasView): () => void {
+  views.set(editor, view);
+  return () => {
+    if (views.get(editor) === view) views.delete(editor);
+  };
+}
+
 /** The document: pages, caret, selection, rulers and keyboard input. */
 export function DocumentView({ editor, className, tiles, suspended }: { editor: EditorController; className?: string; tiles?: TileSurface; suspended?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);

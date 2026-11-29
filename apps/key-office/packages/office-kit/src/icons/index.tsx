@@ -49,6 +49,15 @@ export function Icon({ name, size = 16, bar, style, ...rest }: IconProps) {
 
 /** Icon for each command id (and `ui.dialog:<name>` for dialogs). */
 const BY_COMMAND: Record<string, IconName> = {
+  // Presentations (DeckCraft's ids).
+  "slide.new": "newSlide", "slide.layout": "slideLayout", "slide.reset": "resetSlide", "slide.duplicate": "duplicateSlide", "slide.delete": "deleteSlide",
+  "slide.hide": "hideSlide", "slide.reuse": "duplicateSlide", "section.add": "section", "transition.set": "transition", "transition.options": "effectOptions",
+  "transition.applyAll": "transition", "transition.sound": "audio", "transition.timing": "rehearse", "animation.set": "animation", "animation.add": "addAnimation",
+  "animation.options": "effectOptions", "animation.painter": "formatPainter", "animation.timing": "rehearse", "show.fromStart": "slideShow",
+  "show.fromCurrent": "slideShowCurrent", "show.customShow": "customShow", "show.setup": "setUpShow", "insert.video": "video", "insert.audio": "audio",
+  "insert.slideNumber": "slideNumber", "insert.actionButton": "actionButton", "design.slideSize": "slideSize", "design.background": "formatBackground",
+  "design.applyIdea": "designer", "view.slideMaster": "slideMaster", "view.handoutMaster": "handoutMaster", "view.notesMaster": "notesMaster",
+  "guide.add": "guides", "slide.fromOutline": "outlineSlides", "media.play": "play",
   "file.save": "save", "edit.undo": "undo", "edit.redo": "redo", "edit.repeat": "repeat", "file.autosave": "autosave",
   "file.new": "blankPage", "file.open": "textFromFile", "file.print": "printLayout", "file.share": "share", "file.exportPdf": "share",
   "edit.paste": "paste", "edit.pasteText": "pasteText", "edit.pasteMerge": "pasteMerge", "edit.pasteSpecial": "pasteSpecial", "edit.pasteNestedTable": "table",
