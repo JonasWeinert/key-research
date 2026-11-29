@@ -151,9 +151,10 @@ pub struct Core {
     /// A session of its own that lists, opens and discards copies an earlier run left.
     probe: Option<Session>,
     /// The spelling provider's answers the documents were last proofed with ([`crate::spell::answered`]),
-    /// and when.
+    /// when, and what that refresh cost.
     spelling_seen: u64,
     spelling_at: Option<std::time::Instant>,
+    spelling_cost: std::time::Duration,
     /// The background autosave writer (`doc.autosave`), started with the first autosave.
     saver: Option<(mpsc::Sender<Box<SaveJob>>, std::thread::JoinHandle<()>)>,
 }
@@ -255,6 +256,7 @@ impl Core {
             probe: None,
             spelling_seen: 0,
             spelling_at: None,
+            spelling_cost: std::time::Duration::ZERO,
             saver: None,
         }
     }
@@ -411,16 +413,19 @@ impl Core {
     }
 
     /// Once the spelling provider has new answers: the paragraphs that waited for them are laid
-    /// out again (the others keep their layouts) and their pages sent as `doc.patch` events: when
-    /// the checker has caught up, or every 2 s while it works through a long document. A document
-    /// being dragged in waits for the next tick.
+    /// out again through incremental layout (the others keep their layouts and pages) and their
+    /// pages sent as `doc.patch` events: when the checker has caught up, else while it works
+    /// through a long document every 2 s, or less often when a refresh costs more (at most 5 % of
+    /// the time). A document being dragged in waits for the next tick.
     pub fn refresh_spelling(&mut self) {
         let answered = crate::spell::answered();
-        let due = self.spelling_at.is_none_or(|t| t.elapsed() >= std::time::Duration::from_secs(2));
+        let every = std::time::Duration::from_secs(2).max(self.spelling_cost * 20);
+        let due = self.spelling_at.is_none_or(|t| t.elapsed() >= every);
         if answered == self.spelling_seen || !(crate::spell::caught_up() || due) {
             return;
         }
-        self.spelling_at = Some(std::time::Instant::now());
+        let t0 = std::time::Instant::now();
+        self.spelling_at = Some(t0);
         let snaps = self.snaps.clone();
         let mut all = true;
         for e in self.docs.values_mut() {
@@ -429,12 +434,26 @@ impl Core {
                 continue;
             }
             let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                let t = std::time::Instant::now();
                 if !e.s.refresh_proofing() {
                     return None;
                 }
+                e.s.layout();
+                let laid = t.elapsed();
                 // The status bar's count of proofing issues changes too.
-                e.count_words();
-                Some(e.patch(&snaps, false, false))
+                e.count_issues();
+                let counted = t.elapsed();
+                let patch = e.patch(&snaps, false, false);
+                if std::env::var_os("KEY_DOCX_TRACE").is_some() {
+                    eprintln!(
+                        "spelling refresh of {}: layout {laid:?} (incremental: {}), count {:?}, patch {:?}",
+                        e.id,
+                        e.s.layout_was_incremental(),
+                        counted - laid,
+                        t.elapsed() - counted
+                    );
+                }
+                Some(patch)
             }));
             if let Ok(Some(patch)) = r {
                 self.events.push(json!({"event": "doc.patch", "patch": to_json(&patch)}));
@@ -442,6 +461,10 @@ impl Core {
         }
         if all {
             self.spelling_seen = answered;
+        }
+        self.spelling_cost = t0.elapsed();
+        if std::env::var_os("KEY_DOCX_TRACE").is_some() {
+            eprintln!("spelling refresh: {:?}", self.spelling_cost);
         }
     }
 

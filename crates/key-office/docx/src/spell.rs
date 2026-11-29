@@ -22,6 +22,8 @@ use wordcraft_layout::spelling::SpellingProvider;
 const BATCH: usize = 64;
 /// Answers kept per language before they are forgotten (a hostile document's random words).
 const MAX_KNOWN: usize = 200_000;
+/// Times a word the spell server timed out on is asked about again before it is taken as right.
+const TRIES: u8 = 3;
 
 /// The installed checker, once [`install`] ran.
 static SYSTEM: OnceLock<Arc<SystemSpelling>> = OnceLock::new();
@@ -58,6 +60,8 @@ pub struct Stats {
     pub asked: HashMap<String, u64>,
     /// Words checked by the spell server, and the time it took.
     pub checked: u64,
+    /// Words asked about again because the spell server timed out on them.
+    pub retried: u64,
     pub check_time: std::time::Duration,
     /// Words still queued for the worker.
     pub queued: usize,
@@ -89,7 +93,8 @@ pub fn settle(limit: std::time::Duration) -> bool {
 
 #[derive(Default)]
 struct Queue {
-    words: VecDeque<(ProofLang, String)>,
+    /// Words to check, with how many times the spell server timed out on them.
+    words: VecDeque<(ProofLang, String, u8)>,
     queued: HashSet<(ProofLang, String)>,
     /// The worker is checking a batch.
     busy: bool,
@@ -148,28 +153,53 @@ impl SystemSpelling {
                 let Some(lang) = q.words.front().map(|w| w.0) else { continue };
                 let mut batch = Vec::with_capacity(BATCH);
                 let mut rest = VecDeque::with_capacity(q.words.len());
-                while let Some((l, w)) = q.words.pop_front() {
+                while let Some((l, w, tries)) = q.words.pop_front() {
                     if l == lang && batch.len() < BATCH {
                         q.queued.remove(&(l, w.clone()));
-                        batch.push(w);
+                        batch.push((w, tries));
                     } else {
-                        rest.push_back((l, w));
+                        rest.push_back((l, w, tries));
                     }
                 }
                 q.words = rest;
                 q.busy = true;
                 (lang, batch)
             };
-            let refs: Vec<&str> = batch.iter().map(String::as_str).collect();
+            let refs: Vec<&str> = batch.iter().map(|w| w.0.as_str()).collect();
             if let Some(answers) = self.ask(lang, &refs) {
-                self.remember(lang, &refs, &answers);
+                // Words the server timed out on go to the back of the queue, a few times; then
+                // they are taken as right.
+                let mut again = Vec::new();
+                let mut kept: (Vec<&str>, Vec<bool>) = (Vec::new(), Vec::new());
+                for (a, (w, tries)) in answers.iter().zip(&batch) {
+                    match a {
+                        None if tries + 1 < TRIES => again.push((lang, w.clone(), tries + 1)),
+                        a => {
+                            kept.0.push(w);
+                            kept.1.push(a.unwrap_or(false));
+                        }
+                    }
+                }
+                self.remember(lang, &kept.0, &kept.1);
+                if !again.is_empty() {
+                    let mut st = self.stats.lock().unwrap_or_else(PoisonError::into_inner);
+                    st.retried += again.len() as u64;
+                    drop(st);
+                    let mut q = self.queue.lock().unwrap_or_else(PoisonError::into_inner);
+                    for (l, w, t) in again {
+                        if q.queued.insert((l, w.clone())) {
+                            q.words.push_back((l, w, t));
+                        }
+                    }
+                }
             }
             self.answered.fetch_add(1, Ordering::AcqRel);
         }
     }
 
-    /// The spell server's answers for `words` (`None` when it doesn't spell `lang`).
-    fn ask(&self, lang: ProofLang, words: &[&str]) -> Option<Vec<bool>> {
+    /// The spell server's answers for `words` (`None` when it doesn't spell `lang`; a word's
+    /// `None`: the server timed out before it).
+    fn ask(&self, lang: ProofLang, words: &[&str]) -> Option<Vec<Option<bool>>> {
         let name = self.name(lang)?;
         let t0 = std::time::Instant::now();
         let answers = std::panic::catch_unwind(|| key_docx_macspell::misspelled(words, &name)).ok()?;
@@ -241,7 +271,17 @@ impl SpellingProvider for SystemSpelling {
         missing.dedup();
         *self.stats.lock().unwrap_or_else(PoisonError::into_inner).asked.entry(lang.tag().into_owned()).or_default() += missing.len() as u64;
         if wait {
-            let Some(answers) = self.ask(lang, &missing) else { return words.iter().map(|_| Some(false)).collect() };
+            let Some(mut answers) = self.ask(lang, &missing) else { return words.iter().map(|_| Some(false)).collect() };
+            // Words the server timed out on are asked once more, then taken as right.
+            let again: Vec<&str> = missing.iter().zip(&answers).filter(|(_, a)| a.is_none()).map(|(w, _)| *w).collect();
+            if !again.is_empty() {
+                let second = self.ask(lang, &again).unwrap_or_default();
+                let mut second = second.into_iter();
+                for a in answers.iter_mut().filter(|a| a.is_none()) {
+                    *a = second.next().flatten();
+                }
+            }
+            let answers: Vec<bool> = answers.into_iter().map(|a| a.unwrap_or(false)).collect();
             self.remember(lang, &missing, &answers);
             for (o, w) in out.iter_mut().zip(words) {
                 if o.is_none() {
@@ -252,9 +292,8 @@ impl SpellingProvider for SystemSpelling {
         }
         let mut q = self.queue.lock().unwrap_or_else(PoisonError::into_inner);
         for w in missing {
-            let key = (lang, w.to_string());
-            if q.queued.insert(key.clone()) {
-                q.words.push_back(key);
+            if q.queued.insert((lang, w.to_string())) {
+                q.words.push_back((lang, w.to_string(), 0));
             }
         }
         self.work.notify_one();

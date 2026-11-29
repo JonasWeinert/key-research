@@ -160,6 +160,15 @@ fn system_spelling_marks_german_italian_and_czech_and_leaves_english_and_spanish
         assert_eq!(marks, want, "{}: squiggles at once, from the dictionary", case.lang);
         check_case(&mut c, d, case);
     }
+    // The spell server timing out: the words are asked about again, not taken as right.
+    let retried = key_docx_host::spell::stats().unwrap().retried;
+    key_docx_macspell::simulate_timeouts(2);
+    let d = document(&mut c, "it-IT", "Il giardinno della nonna è pieno di fiori e di alberi da frutto.");
+    assert!(key_docx_host::spell::settle(Duration::from_secs(20)));
+    c.idle();
+    assert_eq!(squiggled(&mut c, d), ["giardinno"], "marked after the retry");
+    assert!(key_docx_host::spell::stats().unwrap().retried > retried, "the timed-out words were asked about again");
+
     let stats = key_docx_host::spell::stats().unwrap();
     assert!(!stats.asked.contains_key("en") && !stats.asked.contains_key("es"), "asked {:?}", stats.asked);
     assert!(stats.asked.contains_key("de") && stats.asked.contains_key("it") && stats.asked.contains_key("cs"), "asked {:?}", stats.asked);
@@ -253,4 +262,81 @@ fn system_spelling_cost_per_paragraph() {
         marks.len(),
     );
     assert!(words > 0 && !marks.is_empty());
+}
+
+/// Keystrokes while the checker's answers stream in on a long document (`KEY_DOCX_SPELL_LONG`, a
+/// .docx, laid out as German): each keystroke and each refresh stays incremental. Prints the
+/// numbers; run with `--ignored --nocapture`.
+#[test]
+#[ignore = "needs KEY_DOCX_SPELL_LONG (a long .docx)"]
+fn keystrokes_stay_incremental_while_answers_stream_in() {
+    let Some(path) = std::env::var_os("KEY_DOCX_SPELL_LONG") else { return };
+    assert!(key_docx_host::spell::install());
+    let mut c = core();
+    let t = Instant::now();
+    let d = call(&mut c, "doc.open", json!({"path": path.to_str().unwrap()}))["doc"].as_u64().unwrap();
+    let opened = t.elapsed();
+    let t = Instant::now();
+    run(&mut c, d, "review.language", json!({"lang": "de-DE", "scope": "document"}));
+    let german = t.elapsed();
+    let pages = c.docs.get_mut(&d).unwrap().s.layout().pages.len();
+    let blocks = c.docs[&d].s.doc.body.len();
+    // Type in the middle while answers come in; a pause (idle tick) after every 10 keys.
+    c.docs.get_mut(&d).unwrap().s.sel = wordcraft_engine::Selection::caret(wordcraft_doc::Pos::body(blocks / 2, 0));
+    let (mut keys, mut refreshes) = (Vec::new(), Vec::new());
+    let mut incremental = 0;
+    let started = Instant::now();
+    for i in 0..400 {
+        let t = Instant::now();
+        call(&mut c, "input.text", json!({"doc": d, "text": if i % 7 == 6 { " " } else { "e" }}));
+        keys.push(t.elapsed());
+        incremental += usize::from(c.docs[&d].s.layout_was_incremental());
+        if i % 10 == 9 {
+            let t = Instant::now();
+            c.refresh_spelling();
+            refreshes.push(t.elapsed());
+        }
+        if key_docx_host::spell::caught_up() && i >= 200 {
+            break;
+        }
+    }
+    let typing = started.elapsed();
+    let caught = key_docx_host::spell::settle(Duration::from_secs(300));
+    let t = Instant::now();
+    let refreshed = c.docs.get_mut(&d).unwrap().s.refresh_proofing();
+    c.docs.get_mut(&d).unwrap().s.layout();
+    let last = t.elapsed();
+    let last_incremental = c.docs[&d].s.layout_was_incremental();
+    // Steady state: new words typed in a checked document, then a pause.
+    for w in ["Wörtter ", "Bahnhoff ", "Kirchturmm ", "Fahrradd ", "Gartenzaunn "] {
+        call(&mut c, "input.text", json!({"doc": d, "text": w}));
+    }
+    assert!(key_docx_host::spell::settle(Duration::from_secs(10)));
+    let e = c.docs.get_mut(&d).unwrap();
+    let t = Instant::now();
+    let local = e.s.refresh_proofing();
+    let reproofed = t.elapsed();
+    e.s.layout();
+    let local_layout = t.elapsed() - reproofed;
+    let local_incremental = e.s.layout_was_incremental();
+    let st = key_docx_host::spell::stats().unwrap();
+    keys.sort();
+    let pct = |v: &[Duration], p: usize| v.get(v.len() * p / 100).copied().unwrap_or_default();
+    eprintln!(
+        "{pages} pages, {blocks} blocks: opened in {opened:?}, laid out as German in {german:?}; {} keystrokes over {typing:?} \
+         ({incremental} incremental): median {:?}, p90 {:?}, max {:?}; {} refreshes while answers came in: {:?}; \
+         caught up: {caught}, the last refresh ({refreshed}) {last:?} (incremental: {last_incremental}); \
+         the worker checked {} words in {:?}, {} asked again; after typing new words in the checked document: \
+         refresh ({local}) {reproofed:?} and layout {local_layout:?} (incremental: {local_incremental})",
+        keys.len(),
+        pct(&keys, 50),
+        pct(&keys, 90),
+        keys.last().copied().unwrap_or_default(),
+        refreshes.len(),
+        refreshes,
+        st.checked,
+        st.check_time,
+        st.retried,
+    );
+    assert!(local && local_incremental && last_incremental && incremental == keys.len());
 }
