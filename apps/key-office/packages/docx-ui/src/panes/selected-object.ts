@@ -21,7 +21,7 @@ const hexOf = (c: unknown): string | null => {
 };
 
 /** UTF-8 byte offsets of the paragraph's U+FFFC characters, in order (the engine's `object_offsets`). */
-function objectOffsets(text: string): number[] {
+export function objectOffsets(text: string): number[] {
   const out: number[] = [];
   let byte = 0;
   for (const ch of text) {
@@ -35,7 +35,7 @@ function objectOffsets(text: string): number[] {
 const samePath = (a: number[], b: number[]) => a.length === b.length && a.every((v, i) => v === b[i]);
 const storyKey = (s: unknown) => JSON.stringify(s ?? "body");
 
-async function paragraph(editor: EditorController, story: unknown, path: number[]): Promise<{ text: string; objects?: Obj[] } | null> {
+export async function paragraph(editor: EditorController, story: unknown, path: number[]): Promise<{ text: string; objects?: Obj[] } | null> {
   try {
     const r = await query<{ paragraph?: { text: string; objects?: Obj[] } }>(editor, "document.paragraph", { story, path });
     return r?.paragraph ?? null;
