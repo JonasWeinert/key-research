@@ -178,6 +178,9 @@ export interface HostIntegration {
    *  (`doc`: a document the host already has open, which a `DocxEditor` shows with `open: { attach: doc }`;
    *  untitled and unsaved). Without it the editor replaces its document. */
   openDocument?(open: { path: string } | { new: true; template?: string } | { doc: number; title?: string }): void;
+  /** Presents a deck (Slide Show from the start or a slide): the host's show window on the chosen
+   *  display and its presenter view. Without it the editor shows Reading View full screen. */
+  present?(request: { doc: number; from: number; rehearse?: boolean }): void;
   /** The system clipboard with RTF (Electron's clipboard); without it the editor uses the web clipboard (text and HTML). */
   clipboard?: {
     write(data: { text: string; html?: string; rtf?: string }): void;

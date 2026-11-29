@@ -14,6 +14,8 @@ import { Ribbon } from "@key/office-kit/ribbon";
 import { EditorContext } from "@key/office-kit/state/editor";
 import "@key/office-kit/frame.css";
 import { SlideView } from "./canvas/SlideView";
+import { CitationLayer } from "@key/office-kit/citations";
+import "./citations";
 import "./dialogs/zoom";
 import type { DeckPatch } from "./engine/deck";
 import { NotesPane } from "./notes/NotesPane";
@@ -152,9 +154,14 @@ function DeckShell({ editor, className, tiles, suspended, onReplace }: { editor:
           editor.host.openLink?.(r.href);
           return true;
         }
-        // Slide Show until the show window comes (wave 3): Reading View at the slide, full screen.
+        // Slide Show: the host's show window (Key: full screen on the chosen display, with the
+        // presenter view); without one, Reading View at the slide, full screen.
         if (r.kind === "startShow") {
           const from = typeof r.from === "number" ? r.from : editor.deck.current;
+          if (editor.host.present) {
+            editor.host.present({ doc: editor.state.doc, from, ...(r.rehearse ? { rehearse: true } : {}) });
+            return true;
+          }
           void editor.goTo(from).then(() => {
             editor.setChrome({ mode: "reading" });
             void root.current?.requestFullscreen?.().catch(() => {});
@@ -217,6 +224,7 @@ function DeckShell({ editor, className, tiles, suspended, onReplace }: { editor:
                 <div className="kdx-editor-document kpx-document" hidden={mode === "sorter"}>
                   <SlideView editor={editor} className="kdx-editor-canvas" tiles={tiles} suspended={suspended} />
                   {closed && <div className="kdx-editor-closed">This presentation was closed.</div>}
+                  <CitationLayer />
                 </div>
                 {mode === "normal" && notes && <NotesPane editor={editor} />}
               </div>
