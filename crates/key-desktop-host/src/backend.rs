@@ -2961,7 +2961,7 @@ impl Host {
         // longer resumes processing on start.
         let library = library_store::Library::open(&root, native.clone(), search.library().clone())?;
         let user_databases = user_database::Lifecycle::default();
-        user_databases.sweep(&library.store, search.library())?;
+        user_databases.schedule_sweep(library.store.clone(), search.library().clone())?;
         let web: Arc<web_search::WebSearch> = Arc::default();
         let feeds = feeds::Feeds::new(library.store.clone(), web.clone());
         let root_for_databases = root.clone();

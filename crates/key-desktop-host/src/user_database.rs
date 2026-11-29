@@ -30,6 +30,7 @@ struct Cache {
     budget: usize,
     sequence: u64,
     epoch: u64,
+    active_sweeps: usize,
     #[cfg(test)]
     pause_loading: bool,
     #[cfg(test)]
@@ -81,7 +82,17 @@ struct SharedCache {
     lifecycle: Mutex<()>,
     changed: Condvar,
 }
+#[derive(Clone)]
 pub struct Lifecycle(Arc<SharedCache>);
+fn spawn_idle(f: impl FnOnce() + Send + 'static) -> std::io::Result<std::thread::JoinHandle<()>> {
+    std::thread::Builder::new()
+        .name("database-orphan-sweep".into())
+        .spawn(move || {
+            key_store::priority::set_thread_class(key_store::priority::Class::Idle);
+            let _active = key_store::priority::begin(key_store::priority::Class::Idle);
+            f();
+        })
+}
 impl Default for Lifecycle {
     fn default() -> Self {
         let cache = Arc::new(SharedCache {
@@ -91,6 +102,7 @@ impl Default for Lifecycle {
                 budget: SNAPSHOT_BUDGET,
                 sequence: 0,
                 epoch: 0,
+                active_sweeps: 0,
                 #[cfg(test)]
                 pause_loading: false,
                 #[cfg(test)]
@@ -144,34 +156,71 @@ fn default_schema() -> Schema {
 }
 
 impl Lifecycle {
-    pub fn sweep(&self, store: &Store, library: &key_library::Library) -> Result<(), String> {
-        let _lifecycle = self
-            .0
-            .lifecycle
-            .lock()
-            .map_err(|_| "Database lifecycle lock poisoned")?;
-        let removed = Self::sweep_locked(store, library)?;
-        let mut cache = self
-            .0
+    pub fn schedule_sweep(
+        &self,
+        store: Store,
+        library: key_library::Library,
+    ) -> Result<(), String> {
+        self.0
             .cache
             .lock()
-            .map_err(|_| "Database cache lock poisoned")?;
-        for id in removed {
-            cache.entries.remove(&id);
+            .map_err(|_| "Database cache lock poisoned")?
+            .active_sweeps += 1;
+        let lifecycle = self.clone();
+        if let Err(error) = spawn_idle(move || {
+            if let Err(error) = lifecycle.sweep(&store, &library) {
+                eprintln!("Key database orphan sweep: {error}");
+            }
+            if let Ok(mut cache) = lifecycle.0.cache.lock() {
+                cache.active_sweeps -= 1;
+                lifecycle.0.changed.notify_all();
+            }
+        }) {
+            let mut cache = self
+                .0
+                .cache
+                .lock()
+                .map_err(|_| "Database cache lock poisoned")?;
+            cache.active_sweeps -= 1;
+            self.0.changed.notify_all();
+            return Err(error.to_string());
         }
-        self.0.changed.notify_all();
         Ok(())
     }
-    fn sweep_locked(store: &Store, library: &key_library::Library) -> Result<Vec<String>, String> {
-        let mut removed = Vec::new();
+    #[cfg(test)]
+    fn wait_for_sweeps(&self) {
+        let mut cache = self.0.cache.lock().unwrap();
+        while cache.active_sweeps != 0 {
+            let (next, timeout) = self
+                .0
+                .changed
+                .wait_timeout(cache, Duration::from_secs(5))
+                .unwrap();
+            assert!(!timeout.timed_out(), "orphan sweep did not finish");
+            cache = next;
+        }
+    }
+    pub fn sweep(&self, store: &Store, library: &key_library::Library) -> Result<(), String> {
         for id in store.database_ids()? {
-            // workspace_record reads the raw table, unlike records_by_id, which filters trash.
+            key_store::priority::yield_if_needed();
+            let _lifecycle = self
+                .0
+                .lifecycle
+                .lock()
+                .map_err(|_| "Database lifecycle lock poisoned")?;
+            // Raw records include trash; only an absent identity makes this schema an orphan.
             if library.workspace_record(&id)?.is_none() {
                 store.delete_database(&id)?;
-                removed.push(id);
+                let mut cache = self
+                    .0
+                    .cache
+                    .lock()
+                    .map_err(|_| "Database cache lock poisoned")?;
+                cache.entries.remove(&id);
+                self.0.changed.notify_all();
             }
         }
-        Ok(removed)
+        Ok(())
     }
     pub fn create(
         &self,
@@ -670,22 +719,31 @@ impl Lifecycle {
         library: &key_library::Library,
         id: &str,
     ) -> Result<bool, String> {
-        let _lifecycle = self
+        let lifecycle = self
             .0
             .lifecycle
             .lock()
             .map_err(|_| "Database lifecycle lock poisoned")?;
         let deleted = library.delete_table_record(id)?;
-        let removed = Self::sweep_locked(store, library)?;
-        let mut cache = self
-            .0
-            .cache
-            .lock()
-            .map_err(|_| "Database cache lock poisoned")?;
-        for id in removed {
-            cache.entries.remove(&id);
+        let cleanup = if deleted {
+            store.delete_database(id).map(|_| ())
+        } else {
+            Ok(())
+        };
+        if deleted {
+            let mut cache = self
+                .0
+                .cache
+                .lock()
+                .map_err(|_| "Database cache lock poisoned")?;
+            cache.entries.remove(id);
+            self.0.changed.notify_all();
         }
-        self.0.changed.notify_all();
+        drop(lifecycle);
+        if deleted {
+            self.schedule_sweep(store.clone(), library.clone())?;
+        }
+        cleanup?;
         Ok(deleted)
     }
 }
@@ -789,6 +847,29 @@ mod tests {
     use serde_json::json;
 
     #[test]
+    fn orphan_sweep_worker_runs_at_idle_priority() {
+        let (send, receive) = std::sync::mpsc::channel();
+        let worker =
+            spawn_idle(move || send.send(key_store::priority::current()).unwrap()).unwrap();
+        assert_eq!(receive.recv().unwrap(), key_store::priority::Class::Idle);
+        worker.join().unwrap();
+    }
+
+    #[test]
+    fn scheduled_sweep_removes_an_orphan() {
+        let root = tempfile::tempdir().unwrap();
+        let store = Store::open(root.path()).unwrap();
+        let library = key_library::Library::open(root.path()).unwrap();
+        store.create_database("orphan", &default_schema()).unwrap();
+        let lifecycle = Lifecycle::default();
+        lifecycle
+            .schedule_sweep(store.clone(), library.clone())
+            .unwrap();
+        lifecycle.wait_for_sweeps();
+        assert!(store.database("orphan").unwrap().is_none());
+    }
+
+    #[test]
     fn resolves_store_and_workspace_refs_together() {
         let root = tempfile::tempdir().unwrap();
         let store = Store::open(root.path()).unwrap();
@@ -854,6 +935,7 @@ mod tests {
         assert!(lifecycle.delete(&store, &library, &marked.id).unwrap());
         assert!(library.workspace_record(&marked.id).unwrap().is_none());
         assert!(store.database(&marked.id).unwrap().is_none());
+        lifecycle.wait_for_sweeps();
     }
 
     #[test]

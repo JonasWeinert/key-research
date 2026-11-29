@@ -9,6 +9,8 @@ pub use key_store::priority::Class;
 
 /// The user's own edits and the reads behind a click or keystroke.
 const INTERACTIVE: &[&str] = &[
+    "store_database_create", "store_database_open", "store_database_row", "store_database_resolve",
+    "store_database_apply", "store_database_delete", "store_database_residency",
     "store_create", "store_update", "store_edit", "store_trash", "store_delete", "store_bulk_tag", "store_tag_apply", "store_tag_apply_many",
     "store_tag_restore", "store_retag", "store_collection_create", "store_collection_update", "store_collection_reorder", "store_collection_delete",
     "store_membership", "store_note_save", "store_note_meta", "store_note_delete", "store_canvas_save", "store_canvas_delete", "store_ui_get",
@@ -77,6 +79,9 @@ const BACKGROUND: &[&str] = &[
     "store_power_state", "store_power_status",
 ];
 
+/// Focused database windows run at foreground; the bridge can request visible for an unfocused tab.
+const FOREGROUND: &[&str] = &["store_database_window"];
+
 /// Network or long work: never interactive, and bounded in flight by the bridge.
 const SLOW_PREFIXES: &[&str] = &["db_estimate", "db_connectors_check", "store_model_download", "store_model_import", "web_search", "web_lookup", "web_find_pdf", "web_add_identifiers", "web_merge", "feeds_", "store_zotero_", "store_cite_check", "store_biblio_import", "store_biblio_export", "store_md_export_", "store_autoexport_", "store_file_mirror", "store_file_rename_apply", "store_openalex_", "store_refresh_metadata", "store_retraction_check", "store_reanalyze", "store_web_page_find", "store_web_references_detect", "scholarly_", "global_search", "semantic_library", "preprocess_", "begin_pdfjs_companion", "disposable_", "workspace_scan_linked_folder", "library_import_file", "store_import_files", "store_import_zotero", "store_tag_suggestions", "store_tag_plan", "store_duplicates", "store_find_duplicates_for", "store_merge_suggestions", "benchmark_", "web_read_page", "review_import", "review_link_library", "review_db_runs", "store_structure_hint", "web_landing_page", "store_full_text_add", "store_full_text_primary",
     // std-B: importing a citation-searching round; the retraction check of included studies.
@@ -132,6 +137,9 @@ pub fn table() -> serde_json::Value {
     for command in INTERACTIVE {
         classes.insert((*command).into(), Class::Interactive.name().into());
     }
+    for command in FOREGROUND {
+        classes.insert((*command).into(), Class::Foreground.name().into());
+    }
     for command in VISIBLE {
         classes.insert((*command).into(), Class::Visible.name().into());
     }
@@ -149,6 +157,18 @@ pub fn table() -> serde_json::Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn database_commands_have_explicit_priorities() {
+        let table = table();
+        for command in ["store_database_create", "store_database_open", "store_database_row", "store_database_resolve", "store_database_apply", "store_database_delete", "store_database_residency"] {
+            assert_eq!(class_of(command), Class::Interactive);
+            assert_eq!(table["classes"][command], "interactive");
+        }
+        assert_eq!(class_of("store_database_window"), Class::Foreground);
+        assert_eq!(table["classes"]["store_database_window"], "foreground");
+        assert_eq!(resolve("store_database_window", Some("visible")), Class::Visible);
+    }
 
     #[test]
     fn clicks_are_interactive_polls_background_and_network_never_interactive() {
