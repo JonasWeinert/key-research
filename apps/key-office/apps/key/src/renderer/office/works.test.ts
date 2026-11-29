@@ -20,6 +20,8 @@ const ITEMS = {
 
 let asked: any[][] = [];
 let calls: string[] = [];
+let ingested: any[] = [];
+let created = 0;
 const invoke = vi.fn(async (command: string, args: any = {}) => {
   calls.push(command);
   switch (command) {
@@ -41,8 +43,14 @@ const invoke = vi.fn(async (command: string, args: any = {}) => {
       return { rows: JSON.parse(args.text).map(() => ({ duplicate: null })) };
     case "store_biblio_import":
       return { createdIds: JSON.parse(args.text).map((_: unknown, i: number) => `new${i}`) };
-    case "inbox_save":
-      return args.work.doi ? { state: "library", sourceId: "doi", existed: true } : { state: "inbox", itemId: "i1", existed: false };
+    case "source_ingest": {
+      ingested.push(args);
+      const csl = args.candidate.csl ?? {};
+      if (args.match !== "auto") return { state: "library", sourceId: args.match, existed: true, created: false, changed: [], conflicts: [] };
+      if (csl.DOI === "10.9/x") return { state: "library", sourceId: "doi", existed: true, created: false, changed: ["abstract"], conflicts: [] };
+      if (args.target.to === "inbox") return { state: "inbox", sourceId: null, itemId: "i1", existed: false, created: false, changed: [], conflicts: [] };
+      return { state: "library", sourceId: `new${created++}`, existed: false, created: true, changed: [], conflicts: [] };
+    }
     default:
       throw Error(`unexpected ${command}`);
   }
@@ -51,6 +59,8 @@ const invoke = vi.fn(async (command: string, args: any = {}) => {
 beforeEach(() => {
   asked = [];
   calls = [];
+  ingested = [];
+  created = 0;
   (window as any).key = { on: () => () => {}, tabAction: async () => {} };
   libraryChanged();
 });
@@ -85,26 +95,22 @@ describe("a document's works and the library", () => {
     expect(asked).toHaveLength(2);
   });
 
-  it("adds only what the library doesn't have, to the library or the Inbox", async () => {
-    let imported: unknown[] = [];
-    const library = await addWorks(
-      ((command: string, args: any) => {
-        if (command === "store_biblio_import") imported = JSON.parse(args.text);
-        return invoke(command, args);
-      }) as any,
-      "w",
-      [ITEMS.doi, ITEMS.likely, ITEMS.none],
-      "library",
-    );
-    // The certain match keeps its id; a likely one is not taken for the same work.
+  it("moves works to the library or the Inbox with everything the document knows, reconciling what the library has", async () => {
+    const withAbstract = { ...ITEMS.none, abstract: "What the citation panel showed.", URL: "https://example.org/none" };
+    const library = await addWorks(invoke, "w", [ITEMS.doi, ITEMS.likely, withAbstract], "library");
+    // The certain match keeps its id (and is reconciled into); a likely one is not taken for the same work.
     expect(library).toEqual(["doi", "new0", "new1"]);
-    expect(imported).toEqual([ITEMS.likely, ITEMS.none]);
+    expect(ingested.map((a) => a.match)).toEqual(["doi", "auto", "auto"]);
+    // The whole CSL item goes along: its abstract and link are not dropped on the way.
+    expect(ingested[2].candidate.csl).toEqual(withAbstract);
+    expect(ingested[2].origin).toMatchObject({ kind: "citation-panel" });
+    expect(calls).not.toContain("store_biblio_import");
 
-    calls = [];
+    ingested = [];
     const inbox = await addWorks(invoke, "w", [ITEMS.zotero, ITEMS.none, { title: "Has a DOI elsewhere", DOI: "10.9/x" }], "inbox");
-    // In the Inbox is not in the library yet; the Inbox may know a work is in the library.
+    // In the Inbox is not in the library yet; the source move may find a work is in the library.
     expect(inbox).toEqual(["zot", null, "doi"]);
-    expect(calls.filter((c) => c === "inbox_save")).toHaveLength(2);
+    expect(ingested.map((a) => a.target.to)).toEqual(["inbox", "inbox", "inbox"]);
   });
 
   it("lets document-only works pass without asking the library", async () => {

@@ -9,6 +9,7 @@ import { AddToInboxButton } from "./inbox-save";
 import type { Invoke, Source } from "./library-api";
 import { errorText, type WebSearchState } from "./web-search";
 import { findPdfAfterAdd } from "./find-pdf";
+import { addWorkToLibrary } from "./source-move";
 
 export type Adding = "adding" | "pdf";
 
@@ -18,7 +19,15 @@ export function useWebAdd(web: WebSearchState, invoke: Invoke, workspaceId: stri
     async (hit: WebHit) => {
       setAdding((a) => ({ ...a, [hit.key]: "adding" }));
       try {
-        const { source, existed } = await invoke<{ source: Source; existed: boolean }>("web_add_to_library", { work: hit, collectionId: collectionId ?? null }, workspaceId);
+        // The source move: the result's abstract, link, PDF address and identifiers go along, and
+        // a source the library has is filled in from them rather than left as it was.
+        const query = web.asked?.query?.trim();
+        const out = await addWorkToLibrary(invoke, workspaceId, hit as unknown as Record<string, unknown>, {
+          collectionId: collectionId ?? null,
+          origin: { kind: "web-search", label: query ? `web search “${query}”` : "a web search", query: query || null },
+        });
+        const source = out.source as Source;
+        const existed = out.existed;
         web.noted(hit.key, source.id);
         if (!existed && hit.pdfUrl) {
           // The PDF follows in the background; the reference is already in the library.
@@ -33,7 +42,7 @@ export function useWebAdd(web: WebSearchState, invoke: Invoke, workspaceId: stri
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [invoke, workspaceId, collectionId, web.noted],
+    [invoke, workspaceId, collectionId, web.noted, web.asked],
   );
   const openSource = useCallback(
     (hit: WebHit, newTab = false) => openItemAt({ kind: "source", id: web.inLibrary[hit.key] ?? web.possible[hit.key] }, newTab ? "tab" : "split", hit.title, workspaceId, invoke),

@@ -1,7 +1,9 @@
 // Notices at the top of a source's page: a retraction, withdrawal, expression of concern or
 // correction (OpenAlex's flag and Crossref's notices, which carry the Retraction Watch
 // data), with the notice's link and a per-source "Not a concern"; and the other versions
-// of the work it is linked to (a preprint and its published version).
+// of the work it is linked to (a preprint and its published version); and the details another
+// place gave for it that disagree with the library's (the source move, source-move.ts), to take
+// or set aside in the metadata sheet.
 import { useEffect, useState } from "react";
 import { Icon } from "./icons";
 import { libraryChanged } from "./library-nav";
@@ -9,6 +11,8 @@ import type { Invoke, Source } from "./library-api";
 import { NOTICE_LABEL, retractionOf } from "./library-hygiene";
 import "./hygiene.css";
 import { Explain } from "./explain";
+import { sourceConflicts } from "./source-move";
+import { onLibraryChanged } from "./library-nav";
 
 const tabAction = (action: string, payload: unknown) => (window as unknown as { key: { tabAction(a: string, p?: unknown): Promise<unknown> } }).key.tabAction(action, payload);
 
@@ -52,6 +56,32 @@ export function RetractionNotice({ invoke, workspaceId, source, onChanged }: { i
       </div>
     );
   return null;
+}
+
+/** "N details differ from where this was added · Review…": opens the sheet in conflicts mode. */
+export function ConflictsLine({ invoke, workspaceId, sourceId, onReview }: { invoke: Invoke; workspaceId: string; sourceId: string; onReview: () => void }) {
+  const [count, setCount] = useState(0);
+  useEffect(() => {
+    let live = true;
+    const read = () =>
+      void sourceConflicts(invoke, workspaceId, sourceId)
+        .then((p) => live && setCount(p.changes.length))
+        .catch(() => live && setCount(0));
+    read();
+    const off = onLibraryChanged(read);
+    return () => {
+      live = false;
+      off();
+    };
+  }, [invoke, workspaceId, sourceId]);
+  if (!count) return null;
+  return (
+    <div className="kx-versions kx-conflicts-line" role="status">
+      <Icon name="info" size={13} />
+      <span>{count === 1 ? "1 detail differs from where this source was added again." : `${count} details differ from where this source was added again.`}</span>
+      <button onClick={onReview}>Review…</button>
+    </div>
+  );
 }
 
 export function VersionsLine({ invoke, workspaceId, sourceId }: { invoke: Invoke; workspaceId: string; sourceId: string }) {

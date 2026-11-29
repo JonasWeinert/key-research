@@ -19,6 +19,7 @@ import { bridge, type AppSettings, type Collection, type Invoke, type Source } f
 import { libraryChanged } from "./library-nav";
 import { findPdfAfterAdd } from "./find-pdf";
 import { workspaceSettings } from "./workspace-settings-api";
+import { cleanCandidate, moveSource, type SourceCandidate, type SourceOrigin } from "./source-move";
 import "./add-from-source.css";
 
 /** What is added: whatever the context knows of the work. */
@@ -32,6 +33,13 @@ export interface AddWork {
   container?: string | null;
   /** Its authors' names, as the context lists them. */
   authors?: string[] | null;
+  /** Everything else the context shows of it (abstract, PDF address, identifiers, pages …):
+   *  it goes along to the library, and fills in a source the library has (source-move.ts). */
+  abstract?: string | null;
+  pdfUrl?: string | null;
+  candidate?: SourceCandidate | null;
+  /** Where it was found (reader, inbox, source list …); "a cited work" by default. */
+  from?: SourceOrigin | null;
 }
 /** Where it is added from: the source whose references, card or result it came from. */
 export interface AddOrigin {
@@ -105,56 +113,31 @@ export async function chooseCollections(invoke: Invoke, origin: AddOrigin, work:
   return { collections: chosen, names };
 }
 
-/** "Ada Lovelace" → given Ada, family Lovelace; "Lovelace, Ada" too; one word stays literal. */
-function creatorOf(name: string) {
-  if (name.includes(",")) {
-    const [family, given] = name.split(",", 2);
-    return { family: family.trim(), given: given.trim(), role: "author" };
-  }
-  const parts = name.trim().split(/\s+/);
-  return parts.length > 1 ? { family: parts.at(-1), given: parts.slice(0, -1).join(" "), role: "author" } : { literal: name.trim(), role: "author" };
+/** What the context knows of a work, as the source move takes it. */
+export function workCandidate(work: AddWork): SourceCandidate {
+  const web = !work.doi && !work.openalexId && !!work.url && !work.candidate?.csl && !work.candidate?.work;
+  return cleanCandidate({
+    kind: web ? "web" : "reference",
+    itemType: web ? "webpage" : undefined,
+    title: work.title || (web ? work.url : null),
+    doi: work.doi,
+    openalexId: work.openalexId,
+    year: work.year,
+    url: work.url,
+    containerTitle: work.container,
+    authors: work.authors?.slice(0, 500),
+    abstract: work.abstract,
+    attachments: work.pdfUrl ? [{ kind: "pdf", url: work.pdfUrl }] : undefined,
+    ...(work.candidate ?? {}),
+  });
 }
 
 async function insertWork(invoke: Invoke, workspaceId: string, work: AddWork, collections: string[]) {
-  // Already in the library (by an identifier or its link): that source is filed, not a copy made.
-  const known = await invoke<{ sourceId: string; certain: boolean }[]>(
-    "store_match_identifiers",
-    { works: [{ key: "work", doi: work.doi, url: work.url, openalex: work.openalexId, title: work.title, year: work.year }] },
-    workspaceId,
-  ).catch(() => []);
-  const existing = known?.find((m) => m.certain);
-  const found = existing && (await invoke<Source | null>("store_source", { id: existing.sourceId }, workspaceId).catch(() => null));
-  const source = found || (await addWork(invoke, workspaceId, work, collections));
-  // Already in the library, or added to the first collection only: file it in the rest.
-  for (const id of collections.filter((c) => !source.collections.includes(c)))
-    await invoke("store_membership", { collectionId: id, ids: [source.id], present: true }, workspaceId).catch(() => {});
-  if (!found && !source.filePath) void findPdfAfterAdd(invoke, workspaceId, source.id);
-  return source;
-}
-
-async function addWork(invoke: Invoke, workspaceId: string, work: AddWork, collections: string[]): Promise<Source> {
-  if (work.openalexId)
-    return invoke<Source>("store_add_work", { openalexId: work.openalexId, title: work.title, doi: work.doi, year: work.year, collectionId: collections[0] ?? null }, workspaceId);
-  const web = !work.doi && !!work.url;
-  const source = await invoke<Source>(
-    "store_create",
-    {
-      source: {
-        kind: web ? "web" : "reference",
-        itemType: web ? "webpage" : "article",
-        title: work.title || work.doi || work.url || "",
-        ...(work.doi ? { doi: work.doi } : {}),
-        ...(work.year ? { year: work.year } : {}),
-        ...(work.url ? { url: work.url } : {}),
-        ...(work.container ? { containerTitle: work.container } : {}),
-        ...(work.authors?.length ? { creators: work.authors.slice(0, 100).map(creatorOf) } : {}),
-        collections,
-        ...(web ? {} : { indexStatus: "skipped" }),
-      },
-    },
-    workspaceId,
-  );
-  if (work.doi) await invoke("store_enrich", { ids: [source.id] }, workspaceId).catch(() => {});
+  // The source move: a work the library has (by an identifier, its link, or its title, year
+  // and first author) is that source, filled in from what the context showed; else a new one.
+  const out = await moveSource(invoke, workspaceId, workCandidate(work), work.from ?? { kind: "reader", label: "a cited work" }, { to: "library", collections });
+  const source = out.source ?? (await invoke<Source>("store_source", { id: out.sourceId }, workspaceId));
+  if (out.created && !source.filePath) void findPdfAfterAdd(invoke, workspaceId, source.id);
   return source;
 }
 

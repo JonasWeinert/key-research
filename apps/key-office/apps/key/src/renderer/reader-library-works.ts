@@ -29,6 +29,8 @@ export function webResultOf(work: CitedWork): WebResult {
     doi,
     ids: {},
     landingUrl: work.url ?? (doi ? `https://doi.org/${doi}` : undefined),
+    abstract: work.abstract,
+    pdfUrl: work.pdfUrl,
   };
 }
 
@@ -43,6 +45,9 @@ export function addWorkOf(work: CitedWork): AddWork {
     authors: work.authors ?? [],
     byline: work.authors?.slice(0, 3).join(", ") || null,
     container: work.venue ?? null,
+    abstract: work.abstract ?? null,
+    pdfUrl: work.pdfUrl ?? null,
+    from: { kind: "reader", label: "a cited work" },
   };
 }
 
@@ -79,11 +84,14 @@ export function readerLibraryWorks({
         return source ? { sourceId: source.id } : null;
       }
       const into = await collections().catch(() => [] as string[]);
-      // The host looks the DOI up in OpenAlex first and adds that record when there is one.
+      // The source move (web_add_to_library → source_ingest): the card's record goes in whole, a
+      // source the library has is filled in from it, and the DOI's OpenAlex record fills the rest.
+      const from = await origin?.().catch(() => null);
       const { source, existed } = await invoke<{ source: { id: string }; existed: boolean }>("web_add_to_library", {
         work: webResultOf(work),
         collectionId: into[0] ?? null,
         lookup: true,
+        origin: { kind: from?.kind ?? "reader", label: "a cited work", sourceId: from?.sourceId ?? null },
       });
       if (!existed)
         for (const collectionId of into.slice(1))

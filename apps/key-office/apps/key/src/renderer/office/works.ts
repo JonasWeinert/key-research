@@ -6,7 +6,9 @@
 // Works only the document has are cited by "doc:" ids; they are never library works.
 import type { LibraryMatch } from "@key/docx-ui";
 import { describeWorks } from "../cite-finder/library";
-import { saveToInbox, type InboxWork } from "../inbox-save";
+import type { InboxWork } from "../inbox-save";
+import { candidateFromCsl, moveSource, type SourceCandidate } from "../source-move";
+import { damagedText, lookedUp } from "./work-details";
 import { chooseCollections, type AddWork } from "../add-from-source";
 import type { Invoke } from "../library-api";
 import { toast } from "../item-actions";
@@ -125,33 +127,44 @@ export function inboxWork(item: Csl): InboxWork {
   };
 }
 
-/** Adds works to the library (or keeps them in the Inbox for review); a work the library has
- *  already is not added again: its id comes back. Ids by index; null where there is none (a
- *  work in the Inbox is not a library work yet, or adding failed). */
+/** A CSL item as the source move takes it: the item itself (abstract, DOI, URL, container,
+ *  date, pages, language, keywords, ORCIDs), with the abstract and PDF link the Citations pane
+ *  looked up when the document has none (or one that lost its typography). */
+export function cslCandidate(item: Csl): SourceCandidate {
+  const found = lookedUp(text(item.DOI ?? item.doi));
+  const own = text(item.abstract);
+  const abstract = found?.abstractText && (!own || damagedText(own)) ? found.abstractText : undefined;
+  const pdf = found?.fullTextUrl;
+  return candidateFromCsl(item, { ...(abstract ? { abstract } : {}), ...(pdf ? { attachments: [{ kind: "pdf" as const, url: pdf }] } : {}) });
+}
+
+/** Adds works to the library (or keeps them in the Inbox for review) through the source move:
+ *  a work the library has is not added again, its source is filled in from what the document
+ *  knows (and its id comes back). Ids by index; null where there is none (a work in the Inbox
+ *  is not a library work yet, or adding failed). */
 export async function addWorks(invoke: Invoke, workspaceId: string, items: unknown[], to: "library" | "inbox"): Promise<(string | null)[]> {
   if (!items.length) return [];
   const known = await matchWorks(invoke, workspaceId, items).catch(() => items.map((): LibraryMatch => ({ status: "none" })));
   const ids: (string | null)[] = known.map((m) => (m.status === "certain" && m.id ? m.id : null));
   const fresh = items.map((_, i) => i).filter((i) => !ids[i]);
-  if (!fresh.length) return ids;
-  if (to === "library") {
-    // As the readers add a cited work: which collections (asked unless the workspace says not to).
-    const where = await chooseCollections(invoke, { workspaceId, sourceId: null }, describeForChooser(fresh.map((i) => (items[i] ?? {}) as Csl))).catch(() => ({ collections: [], names: [] }));
-    if (!where) return ids;
-    // The import checks exact duplicates again (and the same work twice in this batch).
-    const added = await importEmbedded(invoke, workspaceId, fresh.map((i) => items[i]));
-    fresh.forEach((i, n) => (ids[i] = added[n] ?? null));
-    const created = fresh.map((i) => ids[i]).filter((id): id is string => !!id);
-    for (const collectionId of created.length ? where.collections : [])
-      await invoke("store_membership", { collectionId, ids: created, present: true }, workspaceId).catch(() => undefined);
-    if (where.collections.length && created.length) libraryChanged();
-    return ids;
-  }
+  let where: { collections: string[]; names: string[] } | null = { collections: [], names: [] };
+  // As the readers add a cited work: which collections (asked unless the workspace says not to).
+  if (to === "library" && fresh.length)
+    where = await chooseCollections(invoke, { workspaceId, sourceId: null }, describeForChooser(fresh.map((i) => (items[i] ?? {}) as Csl))).catch(() => ({ collections: [], names: [] }));
+  if (!where) return ids;
+  const origin = { kind: "citation-panel", label: "a document's citations" };
   let saved = 0;
-  for (const i of fresh) {
-    const answer = await saveToInbox(invoke, workspaceId, inboxWork((items[i] ?? {}) as Csl), { kind: "document", label: "a document's citations" }, true).catch(() => null);
-    if (answer?.state === "library" && answer.sourceId) ids[i] = answer.sourceId;
-    else if (answer) saved++;
+  // One at a time: the same work twice in the document is the first one's source.
+  for (let i = 0; i < items.length; i++) {
+    const item = (items[i] ?? {}) as Csl;
+    const out = await moveSource(invoke, workspaceId, cslCandidate(item), origin, {
+      to,
+      collections: ids[i] ? [] : where.collections,
+      // A work the matcher knows (a Zotero item Key synced, a Key id) is reconciled into that source.
+      match: ids[i] ?? "auto",
+    }).catch(() => null);
+    if (out?.state === "library" && out.sourceId) ids[i] = out.sourceId;
+    else if (out?.state === "inbox" && !out.existed) saved++;
   }
   if (saved) toast(saved === 1 ? "Saved to your Inbox" : `Saved ${saved} works to your Inbox`);
   return ids;
