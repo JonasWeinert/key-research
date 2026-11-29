@@ -138,6 +138,7 @@ contextBridge.exposeInMainWorld("key", {
         "app-notice",
         "proxies-changed",
         "access-changed",
+        "access-needs-you",
         "embedded-browser",
         "add-from-source",
         "full-screen",

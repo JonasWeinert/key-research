@@ -34,3 +34,9 @@ export function openInBrowser(browser: BridgeBrowser, url: string) {
   if (process.platform !== "darwin") return shell.openExternal(url);
   return new Promise<void>((resolve, reject) => execFile("open", ["-a", browser.name, url], (error) => (error ? reject(Error(`${browser.name} could not be opened`)) : resolve())));
 }
+
+/** Brings that browser to the front (macOS), with whatever tab it has in front. */
+export function activateBrowser(browser: BridgeBrowser) {
+  if (process.platform !== "darwin") return Promise.resolve();
+  return new Promise<void>((resolve) => execFile("open", ["-a", browser.name], () => resolve()));
+}

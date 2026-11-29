@@ -12,7 +12,7 @@ import {
   copyInTextCitation,
   copyItemLink,
   describeItem,
-  onToast,
+  onToast, onToastEnd,
   openItemAt,
   shellContext,
   toast,
@@ -561,11 +561,13 @@ function Toasts() {
   useEffect(
     () =>
       onToast((next) => {
-        setToasts((list) => [...list.slice(-2), next]);
-        setTimeout(() => setToasts((list) => list.filter((t) => t.id !== next.id)), next.action ? 12000 : next.undo ? 6000 : 2600);
+        // A staying notice replaces its earlier self and leaves only when it is ended.
+        setToasts((list) => [...list.filter((t) => !next.stay || t.stay !== next.stay).slice(-2), next]);
+        if (!next.stay) setTimeout(() => setToasts((list) => list.filter((t) => t.id !== next.id)), next.action ? 12000 : next.undo ? 6000 : 2600);
       }),
     [],
   );
+  useEffect(() => onToastEnd((name) => setToasts((list) => list.filter((t) => t.stay !== name))), []);
   if (!toasts.length) return null;
   return (
     <div className="kx-toasts" role="status" aria-live="polite">
@@ -586,7 +588,7 @@ function Toasts() {
             <button
               onClick={() => {
                 t.action!.run();
-                setToasts((list) => list.filter((x) => x.id !== t.id));
+                if (!t.stay) setToasts((list) => list.filter((x) => x.id !== t.id));
               }}
             >
               {t.action.label}

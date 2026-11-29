@@ -4,8 +4,6 @@
   if (location.port !== "47615" || !location.pathname.startsWith("/pair/")) return;
   const token = document.documentElement.dataset.keyToken;
   if (!token) return;
-  (globalThis.browser ?? chrome).runtime.sendMessage({ keyPair: token }, () => {
-    const note = document.getElementById("state");
-    if (note) note.textContent = "Connected. You can close this tab.";
-  });
+  // The page shows the rest itself: it is only told that the token was taken.
+  (globalThis.browser ?? chrome).runtime.sendMessage({ keyPair: token }, () => document.dispatchEvent(new Event("key-token-taken")));
 })();

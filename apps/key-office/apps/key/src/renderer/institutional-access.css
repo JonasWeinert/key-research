@@ -52,10 +52,37 @@ button.kx-access-result:focus-visible {
   font-variant-numeric: tabular-nums;
   text-align: right;
 }
-.kx-access-steps ol {
-  margin: 6px 0 6px 18px;
-  padding: 0;
+.kx-access-lede {
+  margin: 0 2px 14px;
+}
+.kx-access-mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin-right: 10px;
+  border-radius: 5px;
+  background: var(--kx-fill);
   color: var(--kx-text-2);
-  font-size: 12px;
-  line-height: 1.5;
+  overflow: hidden;
+}
+.kx-access-mark > img {
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
+}
+/* The name over its domain, as a settings row lays out its label and detail (the mark comes
+   first here, so the row's own first-child rule does not reach them). */
+.kx-access-chosen > div:first-of-type,
+button.kx-access-result > div {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+button.kx-access-result,
+.kx-access-chosen {
+  display: flex;
+  align-items: center;
 }

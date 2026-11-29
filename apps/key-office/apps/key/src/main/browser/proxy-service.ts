@@ -147,7 +147,13 @@ export class ProxyService {
   private listeners = new Set<() => void>();
   private probing = new Set<string>();
 
-  constructor(private readonly path: string) {
+  /** `routing: false`: the store only. The proxies are kept, imported and merged, for the
+   * addresses Find PDF opens in the person's own browser (access-route.ts); Key's own browser
+   * is not sent through them: no tab is watched, no page redirected, no download rerouted. */
+  constructor(
+    private readonly path: string,
+    private readonly routing = true,
+  ) {
     current = this;
   }
 
@@ -294,6 +300,7 @@ export class ProxyService {
 
   /** A browser tab's page: proxies apply to it, and its bar hears about them. */
   attach(contents: WebContents, changed: () => void) {
+    if (!this.routing) return;
     const id = contents.id;
     const tab: TabState = { contents, changed, told: new Set() };
     this.tabs.set(id, tab);
@@ -320,6 +327,7 @@ export class ProxyService {
 
   /** `url` through the proxy its site goes through, when this network needs it. */
   through(url: string) {
+    if (!this.routing) return undefined;
     const { prefs, proxies } = this.data;
     const host = hostOf(url);
     if (!host || prefs.excluded.includes(host) || findProxied(proxies, url)) return undefined;
@@ -575,6 +583,7 @@ export class ProxyService {
   // ── Downloads without a tab ──
 
   async withAccess<T>(url: string, run: (target: string) => Promise<AccessRun<T>>): Promise<T> {
+    if (!this.routing) return unwrap(run(url));
     const host = hostOf(url);
     const { prefs, proxies } = this.data;
     const proxy = !host || prefs.excluded.includes(host) || findProxied(proxies, url) ? undefined : proxyForHost(proxies, host);
@@ -598,6 +607,7 @@ export class ProxyService {
 
   /** A page loaded off screen, judged (and learned from) like a tab's. */
   async judgePage(contents: WebContents, requested: string) {
+    if (!this.routing) return undefined;
     try {
       const facts = pageFacts(await contents.executeJavaScriptInIsolatedWorld(1998, [{ code: PAGE_ACCESS_SCRIPT }], false));
       if (!facts) return undefined;

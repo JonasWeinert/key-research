@@ -54,10 +54,10 @@ export class WebSearch {
    * extension is connected (their library sign-in). Find PDF for a library source and for bare
    * metadata (a review's record) both end here. `through`: "one" when the person asked for
    * this article and is there to sign in, else a run over many. */
-  private async throughBrowser(result: { status?: string; url?: unknown }, workspaceId: string, through: unknown) {
+  private async throughBrowser(result: { status?: string; url?: unknown }, workspaceId: string, through: unknown, title: unknown) {
     const route = this.deps.accessRoute?.();
     if (result?.status !== "browser" || typeof result.url !== "string" || !route?.available()) return undefined;
-    return route.fetch(workspaceId, result.url, { interactive: through === "one" }).catch(() => undefined);
+    return route.fetch(workspaceId, result.url, { interactive: through === "one", title: typeof title === "string" ? title : "" }).catch(() => undefined);
   }
   /** What the browser route left to say about a PDF it did not bring. */
   private static notFetched(fetched: Exclude<BrowserRouteResult, { status: "fetched" }>) {
@@ -69,7 +69,7 @@ export class WebSearch {
   private async findPdf(args: { id?: string; title?: string; through?: "one" | "many" }, workspaceId: string) {
     const { title, through, ...rest } = args;
     let result = await this.deps.invoke("web_find_pdf", rest, workspaceId);
-    const fetched = typeof rest.id === "string" && this.deps.attachPdf ? await this.throughBrowser(result, workspaceId, through) : undefined;
+    const fetched = typeof rest.id === "string" && this.deps.attachPdf ? await this.throughBrowser(result, workspaceId, through, title) : undefined;
     if (fetched?.status === "fetched") {
       await this.deps.attachPdf!(workspaceId, rest.id!, fetched.path, typeof title === "string" ? title : "");
       result = { ...result, status: "attached", via: "browser", browser: fetched.browser };
@@ -83,7 +83,7 @@ export class WebSearch {
   private async findPdfFor(args: { through?: "one" | "many" } & Record<string, unknown>, workspaceId: string) {
     const { through, ...rest } = args;
     const result = await this.deps.invoke("web_find_pdf_for", rest, workspaceId);
-    const fetched = await this.throughBrowser(result, workspaceId, through);
+    const fetched = await this.throughBrowser(result, workspaceId, through, rest.title);
     if (fetched?.status === "fetched") return { ...result, status: "downloaded", path: fetched.path, mime: "application/pdf", via: "browser", browser: fetched.browser, url: fetched.from || result.url };
     return fetched ? { ...result, browserRoute: WebSearch.notFetched(fetched) } : result;
   }

@@ -5,7 +5,7 @@ import type { AccessRoute, BrowserRouteResult } from "../access-route";
 /** A web search service over a host that answers `host`, with a browser route that answers `fetched`. */
 function setup(host: Record<string, unknown>, fetched: BrowserRouteResult | undefined, available = true) {
   const invoke = vi.fn(async (_command: string, _args: Record<string, unknown>) => host);
-  const fetch = vi.fn(async (_workspace: string, _landing: string, _options: { interactive?: boolean }) => fetched!);
+  const fetch = vi.fn(async (_workspace: string, _landing: string, _options: { interactive?: boolean; title?: string }) => fetched!);
   const attachPdf = vi.fn(async () => undefined);
   const emit = vi.fn();
   const search = new WebSearch({ invoke, emit, anyWorkspace: () => "w", accessRoute: () => ({ available: () => available, fetch }) as unknown as AccessRoute, attachPdf });
@@ -20,7 +20,7 @@ describe("Find PDF through the browser", () => {
     expect(await search.handle("web_find_pdf", { id: "s1", title: "A paper", through: "one" }, "w")).toMatchObject({ status: "attached", via: "browser", browser: "Google Chrome" });
     // The host is asked as before: the route's own arguments stay here.
     expect(invoke).toHaveBeenCalledWith("web_find_pdf", { id: "s1" }, "w");
-    expect(fetch).toHaveBeenCalledWith("w", "https://doi.org/10.1016/x", { interactive: true });
+    expect(fetch).toHaveBeenCalledWith("w", "https://doi.org/10.1016/x", { interactive: true, title: "A paper" });
     expect(attachPdf).toHaveBeenCalledWith("w", "s1", "/tmp/job/Article.pdf", "A paper");
     expect(emit).toHaveBeenCalledWith("library-changed");
   });
@@ -29,7 +29,7 @@ describe("Find PDF through the browser", () => {
     const { search, invoke, fetch, attachPdf } = setup(behindPage, got);
     expect(await search.handle("web_find_pdf_for", { doi: "10.1016/x", title: "A paper", through: "many" }, "w")).toMatchObject({ status: "downloaded", path: "/tmp/job/Article.pdf", mime: "application/pdf", via: "browser", url: "https://cdn.example/a.pdf" });
     expect(invoke).toHaveBeenCalledWith("web_find_pdf_for", { doi: "10.1016/x", title: "A paper" }, "w");
-    expect(fetch).toHaveBeenCalledWith("w", "https://doi.org/10.1016/x", { interactive: false });
+    expect(fetch).toHaveBeenCalledWith("w", "https://doi.org/10.1016/x", { interactive: false, title: "A paper" });
     expect(attachPdf).not.toHaveBeenCalled();
   });
 
@@ -54,7 +54,7 @@ describe("Find PDF through the browser", () => {
     const failed: BrowserRouteResult = { status: "failed", reason: "needs-you", detail: "", browser: "Firefox", host: "login.lse.example" };
     for (const command of ["web_find_pdf", "web_find_pdf_for"]) {
       const { search, attachPdf } = setup(behindPage, failed);
-      expect(await search.handle(command, { id: "s1" }, "w")).toMatchObject({ status: "browser", url: "https://doi.org/10.1016/x", browserRoute: { reason: "needs-you", browser: "Firefox", message: "Firefox is asked to sign in at login.lse.example. Sign in there, then find the PDF again." } });
+      expect(await search.handle(command, { id: "s1" }, "w")).toMatchObject({ status: "browser", url: "https://doi.org/10.1016/x", browserRoute: { reason: "needs-you", browser: "Firefox", message: "Firefox was asked to sign in at login.lse.example and nobody did. Sign in there, then find the PDF again." } });
       expect(attachPdf).not.toHaveBeenCalled();
     }
   });
