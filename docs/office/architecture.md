@@ -41,3 +41,16 @@ Page geometry is in points with the origin at the page's top left. 100 % shows p
 like Word and Key's PDF reader: CSS px = points × zoom × 4/3, and tile scale (device pixels per
 point) is that × `devicePixelRatio`. Use `editor.toClient(rect)` / `editor.caretRect()` rather
 than doing this maths yourself.
+
+## A keystroke's cost
+
+Layout is incremental in Print Layout (`crates/layout/src/incr.rs`): the layout cache keeps the
+last pass's walk state at the first block of each page, and the next layout of the edited
+document resumes a dozen blocks before the first edited block and stops at the first page whose
+starting state is the old one's, taking the old pages from there; headers and footers of pages
+whose inputs didn't change are handed back too. Anything it doesn't model (other views, edits
+outside the body, linked text boxes, floats above their anchors, balanced columns, vertical
+sections) lays the document out in full. `WORDCRAFT_VERIFY_INCREMENTAL=1` checks every
+incremental layout against a full one (a difference panics); `WORDCRAFT_NO_INCREMENTAL=1` turns it
+off. The host hashes page prints field by field to find the changed pages, and builds a page's
+draw items once for all its tiles.
