@@ -10,6 +10,129 @@ pub struct SnapshotRow {
     pub created_at: i64,
     pub updated_at: i64,
 }
+// Rows keep column identities once in the schema, not once per cell. Unknown cells
+// remain available for old type values and lazy column deletion.
+#[derive(Clone, Debug)]
+enum StoredCell {
+    Missing,
+    Value(Json),
+    Select(usize),
+    MultiSelect(Vec<OptionCell>),
+}
+#[derive(Clone, Debug)]
+enum OptionCell {
+    Index(usize),
+    Unknown(Json),
+}
+#[derive(Clone, Debug)]
+struct CompactRow {
+    id: String,
+    rank: String,
+    subject: Option<ItemRef>,
+    cells: Vec<StoredCell>,
+    extra: Option<Box<Map<String, Json>>>,
+    revision: i64,
+    created_at: i64,
+    updated_at: i64,
+}
+impl CompactRow {
+    fn from_public(mut row: SnapshotRow, schema: &Schema) -> Self {
+        let cells = schema
+            .columns
+            .iter()
+            .map(|col| {
+                let Some(value) = row.cells.remove(&col.id) else {
+                    return StoredCell::Missing;
+                };
+                let options = col.config.get("options").and_then(Json::as_array);
+                let position = |v: &Json| {
+                    options.and_then(|options| options.iter().position(|o| o.get("id") == Some(v)))
+                };
+                match col.kind.as_str() {
+                    "select" => position(&value)
+                        .map(StoredCell::Select)
+                        .unwrap_or(StoredCell::Value(value)),
+                    "multiSelect" => match value {
+                        Json::Array(values) => StoredCell::MultiSelect(
+                            values
+                                .into_iter()
+                                .map(|value| {
+                                    position(&value)
+                                        .map(OptionCell::Index)
+                                        .unwrap_or(OptionCell::Unknown(value))
+                                })
+                                .collect(),
+                        ),
+                        value => StoredCell::Value(value),
+                    },
+                    _ => StoredCell::Value(value),
+                }
+            })
+            .collect();
+        Self {
+            id: row.id,
+            rank: row.rank,
+            subject: row.subject,
+            cells,
+            extra: (!row.cells.is_empty()).then(|| Box::new(row.cells)),
+            revision: row.revision,
+            created_at: row.created_at,
+            updated_at: row.updated_at,
+        }
+    }
+    fn value<'a>(&'a self, index: usize, col: &'a Column) -> std::borrow::Cow<'a, Json> {
+        use std::borrow::Cow;
+        if col.kind == "createdAt" {
+            return Cow::Owned(Json::from(self.created_at));
+        }
+        if col.kind == "updatedAt" {
+            return Cow::Owned(Json::from(self.updated_at));
+        }
+        self.stored_value(index, col)
+    }
+    fn stored_value<'a>(&'a self, index: usize, col: &'a Column) -> std::borrow::Cow<'a, Json> {
+        use std::borrow::Cow;
+        let option = |index: usize| {
+            col.config
+                .get("options")
+                .and_then(Json::as_array)
+                .and_then(|options| options.get(index))
+                .and_then(|o| o.get("id"))
+                .unwrap_or(&Json::Null)
+        };
+        match &self.cells[index] {
+            StoredCell::Missing => Cow::Borrowed(&Json::Null),
+            StoredCell::Value(value) => Cow::Borrowed(value),
+            StoredCell::Select(index) => Cow::Borrowed(option(*index)),
+            StoredCell::MultiSelect(indices) => Cow::Owned(Json::Array(
+                indices
+                    .iter()
+                    .map(|i| match i {
+                        OptionCell::Index(i) => option(*i).clone(),
+                        OptionCell::Unknown(v) => v.clone(),
+                    })
+                    .collect(),
+            )),
+        }
+    }
+    fn to_public(&self, schema: &Schema) -> SnapshotRow {
+        let mut cells = self.extra.as_deref().cloned().unwrap_or_default();
+        for (index, col) in schema.columns.iter().enumerate() {
+            if !matches!(self.cells[index], StoredCell::Missing) {
+                cells.insert(col.id.clone(), self.stored_value(index, col).into_owned());
+            }
+        }
+        SnapshotRow {
+            id: self.id.clone(),
+            rank: self.rank.clone(),
+            subject: self.subject.clone(),
+            cells,
+            revision: self.revision,
+            created_at: self.created_at,
+            updated_at: self.updated_at,
+        }
+    }
+}
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum ViewFilter {
@@ -70,7 +193,7 @@ struct ViewIndex {
 /// In-memory rows and cached view indexes. The cache is cleared whenever rows change.
 pub struct TableSnapshot {
     pub database: Database,
-    rows: Vec<SnapshotRow>,
+    rows: Vec<CompactRow>,
     cache: std::collections::VecDeque<(String, ViewIndex)>,
     resolved: std::collections::HashMap<ItemRef, crate::LinkEnd>,
 }
@@ -142,6 +265,10 @@ impl Store {
             .zip(crate::links::resolve_item_refs_in(&tx, &refs)?)
             .collect();
         tx.commit().map_err(e)?;
+        let rows = rows
+            .into_iter()
+            .map(|row| CompactRow::from_public(row, &database.schema))
+            .collect();
         Ok(TableSnapshot {
             database,
             rows,
@@ -154,15 +281,21 @@ enum CompiledFilter<'a> {
     All(Vec<CompiledFilter<'a>>),
     Any(Vec<CompiledFilter<'a>>),
     Not(Box<CompiledFilter<'a>>),
-    Condition(&'a Column, &'static dyn ColumnType, &'a str, &'a Json),
+    Condition(
+        usize,
+        &'a Column,
+        &'static dyn ColumnType,
+        &'a str,
+        &'a Json,
+    ),
 }
 impl CompiledFilter<'_> {
-    fn matches(&self, row: &SnapshotRow) -> bool {
+    fn matches(&self, row: &CompactRow) -> bool {
         match self {
             Self::All(fs) => fs.iter().all(|f| f.matches(row)),
             Self::Any(fs) => fs.iter().any(|f| f.matches(row)),
             Self::Not(f) => !f.matches(row),
-            Self::Condition(c, t, op, v) => t.matches(&t.value(row, c), op, v, &c.config),
+            Self::Condition(i, c, t, op, v) => t.matches(&row.value(*i, c), op, v, &c.config),
         }
     }
 }
@@ -171,7 +304,12 @@ impl TableSnapshot {
     pub fn refs(&self) -> Vec<ItemRef> {
         self.rows
             .iter()
-            .flat_map(|row| super::relations::refs_in_row(row, &self.database.schema))
+            .flat_map(|row| {
+                super::relations::refs_in_row(
+                    &row.to_public(&self.database.schema),
+                    &self.database.schema,
+                )
+            })
             .collect::<HashSet<_>>()
             .into_iter()
             .collect()
@@ -211,6 +349,14 @@ impl TableSnapshot {
             .find(|c| c.id == id)
             .ok_or_else(|| format!("Unknown column: {id}"))
     }
+    fn column_index(&self, id: &str) -> Result<usize> {
+        self.database
+            .schema
+            .columns
+            .iter()
+            .position(|c| c.id == id)
+            .ok_or_else(|| format!("Unknown column: {id}"))
+    }
     fn compile_filter<'a>(&'a self, filter: &'a ViewFilter) -> Result<CompiledFilter<'a>> {
         Ok(match filter {
             ViewFilter::All { filters } => CompiledFilter::All(
@@ -236,7 +382,7 @@ impl TableSnapshot {
                 {
                     return Err("Invalid filter".into());
                 }
-                CompiledFilter::Condition(col, ty, op, value)
+                CompiledFilter::Condition(self.column_index(column)?, col, ty, op, value)
             }
         })
     }
@@ -251,7 +397,12 @@ impl TableSnapshot {
             .iter()
             .map(|s| {
                 let c = self.column(&s.column)?;
-                Ok((c, column_type(&c.kind).unwrap(), s.descending))
+                Ok((
+                    self.column_index(&s.column)?,
+                    c,
+                    column_type(&c.kind).unwrap(),
+                    s.descending,
+                ))
             })
             .collect::<Result<Vec<_>>>()?;
         let group = spec
@@ -259,7 +410,7 @@ impl TableSnapshot {
             .as_ref()
             .map(|id| -> Result<_> {
                 let c = self.column(id)?;
-                Ok((c, column_type(&c.kind).unwrap()))
+                Ok((self.column_index(id)?, c, column_type(&c.kind).unwrap()))
             })
             .transpose()?;
         let search = spec.search.trim().to_lowercase();
@@ -268,7 +419,8 @@ impl TableSnapshot {
             .schema
             .columns
             .iter()
-            .map(|c| (c, column_type(&c.kind).unwrap()))
+            .enumerate()
+            .map(|(i, c)| (i, c, column_type(&c.kind).unwrap()))
             .collect::<Vec<_>>();
         let mut entries = self
             .rows
@@ -277,17 +429,17 @@ impl TableSnapshot {
             .filter(|(_, row)| {
                 filter.as_ref().is_none_or(|f| f.matches(row))
                     && (search.is_empty()
-                        || search_cols.iter().any(|(c, t)| {
-                            t.search_text(&t.value(row, c), &c.config, &self.resolved)
+                        || search_cols.iter().any(|(i, c, t)| {
+                            t.search_text(&row.value(*i, c), &c.config, &self.resolved)
                                 .to_lowercase()
                                 .contains(&search)
                         }))
             })
             .map(|(i, row)| {
-                let group_key = group.map(|(c, t)| t.sort_key(&t.value(row, c), &c.config));
+                let group_key = group.map(|(i, c, t)| t.sort_key(&row.value(i, c), &c.config));
                 let keys = sorts
                     .iter()
-                    .map(|(c, t, _)| t.sort_key(&t.value(row, c), &c.config))
+                    .map(|(i, c, t, _)| t.sort_key(&row.value(*i, c), &c.config))
                     .collect::<Vec<_>>();
                 (i, group_key, keys)
             })
@@ -300,7 +452,7 @@ impl TableSnapshot {
                         return order;
                     }
                 }
-                for (i, (_, _, descending)) in sorts.iter().enumerate() {
+                for (i, (_, _, _, descending)) in sorts.iter().enumerate() {
                     let x = &a.2[i];
                     let y = &b.2[i];
                     let order = x.compare(y);
@@ -321,7 +473,7 @@ impl TableSnapshot {
             });
         }
         let mut groups: Vec<ViewGroup> = Vec::new();
-        if let Some((col, ty)) = group {
+        if let Some((column_index, col, ty)) = group {
             let mut previous: Option<&SortKey> = None;
             for (offset, (i, key, _)) in entries.iter().enumerate() {
                 let key = key.as_ref().unwrap();
@@ -329,7 +481,7 @@ impl TableSnapshot {
                     groups.last_mut().unwrap().count += 1;
                 } else {
                     groups.push(ViewGroup {
-                        value: ty.group(&ty.value(&self.rows[*i], col), &col.config),
+                        value: ty.group(&self.rows[*i].value(column_index, col), &col.config),
                         count: 1,
                         offset,
                     });
@@ -362,7 +514,7 @@ impl TableSnapshot {
             .iter()
             .skip(offset)
             .take(limit)
-            .map(|i| self.rows[*i].clone())
+            .map(|i| self.rows[*i].to_public(&self.database.schema))
             .collect();
         let refs: Vec<ItemRef> = rows
             .iter()
@@ -445,7 +597,7 @@ impl TableSnapshot {
             params![self.database.id, now],
         )
         .map_err(e)?;
-        let mut edited = self.rows[pos].clone();
+        let mut edited = self.rows[pos].to_public(&self.database.schema);
         for (id, value) in &cells {
             edited.cells.insert(id.clone(), value.clone());
         }
@@ -462,7 +614,7 @@ impl TableSnapshot {
         );
         let resolved = crate::links::resolve_item_refs_in(&tx, &refs)?;
         tx.commit().map_err(e)?;
-        let row = &mut self.rows[pos];
+        let mut row = self.rows[pos].to_public(&self.database.schema);
         for col in self
             .database
             .schema
@@ -480,6 +632,7 @@ impl TableSnapshot {
         for (item, resolved) in refs.into_iter().zip(resolved) {
             self.resolved.insert(item, resolved);
         }
+        self.rows[pos] = CompactRow::from_public(row, &self.database.schema);
         self.database.revision += 1;
         self.database.updated_at = now;
         self.cache.clear();
@@ -570,7 +723,10 @@ impl TableSnapshot {
         let pos = self
             .rows
             .partition_point(|r| (&r.rank, &r.id) < (&row.rank, &row.id));
-        self.rows.insert(pos, row.clone());
+        self.rows.insert(
+            pos,
+            CompactRow::from_public(row.clone(), &self.database.schema),
+        );
         self.database.revision += 1;
         self.database.updated_at = now;
         self.cache.clear();
@@ -688,5 +844,62 @@ impl ViewWindow {
             .collect::<HashSet<_>>()
             .into_iter()
             .collect()
+    }
+}
+
+#[cfg(test)]
+mod compact_tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn compact_cells_preserve_public_values_and_option_order() {
+        let schema = Schema {
+            columns: vec![
+                Column {
+                    id: "title".into(),
+                    name: "Title".into(),
+                    kind: "title".into(),
+                    config: json!({}),
+                },
+                Column {
+                    id: "single".into(),
+                    name: "Single".into(),
+                    kind: "select".into(),
+                    config: json!({"options":[{"id":"a"},{"id":"b"}]}),
+                },
+                Column {
+                    id: "multi".into(),
+                    name: "Multi".into(),
+                    kind: "multiSelect".into(),
+                    config: json!({"options":[{"id":"a"},{"id":"b"}]}),
+                },
+                Column {
+                    id: "missing".into(),
+                    name: "Missing".into(),
+                    kind: "text".into(),
+                    config: json!({}),
+                },
+                Column {
+                    id: "created".into(),
+                    name: "Created".into(),
+                    kind: "createdAt".into(),
+                    config: json!({}),
+                },
+            ],
+            title_column: "title".into(),
+            views: vec![],
+        };
+        let row = SnapshotRow { id: "row".into(), rank: "A".into(), subject: None,
+            cells: json!({"title":"Name", "single":"b", "multi":["b","removed","a"], "created": 7, "$types":{"old": 4}, "deleted":"kept"}).as_object().unwrap().clone(),
+            revision: 1, created_at: 42, updated_at: 50 };
+        let compact = CompactRow::from_public(row.clone(), &schema);
+        assert!(matches!(compact.cells[1], StoredCell::Select(1)));
+        assert!(
+            matches!(&compact.cells[2], StoredCell::MultiSelect(v) if matches!(v.as_slice(), [OptionCell::Index(1), OptionCell::Unknown(_), OptionCell::Index(0)]))
+        );
+        assert!(matches!(compact.cells[3], StoredCell::Missing));
+        assert_eq!(compact.value(4, &schema.columns[4]).as_ref(), &json!(42));
+        assert_eq!(compact.to_public(&schema), row);
     }
 }

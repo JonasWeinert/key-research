@@ -7,7 +7,7 @@ with `BLOCKED:` saying why, and go on to the next.
 
 ## Phase 4: host, memory and scheduling
 
-- [ ] 4.1 Snapshot memory layout (key-store): cells in a per-row vector indexed by column
+- [x] 4.1 Snapshot memory layout (key-store): cells in a per-row vector indexed by column
       position (no string-keyed map per row), select and multi-select values as option
       indexes in memory, sort keys and search text freed after each evaluation. Public
       window and row shapes stay as they are. All existing database tests pass.
