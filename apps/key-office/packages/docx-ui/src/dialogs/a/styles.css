@@ -36,6 +36,3 @@
 .kdx-menu > button:disabled { color: var(--kx-text-3); }
 .kdx-segmented button[role="checkbox"][aria-checked="true"] { background: var(--kx-bg); color: var(--kx-text); box-shadow: var(--kx-shadow-sm); }
 .kdx-segmented button[role="checkbox"] { min-width: 28px; padding: 0 8px; }
-.kdx-find-status { min-height: 18px; margin: 10px 2px 0; color: var(--kx-text-2); font-size: 12px; }
-.kdx-find-status[data-tone="error"] { color: var(--kx-red); }
-.kdx-find-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 16px; padding: 10px 12px; }
