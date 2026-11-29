@@ -298,19 +298,21 @@ what you touched until the last phase.
 
 ## Progress and deviations
 
-- Phase 4 remains **incomplete**. Items 4.1–4.5, 4.7–4.8 and 4.10–4.12 have
+- Phase 4 remains **incomplete**. Items 4.1–4.5, 4.7–4.8 and 4.10–4.13 have
   passed their focused tests. The renderer and tab-lifecycle wiring are still phase 5.
   No visible application or browser was launched.
 - Snapshot cells use column-position vectors and known select options use indexes.
   Removed options and old/deleted cells retain their original values so public row shapes
-  round-trip. Temporary sort keys and search text are discarded. The host keeps a 256 MiB
+  round-trip; retained extra-cell keys are interned across rows, including across load chunks.
+  Temporary sort keys and search text are discarded. The host keeps a 256 MiB
   estimated-size LRU including view indexes, skips shown snapshots, expires inactive ones,
   and reloads evicted entries. Residency is supplied by a host command; the main process
   does not yet call it. Loading reads 256 rows per transaction, releases the connection
   between chunks, yields at the scheduler's non-interactive checkpoints, and can answer an
   ordinary first window from the first chunk. A revision change during loading restarts it.
 - Windows resolve only their returned rows' refs and lookups in batches, including workspace
-  records. A lookup-dependent filter, sort, group or search currently makes a temporary
+  records. Workspace record bodies are read only for an explicit body lookup. A
+  lookup-dependent filter, sort, group or search currently makes a temporary
   hydrated copy of the full snapshot for each evaluation. That copy is not charged to the
   resident cache budget and can exceed the normal transient memory target; replace it with
   a generation-aware bounded strategy before building large lookup-heavy views. Relation
@@ -323,8 +325,8 @@ what you touched until the last phase.
   database identities; deleting one orphan's schema and links is still a single transaction.
   Only absent raw workspace records are swept, so records hidden by trash remain protected.
 - Item 4.6 is **blocked** by the existing links representation: it does not identify the
-  relation column owning a link, so renaming, deleting or changing a relation column
-  currently forces a database-wide resync. That conflicts with the requirement that link
+  relation column owning a link, so renaming or deleting a relation column currently
+  forces a database-wide resync even though no rows were written. That conflicts with the requirement that link
   syncing in interactive apply be proportional to rows written. A tested store-only batch
   prototype supports the listed operations, stale cell merges, rollback and journaled row
   deletions, but it is not a host command; do not use it as the completed apply interface.
@@ -332,24 +334,24 @@ what you touched until the last phase.
   designed and tested. Item 4.9 has tested event framing, immediate delivery and Electron
   forwarding, but remains blocked until apply can emit the event after commit.
 - Host-dispatch measurement, with 50,000 rows, two relation columns containing one to
-  three refs each, and 3,000 sources: debug open **11.321 ms**, first 200-row window
-  **17.054 ms**, combined **28.375 ms**, RSS **39.90 MB before / 51.71 MB after**;
-  release open **13.338 ms**, window **9.297 ms**, combined **22.635 ms**, RSS
-  **28.82 MB before / 46.38 MB after**. Each window resolved 800 distinct refs. The
+  three refs each, and 3,000 sources: debug open **10.070 ms**, first 200-row window
+  **10.551 ms**, combined **20.621 ms**, RSS **39.08 MB before / 52.07 MB after**;
+  release open **13.028 ms**, window **9.774 ms**, combined **22.801 ms**, RSS
+  **28.77 MB before / 44.94 MB after**. Each window resolved 800 distinct refs. The
   window arrives while the remaining snapshot can still be loading, so the RSS after it
   is not the full-snapshot peak. Both are isolated headless host-dispatch tests; network
   lookups and connector checks were disabled for the fixture.
 - The isolated 50,000 × 12 RSS test samples the process during sorting and repeats ten
-  filters and 1,000 edits twice. In decimal MB, debug RSS was 14.11 before, 57.75 loaded,
-  68.62 sort peak, 95.73 after filters, 97.30 after edits, 98.57 and 98.58 after the
-  repeated rounds, and 68.83 after drop. Release RSS was 9.50, 52.66, 61.62, 88.06,
-  89.59, 90.87, 90.87 and 61.13 MB respectively. Both isolated runs passed the target
+  filters and 1,000 edits twice. In decimal MB, debug RSS was 13.84 before, 58.16 loaded,
+  67.52 sort peak, 96.08 after filters, 97.63 after edits, 98.89 and 98.89 after the
+  repeated rounds, and 69.14 after drop. Release RSS was 9.42, 53.10, 62.00, 88.44,
+  90.00, 91.26, 91.26 and 61.51 MB respectively. Both isolated runs passed the target
   checks; repeated-round assertions allow 8 MB allocator variation. RSS fell after drop
   but did not return to baseline, as the process allocator retained freed pages. Debug
-  timings were 757.8 ms load, 66.9 ms sort, 11.1 ms filter and 0.946 ms cached window;
-  release timings were 111.2 ms, 10.2 ms, 2.1 ms and 0.214 ms. The user authorized
+  timings were 757.2 ms load, 64.9 ms sort, 10.8 ms filter and 0.857 ms cached window;
+  release timings were 111.2 ms, 8.7 ms, 2.3 ms and 0.263 ms. The user authorized
   release tests for this run.
-- Focused tests passed for 23 key-store database tests, 17 host database tests, the host
+- Focused tests passed for 24 key-store database tests, 17 host database tests, the host
   priority and event tests, the workspace-record batch lookup, both host benchmarks, and
   Electron typecheck. The worktree needed local ignored `apps/key/node_modules` symlinks
   to the already-installed Electron workspace copies of `@tauri-apps/api` and `pdfjs-dist`
@@ -409,7 +411,8 @@ The implemented host commands and JSON shapes are:
   rows with their links. Relation configuration supports `kinds` and `targetDatabase`.
   Lookup configuration uses `field` or `property`; source fields include `creators` and
   `containerTitle`, notes expose their fields and properties, and other store-owned kinds
-  expose their stored fields. Lookup results live in the snapshot, not the row JSON.
+  expose their stored fields. The standalone store snapshot can hold lookup results; the
+  host resolves them per window or in a temporary view evaluation, never in row JSON.
 - The store batch resolver accepts the same `PageRecord` list as find for workspace
   metadata. The original standalone store snapshot API still has an eager resolved path;
   the host uses chunked unresolved snapshots and per-window resolution described above.
@@ -424,7 +427,7 @@ The implemented host commands and JSON shapes are:
   edit methods still reject stale edits; the separate batch cell API described above merges them.
 - Earlier 50,000-row × 12-column measurements used a shuffled numeric sort key. That debug run
   measured **575.8 ms load, 82.3 ms sort, 25.0 ms filter, and 0.420 ms for a cached
-  200-row window**. The last release run measured **90.1 ms load, 18.5 ms sort, 9.4 ms filter, and 0.228 ms for a cached window**, all within the release budgets. These measurements are for a database without
+  200-row window**. That earlier release run measured **90.1 ms load, 18.5 ms sort, 9.4 ms filter, and 0.228 ms for a cached window**, all within the release budgets. These measurements are for a database without
   relation or lookup columns; load includes schema lookup and JSON parsing, sort and filter
   are uncached evaluations, and the window uses the cached index. The test keeps generous
   debug assertions; the separate release measurements check the tighter plan budgets.

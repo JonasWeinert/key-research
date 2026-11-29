@@ -32,9 +32,9 @@ with `BLOCKED:` saying why, and go on to the next.
       revisions merge per cell. Tests: two stale applies to different cells both survive;
       same cell, last wins; every op round-trips through a window.
       BLOCKED: Existing row-owned links have no relation-column identity. Relation column
-      renames, deletion and type changes currently require a database-wide link resync,
-      contradicting the interactive apply requirement that link syncing be proportional to
-      rows written. A durable column mapping, migration of existing links, and cleanup
+      renames and deletion currently require a database-wide link resync even when no rows
+      are written, contradicting the interactive apply requirement that link syncing be
+      proportional to rows written. A durable column mapping, migration of existing links, and cleanup
       strategy are needed before the full apply command can be exposed safely.
 - [x] 4.7 Host-wide generation counter (decision B in the plan): moved by every command not
       on a read-only allowlist and by `events::library_changed()`; resolved-data-dependent
