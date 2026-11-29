@@ -188,6 +188,8 @@ impl DocEntry {
         }
         if !published.changed.is_empty() && !full {
             patch.changed_pages = Some(ChangedPages::List(published.changed));
+            patch.changed_rects =
+                Some(published.rects.iter().map(|(page, r)| PageRect { page: *page, x: r.x0, y: r.y0, w: r.width(), h: r.height() }).collect());
         }
         let revs = slide_revs(snaps, self.id, &self.sent.slides, &pres, target);
         let slides = crate::slides::list(&pres, &revs);

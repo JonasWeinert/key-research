@@ -320,6 +320,8 @@ pub struct Patch {
     /// count: tiles are cached by slide id.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub changed_pages: Option<ChangedPages>,
+    /// Where the changed surfaces' pictures differ, in slide points (a surface changed as a whole:
+    /// its extent). Tiles of a changed surface that no rect touches are still good.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub changed_rects: Option<Vec<PageRect>>,
     /// The slides when the list changed (order, titles, layouts, hidden, sections, thumbnails).

@@ -239,6 +239,10 @@ export interface Patch {
   pages?: PageSize[];
   /** Surfaces whose picture changed. Slides that only moved don't count: tiles are cached by slide id. */
   changedPages?: number[] | "all";
+  /** Where the changed surfaces' pictures differ, in slide points (tiles start at the surface's
+   *  `extent` corner); a surface changed as a whole has its whole extent here. Tiles of a changed
+   *  surface that no rect touches are still right: keep them (carry them to `rev`). A slide whose
+   *  picture didn't change (its notes did) isn't in `changedPages`. */
   changedRects?: PageRect[];
   /** The slides, when the list changed (order, titles, layouts, hidden, sections, thumbnails). */
   slides?: SlideInfo[];
@@ -477,7 +481,8 @@ export interface HostCommands {
   "cite.remove": { args: { doc: DocId; id: string; mergeUndo?: boolean }; result: { patch: Patch } };
   /** A text box of the entries on the current slide (or the existing bibliography rewritten). */
   "cite.insertBibliography": { args: { doc: DocId; entries: BibliographyEntry[]; hangingIndent: boolean }; result: { patch: Patch } };
-  /** Not an undo step. */
+  /** Part of the undo step it follows (the insert or edit whose render wrote it): undoing that step
+   *  takes the data back too. The same data again changes nothing. */
   "cite.setData": { args: { doc: DocId; data: CiteData }; result: { patch: Patch } };
   "cite.getData": { args: { doc: DocId }; result: CiteData | null };
   "cite.context": { args: { doc: DocId }; result: { before: string; after: string } };

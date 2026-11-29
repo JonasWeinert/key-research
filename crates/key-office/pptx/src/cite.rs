@@ -307,6 +307,26 @@ fn retag(p: &mut Presentation) {
     }
 }
 
+/// Key's citation data in the deck tag, as part of the undo step it follows (the insert or edit
+/// whose render wrote it): undoing that step takes the data back with it, redoing brings it back.
+/// The same data again changes nothing (the deck stays clean). Data written before any step (a
+/// deck just opened) is no step of its own.
+pub fn set_data(s: &mut Session, data: &Value) -> Result<(), String> {
+    let text = data.to_string();
+    let st = s.active_mut().ok_or("no presentation open")?;
+    if st.doc.tags.iter().find(|(k, _)| k == DATA_TAG).is_some_and(|(_, v)| serde_json::from_str::<Value>(v).ok().as_ref() == Some(data)) {
+        return Ok(());
+    }
+    let mut p = (*st.doc).clone();
+    p.tags.retain(|(k, _)| k != DATA_TAG);
+    p.tags.push((DATA_TAG.into(), text));
+    // The step before keeps the deck it undoes to; the redo steps (an undo just happened) keep
+    // theirs: the data belongs to the deck as it is now, the step that made it.
+    st.doc = Arc::new(p);
+    st.revision += 1;
+    Ok(())
+}
+
 /// `mergeUndo`: the step just made joins the one before it (the edit this render follows).
 fn merge_undo(s: &mut Session, merge: bool) {
     if !merge {
@@ -529,14 +549,8 @@ pub fn dispatch(e: &mut DocEntry, command: &str, a: &Value) -> Result<Value, Str
             Ok(json!({}))
         }
         "cite.setData" => {
-            let data = a.get("data").cloned().unwrap_or(Value::Null).to_string();
-            // Not an undo step: Key's data about the citations, not an edit the user made.
-            e.s.edit(|p, _| {
-                p.tags.retain(|(k, _)| k != DATA_TAG);
-                p.tags.push((DATA_TAG.into(), data));
-                Ok(())
-            })
-            .map_err(|e| e.to_string())?;
+            let data = a.get("data").cloned().filter(Value::is_object).ok_or("`data` (object) is required")?;
+            set_data(&mut e.s, &data)?;
             Ok(json!({}))
         }
         "cite.getData" => {

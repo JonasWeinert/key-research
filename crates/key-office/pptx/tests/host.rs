@@ -98,6 +98,15 @@ fn center(b: &Value) -> (f64, f64) {
     (b[0] + b[2] / 2.0, b[1] + b[3] / 2.0)
 }
 
+/// The first value under `key` anywhere in `v`.
+fn find_key(v: &Value, key: &str) -> Option<Value> {
+    match v {
+        Value::Object(m) => m.get(key).cloned().or_else(|| m.values().find_map(|x| find_key(x, key))),
+        Value::Array(a) => a.iter().find_map(|x| find_key(x, key)),
+        _ => None,
+    }
+}
+
 fn zip_part(bytes: &[u8], name: &str) -> String {
     let mut z = zip::ZipArchive::new(std::io::Cursor::new(bytes)).unwrap();
     let mut s = String::new();
@@ -179,6 +188,49 @@ fn typing_edits_a_placeholder_with_a_caret_and_only_its_slide_changes() {
     assert!(p["selection"]["composition"].as_array().is_some_and(|u| !u.is_empty()), "{}", p["selection"]);
     h.call("input.commitComposition", json!({"doc": doc, "text": "仮名"}));
     assert_eq!(h.shape(doc, 1, "Title 1")["text"], "Results so fa仮名");
+}
+
+#[test]
+fn edits_tell_where_a_slide_changed() {
+    let mut h = H::new();
+    let doc = h.open();
+    h.call("cmd.run", json!({"doc": doc, "id": "slide.go", "params": {"index": 1}}));
+    let title = h.shape(doc, 1, "Title 1");
+    let tb: Vec<f64> = title["box"].as_array().unwrap().iter().map(|v| v.as_f64().unwrap()).collect();
+    h.call("cmd.run", json!({"doc": doc, "id": "text.edit", "params": {"id": title["id"], "end": true}}));
+    let p = h.call("input.text", json!({"doc": doc, "text": "!"}))["patch"].clone();
+    assert_eq!(p["changedPages"], json!([1]));
+    let rects = p["changedRects"].as_array().unwrap();
+    assert!(!rects.is_empty());
+    for r in rects {
+        assert_eq!(r["page"], 1);
+        let (y, hh) = (r["y"].as_f64().unwrap(), r["h"].as_f64().unwrap());
+        // Typing in the title touches the title, not the body below it.
+        assert!(y >= tb[1] - 10.0 && y + hh <= tb[1] + tb[3] + 10.0, "{r} vs title box {tb:?}");
+        assert!(hh < 540.0 / 2.0, "not the whole slide: {r}");
+    }
+    // Moving a shape: where it was and where it is.
+    h.call("cmd.run", json!({"doc": doc, "id": "text.exit"}));
+    let bx = h.shape(doc, 1, "Box");
+    let b: Vec<f64> = bx["box"].as_array().unwrap().iter().map(|v| v.as_f64().unwrap()).collect();
+    let p = h.call(
+        "cmd.run",
+        json!({"doc": doc, "id": "shape.setBounds", "params": {"x": b[0] + 100.0, "y": b[1], "w": b[2], "h": b[3], "ids": [bx["id"]]}}),
+    )["patch"]
+        .clone();
+    let rects = p["changedRects"].as_array().unwrap();
+    let covers = |x: f64| rects.iter().any(|r| r["x"].as_f64().unwrap() <= x && x <= r["x"].as_f64().unwrap() + r["w"].as_f64().unwrap());
+    assert!(covers(b[0] + 1.0) && covers(b[0] + b[2] + 99.0), "old and new place: {rects:?}");
+    // Notes don't draw on the slide: its tiles stay as they are.
+    let p = h.call("cmd.run", json!({"doc": doc, "id": "slide.notes", "params": {"text": "New notes"}}))["patch"].clone();
+    assert!(p.get("changedPages").is_none(), "{p}");
+    assert_eq!(p["notes"], "New notes");
+    // A new background changes the whole slide.
+    let p = h.call("cmd.run", json!({"doc": doc, "id": "design.background", "params": {"color": "#203040"}}))["patch"].clone();
+    if p["changedPages"] == json!([1]) {
+        let r = &p["changedRects"][0];
+        assert!(r["w"].as_f64().unwrap() >= 960.0 && r["h"].as_f64().unwrap() >= 540.0, "{p}");
+    }
 }
 
 #[test]
@@ -452,6 +504,36 @@ fn citations_on_slides_insert_list_update_and_round_trip() {
 }
 
 #[test]
+fn citation_data_is_part_of_the_step_it_follows() {
+    let mut h = H::new();
+    let doc = h.open();
+    h.call("cmd.run", json!({"doc": doc, "id": "slide.go", "params": {"index": 1}}));
+    let body = h.shape(doc, 1, "Content Placeholder 2")["id"].as_u64().unwrap();
+    h.call("cmd.run", json!({"doc": doc, "id": "text.edit", "params": {"id": body, "at": [0, 11]}}));
+    let data = |n: &str| json!({"style": "apa", "items": [{"id": n, "title": "A study"}]});
+    h.call("cite.setData", json!({"doc": doc, "data": data("doc:0")}));
+    let href = "key://source/8f2c1a?cite=%5B%7B%22id%22%3A%228f2c1a%22%7D%5D";
+    h.call("cite.insert", json!({"doc": doc, "href": href, "text": " (Smith 2020)"}));
+    // The render after the insert writes the data: no step of its own.
+    let p = h.call("cite.setData", json!({"doc": doc, "data": data("doc:1")}))["patch"].clone();
+    assert_eq!(p["dirty"], true);
+    assert_eq!(h.call("cite.getData", json!({"doc": doc}))["items"][0]["id"], "doc:1");
+    // One undo takes the insert and its data back; redo brings both.
+    h.call("cmd.run", json!({"doc": doc, "id": "edit.undo"}));
+    assert!(h.call("cite.list", json!({"doc": doc})).as_array().unwrap().is_empty());
+    assert_eq!(h.call("cite.getData", json!({"doc": doc}))["items"][0]["id"], "doc:0", "the data as it was before the insert");
+    h.call("cmd.run", json!({"doc": doc, "id": "edit.redo"}));
+    assert_eq!(h.call("cite.list", json!({"doc": doc})).as_array().unwrap().len(), 1);
+    assert_eq!(h.call("cite.getData", json!({"doc": doc}))["items"][0]["id"], "doc:1");
+    // The same data again is no change: a saved deck stays clean.
+    let out = temp("setdata").join("d.pptx");
+    h.call("doc.save", json!({"doc": doc, "path": out.to_string_lossy()}));
+    let p = h.call("cite.setData", json!({"doc": doc, "data": data("doc:1")}))["patch"].clone();
+    assert_eq!(p["dirty"], false);
+    assert!(h.try_call("cite.setData", json!({"doc": doc, "data": "x"})).is_err(), "data is an object");
+}
+
+#[test]
 fn crop_mode_crops_a_picture_on_the_slide_in_one_step() {
     let mut h = H::new();
     let doc = h.open();
@@ -480,6 +562,45 @@ fn crop_mode_crops_a_picture_on_the_slide_in_one_step() {
     assert_eq!(p["commands"]["picture.cropMode"]["checked"], false);
     h.call("cmd.run", json!({"doc": doc, "id": "edit.undo"}));
     assert_eq!(h.shape(doc, 2, "Picture 3")["box"], pic["box"]);
+}
+
+#[test]
+fn a_turned_picture_crops_in_its_own_space() {
+    let mut h = H::new();
+    let doc = h.open();
+    h.call("cmd.run", json!({"doc": doc, "id": "slide.go", "params": {"index": 2}}));
+    let id = h.shape(doc, 2, "Picture 3")["id"].as_u64().unwrap();
+    h.call("cmd.run", json!({"doc": doc, "id": "edit.select", "params": {"ids": [id]}}));
+    h.call("cmd.run", json!({"doc": doc, "id": "shape.rotate", "params": {"deg": 90, "ids": [id]}}));
+    let before = h.shape(doc, 2, "Picture 3")["box"].clone();
+    let (cx, cy) = center(&before);
+    let bw = before[2].as_f64().unwrap();
+    let p = h.call("cmd.run", json!({"doc": doc, "id": "picture.cropMode"}))["patch"].clone();
+    let hs = p["selection"]["handles"].as_array().unwrap().clone();
+    assert_eq!(hs[0]["kind"], "crop");
+    assert!((hs[0]["rotation"].as_f64().unwrap() - 90.0).abs() < 1e-6, "the frame turns with the picture: {}", hs[0]);
+    assert!((hs[1]["rotation"].as_f64().unwrap() - 90.0).abs() < 1e-6, "and so does the whole picture behind it");
+    // The picture's left side (mark 7, W) is at the top on the slide after a quarter turn clockwise.
+    let w = hs[0]["resize"][7].clone();
+    let (x, y) = (w[0].as_f64().unwrap(), w[1].as_f64().unwrap());
+    assert!((x - cx).abs() < 1e-6 && (y - (cy - bw / 2.0)).abs() < 1e-6, "W mark at the top: ({x}, {y}) centre ({cx}, {cy})");
+    // Drag it 40 pt down the slide: 40 pt into the picture from its left.
+    h.call("pointer.down", json!({"doc": doc, "page": 2, "x": x, "y": y, "clicks": 1, "button": 0, "mods": {}}));
+    h.call("pointer.move", json!({"doc": doc, "page": 2, "x": x + 15.0, "y": y + 40.0, "mods": {}, "buttons": 1}));
+    h.call("pointer.up", json!({"doc": doc, "page": 2, "x": x + 15.0, "y": y + 40.0, "mods": {}}));
+    let after = h.call("query", json!({"doc": doc, "name": "shape.inspect", "params": {"id": id}}));
+    let b = h.shape(doc, 2, "Picture 3")["box"].clone();
+    assert!((b[2].as_f64().unwrap() - (bw - 40.0)).abs() < 1e-6, "40 pt narrower in its own width: {b}");
+    // The picture's right side stays where it was on the slide: the centre moved 20 pt down.
+    let (nx, ny) = center(&b);
+    assert!((nx - cx).abs() < 1e-6 && (ny - (cy + 20.0)).abs() < 1e-6, "({nx}, {ny}) from ({cx}, {cy})");
+    let crop = find_key(&after, "crop").unwrap_or_else(|| panic!("no crop in {after}"));
+    assert!((crop[0].as_f64().unwrap() - 40.0 / bw).abs() < 1e-6, "the picture's left cut: {crop}");
+    assert_eq!(crop[2].as_f64().unwrap(), 0.0, "{crop}");
+    // One undo step puts it back.
+    h.call("input.key", json!({"doc": doc, "key": "Escape", "code": "Escape", "mods": {}}));
+    h.call("cmd.run", json!({"doc": doc, "id": "edit.undo"}));
+    assert_eq!(h.shape(doc, 2, "Picture 3")["box"], before);
 }
 
 #[test]
