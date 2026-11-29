@@ -59,10 +59,10 @@ describe("the mark under a click", () => {
 });
 
 describe("context menu rows", () => {
-  it("spelling: suggestions, Ignore All, Add to Dictionary, Spelling…", () => {
+  it("spelling: suggestions, Ignore All, Add to Dictionary, Spelling & Grammar…", () => {
     expect(proofRows(mark(), "checking")).toEqual({ heading: "Possible spelling mistake", suggestions: "checking", dictionary: true });
     const labels = proofMenuItems(mark(), ["the", "ten"]).map((i) => ("label" in i ? i.label : i.kind));
-    expect(labels).toEqual(["Possible spelling mistake", "the", "ten", "Ignore All", "Add to Dictionary", "Spelling…", "separator"]);
+    expect(labels).toEqual(["Possible spelling mistake", "the", "ten", "Ignore All", "Add to Dictionary", "Spelling & Grammar…", "separator"]);
     expect(proofMenuItems(mark(), "checking").map((i) => ("label" in i ? i.label : i.kind))).toContain("Checking…");
     expect(proofMenuItems(mark(), []).map((i) => ("label" in i ? i.label : i.kind))).toContain("(no suggestions)");
   });

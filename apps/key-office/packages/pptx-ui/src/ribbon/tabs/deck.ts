@@ -2,6 +2,7 @@
 // {design,transitions,animations,slide_show,review,view}.rs).
 import { big, item, menu, sep, small, split, stack, type CheckControl, type MenuItem, type NumberControl, type TabDef } from "@key/office-kit/ribbon/model";
 import { animationEffectMenu, colorsMenu, effectsMenu, fontsMenu, transitionEffectMenu } from "../../dialogs/design/effect-menus";
+import { languageMenuItems } from "@key/office-kit/proofing/menu";
 import { proofingOn } from "../../proofing/state";
 
 const value = <T,>(cmd: string, key: string) => (s: { commands: Record<string, { value?: unknown }> }) => ((s.commands[cmd]?.value as Record<string, unknown> | undefined)?.[key] as T | undefined) ?? null;
@@ -155,7 +156,7 @@ export const slideShow: TabDef = {
  *  the host reports it with the commands' states, which the proofing store follows). */
 const checkAsYouType: CheckControl = {
   type: "check", cmd: "proof.check", label: "Check Spelling as You Type", keytip: "Y",
-  tip: "Mark misspelt words on the slide and in the notes as you type",
+  tip: "Mark misspelt words and grammar issues as you type",
   enabled: () => true, checked: (_s, editor) => proofingOn(editor), apply: (on) => ({ value: on }),
 };
 
@@ -163,9 +164,10 @@ export const review: TabDef = {
   name: "Review",
   keytip: "R",
   groups: [
-    { id: "proofing", title: "Proofing", icon: "spelling", controls: [big("review.spelling", { cmd: "ui.dialog", params: { name: "spelling" }, label: "Spelling", icon: "spelling", keytip: "S" }), stack(small("review.thesaurus", { label: "Thesaurus", icon: "thesaurus", keytip: "E" }), small("review.dictionary", { label: "Dictionary", icon: "readMode" }), checkAsYouType)] },
+    // Proofing and Language as the DOCX editor's Review tab has them (the office kit's pane, menu and labels).
+    { id: "proofing", title: "Proofing", icon: "spelling", controls: [big("review.spelling", { label: "Spelling &\nGrammar", icon: "spelling", keytip: "SP" }), stack(small("review.thesaurus", { label: "Thesaurus", icon: "thesaurus", keytip: "E" }), checkAsYouType)] },
     { id: "accessibility", title: "Accessibility", icon: "accessibility", controls: [big("review.accessibility", { cmd: "ui.dialog", params: { name: "accessibility" }, label: "Check\nAccessibility", icon: "accessibility", keytip: "A1" })] },
-    { id: "language", title: "Language", icon: "language", controls: [menu("Language", [item("format.language", "Set Proofing Language…"), item("format.languageAll", "Set for All Text…")], { size: "large", icon: "language", cmd: "format.language", keytip: "U" })] },
+    { id: "language", title: "Language", icon: "language", controls: [menu("Language", languageMenuItems({ mark: "format.language", all: "format.languageAll", dictionary: "review.dictionary" }), { size: "large", icon: "language", keytip: "U" })] },
     {
       id: "comments", title: "Comments", icon: "comment", priority: 2,
       controls: [

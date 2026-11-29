@@ -2,7 +2,8 @@
 // (crates/ui-egui/src/ribbon/{references,mailings,review,view}.rs).
 import type { EditorController } from "../../state/editor";
 import { ask } from "@key/office-kit/ribbon/util";
-import { big, dialog, dialogFor, heading, ico, item, menu, row, sep, small, split, stack, sub, toggle, valueIs, type MenuItem, type Read, type TabDef } from "@key/office-kit/ribbon/model";
+import { big, dialog, dialogFor, heading, ico, item, menu, row, sep, small, split, stack, sub, toggle, valueIs, type CheckControl, type MenuItem, type Read, type TabDef } from "@key/office-kit/ribbon/model";
+import { languageMenuItems } from "@key/office-kit/proofing/menu";
 
 const CITATION_STYLES = ["APA", "Chicago", "GB/T 7714", "GOST (name sort)", "GOST (title sort)", "Harvard (Anglia)", "IEEE", "ISO 690 (author-date)", "ISO 690 (numerical)", "MLA", "SIST02", "Turabian"];
 
@@ -166,17 +167,15 @@ export const mailings: TabDef = {
   ],
 };
 
-const LANGUAGES: [string, string][] = [
-  ["en-US", "English (United States)"], ["en-GB", "English (United Kingdom)"], ["de-DE", "German (Germany)"], ["fr-FR", "French (France)"],
-  ["es-ES", "Spanish (Spain)"], ["it-IT", "Italian (Italy)"], ["nl-NL", "Dutch (Netherlands)"], ["pl-PL", "Polish"], ["pt-BR", "Portuguese (Brazil)"],
-];
-export const languageMenu: MenuItem[] = [
-  ...LANGUAGES.map(([lang, label]) => item("review.language", label, { lang }, { checked: (s) => s.format.lang === lang })),
-  sep,
-  item("review.language", "Do Not Check Spelling or Grammar", { noProof: true }),
-  dialog("language", "Set Proofing Language…"),
-  item("file.options", "Language Preferences…", { pane: "language" }),
-];
+/** Review › Language, the office kit's (the deck editor's has the same rows). */
+export const languageMenu: MenuItem[] = languageMenuItems({ mark: "review.language", extra: [item("file.options", "Language Preferences…", { pane: "language" })] });
+
+/** Check Spelling as You Type (File › Options › Proofing too), as the deck editor's Review tab has it. */
+const checkAsYouType: CheckControl = {
+  type: "check", cmd: "review.proofing", label: "Check Spelling as You Type", keytip: "Y",
+  tip: "Mark misspelt words and grammar issues as you type", enabled: () => true,
+  checked: (s) => s.commands["review.proofing"]?.checked ?? s.format.extra?.proofing !== false, apply: (on) => ({ value: on }),
+};
 
 export const review: TabDef = {
   name: "Review",
@@ -185,8 +184,8 @@ export const review: TabDef = {
     {
       id: "proofing", title: "Proofing", icon: "spelling", priority: 2,
       controls: [
-        big("review.spelling", { label: "Spelling &\nGrammar", keytip: "C" }),
-        stack(small("review.thesaurus", { label: "Thesaurus", keytip: "E" }), small("review.wordCount", { label: "Word Count", cmd: "ui.dialog", params: { name: "wordCount" }, icon: "wordCount", keytip: "W" })),
+        big("review.spelling", { label: "Spelling &\nGrammar", icon: "spelling", keytip: "SP" }),
+        stack(small("review.thesaurus", { label: "Thesaurus", icon: "thesaurus", keytip: "E" }), small("review.wordCount", { label: "Word Count", cmd: "ui.dialog", params: { name: "wordCount" }, icon: "wordCount", keytip: "W" }), checkAsYouType),
       ],
     },
     {

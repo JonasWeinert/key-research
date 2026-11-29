@@ -3,7 +3,9 @@
 // items show (Word's Customize Status Bar). The frame is the office kit's.
 import { StatusBarFrame, StatusItem as Item, ZoomSlider } from "@key/office-kit/ribbon/status";
 import { runCommand } from "@key/office-kit/ribbon/util";
+import { LanguageStatus, ProofingStatus } from "@key/office-kit/proofing";
 import { useEditor, useEditorState } from "../state/editor";
+import { docxProofingStatus } from "../proofing";
 
 export { sliderToZoom, zoomToSlider } from "@key/office-kit/ribbon/status";
 
@@ -12,8 +14,6 @@ const ITEMS: [string, string][] = [
   ["track", "Track Changes"], ["fonts", "Missing Fonts"], ["focus", "Focus"], ["views", "View Shortcuts"], ["zoom", "Zoom Slider"], ["zoomPct", "Zoom"],
 ];
 
-const LANG_NAMES: Record<string, string> = { "en-US": "English (US)", "en-GB": "English (UK)", "de-DE": "German", "fr-FR": "French", "es-ES": "Spanish", "it-IT": "Italian", "nl-NL": "Dutch", "pl-PL": "Polish", "pt-BR": "Portuguese (Brazil)" };
-
 export function StatusBar() {
   const editor = useEditor();
   const page = useEditorState((s) => (s.selection.caret?.page ?? 0) + 1);
@@ -21,7 +21,9 @@ export function StatusBar() {
   const stats = useEditorState((s) => s.format.extra?.stats as { words?: number; chars?: number; selectedWords?: number } | undefined);
   const words = stats?.words;
   const selectedWords = useEditorState((s) => (s.selection.collapsed || !s.selection.text ? null : s.selection.text.trim().split(/\s+/).filter(Boolean).length));
-  const issues = useEditorState((s) => s.format.extra?.proofingIssues as number | undefined);
+  // Primitives (a new object each read would re-render without end).
+  const proofOn = useEditorState((s) => docxProofingStatus(s).on);
+  const issues = useEditorState((s) => docxProofingStatus(s).issues);
   const lang = useEditorState((s) => s.format.lang);
   const track = useEditorState((s) => !!s.commands["review.trackChanges"]?.checked);
   const missing = useEditorState((s) => s.format.extra?.missingFonts as number | undefined);
@@ -42,8 +44,8 @@ export function StatusBar() {
               onClick={() => void runCommand(editor, "ui.dialog", { name: "wordCount" })}
             />
           )}
-          {on("proofing") && <Item icon={issues ? "proofingIssues" : "proofingOk"} tip={issues ? `${issues} proofing issues: check spelling and grammar` : "No proofing errors"} onClick={() => void runCommand(editor, "review.spelling")} />}
-          {on("language") && <Item label={lang ? (LANG_NAMES[lang] ?? lang) : "Language"} tip="Set the proofing language" onClick={() => void runCommand(editor, "ui.dialog", { name: "language" })} />}
+          {on("proofing") && <ProofingStatus editor={editor} state={{ on: proofOn, issues, scope: "document" }} />}
+          {on("language") && <LanguageStatus editor={editor} lang={lang} />}
           {on("track") && <Item label={`Track Changes: ${track ? "On" : "Off"}`} pressed={track} tip="Track Changes" onClick={() => void runCommand(editor, "review.trackChanges")} />}
           {on("fonts") && missing ? <Item icon="missingFonts" label={`${missing} missing font${missing === 1 ? "" : "s"}`} tip="Fonts in this document that aren't installed" onClick={() => void runCommand(editor, "ui.dialog", { name: "fontDownload" })} /> : null}
         </>

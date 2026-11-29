@@ -1,8 +1,7 @@
 // Review › Proofing › Thesaurus (`thesaurus`, also `review.thesaurus` run without a word): the
 // selected word's (or the one at the caret's) meanings and synonyms from `review.thesaurus`; a
 // synonym replaces the word (`review.replaceWord {with}`), Look Up reads another word.
-// Review › Proofing › Dictionary (`dictionary`, `review.dictionary`): whether spelling has a
-// dictionary for the language, and where it looks for one.
+// (`dictionary`, `review.dictionary`, is the office kit's Custom Dictionary, as in the DOCX editor.)
 import { useEffect, useState } from "react";
 import { query } from "@key/office-kit/dialogs/engine";
 import { ListBox, TextInput } from "@key/office-kit/dialogs/fields";
@@ -81,32 +80,4 @@ const ThesaurusDialog: DialogComponent = ({ editor, props, close }) => {
   );
 };
 
-/** `review.dictionary`'s answer as a sentence. */
-export function dictionaryStatus(v: unknown): string {
-  const o = obj(v);
-  const lang = str(o.lang) ?? "this language";
-  if (o.available === true) return `Spelling checks ${lang} with ${str(o.found) ?? "an installed dictionary"}.`;
-  return `There's no spelling dictionary for ${lang}. Hunspell dictionaries (.aff and .dic) in these folders are used:`;
-}
-
-const DictionaryDialog: DialogComponent = ({ editor, close }) => {
-  const [info, setInfo] = useState<unknown>(null);
-  const [error, setError] = useState<string | null>(null);
-  useEffect(() => void query(editor, "review.dictionary", {}).then(setInfo, (e: unknown) => setError(e instanceof Error ? e.message : String(e))), [editor]);
-  const folders = arrOf(obj(info).folders).map((f) => str(f) ?? "").filter(Boolean);
-  return (
-    <Sheet title="Dictionary" width={460} close={close} name="dictionary" okLabel="Close" noCancel onOk={close} error={error}>
-      {info ? <Note>{dictionaryStatus(info)}</Note> : !error && <Note>Checking…</Note>}
-      {obj(info).available !== true && folders.length > 0 && (
-        <ul className="kpx-fmt-status">
-          {folders.map((f) => (
-            <li key={f}>{f}</li>
-          ))}
-        </ul>
-      )}
-    </Sheet>
-  );
-};
-
 registerDialog("thesaurus", ThesaurusDialog);
-registerDialog("dictionary", DictionaryDialog);

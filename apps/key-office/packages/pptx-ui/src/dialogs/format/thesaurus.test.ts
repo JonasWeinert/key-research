@@ -1,16 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { formatInputDialog } from "./input-dialogs";
-import { dictionaryStatus, thesaurusOf } from "./thesaurus";
+import { thesaurusOf } from "./thesaurus";
 
 describe("Thesaurus and Dictionary", () => {
   it("reads review.thesaurus, dropping empty senses", () => {
     expect(thesaurusOf({ word: "quick", senses: [{ word: "quick", synonyms: ["fast", "rapid"] }, { word: "x", synonyms: [] }] })).toEqual({ word: "quick", senses: [{ word: "quick", synonyms: ["fast", "rapid"] }] });
     expect(thesaurusOf(null)).toEqual({ word: "", senses: [] });
-  });
-
-  it("says whether spelling has a dictionary", () => {
-    expect(dictionaryStatus({ lang: "en-US", available: true, found: "/d/en_US.dic" })).toBe("Spelling checks en-US with /d/en_US.dic.");
-    expect(dictionaryStatus({ lang: "en-US", available: false })).toMatch(/no spelling dictionary for en-US/);
   });
 
   it("opens from the ribbon's bare commands", () => {

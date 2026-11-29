@@ -12,6 +12,7 @@ import type { EngineClient } from "@key/office-kit/engine/client";
 import type { DocInfo, Patch } from "./engine/protocol";
 import type { HostIntegration } from "@key/office-kit/host/integration";
 import { flushCommentDrafts, PaneColumn } from "./panes";
+import { attachProofing } from "./proofing";
 import { Ribbon, RibbonOverlays, StatusBar } from "./ribbon";
 import { DialogHost } from "@key/office-kit/dialogs/host";
 import { docxRegistry, EditorContext, EditorController, registerUiCommand } from "./state/editor";
@@ -111,6 +112,7 @@ export function DocxEditor({ client, host, open, onReady, onError, className, ti
       }
       const ed = new EditorController(client, host, { doc: info.doc, title: info.title, pages: info.pages, patch: info.patch }, docxRegistry);
       ed.commandList = commands;
+      attachProofing(ed);
       opened = ed;
       setEditor(ed);
       host.onStatus?.({ dirty: info.patch.dirty, title: info.title });

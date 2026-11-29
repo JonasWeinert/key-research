@@ -8,7 +8,6 @@ import "./alt-text";
 import "./columns";
 import "./bullets";
 import "./replace-fonts";
-import "./spelling";
 import "./accessibility";
 import "./rename";
 import "./comment";

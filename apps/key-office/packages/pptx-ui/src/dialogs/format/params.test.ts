@@ -179,8 +179,8 @@ describe("input dialogs", () => {
     expect(formatInputDialog("shape.altText", { text: "x" })).toBeNull();
     expect(formatInputDialog("font.replace", { from: "Arial" })).toBe("replaceFonts");
     expect(formatInputDialog("font.replace", { from: "Arial", to: "Aptos" })).toBeNull();
-    expect(formatInputDialog("review.spelling", undefined)).toBe("spelling");
-    expect(formatInputDialog("review.spelling", { ignore: ["x"] })).toBeNull();
+    // Spelling & Grammar is a pane (the office kit's), not a dialog.
+    expect(formatInputDialog("review.spelling", undefined)).toBeNull();
     expect(formatInputDialog("review.accessibility", {})).toBe("accessibility");
     expect(formatInputDialog("shape.action", {})).toBe("action");
     expect(formatInputDialog("shape.action", { action: "next" })).toBeNull();
