@@ -1,27 +1,37 @@
 // Shared batch resolution for user-database windows and explicit resolve requests.
 use key_store::{
     ItemRef, LinkEnd, Store,
-    databases::{Column, Schema, TableSnapshot},
+    databases::{Column, Schema, TableSnapshot, ViewSpec, ViewWindow},
     find::PageRecord,
 };
 use std::{
     collections::HashMap,
-    sync::{Arc, Mutex},
+    sync::{Arc, Condvar, Mutex},
     time::{Duration, Instant},
 };
 
 const SNAPSHOT_BUDGET: usize = 256 * 1024 * 1024;
 const SNAPSHOT_IDLE: Duration = Duration::from_secs(5 * 60);
+const SNAPSHOT_CHUNK: usize = 256;
 struct CacheEntry {
     snapshot: TableSnapshot,
     last_used: Instant,
     order: u64,
     shown: bool,
+    total: usize,
+    loading: bool,
+    failure: Option<String>,
+    token: u64,
 }
 struct Cache {
     entries: HashMap<String, CacheEntry>,
+    pending: std::collections::HashSet<String>,
     budget: usize,
     sequence: u64,
+    #[cfg(test)]
+    pause_loading: bool,
+    #[cfg(test)]
+    pause_initial: Option<String>,
 }
 impl Cache {
     fn expire(&mut self, now: Instant) {
@@ -60,14 +70,28 @@ impl Cache {
     }
 }
 /// Serializes the two-file lifecycle operations and owns the host snapshot cache.
-pub struct Lifecycle(Arc<Mutex<Cache>>);
+struct SharedCache {
+    cache: Mutex<Cache>,
+    lifecycle: Mutex<()>,
+    changed: Condvar,
+}
+pub struct Lifecycle(Arc<SharedCache>);
 impl Default for Lifecycle {
     fn default() -> Self {
-        let cache = Arc::new(Mutex::new(Cache {
-            entries: HashMap::new(),
-            budget: SNAPSHOT_BUDGET,
-            sequence: 0,
-        }));
+        let cache = Arc::new(SharedCache {
+            cache: Mutex::new(Cache {
+                entries: HashMap::new(),
+                pending: Default::default(),
+                budget: SNAPSHOT_BUDGET,
+                sequence: 0,
+                #[cfg(test)]
+                pause_loading: false,
+                #[cfg(test)]
+                pause_initial: None,
+            }),
+            lifecycle: Mutex::new(()),
+            changed: Condvar::new(),
+        });
         let weak = Arc::downgrade(&cache);
         std::thread::Builder::new()
             .name("database-cache-expiry".into())
@@ -75,8 +99,9 @@ impl Default for Lifecycle {
                 loop {
                     std::thread::sleep(Duration::from_secs(30));
                     let Some(cache) = weak.upgrade() else { break };
-                    if let Ok(mut cache) = cache.lock() {
-                        cache.expire(Instant::now());
+                    if let Ok(mut entries) = cache.cache.lock() {
+                        entries.expire(Instant::now());
+                        cache.changed.notify_all();
                     }
                 }
             })
@@ -109,13 +134,21 @@ fn default_schema() -> Schema {
 
 impl Lifecycle {
     pub fn sweep(&self, store: &Store, library: &key_library::Library) -> Result<(), String> {
-        let mut cache = self
+        let _lifecycle = self
             .0
+            .lifecycle
             .lock()
             .map_err(|_| "Database lifecycle lock poisoned")?;
-        for id in Self::sweep_locked(store, library)? {
+        let removed = Self::sweep_locked(store, library)?;
+        let mut cache = self
+            .0
+            .cache
+            .lock()
+            .map_err(|_| "Database cache lock poisoned")?;
+        for id in removed {
             cache.entries.remove(&id);
         }
+        self.0.changed.notify_all();
         Ok(())
     }
     fn sweep_locked(store: &Store, library: &key_library::Library) -> Result<Vec<String>, String> {
@@ -137,6 +170,7 @@ impl Lifecycle {
     ) -> Result<key_library::WorkspaceRecord, String> {
         let _guard = self
             .0
+            .lifecycle
             .lock()
             .map_err(|_| "Database lifecycle lock poisoned")?;
         let record = library.save_record(
@@ -150,6 +184,197 @@ impl Lifecycle {
         store.create_database(&record.id, &default_schema())?;
         Ok(record)
     }
+    fn start_locked(
+        &self,
+        cache: &mut Cache,
+        store: &Store,
+        id: &str,
+        snapshot: TableSnapshot,
+        total: usize,
+    ) -> Result<(), String> {
+        let loading = snapshot.len() < total;
+        cache.sequence = cache.sequence.wrapping_add(1);
+        let token = cache.sequence;
+        cache.entries.insert(
+            id.into(),
+            CacheEntry {
+                snapshot,
+                last_used: Instant::now(),
+                order: token,
+                shown: false,
+                total,
+                loading,
+                failure: None,
+                token,
+            },
+        );
+        if loading {
+            let shared = Arc::downgrade(&self.0);
+            let store = store.clone();
+            let worker_id = id.to_string();
+            let class = key_store::priority::current();
+            let result = std::thread::Builder::new()
+                .name("database-snapshot-load".into())
+                .spawn(move || {
+                    let id = worker_id;
+                    key_store::priority::set_thread_class(class);
+                    loop {
+                        if class != key_store::priority::Class::Interactive {
+                            key_store::priority::yield_if_needed();
+                        }
+                        let Some(shared) = shared.upgrade() else {
+                            break;
+                        };
+                        let mut cache = match shared.cache.lock() {
+                            Ok(cache) => cache,
+                            Err(_) => break,
+                        };
+                        #[cfg(test)]
+                        while cache.pause_loading {
+                            cache = match shared.changed.wait(cache) {
+                                Ok(cache) => cache,
+                                Err(_) => return,
+                            };
+                        }
+                        let Some(entry) = cache
+                            .entries
+                            .get(&id)
+                            .filter(|entry| entry.token == token && entry.loading)
+                        else {
+                            break;
+                        };
+                        let Some(cursor) = entry.snapshot.last_cursor() else {
+                            break;
+                        };
+                        let revision = entry.snapshot.database.revision;
+                        drop(cache);
+                        let chunk = store.database_snapshot_next(
+                            &id,
+                            (&cursor.0, &cursor.1),
+                            SNAPSHOT_CHUNK,
+                            revision,
+                        );
+                        let mut cache = match shared.cache.lock() {
+                            Ok(cache) => cache,
+                            Err(_) => break,
+                        };
+                        let Some(entry) = cache
+                            .entries
+                            .get_mut(&id)
+                            .filter(|entry| entry.token == token && entry.loading)
+                        else {
+                            break;
+                        };
+                        match chunk.and_then(|chunk| entry.snapshot.append_chunk(chunk)) {
+                            Ok(0) => {
+                                entry.failure = Some("Snapshot ended before its row count".into());
+                                entry.loading = false;
+                            }
+                            Ok(_) if entry.snapshot.len() >= entry.total => {
+                                entry.loading = false;
+                            }
+                            Ok(_) => {}
+                            Err(error) => {
+                                entry.failure = Some(error);
+                                entry.loading = false;
+                            }
+                        }
+                        cache.enforce_budget(Some(&id));
+                        shared.changed.notify_all();
+                    }
+                })
+                .map_err(|error| error.to_string());
+            if let Err(error) = result {
+                cache.entries.remove(id);
+                return Err(error);
+            }
+        }
+        Ok(())
+    }
+    fn ensure_started<'a>(
+        &'a self,
+        store: &Store,
+        library: &key_library::Library,
+        id: &str,
+    ) -> Result<std::sync::MutexGuard<'a, Cache>, String> {
+        let mut cache = self
+            .0
+            .cache
+            .lock()
+            .map_err(|_| "Database cache lock poisoned")?;
+        loop {
+            cache.expire(Instant::now());
+            if cache.entries.contains_key(id) {
+                return Ok(cache);
+            }
+            if cache.pending.contains(id) {
+                cache = self
+                    .0
+                    .changed
+                    .wait(cache)
+                    .map_err(|_| "Database cache lock poisoned")?;
+                continue;
+            }
+            cache.pending.insert(id.to_string());
+            #[cfg(test)]
+            while cache.pause_initial.as_deref() == Some(id) {
+                self.0.changed.notify_all();
+                cache = self
+                    .0
+                    .changed
+                    .wait(cache)
+                    .map_err(|_| "Database cache lock poisoned")?;
+            }
+            drop(cache);
+            let loaded = (|| {
+                {
+                    let _lifecycle = self
+                        .0
+                        .lifecycle
+                        .lock()
+                        .map_err(|_| "Database lifecycle lock poisoned")?;
+                    Self::ensure_schema(store, library, id)?;
+                }
+                store.database_snapshot_start(id, SNAPSHOT_CHUNK)
+            })();
+            let lifecycle = self
+                .0
+                .lifecycle
+                .lock()
+                .map_err(|_| "Database lifecycle lock poisoned")?;
+            let loaded = loaded.and_then(|value| {
+                let record = library
+                    .workspace_record(id)?
+                    .ok_or("Unknown workspace record")?;
+                if record.kind != "database"
+                    || record.properties.get("table") != Some(&serde_json::json!(true))
+                {
+                    return Err("Not a table database".into());
+                }
+                Ok(value)
+            });
+            cache = self
+                .0
+                .cache
+                .lock()
+                .map_err(|_| "Database cache lock poisoned")?;
+            cache.pending.remove(id);
+            let result = loaded.and_then(|(snapshot, total)| {
+                self.start_locked(&mut cache, store, id, snapshot, total)
+            });
+            self.0.changed.notify_all();
+            drop(lifecycle);
+            result?;
+        }
+    }
+    fn touch(cache: &mut Cache, id: &str) {
+        cache.sequence = cache.sequence.wrapping_add(1);
+        let order = cache.sequence;
+        if let Some(entry) = cache.entries.get_mut(id) {
+            entry.order = order;
+            entry.last_used = Instant::now();
+        }
+    }
     pub fn with_snapshot<T>(
         &self,
         store: &Store,
@@ -157,34 +382,84 @@ impl Lifecycle {
         id: &str,
         f: impl FnOnce(&mut TableSnapshot) -> Result<T, String>,
     ) -> Result<T, String> {
-        let mut cache = self
-            .0
-            .lock()
-            .map_err(|_| "Database lifecycle lock poisoned")?;
-        let now = Instant::now();
-        cache.expire(now);
-        if !cache.entries.contains_key(id) {
-            Self::ensure_schema(store, library, id)?;
-            let snapshot = store.database_snapshot_unresolved(id)?;
-            cache.entries.insert(
-                id.into(),
-                CacheEntry {
-                    snapshot,
-                    last_used: now,
-                    order: 0,
-                    shown: false,
-                },
-            );
+        let mut cache = self.ensure_started(store, library, id)?;
+        loop {
+            if !cache.entries.contains_key(id) {
+                drop(cache);
+                cache = self.ensure_started(store, library, id)?;
+            }
+            Self::touch(&mut cache, id);
+            let entry = cache.entries.get_mut(id).unwrap();
+            if let Some(error) = entry.failure.take() {
+                cache.entries.remove(id);
+                if error == "Database changed while loading snapshot" {
+                    drop(cache);
+                    cache = self.ensure_started(store, library, id)?;
+                    continue;
+                }
+                return Err(error);
+            }
+            if entry.loading {
+                cache = self
+                    .0
+                    .changed
+                    .wait(cache)
+                    .map_err(|_| "Database lifecycle lock poisoned")?;
+                continue;
+            }
+            let result = f(&mut entry.snapshot);
+            entry.last_used = Instant::now();
+            cache.enforce_budget(Some(id));
+            return result;
         }
-        cache.sequence = cache.sequence.wrapping_add(1);
-        let sequence = cache.sequence;
-        let entry = cache.entries.get_mut(id).unwrap();
-        entry.order = sequence;
-        entry.last_used = now;
-        let result = f(&mut entry.snapshot);
-        entry.last_used = Instant::now();
-        cache.enforce_budget(Some(id));
-        result
+    }
+    /// Unsorted windows can use the rows already read; ordered views wait for all rows.
+    pub fn window(
+        &self,
+        store: &Store,
+        library: &key_library::Library,
+        id: &str,
+        view: &ViewSpec,
+        offset: usize,
+        limit: usize,
+    ) -> Result<ViewWindow, String> {
+        let simple = view.filter.is_none()
+            && view.sorts.is_empty()
+            && view.group.is_none()
+            && view.search.trim().is_empty();
+        let mut cache = self.ensure_started(store, library, id)?;
+        loop {
+            if !cache.entries.contains_key(id) {
+                drop(cache);
+                cache = self.ensure_started(store, library, id)?;
+            }
+            Self::touch(&mut cache, id);
+            let entry = cache.entries.get_mut(id).unwrap();
+            if let Some(error) = entry.failure.take() {
+                cache.entries.remove(id);
+                if error == "Database changed while loading snapshot" {
+                    drop(cache);
+                    cache = self.ensure_started(store, library, id)?;
+                    continue;
+                }
+                return Err(error);
+            }
+            if entry.loading && (!simple || offset.saturating_add(limit) > entry.snapshot.len()) {
+                cache = self
+                    .0
+                    .changed
+                    .wait(cache)
+                    .map_err(|_| "Database lifecycle lock poisoned")?;
+                continue;
+            }
+            let mut window = entry.snapshot.window(view, offset, limit)?;
+            if simple {
+                window.total = entry.total;
+            }
+            entry.last_used = Instant::now();
+            cache.enforce_budget(Some(id));
+            return Ok(window);
+        }
     }
     pub fn open(
         &self,
@@ -192,13 +467,27 @@ impl Lifecycle {
         library: &key_library::Library,
         id: &str,
     ) -> Result<Opened, String> {
-        self.with_snapshot(store, library, id, |snapshot| {
-            Ok(Opened {
-                schema: snapshot.database.schema.clone(),
-                revision: snapshot.database.revision,
-                row_count: snapshot.len(),
-            })
-        })
+        let mut cache = self.ensure_started(store, library, id)?;
+        loop {
+            Self::touch(&mut cache, id);
+            let entry = cache.entries.get_mut(id).unwrap();
+            if let Some(error) = entry.failure.take() {
+                cache.entries.remove(id);
+                if error == "Database changed while loading snapshot" {
+                    drop(cache);
+                    cache = self.ensure_started(store, library, id)?;
+                    continue;
+                }
+                return Err(error);
+            }
+            let result = Opened {
+                schema: entry.snapshot.database.schema.clone(),
+                revision: entry.snapshot.database.revision,
+                row_count: entry.total,
+            };
+            cache.enforce_budget(Some(id));
+            return Ok(result);
+        }
     }
     fn ensure_schema(
         store: &Store,
@@ -227,6 +516,7 @@ impl Lifecycle {
     ) -> Result<Option<key_store::databases::DatabaseRow>, String> {
         let _guard = self
             .0
+            .lifecycle
             .lock()
             .map_err(|_| "Database lifecycle lock poisoned")?;
         Self::ensure_schema(store, library, database_id)?;
@@ -238,14 +528,22 @@ impl Lifecycle {
         library: &key_library::Library,
         id: &str,
     ) -> Result<bool, String> {
-        let mut cache = self
+        let _lifecycle = self
             .0
+            .lifecycle
             .lock()
             .map_err(|_| "Database lifecycle lock poisoned")?;
         let deleted = library.delete_table_record(id)?;
-        for id in Self::sweep_locked(store, library)? {
+        let removed = Self::sweep_locked(store, library)?;
+        let mut cache = self
+            .0
+            .cache
+            .lock()
+            .map_err(|_| "Database cache lock poisoned")?;
+        for id in removed {
             cache.entries.remove(&id);
         }
+        self.0.changed.notify_all();
         Ok(deleted)
     }
 }
@@ -426,7 +724,7 @@ mod tests {
         window(&second.id);
         window(&third.id);
         {
-            let mut cache = lifecycle.0.lock().unwrap();
+            let mut cache = lifecycle.0.cache.lock().unwrap();
             let sizes: Vec<_> = cache
                 .entries
                 .values()
@@ -439,16 +737,136 @@ mod tests {
         window(&second.id);
         window(&third.id);
         {
-            let cache = lifecycle.0.lock().unwrap();
+            let cache = lifecycle.0.cache.lock().unwrap();
             assert!(!cache.entries.contains_key(&first.id));
             assert!(cache.entries.contains_key(&second.id));
             assert!(cache.entries.contains_key(&third.id));
         }
         assert_eq!(serde_json::to_value(window(&first.id)).unwrap(), original);
-        let cache = lifecycle.0.lock().unwrap();
+        let cache = lifecycle.0.cache.lock().unwrap();
         assert!(!cache.entries.contains_key(&second.id));
         assert!(cache.entries.contains_key(&first.id));
         assert!(cache.entries.contains_key(&third.id));
+    }
+
+    #[test]
+    fn first_window_arrives_before_fifty_thousand_rows_finish_loading() {
+        let root = tempfile::tempdir().unwrap();
+        let store = Store::open(root.path()).unwrap();
+        let library = key_library::Library::open(root.path()).unwrap();
+        let lifecycle = Lifecycle::default();
+        let record = lifecycle.create(&store, &library, "Large").unwrap();
+        let cells = json!({"title":"row"}).as_object().unwrap().clone();
+        for i in 0..50_000 {
+            store
+                .save_database_row(
+                    &record.id,
+                    Some(&format!("r{i:05}")),
+                    &format!("A{i:05}A"),
+                    None,
+                    &cells,
+                    "",
+                )
+                .unwrap();
+        }
+        lifecycle.0.cache.lock().unwrap().pause_loading = true;
+        let opened = lifecycle.open(&store, &library, &record.id).unwrap();
+        assert_eq!(opened.row_count, 50_000);
+        let window = lifecycle
+            .window(&store, &library, &record.id, &ViewSpec::default(), 0, 200)
+            .unwrap();
+        assert_eq!(window.rows.len(), 200);
+        assert_eq!(window.total, 50_000);
+        assert_eq!(window.rows[0].id, "r00000");
+        {
+            let mut cache = lifecycle.0.cache.lock().unwrap();
+            let entry = cache.entries.get(&record.id).unwrap();
+            assert!(entry.loading);
+            assert_eq!(entry.snapshot.len(), SNAPSHOT_CHUNK);
+            cache.pause_loading = false;
+            lifecycle.0.changed.notify_all();
+        }
+        let count = lifecycle
+            .with_snapshot(&store, &library, &record.id, |snapshot| Ok(snapshot.len()))
+            .unwrap();
+        assert_eq!(count, 50_000);
+    }
+
+    #[test]
+    fn loading_restarts_if_a_row_changes_between_chunks() {
+        let root = tempfile::tempdir().unwrap();
+        let store = Store::open(root.path()).unwrap();
+        let library = key_library::Library::open(root.path()).unwrap();
+        let lifecycle = Lifecycle::default();
+        let record = lifecycle.create(&store, &library, "Changing").unwrap();
+        for i in 0..300 {
+            store
+                .save_database_row(
+                    &record.id,
+                    Some(&format!("r{i:03}")),
+                    &format!("A{i:03}A"),
+                    None,
+                    json!({"title":"old"}).as_object().unwrap(),
+                    "",
+                )
+                .unwrap();
+        }
+        lifecycle.0.cache.lock().unwrap().pause_loading = true;
+        lifecycle.open(&store, &library, &record.id).unwrap();
+        store
+            .save_database_row(
+                &record.id,
+                Some("r000"),
+                "A000A",
+                None,
+                json!({"title":"new"}).as_object().unwrap(),
+                "",
+            )
+            .unwrap();
+        {
+            let mut cache = lifecycle.0.cache.lock().unwrap();
+            cache.pause_loading = false;
+            lifecycle.0.changed.notify_all();
+        }
+        let title = lifecycle
+            .with_snapshot(&store, &library, &record.id, |snapshot| {
+                Ok(snapshot.window(&ViewSpec::default(), 0, 1)?.rows[0].cells["title"].clone())
+            })
+            .unwrap();
+        assert_eq!(title, json!("new"));
+    }
+
+    #[test]
+    fn an_initial_load_does_not_lock_the_other_database_cache() {
+        let root = tempfile::tempdir().unwrap();
+        let store = Store::open(root.path()).unwrap();
+        let library = key_library::Library::open(root.path()).unwrap();
+        let lifecycle = Lifecycle::default();
+        let slow = lifecycle.create(&store, &library, "Slow").unwrap();
+        let other = lifecycle.create(&store, &library, "Other").unwrap();
+        lifecycle.0.cache.lock().unwrap().pause_initial = Some(slow.id.clone());
+        std::thread::scope(|scope| {
+            let slow_open = scope.spawn(|| lifecycle.open(&store, &library, &slow.id));
+            {
+                let mut cache = lifecycle.0.cache.lock().unwrap();
+                while !cache.pending.contains(&slow.id) {
+                    cache = lifecycle.0.changed.wait(cache).unwrap();
+                }
+            }
+            assert_eq!(
+                lifecycle
+                    .open(&store, &library, &other.id)
+                    .unwrap()
+                    .row_count,
+                0
+            );
+            {
+                let mut cache = lifecycle.0.cache.lock().unwrap();
+                cache.pause_initial = None;
+                lifecycle.0.changed.notify_all();
+            }
+            assert_eq!(slow_open.join().unwrap().unwrap().row_count, 0);
+        });
     }
 
     #[test]
@@ -461,7 +879,7 @@ mod tests {
         let hidden = lifecycle.create(&store, &library, "Hidden").unwrap();
         lifecycle.open(&store, &library, &shown.id).unwrap();
         lifecycle.open(&store, &library, &hidden.id).unwrap();
-        let mut cache = lifecycle.0.lock().unwrap();
+        let mut cache = lifecycle.0.cache.lock().unwrap();
         cache.entries.get_mut(&shown.id).unwrap().shown = true;
         let expiry = Instant::now() + SNAPSHOT_IDLE + Duration::from_secs(1);
         cache.expire(expiry);

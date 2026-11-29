@@ -288,7 +288,118 @@ fn resolved_entry_size(item: &ItemRef, end: &crate::LinkEnd) -> usize {
         + 16
 }
 
+/// A separately read page of a snapshot. The rows are private to preserve the
+/// snapshot's compact representation.
+pub struct SnapshotChunk {
+    revision: i64,
+    rows: Vec<CompactRow>,
+}
 impl Store {
+    fn database_snapshot_page(
+        &self,
+        id: &str,
+        after: Option<(&str, &str)>,
+        limit: usize,
+        expected: Option<i64>,
+    ) -> Result<(Database, usize, SnapshotChunk)> {
+        let db = self.read()?;
+        let tx = db.unchecked_transaction().map_err(e)?;
+        let (schema, revision, updated_at): (String, i64, i64) = tx
+            .query_row(
+                "SELECT schema,revision,updated_at FROM db_databases WHERE id=?",
+                [id],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
+            .map_err(e)?;
+        if expected.is_some_and(|expected| expected != revision) {
+            return Err("Database changed while loading snapshot".into());
+        }
+        let database = Database {
+            id: id.into(),
+            schema: serde_json::from_str(&schema).map_err(e)?,
+            revision,
+            updated_at,
+        };
+        let total = if after.is_none() {
+            tx.query_row(
+                "SELECT count(*) FROM db_rows WHERE database_id=?",
+                [id],
+                |r| r.get::<_, i64>(0),
+            )
+            .map_err(e)? as usize
+        } else {
+            0
+        };
+        let fields = "id,rank,subject_kind,subject_id,cells,revision,created_at,updated_at";
+        let limit = i64::try_from(limit).map_err(e)?;
+        let mut rows = if let Some((rank, row_id)) = after {
+            let sql = format!(
+                "SELECT {fields} FROM db_rows WHERE database_id=?1 AND (rank,id)>(?2,?3) ORDER BY rank,id LIMIT ?4"
+            );
+            let mut statement = tx.prepare(&sql).map_err(e)?;
+            let rows = statement
+                .query_map(params![id, rank, row_id, limit], snapshot_row)
+                .map_err(e)?
+                .collect::<std::result::Result<Vec<_>, _>>()
+                .map_err(e)?;
+            rows
+        } else {
+            let sql = format!(
+                "SELECT {fields} FROM db_rows WHERE database_id=?1 ORDER BY rank,id LIMIT ?2"
+            );
+            let mut statement = tx.prepare(&sql).map_err(e)?;
+            let rows = statement
+                .query_map(params![id, limit], snapshot_row)
+                .map_err(e)?
+                .collect::<std::result::Result<Vec<_>, _>>()
+                .map_err(e)?;
+            rows
+        };
+        super::relations::fill_lookups(&tx, &database.schema, &mut rows)?;
+        let rows = rows
+            .into_iter()
+            .map(|row| CompactRow::from_public(row, &database.schema))
+            .collect();
+        tx.commit().map_err(e)?;
+        Ok((database, total, SnapshotChunk { revision, rows }))
+    }
+    /// Read the first page and total count under one SQLite read transaction.
+    pub fn database_snapshot_start(
+        &self,
+        id: &str,
+        limit: usize,
+    ) -> Result<(TableSnapshot, usize)> {
+        if limit == 0 {
+            return Err("Snapshot chunk size must be positive".into());
+        }
+        let (database, total, chunk) = self.database_snapshot_page(id, None, limit, None)?;
+        let row_heap_bytes = chunk.rows.iter().map(CompactRow::heap_size).sum();
+        Ok((
+            TableSnapshot {
+                database,
+                rows: chunk.rows,
+                cache: Default::default(),
+                resolved: Default::default(),
+                row_heap_bytes,
+                resolved_heap_bytes: 0,
+            },
+            total,
+        ))
+    }
+    /// Read the next page in its own transaction and reject a changed database.
+    pub fn database_snapshot_next(
+        &self,
+        id: &str,
+        after: (&str, &str),
+        limit: usize,
+        revision: i64,
+    ) -> Result<SnapshotChunk> {
+        if limit == 0 {
+            return Err("Snapshot chunk size must be positive".into());
+        }
+        self.database_snapshot_page(id, Some(after), limit, Some(revision))
+            .map(|(_, _, chunk)| chunk)
+    }
     /// One ordered query reads all row metadata and cells, without bodies.
     pub fn database_snapshot(&self, id: &str) -> Result<TableSnapshot> {
         self.database_snapshot_with_resolution(id, true)
@@ -388,6 +499,28 @@ impl CompiledFilter<'_> {
     }
 }
 impl TableSnapshot {
+    /// The keyset cursor used to resume the ordered scan.
+    pub fn last_cursor(&self) -> Option<(String, String)> {
+        self.rows
+            .last()
+            .map(|row| (row.rank.clone(), row.id.clone()))
+    }
+    /// Append a page read at the same database revision.
+    pub fn append_chunk(&mut self, chunk: SnapshotChunk) -> Result<usize> {
+        if chunk.revision != self.database.revision {
+            return Err("Database changed while loading snapshot".into());
+        }
+        if let (Some(last), Some(first)) = (self.rows.last(), chunk.rows.first()) {
+            if (&last.rank, &last.id) >= (&first.rank, &first.id) {
+                return Err("Snapshot chunks are out of order".into());
+            }
+        }
+        let count = chunk.rows.len();
+        self.row_heap_bytes += chunk.rows.iter().map(CompactRow::heap_size).sum::<usize>();
+        self.rows.extend(chunk.rows);
+        self.cache.clear();
+        Ok(count)
+    }
     /// Estimated resident bytes, including cached view indexes. Updated without scanning rows.
     pub fn estimated_size(&self) -> usize {
         use std::mem::size_of;
@@ -977,6 +1110,61 @@ impl ViewWindow {
 mod compact_tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn snapshot_pages_use_rank_and_id_and_reject_a_changed_revision() {
+        let root = tempfile::tempdir().unwrap();
+        let store = Store::open(root.path()).unwrap();
+        let schema = Schema {
+            columns: vec![Column {
+                id: "title".into(),
+                name: "Title".into(),
+                kind: "title".into(),
+                config: json!({}),
+            }],
+            title_column: "title".into(),
+            views: vec![],
+        };
+        store.create_database("db", &schema).unwrap();
+        for id in ["a", "b", "c"] {
+            store
+                .save_database_row(
+                    "db",
+                    Some(id),
+                    "A",
+                    None,
+                    json!({"title":id}).as_object().unwrap(),
+                    "",
+                )
+                .unwrap();
+        }
+        let (mut snapshot, total) = store.database_snapshot_start("db", 1).unwrap();
+        assert_eq!(total, 3);
+        let cursor = snapshot.last_cursor().unwrap();
+        let chunk = store
+            .database_snapshot_next("db", (&cursor.0, &cursor.1), 1, snapshot.database.revision)
+            .unwrap();
+        assert_eq!(snapshot.append_chunk(chunk).unwrap(), 1);
+        assert_eq!(
+            snapshot
+                .window(&ViewSpec::default(), 0, 2)
+                .unwrap()
+                .rows
+                .iter()
+                .map(|r| r.id.as_str())
+                .collect::<Vec<_>>(),
+            vec!["a", "b"]
+        );
+        store
+            .save_database_row("db", Some("d"), "B", None, &Map::new(), "")
+            .unwrap();
+        let cursor = snapshot.last_cursor().unwrap();
+        assert!(
+            store
+                .database_snapshot_next("db", (&cursor.0, &cursor.1), 1, snapshot.database.revision)
+                .is_err()
+        );
+    }
 
     #[test]
     fn estimated_size_tracks_cached_indexes_and_row_edits() {

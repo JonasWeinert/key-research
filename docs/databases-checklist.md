@@ -19,7 +19,7 @@ with `BLOCKED:` saying why, and go on to the next.
       budget (256 MB) with least-recently-used eviction of snapshots that are not shown, an
       idle timer for the rest, transparent reload on the next request. Tests: eviction then
       reload gives the same window; the budget evicts the oldest unshown snapshot.
-- [ ] 4.4 Chunked load: rows read in chunks at the requesting thread's priority class with
+- [x] 4.4 Chunked load: rows read in chunks at the requesting thread's priority class with
       `yield_if_needed()` between chunks for non-interactive classes; a view with no sort,
       filter, group or search answers its first window from the first chunk. Test: the first
       window of an unsorted 50,000-row database returns before the load has finished.
