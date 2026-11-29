@@ -344,11 +344,13 @@ impl Store {
                 .map_err(e)?;
             for row in rows {
                 let (id, name, heading, anchor, mtime) = row.map_err(e)?;
-                let Some(anchor) = anchor.filter(|a| a.starts_with("heading:")) else { continue };
+                // A document's heading, or a deck's slide.
+                let Some(anchor) = anchor.filter(|a| a.starts_with("heading:") || a.starts_with("slide:")) else { continue };
+                let detail = if anchor.starts_with("slide:") { "slide" } else { "heading" };
                 out.push(LinkTarget {
                     item: ItemRef::new(super::linked::FILE, &id, Some(&anchor)),
                     title: heading,
-                    detail: Some("heading".into()),
+                    detail: Some(detail.into()),
                     context: Some(name),
                     color: None,
                     page: None,
@@ -363,7 +365,7 @@ impl Store {
                 .prepare(
                     "SELECT s.id, s.title, c.text, c.section, s.updated_at FROM chunks c INDEXED BY chunks_source_headings
                      JOIN sources s ON s.id = c.source_id
-                     WHERE c.kind = 'heading' AND c.source_id IS NOT NULL AND c.section LIKE 'heading:%' AND s.trashed_at IS NULL AND c.text LIKE ?1 ESCAPE '\\'
+                     WHERE c.kind = 'heading' AND c.source_id IS NOT NULL AND (c.section LIKE 'heading:%' OR c.section LIKE 'slide:%') AND s.trashed_at IS NULL AND c.text LIKE ?1 ESCAPE '\\'
                      ORDER BY s.updated_at DESC, c.seq LIMIT ?2",
                 )
                 .map_err(e)?;
@@ -374,10 +376,11 @@ impl Store {
                 .map_err(e)?;
             for row in rows {
                 let (id, title, heading, anchor, updated_at) = row.map_err(e)?;
+                let detail = if anchor.starts_with("slide:") { "slide" } else { "heading" };
                 out.push(LinkTarget {
                     item: ItemRef::new(SOURCE, &id, Some(&anchor)),
                     title: heading,
-                    detail: Some("heading".into()),
+                    detail: Some(detail.into()),
                     context: Some(or_untitled(title.as_deref().unwrap_or(""), "Untitled")),
                     color: None,
                     page: None,
@@ -744,8 +747,8 @@ fn anchor_label(db: &Connection, item: &ItemRef) -> Result<(Option<String>, bool
         let payload = payload.and_then(|p| serde_json::from_str::<Json>(&p).ok());
         return Ok((Some(payload.as_ref().and_then(highlight_text).unwrap_or_else(|| "Highlight".into())), payload.is_some()));
     }
-    if let Some(heading) = anchor.strip_prefix("heading:") {
-        // A document's heading reads as it is written, once the document is indexed.
+    if let Some(heading) = anchor.strip_prefix("heading:").or_else(|| anchor.strip_prefix("slide:")) {
+        // A document's heading (a deck's slide title) reads as it is written, once it is indexed.
         let query = match item.kind.as_str() {
             super::linked::FILE => Some("SELECT text FROM chunks INDEXED BY chunks_file_headings WHERE file_id = ?1 AND kind = 'heading' AND section = ?2 LIMIT 1"),
             SOURCE => Some("SELECT text FROM chunks INDEXED BY chunks_source_headings WHERE source_id = ?1 AND kind = 'heading' AND source_id IS NOT NULL AND section = ?2 LIMIT 1"),
@@ -757,7 +760,8 @@ fn anchor_label(db: &Connection, item: &ItemRef) -> Result<(Option<String>, bool
                 return Ok((Some(text), true));
             }
         }
-        return Ok((Some(heading.replace('-', " ")), true));
+        // Before then: the slug as words, or the slide.
+        return Ok((Some(if anchor.starts_with("slide:") { "Slide".to_string() } else { heading.replace('-', " ") }), true));
     }
     Ok((None, true))
 }

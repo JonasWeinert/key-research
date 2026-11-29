@@ -45,8 +45,9 @@ pub const MAX_DOCUMENT_BYTES: u64 = 200 * 1024 * 1024;
 const SKIPPED_DIRS: [&str; 3] = ["node_modules", "__pycache__", "$RECYCLE.BIN"];
 const PACKAGES: [&str; 6] = ["app", "bundle", "framework", "photoslibrary", "musiclibrary", "rtfd"];
 const MARKDOWN: [&str; 3] = ["md", "markdown", "mdown"];
-/// What Key's DOCX editor opens (apps/key-office/apps/key/src/main/office-host.ts has the same list).
-pub const DOCUMENT: [&str; 7] = ["docx", "dotx", "docm", "dotm", "doc", "odt", "rtf"];
+/// What Key's office editors open, Word documents and PowerPoint decks (apps/key-office/apps/key/src/main/office-host.ts
+/// has the same lists): kind "document", read by key-office-host's extraction (a deck by slide).
+pub const DOCUMENT: [&str; 12] = ["docx", "dotx", "docm", "dotm", "doc", "odt", "rtf", "pptx", "potx", "ppsx", "pptm", "ppt"];
 /// The workspace folder documents made in Key are saved in.
 pub const DOCUMENTS_DIR: &str = "Documents";
 const TEXT: [&str; 42] = [
