@@ -101,7 +101,16 @@ WebSocket for the UI's dev harness, one binary WebSocket message per frame.
   user dictionary). `KEY_OFFICE_USER_DICTIONARY` names the file: read at start, written by Add to
   Dictionary in any document or deck (`review.addToDictionary`, `proof.learn`). Ignore All in
   either reaches both; documents re-mark on the idle tick when a deck changes the dictionaries.
-  See [proofing.md](proofing.md).
+  See [proofing.md](proofing.md). Also `proof.ignoreAll {word}`, `proof.ignored` → `{words}`,
+  `proof.replacements` → `{entries: [{from, to}]}` (macOS's text replacements), and `check` may
+  be `"browser"`.
+- **Key's spelling engine** (answered at once on the router's reader thread, docs/spelling.md):
+  `proof.configure {engine?: "browser"|"system"|"builtin", grammar?, checkAsYouType?}` (also
+  `KEY_OFFICE_SPELLING`, `KEY_OFFICE_GRAMMAR`, `KEY_OFFICE_CHECK_SPELLING` at start; nothing
+  set: builtin, the host as before); with the browser's engine a `proof.wanted` event says words
+  wait, `proof.wanted {max?}` → `{words}` hands them out (first asked first) and
+  `proof.verdicts {words: [{word, misspelled, suggestions?}], reset?}` answers them. Events
+  `proof.dictionaryChanged {added?, removed?}` and `proof.ignored {word}` tell the app.
 - **Recovery**: with `KEY_DOCX_RECOVERY_DIR` set, every document keeps the engine's crash
   recovery copy there (`crates/engine/src/recovery`: a dirty document is copied at most every
   10 s on a worker; ticked after each request for it and when idle). `doc.close` deletes its copy;

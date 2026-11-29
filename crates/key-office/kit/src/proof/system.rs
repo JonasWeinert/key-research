@@ -229,7 +229,7 @@ impl SystemSpelling {
         let primary = parts.next().unwrap_or("").to_string();
         let region = parts.find(|p| p.len() == 2 || (p.len() == 3 && p.bytes().all(|b| b.is_ascii_digit())));
         let find = |want: &str| available.iter().find(|a| a.eq_ignore_ascii_case(want)).cloned();
-        let name = if primary.is_empty() || primary == "en" {
+        let name = if primary.is_empty() {
             None
         } else {
             region

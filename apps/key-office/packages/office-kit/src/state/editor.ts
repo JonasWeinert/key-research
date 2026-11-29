@@ -6,7 +6,13 @@ import type { ComponentType } from "react";
 import { createContext, useContext, useSyncExternalStore } from "react";
 import type { EngineClient } from "../engine/client";
 import type { CommandInfo, CommandState, DocId, FormatState, Hover, Modifiers, PageRect, PageSize, Patch, SelectionGeometry, UiRequest, ViewState } from "../engine/protocol";
-import type { HostIntegration } from "../host/integration";
+import type { HostIntegration, ProofingHost } from "../host/integration";
+
+/** Dialogs a host with its own proofing setup (`HostIntegration.proofing`) replaces with its settings. */
+export const HOST_PROOFING_DIALOGS: Record<string, Parameters<ProofingHost["openSettings"]>[0]> = {
+  dictionary: "dictionary",
+  autoCorrect: "autocorrect",
+};
 import type { CitationTarget } from "../citations/model";
 import type { RibbonSpec } from "../ribbon/model";
 
@@ -396,6 +402,9 @@ export class EditorController {
   private dialogKey = 0;
   /** Opens a dialog over any already open (a dialog that hands over to another closes itself first). */
   openDialog(id: string, props?: Record<string, unknown>): void {
+    // The host keeps spelling and AutoCorrect for every editor: its settings, not the editor's dialogs.
+    const topic = HOST_PROOFING_DIALOGS[id];
+    if (topic && this.host.proofing) return this.host.proofing.openSettings(topic);
     this.setDialogs([...this.snapshot.dialogs, { key: ++this.dialogKey, id, props }]);
   }
   /** Closes the dialog `key` (and any it opened), else the topmost one. */

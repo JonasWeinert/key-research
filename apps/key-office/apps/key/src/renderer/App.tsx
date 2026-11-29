@@ -338,7 +338,8 @@ export default function App() {
         if (!loaded.settings.onboarded) setWelcome(true);
       })
       .catch((e) => setError(String(e)));
-    const offApp = api().on("open-settings", () => setSettingsSection("general"));
+    // The menu's Key Settings…, or a section (a text field's spelling menu opens "spelling").
+    const offApp = api().on("open-settings", (section) => (typeof section === "string" ? openSettingsTarget(settingsTarget(section)) : setSettingsSection("general")));
     const offWorkspace = api().on("open-workspace-settings", () => openSettingsTarget({ window: "workspace", section: "workspace" }));
     return () => {
       offApp?.();

@@ -11,6 +11,11 @@
 //!
 //! `KEY_DOCX_SYSTEM_SPELLING=0` leaves it out. Elsewhere than macOS it is never installed.
 //!
+//! When Key chooses the checker (`proof.configure`, `KEY_OFFICE_SPELLING`), the provider spells
+//! every language with it in place of craft-proof ([`SpellingProvider::replaces`]): the
+//! browser's (its answers come from Key's app, so layout marks a word once they have) or macOS's.
+//! Key's app-wide Check spelling as you type and grammar options are given to every session.
+//!
 //! What the DOCX and PPTX editors share is the kit's ([`key_office_kit::proof`]): every session
 //! saves Add to Dictionary to Key's one user dictionary file ([`prepare`]); Ignore All here reaches
 //! the kit's list and the kit's reaches WordCraft's ([`install`], [`host_command`]); a word added or
@@ -19,34 +24,68 @@
 
 use std::sync::Arc;
 
-pub use key_office_kit::proof::system::{Stats, answered, caught_up, settle, stats};
-use key_office_kit::proof::system::{SystemSpelling, system};
 use wordcraft_engine::proof::ProofLang;
 use wordcraft_layout::spelling::SpellingProvider;
 
-/// The kit's checker behind WordCraft's provider seam.
-struct Provider(Arc<SystemSpelling>);
+/// The kit's chosen checker behind WordCraft's provider seam: the browser's or macOS's for every
+/// language ([`key_office_kit::proof::replaces`]), or macOS's for the languages craft-proof has no
+/// dictionary for.
+struct Provider;
 
 impl SpellingProvider for Provider {
     fn spells(&self, lang: ProofLang) -> bool {
-        self.0.spells(lang)
+        key_office_kit::proof::provider_spells(lang)
     }
     fn check(&self, lang: ProofLang, words: &[&str], wait: bool) -> Vec<Option<bool>> {
-        self.0.check(lang, words, wait)
+        key_office_kit::proof::provider_check(lang, words, wait)
     }
     fn suggest(&self, lang: ProofLang, word: &str, max: usize) -> Vec<String> {
-        self.0.suggest(lang, word, max)
+        key_office_kit::proof::provider_suggest(lang, word, max)
+    }
+    fn replaces(&self, lang: ProofLang) -> bool {
+        key_office_kit::proof::replaces(lang)
     }
 }
 
-/// Joins WordCraft's Ignore All list to the kit's, and installs macOS's spell checker as the
-/// spelling provider (once; on macOS, unless `KEY_DOCX_SYSTEM_SPELLING=0`). Whether the checker
-/// is installed.
+/// The checker's answers so far: when they move, paragraphs that waited are proofed again.
+pub fn answered() -> u64 {
+    key_office_kit::proof::answered()
+}
+
+/// Whether no checker has words queued or under way.
+pub fn caught_up() -> bool {
+    key_office_kit::proof::caught_up()
+}
+
+pub use key_office_kit::proof::system::{Stats, settle, stats};
+
+/// WordCraft's provider for the engine Key chose (none: craft-proof alone, when macOS's checker
+/// is off and Key chose nothing). Installed again when the engine changes, which clears what
+/// WordCraft keeps about which languages it covers.
+fn provide() {
+    let on = key_office_kit::proof::engine() != key_office_kit::proof::Engine::Builtin || key_office_kit::proof::system::system().is_some();
+    wordcraft_layout::spelling::set_provider(on.then(|| Arc::new(Provider) as Arc<dyn SpellingProvider>));
+}
+
+/// Joins WordCraft's Ignore All list to the kit's, and installs the chosen spell checker as the
+/// spelling provider. Whether one is installed.
 pub fn install() -> bool {
     key_office_kit::proof::on_ignore(wordcraft_layout::spelling::ignore_word);
-    let Some(s) = system() else { return false };
-    wordcraft_layout::spelling::set_provider(Some(Arc::new(Provider(s))));
-    true
+    key_office_kit::proof::on_engine(provide);
+    provide();
+    key_office_kit::proof::engine() != key_office_kit::proof::Engine::Builtin || key_office_kit::proof::system::system().is_some()
+}
+
+/// Key's app-wide proofing options now: check spelling as you type, mark grammar.
+pub fn options() -> (bool, bool) {
+    (key_office_kit::proof::check_as_you_type(), key_office_kit::proof::grammar())
+}
+
+/// Key's app-wide proofing options in a session: Check spelling as you type and Mark grammar
+/// errors (off with the browser's checker, which has no grammar).
+fn apply_options(s: &mut wordcraft_engine::Session) {
+    let (check, grammar) = options();
+    let _ = s.run("file.options", &serde_json::json!({"checkSpelling": check, "markGrammar": grammar}));
 }
 
 /// A new session saves Add to Dictionary (and File › Options' custom dictionary, by default) to
@@ -57,6 +96,9 @@ pub fn prepare(s: &mut wordcraft_engine::Session) {
             s.user_dict_path = Some(file.clone());
         }
         s.default_user_dict_path = Some(file);
+    }
+    if key_office_kit::proof::engine() != key_office_kit::proof::Engine::Builtin {
+        apply_options(s);
     }
 }
 
@@ -75,6 +117,11 @@ pub fn host_command(e: &mut crate::doc::DocEntry, id: &str, params: &serde_json:
     {
         key_office_kit::proof::ignore(w);
     }
+    if id == "review.addToDictionary"
+        && let Some(w) = v.get("added").and_then(serde_json::Value::as_str)
+    {
+        key_office_kit::proof::learned_elsewhere(w);
+    }
     e.proof_generation = key_office_kit::proof::generation();
     Ok(Some(v))
 }
@@ -88,6 +135,11 @@ pub fn refresh_dictionary(e: &mut crate::doc::DocEntry) -> bool {
         return false;
     }
     e.proof_generation = g;
+    // Only when Key's options changed: a document's own Check Spelling as You Type stays.
+    if key_office_kit::proof::engine() != key_office_kit::proof::Engine::Builtin && e.proof_options != options() {
+        apply_options(&mut e.s);
+        e.proof_options = options();
+    }
     e.s.layout();
     e.count_issues();
     true

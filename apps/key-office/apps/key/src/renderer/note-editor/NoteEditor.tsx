@@ -32,6 +32,7 @@ import { revealText } from "./reveal";
 import "./note-editor.css";
 import { useDismiss, within } from "@key-reader/ui/dismiss";
 import { exitSuggestion } from "@tiptap/suggestion";
+import { NoteAutoCorrect } from "./autocorrect";
 
 const SAVE_DELAY_MS = 400;
 const DEFAULT_PLACEHOLDER = "Type / for blocks, [[ to link, @ to cite";
@@ -73,6 +74,8 @@ function buildEditorExtensions(runtime: NoteRuntime, controller: MenuController)
     SourceLinks,
     BlockGutter,
     NoteMenus.configure({ controller }),
+    // Key's one AutoCorrect list (Settings › Spelling & AutoCorrect).
+    NoteAutoCorrect,
   ];
 }
 

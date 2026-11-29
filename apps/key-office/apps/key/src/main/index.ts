@@ -24,6 +24,8 @@ import { tmpdir } from "node:os";
 import { AiService } from "./ai/service";
 import { secrets as secretStore } from "./services/setup";
 import { AppSettingsStore, appInfo } from "./app-settings";
+import { SpellingService, spellingEnv } from "./spelling";
+import { DEFAULT_SPELLING } from "../shared/spelling";
 import { downloadPdf } from "./download-pdf";
 import { dismissOnBlur, dismissOnMove, relayDismiss } from "./dismiss-relay";
 import { LinkedFolders } from "./linked-folders";
@@ -279,6 +281,8 @@ let launcher: Launcher | undefined;
 const launcherMode = launcherEnabled();
 let ai: AiService;
 let appSettings: AppSettingsStore;
+/** Spelling & AutoCorrect for every editor (main/spelling.ts). */
+let spelling: SpellingService | undefined;
 const views = new Map<string, OwnedView>();
 const readerCalls = new Map<number, Set<Promise<unknown>>>();
 const readerReleases = new Map<string, Promise<void>>();
@@ -2011,6 +2015,9 @@ function createShell(
   if (process.env.KEY_SKIP_ONBOARDING !== "1") window.on("blur", () => tabSwitcher.cancel(w));
   dismissOnBlur(window);
   dismissOnMove(window);
+  // Text fields, notes and canvas text: Chromium's spelling corrections, Ignore All, Add to
+  // Dictionary and the edit items (the office editors and the page's own menus take theirs first).
+  window.webContents.on("context-menu", (_event, params) => void spelling?.contextMenu(window.webContents, params, window));
   window.webContents.on("did-start-loading", () => {
     if (w.globalOverlay) {
       w.globalOverlay = undefined;
@@ -3302,6 +3309,8 @@ app.on("will-quit", (event) => {
 });
 app.on("before-quit", () => {
   quitRequested = true;
+  // Ignore All words leave Chromium's (and macOS's) dictionary with the session.
+  void spelling?.stop();
   void shareCopiesStore?.clear();
   // Before any window starts closing its tabs.
   freezeWindows();
@@ -3358,6 +3367,11 @@ else
         // One user dictionary for documents and decks (Add to Dictionary, File › Options › Proofing).
         userDictionary: join(app.getPath("userData"), "custom-dictionary.txt"),
         beforeClose: (doc) => documents.flush(doc),
+        // Key's spelling engine and options, and the browser's answers for the words it wants.
+        spellingEnv: () => spellingEnv(appSettings?.get().spelling ?? DEFAULT_SPELLING),
+        onProof: (name, result) => spelling?.hostEvent(name, result),
+        onStart: () => spelling?.hostStarted(),
+        onOpened: (doc) => void spelling?.syncAutoCorrect([doc]),
       });
       officeActions = new OfficeActions({
         office: (command, args) => officeHost.invoke(command, args),
@@ -3498,6 +3512,14 @@ else
       });
       appSettings = new AppSettingsStore(join(app.getPath("userData"), "app-settings.json"));
       await appSettings.load();
+      spelling = new SpellingService({
+        office: () => officeHost,
+        setting: () => appSettings.get().spelling,
+        save: async (next) => (await appSettings.update({ spelling: next })).spelling,
+        broadcast: (value) => emit("spelling-changed", value),
+        dictionaryFile: join(app.getPath("userData"), "custom-dictionary.txt"),
+      });
+      void spelling.start().catch((e) => console.warn("[spelling]", e));
       startupMark("settings-loaded");
       keyedServices = await startKeyedServices({ registry: () => registry, appSettings });
       onWebProvidersChanged(() => emit("web-providers-changed"));
@@ -3706,6 +3728,29 @@ else
           return result;
         },
       );
+      // Spelling & AutoCorrect (Settings, notes, text fields, the office editors' links to it).
+      ipcMain.handle("key:spelling", async (event, action: string, payload?: Record<string, unknown>) => {
+        shell(event.sender.id);
+        if (!spelling) throw Error("Spelling isn't ready yet");
+        switch (action) {
+          case "get":
+            return spelling.setting();
+          case "set":
+            return spelling.update((payload ?? {}) as never);
+          case "dictionary":
+            return spelling.dictionary((payload ?? {}) as { add?: string[]; remove?: string[] });
+          case "ignore":
+            return spelling.ignore(String(payload?.word ?? ""));
+          case "ignored":
+            return spelling.ignoredWords();
+          case "replacements":
+            return spelling.replacements().catch(() => []);
+          case "check":
+            return spelling.check(Array.isArray(payload?.words) ? (payload.words as unknown[]).filter((w): w is string => typeof w === "string").slice(0, 2000) : []);
+          default:
+            throw Error(`Unknown spelling action ${action}`);
+        }
+      });
       ipcMain.handle("key:app-settings", async (event) => {
         shell(event.sender.id);
         const settings = publicSettings(appSettings.get());

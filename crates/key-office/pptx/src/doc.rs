@@ -140,7 +140,7 @@ impl DocEntry {
             recovery_copied: None,
             dirty_since: None,
             notes_view: Default::default(),
-            proof_on: true,
+            proof_on: key_office_kit::proof::check_as_you_type(),
             proof_lines: Default::default(),
             proof_lang: None,
             proof_pending: false,

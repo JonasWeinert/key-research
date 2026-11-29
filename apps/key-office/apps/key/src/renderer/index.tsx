@@ -12,6 +12,7 @@ import "./design-shell.css";
 import "./native.css";
 import "./chrome.css";
 import "./reduced-effects";
+import { installAutoCorrect } from "./spelling/autocorrect-dom";
 // The macOS window uses sidebar vibrancy; let the sidebar stay translucent there.
 if (/Macintosh/.test(navigator.userAgent))
   document.documentElement.classList.add("kx-vibrancy");
@@ -22,6 +23,8 @@ if (/Macintosh/.test(navigator.userAgent))
   key?.on?.("full-screen", set);
   void key?.tabAction?.("full-screen-state").then(set, () => {});
 }
+// Key's one AutoCorrect list in every text field and editable text (the note editor does its own).
+if (location.hash !== "#show") installAutoCorrect();
 // <details> menus close like every other overlay (outside press, scrolling away, Escape).
 trackDetailsMenus("details.kx-menu, details.key-library-tools-menu");
 (window as unknown as { __keyOpenOverlays?: () => number }).__keyOpenOverlays = openLayers;

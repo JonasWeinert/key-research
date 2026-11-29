@@ -5,7 +5,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 import { languageList } from "../dialogs/shared/language";
-import { EditorContext, EditorRegistry, kitRegistry, type EditorController, type EditorSnapshot } from "../state/editor";
+import { EditorContext, EditorController, EditorRegistry, kitRegistry, type EditorSnapshot } from "../state/editor";
 import { DictionaryDialog, dictionaryWord } from "./dictionary";
 import { languageMenuItems, proofMenuItems, proofRows } from "./menu";
 import { checkSpelling, registerSpellingPane, SPELLING_PANE, type SpellIssue, type SpellingSource } from "./pane";
@@ -181,5 +181,23 @@ describe("Custom Dictionary", () => {
     await click("Add");
     expect(words).toEqual(["Zwonkle", "alpha"]);
     expect(log).toContainEqual(["proof.dictionary", { doc: 1, add: ["Zwonkle"] }]);
+  });
+});
+
+describe("a host with its own spelling settings", () => {
+  it("opens them instead of the editors' Custom Dictionary and AutoCorrect dialogs", () => {
+    const opened: unknown[] = [];
+    const shown: unknown[] = [];
+    const host = { proofing: { openSettings: (topic?: string) => void opened.push(topic) } };
+    const ed = { host, snapshot: { dialogs: [] }, dialogKey: 0, setDialogs: (d: unknown) => void shown.push(d) };
+    const open = (id: string, on: unknown) => EditorController.prototype.openDialog.call(on as EditorController, id);
+    open("dictionary", ed);
+    open("autoCorrect", ed);
+    expect(opened).toEqual(["dictionary", "autocorrect"]);
+    expect(shown).toEqual([]);
+    // Other dialogs, and the same ones without the host's settings, open as before.
+    open("language", ed);
+    open("dictionary", { ...ed, host: {} });
+    expect(shown).toHaveLength(2);
   });
 });
