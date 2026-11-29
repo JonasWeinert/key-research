@@ -154,8 +154,25 @@ export interface FileDialogs {
   save(options: { defaultPath?: string; filters: { name: string; extensions: string[] }[] }): Promise<string | null>;
 }
 
+/** The host's own status bar (Key's window bar), for the editor's status items: `start` takes the
+ *  document's (page or slide x of y, words, proofing, language, Track Changes), `end` the view's
+ *  (Focus, Notes, the view buttons, zoom). The editor renders into them (React portals) and draws
+ *  no bar of its own; without this it draws its own under the document (harnesses, standalone).
+ *
+ *  Each item is a cell `[data-status-item="office:<key>"][data-priority="0–100"]`, laid out in a
+ *  row: the host may hide cells that don't fit (their `hidden` attribute, lowest priority first);
+ *  the editor never sets it. Items keep the focus in the document. Both places may sit outside
+ *  the page while the tab is in the background: the host moves them into its bar for the active
+ *  tab. More items: `registerStatusItem` (office-kit/ribbon/status) for both editors at once. */
+export interface StatusBarHost {
+  start: HTMLElement;
+  end: HTMLElement;
+}
+
 export interface HostIntegration {
   citations?: CitationProvider;
+  /** The host's status bar; without it the editor draws its own. */
+  statusBar?: StatusBarHost;
   /** Panes the host renders itself, by pane id: one replaces the built-in pane with that id in the
    *  pane column (title bar, side and width stay the editor's). Key renders the Citations pane
    *  (`key-citations.pane`) with its reader's reference list, through `citationsApi(editor)`. */

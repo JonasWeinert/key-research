@@ -190,3 +190,43 @@ button.kx-status-item:active {
     transform: translateY(3px);
   }
 }
+/* The bar is outside the shell: its own focus ring, inside each item. */
+.kx-status-bar button:focus-visible {
+  outline: 2px solid var(--kx-accent);
+  outline-offset: -2px;
+}
+/* A document tab's own items (office-kit's StatusBarFrame in the tab's places, useStatusSlot):
+   the document's after the workspace and Zotero, set off by a short line; the view's (view
+   buttons, zoom) closing the right side. Cells the bar has no room for are hidden. */
+.kx-status-doc,
+.kx-status-slot {
+  display: contents;
+}
+.kx-status-doc .kr-status-hosted {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+.kx-status-doc-start .kr-status-hosted::before {
+  content: "";
+  flex: none;
+  width: 1px;
+  height: 12px;
+  margin: 0 4px 0 2px;
+  background: var(--kx-line);
+}
+.kx-status-doc-start .kr-status-hosted:not(:has(> .kr-status-cell:not([hidden])))::before {
+  display: none;
+}
+.kx-status-doc-end .kr-status-hosted {
+  margin-left: 4px;
+}
+.kx-status-doc .kr-status-item {
+  max-width: 320px;
+}
+.kx-status-doc .kr-status-item > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

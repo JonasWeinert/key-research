@@ -18,7 +18,9 @@
  * `tone` draws a small status light in place of the icon ("ready" green, "idle" grey,
  * "warning" amber and "error" red, both tinting the label too) or, as "off", mutes the item: the lowest-priority items, the
  * shell's own included, are hidden until everything left fits on one line. A DOM view can
- * also hang a popover above an item (useStatusItems' `popover`); native views get clicks. */
+ * also hang a popover above an item (useStatusItems' `popover`); native views get clicks.
+ * A DOM view that renders its own items (a document tab's editor: page, words, view buttons,
+ * zoom) gets places in the bar from useStatusSlot; its cells are ranked with these. */
 export interface StatusItem {
   id: string;
   label: string;

@@ -30,6 +30,7 @@ import type { PptxController, PptxOpen } from "@key/pptx-ui";
 import { isPresentationFile } from "./open";
 import { docxAvailable, docxTransport, onDocxEvent } from "./transport";
 import { setDocumentEditor } from "./editors";
+import { useStatusSlot } from "../status-bar";
 import "./docx.css";
 
 // The presentation editor is its own chunk, loaded when the first deck opens: Word tabs don't pay
@@ -175,9 +176,12 @@ export default function DocumentPane({ invoke, workspaceId, viewId, path, templa
     };
   }, [saveNow, available]);
 
+  // The editor's status items (page, words, views, zoom…) are in the window's status bar.
+  const statusBar = useStatusSlot(viewId);
   const integration = useMemo(
     () =>
       hostIntegration({
+        statusBar,
         invoke,
         workspaceId,
         viewId,
@@ -190,7 +194,7 @@ export default function DocumentPane({ invoke, workspaceId, viewId, path, templa
           report();
         },
       }),
-    [invoke, workspaceId, viewId, cards, saveNow, deck],
+    [invoke, workspaceId, viewId, cards, saveNow, deck, statusBar],
   );
   const client = useMemo(() => new EngineClient(docxTransport), []);
   /** The record the engine keeps this document's recovery copy in (`doc.recovery`). */

@@ -22,6 +22,6 @@ export type { DocumentViewport, DocumentPointerEvent, ContextMenuRequest, Editor
 export { DocumentView, canvasOf, CanvasView, perf, PX_PER_PT, MIN_ZOOM, MAX_ZOOM, setTileBudget, DEFAULT_TILE_BUDGET } from "./canvas";
 export type { TileSurface } from "./canvas/tiles";
 export { Icon, iconFor, hasIcon, type IconName } from "./icons";
-export { Ribbon, ribbonSpec, StatusBarFrame, StatusItem, ZoomSlider, MenuPopover, Popover, runCommand, type RibbonSpec, type TabDef, type GroupDef, type Control, type MenuItem, type MenuSpec } from "./ribbon";
+export { Ribbon, ribbonSpec, StatusBarFrame, StatusItem, ZoomSlider, registerStatusItem, type StatusBarItemSpec, MenuPopover, Popover, runCommand, type RibbonSpec, type TabDef, type GroupDef, type Control, type MenuItem, type MenuSpec } from "./ribbon";
 export { PaneColumn } from "./panes/column";
 export { CitationLayer, registerCitations, citationsApi, controllerFor, CITATIONS_PANE, CHECK_PANE, type CitationTarget, type CitationsApi, type CitationsSnapshot, type CitationInfo, type WorkInfo, type ConvertMode } from "./citations";

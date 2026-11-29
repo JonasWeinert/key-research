@@ -1,8 +1,10 @@
 // The window's status bar (contract in shared/status-items.ts). Left: Zotero sync, background
 // work and the workspace, plus the latest error notice (main/app-notices.ts). Right: the
 // focused view's items, from native views over IPC or from DOM views via useStatusItems.
+// A document tab's editor puts its own items in too (useStatusSlot): the document's after the
+// workspace and Zotero, the view's (view buttons, zoom) at the right end.
 import { openWorkspaceSettings } from "./settings-catalog";
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useDismiss } from "@key-reader/ui/dismiss";
 import "./status-bar.css";
@@ -72,6 +74,38 @@ export function useStatusItems(
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [viewId, key]);
+}
+
+/** A view's places in the bar for items it renders itself: the office editors' status items
+ *  (HostIntegration.statusBar). `start` joins the bar's left side after the workspace and Zotero,
+ *  `end` closes its right side. Each item is a cell `[data-status-item][data-priority]` the bar
+ *  hides (its `hidden` attribute) when short of room, as its own items. */
+export interface StatusSlot {
+  start: HTMLElement;
+  end: HTMLElement;
+}
+const slots = new Map<string, StatusSlot>();
+
+/** The view's places for its own items, kept for its life; they show while it has focus (in the
+ *  background they are kept out of the page, with what the view rendered into them). */
+export function useStatusSlot(viewId: string): StatusSlot {
+  const slot = useMemo((): StatusSlot => {
+    const place = (side: string) => {
+      const el = document.createElement("div");
+      el.className = `kx-status-slot kx-status-slot-${side}`;
+      return el;
+    };
+    return { start: place("start"), end: place("end") };
+  }, []);
+  useLayoutEffect(() => {
+    slots.set(viewId, slot);
+    changed();
+    return () => {
+      if (slots.get(viewId) === slot) slots.delete(viewId);
+      changed();
+    };
+  }, [viewId, slot]);
+  return slot;
 }
 
 const iconName = (name?: string): IconName | undefined => (isIconName(name) ? name : undefined);
@@ -317,6 +351,7 @@ export function StatusBar({
   const continueOnBattery = () => void invoke("store_power_continue", {}, workspaceId).catch(() => {});
 
   const dom = activeViewId ? domItems.get(activeViewId) : undefined;
+  const slot = activeViewId ? slots.get(activeViewId) : undefined;
   const viewItems = activeViewId ? (dom?.items ?? native[activeViewId] ?? []) : [];
 
   // One popover at a time, above the item that opened it; a view's goes with its focus.
@@ -336,9 +371,12 @@ export function StatusBar({
 
   // Short of room, the lowest-priority items go first (the shell's own included); nothing wraps.
   // Fixed items first, so they do not move when work comes and goes.
-  const left: StatusItem[] = [
+  const fixed: StatusItem[] = [
     ...(workspaceName ? [{ id: "workspace", label: workspaceName, icon: "folder", title: "Switch workspace", priority: 70 }] : []),
     { ...zoteroItem(sync, syncing, now), priority: 40 },
+  ];
+  const left: StatusItem[] = [
+    ...fixed,
     ...(work ? [work] : []),
     ...(autoExport ? [autoExport] : []),
     ...(markdownExport ? [markdownExport] : []),
@@ -356,53 +394,103 @@ export function StatusBar({
     observer.observe(el);
     return () => observer.disconnect();
   }, []);
-  const fits = [...left, ...viewItems];
+  // The focused view's own places: in the bar while it has focus, faded in as tabs change.
+  const docStart = useRef<HTMLSpanElement>(null);
+  const docEnd = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
+    const places: [HTMLElement | null, HTMLElement | undefined][] = [
+      [docStart.current, slot?.start],
+      [docEnd.current, slot?.end],
+    ];
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    for (const [holder, place] of places) {
+      if (!holder) continue;
+      holder.replaceChildren(...(place ? [place] : []));
+      if (place && !still) holder.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: 140, easing: "ease-out" });
+    }
+  }, [slot]);
+
+  // Short of room, the lowest-priority items go first, the shell's own, the view's and the
+  // view's own cells alike (those are hidden here directly: they are the view's to render).
+  const fits = [...left, ...viewItems];
+  const fit = useRef<() => void>(() => {});
+  fit.current = () => {
     const el = bar.current;
     if (!el) return;
-    for (const node of el.querySelectorAll<HTMLElement>(".kx-status-side > [data-status-item]"))
+    for (const node of el.querySelectorAll<HTMLElement>(".kx-status-side > [data-status-item], .kx-status-doc [data-status-item]"))
       if (!node.hidden) widths.current.set(node.dataset.statusItem!, node.offsetWidth);
     const notice = el.querySelector<HTMLElement>(".kx-status-notice")?.offsetWidth ?? 0;
     const style = getComputedStyle(el);
+    const cells = (holder: HTMLElement | null) =>
+      [...(holder?.querySelectorAll<HTMLElement>("[data-status-item]") ?? [])].filter((node) => !node.parentElement?.closest("[data-status-item]"));
+    const own = [...cells(docStart.current), ...cells(docEnd.current)];
+    // What the view's groups take besides their cells (the line before the document's items).
+    const frames = [...el.querySelectorAll<HTMLElement>(".kx-status-doc .kr-status-hosted")].reduce((sum, group) => {
+      const g = getComputedStyle(group);
+      const cellsWidth = [...group.children].reduce((w, child) => w + (child instanceof HTMLElement && !child.hidden ? child.offsetWidth : 0), 0);
+      return sum + Math.max(0, group.offsetWidth + (parseFloat(g.marginLeft) || 0) + (parseFloat(g.marginRight) || 0) - cellsWidth);
+    }, 0);
     // Less the padding, the gap between the two sides and the notice (which always stays).
-    const space = el.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - parseFloat(style.columnGap || "0") - notice - 8;
+    const space = el.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - parseFloat(style.columnGap || "0") - notice - frames - 8;
+    const startCells = cells(docStart.current).map(cellOf);
+    const endCells = cells(docEnd.current).map(cellOf);
     const next = overflowingStatusItems(
-      fits.map((item) => ({ id: item.id, width: widths.current.get(item.id) ?? 0, priority: item.priority })),
+      [...fixed, ...startCells, ...left.slice(fixed.length), ...viewItems, ...endCells].map((item) => ({ id: item.id, width: widths.current.get(item.id) ?? 0, priority: item.priority })),
       space,
       2,
     );
-    if ([...next].join() !== [...hidden].join()) setHidden(next);
-  });
+    for (const node of own) node.hidden = next.has(node.dataset.statusItem!);
+    const shell = new Set(fits.map((item) => item.id).filter((id) => next.has(id)));
+    if ([...shell].join() !== [...hidden].join()) setHidden(shell);
+  };
+  useLayoutEffect(() => fit.current());
+  // What the view renders into its places changes without the bar (a word count while typing):
+  // fitted again once per frame.
+  useEffect(() => {
+    if (!slot) return;
+    let frame = 0;
+    const watch = new MutationObserver(() => {
+      if (!frame) frame = requestAnimationFrame(() => ((frame = 0), fit.current()));
+    });
+    for (const place of [slot.start, slot.end]) watch.observe(place, { childList: true, subtree: true, characterData: true });
+    return () => {
+      watch.disconnect();
+      cancelAnimationFrame(frame);
+    };
+  }, [slot]);
 
+  const shellItem = (item: StatusItem) => (
+    <Item
+      key={item.id}
+      item={item}
+      hidden={hidden.has(item.id)}
+      className={item.id === "work" ? "kx-status-work" : ""}
+      expanded={item.id === "work" && workPanel ? popover?.key === "work" : undefined}
+      onClick={(anchor) =>
+        item.id === "zotero"
+          ? onOpenZotero()
+          : item.id === "autoexport"
+            ? openWorkspaceSettings("citations", workspaceId)
+          : item.id === "md-export"
+            ? openWorkspaceSettings("markdown", workspaceId)
+          : item.id === "inbox"
+            ? openInbox(workspaceId)
+          : item.id === "fill"
+            ? setFillRun(fill.runId)
+          : item.id === "workspace"
+            ? onOpenWorkspace()
+            : workPanel
+              ? toggle("work", anchor, "Indexing activity")
+              : onOpenLibrary()
+      }
+    />
+  );
   return (
     <footer ref={bar} className="kx-status-bar" role="contentinfo" aria-label="Status" style={{ height: STATUS_BAR_HEIGHT }}>
       <div className="kx-status-side">
-        {left.map((item) => (
-          <Item
-            key={item.id}
-            item={item}
-            hidden={hidden.has(item.id)}
-            className={item.id === "work" ? "kx-status-work" : ""}
-            expanded={item.id === "work" && workPanel ? popover?.key === "work" : undefined}
-            onClick={(anchor) =>
-              item.id === "zotero"
-                ? onOpenZotero()
-                : item.id === "autoexport"
-                  ? openWorkspaceSettings("citations", workspaceId)
-                : item.id === "md-export"
-                  ? openWorkspaceSettings("markdown", workspaceId)
-                : item.id === "inbox"
-                  ? openInbox(workspaceId)
-                : item.id === "fill"
-                  ? setFillRun(fill.runId)
-                : item.id === "workspace"
-                  ? onOpenWorkspace()
-                  : workPanel
-                    ? toggle("work", anchor, "Indexing activity")
-                    : onOpenLibrary()
-            }
-          />
-        ))}
+        {fixed.map(shellItem)}
+        <span ref={docStart} className="kx-status-doc kx-status-doc-start" />
+        {left.slice(fixed.length).map(shellItem)}
         {notice && (
           <span className="kx-status-notice" data-level={notice.level} role="status" aria-live="polite">
             <button
@@ -431,6 +519,7 @@ export function StatusBar({
             onClick={(anchor) => invokeView(item, anchor)}
           />
         ))}
+        <span ref={docEnd} className="kx-status-doc kx-status-doc-end" />
       </div>
       {popover && popoverContent && (
         <StatusPopover key={popover.key} anchor={popover.anchor} label={popover.label} onClose={() => setPopover(undefined)}>
@@ -441,6 +530,9 @@ export function StatusBar({
     </footer>
   );
 }
+
+/** A view's own cell, as the bar ranks it. */
+const cellOf = (node: HTMLElement) => ({ id: node.dataset.statusItem!, priority: Number(node.dataset.priority) || undefined });
 
 /** Background work in the library: indexing (with its progress), a pause, or OpenAlex lookups. */
 function workItem(status: LibraryStatus | undefined): StatusItem | undefined {

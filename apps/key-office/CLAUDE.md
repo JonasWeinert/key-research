@@ -54,7 +54,8 @@ indexed by heading (`key-office-host --extract`, key-index) so search hits and `
 them at a section (`key://file/<id>#heading:<slug>`, `renderer/docx/reveal.ts`). A library
 source whose file is a document is that source in its tab (`key://source/<id>#heading:<slug>`,
 indexed by heading by key-index and read again once the writing pauses). A new document is
-named after its first line and its file follows it until the user names it. Print goes
+named after its first line and its file follows it until the user names it. The editor's status items (page, words, proofing, view buttons, zoom) are in the window's status bar,
+not under the document (`HostIntegration.statusBar`, `useStatusSlot` in `renderer/status-bar.tsx`). Print goes
 through the system's print panel (`main/document-print.ts`), Info is the inspector's Document
 section (`renderer/docx/DocumentInfo.tsx`). Quitting ends key-office-host cleanly
 (`OfficeHost.shutdown`); a crashed engine restarts and each tab reopens its document (from its
