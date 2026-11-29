@@ -71,7 +71,12 @@ pub struct Core {
     shows: crate::show::Shows,
     /// The proofing worker's answers and the dictionaries as the decks' marks were last made.
     proof_seen: (u64, u64),
+    /// The decoded pictures were trimmed in the current idle stretch.
+    pictures_trimmed: bool,
 }
+
+/// Decoded pictures kept once drawing has been idle (a slide's worth of large pictures).
+const IDLE_PICTURE_BYTES: usize = 48 << 20;
 
 impl Core {
     pub fn new(snaps: Arc<Snaps>, renderer: Arc<Renderer>, sink: Arc<dyn Sink>, settings: key_office_kit::Settings) -> Core {
@@ -87,6 +92,7 @@ impl Core {
             recovery,
             shows: Default::default(),
             proof_seen: (0, 0),
+            pictures_trimmed: false,
         }
     }
 
@@ -294,6 +300,14 @@ impl Core {
 
     pub fn idle(&mut self) {
         self.renderer.idle();
+        // Once drawing has paused as long as the tile cache waits, the decoded pictures shrink to
+        // a screenful too (DeckCraft's picture cache is the process's, up to 512 MB).
+        let idle = self.renderer.idle_for().is_some_and(|d| d >= key_office_kit::render::IDLE_TRIM_AFTER);
+        if idle && !self.pictures_trimmed {
+            deckcraft_engine::render::release_unused_pictures();
+            deckcraft_engine::render::trim_pictures(IDLE_PICTURE_BYTES);
+        }
+        self.pictures_trimmed = idle;
         self.recovery_tick(false);
         self.proof_tick();
     }
@@ -452,6 +466,8 @@ impl Core {
                 }
                 self.renderer.forget(id);
                 self.shows.forget(id);
+                // Its pictures, decoded for its slides, go with it.
+                deckcraft_engine::render::release_unused_pictures();
                 j(json!({}))
             }
             "doc.state" => j(to_json(&self.patch_of(a, true, false)?)),

@@ -463,6 +463,13 @@ impl Renderer {
         lock(&self.cache).trim(IDLE_CACHE_BYTES);
     }
 
+    /// How long no tile or thumbnail has been asked for, when nothing is waiting (an engine trims
+    /// caches of its own after [`IDLE_TRIM_AFTER`]); `None` while rendering.
+    pub fn idle_for(&self) -> Option<Duration> {
+        let q = lock(&self.queue);
+        q.jobs.is_empty().then(|| q.last_work.elapsed())
+    }
+
     pub fn stats(&self) -> Value {
         let s = *lock(&self.stats);
         let (bytes, tiles, budget) = {
