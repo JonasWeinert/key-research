@@ -54,7 +54,7 @@ fn url_of(r: &Run) -> Option<&str> {
 }
 
 /// Citations in one paragraph: (href, text, start, end) in characters.
-fn in_paragraph(p: &Paragraph) -> Vec<(String, String, usize, usize)> {
+pub(crate) fn in_paragraph(p: &Paragraph) -> Vec<(String, String, usize, usize)> {
     let mut out: Vec<(String, String, usize, usize)> = Vec::new();
     let mut at = 0;
     let mut open = false;

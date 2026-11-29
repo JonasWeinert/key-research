@@ -857,8 +857,47 @@ pub fn snap_after_move(s: &mut Session, prev: &Pos, extend: bool) {
     s.set_selection(Selection { anchor, focus: to });
 }
 
+/// The citation `p` is in or at an edge of (start ≤ p ≤ end), the one starting at `p` first.
+fn span_touching(doc: &Document, p: &Pos, starting: bool) -> Option<(Pos, Pos)> {
+    spans_near(doc, p).into_iter().find(|(a, b)| if starting { a <= p && p < b } else { a < p && p <= b })
+}
+
+/// What an edit replacing the selection does to the citations it reaches into. A citation is
+/// replaced or removed whole, never in part (a part of its text typed over or pasted into would
+/// split its link in two, two citations of the same works).
+enum Reach {
+    /// The selection reaches into no citation.
+    None,
+    /// The selection is within one citation (or exactly it).
+    Inside((Pos, Pos)),
+    /// The selection reaches into citations from outside: widened to take them whole.
+    Widened(Selection),
+}
+
+fn reach(s: &Session) -> Reach {
+    if s.sel.is_collapsed() {
+        return span_around(&s.doc, &s.sel.focus).map_or(Reach::None, Reach::Inside);
+    }
+    let (from, to) = s.sel.ordered();
+    let first = span_touching(&s.doc, &from, true);
+    let last = span_touching(&s.doc, &to, false);
+    if let (Some(x), Some(y)) = (&first, &last)
+        && x == y
+    {
+        return Reach::Inside(x.clone());
+    }
+    let from2 = first.filter(|(a, _)| *a < from).map_or(from.clone(), |(a, _)| a);
+    let to2 = last.filter(|(_, b)| to < *b).map_or(to.clone(), |(_, b)| b);
+    if from2 == from && to2 == to {
+        return Reach::None;
+    }
+    let forward = s.sel.anchor <= s.sel.focus;
+    Reach::Widened(if forward { Selection { anchor: from2, focus: to2 } } else { Selection { anchor: to2, focus: from2 } })
+}
+
 /// Backspace/Delete next to a citation: the first press selects it, the next removes it (and a
-/// space it leaves doubled). Some(command) when it handled the key.
+/// space it leaves doubled). Some(command) when it handled the key. A selection within a
+/// citation selects it whole; one reaching into a citation from outside takes it whole.
 pub fn delete_key(s: &mut Session, forward: bool) -> Option<&'static str> {
     if let Some((a, b)) = span_selected(s) {
         edit(s, "Remove Citation", false, |doc, sel| {
@@ -871,6 +910,14 @@ pub fn delete_key(s: &mut Session, forward: bool) -> Option<&'static str> {
         return Some("cite.remove");
     }
     if !s.sel.is_collapsed() {
+        match reach(s) {
+            Reach::Inside((a, b)) => {
+                s.set_selection(Selection { anchor: a, focus: b });
+                return Some("cite.select");
+            }
+            Reach::Widened(sel) => s.set_selection(sel),
+            Reach::None => {}
+        }
         return None;
     }
     let caret = s.sel.focus.clone();
@@ -879,19 +926,15 @@ pub fn delete_key(s: &mut Session, forward: bool) -> Option<&'static str> {
     Some("cite.select")
 }
 
-/// Typing never lands inside a citation: a caret inside one, or the citation selected whole,
-/// moves to just after it first.
+/// Typing (and pasting, an input method's text, Enter, Tab) never lands inside a citation: a
+/// caret inside one, or a selection within one or of it whole, moves to just after it first; a
+/// selection reaching into one from outside takes it in whole, so it is replaced whole.
 pub fn leave_for_typing(s: &mut Session) {
-    let to = if let Some((_, b)) = span_selected(s) {
-        b
-    } else if s.sel.is_collapsed()
-        && let Some((_, b)) = span_around(&s.doc, &s.sel.focus)
-    {
-        b
-    } else {
-        return;
-    };
-    s.set_selection(Selection::caret(to));
+    match reach(s) {
+        Reach::Inside((_, b)) => s.set_selection(Selection::caret(b)),
+        Reach::Widened(sel) => s.set_selection(sel),
+        Reach::None => {}
+    }
 }
 
 // ── Writing ──────────────────────────────────────────────────────────────────

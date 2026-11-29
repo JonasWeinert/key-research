@@ -314,6 +314,60 @@ fn citations_are_one_unit_for_the_caret_backspace_and_typing() {
     assert!(body(&mut c).contains("(Doe, 2020, p. 9) fires."), "{}", body(&mut c));
 }
 
+#[test]
+fn edits_inside_a_citation_never_split_it_in_two() {
+    // Typed over a word of a citation, its link split in two citations of the same works, each
+    // formatted in full at the next render: "(Doe, 2020)Roe(Doe, 2020)".
+    let (mut c, _) = core();
+    let href = "key://source/abc?cite=%5B%7B%22id%22%3A%22abc%22%7D%5D";
+    let fresh = |c: &mut Core| {
+        let d = new_doc(c);
+        call(c, "input.text", json!({"doc": d, "text": "Clay "}));
+        call(c, "cite.insert", json!({"doc": d, "href": href, "text": "(Doe, 2020)"}));
+        call(c, "input.text", json!({"doc": d, "text": " fires."}));
+        d
+    };
+    let texts = |c: &mut Core, d: u64| -> Vec<String> {
+        call(c, "cite.list", json!({"doc": d})).as_array().unwrap().iter().map(|x| x["text"].as_str().unwrap().to_string()).collect()
+    };
+    let body = |c: &mut Core, d: u64| c.docs.get(&d).unwrap().s.doc.plain_text(wordcraft_doc::StoryRef::Body).trim_end().to_string();
+    let select = |c: &mut Core, d: u64, a: usize, b: usize| {
+        call(c, "cmd.run", json!({"doc": d, "id": "select.range", "params": {"anchor": {"block": 0, "off": a}, "focus": {"block": 0, "off": b}}}));
+    };
+    // A word inside it, typed over, pasted over or put in by an input method: the text goes after it.
+    for how in ["type", "paste", "ime"] {
+        let d = fresh(&mut c);
+        select(&mut c, d, 6, 9);
+        match how {
+            "type" => call(&mut c, "input.text", json!({"doc": d, "text": "Roe"})),
+            "paste" => call(&mut c, "input.paste", json!({"doc": d, "text": "Roe"})),
+            _ => call(&mut c, "input.commitComposition", json!({"doc": d, "text": "Roe"})),
+        };
+        assert_eq!(texts(&mut c, d), ["(Doe, 2020)"], "{how}");
+        assert_eq!(body(&mut c, d), "Clay (Doe, 2020)Roe fires.", "{how}");
+    }
+    // Backwards, from inside it to the text after: it goes whole.
+    let d = fresh(&mut c);
+    select(&mut c, d, 17, 9);
+    call(&mut c, "input.text", json!({"doc": d, "text": "Z"}));
+    assert!(texts(&mut c, d).is_empty());
+    assert_eq!(body(&mut c, d), "Clay Zfires.");
+    // Enter with the caret inside it: the new paragraph starts after it.
+    let d = fresh(&mut c);
+    call(&mut c, "cmd.run", json!({"doc": d, "id": "caret.set", "params": {"pos": {"block": 0, "off": 9}}}));
+    call(&mut c, "input.key", json!({"doc": d, "key": "Enter", "code": "Enter", "mods": {}}));
+    assert_eq!(texts(&mut c, d), ["(Doe, 2020)"]);
+    assert_eq!(body(&mut c, d), "Clay (Doe, 2020)\n fires.");
+    // Backspace with a part of it selected selects it whole; the next removes it.
+    let d = fresh(&mut c);
+    select(&mut c, d, 6, 9);
+    let r = call(&mut c, "input.key", json!({"doc": d, "key": "Backspace", "code": "Backspace", "mods": {}}));
+    assert_eq!((r["command"].as_str(), r["patch"]["selection"]["text"].as_str()), (Some("cite.select"), Some("(Doe, 2020)")));
+    let r = call(&mut c, "input.key", json!({"doc": d, "key": "Backspace", "code": "Backspace", "mods": {}}));
+    assert_eq!(r["command"], json!("cite.remove"));
+    assert!(texts(&mut c, d).is_empty());
+}
+
 // ── Key's integration: extraction, background autosave, crash recovery ───────────────────────
 
 fn core_with_sink() -> (Core, Arc<Memory>) {

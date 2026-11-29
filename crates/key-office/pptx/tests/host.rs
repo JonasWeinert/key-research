@@ -552,6 +552,54 @@ fn citations_on_slides_insert_list_update_and_round_trip() {
 }
 
 #[test]
+fn edits_inside_a_citation_never_split_it_in_two() {
+    // Typed inside a citation, its link split in two citations of the same works, each formatted
+    // in full at the next render.
+    let mut h = H::new();
+    let href = "key://source/8f2c1a?cite=%5B%7B%22id%22%3A%228f2c1a%22%7D%5D";
+    let fresh = |h: &mut H| {
+        let doc = h.open();
+        h.call("cmd.run", json!({"doc": doc, "id": "slide.go", "params": {"index": 1}}));
+        let body = h.shape(doc, 1, "Content Placeholder 2")["id"].as_u64().unwrap();
+        h.call("cmd.run", json!({"doc": doc, "id": "text.edit", "params": {"id": body, "at": [0, 11]}}));
+        h.call("cite.insert", json!({"doc": doc, "href": href, "text": " (Smith 2020)"}));
+        doc
+    };
+    let texts = |h: &mut H, doc: u64| -> Vec<String> {
+        h.call("cite.list", json!({"doc": doc})).as_array().unwrap().iter().map(|x| x["text"].as_str().unwrap().to_string()).collect()
+    };
+    let select = |h: &mut H, doc: u64, a: usize, b: usize| {
+        h.call("cmd.run", json!({"doc": doc, "id": "text.select", "params": {"anchor": [0, a], "caret": [0, b]}}));
+    };
+    // "First point (Smith 2020)": the citation is characters 11..24.
+    // The caret inside it, typing, pasting or Enter: after it.
+    for how in ["type", "paste", "enter"] {
+        let doc = fresh(&mut h);
+        select(&mut h, doc, 15, 15);
+        match how {
+            "type" => h.call("input.text", json!({"doc": doc, "text": "X"})),
+            "paste" => h.call("input.paste", json!({"doc": doc, "text": "X"})),
+            _ => h.call("input.key", json!({"doc": doc, "key": "Enter", "code": "Enter", "mods": {}})),
+        };
+        assert_eq!(texts(&mut h, doc), [" (Smith 2020)"], "{how}");
+        let text = h.shape(doc, 1, "Content Placeholder 2")["text"].as_str().unwrap().to_string();
+        assert!(text.starts_with("First point (Smith 2020)"), "{how}: {text}");
+    }
+    // A word inside it typed over: the text goes after it.
+    let doc = fresh(&mut h);
+    select(&mut h, doc, 13, 18);
+    h.call("input.text", json!({"doc": doc, "text": "Jones"}));
+    assert_eq!(texts(&mut h, doc), [" (Smith 2020)"]);
+    assert_eq!(h.shape(doc, 1, "Content Placeholder 2")["text"], "First point (Smith 2020)Jones\nSecond point");
+    // From the text before into it: it goes whole.
+    let doc = fresh(&mut h);
+    select(&mut h, doc, 6, 15);
+    h.call("input.text", json!({"doc": doc, "text": "Z"}));
+    assert!(texts(&mut h, doc).is_empty());
+    assert_eq!(h.shape(doc, 1, "Content Placeholder 2")["text"], "First Z\nSecond point");
+}
+
+#[test]
 fn citation_data_is_part_of_the_step_it_follows() {
     let mut h = H::new();
     let doc = h.open();

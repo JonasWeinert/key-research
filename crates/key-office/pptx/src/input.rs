@@ -92,6 +92,9 @@ pub fn key(e: &mut DocEntry, key: &str, code: &str, m: Modifiers) -> Result<KeyO
         e.s.execute("edit.redo", &json!({})).map_err(|e| e.to_string())?;
         return Ok(KeyOutcome { handled: true, command: Some("edit.redo".into()), clipboard: None });
     }
+    if matches!(name.as_str(), "Enter" | "Tab") && !dm.cmd && !dm.alt {
+        leave_citation(&mut e.s);
+    }
     let r = e.s.key(&name, dm).map_err(|e| e.to_string())?;
     let command = r.get("command").and_then(Value::as_str).map(str::to_string);
     if command.as_deref().is_some_and(crate::states::declined) {
@@ -151,12 +154,48 @@ fn unlink_typed(s: &mut Session, from: (usize, usize)) {
     }
 }
 
+/// Typing, pasting, Enter and Tab never land inside a citation (DOCX's rule): a caret inside one,
+/// or a selection within one or of it whole, moves to just after it first; a selection reaching
+/// into one from outside takes it in whole. Text put inside a citation's link would split it in
+/// two citations of the same works, each formatted in full at the next render.
+pub fn leave_citation(s: &mut Session) {
+    let Some(st) = s.active() else { return };
+    let Some(ts) = st.selection.text.clone() else { return };
+    let Some(body) = deckcraft_engine::cmd::text::body_of(st, &ts) else { return };
+    let spans = |para: usize| -> Vec<(usize, usize)> {
+        body.paragraphs.get(para).map(|p| crate::cite::in_paragraph(p).into_iter().map(|(_, _, a, b)| (a, b)).collect()).unwrap_or_default()
+    };
+    let (from, to) = ts.ordered();
+    let (anchor, caret) = if !ts.is_range() {
+        let Some((_, b)) = spans(from.0).into_iter().find(|(a, b)| *a < from.1 && from.1 < *b) else { return };
+        ((from.0, b), (from.0, b))
+    } else {
+        let first = spans(from.0).into_iter().find(|(a, b)| *a <= from.1 && from.1 < *b);
+        let last = spans(to.0).into_iter().find(|(a, b)| *a < to.1 && to.1 <= *b);
+        if from.0 == to.0
+            && let (Some(x), Some(y)) = (first, last)
+            && x == y
+        {
+            ((from.0, x.1), (from.0, x.1))
+        } else {
+            let f = first.filter(|(a, _)| *a < from.1).map_or(from, |(a, _)| (from.0, a));
+            let t = last.filter(|(_, b)| to.1 < *b).map_or(to, |(_, b)| (to.0, b));
+            if (f, t) == (from, to) {
+                return;
+            }
+            if ts.anchor <= ts.caret { (f, t) } else { (t, f) }
+        }
+    };
+    let _ = s.execute("text.select", &json!({"anchor": [anchor.0, anchor.1], "caret": [caret.0, caret.1]}));
+}
+
 /// Typed text (or an input method's commit): into the text being edited, or a selected shape's.
 pub fn type_text(s: &mut Session, text: &str, commit: bool) -> Result<Value, String> {
     let text: String = text.chars().filter(|c| !c.is_control() || *c == '\t' || *c == '\n').collect();
     if text.is_empty() && !commit {
         return Ok(json!({"handled": false}));
     }
+    leave_citation(s);
     let unlink = after_citation(s).then(|| s.active().and_then(|d| d.selection.text.as_ref()).map(|t| t.caret)).flatten();
     let r = if commit { s.commit_text(&text) } else { s.type_text(&text) }.map_err(|e| e.to_string())?;
     if let Some(from) = unlink {
@@ -195,6 +234,7 @@ pub fn paste(s: &mut Session, a: &Value, bin: &[u8]) -> Result<(), String> {
         Some("textOnly") => "edit.pasteText",
         _ => "edit.paste",
     };
+    leave_citation(s);
     s.execute(id, &params).map_err(|e| e.to_string())?;
     Ok(())
 }
