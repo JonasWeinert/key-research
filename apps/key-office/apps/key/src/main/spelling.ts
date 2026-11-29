@@ -12,7 +12,7 @@
 //   also given to Chromium (`session.addWordToSpellCheckerDictionary`), so the page's text accepts
 //   it. On macOS that teaches macOS's spell checker too. Ignore All words are given to Chromium for
 //   the session only and taken back at quit (and at the next start, after a crash).
-import { BrowserWindow, Menu, session, type ContextMenuParams, type MenuItemConstructorOptions, type WebContents } from "electron";
+import { BrowserWindow, Menu, WebContentsView, session, type ContextMenuParams, type MenuItemConstructorOptions, type WebContents } from "electron";
 import { readFile, rename, writeFile, mkdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { autoCorrectRules, dictionaryWord, engineEntries, engineSteps, sanitizeSpelling, type AutoCorrectEntry, type OfficeEngine, type SpellingSetting } from "../shared/spelling";
@@ -54,7 +54,9 @@ export function spellingEnv(s: SpellingSetting): Record<string, string> {
 }
 
 export class SpellingService {
-  private worker?: BrowserWindow;
+  private worker?: WebContents;
+  /** Held so the view (and its page) isn't collected while in use. */
+  private workerView?: WebContentsView;
   private workerReady?: Promise<WebContents>;
   private draining = false;
   private drainAgain = false;
@@ -81,7 +83,7 @@ export class SpellingService {
     for (const w of this.taught) chromium.remove(w);
     this.taught.clear();
     await this.forgetSessionWords();
-    this.worker?.destroy();
+    if (this.worker && !this.worker.isDestroyed()) this.worker.close();
   }
 
   setting(): SpellingSetting {
@@ -167,28 +169,27 @@ export class SpellingService {
     return (await page.executeJavaScript(code)) as { word: string; misspelled: boolean; suggestions: string[] }[];
   }
 
-  /** A hidden page on Key's session that only asks Chromium's checker (no content of its own). */
+  /** A page on Key's session that only asks Chromium's checker (no content of its own). A view in
+   *  no window, not a hidden window: it must never count among the app's windows. */
   private page(): Promise<WebContents> {
     if (this.worker && !this.worker.isDestroyed() && this.workerReady) return this.workerReady;
-    const w = new BrowserWindow({
-      show: false,
-      width: 100,
-      height: 100,
-      skipTaskbar: true,
+    const view = new WebContentsView({
       webPreferences: { session: session.defaultSession, spellcheck: true, nodeIntegration: true, contextIsolation: false, sandbox: false, backgroundThrottling: false },
     });
+    const w = view.webContents;
+    this.workerView = view;
     // Nothing but this blank page ever loads in it.
-    w.webContents.on("will-navigate", (e) => e.preventDefault());
-    w.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+    w.on("will-navigate", (e) => e.preventDefault());
+    w.setWindowOpenHandler(() => ({ action: "deny" }));
     this.worker = w;
     // Chromium's checker starts a moment after the page: until then every word is "right".
     this.workerReady = w.loadURL("about:blank").then(async () => {
       const ready = `require("electron").webFrame.isWordMisspelled("qzxwvkjqzx")`;
-      for (let i = 0; i < 50 && !(await w.webContents.executeJavaScript(ready)); i++) await new Promise((r) => setTimeout(r, 100));
-      return w.webContents;
+      for (let i = 0; i < 50 && !(await w.executeJavaScript(ready)); i++) await new Promise((r) => setTimeout(r, 100));
+      return w;
     });
-    w.on("closed", () => {
-      if (this.worker === w) (this.worker = undefined), (this.workerReady = undefined);
+    w.on("destroyed", () => {
+      if (this.worker === w) (this.worker = undefined), (this.workerReady = undefined), (this.workerView = undefined);
     });
     return this.workerReady;
   }
