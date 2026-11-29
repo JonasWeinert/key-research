@@ -1304,6 +1304,117 @@ mod view_tests {
                 dropped < edited_again,
                 "RSS did not fall after dropping the snapshot"
             );
+            #[cfg(target_os = "macos")]
+            fn allocator_stats() -> (usize, usize) {
+                #[repr(C)]
+                struct Stats {
+                    blocks_in_use: u32,
+                    size_in_use: usize,
+                    max_size_in_use: usize,
+                    size_allocated: usize,
+                }
+                unsafe extern "C" {
+                    fn malloc_zone_statistics(zone: *mut std::ffi::c_void, stats: *mut Stats);
+                }
+                let mut stats = std::mem::MaybeUninit::<Stats>::uninit();
+                unsafe {
+                    malloc_zone_statistics(std::ptr::null_mut(), stats.as_mut_ptr());
+                    let stats = stats.assume_init();
+                    (stats.size_in_use, stats.size_allocated)
+                }
+            }
+            #[cfg(target_os = "macos")]
+            fn regions() -> std::collections::BTreeMap<u32, u64> {
+                #[repr(C)]
+                struct Region {
+                    protection: u32,
+                    max_protection: u32,
+                    inheritance: u32,
+                    flags: u32,
+                    offset: u64,
+                    behavior: u32,
+                    wired: u32,
+                    tag: u32,
+                    resident: u32,
+                    shared_private: u32,
+                    swapped: u32,
+                    dirtied: u32,
+                    refs: u32,
+                    shadow: u32,
+                    share: u32,
+                    private_resident: u32,
+                    shared_resident: u32,
+                    obj: u32,
+                    depth: u32,
+                    address: u64,
+                    size: u64,
+                }
+                #[link(name = "proc")]
+                unsafe extern "C" {
+                    fn proc_pidinfo(
+                        pid: i32,
+                        flavor: i32,
+                        arg: u64,
+                        buffer: *mut std::ffi::c_void,
+                        size: i32,
+                    ) -> i32;
+                }
+                let mut address = 0;
+                let mut sizes = std::collections::BTreeMap::new();
+                loop {
+                    let mut region = std::mem::MaybeUninit::<Region>::uninit();
+                    let size = std::mem::size_of::<Region>() as i32;
+                    let n = unsafe {
+                        proc_pidinfo(
+                            std::process::id() as i32,
+                            7,
+                            address,
+                            region.as_mut_ptr().cast(),
+                            size,
+                        )
+                    };
+                    if n != size {
+                        break;
+                    }
+                    let region = unsafe { region.assume_init() };
+                    *sizes.entry(region.tag).or_default() += u64::from(region.resident);
+                    let Some(next) = region.address.checked_add(region.size) else {
+                        break;
+                    };
+                    if next <= address {
+                        break;
+                    }
+                    address = next;
+                }
+                sizes
+            }
+            let mut drops = Vec::new();
+            #[cfg(target_os = "macos")]
+            let mut allocations = Vec::new();
+            #[cfg(target_os = "macos")]
+            let mut region_samples = Vec::new();
+            let mut sqlite_bytes = Vec::new();
+            for _ in 0..5 {
+                let snapshot = store.database_snapshot("performance").unwrap();
+                assert_eq!(snapshot.len(), 50_000);
+                drop(snapshot);
+                drops.push(resident_bytes());
+                #[cfg(target_os = "macos")]
+                allocations.push(allocator_stats());
+                #[cfg(target_os = "macos")]
+                region_samples.push(regions());
+                sqlite_bytes.push(unsafe { rusqlite::ffi::sqlite3_memory_used() });
+            }
+            println!("RSS after five load/evaluate/drop cycles: {drops:?}");
+            #[cfg(target_os = "macos")]
+            println!("Allocator in-use/allocated bytes after drops: {allocations:?}");
+            #[cfg(target_os = "macos")]
+            println!("Resident pages by region tag after drops: {region_samples:?}");
+            println!("SQLite bytes after drops: {sqlite_bytes:?}");
+            assert!(
+                drops[4] <= drops[0] + 8_000_000,
+                "RSS ratcheted up across reloads"
+            );
         }
         assert!(load < Duration::from_secs(5));
         assert!(sort_time < Duration::from_secs(3));
@@ -1381,6 +1492,76 @@ mod view_tests {
         );
         assert!(load < Duration::from_secs(10));
         assert!(window < Duration::from_secs(2));
+    }
+
+    #[test]
+    fn lookup_evaluation_restores_cells_on_success_and_failure() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path()).unwrap();
+        let mut schema = schema();
+        schema.columns.push(Column {
+            id: "lookup".into(),
+            name: "Lookup".into(),
+            kind: "lookup".into(),
+            config: json!({"field":"title"}),
+        });
+        store.create_database("db", &schema).unwrap();
+        for i in 0..257 {
+            store
+                .save_database_row(
+                    "db",
+                    Some(&format!("r{i}")),
+                    &format!("A{i:04}A"),
+                    None,
+                    json!({"title":"row"}).as_object().unwrap(),
+                    "",
+                )
+                .unwrap();
+        }
+        let mut snapshot = store.database_snapshot_unresolved("db").unwrap();
+        let spec = ViewSpec {
+            sorts: vec![ViewSort {
+                column: "lookup".into(),
+                descending: false,
+            }],
+            ..Default::default()
+        };
+        let before = snapshot.estimated_size();
+        let mut calls = 0;
+        assert!(
+            snapshot
+                .window_with_lookups(&spec, 0, 10, |_, rows| {
+                    calls += 1;
+                    if calls == 2 {
+                        return Err("failed".into());
+                    }
+                    for row in rows {
+                        row.cells.insert("lookup".into(), json!("temporary"));
+                    }
+                    Ok(())
+                })
+                .is_err()
+        );
+        assert_eq!(snapshot.estimated_size(), before);
+        let window = snapshot
+            .window_with_lookups(&spec, 0, 10, |_, rows| {
+                for row in rows {
+                    row.cells.insert("lookup".into(), json!(row.id));
+                }
+                Ok(())
+            })
+            .unwrap();
+        assert_eq!(window.rows[0].cells["lookup"], "r0");
+        let plain = snapshot.window(&ViewSpec::default(), 0, 257).unwrap();
+        assert!(
+            plain
+                .rows
+                .iter()
+                .all(|row| !row.cells.contains_key("lookup"))
+        );
+        assert!(snapshot.has_cached_view(&spec).unwrap());
+        snapshot.invalidate_resolved_views();
+        assert!(!snapshot.has_cached_view(&spec).unwrap());
     }
 
     #[test]

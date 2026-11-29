@@ -72,7 +72,7 @@ Read the plan's "Renderer" and "Memory and scheduling" sections and
 rows itself. UI that cannot be exercised headlessly (vitest with jsdom, typecheck) is listed
 under "Progress and deviations" as visually unverified; do not launch the app to check it.
 
-- [ ] 5.0 Store follow-ups from phase 4: (a) a view that depends on lookups or relation
+- [x] 5.0 Store follow-ups from phase 4: (a) a view that depends on lookups or relation
       titles must not make a hydrated copy of the whole snapshot per evaluation; resolve
       what the evaluation needs in place and count any retained data toward the budget.
       (b) After a snapshot is dropped, release-build RSS stayed about 50 MB above the

@@ -40,6 +40,7 @@ struct Cache {
     residency: HashMap<String, Residency>,
     discard_versions: HashMap<String, u64>,
     pending: std::collections::HashSet<String>,
+    evaluating_bytes: HashMap<String, usize>,
     budget: usize,
     sequence: u64,
     epoch: u64,
@@ -53,6 +54,10 @@ struct Cache {
     pause_after_read: Option<String>,
     #[cfg(test)]
     read_paused: bool,
+    #[cfg(test)]
+    pause_evaluation: bool,
+    #[cfg(test)]
+    evaluation_paused: bool,
 }
 impl Cache {
     fn expire(&mut self, now: Instant) {
@@ -65,7 +70,8 @@ impl Cache {
             .entries
             .values()
             .map(|entry| entry.snapshot.estimated_size())
-            .sum();
+            .sum::<usize>()
+            + self.evaluating_bytes.values().sum::<usize>();
         while total > self.budget {
             let candidate = self
                 .entries
@@ -115,6 +121,7 @@ impl Default for Lifecycle {
                 residency: HashMap::new(),
                 discard_versions: HashMap::new(),
                 pending: Default::default(),
+                evaluating_bytes: Default::default(),
                 budget: SNAPSHOT_BUDGET,
                 sequence: 0,
                 epoch: 0,
@@ -128,6 +135,10 @@ impl Default for Lifecycle {
                 pause_after_read: None,
                 #[cfg(test)]
                 read_paused: false,
+                #[cfg(test)]
+                pause_evaluation: false,
+                #[cfg(test)]
+                evaluation_paused: false,
             }),
             lifecycle: Mutex::new(()),
             changed: Condvar::new(),
@@ -655,11 +666,12 @@ impl Lifecycle {
             let needs_lookups = entry.snapshot.view_uses_lookups(view);
             let needs_titles = entry.snapshot.view_uses_relation_titles(view);
             let generation = crate::events::generation();
-            if needs_titles
-                && (entry.resolved_generation != Some(generation)
-                    || (!entry.resolved_ready
-                        && (needs_lookups || !entry.snapshot.has_cached_view(view)?)))
-            {
+            if (needs_titles || needs_lookups) && entry.resolved_generation != Some(generation) {
+                entry.snapshot.invalidate_resolved_views();
+                entry.resolved_generation = Some(generation);
+                entry.resolved_ready = false;
+            }
+            if needs_titles && !entry.resolved_ready && !entry.snapshot.has_cached_view(view)? {
                 let token = entry.token;
                 drop(cache);
                 let Some(refs) = self.refs_in_steps(id, token, generation)? else {
@@ -695,27 +707,73 @@ impl Lifecycle {
                 continue;
             }
             let schema = entry.snapshot.database.schema.clone();
-            let mut working = needs_lookups.then(|| entry.snapshot.lookup_working_copy());
-            let raw = if needs_lookups {
-                Ok(None)
-            } else {
-                entry.snapshot.window(view, offset, limit).map(Some)
-            };
+            if needs_lookups && !entry.snapshot.has_cached_view(view)? {
+                // Keep slow batch lookups off the shared cache lock. A pending marker
+                // serializes other readers of this snapshot while writes remain free.
+                let mut entry = cache.entries.remove(id).unwrap();
+                let epoch = cache.epoch;
+                cache.pending.insert(id.to_string());
+                cache
+                    .evaluating_bytes
+                    .insert(id.to_string(), entry.snapshot.estimated_size());
+                cache.enforce_budget(None);
+                drop(cache);
+                #[cfg(test)]
+                {
+                    let mut paused = self.0.cache.lock().unwrap();
+                    while paused.pause_evaluation {
+                        paused.evaluation_paused = true;
+                        self.0.changed.notify_all();
+                        paused = self.0.changed.wait(paused).unwrap();
+                    }
+                }
+                let raw =
+                    entry
+                        .snapshot
+                        .window_with_lookups(view, offset, limit, |schema, rows| {
+                            hydrate_lookups(store, library, schema, rows)
+                        });
+                entry.snapshot.clear_resolved_refs();
+                entry.resolved_ready = false;
+                cache = self
+                    .0
+                    .cache
+                    .lock()
+                    .map_err(|_| "Database cache lock poisoned")?;
+                cache.pending.remove(id);
+                cache.evaluating_bytes.remove(id);
+                let valid = cache.epoch == epoch
+                    && *cache.discard_versions.get(id).unwrap_or(&0) == version
+                    && crate::events::generation() == generation;
+                if valid {
+                    entry.shown = cache.residency.get(id) == Some(&Residency::Shown);
+                    entry.last_used = Instant::now();
+                    cache.entries.insert(id.to_string(), entry);
+                    cache.enforce_budget(Some(id));
+                }
+                self.0.changed.notify_all();
+                if !valid {
+                    continue;
+                }
+                let mut window = raw?;
+                drop(cache);
+                hydrate_lookups(store, library, &schema, &mut window.rows)?;
+                let refs = window.refs(&schema);
+                window.resolved_refs = resolve(store, library, &refs)?;
+                return Ok(window);
+            }
+            let raw = entry.snapshot.window(view, offset, limit);
             entry.snapshot.clear_resolved_refs();
             entry.resolved_ready = false;
-            let raw = raw?;
+            let mut window = raw?;
+            if (needs_titles || needs_lookups) && crate::events::generation() != generation {
+                entry.snapshot.invalidate_resolved_views();
+                continue;
+            }
             let total = entry.total;
             entry.last_used = Instant::now();
             cache.enforce_budget(Some(id));
             drop(cache);
-            let mut window = if let Some(mut working) = working.take() {
-                working.hydrate_lookups(|schema, rows| {
-                    hydrate_lookups(store, library, schema, rows)
-                })?;
-                working.window(view, offset, limit)?
-            } else {
-                raw.unwrap()
-            };
             if simple {
                 window.total = total;
             }
@@ -1739,11 +1797,11 @@ mod tests {
             }],
             ..Default::default()
         };
-        let sorted = lifecycle
+        let sorted_window = lifecycle
             .window(&store, &library, &table.id, &sorted, 0, 3)
             .unwrap();
         assert_eq!(
-            sorted
+            sorted_window
                 .rows
                 .iter()
                 .map(|row| row.cells["name"].as_str().unwrap())
@@ -1775,11 +1833,101 @@ mod tests {
                 Some(second.revision),
             )
             .unwrap();
+        crate::events::library_changed();
+        let resorted = lifecycle
+            .window(&store, &library, &table.id, &sorted, 0, 3)
+            .unwrap();
+        assert_eq!(
+            resorted
+                .rows
+                .iter()
+                .map(|row| row.cells["name"].as_str().unwrap())
+                .collect::<Vec<_>>(),
+            vec!["Note title", "Renamed", "Zulu"]
+        );
+        {
+            let cache = lifecycle.0.cache.lock().unwrap();
+            let snapshot = &cache.entries[&table.id].snapshot;
+            assert!(snapshot.has_cached_view(&sorted).unwrap());
+        }
         let refreshed = lifecycle
             .window(&store, &library, &table.id, &ViewSpec::default(), 1, 1)
             .unwrap();
         assert_eq!(refreshed.rows[0].cells["name"], "Renamed");
         assert_eq!(refreshed.rows[0].cells["status"], "done");
+    }
+
+    #[test]
+    fn lookup_evaluation_does_not_block_apply_and_retries_after_write() {
+        use key_store::databases::ViewSort;
+        let root = tempfile::tempdir().unwrap();
+        let store = Store::open(root.path()).unwrap();
+        let library = key_library::Library::open(root.path()).unwrap();
+        let lifecycle = Lifecycle::default();
+        let table = lifecycle.create(&store, &library, "Table").unwrap();
+        let mut schema = store.database(&table.id).unwrap().unwrap().schema;
+        schema.columns.push(Column {
+            id: "name".into(),
+            name: "Name".into(),
+            kind: "lookup".into(),
+            config: json!({"field":"title"}),
+        });
+        store.save_database_schema(&table.id, &schema).unwrap();
+        let row = store
+            .save_database_row(
+                &table.id,
+                None,
+                "A",
+                None,
+                json!({"title":"Before"}).as_object().unwrap(),
+                "",
+            )
+            .unwrap();
+        let revision = store.database(&table.id).unwrap().unwrap().revision;
+        let view = ViewSpec {
+            sorts: vec![ViewSort {
+                column: "name".into(),
+                descending: false,
+            }],
+            ..Default::default()
+        };
+        lifecycle.0.cache.lock().unwrap().pause_evaluation = true;
+        std::thread::scope(|scope| {
+            let reader =
+                scope.spawn(|| lifecycle.window(&store, &library, &table.id, &view, 0, 10));
+            {
+                let mut cache = lifecycle.0.cache.lock().unwrap();
+                while !cache.evaluation_paused {
+                    cache = lifecycle.0.changed.wait(cache).unwrap();
+                }
+                assert!(cache.evaluating_bytes[&table.id] > 0);
+            }
+            let (tx, rx) = std::sync::mpsc::channel();
+            let (lifecycle, store, library, table, row) =
+                (&lifecycle, &store, &library, &table, &row);
+            scope.spawn(move || {
+                let ops = [DatabaseOp::SetCell {
+                    row_id: row.id.clone(),
+                    column_id: "title".into(),
+                    value: json!("After"),
+                }];
+                tx.send(lifecycle.apply(&store, &library, &table.id, revision, &ops))
+                    .unwrap();
+            });
+            let applied = rx.recv_timeout(Duration::from_secs(5));
+            {
+                let mut cache = lifecycle.0.cache.lock().unwrap();
+                cache.pause_evaluation = false;
+                lifecycle.0.changed.notify_all();
+            }
+            applied
+                .expect("apply waited for lookup evaluation")
+                .unwrap();
+            assert_eq!(
+                reader.join().unwrap().unwrap().rows[0].cells["title"],
+                "After"
+            );
+        });
     }
 
     #[test]

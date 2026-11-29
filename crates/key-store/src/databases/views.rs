@@ -36,6 +36,107 @@ struct CompactRow {
     created_at: i64,
     updated_at: i64,
 }
+// Keep row storage in small allocations. A single growing Vec leaves large freed
+// allocations resident in macOS's allocator after repeated snapshot reloads.
+const ROWS_PER_CHUNK: usize = 64;
+#[derive(Default)]
+struct CompactRows {
+    chunks: Vec<Vec<CompactRow>>,
+    len: usize,
+}
+impl CompactRows {
+    fn len(&self) -> usize {
+        self.len
+    }
+    fn is_empty(&self) -> bool {
+        self.len == 0
+    }
+    fn iter(&self) -> impl Iterator<Item = &CompactRow> {
+        self.chunks.iter().flatten()
+    }
+    fn iter_mut(&mut self) -> impl Iterator<Item = &mut CompactRow> {
+        self.chunks.iter_mut().flatten()
+    }
+    fn last(&self) -> Option<&CompactRow> {
+        self.chunks.last().and_then(|c| c.last())
+    }
+    fn heap_size(&self) -> usize {
+        self.chunks.capacity() * std::mem::size_of::<Vec<CompactRow>>()
+            + self
+                .chunks
+                .iter()
+                .map(|c| c.capacity() * std::mem::size_of::<CompactRow>())
+                .sum::<usize>()
+    }
+    fn push(&mut self, row: CompactRow) {
+        if self.len % ROWS_PER_CHUNK == 0 {
+            self.chunks.push(Vec::with_capacity(ROWS_PER_CHUNK));
+        }
+        self.chunks.last_mut().unwrap().push(row);
+        self.len += 1;
+    }
+    fn insert(&mut self, pos: usize, mut row: CompactRow) {
+        assert!(pos <= self.len);
+        if pos == self.len {
+            self.push(row);
+            return;
+        }
+        let start = pos / ROWS_PER_CHUNK;
+        let mut offset = pos % ROWS_PER_CHUNK;
+        for chunk in &mut self.chunks[start..] {
+            if chunk.len() == ROWS_PER_CHUNK {
+                let carry = chunk.pop().unwrap();
+                chunk.insert(offset, row);
+                row = carry;
+                offset = 0;
+            } else {
+                chunk.insert(offset, row);
+                self.len += 1;
+                return;
+            }
+        }
+        self.chunks.push(Vec::with_capacity(ROWS_PER_CHUNK));
+        self.chunks.last_mut().unwrap().push(row);
+        self.len += 1;
+    }
+    fn remove(&mut self, pos: usize) -> CompactRow {
+        assert!(pos < self.len);
+        let start = pos / ROWS_PER_CHUNK;
+        let removed = self.chunks[start].remove(pos % ROWS_PER_CHUNK);
+        for i in start..self.chunks.len() - 1 {
+            let next = self.chunks[i + 1].remove(0);
+            self.chunks[i].push(next);
+        }
+        if self.chunks.last().is_some_and(Vec::is_empty) {
+            self.chunks.pop();
+        }
+        self.len -= 1;
+        removed
+    }
+    fn partition_point(&self, predicate: impl Fn(&CompactRow) -> bool) -> usize {
+        let (mut left, mut right) = (0, self.len);
+        while left < right {
+            let middle = left + (right - left) / 2;
+            if predicate(&self[middle]) {
+                left = middle + 1;
+            } else {
+                right = middle;
+            }
+        }
+        left
+    }
+}
+impl std::ops::Index<usize> for CompactRows {
+    type Output = CompactRow;
+    fn index(&self, index: usize) -> &CompactRow {
+        &self.chunks[index / ROWS_PER_CHUNK][index % ROWS_PER_CHUNK]
+    }
+}
+impl std::ops::IndexMut<usize> for CompactRows {
+    fn index_mut(&mut self, index: usize) -> &mut CompactRow {
+        &mut self.chunks[index / ROWS_PER_CHUNK][index % ROWS_PER_CHUNK]
+    }
+}
 impl CompactRow {
     fn from_public(mut row: SnapshotRow, schema: &Schema, extra_keys: &mut ExtraKeys) -> Self {
         let cells = schema
@@ -219,7 +320,7 @@ struct ViewIndex {
 /// In-memory rows and cached view indexes. The cache is cleared whenever rows change.
 pub struct TableSnapshot {
     pub database: Database,
-    rows: Vec<CompactRow>,
+    rows: CompactRows,
     extra_keys: ExtraKeys,
     cache: std::collections::VecDeque<(String, ViewIndex)>,
     resolved: std::collections::HashMap<ItemRef, crate::LinkEnd>,
@@ -414,11 +515,14 @@ impl Store {
         }
         let (database, total, chunk) = self.database_snapshot_page(id, None, limit, None)?;
         let mut extra_keys = ExtraKeys::new();
-        let rows: Vec<CompactRow> = chunk
-            .rows
-            .into_iter()
-            .map(|row| CompactRow::from_public(row, &database.schema, &mut extra_keys))
-            .collect();
+        let mut rows = CompactRows::default();
+        for row in chunk.rows {
+            rows.push(CompactRow::from_public(
+                row,
+                &database.schema,
+                &mut extra_keys,
+            ));
+        }
         let row_heap_bytes = rows.iter().map(CompactRow::heap_size).sum();
         Ok((
             TableSnapshot {
@@ -474,7 +578,7 @@ impl Store {
         };
         let mut stmt=tx.prepare("SELECT id,rank,subject_kind,subject_id,cells,revision,created_at,updated_at FROM db_rows WHERE database_id=? ORDER BY rank,id").map_err(e)?;
         let mut query = stmt.query_map([id], snapshot_row).map_err(e)?;
-        let mut rows = Vec::new();
+        let mut rows = CompactRows::default();
         let mut extra_keys = ExtraKeys::new();
         let mut refs = HashSet::new();
         loop {
@@ -494,11 +598,13 @@ impl Store {
                         .flat_map(|row| super::relations::refs_in_row(row, &database.schema)),
                 );
             }
-            rows.extend(
-                chunk
-                    .into_iter()
-                    .map(|row| CompactRow::from_public(row, &database.schema, &mut extra_keys)),
-            );
+            for row in chunk {
+                rows.push(CompactRow::from_public(
+                    row,
+                    &database.schema,
+                    &mut extra_keys,
+                ));
+            }
         }
         drop(query);
         drop(stmt);
@@ -548,18 +654,6 @@ impl CompiledFilter<'_> {
     }
 }
 impl TableSnapshot {
-    /// A private copy for evaluations that must hydrate external values.
-    pub fn lookup_working_copy(&self) -> Self {
-        Self {
-            database: self.database.clone(),
-            rows: self.rows.clone(),
-            extra_keys: self.extra_keys.clone(),
-            cache: Default::default(),
-            resolved: self.resolved.clone(),
-            row_heap_bytes: self.row_heap_bytes,
-            resolved_heap_bytes: self.resolved_heap_bytes,
-        }
-    }
     /// Relation titles are required for searching or sorting relation columns.
     pub fn view_uses_relation_titles(&self, spec: &ViewSpec) -> bool {
         let columns = &self.database.schema.columns;
@@ -605,26 +699,62 @@ impl TableSnapshot {
                     .iter()
                     .any(|sort| ids.contains(sort.column.as_str())))
     }
-    /// Populate lookup values in a private working copy for a lookup-dependent view.
-    pub fn hydrate_lookups(
+    /// Evaluate with temporary lookup values, restoring the original cells even on error.
+    pub fn window_with_lookups(
         &mut self,
+        spec: &ViewSpec,
+        offset: usize,
+        limit: usize,
         mut hydrate: impl FnMut(&Schema, &mut [SnapshotRow]) -> Result<()>,
-    ) -> Result<()> {
+    ) -> Result<ViewWindow> {
         let schema = &self.database.schema;
-        for rows in self.rows.chunks_mut(256) {
+        let indices = schema
+            .columns
+            .iter()
+            .enumerate()
+            .filter_map(|(i, c)| (c.kind == "lookup").then_some(i))
+            .collect::<Vec<_>>();
+        let mut saved = Vec::with_capacity(self.rows.len() * indices.len());
+        let mut result = Ok(());
+        for rows in &mut self.rows.chunks {
             let mut public = rows
                 .iter()
                 .map(|row| row.to_public(schema))
                 .collect::<Vec<_>>();
-            hydrate(schema, &mut public)?;
-            for (row, public) in rows.iter_mut().zip(public) {
+            if let Err(error) = hydrate(schema, &mut public) {
+                result = Err(error);
+                break;
+            }
+            for (row, mut public) in rows.iter_mut().zip(public) {
                 self.row_heap_bytes -= row.heap_size();
-                *row = CompactRow::from_public(public, schema, &mut self.extra_keys);
+                for &i in &indices {
+                    let value = public
+                        .cells
+                        .remove(&schema.columns[i].id)
+                        .map(StoredCell::Value)
+                        .unwrap_or(StoredCell::Missing);
+                    saved.push(std::mem::replace(&mut row.cells[i], value));
+                }
                 self.row_heap_bytes += row.heap_size();
             }
         }
-        self.cache.clear();
-        Ok(())
+        let result = result.and_then(|()| self.window(spec, offset, limit));
+        for (row, cells) in self
+            .rows
+            .iter_mut()
+            .zip(saved.chunks_mut(indices.len().max(1)))
+        {
+            self.row_heap_bytes -= row.heap_size();
+            for (&i, old) in indices.iter().zip(cells) {
+                row.cells[i] = std::mem::replace(old, StoredCell::Missing);
+            }
+            self.row_heap_bytes += row.heap_size();
+        }
+        result
+    }
+    /// Discard only indexes that depend on external data.
+    pub fn invalidate_resolved_views(&mut self) {
+        self.cache.retain(|(_, index)| !index.resolved_dependent);
     }
     /// The keyset cursor used to resume the ordered scan.
     pub fn last_cursor(&self) -> Option<(String, String)> {
@@ -655,7 +785,7 @@ impl TableSnapshot {
     pub fn estimated_size(&self) -> usize {
         use std::mem::size_of;
         size_of::<Self>()
-            + self.rows.capacity() * size_of::<CompactRow>()
+            + self.rows.heap_size()
             + self.row_heap_bytes
             + self.extra_keys.capacity() * (size_of::<(String, std::sync::Arc<str>)>() + 1)
             + self
@@ -745,7 +875,7 @@ impl TableSnapshot {
             self.put_resolved(item, end);
         }
         if invalidate {
-            self.cache.retain(|(_, index)| !index.resolved_dependent);
+            self.invalidate_resolved_views();
         }
         Ok(())
     }
@@ -931,7 +1061,8 @@ impl TableSnapshot {
         Ok(ViewIndex {
             positions: entries.into_iter().map(|e| e.0).collect(),
             groups,
-            resolved_dependent: self.view_uses_relation_titles(spec),
+            resolved_dependent: self.view_uses_relation_titles(spec)
+                || self.view_uses_lookups(spec),
         })
     }
     /// A window is independent of the representation of the cached view index.
@@ -1299,6 +1430,41 @@ impl ViewWindow {
 mod compact_tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn chunked_rows_keep_order_across_insert_and_remove() {
+        let row = |id: usize| CompactRow {
+            id: id.to_string(),
+            rank: String::new(),
+            subject: None,
+            cells: Vec::new(),
+            extra: None,
+            revision: 1,
+            created_at: 0,
+            updated_at: 0,
+        };
+        let mut rows = CompactRows::default();
+        let mut expected = Vec::new();
+        for i in 0..200 {
+            rows.push(row(i));
+            expected.push(i.to_string());
+        }
+        for (pos, id) in [(0, 200), (64, 201), (129, 202), (203, 203)] {
+            rows.insert(pos, row(id));
+            expected.insert(pos, id.to_string());
+        }
+        for pos in [64, 0, 128, 200] {
+            assert_eq!(rows.remove(pos).id, expected.remove(pos));
+        }
+        assert_eq!(
+            rows.iter().map(|row| &row.id).collect::<Vec<_>>(),
+            expected.iter().collect::<Vec<_>>()
+        );
+        for (i, id) in expected.iter().enumerate() {
+            assert_eq!(&rows[i].id, id);
+        }
+        assert_eq!(rows.len(), expected.len());
+    }
 
     #[test]
     fn refreshing_relation_titles_keeps_cell_only_indexes() {
