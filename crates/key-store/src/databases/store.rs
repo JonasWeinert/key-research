@@ -1,0 +1,324 @@
+use super::*;
+pub fn rank_between(left: Option<&str>, right: Option<&str>) -> Result<String> {
+    const DIGITS: &[u8] = b"0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+    fn digits(s: &str) -> Result<Vec<usize>> {
+        s.bytes()
+            .map(|b| {
+                DIGITS
+                    .iter()
+                    .position(|d| *d == b)
+                    .ok_or_else(|| "Invalid rank".into())
+            })
+            .collect()
+    }
+    let a = digits(left.unwrap_or(""))?;
+    let b = right.map(digits).transpose()?;
+    if left.is_some_and(|s| s.is_empty() || s.ends_with('0'))
+        || right.is_some_and(|s| s.is_empty() || s.ends_with('0'))
+        || left.zip(right).is_some_and(|(a, b)| a >= b)
+    {
+        return Err("Invalid rank bounds".into());
+    }
+    let mut out = String::new();
+    let mut i = 0;
+    let mut upper = b.is_some();
+    loop {
+        let lo = a.get(i).copied().unwrap_or(0);
+        let hi = if upper {
+            b.as_ref().and_then(|v| v.get(i)).copied().unwrap_or(61)
+        } else {
+            61
+        };
+        if hi > lo + 1 {
+            out.push(DIGITS[(lo + hi) / 2] as char);
+            return Ok(out);
+        }
+        out.push(DIGITS[lo] as char);
+        if lo < hi {
+            upper = false;
+        }
+        i += 1;
+    }
+}
+pub(super) fn row(r: &rusqlite::Row<'_>) -> rusqlite::Result<DatabaseRow> {
+    let kind: Option<String> = r.get(3)?;
+    let id: Option<String> = r.get(4)?;
+    let cells: String = r.get(5)?;
+    let cells = serde_json::from_str(&cells).map_err(|e| {
+        rusqlite::Error::FromSqlConversionFailure(5, rusqlite::types::Type::Text, Box::new(e))
+    })?;
+    Ok(DatabaseRow {
+        id: r.get(0)?,
+        database_id: r.get(1)?,
+        rank: r.get(2)?,
+        subject: kind.zip(id).map(|(kind, id)| ItemRef {
+            kind,
+            id,
+            anchor: None,
+        }),
+        cells,
+        body: r.get(6)?,
+        revision: r.get(7)?,
+        created_at: r.get(8)?,
+        updated_at: r.get(9)?,
+    })
+}
+pub(super) const ROW: &str =
+    "id,database_id,rank,subject_kind,subject_id,cells,body,revision,created_at,updated_at";
+impl Store {
+    pub fn database(&self, id: &str) -> Result<Option<Database>> {
+        let db = self.read()?;
+        let found: Option<(String, i64, i64)> = db
+            .query_row(
+                "SELECT schema,revision,updated_at FROM db_databases WHERE id=?",
+                [id],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
+            .optional()
+            .map_err(e)?;
+        found
+            .map(|(schema, revision, updated_at)| {
+                Ok(Database {
+                    id: id.into(),
+                    schema: serde_json::from_str(&schema).map_err(e)?,
+                    revision,
+                    updated_at,
+                })
+            })
+            .transpose()
+    }
+    pub fn create_database(&self, id: &str, schema: &Schema) -> Result<Database> {
+        schema.validate()?;
+        if id.is_empty() {
+            return Err("Invalid database id".into());
+        }
+        let db = self.db()?;
+        let tx = db.unchecked_transaction().map_err(e)?;
+        let now = now_ms();
+        tx.execute(
+            "INSERT INTO db_databases(id,schema,updated_at) VALUES (?1,?2,?3)",
+            params![id, serde_json::to_string(schema).map_err(e)?, now],
+        )
+        .map_err(e)?;
+        for col in &schema.columns {
+            tx.execute(
+                "INSERT INTO db_column_ids(database_id,column_id) VALUES (?1,?2)",
+                params![id, col.id],
+            )
+            .map_err(e)?;
+        }
+        tx.commit().map_err(e)?;
+        Ok(Database {
+            id: id.into(),
+            schema: schema.clone(),
+            revision: 1,
+            updated_at: now,
+        })
+    }
+    pub fn save_database_schema(&self, id: &str, schema: &Schema) -> Result<i64> {
+        schema.validate()?;
+        let db = self.db()?;
+        let tx = db.unchecked_transaction().map_err(e)?;
+        let old: String = tx
+            .query_row("SELECT schema FROM db_databases WHERE id=?", [id], |r| {
+                r.get(0)
+            })
+            .map_err(e)?;
+        let old: Schema = serde_json::from_str(&old).map_err(e)?;
+        for col in &schema.columns {
+            if !old.columns.iter().any(|c| c.id == col.id) {
+                let exists: bool = tx.query_row("SELECT EXISTS(SELECT 1 FROM db_column_ids WHERE database_id=?1 AND column_id=?2)",params![id,col.id],|r|r.get(0)).map_err(e)?;
+                if exists {
+                    return Err("A deleted column id cannot be reused".into());
+                }
+                tx.execute(
+                    "INSERT INTO db_column_ids(database_id,column_id) VALUES (?1,?2)",
+                    params![id, col.id],
+                )
+                .map_err(e)?;
+            }
+        }
+        // Preserve a value under its former type when no conversion is available.
+        for col in &schema.columns {
+            if let Some(previous) = old
+                .columns
+                .iter()
+                .find(|c| c.id == col.id && c.kind != col.kind)
+            {
+                let mut stmt = tx
+                    .prepare("SELECT id,cells FROM db_rows WHERE database_id=?")
+                    .map_err(e)?;
+                let rows: Vec<(String, String)> = stmt
+                    .query_map([id], |r| Ok((r.get(0)?, r.get(1)?)))
+                    .map_err(e)?
+                    .collect::<std::result::Result<_, _>>()
+                    .map_err(e)?;
+                drop(stmt);
+                for (row_id, cells) in rows {
+                    let mut cells: Map<String, Json> = serde_json::from_str(&cells).map_err(e)?;
+                    let mut saved = cells
+                        .remove("$types")
+                        .and_then(|v| v.as_object().cloned())
+                        .unwrap_or_default();
+                    let mut types = saved
+                        .remove(&col.id)
+                        .and_then(|v| v.as_object().cloned())
+                        .unwrap_or_default();
+                    let current = cells.remove(&col.id);
+                    let restored = types.remove(&col.kind);
+                    let converted = current.as_ref().and_then(|v| {
+                        column_type(&col.kind)
+                            .unwrap()
+                            .convert(v, &previous.kind, &col.config)
+                    });
+                    if converted.is_none() {
+                        if let Some(ref value) = current {
+                            types.insert(previous.kind.clone(), value.clone());
+                        }
+                    } else {
+                        types.remove(&previous.kind);
+                    }
+                    let converted = restored.or(converted);
+                    if let Some(v) = converted {
+                        cells.insert(col.id.clone(), v);
+                    }
+                    if !types.is_empty() {
+                        saved.insert(col.id.clone(), Json::Object(types));
+                    }
+                    if !saved.is_empty() {
+                        cells.insert("$types".into(), Json::Object(saved));
+                    }
+                    tx.execute(
+                        "UPDATE db_rows SET cells=?2,revision=revision+1,updated_at=?3 WHERE id=?1",
+                        params![row_id, Json::Object(cells).to_string(), now_ms()],
+                    )
+                    .map_err(e)?;
+                }
+            }
+        }
+        tx.execute(
+            "UPDATE db_databases SET schema=?2,revision=revision+1,updated_at=?3 WHERE id=?1",
+            params![id, serde_json::to_string(schema).map_err(e)?, now_ms()],
+        )
+        .map_err(e)?;
+        let revision = tx
+            .query_row("SELECT revision FROM db_databases WHERE id=?", [id], |r| {
+                r.get(0)
+            })
+            .map_err(e)?;
+        tx.commit().map_err(e)?;
+        Ok(revision)
+    }
+    pub fn database_row(&self, database_id: &str, id: &str) -> Result<Option<DatabaseRow>> {
+        let db = self.read()?;
+        db.query_row(
+            &format!("SELECT {ROW} FROM db_rows WHERE database_id=?1 AND id=?2"),
+            params![database_id, id],
+            row,
+        )
+        .optional()
+        .map_err(e)
+    }
+    pub fn save_database_row(
+        &self,
+        database_id: &str,
+        id: Option<&str>,
+        rank: &str,
+        subject: Option<&ItemRef>,
+        cells: &Map<String, Json>,
+        body: &str,
+    ) -> Result<DatabaseRow> {
+        rank_between(Some(rank), None)?;
+        if subject.is_some_and(|s| s.kind.is_empty() || s.id.is_empty() || s.anchor.is_some()) {
+            return Err("Invalid subject".into());
+        }
+        let db = self.db()?;
+        let tx = db.unchecked_transaction().map_err(e)?;
+        let schema: String = tx
+            .query_row(
+                "SELECT schema FROM db_databases WHERE id=?",
+                [database_id],
+                |r| r.get(0),
+            )
+            .map_err(e)?;
+        let schema: Schema = serde_json::from_str(&schema).map_err(e)?;
+        let mut clean = Map::new();
+        for col in &schema.columns {
+            if let Some(v) = cells.get(&col.id) {
+                if matches!(col.kind.as_str(), "createdAt" | "updatedAt")
+                    || !column_type(&col.kind).unwrap().valid(v, &col.config)
+                {
+                    return Err(format!("Invalid value for {}", col.name));
+                }
+                clean.insert(col.id.clone(), column_type(&col.kind).unwrap().normalize(v));
+            }
+        }
+        let id = id.map(str::to_owned).unwrap_or_else(new_id);
+        let now = now_ms();
+        let existing: Option<String> = tx
+            .query_row(
+                "SELECT cells FROM db_rows WHERE id=?1 AND database_id=?2",
+                params![id, database_id],
+                |r| r.get(0),
+            )
+            .optional()
+            .map_err(e)?;
+        if let Some(existing) = existing {
+            let previous: Map<String, Json> = serde_json::from_str(&existing).map_err(e)?;
+            if let Some(mut saved) = previous.get("$types").and_then(Json::as_object).cloned() {
+                saved.retain(|k, _| schema.columns.iter().any(|c| c.id == *k));
+                if !saved.is_empty() {
+                    clean.insert("$types".into(), Json::Object(saved));
+                }
+            }
+        }
+        tx.execute("INSERT INTO db_rows(id,database_id,rank,subject_kind,subject_id,cells,body,created_at,updated_at) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?8) ON CONFLICT(id) DO UPDATE SET rank=excluded.rank,subject_kind=excluded.subject_kind,subject_id=excluded.subject_id,cells=excluded.cells,body=excluded.body,revision=db_rows.revision+1,updated_at=excluded.updated_at WHERE db_rows.database_id=excluded.database_id",params![id,database_id,rank,subject.map(|s| &s.kind),subject.map(|s| &s.id),Json::Object(clean).to_string(),body,now]).map_err(e)?;
+        tx.execute(
+            "UPDATE db_databases SET revision=revision+1,updated_at=?2 WHERE id=?1",
+            params![database_id, now],
+        )
+        .map_err(e)?;
+        let result = tx
+            .query_row(
+                &format!("SELECT {ROW} FROM db_rows WHERE database_id=?1 AND id=?2"),
+                params![database_id, id],
+                row,
+            )
+            .map_err(e)?;
+        tx.commit().map_err(e)?;
+        Ok(result)
+    }
+    pub fn delete_database_row(&self, database_id: &str, id: &str) -> Result<Option<JournalEntry>> {
+        let (_, entry) =
+            self.journaled("database-row", "Delete database row", &[], |db, rec| {
+                rec.watch(
+                    db,
+                    "db_rows",
+                    "database_id=? AND id=?",
+                    vec![database_id.to_string().into(), id.to_string().into()],
+                )?;
+                let n = db
+                    .execute(
+                        "DELETE FROM db_rows WHERE database_id=?1 AND id=?2",
+                        params![database_id, id],
+                    )
+                    .map_err(e)?;
+                if n > 0 {
+                    db.execute(
+                        "UPDATE db_databases SET revision=revision+1,updated_at=?2 WHERE id=?1",
+                        params![database_id, now_ms()],
+                    )
+                    .map_err(e)?;
+                }
+                Ok(())
+            })?;
+        Ok(entry)
+    }
+    pub fn delete_database(&self, id: &str) -> Result<bool> {
+        let db = self.db()?;
+        Ok(db
+            .execute("DELETE FROM db_databases WHERE id=?", [id])
+            .map_err(e)?
+            > 0)
+    }
+}

@@ -1,0 +1,553 @@
+use super::*;
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct SnapshotRow {
+    pub id: String,
+    pub rank: String,
+    pub subject: Option<ItemRef>,
+    pub cells: Map<String, Json>,
+    pub revision: i64,
+    pub created_at: i64,
+    pub updated_at: i64,
+}
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum ViewFilter {
+    All {
+        filters: Vec<ViewFilter>,
+    },
+    Any {
+        filters: Vec<ViewFilter>,
+    },
+    Not {
+        filter: Box<ViewFilter>,
+    },
+    Condition {
+        column: String,
+        op: String,
+        value: Json,
+    },
+}
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct ViewSort {
+    pub column: String,
+    #[serde(default)]
+    pub descending: bool,
+}
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct ViewSpec {
+    #[serde(default)]
+    pub filter: Option<ViewFilter>,
+    #[serde(default)]
+    pub sorts: Vec<ViewSort>,
+    #[serde(default)]
+    pub group: Option<String>,
+    #[serde(default)]
+    pub search: String,
+}
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+pub struct ViewGroup {
+    pub value: Json,
+    pub count: usize,
+    pub offset: usize,
+}
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct ViewWindow {
+    pub rows: Vec<SnapshotRow>,
+    pub groups: Vec<ViewGroup>,
+    pub total: usize,
+}
+#[derive(Clone)]
+struct ViewIndex {
+    positions: Vec<usize>,
+    groups: Vec<ViewGroup>,
+}
+/// In-memory rows and cached view indexes. The cache is cleared whenever rows change.
+pub struct TableSnapshot {
+    pub database: Database,
+    rows: Vec<SnapshotRow>,
+    cache: std::collections::VecDeque<(String, ViewIndex)>,
+}
+fn snapshot_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<SnapshotRow> {
+    let kind: Option<String> = r.get(2)?;
+    let id: Option<String> = r.get(3)?;
+    let text: String = r.get(4)?;
+    let cells = serde_json::from_str(&text).map_err(|e| {
+        rusqlite::Error::FromSqlConversionFailure(4, rusqlite::types::Type::Text, Box::new(e))
+    })?;
+    Ok(SnapshotRow {
+        id: r.get(0)?,
+        rank: r.get(1)?,
+        subject: kind.zip(id).map(|(kind, id)| ItemRef {
+            kind,
+            id,
+            anchor: None,
+        }),
+        cells,
+        revision: r.get(5)?,
+        created_at: r.get(6)?,
+        updated_at: r.get(7)?,
+    })
+}
+impl Store {
+    /// One ordered query reads all row metadata and cells, without bodies.
+    pub fn database_snapshot(&self, id: &str) -> Result<TableSnapshot> {
+        let db = self.read()?;
+        let tx = db.unchecked_transaction().map_err(e)?;
+        let (schema, revision, updated_at): (String, i64, i64) = tx
+            .query_row(
+                "SELECT schema,revision,updated_at FROM db_databases WHERE id=?",
+                [id],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
+            .map_err(e)?;
+        let database = Database {
+            id: id.into(),
+            schema: serde_json::from_str(&schema).map_err(e)?,
+            revision,
+            updated_at,
+        };
+        let mut stmt=tx.prepare("SELECT id,rank,subject_kind,subject_id,cells,revision,created_at,updated_at FROM db_rows WHERE database_id=? ORDER BY rank,id").map_err(e)?;
+        let rows = stmt
+            .query_map([id], snapshot_row)
+            .map_err(e)?
+            .collect::<std::result::Result<Vec<_>, _>>()
+            .map_err(e)?;
+        drop(stmt);
+        tx.commit().map_err(e)?;
+        Ok(TableSnapshot {
+            database,
+            rows,
+            cache: Default::default(),
+        })
+    }
+}
+enum CompiledFilter<'a> {
+    All(Vec<CompiledFilter<'a>>),
+    Any(Vec<CompiledFilter<'a>>),
+    Not(Box<CompiledFilter<'a>>),
+    Condition(&'a Column, &'static dyn ColumnType, &'a str, &'a Json),
+}
+impl CompiledFilter<'_> {
+    fn matches(&self, row: &SnapshotRow) -> bool {
+        match self {
+            Self::All(fs) => fs.iter().all(|f| f.matches(row)),
+            Self::Any(fs) => fs.iter().any(|f| f.matches(row)),
+            Self::Not(f) => !f.matches(row),
+            Self::Condition(c, t, op, v) => {
+                t.matches(&TableSnapshot::value(row, c), op, v, &c.config)
+            }
+        }
+    }
+}
+impl TableSnapshot {
+    #[cfg(test)]
+    pub(super) fn cache_len_for_test(&self) -> usize {
+        self.cache.len()
+    }
+    pub fn len(&self) -> usize {
+        self.rows.len()
+    }
+    pub fn is_empty(&self) -> bool {
+        self.rows.is_empty()
+    }
+    fn column(&self, id: &str) -> Result<&Column> {
+        self.database
+            .schema
+            .columns
+            .iter()
+            .find(|c| c.id == id)
+            .ok_or_else(|| format!("Unknown column: {id}"))
+    }
+    fn value<'a>(row: &'a SnapshotRow, col: &Column) -> std::borrow::Cow<'a, Json> {
+        match col.kind.as_str() {
+            "createdAt" => std::borrow::Cow::Owned(Json::from(row.created_at)),
+            "updatedAt" => std::borrow::Cow::Owned(Json::from(row.updated_at)),
+            _ => std::borrow::Cow::Borrowed(row.cells.get(&col.id).unwrap_or(&Json::Null)),
+        }
+    }
+    fn compile_filter<'a>(&'a self, filter: &'a ViewFilter) -> Result<CompiledFilter<'a>> {
+        Ok(match filter {
+            ViewFilter::All { filters } => CompiledFilter::All(
+                filters
+                    .iter()
+                    .map(|f| self.compile_filter(f))
+                    .collect::<Result<_>>()?,
+            ),
+            ViewFilter::Any { filters } => CompiledFilter::Any(
+                filters
+                    .iter()
+                    .map(|f| self.compile_filter(f))
+                    .collect::<Result<_>>()?,
+            ),
+            ViewFilter::Not { filter } => {
+                CompiledFilter::Not(Box::new(self.compile_filter(filter)?))
+            }
+            ViewFilter::Condition { column, op, value } => {
+                let col = self.column(column)?;
+                let ty = column_type(&col.kind).ok_or("Unknown column type")?;
+                if !ty.operators().contains(&op.as_str())
+                    || (!matches!(op.as_str(), "empty" | "notEmpty")
+                        && !(if col.kind == "multiSelect" && op == "contains" {
+                            option(value, &col.config)
+                        } else {
+                            ty.valid(value, &col.config)
+                        }))
+                {
+                    return Err("Invalid filter".into());
+                }
+                CompiledFilter::Condition(col, ty, op, value)
+            }
+        })
+    }
+    fn index(&self, spec: &ViewSpec) -> Result<ViewIndex> {
+        let filter = spec
+            .filter
+            .as_ref()
+            .map(|f| self.compile_filter(f))
+            .transpose()?;
+        let sorts = spec
+            .sorts
+            .iter()
+            .map(|s| {
+                let c = self.column(&s.column)?;
+                Ok((c, column_type(&c.kind).unwrap(), s.descending))
+            })
+            .collect::<Result<Vec<_>>>()?;
+        let group = spec
+            .group
+            .as_ref()
+            .map(|id| -> Result<_> {
+                let c = self.column(id)?;
+                Ok((c, column_type(&c.kind).unwrap()))
+            })
+            .transpose()?;
+        let search = spec.search.trim().to_lowercase();
+        let search_cols = self
+            .database
+            .schema
+            .columns
+            .iter()
+            .map(|c| (c, column_type(&c.kind).unwrap()))
+            .collect::<Vec<_>>();
+        let mut entries = self
+            .rows
+            .iter()
+            .enumerate()
+            .filter(|(_, row)| {
+                filter.as_ref().is_none_or(|f| f.matches(row))
+                    && (search.is_empty()
+                        || search_cols.iter().any(|(c, t)| {
+                            t.text(&Self::value(row, c), &c.config)
+                                .to_lowercase()
+                                .contains(&search)
+                        }))
+            })
+            .map(|(i, row)| {
+                let group_key = group.map(|(c, t)| t.sort_key(&Self::value(row, c), &c.config));
+                let keys = sorts
+                    .iter()
+                    .map(|(c, t, _)| t.sort_key(&Self::value(row, c), &c.config))
+                    .collect::<Vec<_>>();
+                (i, group_key, keys)
+            })
+            .collect::<Vec<_>>();
+        if group.is_some() || !sorts.is_empty() {
+            entries.sort_by(|a, b| {
+                if let (Some(x), Some(y)) = (&a.1, &b.1) {
+                    let order = x.compare(y);
+                    if order != Ordering::Equal {
+                        return order;
+                    }
+                }
+                for (i, (_, _, descending)) in sorts.iter().enumerate() {
+                    let x = &a.2[i];
+                    let y = &b.2[i];
+                    let order = x.compare(y);
+                    if order != Ordering::Equal {
+                        return if *descending
+                            && !matches!(x, SortKey::Null)
+                            && !matches!(y, SortKey::Null)
+                        {
+                            order.reverse()
+                        } else {
+                            order
+                        };
+                    }
+                }
+                let a = &self.rows[a.0];
+                let b = &self.rows[b.0];
+                a.rank.cmp(&b.rank).then_with(|| a.id.cmp(&b.id))
+            });
+        }
+        let mut groups: Vec<ViewGroup> = Vec::new();
+        if let Some((col, ty)) = group {
+            let mut previous: Option<&SortKey> = None;
+            for (offset, (i, key, _)) in entries.iter().enumerate() {
+                let key = key.as_ref().unwrap();
+                if previous.is_some_and(|p| p.compare(key) == Ordering::Equal) {
+                    groups.last_mut().unwrap().count += 1;
+                } else {
+                    groups.push(ViewGroup {
+                        value: ty.group(&Self::value(&self.rows[*i], col), &col.config),
+                        count: 1,
+                        offset,
+                    });
+                }
+                previous = Some(key);
+            }
+        }
+        Ok(ViewIndex {
+            positions: entries.into_iter().map(|e| e.0).collect(),
+            groups,
+        })
+    }
+    /// A window is independent of the representation of the cached view index.
+    pub fn window(&mut self, spec: &ViewSpec, offset: usize, limit: usize) -> Result<ViewWindow> {
+        let key = serde_json::to_string(spec).map_err(e)?;
+        if let Some(pos) = self.cache.iter().position(|(k, _)| k == &key) {
+            let entry = self.cache.remove(pos).unwrap();
+            self.cache.push_front(entry);
+        } else {
+            let index = self.index(spec)?;
+            self.cache.push_front((key, index));
+            if self.cache.len() > 8 {
+                self.cache.pop_back();
+            }
+        }
+        let index = &self.cache.front().unwrap().1;
+        let total = index.positions.len();
+        let rows = index
+            .positions
+            .iter()
+            .skip(offset)
+            .take(limit)
+            .map(|i| self.rows[*i].clone())
+            .collect();
+        Ok(ViewWindow {
+            rows,
+            groups: index.groups.clone(),
+            total,
+        })
+    }
+    /// Writes a cell before changing the snapshot, so a failed write cannot corrupt it.
+    pub fn set_cell(
+        &mut self,
+        store: &Store,
+        row_id: &str,
+        column: &str,
+        value: Json,
+    ) -> Result<()> {
+        let col = self.column(column)?;
+        if matches!(col.kind.as_str(), "createdAt" | "updatedAt")
+            || !column_type(&col.kind).unwrap().valid(&value, &col.config)
+        {
+            return Err("Invalid cell value".into());
+        }
+        let pos = self
+            .rows
+            .iter()
+            .position(|r| r.id == row_id)
+            .ok_or("Unknown database row")?;
+        let db = store.db()?;
+        let tx = db.unchecked_transaction().map_err(e)?;
+        let revision: i64 = tx
+            .query_row(
+                "SELECT revision FROM db_databases WHERE id=?",
+                [&self.database.id],
+                |r| r.get(0),
+            )
+            .map_err(e)?;
+        if revision != self.database.revision {
+            return Err("Database snapshot is stale".into());
+        }
+        let current = tx
+            .query_row(
+                &format!("SELECT {ROW} FROM db_rows WHERE database_id=?1 AND id=?2"),
+                params![self.database.id, row_id],
+                row,
+            )
+            .map_err(e)?;
+        if current.revision != self.rows[pos].revision {
+            return Err("Database snapshot is stale".into());
+        }
+        let mut cells = current.cells;
+        cells.retain(|id, _| {
+            id == "$types" || self.database.schema.columns.iter().any(|c| c.id == *id)
+        });
+        cells.insert(
+            column.into(),
+            column_type(&col.kind).unwrap().normalize(&value),
+        );
+        let now = now_ms();
+        tx.execute("UPDATE db_rows SET cells=?3,revision=revision+1,updated_at=?4 WHERE database_id=?1 AND id=?2",params![self.database.id,row_id,Json::Object(cells.clone()).to_string(),now]).map_err(e)?;
+        tx.execute(
+            "UPDATE db_databases SET revision=revision+1,updated_at=?2 WHERE id=?1",
+            params![self.database.id, now],
+        )
+        .map_err(e)?;
+        tx.commit().map_err(e)?;
+        let row = &mut self.rows[pos];
+        row.cells = cells;
+        row.revision += 1;
+        row.updated_at = now;
+        self.database.revision += 1;
+        self.database.updated_at = now;
+        self.cache.clear();
+        Ok(())
+    }
+    /// Adds a free row and inserts it into the snapshot's manual order.
+    pub fn add_row(
+        &mut self,
+        store: &Store,
+        rank: &str,
+        cells: &Map<String, Json>,
+        body: &str,
+    ) -> Result<SnapshotRow> {
+        rank_between(Some(rank), None)?;
+        for (id, value) in cells {
+            let col = self.column(id)?;
+            if matches!(col.kind.as_str(), "createdAt" | "updatedAt")
+                || !column_type(&col.kind).unwrap().valid(value, &col.config)
+            {
+                return Err("Invalid cell value".into());
+            }
+        }
+        let cells: Map<String, Json> = cells
+            .iter()
+            .map(|(id, value)| {
+                let col = self.column(id).unwrap();
+                (id.clone(), column_type(&col.kind).unwrap().normalize(value))
+            })
+            .collect();
+        let db = store.db()?;
+        let tx = db.unchecked_transaction().map_err(e)?;
+        let revision: i64 = tx
+            .query_row(
+                "SELECT revision FROM db_databases WHERE id=?",
+                [&self.database.id],
+                |r| r.get(0),
+            )
+            .map_err(e)?;
+        if revision != self.database.revision {
+            return Err("Database snapshot is stale".into());
+        }
+        let id = new_id();
+        let now = now_ms();
+        tx.execute("INSERT INTO db_rows(id,database_id,rank,cells,body,created_at,updated_at) VALUES (?1,?2,?3,?4,?5,?6,?6)",params![id,self.database.id,rank,Json::Object(cells.clone()).to_string(),body,now]).map_err(e)?;
+        tx.execute(
+            "UPDATE db_databases SET revision=revision+1,updated_at=?2 WHERE id=?1",
+            params![self.database.id, now],
+        )
+        .map_err(e)?;
+        tx.commit().map_err(e)?;
+        let row = SnapshotRow {
+            id,
+            rank: rank.into(),
+            subject: None,
+            cells: cells.clone(),
+            revision: 1,
+            created_at: now,
+            updated_at: now,
+        };
+        let pos = self
+            .rows
+            .partition_point(|r| (&r.rank, &r.id) < (&row.rank, &row.id));
+        self.rows.insert(pos, row.clone());
+        self.database.revision += 1;
+        self.database.updated_at = now;
+        self.cache.clear();
+        Ok(row)
+    }
+    /// Moves a row in manual order; sorted views remain sorted by their columns.
+    pub fn move_row(&mut self, store: &Store, row_id: &str, rank: &str) -> Result<()> {
+        rank_between(Some(rank), None)?;
+        let pos = self
+            .rows
+            .iter()
+            .position(|r| r.id == row_id)
+            .ok_or("Unknown database row")?;
+        let db = store.db()?;
+        let tx = db.unchecked_transaction().map_err(e)?;
+        let revision: i64 = tx
+            .query_row(
+                "SELECT revision FROM db_databases WHERE id=?",
+                [&self.database.id],
+                |r| r.get(0),
+            )
+            .map_err(e)?;
+        if revision != self.database.revision {
+            return Err("Database snapshot is stale".into());
+        }
+        let now = now_ms();
+        tx.execute("UPDATE db_rows SET rank=?3,revision=revision+1,updated_at=?4 WHERE database_id=?1 AND id=?2",params![self.database.id,row_id,rank,now]).map_err(e)?;
+        tx.execute(
+            "UPDATE db_databases SET revision=revision+1,updated_at=?2 WHERE id=?1",
+            params![self.database.id, now],
+        )
+        .map_err(e)?;
+        tx.commit().map_err(e)?;
+        let mut row = self.rows.remove(pos);
+        row.rank = rank.into();
+        row.revision += 1;
+        row.updated_at = now;
+        let pos = self
+            .rows
+            .partition_point(|r| (&r.rank, &r.id) < (&row.rank, &row.id));
+        self.rows.insert(pos, row);
+        self.database.revision += 1;
+        self.database.updated_at = now;
+        self.cache.clear();
+        Ok(())
+    }
+    /// Deletes a row through the library journal and removes it from the open snapshot.
+    pub fn delete_row(&mut self, store: &Store, row_id: &str) -> Result<Option<JournalEntry>> {
+        let pos = self
+            .rows
+            .iter()
+            .position(|r| r.id == row_id)
+            .ok_or("Unknown database row")?;
+        let now = now_ms();
+        let (_, entry) =
+            store.journaled("database-row", "Delete database row", &[], |db, rec| {
+                let revision: i64 = db
+                    .query_row(
+                        "SELECT revision FROM db_databases WHERE id=?",
+                        [&self.database.id],
+                        |r| r.get(0),
+                    )
+                    .map_err(e)?;
+                if revision != self.database.revision {
+                    return Err("Database snapshot is stale".into());
+                }
+                rec.watch(
+                    db,
+                    "db_rows",
+                    "database_id=? AND id=?",
+                    vec![self.database.id.clone().into(), row_id.to_string().into()],
+                )?;
+                let n = db
+                    .execute(
+                        "DELETE FROM db_rows WHERE database_id=?1 AND id=?2",
+                        params![self.database.id, row_id],
+                    )
+                    .map_err(e)?;
+                if n == 0 {
+                    return Err("Unknown database row".into());
+                }
+                db.execute(
+                    "UPDATE db_databases SET revision=revision+1,updated_at=?2 WHERE id=?1",
+                    params![self.database.id, now],
+                )
+                .map_err(e)?;
+                Ok(())
+            })?;
+        self.rows.remove(pos);
+        self.database.revision += 1;
+        self.database.updated_at = now;
+        self.cache.clear();
+        Ok(entry)
+    }
+}

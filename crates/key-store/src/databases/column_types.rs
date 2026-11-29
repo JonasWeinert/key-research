@@ -1,0 +1,436 @@
+use super::*;
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum SortKey {
+    Null,
+    Number(f64),
+    Text(String),
+    Bool(bool),
+    List(Vec<usize>),
+}
+impl SortKey {
+    pub fn compare(&self, other: &Self) -> Ordering {
+        match (self, other) {
+            (Self::Null, Self::Null) => Ordering::Equal,
+            (Self::Null, _) => Ordering::Greater,
+            (_, Self::Null) => Ordering::Less,
+            (Self::Number(a), Self::Number(b)) => a.partial_cmp(b).unwrap_or(Ordering::Equal),
+            (Self::Text(a), Self::Text(b)) => a.cmp(b),
+            (Self::Bool(a), Self::Bool(b)) => a.cmp(b),
+            (Self::List(a), Self::List(b)) => a.cmp(b),
+            _ => Ordering::Equal,
+        }
+    }
+}
+/// Behavior shared by the stored column types. Null is the empty value for every type.
+pub trait ColumnType: Sync {
+    fn valid(&self, value: &Json, config: &Json) -> bool;
+    fn sort_key(&self, value: &Json, _config: &Json) -> SortKey {
+        basic_key(value)
+    }
+    fn compare(&self, a: &Json, b: &Json, config: &Json) -> Ordering {
+        self.sort_key(a, config).compare(&self.sort_key(b, config))
+    }
+    fn operators(&self) -> &'static [&'static str] {
+        BASIC
+    }
+    fn matches(&self, value: &Json, op: &str, expected: &Json, config: &Json) -> bool {
+        match op {
+            "is" => self.compare(value, expected, config) == Ordering::Equal,
+            "isNot" => self.compare(value, expected, config) != Ordering::Equal,
+            "empty" => empty(value),
+            "notEmpty" => !empty(value),
+            "contains" if value.is_array() && expected.is_string() => {
+                value.as_array().is_some_and(|a| a.contains(expected))
+            }
+            "contains" => self
+                .text(value, config)
+                .to_lowercase()
+                .contains(&self.text(expected, config).to_lowercase()),
+            "greater" => {
+                !empty(value) && self.compare(value, expected, config) == Ordering::Greater
+            }
+            "less" => !empty(value) && self.compare(value, expected, config) == Ordering::Less,
+            _ => false,
+        }
+    }
+    fn group(&self, value: &Json, _config: &Json) -> Json {
+        value.clone()
+    }
+    fn text(&self, value: &Json, _config: &Json) -> String {
+        match value {
+            Json::String(s) => s.clone(),
+            Json::Null => String::new(),
+            v => v.to_string(),
+        }
+    }
+    fn convert(&self, value: &Json, _from: &str, config: &Json) -> Option<Json> {
+        self.valid(value, config).then(|| value.clone())
+    }
+    fn normalize(&self, value: &Json) -> Json {
+        value.clone()
+    }
+}
+fn empty(v: &Json) -> bool {
+    v.is_null() || v.as_str() == Some("") || v.as_array().is_some_and(Vec::is_empty)
+}
+fn basic_key(v: &Json) -> SortKey {
+    if empty(v) {
+        return SortKey::Null;
+    }
+    match v {
+        Json::Number(n) => SortKey::Number(n.as_f64().unwrap_or(0.0)),
+        Json::Bool(b) => SortKey::Bool(*b),
+        Json::String(s) => SortKey::Text(s.to_lowercase()),
+        _ => SortKey::Text(v.to_string().to_lowercase()),
+    }
+}
+const BASIC: &[&str] = &["is", "isNot", "empty", "notEmpty"];
+const TEXT_OPS: &[&str] = &["is", "isNot", "empty", "notEmpty", "contains"];
+const ORDERED: &[&str] = &["is", "isNot", "empty", "notEmpty", "greater", "less"];
+fn string_conversion(v: &Json) -> Option<Json> {
+    if v.is_string() || v.is_null() {
+        Some(v.clone())
+    } else if v.is_number() || v.is_boolean() {
+        Some(Json::String(v.to_string()))
+    } else {
+        None
+    }
+}
+struct Title;
+impl ColumnType for Title {
+    fn valid(&self, v: &Json, _: &Json) -> bool {
+        v.is_null() || v.is_string()
+    }
+    fn operators(&self) -> &'static [&'static str] {
+        TEXT_OPS
+    }
+    fn convert(&self, v: &Json, _: &str, _: &Json) -> Option<Json> {
+        string_conversion(v)
+    }
+}
+struct Text;
+impl ColumnType for Text {
+    fn valid(&self, v: &Json, _: &Json) -> bool {
+        v.is_null() || v.is_string()
+    }
+    fn operators(&self) -> &'static [&'static str] {
+        TEXT_OPS
+    }
+    fn convert(&self, v: &Json, _: &str, _: &Json) -> Option<Json> {
+        string_conversion(v)
+    }
+}
+struct Url;
+impl ColumnType for Url {
+    fn valid(&self, v: &Json, _: &Json) -> bool {
+        v.is_null() || v.as_str().is_some_and(|s| !s.trim().is_empty())
+    }
+    fn operators(&self) -> &'static [&'static str] {
+        TEXT_OPS
+    }
+    fn convert(&self, v: &Json, _: &str, c: &Json) -> Option<Json> {
+        let v = string_conversion(v)?;
+        self.valid(&v, c).then(|| self.normalize(&v))
+    }
+    fn normalize(&self, v: &Json) -> Json {
+        v.as_str()
+            .map(|s| Json::String(s.trim().into()))
+            .unwrap_or_else(|| v.clone())
+    }
+}
+struct Number;
+impl ColumnType for Number {
+    fn valid(&self, v: &Json, _: &Json) -> bool {
+        v.is_null() || v.is_number()
+    }
+    fn operators(&self) -> &'static [&'static str] {
+        ORDERED
+    }
+    fn convert(&self, v: &Json, _: &str, _: &Json) -> Option<Json> {
+        if v.is_null() || v.is_number() {
+            Some(v.clone())
+        } else {
+            v.as_str()?
+                .trim()
+                .parse::<f64>()
+                .ok()
+                .and_then(serde_json::Number::from_f64)
+                .map(Json::Number)
+        }
+    }
+}
+struct Checkbox;
+impl ColumnType for Checkbox {
+    fn valid(&self, v: &Json, _: &Json) -> bool {
+        v.is_null() || v.is_boolean()
+    }
+}
+// ISO calendar date or date-time; offset-bearing times compare in UTC. Date-only and
+// local date-times use the same civil timeline (no implicit machine time zone).
+fn date_number(s: &str) -> Option<f64> {
+    let b = s.as_bytes();
+    if b.len() < 10 || b[4] != b'-' || b[7] != b'-' {
+        return None;
+    }
+    let number = |a: usize, z: usize| -> Option<i64> {
+        let x = b.get(a..z)?;
+        if !x.iter().all(u8::is_ascii_digit) {
+            return None;
+        }
+        std::str::from_utf8(x).ok()?.parse().ok()
+    };
+    let y = number(0, 4)?;
+    let m = number(5, 7)?;
+    let d = number(8, 10)?;
+    if !(1..=12).contains(&m) {
+        return None;
+    }
+    let leap = y % 4 == 0 && (y % 100 != 0 || y % 400 == 0);
+    let days = [
+        31,
+        if leap { 29 } else { 28 },
+        31,
+        30,
+        31,
+        30,
+        31,
+        31,
+        30,
+        31,
+        30,
+        31,
+    ];
+    if d < 1 || d > days[(m - 1) as usize] {
+        return None;
+    }
+    let yy = y - if m <= 2 { 1 } else { 0 };
+    let era = yy.div_euclid(400);
+    let yoe = yy - era * 400;
+    let mp = m + if m > 2 { -3 } else { 9 };
+    let day = era * 146097 + yoe * 365 + yoe / 4 - yoe / 100 + (153 * mp + 2) / 5 + d - 1;
+    if b.len() == 10 {
+        return Some((day * 86400) as f64);
+    }
+    if b.len() < 16 || !matches!(b[10], b'T' | b't') || b[13] != b':' {
+        return None;
+    }
+    let h = number(11, 13)?;
+    let min = number(14, 16)?;
+    if h > 23 || min > 59 {
+        return None;
+    }
+    let mut i = 16;
+    let mut sec = 0.0;
+    if b.get(i) == Some(&b':') {
+        let n = number(i + 1, i + 3)?;
+        if n > 59 {
+            return None;
+        }
+        sec = n as f64;
+        i += 3;
+        if b.get(i) == Some(&b'.') {
+            i += 1;
+            let start = i;
+            while b.get(i).is_some_and(u8::is_ascii_digit) {
+                i += 1;
+            }
+            if i == start {
+                return None;
+            }
+            sec += format!("0.{}", std::str::from_utf8(&b[start..i]).ok()?)
+                .parse::<f64>()
+                .ok()?;
+        }
+    }
+    let mut offset = 0;
+    if i < b.len() {
+        if matches!(b[i], b'Z' | b'z') {
+            i += 1;
+        } else if matches!(b[i], b'+' | b'-') {
+            let sign = if b[i] == b'+' { 1 } else { -1 };
+            if b.get(i + 3) != Some(&b':') {
+                return None;
+            }
+            let oh = number(i + 1, i + 3)?;
+            let om = number(i + 4, i + 6)?;
+            if oh > 23 || om > 59 {
+                return None;
+            }
+            offset = sign * (oh * 3600 + om * 60);
+            i += 6;
+        } else {
+            return None;
+        }
+    }
+    if i != b.len() {
+        return None;
+    }
+    Some((day * 86400 + h * 3600 + min * 60 - offset) as f64 + sec)
+}
+fn date_start(v: &Json) -> Option<f64> {
+    date_number(
+        v.as_str()
+            .or_else(|| v.get("start").and_then(Json::as_str))?,
+    )
+}
+struct Date;
+impl ColumnType for Date {
+    fn valid(&self, v: &Json, _: &Json) -> bool {
+        if v.is_null() {
+            return true;
+        }
+        let Some(start) = date_start(v) else {
+            return false;
+        };
+        if v.is_string() {
+            return true;
+        }
+        let Some(o) = v.as_object() else { return false };
+        o.get("end").is_none_or(|e| {
+            e.is_null()
+                || e.as_str()
+                    .and_then(date_number)
+                    .is_some_and(|end| end >= start)
+        })
+    }
+    fn sort_key(&self, v: &Json, _: &Json) -> SortKey {
+        date_start(v).map(SortKey::Number).unwrap_or(SortKey::Null)
+    }
+    fn operators(&self) -> &'static [&'static str] {
+        ORDERED
+    }
+}
+pub(super) fn option(v: &Json, c: &Json) -> bool {
+    v.as_str().is_some_and(|id| {
+        options(c)
+            .iter()
+            .any(|o| o.get("id").and_then(Json::as_str) == Some(id))
+    })
+}
+fn options(c: &Json) -> &[Json] {
+    c.get("options")
+        .and_then(Json::as_array)
+        .map(Vec::as_slice)
+        .unwrap_or(&[])
+}
+fn option_position(v: &Json, c: &Json) -> usize {
+    v.as_str()
+        .and_then(|id| {
+            options(c)
+                .iter()
+                .position(|o| o.get("id").and_then(Json::as_str) == Some(id))
+        })
+        .unwrap_or(usize::MAX)
+}
+fn option_value(v: &Json, c: &Json) -> Json {
+    options(c)
+        .get(option_position(v, c))
+        .cloned()
+        .unwrap_or_else(|| v.clone())
+}
+fn option_text(v: &Json, c: &Json) -> String {
+    let one = |v: &Json| {
+        let o = option_value(v, c);
+        o.get("name")
+            .or_else(|| o.get("label"))
+            .and_then(Json::as_str)
+            .or_else(|| v.as_str())
+            .unwrap_or("")
+            .to_owned()
+    };
+    if let Some(a) = v.as_array() {
+        a.iter().map(one).collect::<Vec<_>>().join(" ")
+    } else {
+        one(v)
+    }
+}
+struct Select;
+impl ColumnType for Select {
+    fn valid(&self, v: &Json, c: &Json) -> bool {
+        v.is_null() || option(v, c)
+    }
+    fn sort_key(&self, v: &Json, c: &Json) -> SortKey {
+        if empty(v) {
+            SortKey::Null
+        } else {
+            SortKey::List(vec![option_position(v, c)])
+        }
+    }
+    fn group(&self, v: &Json, c: &Json) -> Json {
+        if v.is_null() {
+            Json::Null
+        } else {
+            option_value(v, c)
+        }
+    }
+    fn text(&self, v: &Json, c: &Json) -> String {
+        option_text(v, c)
+    }
+}
+struct MultiSelect;
+impl ColumnType for MultiSelect {
+    fn valid(&self, v: &Json, c: &Json) -> bool {
+        v.is_null() || v.as_array().is_some_and(|a| a.iter().all(|v| option(v, c)))
+    }
+    fn sort_key(&self, v: &Json, c: &Json) -> SortKey {
+        if empty(v) {
+            return SortKey::Null;
+        }
+        let mut positions = v
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| option_position(v, c))
+            .collect::<Vec<_>>();
+        positions.sort_unstable();
+        SortKey::List(positions)
+    }
+    fn group(&self, v: &Json, c: &Json) -> Json {
+        if empty(v) {
+            return Json::Null;
+        }
+        let mut a = v.as_array().unwrap().clone();
+        a.sort_by_key(|v| option_position(v, c));
+        Json::Array(a.iter().map(|v| option_value(v, c)).collect())
+    }
+    fn text(&self, v: &Json, c: &Json) -> String {
+        option_text(v, c)
+    }
+    fn operators(&self) -> &'static [&'static str] {
+        TEXT_OPS
+    }
+}
+struct CreatedAt;
+impl ColumnType for CreatedAt {
+    fn valid(&self, v: &Json, _: &Json) -> bool {
+        v.is_null() || v.is_i64() || v.is_u64()
+    }
+    fn operators(&self) -> &'static [&'static str] {
+        ORDERED
+    }
+}
+struct UpdatedAt;
+impl ColumnType for UpdatedAt {
+    fn valid(&self, v: &Json, _: &Json) -> bool {
+        v.is_null() || v.is_i64() || v.is_u64()
+    }
+    fn operators(&self) -> &'static [&'static str] {
+        ORDERED
+    }
+}
+pub fn column_type(kind: &str) -> Option<&'static dyn ColumnType> {
+    match kind {
+        "title" => Some(&Title),
+        "text" => Some(&Text),
+        "url" => Some(&Url),
+        "number" => Some(&Number),
+        "checkbox" => Some(&Checkbox),
+        "date" => Some(&Date),
+        "select" => Some(&Select),
+        "multiSelect" => Some(&MultiSelect),
+        "createdAt" => Some(&CreatedAt),
+        "updatedAt" => Some(&UpdatedAt),
+        _ => None,
+    }
+}
