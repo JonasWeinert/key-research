@@ -25,7 +25,8 @@ Settings › About Key › Acknowledgements), plus `NOTICE` and `licenses/` in i
 
 History: Key once bundled GenOffice's Docs, Sheets, Slides, Markdown and HTML editors, their
 packages and fonts in `apps/key-office`. They were removed in November 2026 (the last two, `agent-core` and `ai-provider`, once the AI fill feature ran on Key's own AI client); document editing
-is now Key's own DOCX editor, built on a fork of WordCraft (`vendor/key-docx`, below). Git
+is now Key's own office editors, built on forks of WordCraft and DeckCraft (`vendor/key-docx`,
+`vendor/key-pptx`, below). Git
 history keeps the removed editors' provenance and licence files.
 
 ## Third-party code inside the tree
@@ -34,7 +35,9 @@ history keeps the removed editors' provenance and licence files.
 |---|---|---|---|
 | beUI adaptations (`packages/design-system`, `apps/key/src/renderer/motion`) | MIT (Saurabh Chauhan) | `BEUI-LICENSE.txt` next to the code | yes |
 | `crates/opendataloader-pdf-rs` (Rust port of opendataloader-pdf, Java, derived from version 2.0 or later; owner-confirmed 2026-11-26) | Apache-2.0 | its `LICENSE`, `README.md` (Provenance), `THIRD_PARTY_NOTICES.md` | yes (host) |
-| `vendor/key-docx` (submodule: Key's fork of WordCraft, storytold/wordcraft; pinned commit in `vendor/upstream.json`): the DOCX editor's engine crates, native host `key-docx-host` and UI package `@key/docx-ui` | MIT OR Apache-2.0 (Key uses MIT; Key's commits in the fork under the same terms) | `vendor/key-docx/LICENSE-MIT`, `LICENSE-APACHE`; in `THIRD-PARTY-NOTICES.txt` §3, its crates' licences in §2 | yes (`backend/key-docx-host`, UI bundled into the shell) |
+| `vendor/key-docx` (submodule: Key's fork of WordCraft, storytold/wordcraft; pinned commit in `vendor/upstream.json`): the DOCX engine crates | MIT OR Apache-2.0 (Key uses MIT; Key's commits in the fork under the same terms) | `vendor/key-docx/LICENSE-MIT`, `LICENSE-APACHE`; in `THIRD-PARTY-NOTICES.txt` §3, its crates' licences in §2 | yes (linked into `backend/key-office-host`) |
+| `vendor/key-pptx` (submodule: Key's fork of DeckCraft, storytold/deckcraft; pinned commit in `vendor/upstream.json`): the presentation engine crates | MIT OR Apache-2.0 (Key uses MIT; Key's commits in the fork under the same terms) | `vendor/key-pptx/LICENSE-MIT`, `LICENSE-APACHE`, `NOTICE`; in `THIRD-PARTY-NOTICES.txt` §3, its crates' licences in §2 | yes (linked into `backend/key-office-host`) |
+| `crates/key-office` (the office host, `key-office-host`) and `apps/key-office/packages/docx-ui` (`@key/docx-ui`): Key's code, begun in the key-docx fork and moved here with its history | MIT OR Apache-2.0, as in the fork (compatible with Key's MIT) | the forks' `LICENSE-MIT`, `LICENSE-APACHE` | yes (`backend/key-office-host`, UI bundled into the shell) |
 | `vendor/hayagriva` 0.10.1 + patch series | MIT OR Apache-2.0 (Key uses MIT; patches under the same terms) | `LICENSE-MIT`, `LICENSE-APACHE`, `NOTICE` | yes (host) |
 | `vendor/pdfium-render-tile` (pdfium-render 0.9.2 + tile patch) | MIT OR Apache-2.0 (Key uses MIT) | `LICENSE-MIT`, `LICENSE.md` | yes (host) |
 | `vendor/gpui-0.2.2-display-fix` | Apache-2.0 | `LICENSE-APACHE` | no (GPUI reader only) |
@@ -65,11 +68,11 @@ into `vendor/craft-i18n` (not committed; `node tools/vendor-update.mjs fetch cra
 in `vendor/upstream.json`). Every file is used unmodified; each keeps its upstream licence, which
 does not extend to Key's code. Two ways in, with different rules:
 
-- **Embedded** in `key-docx-host` (`CRAFT_I18N_DIR`, so linked into the binary): only data
+- **Embedded** in `key-office-host` (`CRAFT_I18N_DIR`, so linked into the binary): only data
   craft-i18n classes *Embeddable* (public domain, CC0, MIT, BSD, Apache-2.0, SCOWL's own
   licence). `vendor-update.mjs` refuses to fetch a commit whose committed `language-data/` file
   has no Embeddable row in craft-i18n's `ATTRIBUTION.md`. The interface catalogs (`locales/`,
-  MIT OR Apache-2.0) are not taken: key-docx-host does not embed them (Key's own UI is localised
+  MIT OR Apache-2.0) are not taken: key-office-host does not embed them (Key's own UI is localised
   separately).
 - **Bundled Language packs** (`Key.app/Contents/Resources/language-packs/<locale>`, separate files
   read at run time, each with its `pack.toml` sources and `LICENCES/`): Embeddable files only,
@@ -169,7 +172,7 @@ definition (JSON) into their own review; it is stored in that review, not in Key
   files and not compiled in; the share-alike term applies to these files (and changes to them),
   not to Key's program code.
 - **Spelling and hyphenation data** (craft-i18n, above): public-domain, CC0, MIT, BSD,
-  Apache-2.0 and SCOWL data embedded in key-docx-host; MPL-2.0, MPL-1.1, LPPL-1.3c, BSD,
+  Apache-2.0 and SCOWL data embedded in key-office-host; MPL-2.0, MPL-1.1, LPPL-1.3c, BSD,
   Apache-2.0 and MIT dictionaries and patterns bundled unmodified as separate Language pack files.
   No GPL, AGPL, LGPL or CC-BY-SA dictionary ships.
 - **opendataloader-pdf port and its layout model**: Apache-2.0.

@@ -149,16 +149,17 @@ function closure(meta, root) {
 
 function rustCrates() {
   try {
-    // The library host's workspace, and the DOCX host (vendor/key-docx, a WordCraft fork whose
-    // workspace also holds upstream's front ends: only what key-docx-host builds with counts).
+    // The library host's workspace, and the office host's (crates/key-office: what
+    // key-office-host builds with, which includes the forks' engine crates, vendor/key-docx and
+    // vendor/key-pptx, but not their upstream front ends).
     const packages = [...cargoMetadata("crates/key-desktop-host/Cargo.toml").packages];
-    if (existsSync(join(REPO, "vendor/key-docx/Cargo.toml"))) {
+    if (existsSync(join(REPO, "vendor/key-docx/Cargo.toml")) && existsSync(join(REPO, "vendor/key-pptx/Cargo.toml"))) {
       try {
-        packages.push(...closure(cargoMetadata("vendor/key-docx/Cargo.toml"), "key-docx-host"));
+        packages.push(...closure(cargoMetadata("crates/key-office/Cargo.toml"), "key-office-host"));
       } catch {}
     }
     // Key's own crates are covered by Key's licence; vendored path crates keep their own entry.
-    const own = (p) => p.source == null && (p.name === "key" || (p.name.startsWith("key-") && !p.manifest_path.includes("/vendor/key-docx/")));
+    const own = (p) => p.source == null && (p.name === "key" || (p.name.startsWith("key-") && !p.manifest_path.includes("/vendor/")));
     const unique = new Map(packages.filter((p) => !own(p)).map((p) => [`${p.name}@${p.version}`, p]));
     return [...unique.values()]
       .map((p) => ({ name: p.name, version: p.version, license: p.license ?? "see repository", url: p.repository ?? `https://crates.io/crates/${p.name}`, dir: dirname(p.manifest_path) }))
@@ -203,7 +204,7 @@ for (const [name, { dir, pkg }] of shipped) {
 }
 
 const crates = rustCrates();
-out += section("2. Rust crates (Key's library host and DOCX host)");
+out += section("2. Rust crates (Key's library host and office host)");
 if (!crates) out += "\ncargo metadata was not available when this file was generated; see Cargo.lock.\n";
 else {
   out += `\n${crates.length} crates:\n\n` + crates.map((c) => `  ${c.name} ${c.version}: ${c.license}\n    ${c.url}\n`).join("");
@@ -227,8 +228,14 @@ out += entry("beUI (motion drawer, table and design-system primitives, adapted b
 if (existsSync(join(REPO, "vendor/key-docx/LICENSE-MIT")))
   out +=
     entry("WordCraft (storytold/wordcraft), as Key's fork key-docx (vendor/key-docx): MIT OR Apache-2.0, used under MIT") +
-    "The DOCX editor's engine (key-docx-host) and UI (@key/docx-ui). Key's changes are under the same terms.\nhttps://github.com/storytold/wordcraft\nhttps://github.com/JonasWeinert/key-docx\n\n" +
+    "The DOCX editor's engine (in key-office-host). Key's DOCX host back-end and UI (@key/docx-ui) began in the fork and are under the same terms.\nhttps://github.com/storytold/wordcraft\nhttps://github.com/JonasWeinert/key-docx\n\n" +
     readRepo("vendor/key-docx/LICENSE-MIT") +
+    "\n";
+if (existsSync(join(REPO, "vendor/key-pptx/LICENSE-MIT")))
+  out +=
+    entry("DeckCraft (storytold/deckcraft), as Key's fork key-pptx (vendor/key-pptx): MIT OR Apache-2.0, used under MIT") +
+    "The presentation editor's engine (in key-office-host).\nhttps://github.com/storytold/deckcraft\nhttps://github.com/JonasWeinert/key-pptx\n\n" +
+    readRepo("vendor/key-pptx/LICENSE-MIT") +
     "\n";
 
 out += section("4. Native binaries");
