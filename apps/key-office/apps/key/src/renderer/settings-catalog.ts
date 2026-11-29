@@ -29,7 +29,7 @@ export const APP_GROUPS: SectionInfo<SettingsSection>[][] = [
   [
     { id: "privacy", label: "Privacy & network", icon: "lock", keywords: "privacy network leaves mac openalex crossref automatic lookups metadata default contact email" },
     { id: "web", label: "Web & browser", icon: "globe", keywords: "web search providers semantic scholar crossref browsing data cookies sign-in passkey" },
-    { id: "access", label: "Library access", icon: "institution", keywords: "institution university library access full text browser extension chrome firefox edge connect find pdf publisher elsevier pause interval" },
+    { id: "access", label: "Library access", icon: "institution", keywords: "institution university library access proxy ezproxy openathens full text browser extension chrome firefox edge connect find pdf publisher elsevier pause interval" },
     { id: "services", label: "Services & API keys", icon: "key", keywords: "api key keychain serpapi openalex google scholar usage integrations" },
     { id: "ai", label: "AI assistant", icon: "sparkle", keywords: "provider openai ollama lm studio endpoint model" },
   ],
