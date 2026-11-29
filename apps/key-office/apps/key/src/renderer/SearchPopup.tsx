@@ -4,7 +4,7 @@
 // filter chips and the filter builder behave as everywhere. Web results are asked for only
 // with the Web pill on or from the "Search the web for …" row; otherwise nothing leaves
 // the Mac. Keyboard first: ↑↓ move, ⇥ applies a suggested filter or jumps to the next
-// group, ⌘1–9 jump to a group, ↩ open, ⌥↩ or ⌘↩ beside, ⌘Y (or Space in the list) quick look.
+// group, ⌘1–9 jump to a group, ↩ open, ⌥↩ or ⌘↩ beside, ⌘Y (or Space in the list) Quick Look, whose ↑↓ step through the results.
 import { DatabasesPill, openDatabaseSearch } from "./db-search-entry";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { GlobalDialog } from "./GlobalDrawer";
@@ -20,7 +20,7 @@ import type { Command } from "./Palette";
 import { fuzzyScore } from "./note-editor/fuzzy";
 import { openItemAt, shellContext, toast } from "./item-actions";
 import { openWebSearchHit } from "./web-page-open";
-import { quickLook, useItemInfo, ItemHeader, ItemBody } from "./item-ui";
+import { followQuickLook, lookEntry, quickLook, toggleQuickLook, useItemInfo, ItemHeader, ItemBody, type LookEntry } from "./item-ui";
 import { useWebSearch, openWebLink, errorText, type WebHit, type WebSearchState } from "./web-search";
 import { useWebAdd, WebAddButton, type WebAdd } from "./WebAddButton";
 import { WebPill, copyCitation, webLink } from "./WebResults";
@@ -221,7 +221,23 @@ export default function SearchPopup({ invoke, workspaceId, label, placeholder, s
     }
     void adder.add(row.hit);
   };
-  const look = (row: Row | undefined) => row?.type === "item" && quickLook(row.group.item);
+  // Quick Look steps through the results with ↑↓ and keeps the active row in step.
+  const itemRows = rows.filter((r): r is Extract<Row, { type: "item" }> => r.type === "item");
+  const lookOptions = () => ({
+    entries: itemRows.map((r) => lookEntry(r.group.item, r.group.item.title)),
+    onMove: (_: unknown, at: number) => setActive(rows.indexOf(itemRows[at])),
+    onOpen: (entry: LookEntry, placement: "tab" | "split") => {
+      const row = itemRows.find((r) => lookEntry(r.group.item).key === entry.key);
+      if (row) activate(row, { beside: placement === "split" });
+    },
+    from: document.querySelector(`.kx-spot [data-row="${active}"]`) ?? undefined,
+  });
+  const look = (row: Row | undefined) => row?.type === "item" && toggleQuickLook(row.group.item, lookOptions());
+  useEffect(() => {
+    if (current?.type !== "item") return;
+    const { from: _from, ...options } = lookOptions();
+    followQuickLook(lookEntry(current.group.item, current.group.item.title), options);
+  }, [current]);
   const moveGroup = (step: number) => {
     if (!groups.length) return;
     const at = groupStarts.reduce((found, s, i) => (s <= active ? i : found), 0);
@@ -337,7 +353,7 @@ export default function SearchPopup({ invoke, workspaceId, label, placeholder, s
         </div>
         <footer className="kx-palette-foot">
           <span>
-            <kbd>↩</kbd> open · <kbd>⌥↩</kbd> beside · <kbd>⇥</kbd> {document.activeElement === input.current ? "filter or next group" : "next group"} · <kbd>⌘Y</kbd> quick look
+            <kbd>↩</kbd> open · <kbd>⌥↩</kbd> beside · <kbd>⇥</kbd> {document.activeElement === input.current ? "filter or next group" : "next group"} · <kbd>⌘Y</kbd> Quick Look
             {expand && (
               <>
                 {" "}
@@ -445,8 +461,8 @@ function ItemPreview({ group, invoke, workspaceId, pattern, onOpen }: { group: I
             <button type="button" className="kx-web-preview-button" title="Open beside (⌥↩)" onClick={() => onOpen(true)}>
               <Icon name="split" size={12} /> Beside
             </button>
-            <button type="button" className="kx-web-preview-button" title="Quick look (⌘Y)" onClick={() => quickLook(group.item)}>
-              <Icon name="search" size={12} /> Quick look
+            <button type="button" className="kx-web-preview-button" title="Quick Look (⌘Y)" onClick={(e) => quickLook(group.item, { from: e.currentTarget.closest(".kx-spot-item") ?? undefined })}>
+              <Icon name="search" size={12} /> Quick Look
             </button>
           </div>
           {group.matches.length > 0 && (

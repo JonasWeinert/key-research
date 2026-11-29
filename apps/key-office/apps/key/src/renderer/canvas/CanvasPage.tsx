@@ -15,7 +15,7 @@ import { bridge as libraryBridge, shortCreators, type Invoke, type Note, type So
 import NoteEditor, { itemHref, markdownToPlainText } from "../note-editor";
 import { noteSources } from "../note-sources";
 import Palette from "../Palette";
-import { CanvasMinimap, HighlightQuote, itemMenuEntries, quickLook, selectItems, showMenu, type MenuEntry } from "../item-ui";
+import { CanvasMinimap, HighlightQuote, itemMenuEntries, lookEntry, quickLookOpen, selectItems, showMenu, toggleQuickLook, type MenuEntry } from "../item-ui";
 import { copyItemLink, describeCount, describeItem, itemsFromHrefs, openItemAt, registerCanvasTarget, toast, type Highlight, type ItemInfo } from "../item-actions";
 import { CHROME, CONTENT_COLORS, contentColor, currentTheme, highlightColor, type Theme } from "./canvas-colors";
 import {
@@ -130,6 +130,8 @@ export default function CanvasPage({ invoke, workspaceId, canvasId, viewId }: { 
   const [color, setColor] = useState<string>("ink");
   const [space, setSpace] = useState(false);
   const spacePanned = useRef(false);
+  // Space pressed here (Quick Look takes the press that closes it, so its release isn't ours).
+  const spaceDown = useRef(false);
   const [dropping, setDropping] = useState(false);
   const sources = useMemo(() => noteSources(invoke, workspaceId), [invoke, workspaceId]);
   /** Cards just placed, which take their content's height once it has loaded. */
@@ -677,6 +679,7 @@ export default function CanvasPage({ invoke, workspaceId, canvasId, viewId }: { 
       if (!space) {
         setSpace(true);
         spacePanned.current = false;
+        spaceDown.current = true;
       }
       return;
     }
@@ -684,7 +687,11 @@ export default function CanvasPage({ invoke, workspaceId, canvasId, viewId }: { 
       e.preventDefault();
       return e.shiftKey ? redo() : undo();
     }
-    if (mod && key === "y") return redo();
+    if (mod && key === "y") {
+      // ⌘Y is redo here (not Quick Look, which Space opens on a card).
+      e.preventDefault();
+      return redo();
+    }
     if (mod && key === "a") {
       e.preventDefault();
       return setSelected(new Set(doc.nodes.map((n) => n.id)));
@@ -801,8 +808,23 @@ export default function CanvasPage({ invoke, workspaceId, canvasId, viewId }: { 
       onKeyUp={(e) => {
         if (e.key !== " " || (e.target as HTMLElement).closest("textarea, input, [contenteditable='true']")) return;
         setSpace(false);
+        if (!spaceDown.current) return;
+        spaceDown.current = false;
         const only = selected.size === 1 ? nodeById.get([...selected][0]) : undefined;
-        if (!spacePanned.current && only?.type === "item") quickLook(only.ref);
+        if (spacePanned.current || only?.type !== "item" || quickLookOpen()) return;
+        // Arrows step through the cards in reading order, selecting each.
+        const cards = doc.nodes.filter((n): n is ItemNode => n.type === "item").sort((a, b) => a.y - b.y || a.x - b.x);
+        const entries = cards.map((n) => lookEntry(n.ref, live.get(n.id)?.title ?? n.title));
+        toggleQuickLook(
+          { ...only.ref, title: live.get(only.id)?.title ?? only.title },
+          {
+            from: root.current?.querySelector(`[data-node="${only.id}"]`) ?? undefined,
+            origin: root.current,
+            entries,
+            onMove: (_, at) => cards[at] && setSelected(new Set([cards[at].id])),
+            onOpen: (entry, placement) => openNode(cards.find((n) => lookEntry(n.ref).key === entry.key) ?? only, placement),
+          },
+        );
       }}
       onDragOver={onDragOver}
       onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node) && setDropping(false)}

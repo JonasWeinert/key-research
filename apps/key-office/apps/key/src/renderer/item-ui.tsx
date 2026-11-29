@@ -1,10 +1,10 @@
 // The same affordances for an item wherever it appears: a preview on hover, a menu on
-// right-click, a larger preview on Space, and toasts that can undo. Any element marked
-// with `itemAttrs()` (or a key:// link in a note) takes part; App mounts `ItemLayer` once.
+// right-click, Quick Look on Space or ⌘Y (quick-look.tsx), and toasts that can undo. Any
+// element marked with `itemAttrs()` (or a key:// link in a note) takes part; App mounts
+// `ItemLayer` once.
 import { AnnotationText } from "./annotation-text";
-import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { coverBackground, readAppearance } from "./page-appearance";
-import { GlobalDialog } from "./GlobalDrawer";
 import { useDismiss } from "@key-reader/ui/dismiss";
 import { Icon, type IconName } from "./icons";
 import {
@@ -30,7 +30,9 @@ import type { MapKind, MapNode } from "./library-api";
 import { noteSources } from "./note-sources";
 import { currentTheme, highlightColor } from "./canvas/canvas-colors";
 import { selectionActionsFor } from "./selection-actions";
-import "./item-ui.css";
+import { useThumbnail } from "./thumbnails";
+import { elementForKey, entryOf, itemElementOf, listOf, lookOpen, lookState, lookTarget, openLook, subscribeLook, toggleLook, type LookEntry, type LookRequest } from "./quick-look-model";
+export { closeLook as closeQuickLook, followLook as followQuickLook, lookOpen as quickLookOpen, registerLookActions, entryOf as lookEntry, type LookEntry, type LookAction } from "./quick-look-model";import "./item-ui.css";
 
 /** Marks an element as showing `item`: hover previews it, right-click offers its actions. */
 export function itemAttrs(item: ItemLink & { title?: string }) {
@@ -94,19 +96,7 @@ export function useItemInfo(invoke: Invoke | undefined, workspaceId: string | un
 }
 
 function Thumbnail({ path, size }: { path?: string; size: number }) {
-  const [src, setSrc] = useState<string | null>(null);
-  useEffect(() => {
-    setSrc(null);
-    if (!path) return;
-    let current = true;
-    void bridge()
-      .thumbnail(path, size)
-      .then((url) => current && setSrc(url))
-      .catch(() => {});
-    return () => {
-      current = false;
-    };
-  }, [path, size]);
+  const src = useThumbnail(path, size);
   return src ? <img className="kx-item-thumb" src={src} alt="" draggable={false} /> : null;
 }
 
@@ -342,7 +332,7 @@ function HoverCard({ target, onEnter, onLeave, onDismiss }: { target: { rect: DO
           </div>
           <footer className="kx-item-foot">
             <UsedIn invoke={invoke} workspaceId={workspaceId} item={target.item} />
-            <span className="kx-item-keys">Space to preview · ⌥-click opens beside</span>
+            <span className="kx-item-keys">Space for Quick Look · ⌥-click opens beside</span>
           </footer>
         </>
       ) : (
@@ -380,7 +370,7 @@ export function itemMenuEntries(items: { item: ItemLink; title: string }[], extr
     ...(extra.length ? ["-" as const] : []),
     ...(entity ? entityChoices(entity, from) : [{ label: "Open", icon: "arrowRight" as const, shortcut: "↩", run: () => openItemAt(first.item, "tab", first.title) }]),
     { label: "Open beside", icon: "split", shortcut: "⌥↩", run: () => openItemAt(first.item, "split", first.title) },
-    { label: "Quick look", icon: "search", shortcut: "Space", run: () => quickLook(first.item) },
+    { label: "Quick Look", icon: "search", shortcut: "Space", run: () => quickLook({ ...first.item, title: first.title }, { from: from ?? undefined }) },
     "-",
     { label: items.length > 1 ? `Copy ${items.length} links` : "Copy link", icon: "link", shortcut: "⌘L", run: () => void copyItemLink(items) },
     ...(sourceLike
@@ -512,58 +502,32 @@ function ContextMenu({ request, onClose }: { request: MenuRequest; onClose: () =
   );
 }
 
-// ── Quick look ───────────────────────────────────────────────────────────────
+// ── Quick Look ───────────────────────────────────────────────────────────────
 
-const lookListeners = new Set<(item: ItemLink | undefined) => void>();
-export function quickLook(item: ItemLink) {
-  lookListeners.forEach((listener) => listener(item));
+type LookOptions = Omit<LookRequest, "entry" | "from" | "session"> & { from?: Element | DOMRect };
+function lookRequest(item: (ItemLink & { title?: string }) | LookEntry, options: LookOptions = {}): LookRequest {
+  const entry = "key" in item ? item : entryOf(item);
+  const { from, ...rest } = options;
+  // Grows from the element it was asked for on, or where the item shows near the focus.
+  const el = from instanceof Element ? from : from ? undefined : elementForKey(entry.key, listOf(document.activeElement));
+  return { entry, ...rest, origin: rest.origin ?? (el as Element | undefined) ?? null, from: from instanceof DOMRect ? from : el?.getBoundingClientRect() };
 }
-
-function QuickLook({ item, onClose }: { item: ItemLink; onClose: () => void }) {
-  const { invoke, workspaceId } = shellContext();
-  const info = useItemInfo(invoke, workspaceId, item);
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => {
-      if (e.key === " " || e.key === "Escape") {
-        e.preventDefault();
-        e.stopPropagation();
-        onClose();
-      } else if (e.key === "Enter") {
-        e.preventDefault();
-        onClose();
-        openItemAt(item, e.altKey ? "split" : "tab", info?.title);
-      }
-    };
-    window.addEventListener("keydown", key, true);
-    return () => window.removeEventListener("keydown", key, true);
-  }, [item, info?.title, onClose]);
-  if (!invoke || !workspaceId) return null;
-  return (
-    <GlobalDialog label="Quick look" onClose={onClose}>
-      <div className="kx-quick-look">
-        {info ? (
-          <>
-            <ItemHeader info={info}>
-              <span className="kx-quick-look-actions">
-                <button onClick={() => (onClose(), openItemAt(item, "split", info.title))}>
-                  <Icon name="split" size={13} /> Open beside
-                </button>
-                <button className="kx-primary" onClick={() => (onClose(), openItemAt(item, "tab", info.title))}>
-                  Open <kbd>↩</kbd>
-                </button>
-              </span>
-            </ItemHeader>
-            <div className="kx-quick-look-body">
-              <ItemBody info={info} invoke={invoke} workspaceId={workspaceId} size="large" />
-            </div>
-          </>
-        ) : (
-          <div className="kx-skeleton-line" />
-        )}
-      </div>
-    </GlobalDialog>
-  );
+/** Opens Quick Look on an item, growing from `from` (the row or card). A view that keeps its
+ *  own order passes `entries` and `onMove` so arrows step through it. */
+export function quickLook(item: ItemLink & { title?: string }, options?: LookOptions) {
+  openLook(lookRequest(item, options));
 }
+/** Space and ⌘Y: opens it on the item, or closes it when it is open. */
+export function toggleQuickLook(item: ItemLink & { title?: string }, options?: LookOptions) {
+  toggleLook(lookRequest(item, options));
+}
+/** The same for an entry a view describes itself (an Inbox work). */
+export function toggleQuickLookEntry(entry: LookEntry, options?: LookOptions) {
+  toggleLook(lookRequest(entry, options));
+}
+/** What Quick Look shows now, if it is open. */
+export const quickLookEntry = () => lookState()?.entry;
+const QuickLookPanel = lazy(() => import("./quick-look"));
 
 // ── Inspector and send-to requests (handled by App) ──────────────────────────
 
@@ -640,28 +604,27 @@ const typing = (el: Element | null) => !!el?.closest?.("input, textarea, select,
 /** A focused control takes Space itself (a button presses, a menu item runs). */
 const control = (el: Element | null) => !!el?.closest?.("button, a[href], summary, [role='button'], [role='menuitem'], [role='option'], [role='tab'], [role='radio'], [role='checkbox']");
 
-/** Hover previews, item menus, quick look and toasts for the whole window. */
+/** Hover previews, item menus, Quick Look and toasts for the whole window. */
 export function ItemLayer() {
   const [hover, setHover] = useState<{ rect: DOMRect; item: ItemLink }>();
   const [menu, setMenu] = useState<MenuRequest>();
-  const [look, setLook] = useState<ItemLink>();
+  const look = useSyncExternalStore(subscribeLook, lookOpen);
   const [choice, setChoice] = useState<{ entity: EntityRef; anchor: Element }>();
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const leave = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const pointed = useRef<ItemLink | undefined>(undefined);
+  const pointed = useRef<{ el: HTMLElement; item: ItemLink; title?: string } | undefined>(undefined);
+  // Space previews the row the keyboard is on after arrow keys, the one under the pointer after it moved.
+  const lastInput = useRef<"keys" | "pointer">("keys");
   useEffect(() => {
     const listener = (request: MenuRequest | undefined) => setMenu(request);
-    const looking = (item: ItemLink | undefined) => {
-      setHover(undefined);
-      setLook(item);
-    };
     menuListeners.add(listener);
-    lookListeners.add(looking);
     return () => {
       menuListeners.delete(listener);
-      lookListeners.delete(looking);
     };
   }, []);
+  useEffect(() => {
+    if (look) setHover(undefined);
+  }, [look]);
   useEffect(() => {
     const hide = () => {
       clearTimeout(timer.current);
@@ -670,7 +633,8 @@ export function ItemLayer() {
     const over = (e: PointerEvent) => {
       const found = itemAt(e.target);
       if ((e.target as Element).closest?.(".kx-hover-card")) return clearTimeout(leave.current);
-      pointed.current = found?.item;
+      pointed.current = found;
+      if (found) lastInput.current = "pointer";
       clearTimeout(timer.current);
       if (!found || e.buttons || found.el.closest("[data-no-preview]")) {
         clearTimeout(leave.current);
@@ -693,12 +657,24 @@ export function ItemLayer() {
       setMenu({ x: e.clientX, y: e.clientY, entries: itemMenuEntries(chosen, [], found.el) });
     };
     const key = (e: KeyboardEvent) => {
-      if (e.key !== " " || e.repeat || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || typing(document.activeElement) || control(document.activeElement)) return;
-      const target = pointed.current ?? (selection.length ? selection[0] : undefined);
+      if (e.key.startsWith("Arrow") || e.key === "Tab" || e.key === "j" || e.key === "k") lastInput.current = "keys";
+      const space = e.key === " " && !e.metaKey && !e.ctrlKey && !e.altKey;
+      const commandY = e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "y";
+      if (!(space || commandY) || e.repeat || e.defaultPrevented) return;
+      const active = document.activeElement;
+      if (typing(active)) return;
+      // The row the focus is on (a library row, a sidebar item, a search result); a plain
+      // button or tab keeps Space for itself.
+      const focusedEl = active && active !== document.body ? itemElementOf(active) : null;
+      if (space && !focusedEl && control(active)) return;
+      const focused = focusedEl ? itemAt(focusedEl) : undefined;
+      const hovered = pointed.current?.el.isConnected ? pointed.current : undefined;
+      const chosen = selection[0] ? { item: selection[0] as ItemLink, title: selection[0].title, el: undefined } : undefined;
+      const target = lookTarget<{ item: ItemLink; title?: string; el?: HTMLElement }>({ focused, pointed: hovered, selected: chosen, lastInput: lastInput.current });
       if (!target) return;
       e.preventDefault();
       setHover(undefined);
-      setLook((open) => (open ? undefined : { kind: target.kind, id: target.id, anchor: target.anchor }));
+      toggleQuickLook({ ...target.item, title: target.title }, target.el ? { from: target.el } : undefined);
     };
     const click = (e: MouseEvent) => {
       if (e.button !== 0) return;
@@ -757,7 +733,11 @@ export function ItemLayer() {
         />
       )}
       {menu && <ContextMenu request={menu} onClose={() => setMenu(undefined)} />}
-      {look && <QuickLook item={look} onClose={() => setLook(undefined)} />}
+      {look && (
+        <Suspense fallback={null}>
+          <QuickLookPanel />
+        </Suspense>
+      )}
       {choice && <EntityPopover entity={choice.entity} anchor={choice.anchor} onClose={() => setChoice(undefined)} />}
       <Toasts />
     </>

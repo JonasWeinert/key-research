@@ -119,7 +119,7 @@ function SourceFacts({ source, size }: { source: Source; size: DetailSize }) {
   if (source.date || source.year) rows.push(["Published", source.date || String(source.year)]);
   if (where) rows.push(["In", where]);
   else if (source.publisher) rows.push(["Publisher", [source.publisher, source.place].filter(Boolean).join(", ")]);
-  if (source.kind === "reference" || source.itemType) rows.push(["Type", itemTypeLabel(source.itemType)]);
+  if (source.itemType) rows.push(["Type", itemTypeLabel(source.itemType)]);
   if (source.doi) rows.push(["DOI", <span className="kx-detail-id">{source.doi}</span>]);
   else if (source.isbn) rows.push(["ISBN", <span className="kx-detail-id">{source.isbn}</span>]);
   if (source.url && (source.kind === "web" || !source.doi)) rows.push(["Address", <span className="kx-detail-url">{source.url}</span>]);

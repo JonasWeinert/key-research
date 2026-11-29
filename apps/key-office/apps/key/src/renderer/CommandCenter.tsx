@@ -21,7 +21,7 @@ export const SHORTCUTS: [string, [string, string][]][] = [
       ["⌘P", "Open quickly: any note, source, highlight, canvas or page"],
       ["⌘⇧F", "Search everything; ⌘↩ opens the search as a tab"],
       ["⌘K", "Commands for the selection"],
-      ["Space", "Quick look at the hovered or selected item"],
+      ["Space or ⌘Y", "Quick Look at the selected or hovered item (↑↓ move through the list, Space or Esc closes)"],
       ["↩ / ⌥↩", "Open · open beside the current pane"],
       ["Click a link", "Follow it in the same pane (⌥ beside, ⌘ new tab)"],
       ["⌘[ ⌘]", "Back and forward in a pane"],
@@ -165,7 +165,7 @@ export default function CommandCenter({
   const forSelection: Command[] = selection.length
     ? [
         { id: "sel-open-beside", label: `Open “${selection[0].title}” beside`, icon: "split", shortcut: "⌥↩", run: () => openItemAt(selection[0], "split", selection[0].title) },
-        { id: "sel-look", label: "Quick look", icon: "search", shortcut: "Space", run: () => quickLook(selection[0]) },
+        { id: "sel-look", label: "Quick Look", icon: "search", shortcut: "Space", run: () => quickLook(selection[0]) },
         { id: "sel-send", label: `Send ${describeCount(selection)} to…`, icon: "arrowRight", shortcut: "⌘⇧S", run: () => setTimeout(() => setOpen({ mode: "send", items: selection })) },
         { id: "sel-link", label: "Copy link", icon: "link", shortcut: "⌘L", run: () => void copyItemLink(selection.map((item) => ({ item, title: item.title }))) },
         { id: "sel-cite", label: "Copy reference", icon: "quote", shortcut: "⌘⇧C", run: () => void copyCitation(invoke, workspaceId, selection) },
