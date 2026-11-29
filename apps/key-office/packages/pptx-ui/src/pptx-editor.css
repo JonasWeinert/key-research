@@ -173,13 +173,23 @@
 }
 
 /* ── the notes ──────────────────────────────────────────────────── */
+/* The pane is chrome (Key's tokens); the notes inside are document content: the host draws them
+   in their own colours (black where they don't say), so they sit on a paper surface that stays
+   light in both themes, like the slide's page. */
 .kpx-notes {
+  /* Document content: never re-themed. */
+  --kpx-notes-paper: #ffffff;
+  --kpx-notes-ink: #000000;
+  --kpx-notes-prompt: #8a8a8e;
+  --kpx-notes-edge: rgb(16 22 28 / 0.1);
+  --kdx-ink: var(--kpx-notes-ink);
   position: relative;
   flex: none;
   display: flex;
+  flex-direction: column;
   min-height: 48px;
   border-top: 1px solid var(--kx-line);
-  background: var(--kx-bg);
+  background: var(--kx-bg-sunken);
 }
 .kpx-notes-edge {
   position: absolute;
@@ -188,24 +198,121 @@
   top: -3px;
   height: 6px;
   cursor: ns-resize;
-  z-index: 1;
+  z-index: 4;
 }
-.kpx-notes-edge:hover {
+.kpx-notes-edge:hover,
+.kpx-notes-edge:active {
   background: color-mix(in srgb, var(--kx-accent) 30%, transparent);
 }
-.kpx-notes-text {
+.kpx-notes-body {
+  position: relative;
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+.kpx-notes-scroll {
   flex: 1;
   min-width: 0;
-  resize: none;
-  border: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   outline: none;
-  padding: 10px 18px;
-  background: transparent;
-  color: var(--kx-text);
-  font: 13px/1.5 var(--kx-font);
+  padding: 6px 10px 8px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--kx-line-strong) transparent;
+  -webkit-user-select: none;
+  user-select: none;
 }
-.kpx-notes-text::placeholder {
-  color: var(--kx-text-3);
+.kpx-notes-scroll::-webkit-scrollbar {
+  width: 11px;
+}
+.kpx-notes-scroll::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background: var(--kx-line-strong);
+  background-clip: content-box;
+}
+.kpx-notes-scroll::-webkit-scrollbar-thumb:hover {
+  background: var(--kx-text-3);
+  background-clip: content-box;
+}
+.kpx-notes-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+/* The paper: the text area (its padding is the notes' margin). */
+.kpx-notes-text {
+  position: relative;
+  box-sizing: border-box;
+  min-height: 100%;
+  padding: 8px 14px 10px;
+  border-radius: 6px;
+  background: var(--kpx-notes-paper);
+  box-shadow: 0 0 0 1px var(--kpx-notes-edge);
+  cursor: text;
+  transition: box-shadow 120ms var(--kx-ease, ease);
+}
+.kpx-notes-body.is-focused .kpx-notes-text {
+  box-shadow:
+    0 0 0 1px var(--kpx-notes-edge),
+    0 0 0 3px color-mix(in srgb, var(--kx-accent) 45%, transparent);
+}
+.kpx-notes-content {
+  position: relative;
+}
+.kpx-notes-picture {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: block;
+  pointer-events: none;
+}
+.kpx-notes-overlay,
+.kpx-notes-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.kpx-notes-sel,
+.kpx-notes-squiggle,
+.kpx-notes-comp {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.kpx-notes-sel {
+  background: color-mix(in srgb, var(--kx-accent) 26%, transparent);
+  mix-blend-mode: multiply;
+}
+.kpx-notes-body:not(.is-focused) .kpx-notes-sel {
+  background: color-mix(in srgb, var(--kx-text-3) 30%, transparent);
+}
+.kpx-notes-comp {
+  height: 1px;
+  background: var(--kpx-notes-ink);
+}
+.kpx-notes-comp.is-thick {
+  height: 2px;
+}
+/* Spelling (red) and grammar (blue) squiggles: a wave masked out of the mark's colour. */
+.kpx-notes-squiggle {
+  height: 3px;
+  background: var(--kx-red);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='3'%3E%3Cpath d='M0 2.5 L1 0.5 L2 0.5 L3 2.5 L4 2.5' fill='none' stroke='black' stroke-width='1'/%3E%3C/svg%3E") repeat-x left center / 4px 3px;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='3'%3E%3Cpath d='M0 2.5 L1 0.5 L2 0.5 L3 2.5 L4 2.5' fill='none' stroke='black' stroke-width='1'/%3E%3C/svg%3E") repeat-x left center / 4px 3px;
+}
+.kpx-notes-squiggle.is-grammar {
+  background: var(--kx-accent);
+}
+.kpx-notes-caret {
+  background: var(--kpx-notes-ink);
+}
+.kpx-notes-prompt {
+  position: absolute;
+  left: 14px;
+  top: 8px;
+  color: var(--kpx-notes-prompt);
+  font: 16px/1.2 var(--kx-font);
+  pointer-events: none;
 }
 
 /* ── Slide Sorter ──────────────────────────────────────────────── */

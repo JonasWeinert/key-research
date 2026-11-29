@@ -4,9 +4,28 @@
 // Every keystroke is one round trip, queued, never waited for.
 import type { Modifiers } from "../engine/protocol";
 import type { EditorController } from "../state/editor";
+import type { CaretCause } from "./caret";
+import type { Op } from "./input-queue";
 import { perf } from "./perf";
-import type { CanvasView } from "./view";
 import { modsOf } from "./view";
+
+/** What the sink needs from the surface it types into: the canvas (`CanvasView`), or another text
+ *  story with a view of its own (PowerPoint's notes pane), on the same editor. */
+export interface InputSinkView {
+  /** The sink's textarea goes in here. */
+  readonly root: HTMLElement;
+  /** The scrolling element (its offset in `root` places the textarea). */
+  readonly scroller: { readonly offsetLeft: number; readonly offsetTop: number };
+  readonly caret: { poke(): void };
+  readonly doc: number;
+  /** The caret in the scroller's content px (the IME window opens there). */
+  caretContentRect(): { x: number; y: number; h: number } | null;
+  scrollOffset(): { left: number; top: number };
+  setFocused(focused: boolean): void;
+  setCause(cause: CaretCause): void;
+  /** Sends an op through the document's ordered input queue. */
+  send<R>(op: Op<R>): void;
+}
 
 const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
 
@@ -72,7 +91,7 @@ export class InputSink {
   private shortcutsFrom: unknown = null;
 
   constructor(
-    private readonly view: CanvasView,
+    private readonly view: InputSinkView,
     private readonly editor: EditorController,
   ) {
     const t = document.createElement("textarea");
