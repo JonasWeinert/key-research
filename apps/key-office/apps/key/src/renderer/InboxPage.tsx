@@ -273,7 +273,9 @@ export default function InboxPage({ invoke, workspaceId, viewId, active }: { inv
     onOpen: (entry: LookEntry) => {
       const item = items.find((i) => `inbox:${i.id}` === entry.key);
       if (!item) return;
-      if (item.inLibrary) openItemAt({ kind: "source", id: item.inLibrary }, "tab", item.work.title);
+      // inLibrary is the source's id, or "added" just after adding it (its id is then sourceId).
+      const id = item.sourceId ?? (item.inLibrary !== "added" ? item.inLibrary : null);
+      if (id) openItemAt({ kind: "source", id }, "tab", item.work.title);
       else open(item);
     },
     actions: (entry: LookEntry) => {

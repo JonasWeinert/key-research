@@ -29,7 +29,7 @@ import type { Command } from "../Palette";
 import { fuzzyScore } from "../note-editor/fuzzy";
 import { copyCitation as copyItemCitation, openItemAt, shellContext } from "../item-actions";
 import { openWebSearchHit } from "../web-page-open";
-import { quickLook } from "../item-ui";
+import { followQuickLook, lookEntry, quickLookEntry, toggleQuickLookEntry, type LookAction, type LookEntry } from "../item-ui";
 import { useWebSearch, openWebLink } from "../web-search";
 import { useWebAdd } from "../WebAddButton";
 import { copyCitation as copyWebCitation } from "../WebResults";
@@ -46,6 +46,30 @@ import "../search-popup.css";
 import "../cite-finder/cite-finder.css";
 import "./search-picker.css";
 
+
+/** What Quick Look shows for a result: a library item or work (not a person, journal, topic
+ *  or tag, which open as pages), a web result as the work it is; nothing for the rest. */
+const ENTITY_KINDS = new Set(["person", "venue", "topic", "tag"]);
+export function lookEntryOfRow(row: Row | undefined, inLibrary: Record<string, string> = {}): LookEntry | undefined {
+  if (!row) return undefined;
+  if (row.type === "item") return ENTITY_KINDS.has(row.group.item.kind) ? undefined : lookEntry(row.group.item, row.group.item.title);
+  if (row.type === "work") {
+    if (row.id.startsWith("doc:")) return undefined;
+    const anchor = row.key.startsWith("hl:") ? row.key.slice(3) : undefined;
+    return lookEntry({ kind: "source", id: row.id, ...(anchor ? { anchor } : {}), title: row.title || undefined });
+  }
+  if (row.type === "web") {
+    const { hit } = row;
+    const known = inLibrary[hit.key];
+    if (known) return lookEntry({ kind: "source", id: known, title: hit.title });
+    return {
+      key: row.key,
+      title: hit.title,
+      work: { title: hit.title, authors: hit.authors, year: hit.year, venue: hit.venue, abstract: hit.abstract, doi: hit.doi, landingUrl: hit.landingUrl, pdfUrl: hit.pdfUrl, kindLabel: "Web result" },
+    };
+  }
+  return undefined;
+}
 export type PickerMode = "search" | "cite";
 export type PickerTab = "library" | "online";
 
@@ -301,6 +325,38 @@ export function SearchPicker(props: SearchPickerProps) {
   const rows = groups.flatMap((g) => g.rows);
   const groupStarts = groups.reduce<number[]>((starts, g, i) => [...starts, i ? starts[i - 1] + groups[i - 1].rows.length : 0], []);
   const current = rows[Math.min(active, rows.length - 1)];
+  // Quick Look (⌘Y, or Space in search mode) steps through the results it can show with ↑↓,
+  // the highlighted row following; Esc closes it before the picker.
+  const lookOf = (row: Row | undefined) => lookEntryOfRow(row, web.inLibrary);
+  const lookRows = rows.filter((r) => !!lookOf(r));
+  const lookRow = (entry: LookEntry) => lookRows.find((r) => lookOf(r)?.key === entry.key);
+  const lookOptions = () => ({
+    entries: lookRows.map((r) => lookOf(r)!),
+    onMove: (entry: LookEntry) => {
+      const row = lookRow(entry);
+      if (row) setActive(rows.indexOf(row));
+    },
+    onOpen: (entry: LookEntry, placement: "tab" | "split") => primary(lookRow(entry), { beside: placement === "split" }),
+    // Cite mode: put it in the citation or take it out, as Space does in the list.
+    actions: citing
+      ? (entry: LookEntry): LookAction[] => {
+          const row = lookRow(entry);
+          if (!row) return [];
+          const id = row.type === "work" ? row.id : row.type === "web" ? web.inLibrary[row.hit.key] : row.type === "item" ? row.group.item.id : undefined;
+          const cited = !!id && cite.has(id);
+          return [{ id: "cite", label: cited ? "Take out of the citation" : "Add to the citation", icon: "quote", primary: !cited, run: () => toggle(row) }];
+        }
+      : undefined,
+  });
+  const look = (row: Row | undefined) => {
+    const entry = lookOf(row);
+    if (!entry || !row) return;
+    toggleQuickLookEntry(entry, { ...lookOptions(), from: list.current?.querySelector(`[data-row="${rows.indexOf(row)}"]`) ?? undefined, origin: list.current });
+  };
+  useEffect(() => {
+    const entry = lookOf(current);
+    if (entry && quickLookEntry()) followQuickLook(entry, lookOptions());
+  }, [current?.key]);
   useDescribedWorks(
     cite,
     rows.flatMap((r) => (r.type === "work" ? [r.id] : [])),
@@ -407,7 +463,8 @@ export function SearchPicker(props: SearchPickerProps) {
   useEffect(() => {
     if (!sliding) return;
     const key = (e: globalThis.KeyboardEvent) => {
-      if (!(e.key === "Escape" || (e.key === "[" && e.metaKey)) || (e.target as Element | null)?.closest?.(".kx-cf-editor")) return;
+      // Quick Look over the picker takes its Escape first (ui/dismiss).
+      if (e.defaultPrevented || !(e.key === "Escape" || (e.key === "[" && e.metaKey)) || (e.target as Element | null)?.closest?.(".kx-cf-editor")) return;
       e.preventDefault();
       e.stopPropagation();
       closeRef.current();
@@ -481,6 +538,7 @@ export function SearchPicker(props: SearchPickerProps) {
       return true;
     }
     if (e.key === "/" && e.metaKey) return setHelp((open) => !open), true;
+    if (e.key === "y" && e.metaKey && !e.shiftKey) return look(current), true;
     if (e.key === "i" && e.metaKey && narrow) return openDetail(current), true;
     if (e.key === "c" && e.metaKey && e.shiftKey && !citing) return copyRow(current), true;
     if (e.key === "Enter" && e.metaKey && e.shiftKey && expand) return expand(), true;
@@ -496,7 +554,7 @@ export function SearchPicker(props: SearchPickerProps) {
     }
     if (e.key === "Enter" && (e.metaKey || e.altKey)) return current?.type === "web" && e.metaKey ? secondary(current) : primary(current, { beside: true }), true;
     if (e.key === "Enter") return primary(current), true;
-    if ((e.key === "y" && e.metaKey) || (e.key === " " && (focusList || !text))) return current?.type === "item" && quickLook(current.group.item), true;
+    if (e.key === " " && (focusList || !text)) return look(current), true;
     return false;
   };
 
