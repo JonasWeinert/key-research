@@ -75,7 +75,10 @@ pub fn slide_text(p: &Presentation) -> Value {
         }
         sections.push(sec);
     }
-    let title = if p.props.title.trim().is_empty() { Value::Null } else { json!(p.props.title.trim()) };
+    // As DOCX's: the title property, else the first slide's title (`extract` falls back to the
+    // file's stem).
+    let first = sections.iter().find_map(|s| s["heading"].as_str().filter(|h| !h.is_empty()).map(str::to_string));
+    let title = Some(p.props.title.trim().to_string()).filter(|t| !t.is_empty()).or(first).unwrap_or_default();
     json!({"version": 1, "title": title, "sections": sections})
 }
 
@@ -104,5 +107,9 @@ pub fn extract(path: &std::path::Path) -> Result<Value, String> {
     let bytes = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
     let mut pres = deckcraft_engine::cmd::file::open_presentation(&path.to_string_lossy(), &bytes).map_err(|e| e.to_string())?;
     crate::slides::adopt_file_ids(&mut pres, &bytes);
-    Ok(slide_text(&pres))
+    let mut v = slide_text(&pres);
+    if v["title"].as_str().is_none_or(str::is_empty) {
+        v["title"] = json!(path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default());
+    }
+    Ok(v)
 }

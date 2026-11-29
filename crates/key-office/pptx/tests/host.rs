@@ -133,6 +133,12 @@ fn a_deck_opens_with_its_slides_keys_notes_and_layouts() {
     // `--extract` gives the same anchors without opening the deck for editing.
     let x = key_office_pptx::extract(std::path::Path::new(BASIC)).unwrap();
     assert_eq!(x["sections"][1]["anchor"], "slide:257");
+    assert_eq!(x["title"], "Synthetic Deck");
+    // A deck without a title property is called after its first slide's title, as DOCX does.
+    let untitled = temp("title").join("untitled.pptx");
+    h.call("cmd.run", json!({"doc": doc, "id": "file.properties", "params": {"title": ""}}));
+    h.call("doc.save", json!({"doc": doc, "path": untitled.to_string_lossy()}));
+    assert_eq!(key_office_pptx::extract(&untitled).unwrap()["title"], "Synthetic Deck");
 }
 
 #[test]
