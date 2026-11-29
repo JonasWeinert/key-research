@@ -57,9 +57,25 @@ pub fn run(e: &mut DocEntry, name: &str, params: &Value) -> Result<Value, String
         "char.state" => Ok(wordcraft_engine::cmd::format::state(s)),
         "styles.get" => {
             let name = params.get("name").or_else(|| params.get("id")).and_then(Value::as_str).ok_or("`name` is required")?;
-            let st = s.doc.styles.styles.iter().find(|st| st.name == name || st.id == name).ok_or_else(|| format!("no style `{name}`"))?;
+            // A built-in style the document doesn't define yet (TOC 1 without a table of
+            // contents) is answered as it would be added on first use (`styles.modify`/`apply`);
+            // the document itself doesn't change.
+            let latent;
+            let styles = if s.doc.styles.styles.iter().any(|st| st.name == name || st.id == name) {
+                &*s.doc.styles
+            } else {
+                let mut sheet = (*s.doc.styles).clone();
+                sheet.find_or_add_builtin(name).ok_or_else(|| format!("no style `{name}`"))?;
+                latent = sheet;
+                &latent
+            };
+            let st = styles
+                .styles
+                .iter()
+                .find(|st| st.name == name || st.id == name)
+                .or_else(|| styles.find(name))
+                .ok_or_else(|| format!("no style `{name}`"))?;
             let mut v = serde_json::to_value(st).unwrap_or(Value::Null);
-            let styles = &s.doc.styles;
             let probe = wordcraft_doc::props::ParaProps { style: Some(st.id.clone()), ..Default::default() };
             v["resolvedPara"] = serde_json::to_value(styles.resolve_para(&probe)).unwrap_or(Value::Null);
             let para_style = matches!(st.kind, wordcraft_doc::styles::StyleKind::Paragraph).then_some(st.id.as_str());

@@ -573,3 +573,75 @@ fn dialog_queries_digest_split_cells_text_boxes_and_icons() {
     let sun = icons.as_array().unwrap().iter().find(|i| i["id"] == json!("sun")).expect("sun");
     assert!(!sun["pieces"].as_array().unwrap().is_empty());
 }
+
+fn body_text(c: &mut Core, d: u64) -> String {
+    c.docs.get(&d).unwrap().s.doc.plain_text(wordcraft_doc::StoryRef::Body)
+}
+
+fn opened_docs(r: &Value) -> Vec<u64> {
+    r["patch"]["uiRequests"]
+        .as_array()
+        .map(|l| l.iter().filter(|q| q["kind"] == "openDocument").filter_map(|q| q["doc"].as_u64()).collect())
+        .unwrap_or_default()
+}
+
+/// A command that makes a new document (Labels and Envelopes › New Document, Compare into a new
+/// document, File › New run as a command) opens it as a host document of its own, which the UI
+/// opens in a tab: the tab's document stays, with its undo.
+#[test]
+fn commands_that_make_a_document_open_it_beside_the_tabs_own() {
+    let (mut c, _) = core();
+    let d = new_doc(&mut c);
+    call(&mut c, "input.text", json!({"doc": d, "text": "My chapter"}));
+    let cases = [
+        ("mailings.labels", json!({"text": "Ada Lovelace\n12 Analytical Way"}), "Ada Lovelace"),
+        ("mailings.envelopes", json!({"delivery": "Ada Lovelace\n12 Analytical Way"}), "Ada Lovelace"),
+        ("review.compare", json!({"text": "My revised chapter", "showIn": "new"}), "revised"),
+        ("file.new", json!({}), ""),
+    ];
+    for (id, params, expect) in cases {
+        let r = call(&mut c, "cmd.run", json!({"doc": d, "id": id, "params": params}));
+        let made = opened_docs(&r);
+        assert_eq!(made.len(), 1, "{id}: {r}");
+        let n = made[0];
+        assert_ne!(n, d);
+        assert_eq!(body_text(&mut c, d), "My chapter", "{id} left the tab's document alone");
+        assert!(body_text(&mut c, n).contains(expect), "{id}: {}", body_text(&mut c, n));
+        // One document per host entry, and the new one is unsaved work without a file.
+        assert_eq!(c.docs.get(&d).unwrap().s.documents().len(), 1, "{id}");
+        assert_eq!(c.docs.get(&n).unwrap().s.documents().len(), 1, "{id}");
+        assert!(c.docs.get(&n).unwrap().s.dirty && c.docs.get(&n).unwrap().s.path.is_none(), "{id}");
+        // The editor opening it gets what doc.open answers.
+        let attached = call(&mut c, "doc.attach", json!({"doc": n}));
+        assert_eq!(attached["doc"].as_u64(), Some(n));
+        assert!(attached["patch"]["pages"].as_array().is_some_and(|p| !p.is_empty()), "{attached}");
+        call(&mut c, "doc.close", json!({"doc": n}));
+    }
+    // The typing is still the tab's to undo.
+    call(&mut c, "cmd.run", json!({"doc": d, "id": "edit.undo"}));
+    assert_eq!(body_text(&mut c, d), "");
+    // Several steps, one of them making a document: the rest run in the tab's document.
+    let r = call(
+        &mut c,
+        "cmd.runSteps",
+        json!({"doc": d, "commands": [{"id": "mailings.labels", "params": {"text": "Grace"}}, {"id": "text.insert", "params": {"text": "Kept"}}]}),
+    );
+    assert_eq!(opened_docs(&r).len(), 1, "{r}");
+    assert_eq!(body_text(&mut c, d), "Kept");
+}
+
+/// TOC › Modify on a document without TOC styles: the built-in style is offered and modified.
+#[test]
+fn latent_built_in_styles_can_be_looked_at_and_modified() {
+    let (mut c, _) = core();
+    for name in ["tracked.docx", "placements.docx"] {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/citations").join(name);
+        let d = call(&mut c, "doc.open", json!({"path": path.to_str().unwrap()}))["doc"].as_u64().unwrap();
+        assert!(c.docs.get(&d).unwrap().s.doc.styles.get("TOC1").is_none(), "{name} has no TOC styles");
+        let st = call(&mut c, "query", json!({"doc": d, "name": "styles.get", "params": {"name": "TOC1"}}));
+        assert_eq!(st["name"], "TOC 1", "{st}");
+        assert!(c.docs.get(&d).unwrap().s.doc.styles.get("TOC1").is_none(), "looking at it adds nothing");
+        call(&mut c, "cmd.run", json!({"doc": d, "id": "styles.modify", "params": {"style": "TOC1", "chr": {"bold": true}}}));
+        assert_eq!(c.docs.get(&d).unwrap().s.doc.styles.get("TOC1").and_then(|s| s.chr.bold), Some(true), "{name}");
+    }
+}

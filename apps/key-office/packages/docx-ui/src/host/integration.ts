@@ -174,8 +174,10 @@ export interface HostIntegration {
    *  saveAs, print, export, close, options). Answer false to let the editor show that one page itself,
    *  without the File rail. */
   file?(request: { page: string; params?: Record<string, unknown> }): boolean;
-  /** Opens a document elsewhere (Key: a new tab) for File › Open / New; without it the editor replaces its document. */
-  openDocument?(open: { path: string } | { new: true; template?: string }): void;
+  /** Opens a document elsewhere (Key: a new tab) for File › Open / New, and for a document a command made
+   *  (`doc`: a document the host already has open, which a `DocxEditor` shows with `open: { attach: doc }`;
+   *  untitled and unsaved). Without it the editor replaces its document. */
+  openDocument?(open: { path: string } | { new: true; template?: string } | { doc: number; title?: string }): void;
   /** The system clipboard with RTF (Electron's clipboard); without it the editor uses the web clipboard (text and HTML). */
   clipboard?: {
     write(data: { text: string; html?: string; rtf?: string }): void;

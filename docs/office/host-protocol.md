@@ -96,6 +96,13 @@ WebSocket for the UI's dev harness, one binary WebSocket message per frame.
 - **UI requests**: engine `{open: X, …}` arrives as `{kind: "dialog", id: X, …}`; other requests
   as `{kind: <their first key>, …}`. Pointer calls may add `{kind: "openUrl", url}` (Ctrl/⌘+click
   on a web link) and `{kind: "citation", href}` (on a Key citation).
+- **New documents from commands**: each host document is one engine document. A command that
+  opens another one (Mailings › Envelopes / Labels › New Document, Finish & Merge, Compare /
+  Combine into a new document, `file.new`/`file.open` run as commands) through `cmd.run`,
+  `cmd.runSteps` (each step) or `input.key` gets it split off into a host document of its own
+  (dirty, no file, recovery on), and the caller's document is active again with its undo. The
+  patch carries `{kind: "openDocument", doc, title}` for each; the UI shows it in a new tab with
+  `doc.attach {doc}` (answers as `doc.open` does) and closes it with `doc.close` as usual.
 - **Format extras** (`format.extra`): contexts (contextual tabs), stats `{words}`, page, story,
   trackChanges, formatPainter, styleName, fontShownAs, composition (IME preedit with its font size
   and baseline).

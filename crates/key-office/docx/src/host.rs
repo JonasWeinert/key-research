@@ -447,18 +447,63 @@ impl Core {
         self.next += 1;
         let mut e = DocEntry::new(id, s, format);
         let patch = e.patch(&self.snaps, true, false);
-        let info = DocInfo {
-            doc: id,
-            title: e.title(),
-            path: e.s.path.as_ref().map(|p| p.to_string_lossy().to_string()),
-            format: e.format.clone(),
-            read_only: e.read_only,
-            pages: patch.pages.clone().unwrap_or_default(),
-        };
+        let v = opened(&e, &patch);
         self.docs.insert(id, e);
-        let mut v = to_json(&info);
-        v["patch"] = to_json(&patch);
         v
+    }
+
+    /// Documents a command opened beside entry `doc`'s own (Mailings › Envelopes / Labels › New
+    /// Document, Finish & Merge › Edit Individual Documents, Compare / Combine into a new
+    /// document, File › New or Open run as engine commands): each becomes an entry of its own,
+    /// and the entry's own document (`home`, active when the command started) is active again
+    /// with its undo history, so a tab never swaps its document for another. The new entries'
+    /// ids, for `{kind: "openDocument", doc}` requests: the UI opens each in a tab of its own.
+    fn split_new_documents(&mut self, doc: DocId, home: u64) -> Vec<DocId> {
+        let Some(e) = self.docs.get_mut(&doc) else { return Vec::new() };
+        // A command that replaced or closed the document leaves the one it made in its place.
+        let keep = if e.s.is_open(home) { home } else { e.s.document_id() };
+        let others: Vec<u64> = e.s.documents().iter().map(|d| d.id).filter(|id| *id != keep).collect();
+        if others.is_empty() {
+            return Vec::new();
+        }
+        let mut taken = Vec::new();
+        for id in others {
+            if e.s.switch_document(id).is_err() {
+                continue;
+            }
+            taken.push((e.s.doc.clone(), e.s.path.clone(), e.s.file_name.clone()));
+            let _ = e.s.switch_document(keep);
+            let _ = e.s.close_document(id);
+        }
+        let _ = e.s.switch_document(keep);
+        let mut made = Vec::new();
+        for (d, path, file_name) in taken {
+            let mut s = Session::new(d);
+            let format = path.as_ref().map(|p| ext_of(&p.to_string_lossy())).unwrap_or_else(|| "docx".into());
+            s.path = path;
+            s.file_name = file_name;
+            s.reset_history();
+            // Made by a command, never saved: unsaved work (Key saves it as a new document).
+            s.dirty = true;
+            self.with_recovery(&mut s);
+            if let Some(id) = self.add(s, &format)["doc"].as_u64() {
+                made.push(id);
+            }
+        }
+        made
+    }
+
+    /// The entry's patch, with an `openDocument` request for each document a command split off.
+    fn patch_opening(&mut self, a: &Value, made: &[DocId]) -> Result<Patch, String> {
+        let mut patch = self.patch_of(a, false, true)?;
+        if !made.is_empty() {
+            let requests = made.iter().map(|id| {
+                let title = self.docs.get(id).map(DocEntry::title);
+                json!({"kind": "openDocument", "doc": id, "title": title})
+            });
+            patch.ui_requests.get_or_insert_with(Vec::new).extend(requests);
+        }
+        Ok(patch)
     }
 
     pub fn dispatch(&mut self, command: &str, a: &Value, bin: &[u8]) -> Result<Reply, String> {
@@ -599,6 +644,14 @@ impl Core {
                 j(json!({}))
             }
             "doc.state" => j(to_json(&self.patch_of(a, true, false)?)),
+            // A document the host already has open (one a command split off): what `doc.open`
+            // answers, for the editor that shows it.
+            "doc.attach" => {
+                let snaps = self.snaps.clone();
+                let e = self.entry(a)?;
+                let patch = e.patch(&snaps, true, false);
+                j(opened(e, &patch))
+            }
             // What a new document would be called: its title property, else its first line.
             "doc.nameHint" => {
                 let e = self.entry(a)?;
@@ -667,8 +720,10 @@ impl Core {
             "cmd.run" => {
                 let id = arg_str(a, "id").ok_or("`id` is required")?.to_string();
                 let params = a.get("params").cloned().filter(|p| !p.is_null()).unwrap_or_else(|| json!({}));
+                let doc = arg_doc(a)?;
                 let e = self.entry(a)?;
                 e.preview = None;
+                let home = e.s.document_id();
                 let value = if id == "view.shownZoom" {
                     let pct = params.get("value").and_then(Value::as_f64).ok_or("`value` (percent) is required")? as f32;
                     if !(1.0..=1000.0).contains(&pct) {
@@ -677,9 +732,13 @@ impl Core {
                     e.s.view.zoom = pct / 100.0;
                     json!(null)
                 } else {
-                    let v = e.s.run(&id, &params).map_err(|e| e.to_string())?;
+                    let v = e.s.run(&id, &params);
+                    // Even a failed command may have opened a document.
+                    let made = self.split_new_documents(doc, home);
+                    let v = v.map_err(|e| e.to_string())?;
+                    let e = self.entry(a)?;
                     after_engine_save(e, &id)?;
-                    v
+                    return j(json!({"value": v, "patch": self.patch_opening(a, &made)?}));
                 };
                 let patch = self.patch_of(a, false, true)?;
                 j(json!({"value": value, "patch": patch}))
@@ -689,17 +748,25 @@ impl Core {
                 if steps.len() > 1000 {
                     return Err("too many steps".into());
                 }
+                let doc = arg_doc(a)?;
                 let e = self.entry(a)?;
                 e.preview = None;
                 let snapshot = e.s.edit_snapshot();
+                let home = e.s.document_id();
                 let mut values = Vec::new();
+                let mut made = Vec::new();
                 for (i, step) in steps.iter().enumerate() {
                     let id = arg_str(step, "id").ok_or("each step needs an `id`")?;
                     let params = step.get("params").cloned().filter(|p| !p.is_null()).unwrap_or_else(|| json!({}));
+                    let e = self.entry(a)?;
                     if i > 0 {
                         e.s.join_next_undo();
                     }
-                    match e.s.run(id, &params) {
+                    let r = e.s.run(id, &params);
+                    // Each step runs in the entry's own document.
+                    made.extend(self.split_new_documents(doc, home));
+                    let e = self.entry(a)?;
+                    match r {
                         Ok(v) => {
                             after_engine_save(e, id)?;
                             values.push(v)
@@ -710,7 +777,7 @@ impl Core {
                         }
                     }
                 }
-                let patch = self.patch_of(a, false, true)?;
+                let patch = self.patch_opening(a, &made)?;
                 j(json!({"values": values, "patch": patch}))
             }
             "cmd.states" => {
@@ -747,12 +814,15 @@ impl Core {
                 let id = arg_doc(a)?;
                 let e = self.docs.get_mut(&id).ok_or("no such document")?;
                 e.preview = None;
+                let home = e.s.document_id();
                 let o = crate::keys::handle(&mut self.keys, &mut e.s, &key, &code, m);
+                let made = self.split_new_documents(id, home);
+                let e = self.docs.get_mut(&id).ok_or("no such document")?;
                 if let Some(c) = o.command.as_deref() {
                     after_engine_save(e, c)?;
                 }
                 let clipboard = o.clipboard.map(|_| clipboard_of(&e.s));
-                let patch = self.patch_of(a, false, true)?;
+                let patch = self.patch_opening(a, &made)?;
                 let mut r = json!({"handled": o.handled, "patch": patch});
                 if let Some(c) = o.command {
                     r["command"] = json!(c);
@@ -871,6 +941,21 @@ impl Core {
         }
         Ok(Reply::json(r))
     }
+}
+
+/// What `doc.open` answers for an entry: its `DocInfo` and the patch.
+fn opened(e: &DocEntry, patch: &Patch) -> Value {
+    let info = DocInfo {
+        doc: e.id,
+        title: e.title(),
+        path: e.s.path.as_ref().map(|p| p.to_string_lossy().to_string()),
+        format: e.format.clone(),
+        read_only: e.read_only,
+        pages: patch.pages.clone().unwrap_or_default(),
+    };
+    let mut v = to_json(&info);
+    v["patch"] = to_json(patch);
+    v
 }
 
 /// What the last copy put on the clipboard.

@@ -16,9 +16,16 @@ import { Ribbon, RibbonOverlays, StatusBar } from "./ribbon";
 import { dialogFor, EditorContext, EditorController, type OpenDialog, registeredUiCommands, registerUiCommand, useEditorState } from "./state/editor";
 import "./docx-editor.css";
 
-/** What the editor opens: a file, bytes, a new document, or a crash recovery copy (`recovered`, a
- *  `doc.recoverable` id: it opens dirty, with the file it had). */
-export type DocxOpen = { path: string } | { bytes: Uint8Array; name: string } | { recovered: string } | { new: true; template?: string } | { template?: string };
+/** What the editor opens: a file, bytes, a new document, a crash recovery copy (`recovered`, a
+ *  `doc.recoverable` id: it opens dirty, with the file it had), or a document the host already
+ *  has open (`attach`: one a command made, announced by an `openDocument` UI request). */
+export type DocxOpen =
+  | { path: string }
+  | { bytes: Uint8Array; name: string }
+  | { recovered: string }
+  | { attach: number }
+  | { new: true; template?: string }
+  | { template?: string };
 
 export interface DocxEditorProps {
   client: EngineClient;
@@ -81,6 +88,7 @@ function openKey(open: DocxOpen): string {
     return `bytes:${id}:${open.name}`;
   }
   if ("recovered" in open) return `recovered:${open.recovered}`;
+  if ("attach" in open) return `attach:${open.attach}`;
   return `new:${open.template ?? ""}`;
 }
 
@@ -88,6 +96,7 @@ async function openDoc(client: EngineClient, open: DocxOpen): Promise<DocInfo & 
   if ("path" in open) return client.run("doc.open", { path: open.path });
   if ("bytes" in open) return client.run("doc.openBytes", { name: open.name }, open.bytes);
   if ("recovered" in open) return client.run("doc.openRecovered", { id: open.recovered });
+  if ("attach" in open) return client.run("doc.attach", { doc: open.attach });
   return client.run("doc.new", { template: open.template });
 }
 
@@ -171,6 +180,15 @@ function EditorShell({ editor, className, onReplace, tiles, suspended }: { edito
         }
         if ((r.kind === "openLink" || r.kind === "link") && typeof r.href === "string") {
           editor.host.openLink?.(r.href);
+          return true;
+        }
+        // A command made a document (Labels / Envelopes › New Document, Merge to New Document,
+        // Compare into a new document): the host has it open on its own; it gets a tab of its own
+        // (without the host app's tabs, it takes this editor's place).
+        if (r.kind === "openDocument" && typeof r.doc === "number") {
+          const title = typeof r.title === "string" ? r.title : undefined;
+          if (editor.host.openDocument) editor.host.openDocument({ doc: r.doc, title });
+          else shells.get(editor)?.replace({ attach: r.doc });
           return true;
         }
         if (r.kind === "backstage") {

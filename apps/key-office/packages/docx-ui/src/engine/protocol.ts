@@ -222,6 +222,8 @@ export interface HostCommands {
   /** Answers with the file's bytes as the binary payload (export, Save As in a sandbox). */
   "doc.export": { args: { doc: DocId; format: string }; result: { bytes: number } };
   "doc.close": { args: { doc: DocId }; result: {} };
+  /** A document the host already has open (a command made it: UI request `openDocument`): what `doc.open` answers. */
+  "doc.attach": { args: { doc: DocId }; result: DocInfo & { patch: Patch } };
   /** Full state (all command states) — on open, after reconnect, when unsure. */
   "doc.state": { args: { doc: DocId }; result: Patch };
   /** Key's autosave: the copy is taken at once, written atomically on the host's writer thread,
