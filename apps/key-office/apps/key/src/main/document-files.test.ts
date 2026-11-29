@@ -5,7 +5,8 @@ import { describe, expect, it } from "vitest";
 import { DocumentFiles, fileStem, type DocumentView } from "./document-files";
 import type { OfficeHost } from "./office-host";
 
-/** A host that answers like the office host's doc.autosave / doc.markSaved. */
+/** A host that answers like the office host's doc.autosave / doc.markSaved (and doc.state for
+ *  `unsaved`; `settle` is listed among the calls). */
 function fakeHost(answer: (command: string, args: Record<string, unknown>) => unknown) {
   const calls: [string, Record<string, unknown>][] = [];
   const host = {
@@ -14,6 +15,8 @@ function fakeHost(answer: (command: string, args: Record<string, unknown>) => un
       calls.push([command, args]);
       return { result: await answer(command, args) };
     },
+    settle: async (doc: number) => void calls.push(["settle", { doc }]),
+    unsaved: async (doc: number) => Boolean(((await host.invoke("doc.state", { doc })).result as { dirty?: boolean } | undefined)?.dirty),
     sendPatch: () => undefined,
     isOpen: () => true,
   };
@@ -137,6 +140,29 @@ describe("document files", () => {
     await documents.autosave(view, true);
     expect(saved).toEqual(["s1"]);
     expect(view.content?.autoNamed).toBeUndefined();
+  });
+
+  it("saves on closing what the engine has, before the tab has heard of it", async () => {
+    const folder = await mkdtemp(join(tmpdir(), "key-docs-"));
+    const path = join(folder, "Draft.docx");
+    await writeFile(path, "old");
+    const host = fakeHost((command) =>
+      command === "doc.state" ? { dirty: true } : command === "doc.autosave" ? { saved: true, path, revision: 9, mtime: 1, size: 2 } : { patch: { dirty: false } },
+    );
+    // The last keystrokes' unsaved mark is still on its way to the tab.
+    const view: DocumentView = { id: "v", title: "Draft", dirty: false, workspaceId: "w", content: { section: "document", docId: 3, path } };
+    expect(await files(host, folder).closing(view)).toEqual({ saved: true, path });
+    expect(host.calls.map(([c]) => c)).toEqual(["settle", "doc.state", "doc.autosave", "doc.markSaved"]);
+    expect(view.dirty).toBe(false);
+  });
+
+  it("closes a clean document without saving, a .doc too", async () => {
+    const host = fakeHost((command) => (command === "doc.state" ? { dirty: false } : {}));
+    const view: DocumentView = { id: "v", title: "Old", dirty: false, content: { section: "document", docId: 1, path: "/x/Old.doc" } };
+    expect(await files(host, "/tmp").closing(view)).toEqual({ saved: false, reason: "clean" });
+    expect(host.calls.map(([c]) => c)).toEqual(["settle", "doc.state"]);
+    // A tab whose editor never opened its document has nothing to save.
+    expect(await files(host, "/tmp").closing({ id: "w", title: "New", content: { section: "document" } })).toEqual({ saved: false, reason: "closed" });
   });
 
   it("leaves .doc files to Save As", async () => {

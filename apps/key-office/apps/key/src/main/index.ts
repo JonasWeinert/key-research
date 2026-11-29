@@ -1659,8 +1659,9 @@ async function closeViews(w: ShellWindow, ids: string[]): Promise<boolean> {
     const record = views.get(viewId);
     // A document saves itself as it goes, like a note: closing saves what is left. Only a save
     // that can't happen (a .doc, another app changed the file, a full disk) asks.
-    if (record?.dirty && record.content?.section === "document") {
-      const saved = await documents.autosave(record);
+    if (record?.content?.section === "document") {
+      // From what the engine has: the last keystrokes may not have marked the tab yet.
+      const saved = await documents.closing(record);
       if (saved.saved || saved.reason === "clean" || saved.reason === "closed") continue;
       focus(viewId);
       const why =

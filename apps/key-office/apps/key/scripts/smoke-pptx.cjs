@@ -12,14 +12,25 @@
 // citations by slide, and Bibliography puts the references on a slide of their own. The slide
 // show runs in its own windows (hidden in test mode): the show and the presenter view, moving
 // next and back, ending at the slide it was on. The deck prints its slides, notes pages and
-// handouts and exports as a PDF through Key's menus; the inspector shows its Info.
+// handouts and exports as a PDF through Key's menus; the inspector shows its Info. Quitting
+// right after typing saves the last words, in a deck's notes and in the slide of a deck in
+// front, and ends the engine cleanly.
 // Needs the hosts built: npm run build:backend.
 const { electron } = require("./lib/launch.cjs");
 const { writePptx, slideTexts } = require("./lib/pptx.cjs");
+const { execFileSync } = require("node:child_process");
 const { existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, utimesSync } = require("node:fs");
 const { tmpdir } = require("node:os");
 const path = require("node:path");
 const assert = require("node:assert/strict");
+
+/** A deck's speaker notes as saved, slide by slide. */
+function notesTexts(file) {
+  const names = execFileSync("unzip", ["-Z1", file], { encoding: "utf8" })
+    .split("\n")
+    .filter((n) => /^ppt\/notesSlides\/notesSlide\d+\.xml$/.test(n));
+  return names.map((n) => [...execFileSync("unzip", ["-p", file, n], { encoding: "utf8" }).matchAll(/<a:t>([^<]*)<\/a:t>/g)].map((m) => m[1]).join(" "));
+}
 
 async function until(what, check, timeout = 20000) {
   const end = Date.now() + timeout;
@@ -56,6 +67,7 @@ async function until(what, check, timeout = 20000) {
   });
   const shot = (page, name) => page.screenshot({ path: path.join(temp, `${name}.png`) });
   let page;
+  let closed = false;
   try {
     page = await app.firstWindow();
     page.setDefaultTimeout(20000);
@@ -305,14 +317,40 @@ async function until(what, check, timeout = 20000) {
     await page.evaluate((id) => window.key.tabAction("close-view", { viewId: id }), viewId);
     await until("the deck tabs to close", async () => !(await deckTab()));
 
+    // Quitting right after typing saves the last words: in the notes of a deck gone to the
+    // background, and in the slide of the deck in front, whose tab may not have heard of them yet.
+    await page.evaluate(({ path, id }) => window.key.tabAction("open-document", { path, workspaceId: id }), { path: deckFile, id: ws.id });
+    const talkId = (await until("the deck's tab again", () => deckTab("Talk.pptx"))).views[0].id;
+    await page.waitForFunction((id) => !!window.__keyDeck?.[id], talkId, { timeout: 30000 });
+    await page.locator(".kpx-notes-text:visible").click();
+    await page.keyboard.press("End");
+    await page.keyboard.type(" Notes before quitting.");
+    await page.evaluate(({ path, id }) => window.key.tabAction("open-document", { path, workspaceId: id }), { path: spare, id: ws.id });
+    const lastId = (await until("the spare deck's tab again", () => deckTab("Spare.pptx"))).views[0].id;
+    await page.waitForFunction((id) => !!window.__keyDeck?.[id], lastId, { timeout: 30000 });
+    const lastDeck = deckOf(lastId);
+    await lastDeck(async (e) => {
+      const r = await e.client.run("query", { doc: e.state.doc, name: "slide.inspect", params: { index: 0 } });
+      const body = r.shapes.find((sh) => JSON.stringify(sh).includes("Nothing here")) ?? r.shapes.find((sh) => sh.placeholder === "body");
+      await e.run("text.edit", { id: body.id, end: true });
+      e.focus();
+    });
+    await until("the caret in the spare deck's text", async () => !!(await lastDeck((e) => e.state.selection.caret)));
+    await page.keyboard.type(" Words before quitting.");
     assert.deepEqual(errors, []);
+    const logFile = path.join(temp, "profile", "logs", "key.log");
+    closed = true;
+    await app.close();
+    assert.match(slideTexts(spare)[0], /Words before quitting\./, "the slide saved on the way out");
+    assert.match(notesTexts(deckFile).join("\n"), /Notes before quitting\./, "the background deck's notes saved on the way out");
+    assert.match(readFileSync(logFile, "utf8"), /The document engine ended cleanly/);
     console.log("pptx smoke passed");
   } catch (error) {
     if (page) await shot(page, "failure").catch(() => undefined);
     console.error(`screenshots: ${temp}`);
     throw error;
   } finally {
-    await app.close();
+    if (!closed) await app.close();
   }
 })().catch((error) => {
   console.error(error);

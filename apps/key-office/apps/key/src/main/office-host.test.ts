@@ -1,5 +1,7 @@
-import { describe, expect, it } from "vitest";
-import { isDocumentPath, isPresentationPath, officeKind } from "./office-host";
+import { describe, expect, it, vi } from "vitest";
+// office-host logs through app-notices, which takes Electron's dialog when it loads.
+vi.mock("electron", () => ({ dialog: { showErrorBox: () => undefined } }));
+const { isDocumentPath, isPresentationPath, officeKind } = await import("./office-host");
 
 describe("officeKind", () => {
   it("sends Word files to the DOCX engine and decks to the PPTX one", () => {

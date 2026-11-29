@@ -28,7 +28,7 @@ function connect(): Promise<MessagePort> {
       if (event.source !== window || (event.data as { type?: unknown })?.type !== "key:docx-port" || !event.ports[0]) return;
       window.removeEventListener("message", onMessage);
       const channel = event.ports[0];
-      channel.onmessage = (message) => receive(message.data);
+      channel.onmessage = (message) => receive(message.data, channel);
       channel.start();
       resolve(channel);
     };
@@ -38,8 +38,11 @@ function connect(): Promise<MessagePort> {
   return port;
 }
 
-function receive(data: unknown) {
-  const message = data as Answer & { event?: KeyDocxEvent };
+function receive(data: unknown, channel: MessagePort) {
+  const message = data as Answer & { event?: KeyDocxEvent; barrier?: number };
+  // The main process wants to know that everything sent before this has reached it (a save
+  // before a tab or Key goes, main/office-host.ts `settle`): it comes back behind those.
+  if (typeof message?.barrier === "number") return channel.postMessage({ barrier: message.barrier });
   if (message?.event) {
     // A crash answers nothing still waiting (the main process rejects those itself).
     for (const listener of listeners) listener(message.event);

@@ -12,7 +12,9 @@
 // tiles is megabytes, and the library's IPC must never queue behind it. The port carries
 // `{ id, command, args, binary? }` requests and `{ id, ok, result | error, binary? }` answers,
 // plus `{ event }` frames: the host's events for documents that renderer opened, and
-// `{ event: "host.exited" }` when the process ended with its documents.
+// `{ event: "host.exited" }` when the process ended with its documents. `{ barrier: n }` goes to
+// the page and comes back as it is (`settle`): the port keeps order, so everything the page sent
+// before it (the last keystrokes) has arrived by then.
 import { MessageChannelMain, type MessagePortMain, type WebContents } from "electron";
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -49,6 +51,8 @@ export type RecoveryCopy = { id: string; name: string; savedAt: string; path?: s
 type Request = { id: number; command: string; args?: Record<string, unknown>; binary?: Uint8Array };
 /** `{ cancel: id }` from the page: it no longer wants that request (a tile scrolled away). */
 type Cancel = { cancel: number };
+/** `{ barrier: n }` back from the page (see `settle`). */
+type Barrier = { barrier: number };
 
 interface Connection {
   port: MessagePortMain;
@@ -56,6 +60,10 @@ interface Connection {
   docs: Set<number>;
   /** Requests not answered yet, to drop one the page cancels while it waits in the bridge. */
   waiting: Map<number, AbortController>;
+  /** Edits under way (every call but drawing), by document: what `settle` waits for. */
+  edits: Map<number, Set<Promise<void>>>;
+  /** Barriers sent to the page and not back yet. */
+  barriers: Map<number, () => void>;
 }
 
 /** A render request's priority (the editor's `prio`) as the bridge's class: the tile under the
@@ -117,12 +125,26 @@ export class OfficeHost {
   /** Gives `contents` a port of its own to the host (see the top of this file). */
   connect(contents: WebContents): void {
     const { port1, port2 } = new MessageChannelMain();
-    const connection: Connection = { port: port1, contents, docs: new Set(), waiting: new Map() };
+    const connection: Connection = { port: port1, contents, docs: new Set(), waiting: new Map(), edits: new Map(), barriers: new Map() };
     this.connections.add(connection);
     port1.on("message", (event) => {
-      const data = event.data as Request | Cancel;
+      const data = event.data as Request | Cancel | Barrier;
       if (typeof (data as Cancel)?.cancel === "number") connection.waiting.get((data as Cancel).cancel)?.abort();
-      else void this.request(connection, data as Request);
+      else if (typeof (data as Barrier)?.barrier === "number") connection.barriers.get((data as Barrier).barrier)?.();
+      else {
+        const request = data as Request;
+        const handled = this.request(connection, request);
+        const doc = request?.args?.doc;
+        if (typeof doc !== "number" || request.command?.startsWith("render.")) return;
+        const edits = connection.edits.get(doc) ?? new Set<Promise<void>>();
+        connection.edits.set(doc, edits);
+        edits.add(handled);
+        const done = () => {
+          edits.delete(handled);
+          if (!edits.size && connection.edits.get(doc) === edits) connection.edits.delete(doc);
+        };
+        handled.then(done, done);
+      }
     });
     port1.on("close", () => this.disconnect(connection));
     port1.start();
@@ -132,6 +154,47 @@ export class OfficeHost {
     contents.once("render-process-gone", gone);
     contents.once("did-navigate", gone);
     contents.postMessage("docx-port", null, [port2]);
+  }
+
+  /** Waits until the engine has every edit `doc`'s page made, the last keystrokes included: a
+   *  barrier through the page's port (whatever the page sent before it is here once it is back),
+   *  then the page's calls on the document still under way. What a tab last heard (its unsaved
+   *  mark) lags behind by an engine round trip and an IPC hop; a save before the tab or Key goes
+   *  starts here. A page that doesn't answer (hung, busy, gone) is waited for `timeoutMs` at most. */
+  async settle(doc: number, timeoutMs = 3000): Promise<void> {
+    const owner = this.owners.get(doc);
+    if (!owner || !this.connections.has(owner)) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const expired = new Promise<void>((resolve) => (timer = setTimeout(resolve, timeoutMs)));
+    const id = this.barrier++;
+    try {
+      const back = new Promise<void>((resolve) => owner.barriers.set(id, resolve));
+      try {
+        owner.port.postMessage({ barrier: id });
+      } catch {
+        return;
+      }
+      await Promise.race([back, expired]);
+      await Promise.race([Promise.allSettled([...(owner.edits.get(doc) ?? [])]), expired]);
+    } finally {
+      owner.barriers.delete(id);
+      clearTimeout(timer);
+    }
+  }
+  private barrier = 1;
+
+  /** Whether the engine has unsaved changes in `doc` (its own state, not what the tab last
+   *  heard); its page gets the patch that says so. False when the engine no longer has it. */
+  async unsaved(doc: number): Promise<boolean> {
+    try {
+      const { result } = await this.invoke("doc.state", { doc });
+      const patch = result as Patch | undefined;
+      // The state's patch carries what changed since the page's last one: the page gets it too.
+      if (patch) this.toOwner(doc, { event: "doc.patch", patch });
+      return Boolean(patch?.dirty);
+    } catch {
+      return false;
+    }
   }
 
   /** Saves a document (Save, the close and quit prompts): its owner gets the new state. */
@@ -317,6 +380,8 @@ export class OfficeHost {
       this.closing.add(closing);
     }
     connection.docs.clear();
+    for (const release of connection.barriers.values()) release();
+    connection.barriers.clear();
     for (const ctrl of connection.waiting.values()) ctrl.abort();
     connection.waiting.clear();
     connection.port.close();

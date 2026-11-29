@@ -2,10 +2,12 @@
 // (PowerPoint, the PPTX engine) are documents here too: the same saves, names and checks.
 //
 // - Autosave: the renderer asks after a pause in the writing, when the editor loses the focus
-//   and when the tab or window goes; closing a tab and quitting save too. The engine writes in
-//   the background (`doc.autosave`: a copy of the document is encoded and written atomically
-//   off its command thread), so typing never waits for it, then `doc.markSaved` clears the
-//   unsaved state if nothing changed since. One save per document at a time.
+//   and when the tab or window goes; closing a tab and quitting save too, from what the engine
+//   has (`closing`: the last keystrokes reach it first), not from the tab's unsaved mark, which
+//   lags behind. The engine writes in the background (`doc.autosave`: a copy of the document is
+//   encoded and written atomically off its command thread), so typing never waits for it, then
+//   `doc.markSaved` clears the unsaved state if nothing changed since. One save per document at
+//   a time.
 // - A new document gets its file at its first save: in the workspace's Documents folder
 //   (a built-in linked folder, so it is findable and linkable at once), named after its title
 //   or first line (`doc.nameHint`). Until the user names it (Save As), the tab closes or Key
@@ -124,10 +126,27 @@ export class DocumentFiles {
     return next;
   }
 
-  /** Saves a document of the engine whose page went (a reload, a renderer crash). */
+  /** Saves what is left before the tab, its page or the engine lets the document go (closing
+   *  the tab or the window, quitting, a reload): the edits still on their way to the engine first
+   *  (`settle`, the last keystrokes), then whatever the engine has unsaved, whether or not the tab
+   *  has heard of it yet (its unsaved mark lags behind the engine). */
+  async closing(view: DocumentView): Promise<AutosaveResult> {
+    const doc = view.content?.docId;
+    if (doc === undefined) return { saved: false, reason: "closed" };
+    const { host } = this.options;
+    await host.settle(doc);
+    if (!view.dirty) {
+      if (!(await host.unsaved(doc))) return { saved: false, reason: "clean" };
+      view.dirty = true;
+    }
+    return this.autosave(view);
+  }
+
+  /** Saves a document of the engine whose page went (a reload, a renderer crash) or that is
+   *  ending (quitting). */
   async flush(doc: number): Promise<void> {
     const view = this.options.viewOf(doc);
-    if (view?.dirty) await this.autosave(view);
+    if (view) await this.closing(view);
   }
 
   /** A save the main process made itself (Save As): what is on disk now. */
