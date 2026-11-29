@@ -386,6 +386,7 @@ interface Props<T> {
   onOpen: (row: T) => void;
   onDragStart?: (row: T, event: React.DragEvent) => void;
   onDrop?: (row: T, event: React.DragEvent) => void;
+  onDragEnd?: () => void;
   onRowContextMenu?: (row: T, event: React.MouseEvent) => void;
   dragHandleOnly?: boolean;
   tableFooter?: ReactNode;
@@ -432,6 +433,7 @@ function DatabaseViewInner<T>(
     onOpen,
     onDragStart,
     onDrop,
+    onDragEnd,
     onRowContextMenu,
     dragHandleOnly,
     tableFooter,
@@ -532,6 +534,7 @@ function DatabaseViewInner<T>(
     draggable: !!onDragStart && !dragHandleOnly,
     onContextMenu: onRowContextMenu ? (e: React.MouseEvent) => onRowContextMenu(row, e) : undefined,
     onDragStart: onDragStart ? (e: React.DragEvent) => onDragStart(row, e) : undefined,
+    onDragEnd: onDragEnd ? () => onDragEnd() : undefined,
     onDragOver: onDrop ? (e: React.DragEvent) => e.preventDefault() : undefined,
     onDrop: onDrop ? (e: React.DragEvent) => onDrop(row, e) : undefined,
     ...rowAttrs?.(row),

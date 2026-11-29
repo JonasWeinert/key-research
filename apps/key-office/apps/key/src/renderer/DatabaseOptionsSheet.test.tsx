@@ -19,3 +19,12 @@ it("preserves option identities while renaming, recolouring and reordering", asy
   expect(save).toHaveBeenCalledWith({ ...column, config: { options: [{ id: "b", name: "Done", color: "blue" }, { id: "a", name: "Started", color: "green" }] } });
   expect(close).toHaveBeenCalledOnce();
 });
+it("closes without waiting for the options write", async () => {
+  let finish!: () => void;
+  const pending = new Promise<void>(resolve => { finish = resolve; });
+  const close = vi.fn();
+  await act(async () => root.render(<DatabaseOptionsSheet column={{ id: "c", name: "Status", type: "select", config: {} }} onSave={() => pending} onClose={close} />));
+  await act(async () => { host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
+  expect(close).toHaveBeenCalledOnce();
+  await act(async () => finish());
+});

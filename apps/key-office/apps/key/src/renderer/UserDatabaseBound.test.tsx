@@ -26,5 +26,5 @@ it("adds a selected library item as a bound row", async () => {
   const click = (text: string) => [...host.querySelectorAll<HTMLButtonElement>("button")].find(button => button.textContent === text)!.click();
   await act(async () => { click("Add from library…"); });
   await act(async () => { click("Choose source"); await new Promise(resolve => setTimeout(resolve, 0)); });
-  expect(calls.find(call => call.command === "store_database_apply")?.args?.ops).toEqual([{ type: "addRow", rank: "U", subject: { kind: "source", id: "s" } }]);
+  expect(calls.find(call => call.command === "store_database_apply")?.args?.ops).toEqual([{ type: "addRow", rowId: expect.stringMatching(/^r_/), rank: "U", subject: { kind: "source", id: "s" } }]);
 });

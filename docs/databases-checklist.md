@@ -161,7 +161,7 @@ thing (`LibraryHome.tsx`, `LibraryTable.tsx`, `motion/table`, `PropertyEditor.ts
 - [x] 5b.7 Filter: a popover building conditions as rows (column, operator, value editor of
       the column's type), with nested groups available; active filters show as chips under
       the toolbar that can be edited or removed directly. No full sheet for a simple filter.
-- [ ] 5b.8 Optimistic: remove the `busy` gate. Adding, deleting, moving and editing show at
+- [x] 5b.8 Optimistic: remove the `busy` gate. Adding, deleting, moving and editing show at
       once from the client's optimistic state and roll back with a notice on failure.
 - [ ] 5b.9 Empty states: a new database opens as an empty table with the title column, the
       "New" row and the caret ready; a filtered view with no results uses `EmptyState` with

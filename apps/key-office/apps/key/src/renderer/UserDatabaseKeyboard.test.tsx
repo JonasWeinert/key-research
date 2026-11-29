@@ -156,7 +156,7 @@ it("selects host-evaluated ranges and all view rows beyond the loaded window", a
     if (command === "store_database_operators") return { title: ["is"] } as T;
     if (command === "store_database_open") return { revision: 1, rowCount: 3, schema: { columns: [{ id: "title", name: "Title", type: "title", config: {} }], titleColumn: "title", views: [] } } as T;
     if (command === "store_database_window") return { revision: 1, rows: rows.slice(0, 2), total: 3, groups: [], resolvedRefs: [] } as T;
-    if (command === "store_database_row_ids") return rows.slice(args?.offset as number, (args?.offset as number) + (args?.limit as number)).map(row => row.id) as T;
+    if (command === "store_database_row_ids") return { revision: 1, ids: rows.slice(args?.offset as number, (args?.offset as number) + (args?.limit as number)).map(row => row.id) } as T;
     if (command === "store_database_apply") return { revision: 1, rows: [], deletedRowIds: [], entry: null } as T;
     throw Error(command);
   };

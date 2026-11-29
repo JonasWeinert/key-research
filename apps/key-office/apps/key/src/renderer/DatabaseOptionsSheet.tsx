@@ -10,14 +10,13 @@ export function DatabaseOptionsSheet({ column, onSave, onClose }: {
 }) {
   const [draft, setDraft] = useState(column);
   const [option, setOption] = useState("");
-  const [busy, setBusy] = useState(false);
   const options = optionsOf(draft);
-  return <GlobalDrawer presentation="sheet" label={`Options for ${column.name}`} onClose={onClose} busy={busy}>
+  return <GlobalDrawer presentation="sheet" label={`Options for ${column.name}`} onClose={onClose}>
     <form className="key-db-column-sheet" onSubmit={event => {
       event.preventDefault();
-      if (busy || options.some(item => !item.name.trim())) return;
-      setBusy(true);
-      void onSave(draft).then(onClose).catch(() => toast("Could not save the options. Try again.")).finally(() => setBusy(false));
+      if (options.some(item => !item.name.trim())) return;
+      onClose();
+      void onSave(draft).catch(() => toast("Could not save the options. Try again."));
     }}>
       <h2>Options for {column.name}</h2>
       {options.map((item, index) => <div className="key-db-option" key={item.id}>
@@ -30,7 +29,7 @@ export function DatabaseOptionsSheet({ column, onSave, onClose }: {
       <div className="key-db-option"><Input aria-label="New option" value={option} onChange={event => setOption(event.target.value)} />
         <Button type="button" disabled={!option.trim()} onClick={() => { setDraft(withOptions(draft, [...options, { id: `o_${crypto.randomUUID()}`, name: option.trim(), color: "gray" }])); setOption(""); }}>Add option</Button>
       </div>
-      <footer><Button type="button" onClick={onClose}>Cancel</Button><Button type="submit" disabled={busy || options.some(item => !item.name.trim())}>Save</Button></footer>
+      <footer><Button type="button" onClick={onClose}>Cancel</Button><Button type="submit" disabled={options.some(item => !item.name.trim())}>Save</Button></footer>
     </form>
   </GlobalDrawer>;
 }

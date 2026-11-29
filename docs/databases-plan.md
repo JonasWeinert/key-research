@@ -387,7 +387,7 @@ The implemented host commands and JSON shapes are:
 - `store_database_row_position`: `{databaseId: string, rowId: string, view: ViewSpec}` →
   the row's zero-based position in that evaluated view, or `null` if absent.
 - `store_database_row_ids`: `{databaseId: string, view: ViewSpec, offset: usize, limit: usize}` →
-  ordered row IDs from the complete evaluated view, without loading cells into the renderer.
+  `{revision: integer, ids: string[]}` in evaluated order, without loading cells into the renderer.
 - `store_database_apply`: `{databaseId: string, baseRevision: integer, ops: DatabaseOp[]}`
   → `{revision, rows, deletedRowIds, entry}`. `rows` contains the final `DatabaseRow`
   values for rows explicitly added or edited by the batch; schema-only conversions can

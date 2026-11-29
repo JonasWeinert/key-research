@@ -2988,7 +2988,7 @@ mod tests {
         assert_eq!(opened["rowCount"], 1);
         assert!(opened["schema"].is_object() && opened["revision"].is_i64());
         assert_eq!(call("store_database_row_position", serde_json::json!({"databaseId":id, "rowId":row.id, "view":{}})), 0);
-        assert_eq!(call("store_database_row_ids", serde_json::json!({"databaseId":id, "view":{}, "offset":0, "limit":100})), serde_json::json!([row.id]));
+        assert_eq!(call("store_database_row_ids", serde_json::json!({"databaseId":id, "view":{}, "offset":0, "limit":100})), serde_json::json!({"revision":opened["revision"], "ids":[row.id]}));
         assert!(call("store_database_row_position", serde_json::json!({"databaseId":id, "rowId":"missing", "view":{}})).is_null());
         let window = call("store_database_window", serde_json::json!({"databaseId":id, "view":{}, "offset":0, "limit":10}));
         for key in ["revision", "rows", "groups", "total", "resolvedRefs"] { assert!(window.get(key).is_some(), "missing {key}"); }
@@ -3184,7 +3184,8 @@ impl Host {
                         let view: key_store::databases::ViewSpec = arg(args, "view")?;
                         let offset: usize = arg(args, "offset")?;
                         let limit: usize = arg(args, "limit")?;
-                        json_output(self.user_databases.row_ids(store, library, &id, &view, offset, limit)?)
+                        let (revision, ids) = self.user_databases.row_ids(store, library, &id, &view, offset, limit)?;
+                        json_output(serde_json::json!({"revision": revision, "ids": ids}))
                     }
                     "store_database_window" => {
                         let id: String = arg(args, "databaseId")?;

@@ -1,5 +1,6 @@
 // Host-backed user databases. Rows remain in the host; only nearby windows are kept here.
 import type { Invoke } from "./library-api";
+import { RowProjection, rebaseIntent, rebaseToken, type RowIntent, type RowToken } from "./database-row-projection";
 import type { RangeGroup } from "./database-range-model";
 
 export interface DatabaseRef { kind: string; id: string; anchor?: string | null }
@@ -33,7 +34,7 @@ export function databaseCommands(invoke: Invoke, workspaceId: string) {
     window: (databaseId: string, view: DatabaseViewSpec, offset: number, limit: number, priority: "foreground" | "visible" = "foreground") =>
       invoke<DatabaseWindow>("store_database_window", { databaseId, view, offset, limit, $priority: priority }, workspaceId),
     apply: (databaseId: string, baseRevision: number, ops: DatabaseOp[]) => invoke<DatabaseApply>("store_database_apply", { databaseId, baseRevision, ops }, workspaceId),
-    rowIds: (databaseId: string, view: DatabaseViewSpec, offset: number, limit: number) => invoke<string[]>("store_database_row_ids", { databaseId, view, offset, limit }, workspaceId),
+    rowIds: (databaseId: string, view: DatabaseViewSpec, offset: number, limit: number) => invoke<{ revision: number; ids: string[] }>("store_database_row_ids", { databaseId, view, offset, limit }, workspaceId),
     rowPosition: (databaseId: string, rowId: string, view: DatabaseViewSpec) => invoke<number | null>("store_database_row_position", { databaseId, rowId, view }, workspaceId),
     row: (databaseId: string, rowId: string) => invoke<DatabasePageRow | null>("store_database_row", { databaseId, rowId }, workspaceId),
     resolve: (refs: DatabaseRef[]) => invoke<ResolvedDatabaseRef[]>("store_database_resolve", { refs }, workspaceId),
@@ -44,9 +45,33 @@ export function databaseCommands(invoke: Invoke, workspaceId: string) {
   };
 }
 
+/** Apply schema operations only; row ordering and membership remain host-owned. */
+export function applySchemaOps(base: DatabaseSchema, ops: DatabaseOp[]): DatabaseSchema {
+  let columns = base.columns, views = base.views;
+  for (const op of ops) {
+    if (op.type === "addColumn") { columns = [...columns]; columns.splice(Math.min(op.index ?? columns.length, columns.length), 0, op.column); }
+    else if (op.type === "updateColumn") columns = columns.map(column => column.id === op.column.id ? op.column : column);
+    else if (op.type === "deleteColumn") columns = columns.filter(column => column.id !== op.columnId);
+    else if (op.type === "reorderColumns") { const byId = new Map(columns.map(column => [column.id, column])); columns = op.columnIds.flatMap(id => byId.has(id) ? [byId.get(id)!] : []); }
+    else if (op.type === "addView") views = [...views, op.view];
+    else if (op.type === "updateView") views = views.map(view => view.id === op.view.id ? op.view : view);
+    else if (op.type === "deleteView") views = views.filter(view => view.id !== op.viewId);
+  }
+  return columns === base.columns && views === base.views ? base : { ...base, columns, views };
+}
+
 type Commands = ReturnType<typeof databaseCommands>;
 type OnEvent = (event: string, callback: (value: unknown) => void) => () => void;
-type Pending = { ops: DatabaseOp[]; resolve: (result: DatabaseApply) => void; reject: (error: unknown) => void };
+type Pending = {
+  ops?: DatabaseOp[];
+  prepare?: () => Promise<DatabaseOp[]>;
+  barrier?: () => Promise<void>;
+  outcome?: "success" | "failure";
+  intent?: RowIntent;
+  viewKey?: string;
+  resolve: (result: DatabaseApply) => void;
+  reject: (error: unknown) => void;
+};
 const WINDOW = 200;
 
 /** A single view's bounded windows and serialized optimistic edits. */
@@ -62,6 +87,18 @@ export class DatabaseClient {
   private disposed = false;
   private pending: Pending[] = [];
   private applying = false;
+  private refreshAfterApply = false;
+  private deferredDatabaseRevision = 0;
+  private staleWindows = new Set<number>();
+  private cacheRevision?: number;
+  private discardStaleOnRefresh = false;
+  private viewport = { offset: 0, count: 0 };
+  private projected?: RowProjection;
+  private projectedSchema?: DatabaseSchema;
+  private projectedGroups?: RangeGroup[];
+  private cellOverlay?: Map<string, Map<string, unknown>>;
+  private watched = new Set<{ token?: RowToken; viewKey: string }>();
+  private settledWaiters: (() => void)[] = [];
   private listeners = new Set<() => void>();
   private offs: (() => void)[];
   private priority: "foreground" | "visible" = "foreground";
@@ -70,11 +107,19 @@ export class DatabaseClient {
   error: unknown = null;
 
   constructor(private commands: Commands, private workspaceId: string, readonly databaseId: string, on: OnEvent) {
-    this.offs = [on("library-changed", () => this.refresh()), on("database-changed", value => {
+    this.offs = [on("library-changed", () => this.eventRefresh()), on("database-changed", value => {
       const event = value as { workspaceId?: string; databaseId?: string; revision?: number } | null;
       if (event?.workspaceId !== this.workspaceId || event.databaseId !== this.databaseId) return;
-      if (this.opened && typeof event.revision === "number") this.opened.revision = Math.max(this.opened.revision, event.revision);
-      this.refresh();
+      if (this.applying) {
+        if (typeof event.revision === "number") this.deferredDatabaseRevision = Math.max(this.deferredDatabaseRevision, event.revision);
+        else this.refreshAfterApply = true;
+        return;
+      }
+      if (this.opened && typeof event.revision === "number") {
+        if (event.revision <= this.opened.revision) return;
+        this.opened.revision = event.revision;
+      }
+      this.eventRefresh();
     })];
   }
   subscribe(listener: () => void) { this.listeners.add(listener); return () => this.listeners.delete(listener); }
@@ -82,30 +127,96 @@ export class DatabaseClient {
   async open() {
     const opened = await this.commands.open(this.databaseId);
     if (this.disposed) return opened;
-    if (!this.opened || opened.revision >= this.opened.revision) this.opened = opened;
+    if (this.applying && this.opened && opened.revision > this.opened.revision) { this.deferredDatabaseRevision = Math.max(this.deferredDatabaseRevision, opened.revision); return this.opened; }
+    if (!this.opened || opened.revision >= this.opened.revision) { this.opened = opened; this.projectedSchema = undefined; }
+    this.changedProjection();
+    this.updateDesired();
     this.notify();
     this.fetchDesired();
     return this.opened;
   }
-  get schema() { return this.opened?.schema; }
+  get schema() {
+    if (!this.opened) return undefined;
+    if (!this.projectedSchema) this.projectedSchema = applySchemaOps(this.opened.schema, this.pending.flatMap(item => item.ops ?? []));
+    return this.projectedSchema;
+  }
   get revision() { return this.opened?.revision; }
-  get rowCount() { return this.windowTotal ?? this.opened?.rowCount; }
+  get rowVersion() { return this.cacheRevision; }
+  get rowCount() { return this.opened ? this.projection().length : undefined; }
   get databaseRowCount() { return this.opened?.rowCount; }
-  get groups() { return this.windowGroups; }
+  get groups() {
+    if (!this.projectedGroups) {
+      const projection = this.projection();
+      let offset = 0;
+      this.projectedGroups = this.windowGroups.flatMap(group => {
+        const count = projection.countBaseRange(group.offset, group.offset + group.count);
+        if (!count) return [];
+        const value = { ...group, offset, count }; offset += count; return [value];
+      });
+    }
+    return this.projectedGroups;
+  }
   get cachedWindowCount() { return this.windows.size; }
   /** Row positions and groups are always those supplied by the host. */
   getWindow(offset: number): DatabaseWindow | undefined {
     const window = this.windows.get(Math.floor(offset / WINDOW) * WINDOW);
     if (!window) return undefined;
-    const changes = this.pending.flatMap(item => item.ops).filter((op): op is Extract<DatabaseOp, { type: "setCell" }> => op.type === "setCell");
-    if (!changes.length) return window;
-    return { ...window, rows: window.rows.map(row => {
-      const edits = changes.filter(change => change.rowId === row.id);
-      if (!edits.length) return row;
-      const cells = { ...row.cells };
-      for (const edit of edits) cells[edit.columnId] = edit.value;
-      return { ...row, cells };
-    }) };
+    if (!this.pending.length) return window;
+    return { ...window, rows: window.rows.map(row => row ? this.withPendingCells(row) : row) };
+  }
+  private projection(): RowProjection {
+    if (!this.projected) this.projected = new RowProjection(this.windowTotal ?? this.opened?.rowCount ?? 0, this.pending.flatMap(item => item.intent && item.viewKey === this.viewKey ? [item.intent] : []));
+    return this.projected;
+  }
+  private changedProjection() { this.projected = undefined; this.projectedSchema = undefined; this.projectedGroups = undefined; this.cellOverlay = undefined; }
+  /** A row in the displayed order, including pending structural edits. */
+  rowAt(index: number): { row: DatabaseRow; refs: ResolvedDatabaseRef[] } | undefined {
+    const projection = this.projection();
+    const token = projection.tokenAt(index);
+    if (!token) return undefined;
+    if ("added" in token) {
+      const row = projection.row(token);
+      return row ? { row: this.withPendingCells(row), refs: [] } : undefined;
+    }
+    const window = this.windows.get(Math.floor(token.base / WINDOW) * WINDOW);
+    const row = window?.rows[token.base % WINDOW];
+    if (row && window) return { row: this.withPendingCells(row), refs: window.resolvedRefs };
+    const fallback = this.pending.flatMap(item => item.viewKey === this.viewKey && item.intent?.kind === "move" && "base" in item.intent.row && item.intent.row.base === token.base && item.intent.fallback ? [item.intent.fallback] : []).at(-1);
+    return fallback ? { row: this.withPendingCells(fallback.row), refs: fallback.refs } : undefined;
+  }
+  private withPendingCells(row: DatabaseRow): DatabaseRow {
+    if (!this.cellOverlay) {
+      this.cellOverlay = new Map();
+      for (const item of this.pending) for (const op of item.ops ?? []) if (op.type === "setCell") {
+        let cells = this.cellOverlay.get(op.rowId);
+        if (!cells) { cells = new Map(); this.cellOverlay.set(op.rowId, cells); }
+        cells.set(op.columnId, op.value);
+      }
+    }
+    const edits = this.cellOverlay.get(row.id);
+    if (!edits) return row;
+    return { ...row, cells: { ...row.cells, ...Object.fromEntries(edits) } };
+  }
+  private invalidateWatches() { for (const ref of this.watched) ref.token = undefined; }
+  private eventRefresh() {
+    if (this.applying) { this.refreshAfterApply = true; this.epoch++; this.inFlight.clear(); }
+    else { this.invalidateWatches(); this.discardStaleOnRefresh = true; this.refresh(); }
+  }
+  private updateDesired() {
+    const { offset, count } = this.viewport;
+    const first = Math.max(0, offset - WINDOW);
+    const last = count ? offset + count + WINDOW - 1 : -1;
+    const projection = this.projection();
+    this.desired = new Set<number>();
+    for (let index = first; index <= last && index < projection.length; index++) {
+      const token = projection.tokenAt(index);
+      if (token && "base" in token) this.desired.add(Math.floor(token.base / WINDOW) * WINDOW);
+    }
+    if (!this.desired.size && (count || !this.opened)) this.desired.add(0);
+    const extras = [...this.windows.keys()].filter(page => !this.desired.has(page));
+    const keep = this.pending.some(item => item.intent && item.viewKey === this.viewKey) ? 3 : 0;
+    for (const page of extras.slice(0, Math.max(0, extras.length - keep))) { this.windows.delete(page); this.staleWindows.delete(page); }
+    for (const page of this.inFlight.keys()) if (!this.desired.has(page)) this.inFlight.delete(page);
   }
   setPriority(priority: "foreground" | "visible") { this.priority = priority; }
   /** Requests the visible range and one page of margin on either side. */
@@ -118,27 +229,25 @@ export class DatabaseClient {
       this.viewKey = key;
       this.invalidate();
     }
-    const first = Math.max(0, Math.floor(offset / WINDOW) * WINDOW - WINDOW);
-    const last = count ? Math.floor((offset + count - 1) / WINDOW) * WINDOW + WINDOW : -1;
-    this.desired = new Set<number>();
-    for (let page = first; page <= last; page += WINDOW) this.desired.add(page);
-    for (const page of this.windows.keys()) if (!this.desired.has(page)) this.windows.delete(page);
-    for (const page of this.inFlight.keys()) if (!this.desired.has(page)) this.inFlight.delete(page);
+    this.viewport = { offset, count };
+    this.updateDesired();
     this.fetchDesired();
     this.notify();
   }
-  private invalidate() { this.epoch++; this.windows.clear(); this.inFlight.clear(); this.windowTotal = undefined; this.windowGroups = []; }
+  private invalidate() { this.epoch++; this.windows.clear(); this.cacheRevision = undefined; this.discardStaleOnRefresh = false; this.staleWindows.clear(); this.inFlight.clear(); this.windowTotal = undefined; this.windowGroups = []; this.changedProjection(); }
   refresh() {
     if (this.disposed) return;
-    this.invalidate();
-    // Schema and row count may have changed as well as the window.
+    this.epoch++;
+    this.inFlight.clear();
+    this.staleWindows = new Set(this.windows.keys());
+    // Keep the visible rows until their replacement arrives.
     void this.open().then(() => this.fetchDesired()).catch(error => { this.error = error; this.notify(); });
     this.notify();
   }
   private fetchDesired() {
-    if (!this.opened || this.disposed) return;
+    if (!this.opened || this.disposed || (this.applying && this.refreshAfterApply)) return;
     for (const offset of this.desired) {
-      if (this.windows.has(offset) || this.inFlight.has(offset)) continue;
+      if ((this.windows.has(offset) && !this.staleWindows.has(offset)) || this.inFlight.has(offset)) continue;
       const epoch = this.epoch;
       const request = ++this.requestId;
       this.inFlight.set(offset, request);
@@ -146,13 +255,18 @@ export class DatabaseClient {
         if (this.disposed || epoch !== this.epoch || this.inFlight.get(offset) !== request) return;
         this.inFlight.delete(offset);
         if (window.revision < this.opened!.revision) { this.fetchDesired(); return; }
+        if (window.revision > this.opened!.revision && this.applying) { this.staleWindows.add(offset); return; }
         if (window.revision > this.opened!.revision) {
           this.opened!.revision = window.revision;
           this.invalidate();
         }
-        if (this.desired.has(offset)) this.windows.set(offset, window);
+        if (this.discardStaleOnRefresh || (this.cacheRevision !== undefined && this.cacheRevision !== window.revision)) { this.windows.clear(); this.staleWindows.clear(); }
+        this.discardStaleOnRefresh = false;
+        this.cacheRevision = window.revision;
+        if (this.desired.has(offset)) { this.windows.set(offset, window); this.staleWindows.delete(offset); }
         this.windowTotal = window.total;
         this.windowGroups = window.groups;
+        this.changedProjection();
         this.error = null;
         this.notify();
         this.fetchDesired();
@@ -168,7 +282,55 @@ export class DatabaseClient {
     if (!this.opened || this.disposed) return Promise.reject(new Error("Database is not open"));
     return new Promise((resolve, reject) => {
       this.pending.push({ ops: structuredClone(ops), resolve, reject });
+      this.changedProjection();
       this.notify();
+      void this.drain();
+    });
+  }
+  /** Stage a user action before rank or other host reads, then serialize its write. */
+  stageRow(intent: RowIntent, prepare: () => Promise<DatabaseOp[]>): Promise<DatabaseApply> {
+    if (!this.opened || this.disposed) return Promise.reject(new Error("Database is not open"));
+    return new Promise((resolve, reject) => {
+      this.pending.push({ intent, viewKey: this.viewKey, prepare, resolve, reject });
+      this.changedProjection();
+      this.updateDesired();
+      this.fetchDesired();
+      this.notify();
+      void this.drain();
+    });
+  }
+  /** Align a provisional insertion once the host has located its manual-order anchor. */
+  alignStagedInsertion(id: string, baseIndex: number): number | undefined {
+    const item = this.pending.find(entry => entry.intent?.kind === "insert" && entry.intent.row.id === id && entry.viewKey === this.viewKey);
+    if (!item?.intent || item.intent.kind !== "insert") return undefined;
+    const base = new RowProjection(this.windowTotal ?? this.opened?.rowCount ?? 0);
+    item.intent = { ...item.intent, before: base.tokenAt(baseIndex) ?? null };
+    this.changedProjection();
+    this.updateDesired();
+    this.fetchDesired();
+    this.notify();
+    return this.projection().indexOf({ added: id });
+  }
+  tokenAt(index: number) { return this.projection().tokenAt(index); }
+  watchToken(index: number) {
+    const ref = { token: this.tokenAt(index), viewKey: this.viewKey };
+    this.watched.add(ref);
+    return ref;
+  }
+  unwatchToken(ref: { token?: RowToken; viewKey: string }) { this.watched.delete(ref); }
+  indexOfToken(token: RowToken) { return this.projection().indexOf(token); }
+  get hasPending() { return this.pending.length > 0; }
+  whenSettled(): Promise<void> { return this.hasPending ? new Promise(resolve => this.settledWaiters.push(resolve)) : Promise.resolve(); }
+  /** Place a journal action after the writes already requested by the user. */
+  afterPending(action: () => Promise<void>): Promise<void> {
+    if (this.disposed) return Promise.reject(new Error("Database client disposed"));
+    const previous = this.pending.at(-1);
+    if (!previous) return action();
+    return new Promise((resolve, reject) => {
+      this.pending.push({
+        barrier: async () => { if (previous.outcome !== "success") throw new Error("The preceding change failed"); await action(); },
+        resolve: () => resolve(), reject,
+      });
       void this.drain();
     });
   }
@@ -178,22 +340,127 @@ export class DatabaseClient {
     while (this.pending.length && !this.disposed) {
       const item = this.pending[0];
       try {
-        const result = await this.commands.apply(this.databaseId, this.opened!.revision, item.ops);
+        if (item.barrier) {
+          await item.barrier();
+          item.outcome = "success";
+          this.pending.shift();
+          item.resolve({ revision: this.opened!.revision, rows: [], deletedRowIds: [], entry: null });
+          continue;
+        }
+        const ops = item.ops ?? await item.prepare!();
+        item.ops = ops;
+        this.changedProjection();
+        this.notify();
+        const result = await this.commands.apply(this.databaseId, this.opened!.revision, ops);
+        if (item.intent && item.viewKey === this.viewKey) this.adopt(item.intent, result);
+        this.opened!.schema = applySchemaOps(this.opened!.schema, ops);
+        this.adoptCells(ops, result);
         this.opened!.revision = Math.max(this.opened!.revision, result.revision);
+        item.outcome = "success";
         this.pending.shift();
+        this.changedProjection();
+        this.updateDesired();
         item.resolve(result);
       } catch (error) {
+        item.outcome = "failure";
         this.pending.shift();
+        this.changedProjection();
+        this.updateDesired();
         item.reject(error);
       }
-      this.refresh();
+      this.notify();
+      if (!this.refreshAfterApply || this.pending.length === 0) this.refresh();
     }
     this.applying = false;
+    for (const resolve of this.settledWaiters.splice(0)) resolve();
+    const changedElsewhere = this.refreshAfterApply || this.deferredDatabaseRevision > (this.opened?.revision ?? 0);
+    this.refreshAfterApply = false;
+    this.deferredDatabaseRevision = 0;
+    if (changedElsewhere) { this.invalidateWatches(); this.discardStaleOnRefresh = true; this.refresh(); }
+  }
+  private viewDependsOn(columnId: string): boolean {
+    const depends = (filter: DatabaseFilter | null | undefined): boolean => {
+      if (!filter) return false;
+      if (filter.kind === "condition") return filter.column === columnId;
+      if (filter.kind === "not") return depends(filter.filter);
+      return filter.filters.some(depends);
+    };
+    return !!this.view.search?.trim() || this.view.group === columnId || !!this.view.sorts?.some(sort => sort.column === columnId) || depends(this.view.filter);
+  }
+  private adoptCells(ops: DatabaseOp[], result: DatabaseApply) {
+    const edits = ops.filter((op): op is Extract<DatabaseOp, { type: "setCell" }> => op.type === "setCell");
+    if (!edits.length) return;
+    const orderUnchanged = edits.every(edit => !this.viewDependsOn(edit.columnId));
+    if (orderUnchanged) this.cacheRevision = result.revision;
+    for (const window of this.windows.values()) {
+      if (orderUnchanged) window.revision = result.revision;
+      window.rows = window.rows.map(row => {
+        if (!row) return row;
+        const changes = edits.filter(edit => edit.rowId === row.id);
+        if (!changes.length) return row;
+        const saved = result.rows.find(item => item.id === row.id);
+        const cells = { ...row.cells };
+        for (const edit of changes) cells[edit.columnId] = saved && Object.prototype.hasOwnProperty.call(saved.cells, edit.columnId) ? saved.cells[edit.columnId] : edit.value;
+        return { ...row, cells, revision: saved?.revision ?? row.revision };
+      });
+    }
+  }
+  /** Make an acknowledged structural action the new base without dropping visible rows. */
+  private adopt(intent: RowIntent, result: DatabaseApply) {
+    const baseCount = this.windowTotal ?? this.opened?.rowCount ?? 0;
+    const acknowledged = new RowProjection(baseCount, [intent]);
+    const next = new Map<number, DatabaseWindow>();
+    const referenceKeys = new Map<number, Set<string>>();
+    const referenceSources = new Map<number, Set<number>>();
+    const place = (index: number, row: DatabaseRow, refs: ResolvedDatabaseRef[], source?: number) => {
+      const page = Math.floor(index / WINDOW) * WINDOW;
+      let window = next.get(page);
+      if (!window) { window = { revision: result.revision, rows: [], total: acknowledged.length, groups: [], resolvedRefs: [] }; next.set(page, window); }
+      window.rows[index - page] = row;
+      let sources = referenceSources.get(page);
+      if (!sources) { sources = new Set(); referenceSources.set(page, sources); }
+      if (source !== undefined && sources.has(source)) return;
+      if (source !== undefined) sources.add(source);
+      let keys = referenceKeys.get(page);
+      if (!keys) { keys = new Set(); referenceKeys.set(page, keys); }
+      for (const ref of refs) { const key = JSON.stringify([ref.kind, ref.id, ref.anchor]); if (!keys.has(key)) { keys.add(key); window.resolvedRefs.push(ref); } }
+    };
+    for (const [offset, window] of this.windows) window.rows.forEach((row, index) => {
+      if (!row) return;
+      const position = acknowledged.indexOf({ base: offset + index });
+      if (position !== undefined) place(position, row, window.resolvedRefs, offset);
+    });
+    if (intent.kind === "move" && intent.fallback) {
+      const position = acknowledged.indexOf(intent.row);
+      if (position !== undefined && !next.get(Math.floor(position / WINDOW) * WINDOW)?.rows[position % WINDOW]) place(position, intent.fallback.row, intent.fallback.refs);
+    }
+    if (intent.kind === "insert") {
+      const position = acknowledged.indexOf({ added: intent.row.id });
+      const row = result.rows.find(item => item.id === intent.row.id) ?? intent.row;
+      if (position !== undefined) place(position, row, []);
+    }
+    this.windows = next;
+    this.cacheRevision = result.revision;
+    this.staleWindows = new Set(next.keys());
+    this.windowTotal = acknowledged.length;
+    if (this.opened) this.opened.rowCount += intent.kind === "insert" ? 1 : intent.kind === "delete" ? -intent.rows.length : 0;
+    if (this.windowGroups.length) {
+      let offset = 0;
+      this.windowGroups = this.windowGroups.flatMap(group => {
+        const count = acknowledged.countBaseRange(group.offset, group.offset + group.count);
+        if (!count) return [];
+        const value = { ...group, offset, count }; offset += count; return [value];
+      });
+    }
+    for (const ref of this.watched) if (ref.viewKey === this.viewKey && ref.token) ref.token = rebaseToken(ref.token, acknowledged);
+    for (const pending of this.pending.slice(1)) if (pending.intent && pending.viewKey === this.viewKey) pending.intent = rebaseIntent(pending.intent, acknowledged);
   }
   dispose() {
     this.disposed = true;
     this.invalidate();
     this.offs.forEach(off => off());
+    for (const resolve of this.settledWaiters.splice(0)) resolve();
+    this.watched.clear();
     for (const item of this.pending.splice(0)) item.reject(new Error("Database client disposed"));
     this.listeners.clear();
   }

@@ -42,6 +42,7 @@ describe("database client", () => {
     await commands.open("db");
     await commands.window("db", {}, 200, 100, "visible");
     await commands.apply("db", 4, [{ type: "setCell", rowId: "row", columnId: "title", value: "New" }]);
+    await commands.rowIds("db", {}, 10, 20);
     await commands.row("db", "row");
     await commands.resolve([{ kind: "record", id: "db", anchor: "row:row" }]);
     await commands.rankBetween("A", "C");
@@ -53,6 +54,7 @@ describe("database client", () => {
       ["store_database_open", { databaseId: "db" }, "workspace"],
       ["store_database_window", { databaseId: "db", view: {}, offset: 200, limit: 100, $priority: "visible" }, "workspace"],
       ["store_database_apply", { databaseId: "db", baseRevision: 4, ops: [{ type: "setCell", rowId: "row", columnId: "title", value: "New" }] }, "workspace"],
+      ["store_database_row_ids", { databaseId: "db", view: {}, offset: 10, limit: 20 }, "workspace"],
       ["store_database_row", { databaseId: "db", rowId: "row" }, "workspace"],
       ["store_database_resolve", { refs: [{ kind: "record", id: "db", anchor: "row:row" }] }, "workspace"],
       ["store_database_rank_between", { left: "A", right: "C" }, "workspace"],
@@ -72,6 +74,7 @@ describe("database client", () => {
       await settled();
       expect(client.cachedWindowCount).toBeLessThanOrEqual(3);
       expect(client.getWindow(offset)?.rows[0].id).toBe(`r${offset}`);
+      expect(client.rowAt(offset)?.row.id).toBe(`r${offset}`);
     }
     expect(client.getWindow(0)).toBeUndefined();
     expect(calls.find(call => call.command === "store_database_window" && call.args.offset === 200)?.args.$priority).toBe("foreground");
@@ -171,4 +174,283 @@ describe("database client", () => {
     await b;
     client.dispose();
   });
+  it("projects structural edits at once and replays later identities after a failure", async () => {
+    const { client, commands } = fixture();
+    client.setViewport({}, 0, 5);
+    await client.open(); await settled();
+    const first = deferred<DatabaseApply>(), second = deferred<DatabaseApply>();
+    vi.spyOn(commands, "apply").mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
+    const a = client.stageRow({ kind: "delete", rows: [client.tokenAt(0)!] }, async () => [{ type: "deleteRow", rowId: "r0" }]);
+    const rejected = expect(a).rejects.toThrow("rejected");
+    const b = client.stageRow({ kind: "delete", rows: [client.tokenAt(0)!] }, async () => [{ type: "deleteRow", rowId: "r1" }]);
+    expect(client.rowCount).toBe(49_998);
+    expect(client.rowAt(0)?.row.id).toBe("r2");
+    first.reject(new Error("rejected"));
+    await rejected; await settled();
+    expect(client.rowCount).toBe(49_999);
+    expect(client.rowAt(0)?.row.id).toBe("r0");
+    expect(client.rowAt(1)?.row.id).toBe("r2");
+    second.reject(new Error("rejected too"));
+    await expect(b).rejects.toThrow("rejected too");
+    expect(client.rowAt(1)?.row.id).toBe("r1");
+    client.dispose();
+  });
+  it("keeps an inserted row visible while its host window is refreshed", async () => {
+    const { client, commands, setRevision } = fixture();
+    client.setViewport({}, 0, 5); await client.open(); await settled();
+    const write = deferred<DatabaseApply>();
+    const refresh = deferred<Awaited<ReturnType<typeof commands.window>>>();
+    vi.spyOn(commands, "apply").mockReturnValueOnce(write.promise);
+    vi.spyOn(commands, "window").mockReturnValue(refresh.promise);
+    const pending = client.stageRow({ kind: "insert", before: client.tokenAt(1)!, row: row(60_000) }, async () => [{ type: "addRow", rowId: "r60000", rank: "x" }]);
+    expect(client.rowAt(1)?.row.id).toBe("r60000");
+    expect(client.rowAt(2)?.row.id).toBe("r1");
+    setRevision(2);
+    write.resolve({ revision: 2, rows: [], deletedRowIds: [], entry: null });
+    await pending;
+    expect(client.rowAt(1)?.row.id).toBe("r60000");
+    expect(client.rowAt(2)?.row.id).toBe("r1");
+    refresh.resolve({ revision: 2, total: 50_001, rows: [row(0), row(60_000), row(1)], groups: [], resolvedRefs: [] });
+    await settled();
+    expect(client.rowAt(1)?.row.id).toBe("r60000");
+    client.dispose();
+  });
+
+  it("keeps an acknowledged cell edit visible until the new window arrives", async () => {
+    const { client, commands, setRevision } = fixture();
+    client.setViewport({}, 0, 5); await client.open(); await settled();
+    const write = deferred<DatabaseApply>();
+    const refresh = deferred<Awaited<ReturnType<typeof commands.window>>>();
+    vi.spyOn(commands, "apply").mockReturnValueOnce(write.promise);
+    vi.spyOn(commands, "window").mockReturnValue(refresh.promise);
+    const pending = client.apply([{ type: "setCell", rowId: "r0", columnId: "title", value: "Changed" }]);
+    expect(client.rowAt(0)?.row.cells.title).toBe("Changed");
+    setRevision(2);
+    write.resolve({ revision: 2, rows: [], deletedRowIds: [], entry: null });
+    await pending;
+    expect(client.rowAt(0)?.row.cells.title).toBe("Changed");
+    refresh.resolve({ revision: 2, rows: [{ ...row(0), cells: { title: "Changed" } }], groups: [], total: 50_000, resolvedRefs: [] });
+    await settled();
+    expect(client.rowAt(0)?.row.cells.title).toBe("Changed");
+    client.dispose();
+  });
+
+  it("adjusts group counts while a deletion is pending and restores them on failure", async () => {
+    const { client, commands } = fixture();
+    vi.spyOn(commands, "window").mockResolvedValue({ revision: 1, rows: [row(0), row(1), row(2)], total: 3, groups: [{ value: "A", offset: 0, count: 2 }, { value: "B", offset: 2, count: 1 }], resolvedRefs: [] });
+    client.setViewport({ group: "status" }, 0, 3); await client.open(); await settled();
+    const write = deferred<DatabaseApply>();
+    vi.spyOn(commands, "apply").mockReturnValue(write.promise);
+    const pending = client.stageRow({ kind: "delete", rows: [client.tokenAt(0)!, client.tokenAt(2)!] }, async () => [{ type: "deleteRow", rowId: "r0" }, { type: "deleteRow", rowId: "r2" }]);
+    expect(client.rowCount).toBe(1);
+    expect(client.groups).toEqual([{ value: "A", offset: 0, count: 1 }]);
+    const rejected = expect(pending).rejects.toThrow("failed");
+    write.reject(new Error("failed"));
+    await rejected;
+    expect(client.groups).toEqual([{ value: "A", offset: 0, count: 2 }, { value: "B", offset: 2, count: 1 }]);
+    client.dispose();
+  });
+
+  it("does not combine windows from different host revisions", async () => {
+    const { client, commands, listeners, setRevision } = fixture();
+    client.setViewport({}, 0, 40); await client.open(); await settled();
+    expect(client.rowAt(200)?.row.id).toBe("r200");
+    const page0 = deferred<Awaited<ReturnType<typeof commands.window>>>();
+    const page200 = deferred<Awaited<ReturnType<typeof commands.window>>>();
+    vi.spyOn(commands, "window").mockImplementation((_id, _view, offset) => offset === 0 ? page0.promise : page200.promise);
+    setRevision(2); listeners.get("library-changed")?.(undefined); await settled();
+    page0.resolve({ revision: 2, rows: [row(10)], total: 50_000, groups: [], resolvedRefs: [] });
+    await settled();
+    expect(client.rowAt(0)?.row.id).toBe("r10");
+    expect(client.rowAt(200)).toBeUndefined();
+    page200.resolve({ revision: 2, rows: [row(210)], total: 50_000, groups: [], resolvedRefs: [] });
+    await settled();
+    expect(client.rowAt(200)?.row.id).toBe("r210");
+    client.dispose();
+  });
+
+  it("rebases selected row identities while another row is committed", async () => {
+    const { client, commands, listeners, setRevision } = fixture();
+    client.setViewport({}, 0, 5); await client.open(); await settled();
+    const selected = client.watchToken(2);
+    const write = deferred<DatabaseApply>();
+    const refresh = deferred<Awaited<ReturnType<typeof commands.window>>>();
+    vi.spyOn(commands, "apply").mockReturnValueOnce(write.promise);
+    vi.spyOn(commands, "window").mockReturnValue(refresh.promise);
+    const pending = client.stageRow({ kind: "delete", rows: [client.tokenAt(0)!] }, async () => [{ type: "deleteRow", rowId: "r0" }]);
+    expect(client.indexOfToken(selected.token!)).toBe(1);
+    listeners.get("database-changed")?.({ workspaceId: "w", databaseId: "db", revision: 2 });
+    setRevision(2); write.resolve({ revision: 2, rows: [], deletedRowIds: ["r0"], entry: null });
+    await pending;
+    expect(selected.token).toEqual({ base: 1 });
+    expect(client.rowAt(client.indexOfToken(selected.token!)!)?.row.id).toBe("r2");
+    client.unwatchToken(selected); client.dispose();
+  });
+
+  it("restores a distant viewport immediately after a large failed deletion", async () => {
+    const { client, commands } = fixture();
+    client.setViewport({}, 45_000, 40); await client.open(); await settled();
+    const write = deferred<DatabaseApply>();
+    vi.spyOn(commands, "apply").mockReturnValueOnce(write.promise);
+    const tokens = Array.from({ length: 50_000 }, (_, base) => ({ base }));
+    const pending = client.stageRow({ kind: "delete", rows: tokens }, async () => [{ type: "deleteRow", rowId: "r0" }]);
+    const rejected = expect(pending).rejects.toThrow("failed");
+    expect(client.rowCount).toBe(0);
+    write.reject(new Error("failed")); await rejected;
+    expect(client.rowAt(45_000)?.row.id).toBe("r45000");
+    client.dispose();
+  });
+
+  it("aligns an insertion to the host's manual position after leaving a sorted view", async () => {
+    const { client, commands } = fixture();
+    client.setViewport({}, 0, 5); await client.open(); await settled();
+    const preparation = deferred<DatabaseOp[]>();
+    const pending = client.stageRow({ kind: "insert", before: null, row: row(60_000) }, () => preparation.promise);
+    const rejected = expect(pending).rejects.toThrow("failed");
+    expect(client.rowAt(1)?.row.id).toBe("r1");
+    expect(client.alignStagedInsertion("r60000", 1)).toBe(1);
+    expect(client.rowAt(1)?.row.id).toBe("r60000");
+    expect(client.rowAt(2)?.row.id).toBe("r1");
+    preparation.reject(new Error("failed")); await rejected;
+    expect(client.rowAt(1)?.row.id).toBe("r1");
+    client.dispose();
+  });
+
+  it("moves a row immediately and returns it to its original place on failure", async () => {
+    const { client, commands } = fixture();
+    client.setViewport({}, 0, 5); await client.open(); await settled();
+    const write = deferred<DatabaseApply>();
+    vi.spyOn(commands, "apply").mockReturnValueOnce(write.promise);
+    const pending = client.stageRow({ kind: "move", row: client.tokenAt(0)!, before: client.tokenAt(3)! }, async () => [{ type: "moveRow", rowId: "r0", rank: "x" }]);
+    const rejected = expect(pending).rejects.toThrow("failed");
+    expect([0, 1, 2, 3].map(index => client.rowAt(index)?.row.id)).toEqual(["r1", "r2", "r0", "r3"]);
+    write.reject(new Error("failed")); await rejected;
+    expect([0, 1, 2, 3].map(index => client.rowAt(index)?.row.id)).toEqual(["r0", "r1", "r2", "r3"]);
+    client.dispose();
+  });
+
+  it("keeps windows bounded while scrolling a projected sparse deletion", async () => {
+    const { client } = fixture();
+    client.setViewport({}, 0, 40); await client.open(); await settled();
+    const preparation = deferred<DatabaseOp[]>();
+    const pending = client.stageRow({ kind: "delete", rows: Array.from({ length: 25_000 }, (_, i) => ({ base: i * 2 })) }, () => preparation.promise);
+    const rejected = expect(pending).rejects.toThrow("cancelled");
+    for (let offset = 0; offset < 25_000; offset += 200) {
+      client.setViewport({}, offset, 40); await settled();
+      expect(client.rowAt(offset)?.row.id).toBe(`r${offset * 2 + 1}`);
+      expect(client.cachedWindowCount).toBeLessThanOrEqual(10);
+    }
+    preparation.reject(new Error("cancelled")); await rejected;
+    client.dispose();
+  });
+
+  it("keeps a dragged row visible after its original window was evicted", async () => {
+    const { client, commands } = fixture();
+    client.setViewport({}, 0, 40); await client.open(); await settled();
+    const source = client.rowAt(0)!;
+    const token = client.watchToken(0);
+    client.setViewport({}, 45_000, 40); await settled();
+    const write = deferred<DatabaseApply>();
+    vi.spyOn(commands, "apply").mockReturnValueOnce(write.promise);
+    const pending = client.stageRow({ kind: "move", row: token.token!, before: client.tokenAt(45_000)!, fallback: source }, async () => [{ type: "moveRow", rowId: "r0", rank: "x" }]);
+    const rejected = expect(pending).rejects.toThrow("failed");
+    expect(client.rowAt(44_999)?.row.id).toBe("r0");
+    write.reject(new Error("failed")); await rejected;
+    client.unwatchToken(token); client.dispose();
+  });
+
+  it("invalidates selections and old windows when linked data changes without a database revision", async () => {
+    const { client, commands, listeners } = fixture();
+    client.setViewport({}, 0, 40); await client.open(); await settled();
+    const selected = client.watchToken(0);
+    const page0 = deferred<Awaited<ReturnType<typeof commands.window>>>();
+    const page200 = deferred<Awaited<ReturnType<typeof commands.window>>>();
+    vi.spyOn(commands, "window").mockImplementation((_id, _view, offset) => offset === 0 ? page0.promise : page200.promise);
+    listeners.get("library-changed")?.(undefined); await settled();
+    expect(selected.token).toBeUndefined();
+    page0.resolve({ revision: 1, rows: [row(10)], total: 50_000, groups: [], resolvedRefs: [] }); await settled();
+    expect(client.rowAt(0)?.row.id).toBe("r10");
+    expect(client.rowAt(200)).toBeUndefined();
+    page200.resolve({ revision: 1, rows: [row(210)], total: 50_000, groups: [], resolvedRefs: [] }); await settled();
+    expect(client.rowAt(200)?.row.id).toBe("r210");
+    client.unwatchToken(selected); client.dispose();
+  });
+
+  it("orders undo after pending writes and does not undo an older action if the write fails", async () => {
+    const { client, commands } = fixture();
+    client.setViewport({}, 0, 1); await client.open(); await settled();
+    const write = deferred<DatabaseApply>();
+    vi.spyOn(commands, "apply").mockReturnValueOnce(write.promise);
+    const pending = client.stageRow({ kind: "delete", rows: [client.tokenAt(0)!] }, async () => [{ type: "deleteRow", rowId: "r0" }]);
+    const failed = expect(pending).rejects.toThrow("failed");
+    const undo = vi.fn(async () => {});
+    const history = client.afterPending(undo);
+    const blocked = expect(history).rejects.toThrow("preceding change failed");
+    expect(undo).not.toHaveBeenCalled();
+    write.reject(new Error("failed")); await failed; await blocked;
+    expect(undo).not.toHaveBeenCalled();
+    client.dispose();
+  });
+  it("runs a queued undo before writes requested after it", async () => {
+    const { client, commands, setRevision } = fixture();
+    client.setViewport({}, 0, 1); await client.open(); await settled();
+    const first = deferred<DatabaseApply>(), second = deferred<DatabaseApply>();
+    const order: string[] = [];
+    vi.spyOn(commands, "apply").mockImplementationOnce(() => { order.push("first"); return first.promise; }).mockImplementationOnce(() => { order.push("second"); return second.promise; });
+    const a = client.apply([{ type: "setCell", rowId: "r0", columnId: "title", value: "First" }]);
+    const undo = client.afterPending(async () => { order.push("undo"); });
+    const b = client.apply([{ type: "setCell", rowId: "r1", columnId: "title", value: "Second" }]);
+    setRevision(2); first.resolve({ revision: 2, rows: [], deletedRowIds: [], entry: null });
+    await a; await undo;
+    expect(order).toEqual(["first", "undo", "second"]);
+    setRevision(3); second.resolve({ revision: 3, rows: [], deletedRowIds: [], entry: null });
+    await b; client.dispose();
+  });
+
+  it("rebases successive successful deletions onto the host's new baseline", async () => {
+    let current = [row(0), row(1), row(2), row(3)]; let revision = 1;
+    const first = deferred<DatabaseApply>(), second = deferred<DatabaseApply>();
+    let writes = 0;
+    const invoke: Invoke = async <T,>(command: string, args?: Record<string, unknown>) => {
+      if (command === "store_database_open") return { schema, revision, rowCount: current.length } as T;
+      if (command === "store_database_window") return { revision, rows: current.slice(args?.offset as number, (args?.offset as number) + (args?.limit as number)), total: current.length, groups: [], resolvedRefs: [] } as T;
+      if (command === "store_database_apply") return (++writes === 1 ? first.promise : second.promise) as T;
+      throw new Error(command);
+    };
+    const client = new DatabaseClient(databaseCommands(invoke, "w"), "w", "db", () => () => {});
+    client.setViewport({}, 0, 4); await client.open(); await settled();
+    const a = client.stageRow({ kind: "delete", rows: [client.tokenAt(0)!] }, async () => [{ type: "deleteRow", rowId: "r0" }]);
+    const b = client.stageRow({ kind: "delete", rows: [client.tokenAt(0)!] }, async () => [{ type: "deleteRow", rowId: "r1" }]);
+    expect(client.rowAt(0)?.row.id).toBe("r2");
+    current = current.filter(item => item.id !== "r0"); revision = 2;
+    first.resolve({ revision, rows: [], deletedRowIds: ["r0"], entry: null }); await a;
+    expect(client.rowAt(0)?.row.id).toBe("r2");
+    current = current.filter(item => item.id !== "r1"); revision = 3;
+    second.resolve({ revision, rows: [], deletedRowIds: ["r1"], entry: null }); await b; await settled();
+    expect(client.rowCount).toBe(2);
+    expect([client.rowAt(0)?.row.id, client.rowAt(1)?.row.id]).toEqual(["r2", "r3"]);
+    client.dispose();
+  });
+
+  it("shows schema edits immediately, keeps successful edits visible and rolls back failures", async () => {
+    const { client, commands, setRevision } = fixture();
+    client.setViewport({}, 0, 1); await client.open(); await settled();
+    const first = deferred<DatabaseApply>(), second = deferred<DatabaseApply>();
+    const refresh = deferred<Awaited<ReturnType<typeof commands.window>>>();
+    vi.spyOn(commands, "apply").mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
+    vi.spyOn(commands, "window").mockReturnValue(refresh.promise);
+    const column = { id: "c", name: "Priority", type: "number", config: {} };
+    vi.spyOn(commands, "open").mockResolvedValue({ revision: 2, rowCount: 50_000, schema: { ...schema, columns: [...schema.columns, column] } });
+    const add = client.apply([{ type: "addColumn", column }]);
+    expect(client.schema?.columns.map(item => item.name)).toEqual(["Title", "Priority"]);
+    setRevision(2); first.resolve({ revision: 2, rows: [], deletedRowIds: [], entry: null }); await add;
+    expect(client.schema?.columns.map(item => item.name)).toEqual(["Title", "Priority"]);
+    const rename = client.apply([{ type: "updateColumn", column: { ...column, name: "Rank" } }]);
+    const failed = expect(rename).rejects.toThrow("failed");
+    expect(client.schema?.columns[1].name).toBe("Rank");
+    second.reject(new Error("failed")); await failed;
+    expect(client.schema?.columns[1].name).toBe("Priority");
+    client.dispose();
+  });
+
 });

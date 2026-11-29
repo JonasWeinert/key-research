@@ -14,3 +14,12 @@ it("trims and saves a view name", async () => {
   expect(save).toHaveBeenCalledWith("Research");
   expect(close).toHaveBeenCalled();
 });
+it("closes before the save finishes", async () => {
+  let finish!: () => void;
+  const pending = new Promise<void>(resolve => { finish = resolve; });
+  const close = vi.fn();
+  await act(async () => root.render(<DatabaseViewNameSheet title="Add view" initial="Research" onSave={() => pending} onClose={close} />));
+  await act(async () => { host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
+  expect(close).toHaveBeenCalledOnce();
+  await act(async () => finish());
+});
