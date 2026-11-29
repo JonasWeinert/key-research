@@ -1,0 +1,195 @@
+/* PowerPoint's Design, Insert, Transitions, Animations and Slide Show dialogs. Tokens only; slide
+   colours and fonts the user picks are set inline as document content. */
+.kpx-dd-indent {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 2px 0 6px 26px;
+}
+.kpx-dd-indent[data-disabled] { opacity: 0.55; }
+.kpx-dd-range {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 0;
+}
+.kpx-dd-range[data-disabled] > span { color: var(--kx-text-3); }
+.kpx-dd-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 8px;
+}
+.kpx-dd-buttons[data-compact] .kdx-button { flex: 1 1 calc(50% - 6px); min-width: 0; }
+.kpx-dd-transfer {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  min-width: 96px;
+}
+.kpx-dd-transfer[data-top] { justify-content: flex-start; padding-top: 26px; }
+.kpx-dd-aside { display: inline-flex; gap: 4px; }
+.kpx-dd-checklist {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 280px;
+  overflow: auto;
+}
+
+/* Slide Size */
+.kpx-dd-orientation {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.kpx-dd-slide-thumb {
+  display: block;
+  width: 64px;
+  max-height: 64px;
+  border: 1px solid var(--kx-line-strong);
+  border-radius: 3px;
+  background: var(--kx-bg-raised);
+  box-shadow: var(--kx-shadow-sm);
+}
+
+/* Header and Footer: where the date, footer and number sit */
+.kpx-dd-hf-preview {
+  display: flex;
+  justify-content: center;
+  padding: 4px 0 2px;
+}
+.kpx-dd-hf-slide {
+  position: relative;
+  width: 160px;
+  aspect-ratio: 16 / 9;
+  border: 1px solid var(--kx-line-strong);
+  border-radius: 3px;
+  background: var(--kx-bg-raised);
+}
+.kpx-dd-hf-slide i {
+  position: absolute;
+  bottom: 8px;
+  height: 6px;
+  border: 1px dashed var(--kx-line-strong);
+  border-radius: 2px;
+}
+.kpx-dd-hf-slide i[data-at="left"] { left: 8px; width: 34px; }
+.kpx-dd-hf-slide i[data-at="center"] { left: 52px; width: 56px; }
+.kpx-dd-hf-slide i[data-at="right"] { right: 8px; width: 20px; }
+.kpx-dd-hf-slide i[data-on] { border-style: solid; border-color: var(--kx-accent); background: var(--kx-accent-soft); }
+
+/* Theme colours and fonts */
+.kpx-dd-theme-samples {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.kpx-dd-theme-sample {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  aspect-ratio: 16 / 10;
+  padding: 10px 12px;
+  border: 1px solid var(--kx-line);
+  border-radius: 4px;
+  font-size: 12px;
+  overflow: hidden;
+}
+.kpx-dd-theme-sample-title { font-size: 18px; font-weight: 600; }
+.kpx-dd-theme-sample-bars {
+  display: flex;
+  flex: 1;
+  align-items: flex-end;
+  gap: 4px;
+}
+.kpx-dd-theme-sample-bars i { flex: 1; border-radius: 1px; }
+.kpx-dd-theme-sample-links { font-size: 11px; }
+.kpx-dd-font-sample {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--kx-line);
+  border-radius: 4px;
+  background: var(--kx-bg-raised);
+  color: var(--kx-text);
+}
+.kpx-dd-font-sample span:first-child { font-size: 24px; line-height: 1.15; }
+.kpx-dd-font-sample span:last-child { font-size: 12px; color: var(--kx-text-2); }
+
+/* Photo Album */
+.kpx-dd-album-preview {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 4 / 3;
+  border: 1px solid var(--kx-line);
+  border-radius: 4px;
+  background: var(--kx-bg-sunken);
+  color: var(--kx-text-3);
+  font-size: 12px;
+  text-align: center;
+  overflow: hidden;
+}
+.kpx-dd-album-preview[data-text] { color: var(--kx-text); font-size: 14px; padding: 8px; }
+.kpx-dd-album-preview img { max-width: 80%; max-height: 80%; object-fit: contain; }
+
+/* Trim Media: the part that plays */
+.kpx-dd-trim {
+  position: relative;
+  height: 10px;
+  margin: 2px 0 10px;
+  border-radius: 5px;
+  background: var(--kx-fill-2);
+}
+.kpx-dd-trim-kept {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 5px;
+  background: var(--kx-accent);
+}
+
+/* Insert Zoom: slide and section pictures */
+.kpx-dd-zoom-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+  gap: 10px;
+  max-height: 320px;
+  overflow: auto;
+  padding: 2px;
+}
+.kpx-dd-zoom-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: none;
+  color: var(--kx-text);
+  font: inherit;
+  text-align: left;
+  cursor: default;
+}
+.kpx-dd-zoom-tile:hover:not(:disabled) { background: var(--kx-fill); }
+.kpx-dd-zoom-tile[aria-pressed="true"] { border-color: var(--kx-accent); background: var(--kx-accent-soft); }
+.kpx-dd-zoom-tile:disabled { opacity: 0.5; }
+.kpx-dd-zoom-tile:focus-visible { outline: 2px solid var(--kx-accent); outline-offset: 1px; }
+.kpx-dd-zoom-pic {
+  position: relative;
+  display: block;
+  aspect-ratio: 16 / 9;
+  border: 1px solid var(--kx-line);
+  border-radius: 3px;
+  background: var(--kx-bg-raised);
+  overflow: hidden;
+}
+.kpx-dd-zoom-label {
+  overflow: hidden;
+  font-size: 11.5px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}

@@ -1,9 +1,35 @@
 // The tabs a selection brings up (crates/ui-egui/src/ribbon/{shape_format,picture_format,table,
 // chart,smartart,playback,masters}.rs): Shape Format, Picture Format, Table Design and Layout,
 // Chart Design, SmartArt Design, Playback, and Slide Master in that view.
-import { big, ico, item, menu, row, sep, small, split, stack, type MenuItem, type NumberControl, type TabDef } from "@key/office-kit/ribbon/model";
+import { big, heading, ico, item, menu, row, sep, small, split, stack, type MenuItem, type NumberControl, type TabDef } from "@key/office-kit/ribbon/model";
 import type { EditorSnapshot } from "@key/office-kit/state/editor";
+import { chartElementsMenu } from "../../dialogs/format/chart-elements";
 import { arrangeMenu, effectsMenu, fontColor, shapeFill, shapeOutline } from "./home";
+
+/** Picture Format › Artistic Effects (`picture.artisticEffect`). */
+const artisticMenu: MenuItem[] = ([
+  ["none", "None"], ["artisticBlur", "Blur"], ["artisticPencilGrayscale", "Pencil Grayscale"], ["artisticLineDrawing", "Line Drawing"],
+  ["artisticFilmGrain", "Film Grain"], ["artisticCutout", "Cutout"], ["artisticGlowEdges", "Glow Edges"], ["artisticPhotocopy", "Photocopy"],
+] as const).map(([effect, label]) => item("picture.artisticEffect", label, { effect }, { preview: true }));
+/** SmartArt Design › Change Colors (`smartArt.colors`) and Styles (`smartArt.style`). */
+const smartArtColorsMenu: MenuItem[] = [
+  heading("Colorful"),
+  ...([["colorful", "Colorful Accent Colors"], ["range23", "Colorful Range: Accent 2 to 3"], ["range34", "Colorful Range: Accent 3 to 4"], ["range45", "Colorful Range: Accent 4 to 5"], ["range56", "Colorful Range: Accent 5 to 6"]] as const).map(([colors, label]) => item("smartArt.colors", label, { colors }, { preview: true })),
+  heading("Accent"),
+  ...[1, 2, 3, 4, 5, 6].map((n) => item("smartArt.colors", `Accent ${n}`, { colors: `accent${n}` }, { preview: true })),
+  heading("Gradient"),
+  ...[1, 2, 3, 4, 5, 6].map((n) => item("smartArt.colors", `Accent ${n} Gradient`, { colors: `accent${n}Grad` }, { preview: true })),
+];
+const smartArtStyleMenu: MenuItem[] = [
+  heading("Best Match for Document"),
+  ...([["flat", "Simple Fill"], ["subtle", "Subtle Effect"], ["intense", "Intense Effect"], ["outline", "White Outline"]] as const).map(([style, label]) => item("smartArt.style", label, { style }, { preview: true })),
+  heading("3-D"),
+  ...([["polished", "Polished"], ["inset", "Inset"], ["cartoon", "Cartoon"], ["powder", "Powder"], ["brick", "Brick Scene"]] as const).map(([style, label]) => item("smartArt.style", label, { style }, { preview: true })),
+];
+/** Slide Master › Insert Placeholder (`master.insertPlaceholder {kind}`). */
+const placeholderMenu: MenuItem[] = ([
+  ["content", "Content", "textBox"], ["text", "Text", "textBox"], ["picture", "Picture", "picture"], ["chart", "Chart", "chart"], ["table", "Table", "insertTable"], ["media", "Media", "video"],
+] as const).map(([kind, label, icon]) => item("master.insertPlaceholder", label, { kind }, { icon }));
 
 const shape = (s: EditorSnapshot) => (s.format.extra?.shape ?? null) as { w?: number; h?: number; rotation?: number } | null;
 const size = (key: "w" | "h", label: string, keytip: string): NumberControl => ({
@@ -83,14 +109,14 @@ export const pictureFormat: TabDef = {
       controls: [
         big("picture.removeBackground", { label: "Remove\nBackground", icon: "removeBackground", keytip: "E" }),
         big("picture.adjust", { label: "Corrections", icon: "corrections", params: {}, keytip: "R" }),
-        menu("Color", [item("picture.recolor", "Grayscale", { recolor: "grayscale" }), item("picture.recolor", "Sepia", { recolor: "sepia" }), item("picture.recolor", "Washout", { recolor: "washout" }), item("picture.recolor", "No Recolor", { recolor: "none" }), sep, item("picture.transparentColor", "Set Transparent Color")], { size: "large", icon: "pictureColor", cmd: "picture.recolor", keytip: "I" }),
-        big("picture.artisticEffect", { label: "Artistic\nEffects", icon: "artisticEffects", params: {}, keytip: "X" }),
-        stack(small("picture.compress", { label: "Compress Pictures", icon: "compressPictures", keytip: "M" }), small("picture.change", { label: "Change Picture", icon: "changePicture", keytip: "G" }), small("picture.reset", { label: "Reset Picture", icon: "resetPicture", keytip: "Q" })),
+        menu("Color", [heading("Recolor"), { kind: "gallery", gallery: "pptx.recolors" }, sep, item("picture.transparentColor", "Set Transparent Color")], { size: "large", icon: "pictureColor", cmd: "picture.recolor", keytip: "I", wide: true }),
+        menu("Artistic\nEffects", artisticMenu, { size: "large", icon: "artisticEffects", cmd: "picture.artisticEffect", keytip: "X" }),
+        stack(small("picture.compress", { cmd: "ui.dialog", params: { name: "pictureCompress" }, label: "Compress Pictures", icon: "compressPictures", keytip: "M" }), small("picture.change", { label: "Change Picture", icon: "changePicture", keytip: "G" }), small("picture.reset", { label: "Reset Picture", icon: "resetPicture", keytip: "Q" })),
       ],
     },
     {
       id: "pictureStyles", title: "Picture Styles", icon: "pictureStyles", priority: 3,
-      controls: [{ type: "gallery", gallery: "pictureStyles", rows: 1, tileWidth: 44, label: "Picture Styles", cmd: "picture.style" }, stack({ ...shapeOutline, label: "Picture Border", icon: "pictureBorder" }, menu("Picture Effects", effectsMenu, { size: "small", icon: "shapeEffects", cmd: "shape.effects" }))],
+      controls: [{ type: "gallery", gallery: "pptx.pictureStyles", rows: 1, tileWidth: 44, label: "Picture Styles", cmd: "picture.style" }, stack({ ...shapeOutline, label: "Picture Border", icon: "pictureBorder" }, menu("Picture Effects", effectsMenu, { size: "small", icon: "shapeEffects", cmd: "shape.effects" }))],
     },
     altText(),
     arrange(),
@@ -157,7 +183,7 @@ export const chartDesign: TabDef = {
   keytip: "JC",
   contextual: "chart",
   groups: [
-    { id: "layouts", title: "Chart Layouts", icon: "chart", controls: [big("chart.options", { label: "Add Chart\nElement", icon: "chartTitle", params: {} })] },
+    { id: "layouts", title: "Chart Layouts", icon: "chart", controls: [menu("Add Chart\nElement", (_s, editor) => chartElementsMenu(editor), { size: "large", icon: "chartTitle", cmd: "chart.options", keytip: "A" })] },
     { id: "data", title: "Data", icon: "editData", controls: [big("chart.data", { label: "Edit\nData", icon: "editData" })] },
     { id: "type", title: "Type", icon: "chartType", controls: [{ type: "gallery", gallery: "chartTypes", rows: 1, tileWidth: 40, label: "Change Chart Type", cmd: "chart.type" }] },
   ],
@@ -177,7 +203,7 @@ export const smartArtDesign: TabDef = {
       ],
     },
     { id: "layouts", title: "Layouts", icon: "smartArtLayouts", controls: [{ type: "gallery", gallery: "smartArtLayouts", rows: 1, tileWidth: 44, label: "Layouts", cmd: "smartArt.layout" }] },
-    { id: "styles", title: "SmartArt Styles", icon: "changeColors", controls: [big("smartArt.colors", { label: "Change\nColors", icon: "changeColors", params: {} }), big("smartArt.style", { label: "Style", icon: "styles", params: {} })] },
+    { id: "styles", title: "SmartArt Styles", icon: "changeColors", controls: [menu("Change\nColors", smartArtColorsMenu, { size: "large", icon: "changeColors", cmd: "smartArt.colors", keytip: "C" }), menu("Style", smartArtStyleMenu, { size: "large", icon: "styles", cmd: "smartArt.style", keytip: "S" })] },
     { id: "reset", title: "Reset", icon: "resetGraphic", controls: [stack(small("smartArt.toShapes", { label: "Convert to Shapes", icon: "convert" }), small("smartArt.toText", { label: "Convert to Text", icon: "normalText" }))] },
   ],
 };
@@ -188,7 +214,8 @@ export const playback: TabDef = {
   contextual: "media",
   groups: [
     { id: "preview", title: "Preview", icon: "play", controls: [split("media.play", [item("media.pause", "Pause"), item("media.stop", "Stop")], { size: "large", label: "Play", icon: "play" })] },
-    { id: "options", title: "Options", icon: "gear", controls: [big("media.options", { label: "Media\nOptions", icon: "gear", params: {} }), big("media.posterFrame", { label: "Poster\nFrame", icon: "picture", params: {} })] },
+    { id: "editing", title: "Editing", icon: "video", controls: [big("ui.dialog", { label: "Trim\nMedia", icon: "video", params: { name: "trim" }, about: "media.options", keytip: "T" })] },
+    { id: "options", title: "Options", icon: "gear", controls: [big("media.options", { cmd: "ui.dialog", params: { name: "mediaOptions" }, label: "Media\nOptions", icon: "gear" }), big("media.posterFrame", { label: "Poster\nFrame", icon: "picture", params: {} })] },
   ],
 };
 
@@ -201,10 +228,10 @@ export const slideMaster: TabDef = {
       id: "edit", title: "Edit Master", icon: "slideMaster", priority: 2,
       controls: [
         big("master.insertLayout", { label: "Insert\nLayout", icon: "newSlide" }),
-        stack(small("master.deleteLayout", { label: "Delete", icon: "deleteSlide" }), small("master.renameLayout", { label: "Rename", icon: "editing" }), small("master.preserve", { label: "Preserve", icon: "pin" })),
+        stack(small("master.deleteLayout", { label: "Delete", icon: "deleteSlide" }), small("master.renameLayout", { cmd: "ui.dialog", params: { name: "renameLayout" }, label: "Rename", icon: "editing" }), small("master.preserve", { label: "Preserve", icon: "pin" })),
       ],
     },
-    { id: "layout", title: "Master Layout", icon: "slideLayout", controls: [big("master.placeholders", { label: "Master\nLayout", icon: "slideLayout", params: {} }), big("master.insertPlaceholder", { label: "Insert\nPlaceholder", icon: "textBox", params: {} })] },
+    { id: "layout", title: "Master Layout", icon: "slideLayout", controls: [big("master.placeholders", { cmd: "ui.dialog", params: { name: "masterLayout" }, label: "Master\nLayout", icon: "slideLayout" }), menu("Insert\nPlaceholder", placeholderMenu, { size: "large", icon: "textBox", cmd: "master.insertPlaceholder" })] },
     { id: "close", title: "Close", icon: "close", controls: [big("view.closeMaster", { label: "Close\nMaster View", icon: "close" })] },
   ],
 };
@@ -212,14 +239,14 @@ export const slideMaster: TabDef = {
 export const handoutMaster: TabDef = {
   name: "Handout Master", keytip: "HM", contextual: "handoutMaster",
   groups: [
-    { id: "placeholders", title: "Placeholders", icon: "handoutMaster", controls: [big("handout.placeholders", { label: "Placeholders", icon: "handoutMaster", params: {} })] },
+    { id: "placeholders", title: "Placeholders", icon: "handoutMaster", controls: [big("handout.placeholders", { cmd: "ui.dialog", params: { name: "handoutPlaceholders" }, label: "Placeholders", icon: "handoutMaster" })] },
     { id: "close", title: "Close", icon: "close", controls: [big("view.closeMaster", { label: "Close\nMaster View", icon: "close" })] },
   ],
 };
 export const notesMaster: TabDef = {
   name: "Notes Master", keytip: "NM", contextual: "notesMaster",
   groups: [
-    { id: "placeholders", title: "Placeholders", icon: "notesMaster", controls: [big("notes.placeholders", { label: "Placeholders", icon: "notesMaster", params: {} })] },
+    { id: "placeholders", title: "Placeholders", icon: "notesMaster", controls: [big("notes.placeholders", { cmd: "ui.dialog", params: { name: "notesPlaceholders" }, label: "Placeholders", icon: "notesMaster" })] },
     { id: "close", title: "Close", icon: "close", controls: [big("view.closeMaster", { label: "Close\nMaster View", icon: "close" })] },
   ],
 };

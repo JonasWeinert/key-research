@@ -247,3 +247,68 @@ registerGallery("pptx.quickStyles", {
       section: index < 7 ? "Theme Styles" : undefined,
     })),
 });
+
+// Picture Format › Picture Styles and Color › Recolor: PowerPoint's own lists (`picture.styles`,
+// `picture.recolors`), drawn as small framed pictures (dialogs/format/format.css).
+const PICTURE_STYLES: { id: string; label: string }[] = [
+  { id: "simpleFrameWhite", label: "Simple Frame, White" }, { id: "beveledMatteWhite", label: "Beveled Matte, White" }, { id: "metalFrame", label: "Metal Frame" },
+  { id: "dropShadowRectangle", label: "Drop Shadow Rectangle" }, { id: "roundedDiagonalCornerWhite", label: "Rounded Diagonal Corner, White" }, { id: "softEdgeRectangle", label: "Soft Edge Rectangle" },
+];
+const pictureStyleLook = (id: string): string => {
+  const s = id.toLowerCase();
+  return [/frame|matte|white/.test(s) ? "is-frame" : "", /shadow|perspective/.test(s) ? "is-shadow" : "", /round|corner/.test(s) ? "is-round" : "", /oval|circle/.test(s) ? "is-oval" : "", /soft/.test(s) ? "is-soft" : "", /rotated|tilt/.test(s) ? "is-tilt" : ""].filter(Boolean).join(" ");
+};
+const idLabels = (v: unknown): { id: string; label: string }[] | null => {
+  if (!Array.isArray(v)) return null;
+  const out = v.map((x) => (x && typeof x === "object" ? { id: String((x as { id?: unknown }).id ?? ""), label: String((x as { label?: unknown }).label ?? (x as { id?: unknown }).id ?? "") } : null)).filter((x): x is { id: string; label: string } => !!x?.id);
+  return out.length ? out : null;
+};
+registerGallery("pptx.pictureStyles", {
+  columns: 7,
+  tile: [52, 44],
+  load: async (editor) => {
+    const list = idLabels(await ask<unknown>(editor, "picture.styles", {}, null)) ?? PICTURE_STYLES;
+    return [
+      ...list.map((p): GalleryTile => ({ key: p.id, label: p.label, cmd: "picture.style", params: { style: p.id }, face: <span className={`kpx-picstyle-tile ${pictureStyleLook(p.id)}`}><span /></span> })),
+      { key: "none", label: "No Style", cmd: "picture.style", params: { style: "none" }, face: <span className="kpx-picstyle-tile"><span /></span> },
+    ];
+  },
+});
+/** A recolour's look on the sample picture: a CSS filter, or the theme colour it tints to. */
+const recolorLook = (id: string): Record<string, string> => {
+  if (id === "grayscale") return { "--kpx-recolor-filter": "grayscale(1)" };
+  if (id === "sepia") return { "--kpx-recolor-filter": "sepia(1)" };
+  if (id === "washout") return { "--kpx-recolor-filter": "contrast(0.35) brightness(1.5)" };
+  const bw = /^bw(\d+)$/.exec(id);
+  if (bw) return { "--kpx-recolor-filter": `grayscale(1) contrast(12) brightness(${(1.6 - Number(bw[1]) / 100).toFixed(2)})` };
+  const accent = /^(accent(\d)|tx2)(Dark|Light)$/.exec(id);
+  if (accent) {
+    // The Office theme's colours: a sample of document colour, not UI chrome.
+    const theme = ["#4472C4", "#ED7D31", "#A5A5A5", "#FFC000", "#5B9BD5", "#70AD47"];
+    const tint = accent[1] === "tx2" ? "#44546A" : (theme[Number(accent[2]) - 1] ?? "#4472C4");
+    return { "--kpx-recolor-tint": tint, "--kpx-recolor-filter": accent[3] === "Dark" ? "grayscale(1) brightness(0.7)" : "grayscale(1) brightness(1.35)" };
+  }
+  return {};
+};
+registerGallery("pptx.recolors", {
+  columns: 7,
+  tile: [44, 36],
+  load: async (editor) => {
+    const list = idLabels(await ask<unknown>(editor, "picture.recolors", {}, null)) ?? [
+      { id: "none", label: "No Recolor" }, { id: "grayscale", label: "Grayscale" }, { id: "sepia", label: "Sepia" }, { id: "washout", label: "Washout" },
+    ];
+    return list.map((r): GalleryTile => ({
+      key: r.id,
+      label: r.label,
+      cmd: "picture.recolor",
+      params: { preset: r.id },
+      face: (
+        <span className="kpx-recolor-tile" {...({ style: recolorLook(r.id) } as object)}>
+          <span />
+          <b />
+        </span>
+      ),
+      section: r.id === "none" || r.id === "grayscale" || r.id === "sepia" || r.id === "washout" || r.id.startsWith("bw") ? "Color Mode" : r.id.endsWith("Dark") ? "Dark Variations" : "Light Variations",
+    }));
+  },
+});

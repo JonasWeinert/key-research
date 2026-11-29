@@ -1,2 +1,19 @@
-// Registers its dialogs on pptxRegistry (see ../index.ts).
-export {};
+// PowerPoint's own dialogs for Design, Insert, Transitions, Animations and Slide Show, each
+// registering itself on pptxRegistry (see ../index.ts), and the commands that open them when run
+// without their input (`input-dialogs.ts`).
+import "./slide-size";
+import "./header-footer";
+import "./table";
+import "./theme-colors";
+import "./theme-fonts";
+import "./photo-album";
+import "./transition-options";
+import "./animation-options";
+import "./setup-show";
+import "./custom-show";
+import "./outline";
+import "./reuse-slides";
+import "./grid-options";
+import "./trim";
+import "./zoom-insert";
+import "./input-dialogs";

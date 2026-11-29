@@ -5,7 +5,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { MenuPopover } from "@key/office-kit/ribbon/Menu";
 import { useEditorState } from "@key/office-kit/state/editor";
 import { useDeck, type PptxController } from "../state/controller";
-import { moveSlides, slideMenu } from "../rail/slide-menu";
+import { moveSlides, sectionAt, sectionMenu, slideMenu } from "../rail/slide-menu";
 import { SlideThumb } from "../rail/thumbs";
 
 const PAD = 28;
@@ -25,7 +25,7 @@ function layout(count: number, sections: { name: string; start: number }[], widt
   const columns = Math.max(1, Math.floor((width - 2 * PAD + GAP_X) / (w + GAP_X)));
   const starts = new Map(sections.map((s) => [s.start, s.name]));
   const cells: Cell[] = [];
-  const headers: { name: string; y: number }[] = [];
+  const headers: { name: string; y: number; start: number }[] = [];
   let y = PAD;
   let col = 0;
   for (let i = 0; i < count; i++) {
@@ -34,7 +34,7 @@ function layout(count: number, sections: { name: string; start: number }[], widt
         y += h + GAP_Y;
         col = 0;
       }
-      headers.push({ name: starts.get(i) || "Untitled Section", y });
+      headers.push({ name: starts.get(i) || "Untitled Section", y, start: i });
       y += SECTION_H;
     }
     cells.push({ index: i, x: PAD + col * (w + GAP_X), y });
@@ -58,7 +58,7 @@ export function SlideSorter({ editor }: { editor: PptxController }) {
   const aspect = first ? first.h / first.w : 0.5625;
   const box = useRef<HTMLDivElement>(null);
   const [viewport, setViewport] = useState({ width: 800, top: 0, height: 600 });
-  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  const [menu, setMenu] = useState<{ x: number; y: number; section?: number } | null>(null);
   const [drop, setDrop] = useState<number | null>(null);
   const drag = useRef<{ x: number; y: number; id: number; started: boolean; index: number } | null>(null);
   const w = size;
@@ -143,6 +143,8 @@ export function SlideSorter({ editor }: { editor: PptxController }) {
       onScroll={(e) => setViewport({ width: e.currentTarget.clientWidth, top: e.currentTarget.scrollTop, height: e.currentTarget.clientHeight })}
       onContextMenu={(e) => {
         e.preventDefault();
+        const header = (e.target as HTMLElement).closest<HTMLElement>("[data-section]");
+        if (header) return setMenu({ x: e.clientX, y: e.clientY, section: Number(header.dataset.section) });
         const t = (e.target as HTMLElement).closest<HTMLElement>("[data-slide]");
         if (t && !selected.includes(Number(t.dataset.slide))) void editor.goTo(Number(t.dataset.slide));
         setMenu({ x: e.clientX, y: e.clientY });
@@ -189,7 +191,7 @@ export function SlideSorter({ editor }: { editor: PptxController }) {
     >
       <div className="kpx-sorter-content" style={{ height }}>
         {headers.map((s) => (
-          <div key={`s${s.y}`} className="kpx-sorter-section" style={{ top: s.y, left: PAD }}>
+          <div key={`s${s.y}`} className="kpx-sorter-section" style={{ top: s.y, left: PAD }} data-section={sectionAt(sections, s.start)}>
             {s.name}
           </div>
         ))}
@@ -218,7 +220,7 @@ export function SlideSorter({ editor }: { editor: PptxController }) {
         })}
         {drop !== null && <div className="kpx-sorter-drop" style={{ ...dropAt(drop), height: h }} />}
       </div>
-      {menu && <MenuPopover anchor={menu} spec={slideMenu(editor)} onClose={() => setMenu(null)} label="Slide" />}
+      {menu && <MenuPopover anchor={menu} spec={menu.section !== undefined && menu.section >= 0 ? sectionMenu(editor, menu.section) : slideMenu(editor)} onClose={() => setMenu(null)} label={menu.section !== undefined ? "Section" : "Slide"} />}
     </div>
   );
 }

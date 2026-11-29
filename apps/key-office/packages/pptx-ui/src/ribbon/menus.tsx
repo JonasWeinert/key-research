@@ -41,7 +41,7 @@ function menuFor(editor: PptxController): MenuItem[] {
     item("view.ruler", "Ruler", undefined, { icon: "ruler", checked: (st) => st.view.rulers }),
     item("view.gridlines", "Grid and Guides", undefined, { icon: "gridlines", checked: (st) => st.view.gridlines }),
     sep,
-    item("design.background", "Format Background…", {}, { icon: "formatBackground" }),
+    item("design.background", "Format Background…", { id: "formatBackground" }, { cmd: "ui.pane", icon: "formatBackground" }),
     item("comment.add", "New Comment", undefined, { icon: "newComment" }),
   ];
 }

@@ -1,19 +1,10 @@
 // Design, Transitions, Animations, Slide Show, Review and View (crates/ui-egui/src/ribbon/
 // {design,transitions,animations,slide_show,review,view}.rs).
 import { big, item, menu, sep, small, split, stack, type CheckControl, type MenuItem, type NumberControl, type TabDef } from "@key/office-kit/ribbon/model";
+import { animationEffectMenu, colorsMenu, fontsMenu, transitionEffectMenu } from "../../dialogs/design/effect-menus";
 
 const value = <T,>(cmd: string, key: string) => (s: { commands: Record<string, { value?: unknown }> }) => ((s.commands[cmd]?.value as Record<string, unknown> | undefined)?.[key] as T | undefined) ?? null;
 const seconds = (ms: number | null) => (ms == null ? null : ms / 1000);
-
-const effectOptions = (cmd: string): MenuItem[] => [
-  item(cmd, "From Right", { option: "fromRight" }),
-  item(cmd, "From Left", { option: "fromLeft" }),
-  item(cmd, "From Top", { option: "fromTop" }),
-  item(cmd, "From Bottom", { option: "fromBottom" }),
-  sep,
-  item(cmd, "Smoothly", { option: "smooth" }),
-  item(cmd, "Through Black", { option: "throughBlack" }),
-];
 
 const transitionDuration: NumberControl = {
   type: "number", cmd: "transition.timing", label: "Duration", icon: "rehearse", unit: "pt", step: 0.25, min: 0, max: 59, width: 64,
@@ -64,8 +55,8 @@ export const design: TabDef = {
       controls: [
         { type: "gallery", gallery: "pptx.variants", rows: 1, tileWidth: 62, label: "Variants", cmd: "design.variant" },
         stack(
-          menu("Colors", [item("design.colors", "Office"), item("design.colors", "Grayscale", { name: "Grayscale" }), item("design.colors", "Blue", { name: "Blue" }), item("design.colors", "Green", { name: "Green" })], { size: "small", icon: "themeColors", cmd: "design.colors" }),
-          menu("Fonts", [item("design.fonts", "Office", { name: "Office" }), item("design.fonts", "Calibri", { name: "Calibri" }), item("design.fonts", "Arial", { name: "Arial" })], { size: "small", icon: "themeFonts", cmd: "design.fonts" }),
+          menu("Colors", colorsMenu, { size: "small", icon: "themeColors", cmd: "design.colors" }),
+          menu("Fonts", fontsMenu, { size: "small", icon: "themeFonts", cmd: "design.fonts" }),
           menu("Effects", [item("design.effects", "Office", { name: "Office" }), item("design.effects", "Subtle", { name: "Subtle Solids" })], { size: "small", icon: "effects", cmd: "design.effects" }),
         ),
       ],
@@ -74,7 +65,7 @@ export const design: TabDef = {
       id: "customize", title: "Customize", icon: "slideSize",
       controls: [
         menu("Slide\nSize", [item("design.slideSize", "Standard (4:3)", { preset: "standard" }), item("design.slideSize", "Widescreen (16:9)", { preset: "widescreen" }), sep, item("design.slideSize", "Custom Slide Size…")], { size: "large", icon: "slideSize", cmd: "design.slideSize", keytip: "S" }),
-        big("design.background", { label: "Format\nBackground", icon: "formatBackground", params: {}, keytip: "B" }),
+        big("design.background", { cmd: "ui.pane", params: { id: "formatBackground" }, label: "Format\nBackground", icon: "formatBackground", keytip: "B" }),
       ],
     },
     { id: "designer", title: "Designer", icon: "designer", controls: [big("design.applyIdea", { label: "Design\nIdeas", icon: "designer", keytip: "DE" })] },
@@ -90,7 +81,7 @@ export const transitions: TabDef = {
       id: "transition", title: "Transition to This Slide", icon: "transition", priority: 3,
       controls: [
         { type: "gallery", gallery: "pptx.transitions", rows: 1, tileWidth: 58, label: "Transitions", cmd: "transition.set" },
-        menu("Effect\nOptions", effectOptions("transition.options"), { size: "large", icon: "effectOptions", cmd: "transition.options", keytip: "E" }),
+        menu("Effect\nOptions", transitionEffectMenu, { size: "large", icon: "effectOptions", cmd: "transition.options", keytip: "E" }),
       ],
     },
     {
@@ -112,7 +103,7 @@ export const animations: TabDef = {
       id: "animation", title: "Animation", icon: "animation", priority: 3,
       controls: [
         { type: "gallery", gallery: "pptx.animations", rows: 1, tileWidth: 58, label: "Animations", cmd: "animation.set" },
-        menu("Effect\nOptions", [...effectOptions("animation.options"), sep, item("animation.options", "As One Object", { textBuild: "asOne" }), item("animation.options", "By Paragraph", { textBuild: "byParagraph" })], { size: "large", icon: "effectOptions", cmd: "animation.options", keytip: "E" }),
+        menu("Effect\nOptions", animationEffectMenu, { size: "large", icon: "effectOptions", cmd: "animation.options", keytip: "E" }),
       ],
     },
     {
@@ -162,8 +153,8 @@ export const review: TabDef = {
   name: "Review",
   keytip: "R",
   groups: [
-    { id: "proofing", title: "Proofing", icon: "spelling", controls: [big("review.spelling", { label: "Spelling", icon: "spelling", keytip: "S" }), stack(small("review.thesaurus", { label: "Thesaurus", icon: "thesaurus", keytip: "E" }), small("review.dictionary", { label: "Dictionary", icon: "readMode" }))] },
-    { id: "accessibility", title: "Accessibility", icon: "accessibility", controls: [big("review.accessibility", { label: "Check\nAccessibility", icon: "accessibility", keytip: "A1" })] },
+    { id: "proofing", title: "Proofing", icon: "spelling", controls: [big("review.spelling", { cmd: "ui.dialog", params: { name: "spelling" }, label: "Spelling", icon: "spelling", keytip: "S" }), stack(small("review.thesaurus", { label: "Thesaurus", icon: "thesaurus", keytip: "E" }), small("review.dictionary", { label: "Dictionary", icon: "readMode" }))] },
+    { id: "accessibility", title: "Accessibility", icon: "accessibility", controls: [big("review.accessibility", { cmd: "ui.dialog", params: { name: "accessibility" }, label: "Check\nAccessibility", icon: "accessibility", keytip: "A1" })] },
     { id: "language", title: "Language", icon: "language", controls: [menu("Language", [item("format.language", "Set Proofing Language…"), item("format.languageAll", "Set for All Text…")], { size: "large", icon: "language", cmd: "format.language", keytip: "U" })] },
     {
       id: "comments", title: "Comments", icon: "comment", priority: 2,
@@ -201,7 +192,7 @@ export const view: TabDef = {
       ],
     },
     {
-      id: "show", title: "Show", icon: "ruler", priority: 2,
+      id: "show", title: "Show", icon: "ruler", priority: 2, launcher: { cmd: "ui.dialog", params: { name: "gridOptions" }, tip: "Grid and Guides" },
       controls: [
         stack(
           { type: "check", cmd: "view.ruler", label: "Ruler", checked: (s) => s.view.rulers, apply: (on) => ({ value: on }) },

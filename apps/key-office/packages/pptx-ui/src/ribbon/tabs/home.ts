@@ -1,8 +1,9 @@
 // Home and Insert (crates/ui-egui/src/ribbon/{home,insert}.rs): DeckCraft's command ids, the
 // groups PowerPoint has, Key's look.
-import { big, heading, ico, item, menu, row, sep, small, split, stack, sub, type ColorControl, type MenuItem, type Read, type TabDef } from "@key/office-kit/ribbon/model";
+import { big, dialogFor, heading, ico, item, menu, row, sep, small, split, stack, sub, type ColorControl, type MenuItem, type Read, type TabDef } from "@key/office-kit/ribbon/model";
 import type { EditorSnapshot } from "@key/office-kit/state/editor";
 import { LAYOUTS } from "../galleries";
+import { TableGrid } from "../../dialogs/design/table-grid";
 
 /** Pressed from the command state when the host sends one, else from the formatting. */
 export const fmt = (cmd: string, key: keyof EditorSnapshot["format"]): Read<boolean> => (s) => s.commands[cmd]?.checked ?? !!s.format[key];
@@ -46,7 +47,7 @@ export const spacingMenu: MenuItem[] = [
   item("format.spacing", "Loose", { pt: 3 }),
   item("format.spacing", "Very Loose", { pt: 6 }),
   sep,
-  item("format.fontDialog", "More Spacing…"),
+  item("format.fontDialog", "More Spacing…", { tab: "advanced" }),
 ];
 export const underlineMenu: MenuItem[] = [
   item("format.underline", "Underline", { on: true, style: "sng" }, { icon: "underline" }),
@@ -62,7 +63,7 @@ export const bulletsMenu: MenuItem[] = [
   item("format.bullets", "None", { on: false }),
   ...["•", "○", "■", "□", "◆", "➢", "✓", "–"].map((char) => item("format.bullets", `${char}  Bullet`, { on: true, char })),
   sep,
-  item("format.paragraphDialog", "Bullets and Numbering…"),
+  dialogFor("format.bullets", "bullets", "Bullets and Numbering…", { tab: "bulleted" }),
 ];
 export const numberingMenu: MenuItem[] = [
   item("format.numbering", "None", { on: false }),
@@ -73,6 +74,8 @@ export const numberingMenu: MenuItem[] = [
   item("format.numbering", "A. B. C.", { on: true, scheme: "alphaUcPeriod" }),
   item("format.numbering", "a) b) c)", { on: true, scheme: "alphaLcParenR" }),
   item("format.numbering", "a. b. c.", { on: true, scheme: "alphaLcPeriod" }),
+  sep,
+  dialogFor("format.numbering", "bullets", "Bullets and Numbering…", { tab: "numbered" }),
 ];
 export const lineSpacingMenu: MenuItem[] = [
   ...[1.0, 1.5, 2.0, 2.5, 3.0].map((v) => item("format.lineSpacing", v.toFixed(1), { lines: v }, { checked: (s) => s.format.lineSpacing === v })),
@@ -90,7 +93,32 @@ export const anchorMenu: MenuItem[] = [
   item("format.anchor", "Middle", { anchor: "middle" }, { icon: "cellCenter" }),
   item("format.anchor", "Bottom", { anchor: "bottom" }, { icon: "cellBottomCenter" }),
 ];
-export const columnsMenu: MenuItem[] = [1, 2, 3].map((count) => item("format.columns", count === 1 ? "One Column" : `${count === 2 ? "Two" : "Three"} Columns`, { count }));
+export const columnsMenu: MenuItem[] = [
+  ...[1, 2, 3].map((count) => item("format.columns", count === 1 ? "One Column" : `${count === 2 ? "Two" : "Three"} Columns`, { count }, { icon: count === 1 ? "columnsOne" : count === 2 ? "columns" : "columnsThree" })),
+  sep,
+  // With neither count nor spacing the engine asks for its Columns dialog.
+  item("format.columns", "More Columns…", {}),
+];
+
+/** Action Buttons: each draws the button, then Action Settings opens for it, as PowerPoint does. */
+const ACTION_BUTTONS: [string, string][] = [
+  ["back", "Back or Previous"], ["forward", "Forward or Next"], ["beginning", "Beginning"], ["end", "End"], ["home", "Home"], ["information", "Information"],
+  ["return", "Return"], ["movie", "Video"], ["document", "Document"], ["sound", "Sound"], ["help", "Help"], ["custom", "Blank"],
+];
+export const actionButtonMenu: MenuItem[] = [
+  heading("Action Buttons"),
+  ...ACTION_BUTTONS.map(([kind, label]) =>
+    item("insert.actionButton", label, { kind }, {
+      action: (e) =>
+        void e.run("insert.actionButton", { kind }).then(
+          () => e.openDialog("action", {}),
+          () => undefined,
+        ),
+    }),
+  ),
+  sep,
+  item("shape.action", "Action Settings…", undefined, { icon: "actionButton" }),
+];
 
 export const arrangeMenu: MenuItem[] = [
   heading("Order Objects"),
@@ -270,7 +298,7 @@ export const insert: TabDef = {
     },
     {
       id: "tables", title: "Tables", icon: "table",
-      controls: [menu("Table", [{ kind: "heading", label: "Insert Table" }, ...[[2, 2], [3, 3], [4, 4], [5, 3], [3, 5]].map(([rows, cols]) => item("insert.table", `${rows} × ${cols} Table`, { rows, cols })), sep, item("insert.table", "Insert Table…")], { size: "large", icon: "insertTable", cmd: "insert.table", keytip: "T" })],
+      controls: [menu("Table", [{ kind: "component", component: TableGrid }, sep, item("insert.table", "Insert Table…", undefined, { icon: "insertTable" })], { size: "large", icon: "insertTable", cmd: "insert.table", keytip: "T" })],
     },
     {
       id: "images", title: "Images", icon: "picture", priority: 2,
@@ -283,7 +311,7 @@ export const insert: TabDef = {
         big("insert.icon", { label: "Icons", icon: "icons", keytip: "IC" }),
         big("insert.smartArt", { label: "SmartArt", icon: "smartArt", keytip: "M" }),
         big("insert.chart", { label: "Chart", icon: "chart", keytip: "C" }),
-        small("insert.actionButton", { label: "Action Button", icon: "actionButton" }),
+        menu("Action\nButton", actionButtonMenu, { size: "small", icon: "actionButton", cmd: "insert.actionButton" }),
       ],
     },
     {
