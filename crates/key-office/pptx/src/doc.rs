@@ -22,6 +22,7 @@ pub struct Sent {
     view: Option<ViewState>,
     title: String,
     notes: Option<(u64, String)>,
+    proofing: Option<crate::spell::Proofing>,
 }
 
 pub struct DocEntry {
@@ -48,6 +49,14 @@ pub struct DocEntry {
     pub dirty_since: Option<std::time::Instant>,
     /// The notes pane: the width the notes are laid out at (`notes.view`).
     pub notes_view: crate::notes::NotesView,
+    /// Check spelling as you type (`proof.check`).
+    pub proof_on: bool,
+    /// The marks' squiggles as last laid out.
+    pub proof_lines: crate::spell::Lines,
+    /// The language runs without one are checked in, for the deck it was found in.
+    pub proof_lang: Option<(usize, String)>,
+    /// Paragraphs of the last patch's marks were still being checked.
+    pub proof_pending: bool,
 }
 
 /// The deck's slide revisions by slide id, for thumbnails while a master view shows.
@@ -126,7 +135,16 @@ impl DocEntry {
             recovery_copied: None,
             dirty_since: None,
             notes_view: Default::default(),
+            proof_on: true,
+            proof_lines: Default::default(),
+            proof_lang: None,
+            proof_pending: false,
         }
+    }
+
+    /// The proofing marks the UI was last sent.
+    pub fn sent_proofing(&self) -> &[crate::spell::ProofMark] {
+        self.sent.proofing.as_ref().map_or(&[], |p| p.marks.as_slice())
     }
 
     pub fn title(&self) -> String {
@@ -230,6 +248,23 @@ impl DocEntry {
             patch.notes_layout = if full && changed.is_none() { self.notes_view.now(st) } else { changed };
             if width >= 1.0 {
                 patch.selection.notes = crate::notes::geometry(st, width);
+            }
+        }
+        if let Some(st) = self.s.active() {
+            let key = Arc::as_ptr(&st.doc) as usize;
+            if self.proof_lang.as_ref().is_none_or(|(k, _)| *k != key) {
+                self.proof_lang = Some((key, crate::spell::default_lang(&st.doc)));
+            }
+            let lang = self.proof_lang.as_ref().map_or("en-US", |(_, l)| l.as_str());
+            let marks = if self.proof_on {
+                crate::spell::marks(st, lang, self.notes_view.width, &mut self.proof_lines)
+            } else {
+                crate::spell::Proofing { surface: st.selection.slide, ..Default::default() }
+            };
+            self.proof_pending = marks.pending;
+            if full || self.sent.proofing.as_ref() != Some(&marks) {
+                patch.proofing = Some(marks.clone());
+                self.sent.proofing = Some(marks);
             }
         }
         if reveal {

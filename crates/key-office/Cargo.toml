@@ -47,6 +47,9 @@ deckcraft-format = { path = "../../vendor/key-pptx/crates/format" }
 deckcraft-color = { path = "../../vendor/key-pptx/crates/color" }
 deckcraft-anim = { path = "../../vendor/key-pptx/crates/anim" }
 craft-keymap = { git = "https://github.com/storytold/craft-libs", rev = "0b8bbaf4c842da2d47de7b3fddd7170ba6115541", version = "=0.1.0" }
+# Proofing for every engine (the same crate WordCraft spells with, as `wordcraft-proof`); its
+# Language data is embedded at build time from CRAFT_I18N_DIR.
+craft-proof = { git = "https://github.com/storytold/craft-libs", rev = "0b8bbaf4c842da2d47de7b3fddd7170ba6115541", version = "=0.1.0" }
 
 serde = { version = "1", features = ["derive", "rc"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }

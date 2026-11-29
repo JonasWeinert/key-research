@@ -518,7 +518,11 @@ fn citations_on_slides_insert_list_update_and_round_trip() {
     assert_eq!(h.call("cite.getData", json!({"doc": doc}))["style"], "ieee");
     let at = h.call("cite.select", json!({"doc": doc, "id": id}))["patch"].clone();
     assert_eq!(at["selection"]["text"], " [1]");
+    // Drawn in the text's own look, not as a hyperlink.
+    assert_eq!(at["format"]["underline"], "none", "{}", at["format"]);
     assert_eq!(h.call("cite.at", json!({"doc": doc}))["id"], json!(id));
+    let plain = h.call("cmd.run", json!({"doc": doc, "id": "text.select", "params": {"anchor": [0, 0], "caret": [0, 5]}}))["patch"]["format"].clone();
+    assert_eq!(at["format"]["color"], plain["color"], "the citation has the text's colour");
     // Saved and reopened: the link, the shape's tag and the deck's data.
     let dir = temp("cite");
     let out = dir.join("cited.pptx");
@@ -773,6 +777,67 @@ fn the_notes_are_a_text_story_of_their_own() {
     h.call("cmd.run", json!({"doc": doc, "id": "edit.undo"}));
     let text = h.call("query.text", json!({"doc": doc}))["sections"][1]["notes"][0].clone();
     assert!(text.as_str().unwrap().starts_with("Hi Speaker"), "{text}");
+}
+
+/// The marks once the proofing worker has caught up (as the idle tick sends them).
+fn settled_marks(h: &mut H, doc: u64) -> Vec<Value> {
+    assert!(key_office_kit::proof::proofer().settle(std::time::Duration::from_secs(60)));
+    h.core.proof_tick();
+    h.core.flush_events();
+    let p = h.call("doc.state", json!({"doc": doc}));
+    assert_eq!(p["proofing"]["pending"], false, "{}", p["proofing"]);
+    p["proofing"]["marks"].as_array().unwrap().clone()
+}
+
+#[test]
+fn spelling_marks_come_in_as_typing_goes_on_and_their_commands_fix_them() {
+    let mut h = H::new();
+    let doc = h.open();
+    h.call("cmd.run", json!({"doc": doc, "id": "slide.go", "params": {"index": 1}}));
+    let title = h.shape(doc, 1, "Title 1")["id"].as_u64().unwrap();
+    h.call("cmd.run", json!({"doc": doc, "id": "text.edit", "params": {"id": title, "end": true}}));
+    let p = h.call("input.text", json!({"doc": doc, "text": " we recieve"}))["patch"].clone();
+    // Typing never waits for the checker; the word being typed isn't marked yet.
+    let now: Vec<Value> = p["proofing"]["marks"].as_array().cloned().unwrap_or_default();
+    assert!(now.iter().all(|m| m["word"] != "recieve"), "{now:?}");
+    h.call("input.text", json!({"doc": doc, "text": " it"}));
+    let marks = settled_marks(&mut h, doc);
+    let m = marks.iter().find(|m| m["word"] == "recieve").unwrap_or_else(|| panic!("{marks:?}")).clone();
+    assert_eq!((m["kind"].as_str(), m["shape"].as_u64()), (Some("spelling"), Some(title)));
+    assert!(!m["lines"].as_array().unwrap().is_empty(), "a squiggle under it: {m}");
+    // The idle tick sent the marks as an event.
+    assert!(h.events("doc.patch").iter().any(|e| e["patch"]["proofing"].is_object()));
+    // Suggestions, and Change.
+    let s = h.call("proof.suggest", json!({"doc": doc, "id": m["id"]}));
+    assert!(s["suggestions"].as_array().unwrap().iter().any(|x| x == "receive"), "{s}");
+    h.call("proof.replace", json!({"doc": doc, "id": m["id"], "text": "receive"}));
+    assert_eq!(h.shape(doc, 1, "Title 1")["text"], "Results we receive it");
+    assert!(settled_marks(&mut h, doc).iter().all(|m| m["word"] != "recieve"));
+    h.call("cmd.run", json!({"doc": doc, "id": "edit.undo"}));
+    assert_eq!(h.shape(doc, 1, "Title 1")["text"], "Results we recieve it", "Change is one undo step");
+    // In the notes too, with squiggles in the notes' own points.
+    h.call("notes.view", json!({"doc": doc, "width": 300}));
+    h.call("pointer.down", json!({"doc": doc, "page": 1, "story": "notes", "x": 299, "y": 4, "clicks": 1, "button": 0, "mods": {}}));
+    h.call("input.key", json!({"doc": doc, "key": "End", "code": "End", "mods": {"meta": true}}));
+    h.call("input.text", json!({"doc": doc, "text": " with a wrdz grumblewort here"}));
+    let marks = settled_marks(&mut h, doc);
+    let n = marks.iter().find(|m| m["word"] == "wrdz").unwrap_or_else(|| panic!("{marks:?}")).clone();
+    assert_eq!(n["notes"], true);
+    let y = n["lines"][0][0][1].as_f64().unwrap();
+    assert!(y > 0.0 && y < 100.0, "in the notes area: {n}");
+    // Ignore All and Add to Dictionary: gone everywhere.
+    h.call("proof.ignore", json!({"doc": doc, "id": n["id"]}));
+    h.call("proof.learn", json!({"doc": doc, "word": "grumblewort"}));
+    let marks = settled_marks(&mut h, doc);
+    assert!(marks.iter().all(|m| m["word"] != "wrdz" && m["word"] != "grumblewort"), "{marks:?}");
+    // The Spelling pane's list covers every slide, checked at once.
+    let all = h.call("proof.list", json!({"doc": doc, "suggestions": true}));
+    let r = all.as_array().unwrap().iter().find(|i| i["word"] == "recieve").unwrap_or_else(|| panic!("{all}")).clone();
+    assert_eq!(r["slide"], 1);
+    assert!(r["suggestions"].as_array().unwrap().iter().any(|x| x == "receive"));
+    // Off: no marks.
+    let p = h.call("proof.check", json!({"doc": doc, "value": false}))["patch"].clone();
+    assert!(p["proofing"]["marks"].as_array().unwrap().is_empty());
 }
 
 /// Pixel `(x, y)` of straight RGBA8 `w` wide.

@@ -14,6 +14,9 @@ serde_json = { workspace = true }
 base64 = { workspace = true }
 sha1 = { workspace = true }
 memmap2 = { workspace = true }
+# Proofing the engines share (proof.rs): craft-proof, and macOS's own spell checker.
+craft-proof = { workspace = true }
+key-office-macspell = { workspace = true }
 
 # Lowers `--extract`'s priority (safe API: the workspace forbids unsafe code).
 [target.'cfg(unix)'.dependencies]

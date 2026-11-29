@@ -33,6 +33,9 @@
 //! - **Notes** ([`notes`]): a second text story laid out at the notes pane's width
 //!   (`notes.view`), drawn by `notes.render`; the pointer (`story: "notes"`), keys, typing, the
 //!   input method and formatting edit them, with their geometry in `selection.notes`.
+//! - **Spelling** ([`spell`]): marks as you type on the slide and in the notes from the kit's
+//!   proofing worker (`patch.proofing`, never waiting; `doc.patch` events as checks finish), and
+//!   `proof.suggest/replace/ignore/learn/list/check`.
 //! - **Presenting** ([`show`]): `show.start/next/prev/goto/stepDone/status/frame/end` on
 //!   DeckCraft's show state machine; frames drawn as the show draws them (no prompts or editing
 //!   chrome), animations at a time into the step, transitions composited.
@@ -53,6 +56,7 @@ pub mod render;
 pub mod save;
 pub mod show;
 pub mod slides;
+pub mod spell;
 pub mod states;
 
 pub use extract::{extract, slide_text};
