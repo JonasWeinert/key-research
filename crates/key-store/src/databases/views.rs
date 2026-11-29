@@ -54,10 +54,12 @@ pub struct ViewGroup {
     pub offset: usize,
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ViewWindow {
     pub rows: Vec<SnapshotRow>,
     pub groups: Vec<ViewGroup>,
     pub total: usize,
+    #[serde(default)]
     pub resolved_refs: Vec<crate::LinkEnd>,
 }
 #[derive(Clone)]

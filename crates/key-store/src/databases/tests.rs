@@ -639,6 +639,12 @@ fn relations_bound_lookups_backlinks_and_undo() {
     );
     let page = snapshot.window(&ViewSpec::default(), 0, 10).unwrap();
     assert!(
+        serde_json::to_value(&page)
+            .unwrap()
+            .get("resolvedRefs")
+            .is_some()
+    );
+    assert!(
         page.resolved_refs
             .iter()
             .any(|r| r.id == "s" && r.title == "Source" && r.exists)
