@@ -163,7 +163,7 @@ thing (`LibraryHome.tsx`, `LibraryTable.tsx`, `motion/table`, `PropertyEditor.ts
       the toolbar that can be edited or removed directly. No full sheet for a simple filter.
 - [x] 5b.8 Optimistic: remove the `busy` gate. Adding, deleting, moving and editing show at
       once from the client's optimistic state and roll back with a notice on failure.
-- [ ] 5b.9 Empty states: a new database opens as an empty table with the title column, the
+- [x] 5b.9 Empty states: a new database opens as an empty table with the title column, the
       "New" row and the caret ready; a filtered view with no results uses `EmptyState` with
       "Clear filter".
 - [ ] 5b.10 Group headers collapse and expand, show counts, and remember their state in the

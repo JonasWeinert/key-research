@@ -403,3 +403,6 @@
 .key-db-filter-context { color: var(--kx-text-3); }
 .key-db-filter-date { display: inline-flex; align-items: center; gap: 4px; }
 .key-db-filter-date > input { min-width: 0; max-width: 140px; }
+.key-db-new-row-input { display: flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 12px; color: var(--kx-text-3); }
+.key-ui-root .key-db-new-row-input .kui-input { flex: 1; min-height: 30px; padding: 0; border: 0; border-radius: 0; color: var(--kx-text); background: transparent; font: 12px var(--kx-font); }
+.key-user-database .kui-empty { margin: 16px 20px; }

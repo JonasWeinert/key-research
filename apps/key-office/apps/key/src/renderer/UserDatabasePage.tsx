@@ -1,9 +1,10 @@
 import { toast } from "./item-actions";
-import { Button } from "@key/design-system";
+import { Button, EmptyState } from "@key/design-system";
 import { useEffect, useRef, useState } from "react";
 import { DatabaseView, ContextMenu, type DatabaseColumn, type DatabaseViewHandle } from "./DatabaseView";
 import { DatabaseClient, databaseCommands, type DatabaseRow, type ResolvedDatabaseRef } from "./database-client";
 import { DatabaseCell } from "./DatabaseCell";
+import { DatabaseNewRow } from "./DatabaseNewRow";
 import { Icon } from "./icons";
 import { stepJournal } from "./library-hygiene";
 import { moveCell, type CellPosition } from "./database-cell-model";
@@ -190,7 +191,7 @@ export default function UserDatabasePage({ record, workspaceId, invoke, on, visi
       updateView({ columns: updateColumn(resolved, client.schema.titleColumn, { hidden: false }) });
     }
   };
-  const addRow = (relative?: { id: string; index: number; below: boolean; copy?: { cells: Record<string, unknown>; body: string } }) => {
+  const addRow = (relative?: { id: string; index: number; below: boolean; copy?: { cells: Record<string, unknown>; body: string } }, initialTitle?: string) => {
     if (!client) return;
     showTitleColumn();
     const targetSpec = manualOrder ? spec : {};
@@ -200,13 +201,17 @@ export default function UserDatabasePage({ record, workspaceId, invoke, on, visi
     const index = relative && manualOrder ? relative.index + (relative.below ? 1 : 0) : client.rowCount ?? 0;
     const before = client.tokenAt(index) ?? null;
     const now = Date.now();
-    const row: DatabaseRow = { id, rank: "", subject: null, cells: relative?.copy?.cells ?? {}, revision: 0, createdAt: now, updatedAt: now };
-    const operation = client.stageRow({ kind: "insert", before, row }, () => relative
-      ? prepareAdjacentDatabaseRow(commands, client, relative.id, relative.below, id, relative.copy, manualOrder ? undefined : index => {
+    const cells = relative?.copy?.cells ?? (initialTitle && client.schema ? { [client.schema.titleColumn]: initialTitle } : {});
+    const row: DatabaseRow = { id, rank: "", subject: null, cells, revision: 0, createdAt: now, updatedAt: now };
+    const operation = client.stageRow({ kind: "insert", before, row }, async () => {
+      if (relative) return prepareAdjacentDatabaseRow(commands, client, relative.id, relative.below, id, relative.copy, manualOrder ? undefined : index => {
         const aligned = client.alignStagedInsertion(id, index);
         if (aligned !== undefined && lastInserted.current === id) { setPosition({ row: aligned, column: 0 }); client.setViewport(targetSpec, aligned, 40, focused ? "foreground" : "visible"); setRevealScroll(aligned); }
-      })
-      : prepareInsertDatabaseRow(commands, client, undefined, id));
+      });
+      const ops = await prepareInsertDatabaseRow(commands, client, undefined, id);
+      if (initialTitle && ops[0]?.type === "addRow") ops[0] = { ...ops[0], cells };
+      return ops;
+    });
     setNewRow(id);
     setPosition({ row: index, column: 0 });
     client.setViewport(targetSpec, index, 40, focused ? "foreground" : "visible");
@@ -435,7 +440,7 @@ export default function UserDatabasePage({ record, workspaceId, invoke, on, visi
         return result ? { ...result.row, index, refs: result.refs } : undefined;
       } }}
         rowId={row => row.id} rowAttrs={row => ({ "data-linked-row": row.id === highlighted ? "true" : undefined })} state={viewState}
-        onChange={updateView} columns={columns} label="Database rows" empty={<p>No rows</p>}
+        onChange={updateView} columns={columns} label="Database rows" empty={(spec.filter || spec.search?.trim()) ? <EmptyState title="No matching rows" action={<Button type="button" onClick={() => { setSearch(""); if (viewRef.current) saveView({ ...viewRef.current, filter: null }); }}>Clear filter</Button>} /> : undefined}
         isSelected={row => selected.has(row.id)} isFocused={row => row.index === position.row}
         onPointer={(row, event) => {
           if (event.shiftKey && selectionAnchor.current !== undefined) {
@@ -447,7 +452,7 @@ export default function UserDatabasePage({ record, workspaceId, invoke, on, visi
         onRowContextMenu={(row, event) => { if ((event.target as HTMLElement).closest("input, textarea, select, [contenteditable='true']")) return; event.preventDefault(); if (!selected.has(row.id) || !selectionTokens.current.get(row.id)?.token) replaceSelection(new Map([[row.id, row.index]])); if (!client) return; if (rowMenu) client.unwatchToken(rowMenu.token); setRowMenu({ id: row.id, token: client.watchToken(row.index), x: event.clientX, y: event.clientY }); }}
         renameColumnId={renameColumnId} onColumnRenameStarted={() => setRenameColumnId(undefined)}
         tableHeaderEnd={<Button type="button" className="key-db-add-column" aria-label="Add column" title="Add column" onClick={event => { const rect = event.currentTarget.getBoundingClientRect(); setColumnPicker({ x: rect.left, y: rect.bottom }); }}><Icon name="plus" size={14} /></Button>}
-        dragHandleOnly tableFooter={<Button type="button" className="key-db-new-row" aria-keyshortcuts="Meta+Enter Control+Enter" onClick={() => addRow()}><Icon name="plus" size={13} /> New</Button>}
+        dragHandleOnly tableFooter={<DatabaseNewRow empty={client?.databaseRowCount === 0 && !(spec.filter || spec.search?.trim()) && total === 0} focused={focused} onCreate={title => addRow(undefined, title)} />}
         onDragStart={manualOrder ? (row, event) => { if (!client) return; if (dragging.current) client.unwatchToken(dragging.current.token); dragging.current = { id: row.id, token: client.watchToken(row.index), fallback: client.rowAt(row.index) }; event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", row.id); } : undefined}
         onDragEnd={() => { if (client && dragging.current) client.unwatchToken(dragging.current.token); dragging.current = null; }}
         onDrop={manualOrder ? (row, event) => {

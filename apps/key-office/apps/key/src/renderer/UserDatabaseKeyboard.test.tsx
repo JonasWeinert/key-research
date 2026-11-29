@@ -187,7 +187,8 @@ it.each(["button", "shortcut", "filtered"])("adds a row by %s and starts editing
   };
   await act(async () => { root.render(<UserDatabasePage record={{ id: "db", kind: "database", title: "Table", body: "", revision: 1, properties: { table: true } }} workspaceId="w" invoke={invoke} on={() => () => {}} visible />); await new Promise(resolve => setTimeout(resolve, 0)); });
   await act(async () => {
-    if (method !== "shortcut") [...host.querySelectorAll<HTMLButtonElement>("button")].find(button => button.textContent?.trim() === "New")!.click();
+    if (method === "button") host.querySelector<HTMLInputElement>('input[aria-label="New row title"]')!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    else if (method === "filtered") [...host.querySelectorAll<HTMLButtonElement>("button")].find(button => button.textContent?.trim() === "New")!.click();
     else document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", metaKey: true, bubbles: true }));
     await new Promise(resolve => setTimeout(resolve, 10));
   });
