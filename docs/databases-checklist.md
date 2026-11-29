@@ -133,7 +133,7 @@ thing (`LibraryHome.tsx`, `LibraryTable.tsx`, `motion/table`, `PropertyEditor.ts
       the design system and the app's existing toolbar, menu, popover and sheet components.
       Errors go through the app's notice pattern, worded for a person, never
       `String(error)` in a paragraph.
-- [ ] 5b.2 Header: the record's title and icon are edited the way other records' are (reuse
+- [x] 5b.2 Header: the record's title and icon are edited the way other records' are (reuse
       that header; no separate `h1`). View tabs are a tab strip with a trailing "+";
       double-click a tab to rename in place; Duplicate and Delete are in the tab's context
       menu. No Rename / Duplicate / Delete buttons in the page.

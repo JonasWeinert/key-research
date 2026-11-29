@@ -383,7 +383,7 @@ export default function WorkspaceContent({
         typeof properties !== "object"
       )
         throw new Error("Properties must be a JSON object.");
-      if (record.kind === "database") properties.view = databaseView;
+      if (record.kind === "database" && !isTableDatabase(record)) properties.view = databaseView;
       const saved = await invoke<RecordItem>(
         "workspace_save_record",
         {
@@ -523,7 +523,33 @@ export default function WorkspaceContent({
         />
       )}
       {section === "record" && record && workspaceId && isTableDatabase(record) && (
-        <UserDatabasePage record={record} workspaceId={workspaceId} invoke={invoke} on={api().on} visible={visible} focused={visible && tabs.activeViewId === viewId} reveal={spec.rowReveal} />
+        <ItemPage
+          kind="record"
+          className="key-record-editor key-record-page key-database-record-page"
+          innerClassName="key-record-page-inner"
+          appearance={readAppearance(JSON.parse(propertiesText).appearance)}
+          onAppearance={(patch) => {
+            const properties = JSON.parse(propertiesText);
+            const appearance: Record<string, unknown> = { ...readAppearance(properties.appearance) };
+            for (const [key, value] of Object.entries(patch)) {
+              if (value === null) delete appearance[key];
+              else appearance[key] = value;
+            }
+            setPropertiesText(JSON.stringify({ ...properties, appearance }));
+            setDirty(true);
+          }}
+          defaultIcon="database"
+          bar={<div className="key-record-top">
+            <span>{selectedWorkspace?.name} / {selectedProject?.name || "Pages"} / database</span>
+            <Button variant="primary" data-save-record disabled={busy || !title.trim()} onClick={() => void save()}>
+              {busy ? "Saving…" : dirty ? "Save changes" : "Save"}
+            </Button>
+          </div>}
+          title={<Input className="key-record-title" aria-label="Page title" placeholder="Untitled" value={title}
+            onChange={(event) => { setTitle(event.target.value); setDirty(true); }} />}
+        >
+          <UserDatabasePage record={record} workspaceId={workspaceId} invoke={invoke} on={api().on} visible={visible} focused={visible && tabs.activeViewId === viewId} reveal={spec.rowReveal} />
+        </ItemPage>
       )}
       {section === "record" && record && !record.properties.sourceType && !isTableDatabase(record) && (
         // A workspace page is an item page too: its header is saved with its properties.

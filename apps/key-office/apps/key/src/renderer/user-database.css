@@ -220,3 +220,35 @@
   background: var(--kx-fill);
   font: 12px var(--kx-font);
 }
+
+.key-database-record-page {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+.key-database-record-page > .kx-item-page-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  max-width: none;
+}
+.key-ui-root .key-db-view-tabs > .kui-input {
+  width: 140px;
+  min-height: 28px;
+  padding: 3px 6px;
+}
+.key-ui-root .key-db-view-tabs > .kui-button {
+  min-height: 28px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--kx-text-2);
+  font: 12px var(--kx-font);
+}
+.key-ui-root .key-db-view-tabs > .kui-button[aria-selected="true"] {
+  color: var(--kx-text);
+  background: var(--kx-fill);
+}

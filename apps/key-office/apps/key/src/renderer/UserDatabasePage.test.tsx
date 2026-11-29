@@ -27,7 +27,6 @@ describe("table database page", () => {
       root.render(<UserDatabasePage record={{ id: "db", kind: "database", title: "Table", body: "", revision: 1, properties: { table: true } }} workspaceId="w" invoke={invoke} on={on} visible />);
       await new Promise(resolve => setTimeout(resolve, 0));
     });
-    expect(host.textContent).toContain("Table");
     expect(host.textContent).toContain("1 row");
     expect(host.textContent).toContain("row");
     expect(calls).toContain("store_database_open");

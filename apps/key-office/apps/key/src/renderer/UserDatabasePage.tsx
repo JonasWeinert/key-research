@@ -8,6 +8,7 @@ import { moveCell, type CellPosition } from "./database-cell-model";
 import { deleteDatabaseRows, insertBoundDatabaseRows, insertDatabaseRow, moveDatabaseRow, selectDatabaseRow, undoDatabaseChange } from "./database-rows-model";
 import { columnViewState, newColumn } from "./database-column-model";
 import { applyViewPatch, groupLabel, viewSpec } from "./database-view-spec";
+import { DatabaseViewTabs } from "./DatabaseViewTabs";
 import { DatabaseViewNameSheet } from "./DatabaseViewNameSheet";
 import { DatabaseFilterSheet } from "./DatabaseFilterSheet";
 import { DatabaseBoundSheet } from "./DatabaseBoundSheet";
@@ -41,8 +42,7 @@ export default function UserDatabasePage({ record, workspaceId, invoke, on, visi
   const [columnEditor, setColumnEditor] = useState<{ column: StoredColumn; creating: boolean }>();
   const [savedView, setSavedView] = useState<Record<string, unknown>>();
   const [viewId, setViewId] = useState<string>();
-  const [viewDialog, setViewDialog] = useState<"add" | "rename" | "duplicate">();
-  const [deleteView, setDeleteView] = useState(false);
+  const [viewDialog, setViewDialog] = useState(false);
   const [filterOpen, setFilterOpen] = useState(false);
   const [boundOpen, setBoundOpen] = useState(false);
   const [peek, setPeek] = useState<{ id: string; index: number }>();
@@ -149,17 +149,17 @@ export default function UserDatabasePage({ record, workspaceId, invoke, on, visi
     if (viewRef.current) saveView(applyViewPatch(viewRef.current, patch));
   };
   const saveViewName = async (name: string) => {
-    if (!client?.schema || !viewDialog) return;
-    if (viewDialog === "rename" && viewRef.current) {
-      await client.apply([{ type: "updateView", view: { ...viewRef.current, name } }]);
-      await client.open();
-      return;
-    }
+    if (!client?.schema) return;
     const id = `v_${crypto.randomUUID()}`;
-    const next = viewDialog === "duplicate" && viewRef.current
-      ? { ...viewRef.current, id, name }
-      : { id, name, layout: "table", filter: null, sorts: [], group: null, columns: client.schema.columns.map(column => ({ id: column.id, width: 180, hidden: false, pinned: false })) };
+    const next = { id, name, layout: "table", filter: null, sorts: [], group: null, columns: client.schema.columns.map(column => ({ id: column.id, width: 180, hidden: false, pinned: false })) };
     await client.apply([{ type: "addView", view: next }]);
+    await client.open();
+    setViewId(id);
+  };
+  const duplicateView = async (target: Record<string, unknown>) => {
+    if (!client) return;
+    const id = `v_${crypto.randomUUID()}`;
+    await client.apply([{ type: "addView", view: { ...target, id, name: `${String(target.name ?? "View")} copy` } }]);
     await client.open();
     setViewId(id);
   };
@@ -186,15 +186,20 @@ export default function UserDatabasePage({ record, workspaceId, invoke, on, visi
   });
   });
   return <section ref={page} className="key-user-database" aria-label="Database">
-    <h1>{record.title || "Untitled database"}</h1>
-    <div className="key-db-view-tabs" role="tablist" aria-label="Database views">
-      {client?.schema?.views.map(item => <Button type="button" role="tab" key={String(item.id)} aria-selected={item.id === viewId} onClick={() => { setRevealAll(false); setHighlighted(undefined); setViewId(String(item.id)); setSearch(""); setDeleteView(false); }}>{String(item.name ?? "View")}</Button>)}
-      <Button type="button" onClick={() => setViewDialog("add")}>Add view</Button>
-      {savedView && <><Button type="button" onClick={() => setViewDialog("rename")}>Rename</Button><Button type="button" onClick={() => setViewDialog("duplicate")}>Duplicate</Button>
-        {!deleteView ? <Button type="button" disabled={(client?.schema?.views.length ?? 0) <= 1} onClick={() => setDeleteView(true)}>Delete view…</Button> : <><Button type="button" onClick={() => client && void rowAction(async () => { await client.apply([{ type: "deleteView", viewId: String(savedView.id) }]); await client.open(); setViewId(undefined); setDeleteView(false); })}>Confirm delete</Button><Button type="button" onClick={() => setDeleteView(false)}>Cancel</Button></>}
-      </>}
-    </div>
-    {viewDialog && <DatabaseViewNameSheet key={`${viewDialog}:${viewId ?? ""}`} title={viewDialog === "add" ? "Add view" : viewDialog === "rename" ? "Rename view" : "Duplicate view"} initial={viewDialog === "add" ? "" : `${String(savedView?.name ?? "View")}${viewDialog === "duplicate" ? " copy" : ""}`} onSave={saveViewName} onClose={() => setViewDialog(undefined)} />}
+    <DatabaseViewTabs views={client?.schema?.views ?? []} selectedId={viewId}
+      onSelect={id => { setRevealAll(false); setHighlighted(undefined); setViewId(id); setSearch(""); }}
+      onAdd={() => setViewDialog(true)}
+      onRename={(target, name) => client && void rowAction(async () => {
+        await client.apply([{ type: "updateView", view: { ...target, name } }]);
+        await client.open();
+      })}
+      onDuplicate={target => void rowAction(() => duplicateView(target))}
+      onDelete={target => client && void rowAction(async () => {
+        await client.apply([{ type: "deleteView", viewId: String(target.id) }]);
+        await client.open();
+        if (target.id === viewId) setViewId(undefined);
+      })} />
+    {viewDialog && <DatabaseViewNameSheet title="Add view" initial="" onSave={saveViewName} onClose={() => setViewDialog(false)} />}
     <div className="key-db-row-actions">
       <Button type="button" disabled={!client || busy} onClick={() => client && void rowAction(() => insertDatabaseRow(commands, client))}>Add row</Button>
       <Button type="button" disabled={!client?.schema || busy} onClick={() => setBoundOpen(true)}>Add from library…</Button>
