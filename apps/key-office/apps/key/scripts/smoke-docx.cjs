@@ -183,7 +183,9 @@ const documentXml = (file) => execFileSync("unzip", ["-p", file, "word/document.
     assert.deepEqual(errors, []);
     console.log("docx smoke passed");
   } catch (error) {
-    await shot(await app.firstWindow(), "docx-failure").catch(() => {});
+    // A window to photograph only if one is still open: waiting for one would hide this error.
+    const open = app?.windows?.()[0];
+    if (open) await shot(open, "docx-failure").catch(() => {});
     throw error;
   } finally {
     await app.close();

@@ -390,7 +390,9 @@ async function until(what, check, timeout = 20000) {
     console.log(`docx integration smoke passed (${temp})`);
   } catch (error) {
     if (errors.length) console.error("Page errors:", errors);
-    if (app) await shot(await app.firstWindow(), "docx-integration-failure").catch(() => {});
+    // A window to photograph only if one is still open: waiting for one would hide this error.
+    const open = app?.windows?.()[0];
+    if (open) await shot(open, "docx-integration-failure").catch(() => {});
     throw error;
   } finally {
     try {
