@@ -8,7 +8,7 @@ import { Icon } from "./icons";
 import { stepJournal } from "./library-hygiene";
 import { moveCell, type CellPosition } from "./database-cell-model";
 import { deleteDatabaseRows, insertAdjacentDatabaseRow, insertBoundDatabaseRows, insertDatabaseRow, moveDatabaseRow, selectDatabaseRow } from "./database-rows-model";
-import { columnOfType, columnTypeIcon, columnViewState, removeColumnFromView } from "./database-column-model";
+import { columnOfType, columnTypeIcon, columnViewState, createDatabaseOption, removeColumnFromView } from "./database-column-model";
 import { applyViewPatch, groupLabel, viewSpec } from "./database-view-spec";
 import { DatabaseViewTabs } from "./DatabaseViewTabs";
 import { DatabaseViewNameSheet } from "./DatabaseViewNameSheet";
@@ -282,7 +282,7 @@ export default function UserDatabasePage({ record, workspaceId, invoke, on, visi
   const columns: DatabaseColumn<IndexedRow>[] = columnList.map(column => {
     const index = visibleColumns.indexOf(column.id);
     return ({
-    id: column.id, label: column.name, width: 180, sortField: column.id, icon: columnTypeIcon(column.type),
+    id: column.id, label: column.name, width: 180, sortField: column.id, icon: columnTypeIcon(column.type), numeric: column.type === "number",
     onRename: name => client && void rowAction(async () => { await client.apply([{ type: "updateColumn", column: { ...column, name } }]); }),
     onType: column.id === client?.schema?.titleColumn ? undefined : point => setColumnPicker({ ...point, column }),
     onFilter: savedView && Object.keys(operators).length ? () => setFilterRequest({ columnId: column.id, token: ++filterRequestSequence.current }) : undefined,
@@ -297,6 +297,7 @@ export default function UserDatabasePage({ record, workspaceId, invoke, on, visi
         onMouseDown={event => event.stopPropagation()} onDragStart={event => { dragging.current = { id: row.id, index: row.index }; event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", row.id); }}><Icon name="grip" size={12} /></Button>}
       <Button type="button" className="key-db-row-open" aria-label="Open row" title="Open row" onMouseDown={event => event.stopPropagation()} onClick={event => { event.stopPropagation(); setPeek({ id: row.id, index: row.index }); }}><Icon name="external" size={12} /></Button>
     </span>}<DatabaseCell column={column} row={row} position={{ row: row.index, column: index }} refs={row.refs} invoke={invoke} workspaceId={workspaceId}
+      onCreateOption={(name, selected) => createDatabaseOption(client!, column, row.id, name, selected)}
       editOnMount={row.id === newRow && column.id === client?.schema?.titleColumn} onEditStarted={() => setNewRow(undefined)}
       onSelect={() => setPosition({ row: row.index, column: index })}
       onReturn={() => { focus.current = { row: row.index, column: index }; setPosition({ row: row.index, column: index }); }}

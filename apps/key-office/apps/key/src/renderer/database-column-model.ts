@@ -74,3 +74,17 @@ export function removeColumnFromView(view: Record<string, unknown>, columnId: st
     } : {}),
   };
 }
+
+/** Add an option and set the cell in one host transaction. */
+export async function createDatabaseOption(client: import("./database-client").DatabaseClient, column: DatabaseColumn, rowId: string, name: string, selected: string[]): Promise<string> {
+  const current = client.schema?.columns.find(item => item.id === column.id) ?? column;
+  const options = optionsOf(current);
+  const existing = options.find(option => option.name.toLocaleLowerCase() === name.trim().toLocaleLowerCase());
+  const id = existing?.id ?? `o_${crypto.randomUUID()}`;
+  const value = current.type === "multiSelect" ? [...new Set([...selected, id])] : id;
+  const ops: import("./database-client").DatabaseOp[] = [];
+  if (!existing) ops.push({ type: "updateColumn", column: withOptions(current, [...options, { id, name: name.trim(), color: "gray" }]) });
+  ops.push({ type: "setCell", rowId, columnId: current.id, value });
+  await client.apply(ops);
+  return id;
+}

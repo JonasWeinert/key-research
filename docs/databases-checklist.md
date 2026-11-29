@@ -152,7 +152,7 @@ thing (`LibraryHome.tsx`, `LibraryTable.tsx`, `motion/table`, `PropertyEditor.ts
       column with its name in edit mode. A header's menu has Rename (in place), Type,
       Sort Ascending / Descending, Filter, Hide, Pin, Delete. Headers show a type icon.
       The column sheet remains only where a sheet is right (editing select options).
-- [ ] 5b.6 Cells: selects and multi-selects are coloured pills; checkboxes use the app's
+- [x] 5b.6 Cells: selects and multi-selects are coloured pills; checkboxes use the app's
       checkbox, centred; numbers are right-aligned with tabular figures and the column's
       format; dates are shown in the user's locale and edited with a date picker; URLs are
       links with an open affordance; empty cells are blank. Editors open in place with no

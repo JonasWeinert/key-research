@@ -5,6 +5,7 @@ import NoteEditor from "./note-editor";
 import { noteSources } from "./note-sources";
 import { GlobalDrawer } from "./GlobalDrawer";
 import { DatabaseCell } from "./DatabaseCell";
+import { createDatabaseOption } from "./database-column-model";
 import { displayCell } from "./database-cell-model";
 import { databaseCommands, type DatabaseClient, type DatabasePageRow, type DatabaseRef, type DatabaseViewSpec, type ResolvedDatabaseRef } from "./database-client";
 import { relationItems } from "./DatabaseRelationChips";
@@ -55,7 +56,10 @@ export function DatabaseRowPeek({ client, rowId, index, spec, invoke, workspaceI
       {row === null && <p>This row no longer exists.</p>}
       {row && <>
         <div className="key-db-row-properties">{columns.map((column, columnIndex) => <div key={column.id}><span>{column.name}</span>
-          <DatabaseCell column={column} row={row} refs={refs} position={{ row: 0, column: columnIndex }} invoke={invoke} workspaceId={workspaceId} onSelect={() => {}} onMove={() => {}} onReturn={() => {}}
+          <DatabaseCell column={column} row={row} refs={refs} onCreateOption={async (name, selected) => {
+              const id = await createDatabaseOption(client, column, rowId, name, selected);
+              setRow(current => current ? { ...current, cells: { ...current.cells, [column.id]: column.type === "multiSelect" ? [...new Set([...selected, id])] : id } } : current);
+            }} position={{ row: 0, column: columnIndex }} invoke={invoke} workspaceId={workspaceId} onSelect={() => {}} onMove={() => {}} onReturn={() => {}}
             onCommit={async value => {
               const before = row.cells[column.id];
               setRow(current => current ? { ...current, cells: { ...current.cells, [column.id]: value } } : current);

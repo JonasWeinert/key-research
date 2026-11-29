@@ -54,12 +54,12 @@ describe("database cells", () => {
     const config = { options: [{ id: "a", name: "Ready" }, { id: "b", name: "Done" }] };
     result = await render("select", null, config);
     await act(async () => { keyboard(host.querySelector("button")!, "Enter"); });
-    await act(async () => { const select = host.querySelector("select")!; select.value = "a"; select.dispatchEvent(new Event("change", { bubbles: true })); });
+    await act(async () => { document.body.querySelector<HTMLButtonElement>('[role="option"]')!.click(); });
     expect(result.commit).toHaveBeenCalledWith("a");
     result = await render("multiSelect", [], config);
     await act(async () => { keyboard(host.querySelector("button")!, "Enter"); });
-    await act(async () => { document.body.querySelector<HTMLInputElement>('.key-db-cell-popup input')!.click(); });
-    await act(async () => { [...document.body.querySelectorAll<HTMLButtonElement>(".key-db-cell-popup button")].find(button => button.textContent === "Done")!.click(); });
+    await act(async () => { document.body.querySelector<HTMLButtonElement>('.key-db-cell-popup [role="option"]')!.click(); });
+    await act(async () => { [...document.body.querySelectorAll<HTMLButtonElement>(".key-db-cell-popup button")].find(button => button.textContent === "Done" && button.getAttribute("role") !== "option")!.click(); });
     expect(result.commit).toHaveBeenCalledWith(["a"]);
   });
   it("uses a notice for invalid input and failed saves without exposing host errors", async () => {
@@ -73,6 +73,18 @@ describe("database cells", () => {
     await act(async () => { const input = host.querySelector("input")!; setInput(input, "2"); keyboard(input, "Enter"); });
     expect(toast).toHaveBeenCalledWith("Could not save this cell. Try again.");
     expect(host.textContent).not.toContain("internal database failure");
+  });
+  it("shows coloured options and creates an option from the filtered popover", async () => {
+    const create = vi.fn(async () => {});
+    const config = { options: [{ id: "a", name: "Ready", color: "green" }] };
+    await act(async () => root.render(<DatabaseCell column={column("select", config)} row={{ ...row, cells: { c: "a" } }} position={{ row: 0, column: 0 }} refs={[]} invoke={invoke} workspaceId="w" onSelect={() => {}} onMove={() => {}} onReturn={() => {}} onCommit={async () => {}} onCreateOption={create} />));
+    expect(host.querySelector('.key-db-option-pill[data-color="green"]')?.textContent).toBe("Ready");
+    await act(async () => { keyboard(host.querySelector("button")!, "Enter"); });
+    const input = document.body.querySelector<HTMLInputElement>('input[aria-label="Find Field option"]')!;
+    await act(async () => { setInput(input, "Waiting"); });
+    expect(document.body.querySelector('[role="option"]')).toBeNull();
+    await act(async () => { [...document.body.querySelectorAll<HTMLButtonElement>("button")].find(button => button.textContent === "Create “Waiting”")!.click(); });
+    expect(create).toHaveBeenCalledWith("Waiting", ["a"]);
   });
   it("offers the relation editor and leaves lookup and bound titles read-only", async () => {
     let result = await render("relation", []);
@@ -88,11 +100,29 @@ describe("database cells", () => {
     expect(result.commit).not.toHaveBeenCalled();
     expect(open).toHaveBeenCalledWith({ kind: "note", id: "bound" }, "tab", undefined, "w", invoke);
   });
+  it("preserves a date-time offset when changing the date with the picker", async () => {
+    const { commit } = await render("date", "2024-02-01T14:30:00+02:00");
+    await act(async () => { keyboard(host.querySelector("button")!, "Enter"); });
+    await act(async () => {
+      const picker = document.querySelector<HTMLInputElement>('input[aria-label="Field date picker"]')!;
+      setInput(picker, "2024-02-10");
+    });
+    await act(async () => { keyboard(document.querySelector<HTMLInputElement>('input[aria-label="Edit Field"]')!, "Enter"); });
+    expect(commit).toHaveBeenCalledWith("2024-02-10T14:30:00+02:00");
+  });
+  it("shows safe URL values as links and never links unsafe schemes", async () => {
+    await render("url", "https://example.org/path");
+    expect(host.querySelector<HTMLAnchorElement>("a")?.href).toBe("https://example.org/path");
+    expect(host.querySelector<HTMLButtonElement>('button[aria-label="Edit Field"]')).not.toBeNull();
+    await render("url", "javascript:alert(1)");
+    expect(host.querySelector("a")).toBeNull();
+    expect(host.textContent).toContain("javascript:alert(1)");
+  });
   it("commits date ranges and URL values and leaves timestamps read-only", async () => {
     let result = await render("date", { start: "2024-01-01", end: "2024-01-02" });
     await act(async () => { keyboard(host.querySelector("button")!, "Enter"); });
     await act(async () => {
-      const inputs = host.querySelectorAll("input");
+      const inputs = document.querySelectorAll<HTMLInputElement>(".key-db-date-editor input");
       setInput(inputs[1], "2024-01-03");
       keyboard(inputs[1], "Enter");
     });

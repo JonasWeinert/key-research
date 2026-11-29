@@ -50,6 +50,33 @@ export function parseCellDraft(type: string, draft: string, end = ""): unknown {
   if (type === "url") return draft.trim() || null;
   return draft;
 }
+/** Present a number using the column's saved format and the user's locale. */
+export function formatDatabaseNumber(value: number, config: unknown, locale?: string): string {
+  const settings = config && typeof config === "object" && !Array.isArray(config) ? config as Record<string, unknown> : {};
+  const format = typeof settings.format === "string" ? settings.format : "number";
+  const decimals = typeof settings.decimals === "number" && Number.isInteger(settings.decimals) && settings.decimals >= 0 && settings.decimals <= 20 ? settings.decimals : undefined;
+  const options: Intl.NumberFormatOptions = { maximumFractionDigits: decimals ?? 20, ...(decimals !== undefined ? { minimumFractionDigits: decimals } : {}) };
+  if (format === "percent") options.style = "percent";
+  if (format === "currency" && typeof settings.currency === "string" && /^[A-Za-z]{3}$/.test(settings.currency)) { options.style = "currency"; options.currency = settings.currency.toUpperCase(); }
+  try { return new Intl.NumberFormat(locale, options).format(value); } catch { return String(value); }
+}
+/** Date-only values are civil dates, not UTC instants; retain their calendar day. */
+export function formatDatabaseDate(value: string, locale?: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (match) {
+    const date = new Date(0);
+    date.setFullYear(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+    date.setHours(12, 0, 0, 0);
+    if (date.getFullYear() !== Number(match[1]) || date.getMonth() !== Number(match[2]) - 1 || date.getDate() !== Number(match[3])) return value;
+    return date.toLocaleDateString(locale);
+  }
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleString(locale);
+}
+export function safeDatabaseUrl(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  try { const url = new URL(value); return ["http:", "https:", "mailto:"].includes(url.protocol) ? url.href : null; } catch { return null; }
+}
 export function displayCell(column: DatabaseColumn, row: DatabaseRow, refs: ResolvedDatabaseRef[] = []): string {
   const label = (item: { kind: string; id: string; anchor?: string | null }) => {
     const end = refs.find(ref => ref.kind === item.kind && ref.id === item.id && (ref.anchor ?? null) === (item.anchor ?? null));
@@ -59,7 +86,8 @@ export function displayCell(column: DatabaseColumn, row: DatabaseRow, refs: Reso
   const value = column.type === "createdAt" ? row.createdAt : column.type === "updatedAt" ? row.updatedAt : row.cells[column.id];
   if (value == null) return "";
   if (column.type === "createdAt" || column.type === "updatedAt") return new Date(Number(value)).toLocaleString();
-  if (column.type === "date") { const { start, end } = dateParts(value); return end ? `${start} – ${end}` : start; }
+  if (column.type === "date") { const { start, end } = dateParts(value); return end ? `${formatDatabaseDate(start)} – ${formatDatabaseDate(end)}` : formatDatabaseDate(start); }
+  if (column.type === "number" && typeof value === "number") return formatDatabaseNumber(value, column.config);
   if (column.type === "select" || column.type === "multiSelect") {
     const labels = new Map(cellOptions(column).map(option => [option.id, option.name]));
     return (Array.isArray(value) ? value : [value]).map(id => labels.get(String(id)) ?? String(id)).join(", ");

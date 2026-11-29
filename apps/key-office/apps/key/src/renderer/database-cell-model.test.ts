@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cellEditable, dateParts, displayCell, moveCell, parseCellDraft } from "./database-cell-model";
+import { cellEditable, dateParts, displayCell, formatDatabaseDate, formatDatabaseNumber, safeDatabaseUrl, moveCell, parseCellDraft } from "./database-cell-model";
 import type { DatabaseColumn, DatabaseRow } from "./database-client";
 const row: DatabaseRow = { id: "r", rank: "A", subject: null, cells: {}, revision: 1, createdAt: 0, updatedAt: 0 };
 const col = (type: string, config: unknown = {}): DatabaseColumn => ({ id: "c", name: "Column", type, config });
@@ -15,6 +15,15 @@ describe("database cell model", () => {
     expect(parseCellDraft("date", "2024-01-01", "2024-01-05")).toEqual({ start: "2024-01-01", end: "2024-01-05" });
     expect(dateParts({ start: "2024-01-01", end: "2024-01-05" }).end).toBe("2024-01-05");
     expect(parseCellDraft("url", " ")).toBeNull();
+  });
+  it("formats numbers and civil dates for the locale and only opens safe URLs", () => {
+    expect(formatDatabaseNumber(1234.5, { format: "number", decimals: 2 }, "en-US")).toBe("1,234.50");
+    expect(formatDatabaseNumber(0.125, { format: "percent", decimals: 1 }, "en-US")).toBe("12.5%");
+    expect(formatDatabaseNumber(12, { format: "currency", currency: "USD", decimals: 2 }, "en-US")).toBe("$12.00");
+    expect(formatDatabaseDate("2024-02-01", "en-GB")).toBe("01/02/2024");
+    expect(formatDatabaseDate("2024-02-30", "en-GB")).toBe("2024-02-30");
+    expect(safeDatabaseUrl("javascript:alert(1)")).toBeNull();
+    expect(safeDatabaseUrl("https://example.org/path")).toBe("https://example.org/path");
   });
   it("displays option names and keeps computed and bound titles read-only", () => {
     expect(displayCell(col("multiSelect", { options: [{ id: "a", name: "Ready" }] }), { ...row, cells: { c: ["a"] } })).toBe("Ready");

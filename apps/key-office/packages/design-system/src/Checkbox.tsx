@@ -6,11 +6,15 @@ export function Checkbox({
   indeterminate = false,
   onChange,
   label,
+  disabled = false,
+  tabIndex,
 }: {
   checked: boolean;
   indeterminate?: boolean;
   onChange: (value: boolean) => void;
   label: string;
+  disabled?: boolean;
+  tabIndex?: number;
 }) {
   const reduce = useReducedMotion(),
     show = checked || indeterminate;
@@ -18,6 +22,8 @@ export function Checkbox({
     <motion.button
       type="button"
       role="checkbox"
+      disabled={disabled}
+      tabIndex={tabIndex}
       className="key-motion-checkbox"
       aria-label={label}
       aria-checked={indeterminate ? "mixed" : checked}
