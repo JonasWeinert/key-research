@@ -1,4 +1,4 @@
-//! macOS's own spell checker in key-docx-host (`src/spell.rs`): German, Italian and Czech, which
+//! macOS's own spell checker in the DOCX back-end (`src/spell.rs`): German, Italian and Czech, which
 //! Key ships no dictionary for, get their misspellings marked and suggestions offered; English
 //! and Spanish (Key's Language pack) are still spelled by craft-proof's dictionaries. Layout never
 //! waits: the marks appear once the worker has answered and the idle tick has laid out the
@@ -12,15 +12,15 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use key_docx_host::host::Core;
-use key_docx_host::ipc::Memory;
-use key_docx_host::render::{Renderer, Snapshots};
+use key_office_docx::host::Core;
+use key_office_docx::ipc::Memory;
+use key_office_docx::render::Snapshots;
 use serde_json::{Value, json};
 
 fn core() -> Core {
     let snaps = Arc::new(Snapshots::default());
     let sink = Arc::new(Memory::default());
-    let r = Renderer::start(snaps.clone(), sink.clone());
+    let r = key_office_docx::render::start_renderer(snaps.clone(), sink.clone());
     Core::new(snaps, r, sink)
 }
 
@@ -130,12 +130,12 @@ fn system_spelling_marks_german_italian_and_czech_and_leaves_english_and_spanish
         return;
     };
     wordcraft_engine::proof::packs::set_packs_dir(Some(std::path::Path::new(&i18n).join("language-packs")));
-    assert!(key_docx_host::spell::install(), "macOS's spell checker is installed");
+    assert!(key_office_docx::spell::install(), "macOS's spell checker is installed");
     let mut c = core();
 
     // Layout first: nothing waits for the checker, the marks come with the idle tick.
     let docs: Vec<(u64, &Case)> = SYSTEM.iter().map(|case| (document(&mut c, case.lang, case.text), case)).collect();
-    assert!(key_docx_host::spell::settle(Duration::from_secs(20)), "the checker caught up");
+    assert!(key_office_docx::spell::settle(Duration::from_secs(20)), "the checker caught up");
     c.idle();
     for &(d, case) in &docs {
         let marks = squiggled(&mut c, d);
@@ -161,15 +161,15 @@ fn system_spelling_marks_german_italian_and_czech_and_leaves_english_and_spanish
         check_case(&mut c, d, case);
     }
     // The spell server timing out: the words are asked about again, not taken as right.
-    let retried = key_docx_host::spell::stats().unwrap().retried;
-    key_docx_macspell::simulate_timeouts(2);
+    let retried = key_office_docx::spell::stats().unwrap().retried;
+    key_office_macspell::simulate_timeouts(2);
     let d = document(&mut c, "it-IT", "Il giardinno della nonna è pieno di fiori e di alberi da frutto.");
-    assert!(key_docx_host::spell::settle(Duration::from_secs(20)));
+    assert!(key_office_docx::spell::settle(Duration::from_secs(20)));
     c.idle();
     assert_eq!(squiggled(&mut c, d), ["giardinno"], "marked after the retry");
-    assert!(key_docx_host::spell::stats().unwrap().retried > retried, "the timed-out words were asked about again");
+    assert!(key_office_docx::spell::stats().unwrap().retried > retried, "the timed-out words were asked about again");
 
-    let stats = key_docx_host::spell::stats().unwrap();
+    let stats = key_office_docx::spell::stats().unwrap();
     assert!(!stats.asked.contains_key("en") && !stats.asked.contains_key("es"), "asked {:?}", stats.asked);
     assert!(stats.asked.contains_key("de") && stats.asked.contains_key("it") && stats.asked.contains_key("cs"), "asked {:?}", stats.asked);
 }
@@ -213,19 +213,19 @@ fn german(paragraphs: usize, words: usize) -> Vec<String> {
 /// and layout's overhead with the answers known against no provider at all.
 #[test]
 fn system_spelling_cost_per_paragraph() {
-    assert!(key_docx_host::spell::install());
+    assert!(key_office_docx::spell::install());
     let mut c = core();
     let paras = german(100, 60);
     let d = call(&mut c, "doc.new", json!({}))["doc"].as_u64().unwrap();
     run(&mut c, d, "review.language", json!({"lang": "de-DE", "scope": "document"}));
-    let before = key_docx_host::spell::stats().unwrap();
+    let before = key_office_docx::spell::stats().unwrap();
     let t0 = Instant::now();
     run(&mut c, d, "text.insert", json!({"text": paras.join("\n")}));
     let pasted = t0.elapsed();
     let t1 = Instant::now();
-    assert!(key_docx_host::spell::settle(Duration::from_secs(120)));
+    assert!(key_office_docx::spell::settle(Duration::from_secs(120)));
     let waited = t1.elapsed();
-    let after = key_docx_host::spell::stats().unwrap();
+    let after = key_office_docx::spell::stats().unwrap();
     let t2 = Instant::now();
     assert!(c.docs.get_mut(&d).unwrap().s.refresh_proofing());
     let marks = squiggled(&mut c, d);
@@ -248,7 +248,7 @@ fn system_spelling_cost_per_paragraph() {
     let with = full(&mut c);
     wordcraft_layout::spelling::set_provider(None);
     let without = full(&mut c);
-    key_docx_host::spell::install();
+    key_office_docx::spell::install();
     let with = with.min(full(&mut c));
     let n = paras.len() as u32;
     eprintln!(
@@ -271,7 +271,7 @@ fn system_spelling_cost_per_paragraph() {
 #[ignore = "needs KEY_DOCX_SPELL_LONG (a long .docx)"]
 fn keystrokes_stay_incremental_while_answers_stream_in() {
     let Some(path) = std::env::var_os("KEY_DOCX_SPELL_LONG") else { return };
-    assert!(key_docx_host::spell::install());
+    assert!(key_office_docx::spell::install());
     let mut c = core();
     let t = Instant::now();
     let d = call(&mut c, "doc.open", json!({"path": path.to_str().unwrap()}))["doc"].as_u64().unwrap();
@@ -296,12 +296,12 @@ fn keystrokes_stay_incremental_while_answers_stream_in() {
             c.refresh_spelling();
             refreshes.push(t.elapsed());
         }
-        if key_docx_host::spell::caught_up() && i >= 200 {
+        if key_office_docx::spell::caught_up() && i >= 200 {
             break;
         }
     }
     let typing = started.elapsed();
-    let caught = key_docx_host::spell::settle(Duration::from_secs(300));
+    let caught = key_office_docx::spell::settle(Duration::from_secs(300));
     let t = Instant::now();
     let refreshed = c.docs.get_mut(&d).unwrap().s.refresh_proofing();
     c.docs.get_mut(&d).unwrap().s.layout();
@@ -311,7 +311,7 @@ fn keystrokes_stay_incremental_while_answers_stream_in() {
     for w in ["Wörtter ", "Bahnhoff ", "Kirchturmm ", "Fahrradd ", "Gartenzaunn "] {
         call(&mut c, "input.text", json!({"doc": d, "text": w}));
     }
-    assert!(key_docx_host::spell::settle(Duration::from_secs(10)));
+    assert!(key_office_docx::spell::settle(Duration::from_secs(10)));
     let e = c.docs.get_mut(&d).unwrap();
     let t = Instant::now();
     let local = e.s.refresh_proofing();
@@ -319,7 +319,7 @@ fn keystrokes_stay_incremental_while_answers_stream_in() {
     e.s.layout();
     let local_layout = t.elapsed() - reproofed;
     let local_incremental = e.s.layout_was_incremental();
-    let st = key_docx_host::spell::stats().unwrap();
+    let st = key_office_docx::spell::stats().unwrap();
     keys.sort();
     let pct = |v: &[Duration], p: usize| v.get(v.len() * p / 100).copied().unwrap_or_default();
     eprintln!(

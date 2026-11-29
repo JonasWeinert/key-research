@@ -1,5 +1,5 @@
 //! macOS's own spell checker (`NSSpellChecker`, the one TextEdit and Pages use) for
-//! key-docx-host: which languages it spells, which of a list of words it finds misspelled, and
+//! Key's office host: which languages it spells, which of a list of words it finds misspelled, and
 //! its guesses for one. Every call goes through one lock (AppKit doesn't promise the shared
 //! checker is thread-safe) inside its own autorelease pool, so worker threads can call it. On
 //! other systems it spells nothing.

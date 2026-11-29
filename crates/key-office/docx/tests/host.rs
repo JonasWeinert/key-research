@@ -1,17 +1,17 @@
-//! key-docx-host's own tests: framing, the edit loop, tiles, citations, pointer and keys.
+//! The DOCX back-end's tests: framing, the edit loop, tiles, citations, pointer and keys.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use std::sync::Arc;
 
-use key_docx_host::host::Core;
-use key_docx_host::ipc::{self, Memory, Reply};
-use key_docx_host::render::{Job, Renderer, Snapshots};
+use key_office_docx::host::Core;
+use key_office_docx::ipc::{self, Memory, Reply};
+use key_office_docx::render::{Job, Renderer, Snapshots};
 use serde_json::{Value, json};
 
 fn core() -> (Core, Arc<Renderer>) {
     let snaps = Arc::new(Snapshots::default());
     let sink = Arc::new(Memory::default());
-    let r = Renderer::start(snaps.clone(), sink.clone());
+    let r = key_office_docx::render::start_renderer(snaps.clone(), sink.clone());
     (Core::new(snaps, r.clone(), sink), r)
 }
 
@@ -319,7 +319,7 @@ fn citations_are_one_unit_for_the_caret_backspace_and_typing() {
 fn core_with_sink() -> (Core, Arc<Memory>) {
     let snaps = Arc::new(Snapshots::default());
     let sink = Arc::new(Memory::default());
-    let r = Renderer::start(snaps.clone(), sink.clone());
+    let r = key_office_docx::render::start_renderer(snaps.clone(), sink.clone());
     (Core::new(snaps, r, sink.clone()), sink)
 }
 
@@ -352,7 +352,7 @@ fn headed_doc() -> wordcraft_engine::Session {
 #[test]
 fn extraction_gives_sections_with_the_outline_s_anchors() {
     let s = headed_doc();
-    let v = key_docx_host::extract::extract(&s.doc, "notes");
+    let v = key_office_docx::extract::extract(&s.doc, "notes");
     assert_eq!(v["title"], json!("Methods & Results"));
     let sections = v["sections"].as_array().unwrap();
     let anchors: Vec<&str> = sections.iter().map(|s| s["anchor"].as_str().unwrap()).collect();
@@ -368,7 +368,7 @@ fn extraction_gives_sections_with_the_outline_s_anchors() {
     let outline = call(&mut c, "query.outline", json!({"doc": d}));
     let got: Vec<&str> = outline.as_array().unwrap().iter().map(|h| h["anchor"].as_str().unwrap()).collect();
     assert_eq!(got, ["heading:methods-results", "heading:methods-results-2"]);
-    assert_eq!(key_docx_host::extract::extract_path(&path).unwrap()["sections"], v["sections"]);
+    assert_eq!(key_office_docx::extract::extract_path(&path).unwrap()["sections"], v["sections"]);
 }
 
 #[test]
@@ -498,7 +498,7 @@ fn unsaved_edits_survive_a_crash_as_a_recovery_copy() {
 #[test]
 fn the_host_answers_an_autosave_once_from_its_writer() {
     let sink = Arc::new(Memory::default());
-    let host = key_docx_host::host::Host::start(sink.clone());
+    let host = key_office_kit::host::Router::new(sink.clone(), &[key_office_docx::start]);
     let send = |id: u64, cmd: &str, args: Value| {
         let (env, bin) = ipc::parse_frame(&ipc::encode_request(id, cmd, &args, &[])).unwrap();
         host.handle(env, bin);

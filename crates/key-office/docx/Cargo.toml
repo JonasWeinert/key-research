@@ -1,18 +1,17 @@
 [package]
-name = "key-docx-host"
+name = "key-office-docx"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Key's DOCX editor host: owns engine sessions and speaks Key's framed stdio protocol"
+description = "Key's office host, the DOCX back-end: WordCraft (key-docx) sessions behind Key's framed protocol"
 
 [lints]
 workspace = true
 
-[[bin]]
-name = "key-docx-host"
-path = "src/main.rs"
-
 [dependencies]
+key-office-kit = { workspace = true }
+# macOS's own spell checker (spell.rs); spells nothing elsewhere.
+key-office-macspell = { workspace = true }
 wordcraft-doc = { workspace = true }
 wordcraft-engine = { workspace = true }
 wordcraft-layout = { workspace = true }
@@ -22,21 +21,11 @@ wordcraft-fonts = { workspace = true }
 wordcraft-formats = { workspace = true }
 wordcraft-zotero = { workspace = true }
 craft-keymap = { workspace = true }
-# macOS's own spell checker (spell.rs); spells nothing elsewhere.
-key-docx-macspell = { path = "../key-macspell" }
 serde = { workspace = true }
 serde_json = { workspace = true }
 base64 = { workspace = true }
 zip = { workspace = true }
-sha1 = { workspace = true }
 log = { workspace = true }
-# Cached tile pixels live in their own anonymous mappings: dropping one gives its memory back to
-# the system at once (malloc keeps freed megabyte buffers resident).
-memmap2 = "0.9"
-
-# Lowers `--extract`'s priority (safe API: the workspace forbids unsafe code).
-[target.'cfg(unix)'.dependencies]
-rustix = { version = "1.1", features = ["process"] }
 
 [dev-dependencies]
 wordcraft-doc = { workspace = true }

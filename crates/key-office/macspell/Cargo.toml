@@ -1,9 +1,9 @@
 [package]
-name = "key-docx-macspell"
+name = "key-office-macspell"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Key's DOCX editor: macOS's own spell checker (NSSpellChecker) for key-docx-host"
+description = "Key's office host: macOS's own spell checker (NSSpellChecker)"
 
 # Not the workspace's lints: its `unsafe_code = "forbid"` can't be allowed for the one call
 # into AppKit that takes a pointer (passed null). Everything else is denied as there.

@@ -1,5 +1,5 @@
-//! Request routing: tiles and thumbnails go to the render workers, everything else runs in order
-//! on one command thread that owns the engine sessions.
+//! The DOCX back-end: every request but `render.*` (the kit's router answers those on the shared
+//! renderer) runs in order on one command thread that owns the engine sessions.
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -10,9 +10,11 @@ use serde_json::{Value, json};
 use wordcraft_engine::Session;
 
 use crate::doc::{DocEntry, Preview};
+use key_office_kit::host::Backend;
+
 use crate::ipc::{Envelope, Reply, Sink, encode_event, encode_response};
 use crate::protocol::{CommandInfo, DocId, DocInfo, Modifiers, Patch};
-use crate::render::{Job, Prio, Renderer, Snapshots, TilePlace};
+use crate::render::{Renderer, Snapshots};
 
 /// Commands the host implements itself (not engine commands), runnable through `cmd.run`.
 pub const HOST_COMMANDS: &[&str] = &["view.shownZoom", "picture.cropMode", "find.highlight"];
@@ -22,121 +24,81 @@ pub const HOST_COMMANDS: &[&str] = &["view.shownZoom", "picture.cropMode", "find
 const MAX_TEXT: usize = 8 * 1024 * 1024;
 const MAX_PREEDIT: usize = 64 * 1024;
 
-pub struct Host {
-    renderer: Arc<Renderer>,
+/// The engine kind DOCX documents' ids are allocated under, and that `host.engines` names.
+pub const KIND: &str = "docx";
+/// The files this back-end opens (`doc.open` without a `doc` goes here for these).
+pub const EXTENSIONS: &[&str] = &["docx", "dotx", "docm", "dotm", "doc", "odt", "rtf"];
+
+/// The DOCX back-end behind the kit's router: everything but `render.*` runs in order on one
+/// command thread that owns the engine sessions ([`Core`]).
+pub struct Docx {
     tx: std::sync::Mutex<Option<mpsc::Sender<(Envelope, Vec<u8>)>>>,
     commands: std::sync::Mutex<Option<std::thread::JoinHandle<()>>>,
-    sink: Arc<dyn Sink>,
 }
 
-impl Host {
-    pub fn start(sink: Arc<dyn Sink>) -> Host {
-        let snaps = Arc::new(Snapshots::default());
-        let renderer = Renderer::start(snaps.clone(), sink.clone());
-        let (tx, rx) = mpsc::channel::<(Envelope, Vec<u8>)>();
-        let r = renderer.clone();
-        let out = sink.clone();
+/// Starts the DOCX back-end on the process's renderer ([`key_office_kit::host::StartBackend`]).
+pub fn start(renderer: Arc<Renderer>, sink: Arc<dyn Sink>) -> Arc<dyn Backend> {
+    let snaps = Arc::new(Snapshots::default());
+    renderer.register(KIND, Arc::new(crate::render::DocxTiles::new(snaps.clone())));
+    let (tx, rx) = mpsc::channel::<(Envelope, Vec<u8>)>();
+    let settings = key_office_kit::Settings::from_env();
+    // The Language packs Key ships (spelling and hyphenation beyond the embedded English).
+    if let Some(packs) = settings.language_packs.clone() {
+        wordcraft_engine::proof::packs::set_packs_dir(Some(packs));
+    }
+    // macOS's own spell checker for the languages Key ships no dictionary for.
+    crate::spell::install();
+    let commands = std::thread::Builder::new().name("key-docx-commands".into()).spawn(move || {
+        let mut core = Core::new(snaps, renderer, sink.clone());
         // Crash recovery copies (engine `recovery`), when Key gives them a folder.
-        let recovery = std::env::var_os("KEY_DOCX_RECOVERY_DIR").filter(|d| !d.is_empty()).map(std::path::PathBuf::from);
-        // The Language packs Key ships (spelling and hyphenation beyond the embedded English).
-        if let Some(packs) = std::env::var_os("KEY_DOCX_LANGUAGE_PACKS").filter(|d| !d.is_empty()) {
-            wordcraft_engine::proof::packs::set_packs_dir(Some(packs.into()));
-        }
-        // macOS's own spell checker for the languages Key ships no dictionary for.
-        crate::spell::install();
-        let commands = std::thread::Builder::new().name("key-docx-commands".into()).spawn(move || {
-            let mut core = Core::new(snaps, r, out.clone());
-            core.set_recovery_dir(recovery);
-            core.set_identity(std::env::var("KEY_DOCX_AUTHOR").ok(), std::env::var("KEY_DOCX_APP_NAME").ok());
-            loop {
-                match rx.recv_timeout(std::time::Duration::from_millis(400)) {
-                    Ok((env, bin)) => {
-                        // `doc.autosave` answers from its worker, later.
-                        if let Some(result) = core.request(env.id, &env.command, &env.args, &bin) {
-                            out.send(encode_response(env.id, result));
-                        }
+        core.set_recovery_dir(settings.recovery_dir);
+        core.set_identity(settings.author, settings.app_name);
+        loop {
+            match rx.recv_timeout(std::time::Duration::from_millis(400)) {
+                Ok((env, bin)) => {
+                    // `doc.autosave` answers from its worker, later.
+                    if let Some(result) = core.request(env.id, &env.command, &env.args, &bin) {
+                        sink.send(encode_response(env.id, result));
                     }
-                    Err(mpsc::RecvTimeoutError::Timeout) => core.idle(),
-                    Err(mpsc::RecvTimeoutError::Disconnected) => break,
                 }
-                core.flush_events();
+                Err(mpsc::RecvTimeoutError::Timeout) => core.idle(),
+                Err(mpsc::RecvTimeoutError::Disconnected) => break,
             }
-            core.finish();
-        });
-        Host { renderer, tx: std::sync::Mutex::new(Some(tx)), commands: std::sync::Mutex::new(commands.ok()), sink }
-    }
-
-    pub fn handle(&self, env: Envelope, bin: Vec<u8>) {
-        match env.command.as_str() {
-            "render.tile" | "render.thumb" => match Job::parse(&env.command, &env.args) {
-                Ok(job) => {
-                    let prio = Prio::parse(&job, &env.args);
-                    self.renderer.submit(env.id, job, prio);
-                }
-                Err(e) => self.sink.send(encode_response(env.id, Err(e))),
-            },
-            // Answered at once on this thread: they only change what the render workers do next.
-            "render.cancel" | "render.release" | "render.stats" => {
-                let result = self.render_control(&env.command, &env.args);
-                self.sink.send(encode_response(env.id, result));
-            }
-            "host_priority_table" => self.sink.send(encode_response(env.id, Ok(Reply::json(priority_table())))),
-            _ => {
-                let id = env.id;
-                let sent = self.tx.lock().ok().and_then(|tx| tx.as_ref().map(|tx| tx.send((env, bin)).is_ok())).unwrap_or(false);
-                if !sent {
-                    self.sink.send(encode_response(id, Err("the host is shutting down".into())));
-                }
-            }
+            core.flush_events();
         }
-    }
+        core.finish();
+    });
+    Arc::new(Docx { tx: std::sync::Mutex::new(Some(tx)), commands: std::sync::Mutex::new(commands.ok()) })
+}
 
-    /// Stops taking requests, lets the command thread finish (autosaves under way, recovery
-    /// copies settled), then stops the renderers.
-    pub fn close(&self) {
+impl Backend for Docx {
+    fn kind(&self) -> &'static str {
+        KIND
+    }
+    fn extensions(&self) -> &'static [&'static str] {
+        EXTENSIONS
+    }
+    fn submit(&self, env: Envelope, bin: Vec<u8>) -> bool {
+        self.tx.lock().ok().and_then(|tx| tx.as_ref().map(|tx| tx.send((env, bin)).is_ok())).unwrap_or(false)
+    }
+    /// Stops taking requests and lets the command thread finish (autosaves under way, recovery
+    /// copies settled).
+    fn close(&self) {
         if let Ok(mut tx) = self.tx.lock() {
             tx.take();
         }
         if let Some(t) = self.commands.lock().ok().and_then(|mut t| t.take()) {
             let _ = t.join();
         }
-        self.renderer.close();
     }
-
-    fn render_control(&self, command: &str, a: &Value) -> Result<Reply, String> {
-        if command == "render.stats" {
-            return Ok(Reply::json(self.renderer.stats()));
-        }
-        let doc = arg_doc(a)?;
-        if command == "render.release" {
-            return Ok(Reply::json(json!({"cancelled": self.renderer.release(doc)})));
-        }
-        // `tiles`: [{page, scale, tx, ty}] (none: every waiting job of the document).
-        let places: Option<Vec<TilePlace>> = a.get("tiles").and_then(Value::as_array).map(|list| {
-            list.iter()
-                .filter_map(|t| {
-                    let n = |k: &str| t.get(k).and_then(Value::as_f64);
-                    Some((doc, n("page")? as usize, (n("scale")? as f32).to_bits(), n("tx")? as u32, n("ty")? as u32))
-                })
-                .collect()
-        });
-        Ok(Reply::json(json!({"cancelled": self.renderer.cancel(doc, places.as_deref())})))
+    fn priorities(&self) -> Value {
+        json!({"doc.open": "foreground", "doc.openBytes": "foreground", "doc.save": "foreground", "doc.export": "foreground"})
     }
-}
-
-fn priority_table() -> Value {
-    json!({
-        "default": "interactive",
-        "classes": {"render.tile": "visible", "render.thumb": "background", "render.cancel": "interactive", "render.release": "interactive", "render.stats": "background", "doc.open": "foreground", "doc.openBytes": "foreground", "doc.save": "foreground", "doc.export": "foreground"},
-        "slowPrefixes": ["doc.", "cite.list"],
-        "quick": [],
-    })
 }
 
 /// The sessions and everything that runs on the command thread.
 pub struct Core {
     pub docs: BTreeMap<DocId, DocEntry>,
-    next: DocId,
     pub snaps: Arc<Snapshots>,
     pub renderer: Arc<Renderer>,
     keys: crate::keys::Keys,
@@ -244,7 +206,6 @@ impl Core {
     pub fn new(snaps: Arc<Snapshots>, renderer: Arc<Renderer>, sink: Arc<dyn Sink>) -> Core {
         Core {
             docs: BTreeMap::new(),
-            next: 1,
             snaps,
             renderer,
             keys: Default::default(),
@@ -514,8 +475,8 @@ impl Core {
         if let Some(name) = &self.author {
             let _ = s.run("file.setAuthor", &json!({"name": name}));
         }
-        let id = self.next;
-        self.next += 1;
+        // From the process's allocator: unique across the engines.
+        let id = self.renderer.ids().alloc(KIND);
         let mut e = DocEntry::new(id, s, format);
         let patch = e.patch(&self.snaps, true, false);
         let v = opened(&e, &patch);

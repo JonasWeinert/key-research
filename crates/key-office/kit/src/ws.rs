@@ -8,6 +8,7 @@ use std::sync::{Arc, Mutex};
 use base64::Engine as _;
 use sha1::Digest as _;
 
+use crate::host::StartHost;
 use crate::ipc::{MAX_BINARY, MAX_JSON, Sink, encode_response, parse_frame};
 
 const GUID: &str = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
@@ -39,21 +40,21 @@ fn write_message(out: &mut impl Write, opcode: u8, payload: &[u8]) -> std::io::R
 }
 
 /// Serves WebSocket clients until the process ends.
-pub fn serve(port: u16) -> std::io::Result<()> {
+pub fn serve(port: u16, start: StartHost) -> std::io::Result<()> {
     let listener = TcpListener::bind(("127.0.0.1", port))?;
-    eprintln!("key-docx-host: dev WebSocket on ws://127.0.0.1:{port}");
+    eprintln!("key-office-host: dev WebSocket on ws://127.0.0.1:{port}");
     for stream in listener.incoming() {
         let Ok(stream) = stream else { continue };
-        let _ = std::thread::Builder::new().name("key-docx-ws".into()).spawn(move || {
-            if let Err(e) = connection(stream) {
-                eprintln!("key-docx-host: ws connection ended: {e}");
+        let _ = std::thread::Builder::new().name("key-office-ws".into()).spawn(move || {
+            if let Err(e) = connection(stream, start) {
+                eprintln!("key-office-host: ws connection ended: {e}");
             }
         });
     }
     Ok(())
 }
 
-fn connection(stream: TcpStream) -> std::io::Result<()> {
+fn connection(stream: TcpStream, start: StartHost) -> std::io::Result<()> {
     let _ = stream.set_nodelay(true);
     let mut reader = BufReader::new(stream.try_clone()?);
     let mut key = None;
@@ -81,7 +82,7 @@ fn connection(stream: TcpStream) -> std::io::Result<()> {
     write!(out, "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: {accept}\r\n\r\n")?;
     out.flush()?;
     let sink: Arc<WsSink> = Arc::new(WsSink(Mutex::new(out)));
-    let host = crate::host::Host::start(sink.clone());
+    let host = start(sink.clone());
     let mut message: Vec<u8> = Vec::new();
     loop {
         let mut h = [0u8; 2];

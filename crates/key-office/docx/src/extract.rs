@@ -1,4 +1,4 @@
-//! A document's text and heading structure for Key's search index (`key-docx-host --extract`),
+//! A document's text and heading structure for Key's search index (`key-office-host --extract`),
 //! and the heading anchors (`heading:<slug>`) Key's links use. One slug function serves both
 //! the extraction and `query.outline`, so a link made from the index finds its heading in the
 //! open document.
@@ -168,18 +168,12 @@ pub fn name_hint(doc: &Document) -> Option<String> {
     Some(cut.trim_end_matches([' ', ',', ';', ':', '-', '\u{2013}', '\u{2014}']).to_string()).filter(|t| !t.is_empty())
 }
 
-/// `key-docx-host --extract <path>`: the file read, then [`extract`]. Errors as `doc.open` gives
+/// `key-office-host --extract <path>`: the file read, then [`extract`]. Errors as `doc.open` gives
 /// them (`PASSWORD_REQUIRED:` for an encrypted file).
 pub fn extract_path(path: &std::path::Path) -> Result<Value, String> {
     let (doc, _) = wordcraft_engine::io::open_path_with(path, None).map_err(crate::host::open_error)?;
     let stem = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
     Ok(extract(&doc, &stem))
-}
-
-/// Runs at a low priority: indexing is background work.
-pub fn lower_priority() {
-    #[cfg(unix)]
-    let _ = rustix::process::setpriority_process(None, 10);
 }
 
 #[cfg(test)]

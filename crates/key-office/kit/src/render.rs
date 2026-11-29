@@ -1,47 +1,82 @@
-//! Tiles and thumbnails on worker threads, from snapshots the command thread publishes with each
-//! patch (the session itself never leaves the command thread). Tiles are cached by the revision
-//! their page last changed at, so a page that didn't change keeps its tiles across edits; a newer
-//! request for the same tile supersedes one still waiting.
+//! Tiles and thumbnails of every open document, whatever its engine, on one pool of workers with
+//! one tile cache and one byte budget. An engine registers a [`TileSource`]: the snapshots its
+//! command thread publishes with each patch (the session itself never leaves the command thread)
+//! and how to draw an area of one of their pages. Tiles are cached by the revision their page last
+//! changed at, so a page that didn't change keeps its tiles across edits; a newer request for the
+//! same tile supersedes one still waiting.
 //!
 //! Scheduling follows Key's PDF pipeline (`key-pdf-runtime`): each request has a priority
 //! (`prio`: the tile under the caret, visible, prefetch; thumbnails are background), workers take
-//! the best waiting one, documents take turns within a priority, and the UI cancels what it no
-//! longer shows (`render.cancel`) or everything of a document it put away (`render.release`).
-//! The tile cache is one byte budget for every document, least recently used out first, and
-//! shrinks once rendering has been idle a while.
+//! the best waiting one, documents take turns within a priority (across engines), and the UI
+//! cancels what it no longer shows (`render.cancel`) or everything of a document it put away
+//! (`render.release`). The tile cache is one byte budget for every document, least recently used
+//! out first, and shrinks once rendering has been idle a while.
 
 use std::collections::HashMap;
-use std::sync::{Arc, Condvar, Mutex};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Condvar, Mutex, RwLock};
 use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
-use wordcraft_doc::Document;
-use wordcraft_layout::DocLayout;
 
+use crate::DocId;
 use crate::ipc::{Reply, Sink, encode_response};
-use crate::protocol::DocId;
 
-/// What a document's pages are drawn from at one revision.
-pub struct RenderSnap {
-    pub rev: u64,
-    pub doc: Arc<Document>,
-    pub layout: Arc<DocLayout>,
-    pub opts: wordcraft_render::RenderOptions,
-    pub page_revs: Vec<u64>,
+/// What one engine's document looks like at one revision, as far as drawing goes.
+pub trait Snap: Send + Sync {
+    fn rev(&self) -> u64;
+    fn pages(&self) -> usize;
+    /// Page (or slide) size in points.
+    fn page_size(&self, page: usize) -> Option<(f32, f32)>;
+    /// The revision the page last changed at (tiles of unchanged pages stay cached across edits).
+    fn page_rev(&self, page: usize) -> u64;
+    /// Straight RGBA8 of `w`×`h` device pixels whose top left is (`x0`, `y0`) device pixels from
+    /// the page's top left, at `scale` device pixels per point. One pixel more or less is fixed
+    /// up with [`fit`].
+    fn draw(&self, page: usize, scale: f32, area: (u32, u32, u32, u32), dark: bool) -> Result<(Vec<u8>, u32, u32), String>;
+    /// The whole page fitted in `max_w`×`max_h`: (straight RGBA8, w, h).
+    fn thumb(&self, page: usize, max_w: u32, max_h: u32) -> Result<(Vec<u8>, u32, u32), String>;
+    /// Whether tiles draw dark when the request doesn't say.
+    fn default_dark(&self) -> bool {
+        false
+    }
 }
 
-#[derive(Default)]
-pub struct Snapshots(Mutex<HashMap<DocId, Arc<RenderSnap>>>);
+/// An engine's published snapshots.
+pub trait TileSource: Send + Sync {
+    fn snapshot(&self, doc: DocId) -> Option<Arc<dyn Snap>>;
+    /// The UI put the document away: drop per-page work made for its tiles (draw lists). Its
+    /// snapshot stays, so showing it again only renders.
+    fn release(&self, _doc: DocId) {}
+    /// The document closed: drop its snapshot too.
+    fn forget(&self, doc: DocId) {
+        self.release(doc);
+    }
+}
 
-impl Snapshots {
-    pub fn put(&self, doc: DocId, snap: RenderSnap) {
-        lock(&self.0).insert(doc, Arc::new(snap));
+/// Document ids, unique across the engines of one process (one router), and which engine owns
+/// each. Ids start at 1 and are never reused.
+pub struct Ids {
+    next: AtomicU64,
+    owners: Mutex<HashMap<DocId, &'static str>>,
+}
+
+impl Default for Ids {
+    fn default() -> Ids {
+        Ids { next: AtomicU64::new(1), owners: Mutex::default() }
     }
-    pub fn get(&self, doc: DocId) -> Option<Arc<RenderSnap>> {
-        lock(&self.0).get(&doc).cloned()
+}
+
+impl Ids {
+    /// A new document of engine `kind`.
+    pub fn alloc(&self, kind: &'static str) -> DocId {
+        let id = self.next.fetch_add(1, Ordering::Relaxed);
+        lock(&self.owners).insert(id, kind);
+        id
     }
-    pub fn remove(&self, doc: DocId) {
-        lock(&self.0).remove(&doc);
+    /// The engine a document belongs to (also after it closed).
+    pub fn owner(&self, doc: DocId) -> Option<&'static str> {
+        lock(&self.owners).get(&doc).copied()
     }
 }
 
@@ -147,7 +182,7 @@ struct Cache {
     budget: usize,
 }
 
-/// The cache's budget while tiles are being asked for (`KEY_DOCX_TILE_CACHE_MB` overrides).
+/// The cache's budget while tiles are being asked for (see [`budget`]).
 pub const CACHE_BYTES: usize = 64 * 1024 * 1024;
 /// What it keeps once rendering has been idle for [`IDLE_TRIM_AFTER`].
 pub const IDLE_CACHE_BYTES: usize = 16 * 1024 * 1024;
@@ -245,43 +280,68 @@ struct Stats {
     superseded: u64,
 }
 
-/// A page's draw items at one revision, made once for all its tiles (made by the first worker
-/// that needs them; the others wait for it).
-type Layers = Arc<std::sync::OnceLock<[(f32, Vec<wordcraft_layout::display::Draw>); 2]>>;
-
-/// The pages whose draw items are kept: about the ones on screen (each tile used to make its
-/// page's again).
-const LAYER_PAGES: usize = 12;
-
 pub struct Renderer {
     queue: Mutex<Queue>,
     ready: Condvar,
     cache: Mutex<Cache>,
-    /// Draw items by (document, page, page revision), newest last.
-    layers: Mutex<Vec<((DocId, usize, u64), Layers)>>,
     stats: Mutex<Stats>,
-    pub snaps: Arc<Snapshots>,
+    /// Each engine's snapshots, by engine kind.
+    sources: RwLock<Vec<(&'static str, Arc<dyn TileSource>)>>,
+    ids: Ids,
     sink: Arc<dyn Sink>,
+    workers: usize,
+}
+
+/// The cache's budget: `KEY_OFFICE_TILE_CACHE_MB` (or the older `KEY_DOCX_TILE_CACHE_MB`), else
+/// [`CACHE_BYTES`].
+fn budget() -> usize {
+    ["KEY_OFFICE_TILE_CACHE_MB", "KEY_DOCX_TILE_CACHE_MB"]
+        .iter()
+        .find_map(|k| std::env::var(k).ok().and_then(|v| v.parse::<usize>().ok()))
+        .map_or(CACHE_BYTES, |mb| mb * 1024 * 1024)
 }
 
 impl Renderer {
-    pub fn start(snaps: Arc<Snapshots>, sink: Arc<dyn Sink>) -> Arc<Renderer> {
-        let budget = std::env::var("KEY_DOCX_TILE_CACHE_MB").ok().and_then(|v| v.parse::<usize>().ok()).map_or(CACHE_BYTES, |mb| mb * 1024 * 1024);
-        let r = Arc::new(Renderer {
+    /// A renderer with no workers (tests drive it with [`Renderer::run`]).
+    pub fn new(sink: Arc<dyn Sink>, budget: usize) -> Renderer {
+        Renderer {
             queue: Mutex::new(Queue { jobs: Vec::new(), seq: 0, last_doc: None, closed: false, last_work: Instant::now(), trimmed: true }),
             ready: Condvar::new(),
             cache: Mutex::new(Cache::new(budget)),
-            layers: Mutex::new(Vec::new()),
             stats: Mutex::new(Stats::default()),
-            snaps,
+            sources: RwLock::default(),
+            ids: Ids::default(),
             sink,
-        });
+            workers: 0,
+        }
+    }
+
+    /// The process's renderer and its workers (one fewer than the cores, 2 to 6), shared by every
+    /// engine.
+    pub fn start(sink: Arc<dyn Sink>) -> Arc<Renderer> {
         let workers = std::thread::available_parallelism().map(|n| n.get().saturating_sub(1)).unwrap_or(2).clamp(2, 6);
+        let r = Arc::new(Renderer { workers, ..Renderer::new(sink, budget()) });
         for i in 0..workers {
             let r = r.clone();
-            let _ = std::thread::Builder::new().name(format!("key-docx-render-{i}")).spawn(move || r.work());
+            let _ = std::thread::Builder::new().name(format!("key-office-render-{i}")).spawn(move || r.work());
         }
         r
+    }
+
+    /// Adds an engine's snapshots: documents whose ids [`Ids::alloc`] gave to `kind` are drawn
+    /// from them.
+    pub fn register(&self, kind: &'static str, source: Arc<dyn TileSource>) {
+        self.sources.write().unwrap_or_else(std::sync::PoisonError::into_inner).push((kind, source));
+    }
+
+    /// The process's document ids.
+    pub fn ids(&self) -> &Ids {
+        &self.ids
+    }
+
+    fn source(&self, doc: DocId) -> Option<Arc<dyn TileSource>> {
+        let kind = self.ids.owner(doc)?;
+        self.sources.read().unwrap_or_else(std::sync::PoisonError::into_inner).iter().find(|(k, _)| *k == kind).map(|(_, s)| s.clone())
     }
 
     /// Queues a job at `prio`; a waiting tile with the same place and scale answers "Superseded"
@@ -323,19 +383,23 @@ impl Renderer {
     pub fn release(&self, doc: DocId) -> usize {
         let n = self.cancel(doc, None);
         lock(&self.cache).drop_doc(doc);
-        lock(&self.layers).retain(|((d, ..), _)| *d != doc);
+        if let Some(s) = self.source(doc) {
+            s.release(doc);
+        }
         n
     }
 
+    /// The document closed: as [`Renderer::release`], and its snapshot goes too.
     pub fn forget(&self, doc: DocId) {
         self.cancel(doc, None);
         lock(&self.cache).drop_doc(doc);
-        lock(&self.layers).retain(|((d, ..), _)| *d != doc);
-        self.snaps.remove(doc);
+        if let Some(s) = self.source(doc) {
+            s.forget(doc);
+        }
     }
 
-    /// Called from the command thread when it is idle: once no tile was asked for in a while,
-    /// the cache keeps only a screenful.
+    /// Called from the engines' command threads when they are idle: once no tile was asked for
+    /// in a while, the cache keeps only a screenful.
     pub fn idle(&self) {
         let mut q = lock(&self.queue);
         if q.trimmed || !q.jobs.is_empty() || q.last_work.elapsed() < IDLE_TRIM_AFTER {
@@ -353,7 +417,7 @@ impl Renderer {
             (c.bytes, c.map.len(), c.budget)
         };
         let waiting = lock(&self.queue).jobs.len();
-        json!({"rendered": s.rendered, "cacheHits": s.cache_hits, "cancelled": s.cancelled, "superseded": s.superseded, "cacheBytes": bytes, "cacheTiles": tiles, "cacheBudget": budget, "waiting": waiting})
+        json!({"rendered": s.rendered, "cacheHits": s.cache_hits, "cancelled": s.cancelled, "superseded": s.superseded, "cacheBytes": bytes, "cacheTiles": tiles, "cacheBudget": budget, "waiting": waiting, "workers": self.workers})
     }
 
     pub fn close(&self) {
@@ -382,92 +446,59 @@ impl Renderer {
         }
     }
 
-    /// The draw items of a page at a revision, kept for the next tiles of it.
-    fn layers_of(&self, key: (DocId, usize, u64)) -> Layers {
-        let mut l = lock(&self.layers);
-        if let Some(k) = l.iter().position(|(k, _)| *k == key) {
-            let e = l.remove(k);
-            let v = e.1.clone();
-            l.push(e);
-            return v;
-        }
-        // An older revision of the page is never drawn again.
-        l.retain(|((d, p, _), _)| (*d, *p) != (key.0, key.1));
-        if l.len() >= LAYER_PAGES {
-            l.remove(0);
-        }
-        let v = Layers::default();
-        l.push((key, v.clone()));
-        v
-    }
-
     /// Renders a job now (also used directly by tests).
     pub fn run(&self, job: &Job) -> Result<Reply, String> {
+        let doc = job.doc();
+        let snap = self.source(doc).and_then(|s| s.snapshot(doc)).ok_or("no such document")?;
         match job {
-            Job::Tile { doc, page, scale, tx, ty, size, dark } => {
-                let snap = self.snaps.get(*doc).ok_or("no such document")?;
-                let pg = snap.layout.pages.get(*page).ok_or("no such page")?;
-                let dark = dark.unwrap_or(snap.opts.dark);
-                let page_rev = snap.page_revs.get(*page).copied().unwrap_or(snap.rev);
-                let key: CacheKey = (*doc, *page, page_rev, scale.to_bits(), *tx, *ty, *size, dark);
+            Job::Tile { page, scale, tx, ty, size, dark, .. } => {
+                let (pw, ph) = snap.page_size(*page).ok_or("no such page")?;
+                let dark = dark.unwrap_or(snap.default_dark());
+                let key: CacheKey = (doc, *page, snap.page_rev(*page), scale.to_bits(), *tx, *ty, *size, dark);
                 if let Some((bytes, w, h)) = lock(&self.cache).get(&key) {
                     lock(&self.stats).cache_hits += 1;
-                    return Ok(Reply::with_bytes(json!({"rev": snap.rev, "w": w, "h": h}), bytes[..(w * h * 4) as usize].to_vec()));
+                    return Ok(Reply::with_bytes(json!({"rev": snap.rev(), "w": w, "h": h}), bytes[..(w * h * 4) as usize].to_vec()));
                 }
-                let layers = self.layers_of((*doc, *page, page_rev));
-                let layers = layers.get_or_init(|| wordcraft_render::page_draw_layers(&snap.doc, pg, &snap.opts));
-                let (bytes, w, h) = tile(&snap, (pg, layers), *scale, (*tx, *ty, *size), dark)?;
+                // `size`×`size` pixels at (`tx`, `ty`) tiles from the page's top left, clipped to
+                // the page.
+                let page_w = (pw * scale).ceil() as u64;
+                let page_h = (ph.min(1e6) * scale).ceil() as u64;
+                let (x0, y0) = (u64::from(*tx) * u64::from(*size), u64::from(*ty) * u64::from(*size));
+                if x0 >= page_w || y0 >= page_h {
+                    return Err("tile outside the page".into());
+                }
+                let w = (page_w - x0).min(u64::from(*size)) as u32;
+                let h = (page_h - y0).min(u64::from(*size)) as u32;
+                let (px, iw, ih) = snap.draw(*page, *scale, (x0 as u32, y0 as u32, w, h), dark)?;
+                let bytes = fit(px, iw, ih, w, h);
                 lock(&self.stats).rendered += 1;
                 if let Some(m) = mapped(&bytes) {
                     lock(&self.cache).put(key, (m, w, h));
                 }
-                Ok(Reply::with_bytes(json!({"rev": snap.rev, "w": w, "h": h}), bytes))
+                Ok(Reply::with_bytes(json!({"rev": snap.rev(), "w": w, "h": h}), bytes))
             }
-            Job::Thumb { doc, page, max_w, max_h } => {
-                let snap = self.snaps.get(*doc).ok_or("no such document")?;
-                let pg = snap.layout.pages.get(*page).ok_or("no such page")?;
-                let scale = (*max_w as f32 / pg.w.max(1.0)).min(*max_h as f32 / pg.h.max(1.0)).max(0.01);
-                let img = wordcraft_render::render_page(&snap.doc, pg, scale, &snap.opts);
-                Ok(Reply::with_bytes(json!({"rev": snap.rev, "w": img.width, "h": img.height}), img.to_straight()))
+            Job::Thumb { page, max_w, max_h, .. } => {
+                let (px, w, h) = snap.thumb(*page, *max_w, *max_h)?;
+                Ok(Reply::with_bytes(json!({"rev": snap.rev(), "w": w, "h": h}), px))
             }
         }
     }
 }
 
-/// One tile: `size`×`size` pixels at (`tx`, `ty`) tiles from the page's top left, clipped to the
-/// page, straight RGBA8.
-fn tile(
-    snap: &RenderSnap,
-    (pg, layers): (&wordcraft_layout::Page, &[(f32, Vec<wordcraft_layout::display::Draw>)]),
-    scale: f32,
-    (tx, ty, size): (u32, u32, u32),
-    dark: bool,
-) -> Result<(Vec<u8>, u32, u32), String> {
-    let page_w = (pg.w * scale).ceil() as u64;
-    let page_h = (pg.h.min(1e6) * scale).ceil() as u64;
-    let (x0, y0) = (u64::from(tx) * u64::from(size), u64::from(ty) * u64::from(size));
-    if x0 >= page_w || y0 >= page_h {
-        return Err("tile outside the page".into());
+/// `px` (`sw`×`sh` straight RGBA8) as exactly `w`×`h`: rounding in an engine gave a pixel more or
+/// less.
+pub fn fit(px: Vec<u8>, sw: u32, sh: u32, w: u32, h: u32) -> Vec<u8> {
+    if sw == w && sh == h {
+        return px;
     }
-    let w = (page_w - x0).min(u64::from(size)) as u32;
-    let h = (page_h - y0).min(u64::from(size)) as u32;
-    let mut opts = snap.opts.clone();
-    opts.dark = dark;
-    let area = wordcraft_geom::Rect::new(x0 as f32 / scale, y0 as f32 / scale, w as f32 / scale, h as f32 / scale);
-    let img = wordcraft_render::render_area_layers(&snap.doc, pg, layers, area, scale, &opts);
-    let px = img.to_straight();
-    if img.width == w && img.height == h {
-        return Ok((px, w, h));
-    }
-    // Rounding gave a pixel more or less: copy into exactly w×h.
     let mut out = vec![0u8; w as usize * h as usize * 4];
-    let (cw, ch) = (w.min(img.width) as usize, h.min(img.height) as usize);
+    let (cw, ch) = (w.min(sw) as usize, h.min(sh) as usize);
     for row in 0..ch {
-        let src = row * img.width as usize * 4;
+        let src = row * sw as usize * 4;
         let dst = row * w as usize * 4;
         out[dst..dst + cw * 4].copy_from_slice(&px[src..src + cw * 4]);
     }
-    Ok((out, w, h))
+    out
 }
 
 #[cfg(test)]
@@ -533,45 +564,19 @@ mod tests {
         }
     }
 
-    /// A page's tiles share its draw items, made once per revision of the page; a newer revision
-    /// replaces them, and only the last few pages' are kept.
     #[test]
-    fn the_tiles_of_a_page_share_its_draw_items() {
-        let r = Renderer {
-            queue: Mutex::new(Queue { jobs: Vec::new(), seq: 0, last_doc: None, closed: false, last_work: Instant::now(), trimmed: false }),
-            ready: Condvar::new(),
-            cache: Mutex::new(Cache::new(CACHE_BYTES)),
-            layers: Mutex::new(Vec::new()),
-            stats: Mutex::new(Stats::default()),
-            snaps: Arc::new(Snapshots::default()),
-            sink: Arc::new(Collect::default()),
-        };
-        let a = r.layers_of((1, 3, 7));
-        assert!(Arc::ptr_eq(&a, &r.layers_of((1, 3, 7))), "the same page and revision");
-        let b = r.layers_of((1, 3, 8));
-        assert!(!Arc::ptr_eq(&a, &b));
-        assert_eq!(lock(&r.layers).iter().filter(|((d, p, _), _)| (*d, *p) == (1, 3)).count(), 1, "the older revision went");
-        for page in 0..2 * LAYER_PAGES {
-            r.layers_of((2, page, 1));
-        }
-        assert_eq!(lock(&r.layers).len(), LAYER_PAGES);
-        r.release(2);
-        assert!(lock(&r.layers).is_empty());
+    fn ids_are_unique_across_engines_and_remember_their_owner() {
+        let ids = Ids::default();
+        let (a, b, c) = (ids.alloc("docx"), ids.alloc("pptx"), ids.alloc("docx"));
+        assert_eq!((a, b, c), (1, 2, 3));
+        assert_eq!((ids.owner(a), ids.owner(b), ids.owner(9)), (Some("docx"), Some("pptx"), None));
     }
 
     #[test]
     fn cancel_and_release_answer_the_waiting_jobs_of_one_document() {
         let sink = Arc::new(Collect::default());
         // No workers: everything submitted waits.
-        let r = Renderer {
-            queue: Mutex::new(Queue { jobs: Vec::new(), seq: 0, last_doc: None, closed: false, last_work: Instant::now(), trimmed: false }),
-            ready: Condvar::new(),
-            cache: Mutex::new(Cache::new(CACHE_BYTES)),
-            layers: Mutex::new(Vec::new()),
-            stats: Mutex::new(Stats::default()),
-            snaps: Arc::new(Snapshots::default()),
-            sink: sink.clone(),
-        };
+        let r = Renderer::new(sink.clone(), CACHE_BYTES);
         r.submit(1, tile(1, 1), Prio::Visible);
         r.submit(2, tile(1, 2), Prio::Prefetch);
         r.submit(3, tile(2, 1), Prio::Visible);

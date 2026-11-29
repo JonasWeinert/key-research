@@ -8,8 +8,8 @@
 //! in `$KEY_DOCX_CITE_CORPUS` and prints a matrix; `$KEY_DOCX_CITE_OUT` keeps the saved files.
 //!
 //! ```sh
-//! cargo test -p key-docx-host --test citations_corpus
-//! KEY_DOCX_CITE_CORPUS=/path/to/docs cargo test -p key-docx-host --test citations_corpus -- --ignored --nocapture
+//! cargo test --manifest-path crates/key-office/Cargo.toml -p key-office-docx --test citations_corpus
+//! KEY_DOCX_CITE_CORPUS=/path/to/docs cargo test --manifest-path crates/key-office/Cargo.toml -p key-office-docx --test citations_corpus -- --ignored --nocapture
 //! ```
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
@@ -19,9 +19,9 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Instant;
 
-use key_docx_host::host::Core;
-use key_docx_host::ipc::Memory;
-use key_docx_host::render::{Job, Renderer, Snapshots};
+use key_office_docx::host::Core;
+use key_office_docx::ipc::Memory;
+use key_office_docx::render::{Job, Renderer, Snapshots};
 use serde_json::{Value, json};
 
 // ── Host ─────────────────────────────────────────────────────────────────────
@@ -29,7 +29,7 @@ use serde_json::{Value, json};
 fn core() -> (Core, Arc<Renderer>) {
     let snaps = Arc::new(Snapshots::default());
     let sink = Arc::new(Memory::default());
-    let r = Renderer::start(snaps.clone(), sink.clone());
+    let r = key_office_docx::render::start_renderer(snaps.clone(), sink.clone());
     (Core::new(snaps, r.clone(), sink), r)
 }
 
@@ -182,7 +182,7 @@ fn is_story(name: &str) -> bool {
 /// EndNote's XML from a `w:fldData` value (base64, NUL-terminated).
 fn endnote_data(data: &str) -> Option<String> {
     let clean: String = data.chars().filter(|c| !c.is_whitespace()).collect();
-    let b = key_docx_host::package::lenient_base64(&clean)?;
+    let b = key_office_docx::package::lenient_base64(&clean)?;
     let s = String::from_utf8(b).ok()?;
     let s = s.trim_end_matches('\0').trim().to_string();
     s.starts_with("<EndNote").then_some(s)
@@ -314,7 +314,7 @@ fn code_kind(code: &str) -> Option<&'static str> {
     } else if rest.starts_with("CITAVIPLACEHOLDER") || rest.starts_with("CITAVI.PLACEHOLDER") {
         Some("citavi")
     } else {
-        key_docx_host::managers::other_manager(code).map(|_| "other")
+        key_office_docx::managers::other_manager(code).map(|_| "other")
     }
 }
 

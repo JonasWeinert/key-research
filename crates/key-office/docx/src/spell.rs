@@ -4,7 +4,7 @@
 //! Language packs stay craft-proof's.
 //!
 //! Layout never waits for it. A word it hasn't seen is queued for a worker thread, which asks
-//! the spell server a few dozen words of one language at a time (`key-docx-macspell`) and keeps
+//! the spell server a few dozen words of one language at a time (`key-office-macspell`) and keeps
 //! every answer; the host's idle tick then lays out again just the paragraphs that waited
 //! ([`answered`], `Session::refresh_proofing`). Commands (F7, the issues list) ask for the words
 //! they need at once. Suggestions are asked for on demand and kept.
@@ -140,7 +140,7 @@ impl SystemSpelling {
     /// The worker: asks the spell server which languages it has (its first contact, ~40 ms, off
     /// the command thread), then checks queued words a batch of one language at a time.
     fn run(&self) {
-        let langs = std::panic::catch_unwind(key_docx_macspell::languages).unwrap_or_default();
+        let langs = std::panic::catch_unwind(key_office_macspell::languages).unwrap_or_default();
         let _ = self.languages.set(langs);
         loop {
             let (lang, batch) = {
@@ -202,7 +202,7 @@ impl SystemSpelling {
     fn ask(&self, lang: ProofLang, words: &[&str]) -> Option<Vec<Option<bool>>> {
         let name = self.name(lang)?;
         let t0 = std::time::Instant::now();
-        let answers = std::panic::catch_unwind(|| key_docx_macspell::misspelled(words, &name)).ok()?;
+        let answers = std::panic::catch_unwind(|| key_office_macspell::misspelled(words, &name)).ok()?;
         let mut st = self.stats.lock().unwrap_or_else(PoisonError::into_inner);
         st.checked += words.len() as u64;
         st.check_time += t0.elapsed();
@@ -306,7 +306,7 @@ impl SpellingProvider for SystemSpelling {
             return g.iter().take(max).cloned().collect();
         }
         let Some(name) = self.name(lang) else { return Vec::new() };
-        let g = std::panic::catch_unwind(|| key_docx_macspell::guesses(word, &name)).unwrap_or_default();
+        let g = std::panic::catch_unwind(|| key_office_macspell::guesses(word, &name)).unwrap_or_default();
         let mut cache = self.guesses.lock().unwrap_or_else(PoisonError::into_inner);
         if cache.len() >= 4096 {
             cache.clear();

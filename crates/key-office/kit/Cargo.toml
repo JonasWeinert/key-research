@@ -1,0 +1,20 @@
+[package]
+name = "key-office-kit"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Host plumbing Key's office engines share: framing, dev WebSocket, router, one render queue, tile cache and budget"
+
+[lints]
+workspace = true
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+base64 = { workspace = true }
+sha1 = { workspace = true }
+memmap2 = { workspace = true }
+
+# Lowers `--extract`'s priority (safe API: the workspace forbids unsafe code).
+[target.'cfg(unix)'.dependencies]
+rustix = { workspace = true }

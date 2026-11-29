@@ -2,3 +2,7 @@
 	path = vendor/key-docx
 	url = https://github.com/JonasWeinert/key-docx
 	branch = main
+[submodule "vendor/key-pptx"]
+	path = vendor/key-pptx
+	url = https://github.com/JonasWeinert/key-pptx
+	branch = main

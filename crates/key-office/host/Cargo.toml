@@ -1,0 +1,19 @@
+[package]
+name = "key-office-host"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Key's office host: DOCX (key-docx) and PPTX (key-pptx) engines behind one framed stdio protocol"
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "key-office-host"
+path = "src/main.rs"
+
+[dependencies]
+key-office-kit = { workspace = true }
+key-office-docx = { workspace = true }
+key-office-pptx = { workspace = true }
+serde_json = { workspace = true }
