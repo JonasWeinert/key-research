@@ -71,7 +71,7 @@ export default function UserDatabasePage({ record, workspaceId, invoke, on, visi
   }, [client?.schema, invoke, workspaceId]);
   useEffect(() => {
     if (!focus.current) return;
-    const target = page.current?.querySelector<HTMLButtonElement>(`[data-db-row="${focus.current.row}"][data-db-column="${focus.current.column}"]`);
+    const target = page.current?.querySelector<HTMLElement>(`[data-db-row="${focus.current.row}"][data-db-column="${focus.current.column}"]`);
     if (target) { target.focus(); focus.current = null; }
   });
   const total = client?.rowCount;

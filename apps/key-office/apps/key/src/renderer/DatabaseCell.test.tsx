@@ -62,7 +62,7 @@ describe("database cells", () => {
   });
   it("offers the relation editor and leaves lookup and bound titles read-only", async () => {
     let result = await render("relation", []);
-    await act(async () => { keyboard(host.querySelector("button")!, "Enter"); });
+    await act(async () => { keyboard(host.querySelector('[role="gridcell"]')!, "Enter"); });
     await act(async () => { [...document.body.querySelectorAll("button")].find(button => button.textContent === "Pick note")!.click(); });
     expect(result.commit).toHaveBeenCalledWith([{ kind: "note", id: "n" }]);
     result = await render("lookup", "Result");

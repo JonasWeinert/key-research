@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { databaseCommands, type DatabaseColumn, type DatabaseRef } from "./database-client";
+import { databaseCommands, type DatabaseColumn, type DatabaseRef, type ResolvedDatabaseRef } from "./database-client";
+import { relationItems, relationLabel } from "./DatabaseRelationChips";
 import { linkTargets, targetRef } from "./item-links";
 import { SuggestionMenu, type SuggestionMenuHandle } from "./note-editor/SuggestionMenu";
 import type { SourceRef } from "./note-editor/types";
@@ -8,11 +9,13 @@ import type { Invoke } from "./library-api";
 import "./note-editor/note-editor.css";
 
 /** Uses the same suggestion menu and target search as the note editor's [[ picker. */
-export function DatabaseRelationEditor({ column, value, invoke, workspaceId, onSave, onCancel, onMove }: {
+export function DatabaseRelationEditor({ column, value, invoke, workspaceId, onSave, onCancel, onMove, refs = [] }: {
   column: DatabaseColumn; value: unknown; invoke: Invoke; workspaceId: string;
   onSave: (value: DatabaseRef[]) => void; onCancel: () => void; onMove: (shift: boolean) => void;
+  refs?: ResolvedDatabaseRef[];
 }) {
-  const [items, setItems] = useState<DatabaseRef[]>(Array.isArray(value) ? value : []);
+  const [items, setItems] = useState<DatabaseRef[]>(relationItems(value));
+  const [names, setNames] = useState<Record<string, string>>({});
   const [query, setQuery] = useState("");
   const [suggestions, setSuggestions] = useState<SourceRef[]>([]);
   const [loading, setLoading] = useState(false);
@@ -40,6 +43,7 @@ export function DatabaseRelationEditor({ column, value, invoke, workspaceId, onS
   const select = (ref: SourceRef) => {
     const item: DatabaseRef = { kind: ref.itemKind ?? "source", id: ref.id, ...(ref.anchor ? { anchor: ref.anchor } : {}) };
     setItems(current => current.some(old => old.kind === item.kind && old.id === item.id && old.anchor === item.anchor) ? current : [...current, item]);
+    setNames(current => ({ ...current, [JSON.stringify(item)]: ref.title }));
     setQuery("");
     input.current?.focus();
   };
@@ -48,7 +52,7 @@ export function DatabaseRelationEditor({ column, value, invoke, workspaceId, onS
     if (event.key === "Tab") { event.preventDefault(); onSave(items); onMove(event.shiftKey); }
     else if (event.key === "Escape") { event.preventDefault(); onCancel(); }
   }}>
-    {items.map((item, index) => <button type="button" key={`${item.kind}:${item.id}:${item.anchor ?? ""}:${index}`} onClick={() => setItems(items.filter((_, i) => i !== index))} aria-label={`Remove ${item.id}`}>{item.id} ×</button>)}
+    {items.map((item, index) => <button type="button" key={`${item.kind}:${item.id}:${item.anchor ?? ""}:${index}`} onClick={() => setItems(items.filter((_, i) => i !== index))} aria-label={`Remove ${names[JSON.stringify(item)] ?? relationLabel(item, refs)}`}>{names[JSON.stringify(item)] ?? relationLabel(item, refs)} ×</button>)}
     <input ref={input} aria-label={`Find items for ${column.name}`} value={query} onChange={event => setQuery(event.target.value)} onKeyDown={event => {
       if (event.key !== "Escape" && event.key !== "Tab" && menu.current?.handleKey(event.nativeEvent)) event.preventDefault();
     }} />

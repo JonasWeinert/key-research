@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import type { DatabaseColumn, DatabaseRow, ResolvedDatabaseRef } from "./database-client";
 import { cellEditable, cellOptions, dateParts, displayCell, parseCellDraft } from "./database-cell-model";
 import { DatabaseRelationEditor } from "./DatabaseRelationEditor";
+import { DatabaseRelationChips } from "./DatabaseRelationChips";
 import type { Invoke } from "./library-api";
 
 /** One typed cell. The host validates committed values and merges stale cell writes. */
@@ -25,13 +26,14 @@ export function DatabaseCell({ column, row, position, onSelect, onMove, onCommit
   const [error, setError] = useState("");
   const input = useRef<HTMLInputElement | HTMLSelectElement>(null);
   const button = useRef<HTMLButtonElement>(null);
+  const relation = useRef<HTMLSpanElement>(null);
   const [rect, setRect] = useState<DOMRect | null>(null);
   const value = row.cells[column.id];
   const editable = cellEditable(column, row);
   useEffect(() => { if (editing) input.current?.focus(); }, [editing]);
   const begin = (typed?: string) => {
     if (!editable) return;
-    setRect(button.current?.getBoundingClientRect() ?? null);
+    setRect((button.current ?? relation.current)?.getBoundingClientRect() ?? null);
     setError("");
     if (column.type === "date") {
       const parts = dateParts(value);
@@ -83,7 +85,7 @@ export function DatabaseCell({ column, row, position, onSelect, onMove, onCommit
     }
   };
   const options = cellOptions(column);
-  if (editing && column.type === "relation" && rect) return createPortal(<div className="key-db-cell-popup" style={{ top: rect.bottom, left: rect.left }}><DatabaseRelationEditor column={column} value={value} invoke={invoke} workspaceId={workspaceId}
+  if (editing && column.type === "relation" && rect) return createPortal(<div className="key-db-cell-popup" style={{ top: rect.bottom, left: rect.left }}><DatabaseRelationEditor column={column} value={value} refs={refs} invoke={invoke} workspaceId={workspaceId}
     onSave={items => save(items)} onMove={(shift) => onMove("Tab", shift)} onCancel={() => { setEditing(false); onReturn(); }} /></div>, document.body);
   if (editing && column.type === "multiSelect" && rect) return createPortal(<div className="key-db-cell-popup key-db-cell-editor" style={{ top: rect.bottom, left: rect.left }} onKeyDown={key}>
     {options.map((option, index) => <label key={option.id}><input ref={index === 0 ? input as React.RefObject<HTMLInputElement> : undefined} type="checkbox" checked={selected.includes(option.id)} onChange={event => setSelected(event.target.checked ? [...selected, option.id] : selected.filter(id => id !== option.id))} />{option.name}</label>)}
@@ -95,6 +97,11 @@ export function DatabaseCell({ column, row, position, onSelect, onMove, onCommit
   if (editing && ["title", "text", "number", "url", "date"].includes(column.type)) return <span className="key-db-cell-editor" onKeyDown={key}>
     <input ref={input as React.RefObject<HTMLInputElement>} aria-label={`Edit ${column.name}`} value={draft} onChange={event => setDraft(event.target.value)} onBlur={event => { if (!event.currentTarget.parentElement?.contains(event.relatedTarget)) save(undefined, false); }} />
     {column.type === "date" && <input aria-label={`${column.name} end`} placeholder="End (optional)" value={end} onChange={event => setEnd(event.target.value)} onBlur={event => { if (!event.currentTarget.parentElement?.contains(event.relatedTarget)) save(undefined, false); }} />}
+    {error && <span role="alert">{error}</span>}
+  </span>;
+  if (column.type === "relation") return <span ref={relation} tabIndex={0} role="gridcell" className="key-db-relation-cell" data-db-row={position.row} data-db-column={position.column} onFocus={onSelect} onKeyDown={key} onDoubleClick={() => begin()}>
+    <DatabaseRelationChips value={value} refs={refs} invoke={invoke} workspaceId={workspaceId} />
+    {editable && <button type="button" className="key-db-relation-edit" aria-label={`Edit ${column.name}`} onMouseDown={event => event.stopPropagation()} onClick={event => { event.stopPropagation(); begin(); }} onKeyDown={event => event.stopPropagation()}>+</button>}
     {error && <span role="alert">{error}</span>}
   </span>;
   return <button ref={button} type="button" className="key-db-cell-button" data-db-row={position.row} data-db-column={position.column} onFocus={onSelect} onKeyDown={key}
