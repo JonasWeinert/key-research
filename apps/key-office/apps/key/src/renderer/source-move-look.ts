@@ -31,7 +31,7 @@ registerLookActions((entry, info) => {
         .catch(failed);
     if (work.inLibrary) return [{ id: "add-library", label: "In your library", icon: "check", disabled: true, run: () => {} }];
     return [
-      { id: "add-library", label: "Add to library", icon: "plus", primary: true, run: add(false) },
+      { id: "add-library", label: "Add to library", icon: "plus", run: add(false) },
       { id: "add-inbox", label: "Add to Inbox", icon: "inbox", run: add(true) },
     ];
   }

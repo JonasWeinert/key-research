@@ -26,6 +26,8 @@ describe("the picker's Quick Look", () => {
     const row = { type: "web", key: "web:doi:10.1/x", hit } as unknown as Row;
     const entry = lookEntryOfRow(row);
     expect(entry?.work).toMatchObject({ title: "A web work", authors: ["Ada Okafor"], venue: "Nature", kindLabel: "Web result" });
+    // The whole hit goes with it, for Quick Look's Add to library (the source move).
+    expect((entry?.work as { hit?: unknown }).hit).toEqual(hit);
     expect(lookEntryOfRow(row, { "doi:10.1/x": "s9" })?.key).toBe("key://source/s9");
   });
 

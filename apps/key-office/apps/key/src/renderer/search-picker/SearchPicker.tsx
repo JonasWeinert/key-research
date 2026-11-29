@@ -30,6 +30,7 @@ import { fuzzyScore } from "../note-editor/fuzzy";
 import { copyCitation as copyItemCitation, openItemAt, shellContext } from "../item-actions";
 import { openWebSearchHit } from "../web-page-open";
 import { followQuickLook, lookEntry, quickLookEntry, toggleQuickLookEntry, type LookAction, type LookEntry } from "../item-ui";
+import { webLookEntry } from "../source-move-look";
 import { useWebSearch, openWebLink } from "../web-search";
 import { useWebAdd } from "../WebAddButton";
 import { copyCitation as copyWebCitation } from "../WebResults";
@@ -62,11 +63,8 @@ export function lookEntryOfRow(row: Row | undefined, inLibrary: Record<string, s
     const { hit } = row;
     const known = inLibrary[hit.key];
     if (known) return lookEntry({ kind: "source", id: known, title: hit.title });
-    return {
-      key: row.key,
-      title: hit.title,
-      work: { title: hit.title, authors: hit.authors, year: hit.year, venue: hit.venue, abstract: hit.abstract, doi: hit.doi, landingUrl: hit.landingUrl, pdfUrl: hit.pdfUrl, kindLabel: "Web result" },
-    };
+    // The hit rides along: Quick Look's Add to library takes it whole (source-move-look.ts).
+    return { ...webLookEntry(hit), key: row.key };
   }
   return undefined;
 }
