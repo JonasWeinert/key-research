@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ROW_PX, rowsThatFit } from "./sidebar-budget";
 import { ContextMenu } from "./DatabaseView";
-import { openHighlightExport } from "./export-events";
+import { lastPointer, openShare } from "./share/share";
 import { Icon } from "./icons";
 import type { Collection, Invoke } from "./library-api";
 import { hasExternalDrop, hasItemDrag, importDrop, readItemDrag } from "./item-links";
@@ -428,7 +428,8 @@ export default function CollectionTree({
               item("Rename", "doc", () => setRenaming(menuCollection.id)),
               menuCollection.parentId && item("Move to top level", "arrowRight", () => place(menuCollection.id, null, "inside")),
               workspaceId && item("Copy bibliography", "quote", () => void copyCollectionBibliography(invoke, workspaceId, menuCollection.id, menuCollection.name)),
-              workspaceId && item("Export highlights…", "fileMarkdown", () => openHighlightExport({ workspaceId, collectionId: menuCollection.id, title: `“${menuCollection.name}”` })),
+              // Its references, highlights and bibliography, in Key's one Share (renderer/share).
+              workspaceId && item("Share…", "share", () => openShare({ target: { kind: "collection", title: menuCollection.name, workspaceId, collectionId: menuCollection.id }, at: lastPointer() })),
               workspaceId && item("Alert me to new citations", "bell", () => void follow(invoke, workspaceId, "citing", `Citing “${menuCollection.name}”`, { collectionId: menuCollection.id }).catch((e) => toast(String(e).replace(/^Error: /, "")))),
               <hr key="rule" />,
               item("Delete collection…", "trash", () => remove(menuCollection)),

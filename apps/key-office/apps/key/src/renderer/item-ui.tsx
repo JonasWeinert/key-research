@@ -20,7 +20,8 @@ import {
   type Toast,
 } from "./item-actions";
 import { libraryChanged } from "./library-nav";
-import { openFileRename, openHighlightExport } from "./export-events";
+import { openFileRename } from "./export-events";
+import { shareItems } from "./share/share";
 import { itemLinks } from "./item-links";
 import { bridge, type Invoke } from "./library-api";
 import NoteEditor, { itemFromHref, itemHref, setEmbedRenderer, setMapCenterSearch, type DraggedItem, type EmbedView, type ItemLink } from "./note-editor";
@@ -389,6 +390,8 @@ export function itemMenuEntries(items: { item: ItemLink; title: string }[], extr
           ...sourceFileEntries(items, workspaceId),
         ]
       : []),
+    // Every way to send, export or copy it, in one place (renderer/share).
+    { label: "Share…", icon: "share", shortcut: "⌥⌘S", run: () => void shareItems(items, workspaceId) },
     ...registeredEntries(items, workspaceId),
     "-",
     { label: "Send to canvas or note…", icon: "canvas", shortcut: "⌘⇧S", run: () => sendTo(asDragged) },
@@ -405,13 +408,11 @@ function registeredEntries(items: { item: ItemLink; title: string }[], workspace
   return found.length ? ["-", ...found.map((a): MenuEntry => ({ label: a.label, icon: a.icon, run: () => void a.run(ctx) }))] : [];
 }
 
-/** Export highlights and rename files, for whole sources. */
+/** Rename files, for whole sources (Export highlights is Share's). */
 function sourceFileEntries(items: { item: ItemLink; title: string }[], workspaceId?: string): MenuEntry[] {
   const ids = items.filter(({ item }) => item.kind === "source" && !item.anchor).map(({ item }) => item.id);
   if (!ids.length) return [];
-  const title = ids.length === 1 ? items.find(({ item }) => item.id === ids[0])?.title : undefined;
   return [
-    { label: "Export highlights…", icon: "fileMarkdown", run: () => openHighlightExport({ workspaceId, ids, title }) },
     { label: ids.length > 1 ? "Rename files…" : "Rename file…", icon: "doc", run: () => openFileRename({ workspaceId, ids }) },
   ];
 }

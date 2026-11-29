@@ -41,6 +41,7 @@ export const SHORTCUTS: [string, [string, string][]][] = [
       ["⌘⇧C", "Copy the reference (bibliography entry)"],
       ["⌘⇧A", "Copy an in-text citation"],
       ["⌘⇧S", "Send the selection to a canvas or note"],
+      ["⌥⌘S", "Share: send a copy, export or copy what the tab shows"],
     ],
   ],
   [

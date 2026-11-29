@@ -191,6 +191,10 @@ export interface HostIntegration {
    *  saveAs, print, export, close, options). Answer false to let the editor show that one page itself,
    *  without the File rail. */
   file?(request: { page: string; params?: Record<string, unknown> }): boolean;
+  /** The host draws Share in its own chrome (Key: one Share button in every tab strip, for every
+   *  kind of content): the ribbon leaves out its own Share button. Export requests still come
+   *  through `file` (page "export"). */
+  shareInChrome?: boolean;
   /** Opens a document elsewhere (Key: a new tab) for File › Open / New, and for a document a command made
    *  (`doc`: a document the host already has open, which a `DocxEditor` shows with `open: { attach: doc }`;
    *  untitled and unsaved). Without it the editor replaces its document. */

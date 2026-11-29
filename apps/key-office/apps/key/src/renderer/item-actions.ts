@@ -274,7 +274,7 @@ async function openSourceDocument(invoke: Invoke, workspaceId: string, id: strin
 
 const escapeHtml = (text: string) => text.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
-async function writeClipboard(plain: string, html?: string) {
+export async function writeClipboard(plain: string, html?: string) {
   try {
     const parts: Record<string, Blob> = { "text/plain": new Blob([plain], { type: "text/plain" }) };
     if (html) parts["text/html"] = new Blob([html], { type: "text/html" });

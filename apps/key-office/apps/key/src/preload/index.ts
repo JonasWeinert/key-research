@@ -154,6 +154,8 @@ contextBridge.exposeInMainWorld("key", {
         "document-disk",
         // A slide show of a deck ended at a slide (main/slide-show.ts).
         "show-ended",
+        // Share (renderer/share): ⌥⌘S, File › Share…, a tab's menu.
+        "share",
       ].includes(event)
     )
       throw Error("Unknown event");
