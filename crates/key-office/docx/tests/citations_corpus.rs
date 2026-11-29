@@ -1167,6 +1167,8 @@ fn expected(name: &str) -> Option<(&'static [&'static str], fn(&Row) -> Vec<Stri
         "zotero-bookmarks" => (&["zotero"], all_embedded),
         "mendeley-desktop" => (&["mendeley"], all_embedded),
         "mendeley-cite" => (&["mendeley"], all_embedded),
+        // A tag of several kilobytes (the engine keeps 1024 characters of one): all its works.
+        "mendeley-cite-long" => (&["mendeley", "mendeley"], all_embedded),
         // The second has no result: no text, but its works and a place.
         "endnote-inline" => (&["endnote", "endnote"], endnote),
         "endnote-flddata" => (&["endnote"], all_embedded),
@@ -1243,8 +1245,14 @@ fn synthetic_fixtures() {
                     check(!tags.iter().any(|t| t.starts_with("CitaviPlaceholder#")), "the placeholder control is gone", &mut f);
                     check(tags.contains(&"CitaviBibliography"), "the bibliography control stays", &mut f);
                 }
-                "mendeley-cite" => {
-                    check(!tags.iter().any(|t| t.starts_with("MENDELEY_CITATION_v3_")), "the citation control is gone", &mut f);
+                "mendeley-cite" | "mendeley-cite-long" => {
+                    // One of each kind is converted: the long document keeps its other citation.
+                    let left = if name == "mendeley-cite" { 0 } else { 1 };
+                    check(
+                        tags.iter().filter(|t| t.starts_with("MENDELEY_CITATION_v3_")).count() == left,
+                        "the converted citation's control is gone",
+                        &mut f,
+                    );
                     check(tags.contains(&"MENDELEY_BIBLIOGRAPHY"), "the bibliography control stays", &mut f);
                 }
                 _ => {}

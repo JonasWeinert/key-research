@@ -155,6 +155,67 @@ def mendeley_cite_sdt(sid=-1209876543):
     )
 
 
+# A real-size Mendeley Cite citation: three works with their abstracts, keywords and identifiers,
+# as Mendeley Reference Manager embeds them (its tag runs to several kilobytes, far past the 1024
+# characters the engine keeps of a tag).
+LONG_ABSTRACT = (
+    "Wood-fired kilns reach their highest temperatures unevenly: the firebox side runs hotter than the flue side, and ash "
+    "deposits glaze the shoulders of pots nearest the fire. We logged thermocouple readings at twelve positions over "
+    "forty firings of an anagama kiln and modelled the gradient as a function of stoking interval, fuel moisture and "
+    "damper position. Short stoking intervals flattened the gradient by a third; damp fuel steepened it. We discuss "
+    "what potters can control and what the kiln decides for them."
+)
+
+
+def mendeley_long_item(n, family, given, year, title, journal, doi):
+    uid = f"9a8b7c6d-0000-4000-8000-00000000{n:04d}"
+    data = {
+        "id": uid,
+        "type": "article-journal",
+        "title": title,
+        "author": [{"family": family, "given": given, "parse-names": False, "dropping-particle": "", "non-dropping-particle": ""},
+                   {"family": "Okafor", "given": "Chidi", "parse-names": False, "dropping-particle": "", "non-dropping-particle": ""}],
+        "container-title": journal,
+        "container-title-short": journal.split()[0],
+        "DOI": doi,
+        "ISSN": "1234-5678",
+        "URL": f"https://doi.org/{doi}",
+        "issued": {"date-parts": [[year]]},
+        "page": "112-131",
+        "abstract": LONG_ABSTRACT,
+        "publisher": "Clay Press",
+        "volume": "41",
+        "issue": "2",
+        "keyword": "kilns, firing, ash glaze, temperature gradient",
+    }
+    return {"id": uid, "itemData": data, "isTemporary": False, "locator": "12" if n == 1 else None}
+
+
+def mendeley_cite_long_sdt(sid=-1209876999):
+    items = [
+        mendeley_long_item(1, "Doe", "Jane", 2020, "Kilns and Their Fires: Temperature Gradients in Wood-Fired Anagama Kilns", "Journal of Ceramics", "10.1234/kilns.2020.12"),
+        mendeley_long_item(2, "Roe", "Rick", 2019, "Glazes in the Ash Path", "Ceramics Monthly Review", "10.1234/glazes.2019.7"),
+        mendeley_long_item(3, "Poe", "Paula", 2018, "Wheels, Stoking and the Rhythm of a Firing", "Studio Pottery Quarterly", "10.1234/wheels.2018.3"),
+    ]
+    for i in items:
+        if i["locator"] is None:
+            del i["locator"]
+    j = {
+        "citationID": "MENDELEY_CITATION_5e6f7a8b-0000-4000-8000-000000000099",
+        "properties": {"noteIndex": 0},
+        "isEdited": False,
+        "manualOverride": {"isManuallyOverridden": False, "citeprocText": "(Doe &#38; Okafor, 2020, p. 12; Poe &#38; Okafor, 2018; Roe &#38; Okafor, 2019)", "manualOverrideText": ""},
+        "citationTag": "MENDELEY_CITATION_v3_",
+        "citationItems": items,
+    }
+    tag = "MENDELEY_CITATION_v3_" + base64.b64encode(json.dumps(j, separators=(",", ":")).encode()).decode()
+    assert len(tag) > 4000, len(tag)
+    return (
+        f'<w:sdt><w:sdtPr><w:rPr><w:color w:val="000000"/></w:rPr><w:tag w:val="{tag}"/><w:id w:val="{sid}"/></w:sdtPr>'
+        f"<w:sdtContent>{t('(Doe & Okafor, 2020, p. 12; Poe & Okafor, 2018; Roe & Okafor, 2019)', '<w:color w:val=\"000000\"/>')}</w:sdtContent></w:sdt>"
+    )
+
+
 def mendeley_cite_bibl():
     return (
         '<w:sdt><w:sdtPr><w:tag w:val="MENDELEY_BIBLIOGRAPHY"/><w:id w:val="-77001"/></w:sdtPr><w:sdtContent>'
@@ -504,6 +565,12 @@ def main():
         "mendeley-desktop",
         p(t("Kilns fire clay "), mendeley_desktop_cite(), t(".")) + p(mendeley_desktop_bibl(), style="Bibliography"),
         custom={"Mendeley Document_1": "True", "Mendeley Citation Style_1": "http://www.zotero.org/styles/apa"},
+    )
+    build(
+        "mendeley-cite-long",
+        p(t("Kilns fire unevenly "), mendeley_cite_long_sdt(), t(", and "), mendeley_cite_sdt(), t(" says why."))
+        + mendeley_cite_bibl(),
+        custom={"MENDELEY_CITATION_STYLE": "https://www.zotero.org/styles/apa"},
     )
     build(
         "mendeley-cite",

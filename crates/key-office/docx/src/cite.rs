@@ -459,6 +459,15 @@ fn wrapping_control(doc: &Document, start: &Pos, after: &Pos, tag: &str) -> Opti
 
 pub(crate) const MENDELEY_CITE_TAG: &str = "MENDELEY_CITATION_v3_";
 
+/// A content control's tag: the whole of a long one the engine holds a placeholder for (see
+/// `package`'s long tags).
+pub(crate) fn control_tag<'a>(doc: &Document, tag: &'a str) -> std::borrow::Cow<'a, str> {
+    match doc.passthrough.get(crate::package::LONG_TAGS).and_then(|t| crate::package::long_tag(t, tag)) {
+        Some(full) => std::borrow::Cow::Owned(full),
+        None => std::borrow::Cow::Borrowed(tag),
+    }
+}
+
 /// Mendeley Cite's citations: content controls tagged `MENDELEY_CITATION_v3_<base64 JSON>`.
 fn control_citations(doc: &Document, story: StoryRef, note: u32) -> Vec<Found> {
     let obj = OBJ.len_utf8();
@@ -471,7 +480,8 @@ fn control_citations(doc: &Document, story: StoryRef, note: u32) -> Vec<Found> {
         let objs: Vec<(usize, &InlineObject)> = p.objects_with_offsets().collect();
         for (i, (off, o)) in objs.iter().enumerate() {
             let InlineObject::ControlStart { control } = o else { continue };
-            let Some(b64) = control.tag.strip_prefix(MENDELEY_CITE_TAG) else { continue };
+            let tag = control_tag(doc, &control.tag);
+            let Some(b64) = tag.strip_prefix(MENDELEY_CITE_TAG) else { continue };
             // Its end in the same paragraph (controls nest).
             let mut depth = 0usize;
             let end = objs[i + 1..].iter().find_map(|(eo, x)| match x {
@@ -494,7 +504,7 @@ fn control_citations(doc: &Document, story: StoryRef, note: u32) -> Vec<Found> {
             out.push(Found {
                 id: String::new(),
                 kind: "mendeley",
-                key: control.tag.clone(),
+                key: tag.to_string(),
                 href: None,
                 text: plain_between(doc, &content, &close),
                 items: (!items.is_empty()).then_some(items),

@@ -8,6 +8,14 @@
 //! nested field goes, so the citation keeps its data through a save and the host can list its
 //! works. Nothing else in the package changes; other entries are copied as they are.
 //!
+//! Content control tags longer than craft-docx keeps (`MAX_CONTROL_TEXT`, 1024 characters) lose
+//! their end as the engine reads them: Mendeley Cite keeps a citation's works in its tag (base64
+//! JSON, often several kilobytes), so every save would leave Mendeley with broken citations. Here
+//! each long tag becomes a short placeholder (its own prefix, `KEYTAG<n>`) as the file opens; the
+//! tags themselves stay in the document's passthrough store under [`LONG_TAGS`] (never a part of a
+//! saved file), where the host reads them ([`long_tag`]), and [`restore_long_tags`] puts them back
+//! into every saved package.
+//!
 //! Word's bibliography sources (`customXml/itemN.xml` with a `b:Sources` root) are written anew
 //! by the engine from its model on every save, losing what the model doesn't hold (source GUIDs,
 //! `RefOrder`, `LCID`, the style file name, `Version`, the store's `itemID`) and giving the part a
@@ -28,26 +36,56 @@ fn is_story(name: &str) -> bool {
         && ["document", "footnotes", "endnotes", "header", "footer", "comments"].iter().any(|p| rest.starts_with(p))
 }
 
-/// The package with EndNote's `w:fldData` citations inlined, or `None` when there are none (or it
-/// is not a zip).
-pub fn prepare(bytes: &[u8]) -> Option<Vec<u8>> {
+/// A package as the engine should read it: EndNote's `w:fldData` citations inlined and long
+/// content control tags shortened.
+#[derive(Debug, Default)]
+pub struct Prepared {
+    /// The package, when anything changed.
+    pub bytes: Option<Vec<u8>>,
+    /// The long tags by placeholder (for [`LONG_TAGS`]), when there were any.
+    pub long_tags: Option<String>,
+}
+
+/// The passthrough entry holding a document's long content control tags: one line per tag,
+/// `<placeholder>\t<the tag as the file wrote it, XML-escaped>`. Not a part: no save writes it.
+pub const LONG_TAGS: &str = "key:controlTags";
+/// Tags longer than this become placeholders (craft-docx keeps 1024 characters).
+const LONG_TAG: usize = 1000;
+const TAG_MARK: &str = "KEYTAG";
+
+/// The package with EndNote's `w:fldData` citations inlined and long tags shortened.
+pub fn prepare(bytes: &[u8]) -> Prepared {
+    prepare_package(bytes).unwrap_or_default()
+}
+
+fn prepare_package(bytes: &[u8]) -> Option<Prepared> {
     let mut z = zip::ZipArchive::new(Cursor::new(bytes)).ok()?;
     let mut changed: Vec<(usize, String)> = Vec::new();
+    let mut tags = String::new();
+    let mut n = 0usize;
     for i in 0..z.len() {
         let Ok(mut f) = z.by_index(i) else { continue };
         if !is_story(f.name()) {
             continue;
         }
         let mut xml = String::new();
-        if f.read_to_string(&mut xml).is_err() || !xml.contains("fldData") || !xml.contains("EN.CITE") {
+        if f.read_to_string(&mut xml).is_err() {
             continue;
         }
-        if let Some(out) = inline_endnote_data(&xml) {
+        let mut out = None;
+        if xml.contains("fldData") && xml.contains("EN.CITE") {
+            out = inline_endnote_data(&xml);
+        }
+        if let Some(short) = shorten_tags(out.as_deref().unwrap_or(&xml), &mut tags, &mut n) {
+            out = Some(short);
+        }
+        if let Some(out) = out {
             changed.push((i, out));
         }
     }
+    let long_tags = (!tags.is_empty()).then_some(tags);
     if changed.is_empty() {
-        return None;
+        return Some(Prepared { bytes: None, long_tags });
     }
     let mut w = zip::ZipWriter::new(Cursor::new(Vec::with_capacity(bytes.len())));
     for i in 0..z.len() {
@@ -61,7 +99,95 @@ pub fn prepare(bytes: &[u8]) -> Option<Vec<u8>> {
             w.raw_copy_file(f).ok()?;
         }
     }
-    Some(w.finish().ok()?.into_inner())
+    Some(Prepared { bytes: Some(w.finish().ok()?.into_inner()), long_tags })
+}
+
+// ── Long content control tags ────────────────────────────────────────────────
+
+/// Each `w:tag` value of a story part longer than [`LONG_TAG`] as a placeholder (appended to
+/// `tags`); `None` when there is none.
+fn shorten_tags(xml: &str, tags: &mut String, n: &mut usize) -> Option<String> {
+    if !xml.contains("<w:tag ") {
+        return None;
+    }
+    let mut out = String::with_capacity(xml.len());
+    let mut rest = xml;
+    let mut any = false;
+    while let Some(at) = rest.find("<w:tag ") {
+        let end = rest[at..].find('>').map_or(rest.len(), |e| at + e);
+        let head = &rest[at..end];
+        let value = head.find("w:val=").and_then(|v| {
+            let q = head[v + 6..].chars().next().filter(|q| *q == '"' || *q == '\'')?;
+            let s = v + 7;
+            let e = head[s..].find(q)? + s;
+            Some((at + s, at + e))
+        });
+        match value {
+            Some((s, e)) if e - s > LONG_TAG => {
+                let raw = &rest[s..e];
+                // The tag's own prefix stays readable (`MENDELEY_CITATION_v3_`).
+                let window: String = raw.chars().take(64).collect();
+                let prefix = window.rfind('_').map_or("", |i| &window[..=i]);
+                *n += 1;
+                let placeholder = format!("{prefix}{TAG_MARK}{n}");
+                tags.push_str(&format!("{placeholder}\t{raw}\n"));
+                out.push_str(&rest[..s]);
+                out.push_str(&placeholder);
+                rest = &rest[e..];
+                any = true;
+            }
+            _ => {
+                out.push_str(&rest[..end]);
+                rest = &rest[end..];
+            }
+        }
+    }
+    out.push_str(rest);
+    any.then_some(out)
+}
+
+/// The tag a placeholder stands for (XML-unescaped), from a document's [`LONG_TAGS`] entry.
+pub fn long_tag(tags: &[u8], placeholder: &str) -> Option<String> {
+    if !placeholder.contains(TAG_MARK) {
+        return None;
+    }
+    let text = std::str::from_utf8(tags).ok()?;
+    let key = format!("{placeholder}\t");
+    let line = text.lines().find(|l| l.starts_with(&key))?;
+    Some(unescape(&line[key.len()..]))
+}
+
+/// A saved package with the long tags its placeholders stand for back in place. `None` when
+/// nothing changes.
+pub fn restore_long_tags(saved: &[u8], tags: &[u8]) -> Option<Vec<u8>> {
+    let text = std::str::from_utf8(tags).ok()?;
+    let pairs: Vec<(&str, &str)> = text.lines().filter_map(|l| l.split_once('\t')).collect();
+    if pairs.is_empty() {
+        return None;
+    }
+    let mut z = zip::ZipArchive::new(Cursor::new(saved)).ok()?;
+    let mut changed: Vec<(String, Vec<u8>)> = Vec::new();
+    for i in 0..z.len() {
+        let name = z.by_index_raw(i).ok()?.name().to_string();
+        if !is_story(&name) {
+            continue;
+        }
+        let Some(b) = entry(&mut z, &name) else { continue };
+        let xml = String::from_utf8_lossy(&b);
+        if !xml.contains(TAG_MARK) {
+            continue;
+        }
+        let mut out = xml.clone().into_owned();
+        for (placeholder, raw) in &pairs {
+            for q in ['"', '\''] {
+                out = out.replace(&format!("={q}{placeholder}{q}"), &format!("={q}{raw}{q}"));
+            }
+        }
+        if out != xml {
+            changed.push((name, out.into_bytes()));
+        }
+    }
+    rewrite_entries(&mut z, saved.len(), &changed)
 }
 
 // ── Word's sources ───────────────────────────────────────────────────────────
