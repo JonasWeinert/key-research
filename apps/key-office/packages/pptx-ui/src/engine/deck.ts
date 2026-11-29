@@ -49,8 +49,17 @@ export interface DeckView {
 export interface Feedback {
   guides?: { vertical: boolean; pos: number; from: number; to: number }[];
   marquee?: PageRect;
-  preview?: unknown;
+  /** The box a shape tool is drawing (`ends` for lines). */
+  preview?: { rect: PageRect; preset: string; ends?: [[number, number], [number, number]] };
+  /** A freeform being drawn. */
   path?: [number, number][];
+  /** Connection sites under a connector end, and the one it would glue to. */
+  sites?: [number, number][];
+  glue?: [number, number];
+  /** Ink being drawn: `[x, y, pressure]`. */
+  ink?: [number, number, number][];
+  /** A drawing guide being dragged: `[index, position]`. */
+  guideDrag?: [number, number];
 }
 
 /** A deck's patch as it may arrive: the shared fields, possibly missing (wave 0), plus the deck's. */
@@ -95,7 +104,9 @@ const EMPTY_FORMAT: FormatState = {
  *  aside (the editor's view state is the UI's: zoom, fit, Normal / Sorter). */
 export function sharedPatch(p: DeckPatch, view: ViewState): Patch {
   const format = p.format ? ({ ...EMPTY_FORMAT, ...p.format, extra: { ...(p.format.extra ?? {}), shape: p.format.shape ?? null } } as FormatState) : EMPTY_FORMAT;
-  const selection: SelectionGeometry = p.selection ? { ...NO_SELECTION, ...p.selection, rects: p.selection.rects ?? [] } : NO_SELECTION;
+  // Turned text sends exact quads too: the slide draws those (canvas/overlays.ts), not the boxes.
+  const quads = (p.selection as { quads?: unknown[] } | undefined)?.quads;
+  const selection: SelectionGeometry = p.selection ? { ...NO_SELECTION, ...p.selection, rects: quads?.length ? [] : (p.selection.rects ?? []) } : NO_SELECTION;
   const { view: deckView, slides: _s, sections: _x, current: _c, feedback: _f, notes: _n, ...rest } = p;
   return { ...rest, selection, format, view: deckView ? { ...view, extra: { ...(view.extra ?? {}), deck: deckView } } : undefined };
 }
@@ -178,6 +189,8 @@ declare module "@key/office-kit/engine/protocol" {
     /** A layout's (or the master's) picture for the New Slide and Layout galleries; RGBA bytes. */
     "layout.thumb": { args: { doc: DocId; master: number; layout?: number; maxW: number; maxH: number }; result: { w: number; h: number } };
     "slides.list": { args: { doc: DocId }; result: { slides: SlideInfo[]; sections: SectionInfo[] } };
+    /** The slide an anchor names (`slide:<key>`, a key, the engine's id, or a number from 1). */
+    "doc.slideOf": { args: { doc: DocId; anchor?: string; key?: string; id?: number; number?: number }; result: { index: number; id: number; key: string } };
   }
 }
 

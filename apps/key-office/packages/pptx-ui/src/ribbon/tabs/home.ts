@@ -346,7 +346,7 @@ export const insert: TabDef = {
     {
       id: "illustrations", title: "Illustrations", icon: "shapes", priority: 2,
       controls: [
-        menu("Shapes", [{ kind: "gallery", gallery: "pptx.shapes" }, sep, item("shape.freeform", "Freeform")], { size: "large", icon: "shapes", cmd: "shape.insert", keytip: "SH" }),
+        menu("Shapes", [{ kind: "gallery", gallery: "pptx.shapes" }, sep, item("shape.freeform", "Freeform: Shape", { tool: "freeform" }), item("shape.freeform", "Freeform: Scribble", { tool: "scribble" }), item("shape.freeform", "Curve", { tool: "curve" })], { size: "large", icon: "shapes", cmd: "shape.insert", keytip: "SH" }),
         big("insert.icon", { label: "Icons", icon: "icons", keytip: "IC" }),
         big("insert.smartArt", { label: "SmartArt", icon: "smartArt", keytip: "M" }),
         big("insert.chart", { label: "Chart", icon: "chart", keytip: "C" }),

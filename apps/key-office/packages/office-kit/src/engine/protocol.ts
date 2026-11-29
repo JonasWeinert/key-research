@@ -39,6 +39,11 @@ export interface Caret {
   rtl?: boolean;
   /** Italic slant to draw the caret with, radians (0 when upright). */
   slant?: number;
+  /** Turned or vertical text (PPTX): the caret runs from `(x, y)` to `(x2, y2)`, `h` long. */
+  x2?: number;
+  y2?: number;
+  /** The colour of text typed there (`#RRGGBB`, document colour), so the caret shows on dark slides. */
+  color?: string;
 }
 
 export interface SelectionGeometry {

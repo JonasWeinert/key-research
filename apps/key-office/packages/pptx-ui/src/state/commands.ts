@@ -44,6 +44,40 @@ registerUiCommand("view.gridlines", (e, p) => {
   }
 });
 
+// View › Guides: the deck's drawing guides are shown; Add Guide shows them too.
+registerUiCommand("view.guides", (e, p) => {
+  const d = deck(e);
+  d.setChrome({ guides: value<boolean>(p) ?? !d.chrome.guides });
+});
+registerUiCommand("guide.add", async (e, p) => {
+  const d = deck(e);
+  const { patch } = await d.client.run("cmd.run", { doc: d.state.doc, id: "guide.add", params: p ?? ((d.deck.deckView?.guides ?? []).length ? { vertical: true } : { defaults: true }) });
+  d.apply(patch);
+  if (!d.chrome.guides) d.setChrome({ guides: true });
+});
+
+// Drawing tools (the host's `tool.select`): Shapes, Text Box and Freeform draw where the user drags,
+// as PowerPoint does; with a box or points given they insert at once.
+const toolOf = (e: EditorController, tool: string, preset?: string, sticky?: boolean) =>
+  e.client.run("cmd.run", { doc: e.state.doc, id: "tool.select", params: { tool, preset, sticky } }).then((r) => {
+    e.apply(r.patch);
+    e.focus();
+  });
+const direct = (e: EditorController, id: string, params: unknown) => e.client.run("cmd.run", { doc: e.state.doc, id, params }).then((r) => e.apply(r.patch));
+registerUiCommand("insert.textBox", (e, p) => (value(p, "rect") || value(p, "text") ? direct(e, "insert.textBox", p) : toolOf(e, "textBox")));
+registerUiCommand("shape.insert", (e, p) => {
+  const q = (p ?? {}) as { preset?: string; rect?: unknown; sticky?: boolean };
+  return q.rect ? direct(e, "shape.insert", p) : toolOf(e, "shape", q.preset ?? "rect", q.sticky);
+});
+registerUiCommand("shape.freeform", (e, p) => {
+  const q = (p ?? {}) as { points?: unknown[]; tool?: string };
+  return q.points && q.points.length >= 2 ? direct(e, "shape.freeform", p) : toolOf(e, q.tool ?? "freeform");
+});
+registerUiCommand("ui.tool", (e, p) => {
+  const q = (p ?? {}) as { tool?: string; preset?: string; sticky?: boolean };
+  return toolOf(e, q.tool ?? "select", q.preset, q.sticky);
+});
+
 // Zoom is the window's: the engine keeps none.
 registerUiCommand("view.zoom", (e, p) => {
   const pct = Number(value<number>(p) ?? 100);

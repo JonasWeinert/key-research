@@ -207,6 +207,7 @@ export const view: TabDef = {
         stack(
           { type: "check", cmd: "view.ruler", label: "Ruler", checked: (s) => s.view.rulers, apply: (on) => ({ value: on }) },
           { type: "check", cmd: "view.gridlines", label: "Gridlines", checked: (s) => s.view.gridlines, apply: (on) => ({ value: on }) },
+          { type: "check", cmd: "view.guides", label: "Guides", checked: (s) => !!s.view.extra?.guides, apply: (on) => ({ value: on }) },
           small("guide.add", { label: "Add Guide", icon: "guides" }),
         ),
         big("view.notesPane", { label: "Notes", icon: "notes", checked: (s) => !!s.view.extra?.notesPane, keytip: "N" }),

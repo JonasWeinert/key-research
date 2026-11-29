@@ -6,8 +6,10 @@ import { useContext, useSyncExternalStore } from "react";
 import type { EngineClient } from "@key/office-kit/engine/client";
 import type { DocId, PageSize, Patch, ViewState } from "@key/office-kit/engine/protocol";
 import type { HostIntegration } from "@key/office-kit/host/integration";
-import { EditorContext, EditorController, EditorRegistry, kitRegistry, useEditor, type Decoration, type DialogComponent, type InputDialog, type PaneDefinition, type UiCommand } from "@key/office-kit/state/editor";
-import { clamp, nextDeck, sharedPatch, slideIndex, type DeckPatch, type DeckState, type Feedback } from "../engine/deck";
+import { EditorContext, EditorController, EditorRegistry, kitRegistry, useEditor, type DialogComponent, type InputDialog, type PaneDefinition, type UiCommand } from "@key/office-kit/state/editor";
+import { PX_PER_PT } from "@key/office-kit/canvas/geometry";
+import { slideOverlays, type OverlayInput } from "../canvas/overlays";
+import { clamp, nextDeck, sharedPatch, slideIndex, type DeckPatch, type DeckState } from "../engine/deck";
 
 export const pptxRegistry = new EditorRegistry(kitRegistry);
 export function registerUiCommand(id: string, run: UiCommand): void {
@@ -38,7 +40,12 @@ export interface Chrome {
   sorterSize: number;
   /** The zoom the slide is shown at (fit resolved), 1 = 100 %. */
   shownZoom: number;
+  /** View › Guides: the deck's drawing guides are shown (and dragged). */
+  guides: boolean;
 }
+
+/** The parts of a patch's selection the slide overlays read. */
+type OverlaySelection = { kind?: string; collapsed?: boolean; quads?: [[number, number], [number, number], [number, number], [number, number]][]; composition?: { from: [number, number]; to: [number, number]; thick: boolean }[] };
 
 const stored = <T,>(key: string, fallback: T): T => {
   try {
@@ -68,7 +75,7 @@ export class PptxController extends EditorController {
     super(client, host, { ...initial, patch: { ...sharedPatch(initial.patch, view), view } }, pptxRegistry);
     const pages = initial.patch.pages ?? initial.pages;
     this.deckState = nextDeck({ slides: [], deckSlides: [], sections: [], current: 0, selected: [0], notes: null, deckView: null, feedback: null }, initial.patch, pages);
-    this.chromeState = { mode: "normal", notes: stored("notes", true), notesHeight: stored("notesHeight", 96), sorterSize: stored("sorterSize", 200), shownZoom: 1 };
+    this.chromeState = { mode: "normal", notes: stored("notes", true), notesHeight: stored("notesHeight", 96), sorterSize: stored("sorterSize", 200), shownZoom: 1, guides: stored("guides", false) };
   }
 
   // ── the deck ─────────────────────────────────────────────────────────
@@ -91,10 +98,12 @@ export class PptxController extends EditorController {
     if (next.notes !== undefined) store("notes", next.notes);
     if (next.notesHeight !== undefined) store("notesHeight", Math.round(next.notesHeight));
     if (next.sorterSize !== undefined) store("sorterSize", next.sorterSize);
+    if (next.guides !== undefined) store("guides", next.guides);
     // The ribbon and status bar read the chrome from the editor's view state.
     const c = this.chromeState;
     const v = this.state.view;
-    if (v.mode !== c.mode || v.extra?.notesPane !== c.notes) this.setView({ ...v, mode: c.mode, extra: { ...(v.extra ?? {}), notesPane: c.notes } });
+    if (v.mode !== c.mode || v.extra?.notesPane !== c.notes || v.extra?.guides !== c.guides) this.setView({ ...v, mode: c.mode, extra: { ...(v.extra ?? {}), notesPane: c.notes, guides: c.guides } });
+    if (next.shownZoom !== undefined || next.guides !== undefined) this.refreshOverlays();
     for (const l of this.deckListeners) l();
   }
 
@@ -112,8 +121,40 @@ export class PptxController extends EditorController {
     const moved = movedIndices(before.slides, this.deckState.slides);
     if (moved.length && shared.changedPages !== "all") shared.changedPages = [...new Set([...(shared.changedPages ?? []), ...moved])];
     super.apply(shared);
-    if (p.feedback !== undefined) this.setDecorations("pptx.feedback", feedbackRects(this.deckState.feedback, this.deckState.current));
+    this.lastSelection = (p.selection as OverlaySelection | undefined) ?? this.lastSelection;
+    this.refreshOverlays();
     if (this.deckState !== before) for (const l of this.deckListeners) l();
+  }
+
+  override setView(view: ViewState): void {
+    super.setView(view);
+    this.refreshOverlays();
+  }
+
+  private lastSelection: OverlaySelection = {};
+  private overlayKey = "";
+  /** Draws what the host sends over the slide (quads, input-method underlines, drag feedback) and
+   *  the gridlines and guides the view shows; again after a zoom or a View toggle. */
+  refreshOverlays(): void {
+    const d = this.deckState;
+    const view = d.deckView;
+    const page = d.current;
+    const size = this.state.pages[page];
+    const sel = this.lastSelection;
+    const input = {
+      page,
+      scale: this.chromeState.shownZoom * PX_PER_PT,
+      quads: sel.kind === "text" && sel.collapsed === false ? sel.quads : undefined,
+      composition: sel.composition,
+      feedback: d.feedback as OverlayInput["feedback"],
+      grid: this.state.view.gridlines && view?.gridSpacing ? { spacing: view.gridSpacing, size } : null,
+      guides: this.chromeState.guides ? ((view?.guides ?? []) as { vertical: boolean; pos: number }[]) : null,
+      size,
+    };
+    const key = JSON.stringify(input);
+    if (key === this.overlayKey) return;
+    this.overlayKey = key;
+    for (const [owner, list] of Object.entries(slideOverlays(input))) this.setDecorations(owner, list);
   }
 
   /** Shows slide `index` (rail click, links, Page Down): the host's current slide follows. */
@@ -144,9 +185,17 @@ export class PptxController extends EditorController {
     }
   }
 
-  /** Reveals a slide for a link or a search hit: by index, or by slide id (Key's `KEY_SLIDE` key, the engine's id, or a slide number). */
-  revealSlide(target: number | { slideId: string | number }): boolean {
-    const i = slideIndex(this.deckState.slides, target);
+  /** Reveals a slide for a link or a search hit: by index, or by slide id (Key's `KEY_SLIDE` key, the
+   *  engine's id, or a slide number). A key the slide list doesn't know yet is asked of the host
+   *  (`doc.slideOf`), which also resolves the old-style links by number. */
+  async revealSlide(target: number | { slideId: string | number }): Promise<boolean> {
+    let i = slideIndex(this.deckState.slides, target);
+    if (i === null && typeof target === "object") {
+      const want = String(target.slideId);
+      const args = /^\d+$/.test(want) && Number(want) <= this.deckState.slides.length ? { number: Number(want) } : { key: want };
+      const hit = await this.client.run("doc.slideOf", { doc: this.state.doc, ...args }).catch(() => null);
+      if (hit && Number.isInteger(hit.index)) i = hit.index;
+    }
     if (i === null) return false;
     if (this.chromeState.mode === "sorter") this.setChrome({ mode: "normal" });
     void this.goTo(i);
@@ -165,16 +214,6 @@ export class PptxController extends EditorController {
   selectedIndices(): number[] {
     return this.deckState.selected.length ? this.deckState.selected : [this.deckState.current];
   }
-}
-
-/** Drag feedback as rectangles the canvas draws: smart guides (hairlines) and the marquee. */
-export function feedbackRects(f: Feedback | null, page: number): Decoration[] {
-  if (!f) return [];
-  const out: Decoration[] = [];
-  for (const g of f.guides ?? [])
-    out.push({ className: "kpx-smart-guide", rect: g.vertical ? { page, x: g.pos, y: Math.min(g.from, g.to), w: 0.01, h: Math.abs(g.to - g.from) } : { page, x: Math.min(g.from, g.to), y: g.pos, w: Math.abs(g.to - g.from), h: 0.01 } });
-  if (f.marquee) out.push({ className: "kpx-marquee", rect: f.marquee });
-  return out;
 }
 
 /** Indices whose slide is another one than before (moved, inserted, deleted). */

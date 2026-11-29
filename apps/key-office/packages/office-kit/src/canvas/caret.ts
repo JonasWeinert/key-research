@@ -23,6 +23,8 @@ export interface CaretTarget {
   w: number;
   /** Italic slant, radians. */
   slant: number;
+  /** Turned text: the caret turns this much about its foot (radians, clockwise; 0 upright). */
+  turn?: number;
 }
 
 /** A resting caret's opacity `since` ms after its blink restarted (egui `blink`). */
@@ -35,7 +37,7 @@ export function blinkOpacity(since: number, fade: number): number {
   return on ? done : 1 - done;
 }
 
-const transformOf = (t: CaretTarget) => `translate(${t.x}px, ${t.y}px)${t.slant ? ` skewX(${-t.slant}rad)` : ""}`;
+const transformOf = (t: CaretTarget) => `translate(${t.x}px, ${t.y}px)${t.turn ? ` rotate(${t.turn}rad)` : ""}${t.slant ? ` skewX(${-t.slant}rad)` : ""}`;
 
 export class CaretView {
   readonly el: HTMLDivElement;
@@ -70,7 +72,7 @@ export class CaretView {
       return;
     }
     const was = this.shown ? this.target : null;
-    const moved = !was || Math.abs(was.x - next.x) > 0.25 || Math.abs(was.y - next.y) > 0.25 || Math.abs(was.h - next.h) > 0.25;
+    const moved = !was || Math.abs(was.x - next.x) > 0.25 || Math.abs(was.y - next.y) > 0.25 || Math.abs(was.h - next.h) > 0.25 || (was.turn ?? 0) !== (next.turn ?? 0);
     const resized = !was || was.w !== next.w || was.h !== next.h;
     this.target = next;
     if (resized) {

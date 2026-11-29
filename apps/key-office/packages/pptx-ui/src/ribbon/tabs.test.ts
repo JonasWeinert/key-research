@@ -40,7 +40,7 @@ describe("ribbon layout", () => {
 
   it("names only engine commands, the UI's views and ui.* commands", () => {
     const known = new Set((locations as { id: string }[]).map((l) => l.id));
-    const ui = new Set(["view.normal", "view.slideSorter", "view.readingView", "view.notesPane", "view.ruler", "view.gridlines", "view.zoom", "view.fit", "proof.check"]);
+    const ui = new Set(["view.normal", "view.slideSorter", "view.readingView", "view.notesPane", "view.ruler", "view.gridlines", "view.zoom", "view.fit", "view.guides", "proof.check"]);
     const unknown = ALL_TABS.flatMap((t) => commandIds(t)).filter((id) => !known.has(id) && !ui.has(id));
     expect([...new Set(unknown)]).toEqual([]);
   });
