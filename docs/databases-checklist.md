@@ -112,7 +112,7 @@ under "Progress and deviations" as visually unverified; do not launch the app to
 - [x] 5.12 Backlinks: an item's "linked from" lists database rows that mention it and opens
       the database at that row (`key://record/<database id>#row:<row id>`), scrolled to
       and highlighted.
-- [ ] 5.13 `npm run typecheck`, the vitest files touched, `npm run check:theme-colors` and
+- [x] 5.13 `npm run typecheck`, the vitest files touched, `npm run check:theme-colors` and
       the existing `LibraryTable` and database-view-model tests all pass.
 - [ ] 5.14 "Progress and deviations" updated, including the list of what is visually
       unverified.
