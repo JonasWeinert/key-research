@@ -518,7 +518,11 @@ fn citations_on_slides_insert_list_update_and_round_trip() {
     assert_eq!(h.call("cite.getData", json!({"doc": doc}))["style"], "ieee");
     let at = h.call("cite.select", json!({"doc": doc, "id": id}))["patch"].clone();
     assert_eq!(at["selection"]["text"], " [1]");
+    // Drawn in the text's own look, not as a hyperlink.
+    assert_eq!(at["format"]["underline"], "none", "{}", at["format"]);
     assert_eq!(h.call("cite.at", json!({"doc": doc}))["id"], json!(id));
+    let plain = h.call("cmd.run", json!({"doc": doc, "id": "text.select", "params": {"anchor": [0, 0], "caret": [0, 5]}}))["patch"]["format"].clone();
+    assert_eq!(at["format"]["color"], plain["color"], "the citation has the text's colour");
     // Saved and reopened: the link, the shape's tag and the deck's data.
     let dir = temp("cite");
     let out = dir.join("cited.pptx");

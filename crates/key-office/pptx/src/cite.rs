@@ -12,8 +12,8 @@
 
 use std::sync::Arc;
 
-use deckcraft_engine::model::text::{Action, Hyperlink, Paragraph, Run, TextBody};
-use deckcraft_engine::model::{Presentation, Shape, ShapeId, ShapeKind, edit as ed};
+use deckcraft_engine::model::text::{Action, Hyperlink, Paragraph, Run, RunProps, TextBody};
+use deckcraft_engine::model::{ColorRef, Fill, Presentation, SchemeSlot, Shape, ShapeId, ShapeKind, edit as ed};
 use deckcraft_engine::{DocState, Session, Target, TextSel};
 use key_office_kit::cite::{is_key_link, items_of_href};
 use serde_json::{Value, json};
@@ -248,14 +248,45 @@ fn link(href: &str) -> Hyperlink {
     }
 }
 
+/// How the text at a place looks without a link: its colour and underline. A run linked to Key's
+/// address must say them itself, or it is drawn as a hyperlink (the theme's link colour,
+/// underlined); a citation keeps the look of the text it is in, as in DOCX.
+fn plain_look(p: &Presentation, place: &Place, para: usize, props: &RunProps) -> (Fill, String) {
+    let mut r = props.clone();
+    r.link = None;
+    let Some(slide) = p.slides.get(place.slide) else { return (Fill::solid(ColorRef::scheme(SchemeSlot::Tx1)), "none".into()) };
+    let blank = Shape::default();
+    let sh = place.shape.and_then(|id| deckcraft_engine::model::find_shape(&slide.shapes, id)).unwrap_or(&blank);
+    let body = match (place.shape, place.cell) {
+        (None, _) => Some(&slide.notes),
+        (Some(_), Some((row, col))) => match &sh.kind {
+            ShapeKind::Table(t) => t.rows.get(row).and_then(|x| x.cells.get(col)).map(|c| &c.text),
+            _ => None,
+        },
+        (Some(_), None) => sh.text.as_ref(),
+    };
+    let paragraph = body.and_then(|b| b.paragraphs.get(para)).cloned().unwrap_or_default();
+    let resolved = deckcraft_engine::model::resolve::Ctx::for_slide(p, slide).map(|c| deckcraft_engine::model::resolve::run(&c, sh, &paragraph, &r));
+    // The notes are black where they don't say (the notes pane draws them so).
+    let fallback = if place.shape.is_none() { ColorRef::rgb(deckcraft_engine::model::Rgba::BLACK) } else { ColorRef::scheme(SchemeSlot::Tx1) };
+    let fill = resolved.as_ref().and_then(|r| r.fill.clone()).unwrap_or_else(|| Fill::solid(fallback));
+    (fill, resolved.and_then(|r| r.underline).unwrap_or_else(|| "none".into()))
+}
+
 /// Replaces characters `start..end` of paragraph `para` with `text` linked to `href`, in the
-/// formatting of the text there (without its link). Returns the new end.
-fn put_citation(body: &mut TextBody, para: usize, start: usize, end: usize, text: &str, href: &str) -> (usize, usize) {
+/// formatting of the text there (without its link), keeping that text's colour and underline.
+/// Returns the new end.
+fn put_citation(p: &mut Presentation, place: &Place, para: usize, start: usize, end: usize, text: &str, href: &str) -> Option<(usize, usize)> {
     // A rewritten citation keeps its own look (its first character's), a new one takes the text's.
-    let mut props = ed::props_at(body, (para, if end > start { start + 1 } else { start }));
+    let pos = (para, if end > start { start + 1 } else { start });
+    let mut props = ed::props_at(body_mut(p, place)?, pos);
+    let (fill, underline) = plain_look(p, place, para, &props);
+    let body = body_mut(p, place)?;
     let at = if end > start { ed::delete(body, (para, start), (para, end)) } else { (para, start) };
     props.link = Some(link(href));
-    ed::insert(body, at, text, Some(props))
+    props.fill.get_or_insert(fill);
+    props.underline.get_or_insert(underline);
+    Some(ed::insert(body, at, text, Some(props)))
 }
 
 /// Each shape's `KEY_CITATIONS` tag: the works its text cites, space-separated (none: no tag).
@@ -439,7 +470,7 @@ pub fn dispatch(e: &mut DocEntry, command: &str, a: &Value) -> Result<Value, Str
                 }
                 // A range over several paragraphs is cut back to them first.
                 let (a, b) = if a.0 != b.0 { (ed::delete(body, a, b), ed::delete(body, a, a)) } else { (a, b) };
-                let end = put_citation(body, a.0, a.1, b.1.max(a.1), &text, &href);
+                let end = put_citation(p, &place, a.0, a.1, b.1.max(a.1), &text, &href).ok_or("this text can't hold a citation")?;
                 if let Some(t) = sel.text.as_mut() {
                     t.anchor = end;
                     t.caret = end;
@@ -472,8 +503,7 @@ pub fn dispatch(e: &mut DocEntry, command: &str, a: &Value) -> Result<Value, Str
                     if f.text == *text && f.href == *href {
                         continue;
                     }
-                    let body = body_mut(p, &f.place).ok_or("a citation's text is gone")?;
-                    let end = put_citation(body, f.para, f.start, f.end, text, href);
+                    let end = put_citation(p, &f.place, f.para, f.start, f.end, text, href).ok_or("a citation's text is gone")?;
                     map_caret(sel, f, end.1);
                 }
                 if let Some(b) = &bib {
