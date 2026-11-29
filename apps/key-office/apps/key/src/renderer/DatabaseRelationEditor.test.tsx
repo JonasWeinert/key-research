@@ -52,4 +52,32 @@ describe("relation cell picker", () => {
     await act(async () => [...host.querySelectorAll("button")].find(button => button.textContent === "Done")!.click());
     expect(save).toHaveBeenCalledWith([{ kind: "record", id: "target", anchor: "row:row" }]);
   });
+  it("excludes anchored items when selecting row subjects", async () => {
+    search.mockResolvedValue([{ kind: "note", id: "n", title: "Whole note" }, { kind: "note", id: "n", title: "Section", anchor: "heading:a" }]);
+    const invoke: Invoke = async <T,>() => null as T;
+    await act(async () => {
+      root.render(<DatabaseRelationEditor column={column} value={[]} invoke={invoke} workspaceId="w" allowAnchors={false} onSave={() => {}} onCancel={() => {}} onMove={() => {}} />);
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
+    expect(search).toHaveBeenCalledWith(invoke, "w", "", ["note"], 60);
+    expect(document.querySelector(".ne-menu")?.textContent).toContain("Whole note");
+    expect(document.querySelector(".ne-menu")?.textContent).not.toContain("Section");
+  });
+  it("includes workspace records through the existing title search", async () => {
+    search.mockResolvedValue([]);
+    const invoke: Invoke = async <T,>(command: string) => {
+      if (command === "store_find") return { titles: [{ id: "p", title: "Workspace page" }] } as T;
+      throw Error(command);
+    };
+    const save = vi.fn();
+    await act(async () => {
+      root.render(<DatabaseRelationEditor column={{ ...column, config: { kinds: ["record"] } }} value={[]} invoke={invoke} workspaceId="w" allowAnchors={false} onSave={save} onCancel={() => {}} onMove={() => {}} />);
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
+    const suggestion = [...document.querySelectorAll<HTMLButtonElement>(".ne-menu-item")].find(button => button.textContent?.includes("Workspace page"));
+    expect(suggestion).toBeDefined();
+    await act(async () => suggestion!.click());
+    await act(async () => [...host.querySelectorAll("button")].find(button => button.textContent === "Done")!.click());
+    expect(save).toHaveBeenCalledWith([{ kind: "record", id: "p" }]);
+  });
 });

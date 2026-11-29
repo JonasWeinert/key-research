@@ -105,7 +105,7 @@ under "Progress and deviations" as visually unverified; do not launch the app to
       BLOCKED: Opening a relation to a database row loses its `row:` anchor in the existing
       record opener; row-anchor navigation is item 5.12. Other relation chips and the picker
       are implemented and tested; leave this open until row anchors are handled.
-- [ ] 5.9 Bound rows: "Add from library…" binds sources or other items as rows; the title
+- [x] 5.9 Bound rows: "Add from library…" binds sources or other items as rows; the title
       cell shows and opens the item; lookup columns choose a field of the subject.
 - [ ] 5.10 A row opens as a page (peek) with its properties and body; body saved through
       apply. Use the note editor if it embeds cleanly, else plain text and say so.

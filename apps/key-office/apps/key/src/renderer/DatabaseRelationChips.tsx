@@ -14,6 +14,12 @@ export function relationLabel(item: DatabaseRef, refs: ResolvedDatabaseRef[]): s
   const end = relationEnd(item, refs);
   return end ? [end.title, end.anchorLabel].filter(Boolean).join(" · ") : item.id;
 }
+export function openDatabaseReference(item: DatabaseRef, refs: ResolvedDatabaseRef[], invoke: Invoke, workspaceId: string) {
+  const end = relationEnd(item, refs);
+  if (end?.exists === false || !ITEM_KINDS.includes(item.kind as ItemKind)) return;
+  const kind = item.kind as ItemKind;
+  openItemAt({ kind, id: item.id, ...(item.anchor ? { anchor: item.anchor } : {}) }, "tab", end?.title, workspaceId, invoke);
+}
 export function DatabaseRelationChips({ value, refs, invoke, workspaceId }: { value: unknown; refs: ResolvedDatabaseRef[]; invoke: Invoke; workspaceId: string }) {
   return <span className="key-db-relation-chips">{relationItems(value).map((item, index) => {
     const end = relationEnd(item, refs);
@@ -24,7 +30,7 @@ export function DatabaseRelationChips({ value, refs, invoke, workspaceId }: { va
       aria-label={`${label}${broken ? ", missing item" : ""}`} title={broken ? "This item no longer exists" : label} disabled={broken || !kind}
       onMouseDown={event => event.stopPropagation()} onKeyDown={event => event.stopPropagation()}
       onDoubleClick={event => event.stopPropagation()}
-      onClick={event => { event.stopPropagation(); if (kind) openItemAt({ kind, id: item.id, ...(item.anchor ? { anchor: item.anchor } : {}) }, "tab", end?.title, workspaceId, invoke); }}>
+      onClick={event => { event.stopPropagation(); openDatabaseReference(item, refs, invoke, workspaceId); }}>
       {kind && <Icon name={itemIcon({ kind, anchor: item.anchor ?? undefined }, end?.detail ?? undefined)} size={12} />}
       <span>{label}</span>{broken && <span>Missing</span>}
     </button>;

@@ -6,6 +6,8 @@ import { DatabaseCell } from "./DatabaseCell";
 import type { DatabaseColumn, DatabaseRow } from "./database-client";
 import type { Invoke } from "./library-api";
 
+const open = vi.hoisted(() => vi.fn());
+vi.mock("./item-actions", () => ({ itemIcon: () => "note", openItemAt: open }));
 vi.mock("./DatabaseRelationEditor", () => ({ DatabaseRelationEditor: ({ onSave }: { onSave: (v: unknown) => void }) => <button onClick={() => onSave([{ kind: "note", id: "n" }])}>Pick note</button> }));
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const host = document.createElement("div"); document.body.appendChild(host);
@@ -69,9 +71,10 @@ describe("database cells", () => {
     await act(async () => { keyboard(host.querySelector("button")!, "Enter"); });
     expect(host.querySelector("input")).toBeNull();
     result = await render("title", "unused", {}, { kind: "note", id: "bound" });
-    await act(async () => { keyboard(host.querySelector("button")!, "Enter"); });
+    await act(async () => { keyboard(host.querySelector('[role="gridcell"]')!, "Enter"); });
     expect(host.querySelector("input")).toBeNull();
     expect(result.commit).not.toHaveBeenCalled();
+    expect(open).toHaveBeenCalledWith({ kind: "note", id: "bound" }, "tab", undefined, "w", invoke);
   });
   it("commits date ranges and URL values and leaves timestamps read-only", async () => {
     let result = await render("date", { start: "2024-01-01", end: "2024-01-02" });

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { deleteDatabaseRows, insertDatabaseRow, moveDatabaseRow, selectDatabaseRow, undoDatabaseChange } from "./database-rows-model";
+import { deleteDatabaseRows, insertBoundDatabaseRows, insertDatabaseRow, moveDatabaseRow, selectDatabaseRow, undoDatabaseChange } from "./database-rows-model";
 import type { DatabaseClient, DatabaseRow, databaseCommands } from "./database-client";
 import type { Invoke } from "./library-api";
 const rows = ["A", "B", "C", "D"].map((rank, i): DatabaseRow => ({ id: `r${i}`, rank, subject: null, cells: {}, revision: 1, createdAt: 0, updatedAt: 0 }));
@@ -33,6 +33,12 @@ describe("database row actions", () => {
     expect(f.apply).toHaveBeenLastCalledWith([{ type: "moveRow", rowId: "r1", rank: "A-C" }]);
     await moveDatabaseRow(f.commands, f.client, { id: "r3", index: 3 }, { id: "r0", index: 0 });
     expect(f.rankBetween).toHaveBeenLastCalledWith(null, "A");
+  });
+  it("adds whole subjects as bound rows and rejects anchors", async () => {
+    const f = fixture();
+    await insertBoundDatabaseRows(f.commands, f.client, [{ kind: "source", id: "s" }, { kind: "note", id: "n" }]);
+    expect(f.apply).toHaveBeenCalledWith([{ type: "addRow", rank: "D-_", subject: { kind: "source", id: "s" } }, { type: "addRow", rank: "D-_-_", subject: { kind: "note", id: "n" } }]);
+    await expect(insertBoundDatabaseRows(f.commands, f.client, [{ kind: "source", id: "s", anchor: "page:1" }])).rejects.toThrow("whole items");
   });
   it("deletes all selected ids in one batch and uses the library undo command", async () => {
     const f = fixture();

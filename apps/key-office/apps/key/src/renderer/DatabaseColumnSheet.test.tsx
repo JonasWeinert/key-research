@@ -28,3 +28,11 @@ it("prevents changing or deleting the title column", async () => {
   expect(host.querySelector<HTMLSelectElement>('select[aria-label="Column type"]')!.disabled).toBe(true);
   expect(host.textContent).not.toContain("Delete column");
 });
+it("configures a subject lookup as a custom property", async () => {
+  const save = vi.fn(async () => {});
+  await act(async () => root.render(<DatabaseColumnSheet initial={{ id: "lookup", name: "Status", type: "lookup", config: { field: "title" } }} creating={false} titleColumn="title" onSave={save} onDelete={async () => {}} onClose={() => {}} />));
+  await act(async () => { const select = host.querySelector<HTMLSelectElement>('select[aria-label="Subject field"]')!; select.value = "$property"; select.dispatchEvent(new Event("change", { bubbles: true })); });
+  await act(async () => { setValue(input("Property name"), "readingStatus"); });
+  await act(async () => { host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
+  expect(save).toHaveBeenCalledWith({ id: "lookup", name: "Status", type: "lookup", config: { property: "readingStatus" } });
+});

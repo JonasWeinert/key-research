@@ -9,10 +9,13 @@ import type { Invoke } from "./library-api";
 import "./note-editor/note-editor.css";
 
 /** Uses the same suggestion menu and target search as the note editor's [[ picker. */
-export function DatabaseRelationEditor({ column, value, invoke, workspaceId, onSave, onCancel, onMove, refs = [] }: {
+export function DatabaseRelationEditor({ column, value, invoke, workspaceId, onSave, onCancel, onMove, refs = [], allowAnchors = true, commitOnTab = true, disabled = false }: {
   column: DatabaseColumn; value: unknown; invoke: Invoke; workspaceId: string;
   onSave: (value: DatabaseRef[]) => void; onCancel: () => void; onMove: (shift: boolean) => void;
   refs?: ResolvedDatabaseRef[];
+  allowAnchors?: boolean;
+  commitOnTab?: boolean;
+  disabled?: boolean;
 }) {
   const [items, setItems] = useState<DatabaseRef[]>(relationItems(value));
   const [names, setNames] = useState<Record<string, string>>({});
@@ -35,11 +38,18 @@ export function DatabaseRelationEditor({ column, value, invoke, workspaceId, onS
         const page = await commands.window(config.targetDatabase, { search: query }, 0, 30);
         return page.rows.map(row => ({ id: config.targetDatabase!, itemKind: "record" as const, anchor: `row:${row.id}`, title: String(row.cells[opened.schema.titleColumn] ?? "Untitled") }));
       }
-      return (await linkTargets(invoke, workspaceId, query.trim(), config.kinds, 12)).map(targetRef);
+      const wantRecords = !config.kinds || config.kinds.includes("record");
+      const [targets, pages] = await Promise.all([
+        linkTargets(invoke, workspaceId, query.trim(), config.kinds, allowAnchors ? 12 : 60),
+        wantRecords ? invoke<{ titles: { id: string; title: string; detail?: string }[] }>("store_find", { text: query.trim(), kinds: ["record"], phase: "titles", limit: 12 }, workspaceId) : Promise.resolve({ titles: [] }),
+      ]);
+      const other = targets.filter(target => allowAnchors || !target.anchor).map(targetRef);
+      const records: SourceRef[] = pages.titles.map(page => ({ id: page.id, title: page.title, detail: page.detail, itemKind: "record" }));
+      return records.length ? [...records.slice(0, 6), ...other.slice(0, 12 - Math.min(records.length, 6))] : other.slice(0, 12);
     };
     void search().then(found => { if (active) setSuggestions(found); }).catch(() => { if (active) setSuggestions([]); }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [invoke, workspaceId, query, config.targetDatabase, JSON.stringify(config.kinds)]);
+  }, [invoke, workspaceId, query, config.targetDatabase, JSON.stringify(config.kinds), allowAnchors]);
   const select = (ref: SourceRef) => {
     const item: DatabaseRef = { kind: ref.itemKind ?? "source", id: ref.id, ...(ref.anchor ? { anchor: ref.anchor } : {}) };
     setItems(current => current.some(old => old.kind === item.kind && old.id === item.id && old.anchor === item.anchor) ? current : [...current, item]);
@@ -49,15 +59,15 @@ export function DatabaseRelationEditor({ column, value, invoke, workspaceId, onS
   };
   return <div className="key-db-cell-editor" onKeyDown={event => {
     event.stopPropagation();
-    if (event.key === "Tab") { event.preventDefault(); onSave(items); onMove(event.shiftKey); }
+    if (event.key === "Tab" && commitOnTab) { event.preventDefault(); onSave(items); onMove(event.shiftKey); }
     else if (event.key === "Escape") { event.preventDefault(); onCancel(); }
   }}>
-    {items.map((item, index) => <button type="button" key={`${item.kind}:${item.id}:${item.anchor ?? ""}:${index}`} onClick={() => setItems(items.filter((_, i) => i !== index))} aria-label={`Remove ${names[JSON.stringify(item)] ?? relationLabel(item, refs)}`}>{names[JSON.stringify(item)] ?? relationLabel(item, refs)} ×</button>)}
-    <input ref={input} aria-label={`Find items for ${column.name}`} value={query} onChange={event => setQuery(event.target.value)} onKeyDown={event => {
+    {items.map((item, index) => <button type="button" disabled={disabled} key={`${item.kind}:${item.id}:${item.anchor ?? ""}:${index}`} onClick={() => setItems(items.filter((_, i) => i !== index))} aria-label={`Remove ${names[JSON.stringify(item)] ?? relationLabel(item, refs)}`}>{names[JSON.stringify(item)] ?? relationLabel(item, refs)} ×</button>)}
+    <input ref={input} disabled={disabled} aria-label={`Find items for ${column.name}`} value={query} onChange={event => setQuery(event.target.value)} onKeyDown={event => {
       if (event.key !== "Escape" && event.key !== "Tab" && menu.current?.handleKey(event.nativeEvent)) event.preventDefault();
     }} />
-    <button type="button" onClick={() => onSave(items)}>Done</button>
-    <button type="button" onClick={onCancel}>Cancel</button>
-    {rect && createPortal(<SuggestionMenu ref={menu} state={{ kind: "source", mode: "link", query, rect, loading, items: suggestions, command: item => select(item as SourceRef) }} />, document.body)}
+    <button type="button" disabled={disabled} onClick={() => onSave(items)}>Done</button>
+    <button type="button" disabled={disabled} onClick={onCancel}>Cancel</button>
+    {!disabled && rect && createPortal(<SuggestionMenu ref={menu} state={{ kind: "source", mode: "link", query, rect, loading, items: suggestions, command: item => select(item as SourceRef) }} />, document.body)}
   </div>;
 }

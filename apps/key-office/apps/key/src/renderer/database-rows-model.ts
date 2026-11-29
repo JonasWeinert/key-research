@@ -1,8 +1,18 @@
-import type { DatabaseClient, DatabaseOp, DatabaseRow, DatabaseViewSpec, databaseCommands } from "./database-client";
+import type { DatabaseClient, DatabaseOp, DatabaseRef, DatabaseRow, DatabaseViewSpec, databaseCommands } from "./database-client";
 import type { Invoke } from "./library-api";
 
 type Commands = ReturnType<typeof databaseCommands>;
 const manual: DatabaseViewSpec = {};
+async function lastRank(commands: Commands, client: DatabaseClient): Promise<string | null> {
+  let count = client.databaseRowCount ?? 0;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const window = await commands.window(client.databaseId, manual, Math.max(0, count - 1), 1);
+    if (window.total === 0) return null;
+    if (window.total === count && window.rows.length) return window.rows[0].rank;
+    count = window.total;
+  }
+  throw new Error("The row order is changing. Try again.");
+}
 
 /** Row selection keeps identities, not fetched windows. Modifier-click toggles membership. */
 export function selectDatabaseRow(selected: Map<string, number>, id: string, index: number, toggle: boolean): Map<string, number> {
@@ -20,17 +30,21 @@ export async function insertDatabaseRow(commands: Commands, client: DatabaseClie
     left = window.rows[0].rank;
     right = window.rows[1]?.rank ?? null;
   } else {
-    let count = client.databaseRowCount ?? 0;
-    for (let attempt = 0; attempt < 3; attempt++) {
-      const window = await commands.window(client.databaseId, manual, Math.max(0, count - 1), 1);
-      if (window.total === 0) break;
-      if (window.total === count && window.rows.length) { left = window.rows[0].rank; break; }
-      count = window.total;
-      if (attempt === 2) throw new Error("The row order is changing. Try again.");
-    }
+    left = await lastRank(commands, client);
   }
   const rank = await commands.rankBetween(left, right);
   return client.apply([{ type: "addRow", rank }]);
+}
+export async function insertBoundDatabaseRows(commands: Commands, client: DatabaseClient, subjects: DatabaseRef[]) {
+  if (!subjects.length) return;
+  if (subjects.some(subject => subject.anchor)) throw new Error("Choose whole items for bound rows.");
+  let rank = await lastRank(commands, client);
+  const ops: DatabaseOp[] = [];
+  for (const subject of subjects) {
+    rank = await commands.rankBetween(rank, null);
+    ops.push({ type: "addRow", rank, subject });
+  }
+  return client.apply(ops);
 }
 
 /** Move before a target in the current manual ordering, excluding the moved row. */

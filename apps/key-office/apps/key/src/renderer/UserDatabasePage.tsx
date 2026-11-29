@@ -3,11 +3,12 @@ import { DatabaseView, DatabaseColumnMenu, DatabaseSortMenu, DatabaseGroupMenu, 
 import { DatabaseClient, databaseCommands, type DatabaseRow, type ResolvedDatabaseRef } from "./database-client";
 import { DatabaseCell } from "./DatabaseCell";
 import { moveCell, type CellPosition } from "./database-cell-model";
-import { deleteDatabaseRows, insertDatabaseRow, moveDatabaseRow, selectDatabaseRow, undoDatabaseChange } from "./database-rows-model";
+import { deleteDatabaseRows, insertBoundDatabaseRows, insertDatabaseRow, moveDatabaseRow, selectDatabaseRow, undoDatabaseChange } from "./database-rows-model";
 import { columnViewState, newColumn } from "./database-column-model";
 import { applyViewPatch, groupLabel, viewSpec } from "./database-view-spec";
 import { DatabaseViewNameSheet } from "./DatabaseViewNameSheet";
 import { DatabaseFilterSheet } from "./DatabaseFilterSheet";
+import { DatabaseBoundSheet } from "./DatabaseBoundSheet";
 import type { DatabaseFilter } from "./database-client";
 import { DatabaseColumnSheet } from "./DatabaseColumnSheet";
 import type { DatabaseColumn as StoredColumn } from "./database-client";
@@ -38,6 +39,7 @@ export default function UserDatabasePage({ record, workspaceId, invoke, on, visi
   const [viewDialog, setViewDialog] = useState<"add" | "rename" | "duplicate">();
   const [deleteView, setDeleteView] = useState(false);
   const [filterOpen, setFilterOpen] = useState(false);
+  const [boundOpen, setBoundOpen] = useState(false);
   const [operators, setOperators] = useState<Record<string, string[]>>({});
   const [search, setSearch] = useState("");
   const viewRef = useRef<Record<string, unknown> | undefined>(undefined);
@@ -160,6 +162,7 @@ export default function UserDatabasePage({ record, workspaceId, invoke, on, visi
     {viewDialog && <DatabaseViewNameSheet key={`${viewDialog}:${viewId ?? ""}`} title={viewDialog === "add" ? "Add view" : viewDialog === "rename" ? "Rename view" : "Duplicate view"} initial={viewDialog === "add" ? "" : `${String(savedView?.name ?? "View")}${viewDialog === "duplicate" ? " copy" : ""}`} onSave={saveViewName} onClose={() => setViewDialog(undefined)} />}
     <div className="key-db-row-actions">
       <button type="button" disabled={!client || busy} onClick={() => client && void rowAction(() => insertDatabaseRow(commands, client))}>Add row</button>
+      <button type="button" disabled={!client?.schema || busy} onClick={() => setBoundOpen(true)}>Add from library…</button>
       <button type="button" disabled={!client || busy || !selectedRow || !manualOrder} onClick={() => client && selectedRow && void rowAction(() => insertDatabaseRow(commands, client, { id: selectedRow[0], index: selectedRow[1] }))}>Add row below</button>
       <button type="button" disabled={!client || busy || !selected.size} onClick={() => client && void rowAction(async () => {
         const result = await deleteDatabaseRows(client, selected);
@@ -172,6 +175,7 @@ export default function UserDatabasePage({ record, workspaceId, invoke, on, visi
         client?.refresh();
       })}>Undo last action</button>}
     </div>
+    {boundOpen && client && <DatabaseBoundSheet invoke={invoke} workspaceId={workspaceId} onSave={async subjects => { await insertBoundDatabaseRows(commands, client, subjects); }} onClose={() => setBoundOpen(false)} />}
     <div className="key-db-row-actions">
       <button type="button" disabled={!client?.schema} onClick={() => setColumnEditor({ column: newColumn(`c_${crypto.randomUUID()}`), creating: true })}>Add column</button>
       {savedView && <DatabaseColumnMenu columns={columns} settings={viewState} onChange={updateView} />}

@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import type { DatabaseColumn, DatabaseRow, ResolvedDatabaseRef } from "./database-client";
 import { cellEditable, cellOptions, dateParts, displayCell, parseCellDraft } from "./database-cell-model";
 import { DatabaseRelationEditor } from "./DatabaseRelationEditor";
-import { DatabaseRelationChips } from "./DatabaseRelationChips";
+import { DatabaseRelationChips, openDatabaseReference } from "./DatabaseRelationChips";
 import type { Invoke } from "./library-api";
 
 /** One typed cell. The host validates committed values and merges stale cell writes. */
@@ -76,6 +76,7 @@ export function DatabaseCell({ column, row, position, onSelect, onMove, onCommit
     }
     if (event.key === "Enter") {
       event.preventDefault();
+      if (column.type === "title" && row.subject) { openDatabaseReference(row.subject, refs, invoke, workspaceId); return; }
       if (column.type === "checkbox" && editable) void onCommit(!value).catch(reason => setError(String(reason)));
       else begin();
     } else if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Tab"].includes(event.key)) {
@@ -99,9 +100,9 @@ export function DatabaseCell({ column, row, position, onSelect, onMove, onCommit
     {column.type === "date" && <input aria-label={`${column.name} end`} placeholder="End (optional)" value={end} onChange={event => setEnd(event.target.value)} onBlur={event => { if (!event.currentTarget.parentElement?.contains(event.relatedTarget)) save(undefined, false); }} />}
     {error && <span role="alert">{error}</span>}
   </span>;
-  if (column.type === "relation") return <span ref={relation} tabIndex={0} role="gridcell" className="key-db-relation-cell" data-db-row={position.row} data-db-column={position.column} onFocus={onSelect} onKeyDown={key} onDoubleClick={() => begin()}>
-    <DatabaseRelationChips value={value} refs={refs} invoke={invoke} workspaceId={workspaceId} />
-    {editable && <button type="button" className="key-db-relation-edit" aria-label={`Edit ${column.name}`} onMouseDown={event => event.stopPropagation()} onClick={event => { event.stopPropagation(); begin(); }} onKeyDown={event => event.stopPropagation()}>+</button>}
+  if (column.type === "relation" || (column.type === "title" && row.subject)) return <span ref={relation} tabIndex={0} role="gridcell" className="key-db-relation-cell" data-db-row={position.row} data-db-column={position.column} onFocus={onSelect} onKeyDown={key} onDoubleClick={() => begin()}>
+    <DatabaseRelationChips value={column.type === "title" ? [row.subject] : value} refs={refs} invoke={invoke} workspaceId={workspaceId} />
+    {column.type === "relation" && editable && <button type="button" className="key-db-relation-edit" aria-label={`Edit ${column.name}`} onMouseDown={event => event.stopPropagation()} onClick={event => { event.stopPropagation(); begin(); }} onKeyDown={event => event.stopPropagation()}>+</button>}
     {error && <span role="alert">{error}</span>}
   </span>;
   return <button ref={button} type="button" className="key-db-cell-button" data-db-row={position.row} data-db-column={position.column} onFocus={onSelect} onKeyDown={key}
