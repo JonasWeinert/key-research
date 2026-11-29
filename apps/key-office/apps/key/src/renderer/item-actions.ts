@@ -9,7 +9,7 @@ import { itemFromHref, itemHref, markdownToPlainText, type DraggedItem, type Ite
 import { noteSources } from "./note-sources";
 import { belowContent, layoutCards, normalizeDoc } from "./canvas/model";
 import { describeLinkedFile, openLinkedFile } from "./linked-files";
-import { isDocumentFile, openDocumentFile } from "./docx/open";
+import { isDocumentFile, openDocumentFile } from "./office/open";
 import { couldNot } from "../shared/plain-error";
 
 export type Placement = "tab" | "split" | "here";
@@ -251,7 +251,7 @@ export function openItemAt(item: ItemLink, placement: Placement = "tab", title?:
       if (page !== undefined || highlight) return noteSources(invoke, workspaceId).onOpenSource(item.id, page, highlight);
       // A library document at a heading (a link to a section) or at a search hit's passage.
       const passage = (item as { passageText?: string }).passageText;
-      if (item.anchor?.startsWith("heading:") || item.anchor?.startsWith("bookmark:") || passage)
+      if (item.anchor?.startsWith("heading:") || item.anchor?.startsWith("bookmark:") || item.anchor?.startsWith("slide:") || passage)
         return void openSourceDocument(invoke, workspaceId, item.id, { anchor: item.anchor, text: passage }, where).then(
           (opened) => opened || action("open-source-page", { workspaceId, sourceId: item.id, title: title || "Untitled", read: false }),
         );
@@ -260,8 +260,8 @@ export function openItemAt(item: ItemLink, placement: Placement = "tab", title?:
   }
 }
 
-/** Opens a library source whose file is a Word, OpenDocument or RTF document in its document
- *  tab, at `place`; false when its file is something else (or it has none). */
+/** Opens a library source whose file is a Word, OpenDocument or RTF document or a PowerPoint
+ *  deck in its document tab, at `place`; false when its file is something else (or it has none). */
 async function openSourceDocument(invoke: Invoke, workspaceId: string, id: string, place: { anchor?: string; text?: string }, where: Record<string, unknown>): Promise<boolean> {
   const source = await invoke<Source | null>("store_source", { id }, workspaceId).catch(() => null);
   const path = source?.filePath;

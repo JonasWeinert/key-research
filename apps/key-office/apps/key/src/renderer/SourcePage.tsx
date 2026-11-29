@@ -3,7 +3,7 @@
 // followed by the PDF's highlights (each quotable into the note) and any further notes.
 // Opened beside the PDF reader for sources that have one, and as the library's details
 // panel (`variant="side"`), so a source looks the same wherever it is shown.
-import { openFile as openFileInKey } from "./docx/open";
+import { openFile as openFileInKey } from "./office/open";
 import { AnnotationText } from "./annotation-text";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { bibliography, inTextCitation, rtfDocument, writeRichClipboard } from "./cite";

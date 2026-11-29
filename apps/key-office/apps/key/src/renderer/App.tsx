@@ -28,8 +28,8 @@ import CommandCenter from "./CommandCenter";
 import type { DraggedItem } from "./note-editor";
 import WorkspaceContent, { type ContentSpec } from "./WorkspaceContent";
 // Documents opened at a heading or passage: announced before their (lazy) editor loads.
-import "./docx/open";
-import { SHOW_DOCUMENT_INFO } from "./docx/editors";
+import "./office/open";
+import { SHOW_DOCUMENT_INFO } from "./office/editors";
 import { ReaderPanel, type ReaderPanelTab } from "./ReaderPanel";
 import { WebReaderPanel, type WebPanelTab } from "./WebReaderPanel";
 import { BrowserBar, type WebBarState } from "./BrowserBar";
@@ -1042,11 +1042,20 @@ export default function App() {
                       <button
                         onClick={() => {
                           setCreateMenu(false);
+                          action("open-document", { workspaceId, format: "pptx" });
+                        }}
+                      >
+                        <Icon name="fileSlides" />
+                        New presentation
+                      </button>
+                      <button
+                        onClick={() => {
+                          setCreateMenu(false);
                           action("choose-document", {});
                         }}
                       >
                         <Icon name="folder" />
-                        Open a document…
+                        Open a document or presentation…
                       </button>
                     </div>
                   )}

@@ -2,8 +2,11 @@
 // vendor/key-docx, Key's WordCraft fork, and PPTX through vendor/key-pptx, Key's DeckCraft fork)
 // for the whole app, started with the first document and again after a crash. One render queue,
 // tile cache and byte budget serve every document of every engine. It speaks the same framed
-// stdio protocol as the library hosts, so it runs on RustHost. Document tabs open DOCX files;
-// presentations get their tabs in a later step (the host already opens them).
+// stdio protocol as the library hosts, so it runs on RustHost. Document tabs open both kinds:
+// Word, OpenDocument and RTF files in the DOCX engine, PowerPoint decks in the PPTX engine. The
+// host routes a request by its document (ids are unique across engines), else by the file's
+// extension or `format`; requests that name neither (`doc.recoverable`) say `format: "pptx"`
+// for decks.
 //
 // Renderers reach it over a MessagePort each (`connect`), not over ipcMain.handle: a page of
 // tiles is megabytes, and the library's IPC must never queue behind it. The port carries
@@ -17,9 +20,21 @@ import { userInfo } from "node:os";
 import { RustHost } from "./rust-bridge";
 import { logLine } from "./app-notices";
 
-/** Files the DOCX editor opens. */
-export const DOCUMENT_EXTENSIONS = ["docx", "dotx", "docm", "dotm", "doc", "odt", "rtf"];
-export const isDocumentPath = (path: string) => DOCUMENT_EXTENSIONS.includes(path.split(".").pop()?.toLowerCase() ?? "");
+/** Files the DOCX editor opens (`host.engines` lists the same for kind "docx"). */
+export const WORD_EXTENSIONS = ["docx", "dotx", "docm", "dotm", "doc", "odt", "rtf"];
+/** Decks the PPTX editor opens (kind "pptx"; DeckCraft reads .ppt, writes the others). */
+export const PRESENTATION_EXTENSIONS = ["pptx", "potx", "ppsx", "pptm", "ppt"];
+/** Every file a document tab opens. */
+export const DOCUMENT_EXTENSIONS = [...WORD_EXTENSIONS, ...PRESENTATION_EXTENSIONS];
+export type OfficeKind = "docx" | "pptx";
+const extensionOf = (path: string) => path.split(/[\\/]/).pop()?.split(".").pop()?.toLowerCase() ?? "";
+/** The engine a file opens in; undefined for files no document tab opens. */
+export function officeKind(path: string): OfficeKind | undefined {
+  const ext = extensionOf(path);
+  return WORD_EXTENSIONS.includes(ext) ? "docx" : PRESENTATION_EXTENSIONS.includes(ext) ? "pptx" : undefined;
+}
+export const isDocumentPath = (path: string) => officeKind(path) !== undefined;
+export const isPresentationPath = (path: string) => officeKind(path) === "pptx";
 
 /** Calls that read or write whole files may take a while on a large document. */
 const LONG = new Set(["doc.open", "doc.openBytes", "doc.save", "doc.export", "doc.autosave", "doc.openRecovered"]);
@@ -29,6 +44,8 @@ const OPENS = new Set(["doc.new", "doc.open", "doc.openBytes", "doc.openRecovere
 const MAKES = new Set(["cmd.run", "cmd.runSteps", "input.key"]);
 
 type Patch = { doc: number; dirty: boolean; [key: string]: unknown };
+/** A copy of unsaved changes the engine kept (`doc.recoverable`), and whose it is. */
+export type RecoveryCopy = { id: string; name: string; savedAt: string; path?: string; format: OfficeKind };
 type Request = { id: number; command: string; args?: Record<string, unknown>; binary?: Uint8Array };
 /** `{ cancel: id }` from the page: it no longer wants that request (a tile scrolled away). */
 type Cancel = { cancel: number };
@@ -151,6 +168,38 @@ export class OfficeHost {
   /** Every document it has open, by id. */
   openDocuments(): number[] {
     return [...this.owners.keys()];
+  }
+
+  /** The copies of unsaved changes both engines kept (after a crash of the engine or of Key),
+   *  each with the engine that reopens it (`format` goes with its `doc.openRecovered` and
+   *  `doc.discardRecovered`, which name no document). */
+  async recoverable(): Promise<RecoveryCopy[]> {
+    const copies = new Map<string, RecoveryCopy>();
+    for (const format of ["docx", "pptx"] as const) {
+      const { result } = await this.invoke("doc.recoverable", format === "pptx" ? { format } : {}).catch(() => ({ result: [] as unknown }));
+      for (const copy of Array.isArray(result) ? (result as Omit<RecoveryCopy, "format">[]) : []) {
+        if (typeof copy?.id !== "string") continue;
+        // An engine that lists the shared folder's every record: the copy's own file or name says whose it is.
+        const named = officeKind(copy.path || copy.name || "");
+        if (!copies.has(copy.id) || named === format) copies.set(copy.id, { ...copy, format: named ?? format });
+      }
+    }
+    return [...copies.values()];
+  }
+
+  /** A deck's first slide as straight RGBA (the library's thumbnails and Quick Look): the deck
+   *  opens in the PPTX engine on its own, draws at background priority and closes. */
+  async thumbnail(path: string, edge: number): Promise<{ width: number; height: number; rgba: Uint8Array } | undefined> {
+    const { result } = await this.invoke("doc.open", { path });
+    const doc = (result as { doc?: unknown })?.doc;
+    if (typeof doc !== "number") return undefined;
+    try {
+      const { result: header, binary } = await this.invoke("render.thumb", { doc, page: 0, maxW: edge, maxH: edge, prio: "background" });
+      const { w, h } = (header ?? {}) as { w?: number; h?: number };
+      return binary && w && h ? { width: w, height: h, rgba: binary } : undefined;
+    } finally {
+      void this.invoke("doc.close", { doc }).catch(() => undefined);
+    }
   }
 
   /** Kills the process (its documents go with it; their recovery copies stay). */

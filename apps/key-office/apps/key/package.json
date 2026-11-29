@@ -146,7 +146,11 @@
       { "ext": ["dotx", "dotm"], "name": "Word Template", "role": "Editor", "rank": "Alternate" },
       { "ext": "doc", "name": "Word 97-2004 Document", "role": "Viewer", "rank": "Alternate" },
       { "ext": "odt", "name": "OpenDocument Text", "role": "Editor", "rank": "Alternate" },
-      { "ext": "rtf", "name": "Rich Text Document", "role": "Editor", "rank": "Alternate" }
+      { "ext": "rtf", "name": "Rich Text Document", "role": "Editor", "rank": "Alternate" },
+      { "ext": ["pptx", "pptm"], "name": "PowerPoint Presentation", "role": "Editor", "rank": "Alternate" },
+      { "ext": "potx", "name": "PowerPoint Template", "role": "Editor", "rank": "Alternate" },
+      { "ext": "ppsx", "name": "PowerPoint Show", "role": "Editor", "rank": "Alternate" },
+      { "ext": "ppt", "name": "PowerPoint 97-2004 Presentation", "role": "Viewer", "rank": "Alternate" }
     ],
     "protocols": [
       {

@@ -50,19 +50,22 @@ export const linkTargets = (invoke: Invoke, workspaceId: string, text: string, k
 /** A picker entry as the note editor shows and inserts it. */
 export function targetRef(target: LinkTarget): SourceRef {
   const highlight = target.anchor?.startsWith("highlight:");
-  // A heading of a document: the document it is in.
+  // A heading of a document, or a slide of a deck: the file it is in.
   const heading = target.kind === "file" && target.anchor?.startsWith("heading:");
+  const slide = (target.kind === "file" || target.kind === "source") && target.anchor?.startsWith("slide:");
   return {
     id: target.id,
     title: target.title,
     detail: highlight
       ? [target.context, target.page !== undefined ? `p. ${target.page + 1}` : ""].filter(Boolean).join(" · ")
-      : heading
+      : slide
+        ? `Slide in ${target.context ?? "a presentation"}`
+        : heading
         ? `Heading in ${target.context ?? "a document"}`
         : target.kind === "source"
           ? target.detail
           : TARGET_LABEL[target.kind],
-    kind: target.kind === "source" && !highlight ? target.detail : undefined,
+    kind: target.kind === "source" && !highlight && !slide ? target.detail : undefined,
     itemKind: target.kind,
     anchor: target.anchor,
     color: target.color,

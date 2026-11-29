@@ -16,7 +16,7 @@ import { currentTheme, highlightColor } from "./canvas/canvas-colors";
 import "./inspector.css";
 
 // A document tab's Info (properties, statistics, protection), loaded with the first one shown.
-const DocumentInfo = lazy(() => import("./docx/DocumentInfo"));
+const DocumentInfo = lazy(() => import("./office/DocumentInfo"));
 
 function SourceExtras({ invoke, workspaceId, sourceId, sourceTitle }: { invoke: Invoke; workspaceId: string; sourceId: string; sourceTitle: string }) {
   const [notes, setNotes] = useState<Note[]>([]);

@@ -81,7 +81,7 @@ contextBridge.exposeInMainWorld("key", {
   notices: () => ipcRenderer.invoke("key:notices"),
   // The DOCX editor's engine (main/office-host.ts): `connect` asks for a MessagePort of this
   // page's own, which arrives as a window message `{ type: "key:docx-port" }` carrying it
-  // (renderer/docx/transport.ts), so tiles never pass through the bridge or the library's IPC.
+  // (renderer/office/transport.ts), so tiles never pass through the bridge or the library's IPC.
   docx: {
     connect: () => ipcRenderer.send("key:docx-connect"),
     available: () => ipcRenderer.invoke("key:docx-available"),
@@ -134,7 +134,7 @@ contextBridge.exposeInMainWorld("key", {
         // Linked review records: a source's details edited, a review opened at a passage.
         "source-metadata-changed",
         "review-reveal",
-        // Documents (renderer/docx): opened at a heading or passage; their file changed elsewhere.
+        // Documents (renderer/office): opened at a heading or passage; their file changed elsewhere.
         "document-reveal",
         "document-disk",
       ].includes(event)

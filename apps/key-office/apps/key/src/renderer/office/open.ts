@@ -1,10 +1,14 @@
-// Where files open: Word, OpenDocument and RTF documents in Key's DOCX editor (a document tab),
-// everything else in its default app. Light on purpose: it never loads the editor itself.
+// Where files open: Word, OpenDocument and RTF documents in Key's DOCX editor and PowerPoint
+// decks in its presentation editor (both a document tab), everything else in its default app.
+// Light on purpose: it never loads the editor itself.
 import { bridge } from "../library-api";
 
-/** The files the DOCX editor opens (main/office-host.ts has the same list). */
-export const DOCUMENT_FILE = /\.(docx|dotx|docm|dotm|doc|odt|rtf)$/i;
+/** The files a document tab opens (main/office-host.ts has the same lists). */
+export const DOCUMENT_FILE = /\.(docx|dotx|docm|dotm|doc|odt|rtf|pptx|potx|ppsx|pptm|ppt)$/i;
+/** Of those, the decks (the presentation editor's). */
+export const PRESENTATION_FILE = /\.(pptx|potx|ppsx|pptm|ppt)$/i;
 export const isDocumentFile = (path: string) => DOCUMENT_FILE.test(path);
+export const isPresentationFile = (path: string) => PRESENTATION_FILE.test(path);
 
 /** Opens a document in a tab (a copy of Key without the editor opens it in its default app),
  *  at `place` when given: a heading's anchor (`heading:<slug>`) or a passage to find. */
@@ -19,10 +23,11 @@ export async function openDocumentFile(path: string, workspaceId?: string, place
 /** Opens a file the way Key opens it: a document in the editor, anything else in its default app. */
 export const openFile = (path: string, workspaceId?: string) => (isDocumentFile(path) ? openDocumentFile(path, workspaceId) : bridge().openPath(path));
 
-// Where a document should open (renderer/docx/reveal.ts acts on it). Listened for here, with
+// Where a document should open (renderer/office/reveal.ts acts on it). Listened for here, with
 // the app, because the editor loads only once its tab shows, after the announcement.
 export interface DocumentPlace {
-  /** `heading:<slug>` (the host's anchors, key-office-host's extract and query.outline) or `bookmark:<name>`. */
+  /** `heading:<slug>` (the host's anchors, key-office-host's extract and query.outline),
+   *  `bookmark:<name>`, or a deck's `slide:<key>` (its KEY_SLIDE id). */
   anchor?: string;
   /** A passage to find and select (a search hit's text). */
   text?: string;
