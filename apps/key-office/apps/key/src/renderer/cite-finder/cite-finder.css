@@ -296,11 +296,6 @@
   gap: 8px;
   padding-top: 10px;
 }
-.kx-cf-keys {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .kx-cf-plain {
   height: 28px;
   padding: 0 10px;

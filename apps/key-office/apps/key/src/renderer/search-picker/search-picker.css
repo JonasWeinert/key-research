@@ -394,9 +394,94 @@
 .kx-cf-tray .kx-cf-foot {
   flex: none;
 }
-.kx-picker-keys {
+/* Footer hints: one line, whole hints only. A hint that does not fit wraps onto a second
+   line, which is clipped, so the least important (last) ones drop out first. */
+.kx-key-hints {
+  --kx-key-line: 20px;
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
   min-width: 0;
+  height: var(--kx-key-line);
   overflow: hidden;
-  text-overflow: ellipsis;
+  line-height: var(--kx-key-line);
+}
+.kx-key-hint {
+  flex: none;
   white-space: nowrap;
+}
+.kx-key-hint + .kx-key-hint::before {
+  content: "·";
+  margin: 0 7px;
+  color: var(--kx-text-3);
+}
+.kx-key-help {
+  position: relative;
+  flex: none;
+}
+.kx-key-help-button {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0.5px solid var(--kx-line-strong);
+  border-radius: 50%;
+  background: var(--kx-bg);
+  color: var(--kx-text-2);
+  font: 600 11px/1 var(--kx-font);
+  cursor: default;
+}
+.kx-key-help-button:hover,
+.kx-key-help-button[aria-expanded="true"] {
+  background: var(--kx-fill);
+  color: var(--kx-text);
+}
+.kx-key-help-button:focus-visible {
+  outline: 2px solid var(--kx-accent);
+  outline-offset: 1px;
+}
+.kx-key-help-popover {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  /* Opens leftwards from the "?" near the window's right edge, so it is never clipped. */
+  right: -8px;
+  z-index: 40;
+  width: max-content;
+  max-width: min(420px, 80vw);
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--kx-bg-raised);
+  box-shadow: var(--kx-shadow-pop);
+  color: var(--kx-text);
+  font-size: 12px;
+  animation: kx-pop 140ms var(--kx-ease);
+}
+@media (prefers-reduced-motion: reduce) {
+  .kx-key-help-popover {
+    animation: none;
+  }
+}
+.kx-key-help-title {
+  margin: 0 0 6px;
+  color: var(--kx-text-2);
+  font-weight: 600;
+}
+.kx-key-help-popover dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 14px;
+  margin: 0;
+}
+.kx-key-help-popover dl > div {
+  display: contents;
+}
+.kx-key-help-popover dt kbd {
+  font: inherit;
+  color: var(--kx-text);
+}
+.kx-key-help-popover dd {
+  margin: 0;
+  color: var(--kx-text-2);
 }
