@@ -101,8 +101,14 @@ pub trait PdfText: Send + Sync + 'static {
 #[derive(Clone, Debug, Default, serde::Deserialize)]
 #[serde(default)]
 pub struct DocumentText {
+    /// The document's title property (a deck without one says `null`).
+    #[serde(deserialize_with = "null_as_empty")]
     pub title: String,
     pub sections: Vec<DocumentSection>,
+}
+
+fn null_as_empty<'de, D: serde::Deserializer<'de>>(d: D) -> std::result::Result<String, D::Error> {
+    Ok(<Option<String> as serde::Deserialize>::deserialize(d)?.unwrap_or_default())
 }
 
 /// The text under one heading (the first section, before any heading, has no anchor), or one
@@ -1227,7 +1233,7 @@ mod tests {
     fn decks_are_cut_by_slide_with_notes_and_every_slide_in_the_picker() {
         // As `key-office-host --extract` prints a deck: one section per slide.
         let deck: DocumentText = serde_json::from_value(serde_json::json!({
-            "title": "Talk",
+            "title": null,
             "sections": [
                 {"anchor": "slide:256", "heading": "Malaria in Kenya", "level": 1, "paragraphs": ["Bed nets cut cases."], "notes": ["Say the 2019 figure."], "hidden": false},
                 {"anchor": "slide:257", "heading": "", "level": 1, "paragraphs": [], "notes": [], "hidden": false},
