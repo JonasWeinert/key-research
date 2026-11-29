@@ -2991,7 +2991,7 @@ impl Host {
     }
     /// Workspace-library commands and reader commands for sources that live in key-store.
     async fn library_dispatch(&self, command: &str, args: &serde_json::Value) -> Option<Result<Output, String>> {
-        if matches!(command, "store_database_create" | "store_database_open" | "store_database_delete" | "store_database_row") {
+        if matches!(command, "store_database_create" | "store_database_open" | "store_database_delete" | "store_database_row" | "store_database_window") {
             return Some(tokio::task::block_in_place(|| {
                 let store = &self.library.store;
                 let library = self.search.library();
@@ -2999,6 +2999,13 @@ impl Host {
                     "store_database_create" => json_output(self.user_databases.create(store, library, &arg::<String>(args, "title")?)?),
                     "store_database_open" => {
                         json_output(self.user_databases.open(store, library, &arg::<String>(args, "databaseId")?)?)
+                    }
+                    "store_database_window" => {
+                        let id: String = arg(args, "databaseId")?;
+                        let view: key_store::databases::ViewSpec = arg(args, "view")?;
+                        let offset: usize = arg(args, "offset")?;
+                        let limit: usize = arg(args, "limit")?;
+                        json_output(self.user_databases.window(store, library, &id, &view, offset, limit)?)
                     }
                     "store_database_delete" => json_output(self.user_databases.delete(store, library, &arg::<String>(args, "databaseId")?)?),
                     "store_database_row" => {

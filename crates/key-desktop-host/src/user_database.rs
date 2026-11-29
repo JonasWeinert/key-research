@@ -1,7 +1,7 @@
 // Shared batch resolution for user-database windows and explicit resolve requests.
 use key_store::{
     ItemRef, LinkEnd, Store,
-    databases::{Column, Schema, TableSnapshot, ViewSpec, ViewWindow},
+    databases::{Column, Schema, SnapshotRow, TableSnapshot, ViewSpec, ViewWindow},
     find::PageRecord,
 };
 use std::{
@@ -452,12 +452,32 @@ impl Lifecycle {
                     .map_err(|_| "Database lifecycle lock poisoned")?;
                 continue;
             }
-            let mut window = entry.snapshot.window(view, offset, limit)?;
-            if simple {
-                window.total = entry.total;
-            }
+            let schema = entry.snapshot.database.schema.clone();
+            let needs_lookups = entry.snapshot.view_uses_lookups(view);
+            let mut working = needs_lookups.then(|| entry.snapshot.lookup_working_copy());
+            let raw = if needs_lookups {
+                None
+            } else {
+                Some(entry.snapshot.window(view, offset, limit)?)
+            };
+            let total = entry.total;
             entry.last_used = Instant::now();
             cache.enforce_budget(Some(id));
+            drop(cache);
+            let mut window = if let Some(mut working) = working.take() {
+                working.hydrate_lookups(|schema, rows| {
+                    hydrate_lookups(store, library, schema, rows)
+                })?;
+                working.window(view, offset, limit)?
+            } else {
+                raw.unwrap()
+            };
+            if simple {
+                window.total = total;
+            }
+            hydrate_lookups(store, library, &schema, &mut window.rows)?;
+            let refs = window.refs(&schema);
+            window.resolved_refs = resolve(store, library, &refs)?;
             return Ok(window);
         }
     }
@@ -548,11 +568,80 @@ impl Lifecycle {
     }
 }
 
+fn hydrate_lookups(
+    store: &Store,
+    library: &key_library::Library,
+    schema: &Schema,
+    rows: &mut [SnapshotRow],
+) -> Result<(), String> {
+    if !schema.columns.iter().any(|column| column.kind == "lookup") {
+        return Ok(());
+    }
+    store.hydrate_database_lookups(schema, rows)?;
+    let ids = rows
+        .iter()
+        .filter_map(|row| row.subject.as_ref())
+        .filter(|subject| subject.kind == "record")
+        .map(|subject| subject.id.clone())
+        .collect::<std::collections::HashSet<_>>()
+        .into_iter()
+        .collect::<Vec<_>>();
+    let records = library
+        .full_records_by_id(&ids)?
+        .into_iter()
+        .map(|record| {
+            serde_json::to_value(&record)
+                .map(|value| (record.id, value))
+                .map_err(|error| error.to_string())
+        })
+        .collect::<Result<HashMap<_, _>, _>>()?;
+    for row in rows {
+        let Some(subject) = row
+            .subject
+            .as_ref()
+            .filter(|subject| subject.kind == "record")
+        else {
+            continue;
+        };
+        let Some(record) = records.get(&subject.id) else {
+            continue;
+        };
+        for column in schema
+            .columns
+            .iter()
+            .filter(|column| column.kind == "lookup")
+        {
+            let value = if let Some(property) = column
+                .config
+                .get("property")
+                .and_then(serde_json::Value::as_str)
+            {
+                record
+                    .get("properties")
+                    .and_then(|properties| properties.get(property))
+            } else {
+                column
+                    .config
+                    .get("field")
+                    .and_then(serde_json::Value::as_str)
+                    .and_then(|field| record.get(field))
+            };
+            if let Some(value) = value {
+                row.cells.insert(column.id.clone(), value.clone());
+            }
+        }
+    }
+    Ok(())
+}
+
 pub fn resolve(
     store: &Store,
     library: &key_library::Library,
     refs: &[ItemRef],
 ) -> Result<Vec<LinkEnd>, String> {
+    if refs.is_empty() {
+        return Ok(Vec::new());
+    }
     let ids: Vec<String> = refs
         .iter()
         .filter(|item| item.kind == "record")
@@ -747,6 +836,150 @@ mod tests {
         assert!(!cache.entries.contains_key(&second.id));
         assert!(cache.entries.contains_key(&first.id));
         assert!(cache.entries.contains_key(&third.id));
+    }
+
+    #[test]
+    fn windows_resolve_only_their_rows_and_hydrate_workspace_and_store_lookups() {
+        use key_store::databases::{ViewFilter, ViewSort};
+        let root = tempfile::tempdir().unwrap();
+        let store = Store::open(root.path()).unwrap();
+        let library = key_library::Library::open(root.path()).unwrap();
+        let lifecycle = Lifecycle::default();
+        let table = lifecycle.create(&store, &library, "Table").unwrap();
+        let first = library
+            .save_record(None, "page", "Zulu", &json!({"status":"ready"}), "", None)
+            .unwrap();
+        let second = library
+            .save_record(
+                None,
+                "page",
+                "Alpha",
+                &json!({"status":"waiting"}),
+                "",
+                None,
+            )
+            .unwrap();
+        let note = store.save_note(None, None, "Note title", "", None).unwrap();
+        let mut schema = store.database(&table.id).unwrap().unwrap().schema;
+        for (id, kind, config) in [
+            ("relation", "relation", json!({})),
+            ("name", "lookup", json!({"field":"title"})),
+            ("status", "lookup", json!({"property":"status"})),
+        ] {
+            schema.columns.push(Column {
+                id: id.into(),
+                name: id.into(),
+                kind: kind.into(),
+                config,
+            });
+        }
+        store.save_database_schema(&table.id, &schema).unwrap();
+        let subjects = [
+            ItemRef::new("record", &first.id, None),
+            ItemRef::new("record", &second.id, None),
+            ItemRef::new("note", &note.id, None),
+        ];
+        for (i, subject) in subjects.iter().enumerate() {
+            let relation = if i == 0 {
+                json!([{"kind":"note","id":note.id}])
+            } else {
+                json!([{"kind":"record","id":first.id}, {"kind":"record","id":"missing"}])
+            };
+            store
+                .save_database_row(
+                    &table.id,
+                    None,
+                    &["A", "B", "C"][i],
+                    Some(subject),
+                    json!({"title":format!("Row {i}"),"relation":relation})
+                        .as_object()
+                        .unwrap(),
+                    "",
+                )
+                .unwrap();
+        }
+        let result = lifecycle
+            .window(&store, &library, &table.id, &ViewSpec::default(), 1, 1)
+            .unwrap();
+        assert_eq!(result.total, 3);
+        assert_eq!(
+            result.revision,
+            store.database(&table.id).unwrap().unwrap().revision
+        );
+        assert_eq!(result.rows[0].cells["name"], "Alpha");
+        assert_eq!(result.rows[0].cells["status"], "waiting");
+        assert_eq!(result.resolved_refs.len(), 3);
+        assert!(
+            result
+                .resolved_refs
+                .iter()
+                .any(|end| end.id == "missing" && !end.exists)
+        );
+        assert!(
+            result
+                .resolved_refs
+                .iter()
+                .any(|end| end.id == second.id && end.title == "Alpha" && end.exists)
+        );
+        assert!(
+            result
+                .resolved_refs
+                .iter()
+                .any(|end| end.id == first.id && end.title == "Zulu" && end.exists)
+        );
+        assert!(!result.resolved_refs.iter().any(|end| end.id == note.id));
+        let note_row = lifecycle
+            .window(&store, &library, &table.id, &ViewSpec::default(), 2, 1)
+            .unwrap();
+        assert_eq!(note_row.rows[0].cells["name"], "Note title");
+        let sorted = ViewSpec {
+            sorts: vec![ViewSort {
+                column: "name".into(),
+                descending: false,
+            }],
+            ..Default::default()
+        };
+        let sorted = lifecycle
+            .window(&store, &library, &table.id, &sorted, 0, 3)
+            .unwrap();
+        assert_eq!(
+            sorted
+                .rows
+                .iter()
+                .map(|row| row.cells["name"].as_str().unwrap())
+                .collect::<Vec<_>>(),
+            vec!["Alpha", "Note title", "Zulu"]
+        );
+        let filtered = ViewSpec {
+            filter: Some(ViewFilter::Condition {
+                column: "status".into(),
+                op: "is".into(),
+                value: json!("ready"),
+            }),
+            ..Default::default()
+        };
+        assert_eq!(
+            lifecycle
+                .window(&store, &library, &table.id, &filtered, 0, 10)
+                .unwrap()
+                .total,
+            1
+        );
+        library
+            .save_record(
+                Some(&second.id),
+                "page",
+                "Renamed",
+                &json!({"status":"done"}),
+                "",
+                Some(second.revision),
+            )
+            .unwrap();
+        let refreshed = lifecycle
+            .window(&store, &library, &table.id, &ViewSpec::default(), 1, 1)
+            .unwrap();
+        assert_eq!(refreshed.rows[0].cells["name"], "Renamed");
+        assert_eq!(refreshed.rows[0].cells["status"], "done");
     }
 
     #[test]

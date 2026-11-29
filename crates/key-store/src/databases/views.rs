@@ -179,6 +179,7 @@ pub struct ViewGroup {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ViewWindow {
+    pub revision: i64,
     pub rows: Vec<SnapshotRow>,
     pub groups: Vec<ViewGroup>,
     pub total: usize,
@@ -332,7 +333,7 @@ impl Store {
         };
         let fields = "id,rank,subject_kind,subject_id,cells,revision,created_at,updated_at";
         let limit = i64::try_from(limit).map_err(e)?;
-        let mut rows = if let Some((rank, row_id)) = after {
+        let rows = if let Some((rank, row_id)) = after {
             let sql = format!(
                 "SELECT {fields} FROM db_rows WHERE database_id=?1 AND (rank,id)>(?2,?3) ORDER BY rank,id LIMIT ?4"
             );
@@ -355,13 +356,30 @@ impl Store {
                 .map_err(e)?;
             rows
         };
-        super::relations::fill_lookups(&tx, &database.schema, &mut rows)?;
         let rows = rows
             .into_iter()
             .map(|row| CompactRow::from_public(row, &database.schema))
             .collect();
         tx.commit().map_err(e)?;
         Ok((database, total, SnapshotChunk { revision, rows }))
+    }
+    /// Populate store-owned subject lookup fields for just the supplied rows.
+    pub fn hydrate_database_lookups(
+        &self,
+        schema: &Schema,
+        rows: &mut [SnapshotRow],
+    ) -> Result<()> {
+        for row in rows.iter_mut() {
+            for column in schema
+                .columns
+                .iter()
+                .filter(|column| column.kind == "lookup")
+            {
+                row.cells.remove(&column.id);
+            }
+        }
+        let db = self.read()?;
+        super::relations::fill_lookups(&db, schema, rows)
     }
     /// Read the first page and total count under one SQLite read transaction.
     pub fn database_snapshot_start(
@@ -499,6 +517,72 @@ impl CompiledFilter<'_> {
     }
 }
 impl TableSnapshot {
+    /// A private copy for evaluations that must hydrate external values.
+    pub fn lookup_working_copy(&self) -> Self {
+        Self {
+            database: self.database.clone(),
+            rows: self.rows.clone(),
+            cache: Default::default(),
+            resolved: self.resolved.clone(),
+            row_heap_bytes: self.row_heap_bytes,
+            resolved_heap_bytes: self.resolved_heap_bytes,
+        }
+    }
+    /// Whether this view needs lookup values across the full row set to evaluate it.
+    pub fn view_uses_lookups(&self, spec: &ViewSpec) -> bool {
+        fn filter_uses(filter: &ViewFilter, ids: &HashSet<&str>) -> bool {
+            match filter {
+                ViewFilter::All { filters } | ViewFilter::Any { filters } => {
+                    filters.iter().any(|f| filter_uses(f, ids))
+                }
+                ViewFilter::Not { filter } => filter_uses(filter, ids),
+                ViewFilter::Condition { column, .. } => ids.contains(column.as_str()),
+            }
+        }
+        let ids: HashSet<_> = self
+            .database
+            .schema
+            .columns
+            .iter()
+            .filter(|column| column.kind == "lookup")
+            .map(|column| column.id.as_str())
+            .collect();
+        !ids.is_empty()
+            && (!spec.search.trim().is_empty()
+                || spec
+                    .filter
+                    .as_ref()
+                    .is_some_and(|filter| filter_uses(filter, &ids))
+                || spec
+                    .group
+                    .as_ref()
+                    .is_some_and(|column| ids.contains(column.as_str()))
+                || spec
+                    .sorts
+                    .iter()
+                    .any(|sort| ids.contains(sort.column.as_str())))
+    }
+    /// Populate lookup values in a private working copy for a lookup-dependent view.
+    pub fn hydrate_lookups(
+        &mut self,
+        mut hydrate: impl FnMut(&Schema, &mut [SnapshotRow]) -> Result<()>,
+    ) -> Result<()> {
+        let schema = &self.database.schema;
+        for rows in self.rows.chunks_mut(256) {
+            let mut public = rows
+                .iter()
+                .map(|row| row.to_public(schema))
+                .collect::<Vec<_>>();
+            hydrate(schema, &mut public)?;
+            for (row, public) in rows.iter_mut().zip(public) {
+                self.row_heap_bytes -= row.heap_size();
+                *row = CompactRow::from_public(public, schema);
+                self.row_heap_bytes += row.heap_size();
+            }
+        }
+        self.cache.clear();
+        Ok(())
+    }
     /// The keyset cursor used to resume the ordered scan.
     pub fn last_cursor(&self) -> Option<(String, String)> {
         self.rows
@@ -780,6 +864,7 @@ impl TableSnapshot {
             .filter_map(|item| self.resolved.get(item).cloned())
             .collect();
         Ok(ViewWindow {
+            revision: self.database.revision,
             rows,
             groups: index.groups.clone(),
             total,

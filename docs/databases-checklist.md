@@ -23,7 +23,7 @@ with `BLOCKED:` saying why, and go on to the next.
       `yield_if_needed()` between chunks for non-interactive classes; a view with no sort,
       filter, group or search answers its first window from the first chunk. Test: the first
       window of an unsorted 50,000-row database returns before the load has finished.
-- [ ] 4.5 `store_database_window({databaseId, view, offset, limit})` → rows, resolved refs
+- [x] 4.5 `store_database_window({databaseId, view, offset, limit})` → rows, resolved refs
       and lookup values for exactly those rows, groups, total, revision. Uses the snapshot
       map. Workspace-record refs resolve in the same batch.
 - [ ] 4.6 `store_database_apply({databaseId, baseRevision, ops})` in one transaction with
