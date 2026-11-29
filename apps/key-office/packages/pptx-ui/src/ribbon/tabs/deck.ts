@@ -152,7 +152,7 @@ export const slideShow: TabDef = {
 };
 
 /** Check Spelling as You Type: the host's `proof.check` (run by the proofing module's UI command;
- *  the host's command states don't list it, so it is always available and its state is the UI's). */
+ *  the host reports it with the commands' states, which the proofing store follows). */
 const checkAsYouType: CheckControl = {
   type: "check", cmd: "proof.check", label: "Check Spelling as You Type", keytip: "Y",
   tip: "Mark misspelt words on the slide and in the notes as you type",

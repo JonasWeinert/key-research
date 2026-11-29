@@ -522,9 +522,19 @@ impl Core {
             }
             "cmd.run" => {
                 let id = arg_str(a, "id").ok_or("`id` is required")?.to_string();
-                let params = params_of(a);
+                let mut params = params_of(a);
                 let e = self.entry(a)?;
                 e.preview = None;
+                let comment = matches!(id.as_str(), "comment.next" | "comment.prev");
+                // The ribbon's Previous / Next step from the comment they last went to.
+                if comment
+                    && params.get("slide").is_none()
+                    && params.get("index").is_none()
+                    && let (Some((slide, index)), Some(obj)) = (crate::states::comment_focus(&e.s, e.comment_at), params.as_object_mut())
+                {
+                    obj.insert("slide".into(), json!(slide));
+                    obj.insert("index".into(), json!(index));
+                }
                 let value = host_command(e, &id, &params)?.map_or_else(
                     || {
                         if crate::states::declined(&id) {
@@ -534,6 +544,10 @@ impl Core {
                     },
                     Ok,
                 )?;
+                if comment {
+                    let at = |k: &str| value.get(k).and_then(Value::as_u64).and_then(|v| usize::try_from(v).ok());
+                    e.comment_at = at("slide").zip(at("index"));
+                }
                 j(json!({"value": value, "patch": self.patch_of(a, false, true)?}))
             }
             "cmd.runSteps" => {
@@ -561,7 +575,7 @@ impl Core {
                 let ids: Vec<String> = a.get("ids").and_then(|v| serde_json::from_value(v.clone()).ok()).unwrap_or_default();
                 let e = self.entry(a)?;
                 let f = crate::geometry::format_state(&mut e.s);
-                j(to_json(&crate::states::some(&e.s, &f, e.crop.is_some(), &ids)))
+                j(to_json(&crate::states::some(&e.s, &f, e.host_view(), &ids)))
             }
             // Gallery hover: the deck drawn as if the command ran; the document is unchanged.
             "cmd.preview" => {

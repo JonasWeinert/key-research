@@ -12,6 +12,35 @@ use crate::protocol::{CommandState, FormatState};
 /// Commands the host runs itself through `cmd.run`.
 pub const HOST_COMMANDS: &[&str] = &["picture.cropMode", "slide.setTitle", "tool.select", "view.prefs"];
 
+/// What the host keeps beside the session that commands' states depend on.
+#[derive(Clone, Copy, Default)]
+pub struct HostView {
+    /// Crop mode is on.
+    pub crop: bool,
+    /// The comment Previous / Next Comment last went to (`(slide, index)`).
+    pub comment_at: Option<(usize, usize)>,
+    /// Check Spelling as You Type (`proof.check`).
+    pub proof_on: bool,
+}
+
+/// The comment Previous / Next Comment step from: the one they last went to while its slide is
+/// still the current one and it is still there.
+pub fn comment_focus(s: &Session, at: Option<(usize, usize)>) -> Option<(usize, usize)> {
+    let st = s.active()?;
+    let (slide, index) = at?;
+    (st.selection.target == Target::Slides && st.selection.slide == slide && st.doc.slides.get(slide).is_some_and(|sl| index < sl.comments.len()))
+        .then_some((slide, index))
+}
+
+/// Previous / Next Comment from the comment they last went to: whether there is one to go to.
+fn comment_step(s: &Session, (slide, index): (usize, usize), forward: bool) -> Option<String> {
+    let st = s.active()?;
+    let found = st.doc.slides.iter().enumerate().any(|(i, sl)| {
+        if forward { (i == slide && index + 1 < sl.comments.len()) || (i > slide && !sl.comments.is_empty()) } else { (i == slide && index > 0) || (i < slide && !sl.comments.is_empty()) }
+    });
+    (!found).then(|| if forward { deckcraft_engine::cmd::NO_NEXT_COMMENT } else { deckcraft_engine::cmd::NO_PREVIOUS_COMMENT }.to_string())
+}
+
 /// What Key does itself: each tab is one presentation, opened, saved and recovered by Key.
 pub const KEY_OWNS_FILES: &str = "Key opens, saves and recovers presentations itself";
 
@@ -33,7 +62,7 @@ pub fn declined(id: &str) -> bool {
     )
 }
 
-fn derived(s: &Session, f: &FormatState, crop: bool) -> Vec<(&'static str, Option<bool>, Option<Value>)> {
+fn derived(s: &Session, f: &FormatState, v: HostView) -> Vec<(&'static str, Option<bool>, Option<Value>)> {
     let Some(st) = s.active() else { return vec![] };
     let align = f.align.as_deref();
     let list = f.list.as_ref().map(|l| l.kind.as_str());
@@ -66,12 +95,16 @@ fn derived(s: &Session, f: &FormatState, crop: bool) -> Vec<(&'static str, Optio
         ("shape.lock", Some(first.is_some_and(|sh| sh.locked)), None),
         ("shape.editPoints", Some(first.is_some_and(|sh| s.tool.editing_points(st) == Some(sh.id))), None),
         ("design.hideBackgroundGraphics", Some(slide.is_some_and(|sl| !sl.show_master_shapes)), None),
-        ("picture.cropMode", Some(crop), None),
+        ("picture.cropMode", Some(v.crop), None),
+        ("proof.check", Some(v.proof_on), None),
         ("tool.select", None, Some(serde_json::to_value(&s.tool.kind).unwrap_or(Value::Null))),
     ]
 }
 
 fn host_state(s: &Session, id: &str) -> Option<CommandState> {
+    if id == "proof.check" {
+        return Some(CommandState { enabled: s.active().is_some(), ..Default::default() });
+    }
     if !HOST_COMMANDS.contains(&id) {
         return None;
     }
@@ -83,23 +116,28 @@ fn host_state(s: &Session, id: &str) -> Option<CommandState> {
     Some(CommandState { enabled: reason.is_none(), reason, ..Default::default() })
 }
 
-fn engine_state(s: &Session, id: &str) -> Option<CommandState> {
+fn engine_state(s: &Session, id: &str, v: HostView) -> Option<CommandState> {
     let spec = deckcraft_engine::find_command(id)?;
     if declined(id) {
         return Some(CommandState { enabled: false, reason: Some(KEY_OWNS_FILES.into()), ..Default::default() });
+    }
+    // The ribbon's Previous / Next step from the comment they last went to (`cmd.run` passes it).
+    if let ("comment.next" | "comment.prev", Some(at)) = (id, comment_focus(s, v.comment_at)) {
+        let reason = comment_step(s, at, id == "comment.next");
+        return Some(CommandState { enabled: reason.is_none(), reason, ..Default::default() });
     }
     let reason = (spec.enabled)(s).err();
     Some(CommandState { enabled: reason.is_none(), reason, ..Default::default() })
 }
 
 /// Every command's state now (engine and host commands).
-pub fn all(s: &Session, f: &FormatState, crop: bool) -> BTreeMap<String, CommandState> {
+pub fn all(s: &Session, f: &FormatState, v: HostView) -> BTreeMap<String, CommandState> {
     let mut out: BTreeMap<String, CommandState> = deckcraft_engine::command_specs()
         .iter()
-        .filter_map(|spec| engine_state(s, spec.id).map(|st| (spec.id.to_string(), st)))
-        .chain(HOST_COMMANDS.iter().filter_map(|id| host_state(s, id).map(|st| (id.to_string(), st))))
+        .filter_map(|spec| engine_state(s, spec.id, v).map(|st| (spec.id.to_string(), st)))
+        .chain(HOST_COMMANDS.iter().chain(&["proof.check"]).filter_map(|id| host_state(s, id).map(|st| (id.to_string(), st))))
         .collect();
-    for (id, checked, value) in derived(s, f, crop) {
+    for (id, checked, value) in derived(s, f, v) {
         if let Some(st) = out.get_mut(id) {
             st.checked = checked;
             st.value = value;
@@ -109,12 +147,12 @@ pub fn all(s: &Session, f: &FormatState, crop: bool) -> BTreeMap<String, Command
 }
 
 /// States for these ids (unknown ids come back disabled; `ui.*` ones, the UI's own, enabled).
-pub fn some(s: &Session, f: &FormatState, crop: bool, ids: &[String]) -> BTreeMap<String, CommandState> {
-    let derived = derived(s, f, crop);
+pub fn some(s: &Session, f: &FormatState, v: HostView, ids: &[String]) -> BTreeMap<String, CommandState> {
+    let derived = derived(s, f, v);
     ids.iter()
         .map(|id| {
             let mut st =
-                engine_state(s, id).or_else(|| host_state(s, id)).unwrap_or(CommandState { enabled: id.starts_with("ui."), ..Default::default() });
+                engine_state(s, id, v).or_else(|| host_state(s, id)).unwrap_or(CommandState { enabled: id.starts_with("ui."), ..Default::default() });
             if let Some((_, checked, value)) = derived.iter().find(|(k, _, _)| *k == id) {
                 st.checked = *checked;
                 st.value = value.clone();

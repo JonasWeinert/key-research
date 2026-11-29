@@ -57,6 +57,9 @@ pub struct DocEntry {
     pub proof_lang: Option<(usize, String)>,
     /// Paragraphs of the last patch's marks were still being checked.
     pub proof_pending: bool,
+    /// The comment Previous / Next Comment last went to (`(slide, index)`), where the ribbon's
+    /// buttons step from.
+    pub comment_at: Option<(usize, usize)>,
 }
 
 /// The deck's slide revisions by slide id, for thumbnails while a master view shows.
@@ -139,7 +142,13 @@ impl DocEntry {
             proof_lines: Default::default(),
             proof_lang: None,
             proof_pending: false,
+            comment_at: None,
         }
+    }
+
+    /// What the commands' states read beside the session.
+    pub fn host_view(&self) -> crate::states::HostView {
+        crate::states::HostView { crop: self.crop.is_some(), comment_at: self.comment_at, proof_on: self.proof_on }
     }
 
     /// The proofing marks the UI was last sent.
@@ -270,7 +279,7 @@ impl DocEntry {
         if reveal {
             patch.reveal = reveal_rect(&patch);
         }
-        let now = crate::states::all(&self.s, &format, self.crop.is_some());
+        let now = crate::states::all(&self.s, &format, self.host_view());
         let diff: BTreeMap<String, CommandState> = if full {
             now.clone()
         } else {

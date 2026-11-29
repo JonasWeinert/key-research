@@ -840,6 +840,33 @@ fn spelling_marks_come_in_as_typing_goes_on_and_their_commands_fix_them() {
     assert!(p["proofing"]["marks"].as_array().unwrap().is_empty());
 }
 
+/// The ribbon's Previous / Next Comment step from the comment they last went to, and say so in
+/// their states; Check Spelling as You Type is reported with the states.
+#[test]
+fn comment_buttons_step_from_the_last_comment_and_proofing_reports_its_state() {
+    let mut h = H::new();
+    let doc = h.open();
+    let state = |h: &mut H, id: &str| h.call("cmd.states", json!({"doc": doc, "ids": [id]}))[id].clone();
+    assert_eq!(state(&mut h, "comment.next")["enabled"], false, "no comments yet");
+    h.call("cmd.run", json!({"doc": doc, "id": "slide.go", "params": {"index": 1}}));
+    h.call("cmd.run", json!({"doc": doc, "id": "comment.add", "params": {"text": "a"}}));
+    h.call("cmd.run", json!({"doc": doc, "id": "comment.add", "params": {"text": "b"}}));
+    h.call("cmd.run", json!({"doc": doc, "id": "slide.go", "params": {"index": 0}}));
+    let first = h.call("cmd.run", json!({"doc": doc, "id": "comment.next"}))["value"].clone();
+    assert_eq!((first["slide"].as_u64(), first["text"].as_str()), (Some(1), Some("a")));
+    assert_eq!(state(&mut h, "comment.prev")["enabled"], false, "nothing before the first");
+    let second = h.call("cmd.run", json!({"doc": doc, "id": "comment.next"}))["value"].clone();
+    assert_eq!(second["text"], "b", "the second press goes on");
+    assert_eq!(state(&mut h, "comment.next")["enabled"], false, "the last one");
+    assert!(h.try_call("cmd.run", json!({"doc": doc, "id": "comment.next"})).is_err());
+    assert_eq!(state(&mut h, "comment.prev")["enabled"], true);
+    assert_eq!(h.call("cmd.run", json!({"doc": doc, "id": "comment.prev"}))["value"]["text"], "a");
+
+    assert_eq!(state(&mut h, "proof.check")["checked"], true);
+    let p = h.call("proof.check", json!({"doc": doc, "value": false}))["patch"].clone();
+    assert_eq!(p["commands"]["proof.check"]["checked"], false, "{}", p["commands"]);
+}
+
 /// Pixel `(x, y)` of straight RGBA8 `w` wide.
 fn px(bytes: &[u8], w: u64, x: u64, y: u64) -> [u8; 4] {
     let i = ((y * w + x) * 4) as usize;
