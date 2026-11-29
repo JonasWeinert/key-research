@@ -138,6 +138,10 @@ pub struct SelectionGeometry {
     pub text: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub composition: Option<Vec<Underline>>,
+    /// Editing the notes (with `notes.view` given): `{caret, rects, collapsed, composition?}` in
+    /// the notes area's points (`page` 0).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub notes: Option<Value>,
 }
 
 /// What a drag shows besides the selection: smart guides, the marquee, the shape being drawn,
@@ -233,6 +237,28 @@ pub struct ShapeFormat {
     pub placeholder: Option<String>,
     /// How many shapes are selected.
     pub count: usize,
+    /// A solid fill's or line's transparency (0 opaque … 1 clear).
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub fill_transparency: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub line_transparency: Option<f64>,
+    /// The fill as the model has it (gradient stops, picture, pattern), for the Format Shape pane.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub fill_detail: Option<Value>,
+    /// The outline's `{dash, cap, join, compound, head, tail}`.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub line_style: Option<Value>,
+    /// `{shadow: none|outer|inner, shadowProps?, glow: {color, radius}|null, softEdges, reflection,
+    /// reflectionProps?, bevel, threeD}`.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub effects: Option<Value>,
+    /// The text box's resolved body properties (insets, anchor, wrap, autofit, direction, columns).
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub text_body: Option<Value>,
+    /// With several shapes selected: the fields they don't share (those are null, or the first
+    /// shape's for the frame's numbers).
+    #[serde(skip_serializing_if = "Vec::is_empty", default)]
+    pub mixed: Vec<String>,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
@@ -320,6 +346,8 @@ pub struct Patch {
     /// count: tiles are cached by slide id.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub changed_pages: Option<ChangedPages>,
+    /// Where the changed surfaces' pictures differ, in slide points (a surface changed as a whole:
+    /// its extent). Tiles of a changed surface that no rect touches are still good.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub changed_rects: Option<Vec<PageRect>>,
     /// The slides when the list changed (order, titles, layouts, hidden, sections, thumbnails).
@@ -346,6 +374,10 @@ pub struct Patch {
     /// The current slide's notes when they changed (plain text; `slide.notes` sets them).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub notes: Option<String>,
+    /// The notes as laid out at the notes pane's width (`notes.view`), when that changed: draw
+    /// them with `notes.render` at `rev`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub notes_layout: Option<crate::notes::NotesLayout>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

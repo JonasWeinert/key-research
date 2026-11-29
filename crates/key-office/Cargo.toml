@@ -45,6 +45,7 @@ deckcraft-engine = { path = "../../vendor/key-pptx/crates/engine" }
 deckcraft-text = { path = "../../vendor/key-pptx/crates/text" }
 deckcraft-format = { path = "../../vendor/key-pptx/crates/format" }
 deckcraft-color = { path = "../../vendor/key-pptx/crates/color" }
+deckcraft-anim = { path = "../../vendor/key-pptx/crates/anim" }
 craft-keymap = { git = "https://github.com/storytold/craft-libs", rev = "0b8bbaf4c842da2d47de7b3fddd7170ba6115541", version = "=0.1.0" }
 
 serde = { version = "1", features = ["derive", "rc"] }

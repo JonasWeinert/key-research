@@ -15,6 +15,7 @@ use std::collections::HashMap;
 use std::hash::{Hash, Hasher};
 use std::sync::{Arc, Mutex};
 
+use deckcraft_engine::model::resolve::{self, Ctx};
 use deckcraft_engine::model::{Presentation, Shape, ShapeId, ShapeKind, text::RunKind};
 use deckcraft_engine::render::{RenderOpts, needs_filters, render_layout, render_slide};
 use deckcraft_engine::{Target, geom::Rect};
@@ -259,6 +260,104 @@ pub struct Published {
     pub changed: Vec<usize>,
     /// The surfaces are different ones, or in a different order, or another size.
     pub layout_changed: bool,
+    /// Where each changed surface's picture differs (surface index, slide points); a surface
+    /// that changed as a whole has its extent here.
+    pub rects: Vec<(usize, Rect)>,
+}
+
+/// Most rectangles one surface's change is told as; more is the whole surface.
+const MAX_RECTS: usize = 64;
+
+/// What a shape draws into on the slide: its turned box with its outline and effects
+/// (`render::shape_extent`), text that runs out of the box, a table's rows grown by their text,
+/// and a few points for antialiasing and glyphs leaning out (italics).
+fn drawn_box(ctx: &Ctx, p: &Presentation, slide: usize, sh: &Shape) -> Option<Rect> {
+    let mut r = deckcraft_engine::render::shape_extent(ctx, sh)?;
+    let x = resolve::xfrm(ctx, sh);
+    if let Some(body) = &sh.text {
+        let tr = deckcraft_engine::render::shape_geometry(sh, x.w, x.h).text_rect;
+        let opts = deckcraft_text::Opts { rect: tr, fields: &deckcraft_text::NoFields, prompt_color: None, no_shrink: false };
+        let l = deckcraft_text::layout(ctx, sh, body, &opts);
+        let over_w = (l.content_width - l.inner.width()).max(0.0);
+        let over_h = (l.content_height - l.inner.height()).max(0.0);
+        if over_w > 0.0 || over_h > 0.0 {
+            // Anchored at the top, middle or bottom: the overflow is taken on both sides.
+            let m = deckcraft_engine::render::text_transform(x.affine(), tr, l.rotation);
+            let g = l.inner.inflate(over_w, over_h);
+            for c in [(g.x0, g.y0), (g.x1, g.y0), (g.x1, g.y1), (g.x0, g.y1)] {
+                let q = m * deckcraft_engine::geom::Point::new(c.0, c.1);
+                r = r.union_pt(q);
+            }
+        }
+    }
+    if let ShapeKind::Table(t) = &sh.kind {
+        let sel = deckcraft_engine::Selection { slide, ..Default::default() };
+        let drawn: f64 = deckcraft_engine::cmd::table_drawn_heights(p, &sel, t).iter().sum();
+        if drawn > x.h {
+            r.y1 += drawn - x.h;
+        }
+    }
+    r.is_finite().then(|| r.inflate(4.0, 4.0))
+}
+
+/// The master a slide draws on.
+fn master_of<'a>(p: &'a Presentation, sl: &deckcraft_engine::model::Slide) -> Option<&'a Arc<deckcraft_engine::model::Master>> {
+    p.masters.iter().find(|m| m.layout(sl.layout).is_some())
+}
+
+/// Where slide `oi` of `old` and slide `ni` of `new` (the same slide) draw differently: the
+/// shapes that changed, came, went or moved in the stacking order, each where it was and where it
+/// is, and the shapes whose editing began or ended (their prompts). `None`: the whole slide (its
+/// master, layout, background or colours changed, or it shows its number and moved). Empty: the
+/// same picture (its notes, comments, animations or tags changed).
+fn slide_diff(old: &Presentation, oi: usize, new: &Presentation, ni: usize, editing: (Option<ShapeId>, Option<ShapeId>)) -> Option<Vec<Rect>> {
+    let (a, b) = (old.slides.get(oi)?, new.slides.get(ni)?);
+    if deck_print(old) != deck_print(new) {
+        return None;
+    }
+    let (ma, mb) = (master_of(old, a)?, master_of(new, b)?);
+    if !Arc::ptr_eq(ma, mb)
+        || a.layout != b.layout
+        || a.background != b.background
+        || a.show_master_shapes != b.show_master_shapes
+        || a.color_map != b.color_map
+    {
+        return None;
+    }
+    let numbered = || numbers_slides(&b.shapes) || mb.layout(b.layout).is_some_and(|l| numbers_slides(&l.shapes)) || numbers_slides(&mb.shapes);
+    if oi != ni && numbered() {
+        return None;
+    }
+    if Arc::ptr_eq(a, b) && editing.0 == editing.1 {
+        return Some(Vec::new());
+    }
+    let (ca, cb) = (Ctx::for_slide(old, a)?, Ctx::for_slide(new, b)?);
+    let mut out = Vec::new();
+    let pos_b: HashMap<ShapeId, usize> = b.shapes.iter().enumerate().map(|(i, s)| (s.id, i)).collect();
+    let pos_a: HashMap<ShapeId, usize> = a.shapes.iter().enumerate().map(|(i, s)| (s.id, i)).collect();
+    // The stacking order of the shapes both have, so a shape brought forward counts.
+    let order_a: Vec<ShapeId> = a.shapes.iter().map(|s| s.id).filter(|id| pos_b.contains_key(id)).collect();
+    let order_b: Vec<ShapeId> = b.shapes.iter().map(|s| s.id).filter(|id| pos_a.contains_key(id)).collect();
+    let rank_b: HashMap<ShapeId, usize> = order_b.iter().enumerate().map(|(i, id)| (*id, i)).collect();
+    for (k, sh) in a.shapes.iter().enumerate() {
+        let same = pos_b.get(&sh.id).is_some_and(|&j| b.shapes[j] == *sh)
+            && order_a.iter().position(|id| *id == sh.id) == rank_b.get(&sh.id).copied()
+            && editing.0 != Some(sh.id)
+            && editing.1 != Some(sh.id);
+        if !same {
+            out.extend(drawn_box(&ca, old, oi, &a.shapes[k]));
+        }
+    }
+    for sh in &b.shapes {
+        let same = pos_a.get(&sh.id).is_some_and(|&j| a.shapes[j] == *sh)
+            && order_b.iter().position(|id| *id == sh.id) == order_a.iter().position(|id| *id == sh.id)
+            && editing.0 != Some(sh.id)
+            && editing.1 != Some(sh.id);
+        if !same {
+            out.extend(drawn_box(&cb, new, ni, sh));
+        }
+    }
+    (out.len() <= MAX_RECTS).then_some(out)
 }
 
 /// The snapshots the command thread publishes, which the shared renderer draws. Surface
@@ -281,17 +380,41 @@ impl Snaps {
         let deck = deck_print(&pres);
         let editing = editing.map(|id| (current, id));
         let mut out = Published::default();
+        let old_editing = |i: usize| old.as_ref().and_then(|o| o.editing).filter(|e| e.0 == i).map(|e| e.1);
         let list: Vec<SurfaceSnap> = surfaces(&pres, target)
             .into_iter()
             .enumerate()
             .map(|(i, surface)| {
                 let key = surface_key(&pres, surface);
-                let print = fingerprint(&pres, surface, editing.filter(|e| e.0 == i).map(|e| e.1), deck);
-                match old.as_ref().and_then(|o| o.surfaces.iter().find(|s| s.key == key)) {
-                    Some(s) if s.print == print => SurfaceSnap { surface, ..s.clone() },
+                let now_editing = editing.filter(|e| e.0 == i).map(|e| e.1);
+                let print = fingerprint(&pres, surface, now_editing, deck);
+                let fresh =
+                    || SurfaceSnap { surface, key, rev: stamp, print, size: surface_size(&pres, surface), extent: surface_extent(&pres, surface) };
+                let Some((oi, s, o)) = old.as_ref().and_then(|o| o.surfaces.iter().enumerate().find(|(_, s)| s.key == key).map(|(oi, s)| (oi, s, o)))
+                else {
+                    out.changed.push(i);
+                    return fresh();
+                };
+                if s.print == print {
+                    return SurfaceSnap { surface, ..s.clone() };
+                }
+                let diff = match (s.surface, surface) {
+                    (Surface::Slide(a), Surface::Slide(b)) => slide_diff(&o.pres, a, &pres, b, (old_editing(oi), now_editing)),
+                    _ => None,
+                };
+                let snap = fresh();
+                match diff {
+                    // The same picture: the tiles drawn for it stay good.
+                    Some(r) if r.is_empty() && snap.extent == s.extent => SurfaceSnap { surface, print, ..s.clone() },
+                    Some(r) if snap.extent == s.extent => {
+                        out.changed.push(i);
+                        out.rects.extend(r.into_iter().map(|r| (i, r.intersect(snap.extent))).filter(|(_, r)| r.width() > 0.0 && r.height() > 0.0));
+                        snap
+                    }
                     _ => {
                         out.changed.push(i);
-                        SurfaceSnap { surface, key, rev: stamp, print, size: surface_size(&pres, surface), extent: surface_extent(&pres, surface) }
+                        out.rects.push((i, snap.extent));
+                        snap
                     }
                 }
             })

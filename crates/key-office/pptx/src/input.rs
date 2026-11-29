@@ -77,6 +77,11 @@ pub fn key(e: &mut DocEntry, key: &str, code: &str, m: Modifiers) -> Result<KeyO
         e.crop = None;
         return Ok(KeyOutcome { handled: true, command: Some("picture.cropMode".into()), clipboard: None });
     }
+    // Lines in the notes: the engine has no layout of them.
+    if let Some(r) = crate::notes::line_key(&mut e.s, e.notes_view.width, &name, dm) {
+        r?;
+        return Ok(KeyOutcome { handled: true, command: Some("text.move".into()), clipboard: None });
+    }
     // The Mac's Redo.
     if dm.cmd && dm.shift && !dm.alt && name == "z" {
         e.s.execute("edit.redo", &json!({})).map_err(|e| e.to_string())?;
