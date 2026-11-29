@@ -311,6 +311,8 @@ export interface RibbonSpec {
   storage?: string;
   /** A File tab opening `ui.backstage` (default true; never when the host manages files). */
   fileTab?: boolean;
+  /** The engine keeps a customized ribbon (`query ribbonLayout`; default true: Word's). */
+  engineLayout?: boolean;
   /** Buttons after the command search at the strip's end (Comments, Share…). */
   StripEnd?: ComponentType<{ editor: EditorController }>;
   /** Bumped to draw the shown tab's body again (Word: References learns the document has Word citations). */
