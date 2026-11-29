@@ -109,7 +109,7 @@ under "Progress and deviations" as visually unverified; do not launch the app to
       cell shows and opens the item; lookup columns choose a field of the subject.
 - [x] 5.10 A row opens as a page (peek) with its properties and body; body saved through
       apply. Use the note editor if it embeds cleanly, else plain text and say so.
-- [ ] 5.11 Residency and priority: the main process includes database tabs in the
+- [x] 5.11 Residency and priority: the main process includes database tabs in the
       `viewer-residency.ts` policy and calls `store_database_residency`; windows for a
       shown but unfocused view are requested at visible class. Unit tests for the policy.
 - [ ] 5.12 Backlinks: an item's "linked from" lists database rows that mention it and opens

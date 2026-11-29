@@ -33,6 +33,28 @@ describe("table database page", () => {
     expect(calls).toContain("store_database_open");
     expect(calls).toContain("store_database_window");
   });
+  it("requests visible priority for an unfocused shown pane and foreground when focused", async () => {
+    const priorities: unknown[] = [];
+    const invoke: Invoke = async <T,>(command: string, args?: Record<string, unknown>) => {
+      if (command === "store_database_operators") return {} as T;
+      if (command === "store_database_open") return { revision: 1, rowCount: 50_000, schema: { columns: [{ id: "title", name: "Title", type: "title", config: {} }], titleColumn: "title", views: [] } } as T;
+      if (command === "store_database_window") {
+        priorities.push(args?.$priority);
+        return { revision: 1, rows: [], groups: [], total: 50_000, resolvedRefs: [] } as T;
+      }
+      throw new Error(command);
+    };
+    const on = () => () => {};
+    const record = { id: "db", kind: "database", title: "Table", body: "", revision: 1, properties: { table: true } };
+    await act(async () => { root.render(<UserDatabasePage record={record} workspaceId="w" invoke={invoke} on={on} visible focused={false} />); await new Promise(resolve => setTimeout(resolve, 0)); });
+    expect(priorities.length).toBeGreaterThan(0);
+    expect(priorities.every(value => value === "visible")).toBe(true);
+    await act(async () => { root.render(<UserDatabasePage record={record} workspaceId="w" invoke={invoke} on={on} visible focused />); });
+    priorities.length = 0;
+    await act(async () => { [...host.querySelectorAll<HTMLButtonElement>("button")].find(button => button.textContent === "Scroll")!.click(); await new Promise(resolve => setTimeout(resolve, 0)); });
+    expect(priorities.length).toBeGreaterThan(0);
+    expect(priorities.every(value => value === "foreground")).toBe(true);
+  });
   it("fetches the range reported by the shared view", async () => {
     const offsets: number[] = [];
     const invoke: Invoke = async <T,>(command: string, args?: Record<string, unknown>) => {

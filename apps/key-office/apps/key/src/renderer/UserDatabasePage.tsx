@@ -20,12 +20,13 @@ import type { RecordItem } from "./WorkspaceContent";
 import "./user-database.css";
 
 /** Table records have a host schema; legacy saved views stay in WorkspaceContent. */
-export default function UserDatabasePage({ record, workspaceId, invoke, on, visible }: {
+export default function UserDatabasePage({ record, workspaceId, invoke, on, visible, focused = visible }: {
   record: RecordItem;
   workspaceId: string;
   invoke: Invoke;
   on: (event: string, callback: (value: unknown) => void) => () => void;
   visible: boolean;
+  focused?: boolean;
 }) {
   const [client, setClient] = useState<DatabaseClient>();
   const [, redraw] = useState(0);
@@ -56,10 +57,11 @@ export default function UserDatabasePage({ record, workspaceId, invoke, on, visi
     const next = new DatabaseClient(databaseCommands(invoke, workspaceId), workspaceId, record.id, on);
     setClient(next);
     const off = next.subscribe(() => redraw(n => n + 1));
-    next.setViewport({}, 0, 40, visible ? "foreground" : "visible");
+    next.setViewport({}, 0, 40, focused ? "foreground" : "visible");
     void next.open().catch(error => { if (active) { next.error = error; redraw(n => n + 1); } });
     return () => { active = false; off(); next.dispose(); };
   }, [invoke, workspaceId, record.id, on]);
+  useEffect(() => { client?.setPriority(focused ? "foreground" : "visible"); }, [client, focused]);
   useEffect(() => {
     if (viewWrites.current) return;
     const views = client?.schema?.views ?? [];
@@ -95,7 +97,7 @@ export default function UserDatabasePage({ record, workspaceId, invoke, on, visi
   const specKey = JSON.stringify(spec);
   useEffect(() => {
     if (!client) return;
-    client.setViewport(spec, 0, 40, visible ? "foreground" : "visible");
+    client.setViewport(spec, 0, 40, focused ? "foreground" : "visible");
     view.current?.scrollToIndex(0);
     setSelected(new Map());
     // specKey captures the host view definition; changing it restarts at its first window.
@@ -212,7 +214,7 @@ export default function UserDatabasePage({ record, workspaceId, invoke, on, visi
           dragging.current = null;
           if (client && moving) void rowAction(() => moveDatabaseRow(commands, client, moving, { id: row.id, index: row.index }));
         } : undefined}
-        onRange={(first, last) => { if (last >= first) client?.setViewport(spec, first, last - first + 1, visible ? "foreground" : "visible"); }}
+        onRange={(first, last) => { if (last >= first) client?.setViewport(spec, first, last - first + 1, focused ? "foreground" : "visible"); }}
         renderListRow={() => null} renderCard={() => null} />
     </>}
   </section>;

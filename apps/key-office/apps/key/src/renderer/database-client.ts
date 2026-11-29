@@ -105,6 +105,7 @@ export class DatabaseClient {
       return { ...row, cells };
     }) };
   }
+  setPriority(priority: "foreground" | "visible") { this.priority = priority; }
   /** Requests the visible range and one page of margin on either side. */
   setViewport(view: DatabaseViewSpec, offset: number, count: number, priority: "foreground" | "visible" = "foreground") {
     if (!Number.isSafeInteger(offset) || offset < 0 || !Number.isSafeInteger(count) || count < 0) throw new Error("Invalid database range");

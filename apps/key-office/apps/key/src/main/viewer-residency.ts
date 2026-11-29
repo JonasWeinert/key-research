@@ -20,3 +20,58 @@ export function coldViewers<T extends Viewer>(viewers: T[], shown: ReadonlySet<s
     .sort((a, b) => b.lastUsed - a.lastUsed)
     .slice(keep);
 }
+
+export type DatabaseResidency = "shown" | "warm" | "putAway";
+export type DatabaseViewer = Viewer & { database?: { workspaceId: string; id: string } };
+export type DatabaseResidencyTarget = { workspaceId: string; id: string; state: DatabaseResidency };
+
+/** A database can appear in several panes; its most resident pane wins. */
+export function databaseResidencies(viewers: DatabaseViewer[], shown: ReadonlySet<string>): DatabaseResidencyTarget[] {
+  const cold = new Set(coldViewers(viewers, shown).map(viewer => viewer.id));
+  const result = new Map<string, DatabaseResidencyTarget>();
+  const weight = { putAway: 0, warm: 1, shown: 2 };
+  for (const viewer of viewers) {
+    if (!viewer.database) continue;
+    const state = shown.has(viewer.id) ? "shown" : cold.has(viewer.id) ? "putAway" : "warm";
+    const key = JSON.stringify([viewer.database.workspaceId, viewer.database.id]);
+    const old = result.get(key);
+    if (!old || weight[state] > weight[old.state]) result.set(key, { ...viewer.database, state });
+  }
+  return [...result.values()];
+}
+
+/** Serialize changes per database so a slow put-away cannot overtake showing the same table. */
+export class DatabaseResidencyController {
+  private entries = new Map<string, { target: DatabaseResidencyTarget; applied?: DatabaseResidency; running: boolean; present: boolean }>();
+  constructor(private send: (target: DatabaseResidencyTarget) => Promise<unknown>) {}
+
+  update(targets: DatabaseResidencyTarget[]) {
+    const present = new Set(targets.map(target => JSON.stringify([target.workspaceId, target.id])));
+    for (const [key, entry] of this.entries) {
+      entry.present = present.has(key);
+      if (!entry.present) entry.target = { ...entry.target, state: "putAway" };
+    }
+    for (const target of targets) {
+      const key = JSON.stringify([target.workspaceId, target.id]);
+      const entry = this.entries.get(key);
+      if (entry) { entry.target = target; entry.present = true; }
+      else this.entries.set(key, { target, running: false, present: true });
+    }
+    for (const [key, entry] of this.entries) if (!entry.running) void this.flush(key, entry);
+  }
+
+  private async flush(key: string, entry: { target: DatabaseResidencyTarget; applied?: DatabaseResidency; running: boolean; present: boolean }) {
+    entry.running = true;
+    try {
+      while (entry.applied !== entry.target.state) {
+        const target = entry.target;
+        await this.send(target);
+        entry.applied = target.state;
+      }
+      if (!entry.present && entry.target.state === "putAway") this.entries.delete(key);
+    } catch (error) {
+      // A later layout retries; avoid a tight loop if the host is unavailable.
+      console.error("Could not update database residency", error);
+    } finally { entry.running = false; }
+  }
+}

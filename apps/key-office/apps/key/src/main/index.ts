@@ -37,7 +37,7 @@ import { registerAddFromSource } from "./add-from-source";
 import { Registry, type WorkspaceInfo } from "./workspaces";
 import { OfficeActions } from "./office-actions";
 import { OfficeHost, WORD_EXTENSIONS, PRESENTATION_EXTENSIONS, isDocumentPath, isPresentationPath, officeKind, type OfficeKind } from "./office-host";
-import { coldViewers } from "./viewer-residency";
+import { coldViewers, databaseResidencies, DatabaseResidencyController } from "./viewer-residency";
 import { DocumentFiles, READ_ONLY_DOCUMENT, type AutosaveResult } from "./document-files";
 import { OpenFileQueue, addFilesToWorkspace, clipboardFilePaths, duplicateFiles, filePathsPlist, renameFile } from "./workspace-drop";
 import { printPdf } from "./document-print";
@@ -268,6 +268,23 @@ function focusedShell(): ShellWindow {
   );
 }
 let registry: Registry;
+const databaseResidency = new DatabaseResidencyController(({ workspaceId, id, state }) =>
+  registry.invoke("store_database_residency", { databaseId: id, state }, workspaceId));
+function syncDatabaseResidency() {
+  if (!registry) return;
+  const shown = new Set(liveShells().flatMap(shell => shownViewIds(shell)));
+  databaseResidency.update(databaseResidencies(residentViewers(), shown));
+}
+function residentViewers() {
+  return [...views.values()].flatMap(view => {
+    const content = view.content;
+    const record = content?.record;
+    const database = content?.section === "record" && content.workspaceId && record?.kind === "database" && record?.properties?.table === true && record.id
+      ? { workspaceId: content.workspaceId, id: String(record.id) } : undefined;
+    return (view.kind === "pdf" && view.view) || content?.section === "document" || database
+      ? [{ id: view.id, lastUsed: view.lastUsed, database }] : [];
+  });
+}
 let officeHost: OfficeHost;
 /** The office actions (main/office-actions.ts): the host's and Key's, for the UI and the menus. */
 let officeActions: OfficeActions;
@@ -1431,14 +1448,18 @@ function layout(w: ShellWindow = focusedShell()) {
   // PDF readers and document tabs share the warm slots, across all windows (viewer-residency.ts):
   // beyond them a reader's renderer is released and a document's tiles are put away.
   const visible = new Set(liveShells().flatMap((s) => shownViewIds(s)));
-  const viewers = [...views.values()].filter((v) => (v.kind === "pdf" && v.view) || v.content?.section === "document");
+  const viewers = residentViewers();
+  databaseResidency.update(databaseResidencies(viewers, visible));
   const cold = new Set(coldViewers(viewers, visible).map((v) => v.id));
   const elsewhere = new Set<ShellWindow>();
-  for (const record of viewers) {
+  for (const viewer of viewers) {
+    const record = views.get(viewer.id);
+    if (!record) continue;
     if (record.kind === "pdf") {
       if (cold.has(record.id) && record.view) disposePdf(record);
       continue;
     }
+    if (record.content?.section !== "document") continue;
     const suspended = cold.has(record.id);
     if (!!record.suspended === suspended) continue;
     record.suspended = suspended || undefined;
@@ -1741,6 +1762,7 @@ async function closeViews(w: ShellWindow, ids: string[]): Promise<boolean> {
     }
     dropTab(viewId);
   }
+  syncDatabaseResidency();
   return true;
 }
 /** Files Key has no editor for (Word, Excel and PowerPoint files saved by earlier versions)
