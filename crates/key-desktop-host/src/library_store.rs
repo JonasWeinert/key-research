@@ -230,6 +230,9 @@ impl Library {
         if let Some(result) = super::models_commands::dispatch(&self.store, &self.indexer, command, args) {
             return Some(result);
         }
+        if let Some(result) = super::source_move::dispatch(self, command, args, root) {
+            return Some(result);
+        }
         let result = match command {
             "store_sources" => self.parse::<ListQuery>(args).and_then(|q| json_output(self.store.list_sources(&q)?)),
             "store_summary" => self.store.summary().and_then(|(sources, notes)| json_output(serde_json::json!({ "sources": sources, "notes": notes }))),

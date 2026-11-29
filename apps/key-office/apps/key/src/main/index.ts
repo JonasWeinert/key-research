@@ -1938,7 +1938,12 @@ async function saveCapture(text: string) {
     const inbox =
       collections.find((c) => !c.parentId && c.name === "Inbox")?.id ??
       (await registry.invoke<{ id: string }>("store_collection_create", { name: "Inbox", parentId: null }, workspaceId)).id;
-    await registry.invoke("store_create", { source: { kind: "web", itemType: "webpage", title: value, url: value, collections: [inbox] } }, workspaceId);
+    // The source move (source_ingest): a link the library has is that source, filed in the Inbox.
+    await registry.invoke(
+      "source_ingest",
+      { candidate: { kind: "web", itemType: "webpage", title: value, url: value }, origin: { kind: "capture", label: "Quick capture", url: value }, target: { to: "library", collectionId: inbox } },
+      workspaceId,
+    );
   } else {
     const [first, ...rest] = value.split("\n");
     await registry.invoke("store_note_save", { id: null, sourceId: null, title: first.slice(0, 200), body: rest.join("\n").trim() }, workspaceId);

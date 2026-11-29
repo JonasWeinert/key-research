@@ -15,6 +15,9 @@ export interface CitedWork {
   year?: number | string;
   venue?: string;
   url?: string;
+  /** What the card shows beyond the citation: it goes to the library with the work. */
+  abstract?: string;
+  pdfUrl?: string;
 }
 
 /** A library match: the source, and whether it is certain (an identifier or link) or only a

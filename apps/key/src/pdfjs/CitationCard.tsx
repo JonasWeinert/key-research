@@ -112,7 +112,16 @@ export function ActionLink({ href, icon, children, primary }: { href: string; ic
 /** A looked-up work as the library takes it. */
 export const citedWork = (metadata: ScholarlyMetadata | undefined): CitedWork | undefined =>
   metadata?.title
-    ? { title: metadata.title, doi: metadata.doi, authors: metadata.authors, year: metadata.year, venue: metadata.journal ?? metadata.journalShort, url: metadata.landingUrl }
+    ? {
+        title: metadata.title,
+        doi: metadata.doi,
+        authors: metadata.authors,
+        year: metadata.year,
+        venue: metadata.journal ?? metadata.journalShort,
+        url: metadata.landingUrl,
+        abstract: metadata.abstractText,
+        pdfUrl: metadata.fullTextUrl,
+      }
     : undefined;
 
 const sourcesOf = (metadata: ScholarlyMetadata) => (metadata.sources?.length ? metadata.sources : [metadata.source]).join(', ');

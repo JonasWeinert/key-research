@@ -29,6 +29,8 @@ mod workspace_settings;
 mod reference_worker;
 #[path = "web_search/mod.rs"]
 mod web_search;
+#[path = "source_move.rs"]
+mod source_move;
 #[path = "feeds/mod.rs"]
 mod feeds;
 #[path = "databases.rs"]
@@ -3013,7 +3015,8 @@ impl Host {
         if let Some(result) = tokio::task::block_in_place(|| web_reflow_commands::dispatch(&self.library, command, args)) {
             return Some(result);
         }
-        if command.starts_with("store_") {
+        // The source move (source_move.rs) is the library's too.
+        if command.starts_with("store_") || command.starts_with("source_") {
             let library = &self.library;
             let root = self.root.clone();
             // Imports and searches can take a while; keep them off the async workers.

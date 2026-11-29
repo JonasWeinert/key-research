@@ -798,23 +798,27 @@ pub fn dispatch(library: &Library, command: &str, args: &Json) -> Option<Result<
         // "Add to library" for a cited work that is not in it yet: a reference, looked up next.
         "store_add_work" => (|| {
             let work: String = arg(args, "openalexId")?;
-            if let Some(existing) = store.source_for_work(Some(&work), arg::<Option<String>>(args, "doi")?.as_deref())? {
-                return json_output(store.source(&existing)?);
-            }
-            let mut fields = serde_json::Map::new();
-            fields.insert("openalexId".into(), json!(work));
-            fields.insert("itemType".into(), json!("article"));
+            // The source move (key-store ingest.rs): what the caller shows of the work goes along
+            // (`candidate`: authors, venue, abstract, link …); a source the library has is filled in.
+            let mut candidate: key_store::ingest::Candidate = arg::<Option<key_store::ingest::Candidate>>(args, "candidate")?.unwrap_or_default();
+            candidate.fields.insert("openalexId".into(), json!(work));
             for (key, name) in [("title", "title"), ("doi", "doi"), ("year", "year")] {
                 if let Some(value) = args.get(name).filter(|v| !v.is_null()) {
-                    fields.insert(key.into(), value.clone());
+                    candidate.fields.entry(key.to_string()).or_insert_with(|| value.clone());
                 }
             }
+            candidate.fields.entry("itemType".to_string()).or_insert_with(|| json!("article"));
             let collection: Option<String> = arg(args, "collectionId")?;
-            let source = store.insert_source(key_store::SourceInput { kind: "reference".into(), fields, collections: collection.into_iter().collect(), index_status: Some("skipped".into()), ..Default::default() })?;
-            store.request_enrichment(std::slice::from_ref(&source.id))?;
-            openalex.focus(&source.id);
+            let origin = args.get("origin").cloned().filter(Json::is_object).unwrap_or_else(|| json!({ "kind": "reader", "label": "a cited work" }));
+            let request = key_store::ingest::IngestRequest { candidate, origin, target: key_store::ingest::Target { collection_id: collection, ..Default::default() }, ..Default::default() };
+            let out = store.ingest(&request)?;
+            let id = out.source_id.clone().ok_or("Could not add the work")?;
+            if out.created {
+                store.request_enrichment(std::slice::from_ref(&id))?;
+            }
+            openalex.focus(&id);
             openalex.wake();
-            json_output(store.source(&source.id)?)
+            json_output(store.source(&id)?)
         })(),
         _ => return None,
     };

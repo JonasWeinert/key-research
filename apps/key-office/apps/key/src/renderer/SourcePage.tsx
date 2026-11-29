@@ -34,7 +34,7 @@ import { ZoteroMark, ZoteroSourceLine, isZoteroCollection, isZoteroSource, useZo
 import { FillCellsProvider } from "./fill-cells";
 import { AutoText, Creators, DEFAULT_FIELDS, FIELDS, FieldRow, MORE_FIELDS, TagEditor, TypedProperties, indexLabel } from "./SourceInspector";
 import MetadataUpdateSheet from "./MetadataUpdateSheet";
-import { RetractionNotice, VersionsLine } from "./source-notices";
+import { ConflictsLine, RetractionNotice, VersionsLine } from "./source-notices";
 import { Explain, FirstUseTip } from "./explain";
 
 interface Highlight {
@@ -93,7 +93,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
   const [collections, setCollections] = useState<Collection[]>([]);
   const [tagSuggestions, setTagSuggestions] = useState<Facet[]>([]);
   const [moreFields, setMoreFields] = useState(false);
-  const [updating, setUpdating] = useState(false);
+  const [updating, setUpdating] = useState<false | "lookup" | "conflicts">(false);
   const [abstractOpen, setAbstractOpen] = useState(false);
   /** People, journal, topics, citations: the metadata graph around the source. */
   const [graph, setGraph] = useState<SourceGraph>();
@@ -750,7 +750,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
               {source.openalexId && (
                 <button onClick={() => void follow(invoke, workspaceId, "citing", `Citing “${(source.title || "Untitled").slice(0, 80)}”`, { sourceId }).catch((e) => setError(String(e)))}>Alert me to new citations</button>
               )}
-              <button onClick={() => setUpdating(true)}>Update metadata…</button>
+              <button onClick={() => setUpdating("lookup")}>Update metadata…</button>
               {source.doi && (
                 <button onClick={() => void invoke("store_retraction_check", { ids: [sourceId] }, workspaceId).then(() => void loadSource())}>Check for retraction</button>
               )}
@@ -785,6 +785,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
         <>
           <RetractionNotice invoke={invoke} workspaceId={workspaceId} source={source} onChanged={() => void loadSource()} />
           <VersionsLine invoke={invoke} workspaceId={workspaceId} sourceId={sourceId} />
+          <ConflictsLine invoke={invoke} workspaceId={workspaceId} sourceId={sourceId} onReview={() => setUpdating("conflicts")} />
           <ReviewLinks invoke={invoke} workspaceId={workspaceId} sourceId={sourceId} />
           {readingSummary(reading) && <p className="kx-reading-summary">{`${reading ? (reading.status === "read" ? "Read" : reading.status === "reading" ? "In progress" : "Unread") : ""} · ${readingSummary(reading)}`}</p>}
           {updating && (
@@ -792,6 +793,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
               invoke={invoke}
               workspaceId={workspaceId}
               ids={[sourceId]}
+              conflicts={updating === "conflicts"}
               onClose={() => setUpdating(false)}
               onDone={() => {
                 setUpdating(false);

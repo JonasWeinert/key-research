@@ -360,40 +360,19 @@ fn link_to_library(library: &Library, reviews: &Reviews, review: &str, ids: &[St
         let Some(meta) = metas.get(id) else { continue };
         let work = import::work(meta);
         let existing = library.store.find_duplicates_for(&[work])?.into_iter().next().unwrap_or_default().into_iter().find(|m| m.kind == key_store::duplicates::MatchKind::Exact).map(|m| m.source_id);
+        // The source move (key-store ingest.rs): the record's whole description goes along, and
+        // a source the library has is filled in from it rather than left as it was.
+        let candidate = review_candidate(meta);
+        let origin = json!({ "kind": "review", "label": "a review", "reviewId": review, "recordId": id });
         let source = match existing {
-            Some(s) => s,
+            Some(s) => {
+                library.store.reconcile(&s, &candidate, &origin, &[])?;
+                s
+            }
             None => {
-                let mut input = SourceInput { kind: "reference".into(), ..Default::default() };
-                let mut put = |k: &str, v: &str| {
-                    if !v.trim().is_empty() {
-                        input.fields.insert(k.into(), json!(v));
-                    }
-                };
-                put("itemType", if meta.item_type.is_empty() { "journalArticle" } else { &meta.item_type });
-                put("title", &meta.title);
-                put("abstract", &meta.abstract_text);
-                put("containerTitle", &meta.journal);
-                put("volume", &meta.volume);
-                put("issue", &meta.issue);
-                put("pages", &meta.pages);
-                put("doi", &meta.doi);
-                put("pmid", &meta.pmid);
-                put("url", &meta.url);
-                put("language", &meta.language);
-                if let Some(y) = meta.year {
-                    input.fields.insert("date".into(), json!(y.to_string()));
-                    input.fields.insert("year".into(), json!(y));
-                }
-                input.creators = meta
-                    .authors
-                    .iter()
-                    .map(|a| match a.split_once(',') {
-                        Some((f, g)) => key_store::Creator { family: Some(f.trim().into()), given: Some(g.trim().into()), literal: None, role: "author".into(), person_id: None },
-                        None => key_store::Creator { family: None, given: None, literal: Some(a.clone()), role: "author".into(), person_id: None },
-                    })
-                    .collect();
+                let mut input = candidate.source_input(Vec::new());
                 input.origin = Some("review".into());
-                library.store.insert_sources(vec![input])?.into_iter().next().ok_or("Could not add the record to the library")?
+                library.store.create_from_input(input, &candidate, &origin)?.id
             }
         };
         reviews.fulltext(review, id, None, None, Some(Some(&source)), actor)?;
@@ -401,6 +380,53 @@ fn link_to_library(library: &Library, reviews: &Reviews, review: &str, ids: &[St
     }
     library.indexer.wake();
     Ok(Json::Object(out))
+}
+
+/// A review record as a source-move candidate: its fields, its keywords, and what its file had
+/// beyond them (`extra`: ISSN, ISBN, PMCID, arXiv id, a full date, the publisher …; all of it is
+/// kept with the source's origin record).
+fn review_candidate(meta: &RecordMeta) -> key_store::ingest::Candidate {
+    let mut fields = Map::new();
+    let mut put = |k: &str, v: &str| {
+        if !v.trim().is_empty() && !fields.contains_key(k) {
+            fields.insert(k.into(), json!(v.trim()));
+        }
+    };
+    put("itemType", if meta.item_type.is_empty() { "journalArticle" } else { &meta.item_type });
+    put("title", &meta.title);
+    put("abstract", &meta.abstract_text);
+    put("containerTitle", &meta.journal);
+    put("volume", &meta.volume);
+    put("issue", &meta.issue);
+    put("pages", &meta.pages);
+    put("doi", &meta.doi);
+    put("pmid", &meta.pmid);
+    put("url", &meta.url);
+    put("language", &meta.language);
+    for (from, to) in [("issn", "issn"), ("ISSN", "issn"), ("isbn", "isbn"), ("ISBN", "isbn"), ("pmcid", "pmcid"), ("PMCID", "pmcid"), ("arxiv", "arxivId"), ("arxivId", "arxivId"), ("date", "date"), ("publisher", "publisher"), ("place", "place"), ("edition", "edition"), ("series", "series")] {
+        if let Some(v) = meta.extra.get(from).and_then(Json::as_str) {
+            put(to, v);
+        }
+    }
+    if let Some(y) = meta.year {
+        fields.entry("date".to_string()).or_insert_with(|| json!(y.to_string()));
+        fields.insert("year".into(), json!(y));
+    }
+    if !meta.extra.is_empty() {
+        fields.insert("reviewExtra".into(), Json::Object(meta.extra.clone()));
+    }
+    let creators = meta
+        .authors
+        .iter()
+        .map(|a| key_store::ingest::CandidateCreator {
+            creator: match a.split_once(',') {
+                Some((f, g)) => key_store::Creator { family: Some(f.trim().into()), given: Some(g.trim().into()), literal: None, role: "author".into(), person_id: None },
+                None => key_store::Creator { family: None, given: None, literal: Some(a.clone()), role: "author".into(), person_id: None },
+            },
+            orcid: None,
+        })
+        .collect();
+    key_store::ingest::Candidate { kind: Some("reference".into()), creators, keywords: meta.keywords.clone(), fields, ..Default::default() }
 }
 
 /// What AI pre-fill reads for a study: its abstract, then the linked source's text page by page

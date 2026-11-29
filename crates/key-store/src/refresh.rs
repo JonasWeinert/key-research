@@ -296,8 +296,12 @@ impl Store {
                 if let Some(year) = published.year {
                     fields.insert("year".into(), json!(year));
                 }
-                let collections = self.source(preprint)?.map(|s| s.collections).unwrap_or_default();
-                let source = self.insert_source(crate::SourceInput { kind: "reference".into(), fields, collections, index_status: Some("skipped".into()), ..Default::default() })?;
+                // The preprint's authors are the published version's until the lookup says more.
+                let from = self.source(preprint)?;
+                let collections = from.as_ref().map(|s| s.collections.clone()).unwrap_or_default();
+                let creators = from.map(|s| s.creators).unwrap_or_default().into_iter().map(|creator| crate::ingest::CandidateCreator { creator, orcid: None }).collect();
+                let candidate = crate::ingest::Candidate { kind: Some("reference".into()), creators, fields, ..Default::default() };
+                let source = self.create_from(&candidate, &json!({ "kind": "published-version", "label": "the published version", "sourceId": preprint }), collections)?;
                 self.request_enrichment(std::slice::from_ref(&source.id))?;
                 source.id
             }

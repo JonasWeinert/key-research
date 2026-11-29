@@ -24,6 +24,8 @@ const INTERACTIVE: &[&str] = &[
     "workspace_save_entry", "workspace_save_record", "workspace_set_project_membership", "workspace_create_project", "workspace_save_attribute",
     "workspace_rename_attribute", "workspace_delete_attribute", "workspace_apply_property_proposal", "web_add_to_library", "web_library_match", "db_add_to_library", "db_translate", "db_search_start", "db_search_cancel", "db_estimate_cancel", "db_saved_save", "db_saved_delete", "db_parse", "db_query_parse", "db_query_format", "db_strategy", "db_run",
     "web_read_identifiers", "web_filters", "feeds_mark_read", "feeds_set", "inbox_save", "inbox_state",
+    // The source move (source_move.rs): "add to library / Inbox" from anywhere, and taking a conflict.
+    "source_ingest", "source_conflicts_resolve",
     // The Inbox's selection panel: its overview, Add to library (later batches are sent as
     // background and pause for the user's own work) and its undo, citations of the works.
     "inbox_selection_overview", "inbox_add", "inbox_add_undo", "inbox_works",
@@ -110,6 +112,7 @@ pub fn class_of(command: &str) -> Class {
 const SOURCE_EDITS: &[&str] = &[
     "store_update", "store_edit", "store_trash", "store_delete", "store_bulk_tag", "store_tag_apply", "store_tag_apply_many", "store_retag", "store_undo",
     "store_redo", "store_merge_sources", "store_merge_exact", "store_citation_key_set", "store_set_reading_status", "store_membership",
+    "source_ingest", "source_conflicts_resolve",
     "library_update_metadata", "library_set_labels", "library_set_property",
     "store_fill_cell_use_answer", "store_fill_cell_keep", "store_fill_review", "store_fill_run_undo",
 ];

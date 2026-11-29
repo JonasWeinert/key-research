@@ -2,6 +2,9 @@
 // old → new per field with a checkbox each. Fields the user edited by hand are listed but
 // not ticked. Nothing changes until Apply, which is one journaled operation (⌘Z undoes).
 // A preprint that has been published since is offered its published version, linked.
+// With `conflicts`, the sheet shows instead the values other places gave when the source was
+// added again (the source move keeps them rather than writing over the library's): the ticked
+// ones are taken as the user's own, the others set aside.
 import { useEffect, useMemo, useState } from "react";
 import { GlobalDrawer } from "./GlobalDrawer";
 import { Icon } from "./icons";
@@ -10,10 +13,25 @@ import type { Invoke } from "./library-api";
 import { valueText, type Operation, type RefreshProposal } from "./library-hygiene";
 import "./hygiene.css";
 import { Explain } from "./explain";
+import { resolveConflicts, sourceConflicts } from "./source-move";
 
 const clip = (text: string, max = 160) => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
 
-export default function MetadataUpdateSheet({ invoke, workspaceId, ids, onClose, onDone }: { invoke: Invoke; workspaceId: string; ids: string[]; onClose: () => void; onDone: (message: string) => void }) {
+export default function MetadataUpdateSheet({
+  invoke,
+  workspaceId,
+  ids,
+  conflicts = false,
+  onClose,
+  onDone,
+}: {
+  invoke: Invoke;
+  workspaceId: string;
+  ids: string[];
+  conflicts?: boolean;
+  onClose: () => void;
+  onDone: (message: string) => void;
+}) {
   const [proposals, setProposals] = useState<RefreshProposal[]>();
   const [picked, setPicked] = useState<Record<string, boolean>>({});
   const [linked, setLinked] = useState<Record<string, string>>({});
@@ -21,7 +39,10 @@ export default function MetadataUpdateSheet({ invoke, workspaceId, ids, onClose,
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     let live = true;
-    void invoke<RefreshProposal[]>("store_refresh_metadata", { ids }, workspaceId)
+    const load = conflicts
+      ? Promise.all(ids.map((id) => sourceConflicts(invoke, workspaceId, id) as Promise<unknown> as Promise<RefreshProposal>))
+      : invoke<RefreshProposal[]>("store_refresh_metadata", { ids }, workspaceId);
+    void load
       .then((list) => {
         if (!live) return;
         setProposals(list);
@@ -31,7 +52,7 @@ export default function MetadataUpdateSheet({ invoke, workspaceId, ids, onClose,
     return () => {
       live = false;
     };
-  }, [invoke, workspaceId, ids]);
+  }, [invoke, workspaceId, ids, conflicts]);
   const changed = useMemo(() => (proposals ?? []).filter((p) => p.changes.length || p.published), [proposals]);
   const current = (proposals ?? []).filter((p) => !p.error && !p.changes.length && !p.published).length;
   const failed = (proposals ?? []).filter((p) => p.error);
@@ -40,6 +61,17 @@ export default function MetadataUpdateSheet({ invoke, workspaceId, ids, onClose,
     if (!proposals) return;
     setBusy(true);
     try {
+      if (conflicts) {
+        let label = "";
+        for (const p of proposals) {
+          const apply = Object.fromEntries(p.changes.filter((c) => picked[`${p.id}:${c.field}`]).map((c) => [c.field, c.new]));
+          const dismiss = p.changes.filter((c) => !picked[`${p.id}:${c.field}`]).map((c) => c.field);
+          const op = await resolveConflicts(invoke, workspaceId, p.id, apply, dismiss);
+          label ||= op.entry?.label ?? "";
+        }
+        onDone(label || "Kept the library's details");
+        return;
+      }
       const items = proposals
         .map((p) => ({ id: p.id, fields: Object.fromEntries(p.changes.filter((c) => picked[`${p.id}:${c.field}`]).map((c) => [c.field, c.new])) }))
         .filter((i) => Object.keys(i.fields).length);
@@ -59,12 +91,14 @@ export default function MetadataUpdateSheet({ invoke, workspaceId, ids, onClose,
     libraryChanged();
   };
   return (
-    <GlobalDrawer onClose={onClose} presentation="sheet" label="Update metadata">
-      <div className="key-property-editor kx-metadata-sheet" role="dialog" aria-label="Update metadata">
+    <GlobalDrawer onClose={onClose} presentation="sheet" label={conflicts ? "Review details" : "Update metadata"}>
+      <div className="key-property-editor kx-metadata-sheet" role="dialog" aria-label={conflicts ? "Review details" : "Update metadata"}>
         <header>
-          <h2>Update metadata</h2>
+          <h2>{conflicts ? "Review details" : "Update metadata"}</h2>
           <p>
-            {!proposals
+            {conflicts
+              ? "Adding this work again from elsewhere gave other values. Tick the ones to take; the library keeps the rest."
+              : !proposals
               ? `Looking up ${ids.length === 1 ? "this source" : `${ids.length} sources`} in OpenAlex and Crossref…`
               : changed.length
                 ? `${changed.length} ${changed.length === 1 ? "source has" : "sources have"} newer details. Fields you edited by hand are not ticked.`
@@ -86,7 +120,7 @@ export default function MetadataUpdateSheet({ invoke, workspaceId, ids, onClose,
             <section key={p.id} className="kx-metadata-source">
               <h3>
                 {p.title || "Untitled"}
-                <small>{p.via === "crossref" ? "Crossref" : "OpenAlex"}</small>
+                <small>{p.via === "ingest" ? "Added again" : p.via === "crossref" ? "Crossref" : "OpenAlex"}</small>
               </h3>
               {p.published && (
                 <div className="kx-metadata-published">
@@ -142,9 +176,14 @@ export default function MetadataUpdateSheet({ invoke, workspaceId, ids, onClose,
           <button className="kx-page-action" onClick={onClose}>
             {count ? "Cancel" : "Done"}
           </button>
+          {conflicts && !count && changed.length > 0 && (
+            <button className="kx-page-action kx-page-action-primary" disabled={busy} onClick={() => void apply()}>
+              Keep the library's
+            </button>
+          )}
           {count > 0 && (
             <button className="kx-page-action kx-page-action-primary" disabled={busy} onClick={() => void apply()}>
-              Apply {count} {count === 1 ? "change" : "changes"}
+              {conflicts ? "Take" : "Apply"} {count} {count === 1 ? "change" : "changes"}
             </button>
           )}
         </footer>

@@ -122,7 +122,7 @@ export function SourceListItem({
   const add = (e: MouseEvent<HTMLButtonElement>) => {
     if (!work) return;
     setAdding(true);
-    void addFromSource(invoke, origin ?? { workspaceId }, { ...work, doi: work.doi ?? about?.doi, url: work.url ?? undefined }, e.currentTarget)
+    void addFromSource(invoke, origin ?? { workspaceId }, { ...work, doi: work.doi ?? about?.doi, url: work.url ?? undefined, abstract: about?.abstract ?? work.abstract ?? null, pdfUrl: about?.oaUrl ?? null, from: { kind: "source", label: "a related work", sourceId: origin?.sourceId ?? null } }, e.currentTarget)
       .then((s) => {
         if (!s) return;
         setAdded(s);

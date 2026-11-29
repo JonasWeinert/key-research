@@ -7,6 +7,8 @@ import type { CitableSource } from "./citation";
 import { bibliography, rtfDocument, writeRichClipboard } from "./cite";
 import { Icon, type IconName } from "./icons";
 import { shellContext, toast } from "./item-actions";
+import { toggleQuickLookEntry } from "./item-ui";
+import { webLookEntry } from "./source-move-look";
 import { Highlight } from "./search-highlight";
 import { WebAddButton, type WebAdd } from "./WebAddButton";
 import { openWebLink, type WebSearchState } from "./web-search";
@@ -172,6 +174,14 @@ export default function WebResults({
                 data-web-key={hit.key}
                 data-in-library={!!sourceId}
                 onMouseMove={() => index !== current && onActive(index)}
+                // Space or ⌘Y: Quick Look on the result, with Add to library and Add to Inbox.
+                onKeyDown={(e) => {
+                  const space = e.key === " " && !e.metaKey && !e.ctrlKey && !e.altKey;
+                  const commandY = e.metaKey && !e.ctrlKey && !e.altKey && e.key.toLowerCase() === "y";
+                  if (!(space || commandY) || e.repeat) return;
+                  e.preventDefault();
+                  toggleQuickLookEntry(webLookEntry(hit, sourceId), { from: e.currentTarget });
+                }}
                 onClick={(e) => !(e.target as HTMLElement).closest("button, a") && !window.getSelection()?.toString() && onOpen(hit)}
               >
                 <span className="kx-row-kind" data-kind="web">

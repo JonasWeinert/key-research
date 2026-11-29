@@ -12,7 +12,8 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { SegmentedTabs } from "@key-reader/ui/SegmentedTabs";
 import { ContextMenu } from "./DatabaseView";
 import { FeedsSheet } from "./FeedsManager";
-import { FEED_KIND_ICON, KIND_LABEL, feedsChanged, markInboxSeen, onFeedsChanged, whyHere, type FeedItem, type FeedKind, type ItemPage, type Subscription } from "./feeds-ui";
+import { FEED_KIND_ICON, KIND_LABEL, feedsChanged, markInboxSeen, onFeedsChanged, whyHere, type FeedItem, type FeedKind, type FeedWork, type ItemPage, type Subscription } from "./feeds-ui";
+import type { SourceCandidate } from "./source-move";
 import { Icon } from "./icons";
 import { openItemAt, toast } from "./item-actions";
 import { followQuickLook, quickLookEntry, toggleQuickLookEntry, type LookEntry } from "./item-ui";
@@ -67,6 +68,12 @@ function dayOf(at: number) {
   return day.toLocaleDateString(undefined, { day: "numeric", month: "long", year: days > 300 ? "numeric" : undefined });
 }
 const fromOf = (item: FeedItem) => (item.origin ? "Saved by you" : (item.subscriptions[0] ?? "Elsewhere"));
+/** The item's whole record (what it was saved to the Inbox with) and its work as the feed
+ *  describes it: both go to the library with it (source-move.ts). */
+const inboxCandidate = (item: FeedItem): SourceCandidate => {
+  const { record, ...work } = item.work as FeedWork & { record?: SourceCandidate };
+  return { ...(record ?? {}), work: work as unknown as Record<string, unknown> };
+};
 const listWork = (item: FeedItem): ListWork => ({
   title: item.work.title,
   byline: byline(item.work.authors),
@@ -239,7 +246,7 @@ export default function InboxPage({ invoke, workspaceId, viewId, active }: { inv
   const add = (item: FeedItem, anchor?: Element | null) => {
     if (item.inLibrary) return toast("Already in your library");
     // Saved from a source's references: its collections are offered first.
-    void addFromSource(invoke, { workspaceId, sourceId: item.origin?.sourceId ?? null }, { ...listWork(item), url: item.work.landingUrl ?? null, authors: item.work.authors ?? null }, anchor)
+    void addFromSource(invoke, { workspaceId, sourceId: item.origin?.sourceId ?? null }, { ...listWork(item), url: item.work.landingUrl ?? null, authors: item.work.authors ?? null, pdfUrl: item.work.pdfUrl ?? null, candidate: inboxCandidate(item), from: { kind: "inbox", label: "the Inbox" } }, anchor)
       .then((source) => source && added(item, source))
       .catch((e) => toast(String(e).replace(/^Error: /, "")));
   };

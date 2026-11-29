@@ -316,7 +316,18 @@ pub fn add_all(web: &WebSearch, library: &dyn Library, text: &str, collection: O
                 fields.insert("creators".into(), Json::Array(work.authors.iter().map(|a| creator_of(a)).collect()));
             }
         }
-        match library.create(input) {
+        // Through the source move where the library has it: the record is kept as the source's origin.
+        let mut candidate = input.clone();
+        if let Some(fields) = candidate.as_object_mut() {
+            fields.remove("collections");
+            fields.remove("indexStatus");
+        }
+        let request = json!({ "candidate": candidate, "origin": { "kind": "identifier", "label": format!("{} {}", id.kind, id.value) }, "target": { "collectionId": collection }, "match": "new" });
+        let created = match library.ingest(request) {
+            Some(answer) => answer.map(|out| out["source"].clone()),
+            None => library.create(input),
+        };
+        match created {
             Ok(source) => {
                 let source_id = source["id"].as_str().unwrap_or("").to_string();
                 let pdf = find_pdf && web.find_pdf(library, &source_id, None).is_ok_and(|f| f["status"] == "attached");
