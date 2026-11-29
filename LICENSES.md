@@ -56,6 +56,83 @@ history keeps the removed editors' provenance and licence files.
 | Icons | Key's own glyph set (`apps/key/src/ui/glyphs.ts`) | `LICENSE` | yes |
 | Reporting checklist structure (`crates/key-review`: `checklist.rs`, `protocol_doc.rs`, `search_report.rs`): item numbers, topics and order of PRISMA 2020 and its abstracts checklist (Page et al., BMJ 2021;372:n71), PRISMA-P 2015 (Moher et al., Syst Rev 2015;4:1) and PRISMA-S (Rethlefsen et al., Syst Rev 2021;10:39); PRISMA-ScR's item order (Tricco et al., Ann Intern Med 2018) | **CC BY 4.0** (PRISMA 2020, PRISMA-P, PRISMA-S); item descriptions are Key's own paraphrases, credited in every export | https://creativecommons.org/licenses/by/4.0/ | yes (in the host) |
 
+## Spelling and hyphenation data (craft-i18n)
+
+The DOCX editor proofs and hyphenates with craft-proof (craft-libs), whose word lists, Hunspell
+dictionaries and TeX patterns are [storytold/craft-i18n](https://github.com/storytold/craft-i18n)'s
+`language-data/` at the commit key-docx pins (`vendor/key-docx/craft-i18n.rev`). Key fetches it
+into `vendor/craft-i18n` (not committed; `node tools/vendor-update.mjs fetch craft-i18n`, checksums
+in `vendor/upstream.json`). Every file is used unmodified; each keeps its upstream licence, which
+does not extend to Key's code. Two ways in, with different rules:
+
+- **Embedded** in `key-docx-host` (`CRAFT_I18N_DIR`, so linked into the binary): only data
+  craft-i18n classes *Embeddable* (public domain, CC0, MIT, BSD, Apache-2.0, SCOWL's own
+  licence). `vendor-update.mjs` refuses to fetch a commit whose committed `language-data/` file
+  has no Embeddable row in craft-i18n's `ATTRIBUTION.md`. The interface catalogs (`locales/`,
+  MIT OR Apache-2.0) are not taken: key-docx-host does not embed them (Key's own UI is localised
+  separately).
+- **Bundled Language packs** (`Key.app/Contents/Resources/language-packs/<locale>`, separate files
+  read at run time, each with its `pack.toml` sources and `LICENCES/`): Embeddable files only,
+  for the locales listed in `vendor/upstream.json` (`craft-i18n.packs.locales`). MPL-1.1/2.0 and
+  LPPL-1.3c files qualify because they ship unmodified as separate files with their licence and
+  source URL (MPL's copyleft is per file and asks nothing of Key's code; LPPL patterns are the
+  unmodified `.tex`, compiled when loaded, so no "Compiled Work" is distributed). The packs
+  builder refuses any file of another class.
+
+Not shipped by Key, and why:
+
+- **GPL and AGPL** (German `de`/`de-at`/`de-ch` spelling: GPL-2.0-only OR GPL-3.0-only; Italian
+  spelling GPL-3.0-only; Czech, Irish, Galician, Hindi, Esperanto, Albanian, Macedonian, Korean,
+  Vietnamese, Norwegian `nb`/`nn` (GPL-2.0-only AND CC-BY-4.0), Hebrew AGPL-3.0-or-later). A
+  dictionary is data, read at run time, so Key's code would not become a derivative of it; but
+  linked into the binary it would be part of one combined program, and even as a separate file in
+  Key.app every Key release would distribute it under the GPL (source offer for the generated
+  `.dic`/`.aff`, GPL terms on that file) inside a signed bundle whose files the user cannot swap
+  without breaking the signature, and incompatible with Mac App Store terms. That is not "clearly
+  data-only and compatible" for a single MIT app, so they are excluded. German and Italian still
+  hyphenate (their MIT patterns are embedded); their spelling needs a dictionary the user
+  installs (a Hunspell `de_DE`/`it_IT` found on the system, or a Language pack downloaded from
+  craft-i18n's releases once Key offers that).
+- **LGPL** (Afrikaans, Catalan, Welsh, Estonian, Indonesian, Latvian, Slovenian, Swedish,
+  Swahili, Thai, Belarusian `LGPL-3.0-only OR CC-BY-SA-4.0`): as a separate file LGPL data would
+  be acceptable with its notice, but the LGPL's point is that the user can replace it, which a
+  file inside the signed bundle defeats (LGPL-3.0 §4–6 installation information). Shipped, if
+  ever, as user-installed packs in a writable folder, not bundled.
+- **CC-BY-SA** (Icelandic, CC-BY-SA-3.0): share-alike data shipped as separate files is
+  acceptable to Key (the CSL styles above), but craft-i18n classes it Download-only and the packs
+  builder takes Embeddable files only; bundling it is a deliberate per-locale decision, not made.
+- **Unresolved licence evidence** (Bulgarian, Croatian, European Portuguese `pt-pt`, Tamil:
+  conflicting statements recorded in craft-i18n's manifest): not shipped until the authors confirm.
+- **Excluded upstream** (Basque: CC BY-NC-ND statement; Ukrainian: source data CC BY-NC-SA 4.0;
+  Uyghur: broken, unlicensed): never.
+- **Embeddable but not bundled** (size): Arabic, Bosnian, Danish, Greek, Persian, Hungarian,
+  Georgian, Lithuanian, Romanian, Slovak, Serbian (Cyrillic and Latin), Spanish regional
+  variants (they fall back to `es`), Armenian (its patterns are LGPL, so its pack is not
+  Embeddable as a whole), Mongolian (hidden by craft-i18n: too slow). Adding one is a line in
+  `packs.locales` and a `update craft-i18n`.
+
+| Language data | Source | Licence | How Key ships it |
+|---|---|---|---|
+| English spelling: SCOWL rel-2026.02.25 Hunspell en-US, en-GB (-ise), en-CA, en-AU (`en-*/spelling.aff`, `spelling.dic`) | Kevin Atkinson (SCOWL), Geoff Kuenning (Ispell affix file), Benjamin Titze (Australian data) | `LicenseRef-SCOWL` (permissive, notice required; text `language-data/en-us/LICENCE-SCOWL.txt`) | embedded |
+| English word list and hyphenation word list (`en-us/en-us.dic`, Moby Hyphenator II) | Grady Ward | public domain | embedded |
+| English hyphenation patterns (`en-us/hyphenation.pat`) | DesignCraft contributors (trained from Moby) | CC0-1.0 | embedded |
+| English supplements (`en-extra.txt`, `en-variants.txt`), Russian supplement (`ru/ru-extra.txt`) | WordCraft contributors | MIT OR Apache-2.0 | embedded |
+| German hyphenation (`de/hyphenation.pat`, hyph-de-1996) | Deutschsprachige Trennmustermannschaft | MIT | embedded |
+| Polish hyphenation (`pl/hyphenation.pat`, hyph-pl) | Kołodziejska, Jackowski, Ryćko | MIT (or Knuth's public-domain terms) | embedded |
+| Portuguese hyphenation (`pt/hyphenation.pat`, hyph-pt) | de Rezende, Almeida, Araujo, Benevides | BSD-3-Clause | embedded |
+| Italian hyphenation (`it/hyphenation.pat`, hyph-it) | Claudio Beccari | MIT (or LPPL-1.3) | embedded |
+| Spanish `es` (es_ES Hunspell, RLA-ES; hyph-es) | LibreOffice/dictionaries; hyph-utf8 | MPL-2.0; patterns MIT | bundled pack |
+| French `fr` (Dicollecte; hyph-fr) | LibreOffice/dictionaries; hyph-utf8 | MPL-2.0; patterns MIT | bundled pack |
+| Dutch `nl` (OpenTaal; hyph-nl) | LibreOffice/dictionaries; hyph-utf8 | BSD-3-Clause; patterns MIT | bundled pack |
+| Polish `pl` (SJP.PL; hyph-pl) | LibreOffice/dictionaries; hyph-utf8 | Apache-2.0; patterns MIT | bundled pack |
+| Brazilian Portuguese `pt-br` (VERO; hyph-pt) | LibreOffice/dictionaries; hyph-utf8 | MPL-2.0; patterns BSD-3-Clause | bundled pack |
+| Russian `ru` (Lebedev; hyph-ru) | LibreOffice/dictionaries; hyph-utf8 | `LicenseRef-BSD-Lebedev` (BSD-style); patterns LPPL-1.3c, unmodified | bundled pack |
+| Turkish `tr` (Harun Reşit Zafer, via wooorm/dictionaries; hyph-tr) | wooorm/dictionaries; hyph-utf8 | MIT; patterns LPPL-1.3c, unmodified | bundled pack |
+
+Each pack's `pack.toml` lists every file's pinned URL, commit, SHA-256, licence and class, and
+its `LICENCES/` holds the upstream licence files and the standard texts; `THIRD-PARTY-NOTICES.txt`
+§7 repeats them with the embedded files' notices.
+
 ## Dependencies
 
 | Component | Licence | Licence text | Shipped |
@@ -91,5 +168,9 @@ definition (JSON) into their own review; it is stored in that review, not in Key
 - **CSL styles and locales**: CC BY-SA 3.0 data, credited per file, shipped as separate data
   files and not compiled in; the share-alike term applies to these files (and changes to them),
   not to Key's program code.
+- **Spelling and hyphenation data** (craft-i18n, above): public-domain, CC0, MIT, BSD,
+  Apache-2.0 and SCOWL data embedded in key-docx-host; MPL-2.0, MPL-1.1, LPPL-1.3c, BSD,
+  Apache-2.0 and MIT dictionaries and patterns bundled unmodified as separate Language pack files.
+  No GPL, AGPL, LGPL or CC-BY-SA dictionary ships.
 - **opendataloader-pdf port and its layout model**: Apache-2.0.
 - **Third-party libraries, models and fonts**: their own licences, listed above.

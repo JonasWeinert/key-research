@@ -17,11 +17,18 @@
 //       (or `--ref`), records the commit and the upstream commit it builds on, stages the new
 //       pin and runs its tests. Key's patches are the fork's own commits; `verify` checks the
 //       checkout is the recorded, clean commit on top of the recorded upstream one.
+//   node tools/vendor-update.mjs update craft-i18n [--no-test]
+//       Data (vendor/craft-i18n, not committed): fetches craft-i18n at the commit key-docx pins
+//       (vendor/key-docx/craft-i18n.rev), keeps only what Key ships (language-data/ and the
+//       licences), builds the bundled Language packs from its manifest (pinned URLs and SHA-256,
+//       only the locales and licence classes upstream.json allows), records the checksums and
+//       runs its smoke. `fetch craft-i18n` (what build-backend.mjs runs) makes the same tree at
+//       the recorded commit and fails unless it matches the recorded checksums.
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -74,6 +81,19 @@ async function check(only, strict) {
     unknown = 0;
   for (const [name, e] of Object.entries(manifest)) {
     if (name.startsWith("$") || (only && name !== only) || e.kind === "original") continue;
+    if (e.kind === "data") {
+      const pinned = dataPin(e);
+      if (pinned !== e.commit) {
+        outdated++;
+        console.log(`${name}: recorded ${e.commit.slice(0, 10)}, ${e.pinnedBy} now pins ${pinned.slice(0, 10)} (update ${name})`);
+      } else console.log(`${name}: at ${e.pinnedBy} (${pinned.slice(0, 10)})`);
+      const head = remoteHead(e.repository, e.branch);
+      if (!head) {
+        unknown++;
+        console.warn(`${name}: could not reach ${e.repository}; skipped`);
+      } else if (head !== e.commit) console.log(`${name}: upstream ${e.branch} is at ${head.slice(0, 10)} (moves when key-docx moves craft-i18n.rev)`);
+      continue;
+    }
     if (e.kind === "submodule") {
       const fork = remoteHead(e.repository, e.branch);
       const upstream = e.upstream && remoteHead(e.upstream.repository, e.upstream.branch);
@@ -205,8 +225,226 @@ function updateSubmodule(name, e, ref, test) {
   }
 }
 
+// ---- Data trees (craft-i18n's Language data) --------------------------------------------------
+//
+// The tree is never committed: it is made from the upstream archive at the pinned commit and
+// checked against the recorded checksums, which are over the files (sha256 of the sorted
+// "<sha256>  <path>" lines), so a re-compressed archive still verifies. Files are kept unmodified.
+
+/** The commit the consumer pins (`pinnedBy`, e.g. vendor/key-docx/craft-i18n.rev). */
+function dataPin(e) {
+  const file = join(root, e.pinnedBy);
+  if (!existsSync(file)) fail(`${e.pinnedBy} is missing (is vendor/key-docx checked out?)`);
+  const rev = readFileSync(file, "utf8").trim();
+  if (!/^[0-9a-f]{40}$/.test(rev)) fail(`${e.pinnedBy} does not hold a commit`);
+  return rev;
+}
+
+const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
+
+function* walk(dir, base = dir) {
+  for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) yield* walk(path, base);
+    else if (entry.isFile()) yield relative(base, path).split("\\").join("/");
+  }
+}
+
+/** Checksum of a tree: sha256 over its sorted "<sha256>  <path>" lines. */
+function treeDigest(dir) {
+  const lines = [...walk(dir)].sort().map((rel) => `${sha256(readFileSync(join(dir, rel)))}  ${rel}\n`);
+  return { sha256: sha256(lines.join("")), files: lines.length, bytes: [...walk(dir)].reduce((n, rel) => n + statSync(join(dir, rel)).size, 0) };
+}
+
+async function download(url) {
+  const response = await fetch(url, { headers: { "User-Agent": USER_AGENT }, signal: AbortSignal.timeout(300_000) });
+  if (!response.ok) fail(`could not download ${url}: HTTP ${response.status}`);
+  return Buffer.from(await response.arrayBuffer());
+}
+
+/** The `[[file]]` tables of craft-i18n's language-data/manifest.toml (plain `key = scalar` lines only). */
+function parseManifest(text) {
+  const files = [];
+  let current;
+  for (const [n, raw] of text.split("\n").entries()) {
+    const line = raw.trim();
+    if (!line || line.startsWith("#")) continue;
+    if (line === "[[file]]") files.push((current = {}));
+    else {
+      const m = /^([A-Za-z0-9_]+)\s*=\s*(".*"|-?\d+|true|false)$/.exec(line);
+      if (!m || !current) fail(`language-data/manifest.toml:${n + 1}: unexpected line (the format changed; teach parseManifest)`);
+      current[m[1]] = JSON.parse(m[2]);
+    }
+  }
+  return files;
+}
+
+/** craft-i18n's `checks/<locale>.toml` says `hidden = true` (kept out of its releases). */
+function hiddenPack(data, locale) {
+  const base = locale.split("-")[0];
+  for (const l of [locale, base]) {
+    const f = join(data, "checks", `${l}.toml`);
+    if (existsSync(f)) return /^\s*hidden\s*=\s*true\b/m.test(readFileSync(f, "utf8"));
+  }
+  return false;
+}
+
+const tomlString = (s) => JSON.stringify(String(s));
+
+/** One Language pack folder (craft-proof's layout: pack.toml, spelling.aff/.dic, hyphenation.pat,
+ *  LICENCES/), from the manifest's pinned files. Every file must be in an allowed licence class. */
+async function buildPack(e, data, files, locale, commit, cache, out) {
+  const own = files.filter((f) => f.locale === locale);
+  if (!own.length) fail(`no Language pack "${locale}" in craft-i18n's manifest`);
+  if (hiddenPack(data, locale)) fail(`craft-i18n hides the "${locale}" pack (see language-data/checks/${locale}.toml); drop it from packs.locales`);
+  const refused = own.filter((f) => !e.packs.classes.includes(f.class));
+  if (refused.length)
+    fail(`"${locale}" has files Key does not bundle (${[...new Set(refused.map((f) => `${f.licence}, ${f.class}`))].join("; ")}); see LICENSES.md (Language data)`);
+  const dir = join(out, locale);
+  mkdirSync(join(dir, "LICENCES"), { recursive: true });
+  const names = { "spelling-aff": "spelling.aff", "spelling-dic": "spelling.dic", hyphenation: "hyphenation.pat" };
+  const licenceTexts = [];
+  for (const f of own) {
+    const cached = join(cache, f.sha256);
+    let bytes = existsSync(cached) ? readFileSync(cached) : undefined;
+    if (!bytes || sha256(bytes) !== f.sha256) {
+      bytes = await download(f.url);
+      if (sha256(bytes) !== f.sha256 || bytes.length !== f.size) fail(`${f.url}: got ${bytes.length} bytes with SHA-256 ${sha256(bytes)}, the manifest pins ${f.size} bytes ${f.sha256}`);
+      mkdirSync(cache, { recursive: true });
+      writeFileSync(cached, bytes);
+    }
+    let target = names[f.kind];
+    if (f.kind === "licence") {
+      let name = basename(new URL(f.url).pathname);
+      while (licenceTexts.includes(name)) name = `${f.kind}-${licenceTexts.length}-${name}`;
+      licenceTexts.push(name);
+      target = `LICENCES/${name}`;
+    }
+    if (!target) fail(`"${locale}": unknown manifest kind ${f.kind}`);
+    if (existsSync(join(dir, target))) fail(`"${locale}": two ${f.kind} files`);
+    writeFileSync(join(dir, target), bytes);
+  }
+  // The standard texts of the SPDX ids the files name (language-data/licences/<id>.txt).
+  const licences = [...new Set(own.map((f) => f.licence))];
+  const ids = [...new Set(licences.flatMap((l) => l.split(/\s+(?:AND|OR|WITH)\s+|[()]/).map((s) => s.trim()).filter(Boolean)))];
+  for (const id of ids) {
+    const text = join(data, "licences", `${id}.txt`);
+    if (existsSync(text)) cpSync(text, join(dir, "LICENCES", `${id}.txt`));
+  }
+  const name = own.find((f) => f.name)?.name ?? locale;
+  let toml = `# Built by Key's tools/vendor-update.mjs from craft-i18n ${commit} (language-data/manifest.toml); files unmodified.\n`;
+  toml += `locale = ${tomlString(locale)}\nname = ${tomlString(name)}\nlicence = ${tomlString(licences.join(" AND "))}\nclass = ${tomlString("Embeddable")}\nversion = ${tomlString(commit)}\n`;
+  for (const f of own) toml += `\n[[source]]\nkind = ${tomlString(f.kind)}\nurl = ${tomlString(f.url)}\ncommit = ${tomlString(f.commit)}\nsha256 = ${tomlString(f.sha256)}\nlicence = ${tomlString(f.licence)}\nclass = ${tomlString(f.class)}\n`;
+  writeFileSync(join(dir, "pack.toml"), toml);
+}
+
+/** Every committed language-data file craft-proof may embed has an Embeddable row in craft-i18n's
+ *  ATTRIBUTION.md (its own CI says the same; Key checks again because it ships the binary). */
+function checkEmbedded(tree) {
+  const attribution = readFileSync(join(tree, "ATTRIBUTION.md"), "utf8");
+  const rows = new Map();
+  for (const line of attribution.split("\n")) {
+    const m = /^\| `(language-data\/[^`]+)` \|/.exec(line);
+    if (m) rows.set(m[1], line.split("|").map((c) => c.trim()));
+  }
+  const data = join(tree, "language-data");
+  for (const rel of walk(data)) {
+    // Not data: the pack manifest and checks, the README and the standard licence texts.
+    if (rel === "manifest.toml" || rel === "README.md" || rel.startsWith("checks/") || rel.startsWith("licences/")) continue;
+    const row = rows.get(`language-data/${rel}`);
+    if (!row) fail(`language-data/${rel} has no row in craft-i18n's ATTRIBUTION.md; decide its licence before Key embeds it`);
+    if (row[5] !== "Embeddable") fail(`language-data/${rel} is ${row[5]} (${row[4]}); Key embeds Embeddable data only`);
+  }
+}
+
+/** Make the data tree for `commit` in a temporary folder: { work, tree, packs }. */
+async function buildData(e, commit) {
+  const work = mkdtempSync(join(tmpdir(), "vendor-craft-i18n-"));
+  const archive = join(work, "source.tar.gz");
+  writeFileSync(archive, await download(e.source.replace("{commit}", commit)));
+  execFileSync("tar", ["-xzf", archive, "-C", work]);
+  const top = readdirSync(work).find((n) => n !== "source.tar.gz");
+  const upstream = join(work, top);
+  checkEmbedded(upstream);
+  const tree = join(work, "tree");
+  for (const keep of e.keep) {
+    if (!existsSync(join(upstream, keep))) fail(`craft-i18n ${commit} has no ${keep}`);
+    cpSync(join(upstream, keep), join(tree, keep), { recursive: true });
+  }
+  const data = join(tree, "language-data");
+  const files = parseManifest(readFileSync(join(data, "manifest.toml"), "utf8"));
+  const packs = join(work, "packs");
+  mkdirSync(packs);
+  for (const locale of e.packs.locales) await buildPack(e, data, files, locale, commit, join(root, e.path, ".cache"), packs);
+  rmSync(join(work, top), { recursive: true, force: true });
+  rmSync(archive);
+  return { work, tree, packs };
+}
+
+/** Replace vendor/craft-i18n's fetched content with the built tree. */
+function install(e, built, commit, digests) {
+  const target = join(root, e.path);
+  for (const keep of e.keep) rmSync(join(target, keep), { recursive: true, force: true });
+  for (const keep of e.keep) renameSync(join(built.tree, keep), join(target, keep));
+  rmSync(join(root, e.packs.path), { recursive: true, force: true });
+  renameSync(built.packs, join(root, e.packs.path));
+  rmSync(built.work, { recursive: true, force: true });
+  writeFileSync(join(target, ".fetched"), `${JSON.stringify({ commit, sha256: digests.data.sha256, packs: digests.packs.sha256 })}\n`);
+}
+
+const digestsOf = (built) => ({ data: treeDigest(built.tree), packs: treeDigest(built.packs) });
+
+/** `fetch`: the recorded tree, verified; nothing to do when the stamp says it is already there. */
+async function fetchData(name, e) {
+  const stamp = join(root, e.path, ".fetched");
+  try {
+    const s = JSON.parse(readFileSync(stamp, "utf8"));
+    if (s.commit === e.commit && s.sha256 === e.sha256 && s.packs === e.packs.sha256) return console.log(`${name}: ${e.commit.slice(0, 10)} is in place`);
+  } catch {}
+  console.log(`${name}: fetching ${e.repository} ${e.commit.slice(0, 10)} and its Language packs`);
+  const built = await buildData(e, e.commit);
+  const d = digestsOf(built);
+  if (d.data.sha256 !== e.sha256) fail(`${name} ${e.commit}: the files' checksum ${d.data.sha256} does not match the recorded ${e.sha256}`);
+  if (d.packs.sha256 !== e.packs.sha256) fail(`${name}: the Language packs' checksum ${d.packs.sha256} does not match the recorded ${e.packs.sha256}`);
+  install(e, built, e.commit, d);
+  console.log(`${name}: ${d.data.files} files and ${e.packs.locales.length} Language packs (${(d.packs.bytes / 1048576).toFixed(1)} MB) in ${e.path}`);
+}
+
+/** `verify`: the recorded commit is the one key-docx pins, and the fetched tree is unchanged. */
+function verifyData(name, e) {
+  const pinned = dataPin(e);
+  if (pinned !== e.commit) fail(`${e.pinnedBy} pins ${pinned}, upstream.json records ${e.commit} (update ${name})`);
+  const data = treeDigest(join(root, e.path, "language-data"));
+  // The tree's digest covers every kept path, as the build makes it.
+  const kept = mkdtempSync(join(tmpdir(), "vendor-verify-"));
+  for (const keep of e.keep) cpSync(join(root, e.path, keep), join(kept, keep), { recursive: true });
+  const tree = treeDigest(kept);
+  rmSync(kept, { recursive: true, force: true });
+  const packs = treeDigest(join(root, e.packs.path));
+  if (tree.sha256 !== e.sha256) fail(`${e.path} differs from craft-i18n ${e.commit} (checksum ${tree.sha256}, recorded ${e.sha256}); run fetch ${name}`);
+  if (packs.sha256 !== e.packs.sha256) fail(`${e.packs.path} differs from the recorded packs (checksum ${packs.sha256}, recorded ${e.packs.sha256}); run fetch ${name}`);
+  console.log(`${name}: craft-i18n ${e.commit.slice(0, 10)} (= ${e.pinnedBy}), ${data.files} Language data files, packs ${e.packs.locales.join(", ")}`);
+}
+
+/** `update`: move to the commit key-docx pins now (and the current packs list), recording the checksums. */
+async function updateData(name, e, test) {
+  const commit = dataPin(e);
+  const built = await buildData(e, commit);
+  const d = digestsOf(built);
+  install(e, built, commit, d);
+  Object.assign(e, { commit, sha256: d.data.sha256, files: d.data.files });
+  Object.assign(e.packs, { sha256: d.packs.sha256, bytes: d.packs.bytes });
+  writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
+  console.log(`${name}: now craft-i18n ${commit.slice(0, 10)}, ${d.data.files} files; packs ${e.packs.locales.join(", ")} (${(d.packs.bytes / 1048576).toFixed(1)} MB)`);
+  if (test && e.test) {
+    const run = spawnSync(e.test[0], e.test.slice(1), { cwd: root, stdio: "inherit" });
+    if (run.status !== 0) fail(`${e.test.join(" ")} failed`);
+  }
+}
+
 async function verify(name) {
   const e = entry(name);
+  if (e.kind === "data") return verifyData(name, e);
   if (e.kind === "submodule") return verifySubmodule(name, e);
   if (e.kind !== "crate" || !e.patches) fail(`${name} has no patch series to verify`);
   const { work, tree } = await build(name, e, e.version);
@@ -220,6 +458,10 @@ async function verify(name) {
 async function update(name, version, test, ref) {
   const e = entry(name);
   if (e.kind === "submodule") return updateSubmodule(name, e, ref ?? version, test);
+  if (e.kind === "data") {
+    if (version || ref) fail(`${name} follows ${e.pinnedBy}; move that pin in key-docx instead of passing --version/--ref`);
+    return updateData(name, e, test);
+  }
   if (e.kind !== "crate") fail(`${name} is a ${e.kind}; update it with ${e.fetch ?? "its own script"}`);
   version ||= e.version;
   const { work, tree, sha256, commit } = await build(name, e, version);
@@ -255,7 +497,12 @@ const positional = rest.filter((arg, i) => !arg.startsWith("--") && !(i > 0 && (
 if (command === "check") await check(positional, flag("--strict"));
 else if (command === "verify") await verify(positional ?? fail("verify <name>"));
 else if (command === "update") await update(positional ?? fail("update <name> [--version X]"), option("--version"), !flag("--no-test"), option("--ref"));
-else {
-  console.log("usage: vendor-update.mjs check [name] [--strict] | verify <name> | update <name> [--version X | --ref R] [--no-test]");
+else if (command === "fetch") {
+  const name = positional ?? fail("fetch <name>");
+  const e = entry(name);
+  if (e.kind !== "data") fail(`${name} is a ${e.kind}; only data trees are fetched`);
+  await fetchData(name, e);
+} else {
+  console.log("usage: vendor-update.mjs check [name] [--strict] | verify <name> | update <name> [--version X | --ref R] [--no-test] | fetch <data tree>");
   process.exit(command ? 1 : 0);
 }

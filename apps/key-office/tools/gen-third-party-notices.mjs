@@ -285,6 +285,41 @@ function credits(dir, title) {
 out += credits("data/citation/styles", "Styles (https://github.com/citation-style-language/styles)");
 out += credits("data/citation/locales", "Locales (https://github.com/citation-style-language/locales)");
 
+// The DOCX editor's spelling and hyphenation data (vendor/craft-i18n, fetched by build-backend).
+const languageData = join(REPO, "vendor/craft-i18n/language-data");
+const languagePacks = join(REPO, "vendor/craft-i18n/language-packs");
+if (existsSync(languageData)) {
+  out += section("7. Spelling dictionaries and hyphenation patterns (craft-i18n)");
+  out += `From https://github.com/storytold/craft-i18n at ${read(join(REPO, "vendor/key-docx/craft-i18n.rev"))}, unmodified.
+Compiled into the DOCX editor's host: the English data and the German, Polish, Portuguese and
+Italian patterns below. Shipped as separate files beside the app
+(Key.app/Contents/Resources/language-packs/<language>, each with its pack.toml sources and
+LICENCES folder): the Language packs listed after them. Each file keeps its own licence, which
+does not extend to Key's code. LICENSES.md (Language data) records why each language is shipped
+or not.
+`;
+  out += entry("English spelling dictionaries (SCOWL rel-2026.02.25, en-US, en-GB, en-CA, en-AU)") + read(join(languageData, "en-us/LICENCE-SCOWL.txt")) + "\n";
+  out +=
+    entry("English word list and hyphenation") +
+    "The Moby Hyphenator II word list by Grady Ward (Project Gutenberg eBook #3204) is in the public domain. The English hyphenation patterns trained from it are CC0-1.0. The English and Russian word supplements (en-extra.txt, en-variants.txt, ru-extra.txt) are by the WordCraft contributors, MIT OR Apache-2.0.\n";
+  // The TeX patterns carry their copyright and licence in their header comment.
+  for (const [locale, title] of [["de", "German"], ["pl", "Polish"], ["pt", "Portuguese"], ["it", "Italian"]]) {
+    const file = join(languageData, locale, "hyphenation.pat");
+    if (!existsSync(file)) continue;
+    const header = readFileSync(file, "utf8").split("\n").filter((l) => l.startsWith("%")).map((l) => l.replace(/^% ?/, "")).join("\n");
+    out += entry(`${title} hyphenation patterns (hyph-utf8)`) + header.trim() + "\n";
+  }
+  if (existsSync(languagePacks))
+    for (const locale of readdirSync(languagePacks).sort()) {
+      const pack = read(join(languagePacks, locale, "pack.toml"));
+      const field = (k) => new RegExp(`^${k} = "(.*)"$`, "m").exec(pack)?.[1] ?? "";
+      const sources = [...pack.matchAll(/^url = "(.*)"$/gm)].map((m) => `  ${m[1]}`).join("\n");
+      out += entry(`Language pack ${locale} (${field("name")}): ${field("licence")}`) + `Sources:\n${sources}\n`;
+      for (const f of readdirSync(join(languagePacks, locale, "LICENCES")).sort())
+        out += `\n--- ${locale}/LICENCES/${f}\n` + read(join(languagePacks, locale, "LICENCES", f)) + "\n";
+    }
+}
+
 const at = process.argv.indexOf("--out");
 const dest = at > 0 ? resolve(process.argv[at + 1]) : join(ROOT, "apps/key/build/THIRD-PARTY-NOTICES.txt");
 mkdirSync(dirname(dest), { recursive: true });

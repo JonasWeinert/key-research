@@ -33,6 +33,19 @@ so moving to a new upstream release is routine.
   that moved. Never commit edits inside the submodule from Key.
 - Binaries (`vendor/pdfium`) record their build and checksums; `scripts/fetch-pdfium.sh`
   installs them.
+- Data trees are fetched, not committed. `vendor/craft-i18n` is
+  [storytold/craft-i18n](https://github.com/storytold/craft-i18n)'s Language data at the commit
+  key-docx pins (`vendor/key-docx/craft-i18n.rev`; `upstream.json` records the same commit, the
+  archive URL and checksums over the files kept). There are no patches: the files stay
+  unmodified. Key keeps `language-data/` and the licences (not the interface catalogs), embeds it
+  into key-docx-host (`CRAFT_I18N_DIR` in `apps/key-office/apps/key/scripts/build-backend.mjs`),
+  and builds the Language packs the app bundles (`language-packs/`, `Resources/language-packs`)
+  from its `manifest.toml` (pinned URLs, SHA-256 and sizes) for `packs.locales`, Embeddable files
+  only (LICENSES.md, Language data). `node tools/vendor-update.mjs fetch craft-i18n` makes the
+  recorded tree and fails on any checksum mismatch (build-backend runs it); `update craft-i18n`
+  follows a moved `craft-i18n.rev` (or a changed `packs.locales`), records the new checksums and
+  runs `scripts/smoke-docx-language.cjs`; `verify` checks the commit matches key-docx's pin and
+  the tree is unchanged; `check` reports a moved pin or upstream.
 
 Not yet converted: `pdfium-render-tile` (its tile patch is described in `TILE_PATCH.md`) and
 `gpui-0.2.2-display-fix` (a backport of zed-industries/zed#38269) are still whole copies; their

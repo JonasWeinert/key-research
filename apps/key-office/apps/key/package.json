@@ -89,6 +89,10 @@
         "to": "zotero/key-sync.xpi"
       },
       {
+        "from": "../../../../vendor/craft-i18n/language-packs",
+        "to": "language-packs"
+      },
+      {
         "from": "../../../../data/citation",
         "to": "citation",
         "filter": [

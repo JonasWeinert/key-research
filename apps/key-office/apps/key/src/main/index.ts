@@ -3071,6 +3071,9 @@ else
       process.env.KEY_CITATION_STYLES_DIR = join(app.getPath("userData"), "citation-styles");
       // The shipped CSL styles and locales (CC BY-SA data files, read by the host on demand).
       process.env.KEY_CITATION_DATA_DIR ??= app.isPackaged ? join(process.resourcesPath, "citation") : join(root, "data/citation");
+      // The DOCX editor's bundled Language packs (spelling and hyphenation beyond English; separate
+      // data files under their own licences, vendor/craft-i18n, LICENSES.md).
+      process.env.KEY_DOCX_LANGUAGE_PACKS ??= app.isPackaged ? join(process.resourcesPath, "language-packs") : join(root, "vendor/craft-i18n/language-packs");
       registry = new Registry({
         registryDir: join(app.getPath("userData"), "workspaces"),
         defaultWorkspaceParent: workspaceParent,

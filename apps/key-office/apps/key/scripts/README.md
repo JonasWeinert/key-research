@@ -8,6 +8,10 @@ export KEY_HOST_EXECUTABLE=…/key-desktop-host
 export KEY_MODEL_DIR=~/Library/Caches/Key/dev-models   # smokes that load the bundled models
 ```
 
+`smoke-docx-language.cjs` needs no Electron: it drives `key-docx-host` itself (spelling,
+suggestions and hyphenation with the craft-i18n Language data and the bundled Language packs,
+and the host's RSS; `--json` for the full report).
+
 ## Running them
 
 ```sh

@@ -83,7 +83,7 @@
     "path": "vendor/key-docx",
     "repository": "https://github.com/JonasWeinert/key-docx",
     "branch": "main",
-    "commit": "df8960a4ade917b837866862a173808a904a1c0c",
+    "commit": "8d953d74ae3ba6a804f53bbbf1b2ad1dbe3df620",
     "upstream": {
       "repository": "https://github.com/storytold/wordcraft",
       "branch": "main",
@@ -98,6 +98,46 @@
       "vendor/key-docx/Cargo.toml",
       "-p",
       "key-docx-host"
+    ]
+  },
+  "craft-i18n": {
+    "kind": "data",
+    "repository": "https://github.com/storytold/craft-i18n",
+    "branch": "main",
+    "commit": "e56d26244bbac099bfd42e23fb12f78a4be418a7",
+    "pinnedBy": "vendor/key-docx/craft-i18n.rev",
+    "source": "https://codeload.github.com/storytold/craft-i18n/tar.gz/{commit}",
+    "path": "vendor/craft-i18n",
+    "keep": [
+      "language-data",
+      "ATTRIBUTION.md",
+      "LICENSE-MIT",
+      "LICENSE-APACHE"
+    ],
+    "sha256": "a05e40d733644f8438330a854bc21ddef3e639908873cfa46e843ffd633bda54",
+    "files": 104,
+    "packs": {
+      "path": "vendor/craft-i18n/language-packs",
+      "classes": [
+        "Embeddable"
+      ],
+      "locales": [
+        "es",
+        "fr",
+        "nl",
+        "pl",
+        "pt-br",
+        "ru",
+        "tr"
+      ],
+      "sha256": "2bd48af05d9348a6c3e985ce4a6c9786478185a61240ee0937a8091220965184",
+      "bytes": 29155153
+    },
+    "license": "Per file (LICENSES.md, Language data); craft-i18n itself MIT OR Apache-2.0",
+    "patchNotes": "No patches: every file is used unmodified (craft-i18n rule). Not committed: fetch builds it (build-backend.mjs runs `fetch craft-i18n`). Key keeps language-data/ and the licences (not the interface catalogs in locales/, which key-docx-host does not embed) and embeds it into key-docx-host through CRAFT_I18N_DIR; the Language packs Key bundles (Resources/language-packs) are built from language-data/manifest.toml for packs.locales, Embeddable files only.",
+    "test": [
+      "node",
+      "apps/key-office/apps/key/scripts/smoke-docx-language.cjs"
     ]
   }
 }
