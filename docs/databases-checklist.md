@@ -40,7 +40,7 @@ with `BLOCKED:` saying why, and go on to the next.
       on a read-only allowlist and by `events::library_changed()`; resolved-data-dependent
       indexes rebuild when it has moved. Tests: a renamed source shows its new title in the
       next window and re-sorts a relation-sorted view; a deleted source shows as broken.
-- [ ] 4.8 Journal undo and redo of row deletions update or drop the affected snapshot.
+- [x] 4.8 Journal undo and redo of row deletions update or drop the affected snapshot.
       Test: delete, undo, window shows the row again with its links.
 - [ ] 4.9 `database-changed` event with a payload (database id, revision) after every apply;
       Electron main forwards it to renderers (`rust-bridge.ts` and wherever

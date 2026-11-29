@@ -29,10 +29,15 @@ struct Cache {
     pending: std::collections::HashSet<String>,
     budget: usize,
     sequence: u64,
+    epoch: u64,
     #[cfg(test)]
     pause_loading: bool,
     #[cfg(test)]
     pause_initial: Option<String>,
+    #[cfg(test)]
+    pause_after_read: Option<String>,
+    #[cfg(test)]
+    read_paused: bool,
 }
 impl Cache {
     fn expire(&mut self, now: Instant) {
@@ -85,10 +90,15 @@ impl Default for Lifecycle {
                 pending: Default::default(),
                 budget: SNAPSHOT_BUDGET,
                 sequence: 0,
+                epoch: 0,
                 #[cfg(test)]
                 pause_loading: false,
                 #[cfg(test)]
                 pause_initial: None,
+                #[cfg(test)]
+                pause_after_read: None,
+                #[cfg(test)]
+                read_paused: false,
             }),
             lifecycle: Mutex::new(()),
             changed: Condvar::new(),
@@ -327,6 +337,7 @@ impl Lifecycle {
                     .wait(cache)
                     .map_err(|_| "Database cache lock poisoned")?;
             }
+            let epoch = cache.epoch;
             drop(cache);
             let loaded = (|| {
                 {
@@ -339,6 +350,23 @@ impl Lifecycle {
                 }
                 store.database_snapshot_start(id, SNAPSHOT_CHUNK)
             })();
+            #[cfg(test)]
+            {
+                let mut paused = self
+                    .0
+                    .cache
+                    .lock()
+                    .map_err(|_| "Database cache lock poisoned")?;
+                while paused.pause_after_read.as_deref() == Some(id) {
+                    paused.read_paused = true;
+                    self.0.changed.notify_all();
+                    paused = self
+                        .0
+                        .changed
+                        .wait(paused)
+                        .map_err(|_| "Database cache lock poisoned")?;
+                }
+            }
             let lifecycle = self
                 .0
                 .lifecycle
@@ -361,6 +389,11 @@ impl Lifecycle {
                 .lock()
                 .map_err(|_| "Database cache lock poisoned")?;
             cache.pending.remove(id);
+            if cache.epoch != epoch {
+                self.0.changed.notify_all();
+                drop(lifecycle);
+                continue;
+            }
             let result = loaded.and_then(|(snapshot, total)| {
                 self.start_locked(&mut cache, store, id, snapshot, total)
             });
@@ -598,6 +631,23 @@ impl Lifecycle {
             store.create_database(id, &default_schema())?;
         }
         Ok(())
+    }
+    /// Journal replay may restore rows in any database; discard snapshots after
+    /// replay even on error, since a multi-part replay may already have changed data.
+    pub fn journal_step<T>(
+        &self,
+        operation: impl FnOnce() -> Result<T, String>,
+    ) -> Result<T, String> {
+        let result = operation();
+        let mut cache = self
+            .0
+            .cache
+            .lock()
+            .map_err(|_| "Database cache lock poisoned")?;
+        cache.epoch = cache.epoch.wrapping_add(1);
+        cache.entries.clear();
+        self.0.changed.notify_all();
+        result
     }
     pub fn row(
         &self,
@@ -908,6 +958,105 @@ mod tests {
         assert!(!cache.entries.contains_key(&second.id));
         assert!(cache.entries.contains_key(&first.id));
         assert!(cache.entries.contains_key(&third.id));
+    }
+
+    #[test]
+    fn journal_undo_and_redo_reload_rows_and_their_links() {
+        let root = tempfile::tempdir().unwrap();
+        let store = Store::open(root.path()).unwrap();
+        let library = key_library::Library::open(root.path()).unwrap();
+        let lifecycle = Lifecycle::default();
+        let table = lifecycle.create(&store, &library, "Table").unwrap();
+        let note = store.save_note(None, None, "Subject", "", None).unwrap();
+        let subject = ItemRef::new("note", &note.id, None);
+        let row = store
+            .save_database_row(
+                &table.id,
+                None,
+                "A",
+                Some(&subject),
+                json!({"title":"Row"}).as_object().unwrap(),
+                "",
+            )
+            .unwrap();
+        let view = || {
+            lifecycle
+                .window(&store, &library, &table.id, &ViewSpec::default(), 0, 10)
+                .unwrap()
+        };
+        assert_eq!(view().total, 1);
+        store.delete_database_row(&table.id, &row.id).unwrap();
+        // The future apply command drops its snapshot after the deletion.
+        lifecycle.journal_step(|| Ok(())).unwrap();
+        assert_eq!(view().total, 0);
+        assert!(
+            store
+                .item_links("note", &note.id)
+                .unwrap()
+                .backlinks
+                .is_empty()
+        );
+        lifecycle.journal_step(|| store.undo()).unwrap();
+        let restored = view();
+        assert_eq!(restored.total, 1);
+        assert_eq!(restored.rows[0].id, row.id);
+        assert_eq!(
+            store.item_links("note", &note.id).unwrap().backlinks.len(),
+            1
+        );
+        lifecycle.journal_step(|| store.redo()).unwrap();
+        assert_eq!(view().total, 0);
+        assert!(
+            store
+                .item_links("note", &note.id)
+                .unwrap()
+                .backlinks
+                .is_empty()
+        );
+    }
+
+    #[test]
+    fn journal_replay_discards_an_in_flight_initial_snapshot() {
+        let root = tempfile::tempdir().unwrap();
+        let store = Store::open(root.path()).unwrap();
+        let library = key_library::Library::open(root.path()).unwrap();
+        let lifecycle = Lifecycle::default();
+        let table = lifecycle.create(&store, &library, "Table").unwrap();
+        let row = store
+            .save_database_row(
+                &table.id,
+                None,
+                "A",
+                None,
+                json!({"title":"Row"}).as_object().unwrap(),
+                "",
+            )
+            .unwrap();
+        store.delete_database_row(&table.id, &row.id).unwrap();
+        lifecycle.0.cache.lock().unwrap().pause_after_read = Some(table.id.clone());
+        std::thread::scope(|scope| {
+            let opening = scope.spawn(|| lifecycle.open(&store, &library, &table.id));
+            {
+                let mut cache = lifecycle.0.cache.lock().unwrap();
+                while !cache.read_paused {
+                    cache = lifecycle.0.changed.wait(cache).unwrap();
+                }
+            }
+            lifecycle.journal_step(|| store.undo()).unwrap();
+            {
+                let mut cache = lifecycle.0.cache.lock().unwrap();
+                cache.pause_after_read = None;
+                lifecycle.0.changed.notify_all();
+            }
+            assert_eq!(opening.join().unwrap().unwrap().row_count, 1);
+        });
+        assert_eq!(
+            lifecycle
+                .window(&store, &library, &table.id, &ViewSpec::default(), 0, 10)
+                .unwrap()
+                .total,
+            1
+        );
     }
 
     #[test]
