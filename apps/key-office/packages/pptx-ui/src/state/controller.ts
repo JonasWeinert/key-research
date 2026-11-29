@@ -6,7 +6,7 @@ import { useContext, useSyncExternalStore } from "react";
 import type { EngineClient } from "@key/office-kit/engine/client";
 import type { DocId, PageSize, Patch, ViewState } from "@key/office-kit/engine/protocol";
 import type { HostIntegration } from "@key/office-kit/host/integration";
-import { EditorContext, EditorController, EditorRegistry, kitRegistry, useEditor, type Decoration, type DialogComponent, type PaneDefinition, type UiCommand } from "@key/office-kit/state/editor";
+import { EditorContext, EditorController, EditorRegistry, kitRegistry, useEditor, type Decoration, type DialogComponent, type InputDialog, type PaneDefinition, type UiCommand } from "@key/office-kit/state/editor";
 import { clamp, nextDeck, sharedPatch, slideIndex, type DeckPatch, type DeckState, type Feedback } from "../engine/deck";
 
 export const pptxRegistry = new EditorRegistry(kitRegistry);
@@ -18,6 +18,10 @@ export function registerDialog(id: string, component: DialogComponent): void {
 }
 export function registerPane(def: PaneDefinition): void {
   pptxRegistry.registerPane(def);
+}
+/** The dialog a user-run command opens when it lacks its input (egui's dialogs for `{}` params). */
+export function registerInputDialog(map: InputDialog): void {
+  pptxRegistry.registerInputDialog(map);
 }
 
 /** PowerPoint's views: Normal (rail, slide, notes), Slide Sorter, Reading View. */
