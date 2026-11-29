@@ -158,7 +158,7 @@ thing (`LibraryHome.tsx`, `LibraryTable.tsx`, `motion/table`, `PropertyEditor.ts
       links with an open affordance; empty cells are blank. Editors open in place with no
       layout shift. The select editor is a popover with type-to-filter and "create option"
       inline.
-- [ ] 5b.7 Filter: a popover building conditions as rows (column, operator, value editor of
+- [x] 5b.7 Filter: a popover building conditions as rows (column, operator, value editor of
       the column's type), with nested groups available; active filters show as chips under
       the toolbar that can be edited or removed directly. No full sheet for a simple filter.
 - [ ] 5b.8 Optimistic: remove the `busy` gate. Adding, deleting, moving and editing show at

@@ -32,3 +32,13 @@ it("renders its filter builder as a dialog that can be dismissed", async () => {
   await act(async () => { [...host.querySelectorAll<HTMLButtonElement>("button")].find(button => button.textContent === "Cancel")!.click(); });
   expect(close).toHaveBeenCalledOnce();
 });
+
+it("uses a date picker and preserves a date-time offset in the typed condition", async () => {
+  const save = vi.fn();
+  const invoke: Invoke = async <T,>() => null as T;
+  await act(async () => root.render(<DatabaseFilterSheet initial={{ kind: "condition", column: "d", op: "is", value: "2024-02-01T14:30:00+02:00" }} columns={[{ id: "d", name: "Date", type: "date", config: {} }]} operators={{ date: ["is"] }} invoke={invoke} workspaceId="w" onSave={save} onClose={() => {}} />));
+  const picker = host.querySelector<HTMLInputElement>('input[aria-label="Filter date picker"]')!;
+  await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(picker, "2024-02-10"); picker.dispatchEvent(new Event("input", { bubbles: true })); });
+  await act(async () => { [...host.querySelectorAll<HTMLButtonElement>("button")].find(button => button.textContent === "Apply")!.click(); });
+  expect(save).toHaveBeenCalledWith({ kind: "condition", column: "d", op: "is", value: "2024-02-10T14:30:00+02:00" });
+});

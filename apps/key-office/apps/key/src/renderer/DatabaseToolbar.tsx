@@ -2,6 +2,7 @@ import { Button, Input } from "@key/design-system";
 import { useDismiss } from "@key-reader/ui/dismiss";
 import { useEffect, useRef, useState } from "react";
 import { DatabaseColumnMenu, DatabaseGroupMenu, DatabaseSortMenu, type DatabaseColumn } from "./DatabaseView";
+import { DatabaseFilterChips } from "./DatabaseFilterChips";
 import { condition, DatabaseFilterSheet } from "./DatabaseFilterSheet";
 import { filterConditionCount } from "./database-toolbar-model";
 import type { DatabaseColumn as StoredColumn, DatabaseFilter } from "./database-client";
@@ -38,7 +39,7 @@ export function UserDatabaseToolbar<T>({ columns, storedColumns, viewState, filt
   useDismiss(filterOpen, { refs: [filterAnchor], anchor: filterAnchor, onDismiss: () => setFilterOpen(false) });
   const count = filterConditionCount(filter);
   const fields: [string, string][] = storedColumns.map(column => [column.id, column.name]);
-  return <div className="key-db-toolbar">
+  return <><div className="key-db-toolbar">
     <div ref={filterAnchor} className="kx-menu">
       <Button type="button" className="kx-control" data-active={count > 0 || undefined} aria-expanded={filterOpen}
         aria-haspopup="dialog" disabled={!Object.keys(operators).length} onClick={() => { if (!filterOpen) setFilterDraft(filter); setFilterOpen(value => !value); }}>
@@ -55,5 +56,7 @@ export function UserDatabaseToolbar<T>({ columns, storedColumns, viewState, filt
         onBlur={() => { if (!search) setSearchOpen(false); }} onKeyDown={event => { if (event.key === "Escape") { onSearch(""); setSearchOpen(false); } }} /> :
         <Button type="button" className="kx-control" aria-label="Search database" onClick={() => setSearchOpen(true)}><Icon name="search" size={14} /></Button>}
     </div>
-  </div>;
+  </div>
+  <DatabaseFilterChips filter={filter} columns={storedColumns} operators={operators} invoke={invoke} workspaceId={workspaceId} onChange={onFilter} />
+  </>;
 }

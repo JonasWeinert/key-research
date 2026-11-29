@@ -395,3 +395,11 @@
 .key-db-date-editor .kui-input { min-height: 28px; min-width: 0; padding: 3px 7px; border: 1px solid var(--kx-line); border-radius: 5px; color: var(--kx-text); background: var(--kx-bg); font: 12px var(--kx-font); }
 .key-db-select-editor .kui-button { display: flex; justify-content: space-between; min-height: 28px; padding: 2px 6px; border: 0; border-radius: 5px; color: var(--kx-text); background: transparent; font: 12px var(--kx-font); }
 .key-db-select-editor .kui-button:hover { background: var(--kx-fill); }
+
+.key-db-filter-chips { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 20px 8px; }
+.key-db-filter-chip { position: relative; display: inline-flex; align-items: center; border-radius: 6px; background: var(--kx-accent-soft); }
+.key-ui-root .key-db-filter-chip > .kui-button { min-height: 24px; padding: 2px 6px; border: 0; border-radius: 6px; background: transparent; color: var(--kx-accent-text); font: 12px var(--kx-font); }
+.key-ui-root .key-db-filter-chip > .kui-button + .kui-button { padding-left: 2px; }
+.key-db-filter-context { color: var(--kx-text-3); }
+.key-db-filter-date { display: inline-flex; align-items: center; gap: 4px; }
+.key-db-filter-date > input { min-width: 0; max-width: 140px; }

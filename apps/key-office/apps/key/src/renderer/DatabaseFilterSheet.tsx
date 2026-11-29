@@ -1,7 +1,7 @@
 import { Button, Input, Select } from "@key/design-system";
 import { useState } from "react";
 import { DatabaseRelationEditor } from "./DatabaseRelationEditor";
-import { cellOptions } from "./database-cell-model";
+import { cellOptions, dateParts } from "./database-cell-model";
 import type { DatabaseColumn, DatabaseFilter } from "./database-client";
 import type { Invoke } from "./library-api";
 
@@ -45,11 +45,20 @@ export function DatabaseFilterSheet({ initial, columns, operators, invoke, works
       else if (column.type === "select" || (column.type === "multiSelect" && node.op === "contains")) editor = <Select aria-label="Filter value" value={String(node.value ?? "")} onChange={event => change(event.target.value || null)}><option value="">Choose…</option>{options.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</Select>;
       else if (column.type === "multiSelect") editor = <div>{options.map(item => <label key={item.id}><Input type="checkbox" checked={Array.isArray(node.value) && node.value.includes(item.id)} onChange={event => { const current = Array.isArray(node.value) ? node.value as string[] : []; change(event.target.checked ? [...current, item.id] : current.filter(id => id !== item.id)); }} />{item.name}</label>)}</div>;
       else if (column.type === "relation") editor = <DatabaseRelationEditor column={column} value={node.value} invoke={invoke} workspaceId={workspaceId} commitOnTab={false} onSave={change} onCancel={() => {}} onMove={() => {}} />;
+      else if (column.type === "date") {
+        const parts = dateParts(node.value);
+        const setDate = (start: string, end: string) => change(start ? (end ? { start, end } : start) : null);
+        editor = <span className="key-db-filter-date">
+          <Input aria-label="Filter date" placeholder="Date or date-time" value={parts.start} onChange={event => setDate(event.target.value, parts.end)} />
+          <Input type="date" aria-label="Filter date picker" value={/^\d{4}-\d{2}-\d{2}/.test(parts.start) ? parts.start.slice(0, 10) : ""} onChange={event => setDate(event.target.value ? event.target.value + parts.start.slice(10) : "", parts.end)} />
+          <Input aria-label="Filter end date" placeholder="End (optional)" value={parts.end} disabled={!parts.start} onChange={event => setDate(parts.start, event.target.value)} />
+        </span>;
+      }
       else if (column.type === "lookup") editor = <>
         <Select aria-label="Filter value type" value={typeof node.value === "number" ? "number" : typeof node.value === "boolean" ? "boolean" : "text"} onChange={event => change(event.target.value === "number" ? 0 : event.target.value === "boolean" ? false : "")}><option value="text">Text</option><option value="number">Number</option><option value="boolean">Checkbox</option></Select>
         {typeof node.value === "boolean" ? <Select aria-label="Filter value" value={String(node.value)} onChange={event => change(event.target.value === "true")}><option value="true">Checked</option><option value="false">Unchecked</option></Select> : <Input aria-label="Filter value" type={typeof node.value === "number" ? "number" : "text"} value={String(node.value ?? "")} onChange={event => change(typeof node.value === "number" ? Number(event.target.value) : event.target.value)} />}
       </>;
-      else editor = <Input aria-label="Filter value" type={["number", "createdAt", "updatedAt"].includes(column.type) ? "number" : "text"} value={String(node.value ?? "")} onChange={event => change(["number", "createdAt", "updatedAt"].includes(column.type) ? (event.target.value === "" ? null : Number(event.target.value)) : event.target.value)} />;
+      else editor = <Input aria-label="Filter value" type={["number", "createdAt", "updatedAt"].includes(column.type) ? "number" : column.type === "url" ? "url" : "text"} value={String(node.value ?? "")} onChange={event => change(["number", "createdAt", "updatedAt"].includes(column.type) ? (event.target.value === "" ? null : Number(event.target.value)) : event.target.value)} />;
     }
     return <div className="key-db-filter-condition">
       <Select aria-label="Filter column" value={node.column} onChange={event => { const next = columns.find(item => item.id === event.target.value); if (next) set(condition(next, operators)); }}>{columns.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</Select>
