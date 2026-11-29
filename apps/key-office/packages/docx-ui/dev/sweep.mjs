@@ -131,8 +131,9 @@ const EXPECT_OK_ERROR = new Set(["recipientList", "newRecipientList"]);
 const CANCEL = new Set(["labels"]);
 /** Dialogs whose change isn't on the undo stack (document protection, as in Word). */
 const NO_UNDO = new Set(["lockTracking"]);
-/** Dialogs whose default button keeps them open (Find Next, Insert, Mark). */
-const KEEP_OPEN = new Set(["find", "replace", "goto", "symbol", "specialCharacters", "crossReference", "markEntry", "tocOptions", "captionNumbering", "newLabel"]);
+/** Dialogs whose default button keeps them open (Find Next, Insert, Mark; Manual Hyphenation's Yes
+ *  goes on to the next word). */
+const KEEP_OPEN = new Set(["find", "replace", "goto", "symbol", "specialCharacters", "crossReference", "markEntry", "tocOptions", "captionNumbering", "newLabel", "manualHyphenation"]);
 
 /** Typical values per dialog before OK: [action, label or selector, value]. */
 const FILL = {

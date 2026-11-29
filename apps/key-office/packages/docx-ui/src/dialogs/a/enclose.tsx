@@ -30,17 +30,29 @@ function Outline({ shape, style, text }: { shape: Shape; style: Style; text: str
   );
 }
 
+/** Whether `c` is a full-width character (CJK, full-width forms): one fills an enclosure. */
+const wide = (c: string) => /[\u1100-\u115F\u2E80-\uA4CF\uAC00-\uD7A3\uF900-\uFAFF\uFE30-\uFE4F\uFF00-\uFF60\uFFE0-\uFFE6]/u.test(c);
+
+/** What an enclosure holds of `text`, as Word takes it from a longer selection: its first
+ *  full-width character, else its first one or two half-width characters. */
+export function encloseText(text: string): string {
+  const chars = [...text.trim()];
+  if (!chars.length) return "";
+  if (wide(chars[0]!)) return chars[0]!;
+  return chars.slice(0, chars[1] && !wide(chars[1]) ? 2 : 1).join("");
+}
+
 const EncloseDialog: DialogComponent = ({ editor, close }) => {
   const [style, setStyle] = useState<Style>("shrink");
   const [shape, setShape] = useState<Shape>("circle");
-  const [text, setText] = useState([...(editor.state.selection.text ?? "")].slice(0, 2).join(""));
+  const [text, setText] = useState(encloseText(editor.state.selection.text ?? ""));
   useEffect(() => {
     // Host query (expected): the selection as Enclose Characters sees it (engine `enclose_target`).
     query(editor, "format.encloseState")
       .then((v) => {
         const o = obj(v);
         const cur = obj(o.current);
-        if (str(o.text)) setText(str(o.text));
+        if (str(o.text)) setText(encloseText(str(o.text)));
         if (str(cur.style)) setStyle(str(cur.style) as Style);
         if (str(cur.shape)) setShape(str(cur.shape) as Shape);
       })
@@ -60,7 +72,7 @@ const EncloseDialog: DialogComponent = ({ editor, close }) => {
       <div className="kdx-columns" style={{ marginTop: 14 }}>
         <div className="kdx-stack">
           <Field label="Text">
-            <TextInput value={text} onChange={(v) => setText([...v].slice(0, 2).join(""))} label="Text" autoFocus />
+            <TextInput value={text} onChange={(v) => setText(encloseText(v))} label="Text" autoFocus />
           </Field>
           <Field label="Enclosure" disabled={style === "none"}>
             <Radios<Shape> value={shape} onChange={setShape} disabled={style === "none"} options={[["circle", "Circle"], ["square", "Square"], ["triangle", "Triangle"], ["diamond", "Diamond"]]} />
