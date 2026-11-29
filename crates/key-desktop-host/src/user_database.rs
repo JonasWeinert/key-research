@@ -24,8 +24,17 @@ struct CacheEntry {
     resolved_generation: Option<u64>,
     token: u64,
 }
+#[derive(Clone, Copy, Debug, serde::Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum Residency {
+    Shown,
+    Warm,
+    PutAway,
+}
 struct Cache {
     entries: HashMap<String, CacheEntry>,
+    residency: HashMap<String, Residency>,
+    discard_versions: HashMap<String, u64>,
     pending: std::collections::HashSet<String>,
     budget: usize,
     sequence: u64,
@@ -98,6 +107,8 @@ impl Default for Lifecycle {
         let cache = Arc::new(SharedCache {
             cache: Mutex::new(Cache {
                 entries: HashMap::new(),
+                residency: HashMap::new(),
+                discard_versions: HashMap::new(),
                 pending: Default::default(),
                 budget: SNAPSHOT_BUDGET,
                 sequence: 0,
@@ -217,6 +228,8 @@ impl Lifecycle {
                     .lock()
                     .map_err(|_| "Database cache lock poisoned")?;
                 cache.entries.remove(&id);
+                cache.residency.remove(&id);
+                cache.discard_versions.remove(&id);
                 self.0.changed.notify_all();
             }
         }
@@ -261,7 +274,7 @@ impl Lifecycle {
                 snapshot,
                 last_used: Instant::now(),
                 order: token,
-                shown: false,
+                shown: cache.residency.get(id) == Some(&Residency::Shown),
                 total,
                 loading,
                 failure: None,
@@ -363,7 +376,11 @@ impl Lifecycle {
             .cache
             .lock()
             .map_err(|_| "Database cache lock poisoned")?;
+        let version = *cache.discard_versions.get(id).unwrap_or(&0);
         loop {
+            if *cache.discard_versions.get(id).unwrap_or(&0) != version {
+                return Err("Database was put away".into());
+            }
             cache.expire(Instant::now());
             if cache.entries.contains_key(id) {
                 return Ok(cache);
@@ -385,6 +402,11 @@ impl Lifecycle {
                     .changed
                     .wait(cache)
                     .map_err(|_| "Database cache lock poisoned")?;
+            }
+            if *cache.discard_versions.get(id).unwrap_or(&0) != version {
+                cache.pending.remove(id);
+                self.0.changed.notify_all();
+                return Err("Database was put away".into());
             }
             let epoch = cache.epoch;
             drop(cache);
@@ -438,6 +460,11 @@ impl Lifecycle {
                 .lock()
                 .map_err(|_| "Database cache lock poisoned")?;
             cache.pending.remove(id);
+            if *cache.discard_versions.get(id).unwrap_or(&0) != version {
+                self.0.changed.notify_all();
+                drop(lifecycle);
+                return Err("Database was put away".into());
+            }
             if cache.epoch != epoch {
                 self.0.changed.notify_all();
                 drop(lifecycle);
@@ -467,7 +494,11 @@ impl Lifecycle {
         f: impl FnOnce(&mut TableSnapshot) -> Result<T, String>,
     ) -> Result<T, String> {
         let mut cache = self.ensure_started(store, library, id)?;
+        let version = *cache.discard_versions.get(id).unwrap_or(&0);
         loop {
+            if *cache.discard_versions.get(id).unwrap_or(&0) != version {
+                return Err("Database was put away".into());
+            }
             if !cache.entries.contains_key(id) {
                 drop(cache);
                 cache = self.ensure_started(store, library, id)?;
@@ -548,7 +579,11 @@ impl Lifecycle {
             && view.group.is_none()
             && view.search.trim().is_empty();
         let mut cache = self.ensure_started(store, library, id)?;
+        let version = *cache.discard_versions.get(id).unwrap_or(&0);
         loop {
+            if *cache.discard_versions.get(id).unwrap_or(&0) != version {
+                return Err("Database was put away".into());
+            }
             if !cache.entries.contains_key(id) {
                 drop(cache);
                 cache = self.ensure_started(store, library, id)?;
@@ -681,6 +716,52 @@ impl Lifecycle {
         }
         Ok(())
     }
+    /// Track the tab's residency without loading rows. Putting it away also cancels
+    /// pending loads so an old request cannot immediately recreate the snapshot.
+    pub fn set_residency(
+        &self,
+        library: &key_library::Library,
+        id: &str,
+        residency: Residency,
+    ) -> Result<(), String> {
+        let _lifecycle = self
+            .0
+            .lifecycle
+            .lock()
+            .map_err(|_| "Database lifecycle lock poisoned")?;
+        let record = library
+            .workspace_record(id)?
+            .ok_or("Unknown workspace record")?;
+        if record.kind != "database"
+            || record.properties.get("table") != Some(&serde_json::json!(true))
+        {
+            return Err("Not a table database".into());
+        }
+        let mut cache = self
+            .0
+            .cache
+            .lock()
+            .map_err(|_| "Database cache lock poisoned")?;
+        match residency {
+            Residency::PutAway => {
+                cache.residency.remove(id);
+                let version = cache.discard_versions.entry(id.to_string()).or_default();
+                *version = version.wrapping_add(1);
+                cache.entries.remove(id);
+            }
+            Residency::Shown | Residency::Warm => {
+                cache.residency.insert(id.to_string(), residency);
+                if let Some(entry) = cache.entries.get_mut(id) {
+                    entry.shown = residency == Residency::Shown;
+                    entry.last_used = Instant::now();
+                }
+                cache.enforce_budget(None);
+            }
+        }
+        self.0.changed.notify_all();
+        Ok(())
+    }
+
     /// Journal replay may restore rows in any database; discard snapshots after
     /// replay even on error, since a multi-part replay may already have changed data.
     pub fn journal_step<T>(
@@ -737,6 +818,9 @@ impl Lifecycle {
                 .lock()
                 .map_err(|_| "Database cache lock poisoned")?;
             cache.entries.remove(id);
+            cache.residency.remove(id);
+            let version = cache.discard_versions.entry(id.to_string()).or_default();
+            *version = version.wrapping_add(1);
             self.0.changed.notify_all();
         }
         drop(lifecycle);
@@ -1500,6 +1584,110 @@ mod tests {
             }
             assert_eq!(slow_open.join().unwrap().unwrap().row_count, 0);
         });
+    }
+
+    #[test]
+    fn residency_marks_shown_and_warm_and_put_away_releases_snapshot() {
+        let root = tempfile::tempdir().unwrap();
+        let store = Store::open(root.path()).unwrap();
+        let library = key_library::Library::open(root.path()).unwrap();
+        let lifecycle = Lifecycle::default();
+        let table = lifecycle.create(&store, &library, "Table").unwrap();
+        store
+            .save_database_row(
+                &table.id,
+                None,
+                "A",
+                None,
+                json!({"title":"Row"}).as_object().unwrap(),
+                "",
+            )
+            .unwrap();
+        lifecycle
+            .set_residency(&library, &table.id, Residency::Shown)
+            .unwrap();
+        lifecycle.open(&store, &library, &table.id).unwrap();
+        assert!(lifecycle.0.cache.lock().unwrap().entries[&table.id].shown);
+        lifecycle.journal_step(|| Ok(())).unwrap();
+        lifecycle.open(&store, &library, &table.id).unwrap();
+        assert!(lifecycle.0.cache.lock().unwrap().entries[&table.id].shown);
+        lifecycle
+            .set_residency(&library, &table.id, Residency::Warm)
+            .unwrap();
+        assert!(!lifecycle.0.cache.lock().unwrap().entries[&table.id].shown);
+        lifecycle
+            .set_residency(&library, &table.id, Residency::PutAway)
+            .unwrap();
+        assert!(
+            !lifecycle
+                .0
+                .cache
+                .lock()
+                .unwrap()
+                .entries
+                .contains_key(&table.id)
+        );
+        assert_eq!(
+            lifecycle
+                .window(&store, &library, &table.id, &ViewSpec::default(), 0, 10)
+                .unwrap()
+                .total,
+            1
+        );
+        assert!(!lifecycle.0.cache.lock().unwrap().entries[&table.id].shown);
+        assert!(
+            lifecycle
+                .set_residency(&library, "missing", Residency::Shown)
+                .is_err()
+        );
+        assert_eq!(
+            serde_json::from_value::<Residency>(json!("putAway")).unwrap(),
+            Residency::PutAway
+        );
+    }
+
+    #[test]
+    fn putting_away_cancels_an_initial_load() {
+        let root = tempfile::tempdir().unwrap();
+        let store = Store::open(root.path()).unwrap();
+        let library = key_library::Library::open(root.path()).unwrap();
+        let lifecycle = Lifecycle::default();
+        let table = lifecycle.create(&store, &library, "Table").unwrap();
+        lifecycle.0.cache.lock().unwrap().pause_after_read = Some(table.id.clone());
+        std::thread::scope(|scope| {
+            let opening = scope.spawn(|| lifecycle.open(&store, &library, &table.id));
+            {
+                let mut cache = lifecycle.0.cache.lock().unwrap();
+                while !cache.read_paused {
+                    cache = lifecycle.0.changed.wait(cache).unwrap();
+                }
+            }
+            lifecycle
+                .set_residency(&library, &table.id, Residency::PutAway)
+                .unwrap();
+            {
+                let mut cache = lifecycle.0.cache.lock().unwrap();
+                cache.pause_after_read = None;
+                lifecycle.0.changed.notify_all();
+            }
+            assert!(opening.join().unwrap().is_err());
+        });
+        assert!(
+            !lifecycle
+                .0
+                .cache
+                .lock()
+                .unwrap()
+                .entries
+                .contains_key(&table.id)
+        );
+        assert_eq!(
+            lifecycle
+                .open(&store, &library, &table.id)
+                .unwrap()
+                .row_count,
+            0
+        );
     }
 
     #[test]

@@ -27,6 +27,7 @@ fn read_only(command: &str) -> bool {
             | "store_database_window"
             | "store_database_row"
             | "store_database_resolve"
+            | "store_database_residency"
             | "store_source"
             | "store_sources"
             | "store_search"

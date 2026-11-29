@@ -51,7 +51,7 @@ with `BLOCKED:` saying why, and go on to the next.
       class the plan's "Memory and scheduling" section gives it; the startup orphan sweep
       runs at idle class off the startup path and yields between steps. Test in the style
       of the existing priority table tests.
-- [ ] 4.11 Residency: a host command that marks a database shown, warm or put away
+- [x] 4.11 Residency: a host command that marks a database shown, warm or put away
       (released), for the main process to call from the same policy as
       `viewer-residency.ts`. Wiring the tab lifecycle is phase 5; the command and its test
       are here.

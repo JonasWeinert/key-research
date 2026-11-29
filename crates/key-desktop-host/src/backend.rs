@@ -2991,7 +2991,7 @@ impl Host {
     }
     /// Workspace-library commands and reader commands for sources that live in key-store.
     async fn library_dispatch(&self, command: &str, args: &serde_json::Value) -> Option<Result<Output, String>> {
-        if matches!(command, "store_database_create" | "store_database_open" | "store_database_delete" | "store_database_row" | "store_database_window") {
+        if matches!(command, "store_database_create" | "store_database_open" | "store_database_delete" | "store_database_row" | "store_database_window" | "store_database_residency") {
             return Some(tokio::task::block_in_place(|| {
                 let store = &self.library.store;
                 let library = self.search.library();
@@ -3006,6 +3006,12 @@ impl Host {
                         let offset: usize = arg(args, "offset")?;
                         let limit: usize = arg(args, "limit")?;
                         json_output(self.user_databases.window(store, library, &id, &view, offset, limit)?)
+                    }
+                    "store_database_residency" => {
+                        let id: String = arg(args, "databaseId")?;
+                        let state: user_database::Residency = arg(args, "state")?;
+                        self.user_databases.set_residency(library, &id, state)?;
+                        json_output(())
                     }
                     "store_database_delete" => json_output(self.user_databases.delete(store, library, &arg::<String>(args, "databaseId")?)?),
                     "store_database_row" => {
