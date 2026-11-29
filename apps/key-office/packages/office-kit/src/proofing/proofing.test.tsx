@@ -138,7 +138,7 @@ describe("Spelling & Grammar pane", () => {
     await act(async () => reg.uiCommand("review.spelling")!(ed, {}));
     expect(ed.state.panes).toEqual([SPELLING_PANE]);
     const Pane = reg.paneFor(SPELLING_PANE)!.component;
-    await render(ed, <Pane editor={ed} />);
+    await render(ed, <Pane editor={ed} close={() => {}} />);
     expect(document.body.textContent).toContain("Not in Dictionary");
     expect(document.body.textContent).toContain("a teh b");
     expect([...document.body.querySelectorAll("button")].map((b) => b.textContent?.trim())).toEqual(expect.arrayContaining(["teh!", "Ignore Once", "Ignore All", "Add to Dictionary", "Change", "Change All"]));

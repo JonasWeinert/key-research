@@ -56,7 +56,7 @@ set(animations, { icon: "animation", compact: ["group:animation", "animation.opt
 set(slideShow, { icon: "slideShow", compact: ["show.fromStart", "show.fromCurrent", "show.customShow", "|", "show.setup", "slide.hide", "ui.show.rehearse"] });
 set(review, {
   icon: "comment",
-  compact: ["review.spelling", "review.thesaurus", "review.dictionary", "|", "comment.add", "comment.delete", "comment.prev", "comment.next", "|", "review.accessibility", "group:language", "|", "review.compare"],
+  compact: ["review.spelling", "review.thesaurus", "|", "comment.add", "comment.delete", "comment.prev", "comment.next", "|", "review.accessibility", "group:language", "|", "review.compare"],
 });
 set(view, {
   icon: "normalView",
