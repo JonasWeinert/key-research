@@ -104,7 +104,7 @@
     "kind": "submodule",
     "path": "vendor/key-pptx",
     "repository": "https://github.com/JonasWeinert/key-pptx",
-    "branch": "key/p1",
+    "branch": "main",
     "commit": "73bfc68fba830fc6392dcfd66918e1720b2fd2b0",
     "upstream": {
       "repository": "https://github.com/storytold/deckcraft",
