@@ -174,7 +174,9 @@ function Audience({ init }: { init: Init }) {
       if (s.transition && s.transition.durationMs > 0 && engine.current?.effects) await animate(s.transition.durationMs, (p) => draw({ transition: p }));
       else await draw();
       let now = s;
-      while (live() && now.action === "playStep" && now.stepMs && engine.current?.effects) {
+      // A step playing (after a click, or by itself once the slide came in) runs for its time,
+      // then the host may chain the next one.
+      while (live() && (now.action === "playStep" || (now.action === "slide" && now.playing)) && now.stepMs && engine.current?.effects) {
         const ms = now.stepMs;
         await animate(ms, (p) => draw({ t: (p * ms) / 1000 }));
         if (!live()) return;
@@ -375,7 +377,7 @@ function Presenter({ init }: { init: Init }) {
   const status = state?.status;
   const order = status?.order ?? deck?.slides.filter((s) => !s.hidden).map((s) => s.index) ?? [];
   const at = status ? order.indexOf(status.slide) : -1;
-  const next = status && !status.ended ? (status.step < status.steps ? status.slide : order[at + 1]) : undefined;
+  const next = status && !status.ended ? (status.step < status.steps ? status.slide : (status.next ?? order[at + 1] ?? undefined)) : undefined;
   const nextIsBuild = !!status && status.step < status.steps;
 
   return (
@@ -431,7 +433,7 @@ function Presenter({ init }: { init: Init }) {
         <aside className="kx-presenter-side">
           <section className="kx-presenter-next" aria-label="Next slide">
             <h2>{nextIsBuild ? "Next: animation on this slide" : next !== undefined ? "Next" : "End of show"}</h2>
-            <SlidePicture doc={init.doc} slide={next} stamp={String(next)} small />
+            <SlidePicture doc={init.doc} slide={next} stamp={`${next}:${status?.step}`} show={status?.show} next small />
           </section>
           <section className="kx-presenter-notes" aria-label="Notes" style={{ fontSize: noteSize }}>
             <div className="kx-presenter-notes-size">
@@ -460,7 +462,7 @@ function Presenter({ init }: { init: Init }) {
 
 /** A slide drawn by the host into a canvas the size of its box: the show's own frame for the
  *  current slide (its built state), else the slide alone. */
-function SlidePicture({ doc, slide, stamp, show, small, lazy, laser, laserAt, ended }: { doc: number; slide?: number; stamp: string; show?: number; small?: boolean; lazy?: boolean; laser?: (p: { x: number; y: number } | null) => void; laserAt?: { x: number; y: number } | null; ended?: boolean }) {
+function SlidePicture({ doc, slide, stamp, show, next, small, lazy, laser, laserAt, ended }: { doc: number; slide?: number; stamp: string; show?: number; next?: boolean; small?: boolean; lazy?: boolean; laser?: (p: { x: number; y: number } | null) => void; laserAt?: { x: number; y: number } | null; ended?: boolean }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [visible, setVisible] = useState(!lazy);
   useEffect(() => {
@@ -479,12 +481,14 @@ function SlidePicture({ doc, slide, stamp, show, small, lazy, laser, laserAt, en
     const dpr = window.devicePixelRatio || 1;
     c.width = Math.max(1, Math.round(c.clientWidth * dpr));
     c.height = Math.max(1, Math.round(c.clientHeight * dpr));
-    const frame = show !== undefined && !small ? showFrame(doc, show, c.width, c.height).catch(() => slideThumb(doc, slide, c.width, c.height)) : slideThumb(doc, slide, c.width, c.height);
+    // The show's own frames: the slide now as built so far, the next one as it first appears.
+    const own = show !== undefined && (!small || next);
+    const frame = own ? showFrame(doc, show, c.width, c.height, next ? slide : undefined).catch(() => slideThumb(doc, slide, c.width, c.height)) : slideThumb(doc, slide, c.width, c.height);
     void frame.then((f) => (live && f ? drawFrame(c, f) : undefined)).catch(() => undefined);
     return () => {
       live = false;
     };
-  }, [doc, slide, stamp, show, small, visible]);
+  }, [doc, slide, stamp, show, next, small, visible]);
   const point = (e: ReactPointerEvent) => {
     if (!laser) return;
     const r = e.currentTarget.getBoundingClientRect();
@@ -499,9 +503,9 @@ function SlidePicture({ doc, slide, stamp, show, small, lazy, laser, laserAt, en
   );
 }
 
-async function showFrame(doc: number, show: number, w: number, h: number): Promise<Frame | null> {
+async function showFrame(doc: number, show: number, w: number, h: number, slide?: number): Promise<Frame | null> {
   const { docxTransport } = await import("../office/transport");
-  const { result, binary } = await docxTransport.invoke("show.frame", { doc, show, width: w, height: h });
+  const { result, binary } = await docxTransport.invoke("show.frame", { doc, show, width: w, height: h, ...(slide !== undefined ? { slide } : {}) });
   const r = (result ?? {}) as { w?: number; h?: number };
   if (!binary || !r.w || !r.h) throw Error("no frame");
   return { kind: "rgba", w: r.w, h: r.h, data: new Uint8ClampedArray(binary.buffer as ArrayBuffer, binary.byteOffset, binary.byteLength) };

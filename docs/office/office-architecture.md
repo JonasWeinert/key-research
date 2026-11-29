@@ -84,6 +84,17 @@ command thread blocks on its queue (the DOCX back-end's idle tick trims the shar
 | `crates/key-index` | `DocumentSection.notes`; `chunk_document` puts every slide in the picker and its notes in its passages |
 | `scripts/smoke-pptx.cjs`, `scripts/lib/pptx.cjs` | A hand-written deck through the flows above |
 
+## Wave 2: citations and presenting (pptx-key)
+
+| Path | What |
+|---|---|
+| `packages/pptx-ui/src/citations/` | `PptxCitationTarget`: the kit's `CitationTarget` on the deck's `cite.*` (no footnotes, no other managers; Bibliography makes a "References" slide at the end unless the deck has the bibliography box); the Citations group on Insert; `caret.left/right` as `text.move`; `citeInNotes` (`text.edit {notes}` then Insert Citation) |
+| `packages/pptx-ui/src/notes/NotesPane.tsx` | `@` after a space and ⌃⌘C open Key's finder in the notes; notes holding citations are written as one `cmd.runSteps` edit of the changed range, so their links stay |
+| `packages/office-kit` | `DocCitation.slide/notes` carried into `CitationInfo.slide/inNotes` (the pane says "slide 3 · notes"); `HostIntegration.present` |
+| `apps/key/src/main/slide-show.ts`, `renderer/show/` | Slide Show, From Current Slide, Rehearse Timings: the show window full screen (simple full screen on macOS) on the display Key's window is not on, the presenter view on Key's display (current and next slide, notes, timer, clock, slide strip, black/white, laser, swap displays). The audience window owns the show through the host's `show.*` (frames as RGBA, transitions and steps on the UI's clock) and falls back to slide-by-slide PNGs on a host without it; the presenter view sends commands through the main process. Ending puts the deck at the slide it ended on; a rehearsal offers to keep the timings (`cmd.runSteps` of `transition.timing` + `show.setup {useTimings}`) |
+| `apps/key/src/main/index.ts` | File › Print Presentation (slides, notes pages, handouts) and Export Presentation › PDF, Notes Pages / Handouts through `doc.export {format: "pdf", params}`; `print-document` takes `layout`/`perPage` |
+| `renderer/office/DocumentInfo.tsx` | A deck's Info: its properties (`file.properties`), slides, hidden slides, sections, words on slides and in notes, dates, where it is kept |
+
 ## What the spike built and proved
 
 `crates/key-office-host/` (its own Cargo workspace, like `key-desktop-host`):

@@ -24,6 +24,10 @@ export interface ShowStatus {
   advanceAfterMs?: number;
   /** The host's show id (frames of the same show for the presenter view). */
   show?: number;
+  /** The step playing (or the first one, once the slide has come in) runs by itself. */
+  playing?: boolean;
+  /** The slide that follows in the show (the presenter view's Next); null at the end. */
+  next?: number | null;
 }
 
 /** A picture of the show: straight RGBA, or an image file's bytes. */
@@ -103,7 +107,7 @@ class HostShow implements ShowEngine {
     this.status = this.read(started);
   }
   private read(r: unknown): ShowStatus {
-    const s = (r ?? {}) as Partial<ShowStatus> & { playing?: boolean };
+    const s = (r ?? {}) as Partial<ShowStatus>;
     return {
       slide: s.slide ?? 0,
       step: s.step ?? 0,
@@ -115,6 +119,8 @@ class HostShow implements ShowEngine {
       transition: s.transition,
       advanceAfterMs: s.advanceAfterMs,
       show: this.id,
+      playing: !!s.playing,
+      next: s.next ?? null,
     };
   }
   private async go(command: string, extra: Record<string, unknown> = {}): Promise<ShowStatus> {
@@ -154,7 +160,8 @@ class SteppedShow implements ShowEngine {
     this.status = this.at(start, false);
   }
   private at(slide: number, ended: boolean): ShowStatus {
-    return { slide, step: 0, steps: 0, ended, order: this.order, action: ended ? "end" : "slide" };
+    const next = this.order[this.order.indexOf(slide) + 1];
+    return { slide, step: 0, steps: 0, ended, order: this.order, action: ended ? "end" : "slide", next: ended || next === undefined ? null : next };
   }
   private position(): number {
     return Math.max(0, this.order.indexOf(this.status.slide));

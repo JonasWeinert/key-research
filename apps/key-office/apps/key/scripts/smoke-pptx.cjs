@@ -227,6 +227,7 @@ async function until(what, check, timeout = 20000) {
     const show = (fn, arg) => audience.evaluate(({ fn, arg }) => new Function("show", "arg", `return (${fn})(show, arg)`)(window.__keyShow, arg), { fn: fn.toString(), arg });
     await until("the first slide drawn", async () => (await show((s) => s.state())).drawn > 0);
     assert.equal((await show((s) => s.state())).slide, 0);
+    assert.equal((await show((s) => s.state())).effects, true, "the host's show runs it (transitions and animations)");
     await presenter.getByText("Slide 1 of 4").waitFor();
     await presenter.getByText(/kingfisher survey/).waitFor();
     await show((s) => s.next());
