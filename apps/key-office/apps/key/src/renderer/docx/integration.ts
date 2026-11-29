@@ -251,8 +251,13 @@ export function hostIntegration(context: IntegrationContext): HostIntegration {
     onStatus: context.onStatus,
     file: (request) => filePage(context, request.page, request.params),
     notify: (message) => toast(message),
-    // File › Open and New from the editor's backstage open a tab of their own.
-    openDocument: (open) => void bridge().tabAction("open-document", { workspaceId, ...("path" in open ? { path: open.path } : { template: open.template }) }),
+    // File › Open and New from the editor's backstage open a tab of their own, and so does a
+    // document a command made (Labels, Envelopes, Merge, Compare into a new document): the
+    // engine has it open already, unsaved, and it saves itself as a new document does.
+    openDocument: (open) =>
+      void bridge()
+        .tabAction("open-document", { workspaceId, ...("path" in open ? { path: open.path } : "doc" in open ? { hostDoc: open.doc, title: open.title } : { template: open.template }) })
+        .catch((e) => toast(String(e).replace(/^Error: /, ""))),
     // Electron's clipboard, so word processors get RTF.
     clipboard: { write: (data) => void writeRichClipboard(data) },
   };

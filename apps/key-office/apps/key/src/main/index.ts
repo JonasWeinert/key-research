@@ -154,6 +154,9 @@ type OwnedView = {
     autoNamed?: boolean;
     /** A document reopened from a recovery copy (`doc.recoverable` id): its editor opens that. */
     recovered?: string;
+    /** A new document a command made in the DOCX host (Labels, Envelopes, Merge, Compare into a
+     *  new document), until its tab's editor shows it: its id there. */
+    hostDoc?: number;
   };
   contentKey?: string;
   /** What this pane showed before a link was followed in place, and after going back. */
@@ -1712,6 +1715,9 @@ async function closeViews(w: ShellWindow, ids: string[]): Promise<boolean> {
     if (kind && !(await kind.dispose(record))) return false;
     views.delete(viewId);
     documents?.closed(viewId);
+    // A document a command made whose tab never showed it: no editor closes it (it saved above).
+    const unshown = record.content?.section === "document" ? record.content.hostDoc : undefined;
+    if (unshown !== undefined) docxHost.closeDocument(unshown);
     if (searchPreviews.has(viewId)) {
       const session = searchPreviews.get(viewId)!;
       session.dismissed = true;
@@ -2315,11 +2321,14 @@ const DOCUMENT_FILTERS = [
 /** Opens a document file in a tab (or focuses its tab); without a path, a new untitled one.
  *  `anchor` (`heading:<slug>`, `bookmark:<name>`) or `text` is where it opens (a link or a
  *  search hit): the tab scrolls there once its editor is ready (renderer/docx/reveal.ts). */
-function openDocument(w: ShellWindow, p: { path?: string; workspaceId?: string; template?: string; title?: string; anchor?: string; text?: string; recovered?: string } = {}) {
+function openDocument(w: ShellWindow, p: { path?: string; workspaceId?: string; template?: string; title?: string; anchor?: string; text?: string; recovered?: string; hostDoc?: number } = {}) {
   if (!docxHost.available()) throw Error("The document editor isn't built in this copy of Key (npm run build:backend).");
   const path = p.path ? resolve(String(p.path)) : undefined;
   if (path && !isDocumentPath(path)) throw Error(`Key can't edit ${basename(path)}`);
   if (path && !existsSync(path)) throw Error(`This file is no longer at ${path}`);
+  // A document the engine made: unsaved from the start, so it saves itself (and closing asks).
+  const hostDoc = !path && p.hostDoc !== undefined && docxHost.isOpen(p.hostDoc) ? p.hostDoc : undefined;
+  if (p.hostDoc !== undefined && hostDoc === undefined) throw Error("The new document is no longer open in the document engine.");
   const key = path ? documentKey(path) : JSON.stringify(["document", null, null, `untitled:${randomUUID()}`]);
   const existing = [...views.values()].find((v) => v.contentKey === key);
   const reveal = () => {
@@ -2337,7 +2346,15 @@ function openDocument(w: ShellWindow, p: { path?: string; workspaceId?: string; 
     workspaceId: p.workspaceId ?? w.workspaceId,
     lastUsed: Date.now(),
     contentKey: key,
-    content: { section: "document", workspaceId: p.workspaceId ?? w.workspaceId, path, template: path ? undefined : p.template, recovered: path ? undefined : p.recovered },
+    ...(hostDoc !== undefined ? { dirty: true } : {}),
+    content: {
+      section: "document",
+      workspaceId: p.workspaceId ?? w.workspaceId,
+      path,
+      template: path ? undefined : p.template,
+      recovered: path ? undefined : p.recovered,
+      ...(hostDoc !== undefined ? { hostDoc, docId: hostDoc } : {}),
+    },
   }, w);
 }
 /** New documents Key kept copies of when it (or its document engine) last ended unexpectedly,
@@ -4041,6 +4058,7 @@ else
                 template: p.template,
                 title: p.title,
                 recovered: typeof p.recovered === "string" ? p.recovered : undefined,
+                hostDoc: Number.isSafeInteger(p.hostDoc) ? Number(p.hostDoc) : undefined,
                 anchor: typeof p.anchor === "string" ? p.anchor : undefined,
                 text: typeof p.text === "string" ? p.text : undefined,
               }),
@@ -4188,6 +4206,8 @@ else
               const opened = docId !== undefined && docId !== record.content.docId;
               Object.assign(record, { dirty: Boolean(p.dirty), title });
               record.content.docId = docId;
+              // Its editor shows the document a command made: the tab's from now on.
+              if (docId !== undefined && docId === record.content.hostDoc) delete record.content.hostDoc;
               if (changed) tabsChanged(w);
               if (opened) void documents.opened(record).catch(() => undefined);
               return snapshot(w);

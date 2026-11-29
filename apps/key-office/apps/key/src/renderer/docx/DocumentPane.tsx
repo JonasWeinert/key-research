@@ -42,6 +42,9 @@ export interface DocumentPaneProps {
   suspended?: boolean;
   /** A new document reopened from the copy the engine kept of it (`doc.recoverable` id). */
   recovered?: string;
+  /** A new document a command made (Labels, Envelopes, Merge, Compare into a new document): the
+   *  engine has it open already, with this id; the tab shows it rather than open another. */
+  hostDoc?: number;
 }
 
 /** The engine stopping again this soon after the tab reopened its document: the banner asks. */
@@ -55,7 +58,7 @@ const MAX_WAIT_MS = 20_000;
 type AutosaveResult = { saved: boolean; reason?: string; conflict?: "changed" | "missing"; error?: string; path?: string };
 type Recovered = { id: string; name: string; savedAt: string };
 
-export default function DocumentPane({ invoke, workspaceId, viewId, path, template, suspended, recovered: recoveredCopy }: DocumentPaneProps) {
+export default function DocumentPane({ invoke, workspaceId, viewId, path, template, suspended, recovered: recoveredCopy, hostDoc }: DocumentPaneProps) {
   const [available, setAvailable] = useState<boolean | null>(null);
   /** Bumped to open the file again (after the engine stopped, or another app changed it). */
   const [epoch, setEpoch] = useState(0);
@@ -175,7 +178,7 @@ export default function DocumentPane({ invoke, workspaceId, viewId, path, templa
   /** The record the engine keeps this document's recovery copy in (`doc.recovery`). */
   const copyId = useRef<string | null>(null);
   /** What the next opening opens instead of the file (a recovery copy), once. */
-  const reopen = useRef<DocxOpen | null>(recoveredCopy ? { recovered: recoveredCopy } : null);
+  const reopen = useRef<DocxOpen | null>(recoveredCopy ? { recovered: recoveredCopy } : hostDoc !== undefined ? { attach: hostDoc } : null);
   const restartedAt = useRef(0);
   const open = useMemo((): DocxOpen => {
     const next = reopen.current;
@@ -291,7 +294,7 @@ export default function DocumentPane({ invoke, workspaceId, viewId, path, templa
 
   // A recovery copy that can't be opened (its write never finished): the file, or a new document.
   const failed = (message: string) => {
-    if ("recovered" in open) {
+    if ("recovered" in open || "attach" in open) {
       setEpoch((n) => n + 1);
       return;
     }
