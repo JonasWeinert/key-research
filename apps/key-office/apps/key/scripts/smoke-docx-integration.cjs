@@ -106,7 +106,7 @@ async function until(what, check, timeout = 20000) {
     call = (command, args = {}) => page.evaluate(({ command, args, id }) => window.key.invoke(command, args, id), { command, args, id: ws.id });
     tabs = () => page.evaluate(() => window.key.tabs().then((t) => t.tabs));
     documentTab = async (name) => (await tabs()).find((t) => t.views[0]?.kind === "document" && (!name || t.title.replace(/ •$/, "") === name));
-    /** Runs `fn(editor, arg)` with a document tab's editor (renderer/docx/DocumentPane exposes it). */
+    /** Runs `fn(editor, arg)` with a document tab's editor (renderer/office/DocumentPane exposes it). */
     editorOf = (id) => (fn, arg) => page.evaluate(({ fn, id, arg }) => new Function("editor", "arg", `return (${fn})(editor, arg)`)(window.__keyDocx[id], arg), { fn: fn.toString(), id, arg });
     /** A document tab's text, as the engine has it now. */
     textOf = (id) =>

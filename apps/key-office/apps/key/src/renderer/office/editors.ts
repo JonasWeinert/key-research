@@ -1,5 +1,5 @@
 // The editors of this window's document tabs, by view id: Key's own panels (the inspector's
-// Document section, renderer/docx/DocumentInfo.tsx) read and change the open document through
+// Document section, renderer/office/DocumentInfo.tsx) read and change the open document through
 // them. Light on purpose (types only): importing it never loads the editor.
 import type { EditorController } from "@key/docx-ui";
 

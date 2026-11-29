@@ -33,6 +33,8 @@ export interface IntegrationContext {
   cards?: WorkCards;
   /** Saves now (the document saves itself; File › Save and ⌘S only hurry it). */
   saveNow(): void;
+  /** The tab's editor: "pptx" for a deck (its File › New makes a presentation). */
+  format?: "docx" | "pptx";
 }
 
 /** The pointer's last place, so a menu opened from the editor (Share) opens under it. */
@@ -44,12 +46,12 @@ if (typeof window !== "undefined") window.addEventListener("pointerdown", (e) =>
  *  menu of formats and dialogs, printed through the system's print panel (main/document-print.ts),
  *  and their Info is the inspector's Document section (DocumentInfo.tsx). Options stay the
  *  editor's one page, shown alone (its settings are the editor's, per document and session). */
-export function filePage(context: Pick<IntegrationContext, "workspaceId" | "viewId" | "saveNow">, page: string, params?: Record<string, unknown>): boolean {
+export function filePage(context: Pick<IntegrationContext, "workspaceId" | "viewId" | "saveNow" | "format">, page: string, params?: Record<string, unknown>): boolean {
   const { workspaceId, viewId } = context;
   const act = (name: string, payload: Record<string, unknown>) => void bridge().tabAction(name, payload).catch((e) => toast(String(e).replace(/^Error: /, "")));
   switch (page) {
     case "new":
-      act("open-document", { workspaceId });
+      act("open-document", { workspaceId, ...(context.format === "pptx" ? { format: "pptx" } : {}) });
       return true;
     case "open":
       act("choose-document", {});

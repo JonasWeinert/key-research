@@ -1,7 +1,7 @@
 // How notes reach the library: find sources for @-links and embeds, describe them for
 // cards and quotes, and open them (at a page when a quote has one).
 import { noteCitationFinder } from "./cite-finder/lazy";
-import { openFile } from "./docx/open";
+import { openFile } from "./office/open";
 import { retractionOf } from "./library-hygiene";
 import { bridge, shortCreators, type Invoke, type Source, type SourcePage } from "./library-api";
 import type { ItemLink, NoteCheckIssue, NoteCiteRequest, NoteCiteResult, NoteMediaHost, SourceRef } from "./note-editor";

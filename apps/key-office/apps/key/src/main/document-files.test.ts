@@ -41,6 +41,8 @@ describe("document files", () => {
     expect(fileStem("Grant: draft/2")).toBe("Grant draft 2");
     expect(fileStem("  ")).toBe("Untitled document");
     expect(fileStem("Report.docx")).toBe("Report");
+    expect(fileStem("Talk.pptx")).toBe("Talk");
+    expect(fileStem("", "Untitled presentation")).toBe("Untitled presentation");
   });
 
   it("saves a new document in the Documents folder, under a free name", async () => {

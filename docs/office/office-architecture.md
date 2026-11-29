@@ -72,6 +72,18 @@ Differences from the plan: document ids come from one allocator (no 2⁴⁰ spli
 command thread blocks on its queue (the DOCX back-end's idle tick trims the shared cache), and
 `doc.close` releases a document in its engine, not in the router.
 
+## Wave 1: decks in Key (pptx-key)
+
+| Path | What |
+|---|---|
+| `main/office-host.ts` | `WORD_EXTENSIONS`, `PRESENTATION_EXTENSIONS`, `officeKind(path)`; `recoverable()` lists both engines' copies, each with its `format` (requests without a document say `format: "pptx"` for decks); `thumbnail(path, edge)` draws a deck's first slide (`doc.open`, `render.thumb`, `doc.close`) for `key:thumbnail` |
+| `main/index.ts` | Document tabs carry `format`; New Presentation (File menu, the sidebar's create menu, the editor's File › New), Open Document… lists decks, Save As and Export Presentation per kind, print through `doc.export {format: "pdf"}`, recovery per engine, Finder/Dock decks open in tabs, tab kind `presentation` |
+| `main/document-files.ts` | A new deck's first save is `<title>.pptx` in Documents; `.ppt` is read-only like `.doc` |
+| `renderer/office/` (was `renderer/docx`) | `DocumentPane` picks the editor by kind (`DocxEditor` or `@key/pptx-ui`'s `PptxEditor`); autosave, banners, recovery, reveal and residency are shared; `reveal.ts` `revealInDeck` (`slide:<key>` through `revealSlide`, a passage through `query.text`) |
+| `crates/key-store` | Deck extensions are kind `document`; search and link labels take `slide:` anchors; the [[ picker lists slides |
+| `crates/key-index` | `DocumentSection.notes`; `chunk_document` puts every slide in the picker and its notes in its passages |
+| `scripts/smoke-pptx.cjs`, `scripts/lib/pptx.cjs` | A hand-written deck through the flows above |
+
 ## What the spike built and proved
 
 `crates/key-office-host/` (its own Cargo workspace, like `key-desktop-host`):

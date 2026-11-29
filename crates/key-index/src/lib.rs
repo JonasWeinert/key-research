@@ -101,33 +101,47 @@ pub trait PdfText: Send + Sync + 'static {
 #[derive(Clone, Debug, Default, serde::Deserialize)]
 #[serde(default)]
 pub struct DocumentText {
+    /// The document's title property (a deck without one says `null`).
+    #[serde(deserialize_with = "null_as_empty")]
     pub title: String,
     pub sections: Vec<DocumentSection>,
 }
 
-/// The text under one heading (the first section, before any heading, has no anchor).
+fn null_as_empty<'de, D: serde::Deserializer<'de>>(d: D) -> std::result::Result<String, D::Error> {
+    Ok(<Option<String> as serde::Deserialize>::deserialize(d)?.unwrap_or_default())
+}
+
+/// The text under one heading (the first section, before any heading, has no anchor), or one
+/// slide of a deck (anchor `slide:<key>`, its title as the heading, its speaker notes).
 #[derive(Clone, Debug, Default, serde::Deserialize)]
 #[serde(default)]
 pub struct DocumentSection {
-    /// `heading:<slug>`, or empty before the first heading.
+    /// `heading:<slug>`, `slide:<key>`, or empty before the first heading.
     pub anchor: String,
     pub heading: String,
     pub level: u32,
     pub paragraphs: Vec<String>,
+    /// A slide's speaker notes.
+    pub notes: Vec<String>,
 }
 
 /// A document's passages: each heading (kind "heading", for the link picker), then its
 /// paragraphs grouped as for text files, all carrying the heading's anchor in `section` so a
-/// search hit opens the document there.
+/// search hit opens the document there. A deck's slides are its sections: every slide is in the
+/// picker (by its title, else "Slide n"), and its body and speaker notes are its passages.
 pub fn chunk_document(document: &DocumentText) -> Vec<ChunkInput> {
     let mut out = Vec::new();
+    let mut slides = 0;
     for section in &document.sections {
         let anchor = Some(section.anchor.clone()).filter(|a| !a.is_empty());
+        let slide = section.anchor.starts_with("slide:");
+        slides += usize::from(slide);
         let heading = section.heading.trim();
-        if anchor.is_some() && !heading.is_empty() {
-            out.push(ChunkInput { text: heading.to_string(), kind: Some("heading".into()), section: anchor.clone(), ..Default::default() });
+        let label = if heading.is_empty() && slide { format!("Slide {slides}") } else { heading.to_string() };
+        if anchor.is_some() && !label.is_empty() {
+            out.push(ChunkInput { text: label, kind: Some("heading".into()), section: anchor.clone(), ..Default::default() });
         }
-        let text = section.paragraphs.iter().map(|p| p.trim()).filter(|p| !p.is_empty()).collect::<Vec<_>>().join("\n\n");
+        let text = section.paragraphs.iter().chain(&section.notes).map(|p| p.trim()).filter(|p| !p.is_empty()).collect::<Vec<_>>().join("\n\n");
         if text.is_empty() {
             continue;
         }
@@ -1192,9 +1206,9 @@ mod tests {
         let doc = |methods: &str| DocumentText {
             title: "Thesis".into(),
             sections: vec![
-                DocumentSection { anchor: String::new(), heading: String::new(), level: 0, paragraphs: vec!["A preface.".into()] },
-                DocumentSection { anchor: "heading:methods".into(), heading: "Methods".into(), level: 1, paragraphs: vec![methods.into(), "".into()] },
-                DocumentSection { anchor: "heading:results".into(), heading: "Results".into(), level: 1, paragraphs: vec!["Nets worked.".into()] },
+                DocumentSection { anchor: String::new(), heading: String::new(), level: 0, paragraphs: vec!["A preface.".into()], ..Default::default() },
+                DocumentSection { anchor: "heading:methods".into(), heading: "Methods".into(), level: 1, paragraphs: vec![methods.into(), "".into()], ..Default::default() },
+                DocumentSection { anchor: "heading:results".into(), heading: "Results".into(), level: 1, paragraphs: vec!["Nets worked.".into()], ..Default::default() },
             ],
         };
         let chunks = chunk_document(&doc("We sampled villages."));
@@ -1213,6 +1227,29 @@ mod tests {
         let edited = chunk_document(&doc("We sampled forty villages."));
         let changed: Vec<&str> = edited.iter().filter(|c| !chunks.iter().any(|o| o.text == c.text)).map(|c| c.text.as_str()).collect();
         assert_eq!(changed, ["We sampled forty villages."]);
+    }
+
+    #[test]
+    fn decks_are_cut_by_slide_with_notes_and_every_slide_in_the_picker() {
+        // As `key-office-host --extract` prints a deck: one section per slide.
+        let deck: DocumentText = serde_json::from_value(serde_json::json!({
+            "title": null,
+            "sections": [
+                {"anchor": "slide:256", "heading": "Malaria in Kenya", "level": 1, "paragraphs": ["Bed nets cut cases."], "notes": ["Say the 2019 figure."], "hidden": false},
+                {"anchor": "slide:257", "heading": "", "level": 1, "paragraphs": [], "notes": [], "hidden": false},
+            ],
+        }))
+        .unwrap();
+        let chunks = chunk_document(&deck);
+        let shape: Vec<(Option<&str>, Option<&str>, String)> = chunks.iter().map(|c| (c.kind.as_deref(), c.section.as_deref(), c.text.clone())).collect();
+        assert_eq!(
+            shape,
+            [
+                (Some("heading"), Some("slide:256"), "Malaria in Kenya".to_string()),
+                (Some("paragraph"), Some("slide:256"), "Bed nets cut cases. Say the 2019 figure.".to_string()),
+                (Some("heading"), Some("slide:257"), "Slide 2".to_string()),
+            ]
+        );
     }
 
     /// An indexer without its worker threads, to inspect scheduling.

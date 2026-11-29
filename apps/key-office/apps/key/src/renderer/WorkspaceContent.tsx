@@ -25,7 +25,7 @@ const InboxPage = lazyComponent(() => import("./InboxPage").then((m) => m.defaul
 const DatabaseSearchPage = lazyComponent(() => import("./DatabaseSearchPage").then((m) => m.default));
 const ReviewPage = lazyComponent(() => import("./review/ReviewPage").then((m) => m.default));
 const LinkedFileView = lazyComponent(() => import("./LinkedFileView").then((m) => m.default));
-const DocumentPane = lazyComponent(() => import("./docx/DocumentPane").then((m) => m.default));
+const DocumentPane = lazyComponent(() => import("./office/DocumentPane").then((m) => m.default));
 const EntityPage = lazyComponent(() => import("./EntityPage").then((m) => m.default));
 
 interface Workspace {
@@ -242,6 +242,8 @@ export interface ContentSpec {
   recovered?: string;
   /** A new document a command made, which the DOCX host has open already (its id there). */
   hostDoc?: number;
+  /** A document tab's editor: "pptx" for a deck. */
+  format?: "docx" | "pptx";
 }
 export default function WorkspaceContent({
   viewId,
@@ -768,6 +770,7 @@ export default function WorkspaceContent({
           template={spec.template}
           recovered={spec.recovered}
           hostDoc={spec.hostDoc}
+          format={spec.format}
           suspended={!visible && !!tabs.tabs.some((t) => t.views.some((v) => v.id === viewId && v.suspended))}
         />
       )}

@@ -1,7 +1,10 @@
 // A document tab: Word, OpenDocument and RTF files in the DOCX editor (@key/docx-ui,
-// apps/key-office/packages/docx-ui). The engine runs in key-office-host behind the main process; this pane gives
-// the editor Key's transport and integration, shows Key's citation finder when it asks, and
-// keeps the tab's title and unsaved state in step.
+// apps/key-office/packages/docx-ui), PowerPoint decks in the presentation editor (@key/pptx-ui,
+// apps/key-office/packages/pptx-ui). Both engines run in key-office-host behind the main
+// process; this pane gives the editor Key's transport and integration, shows Key's citation
+// finder when it asks, and keeps the tab's title and unsaved state in step. Everything below is
+// the same for both kinds: only the editor, where a link opens it (a heading or a slide) and
+// some words differ.
 //
 // Files are Key's, like notes: the editor has no File tab (integration.ts `filePage`), and the
 // document saves itself (main/document-files.ts) a moment after the writing pauses, when the
@@ -22,7 +25,9 @@ import { toast } from "../item-actions";
 import { CiteFinder } from "../cite-finder/CiteFinder";
 import { hostIntegration, type PickRequest } from "./integration";
 import { DocumentWorkCard, WorkCards } from "./work-card";
-import { DOCUMENT_REVEAL_EVENT, revealInDocument, takeDocumentReveal, type DocumentPlace } from "./reveal";
+import { DOCUMENT_REVEAL_EVENT, revealInDeck, revealInDocument, takeDocumentReveal, type DocumentPlace } from "./reveal";
+import { PptxEditor, type PptxController, type PptxOpen } from "@key/pptx-ui";
+import { isPresentationFile } from "./open";
 import { docxAvailable, docxTransport, onDocxEvent } from "./transport";
 import { setDocumentEditor } from "./editors";
 import "./docx.css";
@@ -45,7 +50,12 @@ export interface DocumentPaneProps {
   /** A new document a command made (Labels, Envelopes, Merge, Compare into a new document): the
    *  engine has it open already, with this id; the tab shows it rather than open another. */
   hostDoc?: number;
+  /** "pptx": a deck (an untitled one has no file to say so). */
+  format?: "docx" | "pptx";
 }
+
+/** Either editor, as this pane uses it. */
+type OfficeEditor = EditorController | PptxController;
 
 /** The engine stopping again this soon after the tab reopened its document: the banner asks. */
 const RESTART_WINDOW_MS = 30_000;
@@ -58,7 +68,10 @@ const MAX_WAIT_MS = 20_000;
 type AutosaveResult = { saved: boolean; reason?: string; conflict?: "changed" | "missing"; error?: string; path?: string };
 type Recovered = { id: string; name: string; savedAt: string };
 
-export default function DocumentPane({ invoke, workspaceId, viewId, path, template, suspended, recovered: recoveredCopy, hostDoc }: DocumentPaneProps) {
+export default function DocumentPane({ invoke, workspaceId, viewId, path, template, suspended, recovered: recoveredCopy, hostDoc, format }: DocumentPaneProps) {
+  // The editor is chosen once: Save As keeps a deck a deck.
+  const [deck] = useState(() => format === "pptx" || (!!path && isPresentationFile(path)));
+  const noun = deck ? "presentation" : "document";
   const [available, setAvailable] = useState<boolean | null>(null);
   /** Bumped to open the file again (after the engine stopped, or another app changed it). */
   const [epoch, setEpoch] = useState(0);
@@ -70,7 +83,7 @@ export default function DocumentPane({ invoke, workspaceId, viewId, path, templa
   const [saveError, setSaveError] = useState("");
   const [recovered, setRecovered] = useState<Recovered | null>(null);
   const doc = useRef<number | undefined>(undefined);
-  const editorRef = useRef<EditorController | null>(null);
+  const editorRef = useRef<OfficeEditor | null>(null);
   const status = useRef({ dirty: false, title: "" });
   const root = useRef<HTMLDivElement>(null);
   // Save As gives an untitled document its file: the open editor keeps its document.
@@ -165,6 +178,7 @@ export default function DocumentPane({ invoke, workspaceId, viewId, path, templa
         workspaceId,
         viewId,
         cards,
+        format: deck ? "pptx" : "docx",
         showPicker: setPick,
         saveNow: () => void saveNow(),
         onStatus: (next) => {
@@ -172,7 +186,7 @@ export default function DocumentPane({ invoke, workspaceId, viewId, path, templa
           report();
         },
       }),
-    [invoke, workspaceId, viewId, cards, saveNow],
+    [invoke, workspaceId, viewId, cards, saveNow, deck],
   );
   const client = useMemo(() => new EngineClient(docxTransport), []);
   /** The record the engine keeps this document's recovery copy in (`doc.recovery`). */
@@ -183,7 +197,7 @@ export default function DocumentPane({ invoke, workspaceId, viewId, path, templa
   const open = useMemo((): DocxOpen => {
     const next = reopen.current;
     reopen.current = null;
-    return next ?? (latestPath.current ? { path: latestPath.current } : { new: true as const, template });
+    return next ?? (latestPath.current ? { path: latestPath.current } : deck ? { new: true as const } : { new: true as const, template });
   }, [epoch]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
@@ -216,7 +230,7 @@ export default function DocumentPane({ invoke, workspaceId, viewId, path, templa
         if (copy && (dirty || !latestPath.current)) reopen.current = { recovered: copy };
         copyId.current = null;
         setEpoch((n) => n + 1);
-        toast(reopen.current ? "The document engine restarted. This document reopened with the changes it had kept." : "The document engine restarted. This document reopened.");
+        toast(reopen.current ? `The document engine restarted. This ${noun} reopened with the changes it had kept.` : `The document engine restarted. This ${noun} reopened.`);
       }),
     [viewId],
   );
@@ -228,7 +242,7 @@ export default function DocumentPane({ invoke, workspaceId, viewId, path, templa
         const { viewId: target, change } = (value ?? {}) as { viewId?: string; change?: "changed" | "missing" };
         if (target !== viewId || !change) return;
         if (change === "changed" && !status.current.dirty && !saver.current.busy) {
-          toast(`Reloaded “${status.current.title || "the document"}”: it was changed in another app.`);
+          toast(`Reloaded “${status.current.title || `the ${noun}`}”: it was changed in another app.`);
           setEpoch((n) => n + 1);
           return;
         }
@@ -249,9 +263,14 @@ export default function DocumentPane({ invoke, workspaceId, viewId, path, templa
       place.current = next;
       return;
     }
-    void revealInDocument(editor, next).then((found) => {
-      if (!found && next.anchor?.startsWith("heading:")) toast("That heading is no longer in the document.");
-    });
+    if (deck)
+      void revealInDeck(editor as PptxController, next).then((found) => {
+        if (!found && next.anchor?.startsWith("slide:")) toast("That slide is no longer in the presentation.");
+      });
+    else
+      void revealInDocument(editor as EditorController, next).then((found) => {
+        if (!found && next.anchor?.startsWith("heading:")) toast("That heading is no longer in the document.");
+      });
   }, []);
   useEffect(() => {
     const onReveal = (e: Event) => (e as CustomEvent<string>).detail === latestPath.current && revealPending();
@@ -259,10 +278,11 @@ export default function DocumentPane({ invoke, workspaceId, viewId, path, templa
     return () => window.removeEventListener(DOCUMENT_REVEAL_EVENT, onReveal);
   }, [revealPending]);
 
-  const ready = (editor: EditorController) => {
+  const ready = (editor: OfficeEditor) => {
     doc.current = editor.state.doc;
     editorRef.current = editor;
-    setDocumentEditor(viewId, editor);
+    // Key's Document panels (the inspector's Info) read Word documents' editors.
+    if (!deck) setDocumentEditor(viewId, editor as EditorController);
     status.current = { dirty: editor.state.dirty, title: editor.state.title };
     saver.current.paused = false;
     setDisk(null);
@@ -274,7 +294,7 @@ export default function DocumentPane({ invoke, workspaceId, viewId, path, templa
     // a property set in the inspector draws nothing new) puts the next save back.
     let rev = editor.state.rev;
     let dirty = editor.state.dirty;
-    editor.onPatch((patch) => {
+    (editor.onPatch as (listener: (patch: { rev: number; dirty: boolean }) => void) => unknown)((patch) => {
       const edited = patch.rev !== rev || (patch.dirty && !dirty);
       rev = patch.rev;
       dirty = patch.dirty;
@@ -287,9 +307,9 @@ export default function DocumentPane({ invoke, workspaceId, viewId, path, templa
         .tabAction("document-recovery", { viewId })
         .then((r) => setRecovered(((r as { copies?: Recovered[] })?.copies ?? [])[0] ?? null))
         .catch(() => {});
-    // Automated checks (scripts/smoke-docx.cjs) drive the editor through its controller.
-    const page = window as unknown as { key?: { automation?: boolean }; __keyDocx?: Record<string, EditorController> };
-    if (page.key?.automation) (page.__keyDocx ??= {})[viewId] = editor;
+    // Automated checks (scripts/smoke-docx.cjs, smoke-pptx.cjs) drive the editor through its controller.
+    const page = window as unknown as { key?: { automation?: boolean }; __keyDocx?: Record<string, OfficeEditor>; __keyDeck?: Record<string, OfficeEditor> };
+    if (page.key?.automation) (deck ? (page.__keyDeck ??= {}) : (page.__keyDocx ??= {}))[viewId] = editor;
   };
 
   // A recovery copy that can't be opened (its write never finished): the file, or a new document.
@@ -317,18 +337,18 @@ export default function DocumentPane({ invoke, workspaceId, viewId, path, templa
     return (
       <div className="kx-docx-message" role="status">
         <Icon name="doc" size={32} />
-        <p>The document editor isn't built in this copy of Key.</p>
-        <p className="kx-docx-hint">Run npm run build:backend in apps/key-office/apps/key, then open the document again.</p>
+        <p>The {noun} editor isn't built in this copy of Key.</p>
+        <p className="kx-docx-hint">Run npm run build:backend in apps/key-office/apps/key, then open the {noun} again.</p>
         {path && <button onClick={() => void bridge().openPath(path)}>Open in default app</button>}
       </div>
     );
   if (available === null) return <div className="kx-docx-pane" aria-busy="true" />;
-  const title = status.current.title || "This document";
+  const title = status.current.title || (deck ? "This presentation" : "This document");
   return (
     <div className="kx-docx-pane" ref={root}>
       {stopped && (
         <div className="kx-docx-banner" role="alert">
-          <span>The document engine stopped, and this document closed with it.</span>
+          <span>The document engine stopped, and this {noun} closed with it.</span>
           <button
             onClick={() => {
               if (copyId.current) reopen.current = { recovered: copyId.current };
@@ -337,7 +357,7 @@ export default function DocumentPane({ invoke, workspaceId, viewId, path, templa
               setEpoch((n) => n + 1);
             }}
           >
-            {latestPath.current ? "Reopen" : "New document"}
+            {latestPath.current ? "Reopen" : deck ? "New presentation" : "New document"}
           </button>
         </div>
       )}
@@ -358,7 +378,7 @@ export default function DocumentPane({ invoke, workspaceId, viewId, path, templa
       )}
       {!stopped && !disk && recovered && (
         <div className="kx-docx-banner" role="status">
-          <span>Key kept changes to this document that weren't saved when it last closed unexpectedly ({new Date(recovered.savedAt).toLocaleString()}).</span>
+          <span>Key kept changes to this {noun} that weren't saved when it last closed unexpectedly ({new Date(recovered.savedAt).toLocaleString()}).</span>
           <button onClick={() => void recover("restore")}>Restore</button>
           <button onClick={() => void recover("discard")}>Discard</button>
         </div>
@@ -375,9 +395,12 @@ export default function DocumentPane({ invoke, workspaceId, viewId, path, templa
           {path && <button onClick={() => void bridge().openPath(path)}>Open in default app</button>}
         </div>
       )}
-      {!stopped && (
-        <DocxEditor key={epoch} className="kx-docx-editor" client={client} host={integration} open={open} onReady={ready} onError={failed} suspended={suspended} />
-      )}
+      {!stopped &&
+        (deck ? (
+          <PptxEditor key={epoch} className="kx-docx-editor" client={client} host={integration} open={open as PptxOpen} onReady={ready} onError={failed} suspended={suspended} />
+        ) : (
+          <DocxEditor key={epoch} className="kx-docx-editor" client={client} host={integration} open={open} onReady={ready} onError={failed} suspended={suspended} />
+        ))}
       <DocumentWorkCard cards={cards} invoke={invoke} workspaceId={workspaceId} />
       {pick && <FinderFor key={pickKey(pick)} request={pick} invoke={invoke} workspaceId={workspaceId} onDone={() => setPick((p) => (p === pick ? null : p))} />}
     </div>

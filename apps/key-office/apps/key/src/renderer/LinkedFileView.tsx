@@ -2,7 +2,7 @@
 // back to the file (refusing to overwrite a version changed in another app); other text
 // shows as it is; everything else gets a Quick Look preview and "Open in default app".
 // The file is re-read when the folder watcher reports a change made elsewhere.
-import { isDocumentFile, openDocumentFile } from "./docx/open";
+import { isDocumentFile, openDocumentFile } from "./office/open";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "./icons";
 import { bridge, type Invoke } from "./library-api";
@@ -173,7 +173,7 @@ export default function LinkedFileView({ invoke, workspaceId, fileId }: { invoke
             </div>
             <p className="kx-linked-file-note">
               {OFFICE_FILE.test(file.name) ? "Key can't edit this yet. It opens in its default app. " : ""}
-              {isDocumentFile(file.name) ? "Documents open in Key's editor and save back to this file." : "Files in linked folders stay where they are. Only Markdown can be edited here."}
+              {isDocumentFile(file.name) ? "Documents and presentations open in Key's editors and save back to this file." : "Files in linked folders stay where they are. Only Markdown can be edited here."}
             </p>
           </div>
         )}

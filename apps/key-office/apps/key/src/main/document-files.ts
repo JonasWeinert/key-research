@@ -1,4 +1,5 @@
-// Documents' files, the way Key keeps notes: saved by themselves, never asked about.
+// Documents' files, the way Key keeps notes: saved by themselves, never asked about. Decks
+// (PowerPoint, the PPTX engine) are documents here too: the same saves, names and checks.
 //
 // - Autosave: the renderer asks after a pause in the writing, when the editor loses the focus
 //   and when the tab or window goes; closing a tab and quitting save too. The engine writes in
@@ -16,7 +17,7 @@
 // - Another app's changes: each save says what it expects on disk (the time and size Key last
 //   saw), and the engine refuses to write over anything else (`CHANGED_ON_DISK`). The folder
 //   is watched too, so a change made elsewhere while the document is open reaches its tab:
-//   without unsaved changes it reloads; with them the tab asks (renderer/docx/DocumentPane).
+//   without unsaved changes it reloads; with them the tab asks (renderer/office/DocumentPane).
 import { watch, type FSWatcher } from "node:fs";
 import { rename, stat } from "node:fs/promises";
 import { basename, dirname, extname, join } from "node:path";
@@ -37,6 +38,8 @@ export interface DocumentView {
     fileId?: string;
     /** The library source whose file it is. */
     sourceId?: string;
+    /** Which editor: "pptx" for a deck, else a Word document (an untitled tab has no path to say). */
+    format?: "docx" | "pptx";
     /** Key named the file after the document's title at its first save, and the user hasn't
      *  named it since: later saves rename it when the title changes. */
     autoNamed?: boolean;
@@ -53,8 +56,8 @@ export type AutosaveResult = {
   path?: string;
 };
 
-/** Formats the editor reads but does not write: saving asks for a .docx. */
-export const READ_ONLY_DOCUMENT = /\.(doc)$/i;
+/** Formats the editors read but do not write: saving asks for a .docx (a .pptx for a .ppt). */
+export const READ_ONLY_DOCUMENT = /\.(doc|ppt)$/i;
 
 type Disk = { mtime: number; size: number };
 type Watched = { path: string; watcher?: FSWatcher; timer?: ReturnType<typeof setTimeout> };
@@ -190,7 +193,8 @@ export class DocumentFiles {
     const workspaceId = view.content?.workspaceId ?? view.workspaceId;
     if (!workspaceId) throw Error("This document has no workspace to be saved in");
     const folder = await this.options.documentsFolder(workspaceId);
-    const path = await freePath(folder, fileStem((await this.nameHint(doc)) ?? view.title), ".docx");
+    const deck = view.content?.format === "pptx";
+    const path = await freePath(folder, fileStem((await this.nameHint(doc)) ?? view.title, deck ? "Untitled presentation" : undefined), deck ? ".pptx" : ".docx");
     if (!path) throw Error("No free name for the document in the Documents folder");
     return path;
   }
@@ -303,16 +307,16 @@ async function diskOf(path: string): Promise<Disk | undefined> {
 }
 
 /** A file name from a document's title: no path separators or control characters, not too long. */
-export function fileStem(title: string): string {
+export function fileStem(title: string, fallback = "Untitled document"): string {
   const cleaned = title
-    .replace(/\.(docx|dotx|docm|dotm|doc|odt|rtf)$/i, "")
+    .replace(/\.(docx|dotx|docm|dotm|doc|odt|rtf|pptx|potx|ppsx|pptm|ppt)$/i, "")
     .replace(/[\u0000-\u001f/\\:*?"<>|]+/g, " ")
     .replace(/\s+/g, " ")
     .trim()
     .replace(/^\.+/, "")
     .slice(0, 120)
     .trim();
-  return cleaned || "Untitled document";
+  return cleaned || fallback;
 }
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));

@@ -1,5 +1,5 @@
 import { cancelFindPdfs, useFindPdfRun } from "./find-pdf";
-import { openFile } from "./docx/open";
+import { openFile } from "./office/open";
 import { prepareReferences, preparedReferences } from "./cite";
 import { CreatorLink, TagLink, VenueLink } from "./entity-ui";
 import { SegmentedTabs } from "@key-reader/ui/SegmentedTabs";

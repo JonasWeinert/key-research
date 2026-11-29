@@ -33,7 +33,7 @@ import { hostKeyRequests, onWebProvidersChanged, pushHostKeys, startKeyedService
 import { startZoteroPluginSync } from "./zotero-sync";
 import { registerAddFromSource } from "./add-from-source";
 import { Registry, type WorkspaceInfo } from "./workspaces";
-import { OfficeHost, DOCUMENT_EXTENSIONS, isDocumentPath } from "./office-host";
+import { OfficeHost, WORD_EXTENSIONS, PRESENTATION_EXTENSIONS, isDocumentPath, isPresentationPath, officeKind, type OfficeKind } from "./office-host";
 import { coldViewers } from "./viewer-residency";
 import { DocumentFiles, READ_ONLY_DOCUMENT, type AutosaveResult } from "./document-files";
 import { printPdf } from "./document-print";
@@ -146,8 +146,10 @@ type OwnedView = {
     entityId?: string;
     /** A document (section "document"): its file, none until an untitled one is saved. */
     path?: string;
-    /** The document's id in the DOCX host, once its editor opened it (renderer/docx). */
+    /** The document's id in the office host, once its editor opened it (renderer/office). */
     docId?: number;
+    /** Which editor: "pptx" for a deck, else a Word document (untitled tabs have no path to say). */
+    format?: OfficeKind;
     /** An untitled document: the template it starts from. */
     template?: string;
     /** A document Key named after its title at its first save (main/document-files.ts). */
@@ -468,7 +470,7 @@ function viewKind(v: OwnedView | undefined) {
   if (section === "note" || section === "canvas" || section === "search" || section === "inbox") return section;
   if (section === "databases") return "database";
   if (section === "review") return "review";
-  if (section === "document") return "document";
+  if (section === "document") return formatOf(v?.content) === "pptx" ? "presentation" : "document";
   if (section === "webpage") return "web";
   if (section === "source" || section === "file" || ENTITY_SECTIONS.includes(section ?? "")) return "page";
   return "records";
@@ -1664,7 +1666,7 @@ async function closeViews(w: ShellWindow, ids: string[]): Promise<boolean> {
           : saved.conflict === "missing"
             ? "The file is no longer where Key opened it. Save puts it back there."
             : saved.reason === "readOnly"
-              ? "Key can't write this format; Save asks where to keep it as a Word document."
+              ? `Key can't write this format; Save asks where to keep it as ${record.content.format === "pptx" ? "a PowerPoint presentation" : "a Word document"}.`
               : `It could not be saved: ${saved.error ?? "unknown error"}`;
       const result = await dialog.showMessageBox(w.window, {
         type: "warning",
@@ -2309,7 +2311,7 @@ const contentKey = (section: string, workspaceId?: string, projectId?: string, i
   section === "record" && id
     ? JSON.stringify(["record", workspaceId, id])
     : JSON.stringify([section, workspaceId || null, projectId || null, id ?? null]);
-// ── Documents (the DOCX editor, renderer/docx) ─────────────────────────────────
+// ── Documents and presentations (the office editors, renderer/office) ─────────────────────────────────
 /** One tab per file, whichever window or workspace opened it. */
 const documentKey = (path: string) => JSON.stringify(["document", null, null, path]);
 const DOCUMENT_FILTERS = [
@@ -2318,13 +2320,24 @@ const DOCUMENT_FILTERS = [
   { name: "OpenDocument Text", extensions: ["odt"] },
   { name: "Rich Text Format", extensions: ["rtf"] },
 ];
+const PRESENTATION_FILTERS = [
+  { name: "PowerPoint Presentation", extensions: ["pptx"] },
+  { name: "PowerPoint Template", extensions: ["potx"] },
+  { name: "PowerPoint Show", extensions: ["ppsx"] },
+];
+/** The editor a tab's document is in: its file's, else what the tab was made as. */
+function formatOf(content: { path?: string; format?: OfficeKind } | undefined): OfficeKind {
+  return (content?.path ? officeKind(content.path) : undefined) ?? content?.format ?? "docx";
+}
 /** Opens a document file in a tab (or focuses its tab); without a path, a new untitled one.
  *  `anchor` (`heading:<slug>`, `bookmark:<name>`) or `text` is where it opens (a link or a
- *  search hit): the tab scrolls there once its editor is ready (renderer/docx/reveal.ts). */
-function openDocument(w: ShellWindow, p: { path?: string; workspaceId?: string; template?: string; title?: string; anchor?: string; text?: string; recovered?: string; hostDoc?: number } = {}) {
+ *  search hit): the tab scrolls there once its editor is ready (renderer/office/reveal.ts). */
+function openDocument(w: ShellWindow, p: { path?: string; workspaceId?: string; template?: string; title?: string; anchor?: string; text?: string; recovered?: string; hostDoc?: number; format?: OfficeKind } = {}) {
   if (!officeHost.available()) throw Error("The document editor isn't built in this copy of Key (npm run build:backend).");
   const path = p.path ? resolve(String(p.path)) : undefined;
   if (path && !isDocumentPath(path)) throw Error(`Key can't edit ${basename(path)}`);
+  // A deck (a .pptx, New Presentation) is in the PPTX editor; everything else in the DOCX one.
+  const format: OfficeKind = (path ? officeKind(path) : undefined) ?? (p.format === "pptx" ? "pptx" : "docx");
   if (path && !existsSync(path)) throw Error(`This file is no longer at ${path}`);
   // A document the engine made: unsaved from the start, so it saves itself (and closing asks).
   const hostDoc = !path && p.hostDoc !== undefined && officeHost.isOpen(p.hostDoc) ? p.hostDoc : undefined;
@@ -2342,7 +2355,7 @@ function openDocument(w: ShellWindow, p: { path?: string; workspaceId?: string; 
   add({
     id: randomUUID(),
     kind: "home",
-    title: path ? basename(path) : String(p.title || "Untitled document").slice(0, 200),
+    title: path ? basename(path) : String(p.title || (format === "pptx" ? "Untitled presentation" : "Untitled document")).slice(0, 200),
     workspaceId: p.workspaceId ?? w.workspaceId,
     lastUsed: Date.now(),
     contentKey: key,
@@ -2351,6 +2364,7 @@ function openDocument(w: ShellWindow, p: { path?: string; workspaceId?: string; 
       section: "document",
       workspaceId: p.workspaceId ?? w.workspaceId,
       path,
+      format,
       template: path ? undefined : p.template,
       recovered: path ? undefined : p.recovered,
       ...(hostDoc !== undefined ? { hostDoc, docId: hostDoc } : {}),
@@ -2365,15 +2379,40 @@ async function reopenUnsavedDocuments(w: ShellWindow) {
   const dir = join(app.getPath("userData"), "document-recovery");
   // Nothing kept (the usual case): the engine isn't started for this.
   if (!officeHost.available() || !(await readdir(dir).catch(() => [] as string[])).some((name) => !name.startsWith("."))) return;
-  const { result } = await officeHost.invoke("doc.recoverable", {});
-  const copies = ((result as { id: string; name: string; path?: string }[]) ?? []).filter((copy) => !copy.path);
-  for (const copy of copies) openDocument(w, { recovered: copy.id, title: "Recovered document" });
+  const copies = (await officeHost.recoverable()).filter((copy) => !copy.path);
+  for (const copy of copies) openDocument(w, { recovered: copy.id, format: copy.format, title: copy.format === "pptx" ? "Recovered presentation" : "Recovered document" });
   if (copies.length) notify("info", copies.length === 1 ? "Reopened a new document Key kept when it last closed unexpectedly" : `Reopened ${copies.length} new documents Key kept when it last closed unexpectedly`);
+}
+/** Decks' thumbnails by file, size and change time (each is a deck opened, drawn and closed). */
+const deckThumbnails = new Map<string, Promise<string | undefined>>();
+function deckThumbnail(path: string, edge: number): Promise<string | undefined> {
+  return stat(path).then((s) => {
+    const key = JSON.stringify([path, edge, Math.floor(s.mtimeMs), s.size]);
+    let made = deckThumbnails.get(key);
+    if (!made) {
+      made = officeHost.thumbnail(path, edge).then((drawn) => {
+        if (!drawn) return undefined;
+        // Straight RGBA from the engine; a bitmap here is BGRA.
+        const bgra = Buffer.from(drawn.rgba);
+        for (let i = 0; i < bgra.length; i += 4) [bgra[i], bgra[i + 2]] = [bgra[i + 2]!, bgra[i]!];
+        const image = nativeImage.createFromBitmap(bgra, { width: drawn.width, height: drawn.height });
+        return image.isEmpty() ? undefined : image.toDataURL();
+      });
+      made.catch(() => deckThumbnails.delete(key));
+      deckThumbnails.set(key, made);
+      while (deckThumbnails.size > 64) deckThumbnails.delete(deckThumbnails.keys().next().value!);
+    }
+    return made;
+  });
 }
 async function chooseDocument(w: ShellWindow) {
   const result = await dialog.showOpenDialog(w.window, {
     properties: ["openFile", "multiSelections"],
-    filters: [{ name: "Documents", extensions: DOCUMENT_EXTENSIONS }],
+    filters: [
+      { name: "Documents and Presentations", extensions: [...WORD_EXTENSIONS, ...PRESENTATION_EXTENSIONS] },
+      { name: "Documents", extensions: WORD_EXTENSIONS },
+      { name: "Presentations", extensions: PRESENTATION_EXTENSIONS },
+    ],
   });
   for (const path of result.canceled ? [] : result.filePaths) openDocument(w, { path });
 }
@@ -2386,10 +2425,11 @@ async function saveDocument(w: ShellWindow, view: OwnedView, saveAs = false): Pr
   if (doc === undefined || !officeHost.isOpen(doc)) throw Error(`“${view.title}” is not open any more. Reopen it from its file.`);
   let path = content.path;
   if (saveAs || !path || READ_ONLY_DOCUMENT.test(path)) {
-    const base = path ? basename(path, extname(path)) : view.title || "Untitled document";
+    const deck = formatOf(content) === "pptx";
+    const base = path ? basename(path, extname(path)) : view.title || (deck ? "Untitled presentation" : "Untitled document");
     const result = await dialog.showSaveDialog(w.window, {
-      defaultPath: join(path ? dirname(path) : app.getPath("documents"), `${base}${path && !READ_ONLY_DOCUMENT.test(path) ? extname(path) : ".docx"}`),
-      filters: DOCUMENT_FILTERS,
+      defaultPath: join(path ? dirname(path) : app.getPath("documents"), `${base}${path && !READ_ONLY_DOCUMENT.test(path) ? extname(path) : deck ? ".pptx" : ".docx"}`),
+      filters: deck ? PRESENTATION_FILTERS : DOCUMENT_FILTERS,
     });
     if (result.canceled || !result.filePath) return false;
     path = result.filePath;
@@ -2423,11 +2463,21 @@ const EXPORT_FORMATS: { format: string; label: string }[] = [
   { format: "md", label: "Markdown" },
   { format: "txt", label: "Plain Text" },
 ];
+/** A deck's copies in other formats (`doc.export`, the PPTX engine's encoders). */
+const PRESENTATION_EXPORT_FORMATS: { format: string; label: string }[] = [
+  { format: "pdf", label: "PDF" },
+  { format: "pptx", label: "PowerPoint Presentation" },
+  { format: "potx", label: "PowerPoint Template" },
+  { format: "txt", label: "Outline (Plain Text)" },
+  { format: "rtf", label: "Outline (Rich Text)" },
+];
+const exportFormats = (content: OwnedView["content"]) => (formatOf(content) === "pptx" ? PRESENTATION_EXPORT_FORMATS : EXPORT_FORMATS);
 async function exportDocument(w: ShellWindow, view: OwnedView, format: string): Promise<string | undefined> {
   const content = view.content;
   const doc = content?.docId;
   if (content?.section !== "document" || doc === undefined || !officeHost.isOpen(doc)) throw Error(`“${view.title}” is not open any more. Reopen it from its file.`);
-  const kind = EXPORT_FORMATS.find((f) => f.format === format);
+  const deck = formatOf(content) === "pptx";
+  const kind = exportFormats(content).find((f) => f.format === format);
   if (!kind) throw Error(`Key can't export ${format} files`);
   const base = content.path ? basename(content.path, extname(content.path)) : view.title || "Untitled document";
   const result = await dialog.showSaveDialog(w.window, {
@@ -2437,7 +2487,7 @@ async function exportDocument(w: ShellWindow, view: OwnedView, format: string): 
   if (result.canceled || !result.filePath) return undefined;
   const path = result.filePath;
   if (content.path && resolve(path) === resolve(content.path)) throw Error("Choose another name: the export would replace the document itself.");
-  if (format === "pdf") await officeHost.invoke("cmd.run", { doc, id: "file.exportPdf", params: { path } });
+  if (format === "pdf" && !deck) await officeHost.invoke("cmd.run", { doc, id: "file.exportPdf", params: { path } });
   else {
     const { binary } = await officeHost.invoke("doc.export", { doc, format });
     if (!binary) throw Error("The document engine gave nothing to export");
@@ -2458,6 +2508,13 @@ async function printDocument(view: OwnedView, options: { pages?: string; range?:
   try {
     const name = (content.path ? basename(content.path, extname(content.path)) : view.title || "Document").replace(/[\/:]+/g, " ").slice(0, 120) || "Document";
     const pdf = join(dir, `${name}.pdf`);
+    // A deck prints its slides (the PPTX engine's PDF); the panel offers the range.
+    if (formatOf(content) === "pptx") {
+      const { binary } = await officeHost.invoke("doc.export", { doc, format: "pdf" });
+      if (!binary) throw Error("The presentation engine gave nothing to print");
+      await writeFile(pdf, binary);
+      return await printPdf(pdf, name, {});
+    }
     const range = options.pages?.trim() ? { pages: options.pages.trim().slice(0, 500) } : options.range && ["current", "selection"].includes(options.range) ? { range: options.range } : {};
     const { result } = await officeHost.invoke("cmd.run", { doc, id: "file.printPdf", params: { path: pdf, ...range } });
     const pages = Number((result as { value?: { pages?: unknown } })?.value?.pages) || undefined;
@@ -2592,7 +2649,7 @@ async function restoredView(saved: SavedView): Promise<OwnedView | undefined> {
       if (!isDocumentPath(saved.path) || !existsSync(saved.path) || !officeHost.available()) return undefined;
       const key = documentKey(saved.path);
       if ([...views.values()].some((v) => v.contentKey === key)) return undefined;
-      const view: OwnedView = { id: randomUUID(), kind: "home", title: basename(saved.path), workspaceId: saved.workspaceId, lastUsed: Date.now(), contentKey: key, content: { section: "document", workspaceId: saved.workspaceId, path: saved.path } };
+      const view: OwnedView = { id: randomUUID(), kind: "home", title: basename(saved.path), workspaceId: saved.workspaceId, lastUsed: Date.now(), contentKey: key, content: { section: "document", workspaceId: saved.workspaceId, path: saved.path, format: officeKind(saved.path) } };
       views.set(view.id, view);
       return view;
     }
@@ -2877,6 +2934,7 @@ function baseMenu() {
             click: () => void importSources(),
           },
           { label: "New Document", click: () => void Promise.resolve().then(() => openDocument(focusedShell())).catch((e) => emit("operation-error", String(e))) },
+          { label: "New Presentation", click: () => void Promise.resolve().then(() => openDocument(focusedShell(), { format: "pptx" })).catch((e) => emit("operation-error", String(e))) },
           { label: "Open Document…", click: () => void chooseDocument(focusedShell()).catch((e) => emit("operation-error", String(e))) },
           {
             label: "Save",
@@ -2914,7 +2972,18 @@ function baseMenu() {
               click: () => {
                 const w = focusedShell();
                 const view = views.get(activeViewId(w) ?? "");
-                if (view?.content?.section === "document") void exportDocumentReporting(w, view, f.format);
+                if (view?.content?.section === "document" && formatOf(view.content) === "docx") void exportDocumentReporting(w, view, f.format);
+              },
+            })),
+          },
+          {
+            label: "Export Presentation",
+            submenu: PRESENTATION_EXPORT_FORMATS.map((f) => ({
+              label: `${f.label}…`,
+              click: () => {
+                const w = focusedShell();
+                const view = views.get(activeViewId(w) ?? "");
+                if (view?.content?.section === "document" && formatOf(view.content) === "pptx") void exportDocumentReporting(w, view, f.format);
               },
             })),
           },
@@ -3115,7 +3184,7 @@ else
       });
       // The DOCX editor's engine, started with the first document (main/office-host.ts).
       officeHost = new OfficeHost(process.env.KEY_OFFICE_HOST_EXECUTABLE, documentSaved, {
-        // Unsaved changes survive a crash of the engine or of Key (renderer/docx/DocumentPane offers them back).
+        // Unsaved changes survive a crash of the engine or of Key (renderer/office/DocumentPane offers them back).
         recoveryDir: join(app.getPath("userData"), "document-recovery"),
         beforeClose: (doc) => documents.flush(doc),
       });
@@ -3611,6 +3680,12 @@ else
       ipcMain.handle("key:thumbnail", async (event, path, size) => {
         shell(event.sender.id);
         const edge = Math.max(32, Math.min(800, Number(size) || 320));
+        // A deck's first slide, drawn by the PPTX engine (Quick Look has no generator for decks
+        // without PowerPoint or Keynote installed); the system's thumbnail when it can't.
+        if (isPresentationPath(String(path)) && officeHost.available()) {
+          const drawn = await deckThumbnail(String(path), edge).catch(() => undefined);
+          if (drawn) return drawn;
+        }
         const image = await nativeImage.createThumbnailFromPath(String(path), { width: edge, height: edge });
         return image.isEmpty() ? null : image.toDataURL();
       });
@@ -4062,6 +4137,7 @@ else
                 title: p.title,
                 recovered: typeof p.recovered === "string" ? p.recovered : undefined,
                 hostDoc: Number.isSafeInteger(p.hostDoc) ? Number(p.hostDoc) : undefined,
+                format: p.format === "pptx" ? "pptx" : undefined,
                 anchor: typeof p.anchor === "string" ? p.anchor : undefined,
                 text: typeof p.text === "string" ? p.text : undefined,
               }),
@@ -4075,7 +4151,7 @@ else
             if (view) return { saved: await saveDocument(w, view, Boolean(p.saveAs)), path: view.content?.path };
             return { saved: false };
           }
-          // A document's own save (renderer/docx/DocumentPane): after a pause in the writing,
+          // A document's own save (renderer/office/DocumentPane): after a pause in the writing,
           // when it loses the focus, and `force` to write over another app's changes.
           case "autosave-document": {
             const view = views.get(String(p.viewId));
@@ -4088,14 +4164,16 @@ else
             const view = views.get(String(p.viewId));
             const path = view?.content?.section === "document" ? view.content.path : undefined;
             if (!view || !path) return { copies: [] };
+            // Copies name no document: a deck's go to the PPTX engine.
+            const engine = formatOf(view.content) === "pptx" ? { format: "pptx" } : {};
             if (p.action === "discard" && typeof p.id === "string") {
-              await officeHost.invoke("doc.discardRecovered", { id: p.id });
+              await officeHost.invoke("doc.discardRecovered", { id: p.id, ...engine });
               return { copies: [] };
             }
             if (p.action === "restore" && typeof p.id === "string") {
               // The copy opens as a document of its own, is written over the file, and goes; the
               // tab then opens the file again.
-              const { result } = await officeHost.invoke("doc.openRecovered", { id: p.id });
+              const { result } = await officeHost.invoke("doc.openRecovered", { id: p.id, ...engine });
               const doc = (result as { doc: number }).doc;
               try {
                 const { result: saved } = await officeHost.invoke("doc.autosave", { doc, path });
@@ -4105,14 +4183,13 @@ else
               }
               return { copies: [], restored: true };
             }
-            const { result } = await officeHost.invoke("doc.recoverable", {});
             const mtime = await stat(path).then((s) => s.mtimeMs).catch(() => 0);
             const copies: { id: string; name: string; savedAt: string; path?: string }[] = [];
-            for (const copy of (result as { id: string; name: string; savedAt: string; path?: string }[]) ?? []) {
+            for (const copy of await officeHost.recoverable()) {
               if (!copy.path || resolve(copy.path) !== resolve(path)) continue;
               // Saved since the copy was made (Key ended before the engine could let it go): stale.
               const at = Date.parse(copy.savedAt);
-              if (Number.isFinite(at) && at + 1000 <= mtime) void officeHost.invoke("doc.discardRecovered", { id: copy.id }).catch(() => undefined);
+              if (Number.isFinite(at) && at + 1000 <= mtime) void officeHost.invoke("doc.discardRecovered", { id: copy.id, ...(copy.format === "pptx" ? { format: "pptx" } : {}) }).catch(() => undefined);
               else copies.push(copy);
             }
             return { copies };
@@ -4129,7 +4206,7 @@ else
             if (view?.content?.section !== "document") break;
             if (typeof p.format === "string") await exportDocumentReporting(w, view, p.format);
             else
-              Menu.buildFromTemplate(EXPORT_FORMATS.map((f) => ({ label: `${f.label}…`, click: () => void exportDocumentReporting(w, view, f.format) }))).popup({
+              Menu.buildFromTemplate(exportFormats(view.content).map((f) => ({ label: `${f.label}…`, click: () => void exportDocumentReporting(w, view, f.format) }))).popup({
                 window: w.window,
                 ...(Number.isFinite(p.x) && Number.isFinite(p.y) ? { x: Math.round(p.x), y: Math.round(p.y) } : {}),
               });
