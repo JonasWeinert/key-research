@@ -15,7 +15,7 @@ use crate::protocol::{CommandInfo, DocId, DocInfo, Modifiers, Patch};
 use crate::render::{Job, Prio, Renderer, Snapshots, TilePlace};
 
 /// Commands the host implements itself (not engine commands), runnable through `cmd.run`.
-pub const HOST_COMMANDS: &[&str] = &["view.shownZoom"];
+pub const HOST_COMMANDS: &[&str] = &["view.shownZoom", "picture.cropMode", "find.highlight"];
 // (`cmd.runSteps` is a protocol command, not a `cmd.run` id.)
 
 /// Largest text one `input.text`/commit/paste carries.
@@ -669,17 +669,13 @@ impl Core {
                 let params = a.get("params").cloned().filter(|p| !p.is_null()).unwrap_or_else(|| json!({}));
                 let e = self.entry(a)?;
                 e.preview = None;
-                let value = if id == "view.shownZoom" {
-                    let pct = params.get("value").and_then(Value::as_f64).ok_or("`value` (percent) is required")? as f32;
-                    if !(1.0..=1000.0).contains(&pct) {
-                        return Err("zoom must be 1–1000%".into());
+                let value = match host_command(e, &id, &params)? {
+                    Some(v) => v,
+                    None => {
+                        let v = e.s.run(&id, &params).map_err(|e| e.to_string())?;
+                        after_engine_save(e, &id)?;
+                        v
                     }
-                    e.s.view.zoom = pct / 100.0;
-                    json!(null)
-                } else {
-                    let v = e.s.run(&id, &params).map_err(|e| e.to_string())?;
-                    after_engine_save(e, &id)?;
-                    v
                 };
                 let patch = self.patch_of(a, false, true)?;
                 j(json!({"value": value, "patch": patch}))
@@ -716,7 +712,13 @@ impl Core {
             "cmd.states" => {
                 let ids: Vec<String> = a.get("ids").and_then(|v| serde_json::from_value(v.clone()).ok()).unwrap_or_default();
                 let e = self.entry(a)?;
-                j(to_json(&crate::states::some(&mut e.s, &ids)))
+                let mut st = crate::states::some(&mut e.s, &ids);
+                for (id, v) in e.host_states() {
+                    if ids.contains(&id) {
+                        st.insert(id, v);
+                    }
+                }
+                j(to_json(&st))
             }
             "cmd.preview" => {
                 let e = self.entry(a)?;
@@ -740,28 +742,7 @@ impl Core {
                 type_text(&mut e.s, text, false);
                 j(json!({"patch": self.patch_of(a, false, true)?}))
             }
-            "input.key" => {
-                let key = arg_str(a, "key").unwrap_or("").to_string();
-                let code = arg_str(a, "code").unwrap_or("").to_string();
-                let m = mods(a);
-                let id = arg_doc(a)?;
-                let e = self.docs.get_mut(&id).ok_or("no such document")?;
-                e.preview = None;
-                let o = crate::keys::handle(&mut self.keys, &mut e.s, &key, &code, m);
-                if let Some(c) = o.command.as_deref() {
-                    after_engine_save(e, c)?;
-                }
-                let clipboard = o.clipboard.map(|_| clipboard_of(&e.s));
-                let patch = self.patch_of(a, false, true)?;
-                let mut r = json!({"handled": o.handled, "patch": patch});
-                if let Some(c) = o.command {
-                    r["command"] = json!(c);
-                }
-                if let Some(c) = clipboard {
-                    r["clipboard"] = c;
-                }
-                j(r)
-            }
+            "input.key" => self.input_key(a),
             "input.compose" => {
                 let text = arg_str(a, "text").unwrap_or("");
                 let cursor = a.get("cursor").and_then(Value::as_u64).unwrap_or(0) as usize;
@@ -831,13 +812,43 @@ impl Core {
         }
     }
 
+    fn input_key(&mut self, a: &Value) -> Result<Reply, String> {
+        let key = arg_str(a, "key").unwrap_or("").to_string();
+        let code = arg_str(a, "code").unwrap_or("").to_string();
+        let m = mods(a);
+        let id = arg_doc(a)?;
+        let e = self.docs.get_mut(&id).ok_or("no such document")?;
+        e.preview = None;
+        // Enter and Esc leave crop mode, keeping the crop.
+        if e.pointer.crop.is_some() && matches!(key.as_str(), "Enter" | "Escape") && !m.shift && !m.alt && !m.ctrl && !m.meta {
+            e.pointer.crop = None;
+            e.pointer.crop_frame = None;
+            let patch = self.patch_of(a, false, false)?;
+            return Ok(Reply::json(json!({"handled": true, "command": "picture.cropMode", "patch": patch})));
+        }
+        let o = crate::keys::handle(&mut self.keys, &mut e.s, &key, &code, m);
+        if let Some(c) = o.command.as_deref() {
+            after_engine_save(e, c)?;
+        }
+        let clipboard = o.clipboard.map(|_| clipboard_of(&e.s));
+        let patch = self.patch_of(a, false, true)?;
+        let mut r = json!({"handled": o.handled, "patch": patch});
+        if let Some(c) = o.command {
+            r["command"] = json!(c);
+        }
+        if let Some(c) = clipboard {
+            r["clipboard"] = c;
+        }
+        Ok(Reply::json(r))
+    }
+
     fn pointer(&mut self, command: &str, a: &Value) -> Result<Reply, String> {
         let page = a.get("page").and_then(Value::as_u64).ok_or("`page` is required")? as usize;
         let (x, y) = (arg_f32(a, "x")?, arg_f32(a, "y")?);
         let m = mods(a);
         let e = self.entry(a)?;
         e.preview = None;
-        let rev_before = (e.s.rev(), e.s.sel.clone(), e.pointer.live);
+        let rev_before = (e.s.rev(), e.s.sel.clone(), e.pointer.live, e.pointer.table_live.clone(), e.pointer.crop_frame, e.pointer.crop.clone());
         let (changed, o) = match command {
             "pointer.down" => {
                 let clicks = a.get("clicks").and_then(Value::as_u64).unwrap_or(1) as u32;
@@ -846,11 +857,20 @@ impl Core {
             }
             "pointer.move" => {
                 let buttons = a.get("buttons").and_then(Value::as_u64).unwrap_or(0) as u32;
-                crate::pointer::moved(&mut e.s, &mut e.pointer, page, x, y, m, buttons)
+                let (changed, mut o) = crate::pointer::moved(&mut e.s, &mut e.pointer, page, x, y, m, buttons);
+                // Notes, tracked changes, comments, fields and other managers' citations.
+                if buttons == 0 && !e.pointer.active() {
+                    let link = o.hover.clone().filter(|h| h.kind == "link" || h.kind == "citation");
+                    if let Some(h) = crate::hover::at(e, page, x, y, link.as_ref()) {
+                        o.hover = Some(h);
+                    }
+                }
+                (changed, o)
             }
             _ => (true, crate::pointer::up(&mut e.s, &mut e.pointer, page, x, y, m)),
         };
-        let changed = changed || rev_before != (e.s.rev(), e.s.sel.clone(), e.pointer.live);
+        let changed = changed
+            || rev_before != (e.s.rev(), e.s.sel.clone(), e.pointer.live, e.pointer.table_live.clone(), e.pointer.crop_frame, e.pointer.crop.clone());
         let requests = o.requests;
         let mut r = json!({});
         if changed || command != "pointer.move" {
@@ -869,8 +889,45 @@ impl Core {
         if let Some(h) = o.hover {
             r["hover"] = to_json(&h);
         }
+        if !o.handles.is_empty() {
+            r["handles"] = to_json(&o.handles);
+        }
         Ok(Reply::json(r))
     }
+}
+
+/// Commands the host runs itself through `cmd.run` (`HOST_COMMANDS`); `None` for engine ones.
+fn host_command(e: &mut DocEntry, id: &str, params: &Value) -> Result<Option<Value>, String> {
+    Ok(Some(match id {
+        "view.shownZoom" => {
+            let pct = params.get("value").and_then(Value::as_f64).ok_or("`value` (percent) is required")? as f32;
+            if !(1.0..=1000.0).contains(&pct) {
+                return Err("zoom must be 1–1000%".into());
+            }
+            e.s.view.zoom = pct / 100.0;
+            json!(null)
+        }
+        // Crop mode on the page (Picture Format › Crop): on for the selected unturned picture, or off.
+        "picture.cropMode" => {
+            let on = params.get("value").and_then(Value::as_bool).unwrap_or(e.pointer.crop.is_none());
+            e.pointer.crop = if on {
+                let layout = e.s.layout();
+                Some(crate::crop::picture(&e.s, &layout)?.pos)
+            } else {
+                None
+            };
+            e.pointer.crop_frame = None;
+            json!({"crop": e.pointer.crop.is_some()})
+        }
+        // Every match of the current search highlighted (the Navigation pane's search; Find's Reading Highlight).
+        "find.highlight" => {
+            let on = params.get("value").and_then(Value::as_bool).unwrap_or(!e.s.find.highlight);
+            e.s.find.highlight = on;
+            e.s.find.highlights = None;
+            json!({"highlight": on})
+        }
+        _ => return Ok(None),
+    }))
 }
 
 /// What the last copy put on the clipboard.
@@ -990,7 +1047,6 @@ fn restore_sources_file(e: &DocEntry, path: &std::path::Path) -> Result<(), Stri
         format!("saving Word's sources: {err}")
     })
 }
-
 
 impl Core {
     /// A message with the engine's name replaced by the embedding app's.

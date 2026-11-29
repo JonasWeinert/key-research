@@ -26,7 +26,18 @@ pub fn all(s: &mut Session) -> BTreeMap<String, CommandState> {
             st.value = value;
         }
     }
+    for (id, st) in out.iter_mut() {
+        overridden(id, st);
+    }
     out
+}
+
+/// What the host changes in an engine command's state: commands Key doesn't offer.
+fn overridden(id: &str, st: &mut CommandState) {
+    if id == "view.newWindow" {
+        st.enabled = false;
+        st.reason = Some(crate::doc::NEW_WINDOW_DECLINED.into());
+    }
 }
 
 /// States for these ids (unknown ids come back disabled).
@@ -45,6 +56,7 @@ pub fn some(s: &mut Session, ids: &[String]) -> BTreeMap<String, CommandState> {
                 st.checked = *checked;
                 st.value = value.clone();
             }
+            overridden(id, &mut st);
             (id.clone(), st)
         })
         .collect()
@@ -65,7 +77,7 @@ fn derived(s: &Session) -> Vec<Derived> {
     let mut d: Vec<Derived> = vec![
         ("format.bold", flag("bold"), None),
         ("format.italic", flag("italic"), None),
-        ("format.underline", flag("underline"), None),
+        ("format.underline", flag("underline"), st.get("underlineStyle").cloned()),
         ("format.strikethrough", flag("strike"), None),
         ("format.subscript", flag("subscript"), None),
         ("format.superscript", flag("superscript"), None),

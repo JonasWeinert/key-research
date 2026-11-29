@@ -48,6 +48,7 @@ pub struct SelectionGeometry {
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub struct Handle {
     /// "picture" | "shape" | "textBox" | "chart" | "equation" | "tableMove" | "tableResize" | "cell" | "column" | "crop"
+    /// | "cropSource" | "cropShade" | "tableOutline" | "guideV" | "guideH"
     pub kind: String,
     pub rect: PageRect,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -133,6 +134,10 @@ pub struct Patch {
     pub view: Option<ViewState>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub title: Option<String>,
+    /// Find highlights when they changed: `{rects, match, current, count}` (`match[i]`: the match
+    /// rect `i` belongs to; `current`: the selected match), `null` once they are off.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub find: Option<Value>,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
@@ -249,7 +254,7 @@ pub struct BibliographyUpdate {
     pub hanging_indent: bool,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Hover {
     pub kind: String,
     pub rect: PageRect,
@@ -259,4 +264,20 @@ pub struct Hover {
     pub href: Option<String>,
     #[serde(rename = "citationId", skip_serializing_if = "Option::is_none")]
     pub citation_id: Option<String>,
+    /// A tracked change's or comment's author and date (ISO 8601).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub author: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub date: Option<String>,
+    /// A tracked change: "Inserted", "Deleted", "Formatted", "Moved", "Moved from".
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub action: Option<String>,
+    #[serde(rename = "commentId", skip_serializing_if = "Option::is_none")]
+    pub comment_id: Option<u32>,
+    /// A field's name (`PAGE`, `REF`…).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub field: Option<String>,
+    /// A note reference: "footnote" or "endnote".
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
 }
