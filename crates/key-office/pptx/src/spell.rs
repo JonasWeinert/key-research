@@ -358,6 +358,7 @@ pub fn list(p: &Presentation, suggestions: bool) -> Vec<Value> {
                 for i in proof::check_paragraph(&pp.text, &pp.spans) {
                     let (a, b) = chars_of(&i, &at);
                     let word = pp.text.get(i.start..i.end).unwrap_or("").to_string();
+                    let (before, after) = context(&pp.text, i.start, i.end);
                     let sug = match (i.kind, suggestions) {
                         (IssueKind::Spelling, true) => proof::suggest(&word, i.lang, 5),
                         _ => i.suggestions.clone(),
@@ -367,13 +368,35 @@ pub fn list(p: &Presentation, suggestions: bool) -> Vec<Value> {
                         "slide": si, "slideId": sl.id.0, "shape": place.shape.map(|s| s.0), "cell": place.cell.map(|(r, c)| [r, c]),
                         "notes": place.notes, "para": pi, "start": a, "end": b, "word": word,
                         "kind": if i.kind == IssueKind::Spelling { "spelling" } else { "grammar" },
-                        "message": i.message, "lang": i.lang.tag(), "suggestions": sug,
+                        "message": i.message, "lang": i.lang.tag(), "suggestions": sug, "before": before, "after": after,
                     }));
                 }
             }
         }
     }
     out
+}
+
+/// The words around `start..end` (bytes) the Spelling pane shows: up to about 40 characters on
+/// each side, cut at a space.
+fn context(text: &str, start: usize, end: usize) -> (String, String) {
+    const AROUND: usize = 40;
+    let before = text.get(..start).unwrap_or("");
+    let after = text.get(end..).unwrap_or("");
+    let mut b: Vec<char> = before.chars().rev().take(AROUND).collect();
+    if before.chars().count() > AROUND
+        && let Some(cut) = b.iter().position(|c| c.is_whitespace())
+    {
+        b.truncate(cut + 1);
+    }
+    b.reverse();
+    let mut a: Vec<char> = after.chars().take(AROUND).collect();
+    if after.chars().count() > AROUND
+        && let Some(cut) = a.iter().rposition(|c| c.is_whitespace())
+    {
+        a.truncate(cut);
+    }
+    (b.into_iter().collect::<String>().trim_start().to_string(), a.into_iter().collect())
 }
 
 /// `proof.*` on deck entry `e`; the caller adds the patch.
@@ -462,6 +485,7 @@ pub fn dispatch(e: &mut crate::doc::DocEntry, command: &str, a: &Value) -> Resul
             let w = word_of(st, a)?;
             Ok(json!({"added": proof::learn(&w)?}))
         }
-        other => Err(format!("`{other}` is not a proofing command")),
+        // Languages and Key's user dictionary: the kit's, as the DOCX back-end answers them.
+        other => proof::command(other, a).unwrap_or_else(|| Err(format!("`{other}` is not a proofing command"))),
     }
 }

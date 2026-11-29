@@ -36,6 +36,10 @@ pub struct Settings {
     /// The Language packs the app ships (`KEY_DOCX_LANGUAGE_PACKS`): spelling and hyphenation
     /// beyond the embedded English.
     pub language_packs: Option<std::path::PathBuf>,
+    /// Key's user dictionary file (`KEY_OFFICE_USER_DICTIONARY`): Add to Dictionary in any
+    /// document of any engine writes it, every engine reads it. None: words are kept for the
+    /// session only.
+    pub user_dictionary: Option<std::path::PathBuf>,
 }
 
 impl Settings {
@@ -46,6 +50,7 @@ impl Settings {
             author: std::env::var("KEY_DOCX_AUTHOR").ok(),
             app_name: std::env::var("KEY_DOCX_APP_NAME").ok(),
             language_packs: path("KEY_DOCX_LANGUAGE_PACKS"),
+            user_dictionary: path("KEY_OFFICE_USER_DICTIONARY"),
         }
     }
 }

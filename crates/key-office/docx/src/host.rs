@@ -354,6 +354,17 @@ impl Core {
         self.renderer.idle();
         self.refresh_spelling();
         let snaps = self.snaps.clone();
+        // A word added or ignored elsewhere (a deck, another document): marks made again.
+        for e in self.docs.values_mut() {
+            if e.pointer.active() {
+                continue;
+            }
+            let r =
+                std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| crate::spell::refresh_dictionary(e).then(|| e.patch(&snaps, false, false))));
+            if let Ok(Some(patch)) = r {
+                self.events.push(json!({"event": "doc.patch", "patch": to_json(&patch)}));
+            }
+        }
         for e in self.docs.values_mut() {
             e.s.recovery_tick();
         }
@@ -747,6 +758,11 @@ impl Core {
                 v["recovered"] = to_json(&info);
                 j(v)
             }
+            // The proofing commands both editors answer alike (languages, Key's user dictionary).
+            c if c.starts_with("proof.") => match key_office_kit::proof::command(c, a) {
+                Some(r) => j(r?),
+                None => Err(format!("`{c}` is not a proofing command")),
+            },
             "cmd.run" => {
                 let id = arg_str(a, "id").ok_or("`id` is required")?.to_string();
                 let params = a.get("params").cloned().filter(|p| !p.is_null()).unwrap_or_else(|| json!({}));
@@ -1049,7 +1065,7 @@ fn host_command(e: &mut DocEntry, id: &str, params: &Value) -> Result<Option<Val
             e.s.find.highlights = None;
             json!({"highlight": on})
         }
-        _ => return Ok(None),
+        _ => return crate::spell::host_command(e, id, params),
     }))
 }
 

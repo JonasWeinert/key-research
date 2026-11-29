@@ -3214,6 +3214,8 @@ else
       officeHost = new OfficeHost(process.env.KEY_OFFICE_HOST_EXECUTABLE, documentSaved, {
         // Unsaved changes survive a crash of the engine or of Key (renderer/office/DocumentPane offers them back).
         recoveryDir: join(app.getPath("userData"), "document-recovery"),
+        // One user dictionary for documents and decks (Add to Dictionary, File › Options › Proofing).
+        userDictionary: join(app.getPath("userData"), "custom-dictionary.txt"),
         beforeClose: (doc) => documents.flush(doc),
       });
       officeActions = new OfficeActions({

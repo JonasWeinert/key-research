@@ -852,6 +852,14 @@ fn host_command(e: &mut DocEntry, id: &str, p: &Value) -> Result<Option<Value>, 
         return crate::modes::toggle(&mut e.mode, &e.s, mode, p.get("value").and_then(Value::as_bool)).map(Some);
     }
     Ok(Some(match id {
+        // The engine's own dictionary commands are the kit's here, so a deck adds to and checks
+        // with the user dictionary every document reads (not DeckCraft's file and word list).
+        "review.addToDictionary" => crate::spell::dispatch(e, "proof.learn", p)?,
+        "review.spelling" => {
+            let st = e.s.active().ok_or("no presentation open")?;
+            json!(crate::spell::list(&st.doc, true))
+        }
+        "review.dictionary" => key_office_kit::proof::command("proof.dictionary", &json!({})).unwrap_or(Ok(json!(null)))?,
         "picture.cropMode" => {
             e.mode = None;
             crate::input::crop_mode(e, p.get("value").and_then(Value::as_bool))?
