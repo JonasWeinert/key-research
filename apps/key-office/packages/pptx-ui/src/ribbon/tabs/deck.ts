@@ -153,6 +153,7 @@ export const slideShow: TabDef = {
       controls: [
         big("show.setup", { label: "Set Up\nSlide Show", icon: "setUpShow", keytip: "S" }),
         big("slide.hide", { label: "Hide\nSlide", icon: "hideSlide", toggle: true, keytip: "H" }),
+        big("ui.show.rehearse", { label: "Rehearse\nTimings", icon: "rehearse", keytip: "T", tip: "Present from the start and keep how long each slide was shown as its timing." }),
       ],
     },
   ],

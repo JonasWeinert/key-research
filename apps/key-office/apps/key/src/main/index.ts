@@ -61,6 +61,7 @@ import { feedsEnvironmentRequest, watchFeedsEnvironment } from "./feeds-environm
 import { powerStateRequest, watchPowerState } from "./power-state";
 import { forgetReading, reportReading } from "./reading-events";
 import { TabSwitcher } from "./tab-switcher";
+import { SlideShows } from "./slide-show";
 import { switcherOrder, touchMru } from "../shared/tab-switcher";
 import { WindowStateStore, type SavedGroup, type SavedTab, type SavedTabs, type SavedView, type SavedWindow, type WindowState } from "./window-state";
 import {
@@ -265,6 +266,8 @@ let registry: Registry;
 let officeHost: OfficeHost;
 /** Documents' files: autosave, another app's changes, new documents' place (main/document-files.ts). */
 let documents: DocumentFiles;
+/** Decks being presented (main/slide-show.ts). */
+let slideShows: SlideShows;
 let linkedFolders: LinkedFolders;
 /** The workspaces window (main/launcher.ts); with it on, closing the last workspace window shows it. */
 let launcher: Launcher | undefined;
@@ -2464,8 +2467,10 @@ const EXPORT_FORMATS: { format: string; label: string }[] = [
   { format: "txt", label: "Plain Text" },
 ];
 /** A deck's copies in other formats (`doc.export`, the PPTX engine's encoders). */
-const PRESENTATION_EXPORT_FORMATS: { format: string; label: string }[] = [
+const PRESENTATION_EXPORT_FORMATS: { format: string; label: string; id?: string; params?: Record<string, unknown> }[] = [
   { format: "pdf", label: "PDF" },
+  { format: "pdf", id: "pdf-notes", label: "PDF, Notes Pages", params: { layout: "notes" } },
+  { format: "pdf", id: "pdf-handouts", label: "PDF, Handouts", params: { layout: "handouts", perPage: 6 } },
   { format: "pptx", label: "PowerPoint Presentation" },
   { format: "potx", label: "PowerPoint Template" },
   { format: "txt", label: "Outline (Plain Text)" },
@@ -2477,8 +2482,9 @@ async function exportDocument(w: ShellWindow, view: OwnedView, format: string): 
   const doc = content?.docId;
   if (content?.section !== "document" || doc === undefined || !officeHost.isOpen(doc)) throw Error(`“${view.title}” is not open any more. Reopen it from its file.`);
   const deck = formatOf(content) === "pptx";
-  const kind = exportFormats(content).find((f) => f.format === format);
+  const kind = (exportFormats(content) as { format: string; label: string; id?: string; params?: Record<string, unknown> }[]).find((f) => (f.id ?? f.format) === format);
   if (!kind) throw Error(`Key can't export ${format} files`);
+  format = kind.format;
   const base = content.path ? basename(content.path, extname(content.path)) : view.title || "Untitled document";
   const result = await dialog.showSaveDialog(w.window, {
     defaultPath: join(content.path ? dirname(content.path) : app.getPath("documents"), `${base}.${format}`),
@@ -2489,7 +2495,7 @@ async function exportDocument(w: ShellWindow, view: OwnedView, format: string): 
   if (content.path && resolve(path) === resolve(content.path)) throw Error("Choose another name: the export would replace the document itself.");
   if (format === "pdf" && !deck) await officeHost.invoke("cmd.run", { doc, id: "file.exportPdf", params: { path } });
   else {
-    const { binary } = await officeHost.invoke("doc.export", { doc, format });
+    const { binary } = await officeHost.invoke("doc.export", { doc, format, ...(kind.params ? { params: kind.params } : {}) });
     if (!binary) throw Error("The document engine gave nothing to export");
     const temp = join(dirname(path), `.${basename(path)}.key-export`);
     await writeFile(temp, binary);
@@ -2500,7 +2506,21 @@ async function exportDocument(w: ShellWindow, view: OwnedView, format: string): 
 /** File › Print: the pages as a PDF from the engine, printed through the system's print panel
  *  (main/document-print.ts). `pages` ("2-4, 6") or `range` ("current", "selection") prints only
  *  those; otherwise every page, and the panel offers its own range. */
-async function printDocument(view: OwnedView, options: { pages?: string; range?: string } = {}): Promise<boolean> {
+/** How a deck prints (the PPTX engine's PDF layouts): its slides, notes pages (a slide over its
+ *  notes) or handouts (several slides a page). */
+type DeckPrint = { layout?: "slides" | "notes" | "handouts"; perPage?: number };
+const DECK_PRINTS: { label: string; print: DeckPrint }[] = [
+  { label: "Slides…", print: { layout: "slides" } },
+  { label: "Notes Pages…", print: { layout: "notes" } },
+  { label: "Handouts, 3 Slides a Page…", print: { layout: "handouts", perPage: 3 } },
+  { label: "Handouts, 6 Slides a Page…", print: { layout: "handouts", perPage: 6 } },
+];
+const deckPrintOf = (p: Record<string, unknown>): DeckPrint => {
+  const layout = p.layout === "notes" || p.layout === "handouts" || p.layout === "slides" ? p.layout : undefined;
+  const perPage = [1, 2, 3, 4, 6, 9].includes(Number(p.perPage)) ? Number(p.perPage) : undefined;
+  return { ...(layout ? { layout } : {}), ...(layout === "handouts" && perPage ? { perPage } : {}) };
+};
+async function printDocument(view: OwnedView, options: { pages?: string; range?: string } & DeckPrint = {}): Promise<boolean> {
   const content = view.content;
   const doc = content?.docId;
   if (content?.section !== "document" || doc === undefined || !officeHost.isOpen(doc)) throw Error(`“${view.title}” is not open any more. Reopen it from its file.`);
@@ -2508,9 +2528,11 @@ async function printDocument(view: OwnedView, options: { pages?: string; range?:
   try {
     const name = (content.path ? basename(content.path, extname(content.path)) : view.title || "Document").replace(/[\/:]+/g, " ").slice(0, 120) || "Document";
     const pdf = join(dir, `${name}.pdf`);
-    // A deck prints its slides (the PPTX engine's PDF); the panel offers the range.
+    // A deck prints its slides, notes pages or handouts (the PPTX engine's PDF): the slides
+    // asked for, else all of them (the panel offers its own range).
     if (formatOf(content) === "pptx") {
-      const { binary } = await officeHost.invoke("doc.export", { doc, format: "pdf" });
+      const params = { layout: options.layout ?? "slides", ...(options.perPage ? { perPage: options.perPage } : {}), ...(options.pages?.trim() ? { slides: options.pages.trim().slice(0, 500) } : {}) };
+      const { binary } = await officeHost.invoke("doc.export", { doc, format: "pdf", params });
       if (!binary) throw Error("The presentation engine gave nothing to print");
       await writeFile(pdf, binary);
       return await printPdf(pdf, name, {});
@@ -2523,7 +2545,7 @@ async function printDocument(view: OwnedView, options: { pages?: string; range?:
     void rm(dir, { recursive: true, force: true }).catch(() => undefined);
   }
 }
-async function printDocumentReporting(w: ShellWindow, view: OwnedView, options: { pages?: string; range?: string } = {}) {
+async function printDocumentReporting(w: ShellWindow, view: OwnedView, options: { pages?: string; range?: string } & DeckPrint = {}) {
   try {
     return await printDocument(view, options);
   } catch (error) {
@@ -2966,6 +2988,17 @@ function baseMenu() {
             },
           },
           {
+            label: "Print Presentation",
+            submenu: DECK_PRINTS.map((d) => ({
+              label: d.label,
+              click: () => {
+                const w = focusedShell();
+                const view = views.get(activeViewId(w) ?? "");
+                if (view?.content?.section === "document" && formatOf(view.content) === "pptx") void printDocumentReporting(w, view, d.print);
+              },
+            })),
+          },
+          {
             label: "Export Document",
             submenu: EXPORT_FORMATS.map((f) => ({
               label: `${f.label}…`,
@@ -2983,7 +3016,7 @@ function baseMenu() {
               click: () => {
                 const w = focusedShell();
                 const view = views.get(activeViewId(w) ?? "");
-                if (view?.content?.section === "document" && formatOf(view.content) === "pptx") void exportDocumentReporting(w, view, f.format);
+                if (view?.content?.section === "document" && formatOf(view.content) === "pptx") void exportDocumentReporting(w, view, f.id ?? f.format);
               },
             })),
           },
@@ -3214,6 +3247,29 @@ else
         },
         viewOf: (doc) => [...views.values()].find((v) => v.content?.section === "document" && v.content.docId === doc),
       });
+      slideShows = new SlideShows({
+        load: async (window, hash) => {
+          if (process.env.ELECTRON_RENDERER_URL) await window.loadURL(`${process.env.ELECTRON_RENDERER_URL}#${hash}`);
+          else await window.loadFile(join(renderer, "index.html"), { hash });
+        },
+        webPreferences: WINDOW_OPTIONS.webPreferences,
+        // A rehearsal's times become the slides' timings (one undo step), and the show uses them.
+        keepTimings: async (doc, timings) => {
+          if (!officeHost.isOpen(doc)) return;
+          const commands = [
+            ...timings.filter((t) => Number.isSafeInteger(t.index) && t.index >= 0 && t.ms >= 0).map((t) => ({ id: "transition.timing", params: { index: t.index, after: Math.round(t.ms) } })),
+            { id: "show.setup", params: { useTimings: true } },
+          ];
+          const { result } = await officeHost.invoke("cmd.runSteps", { doc, label: "Rehearse Timings", commands });
+          const patch = (result as { patch?: unknown })?.patch;
+          if (patch) officeHost.sendPatch(doc, patch);
+        },
+        ended: (request, result) => {
+          const owner = shellOfView(request.viewId);
+          if (owner) emitTo(owner, "show-ended", { viewId: request.viewId, slide: result.slide });
+        },
+      });
+      if (testMode) (globalThis as { __keyShows?: () => unknown }).__keyShows = () => slideShows.list();
       ipcMain.on("key:docx-connect", (event) => officeHost.connect(event.sender));
       ipcMain.handle("key:docx-available", () => officeHost.available());
       watchFeedsEnvironment((command, args) => void registry.broadcast(command, args).catch(() => undefined));
@@ -4198,7 +4254,25 @@ else
           case "print-document": {
             const view = views.get(String(p.viewId));
             if (view?.content?.section !== "document") return { printed: false };
-            return { printed: await printDocumentReporting(w, view, { pages: typeof p.pages === "string" ? p.pages : undefined, range: typeof p.range === "string" ? p.range : undefined }) };
+            return { printed: await printDocumentReporting(w, view, { pages: typeof p.pages === "string" ? p.pages : undefined, range: typeof p.range === "string" ? p.range : undefined, ...deckPrintOf(p) }) };
+          }
+          // Slide Show from a deck's tab (its ribbon, F5, ⌘↩, Rehearse Timings): Key's show window.
+          case "start-show": {
+            const view = views.get(String(p.viewId));
+            const content = view?.content;
+            if (!view || content?.section !== "document" || formatOf(content) !== "pptx" || content.docId === undefined || !officeHost.isOpen(content.docId))
+              throw Error("This presentation is not open any more.");
+            const owner = shellOfView(view.id) ?? w;
+            await slideShows.start({
+              owner: owner.window,
+              viewId: view.id,
+              doc: content.docId,
+              from: Number.isSafeInteger(p.from) && p.from >= 0 ? Number(p.from) : 0,
+              title: view.title.replace(/ •$/, "") || "Presentation",
+              rehearse: p.rehearse === true,
+              ...(typeof p.presenter === "boolean" ? { presenter: p.presenter } : {}),
+            });
+            break;
           }
           // File › Export from the editor (its Share button): Key's menu of formats.
           case "export-document": {
@@ -4206,7 +4280,7 @@ else
             if (view?.content?.section !== "document") break;
             if (typeof p.format === "string") await exportDocumentReporting(w, view, p.format);
             else
-              Menu.buildFromTemplate(exportFormats(view.content).map((f) => ({ label: `${f.label}…`, click: () => void exportDocumentReporting(w, view, f.format) }))).popup({
+              Menu.buildFromTemplate((exportFormats(view.content) as { format: string; label: string; id?: string }[]).map((f) => ({ label: `${f.label}…`, click: () => void exportDocumentReporting(w, view, f.id ?? f.format) }))).popup({
                 window: w.window,
                 ...(Number.isFinite(p.x) && Number.isFinite(p.y) ? { x: Math.round(p.x), y: Math.round(p.y) } : {}),
               });

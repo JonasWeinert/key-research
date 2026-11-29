@@ -86,6 +86,19 @@ contextBridge.exposeInMainWorld("key", {
     connect: () => ipcRenderer.send("key:docx-connect"),
     available: () => ipcRenderer.invoke("key:docx-available"),
   },
+  // A slide show's own windows (renderer/show, main/slide-show.ts): what this window shows (the
+  // audience's slides or the presenter view), and messages between the show's windows.
+  show: {
+    init: () => ipcRenderer.invoke("key:show-init"),
+    send: (message: unknown) => ipcRenderer.send("key:show-send", message),
+    end: (result?: unknown) => ipcRenderer.invoke("key:show-end", result),
+    swap: () => ipcRenderer.invoke("key:show-swap"),
+    on: (callback: (message: unknown) => void) => {
+      const listener = (_: unknown, value: unknown) => callback(value);
+      ipcRenderer.on("show-message", listener);
+      return () => ipcRenderer.removeListener("show-message", listener);
+    },
+  },
   on: (event: string, callback: (value: unknown) => void) => {
     if (
       ![
@@ -137,6 +150,8 @@ contextBridge.exposeInMainWorld("key", {
         // Documents (renderer/office): opened at a heading or passage; their file changed elsewhere.
         "document-reveal",
         "document-disk",
+        // A slide show of a deck ended at a slide (main/slide-show.ts).
+        "show-ended",
       ].includes(event)
     )
       throw Error("Unknown event");

@@ -6,11 +6,17 @@
 // search once the writing paused; a note links a slide from the [[ picker, the deck lists the
 // note as a backlink, and following the link shows that slide; the library's thumbnail of a
 // deck is the host's drawing of its first slide; and a new presentation saves itself into the
-// workspace's Documents folder, named after its title.
+// workspace's Documents folder, named after its title. Citations on slides are a document's:
+// ⌃⌘C in a slide's text opens Key's finder, key-cite formats the citation, a click on it shows
+// the readers' card, `@` in the notes cites there too, the Citations pane lists the deck's
+// citations by slide, and Bibliography puts the references on a slide of their own. The slide
+// show runs in its own windows (hidden in test mode): the show and the presenter view, moving
+// next and back, ending at the slide it was on. The deck prints its slides, notes pages and
+// handouts and exports as a PDF through Key's menus; the inspector shows its Info.
 // Needs the hosts built: npm run build:backend.
 const { electron } = require("./lib/launch.cjs");
 const { writePptx, slideTexts } = require("./lib/pptx.cjs");
-const { existsSync, mkdtempSync, mkdirSync, readdirSync, utimesSync } = require("node:fs");
+const { existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, utimesSync } = require("node:fs");
 const { tmpdir } = require("node:os");
 const path = require("node:path");
 const assert = require("node:assert/strict");
@@ -134,6 +140,132 @@ async function until(what, check, timeout = 20000) {
     await deck((e) => e.revealSlide(0));
     await page.evaluate(({ path, id, anchor }) => window.key.tabAction("open-document", { path, workspaceId: id, anchor }), { path: deckFile, id: ws.id, anchor: backlink.to.anchor });
     await until("the linked slide shown", async () => (await deck((e) => e.deck.current)) === 2);
+
+    // ── Citations on slides ──
+    await call("store_create", { source: { kind: "reference", itemType: "article", title: "Bed nets and childhood malaria", creators: [{ family: "Doe", given: "Jane", role: "author" }], year: 2020, containerTitle: "The Lancet", abstract: "Insecticide-treated nets halve malaria in children." } });
+    await deck((e) => e.revealSlide(0));
+    await until("the first slide shown", async () => (await deck((e) => e.deck.current)) === 0);
+    // The insertion point at the end of the slide's body text.
+    await deck(async (e) => {
+      const r = await e.client.run("query", { doc: e.state.doc, name: "slide.inspect", params: { index: 0 } });
+      const body = r.shapes.find((sh) => JSON.stringify(sh).includes("Bed nets")) ?? r.shapes.find((sh) => sh.placeholder === "body");
+      await e.run("text.edit", { id: body.id, end: true });
+      e.focus();
+    });
+    await until("the caret in the text", async () => !!(await deck((e) => e.state.selection.caret)));
+    await page.keyboard.press("Control+Meta+c");
+    const finder = page.getByRole("dialog", { name: "Insert citation" });
+    await finder.waitFor();
+    const search = finder.getByRole("combobox", { name: "Search the library" });
+    await search.fill("Bed nets");
+    await finder.getByRole("option", { name: /Bed nets and childhood malaria/ }).click();
+    await finder.getByRole("button", { name: /^Bed nets and childhood malaria/ }).waitFor();
+    await finder.getByRole("button", { name: "Insert", exact: true }).click();
+    await finder.waitFor({ state: "detached" });
+    const cited = await until("the citation formatted on the slide", async () => (await deck((e) => e.client.run("cite.list", { doc: e.state.doc }))).find((c) => /Doe/.test(c.text) && !c.notes));
+    assert.equal(cited.slide, 0);
+    assert.match(cited.href, /^key:\/\/source\/[^?]+\?cite=/);
+    assert.ok(cited.where, "a citation on a slide has its place");
+    await shot(page, "4-cited");
+    // A click on it: the readers' card over it, with Edit and Open.
+    const at = await deck(async (e, id) => {
+      const c = (await e.client.run("cite.list", { doc: e.state.doc })).find((x) => x.id === id);
+      const b = e.toClient(c.where);
+      return { x: b.left + Math.min(10, b.width / 2), y: b.top + b.height / 2 };
+    }, cited.id);
+    await page.mouse.click(at.x, at.y);
+    const card = page.locator(".kx-docx-work-card");
+    await card.getByRole("button", { name: "Edit" }).waitFor();
+    await card.getByText("Insecticide-treated nets halve malaria in children.").waitFor();
+    await shot(page, "5-card");
+    await page.keyboard.press("Escape");
+    // `@` in the speaker notes: Key's finder, and the citation in the notes.
+    const notes = page.locator(".kpx-notes-text:visible");
+    await notes.click();
+    await page.keyboard.press("End");
+    await page.keyboard.type(" @");
+    await finder.waitFor();
+    await search.fill("Bed nets");
+    await finder.getByRole("option", { name: /Bed nets and childhood malaria/ }).click();
+    await finder.getByRole("button", { name: "Insert", exact: true }).click();
+    await finder.waitFor({ state: "detached" });
+    const inNotes = await until("the citation in the notes", async () => (await deck((e) => e.client.run("cite.list", { doc: e.state.doc }))).find((c) => c.notes && /Doe/.test(c.text)));
+    assert.equal(inNotes.slide, 0);
+    await until("the notes pane to show it", async () => /kingfisher survey here\.\s*\(Doe/.test(await notes.inputValue()));
+    // Typing on in the notes keeps the citation a citation.
+    await notes.press("End");
+    await page.keyboard.type(" Thanks.");
+    await page.locator("[data-testid=kpx-slide]").click({ position: { x: 4, y: 4 } });
+    await until("the notes written", async () => (await deck((e) => e.client.run("query.text", { doc: e.state.doc }))).sections[0].notes.join("\n").includes("Thanks."));
+    assert.ok((await deck((e) => e.client.run("cite.list", { doc: e.state.doc }))).some((c) => c.notes), "the notes' citation keeps its link");
+    // The Citations pane: the work, and its citations by slide.
+    await deck((e) => e.run("ui.cite.pane", { show: true }));
+    const refs = page.locator(".kx-docx-refs");
+    await refs.locator(".key-ref-list li", { hasText: "Bed nets and childhood malaria" }).getByRole("button", { name: "In library" }).waitFor();
+    await refs.getByRole("tab", { name: /In text/ }).click();
+    await refs.locator(".key-ref-list li", { hasText: "slide 1 · notes" }).waitFor();
+    await refs.locator(".key-ref-list li", { hasText: "slide 1" }).first().waitFor();
+    await refs.getByRole("tab", { name: /References/ }).click();
+    await deck((e) => e.run("ui.cite.pane", { show: false }));
+    // Bibliography: the references on a slide of their own at the end.
+    await deck((e) => e.run("ui.cite.bibliography"));
+    await until("the bibliography slide", async () => {
+      const text = await deck((e) => e.client.run("query.text", { doc: e.state.doc }));
+      const last = text.sections[text.sections.length - 1];
+      return text.sections.length === 4 && last.heading === "References" && last.paragraphs.some((p) => /Doe/.test(p) && /Bed nets and childhood malaria/.test(p));
+    });
+    await shot(page, "6-bibliography");
+
+    // ── The slide show and the presenter view ──
+    const showPages = () => app.windows().filter((w) => w.url().includes("#show"));
+    await page.evaluate((id) => window.key.tabAction("start-show", { viewId: id, from: 0, presenter: true }), viewId);
+    await until("the show's windows", async () => showPages().length === 2 || undefined);
+    const [audience, presenter] = await until("the audience window", async () => {
+      const pages = showPages();
+      for (const p of pages) if (await p.evaluate(() => !!window.__keyShow).catch(() => false)) return [p, pages.find((x) => x !== p)];
+    });
+    const show = (fn, arg) => audience.evaluate(({ fn, arg }) => new Function("show", "arg", `return (${fn})(show, arg)`)(window.__keyShow, arg), { fn: fn.toString(), arg });
+    await until("the first slide drawn", async () => (await show((s) => s.state())).drawn > 0);
+    assert.equal((await show((s) => s.state())).slide, 0);
+    assert.equal((await show((s) => s.state())).effects, true, "the host's show runs it (transitions and animations)");
+    await presenter.getByText("Slide 1 of 4").waitFor();
+    await presenter.getByText(/kingfisher survey/).waitFor();
+    await show((s) => s.next());
+    await until("the next slide", async () => (await show((s) => s.state())).slide === 1);
+    await presenter.getByText("Slide 2 of 4").waitFor();
+    // The presenter view drives the show too.
+    await presenter.getByRole("button", { name: "Next", exact: true }).click();
+    await until("the slide after", async () => (await show((s) => s.state())).slide === 2);
+    await show((s) => s.prev());
+    await until("back a slide", async () => (await show((s) => s.state())).slide === 1);
+    await audience.screenshot({ path: path.join(temp, "7-show.png") }).catch(() => undefined);
+    await presenter.screenshot({ path: path.join(temp, "8-presenter.png") }).catch(() => undefined);
+    // Ending closes the window (the call has no answer to wait for).
+    await show((s) => void s.end());
+    await until("the show's windows to close", async () => showPages().length === 0 || undefined);
+    assert.deepEqual(await app.evaluate(() => globalThis.__keyShows()), []);
+    await until("the deck at the slide the show ended on", async () => (await deck((e) => e.deck.current)) === 1);
+
+    // ── Print and export through Key's menus; the inspector's Info ──
+    const printed = () => app.evaluate(() => globalThis.__keyTest.printed);
+    for (const layout of [{ layout: "slides" }, { layout: "notes" }, { layout: "handouts", perPage: 3 }]) {
+      const before = (await printed()).length;
+      assert.deepEqual(await page.evaluate(({ id, layout }) => window.key.tabAction("print-document", { viewId: id, ...layout }), { id: viewId, layout }), { printed: true });
+      const job = (await printed())[before];
+      assert.ok(job && existsSync(job.output), `printed ${layout.layout}`);
+    }
+    const pdf = path.join(temp, "Talk export.pdf");
+    await app.evaluate(({ dialog }, file) => {
+      dialog.showSaveDialog = async () => ({ canceled: false, filePath: file });
+    }, pdf);
+    await page.evaluate((id) => window.key.tabAction("export-document", { viewId: id, format: "pdf" }), viewId);
+    await until("the exported PDF", async () => existsSync(pdf) && readFileSync(pdf).subarray(0, 5).toString() === "%PDF-");
+    await page.evaluate((id) => window.dispatchEvent(new CustomEvent("key:show-document-info", { detail: id })), viewId);
+    const info = page.getByRole("region", { name: "Presentation info" });
+    await info.waitFor();
+    await info.getByText("Slides", { exact: true }).waitFor();
+    await info.getByText("Words in notes").waitFor();
+    await shot(page, "9-info");
 
     // The library's thumbnail of a deck: its first slide, drawn by the host.
     const thumb = await page.evaluate((p) => window.key.thumbnail(p, 200), deckFile);
