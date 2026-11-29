@@ -867,6 +867,30 @@ fn comment_buttons_step_from_the_last_comment_and_proofing_reports_its_state() {
     assert_eq!(p["commands"]["proof.check"]["checked"], false, "{}", p["commands"]);
 }
 
+/// Change All in the Spelling dialog: every slide's words at once, one undo step.
+#[test]
+fn change_all_changes_every_slide_in_one_undo_step() {
+    let mut h = H::new();
+    let doc = h.open();
+    let mut titles = vec![];
+    for slide in [0usize, 1] {
+        h.call("cmd.run", json!({"doc": doc, "id": "slide.go", "params": {"index": slide}}));
+        let shapes = h.shapes(doc, slide);
+        let t = shapes.iter().find(|s| s["placeholder"] == "title" || s["placeholder"] == "ctrTitle").unwrap_or_else(|| panic!("{shapes:?}"))["id"].as_u64().unwrap();
+        h.call("cmd.run", json!({"doc": doc, "id": "text.set", "params": {"id": t, "text": "We recieve and recieve"}}));
+        titles.push(t);
+    }
+    let list = h.call("proof.list", json!({"doc": doc}));
+    let ids: Vec<Value> = list.as_array().unwrap().iter().filter(|i| i["word"] == "recieve").map(|i| i["id"].clone()).collect();
+    assert_eq!(ids.len(), 4, "{list}");
+    let changes: Vec<Value> = ids.iter().map(|id| json!({"id": id, "text": "receive"})).collect();
+    h.call("proof.replace", json!({"doc": doc, "changes": changes}));
+    let text = |h: &mut H, slide: usize, id: u64| h.shapes(doc, slide).into_iter().find(|s| s["id"] == id).unwrap()["text"].clone();
+    assert_eq!((text(&mut h, 0, titles[0]), text(&mut h, 1, titles[1])), (json!("We receive and receive"), json!("We receive and receive")));
+    h.call("cmd.run", json!({"doc": doc, "id": "edit.undo"}));
+    assert_eq!((text(&mut h, 0, titles[0]), text(&mut h, 1, titles[1])), (json!("We recieve and recieve"), json!("We recieve and recieve")), "one undo step");
+}
+
 /// Set Transparent Color, Draw Table and the table Eraser are pointer modes: the ribbon's
 /// command turns one on, the pointer then does what it says, Esc puts it away.
 #[test]

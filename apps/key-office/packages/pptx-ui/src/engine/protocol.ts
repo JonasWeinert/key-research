@@ -601,8 +601,9 @@ export interface HostCommands {
   "proof.check": { args: { doc: DocId; value?: boolean }; result: { on: boolean; patch: Patch } };
   /** A mark's corrections, best first (may wait for the spell server). */
   "proof.suggest": { args: { doc: DocId; id: string }; result: { id: string; word: string; lang: string; suggestions: string[] } };
-  /** Change: the marked word becomes `text`, one undo step. */
-  "proof.replace": { args: { doc: DocId; id: string; text: string }; result: { replaced: string; patch: Patch } };
+  /** Change: the marked word becomes `text`, one undo step; Change All: each of `changes` (marks
+   *  on any slide), together one undo step. */
+  "proof.replace": { args: { doc: DocId; id: string; text: string } | { doc: DocId; changes: { id: string; text: string }[] }; result: { replaced: string | number; patch: Patch } };
   /** Ignore All (this session, every document). */
   "proof.ignore": { args: { doc: DocId; id?: string; word?: string }; result: { ignored: string; patch: Patch } };
   /** Add to Dictionary (Key's, every language). */
