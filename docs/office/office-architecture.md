@@ -58,6 +58,16 @@ renderer's port protocol are unchanged, PPTX tabs come in wave 1. `build-backend
 craft-libs lockstep (`vendor-update.mjs check craft-libs`) and builds the host with
 `CRAFT_I18N_DIR`.
 
+Measured after the move (release, `CRAFT_I18N_DIR` set in both; footprint, RSS in brackets):
+
+| | key-docx-host (before) | key-office-host |
+|---|---|---|
+| Binary | 69.4 MB | 93.4 MB |
+| `key-citations.docx` open and drawn (`drive.py`) | 25.6 MB (59.8) | 26.6 MB (60.9) |
+| Two processes (DOCX host + a host with only the small / big deck) | 60 MB / 115 MB (120 / 176 RSS) | one process: 51 MB / 106 MB (89 / 144 RSS) |
+| Key, two long EndNote documents open (`bench-docx.cjs`, 2 runs each) | 411–424 MB | 427–432 MB |
+| Typing in the 208-page document: round trip / caret p50 | 5.4–5.8 / 18.4–19.2 ms | 5.6–5.7 / 18.9 ms |
+
 Differences from the plan: document ids come from one allocator (no 2⁴⁰ split); the PPTX
 command thread blocks on its queue (the DOCX back-end's idle tick trims the shared cache), and
 `doc.close` releases a document in its engine, not in the router.
