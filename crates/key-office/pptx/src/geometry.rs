@@ -289,7 +289,7 @@ pub fn feedback(s: &Session) -> Option<Feedback> {
 fn fill_name(ctx: &Ctx, f: &Fill, style: Option<deckcraft_color::Rgba>) -> String {
     match f {
         Fill::None => "none".into(),
-        Fill::Solid { color } => format!("#{}", ctx.color(color, style).hex().trim_start_matches('#')),
+        Fill::Solid { color } => hex(ctx.color(color, style)),
         Fill::Gradient(_) => "gradient".into(),
         Fill::Picture(_) => "picture".into(),
         Fill::Pattern(_) => "pattern".into(),
@@ -298,15 +298,29 @@ fn fill_name(ctx: &Ctx, f: &Fill, style: Option<deckcraft_color::Rgba>) -> Strin
     }
 }
 
-fn shape_format(st: &DocState) -> Option<ShapeFormat> {
-    let id = st.selection.shapes.first().copied().or_else(|| st.selection.text.as_ref().filter(|t| !t.notes).map(|t| t.shape))?;
-    let sh = st.shape(id)?;
+fn hex(c: deckcraft_color::Rgba) -> String {
+    format!("#{}", c.hex().trim_start_matches('#'))
+}
+
+/// One value when every one of `items` has it, else `None` (mixed, or nothing to ask).
+fn same<T: PartialEq>(mut items: impl Iterator<Item = T>) -> Option<T> {
+    let first = items.next()?;
+    items.all(|x| x == first).then_some(first)
+}
+
+/// What one selected shape shows in the Shape Format tab and the Format Shape pane.
+fn one_shape(st: &DocState, ctx: &Ctx, sh: &Shape) -> ShapeFormat {
     let x = xfrm_of(&st.doc, &st.selection, sh);
-    let ctx = ctx_for(&st.doc, &st.selection)?;
-    let (fill, fill_style) = resolve::fill(&ctx, sh);
-    let (line, line_style) = resolve::line(&ctx, sh);
-    Some(ShapeFormat {
-        id: id.0,
+    let (fill, fill_style) = resolve::fill(ctx, sh);
+    let (line, line_style) = resolve::line(ctx, sh);
+    let (effects, _) = resolve::effects(ctx, sh);
+    let alpha = |f: &Option<Fill>, style: Option<deckcraft_color::Rgba>| match f {
+        Some(Fill::Solid { color }) => Some(1.0 - f64::from(ctx.color(color, style).a) / 255.0),
+        _ => None,
+    };
+    let line_fill = line.fill.clone();
+    ShapeFormat {
+        id: sh.id.0,
         kind: shape_kind(sh).into(),
         name: sh.name.clone(),
         preset: match &sh.geom {
@@ -320,61 +334,293 @@ fn shape_format(st: &DocState) -> Option<ShapeFormat> {
         rotation: x.rot,
         flip_h: x.flip_h,
         flip_v: x.flip_v,
-        fill: fill.as_ref().map(|f| fill_name(&ctx, f, fill_style)),
-        line: line.fill.as_ref().map(|f| fill_name(&ctx, f, line_style)),
+        fill: fill.as_ref().map(|f| fill_name(ctx, f, fill_style)),
+        line: line.fill.as_ref().map(|f| fill_name(ctx, f, line_style)),
         line_width: line.width,
         alt_text: sh.descr.clone(),
         locked: sh.locked,
         placeholder: sh.ph.as_ref().map(|p| format!("{:?}", p.kind)),
-        count: st.selection.shapes.len().max(1),
+        count: 1,
+        fill_transparency: alpha(&fill, fill_style),
+        line_transparency: alpha(&line_fill, line_style),
+        fill_detail: fill.as_ref().map(|f| serde_json::to_value(f).unwrap_or(Value::Null)),
+        line_style: Some(json!({
+            "dash": line.dash, "cap": line.cap, "join": line.join, "compound": line.compound, "head": line.head, "tail": line.tail,
+        })),
+        effects: Some(effects_state(ctx, effects.as_ref())),
+        text_body: sh.text.as_ref().map(|_| serde_json::to_value(resolve::body(ctx, sh)).unwrap_or(Value::Null)),
+        mixed: Vec::new(),
+    }
+}
+
+/// The shape's effects as the Shape Effects menu and the pane's Effects section show them.
+fn effects_state(ctx: &Ctx, e: Option<&deckcraft_engine::model::style::Effects>) -> Value {
+    let Some(e) = e else { return json!({"shadow": "none", "glow": null, "softEdges": 0.0, "reflection": false, "bevel": null, "threeD": false}) };
+    let shadow = |s: &deckcraft_engine::model::style::Shadow| json!({"color": hex(ctx.color(&s.color, None)), "blur": s.blur, "dist": s.dist, "dir": s.dir, "sx": s.sx, "sy": s.sy});
+    json!({
+        "shadow": if e.outer_shadow.is_some() { "outer" } else if e.inner_shadow.is_some() { "inner" } else { "none" },
+        "shadowProps": e.outer_shadow.as_ref().or(e.inner_shadow.as_ref()).map(shadow),
+        "glow": e.glow.as_ref().map(|g| json!({"color": hex(ctx.color(&g.color, None)), "radius": g.radius})),
+        "softEdges": e.soft_edge.unwrap_or(0.0),
+        "reflection": e.reflection.is_some(),
+        "reflectionProps": e.reflection.as_ref().map(|r| serde_json::to_value(r).unwrap_or(Value::Null)),
+        "bevel": e.bevel,
+        "threeD": e.raw3d.is_some(),
     })
 }
 
-/// The formatting of the selection: the engine's `format.state` (what the egui ribbon reads) and
-/// the selected shape's frame, fill and line.
+/// The selected shapes (or the one whose text is edited): the first one's frame, with the fields
+/// the shapes don't share null and named in `mixed`.
+fn shape_format(st: &DocState) -> Option<ShapeFormat> {
+    let ids: Vec<deckcraft_engine::model::ShapeId> = if st.selection.shapes.is_empty() {
+        st.selection.text.as_ref().filter(|t| !t.notes).map(|t| t.shape).into_iter().collect()
+    } else {
+        st.selection.shapes.clone()
+    };
+    let ctx = ctx_for(&st.doc, &st.selection)?;
+    let all: Vec<ShapeFormat> = ids.iter().filter_map(|id| st.shape(*id)).map(|sh| one_shape(st, &ctx, sh)).collect();
+    let mut out = all.first()?.clone();
+    out.count = st.selection.shapes.len().max(1);
+    if all.len() > 1 {
+        let mut mixed = Vec::new();
+        macro_rules! fold {
+            ($($f:ident: $name:literal),*) => {$(
+                if !all.iter().all(|s| s.$f == out.$f) {
+                    mixed.push($name.to_string());
+                    out.$f = Default::default();
+                }
+            )*};
+        }
+        fold!(fill: "fill", line: "line", line_width: "lineWidth", fill_transparency: "fillTransparency", line_transparency: "lineTransparency",
+            fill_detail: "fillDetail", line_style: "lineStyle", effects: "effects", text_body: "textBody", preset: "preset", kind: "kind");
+        for (name, differs) in [
+            ("x", all.iter().any(|s| s.x != out.x)),
+            ("y", all.iter().any(|s| s.y != out.y)),
+            ("w", all.iter().any(|s| s.w != out.w)),
+            ("h", all.iter().any(|s| s.h != out.h)),
+            ("rotation", all.iter().any(|s| s.rotation != out.rotation)),
+            ("locked", all.iter().any(|s| s.locked != out.locked)),
+        ] {
+            if differs {
+                mixed.push(name.into());
+            }
+        }
+        out.mixed = mixed;
+    }
+    Some(out)
+}
+
+/// The resolved look of each stretch of text the selection covers: the characters of a text
+/// range, the character before the caret (as the engine's state reads it), or every run of the
+/// selected shapes' text (table cells included). With their paragraphs.
+fn covered_text(st: &DocState) -> (Vec<deckcraft_engine::model::text::RunProps>, Vec<deckcraft_engine::model::text::ParaProps>) {
+    use deckcraft_engine::model::text::{Paragraph, TextBody};
+    let Some(ctx) = ctx_for(&st.doc, &st.selection) else { return (vec![], vec![]) };
+    let mut runs = Vec::new();
+    let mut paras = Vec::new();
+    let whole = |sh: &Shape, body: &TextBody, runs: &mut Vec<_>, paras: &mut Vec<_>| {
+        for p in &body.paragraphs {
+            paras.push(resolve::para(&ctx, sh, p));
+            if p.runs.is_empty() {
+                runs.push(resolve::run(&ctx, sh, p, &p.end_props));
+            }
+            for r in p.runs.iter().filter(|r| r.char_len() > 0) {
+                runs.push(resolve::run(&ctx, sh, p, &r.props));
+            }
+        }
+    };
+    let blank = Shape::default();
+    match &st.selection.text {
+        Some(t) if t.is_range() => {
+            let Some(body) = ecmd::text::body_of(st, t) else { return (vec![], vec![]) };
+            let sh = if t.notes { &blank } else { st.shape(t.shape).unwrap_or(&blank) };
+            let (a, b) = t.ordered();
+            for (pi, p) in body.paragraphs.iter().enumerate().take(b.0 + 1).skip(a.0) {
+                paras.push(resolve::para(&ctx, sh, p));
+                let (from, to) = (if pi == a.0 { a.1 } else { 0 }, if pi == b.0 { b.1 } else { usize::MAX });
+                let mut at = 0;
+                for r in &p.runs {
+                    let n = r.char_len();
+                    if n > 0 && at < to && at + n > from {
+                        runs.push(resolve::run(&ctx, sh, p, &r.props));
+                    }
+                    at += n;
+                }
+            }
+        }
+        Some(_) => {}
+        None => {
+            for sh in st.selected_shapes() {
+                match &sh.kind {
+                    ShapeKind::Table(tb) => {
+                        let range = deckcraft_engine::cmd::table::selected_range(st.selection.cells, sh.id, tb);
+                        for (r, row) in tb.rows.iter().enumerate() {
+                            for (c, cell) in row.cells.iter().enumerate() {
+                                if range.is_none() || deckcraft_engine::cmd::table::in_range(range, r, c) {
+                                    whole(sh, &cell.text, &mut runs, &mut paras);
+                                }
+                            }
+                        }
+                    }
+                    _ => match &sh.text {
+                        Some(body) => whole(sh, body, &mut runs, &mut paras),
+                        None => {
+                            let p = Paragraph::default();
+                            runs.push(resolve::run(&ctx, sh, &p, &Default::default()));
+                        }
+                    },
+                }
+            }
+        }
+    }
+    (runs, paras)
+}
+
+/// An underline as the DOCX protocol names it (`single`, `double`, `thick`, `dotted`, `wave`…).
+fn underline_name(u: Option<&str>) -> String {
+    match u.unwrap_or("none") {
+        "sng" => "single",
+        "dbl" => "double",
+        "heavy" => "thick",
+        "dotted" => "dotted",
+        "dottedHeavy" => "dottedHeavy",
+        "dash" => "dash",
+        "dashLong" => "dashLong",
+        "dotDash" => "dotDash",
+        "dotDotDash" => "dotDotDash",
+        "wavy" => "wave",
+        "wavyDbl" => "doubleWave",
+        "wavyHeavy" => "wavyHeavy",
+        "words" => "words",
+        "none" => "none",
+        other => return other.to_string(),
+    }
+    .to_string()
+}
+
+fn align_name(a: deckcraft_engine::model::text::Align) -> String {
+    match a.xml() {
+        "l" => "left",
+        "ctr" => "center",
+        "r" => "right",
+        "just" => "justify",
+        "dist" => "distribute",
+        other => return other.to_string(),
+    }
+    .to_string()
+}
+
+/// The formatting of the selection: each text property where everything selected agrees (`null`
+/// where it is mixed: a range over bold and plain text, shapes of different sizes), the caret's
+/// as the engine reads it (`format.state`, what the egui ribbon shows), and the selected shapes'
+/// frame, fill, line and effects.
 pub fn format_state(s: &mut Session) -> FormatState {
     let Some(st) = s.active() else { return FormatState::default() };
     let shape = shape_format(st);
     if st.selection.shapes.is_empty() && st.selection.text.is_none() {
         return FormatState { shape, ..Default::default() };
     }
-    let v = s.execute("format.state", &json!({})).unwrap_or(Value::Null);
-    let str_of = |k: &str| v.get(k).and_then(Value::as_str).filter(|s| !s.is_empty()).map(str::to_string);
-    let bool_of = |k: &str| v.get(k).and_then(Value::as_bool);
-    let list = if bool_of("bullets") == Some(true) {
-        Some(ListState { kind: "bullet".into(), level: 0 })
-    } else if bool_of("numbering") == Some(true) {
-        Some(ListState { kind: "number".into(), level: 0 })
-    } else {
-        None
-    };
-    let align = str_of("align").map(|a| {
-        match a.as_str() {
-            "l" => "left",
-            "ctr" => "center",
-            "r" => "right",
-            "just" => "justify",
-            "dist" => "distribute",
-            other => return other.to_string(),
-        }
-        .to_string()
+    let (runs, paras) = covered_text(st);
+    let ctx = ctx_for(&st.doc, &st.selection);
+    let caret = st.selection.text.as_ref().filter(|t| !t.is_range()).cloned();
+    let caret_props = caret.as_ref().and_then(|t| {
+        let body = ecmd::text::body_of(st, t)?;
+        let ctx = ctx.as_ref()?;
+        let blank = Shape::default();
+        let sh = if t.notes { &blank } else { st.shape(t.shape).unwrap_or(&blank) };
+        let para = body.paragraphs.get(t.caret.0).cloned().unwrap_or_default();
+        Some((resolve::run(ctx, sh, &para, &deckcraft_engine::model::edit::props_at(body, t.caret)), resolve::para(ctx, sh, &para)))
     });
+    let v = s.execute("format.state", &json!({})).unwrap_or(Value::Null);
+    let Some(st) = s.active() else { return FormatState::default() };
+    let ctx = ctx_for(&st.doc, &st.selection);
+    let (runs, paras): (Vec<_>, Vec<_>) = match caret_props {
+        Some((r, p)) => (vec![r], vec![p]),
+        None => (runs, paras),
+    };
+    let str_of = |k: &str| v.get(k).and_then(Value::as_str).filter(|s| !s.is_empty()).map(str::to_string);
+    let base = |r: &deckcraft_engine::model::text::RunProps| r.baseline.unwrap_or(0.0);
+    let have = !runs.is_empty();
+    let pick = |caret: Option<Value>, all: Option<Value>| if have { all } else { caret };
+    let font = match &ctx {
+        Some(c) if have => same(runs.iter().map(|r| resolve::font_family(c, r))),
+        _ => str_of("font"),
+    };
+    let list = same(paras.iter().map(|p| match &p.bullet {
+        Some(deckcraft_engine::model::text::Bullet::Char { .. }) | Some(deckcraft_engine::model::text::Bullet::Picture { .. }) => Some("bullet"),
+        Some(deckcraft_engine::model::text::Bullet::AutoNum { .. }) => Some("number"),
+        _ => None,
+    }))
+    .flatten()
+    .map(|kind| ListState { kind: kind.into(), level: 0 });
+    let list = list.or_else(|| {
+        if paras.is_empty() && v.get("bullets").and_then(Value::as_bool) == Some(true) {
+            Some(ListState { kind: "bullet".into(), level: 0 })
+        } else if paras.is_empty() && v.get("numbering").and_then(Value::as_bool) == Some(true) {
+            Some(ListState { kind: "number".into(), level: 0 })
+        } else {
+            None
+        }
+    });
+    let as_bool = |f: &dyn Fn(&deckcraft_engine::model::text::RunProps) -> bool, k: &str| {
+        pick(v.get(k).cloned(), same(runs.iter().map(f)).map(Value::from)).and_then(|b| b.as_bool())
+    };
+    let mut extra = std::collections::BTreeMap::new();
+    if let Some(p) = v.get("painter") {
+        extra.insert("painter".to_string(), p.clone());
+    }
+    if let Some(c) = &ctx {
+        if let Some(u) = same(runs.iter().map(|r| r.underline_color.as_ref().map(|u| hex(c.color(u, None))))) {
+            extra.insert("underlineColor".into(), json!(u));
+        }
+        if let Some(sp) = same(runs.iter().map(|r| r.spacing.unwrap_or(0.0))) {
+            extra.insert("characterSpacing".into(), json!(sp));
+        }
+        if let Some(caps) = same(runs.iter().map(|r| serde_json::to_value(r.caps).unwrap_or(Value::Null))) {
+            extra.insert("caps".into(), caps);
+        }
+    }
     FormatState {
-        font: str_of("font"),
-        size: v.get("size").and_then(Value::as_f64),
-        bold: bool_of("bold"),
-        italic: bool_of("italic"),
-        underline: bool_of("underline").map(|u| if u { "single" } else { "none" }.to_string()),
-        strike: bool_of("strike"),
-        superscript: bool_of("superscript"),
-        subscript: bool_of("subscript"),
-        color: None,
-        highlight: None,
-        align,
-        line_spacing: v.get("lineSpacing").cloned().filter(|v| !v.is_null()),
+        font,
+        size: if have {
+            same(runs.iter().map(|r| r.size.map(f64::to_bits))).flatten().map(f64::from_bits)
+        } else {
+            v.get("size").and_then(Value::as_f64)
+        },
+        bold: as_bool(&|r| r.bold.unwrap_or(false), "bold"),
+        italic: as_bool(&|r| r.italic.unwrap_or(false), "italic"),
+        underline: if have {
+            same(runs.iter().map(|r| underline_name(r.underline.as_deref())))
+        } else {
+            v.get("underline").and_then(Value::as_bool).map(|u| if u { "single" } else { "none" }.to_string())
+        },
+        strike: as_bool(&|r| r.strike.is_some_and(|x| x != deckcraft_engine::model::text::Strike::None), "strike"),
+        superscript: as_bool(&|r| base(r) > 0.0, "superscript"),
+        subscript: as_bool(&|r| base(r) < 0.0, "subscript"),
+        color: ctx.as_ref().and_then(|c| same(runs.iter().map(|r| hex(resolve::text_color(c, r))))),
+        highlight: ctx
+            .as_ref()
+            .and_then(|c| same(runs.iter().map(|r| r.highlight.as_ref().map_or_else(|| "none".to_string(), |h| hex(c.color(h, None)))))),
+        align: if paras.is_empty() {
+            str_of("align").map(|a| match a.as_str() {
+                "l" => "left".into(),
+                "ctr" => "center".into(),
+                "r" => "right".into(),
+                "just" => "justify".into(),
+                "dist" => "distribute".into(),
+                other => other.to_string(),
+            })
+        } else {
+            same(paras.iter().map(|p| p.align.map(align_name))).flatten()
+        },
+        line_spacing: if paras.is_empty() {
+            v.get("lineSpacing").cloned().filter(|v| !v.is_null())
+        } else {
+            same(paras.iter().map(|p| serde_json::to_value(p.line_spacing).unwrap_or(Value::Null))).filter(|v| !v.is_null())
+        },
         list,
-        lang: str_of("lang"),
+        lang: if have { same(runs.iter().map(|r| r.lang.clone())).flatten() } else { str_of("lang") },
         shape,
-        extra: v.get("painter").map(|p| [("painter".to_string(), p.clone())].into_iter().collect()),
+        extra: (!extra.is_empty()).then_some(extra),
     }
 }

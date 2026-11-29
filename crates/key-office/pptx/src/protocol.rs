@@ -233,6 +233,28 @@ pub struct ShapeFormat {
     pub placeholder: Option<String>,
     /// How many shapes are selected.
     pub count: usize,
+    /// A solid fill's or line's transparency (0 opaque … 1 clear).
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub fill_transparency: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub line_transparency: Option<f64>,
+    /// The fill as the model has it (gradient stops, picture, pattern), for the Format Shape pane.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub fill_detail: Option<Value>,
+    /// The outline's `{dash, cap, join, compound, head, tail}`.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub line_style: Option<Value>,
+    /// `{shadow: none|outer|inner, shadowProps?, glow: {color, radius}|null, softEdges, reflection,
+    /// reflectionProps?, bevel, threeD}`.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub effects: Option<Value>,
+    /// The text box's resolved body properties (insets, anchor, wrap, autofit, direction, columns).
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub text_body: Option<Value>,
+    /// With several shapes selected: the fields they don't share (those are null, or the first
+    /// shape's for the frame's numbers).
+    #[serde(skip_serializing_if = "Vec::is_empty", default)]
+    pub mixed: Vec<String>,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]

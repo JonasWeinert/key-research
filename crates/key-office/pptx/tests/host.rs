@@ -234,6 +234,50 @@ fn edits_tell_where_a_slide_changed() {
 }
 
 #[test]
+fn the_format_state_is_mixed_where_the_selection_differs() {
+    let mut h = H::new();
+    let doc = h.open();
+    h.call("cmd.run", json!({"doc": doc, "id": "slide.go", "params": {"index": 1}}));
+    let title = h.shape(doc, 1, "Title 1")["id"].as_u64().unwrap();
+    h.call("cmd.run", json!({"doc": doc, "id": "text.edit", "params": {"id": title, "end": true}}));
+    // "Results": "Res" bold, red and highlighted.
+    h.call("cmd.run", json!({"doc": doc, "id": "text.select", "params": {"anchor": [0, 0], "caret": [0, 3]}}));
+    h.call("cmd.run", json!({"doc": doc, "id": "format.bold"}));
+    h.call("cmd.run", json!({"doc": doc, "id": "format.color", "params": {"color": "#C00000"}}));
+    let f = h.call("cmd.run", json!({"doc": doc, "id": "format.highlight", "params": {"color": "#FFFF00"}}))["patch"]["format"].clone();
+    assert_eq!((f["bold"].as_bool(), f["color"].as_str(), f["highlight"].as_str()), (Some(true), Some("#C00000"), Some("#FFFF00")), "{f}");
+    // Over the whole word: bold, colour and highlight are mixed; the font and size aren't.
+    let f = h.call("cmd.run", json!({"doc": doc, "id": "text.select", "params": {"anchor": [0, 0], "caret": [0, 7]}}))["patch"]["format"].clone();
+    assert!(f["bold"].is_null() && f["color"].is_null() && f["highlight"].is_null(), "{f}");
+    assert!(f["font"].is_string() && f["size"].is_number(), "{f}");
+    assert_eq!(h.call("cmd.states", json!({"doc": doc, "ids": ["format.bold"]}))["format.bold"]["checked"], false, "mixed shows unchecked");
+    // At a caret in the plain part: the text typed there.
+    let f = h.call("cmd.run", json!({"doc": doc, "id": "text.select", "params": {"anchor": [0, 6], "caret": [0, 6]}}))["patch"]["format"].clone();
+    assert_eq!((f["bold"].as_bool(), f["highlight"].as_str()), (Some(false), Some("none")), "{f}");
+    assert_ne!(f["color"], json!("#C00000"));
+    // Shapes: the title and the box differ in fill; their text is mixed too.
+    h.call("cmd.run", json!({"doc": doc, "id": "text.exit"}));
+    let bx = h.shape(doc, 1, "Box")["id"].as_u64().unwrap();
+    h.call("cmd.run", json!({"doc": doc, "id": "edit.select", "params": {"ids": [bx]}}));
+    let f = h.call("cmd.run", json!({"doc": doc, "id": "shape.fill", "params": {"color": "#00B050"}}))["patch"]["format"].clone();
+    assert_eq!(f["shape"]["fill"], "#00B050");
+    assert_eq!(f["shape"]["effects"]["shadow"], "none", "{}", f["shape"]);
+    assert!(f["shape"]["lineStyle"].is_object());
+    h.call("cmd.run", json!({"doc": doc, "id": "shape.effects", "params": {"shadow": "outer"}}));
+    let f = h.call("cmd.run", json!({"doc": doc, "id": "edit.select", "params": {"ids": [bx, title]}}))["patch"]["format"].clone();
+    let sf = &f["shape"];
+    assert_eq!(sf["count"], 2);
+    assert!(sf["fill"].is_null(), "{sf}");
+    let mixed: Vec<&str> = sf["mixed"].as_array().unwrap().iter().filter_map(Value::as_str).collect();
+    assert!(mixed.contains(&"fill") && mixed.contains(&"effects") && mixed.contains(&"y"), "{mixed:?}");
+    assert!(f["bold"].is_null(), "the title's text is partly bold: {f}");
+    // One shape alone has its effects.
+    let f = h.call("cmd.run", json!({"doc": doc, "id": "edit.select", "params": {"ids": [bx]}}))["patch"]["format"].clone();
+    assert_eq!(f["shape"]["effects"]["shadow"], "outer", "{}", f["shape"]);
+    assert!(f["shape"].get("mixed").is_none());
+}
+
+#[test]
 fn pointer_gestures_select_move_resize_and_multi_select_shapes() {
     let mut h = H::new();
     let doc = h.open();

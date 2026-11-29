@@ -120,18 +120,23 @@ export interface Feedback {
   guideDrag?: [number, number];
 }
 
-/** Formatting of the selection (`null` = mixed or none). Text fields as the DOCX protocol names them. */
+/** Formatting of the selection (`null` = mixed or none). Text fields as the DOCX protocol names them.
+ *  A text range, or shapes selected (all their text, table cells included), report a value only
+ *  where everything selected agrees; a caret reports the text typed there. */
 export interface FormatState {
   font: string | null;
   size: number | null;
   bold: boolean | null;
   italic: boolean | null;
-  /** `single` or `none`. */
+  /** The style as the DOCX protocol names it: `single`, `double`, `thick`, `dotted`, `dash`,
+   *  `dotDash`, `dotDotDash`, `wave`, `doubleWave`, `words`… or `none`. */
   underline: string | null;
   strike: boolean | null;
   superscript: boolean | null;
   subscript: boolean | null;
+  /** `#RRGGBB` (the run's resolved text colour). */
   color: string | null;
+  /** `#RRGGBB`, or `none`. */
   highlight: string | null;
   align: "left" | "center" | "right" | "justify" | "distribute" | null;
   /** DeckCraft's spacing: `{lines: n}` or `{points: n}`. */
@@ -140,7 +145,8 @@ export interface FormatState {
   lang: string | null;
   /** The selected shape (the first of several, or the one whose text is edited). */
   shape?: ShapeFormat;
-  /** `painter`: Format Painter is on. */
+  /** `painter`: Format Painter is on; `underlineColor` (`#RRGGBB` or null: the text's),
+   *  `characterSpacing` (pt), `caps` (`none`|`small`|`all` or null), each where the selection agrees. */
   extra?: Record<string, unknown>;
 }
 
@@ -167,6 +173,28 @@ export interface ShapeFormat {
   placeholder: string | null;
   /** How many shapes are selected. */
   count: number;
+  /** A solid fill's / line's transparency (0 opaque … 1 clear). */
+  fillTransparency?: number;
+  lineTransparency?: number;
+  /** The fill as the model has it (gradient stops, picture, pattern) for the Format Shape pane. */
+  fillDetail?: unknown;
+  /** The outline's `{dash, cap, join, compound, head, tail}`. */
+  lineStyle?: { dash?: unknown; cap?: unknown; join?: unknown; compound?: unknown; head?: unknown; tail?: unknown };
+  effects?: {
+    shadow: "none" | "outer" | "inner";
+    shadowProps?: { color: string; blur: number; dist: number; dir: number; sx: number; sy: number } | null;
+    glow: { color: string; radius: number } | null;
+    softEdges: number;
+    reflection: boolean;
+    reflectionProps?: unknown;
+    bevel: string | null;
+    threeD: boolean;
+  };
+  /** The text box's resolved body properties (insets, anchor, wrap, autofit, vert, columns…). */
+  textBody?: Record<string, unknown>;
+  /** Several shapes selected: the fields they don't share (null here; the frame's numbers are the
+   *  first shape's): `fill`, `line`, `lineWidth`, `effects`, `x`, `w`, `rotation`… */
+  mixed?: string[];
 }
 
 /** What a command is right now. */
