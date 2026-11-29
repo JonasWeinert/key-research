@@ -1,9 +1,10 @@
 // A document tab: Word, OpenDocument and RTF files in the DOCX editor (@key/docx-ui,
-// apps/key-office/packages/docx-ui), PowerPoint decks in the presentation editor (deck.tsx, until
-// @key/pptx-ui). Both engines run in key-office-host behind the main process; this pane gives
-// the editor Key's transport and integration, shows Key's citation finder when it asks, and
-// keeps the tab's title and unsaved state in step. Everything below is the same for both kinds:
-// only the editor, where a link opens it (a heading or a slide) and some words differ.
+// apps/key-office/packages/docx-ui), PowerPoint decks in the presentation editor (@key/pptx-ui,
+// apps/key-office/packages/pptx-ui). Both engines run in key-office-host behind the main
+// process; this pane gives the editor Key's transport and integration, shows Key's citation
+// finder when it asks, and keeps the tab's title and unsaved state in step. Everything below is
+// the same for both kinds: only the editor, where a link opens it (a heading or a slide) and
+// some words differ.
 //
 // Files are Key's, like notes: the editor has no File tab (integration.ts `filePage`), and the
 // document saves itself (main/document-files.ts) a moment after the writing pauses, when the
@@ -25,7 +26,7 @@ import { CiteFinder } from "../cite-finder/CiteFinder";
 import { hostIntegration, type PickRequest } from "./integration";
 import { DocumentWorkCard, WorkCards } from "./work-card";
 import { DOCUMENT_REVEAL_EVENT, revealInDeck, revealInDocument, takeDocumentReveal, type DocumentPlace } from "./reveal";
-import { DeckEditor, type DeckController, type DeckOpen } from "./deck";
+import { PptxEditor, type PptxController, type PptxOpen } from "@key/pptx-ui";
 import { isPresentationFile } from "./open";
 import { docxAvailable, docxTransport, onDocxEvent } from "./transport";
 import { setDocumentEditor } from "./editors";
@@ -54,7 +55,7 @@ export interface DocumentPaneProps {
 }
 
 /** Either editor, as this pane uses it. */
-type OfficeEditor = EditorController | DeckController;
+type OfficeEditor = EditorController | PptxController;
 
 /** The engine stopping again this soon after the tab reopened its document: the banner asks. */
 const RESTART_WINDOW_MS = 30_000;
@@ -263,7 +264,7 @@ export default function DocumentPane({ invoke, workspaceId, viewId, path, templa
       return;
     }
     if (deck)
-      void revealInDeck(editor as DeckController, next).then((found) => {
+      void revealInDeck(editor as PptxController, next).then((found) => {
         if (!found && next.anchor?.startsWith("slide:")) toast("That slide is no longer in the presentation.");
       });
     else
@@ -396,7 +397,7 @@ export default function DocumentPane({ invoke, workspaceId, viewId, path, templa
       )}
       {!stopped &&
         (deck ? (
-          <DeckEditor key={epoch} className="kx-docx-editor" client={client} host={integration} open={open as DeckOpen} onReady={ready} onError={failed} suspended={suspended} />
+          <PptxEditor key={epoch} className="kx-docx-editor" client={client} host={integration} open={open as PptxOpen} onReady={ready} onError={failed} suspended={suspended} />
         ) : (
           <DocxEditor key={epoch} className="kx-docx-editor" client={client} host={integration} open={open} onReady={ready} onError={failed} suspended={suspended} />
         ))}

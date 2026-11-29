@@ -86,10 +86,11 @@ async function until(what, check, timeout = 20000) {
     const viewId = (await until("the deck's tab", () => deckTab("Talk.pptx"))).views[0].id;
     await page.waitForFunction((id) => !!window.__keyDeck?.[id], viewId, { timeout: 30000 });
     const deck = deckOf(viewId);
-    assert.equal(await deck((e) => e.state.pages.length), 3);
-    await until("the hit's slide shown", async () => (await deck((e) => e.state.current)) === 1);
-    await page.locator("[data-testid=kdk-deck] .kx-deck-rail canvas[data-drawn]").nth(2).waitFor({ state: "attached" });
-    await page.locator("[data-testid=kdk-deck] .kx-deck-canvas canvas[data-drawn]").waitFor();
+    assert.equal(await deck((e) => e.deck.slides.length), 3);
+    await until("the hit's slide shown", async () => (await deck((e) => e.deck.current)) === 1);
+    // The slide on the canvas and the rail's thumbnails, drawn by the host.
+    await page.locator("[data-testid=kpx-slide]:visible .kdx-tile").first().waitFor();
+    await page.locator(".kpx-rail:visible .kpx-thumb-img").nth(2).waitFor();
     await until("the tab to know its file", async () => (await deckTab("Talk.pptx")).views[0].content?.fileId === file.id);
     await shot(page, "1-deck");
 
@@ -100,7 +101,7 @@ async function until(what, check, timeout = 20000) {
     await until("the tab to be saved", async () => !(await deckTab("Talk.pptx")).title.endsWith("•"));
     assert.equal(await deck((e) => e.state.dirty), false);
     // The slides keep their ids through the save (links stay good).
-    const keys = await deck((e) => e.state.slides.map((s) => s.key ?? null));
+    const keys = await deck((e) => e.deck.slides.map((s) => s.key ?? null));
     // Read again once the writing paused: the [[ picker offers the slide by its new title.
     const retitled = await until(
       "the new title indexed",
@@ -132,7 +133,7 @@ async function until(what, check, timeout = 20000) {
     // Following the link shows that slide in the deck's tab.
     await deck((e) => e.revealSlide(0));
     await page.evaluate(({ path, id, anchor }) => window.key.tabAction("open-document", { path, workspaceId: id, anchor }), { path: deckFile, id: ws.id, anchor: backlink.to.anchor });
-    await until("the linked slide shown", async () => (await deck((e) => e.state.current)) === 2);
+    await until("the linked slide shown", async () => (await deck((e) => e.deck.current)) === 2);
 
     // The library's thumbnail of a deck: its first slide, drawn by the host.
     const thumb = await page.evaluate((p) => window.key.thumbnail(p, 200), deckFile);
@@ -140,11 +141,11 @@ async function until(what, check, timeout = 20000) {
 
     // A new presentation saves itself into the Documents folder, named after its title.
     await page.evaluate((id) => window.key.tabAction("open-document", { workspaceId: id, format: "pptx" }), ws.id);
-    const fresh = await until("the new presentation's tab", () => deckTab("Untitled presentation"));
+    const fresh = await until("the new presentation's tab", async () => (await tabs()).find((t) => t.views[0]?.kind === "presentation" && t.views[0].id !== viewId));
     const freshId = fresh.views[0].id;
     await page.waitForFunction((id) => !!window.__keyDeck?.[id], freshId, { timeout: 30000 });
     const freshDeck = deckOf(freshId);
-    assert.ok((await freshDeck((e) => e.state.pages.length)) >= 1);
+    assert.ok((await freshDeck((e) => e.deck.slides.length)) >= 1);
     await freshDeck((e) => e.run("slide.setTitle", { index: 0, text: "Field trip plan" }));
     const documents = await call("store_documents_folder");
     const saved = path.join(documents.path, "Field trip plan.pptx");
@@ -154,16 +155,18 @@ async function until(what, check, timeout = 20000) {
     await shot(page, "3-new");
 
     // Decks are viewers like PDFs and documents: a third deck puts the least recently used one
-    // away (its slides are dropped; it draws again when shown).
+    // away (its tiles are dropped; it draws again when shown).
     const spare = path.join(temp, "Spare.pptx");
     writePptx(spare, [{ title: "Spare", body: ["Nothing here."] }]);
     await page.evaluate(({ path, id }) => window.key.tabAction("open-document", { path, workspaceId: id }), { path: spare, id: ws.id });
     const spareId = (await until("the third deck's tab", () => deckTab("Spare.pptx"))).views[0].id;
     await page.waitForFunction((id) => !!window.__keyDeck?.[id], spareId, { timeout: 30000 });
     await until("the first deck put away", async () => (await deckTab("Talk.pptx")).views[0].suspended === true);
-    // (Only a put-away deck empties its canvases.)
-    await until("its slides dropped", () => page.evaluate(() => [...document.querySelectorAll("[data-testid=kdk-deck] .kx-deck-canvas canvas")].some((c) => c.width === 0)));
     await page.evaluate((id) => window.key.tabAction("close-view", { viewId: id }), spareId);
+    // Shown again, it is warm and draws its slide.
+    await page.evaluate(({ path, id }) => window.key.tabAction("open-document", { path, workspaceId: id }), { path: deckFile, id: ws.id });
+    await until("the first deck warm again", async () => !(await deckTab("Talk.pptx")).views[0].suspended);
+    await page.locator("[data-testid=kpx-slide]:visible .kdx-tile").first().waitFor();
 
     // Closing saves what is left, without asking.
     await page.evaluate((id) => window.key.tabAction("close-view", { viewId: id }), freshId);

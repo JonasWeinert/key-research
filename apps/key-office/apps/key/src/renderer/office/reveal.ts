@@ -2,7 +2,7 @@
 // or focuses the document's tab and announces where (`document-reveal`, kept by open.ts, which
 // loads with the app); the document scrolls there once its editor is ready, once.
 import type { EditorController } from "@key/docx-ui";
-import type { DeckController } from "./deck";
+import type { PptxController } from "@key/pptx-ui";
 
 export { DOCUMENT_REVEAL_EVENT, takeDocumentReveal, type DocumentPlace } from "./open";
 import type { DocumentPlace } from "./open";
@@ -47,12 +47,12 @@ type DeckSection = { anchor?: string; heading?: string; paragraphs?: string[]; n
 
 /** Shows the slide `place` names (`slide:<key>`), or the first whose text has the passage.
  *  Answers whether it found it. */
-export async function revealInDeck(editor: DeckController, place: DocumentPlace): Promise<boolean> {
+export async function revealInDeck(editor: PptxController, place: DocumentPlace): Promise<boolean> {
   let found = false;
   if (place.anchor?.startsWith("slide:")) found = await editor.revealSlide({ slideId: place.anchor.slice("slide:".length) });
   const words = !found && place.text ? probe(place.text).toLowerCase() : "";
   if (words.length >= 3) {
-    const text = (await editor.client.run("query.text" as never, { doc: editor.state.doc } as never).catch(() => null)) as unknown as { sections?: DeckSection[] } | null;
+    const text = (await editor.client.call("query.text" as never, { doc: editor.state.doc } as never).then((r) => r.result).catch(() => null)) as unknown as { sections?: DeckSection[] } | null;
     const sections = text?.sections ?? [];
     const at = sections.findIndex((s) => [s.heading ?? "", ...(s.paragraphs ?? []), ...(s.notes ?? [])].join(" ").replace(/\s+/g, " ").toLowerCase().includes(words));
     if (at >= 0) found = await editor.revealSlide(at);
