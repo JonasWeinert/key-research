@@ -1,6 +1,6 @@
 // smoke-timeout: 600
 // Documents as part of Key: no File tab in the editor; a document in the workspace's Documents
-// folder is indexed by heading (key-docx-host --extract) and found by search, opening at its
+// folder is indexed by heading (key-office-host --extract) and found by search, opening at its
 // section; a note links one of its headings from the [[ picker and the document lists the
 // note as a backlink; following the link scrolls to the heading; edits save by themselves
 // (no Save, no prompt); a change made in another app reloads a clean document and asks
@@ -44,10 +44,10 @@ const documentXml = (file) => execFileSync("unzip", ["-p", file, "word/document.
 const coreXml = (file) => execFileSync("unzip", ["-p", file, "docProps/core.xml"], { encoding: "utf8" });
 /** Pages of a PDF (Chromium's and the engine's write a `/Type /Page` dictionary each). */
 const pdfPages = (file) => (readFileSync(file, "latin1").match(/\/Type\s*\/Page(?![s\w])/g) ?? []).length;
-/** key-docx-host processes the app runs (its own children only: other smokes run theirs). */
+/** key-office-host processes the app runs (its own children only: other smokes run theirs). */
 const docxHosts = (app) => {
   try {
-    return execFileSync("pgrep", ["-P", String(app.process().pid), "-f", "key-docx-host"], { encoding: "utf8" }).split("\n").filter(Boolean).map(Number);
+    return execFileSync("pgrep", ["-P", String(app.process().pid), "-f", "key-office-host"], { encoding: "utf8" }).split("\n").filter(Boolean).map(Number);
   } catch {
     return [];
   }
@@ -80,15 +80,15 @@ async function until(what, check, timeout = 20000) {
 
 (async () => {
   const root = path.resolve(__dirname, "../../../../..");
-  const host = process.env.KEY_DOCX_HOST_EXECUTABLE ?? path.join(root, "apps/key/src-tauri/target/debug/key-docx-host");
-  if (!existsSync(host)) throw Error(`key-docx-host is not built (${host}); run npm run build:backend`);
+  const host = process.env.KEY_OFFICE_HOST_EXECUTABLE ?? path.join(root, "apps/key/src-tauri/target/debug/key-office-host");
+  if (!existsSync(host)) throw Error(`key-office-host is not built (${host}); run npm run build:backend`);
   const temp = mkdtempSync(path.join(tmpdir(), "key-docx-int-"));
   const profile = path.join(temp, "profile");
   const recoveryDir = path.join(profile, "document-recovery");
   const launch = () =>
     electron.launch({
       args: [path.resolve(__dirname, "..")],
-      env: { ...process.env, KEY_DOCX_HOST_EXECUTABLE: host, KEY_SKIP_ONBOARDING: "1", KEY_OPENALEX_ENABLED: "0", KEY_USER_DATA: profile, KEY_WORKSPACE_PARENT: path.join(temp, "workspaces") },
+      env: { ...process.env, KEY_OFFICE_HOST_EXECUTABLE: host, KEY_SKIP_ONBOARDING: "1", KEY_OPENALEX_ENABLED: "0", KEY_USER_DATA: profile, KEY_WORKSPACE_PARENT: path.join(temp, "workspaces") },
     });
   let app = await launch();
   const shot = (page, name) => page.screenshot({ path: path.join(temp, `${name}.png`) });

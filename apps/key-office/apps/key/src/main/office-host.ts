@@ -1,6 +1,9 @@
-// The DOCX editor's engine: one key-docx-host process (vendor/key-docx, Key's WordCraft fork)
-// for the whole app, started with the first document and again after a crash. It speaks the
-// same framed stdio protocol as the library hosts, so it runs on RustHost.
+// The office editors' engine: one key-office-host process (crates/key-office: DOCX through
+// vendor/key-docx, Key's WordCraft fork, and PPTX through vendor/key-pptx, Key's DeckCraft fork)
+// for the whole app, started with the first document and again after a crash. One render queue,
+// tile cache and byte budget serve every document of every engine. It speaks the same framed
+// stdio protocol as the library hosts, so it runs on RustHost. Document tabs open DOCX files;
+// presentations get their tabs in a later step (the host already opens them).
 //
 // Renderers reach it over a MessagePort each (`connect`), not over ipcMain.handle: a page of
 // tiles is megabytes, and the library's IPC must never queue behind it. The port carries
@@ -43,7 +46,7 @@ interface Connection {
  *  bridge gives background work two slots, so visible tiles and typing always find one). */
 const RENDER_CLASS = { caret: "interactive", visible: "visible", prefetch: "background", background: "background" } as const;
 
-export class DocxHost {
+export class OfficeHost {
   private host?: RustHost;
   private connections = new Set<Connection>();
   private owners = new Map<number, Connection>();
@@ -230,7 +233,7 @@ export class DocxHost {
     } else if (name === "doc.recovery" && typeof event.doc === "number") {
       // Which recovery copy is this document's: the tab reopens it after the engine restarts.
       this.toOwner(event.doc, { event: "doc.recovery", doc: event.doc, id: (result as { id?: unknown }).id ?? null });
-    } else if (name === "log") (event.level === "error" ? console.error : console.warn)(`[key-docx-host] ${event.message ?? ""}`);
+    } else if (name === "log") (event.level === "error" ? console.error : console.warn)(`[key-office-host] ${event.message ?? ""}`);
   }
 
   private toOwner(doc: number, event: Record<string, unknown>): void {
@@ -245,7 +248,7 @@ export class DocxHost {
   }
 
   private exited(error: Error): void {
-    console.error(`[key-docx-host] ${error.message}`);
+    console.error(`[key-office-host] ${error.message}`);
     this.owners.clear();
     for (const connection of this.connections) {
       connection.docs.clear();

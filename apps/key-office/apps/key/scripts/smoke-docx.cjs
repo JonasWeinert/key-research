@@ -1,6 +1,6 @@
 // smoke-timeout: 240
-// The DOCX editor in a document tab: a .docx opens from its file (main/docx-host.ts starts
-// key-docx-host), typing reaches the engine, ⌃⌘C opens Key's citation finder, two works go
+// The DOCX editor in a document tab: a .docx opens from its file (main/office-host.ts starts
+// key-office-host), typing reaches the engine, ⌃⌘C opens Key's citation finder, two works go
 // into one citation (the second at a page the query names), the citation is formatted by
 // key-cite in the library's style, the tab shows unsaved
 // changes, File › Save writes the file (the tab's dot goes) and the saved document.xml holds
@@ -28,14 +28,14 @@ const documentXml = (file) => execFileSync("unzip", ["-p", file, "word/document.
 
 (async () => {
   const root = path.resolve(__dirname, "../../../../..");
-  const host = process.env.KEY_DOCX_HOST_EXECUTABLE ?? path.join(root, "apps/key/src-tauri/target/debug/key-docx-host");
-  if (!existsSync(host)) throw Error(`key-docx-host is not built (${host}); run npm run build:backend`);
+  const host = process.env.KEY_OFFICE_HOST_EXECUTABLE ?? path.join(root, "apps/key/src-tauri/target/debug/key-office-host");
+  if (!existsSync(host)) throw Error(`key-office-host is not built (${host}); run npm run build:backend`);
   const temp = mkdtempSync(path.join(tmpdir(), "key-docx-"));
   const file = path.join(temp, "Essay.docx");
   writeDocx(file);
   const app = await electron.launch({
     args: [path.resolve(__dirname, "..")],
-    env: { ...process.env, KEY_DOCX_HOST_EXECUTABLE: host, KEY_SKIP_ONBOARDING: "1", KEY_OPENALEX_ENABLED: "0", KEY_USER_DATA: path.join(temp, "profile"), KEY_WORKSPACE_PARENT: path.join(temp, "workspaces") },
+    env: { ...process.env, KEY_OFFICE_HOST_EXECUTABLE: host, KEY_SKIP_ONBOARDING: "1", KEY_OPENALEX_ENABLED: "0", KEY_USER_DATA: path.join(temp, "profile"), KEY_WORKSPACE_PARENT: path.join(temp, "workspaces") },
   });
   const shot = (page, name) => page.screenshot({ path: path.join(temp, `${name}.png`) });
   try {
@@ -169,7 +169,7 @@ const documentXml = (file) => execFileSync("unzip", ["-p", file, "word/document.
       find(Menu.getApplicationMenu().items).click();
     });
     await page.waitForFunction(() => window.key.tabs().then((t) => t.tabs.some((x) => x.views[0]?.kind === "document" && !x.title.endsWith("•"))));
-    // The save's state reaches the editor over its port (main/docx-host.ts forwards it).
+    // The save's state reaches the editor over its port (main/office-host.ts forwards it).
     await page.waitForFunction((id) => !window.__keyDocx[id].state.dirty, viewId);
     const xml = documentXml(file);
     assert.match(xml, /Attention shapes reading/);

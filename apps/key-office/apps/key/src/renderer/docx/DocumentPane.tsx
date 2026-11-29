@@ -1,5 +1,5 @@
-// A document tab: Word, OpenDocument and RTF files in the DOCX editor (@key/docx-ui, from
-// vendor/key-docx). The engine runs in key-docx-host behind the main process; this pane gives
+// A document tab: Word, OpenDocument and RTF files in the DOCX editor (@key/docx-ui,
+// apps/key-office/packages/docx-ui). The engine runs in key-office-host behind the main process; this pane gives
 // the editor Key's transport and integration, shows Key's citation finder when it asks, and
 // keeps the tab's title and unsaved state in step.
 //

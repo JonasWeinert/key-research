@@ -3,9 +3,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { DocumentFiles, fileStem, type DocumentView } from "./document-files";
-import type { DocxHost } from "./docx-host";
+import type { OfficeHost } from "./office-host";
 
-/** A host that answers like key-docx-host's doc.autosave / doc.markSaved. */
+/** A host that answers like the office host's doc.autosave / doc.markSaved. */
 function fakeHost(answer: (command: string, args: Record<string, unknown>) => unknown) {
   const calls: [string, Record<string, unknown>][] = [];
   const host = {
@@ -17,10 +17,10 @@ function fakeHost(answer: (command: string, args: Record<string, unknown>) => un
     sendPatch: () => undefined,
     isOpen: () => true,
   };
-  return host as typeof host & DocxHost;
+  return host as typeof host & OfficeHost;
 }
 
-function files(host: DocxHost, folder: string, moved: string[] = [], more: Partial<ConstructorParameters<typeof DocumentFiles>[0]> = {}) {
+function files(host: OfficeHost, folder: string, moved: string[] = [], more: Partial<ConstructorParameters<typeof DocumentFiles>[0]> = {}) {
   return new DocumentFiles({
     host,
     documentsFolder: async () => folder,

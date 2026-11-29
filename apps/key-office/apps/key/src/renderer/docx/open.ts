@@ -2,7 +2,7 @@
 // everything else in its default app. Light on purpose: it never loads the editor itself.
 import { bridge } from "../library-api";
 
-/** The files the DOCX editor opens (main/docx-host.ts has the same list). */
+/** The files the DOCX editor opens (main/office-host.ts has the same list). */
 export const DOCUMENT_FILE = /\.(docx|dotx|docm|dotm|doc|odt|rtf)$/i;
 export const isDocumentFile = (path: string) => DOCUMENT_FILE.test(path);
 
@@ -22,7 +22,7 @@ export const openFile = (path: string, workspaceId?: string) => (isDocumentFile(
 // Where a document should open (renderer/docx/reveal.ts acts on it). Listened for here, with
 // the app, because the editor loads only once its tab shows, after the announcement.
 export interface DocumentPlace {
-  /** `heading:<slug>` (the host's anchors, key-docx-host's extract and query.outline) or `bookmark:<name>`. */
+  /** `heading:<slug>` (the host's anchors, key-office-host's extract and query.outline) or `bookmark:<name>`. */
   anchor?: string;
   /** A passage to find and select (a search hit's text). */
   text?: string;

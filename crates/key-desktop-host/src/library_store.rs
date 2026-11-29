@@ -90,15 +90,15 @@ impl PdfText for HostPdfText {
     }
 }
 
-/// The DOCX editor's engine (vendor/key-docx), which reads documents for the indexer:
-/// `KEY_DOCX_HOST_EXECUTABLE` (Key's main process sets it), else beside this host.
+/// The office editors' engine (crates/key-office), which reads documents for the indexer:
+/// `KEY_OFFICE_HOST_EXECUTABLE` (Key's main process sets it), else beside this host.
 fn docx_host() -> Option<PathBuf> {
-    let named = std::env::var_os("KEY_DOCX_HOST_EXECUTABLE").map(PathBuf::from);
-    let beside = || std::env::current_exe().ok().and_then(|exe| exe.parent().map(|dir| dir.join("key-docx-host")));
+    let named = std::env::var_os("KEY_OFFICE_HOST_EXECUTABLE").map(PathBuf::from);
+    let beside = || std::env::current_exe().ok().and_then(|exe| exe.parent().map(|dir| dir.join("key-office-host")));
     named.filter(|p| p.is_file()).or_else(|| beside().filter(|p| p.is_file()))
 }
 
-/// `key-docx-host --extract <path>`: the document's text by heading. Runs as its own process
+/// `key-office-host --extract <path>`: the document's text by heading. Runs as its own process
 /// (at a lower priority, which it sets itself), so a document that trips the reader never
 /// takes the library down; one that takes longer than `timeout` is stopped.
 pub fn extract_document(executable: &Path, path: &Path, timeout: std::time::Duration) -> Result<key_index::DocumentText, String> {

@@ -79,7 +79,7 @@ contextBridge.exposeInMainWorld("key", {
   statusItems: () => ipcRenderer.invoke("key:status-items"),
   invokeStatusItem: (viewId: string, id: string) => ipcRenderer.invoke("key:status-item-invoke", viewId, id),
   notices: () => ipcRenderer.invoke("key:notices"),
-  // The DOCX editor's engine (main/docx-host.ts): `connect` asks for a MessagePort of this
+  // The DOCX editor's engine (main/office-host.ts): `connect` asks for a MessagePort of this
   // page's own, which arrives as a window message `{ type: "key:docx-port" }` carrying it
   // (renderer/docx/transport.ts), so tiles never pass through the bridge or the library's IPC.
   docx: {

@@ -2,7 +2,7 @@
 // all windows. Viewers on screen are hot. Of the others, the WARM_VIEWERS most recently used stay
 // warm (their tiles and caches stay, so switching back is instant); the rest are put away: a PDF
 // reader's view is released (and its document closed in key-desktop-host), a document tab is
-// suspended (its canvas drops tiles and thumbnails, key-docx-host its cached tiles; the document,
+// suspended (its canvas drops tiles and thumbnails, key-office-host its cached tiles; the document,
 // its undo and the editor stay, and it draws again when shown).
 export const WARM_VIEWERS = 2;
 

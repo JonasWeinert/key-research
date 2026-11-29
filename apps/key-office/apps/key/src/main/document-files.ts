@@ -20,7 +20,7 @@
 import { watch, type FSWatcher } from "node:fs";
 import { rename, stat } from "node:fs/promises";
 import { basename, dirname, extname, join } from "node:path";
-import type { DocxHost } from "./docx-host";
+import type { OfficeHost } from "./office-host";
 
 /** The tab of a document, as main/index.ts keeps it. */
 export interface DocumentView {
@@ -60,7 +60,7 @@ type Disk = { mtime: number; size: number };
 type Watched = { path: string; watcher?: FSWatcher; timer?: ReturnType<typeof setTimeout> };
 
 export interface DocumentFilesOptions {
-  host: DocxHost;
+  host: OfficeHost;
   /** The workspace's Documents folder (made and linked on first use). */
   documentsFolder(workspaceId: string): Promise<string>;
   /** The linked file a path is, for links and backlinks (undefined outside linked folders). */

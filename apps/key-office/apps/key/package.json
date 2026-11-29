@@ -73,8 +73,8 @@
         "to": "backend/key-desktop-host"
       },
       {
-        "from": "../../../key/src-tauri/target/release/key-docx-host",
-        "to": "backend/key-docx-host"
+        "from": "../../../key/src-tauri/target/release/key-office-host",
+        "to": "backend/key-office-host"
       },
       {
         "from": "../../../key/src-tauri/target/release/llama",
@@ -113,6 +113,10 @@
       {
         "from": "../../../../vendor/key-docx/LICENSE-MIT",
         "to": "licenses/WORDCRAFT-LICENSE-MIT"
+      },
+      {
+        "from": "../../../../vendor/key-pptx/LICENSE-MIT",
+        "to": "licenses/DECKCRAFT-LICENSE-MIT"
       },
       {
         "from": "../../../../vendor/pdfium/LICENSE",

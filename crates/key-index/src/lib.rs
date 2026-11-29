@@ -13,7 +13,7 @@
 //
 // Files in indexed linked folders are read between sources, a few per round, opened ones
 // first (`prioritize` with `file:<id>`); their vectors also come from the back-fill.
-// Documents (Word, OpenDocument, RTF) are read through the host's extraction (key-docx-host)
+// Documents (Word, OpenDocument, RTF) are read through the host's extraction (key-office-host)
 // by heading: a document being edited (autosaved every few seconds) waits until it has been
 // left alone for `DOCUMENT_SETTLE`; bytes that did not change are not read again; and
 // passages whose text did not change keep their vectors, so an edit re-embeds only the
@@ -90,14 +90,14 @@ pub trait PdfText: Send + Sync + 'static {
     fn document_info(&self, _path: &Path) -> Result<Option<DocumentInfo>> {
         Ok(None)
     }
-    /// A Word, OpenDocument or RTF document's text by heading (key-docx-host's extraction).
+    /// A Word, OpenDocument or RTF document's text by heading (key-office-host's extraction).
     /// `None` when the host cannot read documents.
     fn document_text(&self, _path: &Path) -> Result<Option<DocumentText>> {
         Ok(None)
     }
 }
 
-/// A document's text by section, as `key-docx-host --extract` prints it.
+/// A document's text by section, as `key-office-host --extract` prints it.
 #[derive(Clone, Debug, Default, serde::Deserialize)]
 #[serde(default)]
 pub struct DocumentText {
@@ -1100,7 +1100,7 @@ fn head_and_tail(path: &Path) -> Vec<u8> {
 }
 
 /// Title + abstract as one chunk, so metadata-only references are semantically searchable.
-/// A source whose file is a Word, OpenDocument or RTF document (read through key-docx-host).
+/// A source whose file is a Word, OpenDocument or RTF document (read through key-office-host).
 fn is_document_source(source: &Source, path: &Path) -> bool {
     source.kind == "file" && path.file_name().and_then(|n| n.to_str()).is_some_and(|n| key_store::file_kind(n) == "document")
 }

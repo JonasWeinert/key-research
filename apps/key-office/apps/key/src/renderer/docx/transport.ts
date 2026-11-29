@@ -1,5 +1,5 @@
 // @key/docx-ui's Transport in Key: a MessagePort of this page's own to the main process's DOCX
-// host (main/docx-host.ts), asked for once and shared by every document tab of the window.
+// host (main/office-host.ts), asked for once and shared by every document tab of the window.
 // Requests are `{ id, command, args, binary? }`; answers come back by id (tiles out of order).
 import type { HostEvent, Transport } from "@key/docx-ui";
 

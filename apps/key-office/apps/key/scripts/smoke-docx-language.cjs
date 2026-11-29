@@ -1,4 +1,4 @@
-// Headless (no Electron): the DOCX engine's Language data in Key. key-docx-host, built with
+// Headless (no Electron): the DOCX engine's Language data in Key. key-office-host, built with
 // craft-i18n's language-data (CRAFT_I18N_DIR, build-backend.mjs) and given Key's bundled
 // Language packs (KEY_DOCX_LANGUAGE_PACKS, vendor/craft-i18n/language-packs), marks misspelled
 // words in English, Spanish and Polish paragraphs with the right suggestions, leaves correct
@@ -8,16 +8,16 @@
 //
 //   node scripts/smoke-docx-language.cjs [--json]
 //
-// KEY_DOCX_HOST_EXECUTABLE picks the host (default: the debug build).
+// KEY_OFFICE_HOST_EXECUTABLE picks the host (default: the debug build).
 const { spawn, execFileSync } = require("node:child_process");
 const { existsSync } = require("node:fs");
 const path = require("node:path");
 const assert = require("node:assert/strict");
 
 const root = path.resolve(__dirname, "../../../../..");
-const host = process.env.KEY_DOCX_HOST_EXECUTABLE ?? path.join(root, "apps/key/src-tauri/target/debug/key-docx-host");
+const host = process.env.KEY_OFFICE_HOST_EXECUTABLE ?? path.join(root, "apps/key/src-tauri/target/debug/key-office-host");
 const packs = process.env.KEY_DOCX_LANGUAGE_PACKS ?? path.join(root, "vendor/craft-i18n/language-packs");
-if (!existsSync(host)) throw Error(`key-docx-host is not built (${host}); run npm run build:backend`);
+if (!existsSync(host)) throw Error(`key-office-host is not built (${host}); run npm run build:backend`);
 if (!existsSync(packs)) throw Error(`no Language packs at ${packs}; run node tools/vendor-update.mjs fetch craft-i18n`);
 const RSS_LIMIT_MB = Number(process.env.KEY_DOCX_LANGUAGE_RSS_MB ?? 400);
 
@@ -162,7 +162,7 @@ const HYPHENATION = {
   }
   report.rss.end = rssMb();
   const peak = Math.max(...Object.values(report.rss));
-  assert.ok(peak <= RSS_LIMIT_MB, `key-docx-host RSS ${peak} MB is over ${RSS_LIMIT_MB} MB`);
+  assert.ok(peak <= RSS_LIMIT_MB, `key-office-host RSS ${peak} MB is over ${RSS_LIMIT_MB} MB`);
   if (process.argv.includes("--json")) console.log(JSON.stringify(report, null, 2));
   else {
     for (const [lang, r] of Object.entries(report.spelling)) console.log(`spelling ${lang}: marked ${r.marked.join(", ") || "nothing"}; ${Object.entries(r.suggestions).map(([w, s]) => `${w} → ${s?.join("/")}`).join(", ")}`);

@@ -33,7 +33,7 @@ import { hostKeyRequests, onWebProvidersChanged, pushHostKeys, startKeyedService
 import { startZoteroPluginSync } from "./zotero-sync";
 import { registerAddFromSource } from "./add-from-source";
 import { Registry, type WorkspaceInfo } from "./workspaces";
-import { DocxHost, DOCUMENT_EXTENSIONS, isDocumentPath } from "./docx-host";
+import { OfficeHost, DOCUMENT_EXTENSIONS, isDocumentPath } from "./office-host";
 import { coldViewers } from "./viewer-residency";
 import { DocumentFiles, READ_ONLY_DOCUMENT, type AutosaveResult } from "./document-files";
 import { printPdf } from "./document-print";
@@ -260,7 +260,7 @@ function focusedShell(): ShellWindow {
   );
 }
 let registry: Registry;
-let docxHost: DocxHost;
+let officeHost: OfficeHost;
 /** Documents' files: autosave, another app's changes, new documents' place (main/document-files.ts). */
 let documents: DocumentFiles;
 let linkedFolders: LinkedFolders;
@@ -1717,7 +1717,7 @@ async function closeViews(w: ShellWindow, ids: string[]): Promise<boolean> {
     documents?.closed(viewId);
     // A document a command made whose tab never showed it: no editor closes it (it saved above).
     const unshown = record.content?.section === "document" ? record.content.hostDoc : undefined;
-    if (unshown !== undefined) docxHost.closeDocument(unshown);
+    if (unshown !== undefined) officeHost.closeDocument(unshown);
     if (searchPreviews.has(viewId)) {
       const session = searchPreviews.get(viewId)!;
       session.dismissed = true;
@@ -2051,7 +2051,7 @@ function createShell(
         launcher?.show();
         refreshMenu();
         // No document is open any more: the engine goes (the next document starts it again).
-        void docxHost?.shutdown().catch(() => docxHost.close());
+        void officeHost?.shutdown().catch(() => officeHost.close());
         return;
       }
       if (!liveShells().length) {
@@ -2322,12 +2322,12 @@ const DOCUMENT_FILTERS = [
  *  `anchor` (`heading:<slug>`, `bookmark:<name>`) or `text` is where it opens (a link or a
  *  search hit): the tab scrolls there once its editor is ready (renderer/docx/reveal.ts). */
 function openDocument(w: ShellWindow, p: { path?: string; workspaceId?: string; template?: string; title?: string; anchor?: string; text?: string; recovered?: string; hostDoc?: number } = {}) {
-  if (!docxHost.available()) throw Error("The document editor isn't built in this copy of Key (npm run build:backend).");
+  if (!officeHost.available()) throw Error("The document editor isn't built in this copy of Key (npm run build:backend).");
   const path = p.path ? resolve(String(p.path)) : undefined;
   if (path && !isDocumentPath(path)) throw Error(`Key can't edit ${basename(path)}`);
   if (path && !existsSync(path)) throw Error(`This file is no longer at ${path}`);
   // A document the engine made: unsaved from the start, so it saves itself (and closing asks).
-  const hostDoc = !path && p.hostDoc !== undefined && docxHost.isOpen(p.hostDoc) ? p.hostDoc : undefined;
+  const hostDoc = !path && p.hostDoc !== undefined && officeHost.isOpen(p.hostDoc) ? p.hostDoc : undefined;
   if (p.hostDoc !== undefined && hostDoc === undefined) throw Error("The new document is no longer open in the document engine.");
   const key = path ? documentKey(path) : JSON.stringify(["document", null, null, `untitled:${randomUUID()}`]);
   const existing = [...views.values()].find((v) => v.contentKey === key);
@@ -2364,8 +2364,8 @@ function openDocument(w: ShellWindow, p: { path?: string; workspaceId?: string; 
 async function reopenUnsavedDocuments(w: ShellWindow) {
   const dir = join(app.getPath("userData"), "document-recovery");
   // Nothing kept (the usual case): the engine isn't started for this.
-  if (!docxHost.available() || !(await readdir(dir).catch(() => [] as string[])).some((name) => !name.startsWith("."))) return;
-  const { result } = await docxHost.invoke("doc.recoverable", {});
+  if (!officeHost.available() || !(await readdir(dir).catch(() => [] as string[])).some((name) => !name.startsWith("."))) return;
+  const { result } = await officeHost.invoke("doc.recoverable", {});
   const copies = ((result as { id: string; name: string; path?: string }[]) ?? []).filter((copy) => !copy.path);
   for (const copy of copies) openDocument(w, { recovered: copy.id, title: "Recovered document" });
   if (copies.length) notify("info", copies.length === 1 ? "Reopened a new document Key kept when it last closed unexpectedly" : `Reopened ${copies.length} new documents Key kept when it last closed unexpectedly`);
@@ -2383,7 +2383,7 @@ async function saveDocument(w: ShellWindow, view: OwnedView, saveAs = false): Pr
   const content = view.content;
   if (content?.section !== "document") return true;
   const doc = content.docId;
-  if (doc === undefined || !docxHost.isOpen(doc)) throw Error(`“${view.title}” is not open any more. Reopen it from its file.`);
+  if (doc === undefined || !officeHost.isOpen(doc)) throw Error(`“${view.title}” is not open any more. Reopen it from its file.`);
   let path = content.path;
   if (saveAs || !path || READ_ONLY_DOCUMENT.test(path)) {
     const base = path ? basename(path, extname(path)) : view.title || "Untitled document";
@@ -2407,7 +2407,7 @@ async function saveDocument(w: ShellWindow, view: OwnedView, saveAs = false): Pr
     return true;
   }
   // The tab follows the file (documentSaved, through the host's onSaved).
-  await docxHost.save(doc, path);
+  await officeHost.save(doc, path);
   view.dirty = false;
   await documents.savedAs(view);
   return true;
@@ -2426,7 +2426,7 @@ const EXPORT_FORMATS: { format: string; label: string }[] = [
 async function exportDocument(w: ShellWindow, view: OwnedView, format: string): Promise<string | undefined> {
   const content = view.content;
   const doc = content?.docId;
-  if (content?.section !== "document" || doc === undefined || !docxHost.isOpen(doc)) throw Error(`“${view.title}” is not open any more. Reopen it from its file.`);
+  if (content?.section !== "document" || doc === undefined || !officeHost.isOpen(doc)) throw Error(`“${view.title}” is not open any more. Reopen it from its file.`);
   const kind = EXPORT_FORMATS.find((f) => f.format === format);
   if (!kind) throw Error(`Key can't export ${format} files`);
   const base = content.path ? basename(content.path, extname(content.path)) : view.title || "Untitled document";
@@ -2437,9 +2437,9 @@ async function exportDocument(w: ShellWindow, view: OwnedView, format: string): 
   if (result.canceled || !result.filePath) return undefined;
   const path = result.filePath;
   if (content.path && resolve(path) === resolve(content.path)) throw Error("Choose another name: the export would replace the document itself.");
-  if (format === "pdf") await docxHost.invoke("cmd.run", { doc, id: "file.exportPdf", params: { path } });
+  if (format === "pdf") await officeHost.invoke("cmd.run", { doc, id: "file.exportPdf", params: { path } });
   else {
-    const { binary } = await docxHost.invoke("doc.export", { doc, format });
+    const { binary } = await officeHost.invoke("doc.export", { doc, format });
     if (!binary) throw Error("The document engine gave nothing to export");
     const temp = join(dirname(path), `.${basename(path)}.key-export`);
     await writeFile(temp, binary);
@@ -2453,13 +2453,13 @@ async function exportDocument(w: ShellWindow, view: OwnedView, format: string): 
 async function printDocument(view: OwnedView, options: { pages?: string; range?: string } = {}): Promise<boolean> {
   const content = view.content;
   const doc = content?.docId;
-  if (content?.section !== "document" || doc === undefined || !docxHost.isOpen(doc)) throw Error(`“${view.title}” is not open any more. Reopen it from its file.`);
+  if (content?.section !== "document" || doc === undefined || !officeHost.isOpen(doc)) throw Error(`“${view.title}” is not open any more. Reopen it from its file.`);
   const dir = await mkdtemp(join(tmpdir(), "key-print-"));
   try {
     const name = (content.path ? basename(content.path, extname(content.path)) : view.title || "Document").replace(/[\/:]+/g, " ").slice(0, 120) || "Document";
     const pdf = join(dir, `${name}.pdf`);
     const range = options.pages?.trim() ? { pages: options.pages.trim().slice(0, 500) } : options.range && ["current", "selection"].includes(options.range) ? { range: options.range } : {};
-    const { result } = await docxHost.invoke("cmd.run", { doc, id: "file.printPdf", params: { path: pdf, ...range } });
+    const { result } = await officeHost.invoke("cmd.run", { doc, id: "file.printPdf", params: { path: pdf, ...range } });
     const pages = Number((result as { value?: { pages?: unknown } })?.value?.pages) || undefined;
     return await printPdf(pdf, name, { pages });
   } finally {
@@ -2589,7 +2589,7 @@ async function restoredView(saved: SavedView): Promise<OwnedView | undefined> {
     if (saved.type === "home") return homeView();
     // A document tab (an Office tab saved by an earlier version too, when it is a document).
     if (saved.type === "office") {
-      if (!isDocumentPath(saved.path) || !existsSync(saved.path) || !docxHost.available()) return undefined;
+      if (!isDocumentPath(saved.path) || !existsSync(saved.path) || !officeHost.available()) return undefined;
       const key = documentKey(saved.path);
       if ([...views.values()].some((v) => v.contentKey === key)) return undefined;
       const view: OwnedView = { id: randomUUID(), kind: "home", title: basename(saved.path), workspaceId: saved.workspaceId, lastUsed: Date.now(), contentKey: key, content: { section: "document", workspaceId: saved.workspaceId, path: saved.path } };
@@ -3054,15 +3054,15 @@ app.on("second-instance", () => {
 // Hosts still running for the workspaces window's sake (a summary) end with the app. The
 // document engine ends the clean way: its documents close (their recovery copies go) and it
 // exits by itself once it has written what it was writing; the app quits after.
-let docxStopped = false;
+let officeStopped = false;
 app.on("will-quit", (event) => {
   if (!liveShells().length) registry?.close();
-  if (docxStopped || !docxHost?.running()) return void docxHost?.close();
-  docxStopped = true;
+  if (officeStopped || !officeHost?.running()) return void officeHost?.close();
+  officeStopped = true;
   event.preventDefault();
-  void docxHost
+  void officeHost
     .shutdown({ final: true })
-    .catch(() => docxHost.close())
+    .catch(() => officeHost.close())
     .finally(() => app.quit());
 });
 app.on("before-quit", () => {
@@ -3083,8 +3083,8 @@ else
       // installed styles in one app-wide folder.
       process.env.KEY_APP_SETTINGS_FILE = join(app.getPath("userData"), "app-settings.json");
       // The DOCX editor's engine; library hosts run it too, to read documents for search
-      // (`key-docx-host --extract`, key-index).
-      process.env.KEY_DOCX_HOST_EXECUTABLE ??= app.isPackaged ? join(process.resourcesPath, "backend/key-docx-host") : join(root, "apps/key/src-tauri/target/debug/key-docx-host");
+      // (`key-office-host --extract`, key-index).
+      process.env.KEY_OFFICE_HOST_EXECUTABLE ??= app.isPackaged ? join(process.resourcesPath, "backend/key-office-host") : join(root, "apps/key/src-tauri/target/debug/key-office-host");
       process.env.KEY_CITATION_STYLES_DIR = join(app.getPath("userData"), "citation-styles");
       // The shipped CSL styles and locales (CC BY-SA data files, read by the host on demand).
       process.env.KEY_CITATION_DATA_DIR ??= app.isPackaged ? join(process.resourcesPath, "citation") : join(root, "data/citation");
@@ -3113,14 +3113,14 @@ else
           }
         },
       });
-      // The DOCX editor's engine, started with the first document (main/docx-host.ts).
-      docxHost = new DocxHost(process.env.KEY_DOCX_HOST_EXECUTABLE, documentSaved, {
+      // The DOCX editor's engine, started with the first document (main/office-host.ts).
+      officeHost = new OfficeHost(process.env.KEY_OFFICE_HOST_EXECUTABLE, documentSaved, {
         // Unsaved changes survive a crash of the engine or of Key (renderer/docx/DocumentPane offers them back).
         recoveryDir: join(app.getPath("userData"), "document-recovery"),
         beforeClose: (doc) => documents.flush(doc),
       });
       documents = new DocumentFiles({
-        host: docxHost,
+        host: officeHost,
         documentsFolder: async (workspaceId) => ((await linkedFolders.handle("store_documents_folder", {}, workspaceId)) as { path: string }).path,
         fileId: async (workspaceId, path) => ((await registry.invoke<{ id?: string } | null>("store_document_file", { path }, workspaceId)) ?? undefined)?.id || undefined,
         // A library source's file (opened from the library, a link or Finder) is that source.
@@ -3145,8 +3145,8 @@ else
         },
         viewOf: (doc) => [...views.values()].find((v) => v.content?.section === "document" && v.content.docId === doc),
       });
-      ipcMain.on("key:docx-connect", (event) => docxHost.connect(event.sender));
-      ipcMain.handle("key:docx-available", () => docxHost.available());
+      ipcMain.on("key:docx-connect", (event) => officeHost.connect(event.sender));
+      ipcMain.handle("key:docx-available", () => officeHost.available());
       watchFeedsEnvironment((command, args) => void registry.broadcast(command, args).catch(() => undefined));
       watchPowerState((command, args) => void registry.broadcast(command, args).catch(() => undefined));
       serveNoteMedia(registry);
@@ -4089,30 +4089,30 @@ else
             const path = view?.content?.section === "document" ? view.content.path : undefined;
             if (!view || !path) return { copies: [] };
             if (p.action === "discard" && typeof p.id === "string") {
-              await docxHost.invoke("doc.discardRecovered", { id: p.id });
+              await officeHost.invoke("doc.discardRecovered", { id: p.id });
               return { copies: [] };
             }
             if (p.action === "restore" && typeof p.id === "string") {
               // The copy opens as a document of its own, is written over the file, and goes; the
               // tab then opens the file again.
-              const { result } = await docxHost.invoke("doc.openRecovered", { id: p.id });
+              const { result } = await officeHost.invoke("doc.openRecovered", { id: p.id });
               const doc = (result as { doc: number }).doc;
               try {
-                const { result: saved } = await docxHost.invoke("doc.autosave", { doc, path });
-                if (!(saved as { saved?: boolean }).saved) await docxHost.invoke("doc.save", { doc, path });
+                const { result: saved } = await officeHost.invoke("doc.autosave", { doc, path });
+                if (!(saved as { saved?: boolean }).saved) await officeHost.invoke("doc.save", { doc, path });
               } finally {
-                await docxHost.invoke("doc.close", { doc }).catch(() => undefined);
+                await officeHost.invoke("doc.close", { doc }).catch(() => undefined);
               }
               return { copies: [], restored: true };
             }
-            const { result } = await docxHost.invoke("doc.recoverable", {});
+            const { result } = await officeHost.invoke("doc.recoverable", {});
             const mtime = await stat(path).then((s) => s.mtimeMs).catch(() => 0);
             const copies: { id: string; name: string; savedAt: string; path?: string }[] = [];
             for (const copy of (result as { id: string; name: string; savedAt: string; path?: string }[]) ?? []) {
               if (!copy.path || resolve(copy.path) !== resolve(path)) continue;
               // Saved since the copy was made (Key ended before the engine could let it go): stale.
               const at = Date.parse(copy.savedAt);
-              if (Number.isFinite(at) && at + 1000 <= mtime) void docxHost.invoke("doc.discardRecovered", { id: copy.id }).catch(() => undefined);
+              if (Number.isFinite(at) && at + 1000 <= mtime) void officeHost.invoke("doc.discardRecovered", { id: copy.id }).catch(() => undefined);
               else copies.push(copy);
             }
             return { copies };
@@ -4494,7 +4494,7 @@ else
           case "open-record-file": {
             const item: any = await registry.invoke("workspace_record", { id: p.recordId }, p.workspaceId);
             if (!item?.properties?.path) throw Error("No file is linked to this item");
-            if (isDocumentPath(String(item.properties.path)) && docxHost.available()) openDocument(w, { path: String(item.properties.path), workspaceId: p.workspaceId });
+            if (isDocumentPath(String(item.properties.path)) && officeHost.available()) openDocument(w, { path: String(item.properties.path), workspaceId: p.workspaceId });
             else await openInDefaultApp(String(item.properties.path));
             break;
           }
@@ -4553,7 +4553,7 @@ app.on("open-file", (event, path) => {
   void app.whenReady().then(() => setTimeout(() => {
     const w = focusedShell();
     // A document opens in the editor; anything else joins the library.
-    if (w && isDocumentPath(path) && docxHost?.available()) {
+    if (w && isDocumentPath(path) && officeHost?.available()) {
       try {
         openDocument(w, { path });
       } catch (e) {

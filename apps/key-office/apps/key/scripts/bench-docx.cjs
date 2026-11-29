@@ -2,12 +2,12 @@
 // document tabs and measures, per stage, the time until every visible tile is drawn
 // (`__kdxPerf.settled`), tile requests, keystroke → caret / tile latency, frame times while
 // scrolling and while a side pane is dragged wider, and RSS (and macOS footprint) of the shell
-// renderer, key-docx-host, key-desktop-host and the GPU process, also over an idle stretch.
+// renderer, key-office-host, key-desktop-host and the GPU process, also over an idle stretch.
 //
 //   node scripts/bench-docx.cjs [--docs a.docx,b.docx] [--idle-seconds 30] [--out file.json] [--label text]
 //
 // The documents default to KEY_DOCX_BENCH_DOCS (comma-separated). They are copied to a temp
-// folder first, so the originals are never written. KEY_DOCX_HOST_EXECUTABLE picks the host
+// folder first, so the originals are never written. KEY_OFFICE_HOST_EXECUTABLE picks the host
 // (default: the release build beside the debug one, else debug).
 const { copyFileSync, existsSync, mkdtempSync, writeFileSync } = require("node:fs");
 const { tmpdir } = require("node:os");
@@ -26,12 +26,12 @@ const ONLY = opt("--only", "");
 const want = (stage) => !ONLY || ONLY.split(",").includes(stage);
 const root = path.resolve(__dirname, "../../../../..");
 const target = path.join(root, "apps/key/src-tauri/target");
-const host = process.env.KEY_DOCX_HOST_EXECUTABLE ?? [path.join(target, "release/key-docx-host"), path.join(target, "debug/key-docx-host")].find(existsSync);
-if (!host) throw Error("key-docx-host is not built (npm run build:backend)");
+const host = process.env.KEY_OFFICE_HOST_EXECUTABLE ?? [path.join(target, "release/key-office-host"), path.join(target, "debug/key-office-host")].find(existsSync);
+if (!host) throw Error("key-office-host is not built (npm run build:backend)");
 
 const result = { label: opt("--label", ""), host, startedAt: new Date().toISOString(), docs: docs.map((d) => path.basename(d)), stages: {}, memory: [], idle: [] };
 
-const ROLE = (r) => (r.startsWith("renderer:shell") ? "renderer" : r.includes("key-docx-host") ? "docxHost" : r.includes("key-desktop-host") ? "desktopHost" : r === "gpu" ? "gpu" : r === "main" ? "main" : null);
+const ROLE = (r) => (r.startsWith("renderer:shell") ? "renderer" : r.includes("key-office-host") || r.includes("key-docx-host") ? "officeHost" : r.includes("key-desktop-host") ? "desktopHost" : r === "gpu" ? "gpu" : r === "main" ? "main" : null);
 async function memory(app, mainPid, stage) {
   const { processes: list } = await processes(app, mainPid);
   const row = { stage };
@@ -52,7 +52,7 @@ async function memory(app, mainPid, stage) {
     copyFileSync(d, to);
     return to;
   });
-  const { app, shell, mainPid } = await launch({ profile: path.join(temp, "profile"), workspaces: path.join(temp, "workspaces"), env: { KEY_DOCX_HOST_EXECUTABLE: host, KEY_OPENALEX_ENABLED: "0" }, size: [1440, 920] });
+  const { app, shell, mainPid } = await launch({ profile: path.join(temp, "profile"), workspaces: path.join(temp, "workspaces"), env: { KEY_OFFICE_HOST_EXECUTABLE: host, KEY_OPENALEX_ENABLED: "0" }, size: [1440, 920] });
   try {
     const page = shell;
     page.setDefaultTimeout(120000);
@@ -369,7 +369,7 @@ async function memory(app, mainPid, stage) {
   if (s.switchCold) safe(() => line("to the oldest of 3 tabs / back", s.switchCold.ms.join(" / ") + " ms"));
   } catch {}
   console.log("\nRSS MiB (footprint)    renderer        docx-host       desktop-host    gpu");
-  for (const m of result.memory) console.log(`${m.stage.padEnd(22)} ${`${m.renderer} (${m.rendererFp})`.padEnd(15)} ${`${m.docxHost} (${m.docxHostFp})`.padEnd(15)} ${`${m.desktopHost} (${m.desktopHostFp})`.padEnd(15)} ${m.gpu} (${m.gpuFp})`);
+  for (const m of result.memory) console.log(`${m.stage.padEnd(22)} ${`${m.renderer} (${m.rendererFp})`.padEnd(15)} ${`${m.officeHost} (${m.officeHostFp})`.padEnd(15)} ${`${m.desktopHost} (${m.desktopHostFp})`.padEnd(15)} ${m.gpu} (${m.gpuFp})`);
   console.log(`\n${out}`);
 })().catch((error) => {
   console.error(error);

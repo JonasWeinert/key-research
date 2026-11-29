@@ -10,7 +10,7 @@
 //   An untracked folder is listed live from disk when expanded; files get manifest rows only
 //   when they are opened or linked, so they have ids.
 // - A folder can also be *indexed* (off by default): its text files, PDFs and documents
-//   (Word, OpenDocument, RTF: read by key-docx-host's extraction, one passage list per
+//   (Word, OpenDocument, RTF: read by key-office-host's extraction, one passage list per
 //   heading) are cut into passages (`chunks.file_id`) by the background indexer, between
 //   sources and notes, so they show up in search. Turning indexing off drops the passages.
 // - The workspace's own `Documents` folder (`documents_folder`) is a built-in linked folder,
@@ -45,7 +45,7 @@ pub const MAX_DOCUMENT_BYTES: u64 = 200 * 1024 * 1024;
 const SKIPPED_DIRS: [&str; 3] = ["node_modules", "__pycache__", "$RECYCLE.BIN"];
 const PACKAGES: [&str; 6] = ["app", "bundle", "framework", "photoslibrary", "musiclibrary", "rtfd"];
 const MARKDOWN: [&str; 3] = ["md", "markdown", "mdown"];
-/// What Key's DOCX editor opens (main/docx-host.ts has the same list).
+/// What Key's DOCX editor opens (apps/key-office/apps/key/src/main/office-host.ts has the same list).
 pub const DOCUMENT: [&str; 7] = ["docx", "dotx", "docm", "dotm", "doc", "odt", "rtf"];
 /// The workspace folder documents made in Key are saved in.
 pub const DOCUMENTS_DIR: &str = "Documents";

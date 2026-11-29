@@ -170,7 +170,7 @@
       "bytes": 29155153
     },
     "license": "Per file (LICENSES.md, Language data); craft-i18n itself MIT OR Apache-2.0",
-    "patchNotes": "No patches: every file is used unmodified (craft-i18n rule). Not committed: fetch builds it (build-backend.mjs runs `fetch craft-i18n`). Key keeps language-data/ and the licences (not the interface catalogs in locales/, which key-docx-host does not embed) and embeds it into key-docx-host through CRAFT_I18N_DIR; the Language packs Key bundles (Resources/language-packs) are built from language-data/manifest.toml for packs.locales, Embeddable files only.",
+    "patchNotes": "No patches: every file is used unmodified (craft-i18n rule). Not committed: fetch builds it (build-backend.mjs runs `fetch craft-i18n`). Key keeps language-data/ and the licences (not the interface catalogs in locales/, which key-office-host does not embed) and embeds it into key-office-host through CRAFT_I18N_DIR; the Language packs Key bundles (Resources/language-packs) are built from language-data/manifest.toml for packs.locales, Embeddable files only.",
     "test": [
       "node",
       "apps/key-office/apps/key/scripts/smoke-docx-language.cjs"

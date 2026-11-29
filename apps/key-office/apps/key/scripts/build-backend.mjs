@@ -16,13 +16,17 @@ execFileSync(
   },
 );
 
-// The DOCX editor's host (vendor/key-docx, Key's WordCraft fork): its own workspace, built into
-// the same target directory so it lands beside key-desktop-host.
-const docx = `${root}vendor/key-docx`;
-if (existsSync(`${docx}/crates/key-host/Cargo.toml`)) {
-  // Its spelling and hyphenation data (craft-i18n's language-data/ at the commit key-docx pins,
-  // vendor/craft-i18n), embedded through CRAFT_I18N_DIR; the same fetch makes the Language packs
-  // the app bundles. A release must have it; a development build goes on without it.
+// The office editors' host (crates/key-office: DOCX through vendor/key-docx, Key's WordCraft fork,
+// and PPTX through vendor/key-pptx, Key's DeckCraft fork): its own workspace, built into the same
+// target directory so key-office-host lands beside key-desktop-host.
+const forks = ["vendor/key-docx", "vendor/key-pptx"];
+const missing = forks.filter((fork) => !existsSync(`${root}${fork}/Cargo.toml`));
+if (!missing.length) {
+  // Both forks pin one craft-libs revision (so the host builds each of its crates once).
+  execFileSync(process.execPath, [`${root}tools/vendor-update.mjs`, "check", "craft-libs"], { cwd: root, stdio: "inherit" });
+  // The DOCX engine's spelling and hyphenation data (craft-i18n's language-data/ at the commit
+  // key-docx pins, vendor/craft-i18n), embedded through CRAFT_I18N_DIR; the same fetch makes the
+  // Language packs the app bundles. A release must have it; a development build goes on without it.
   const languageData = `${root}vendor/craft-i18n`;
   let haveLanguageData = true;
   try {
@@ -34,7 +38,7 @@ if (existsSync(`${docx}/crates/key-host/Cargo.toml`)) {
   }
   execFileSync(
     "cargo",
-    ["build", ...(release ? ["--release"] : []), "--manifest-path", "vendor/key-docx/Cargo.toml", "-p", "key-docx-host"],
+    ["build", ...(release ? ["--release"] : []), "--manifest-path", "crates/key-office/Cargo.toml", "-p", "key-office-host"],
     {
       cwd: root,
       stdio: "inherit",
@@ -46,7 +50,6 @@ if (existsSync(`${docx}/crates/key-host/Cargo.toml`)) {
       },
     },
   );
-} else if (existsSync(`${docx}/Cargo.toml`)) console.warn("vendor/key-docx has no key-docx-host yet (crates/key-host); DOCX files will not open.");
-else console.warn("vendor/key-docx is not checked out (git submodule update --init vendor/key-docx); DOCX files will not open.");
+} else console.warn(`${missing.join(" and ")} not checked out (git submodule update --init ${missing.join(" ")}); documents will not open.`);
 
 await fetchLlama(`${root}apps/key/src-tauri/target/${release ? "release" : "debug"}`);
