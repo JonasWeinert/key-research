@@ -45,3 +45,70 @@ it("moves focus between cells and applies typed edits", async () => {
   await act(async () => { input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); });
   expect(calls.find(call => call.command === "store_database_apply")?.args?.ops).toEqual([{ type: "setCell", rowId: "r0", columnId: "text", value: "x" }]);
 });
+
+it("selects several rows, deletes them together, and invokes library undo", async () => {
+  let rows = ["A", "C"].map((rank, i) => ({ id: `r${i}`, rank, subject: null, cells: { title: `Row ${i}` }, revision: 1, createdAt: 0, updatedAt: 0 }));
+  const original = [...rows];
+  let revision = 1;
+  const calls: { command: string; args?: Record<string, unknown> }[] = [];
+  const invoke: Invoke = async <T,>(command: string, args?: Record<string, unknown>) => {
+    calls.push({ command, args });
+    if (command === "store_database_open") return { revision, rowCount: rows.length, schema: { columns: [{ id: "title", name: "Title", type: "title", config: {} }], titleColumn: "title", views: [] } } as T;
+    if (command === "store_database_window") return { revision, rows: rows.slice(args?.offset as number, (args?.offset as number) + (args?.limit as number)), groups: [], total: rows.length, resolvedRefs: [] } as T;
+    if (command === "store_database_apply") {
+      const ops = args!.ops as { type: string; rowId: string }[];
+      rows = rows.filter(row => !ops.some(op => op.type === "deleteRow" && op.rowId === row.id));
+      revision++;
+      return { revision, rows: [], deletedRowIds: ops.map(op => op.rowId), entry: { seq: 1 } } as T;
+    }
+    if (command === "store_undo") { rows = [...original]; revision++; return { entry: { label: "Delete rows" } } as T; }
+    throw Error(command);
+  };
+  const on = () => () => {};
+  await act(async () => {
+    root.render(<UserDatabasePage record={{ id: "db", kind: "database", title: "Table", body: "", revision: 1, properties: { table: true } }} workspaceId="w" invoke={invoke} on={on} visible />);
+    await new Promise(resolve => setTimeout(resolve, 0));
+  });
+  const cell = (index: number) => host.querySelector<HTMLButtonElement>(`[data-db-row="${index}"][data-db-column="0"]`)!;
+  await act(async () => { cell(0).dispatchEvent(new MouseEvent("mousedown", { bubbles: true })); });
+  await act(async () => { cell(1).dispatchEvent(new MouseEvent("mousedown", { bubbles: true, metaKey: true })); });
+  const button = (text: string) => [...host.querySelectorAll<HTMLButtonElement>("button")].find(element => element.textContent === text)!;
+  await act(async () => { button("Delete (2)").click(); await new Promise(resolve => setTimeout(resolve, 0)); });
+  expect(calls.find(call => call.command === "store_database_apply")?.args?.ops).toEqual([{ type: "deleteRow", rowId: "r0" }, { type: "deleteRow", rowId: "r1" }]);
+  await act(async () => { button("Undo last action").click(); await new Promise(resolve => setTimeout(resolve, 0)); });
+  expect(calls.some(call => call.command === "store_undo")).toBe(true);
+  expect(host.textContent).toContain("Row 0");
+  expect(host.textContent).toContain("Row 1");
+});
+
+it("adds rows at the end and below a selection and drags before a row", async () => {
+  const rows = ["A", "C"].map((rank, i) => ({ id: `r${i}`, rank, subject: null, cells: { title: `Row ${i}` }, revision: 1, createdAt: 0, updatedAt: 0 }));
+  const calls: { command: string; args?: Record<string, unknown> }[] = [];
+  const invoke: Invoke = async <T,>(command: string, args?: Record<string, unknown>) => {
+    calls.push({ command, args });
+    if (command === "store_database_open") return { revision: 1, rowCount: rows.length, schema: { columns: [{ id: "title", name: "Title", type: "title", config: {} }], titleColumn: "title", views: [] } } as T;
+    if (command === "store_database_window") return { revision: 1, rows: rows.slice(args?.offset as number, (args?.offset as number) + (args?.limit as number)), groups: [], total: rows.length, resolvedRefs: [] } as T;
+    if (command === "store_database_rank_between") return "B" as T;
+    if (command === "store_database_apply") return { revision: 1, rows: [], deletedRowIds: [], entry: null } as T;
+    throw Error(command);
+  };
+  const on = () => () => {};
+  await act(async () => {
+    root.render(<UserDatabasePage record={{ id: "db", kind: "database", title: "Table", body: "", revision: 1, properties: { table: true } }} workspaceId="w" invoke={invoke} on={on} visible />);
+    await new Promise(resolve => setTimeout(resolve, 0));
+  });
+  const button = (text: string) => [...host.querySelectorAll<HTMLButtonElement>("button")].find(element => element.textContent === text)!;
+  const cell = (index: number) => host.querySelector<HTMLButtonElement>(`[data-db-row="${index}"][data-db-column="0"]`)!;
+  await act(async () => { button("Add row").click(); await new Promise(resolve => setTimeout(resolve, 0)); });
+  expect(calls.find(call => call.command === "store_database_rank_between")?.args).toEqual({ left: "C", right: null });
+  await act(async () => { cell(0).dispatchEvent(new MouseEvent("mousedown", { bubbles: true })); });
+  await act(async () => { button("Add row below").click(); await new Promise(resolve => setTimeout(resolve, 0)); });
+  expect(calls.filter(call => call.command === "store_database_rank_between")[1].args).toEqual({ left: "A", right: "C" });
+  const drag = new Event("dragstart", { bubbles: true, cancelable: true });
+  Object.defineProperty(drag, "dataTransfer", { value: { effectAllowed: "", setData: () => {} } });
+  await act(async () => { cell(1).closest('[role="option"]')!.dispatchEvent(drag); });
+  const drop = new Event("drop", { bubbles: true, cancelable: true });
+  await act(async () => { cell(0).closest('[role="option"]')!.dispatchEvent(drop); await new Promise(resolve => setTimeout(resolve, 0)); });
+  expect(calls.filter(call => call.command === "store_database_rank_between")[2].args).toEqual({ left: null, right: "A" });
+  expect(calls.filter(call => call.command === "store_database_apply").at(-1)?.args?.ops).toEqual([{ type: "moveRow", rowId: "r1", rank: "B" }]);
+});

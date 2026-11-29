@@ -404,6 +404,8 @@ The implemented host commands and JSON shapes are:
   order, with the resolved-ref shape above. An `ItemRef` is `{kind, id, anchor?}`.
 - `store_database_residency`: `{databaseId: string, state: "shown" | "warm" | "putAway"}`
   → `null`. Putting it away drops the snapshot and cancels an in-flight initial load.
+- `store_database_rank_between`: `{left: string | null, right: string | null}` → a
+  fractional rank string strictly between the supplied bounds. Either bound may be null.
 - `store_database_delete`: `{databaseId: string}` → boolean indicating whether a marked
   table record was deleted. It removes that record before its schema. Legacy saved-view
   records are not deleted by this command.

@@ -2974,6 +2974,8 @@ mod tests {
             value
         };
         let created = call("store_database_create", serde_json::json!({"title":"Table"}));
+        let rank = call("store_database_rank_between", serde_json::json!({"left":"A","right":"C"}));
+        assert_eq!(rank, "B");
         let id = created["id"].as_str().unwrap();
         assert_eq!(created["kind"], "database");
         assert_eq!(created["properties"]["table"], true);
@@ -3142,11 +3144,16 @@ impl Host {
     }
     /// Workspace-library commands and reader commands for sources that live in key-store.
     async fn library_dispatch(&self, command: &str, args: &serde_json::Value) -> Option<Result<Output, String>> {
-        if matches!(command, "store_database_create" | "store_database_open" | "store_database_delete" | "store_database_row" | "store_database_window" | "store_database_residency" | "store_database_apply") {
+        if matches!(command, "store_database_create" | "store_database_open" | "store_database_delete" | "store_database_row" | "store_database_window" | "store_database_residency" | "store_database_apply" | "store_database_rank_between") {
             return Some(tokio::task::block_in_place(|| {
                 let store = &self.library.store;
                 let library = self.search.library();
                 match command {
+                    "store_database_rank_between" => {
+                        let left: Option<String> = arg(args, "left")?;
+                        let right: Option<String> = arg(args, "right")?;
+                        json_output(key_store::databases::rank_between(left.as_deref(), right.as_deref())?)
+                    }
                     "store_database_create" => json_output(self.user_databases.create(store, library, &arg::<String>(args, "title")?)?),
                     "store_database_open" => {
                         json_output(self.user_databases.open(store, library, &arg::<String>(args, "databaseId")?)?)

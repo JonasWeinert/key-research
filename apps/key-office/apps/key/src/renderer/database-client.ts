@@ -20,7 +20,8 @@ export type DatabaseOp =
   | { type: "addColumn"; column: DatabaseColumn; index?: number } | { type: "updateColumn"; column: DatabaseColumn }
   | { type: "deleteColumn"; columnId: string } | { type: "reorderColumns"; columnIds: string[] }
   | { type: "addView" | "updateView"; view: Record<string, unknown> } | { type: "deleteView"; viewId: string };
-export interface DatabaseApply { revision: number; rows: DatabasePageRow[]; deletedRowIds: string[]; entry: unknown | null }
+export interface DatabaseJournalEntry { seq: number; kind: string; label: string; count: number; createdAt: number; ids: string[]; undone: boolean }
+export interface DatabaseApply { revision: number; rows: DatabasePageRow[]; deletedRowIds: string[]; entry: DatabaseJournalEntry | null }
 export type DatabaseResidency = "shown" | "warm" | "putAway";
 
 /** Typed command surface. The host controls ordering, filtering and grouping. */
@@ -33,6 +34,7 @@ export function databaseCommands(invoke: Invoke, workspaceId: string) {
     apply: (databaseId: string, baseRevision: number, ops: DatabaseOp[]) => invoke<DatabaseApply>("store_database_apply", { databaseId, baseRevision, ops }, workspaceId),
     row: (databaseId: string, rowId: string) => invoke<DatabasePageRow | null>("store_database_row", { databaseId, rowId }, workspaceId),
     resolve: (refs: DatabaseRef[]) => invoke<ResolvedDatabaseRef[]>("store_database_resolve", { refs }, workspaceId),
+    rankBetween: (left: string | null, right: string | null) => invoke<string>("store_database_rank_between", { left, right }, workspaceId),
     residency: (databaseId: string, state: DatabaseResidency) => invoke<null>("store_database_residency", { databaseId, state }, workspaceId),
     delete: (databaseId: string) => invoke<boolean>("store_database_delete", { databaseId }, workspaceId),
   };

@@ -3,6 +3,7 @@ import { DatabaseView, type DatabaseColumn, type DatabaseViewHandle } from "./Da
 import { DatabaseClient, databaseCommands, type DatabaseRow, type ResolvedDatabaseRef } from "./database-client";
 import { DatabaseCell } from "./DatabaseCell";
 import { moveCell, type CellPosition } from "./database-cell-model";
+import { deleteDatabaseRows, insertDatabaseRow, moveDatabaseRow, selectDatabaseRow, undoDatabaseChange } from "./database-rows-model";
 import type { Invoke } from "./library-api";
 import type { RecordItem } from "./WorkspaceContent";
 import "./user-database.css";
@@ -19,6 +20,11 @@ export default function UserDatabasePage({ record, workspaceId, invoke, on, visi
   const [, redraw] = useState(0);
   const [position, setPosition] = useState<CellPosition>({ row: 0, column: 0 });
   const [editError, setEditError] = useState<unknown>(null);
+  const [selected, setSelected] = useState<Map<string, number>>(new Map());
+  const [busy, setBusy] = useState(false);
+  const [canUndo, setCanUndo] = useState(false);
+  const busyRef = useRef(false);
+  const dragging = useRef<{ id: string; index: number } | null>(null);
   const view = useRef<DatabaseViewHandle>(null);
   const page = useRef<HTMLElement>(null);
   const focus = useRef<CellPosition | null>(null);
@@ -37,6 +43,17 @@ export default function UserDatabasePage({ record, workspaceId, invoke, on, visi
     if (target) { target.focus(); focus.current = null; }
   });
   const total = client?.rowCount;
+  const rowAction = async (operation: () => Promise<unknown>) => {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setBusy(true);
+    setEditError(null);
+    try { await operation(); }
+    catch (error) { setEditError(error); }
+    finally { busyRef.current = false; setBusy(false); }
+  };
+  const commands = databaseCommands(invoke, workspaceId);
+  const selectedRow = selected.size === 1 ? [...selected.entries()][0] : undefined;
   type IndexedRow = DatabaseRow & { index: number; refs: ResolvedDatabaseRef[] };
   const columnList = client?.schema?.columns ?? [];
   const columns: DatabaseColumn<IndexedRow>[] = columnList.map((column, index) => ({
@@ -57,6 +74,20 @@ export default function UserDatabasePage({ record, workspaceId, invoke, on, visi
   }));
   return <section ref={page} className="key-user-database" aria-label="Database">
     <h1>{record.title || "Untitled database"}</h1>
+    <div className="key-db-row-actions">
+      <button type="button" disabled={!client || busy} onClick={() => client && void rowAction(() => insertDatabaseRow(commands, client))}>Add row</button>
+      <button type="button" disabled={!client || busy || !selectedRow} onClick={() => client && selectedRow && void rowAction(() => insertDatabaseRow(commands, client, { id: selectedRow[0], index: selectedRow[1] }))}>Add row below</button>
+      <button type="button" disabled={!client || busy || !selected.size} onClick={() => client && void rowAction(async () => {
+        const result = await deleteDatabaseRows(client, selected);
+        setSelected(new Map());
+        setCanUndo(!!result.entry);
+      })}>Delete {selected.size ? `(${selected.size})` : "rows"}</button>
+      {canUndo && <button type="button" disabled={busy} title="Undo the latest library action" onClick={() => void rowAction(async () => {
+        await undoDatabaseChange(invoke, workspaceId);
+        setCanUndo(false);
+        client?.refresh();
+      })}>Undo last action</button>}
+    </div>
     {client?.error != null && <p role="alert">{String(client.error)}</p>}
     {editError != null && <p role="alert">{String(editError)}</p>}
     {total !== undefined && <>
@@ -68,7 +99,15 @@ export default function UserDatabasePage({ record, workspaceId, invoke, on, visi
       } }}
         rowId={row => row.id} state={{ layout: "table", columns: [], sorts: [] }}
         onChange={() => {}} columns={columns} label="Database rows" empty={<p>No rows</p>}
-        isSelected={() => false} isFocused={row => row.index === position.row} onPointer={() => {}} onOpen={() => {}}
+        isSelected={row => selected.has(row.id)} isFocused={row => row.index === position.row}
+        onPointer={(row, event) => setSelected(previous => selectDatabaseRow(previous, row.id, row.index, event.metaKey || event.ctrlKey))} onOpen={() => {}}
+        onDragStart={(row, event) => { dragging.current = { id: row.id, index: row.index }; event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", row.id); }}
+        onDrop={(row, event) => {
+          event.preventDefault();
+          const moving = dragging.current;
+          dragging.current = null;
+          if (client && moving) void rowAction(() => moveDatabaseRow(commands, client, moving, { id: row.id, index: row.index }));
+        }}
         onRange={(first, last) => { if (last >= first) client?.setViewport({}, first, last - first + 1, visible ? "foreground" : "visible"); }}
         renderListRow={() => null} renderCard={() => null} />
     </>}

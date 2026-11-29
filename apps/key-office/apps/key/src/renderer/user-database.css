@@ -64,3 +64,19 @@
   align-items: flex-start;
   flex-direction: column;
 }
+.key-db-row-actions {
+  display: flex;
+  gap: 6px;
+  padding: 0 20px 12px;
+}
+.key-db-row-actions button {
+  border: 1px solid var(--kx-line);
+  border-radius: 6px;
+  padding: 5px 9px;
+  color: var(--kx-text);
+  background: var(--kx-bg-raised);
+  font: 12px var(--kx-font);
+}
+.key-db-row-actions button:disabled {
+  opacity: 0.5;
+}

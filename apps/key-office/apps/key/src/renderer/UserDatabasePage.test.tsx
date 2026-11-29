@@ -49,7 +49,7 @@ describe("table database page", () => {
       await new Promise(resolve => setTimeout(resolve, 0));
     });
     await act(async () => {
-      host.querySelector("button")!.click();
+      [...host.querySelectorAll<HTMLButtonElement>("button")].find(button => button.textContent === "Scroll")!.click();
       await new Promise(resolve => setTimeout(resolve, 0));
     });
     expect(offsets).toContain(45_000);

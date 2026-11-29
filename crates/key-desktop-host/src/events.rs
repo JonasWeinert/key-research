@@ -28,6 +28,7 @@ fn read_only(command: &str) -> bool {
             | "store_database_row"
             | "store_database_resolve"
             | "store_database_residency"
+            | "store_database_rank_between"
             | "store_source"
             | "store_sources"
             | "store_search"
@@ -160,6 +161,7 @@ mod tests {
     fn generation_tracks_writes_and_background_changes() {
         let before = super::generation();
         drop(super::CommandGeneration::new("store_database_window"));
+        drop(super::CommandGeneration::new("store_database_rank_between"));
         assert_eq!(super::generation(), before);
         drop(super::CommandGeneration::new("store_update"));
         let after_write = super::generation();

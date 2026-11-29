@@ -44,6 +44,7 @@ describe("database client", () => {
     await commands.apply("db", 4, [{ type: "setCell", rowId: "row", columnId: "title", value: "New" }]);
     await commands.row("db", "row");
     await commands.resolve([{ kind: "record", id: "db", anchor: "row:row" }]);
+    await commands.rankBetween("A", "C");
     await commands.residency("db", "putAway");
     await commands.delete("db");
     expect(calls).toEqual([
@@ -53,6 +54,7 @@ describe("database client", () => {
       ["store_database_apply", { databaseId: "db", baseRevision: 4, ops: [{ type: "setCell", rowId: "row", columnId: "title", value: "New" }] }, "workspace"],
       ["store_database_row", { databaseId: "db", rowId: "row" }, "workspace"],
       ["store_database_resolve", { refs: [{ kind: "record", id: "db", anchor: "row:row" }] }, "workspace"],
+      ["store_database_rank_between", { left: "A", right: "C" }, "workspace"],
       ["store_database_residency", { databaseId: "db", state: "putAway" }, "workspace"],
       ["store_database_delete", { databaseId: "db" }, "workspace"],
     ]);
