@@ -1,6 +1,11 @@
 # Engine changes Key made
 
-Each change to upstream crates (`crates/doc`, `layout`, `docx`, `engine`, `render`, …), newest first: what, why, and the test that covers it.
+The changes Key made to WordCraft's crates (`crates/doc`, `layout`, `docx`, `engine`, `render`,
+…) in its fork key-docx, newest first: what, why, and the test that covers it. **The list is kept
+in the fork** (`vendor/key-docx/docs/key/engine-changes.md`), next to the patches; this copy is as
+it stood when Key's host and UI moved out of the fork (2026-11-29). "key-docx-host" below is now
+`key-office-host`'s DOCX back-end (`crates/key-office/docx`). key-pptx keeps its own list once it
+has engine changes.
 
 | Date | Crate | Change | Why | Test |
 |---|---|---|---|---|

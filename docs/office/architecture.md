@@ -1,14 +1,18 @@
 # Key DOCX editor: architecture
 
+The office host as a whole (one process for DOCX and PPTX, where each part lives, why) is
+[office-architecture.md](office-architecture.md); this page is the DOCX editor in it.
+
 ```
-Key renderer (React)                Electron main             key-docx-host (Rust, native)
+Key renderer (React)                Electron main             key-office-host (Rust, native)
 ┌──────────────────────────┐  IPC   ┌─────────────┐  stdio    ┌──────────────────────────────┐
-│ @key/docx-ui             │◀──────▶│ DocxHost    │◀─────────▶│ Sessions (wordcraft-engine)  │
+│ @key/docx-ui             │◀──────▶│ OfficeHost  │◀─────────▶│ Sessions (wordcraft-engine)  │
 │  DocxEditor              │        │ (framed,    │  frames   │ layout → display list        │
 │   ├ Ribbon / QAT / panes │        │  like       │           │ render tiles (vello_cpu)     │
 │   ├ DocumentView (tiles, │        │  RustHost)  │           │ hit test, caret, selection   │
 │   │  caret, selection)   │        └─────────────┘           │ keymap, IME, commands        │
 │   ├ InputSink (IME)      │                                  │ file IO (atomic save)        │
+│   │                      │                                  │ (+ PPTX sessions, deckcraft) │
 │   └ Citations (provider  │── Key's cite/library APIs ──▶ key-desktop-host (key-cite)       │
 │      from the host app)  │                                  └──────────────────────────────┘
 └──────────────────────────┘

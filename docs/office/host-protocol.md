@@ -1,8 +1,17 @@
-# key-docx-host protocol
+# key-office-host protocol
 
-The host is a native binary (`crates/key-host`, package `key-docx-host`) that Key's Electron main
+The host is a native binary (`crates/key-office`, bin `key-office-host`) that Key's Electron main
 process starts with stdio pipes, exactly like `key-desktop-host`
-(`apps/key-office/apps/key/src/main/rust-bridge.ts` in Key).
+(`apps/key-office/apps/key/src/main/rust-bridge.ts`, `main/office-host.ts`). It runs every office
+document in one process: the DOCX back-end (`crates/key-office/docx`, WordCraft) and the PPTX
+back-end (`crates/key-office/pptx`, DeckCraft) behind one router and one renderer
+(`crates/key-office/kit`). This file is the DOCX protocol; PPTX answers the same envelope with
+the commands its back-end has so far (`doc.new {format: "pptx"}`, `doc.open`, `doc.openBytes`,
+`doc.state`, `doc.save`, `doc.close`, `cmd.run`, `commands.list`, `query.text`; slides are pages).
+
+Routing: a request with `doc` goes to the engine that owns that document (ids are unique across
+engines); one without goes by its `path`, `name` or `fileName` extension, or by `format`, and
+otherwise to DOCX. `host.engines` answers `[{kind, extensions}]`.
 
 ## Framing
 
@@ -24,21 +33,21 @@ the best waiting job and documents take turns within a priority. `render.cancel 
 answers the waiting tiles named (all the document's without `tiles`) "Cancelled";
 `render.release {doc}` also drops its cached tiles (a tab put away). Both, and `render.stats`,
 are answered at once on the reader thread. The tile cache is one byte budget for all documents
-(64 MiB, `KEY_DOCX_TILE_CACHE_MB`), least recently used out first, trimmed to 16 MiB once
+of every engine (64 MiB, `KEY_OFFICE_TILE_CACHE_MB` or `KEY_DOCX_TILE_CACHE_MB`), least recently used out first, trimmed to 16 MiB once
 rendering has been idle for 20 s.
 
 ## Commands
 
 The commands, their arguments and results are defined in
-[`packages/key-docx-ui/src/engine/protocol.ts`](../../packages/key-docx-ui/src/engine/protocol.ts);
+[`apps/key-office/packages/docx-ui/src/engine/protocol.ts`](../../apps/key-office/packages/docx-ui/src/engine/protocol.ts);
 the host's serde types mirror it. `--dev-ws <port>` (debug builds) serves the same frames over a
 WebSocket for the UI's dev harness, one binary WebSocket message per frame.
 
-## Host conventions (crates/key-host)
+## Host conventions (crates/key-office/docx)
 
-- **Run**: `cargo build -p key-docx-host`; stdio by default, `key-docx-host --dev-ws <port>`
+- **Run**: `cargo build --manifest-path crates/key-office/Cargo.toml -p key-office-host`; stdio by default, `key-office-host --dev-ws <port>`
   (default 8790) for the dev harness — each WebSocket connection gets its own documents.
-- **Extraction** (Key's search index): `key-docx-host --extract <path>` opens the file headless
+- **Extraction** (Key's search index): `key-office-host --extract <path>` opens the file headless
   (no layout, no renderers, at a lowered priority), prints one JSON line and exits 0; a failure
   prints the message on stderr and exits 1 (`PASSWORD_REQUIRED:` for an encrypted file).
   `{"version":1,"title":…,"sections":[{"anchor":"","heading":"","level":0,"paragraphs":[…]},
@@ -107,7 +116,7 @@ WebSocket for the UI's dev harness, one binary WebSocket message per frame.
 - **Command states**: `enabled`/`reason` from each spec's `enabled` through
   `Session::why_disabled` (Restrict Editing included). `checked`/`value` are derived as the egui
   ribbon does (`format::state`, the paragraph at the selection, view, settings): see
-  `crates/key-host/src/states.rs` for the list.
+  `crates/key-office/docx/src/states.rs` for the list.
 - **UI requests**: engine `{open: X, …}` arrives as `{kind: "dialog", id: X, …}`; other requests
   as `{kind: <their first key>, …}`. Pointer calls may add `{kind: "openUrl", url}` (Ctrl/⌘+click
   on a web link) and `{kind: "citation", href}` (on a Key citation).
@@ -161,19 +170,19 @@ WebSocket for the UI's dev harness, one binary WebSocket message per frame.
 - **Citations**: Key citations are links to `key://source/<id>?cite=<items>`; the bibliography is
   the paragraphs between bookmark `_Key_Bibliography`'s ends (style "Bibliography"); citation
   data lives in the custom XML part `customXml/keyCitations.xml` (namespace
-  `urn:key:citations:1`). `cite.convert` leaves a citation it would give no text (an EndNote field without a result, with no `text` passed) as it is and lists its id in `skipped`. Mendeley Cite citations are content controls tagged `MENDELEY_CITATION_v3_…`, Zotero's bookmarks-mode ones bookmarks `ZOTERO_BREF_…` with their code in document properties (dropped on convert or remove), and a Citavi placeholder's content control goes with its field. EndNote's citation data in `w:fldData` moves into its field code as a Word file opens (the engine's reader doesn't keep `w:fldData`). Word's sources part (`b:Sources`) is kept as the file opens and written back byte for byte on `doc.save`/`doc.export` when neither the sources nor the citation style changed; otherwise the engine's new part gets the sources' GUIDs, `RefOrder` and `LCID`, the style attributes (same style only) and the data store's `itemID` back. Its content type is `application/xml` either way (the engine's writer regenerates it without those). Citation text leaves out tracked deletions. Citavi 5's `ADDIN CITAVI.PLACEHOLDER <uuid> <base64 XML>` is kind `citavi`. Kind `other` with `manager`: Papers (`ADDIN PAPERS2_CITATIONS <citation>…`, works with DOI, authors, journal, year), Paperpile (`ADDIN paperpile_citation <clusterId>…<metadata>…`, works by id with locator), RefWorks (`ADDIN RW.CITE{{…}}`, named only), and any `ADDIN <NAME>_CITATION[S]` or `ADDIN` field with CSL citation JSON (CSL-JSON read). Formats are from real documents (`crates/key-host/src/managers.rs`); Sciwheel/F1000, ReadCube and JabRef forms could not be confirmed and aren't recognised by name. Embedded works carry DOI/PMID/ISBN/ISSN where the payload has them (EndNote `electronic-resource-num`, `isbn`, PubMed `accession-num`, DOI links; Citavi `Doi`/`Isbn`/`PubMedId`; Word `b:DOI`). Citation edits made by the host are one undo step each (`mergeUndo`
+  `urn:key:citations:1`). `cite.convert` leaves a citation it would give no text (an EndNote field without a result, with no `text` passed) as it is and lists its id in `skipped`. Mendeley Cite citations are content controls tagged `MENDELEY_CITATION_v3_…`, Zotero's bookmarks-mode ones bookmarks `ZOTERO_BREF_…` with their code in document properties (dropped on convert or remove), and a Citavi placeholder's content control goes with its field. EndNote's citation data in `w:fldData` moves into its field code as a Word file opens (the engine's reader doesn't keep `w:fldData`). Word's sources part (`b:Sources`) is kept as the file opens and written back byte for byte on `doc.save`/`doc.export` when neither the sources nor the citation style changed; otherwise the engine's new part gets the sources' GUIDs, `RefOrder` and `LCID`, the style attributes (same style only) and the data store's `itemID` back. Its content type is `application/xml` either way (the engine's writer regenerates it without those). Citation text leaves out tracked deletions. Citavi 5's `ADDIN CITAVI.PLACEHOLDER <uuid> <base64 XML>` is kind `citavi`. Kind `other` with `manager`: Papers (`ADDIN PAPERS2_CITATIONS <citation>…`, works with DOI, authors, journal, year), Paperpile (`ADDIN paperpile_citation <clusterId>…<metadata>…`, works by id with locator), RefWorks (`ADDIN RW.CITE{{…}}`, named only), and any `ADDIN <NAME>_CITATION[S]` or `ADDIN` field with CSL citation JSON (CSL-JSON read). Formats are from real documents (`crates/key-office/docx/src/managers.rs`); Sciwheel/F1000, ReadCube and JabRef forms could not be confirmed and aren't recognised by name. Embedded works carry DOI/PMID/ISBN/ISSN where the payload has them (EndNote `electronic-resource-num`, `isbn`, PubMed `accession-num`, DOI links; Citavi `Doi`/`Isbn`/`PubMedId`; Word `b:DOI`). Citation edits made by the host are one undo step each (`mergeUndo`
   joins the previous one); they don't record tracked changes. A citation is one unit: arrow keys
   step over it (Shift extends over it whole), Backspace/Delete next to it select it and the next
   press removes it, and typed text never lands inside it (the caret moves after it first). A
   citation keeps its id when `cite.apply` changes its address.
-- **Citation corpus test**: `cargo test -p key-docx-host --test citations_corpus` opens, lists,
+- **Citation corpus test**: `cargo test --manifest-path crates/key-office/Cargo.toml -p key-office-docx --test citations_corpus` opens, lists,
   renders, cites, converts, saves and reopens the synthetic documents in
-  `crates/key-host/tests/fixtures/citations/` (Zotero in-text, notes and bookmarks modes, Mendeley
+  `crates/key-office/docx/tests/fixtures/citations/` (Zotero in-text, notes and bookmarks modes, Mendeley
   Desktop and Cite, EndNote inline and `w:fldData`, Citavi, Word, Key, citations in tables, notes,
   headers, text boxes and tracked changes, all in one), then checks the saved package kept foreign
   citations, controls, bookmarks, custom properties, custom XML, relationships and content types.
   `make_fixtures.py` rebuilds them. Real files: `KEY_DOCX_CITE_CORPUS=<folder>
-  [KEY_DOCX_CITE_OUT=<folder>] cargo test -p key-docx-host --test citations_corpus -- --ignored
+  [KEY_DOCX_CITE_OUT=<folder>] cargo test --manifest-path crates/key-office/Cargo.toml -p key-office-docx --test citations_corpus -- --ignored
   --nocapture` prints the same checks as a table. `KNOWN` in the test lists what the upstream DOCX
   writer still changes (none now). A second save of a reopened file must keep every custom XML
   part byte for byte.

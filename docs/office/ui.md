@@ -1,6 +1,6 @@
 # @key/docx-ui: module map
 
-Everything lives in `packages/key-docx-ui/src`. The seams are `engine/protocol.ts` (host
+Everything lives in `apps/key-office/packages/docx-ui/src`. The seams are `engine/protocol.ts` (host
 contract), `engine/client.ts`, `host/integration.ts` (what Key supplies) and
 `state/editor.ts` (shared state, dialog/pane/`ui.*` registries). Change those additively.
 A host can draw panes itself (`HostIntegration.panes`, by pane id, in the editor's pane column)
