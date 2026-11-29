@@ -928,6 +928,11 @@ fn a_show_steps_through_clicks_and_slides_with_frames_as_the_show_draws_them() {
     let b: Vec<f64> = bx["box"].as_array().unwrap().iter().map(|v| v.as_f64().unwrap()).collect();
     let (cx, cy) = ((b[0] + b[2] / 2.0) as u64, (b[1] + b[3] / 2.0) as u64);
     let before = px(&end.binary.clone().unwrap(), 960, cx, cy);
+    // The presenter view's Next before the click: this slide with the box built.
+    let ahead = h.try_bin("show.frame", json!({"show": show, "width": 960, "height": 540, "slide": 1, "next": true}), &[]).unwrap();
+    assert_eq!((ahead.result["slide"].as_u64(), ahead.result["step"].as_u64()), (Some(1), Some(1)), "{}", ahead.result);
+    let built_ahead = px(&ahead.binary.clone().unwrap(), 960, cx, cy);
+    assert_ne!(built_ahead, before, "the next build shows the box");
     // The click plays the box's entrance; once it is done, the box shows.
     let s = h.call("show.next", json!({"show": show}));
     assert_eq!((s["action"].as_str(), s["playing"].as_bool()), (Some("playStep"), Some(true)), "{s}");
@@ -936,6 +941,7 @@ fn a_show_steps_through_clicks_and_slides_with_frames_as_the_show_draws_them() {
     assert_eq!((s["step"].as_u64(), s["playing"].as_bool()), (Some(1), Some(false)), "{s}");
     let built = h.try_bin("show.frame", json!({"show": show, "width": 960, "height": 540}), &[]).unwrap();
     assert_ne!(px(&built.binary.clone().unwrap(), 960, cx, cy), before, "the box appeared at ({cx}, {cy})");
+    assert_eq!(px(&built.binary.clone().unwrap(), 960, cx, cy), built_ahead, "as the presenter view showed it coming");
     // The presenter view's next slide.
     let n = h.try_bin("show.frame", json!({"show": show, "width": 320, "height": 180, "slide": 2}), &[]).unwrap();
     assert_eq!((n.result["slide"].as_u64(), n.result["w"].as_u64()), (Some(2), Some(320)));

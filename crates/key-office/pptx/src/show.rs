@@ -187,6 +187,15 @@ impl Show {
                 Ok((json!({"w": size.0, "h": size.1, "slide": st.slide, "step": st.step, "ended": true}), [0u8, 0, 0, 255].repeat(n)))
             }));
         }
+        // The presenter view's Next on this slide (`next: true`): as the next click leaves it.
+        let steps = ShowState::steps(&pres, st.slide);
+        if a.get("next").and_then(Value::as_bool) == Some(true) && a.get("slide").and_then(Value::as_u64).is_none_or(|i| i as usize == st.slide) && st.step < steps {
+            let tl = self.timeline(&pres);
+            return Ok(Box::new(move || {
+                let img = slide_frame(&pres, st.slide, &tl, st.step + 1, 0.0, scale, size);
+                Ok((json!({"w": img.width, "h": img.height, "slide": st.slide, "step": st.step + 1}), img.to_straight()))
+            }));
+        }
         // Another slide (the presenter view's Next): as it appears, before its first click.
         if let Some(i) = a.get("slide").and_then(Value::as_u64).map(|i| i as usize).filter(|i| *i != st.slide) {
             if i >= pres.slides.len() {

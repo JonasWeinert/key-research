@@ -582,9 +582,10 @@ export interface HostCommands {
   "show.status": { args: { show: number }; result: ShowStatus };
   /** The current frame fitted in `width`×`height` device pixels, as straight RGBA8 (the binary):
    *  `t` seconds into the playing step, or `transition` progress 0..1 while the slide comes in;
-   *  `slide` draws another slide as it appears (the presenter view's Next). */
+   *  `slide` draws another slide as it appears (the presenter view's Next); `next` the current
+   *  slide as the next click leaves it, when it has a build left. */
   "show.frame": {
-    args: { show: number; width: number; height: number; t?: number; transition?: number; slide?: number };
+    args: { show: number; width: number; height: number; t?: number; transition?: number; slide?: number; next?: boolean };
     result: { w: number; h: number; slide: number; step: number; ended?: boolean };
   };
   "show.end": { args: { show: number }; result: {} };
