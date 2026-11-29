@@ -4,6 +4,7 @@ Each change to upstream crates (`crates/doc`, `layout`, `docx`, `engine`, `rende
 
 | Date | Crate | Change | Why | Test |
 |---|---|---|---|---|
+| 2026-11-29 | render | `page_draw_layers` and `render_area_layers`: a page's draw items made once and rendered into any area (`render_region` now goes through them) | key-docx-host renders a page as several tiles; each tile made the whole page's draw items again | the render suite; `key-docx-host` `render::tests::the_tiles_of_a_page_share_its_draw_items` |
 | 2026-11-29 | render | Pictures and metafiles are decoded once when several threads need the same one (`media::single_flight`): the others wait and take it from the cache | key-docx-host renders tiles on six workers; the tiles of a page with a scanned picture each decoded their own copy (35 MB each), and the freed copies stayed resident: opening endnote-protocol.docx in Key took ~400 MB | `cache_tests::a_picture_needed_by_many_threads_at_once_is_made_once` |
 | 2026-11-29 | layout | The environment hash serialises the styles and numbering once while they are shared (`cache::env_hash_with`) | It serialised them to JSON on every layout pass: ~10 % of an incremental keystroke | the layout suite |
 | 2026-11-29 | engine | `tests/strict_export.rs` skips on a host with a face covering all of plane 4 (macOS's Last Resort font) | The tests need a character no face can draw; on macOS there is none | `strict_export` |
