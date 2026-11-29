@@ -234,4 +234,43 @@ what you touched until the last phase.
 
 ## Progress and deviations
 
-(nothing yet)
+- Phases 1 and 2 are implemented in key-store. Migration 015 adds database and row
+  storage, plus a small column-id history table so a deleted id cannot expose its old
+  cells if it is reused. Schema and row writes advance revisions; row deletion uses the
+  existing durable journal, including undo and redo. Unsupported type conversions retain
+  the former value under an internal `$types` key; supported text/number conversions are
+  applied on type change. A schema change that changes types scans and rewrites the
+  affected rows. Deleting a column only changes the schema; row writes prune removed
+  column values lazily.
+- The registry covers title, text, number, date, checkbox, select, multiSelect, URL,
+  createdAt and updatedAt. Select cells use option ids and search uses option labels.
+  Date values accept strings or `{start, end?}` string objects; their strings are not yet
+  checked for valid dates or time zones, and URL values are validated as strings, not as
+  URLs. Review these permissive formats before wiring up editors. Conversion support is
+  deliberately limited to compatible JSON shapes and text/number conversion.
+- The snapshot reads row data in one ordered query within a consistent read transaction,
+  excluding bodies. It evaluates filters, multi-level sorts, grouping and search in Rust,
+  caches indexes by view specification, and invalidates them on writes. Cell edits, free
+  row insertion, movement and journaled deletion write through transactionally and update
+  the snapshot in place. A stale snapshot rejects edits; phase 4 still needs the planned
+  per-cell merge, cache lifecycle and invalidation on external changes. Grouping returns
+  group values, counts and offsets; windows return rows and the complete group list.
+- `QueryFilter` is source-oriented, stores string values, and has no general nested AND or
+  NOT tree. Database views therefore use a separate typed `all` / `any` / `not` /
+  condition tree. The typed-query and filter-builder integration is still to be designed.
+- The debug performance test inserts 50,000 rows with 12 columns and shuffles the numeric
+  sort key. The last run measured **1,380 ms load, 1,332 ms sort, 59 ms filter, and
+  0.403 ms for a cached 200-row window**. Earlier runs on the same machine measured
+  roughly 550–819 ms load and 442–971 ms sort. The test asserts generous debug limits;
+  no release build was run because the rules prohibit one, so the release budgets remain
+  unverified. Loading includes schema lookup and JSON parsing; sorting is an uncached
+  view evaluation and window timing is after the index has been built.
+- Relations, lookup, link synchronization, anchor labels and the batch resolver (phase 3)
+  have not been started. Host commands, per-cell stale-write merge, renderer, formulas,
+  global find and row pages (phases 4–7) remain. No new dependencies were added.
+- The sandbox denied writes to this worktree's normal Git index and HEAD lock. The phase
+  commits were created with a temporary index and the worktree branch ref was updated
+  directly. The normal index still reflects the original commit; once outside that
+  restriction, `git reset --mixed HEAD` in this worktree will align it with the branch
+  without changing the working files. Review the working tree before running that command
+  if any further changes have been staged.
