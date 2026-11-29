@@ -414,6 +414,7 @@ async function fetchData(name, e) {
 function verifyData(name, e) {
   const pinned = dataPin(e);
   if (pinned !== e.commit) fail(`${e.pinnedBy} pins ${pinned}, upstream.json records ${e.commit} (update ${name})`);
+  if (!existsSync(join(root, e.path, "language-data"))) fail(`${name} isn't fetched yet: run node tools/vendor-update.mjs fetch ${name}`);
   const data = treeDigest(join(root, e.path, "language-data"));
   // The tree's digest covers every kept path, as the build makes it.
   const kept = mkdtempSync(join(tmpdir(), "vendor-verify-"));
