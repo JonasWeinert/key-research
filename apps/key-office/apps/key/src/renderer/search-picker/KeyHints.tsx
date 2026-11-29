@@ -58,6 +58,7 @@ export function KeyHints({ hints, all, title, open, onOpen }: { hints: KeyHint[]
 export function pickerHints({ mode, online, narrow, editing, expand }: { mode: "search" | "cite"; online: boolean; narrow: boolean; editing?: boolean; expand?: boolean }): { hints: KeyHint[]; all: KeyHint[] } {
   const h = (keys: string, label: string): KeyHint => ({ keys, label });
   const details = narrow ? [h("⌘I", "details")] : [];
+  const look = h("↑↓ in Quick Look", "the next or previous result; Esc closes it first");
   let hints: KeyHint[];
   let more: KeyHint[];
   if (mode === "cite") {
@@ -65,12 +66,12 @@ export function pickerHints({ mode, online, narrow, editing, expand }: { mode: "
     hints = online
       ? [h("↩", "add and cite"), h("⌘↩", insert), h("⇥", "library"), ...details, h("⌥←→", "reorder"), h("⌘1–9", "engines")]
       : [h("↩", "add"), h("⌘↩", insert), h("␣", "toggle"), h("⇥", "online"), ...details, h("⌥←→", "reorder"), h("⌘1–9", "pills")];
-    more = [h("⌫", "take the last work out (empty field)"), h("←→", "move between the citation's works"), h("Esc", narrow ? "back to search, then cancel" : "cancel")];
+    more = [h("⌫", "take the last work out (empty field)"), h("←→", "move between the citation's works"), h("⌘Y", "Quick Look"), look, h("Esc", narrow ? "back to search, then cancel" : "cancel")];
   } else {
     hints = online
-      ? [h("↩", "add to library"), h("⌘↩", "open page"), h("⇥", "library"), ...details, h("⌘⇧C", "copy citation"), h("⌘1–9", "engines")]
-      : [h("↩", "open"), h("⌘↩", "beside"), h("⇥", "online"), ...details, h("⌘⇧C", "copy citation"), h("⌘Y", "quick look"), h("⌘1–9", "pills")];
-    more = [...(expand ? [h("⌘⇧↩", "open as a tab")] : []), h("Esc", narrow ? "back to search, then close" : "close")];
+      ? [h("↩", "add to library"), h("⌘↩", "open page"), h("⇥", "library"), ...details, h("⌘Y", "Quick Look"), h("⌘⇧C", "copy citation"), h("⌘1–9", "engines")]
+      : [h("↩", "open"), h("⌘↩", "beside"), h("⇥", "online"), ...details, h("⌘Y", "Quick Look"), h("⌘⇧C", "copy citation"), h("⌘1–9", "pills")];
+    more = [...(expand ? [h("⌘⇧↩", "open as a tab")] : []), h("␣", "Quick Look (in the list, or with an empty field)"), look, h("Esc", narrow ? "back to search, then close" : "close")];
   }
   const all = [h("↑↓", "move"), ...hints, ...(narrow ? [] : [h("⌘I", "details (one column)")]), h("⌘[", "back to search (one column)"), ...more, h("⌘/", "these shortcuts")];
   return { hints, all };

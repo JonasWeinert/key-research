@@ -1,8 +1,9 @@
 // Run serially: native windows and focus are shared with other GUI checks.
 // Quick Look, one preview for every list: Space on a library row opens it grown from the
 // row, ↑↓ move the library's selection and the preview follows, Esc closes it and the focus
-// is back on the row; ⌘Y toggles it too. From Open Quickly a result previews and ↓ steps to
-// the next result. A Word file in a linked folder previews its first page and where it is;
+// is back on the row; ⌘Y toggles it too. In the search picker (wide and in one column) and
+// its cite mode a result previews, ↓ steps to the next one with the picker's row following,
+// and Esc closes Quick Look before the picker. A Word file in a linked folder previews its first page and where it is;
 // a note in the sidebar previews its text. A press outside the panel closes it.
 // KEY_QL_SHOTS=<dir> also saves light and dark screenshots there.
 const { electron } = require("./lib/launch.cjs");
@@ -143,27 +144,68 @@ const until = async (what, check, timeout = 15000) => {
     await page.mouse.click(720, 14);
     await look.waitFor({ state: "detached" });
 
-    // ── Open Quickly: a result previews, ↓ steps to the next result ──
-    await command("quick-open");
-    await page.locator(".kx-palette :is(input, textarea)").fill("field");
-    const found = page.locator(".kx-spot .kx-spot-group[data-group=source] .kx-spot-row");
-    await found.first().waitFor();
-    await found.first().hover();
-    await page.locator(".kx-palette :is(input, textarea)").focus();
+    // ── The search picker, wide and in one column: ⌘Y previews the highlighted result, ↓
+    // steps to the next one with the picker's row following, Esc closes Quick Look first ──
+    const size = (w, h) => app.evaluate(({ BrowserWindow }, [w, h]) => BrowserWindow.getAllWindows()[0].setSize(w, h), [w, h]);
+    const activeTitle = () => page.locator(".kx-spot .kx-spot-row--item:has([aria-selected='true']), .kx-spot [role=option][aria-selected='true']").first().textContent();
+    for (const [width, height, name] of [[1440, 900, "wide"], [800, 760, "narrow"]]) {
+      await size(width, height);
+      await command("quick-open");
+      const field = page.locator(".kx-palette :is(input, textarea)");
+      await field.fill("field");
+      const found = page.locator(".kx-spot .kx-spot-group[data-group=source] .kx-spot-row");
+      await until("two sources to match", async () => (await found.count()) > 1);
+      await found.first().hover();
+      await field.focus();
+      await page.keyboard.press("Meta+y");
+      await look.waitFor();
+      const before = await title();
+      // Only what it can show counts: the two sources, not the journal they share.
+      await look.locator(".kx-look-place", { hasText: "of 2" }).waitFor();
+      await page.keyboard.press("ArrowDown");
+      await until("the preview to step to the next result", async () => (await title()) !== before);
+      assert.ok((await activeTitle()).includes(await title()), `the picker's highlighted row follows (${name})`);
+      if (name === "wide") await shot("3-search-result");
+      await page.keyboard.press("Escape");
+      await look.waitFor({ state: "detached" });
+      assert.ok(await page.locator(".kx-spot").isVisible(), `Escape closes Quick Look first, the picker stays (${name})`);
+      // The shortcut list says so.
+      await page.keyboard.press("Meta+/");
+      await page.locator(".kx-key-help-popover", { hasText: "Quick Look" }).waitFor();
+      await page.keyboard.press("Escape");
+      await page.locator(".kx-key-help-popover").waitFor({ state: "detached" });
+      await page.keyboard.press("Escape");
+      await page.locator(".kx-spot").waitFor({ state: "detached" });
+    }
+    await size(1440, 900);
+
+    // ── Cite mode (⌃⌘C in a note): ⌘Y previews a work with Add to the citation; ↓ steps ──
+    const draft = await call("store_note_save", { id: null, sourceId: null, title: "Draft", body: "Fields matter." });
+    await page.evaluate(({ id, noteId }) => window.key.tabAction("open-content", { section: "note", workspaceId: id, noteId, title: "Draft" }), { id: ws.id, noteId: draft.id });
+    const editor = page.locator(".kx-note-page .ProseMirror").last();
+    await editor.waitFor();
+    await editor.locator("p").first().click();
+    await page.keyboard.press("End");
+    await page.keyboard.type(" ");
+    await page.keyboard.press("Control+Meta+c");
+    const finder = page.getByRole("dialog", { name: "Insert citation" });
+    await finder.waitFor();
+    await finder.getByRole("combobox", { name: "Search the library" }).fill("field");
+    await until("two works to match", async () => (await finder.locator(".kx-cf-row").count()) > 1);
+    await finder.locator(".kx-cf-row[aria-selected='true']").waitFor();
     await page.keyboard.press("Meta+y");
     await look.waitFor();
-    const before = await title();
-    assert.ok((await found.count()) > 1, "two sources match");
+    const cited = await title();
+    await look.getByRole("button", { name: "Add to the citation" }).waitFor();
     await page.keyboard.press("ArrowDown");
-    await until("the preview to step to the next result", async () => (await title()) !== before);
-    const activeRow = await page.locator(".kx-spot .kx-spot-row--item:has([aria-selected='true'])").textContent();
-    assert.ok(activeRow.includes(await title()), "the popup's active row follows");
-    await shot("3-search-result");
+    await until("the preview to step to the next work", async () => (await title()) !== cited);
+    await look.getByRole("button", { name: "Add to the citation" }).click();
+    await finder.getByRole("button", { name: new RegExp(`^${(await title()).slice(0, 12)}`) }).waitFor();
     await page.keyboard.press("Escape");
     await look.waitFor({ state: "detached" });
-    assert.ok(await page.locator(".kx-spot").isVisible(), "Escape closes Quick Look first, the popup stays");
+    assert.equal(await finder.count(), 1, "Escape closed Quick Look, not the citation picker");
     await page.keyboard.press("Escape");
-    await page.locator(".kx-spot").waitFor({ state: "detached" });
+    await finder.waitFor({ state: "detached" });
 
     // ── A linked folder: a Word file and a Markdown file ──
     await app.evaluate(({ dialog }, folder) => {
