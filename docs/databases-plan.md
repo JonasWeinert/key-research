@@ -221,7 +221,12 @@ what you touched until the last phase.
   and report.
 - The git submodules (`vendor/key-docx`, `vendor/key-pptx`) are not checked out here and are
   not needed; do not build `crates/key-office`.
-- Do not run `dist:mac`, do not launch the packaged app, do not open a visible browser.
+- All testing is headless. Nothing you run may open a window, take focus or appear in the
+  Dock: no Electron app window (`npm run dev`, `npm start`, the smokes that launch the app),
+  no visible browser, no packaged app, no `dist:mac`. Use cargo tests, vitest and
+  `tsc --noEmit`; if a browser is truly needed, Chrome or Playwright in headless mode only.
+  If something can only be checked with a visible window, do not run it: list it under
+  "Progress and deviations" as unverified.
 - Commits: one-line subject in the style of `git log` (a plain sentence saying what changed),
   no body, no trailers, unsigned.
 - No new crates or npm packages unless there is no reasonable way without; say why if so.
