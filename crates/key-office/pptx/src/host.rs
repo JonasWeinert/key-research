@@ -935,6 +935,6 @@ impl key_office_kit::host::Backend for Pptx {
         }
     }
     fn priorities(&self) -> Value {
-        json!({"doc.open": "foreground", "doc.openBytes": "foreground", "doc.save": "foreground", "doc.export": "foreground", "cite.list": "background", "show.frame": "foreground", "show.next": "foreground", "show.prev": "foreground", "show.goto": "foreground"})
+        json!({"doc.open": "foreground", "doc.openBytes": "foreground", "doc.save": "foreground", "doc.export": "foreground", "cite.list": "background", "show.frame": "foreground", "show.previewFrame": "foreground", "show.next": "foreground", "show.prev": "foreground", "show.goto": "foreground"})
     }
 }

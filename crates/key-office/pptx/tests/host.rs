@@ -867,6 +867,31 @@ fn comment_buttons_step_from_the_last_comment_and_proofing_reports_its_state() {
     assert_eq!(p["commands"]["proof.check"]["checked"], false, "{}", p["commands"]);
 }
 
+/// Play From on the canvas: the slide's sequence on one clock, from the effect asked for.
+#[test]
+fn animations_preview_on_one_clock_without_a_show() {
+    let mut h = H::new();
+    let doc = h.open();
+    h.call("cmd.run", json!({"doc": doc, "id": "slide.go", "params": {"index": 1}}));
+    assert!(h.try_call("show.preview", json!({"doc": doc, "slide": 1})).is_err(), "nothing to preview yet");
+    let bx = h.shape(doc, 1, "Box");
+    h.call("cmd.run", json!({"doc": doc, "id": "edit.select", "params": {"ids": [bx["id"]]}}));
+    h.call("cmd.run", json!({"doc": doc, "id": "animation.add", "params": {"effect": "fade", "class": "entr", "duration": 500}}));
+    h.call("cmd.run", json!({"doc": doc, "id": "animation.add", "params": {"effect": "spin", "class": "emph", "duration": 1000}}));
+    let p = h.call("show.preview", json!({"doc": doc, "slide": 1}));
+    assert_eq!((p["durationMs"].as_f64(), p["fromMs"].as_f64()), (Some(1500.0), Some(0.0)), "{p}");
+    assert_eq!(h.call("show.preview", json!({"doc": doc, "slide": 1, "from": 1}))["fromMs"], 500.0);
+    let frame = |h: &mut H, time: f64| {
+        let r = h.try_bin("show.previewFrame", json!({"doc": doc, "slide": 1, "time": time, "width": 320, "height": 180}), &[]).unwrap();
+        (r.result, r.binary.unwrap_or_default())
+    };
+    let (start, before) = frame(&mut h, 0.0);
+    assert_eq!((start["w"].as_u64(), start["done"].as_bool()), (Some(320), Some(false)), "{start}");
+    let (end, after) = frame(&mut h, 2.0);
+    assert_eq!(end["done"], true);
+    assert_ne!(before, after, "the box faded in");
+}
+
 /// Pixel `(x, y)` of straight RGBA8 `w` wide.
 fn px(bytes: &[u8], w: u64, x: u64, y: u64) -> [u8; 4] {
     let i = ((y * w + x) * 4) as usize;

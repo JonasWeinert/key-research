@@ -588,6 +588,11 @@ export interface HostCommands {
     result: { w: number; h: number; slide: number; step: number; ended?: boolean };
   };
   "show.end": { args: { show: number }; result: {} };
+  /** Animation Pane ▸ Play From on the canvas: where the slide's "play everything" clock starts
+   *  (`from`: an effect index) and how long it runs; no show needed. */
+  "show.preview": { args: { doc: DocId; slide: number; from?: number }; result: { slide: number; durationMs: number; fromMs: number } };
+  /** The slide at `time` seconds on that clock (fully built past its end), as straight RGBA8. */
+  "show.previewFrame": { args: { doc: DocId; slide: number; time: number; width: number; height: number }; result: { w: number; h: number; slide: number; step: number; done: boolean } };
 
   // Proofing (Key's: craft-proof with Key's Language data and packs, macOS's spell checker for the
   // languages they don't cover; one user dictionary and Ignore All list for every document).

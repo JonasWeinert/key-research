@@ -207,6 +207,9 @@ impl Shows {
             self.shows.insert(id, show);
             return Ok((v, Vec::new()));
         }
+        if command == "show.preview" || command == "show.previewFrame" {
+            return preview(command, a, doc_of);
+        }
         if command == "show.end" {
             let id = a.get("show").and_then(Value::as_u64).ok_or("`show` is required")?;
             self.shows.remove(&id);
@@ -273,6 +276,40 @@ impl Shows {
             other => Err(format!("`{other}` is not a slide show command")),
         }
     }
+}
+
+/// Animation Pane ▸ Play From / Play All on the editing canvas: the slide's click sequence played
+/// through on one clock ("play everything", no clicks), no show needed. `show.preview {doc, slide,
+/// from?: effect index}` answers where the clock starts and how long it runs; `show.previewFrame
+/// {doc, slide, time: s, width, height}` draws the slide at `time` on it (fully built once past the
+/// end), as straight RGBA8.
+fn preview(command: &str, a: &Value, doc_of: &dyn Fn(DocId) -> Option<Arc<Presentation>>) -> Result<(Value, Vec<u8>), String> {
+    let doc = a.get("doc").and_then(Value::as_u64).ok_or("`doc` is required")?;
+    let pres = doc_of(doc).ok_or_else(|| format!("no open document {doc}"))?;
+    let i = a.get("slide").and_then(Value::as_u64).ok_or("`slide` is required")? as usize;
+    if i >= pres.slides.len() {
+        return Err("no such slide".into());
+    }
+    let tl = ShowState::timeline(&pres, i);
+    if command == "show.preview" {
+        if tl.is_empty() {
+            return Err("this slide has no animations".into());
+        }
+        let from = match a.get("from").filter(|v| !v.is_null()) {
+            None => 0.0,
+            Some(v) => {
+                let k = v.as_u64().ok_or("`from` must be an effect index")? as usize;
+                tl.start_of(k).ok_or_else(|| format!("no effect {k} in this slide's click sequence"))?
+            }
+        };
+        return Ok((json!({"slide": i, "durationMs": (tl.total_duration() * 1000.0).round(), "fromMs": (from * 1000.0).round()}), Vec::new()));
+    }
+    let (w, h) = (a.get("width").and_then(Value::as_f64).unwrap_or(0.0), a.get("height").and_then(Value::as_f64).unwrap_or(0.0));
+    let (scale, size) = fit(&pres, w, h)?;
+    let time = a.get("time").and_then(Value::as_f64).filter(|t| t.is_finite()).unwrap_or(0.0).max(0.0);
+    let (step, t) = tl.locate(time);
+    let img = slide_frame(&pres, i, &tl, step, t, scale, size);
+    Ok((json!({"w": img.width, "h": img.height, "slide": i, "step": step, "done": step >= tl.steps()}), img.to_straight()))
 }
 
 /// A transition frame at progress `p`: the slide left (fully built) going out, the slide entered
