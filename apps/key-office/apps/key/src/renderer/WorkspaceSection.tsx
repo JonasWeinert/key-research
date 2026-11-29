@@ -380,13 +380,21 @@ export default function WorkspaceSection({
     setSelected(keys);
     if (focus) focusRow(focus);
   };
-  // What is selected here is what the inspector, ⌘K and the item shortcuts act on.
+  // What is selected here is what the inspector, ⌘K and the item shortcuts act on. Only a
+  // new choice here publishes it: the tree refreshing (a save, indexing) must not take the
+  // window's selection back from the library or a canvas chosen since.
+  const published = useRef<{ selected?: string[]; key: string }>({ key: "" });
   useEffect(() => {
     const items = selected.flatMap((k) => {
       const entry = byKey.get(k);
       return entry ? [{ kind: entry.kind, id: entry.id, title: entry.title }] : [];
     });
-    if (items.length) selectItems(items);
+    const key = items.map((i) => `${i.kind}:${i.id}`).join(",");
+    const chosen = published.current.selected !== selected;
+    // A refresh publishes only what it found that wasn't there before (a row still loading).
+    if (!items.length || (!chosen && key === published.current.key)) return;
+    published.current = { selected, key };
+    selectItems(items);
   }, [selected, byKey]);
   const keepFocus = (key: string) => {
     void bridge().tabAction("focus-shell", {});

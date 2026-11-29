@@ -525,8 +525,10 @@ export default function ReferenceLibrary({
     setInspector(source);
   };
   const selection = selected.size ? [...selected] : focusId ? [focusId] : [];
-  // The inspector and ⌘K act on the selected sources.
-  const selectionKey = selection.join(",");
+  // The inspector and ⌘K act on the selected sources. A click or arrow publishes again even
+  // when the rows are the same: the pane taking focus may have reset the window's selection.
+  const [picks, setPicks] = useState(0);
+  const selectionKey = `${selection.join(",")}|${picks}`;
   useEffect(() => {
     if (!active) return;
     const known = new Map<string, Source>([...items, ...(search?.result?.hits.map((h) => h.source).filter((x): x is Source => !!x) ?? [])].map((x) => [x.id, x]));
@@ -535,6 +537,7 @@ export default function ReferenceLibrary({
   }, [selectionKey, active]);
   // Clicks and arrows select as every list does (list-selection.ts, shared with the Inbox).
   const applySelection = (next: ListSelection) => {
+    setPicks((n) => n + 1);
     setSelected(next.selected);
     setAnchor(next.anchor);
     setFocusId(next.focus);
