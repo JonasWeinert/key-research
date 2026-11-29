@@ -20,17 +20,28 @@ so moving to a new upstream release is routine.
 - `node tools/vendor-update.mjs verify <name>` fails when a tree has drifted from upstream +
   patches; `node tools/vendor-update.mjs check [--strict]` reports newer upstream releases
   (offline it warns and exits 0; `--strict` makes outdated or unchecked trees fail CI).
-- Forks Key maintains as their own repositories are git submodules. `vendor/key-docx` is
+- Forks Key maintains as their own repositories are git submodules: `vendor/key-docx` is
   [JonasWeinert/key-docx](https://github.com/JonasWeinert/key-docx), Key's fork of
-  [storytold/wordcraft](https://github.com/storytold/wordcraft) (the DOCX editor's engine,
-  native host `key-docx-host` and UI `@key/docx-ui`). There the patch series is the fork's own
-  commits on top of upstream (`git log upstream/main..HEAD`; engine changes are listed in its
+  [storytold/wordcraft](https://github.com/storytold/wordcraft) (the DOCX engine), and
+  `vendor/key-pptx` is [JonasWeinert/key-pptx](https://github.com/JonasWeinert/key-pptx), Key's
+  fork of [storytold/deckcraft](https://github.com/storytold/deckcraft) (the PPTX engine). They
+  hold upstream plus engine patches only: Key's office host (`crates/key-office`, binary
+  `key-office-host`) and editor UI (`apps/key-office/packages/docx-ui`) are Key's own code and
+  use the forks as path dependencies (docs/office/). There the patch series is each fork's own
+  commits on top of upstream (`git log upstream/main..HEAD`; key-docx lists its engine changes in
   `docs/key/engine-changes.md`), so merging upstream stays a `git merge`. `upstream.json` records
-  the pinned fork commit and the upstream commit it builds on. Change it in the fork, then
-  `node tools/vendor-update.mjs update key-docx [--ref <commit>]` moves the pin (fetches the
-  fork's `main`, records both commits, stages them, runs `cargo test -p key-docx-host`);
-  `verify key-docx` checks the checkout is that clean commit, `check` reports a fork or upstream
-  that moved. Never commit edits inside the submodule from Key.
+  the pinned fork commit and the upstream commit it builds on. Change an engine in its fork, then
+  `node tools/vendor-update.mjs update key-docx [--ref <commit>]` (or `key-pptx`) moves the pin
+  (fetches the fork's `main`, records both commits, stages them, runs the back-end's tests in
+  `crates/key-office`); `verify key-docx` checks the checkout is that clean commit, `check`
+  reports a fork or upstream that moved. Never commit edits inside a submodule from Key.
+- craft-libs ([storytold/craft-libs](https://github.com/storytold/craft-libs), fetched by Cargo)
+  is in lockstep: both forks pin one revision, and `crates/key-office/Cargo.toml` and its lock
+  the same one, so the combined host builds each craft-libs crate once. `node
+  tools/vendor-update.mjs check craft-libs` (offline; `check` and `build-backend.mjs` run it)
+  fails when they differ. An upstream merge in one fork that moves craft-libs means the other
+  fork follows (both upstreams track craft-libs `main`, usually a fast-forward) before Key pins
+  either.
 - Binaries (`vendor/pdfium`) record their build and checksums; `scripts/fetch-pdfium.sh`
   installs them.
 - Data trees are fetched, not committed. `vendor/craft-i18n` is
@@ -38,7 +49,7 @@ so moving to a new upstream release is routine.
   key-docx pins (`vendor/key-docx/craft-i18n.rev`; `upstream.json` records the same commit, the
   archive URL and checksums over the files kept). There are no patches: the files stay
   unmodified. Key keeps `language-data/` and the licences (not the interface catalogs), embeds it
-  into key-docx-host (`CRAFT_I18N_DIR` in `apps/key-office/apps/key/scripts/build-backend.mjs`),
+  into key-office-host (`CRAFT_I18N_DIR` in `apps/key-office/apps/key/scripts/build-backend.mjs`),
   and builds the Language packs the app bundles (`language-packs/`, `Resources/language-packs`)
   from its `manifest.toml` (pinned URLs, SHA-256 and sizes) for `packs.locales`, Embeddable files
   only (LICENSES.md, Language data). `node tools/vendor-update.mjs fetch craft-i18n` makes the

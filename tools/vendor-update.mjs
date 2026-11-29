@@ -13,7 +13,7 @@
 //       tree, re-applies the patch series (failing loudly on any conflict), updates the
 //       version pins and vendor/upstream.json, and runs the crate's tests.
 //   node tools/vendor-update.mjs update key-docx [--ref <commit|branch>] [--no-test]
-//       Submodules (a fork Key maintains, e.g. vendor/key-docx): checks out the fork's branch
+//       Submodules (a fork Key maintains: vendor/key-docx, vendor/key-pptx): checks out the fork's branch
 //       (or `--ref`), records the commit and the upstream commit it builds on, stages the new
 //       pin and runs its tests. Key's patches are the fork's own commits; `verify` checks the
 //       checkout is the recorded, clean commit on top of the recorded upstream one.
@@ -24,6 +24,9 @@
 //       only the locales and licence classes upstream.json allows), records the checksums and
 //       runs its smoke. `fetch craft-i18n` (what build-backend.mjs runs) makes the same tree at
 //       the recorded commit and fails unless it matches the recorded checksums.
+//   node tools/vendor-update.mjs check craft-libs
+//       Lockstep (offline): both forks pin one craft-libs revision, crates/key-office (the
+//       combined key-office-host) and its lock the same one; fails otherwise. `check` runs it too.
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -81,6 +84,12 @@ async function check(only, strict) {
     unknown = 0;
   for (const [name, e] of Object.entries(manifest)) {
     if (name.startsWith("$") || (only && name !== only) || e.kind === "original") continue;
+    if (e.kind === "lockstep") {
+      const problem = lockstep(e);
+      if (problem) fail(`${name}: ${problem}`);
+      console.log(`${name}: ${e.pinnedBy.length} pins and ${e.lock} at ${lockstepRev(e).slice(0, 10)}`);
+      continue;
+    }
     if (e.kind === "data") {
       const pinned = dataPin(e);
       if (pinned !== e.commit) {
@@ -124,6 +133,40 @@ async function check(only, strict) {
     }
   }
   if (strict && (outdated || unknown)) process.exit(1);
+}
+
+// ---- Lockstep (craft-libs) ----------------------------------------------------------------------
+
+/** The `rev`s a manifest or lock names for `repository` (git dependencies and patches). */
+function gitRevs(file, repository) {
+  const text = readFileSync(join(root, file), "utf8");
+  const repo = repository.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const revs = new Set();
+  for (const m of text.matchAll(new RegExp(`"${repo}(?:\\.git)?"[^}\\n]*rev\\s*=\\s*"([0-9a-f]{7,40})"`, "g"))) revs.add(m[1]);
+  for (const m of text.matchAll(new RegExp(`git\\+${repo}(?:\\.git)?\\?rev=([0-9a-f]{7,40})`, "g"))) revs.add(m[1]);
+  return revs;
+}
+
+/** The one revision every pin names (undefined when they disagree). */
+function lockstepRev(e) {
+  const all = new Set([...e.pinnedBy, e.lock].filter((f) => existsSync(join(root, f))).flatMap((f) => [...gitRevs(f, e.repository)]));
+  return all.size === 1 ? [...all][0] : undefined;
+}
+
+/** Why the pins of a lockstep dependency disagree, or undefined when they agree. */
+function lockstep(e) {
+  const seen = [];
+  for (const file of [...e.pinnedBy, e.lock]) {
+    if (!existsSync(join(root, file))) return `${file} is missing (git submodule update --init vendor/key-docx vendor/key-pptx)`;
+    const revs = [...gitRevs(file, e.repository)];
+    if (revs.length > 1) return `${file} pins ${revs.length} revisions (${revs.map((r) => r.slice(0, 10)).join(", ")}): one only`;
+    if (revs.length === 1) seen.push([file, revs[0]]);
+  }
+  if (!seen.length) return `nothing pins ${e.repository}`;
+  const differ = seen.filter(([, rev]) => rev !== seen[0][1]);
+  if (differ.length)
+    return `the pins differ: ${seen.map(([f, r]) => `${f} ${r.slice(0, 10)}`).join(", ")}. Move both forks to one revision (and crates/key-office/Cargo.toml), then update both submodules`;
+  return undefined;
 }
 
 /** The crate archive: Cargo's download cache when it has it, else crates.io. */
@@ -219,6 +262,11 @@ function updateSubmodule(name, e, ref, test) {
   writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
   execFileSync("git", ["add", e.path, "vendor/upstream.json"], { cwd: root, stdio: "inherit" });
   console.log(`${name}: now ${commit.slice(0, 10)} (upstream ${e.upstream?.commit?.slice(0, 10) ?? "?"}); staged`);
+  for (const [other, l] of Object.entries(manifest))
+    if (l.kind === "lockstep" && l.pinnedBy.some((f) => f.startsWith(`${e.path}/`))) {
+      const problem = lockstep(l);
+      if (problem) console.warn(`vendor-update: ${other}: ${problem} (check fails until they agree)`);
+    }
   if (test && e.test) {
     const run = spawnSync(e.test[0], e.test.slice(1), { cwd: root, stdio: "inherit" });
     if (run.status !== 0) fail(`${e.test.join(" ")} failed`);
@@ -447,6 +495,11 @@ async function verify(name) {
   const e = entry(name);
   if (e.kind === "data") return verifyData(name, e);
   if (e.kind === "submodule") return verifySubmodule(name, e);
+  if (e.kind === "lockstep") {
+    const problem = lockstep(e);
+    if (problem) fail(`${name}: ${problem}`);
+    return console.log(`${name}: every pin is ${lockstepRev(e).slice(0, 10)}`);
+  }
   if (e.kind !== "crate" || !e.patches) fail(`${name} has no patch series to verify`);
   const { work, tree } = await build(name, e, e.version);
   writeFileSync(join(tree, "UPSTREAM.md"), readFileSync(join(root, e.path, "UPSTREAM.md")));
@@ -459,6 +512,7 @@ async function verify(name) {
 async function update(name, version, test, ref) {
   const e = entry(name);
   if (e.kind === "submodule") return updateSubmodule(name, e, ref ?? version, test);
+  if (e.kind === "lockstep") fail(`${name} is pinned by the forks: move it there (${e.pinnedBy.join(", ")}), then update both submodules`);
   if (e.kind === "data") {
     if (version || ref) fail(`${name} follows ${e.pinnedBy}; move that pin in key-docx instead of passing --version/--ref`);
     return updateData(name, e, test);
