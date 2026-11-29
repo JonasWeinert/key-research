@@ -1087,6 +1087,9 @@ fn real_decks_open_render_extract_and_round_trip() {
         let keys = |v: &Value| v["slides"].as_array().unwrap().iter().map(|s| s["key"].clone()).collect::<Vec<_>>();
         assert_eq!(keys(&v2), keys(&v), "{}: keys survive the save", f.display());
         let cites = h2.call("cite.list", json!({"doc": v2["doc"]}));
+        // Slides from Outline makes its slides on every deck, whatever its layouts.
+        let made = h2.call("cmd.run", json!({"doc": v2["doc"], "id": "slide.fromOutline", "params": {"text": "Outline title\n\tA point\nSecond"}}));
+        assert_eq!(made["value"]["slides"], 2, "{}: slides from the outline", f.display());
         println!(
             "{:<28} {n:>3} slides  open {opened:>9.1?}  drawn {drawn:>9.1?}  citations {}",
             f.file_name().unwrap().to_string_lossy(),
