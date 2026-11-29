@@ -298,25 +298,23 @@ what you touched until the last phase.
 
 ## Progress and deviations
 
-- Phase 4 is complete: items 4.1–4.13 have passed their focused tests and been
-  committed. The renderer and tab-lifecycle wiring are still phase 5. No visible
-  application or browser was launched.
+- Phases 4 and 5 are implemented and have passed the checks recorded below. No visible
+  application or browser was launched. Formulas and global find remain phases 6–7.
 - Snapshot cells use column-position vectors and known select options use indexes.
   Removed options and old/deleted cells retain their original values so public row shapes
   round-trip; retained extra-cell keys are interned across rows, including across load chunks.
   Temporary sort keys and search text are discarded. The host keeps a 256 MiB
   estimated-size LRU including view indexes, skips shown snapshots, expires inactive ones,
-  and reloads evicted entries. Residency is supplied by a host command; the main process
-  does not yet call it. Loading reads 256 rows per transaction, releases the connection
-  between chunks, yields at the scheduler's non-interactive checkpoints, and can answer an
+  and reloads evicted entries. Main-process tab residency now calls the host command,
+  sharing warm slots with PDF and document tabs. Loading reads 256 rows per transaction,
+  releases the connection between chunks, yields at the scheduler's non-interactive checkpoints, and can answer an
   ordinary first window from the first chunk. A revision change during loading restarts it.
 - Windows resolve only their returned rows' refs and lookups in batches, including workspace
   records. Workspace record bodies are read only for an explicit body lookup. A
-  lookup-dependent filter, sort, group or search currently makes a temporary
-  hydrated copy of the full snapshot for each evaluation. That copy is not charged to the
-  resident cache budget and can exceed the normal transient memory target; replace it with
-  a generation-aware bounded strategy before building large lookup-heavy views. Relation
-  title indexes are generation-sensitive, while cell-only indexes survive library changes;
+  lookup-dependent filter, sort, group or search hydrates bounded chunks in place and
+  restores the original cells after evaluation. The snapshot remains accounted for while
+  evaluated outside the shared cache lock. Lookup- and relation-dependent indexes are
+  generation-sensitive, while cell-only indexes survive library changes;
   titles used to build those indexes are then released. A conservative read-only allowlist
   controls host generation, and background `library_changed()` also advances it.
 - Journal undo and redo discard all database snapshots, including any initial load in
@@ -348,13 +346,13 @@ what you touched until the last phase.
   window arrives while the remaining snapshot can still be loading, so the RSS after it
   is not the full-snapshot peak. Both are isolated headless host-dispatch tests; network
   lookups and connector checks were disabled for the fixture.
-- The isolated 50,000 × 12 RSS test samples the process during sorting and repeats ten
-  filters and 1,000 edits twice. In decimal MB, debug RSS was 14.35 before, 58.72 loaded,
+- Before the Phase 5 chunking change, the isolated 50,000 × 12 RSS test sampled the
+  process during sorting and repeated ten filters and 1,000 edits twice. In decimal MB, debug RSS was 14.35 before, 58.72 loaded,
   69.60 sort peak, 96.58 after filters, 98.17 after edits, 99.43 and 99.43 after the
   repeated rounds, and 69.68 after drop. Release RSS was 9.42, 53.10, 62.00, 88.44,
   90.00, 91.26, 91.26 and 61.51 MB respectively. Both isolated runs passed the target
   checks; repeated-round assertions allow 8 MB allocator variation. RSS fell after drop
-  but did not return to baseline, as the process allocator retained freed pages. Debug
+  but did not return to baseline; later allocator measurements are recorded below. Debug
   timings were 759.7 ms load, 68.7 ms sort, 10.9 ms filter and 0.901 ms cached window;
   release timings were 111.2 ms, 8.7 ms, 2.3 ms and 0.263 ms. The user authorized
   release tests for this run.
@@ -444,10 +442,9 @@ The implemented host commands and JSON shapes are:
   metadata. The original standalone store snapshot API still has an eager resolved path;
   the host uses chunked unresolved snapshots and per-window resolution described above.
   Relation search and sorting use resolved titles, with host generation invalidation.
-- Relation schema changes resynchronize row-owned links, including labels; consequently
-  deleting or renaming a relation column scans its database even though ordinary column
-  deletion is O(1). The links schema has no column-id field with which to update those
-  links directly. Review this tradeoff for large relation-heavy databases.
+- Relation links use indexed column identities as described above. Renaming a relation
+  column does not rewrite its row links; deleting one removes its links with an indexed
+  statement. Ordinary column deletion remains lazy.
 - `QueryFilter` is source-oriented, stores string values, and has no general nested AND or
   NOT tree. Database views use a separate typed `all` / `any` / `not` / condition tree;
   typed-query and filter-builder integration is still to be designed. The original snapshot
@@ -462,9 +459,36 @@ The implemented host commands and JSON shapes are:
   The subsequent change only orders batch-resolver results; this benchmark has no refs and
   does not execute that query.
 - The earlier phase-3 database tests (14), journal tests (6), and existing backlink and
-  canvas-link tests passed in debug. Current phase-4 work and remaining host gaps are
-  described above. Renderer, formulas, global find and
-  row pages (phases 5–7) have not been started. No new dependencies were added.
+  canvas-link tests passed in debug. Phase 5 includes row pages and the renderer; formulas
+  and global find remain for later phases. No new dependencies were added.
+- Phase 5 added a bounded renderer window client with a serialized optimistic apply queue;
+  table records use the shared range-backed DatabaseView while legacy saved views keep their
+  existing route. It includes cell editing, row and column actions, saved views, host-evaluated
+  filters/sorts/groups/search, relation and bound-item pickers, and row peeks using the note
+  editor. Peek body writes are serialized independently of the mounted editor. The undo
+  control explicitly says it undoes the latest library action, because the existing undo
+  command is global. The host provides rank, operator and row-position commands.
+- Row backlinks keep their row anchors, group separately by row, and reveal the host-computed
+  position; if a filter hides the target, a temporary all-rows view offers a return to the
+  saved view. Main-process residency shares the existing warm-viewer policy and serializes
+  per-database state changes. Shown unfocused panes request windows at visible priority.
+- Phase 5 memory follow-up: compact rows are allocated in 64-row chunks to avoid repeated
+  large-allocation RSS growth. Five isolated debug load/drop rounds ended at 70.93, 71.11,
+  71.12, 71.12 and 71.14 MB; release ended at 62.718, 62.751, 62.767, 62.767 and
+  62.767 MB. Live allocator and SQLite allocation measurements did not show real retention;
+  the remaining RSS is consistent with allocator-held pages. The release run measured
+  113.011 ms load, 8.945 ms sort, 1.982 ms filter and 0.225 ms cached window. Focused
+  database tests, host tests, the isolated debug and release measurements, and the dispatch,
+  priority, generation and row-position tests passed.
+- Phase 5 headless renderer verification passed: all 28 touched vitest files plus the
+  existing LibraryTable and database-view-model tests (30 files, 76 tests), workspace
+  typecheck, theme-color check and the Electron production build. PDFium download and
+  unrelated existing Rust compiler warnings were reported by the Rust test builds.
+- Visually unverified: the database page and its virtualization, editing and keyboard focus;
+  selection, drag and undo interactions; column, filter and saved-view controls; relation
+  and bound-item pickers; row peek and note editor; row-link highlighting and scroll position;
+  and split-pane residency and focus. These were exercised only by headless tests and build
+  checks, not by opening the application.
 - The sandbox denied writes to the worktree's normal Git index and HEAD lock. The commits
   were made using a temporary index and the branch ref was updated through the common Git
   directory. The normal index may still reflect the original commit; once outside that

@@ -114,5 +114,5 @@ under "Progress and deviations" as visually unverified; do not launch the app to
       and highlighted.
 - [x] 5.13 `npm run typecheck`, the vitest files touched, `npm run check:theme-colors` and
       the existing `LibraryTable` and database-view-model tests all pass.
-- [ ] 5.14 "Progress and deviations" updated, including the list of what is visually
+- [x] 5.14 "Progress and deviations" updated, including the list of what is visually
       unverified.
