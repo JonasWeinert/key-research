@@ -129,7 +129,7 @@ const DIALOG_CONTEXT = {
   zoomInsert: "slides", customShow: "slides", setupShow: "slides",
 };
 /** Dialogs not opened bare: they need what the sweep can't give. */
-const DIALOG_SKIP = {};
+const DIALOG_SKIP = { "key-citations.convert": "converts other managers' citations, which decks don't hold (cite.convert skips them all)" };
 /** Dialogs swept with Cancel only: their OK needs a file or leaves the page. */
 const CANCEL_ONLY = new Set(["reuseSlides", "photoAlbum"]);
 /** Dialogs whose OK leaves the deck alone (settings, navigation, reports, managers). */
