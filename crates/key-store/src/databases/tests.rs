@@ -23,6 +23,414 @@ mod store_tests {
         }
     }
     #[test]
+    fn legacy_relation_links_survive_schema_changes_without_rewrites() {
+        let root = tempfile::tempdir().unwrap();
+        let store = Store::open(root.path()).unwrap();
+        let note = store.save_note(None, None, "Linked", "", None).unwrap();
+        let mut schema = schema();
+        for (id, name) in [("a", "First"), ("b", "Second")] {
+            schema.columns.push(Column {
+                id: id.into(),
+                name: name.into(),
+                kind: "relation".into(),
+                config: json!({}),
+            });
+        }
+        store.create_database("db", &schema).unwrap();
+        let subject = ItemRef::new("note", &note.id, None);
+        store.save_database_row("db", Some("r"), "A", Some(&subject),
+            json!({"title":"Row", "a":[{"kind":"note","id":note.id}], "b":[{"kind":"note","id":note.id}]}).as_object().unwrap(), "").unwrap();
+        {
+            let db = store.db().unwrap();
+            db.execute_batch("DROP TABLE link_id_counter; DROP INDEX links_to_anchor; DROP INDEX links_owner_part; ALTER TABLE links DROP COLUMN owner_part; PRAGMA user_version=15;").unwrap();
+        }
+        drop(store);
+        let store = Store::open(root.path()).unwrap();
+        {
+            let db = store.db().unwrap();
+            let legacy: i64 = db
+                .query_row(
+                    "SELECT count(*) FROM links WHERE owner_kind='row' AND owner_part IS NULL",
+                    [],
+                    |r| r.get(0),
+                )
+                .unwrap();
+            assert_eq!(legacy, 3);
+            db.execute_batch("CREATE TRIGGER reject_link_rewrite BEFORE DELETE ON links WHEN OLD.owner_kind='row' BEGIN SELECT RAISE(ABORT,'row links rewritten'); END;").unwrap();
+        }
+        schema
+            .columns
+            .iter_mut()
+            .find(|c| c.id == "a")
+            .unwrap()
+            .name = "Renamed".into();
+        let base = store.database("db").unwrap().unwrap().revision;
+        let renamed = store
+            .apply_database_ops(
+                "db",
+                base,
+                &[DatabaseOp::UpdateColumn {
+                    column: schema.columns.iter().find(|c| c.id == "a").unwrap().clone(),
+                }],
+            )
+            .unwrap();
+        assert!(renamed.needs_link_repair);
+        let links = store.item_links("note", &note.id).unwrap().backlinks;
+        let mut labels = links
+            .iter()
+            .map(|link| link.label.as_deref().unwrap())
+            .collect::<Vec<_>>();
+        labels.sort_unstable();
+        assert_eq!(labels, vec!["Renamed", "Second", "Subject"]);
+        schema.columns.retain(|c| c.id != "a");
+        let deleted = store
+            .apply_database_ops(
+                "db",
+                renamed.revision,
+                &[DatabaseOp::DeleteColumn {
+                    column_id: "a".into(),
+                }],
+            )
+            .unwrap();
+        assert!(deleted.needs_link_repair);
+        let links = store.item_links("note", &note.id).unwrap().backlinks;
+        let mut labels = links
+            .iter()
+            .map(|link| link.label.as_deref().unwrap())
+            .collect::<Vec<_>>();
+        labels.sort_unstable();
+        assert_eq!(labels, vec!["Second", "Subject"]);
+        let db = store.db().unwrap();
+        let physical: i64 = db
+            .query_row(
+                "SELECT count(*) FROM links WHERE owner_kind='row'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(physical, 3);
+        db.execute_batch("DROP TRIGGER reject_link_rewrite")
+            .unwrap();
+        drop(db);
+        crate::priority::with_class(crate::priority::Class::Idle, || {
+            store.repair_database_links("db")
+        })
+        .unwrap();
+        let db = store.db().unwrap();
+        let repaired: Vec<(Option<String>, Option<String>)> = db
+            .prepare("SELECT owner_part,label FROM links WHERE owner_kind='row' ORDER BY seq")
+            .unwrap()
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
+            .unwrap()
+            .collect::<std::result::Result<_, _>>()
+            .unwrap();
+        assert_eq!(
+            repaired,
+            vec![(None, Some("Subject".into())), (Some("db/b".into()), None)]
+        );
+        drop(db);
+        assert_eq!(
+            store.item_links("note", &note.id).unwrap().backlinks.len(),
+            2
+        );
+    }
+
+    #[test]
+    fn relation_column_identity_survives_rename_and_indexed_deletion() {
+        let root = tempfile::tempdir().unwrap();
+        let store = Store::open(root.path()).unwrap();
+        let note = store.save_note(None, None, "Linked", "", None).unwrap();
+        let mut schema = schema();
+        schema.columns.push(Column {
+            id: "rel".into(),
+            name: "Old name".into(),
+            kind: "relation".into(),
+            config: json!({}),
+        });
+        store.create_database("db", &schema).unwrap();
+        let subject = ItemRef::new("note", &note.id, None);
+        store
+            .save_database_row(
+                "db",
+                Some("r"),
+                "A",
+                Some(&subject),
+                json!({"title":"Row","rel":[{"kind":"note","id":note.id}]})
+                    .as_object()
+                    .unwrap(),
+                "",
+            )
+            .unwrap();
+        {
+            let db = store.db().unwrap();
+            let stored: (String, Option<String>) = db.query_row("SELECT owner_part,label FROM links WHERE owner_kind='row' AND owner_part IS NOT NULL", [], |r| Ok((r.get(0)?,r.get(1)?))).unwrap();
+            assert_eq!(stored, ("db/rel".into(), None));
+            let plan: String = db
+                .query_row(
+                    "EXPLAIN QUERY PLAN DELETE FROM links WHERE owner_kind='row' AND owner_part=?1",
+                    ["db/rel"],
+                    |r| r.get(3),
+                )
+                .unwrap();
+            assert!(plan.contains("links_owner_part"), "{plan}");
+            db.execute_batch("CREATE TRIGGER reject_link_rewrite BEFORE DELETE ON links WHEN OLD.owner_kind='row' BEGIN SELECT RAISE(ABORT,'row links rewritten'); END;").unwrap();
+        }
+        let col = schema.columns.last_mut().unwrap();
+        col.name = "New name".into();
+        let base = store.database("db").unwrap().unwrap().revision;
+        let result = store
+            .apply_database_ops(
+                "db",
+                base,
+                &[DatabaseOp::UpdateColumn {
+                    column: col.clone(),
+                }],
+            )
+            .unwrap();
+        let labels: Vec<_> = store
+            .item_links("note", &note.id)
+            .unwrap()
+            .backlinks
+            .into_iter()
+            .filter_map(|link| link.label)
+            .collect();
+        assert!(labels.contains(&"New name".to_string()));
+        {
+            let db = store.db().unwrap();
+            db.execute_batch("DROP TRIGGER reject_link_rewrite")
+                .unwrap();
+        }
+        store
+            .apply_database_ops(
+                "db",
+                result.revision,
+                &[DatabaseOp::DeleteColumn {
+                    column_id: "rel".into(),
+                }],
+            )
+            .unwrap();
+        let db = store.db().unwrap();
+        let remaining: Vec<Option<String>> = db
+            .prepare("SELECT owner_part FROM links WHERE owner_kind='row'")
+            .unwrap()
+            .query_map([], |r| r.get(0))
+            .unwrap()
+            .collect::<std::result::Result<_, _>>()
+            .unwrap();
+        assert_eq!(remaining, vec![None]);
+        drop(db);
+        let links = store.item_links("note", &note.id).unwrap().backlinks;
+        assert_eq!(links.len(), 1);
+        assert_eq!(links[0].label.as_deref(), Some("Subject"));
+    }
+
+    #[test]
+    fn relation_type_changes_sync_only_rows_converted_and_restore_links() {
+        let root = tempfile::tempdir().unwrap();
+        let store = Store::open(root.path()).unwrap();
+        let note = store.save_note(None, None, "Linked", "", None).unwrap();
+        let mut schema = schema();
+        schema.columns.push(Column {
+            id: "rel".into(),
+            name: "Relation".into(),
+            kind: "relation".into(),
+            config: json!({}),
+        });
+        store.create_database("db", &schema).unwrap();
+        store
+            .save_database_row(
+                "db",
+                Some("r"),
+                "A",
+                None,
+                json!({"title":"Row", "rel":[{"kind":"note","id":note.id}]})
+                    .as_object()
+                    .unwrap(),
+                "",
+            )
+            .unwrap();
+        schema.columns.last_mut().unwrap().kind = "text".into();
+        store.save_database_schema("db", &schema).unwrap();
+        assert!(
+            store
+                .item_links("note", &note.id)
+                .unwrap()
+                .backlinks
+                .is_empty()
+        );
+        schema.columns.last_mut().unwrap().kind = "relation".into();
+        store.save_database_schema("db", &schema).unwrap();
+        assert_eq!(
+            store.item_links("note", &note.id).unwrap().backlinks.len(),
+            1
+        );
+        assert_eq!(
+            store.database_row("db", "r").unwrap().unwrap().cells["rel"][0]["id"],
+            note.id
+        );
+    }
+
+    #[test]
+    fn inactive_relation_links_do_not_keep_orphan_people() {
+        let root = tempfile::tempdir().unwrap();
+        let store = Store::open(root.path()).unwrap();
+        {
+            let db = store.db().unwrap();
+            db.execute("INSERT INTO people(id,name,name_key,family_key,created_at,updated_at) VALUES('p','Person','person','',0,0)", []).unwrap();
+        }
+        let mut schema = schema();
+        schema.columns.push(Column {
+            id: "relation".into(),
+            name: "Relation".into(),
+            kind: "relation".into(),
+            config: json!({}),
+        });
+        store.create_database("db", &schema).unwrap();
+        store
+            .save_database_row(
+                "db",
+                Some("r"),
+                "A",
+                None,
+                json!({"title":"Row","relation":[{"kind":"person","id":"p"}]})
+                    .as_object()
+                    .unwrap(),
+                "",
+            )
+            .unwrap();
+        {
+            let db = store.db().unwrap();
+            crate::graph::prune_orphans(&db).unwrap();
+        }
+        assert!(store.person("p").unwrap().is_some());
+        schema.columns.retain(|c| c.id != "relation");
+        store.save_database_schema("db", &schema).unwrap();
+        {
+            let db = store.db().unwrap();
+            crate::graph::prune_orphans(&db).unwrap();
+        }
+        assert!(store.person("p").unwrap().is_none());
+    }
+
+    #[test]
+    fn row_anchor_link_updates_use_the_anchor_index() {
+        let root = tempfile::tempdir().unwrap();
+        let store = Store::open(root.path()).unwrap();
+        let db = store.db().unwrap();
+        let mut statement = db.prepare("EXPLAIN QUERY PLAN UPDATE links SET broken_at=1 WHERE to_kind='record' AND to_id=?1 AND to_anchor=?2").unwrap();
+        let plan = statement
+            .query_map(params!["db", "row:r"], |row| row.get::<_, String>(3))
+            .unwrap()
+            .collect::<std::result::Result<Vec<_>, _>>()
+            .unwrap();
+        assert!(
+            plan.iter().any(|step| step.contains("links_to_anchor")),
+            "{plan:?}"
+        );
+        let mut statement = db.prepare("EXPLAIN QUERY PLAN SELECT * FROM links WHERE (owner_kind='row' AND owner_id=?1) OR (to_kind='record' AND to_id=?2 AND to_anchor=?3)").unwrap();
+        let plan = statement
+            .query_map(params!["r", "db", "row:r"], |row| row.get::<_, String>(3))
+            .unwrap()
+            .collect::<std::result::Result<Vec<_>, _>>()
+            .unwrap();
+        assert!(
+            plan.iter().any(|step| step.contains("links_to_anchor")),
+            "{plan:?}"
+        );
+    }
+
+    #[test]
+    fn link_counter_upgrade_reserves_ids_in_old_journal_entries() {
+        let root = tempfile::tempdir().unwrap();
+        let store = Store::open(root.path()).unwrap();
+        let note = store.save_note(None, None, "Linked", "", None).unwrap();
+        let mut schema = schema();
+        schema.columns.push(Column {
+            id: "rel".into(),
+            name: "Relation".into(),
+            kind: "relation".into(),
+            config: json!({}),
+        });
+        store.create_database("db", &schema).unwrap();
+        let cells = json!({"title":"Row","rel":[{"kind":"note","id":note.id}]})
+            .as_object()
+            .unwrap()
+            .clone();
+        store
+            .save_database_row("db", Some("a"), "A", None, &cells, "")
+            .unwrap();
+        let old_id = store.item_links("note", &note.id).unwrap().backlinks[0].id;
+        store.delete_database_row("db", "a").unwrap();
+        {
+            let db = store.db().unwrap();
+            db.execute_batch("DROP TABLE link_id_counter; DROP INDEX links_to_anchor; DROP INDEX links_owner_part; ALTER TABLE links DROP COLUMN owner_part; PRAGMA user_version=15;").unwrap();
+        }
+        drop(store);
+        let store = Store::open(root.path()).unwrap();
+        store
+            .save_database_row("db", Some("b"), "B", None, &cells, "")
+            .unwrap();
+        let new_id = store.item_links("note", &note.id).unwrap().backlinks[0].id;
+        assert!(new_id > old_id);
+        store.undo().unwrap();
+        assert_eq!(
+            store.item_links("note", &note.id).unwrap().backlinks.len(),
+            2
+        );
+    }
+
+    #[test]
+    fn undoing_a_deletion_does_not_replace_later_row_links() {
+        let root = tempfile::tempdir().unwrap();
+        let store = Store::open(root.path()).unwrap();
+        let note = store.save_note(None, None, "Linked", "", None).unwrap();
+        let mut schema = schema();
+        schema.columns.push(Column {
+            id: "rel".into(),
+            name: "Relation".into(),
+            kind: "relation".into(),
+            config: json!({}),
+        });
+        let database = store.create_database("db", &schema).unwrap();
+        let add = |row_id: &str| DatabaseOp::AddRow {
+            row_id: Some(row_id.into()),
+            rank: "A".into(),
+            subject: None,
+            cells: json!({"title":row_id,"rel":[{"kind":"note","id":note.id}]})
+                .as_object()
+                .unwrap()
+                .clone(),
+            body: String::new(),
+        };
+        let first = store
+            .apply_database_ops("db", database.revision, &[add("a")])
+            .unwrap();
+        let deleted = store
+            .apply_database_ops(
+                "db",
+                first.revision,
+                &[DatabaseOp::DeleteRow { row_id: "a".into() }],
+            )
+            .unwrap();
+        store
+            .apply_database_ops("db", deleted.revision, &[add("b")])
+            .unwrap();
+        store.undo().unwrap();
+        let links = store.item_links("note", &note.id).unwrap().backlinks;
+        assert_eq!(links.len(), 2);
+        assert!(
+            links
+                .iter()
+                .any(|link| link.from.anchor.as_deref() == Some("row:a"))
+        );
+        assert!(
+            links
+                .iter()
+                .any(|link| link.from.anchor.as_deref() == Some("row:b"))
+        );
+    }
+
+    #[test]
     fn batch_delete_undo_restores_cross_links_once() {
         let root = tempfile::tempdir().unwrap();
         let store = Store::open(root.path()).unwrap();

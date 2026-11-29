@@ -148,6 +148,8 @@ pub struct DatabaseApplyResult {
     pub rows: Vec<DatabaseRow>,
     pub deleted_row_ids: Vec<String>,
     pub entry: Option<JournalEntry>,
+    #[serde(skip)]
+    pub needs_link_repair: bool,
 }
 fn read_row_in(db: &rusqlite::Connection, database_id: &str, id: &str) -> Result<DatabaseRow> {
     db.query_row(
@@ -189,6 +191,7 @@ fn save_schema_in(db: &rusqlite::Connection, id: &str, schema: &Schema) -> Resul
         }
     }
     // Preserve a value under its former type when no conversion is available.
+    let mut relation_rows = HashSet::new();
     for col in &schema.columns {
         if let Some(previous) = old
             .columns
@@ -243,32 +246,36 @@ fn save_schema_in(db: &rusqlite::Connection, id: &str, schema: &Schema) -> Resul
                     params![row_id, Json::Object(cells).to_string(), now_ms()],
                 )
                 .map_err(e)?;
+                if previous.kind == "relation" || col.kind == "relation" {
+                    relation_rows.insert(row_id);
+                }
             }
         }
     }
-    let old_relations: Vec<_> = old
+    // Column identity is stored on each relation link, so a rename does no link writes.
+    // Removing a relation uses the indexed owner part without walking database rows.
+    for previous in old
         .columns
         .iter()
-        .filter(|c| c.kind == "relation")
-        .collect();
-    let new_relations: Vec<_> = schema
-        .columns
-        .iter()
-        .filter(|c| c.kind == "relation")
-        .collect();
-    if old_relations != new_relations {
-        let mut stmt = db
-            .prepare(&format!("SELECT {ROW} FROM db_rows WHERE database_id=?"))
+        .filter(|column| column.kind == "relation")
+    {
+        if !schema
+            .columns
+            .iter()
+            .any(|column| column.id == previous.id && column.kind == "relation")
+        {
+            db.execute(
+                "DELETE FROM links WHERE owner_kind='row' AND owner_part=?1",
+                [format!("{id}/{}", previous.id)],
+            )
             .map_err(e)?;
-        let rows = stmt
-            .query_map([id], row)
-            .map_err(e)?
-            .collect::<std::result::Result<Vec<_>, _>>()
-            .map_err(e)?;
-        drop(stmt);
-        for row in rows {
-            super::relations::sync_row(db, id, &row.id, schema, row.subject.as_ref(), &row.cells)?;
         }
+    }
+    // A type conversion writes each affected row; keep only those rows' links in sync.
+    // Schema-only edits resolve labels and active columns at read time.
+    for row_id in relation_rows {
+        let row = read_row_in(db, id, &row_id)?;
+        super::relations::sync_row(db, id, &row.id, schema, row.subject.as_ref(), &row.cells)?;
     }
     db.execute(
         "UPDATE db_databases SET schema=?2,revision=revision+1,updated_at=?3 WHERE id=?1",
@@ -391,10 +398,11 @@ impl Store {
         base_revision: i64,
         ops: &[DatabaseOp],
     ) -> Result<DatabaseApplyResult> {
-        let ((revision, rows, deleted_row_ids), entry) = self.journaled("database-row", "Edit database", &[], |db, recorder| {
+        let ((revision, rows, deleted_row_ids, needs_link_repair), entry) = self.journaled("database-row", "Edit database", &[], |db, recorder| {
             let (schema_json, revision): (String, i64) = db.query_row("SELECT schema,revision FROM db_databases WHERE id=?", [database_id], |r| Ok((r.get(0)?, r.get(1)?))).map_err(e)?;
             if base_revision < 1 || base_revision > revision { return Err("Invalid database base revision".into()); }
             let mut schema: Schema = serde_json::from_str(&schema_json).map_err(e)?;
+            let old_relations: Vec<Column> = schema.columns.iter().filter(|column| column.kind == "relation").cloned().collect();
             let deleted: HashSet<&str> = ops.iter().filter_map(|op| match op { DatabaseOp::DeleteRow { row_id } => Some(row_id.as_str()), _ => None }).collect();
             if !deleted.is_empty() {
                 let ids = serde_json::to_string(&deleted).map_err(e)?;
@@ -491,14 +499,72 @@ impl Store {
             if !ops.is_empty() { db.execute("UPDATE db_databases SET revision=revision+1,updated_at=?2 WHERE id=?1", params![database_id,now]).map_err(e)?; }
             let revision = db.query_row("SELECT revision FROM db_databases WHERE id=?", [database_id], |r|r.get(0)).map_err(e)?;
             let rows = changed.into_iter().map(|id| read_row_in(db, database_id, &id)).collect::<Result<Vec<_>>>()?;
-            Ok((revision, rows, removed.into_iter().collect()))
+            let new_relations: Vec<Column> = schema.columns.iter().filter(|column| column.kind == "relation").cloned().collect();
+            Ok((revision, rows, removed.into_iter().collect(), old_relations != new_relations))
         })?;
         Ok(DatabaseApplyResult {
             revision,
             rows,
             deleted_row_ids,
             entry,
+            needs_link_repair,
         })
+    }
+    /// Resync legacy row links in small idle-priority transactions.
+    pub fn repair_database_links(&self, database_id: &str) -> Result<()> {
+        let mut after = String::new();
+        loop {
+            crate::priority::yield_if_needed();
+            let db = self.db()?;
+            let tx = db.unchecked_transaction().map_err(e)?;
+            let schema: Option<String> = tx
+                .query_row(
+                    "SELECT schema FROM db_databases WHERE id=?1",
+                    [database_id],
+                    |r| r.get(0),
+                )
+                .optional()
+                .map_err(e)?;
+            let Some(schema) = schema else {
+                tx.commit().map_err(e)?;
+                break;
+            };
+            let schema: Schema = serde_json::from_str(&schema).map_err(e)?;
+            let mut statement = tx.prepare("SELECT DISTINCT l.owner_id FROM links l INDEXED BY links_owner_part JOIN db_rows r ON r.id=l.owner_id WHERE l.owner_kind='row' AND l.owner_part IS NULL AND r.database_id=?1 AND l.owner_id>?2 AND NOT (r.subject_id IS NOT NULL AND l.seq=0) ORDER BY l.owner_id LIMIT 16").map_err(e)?;
+            let rows = statement
+                .query_map(params![database_id, after], |r| r.get::<_, String>(0))
+                .map_err(e)?
+                .collect::<std::result::Result<Vec<_>, _>>()
+                .map_err(e)?;
+            drop(statement);
+            if rows.is_empty() {
+                tx.commit().map_err(e)?;
+                break;
+            }
+            for id in &rows {
+                let (kind, subject_id, cells): (Option<String>, Option<String>, String) = tx.query_row(
+                    "SELECT subject_kind,subject_id,cells FROM db_rows WHERE database_id=?1 AND id=?2",
+                    params![database_id, id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+                ).map_err(e)?;
+                let subject = kind.zip(subject_id).map(|(kind, id)| ItemRef {
+                    kind,
+                    id,
+                    anchor: None,
+                });
+                let cells: Map<String, Json> = serde_json::from_str(&cells).map_err(e)?;
+                super::relations::sync_row(
+                    &tx,
+                    database_id,
+                    id,
+                    &schema,
+                    subject.as_ref(),
+                    &cells,
+                )?;
+            }
+            after = rows.last().unwrap().clone();
+            tx.commit().map_err(e)?;
+        }
+        Ok(())
     }
     pub fn database(&self, id: &str) -> Result<Option<Database>> {
         let db = self.read()?;

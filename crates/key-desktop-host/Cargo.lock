@@ -2369,6 +2369,7 @@ dependencies = [
  "opendataloader-pdf",
  "quick-xml",
  "regex",
+ "rusqlite",
  "serde",
  "serde_json",
  "sha2 0.10.9",

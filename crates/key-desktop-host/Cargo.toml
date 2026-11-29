@@ -38,6 +38,8 @@ key-zotero = { path = "../key-zotero" }
 key-review = { path = "../key-review" }
 key-reference = { path = "../../extensions/key-reference" }
 opendataloader-pdf = { path = "../opendataloader-pdf-rs", default-features = false, features = ["onnx"] }
+[dev-dependencies]
+rusqlite = { version = "0.40.2", features = ["bundled"] }
 [features]
 semantic-onnx = ["key-semantic-search/semantic-onnx"]
 [patch.crates-io]

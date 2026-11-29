@@ -378,6 +378,18 @@ The implemented host commands and JSON shapes are:
   or `{kind: "condition", column: string, op: string, value: JSON}`. Refs are distinct
   and not ordered; each resolved ref is `{kind, id, title, exists, anchor?, detail?,
   anchorLabel?}`.
+- `store_database_apply`: `{databaseId: string, baseRevision: integer, ops: DatabaseOp[]}`
+  → `{revision, rows, deletedRowIds, entry}`. `rows` contains the final `DatabaseRow`
+  values for rows explicitly added or edited by the batch; schema-only conversions can
+  change additional rows, so views must refetch. `deletedRowIds` contains deleted ids;
+  `entry` is a journal entry or `null`. Each op has a `type` and these fields:
+  `setCell {rowId, columnId, value}`, `addRow {rowId?, rank, subject?, cells?, body?}`,
+  `deleteRow {rowId}`, `moveRow {rowId, rank}`, `setBody {rowId, body}`,
+  `addColumn {column, index?}`, `updateColumn {column}`, `deleteColumn {columnId}`,
+  `reorderColumns {columnIds: string[]}`, `addView {view}`, `updateView {view}`, or
+  `deleteView {viewId}`. String ids and rank are required unless marked optional;
+  `value`, `cells`, `column` and `view` use the JSON shapes above. After a committed
+  apply, renderers receive `database-changed` with `{workspaceId, databaseId, revision}`.
 - `store_database_row`: `{databaseId: string, rowId: string}` → `null` or
   `{id, databaseId, rank, subject, cells, body, revision, createdAt, updatedAt}`.
 - `store_database_resolve`: `{refs: ItemRef[]}` → an array of resolved refs in the same

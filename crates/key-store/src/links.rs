@@ -558,28 +558,59 @@ pub(crate) fn sync_highlight_links(db: &Connection, source_id: &str) -> Result<(
 }
 
 pub(crate) fn write_links(db: &Connection, owner: &ItemRef, links: &[LinkInput]) -> Result<()> {
-    db.execute("DELETE FROM links WHERE owner_kind = ?1 AND owner_id = ?2", params![owner.kind, owner.id]).map_err(e)?;
+    db.execute(
+        "DELETE FROM links WHERE owner_kind = ?1 AND owner_id = ?2",
+        params![owner.kind, owner.id],
+    )
+    .map_err(e)?;
     let now = now_ms();
     let mut prepared = links.to_vec();
     for link in &mut prepared {
         // A source merged into another is linked as the one it became.
-        if link.to.kind == SOURCE { link.to.id = crate::journal::resolve_source(db, &link.to.id)?; }
-        if link.from.kind == SOURCE { link.from.id = crate::journal::resolve_source(db, &link.from.id)?; }
+        if link.to.kind == SOURCE {
+            link.to.id = crate::journal::resolve_source(db, &link.to.id)?;
+        }
+        if link.from.kind == SOURCE {
+            link.from.id = crate::journal::resolve_source(db, &link.from.id)?;
+        }
     }
     let resolved = if owner.kind == "row" {
-        Some(resolve_item_refs_in(db, &prepared.iter().map(|link| link.to.clone()).collect::<Vec<_>>())?)
-    } else { None };
+        Some(resolve_item_refs_in(
+            db,
+            &prepared
+                .iter()
+                .map(|link| link.to.clone())
+                .collect::<Vec<_>>(),
+        )?)
+    } else {
+        None
+    };
+    let count = i64::try_from(prepared.len()).map_err(e)?;
+    let first_id = if count == 0 {
+        0
+    } else {
+        db.query_row(
+            "UPDATE link_id_counter SET next_id=next_id+?1 WHERE id=1 RETURNING next_id-?1",
+            [count],
+            |r| r.get::<_, i64>(0),
+        )
+        .map_err(e)?
+    };
     let mut insert = db
         .prepare(
-            "INSERT INTO links(owner_kind, owner_id, from_kind, from_id, from_anchor, to_kind, to_id, to_anchor, label, context, seq, broken_at, created_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
+            "INSERT INTO links(id, owner_kind, owner_id, from_kind, from_id, from_anchor, to_kind, to_id, to_anchor, label, context, seq, broken_at, created_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)",
         )
         .map_err(e)?;
     for (seq, link) in prepared.iter().enumerate() {
-        let exists = match &resolved { Some(ends) => ends[seq].exists, None => target_exists(db, &link.to)? };
+        let exists = match &resolved {
+            Some(ends) => ends[seq].exists,
+            None => target_exists(db, &link.to)?,
+        };
         let broken = (!exists).then_some(now);
         insert
             .execute(params![
+                first_id + seq as i64,
                 owner.kind,
                 owner.id,
                 link.from.kind,
@@ -634,36 +665,191 @@ fn target_exists(db: &Connection, item: &ItemRef) -> Result<bool> {
     }
 }
 
-fn query_links(db: &Connection, filter: &str, kind: &str, id: &str, titles: &mut Titles) -> Result<Vec<Link>> {
-    let mut statement = db
-        .prepare(&format!(
-            "SELECT id, owner_kind, owner_id, from_kind, from_id, from_anchor, to_kind, to_id, to_anchor, label, context, broken_at, created_at
-             FROM links WHERE {filter} ORDER BY owner_kind, owner_id, seq"
-        ))
-        .map_err(e)?;
+fn query_links(
+    db: &Connection,
+    filter: &str,
+    kind: &str,
+    id: &str,
+    titles: &mut Titles,
+) -> Result<Vec<Link>> {
+    Ok(query_link_records(db, filter, kind, id, titles)?
+        .into_iter()
+        .map(|(link, _)| link)
+        .collect())
+}
+fn query_link_records(
+    db: &Connection,
+    filter: &str,
+    kind: &str,
+    id: &str,
+    titles: &mut Titles,
+) -> Result<Vec<(Link, Option<String>)>> {
+    let mut statement = db.prepare(&format!(
+        "SELECT l.id,l.owner_kind,l.owner_id,l.from_kind,l.from_id,l.from_anchor,l.to_kind,l.to_id,l.to_anchor,l.label,l.context,l.broken_at,l.created_at,l.owner_part,l.seq,r.cells,r.subject_kind,r.subject_id,d.schema
+         FROM links l LEFT JOIN db_rows r ON l.owner_kind='row' AND r.id=l.owner_id
+         LEFT JOIN db_databases d ON d.id=r.database_id
+         WHERE {filter} ORDER BY l.owner_kind,l.owner_id,l.seq"
+    )).map_err(e)?;
     let rows = statement
         .query_map(params![kind, id], |r| {
             Ok((
                 r.get::<_, i64>(0)?,
-                ItemRef { kind: r.get(1)?, id: r.get(2)?, anchor: None },
-                ItemRef { kind: r.get(3)?, id: r.get(4)?, anchor: r.get(5)? },
-                ItemRef { kind: r.get(6)?, id: r.get(7)?, anchor: r.get(8)? },
+                ItemRef {
+                    kind: r.get(1)?,
+                    id: r.get(2)?,
+                    anchor: None,
+                },
+                ItemRef {
+                    kind: r.get(3)?,
+                    id: r.get(4)?,
+                    anchor: r.get(5)?,
+                },
+                ItemRef {
+                    kind: r.get(6)?,
+                    id: r.get(7)?,
+                    anchor: r.get(8)?,
+                },
                 r.get::<_, Option<String>>(9)?,
                 r.get::<_, Option<String>>(10)?,
                 r.get::<_, Option<i64>>(11)?,
                 r.get::<_, i64>(12)?,
+                r.get::<_, Option<String>>(13)?,
+                r.get::<_, i64>(14)?,
+                r.get::<_, Option<String>>(15)?,
+                r.get::<_, Option<String>>(16)?,
+                r.get::<_, Option<String>>(17)?,
+                r.get::<_, Option<String>>(18)?,
             ))
         })
         .map_err(e)?
         .collect::<std::result::Result<Vec<_>, _>>()
         .map_err(e)?;
     let mut links = Vec::with_capacity(rows.len());
-    for (id, owner, from, to, label, context, broken_at, created_at) in rows {
-        let via = (owner.kind != "row" && (owner.kind != from.kind || owner.id != from.id)).then(|| titles.end(&owner, None)).transpose()?;
+    let mut schemas = HashMap::<String, crate::databases::Schema>::new();
+    let mut cells_by_row = HashMap::<String, Json>::new();
+    let mut canonical = HashMap::<String, String>::new();
+    let mut consumed = HashMap::<(String, ItemRef, String), usize>::new();
+    for (
+        id,
+        owner,
+        from,
+        to,
+        mut label,
+        context,
+        broken_at,
+        created_at,
+        column_id,
+        seq,
+        cells,
+        subject_kind,
+        subject_id,
+        schema,
+    ) in rows
+    {
+        let mut active_column = None;
+        if owner.kind == "row" {
+            let (Some(cells), Some(schema)) = (cells, schema) else {
+                continue;
+            };
+            if !schemas.contains_key(&from.id) {
+                schemas.insert(from.id.clone(), serde_json::from_str(&schema).map_err(e)?);
+            }
+            if !cells_by_row.contains_key(&owner.id) {
+                cells_by_row.insert(owner.id.clone(), serde_json::from_str(&cells).map_err(e)?);
+            }
+            let schema = &schemas[&from.id];
+            let cells = &cells_by_row[&owner.id];
+            // Legacy links have no column id. Match them to currently active cells,
+            // consuming duplicate references once per column, so deleted columns are hidden.
+            if seq == 0 && subject_kind.is_some() && subject_id.is_some() && column_id.is_none() {
+                let mut subject = ItemRef {
+                    kind: subject_kind.unwrap(),
+                    id: subject_id.unwrap(),
+                    anchor: None,
+                };
+                if subject.kind == SOURCE {
+                    if !canonical.contains_key(&subject.id) {
+                        canonical.insert(
+                            subject.id.clone(),
+                            crate::journal::resolve_source(db, &subject.id)?,
+                        );
+                    }
+                    subject.id = canonical[&subject.id].clone();
+                }
+                if subject != to {
+                    continue;
+                }
+                label = Some("Subject".into());
+                active_column = None;
+            } else {
+                let mut candidates = Vec::new();
+                for column in schema
+                    .columns
+                    .iter()
+                    .filter(|column| column.kind == "relation")
+                {
+                    if column_id
+                        .as_ref()
+                        .is_some_and(|part| part != &format!("{}/{}", from.id, column.id))
+                    {
+                        continue;
+                    }
+                    let mut matches = 0;
+                    if let Some(values) = cells.get(&column.id).and_then(Json::as_array) {
+                        for value in values {
+                            let Ok(mut item) = serde_json::from_value::<ItemRef>(value.clone())
+                            else {
+                                continue;
+                            };
+                            if item.kind == SOURCE && item.id != to.id {
+                                if !canonical.contains_key(&item.id) {
+                                    canonical.insert(
+                                        item.id.clone(),
+                                        crate::journal::resolve_source(db, &item.id)?,
+                                    );
+                                }
+                                item.id = canonical[&item.id].clone();
+                            }
+                            if item == to {
+                                matches += 1;
+                            }
+                        }
+                    }
+                    let key = (owner.id.clone(), to.clone(), column.id.clone());
+                    if consumed.get(&key).copied().unwrap_or(0) < matches {
+                        candidates.push((column, key));
+                    }
+                }
+                let selected = candidates
+                    .iter()
+                    .position(|(column, _)| label.as_deref() == Some(&column.name))
+                    .or_else(|| (!candidates.is_empty()).then_some(0));
+                let Some(selected) = selected else { continue };
+                let (column, key) = &candidates[selected];
+                *consumed.entry(key.clone()).or_default() += 1;
+                label = Some(column.name.clone());
+                active_column = Some(column.id.clone());
+            }
+        }
+        let via = (owner.kind != "row" && (owner.kind != from.kind || owner.id != from.id))
+            .then(|| titles.end(&owner, None))
+            .transpose()?;
         let from = titles.end(&from, None)?;
         let to = titles.end(&to, label.as_deref())?;
         let broken = broken_at.is_some() || !to.exists;
-        links.push(Link { id, from, to, via, label, context, broken, created_at });
+        links.push((
+            Link {
+                id,
+                from,
+                to,
+                via,
+                label,
+                context,
+                broken,
+                created_at,
+            },
+            active_column,
+        ));
     }
     Ok(links)
 }

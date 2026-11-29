@@ -12,6 +12,7 @@ pub(super) fn sync_row(
 ) -> Result<()> {
     let from = ItemRef::new("record", database_id, Some(&format!("row:{row_id}")));
     let mut links = Vec::new();
+    let mut owner_parts: Vec<Option<String>> = Vec::new();
     if let Some(subject) = subject {
         links.push(LinkInput {
             from: from.clone(),
@@ -19,6 +20,7 @@ pub(super) fn sync_row(
             label: Some("Subject".into()),
             context: None,
         });
+        owner_parts.push(None);
     }
     for col in schema.columns.iter().filter(|c| c.kind == "relation") {
         if let Some(values) = cells.get(&col.id).and_then(Json::as_array) {
@@ -27,13 +29,17 @@ pub(super) fn sync_row(
                 links.push(LinkInput {
                     from: from.clone(),
                     to,
-                    label: Some(col.name.clone()),
+                    label: None,
                     context: None,
                 });
+                owner_parts.push(Some(format!("{database_id}/{}", col.id)));
             }
         }
     }
-    crate::links::write_links(db, &ItemRef::new("row", row_id, None), &links)
+    crate::links::write_links(db, &ItemRef::new("row", row_id, None), &links)?;
+    let parts = serde_json::to_string(&owner_parts).map_err(e)?;
+    db.execute("UPDATE links SET owner_part=json_extract(?2, '$[' || seq || ']') WHERE owner_kind='row' AND owner_id=?1", params![row_id, parts]).map_err(e)?;
+    Ok(())
 }
 
 pub(super) fn delete_row_links(db: &Connection, database_id: &str, row_id: &str) -> Result<()> {

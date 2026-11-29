@@ -2954,6 +2954,16 @@ mod tests {
         let plan = include_str!("../../../docs/databases-plan.md");
         let commands = source.split('"').filter(|part| part.starts_with("store_database_") && part.len() > "store_database_".len() && part.chars().all(|c| c.is_ascii_lowercase() || c == '_')).collect::<std::collections::HashSet<_>>();
         for command in commands { assert!(plan.contains(&format!("`{command}`")), "missing command {command} in plan"); }
+        struct EventWriter(std::sync::mpsc::Sender<Vec<u8>>);
+        impl std::io::Write for EventWriter {
+            fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+                self.0.send(bytes.to_vec()).map_err(std::io::Error::other)?;
+                Ok(bytes.len())
+            }
+            fn flush(&mut self) -> std::io::Result<()> { Ok(()) }
+        }
+        let (event_send, event_receive) = std::sync::mpsc::channel();
+        crate::events::start(std::sync::Arc::new(std::sync::Mutex::new(EventWriter(event_send))));
         let root = tempfile::tempdir().unwrap();
         let host = Host::new(root.path().to_path_buf()).unwrap();
         let runtime = tokio::runtime::Builder::new_multi_thread().worker_threads(2).build().unwrap();
@@ -2976,6 +2986,19 @@ mod tests {
         for key in ["revision", "rows", "groups", "total", "resolvedRefs"] { assert!(window.get(key).is_some(), "missing {key}"); }
         assert_eq!(window["rows"][0]["id"], row.id);
         assert!(window["rows"][0].get("body").is_none());
+        let applied = call("store_database_apply", serde_json::json!({"databaseId":id, "baseRevision":opened["revision"], "ops":[{"type":"setCell","rowId":row.id,"columnId":"title","value":"Updated"}]}));
+        assert_eq!(applied["rows"][0]["cells"]["title"], "Updated");
+        assert_eq!(applied["deletedRowIds"], serde_json::json!([]));
+        let frame = event_receive.recv_timeout(std::time::Duration::from_secs(1)).unwrap();
+        let event: serde_json::Value = serde_json::from_slice(&frame[4..]).unwrap();
+        assert_eq!(event["event"], "database-changed");
+        assert_eq!(event["result"]["databaseId"], id);
+        assert_eq!(event["result"]["revision"], applied["revision"]);
+        let failed = runtime.block_on(host.dispatch("store_database_apply", &serde_json::json!({"databaseId":id, "baseRevision":applied["revision"], "ops":[{"type":"setCell","rowId":row.id,"columnId":"missing","value":"invalid"}]}), &[], &headers));
+        assert!(failed.is_err());
+        assert!(event_receive.recv_timeout(std::time::Duration::from_millis(50)).is_err());
+        let updated = call("store_database_window", serde_json::json!({"databaseId":id, "view":{}, "offset":0, "limit":10}));
+        assert_eq!(updated["rows"][0]["cells"]["title"], "Updated");
         let detailed = call("store_database_row", serde_json::json!({"databaseId":id, "rowId":row.id}));
         assert_eq!(detailed["databaseId"], id);
         assert_eq!(detailed["body"], "Body");
@@ -3119,7 +3142,7 @@ impl Host {
     }
     /// Workspace-library commands and reader commands for sources that live in key-store.
     async fn library_dispatch(&self, command: &str, args: &serde_json::Value) -> Option<Result<Output, String>> {
-        if matches!(command, "store_database_create" | "store_database_open" | "store_database_delete" | "store_database_row" | "store_database_window" | "store_database_residency") {
+        if matches!(command, "store_database_create" | "store_database_open" | "store_database_delete" | "store_database_row" | "store_database_window" | "store_database_residency" | "store_database_apply") {
             return Some(tokio::task::block_in_place(|| {
                 let store = &self.library.store;
                 let library = self.search.library();
@@ -3134,6 +3157,12 @@ impl Host {
                         let offset: usize = arg(args, "offset")?;
                         let limit: usize = arg(args, "limit")?;
                         json_output(self.user_databases.window(store, library, &id, &view, offset, limit)?)
+                    }
+                    "store_database_apply" => {
+                        let id: String = arg(args, "databaseId")?;
+                        let base: i64 = arg(args, "baseRevision")?;
+                        let ops: Vec<key_store::databases::DatabaseOp> = arg(args, "ops")?;
+                        json_output(self.user_databases.apply(store, library, &id, base, &ops)?)
                     }
                     "store_database_residency" => {
                         let id: String = arg(args, "databaseId")?;
@@ -3335,7 +3364,9 @@ impl Host {
         }
         // The library's undo also undoes the review side of a link change made in the library.
         if command == "store_undo" || command == "store_redo" {
-            return tokio::task::block_in_place(|| self.user_databases.journal_step(|| review_commands::library_undo(&self.root, &self.library, command == "store_undo")));
+            return tokio::task::block_in_place(|| {
+                self.user_databases.journal_step(|| review_commands::library_undo(&self.root, &self.library, command == "store_undo"))
+            });
         }
         if command.starts_with("review_") {
             return tokio::task::block_in_place(|| review_commands::dispatch(&self.root, &self.library, &self.databases, &self.web, command, args))

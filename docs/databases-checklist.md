@@ -26,16 +26,21 @@ with `BLOCKED:` saying why, and go on to the next.
 - [x] 4.5 `store_database_window({databaseId, view, offset, limit})` → rows, resolved refs
       and lookup values for exactly those rows, groups, total, revision. Uses the snapshot
       map. Workspace-record refs resolve in the same batch.
-- [ ] 4.6 `store_database_apply({databaseId, baseRevision, ops})` in one transaction with
+- [x] 4.6 `store_database_apply({databaseId, baseRevision, ops})` in one transaction with
       link syncing: set cell, add rows (free or bound), delete rows, move row, set body,
       add / update / delete / reorder column, add / update / delete view. Stale base
       revisions merge per cell. Tests: two stale applies to different cells both survive;
       same cell, last wins; every op round-trips through a window.
-      BLOCKED: Existing row-owned links have no relation-column identity. Relation column
-      renames and deletion currently require a database-wide link resync even when no rows
-      are written, contradicting the interactive apply requirement that link syncing be
-      proportional to rows written. A durable column mapping, migration of existing links, and cleanup
-      strategy are needed before the full apply command can be exposed safely.
+      DECISION (replaces an earlier BLOCKED note): links written by a row carry the
+      relation column's identity, never its name. Add a nullable `owner_part` column to
+      `links` (next key-store migration) with an index on (owner_kind, owner_part); a row's
+      relation link stores `<database id>/<column id>` there and no column name in `label`.
+      Renaming a column therefore touches no link. Deleting a relation column deletes its
+      links with one indexed statement on `owner_part` inside the apply transaction (the one
+      allowed exception to "proportional to rows written": it is a rare, explicit action).
+      Where a backlink shows the column name, read it from the schema at listing time.
+      Databases are unreleased, so there is no data to migrate: on first open, resync the
+      links of rows whose links lack `owner_part`, at background class.
 - [x] 4.7 Host-wide generation counter (decision B in the plan): moved by every command not
       on a read-only allowlist and by `events::library_changed()`; resolved-data-dependent
       indexes rebuild when it has moved. Tests: a renamed source shows its new title in the
@@ -45,8 +50,7 @@ with `BLOCKED:` saying why, and go on to the next.
 - [ ] 4.9 `database-changed` event with a payload (database id, revision) after every apply;
       Electron main forwards it to renderers (`rust-bridge.ts` and wherever
       `library-changed` is forwarded). Rust test for the frame; typecheck passes.
-      BLOCKED: Event framing, delivery and renderer forwarding are implemented and tested,
-      but the event cannot be emitted after each apply until 4.6 exposes that command.
+      Unblocked by the decision under 4.6: emit it from apply once 4.6 is done.
 - [x] 4.10 Every database command is in `crates/key-desktop-host/src/priority.rs` at the
       class the plan's "Memory and scheduling" section gives it; the startup orphan sweep
       runs at idle class off the startup path and yields between steps. Test in the style

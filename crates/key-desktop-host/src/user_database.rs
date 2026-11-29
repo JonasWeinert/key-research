@@ -1,7 +1,10 @@
 // Shared batch resolution for user-database windows and explicit resolve requests.
 use key_store::{
     ItemRef, LinkEnd, Store,
-    databases::{Column, Schema, SnapshotRow, TableSnapshot, ViewSpec, ViewWindow},
+    databases::{
+        Column, DatabaseApplyResult, DatabaseOp, Schema, SnapshotRow, TableSnapshot, ViewSpec,
+        ViewWindow,
+    },
     find::PageRecord,
 };
 use std::{
@@ -41,6 +44,7 @@ struct Cache {
     sequence: u64,
     epoch: u64,
     active_sweeps: usize,
+    repair_started: std::collections::HashSet<String>,
     #[cfg(test)]
     pause_loading: bool,
     #[cfg(test)]
@@ -115,6 +119,7 @@ impl Default for Lifecycle {
                 sequence: 0,
                 epoch: 0,
                 active_sweeps: 0,
+                repair_started: Default::default(),
                 #[cfg(test)]
                 pause_loading: false,
                 #[cfg(test)]
@@ -199,6 +204,34 @@ impl Lifecycle {
         }
         Ok(())
     }
+    fn schedule_repair_locked(
+        &self,
+        cache: &mut Cache,
+        store: Store,
+        id: String,
+    ) -> Result<(), String> {
+        cache.active_sweeps += 1;
+        let lifecycle = self.clone();
+        let repair_id = id.clone();
+        if let Err(error) = spawn_idle(move || {
+            if let Err(error) = store.repair_database_links(&repair_id) {
+                eprintln!("Key database link repair: {error}");
+                if let Ok(mut cache) = lifecycle.0.cache.lock() {
+                    cache.repair_started.remove(&repair_id);
+                }
+            }
+            if let Ok(mut cache) = lifecycle.0.cache.lock() {
+                cache.active_sweeps -= 1;
+                lifecycle.0.changed.notify_all();
+            }
+        }) {
+            cache.active_sweeps -= 1;
+            cache.repair_started.remove(&id);
+            self.0.changed.notify_all();
+            return Err(error.to_string());
+        }
+        Ok(())
+    }
     #[cfg(test)]
     fn wait_for_sweeps(&self) {
         let mut cache = self.0.cache.lock().unwrap();
@@ -215,13 +248,14 @@ impl Lifecycle {
     pub fn sweep(&self, store: &Store, library: &key_library::Library) -> Result<(), String> {
         for id in store.database_ids()? {
             key_store::priority::yield_if_needed();
-            let _lifecycle = self
+            let lifecycle = self
                 .0
                 .lifecycle
                 .lock()
                 .map_err(|_| "Database lifecycle lock poisoned")?;
             // Raw records include trash; only an absent identity makes this schema an orphan.
-            if library.workspace_record(&id)?.is_none() {
+            let present = library.workspace_record(&id)?.is_some();
+            if !present {
                 store.delete_database(&id)?;
                 let mut cache = self
                     .0
@@ -231,8 +265,10 @@ impl Lifecycle {
                 cache.entries.remove(&id);
                 cache.residency.remove(&id);
                 cache.discard_versions.remove(&id);
+                cache.repair_started.remove(&id);
                 self.0.changed.notify_all();
             }
+            drop(lifecycle);
         }
         Ok(())
     }
@@ -385,6 +421,13 @@ impl Lifecycle {
             }
             cache.expire(Instant::now());
             if cache.entries.contains_key(id) {
+                if cache.repair_started.insert(id.to_string()) {
+                    if let Err(error) =
+                        self.schedule_repair_locked(&mut cache, store.clone(), id.to_string())
+                    {
+                        eprintln!("Key database link repair: {error}");
+                    }
+                }
                 return Ok(cache);
             }
             if cache.pending.contains(id) {
@@ -728,6 +771,49 @@ impl Lifecycle {
         }
         Ok(())
     }
+    pub fn apply(
+        &self,
+        store: &Store,
+        library: &key_library::Library,
+        id: &str,
+        base_revision: i64,
+        ops: &[DatabaseOp],
+    ) -> Result<DatabaseApplyResult, String> {
+        let lifecycle = self
+            .0
+            .lifecycle
+            .lock()
+            .map_err(|_| "Database lifecycle lock poisoned")?;
+        Self::ensure_schema(store, library, id)?;
+        let result = store.apply_database_ops(id, base_revision, ops)?;
+        {
+            let mut cache = self
+                .0
+                .cache
+                .lock()
+                .map_err(|_| "Database cache lock poisoned")?;
+            cache.epoch = cache.epoch.wrapping_add(1);
+            cache.entries.remove(id);
+            self.0.changed.notify_all();
+        }
+        drop(lifecycle);
+        crate::events::database_changed(id, result.revision);
+        if result.needs_link_repair {
+            let mut cache = self
+                .0
+                .cache
+                .lock()
+                .map_err(|_| "Database cache lock poisoned")?;
+            cache.repair_started.insert(id.to_string());
+            if let Err(error) =
+                self.schedule_repair_locked(&mut cache, store.clone(), id.to_string())
+            {
+                eprintln!("Key database link repair: {error}");
+            }
+        }
+        Ok(result)
+    }
+
     /// Track the tab's residency without loading rows. Putting it away also cancels
     /// pending loads so an old request cannot immediately recreate the snapshot.
     pub fn set_residency(
@@ -788,6 +874,7 @@ impl Lifecycle {
             .map_err(|_| "Database cache lock poisoned")?;
         cache.epoch = cache.epoch.wrapping_add(1);
         cache.entries.clear();
+        cache.repair_started.clear();
         self.0.changed.notify_all();
         result
     }
@@ -831,6 +918,7 @@ impl Lifecycle {
                 .map_err(|_| "Database cache lock poisoned")?;
             cache.entries.remove(id);
             cache.residency.remove(id);
+            cache.repair_started.remove(id);
             let version = cache.discard_versions.entry(id.to_string()).or_default();
             *version = version.wrapping_add(1);
             self.0.changed.notify_all();
@@ -957,6 +1045,63 @@ mod tests {
             spawn_idle(move || send.send(key_store::priority::current()).unwrap()).unwrap();
         assert_eq!(receive.recv().unwrap(), key_store::priority::Class::Idle);
         worker.join().unwrap();
+    }
+
+    #[test]
+    fn first_open_repairs_legacy_relation_links_at_idle() {
+        let root = tempfile::tempdir().unwrap();
+        let store = Store::open(root.path()).unwrap();
+        let library = key_library::Library::open(root.path()).unwrap();
+        let lifecycle = Lifecycle::default();
+        let table = lifecycle.create(&store, &library, "Table").unwrap();
+        let note = store.save_note(None, None, "Note", "", None).unwrap();
+        let mut schema = default_schema();
+        schema.columns.push(Column {
+            id: "rel".into(),
+            name: "Current name".into(),
+            kind: "relation".into(),
+            config: json!({}),
+        });
+        store.save_database_schema(&table.id, &schema).unwrap();
+        let subject = ItemRef::new("note", &note.id, None);
+        store
+            .save_database_row(
+                &table.id,
+                Some("row"),
+                "A",
+                Some(&subject),
+                json!({"title":"Row", "rel":[{"kind":"note","id":note.id}]})
+                    .as_object()
+                    .unwrap(),
+                "",
+            )
+            .unwrap();
+        let db = rusqlite::Connection::open(root.path().join("key.db")).unwrap();
+        db.execute("UPDATE links SET owner_part=NULL, label='Old name' WHERE owner_kind='row' AND owner_part IS NOT NULL", []).unwrap();
+        lifecycle.open(&store, &library, &table.id).unwrap();
+        lifecycle.wait_for_sweeps();
+        let links: Vec<(Option<String>, Option<String>)> = db
+            .prepare("SELECT owner_part,label FROM links WHERE owner_kind='row' ORDER BY seq")
+            .unwrap()
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
+            .unwrap()
+            .collect::<std::result::Result<_, _>>()
+            .unwrap();
+        assert_eq!(
+            links,
+            vec![
+                (None, Some("Subject".into())),
+                (Some(format!("{}/rel", table.id)), None)
+            ]
+        );
+        assert!(
+            store
+                .item_links("note", &note.id)
+                .unwrap()
+                .backlinks
+                .iter()
+                .any(|link| link.label.as_deref() == Some("Current name"))
+        );
     }
 
     #[test]
@@ -1144,6 +1289,140 @@ mod tests {
         assert!(!cache.entries.contains_key(&second.id));
         assert!(cache.entries.contains_key(&first.id));
         assert!(cache.entries.contains_key(&third.id));
+    }
+
+    #[test]
+    fn apply_merges_stale_edits_and_every_operation_round_trips() {
+        let root = tempfile::tempdir().unwrap();
+        let store = Store::open(root.path()).unwrap();
+        let library = key_library::Library::open(root.path()).unwrap();
+        let lifecycle = Lifecycle::default();
+        let table = lifecycle.create(&store, &library, "Table").unwrap();
+        let note = store.save_note(None, None, "Note", "", None).unwrap();
+        let base = lifecycle
+            .open(&store, &library, &table.id)
+            .unwrap()
+            .revision;
+        let apply = |base, value: serde_json::Value| {
+            let ops: Vec<DatabaseOp> = serde_json::from_value(value).unwrap();
+            lifecycle
+                .apply(&store, &library, &table.id, base, &ops)
+                .unwrap()
+        };
+        let added = apply(
+            base,
+            json!([
+                {"type":"addColumn","column":{"id":"extra","name":"Extra","type":"text","config":{}}},
+                {"type":"addColumn","column":{"id":"relation","name":"Relation","type":"relation","config":{}}},
+                {"type":"addView","view":{"id":"new","name":"New"}},
+                {"type":"addRow","rowId":"r","rank":"A","subject":{"kind":"note","id":note.id},"cells":{"title":"Old","extra":"old","relation":[{"kind":"note","id":note.id}]},"body":"Body"}
+            ]),
+        );
+        let first = lifecycle
+            .window(&store, &library, &table.id, &ViewSpec::default(), 0, 10)
+            .unwrap();
+        assert_eq!(first.rows[0].cells["title"], "Old");
+        assert_eq!(
+            store.item_links("note", &note.id).unwrap().backlinks.len(),
+            2
+        );
+        let stale = added.revision;
+        apply(
+            stale,
+            json!([{"type":"setCell","rowId":"r","columnId":"title","value":"First"}]),
+        );
+        apply(
+            stale,
+            json!([{"type":"setCell","rowId":"r","columnId":"extra","value":"Other"}]),
+        );
+        let merged = lifecycle
+            .window(&store, &library, &table.id, &ViewSpec::default(), 0, 10)
+            .unwrap();
+        assert_eq!(merged.rows[0].cells["title"], "First");
+        assert_eq!(merged.rows[0].cells["extra"], "Other");
+        let last = apply(
+            stale,
+            json!([{"type":"setCell","rowId":"r","columnId":"title","value":"Last"}]),
+        );
+        assert_eq!(
+            lifecycle
+                .window(&store, &library, &table.id, &ViewSpec::default(), 0, 10)
+                .unwrap()
+                .rows[0]
+                .cells["title"],
+            "Last"
+        );
+        let updated = apply(
+            last.revision,
+            json!([
+                {"type":"moveRow","rowId":"r","rank":"B"}, {"type":"setBody","rowId":"r","body":"Changed"},
+                {"type":"updateColumn","column":{"id":"extra","name":"Renamed","type":"text","config":{}}},
+                {"type":"reorderColumns","columnIds":["title","relation","extra"]},
+                {"type":"updateView","view":{"id":"new","name":"Renamed view"}}
+            ]),
+        );
+        let open = lifecycle.open(&store, &library, &table.id).unwrap();
+        assert_eq!(
+            open.schema
+                .columns
+                .iter()
+                .map(|c| c.id.as_str())
+                .collect::<Vec<_>>(),
+            vec!["title", "relation", "extra"]
+        );
+        assert_eq!(open.schema.columns[2].name, "Renamed");
+        assert!(
+            open.schema
+                .views
+                .iter()
+                .any(|view| view["name"] == "Renamed view")
+        );
+        assert_eq!(
+            lifecycle
+                .window(&store, &library, &table.id, &ViewSpec::default(), 0, 10)
+                .unwrap()
+                .rows[0]
+                .rank,
+            "B"
+        );
+        assert_eq!(
+            lifecycle
+                .row(&store, &library, &table.id, "r")
+                .unwrap()
+                .unwrap()
+                .body,
+            "Changed"
+        );
+        let removed = apply(
+            updated.revision,
+            json!([
+                {"type":"deleteView","viewId":"new"}, {"type":"deleteColumn","columnId":"extra"}, {"type":"deleteRow","rowId":"r"}
+            ]),
+        );
+        assert_eq!(removed.deleted_row_ids, vec!["r"]);
+        let open = lifecycle.open(&store, &library, &table.id).unwrap();
+        assert!(!open.schema.columns.iter().any(|c| c.id == "extra"));
+        assert!(!open.schema.views.iter().any(|view| view["id"] == "new"));
+        assert_eq!(
+            lifecycle
+                .window(&store, &library, &table.id, &ViewSpec::default(), 0, 10)
+                .unwrap()
+                .total,
+            0
+        );
+        lifecycle.journal_step(|| store.undo()).unwrap();
+        assert_eq!(
+            lifecycle
+                .window(&store, &library, &table.id, &ViewSpec::default(), 0, 10)
+                .unwrap()
+                .total,
+            1
+        );
+        assert_eq!(
+            store.item_links("note", &note.id).unwrap().backlinks.len(),
+            2
+        );
+        lifecycle.wait_for_sweeps();
     }
 
     #[test]
