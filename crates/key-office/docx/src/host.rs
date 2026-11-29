@@ -42,6 +42,8 @@ impl Host {
         if let Some(packs) = std::env::var_os("KEY_DOCX_LANGUAGE_PACKS").filter(|d| !d.is_empty()) {
             wordcraft_engine::proof::packs::set_packs_dir(Some(packs.into()));
         }
+        // macOS's own spell checker for the languages Key ships no dictionary for.
+        crate::spell::install();
         let commands = std::thread::Builder::new().name("key-docx-commands".into()).spawn(move || {
             let mut core = Core::new(snaps, r, out.clone());
             core.set_recovery_dir(recovery);
@@ -148,6 +150,10 @@ pub struct Core {
     app_name: Option<String>,
     /// A session of its own that lists, opens and discards copies an earlier run left.
     probe: Option<Session>,
+    /// The spelling provider's answers the documents were last proofed with ([`crate::spell::answered`]),
+    /// and when.
+    spelling_seen: u64,
+    spelling_at: Option<std::time::Instant>,
     /// The background autosave writer (`doc.autosave`), started with the first autosave.
     saver: Option<(mpsc::Sender<Box<SaveJob>>, std::thread::JoinHandle<()>)>,
 }
@@ -247,6 +253,8 @@ impl Core {
             author: None,
             app_name: None,
             probe: None,
+            spelling_seen: 0,
+            spelling_at: None,
             saver: None,
         }
     }
@@ -383,6 +391,7 @@ impl Core {
     /// Work left for a quiet moment: word counts behind the document. Sent as `doc.patch` events.
     pub fn idle(&mut self) {
         self.renderer.idle();
+        self.refresh_spelling();
         let snaps = self.snaps.clone();
         for e in self.docs.values_mut() {
             e.s.recovery_tick();
@@ -398,6 +407,41 @@ impl Core {
                     self.events.push(json!({"event": "doc.patch", "patch": to_json(&patch)}));
                 }
             }
+        }
+    }
+
+    /// Once the spelling provider has new answers: the paragraphs that waited for them are laid
+    /// out again (the others keep their layouts) and their pages sent as `doc.patch` events: when
+    /// the checker has caught up, or every 2 s while it works through a long document. A document
+    /// being dragged in waits for the next tick.
+    pub fn refresh_spelling(&mut self) {
+        let answered = crate::spell::answered();
+        let due = self.spelling_at.is_none_or(|t| t.elapsed() >= std::time::Duration::from_secs(2));
+        if answered == self.spelling_seen || !(crate::spell::caught_up() || due) {
+            return;
+        }
+        self.spelling_at = Some(std::time::Instant::now());
+        let snaps = self.snaps.clone();
+        let mut all = true;
+        for e in self.docs.values_mut() {
+            if e.pointer.active() {
+                all = false;
+                continue;
+            }
+            let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                if !e.s.refresh_proofing() {
+                    return None;
+                }
+                // The status bar's count of proofing issues changes too.
+                e.count_words();
+                Some(e.patch(&snaps, false, false))
+            }));
+            if let Ok(Some(patch)) = r {
+                self.events.push(json!({"event": "doc.patch", "patch": to_json(&patch)}));
+            }
+        }
+        if all {
+            self.spelling_seen = answered;
         }
     }
 
