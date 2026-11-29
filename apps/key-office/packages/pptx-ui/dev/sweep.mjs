@@ -199,6 +199,7 @@ const KNOWN = [
 /** Controls whose click leaves the deck as it is on the sweep's context, and why (else a warning). */
 const EXPECTED_NOOP = [
   [/› (Copy|Format Painter|Animation Painter)$/, "a clipboard or painter state, not the deck"],
+  [/› (Draw Table|Eraser)$|Set Transparent Color/, "a pointer mode on the canvas, not the deck"],
   [/Select ▸ Select All/, "everything is already selected"],
   [/Remove All Sections|comments › Delete$/, "nothing to remove"],
   [/Clear All Formatting|Change Case ▸ Sentence case|Decrease List Level|No Recolor|Artistic Effects ▸ None|Reset Picture|Data Labels › None|Text Outline ▸ No Outline/, "already so"],
