@@ -168,6 +168,15 @@ const fixtures = path.resolve(__dirname, "../../../../../crates/key-desktop-host
     await page.keyboard.press("Escape");
     await preview.waitFor({ state: "detached" });
 
+    // Add to Inbox (the source move): the result's abstract and link are kept with the item.
+    await attention.locator(".kx-web-inbox").click();
+    await attention.locator('.kx-web-inbox[data-state="inbox"]').waitFor();
+    const saved = (await call("feeds_items", { view: "saved" })).items.find((i) => i.work.title === "Attention Is All You Need");
+    assert.ok(saved, "the result is in the Inbox");
+    assert.ok(saved.work.abstract?.length > 20, "the Inbox keeps the abstract");
+    assert.match(saved.work.landingUrl ?? "", /1706\.03762/, "the Inbox keeps the link");
+    assert.equal(saved.work.record?.abstract, saved.work.abstract, "and the whole record");
+
     // Add to library: a reference with full details, then its open-access PDF.
     await attention.locator(".kx-web-add").click();
     await attention.locator(".kx-web-in").waitFor({ timeout: 30000 });
@@ -181,6 +190,9 @@ const fixtures = path.resolve(__dirname, "../../../../../crates/key-desktop-host
     assert.equal(added.openalexId, "W2963403868");
     assert.equal(added.arxivId, "1706.03762");
     assert.equal(added.year, 2017);
+    assert.equal(added.abstract, saved.work.abstract, "the abstract shown in the results came along");
+    assert.match(added.url ?? "", /1706\.03762/, "and the link");
+    assert.equal((await call("source_origins", { id: added.id })).fields.abstract?.origin?.kind, "web-search");
     assert.deepEqual(added.creators.map(({ given, family }) => [given, family]), [["Ashish", "Vaswani"], ["Noam", "Shazeer"], ["Niki", "Parmar"]]);
     for (let i = 0; i < 80; i++) {
       const s = await call("store_source", { id: added.id });

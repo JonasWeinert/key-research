@@ -91,10 +91,10 @@ export default function MetadataUpdateSheet({
     libraryChanged();
   };
   return (
-    <GlobalDrawer onClose={onClose} presentation="sheet" label="Update metadata">
-      <div className="key-property-editor kx-metadata-sheet" role="dialog" aria-label="Update metadata">
+    <GlobalDrawer onClose={onClose} presentation="sheet" label={conflicts ? "Review details" : "Update metadata"}>
+      <div className="key-property-editor kx-metadata-sheet" role="dialog" aria-label={conflicts ? "Review details" : "Update metadata"}>
         <header>
-          <h2>Update metadata</h2>
+          <h2>{conflicts ? "Review details" : "Update metadata"}</h2>
           <p>
             {conflicts
               ? "Adding this work again from elsewhere gave other values. Tick the ones to take; the library keeps the rest."

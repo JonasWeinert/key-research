@@ -3015,7 +3015,8 @@ impl Host {
         if let Some(result) = tokio::task::block_in_place(|| web_reflow_commands::dispatch(&self.library, command, args)) {
             return Some(result);
         }
-        if command.starts_with("store_") {
+        // The source move (source_move.rs) is the library's too.
+        if command.starts_with("store_") || command.starts_with("source_") {
             let library = &self.library;
             let root = self.root.clone();
             // Imports and searches can take a while; keep them off the async workers.
