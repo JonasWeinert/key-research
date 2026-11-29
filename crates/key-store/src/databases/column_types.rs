@@ -6,7 +6,7 @@ pub enum SortKey {
     Number(f64),
     Text(String),
     Bool(bool),
-    List(Vec<usize>),
+    List(Vec<(usize, String)>),
 }
 impl SortKey {
     pub fn compare(&self, other: &Self) -> Ordering {
@@ -372,7 +372,10 @@ impl ColumnType for Select {
         if empty(v) {
             SortKey::Null
         } else {
-            SortKey::List(vec![option_position(v, c)])
+            SortKey::List(vec![(
+                option_position(v, c),
+                v.as_str().unwrap_or("").to_string(),
+            )])
         }
     }
     fn group(&self, v: &Json, c: &Json) -> Json {
@@ -406,7 +409,7 @@ impl ColumnType for MultiSelect {
             .as_array()
             .unwrap()
             .iter()
-            .map(|v| option_position(v, c))
+            .map(|v| (option_position(v, c), v.as_str().unwrap_or("").to_string()))
             .collect::<Vec<_>>();
         positions.sort_unstable();
         SortKey::List(positions)
@@ -416,7 +419,7 @@ impl ColumnType for MultiSelect {
             return Json::Null;
         }
         let mut a = v.as_array().unwrap().clone();
-        a.sort_by_key(|v| option_position(v, c));
+        a.sort_by_key(|v| (option_position(v, c), v.as_str().unwrap_or("").to_string()));
         Json::Array(a.iter().map(|v| option_value(v, c)).collect())
     }
     fn text(&self, v: &Json, c: &Json) -> String {

@@ -847,6 +847,15 @@ fn option_order_drives_grouping_and_descending_sort() {
     assert_eq!(page.groups[0].value, config["options"][0]);
     assert_eq!(page.groups[1].value, config["options"][1]);
     assert_eq!(page.groups[2].value, Json::Null);
+    let mut removed = schema.clone();
+    removed.columns[1].config = json!({"options":[]});
+    store.save_database_schema("db", &removed).unwrap();
+    let mut after = store.database_snapshot("db").unwrap();
+    let groups = after.window(&spec, 0, 10).unwrap().groups;
+    assert_eq!(groups.len(), 3);
+    assert_eq!(groups[0].value, json!("a"));
+    assert_eq!(groups[1].value, json!("z"));
+
     let spec = ViewSpec {
         sorts: vec![ViewSort {
             column: "s".into(),
