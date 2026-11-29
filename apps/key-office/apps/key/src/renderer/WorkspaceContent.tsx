@@ -240,6 +240,8 @@ export interface ContentSpec {
   template?: string;
   /** A new document reopened from the copy Key kept of it (a `doc.recoverable` id). */
   recovered?: string;
+  /** A new document a command made, which the DOCX host has open already (its id there). */
+  hostDoc?: number;
 }
 export default function WorkspaceContent({
   viewId,
@@ -765,6 +767,7 @@ export default function WorkspaceContent({
           path={spec.path}
           template={spec.template}
           recovered={spec.recovered}
+          hostDoc={spec.hostDoc}
           suspended={!visible && !!tabs.tabs.some((t) => t.views.some((v) => v.id === viewId && v.suspended))}
         />
       )}

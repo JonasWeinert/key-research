@@ -21,7 +21,9 @@ export const isDocumentPath = (path: string) => DOCUMENT_EXTENSIONS.includes(pat
 /** Calls that read or write whole files may take a while on a large document. */
 const LONG = new Set(["doc.open", "doc.openBytes", "doc.save", "doc.export", "doc.autosave", "doc.openRecovered"]);
 /** Answers that name a newly opened document. */
-const OPENS = new Set(["doc.new", "doc.open", "doc.openBytes", "doc.openRecovered"]);
+const OPENS = new Set(["doc.new", "doc.open", "doc.openBytes", "doc.openRecovered", "doc.attach"]);
+/** Calls whose patch can announce a document a command made (`{kind: "openDocument", doc}`). */
+const MAKES = new Set(["cmd.run", "cmd.runSteps", "input.key"]);
 
 type Patch = { doc: number; dirty: boolean; [key: string]: unknown };
 type Request = { id: number; command: string; args?: Record<string, unknown>; binary?: Uint8Array };
@@ -136,6 +138,13 @@ export class DocxHost {
     return !!this.host?.isRunning();
   }
 
+  /** Closes a document no page shows (a tab that never showed the document a command made). */
+  closeDocument(doc: number): void {
+    if (!this.owners.has(doc)) return;
+    this.forget(doc);
+    void this.invoke("doc.close", { doc }).catch(() => undefined);
+  }
+
   /** Every document it has open, by id. */
   openDocuments(): number[] {
     return [...this.owners.keys()];
@@ -180,11 +189,15 @@ export class DocxHost {
     try {
       const { result, binary } = await this.invoke(request.command, request.args ?? {}, request.binary, ctrl.signal);
       const doc = (result as { doc?: unknown } | null)?.doc;
-      if (OPENS.has(request.command) && typeof doc === "number") {
+      // Documents a command made are the page's that ran it until a tab's editor shows them
+      // (`doc.attach`, from whichever page shows the tab).
+      const made = MAKES.has(request.command) ? madeDocuments(result) : [];
+      for (const d of OPENS.has(request.command) && typeof doc === "number" ? [doc, ...made] : made) {
         // The page went while it opened: nobody will close it.
-        if (!this.connections.has(connection)) return void this.invoke("doc.close", { doc }).catch(() => undefined);
-        connection.docs.add(doc);
-        this.owners.set(doc, connection);
+        if (!this.connections.has(connection)) return void this.invoke("doc.close", { doc: d }).catch(() => undefined);
+        this.owners.get(d)?.docs.delete(d);
+        connection.docs.add(d);
+        this.owners.set(d, connection);
       }
       if (request.command === "doc.close" && typeof request.args?.doc === "number") this.forget(request.args.doc);
       if (request.command === "doc.save" && typeof request.args?.doc === "number") this.saved(request.args.doc, (result as { path?: unknown })?.path);
@@ -256,6 +269,13 @@ export class DocxHost {
     connection.waiting.clear();
     connection.port.close();
   }
+}
+
+/** The documents a call's patch says a command made (`{kind: "openDocument", doc}` requests). */
+function madeDocuments(result: unknown): number[] {
+  const requests = (result as { patch?: { uiRequests?: unknown } } | null)?.patch?.uiRequests;
+  if (!Array.isArray(requests)) return [];
+  return requests.filter((r) => r?.kind === "openDocument" && Number.isSafeInteger(r.doc)).map((r) => Number(r.doc));
 }
 
 let fullName: string | undefined;

@@ -10,8 +10,9 @@
 // and its file follows the first line while Key named it; a Word file in the library is that
 // source (tab, links, search by heading, read again after an edit); a file given to Key from
 // Finder opens and saves; the document engine restarting reopens a new document from the
-// copy it kept; Key ending unexpectedly reopens that copy at the next launch; and quitting
-// ends the engine cleanly.
+// copy it kept; Key ending unexpectedly reopens that copy at the next launch; a document a
+// command makes (Labels › New Document) opens in a tab of its own and saves itself; and
+// quitting ends the engine cleanly.
 // Needs the hosts built: npm run build:backend.
 const { electron } = require("./lib/launch.cjs");
 const { execFileSync } = require("node:child_process");
@@ -256,6 +257,26 @@ async function until(what, check, timeout = 20000) {
     // Closing it asks nothing.
     await page.evaluate((id) => window.key.tabAction("close-view", { viewId: id }), freshId);
     await until("the tab to close", async () => !(await tabs()).some((t) => t.views[0]?.id === freshId));
+
+    // A command that makes a document (Mailings › Labels › New Document) opens it in a tab of
+    // its own: the tab it ran in keeps its document, text and undo, and the new one is a new
+    // document that saves itself into the Documents folder.
+    const thesisText = await textOf(viewId);
+    const thesisDoc = await editor((e) => e.state.doc);
+    const others = new Set((await tabs()).map((t) => t.views[0]?.id));
+    await editor((e) => e.run("mailings.labels", { text: "Ada Lovelace\n12 Analytical Way" }));
+    const labels = await until("the labels' own tab", async () => (await tabs()).find((t) => t.views[0]?.kind === "document" && !others.has(t.views[0].id)));
+    const labelsId = labels.views[0].id;
+    await editorReady(labelsId);
+    assert.equal(await editor((e) => e.state.doc), thesisDoc, "the tab keeps its document");
+    assert.equal(await textOf(viewId), thesisText, "and its text");
+    assert.notEqual(await editorOf(labelsId)((e) => e.state.doc), thesisDoc);
+    assert.match(await textOf(labelsId), /Ada Lovelace/);
+    const savedLabels = () => readdirSync(folder.path).filter((f) => f.endsWith(".docx") && documentXml(path.join(folder.path, f)).includes("12 Analytical Way"));
+    await until("the labels saved as a new document", async () => savedLabels().length === 1);
+    await page.evaluate((id) => window.key.tabAction("close-view", { viewId: id }), labelsId);
+    await until("the labels' tab to close", async () => !(await tabs()).some((t) => t.views[0]?.id === labelsId));
+    assert.equal(await textOf(viewId), thesisText, "closing it leaves the thesis alone");
 
     // A Word file in the library is that source: its tab, links to its headings, search by
     // heading, and read again after an edit.
