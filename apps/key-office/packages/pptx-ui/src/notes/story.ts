@@ -12,7 +12,6 @@ import { InputQueue, type Op } from "@key/office-kit/canvas/input-queue";
 import { InputSink, type InputSinkView } from "@key/office-kit/canvas/input-sink";
 import { modsOf } from "@key/office-kit/canvas/view";
 import type { Hover, Patch as KitPatch } from "@key/office-kit/engine/protocol";
-import { EditorController } from "@key/office-kit/state/editor";
 import type { Patch, ProofMark, SelectionGeometry } from "../engine/protocol";
 import type { PptxController } from "../state/controller";
 import { PX_PER_PT, inRects, markAt, markRect, needsRender, nextClicks, notesMarks, renderScale, scrollToShow, textWidthPt, toNotesPt, type ClickState } from "./geometry";
@@ -187,18 +186,11 @@ export class NotesStory implements InputSinkView {
   }
 
   // ── the editor's services while the pane is up ──────────────────────
-  /** `editor.focus()` comes back to the notes while they are edited (a dialog or the finder
-   *  closed, a ribbon click), and the caret popovers ask for (`caretRect`, e.g. the citations'
-   *  `@` menu) is the notes' then. */
+  /** The notes are the editor's second story: `editor.focus()` comes back to them while they are
+   *  edited (a dialog or the finder closed, a ribbon click), and the caret popovers ask for
+   *  (`caretRect`, e.g. the citations' `@` menu) is the notes' then. */
   private installEditorHooks(): void {
-    const editor = this.editor;
-    editor.setFocusHandler(() => (this.editing ? this.focus() : canvasOf(editor)?.focus()));
-    const own = editor as unknown as { caretRect?: () => DOMRect | null };
-    own.caretRect = () => (this.editing ? this.caretClientRect() : null) ?? EditorController.prototype.caretRect.call(editor);
-    this.unsubs.push(() => {
-      delete own.caretRect;
-      editor.setFocusHandler(() => canvasOf(editor)?.focus());
-    });
+    this.unsubs.push(this.editor.setStory({ active: () => this.editing, focus: () => this.focus(), caretRect: () => this.caretClientRect() }));
   }
 
   // ── the host's answers ──────────────────────────────────────────────
