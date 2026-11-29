@@ -98,6 +98,14 @@ fn snapshot_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<SnapshotRow> {
 impl Store {
     /// One ordered query reads all row metadata and cells, without bodies.
     pub fn database_snapshot(&self, id: &str) -> Result<TableSnapshot> {
+        self.database_snapshot_with_resolution(id, true)
+    }
+    /// Load rows without resolving their references. A caller can resolve the refs in
+    /// each window, or all refs before a relation-title search.
+    pub fn database_snapshot_unresolved(&self, id: &str) -> Result<TableSnapshot> {
+        self.database_snapshot_with_resolution(id, false)
+    }
+    fn database_snapshot_with_resolution(&self, id: &str, resolve: bool) -> Result<TableSnapshot> {
         let db = self.read()?;
         let tx = db.unchecked_transaction().map_err(e)?;
         let (schema, revision, updated_at): (String, i64, i64) = tx
@@ -123,6 +131,7 @@ impl Store {
         super::relations::fill_lookups(&tx, &database.schema, &mut rows)?;
         let refs: Vec<ItemRef> = rows
             .iter()
+            .filter(|_| resolve)
             .flat_map(|row| super::relations::refs_in_row(row, &database.schema))
             .collect::<HashSet<_>>()
             .into_iter()
@@ -158,6 +167,32 @@ impl CompiledFilter<'_> {
     }
 }
 impl TableSnapshot {
+    /// Distinct refs needed to search relation titles throughout this snapshot.
+    pub fn refs(&self) -> Vec<ItemRef> {
+        self.rows
+            .iter()
+            .flat_map(|row| super::relations::refs_in_row(row, &self.database.schema))
+            .collect::<HashSet<_>>()
+            .into_iter()
+            .collect()
+    }
+    /// Update titles and existence together; search indexes depend on these values.
+    pub fn update_resolved_refs(
+        &mut self,
+        refs: &[ItemRef],
+        ends: Vec<crate::LinkEnd>,
+    ) -> Result<()> {
+        if refs.len() != ends.len()
+            || refs.iter().zip(&ends).any(|(item, end)| {
+                item.kind != end.kind || item.id != end.id || item.anchor != end.anchor
+            })
+        {
+            return Err("Resolved refs do not match request".into());
+        }
+        self.resolved.extend(refs.iter().cloned().zip(ends));
+        self.cache.clear();
+        Ok(())
+    }
     #[cfg(test)]
     pub(super) fn cache_len_for_test(&self) -> usize {
         self.cache.len()
@@ -641,5 +676,17 @@ impl TableSnapshot {
         self.database.updated_at = now;
         self.cache.clear();
         Ok(entry)
+    }
+}
+
+impl ViewWindow {
+    /// Ref identities in this window only, including bound-row subjects.
+    pub fn refs(&self, schema: &Schema) -> Vec<ItemRef> {
+        self.rows
+            .iter()
+            .flat_map(|row| super::relations::refs_in_row(row, schema))
+            .collect::<HashSet<_>>()
+            .into_iter()
+            .collect()
     }
 }

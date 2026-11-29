@@ -239,6 +239,34 @@ what you touched until the last phase.
 
 ## Progress and deviations
 
+- Phase 4 is **incomplete**. This run added a host `store_database_resolve` command
+  which combines key-store refs and a batch of key-library workspace-record summaries,
+  preserving input order. It has not added open/window/apply/row/create/delete host
+  commands, snapshot eviction, database change events, or external-change invalidation.
+  The renderer has not been changed. In particular, workspace metadata is not yet
+  incorporated into a window response and the existing eager snapshot path is unchanged.
+- A new unresolved-snapshot path and window-ref collector permit a future host window
+  to resolve only its own refs. Relation-title searches must first resolve all refs and
+  update the snapshot; the update invalidates cached view indexes. A separate store API
+  merges batches of **cell edits only** against current rows in one transaction and
+  rewrites their links in that transaction. Older base revisions are accepted, future
+  revisions rejected. It is not the complete phase-4 apply API and is not wired to a
+  host command. A failure-injection test checks rollback after link writes. Row moves,
+  additions, deletions, bodies, schemas and views still need transactional operations.
+- The 50,000-row relation benchmark has two relation columns, each with 1–3 refs,
+  distributed across 3,000 sources. A store-only unresolved load and first 200-row
+  window with 800 distinct resolved refs took **518.8 ms + 18.3 ms in debug** and
+  **85.1 ms + 3.87 ms in release**. The test checks that a source used outside the
+  window is not among its resolved refs. This is not the requested end-to-end host
+  measurement: it does not include key-library lookup, host dispatch or events.
+  Release testing was explicitly authorized by the user for this run.
+- The source change log does not cover every ref kind or all row and workspace-record
+  writes. A complete host invalidation design still needs to observe those changes,
+  including background writes and undo/restore, and notify open views. Atomic database
+  and workspace-record creation/deletion across the two SQLite files also remains to
+  be designed and tested; two independent commits are insufficient. No visible app or
+  browser was launched.
+
 - Phases 1 and 2 are implemented in key-store. Migration 015 adds database and row
   storage plus column-id history so deleted ids cannot expose their old cells. Schema and
   row writes advance revisions, and row deletion uses the durable journal. Unsupported
@@ -280,8 +308,8 @@ what you touched until the last phase.
   links directly. Review this tradeoff for large relation-heavy databases.
 - `QueryFilter` is source-oriented, stores string values, and has no general nested AND or
   NOT tree. Database views use a separate typed `all` / `any` / `not` / condition tree;
-  typed-query and filter-builder integration is still to be designed. Stale snapshot edits
-  are rejected; phase 4 still needs per-cell merging and snapshot lifecycle management.
+  typed-query and filter-builder integration is still to be designed. The original snapshot
+  edit methods still reject stale edits; the separate batch cell API described above merges them.
 - The 50,000-row × 12-column test uses a shuffled numeric sort key. The latest debug run
   measured **575.8 ms load, 82.3 ms sort, 25.0 ms filter, and 0.420 ms for a cached
   200-row window**. The last release run measured **90.1 ms load, 18.5 ms sort, 9.4 ms filter, and 0.228 ms for a cached window**, all within the release budgets. These measurements are for a database without
@@ -291,10 +319,10 @@ what you touched until the last phase.
   The user explicitly authorized the release test for this run despite the general rule.
   The subsequent change only orders batch-resolver results; this benchmark has no refs and
   does not execute that query.
-- The database tests (14), journal tests (6), and the existing backlink and canvas-link
-  tests pass in debug. The filtered release performance test passes. Host commands and
-  cache lifecycle, renderer, formulas, global find and row pages (phases 4–7) have not
-  been started in this run. No new dependencies were added.
+- The phase-3 database tests (14), journal tests (6), and existing backlink and canvas-link
+  tests passed in debug. The filtered release performance test passed. Current phase-4
+  work and remaining host gaps are described above. Renderer, formulas, global find and
+  row pages (phases 5–7) have not been started. No new dependencies were added.
 - The sandbox denied writes to the worktree's normal Git index and HEAD lock. The commits
   were made using a temporary index and the branch ref was updated through the common Git
   directory. The normal index may still reflect the original commit; once outside that

@@ -65,7 +65,112 @@ pub(super) fn row(r: &rusqlite::Row<'_>) -> rusqlite::Result<DatabaseRow> {
 }
 pub(super) const ROW: &str =
     "id,database_id,rank,subject_kind,subject_id,cells,body,revision,created_at,updated_at";
+
+/// A cell edit carries only the value being changed, so edits made from an older
+/// view cannot overwrite unrelated cells written in the meantime.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CellEdit {
+    pub row_id: String,
+    pub column_id: String,
+    pub value: Json,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CellEditResult {
+    pub revision: i64,
+    pub rows: Vec<DatabaseRow>,
+}
+
 impl Store {
+    /// Merge cell edits against the rows as they exist under the writer lock.
+    /// The base may be older, but cannot refer to a revision that never existed.
+    pub fn apply_database_cells(
+        &self,
+        database_id: &str,
+        base_revision: i64,
+        edits: &[CellEdit],
+    ) -> Result<CellEditResult> {
+        let db = self.db()?;
+        let tx = db.unchecked_transaction().map_err(e)?;
+        let (schema, revision): (String, i64) = tx
+            .query_row(
+                "SELECT schema,revision FROM db_databases WHERE id=?",
+                [database_id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .map_err(e)?;
+        if base_revision < 1 || base_revision > revision {
+            return Err("Invalid database base revision".into());
+        }
+        let schema: Schema = serde_json::from_str(&schema).map_err(e)?;
+        let mut rows = Vec::<DatabaseRow>::new();
+        let mut positions = std::collections::HashMap::<String, usize>::new();
+        for edit in edits {
+            let col = schema
+                .columns
+                .iter()
+                .find(|c| c.id == edit.column_id)
+                .ok_or_else(|| format!("Unknown column: {}", edit.column_id))?;
+            let kind = column_type(&col.kind).ok_or("Unknown column type")?;
+            if !kind.editable() || !kind.valid(&edit.value, &col.config) {
+                return Err(format!("Invalid value for {}", col.name));
+            }
+            let pos = if let Some(pos) = positions.get(&edit.row_id) {
+                *pos
+            } else {
+                let current = tx
+                    .query_row(
+                        &format!("SELECT {ROW} FROM db_rows WHERE database_id=?1 AND id=?2"),
+                        params![database_id, edit.row_id],
+                        row,
+                    )
+                    .optional()
+                    .map_err(e)?
+                    .ok_or("Unknown database row")?;
+                let pos = rows.len();
+                rows.push(current);
+                positions.insert(edit.row_id.clone(), pos);
+                pos
+            };
+            rows[pos]
+                .cells
+                .retain(|id, _| id == "$types" || schema.columns.iter().any(|c| c.id == *id));
+            rows[pos]
+                .cells
+                .insert(edit.column_id.clone(), kind.normalize(&edit.value));
+        }
+        let now = now_ms();
+        for current in &mut rows {
+            super::relations::sync_row(
+                &tx,
+                database_id,
+                &current.id,
+                &schema,
+                current.subject.as_ref(),
+                &current.cells,
+            )?;
+            tx.execute(
+                "UPDATE db_rows SET cells=?3,revision=revision+1,updated_at=?4 WHERE database_id=?1 AND id=?2",
+                params![database_id, current.id, Json::Object(current.cells.clone()).to_string(), now],
+            ).map_err(e)?;
+            current.revision += 1;
+            current.updated_at = now;
+        }
+        let revision = if rows.is_empty() {
+            revision
+        } else {
+            tx.execute(
+                "UPDATE db_databases SET revision=revision+1,updated_at=?2 WHERE id=?1",
+                params![database_id, now],
+            )
+            .map_err(e)?;
+            revision + 1
+        };
+        tx.commit().map_err(e)?;
+        Ok(CellEditResult { revision, rows })
+    }
     pub fn database(&self, id: &str) -> Result<Option<Database>> {
         let db = self.read()?;
         let found: Option<(String, i64, i64)> = db

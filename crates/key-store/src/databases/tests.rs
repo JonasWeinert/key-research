@@ -23,6 +23,118 @@ mod store_tests {
         }
     }
     #[test]
+    fn cell_batches_merge_stale_edits_and_roll_back_links() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path()).unwrap();
+        let note = store.save_note(None, None, "Linked", "", None).unwrap();
+        let mut schema = schema();
+        schema.columns.push(Column {
+            id: "r".into(),
+            name: "Links".into(),
+            kind: "relation".into(),
+            config: json!({}),
+        });
+        store.create_database("db", &schema).unwrap();
+        let row = store
+            .save_database_row(
+                "db",
+                None,
+                "A",
+                None,
+                json!({"title":"old","n":1}).as_object().unwrap(),
+                "body",
+            )
+            .unwrap();
+        let base = store.database("db").unwrap().unwrap().revision;
+        let edit = |column: &str, value: Json| CellEdit {
+            row_id: row.id.clone(),
+            column_id: column.into(),
+            value,
+        };
+        store
+            .apply_database_cells("db", base, &[edit("title", json!("first"))])
+            .unwrap();
+        let merged = store
+            .apply_database_cells(
+                "db",
+                base,
+                &[
+                    edit("n", json!(2)),
+                    edit("r", json!([{"kind":"note","id":note.id}])),
+                ],
+            )
+            .unwrap();
+        assert_eq!(merged.rows[0].cells["title"], "first");
+        assert_eq!(merged.rows[0].cells["n"], 2);
+        assert_eq!(merged.rows[0].body, "body");
+        assert_eq!(
+            store.item_links("note", &note.id).unwrap().backlinks.len(),
+            1
+        );
+        let last = store
+            .apply_database_cells("db", base, &[edit("title", json!("last"))])
+            .unwrap();
+        assert_eq!(last.rows[0].cells["title"], "last");
+        assert!(
+            store
+                .apply_database_cells(
+                    "db",
+                    base,
+                    &[edit("r", json!([])), edit("n", json!("invalid"))]
+                )
+                .is_err()
+        );
+        assert_eq!(
+            store.item_links("note", &note.id).unwrap().backlinks.len(),
+            1
+        );
+        assert_eq!(
+            store.database("db").unwrap().unwrap().revision,
+            last.revision
+        );
+        assert!(
+            store
+                .apply_database_cells("db", last.revision + 1, &[edit("title", json!("future"))])
+                .is_err()
+        );
+        let second = store
+            .save_database_row("db", Some("fail_row"), "B", None, &Map::new(), "")
+            .unwrap();
+        store.db().unwrap().execute_batch("CREATE TRIGGER fail_test_edit BEFORE UPDATE ON db_rows WHEN NEW.id='fail_row' BEGIN SELECT RAISE(ABORT,'injected failure'); END;").unwrap();
+        let current_revision = store.database("db").unwrap().unwrap().revision;
+        assert!(
+            store
+                .apply_database_cells(
+                    "db",
+                    base,
+                    &[
+                        edit("r", json!([])),
+                        CellEdit {
+                            row_id: second.id,
+                            column_id: "title".into(),
+                            value: json!("fails")
+                        },
+                    ]
+                )
+                .is_err()
+        );
+        assert_eq!(
+            store.item_links("note", &note.id).unwrap().backlinks.len(),
+            1
+        );
+        assert_eq!(
+            store.database_row("db", &row.id).unwrap().unwrap().cells["r"]
+                .as_array()
+                .unwrap()
+                .len(),
+            1
+        );
+        assert_eq!(
+            store.database("db").unwrap().unwrap().revision,
+            current_revision
+        );
+    }
+    #[test]
     fn registry_checks_values_and_converts_supported_types() {
         let config = json!({"options":[{"id":"a","name":"Ready","color":"blue"}]});
         assert!(column_type("select").unwrap().valid(&json!("a"), &config));
@@ -443,6 +555,120 @@ mod view_tests {
         assert!(sort_time < Duration::from_secs(3));
         assert!(filter_time < Duration::from_secs(3));
         assert!(window < Duration::from_millis(200));
+    }
+
+    #[test]
+    fn relation_window_performance_50000_rows() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path()).unwrap();
+        let mut schema = schema();
+        for id in ["a", "b"] {
+            schema.columns.push(Column {
+                id: id.into(),
+                name: id.into(),
+                kind: "relation".into(),
+                config: json!({}),
+            });
+        }
+        store.create_database("relations", &schema).unwrap();
+        {
+            let db = store.db().unwrap();
+            let tx = db.unchecked_transaction().unwrap();
+            {
+                let mut source = tx.prepare("INSERT INTO sources(id,kind,title,added_at,updated_at) VALUES (?1,'reference',?2,0,0)").unwrap();
+                for i in 0..3000 {
+                    source
+                        .execute(params![format!("s{i}"), format!("Source {i}")])
+                        .unwrap();
+                }
+            }
+            {
+                let mut row = tx.prepare("INSERT INTO db_rows(id,database_id,rank,cells,created_at,updated_at) VALUES (?1,'relations',?2,?3,0,0)").unwrap();
+                for i in 0..50_000 {
+                    let refs = |column: usize| {
+                        (0..(1 + (i + column) % 3)).map(|j| json!({"kind":"source","id":format!("s{}", (i * 7 + column * 3 + j) % 3000)})).collect::<Vec<_>>()
+                    };
+                    let cells = json!({"title":format!("Row {i}"),"a":refs(0),"b":refs(1)});
+                    row.execute(params![
+                        format!("r{i}"),
+                        format!("{i:08}"),
+                        cells.to_string()
+                    ])
+                    .unwrap();
+                }
+            }
+            tx.commit().unwrap();
+        }
+        let start = Instant::now();
+        let mut snapshot = store.database_snapshot_unresolved("relations").unwrap();
+        let load = start.elapsed();
+        let start = Instant::now();
+        let mut page = snapshot.window(&ViewSpec::default(), 0, 200).unwrap();
+        let refs = page.refs(&snapshot.database.schema);
+        page.resolved_refs = store.resolve_item_refs(&refs).unwrap();
+        let window = start.elapsed();
+        assert_eq!(page.rows.len(), 200);
+        assert_eq!(refs.len(), page.resolved_refs.len());
+        assert!(page.resolved_refs.iter().all(|end| end.exists));
+        assert!(!refs.contains(&ItemRef::new("source", "s2999", None)));
+        assert!(
+            snapshot
+                .refs()
+                .contains(&ItemRef::new("source", "s2999", None))
+        );
+        println!(
+            "50,000 relation rows ({}): load {load:?}, first 200 with {} resolved refs {window:?}",
+            if cfg!(debug_assertions) {
+                "debug"
+            } else {
+                "release"
+            },
+            refs.len()
+        );
+        assert!(load < Duration::from_secs(10));
+        assert!(window < Duration::from_secs(2));
+    }
+
+    #[test]
+    fn unresolved_snapshot_can_hydrate_window_and_search_refs() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path()).unwrap();
+        let note = store.save_note(None, None, "Needle", "", None).unwrap();
+        let mut schema = schema();
+        schema.columns.push(Column {
+            id: "r".into(),
+            name: "Relation".into(),
+            kind: "relation".into(),
+            config: json!({}),
+        });
+        store.create_database("db", &schema).unwrap();
+        store
+            .save_database_row(
+                "db",
+                None,
+                "A",
+                None,
+                json!({"title":"Row", "r":[{"kind":"note","id":note.id}]})
+                    .as_object()
+                    .unwrap(),
+                "",
+            )
+            .unwrap();
+        let mut snapshot = store.database_snapshot_unresolved("db").unwrap();
+        let search = ViewSpec {
+            search: "Needle".into(),
+            ..Default::default()
+        };
+        assert_eq!(snapshot.window(&search, 0, 10).unwrap().total, 0);
+        let refs = snapshot.refs();
+        snapshot
+            .update_resolved_refs(&refs, store.resolve_item_refs(&refs).unwrap())
+            .unwrap();
+        let result = snapshot.window(&search, 0, 10).unwrap();
+        assert_eq!(result.total, 1);
+        assert_eq!(result.refs(&schema), refs);
+        assert_eq!(result.resolved_refs[0].title, "Needle");
+        assert!(snapshot.update_resolved_refs(&refs, Vec::new()).is_err());
     }
 }
 

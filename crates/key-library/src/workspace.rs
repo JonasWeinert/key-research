@@ -36,6 +36,13 @@ pub struct WorkspaceRecord {
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct WorkspaceRecordSummary {
+    pub id: String,
+    pub kind: String,
+    pub title: String,
+}
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct LinkedFolder {
     pub id: String,
     pub project_id: String,
@@ -199,6 +206,15 @@ impl Library {
     }
     pub fn workspace_record(&self, id: &str) -> Result<Option<WorkspaceRecord>> {
         self.connection()?.query_row("SELECT id,kind,document_hash,title,properties,body,revision,updated_at FROM workspace_records WHERE id=?1", [id], record).optional().map_err(err)
+    }
+    /// Resolve a batch without the pagination limit of the workspace listing.
+    pub fn records_by_id(&self, ids: &[String]) -> Result<Vec<WorkspaceRecordSummary>> {
+        if ids.is_empty() { return Ok(Vec::new()); }
+        let encoded = serde_json::to_string(ids).map_err(err)?;
+        let connection = self.connection()?;
+        let mut statement = connection.prepare("SELECT r.id,r.kind,r.title FROM workspace_records r WHERE r.id IN (SELECT value FROM json_each(?1)) AND (r.document_hash IS NULL OR EXISTS(SELECT 1 FROM documents d WHERE d.hash=r.document_hash AND d.deleted_at IS NULL))").map_err(err)?;
+        let records = statement.query_map([encoded], |r| Ok(WorkspaceRecordSummary { id: r.get(0)?, kind: r.get(1)?, title: r.get(2)? })).map_err(err)?.collect::<std::result::Result<_, _>>().map_err(err)?;
+        Ok(records)
     }
     pub fn records(
         &self,
@@ -541,6 +557,17 @@ mod tests {
                 .unwrap()
                 .is_empty()
         );
+    }
+    #[test]
+    fn records_by_id_returns_only_existing_requested_records() {
+        let (_t, l) = workspace();
+        let a = l.save_record(None, "page", "Alpha", &serde_json::json!({}), "body", None).unwrap();
+        let b = l.save_record(None, "database", "Beta", &serde_json::json!({}), "", None).unwrap();
+        let records = l.records_by_id(&[b.id.clone(), "missing".into(), b.id.clone()]).unwrap();
+        assert_eq!(records.len(), 1);
+        assert_eq!((&records[0].id, &records[0].kind, &records[0].title), (&b.id, &b.kind, &b.title));
+        assert!(!records.iter().any(|record| record.id == a.id));
+        assert!(l.records_by_id(&[]).unwrap().is_empty());
     }
     #[test]
     fn linked_scan_hashes_changed_bytes_without_touching_originals() {

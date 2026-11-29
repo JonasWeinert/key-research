@@ -35,6 +35,8 @@ mod source_move;
 mod feeds;
 #[path = "databases.rs"]
 mod databases;
+#[path = "user_database.rs"]
+mod user_database;
 #[path = "models_commands.rs"]
 mod models_commands;
 #[path = "formula_worker.rs"]
@@ -2985,6 +2987,12 @@ impl Host {
     }
     /// Workspace-library commands and reader commands for sources that live in key-store.
     async fn library_dispatch(&self, command: &str, args: &serde_json::Value) -> Option<Result<Output, String>> {
+        if command == "store_database_resolve" {
+            return Some(tokio::task::block_in_place(|| {
+                let refs: Vec<key_store::ItemRef> = arg(args, "refs")?;
+                json_output(user_database::resolve(&self.library.store, self.search.library(), &refs)?)
+            }));
+        }
         // The search everywhere (key-store find.rs): library items plus the workspace's pages.
         if command == "store_find" {
             return Some(tokio::task::block_in_place(|| {
