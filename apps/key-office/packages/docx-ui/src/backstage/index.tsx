@@ -1,7 +1,7 @@
 // File backstage (egui backstage.rs): a full-window page over the ribbon and the document, with
 // the page rail on the left. DocxEditor owns whether it shows (`ui.backstage`) and renders it.
 import "./backstage.css";
-import "../dialogs/b/kit.css";
+import "@key/office-kit/dialogs/form.css";
 import { useEffect, useRef, useState } from "react";
 import { useEditor, useEditorState } from "../state/editor";
 import { engine, errorText } from "../dialogs/b/kit";

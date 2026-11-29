@@ -19,6 +19,9 @@ export default defineConfig({
         // The DOCX editor's UI (apps/key-office/packages/docx-ui), from source, on the app's own
         // React (`dedupe` above).
         "@key/docx-ui": resolve(__dirname, "../../packages/docx-ui/src"),
+        // The office editors' shared frame and the PPTX editor (apps/key-office/packages).
+        "@key/office-kit": resolve(__dirname, "../../packages/office-kit/src"),
+        "@key/pptx-ui": resolve(__dirname, "../../packages/pptx-ui/src"),
         "@tauri-apps/api/core": resolve(
           __dirname,
           "src/renderer/tauri-shim.ts",

@@ -2,7 +2,7 @@
 // patch goes through the editor, so the canvas redraws and the ribbon updates.
 import type { BibliographyUpdate, DocCitation } from "../engine/protocol";
 import type { EditorController } from "../state/editor";
-import type { CitationData, CitationTarget, NotePlacement } from "./model";
+import type { CitationData, CitationTarget, NotePlacement } from "@key/office-kit/citations/model";
 
 export class DocxCitationTarget implements CitationTarget {
   /** Calls the host doesn't know (older host): skipped from then on. */

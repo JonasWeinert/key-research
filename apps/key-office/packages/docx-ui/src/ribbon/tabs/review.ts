@@ -1,8 +1,8 @@
 // References, Mailings, Review, View, Developer and Help
 // (crates/ui-egui/src/ribbon/{references,mailings,review,view}.rs).
 import type { EditorController } from "../../state/editor";
-import { ask } from "../util";
-import { big, dialog, dialogFor, heading, ico, item, menu, row, sep, small, split, stack, sub, toggle, valueIs, type MenuItem, type Read, type TabDef } from "../model";
+import { ask } from "@key/office-kit/ribbon/util";
+import { big, dialog, dialogFor, heading, ico, item, menu, row, sep, small, split, stack, sub, toggle, valueIs, type MenuItem, type Read, type TabDef } from "@key/office-kit/ribbon/model";
 
 const CITATION_STYLES = ["APA", "Chicago", "GB/T 7714", "GOST (name sort)", "GOST (title sort)", "Harvard (Anglia)", "IEEE", "ISO 690 (author-date)", "ISO 690 (numerical)", "MLA", "SIST02", "Turabian"];
 
