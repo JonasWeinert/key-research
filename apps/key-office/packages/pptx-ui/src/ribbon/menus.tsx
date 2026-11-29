@@ -15,6 +15,17 @@ function menuFor(editor: PptxController): MenuItem[] {
   const clipboard: MenuItem[] = [item("edit.cut", "Cut", undefined, { icon: "cut" }), item("edit.copy", "Copy", undefined, { icon: "copy" }), item("edit.paste", "Paste", undefined, { icon: "paste" })];
   if (link)
     return [...clipboard, sep, { cmd: "ui.openLink", label: "Open Link", icon: "link", action: (e) => e.host.openLink?.(link) }, item("insert.hyperlink", "Edit Link…", undefined, { icon: "link" })];
+  // In the speaker notes: text only (PowerPoint's notes menu).
+  if ((s.selection as { editing?: { notes?: boolean } }).editing?.notes)
+    return [
+      ...clipboard,
+      sep,
+      item("format.fontDialog", "Font…", undefined, { icon: "font" }),
+      item("format.paragraphDialog", "Paragraph…", undefined, { icon: "pilcrow" }),
+      item("insert.hyperlink", "Link…", undefined, { icon: "link" }),
+      sep,
+      item("text.selectAll", "Select All", undefined, { icon: "selectAll" }),
+    ];
   if (hasShape)
     return [
       ...clipboard,
