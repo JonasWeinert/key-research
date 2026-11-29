@@ -29,6 +29,8 @@ mod workspace_settings;
 mod reference_worker;
 #[path = "web_search/mod.rs"]
 mod web_search;
+#[path = "source_move.rs"]
+mod source_move;
 #[path = "feeds/mod.rs"]
 mod feeds;
 #[path = "databases.rs"]

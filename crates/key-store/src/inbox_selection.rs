@@ -403,10 +403,20 @@ impl Store {
                 None => fresh.push(*row),
             }
         }
-        let inputs: Vec<SourceInput> = fresh.iter().map(|r| work_source_input(&r.work, collections.to_vec())).collect();
+        // Each item's whole record (what it was saved to the Inbox with) goes along: new
+        // sources are made from it, and a source the library has is filled in from it (ingest.rs).
+        let origin = json!({ "kind": "inbox", "label": "the Inbox" });
+        let candidates: Vec<crate::ingest::Candidate> = fresh.iter().map(|r| crate::ingest::work_candidate(&r.work)).collect();
+        let inputs: Vec<SourceInput> = candidates.iter().map(|c| c.source_input(collections.to_vec())).collect();
         let created = if inputs.is_empty() { Vec::new() } else { self.insert_sources(inputs)? };
+        self.record_created(&created.iter().cloned().zip(candidates).collect::<Vec<_>>(), &origin)?;
         for (row, source_id) in fresh.iter().zip(created) {
             out.added.push(AddedItem { item_id: row.id.clone(), source_id });
+        }
+        for (item, source) in &linked {
+            if let Some(row) = open.iter().find(|r| &r.id == item) {
+                self.reconcile(source, &crate::ingest::work_candidate(&row.work), &origin, collections)?;
+            }
         }
         {
             let db = self.db()?;

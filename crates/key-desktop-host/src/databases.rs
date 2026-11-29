@@ -183,6 +183,27 @@ fn web_result(connector: &str, r: &Record) -> WebResult {
     }
 }
 
+/// What a database record knows beyond a search result: Key's fields for the source move.
+fn record_fields(r: &Record) -> Json {
+    let mut out = serde_json::Map::new();
+    for (key, value) in [("date", &r.date), ("publisher", &r.publisher), ("isbn", &r.isbn), ("issn", &r.issn), ("language", &r.language), ("series", &r.series)] {
+        if let Some(v) = value.as_deref().map(str::trim).filter(|v| !v.is_empty()) {
+            out.insert(key.into(), json!(v));
+        }
+    }
+    // The venue stands in for a missing journal; a series under a journal is kept as the series.
+    if r.venue.is_none() {
+        out.remove("series");
+    }
+    if !r.keywords.is_empty() {
+        out.insert("keywords".into(), json!(r.keywords));
+    }
+    if !r.extras.is_empty() {
+        out.insert("extras".into(), json!(r.extras));
+    }
+    Json::Object(out)
+}
+
 /// What identifies a work across runs: its DOI, else each source's own id.
 fn identities(versions: &[Found], record: &Record) -> Vec<String> {
     let mut out: Vec<String> = record.doi.iter().map(|d| format!("doi:{d}")).collect();
@@ -954,14 +975,16 @@ impl Databases {
         let collection: Option<String> = arg(args, "collectionId")?;
         let lookup = arg::<Option<bool>>(args, "lookup")?.unwrap_or(false);
         let tag: Option<String> = arg::<Option<String>>(args, "tag")?.map(|t| t.trim().to_string()).filter(|t| !t.is_empty());
-        let works: Vec<(String, WebResult)> = {
+        let label: Option<String> = arg(args, "label")?;
+        let works: Vec<(String, WebResult, Json)> = {
             let d = run.data.lock().unwrap_or_else(|e| e.into_inner());
-            keys.iter().filter_map(|k| d.merger.get(k).map(|g| (k.clone(), web_result(&g.found_by[0], &g.record)))).collect()
+            keys.iter().filter_map(|k| d.merger.get(k).map(|g| (k.clone(), web_result(&g.found_by[0], &g.record), record_fields(&g.record)))).collect()
         };
         let (mut added, mut existed) = (0, 0);
         let mut results = Vec::new();
-        for (key, work) in works {
-            match web_search::add_to_library(web, library, work, collection.as_deref(), lookup) {
+        let origin = json!({ "kind": "database", "label": label, "runId": run.id });
+        for (key, work, more) in works {
+            match web_search::add_to_library(web, library, work, collection.as_deref(), lookup, &more, &origin) {
                 Ok(answer) => {
                     let was = answer["existed"].as_bool().unwrap_or(false);
                     if was { existed += 1 } else { added += 1 }

@@ -619,31 +619,48 @@ pub trait Library {
     fn tag(&self, _id: &str, _tag: &str) -> Result<Json, String> {
         Err("This library cannot tag".into())
     }
+    /// The source move (`source_ingest`): the matched source reconciled, or a new one. None
+    /// where the library has no source move (tests' shelves).
+    fn ingest(&self, _request: Json) -> Option<Result<Json, String>> {
+        None
+    }
 }
 
-/// Adds the work as a reference, or answers the source it already is. With `lookup`, a work
-/// with a DOI is first looked up in OpenAlex, whose record (when it has one) is what is added.
-pub fn add_to_library(web: &WebSearch, library: &dyn Library, work: WebResult, collection: Option<&str>, lookup: bool) -> Result<Json, String> {
+/// `base` with its blanks filled from `other` (two descriptions of one work).
+pub fn fill_work(base: &WebResult, other: &WebResult) -> WebResult {
+    fn fill(base: &mut Json, other: &Json) {
+        let (Some(b), Some(o)) = (base.as_object_mut(), other.as_object()) else { return };
+        for (k, v) in o {
+            match b.get_mut(k) {
+                Some(mine @ Json::Object(_)) => fill(mine, v),
+                Some(mine) if mine.is_null() || mine.as_str().is_some_and(|s| s.trim().is_empty()) || mine.as_array().is_some_and(Vec::is_empty) => *mine = v.clone(),
+                Some(_) => {}
+                None => {
+                    b.insert(k.clone(), v.clone());
+                }
+            }
+        }
+    }
+    let mut value = serde_json::to_value(base).unwrap_or(Json::Null);
+    fill(&mut value, &serde_json::to_value(other).unwrap_or(Json::Null));
+    serde_json::from_value(value).unwrap_or_else(|_| base.clone())
+}
+
+/// Adds the work through the source move (`source_ingest`): a work the library has is
+/// reconciled with it (blanks filled, conflicts kept for review), never duplicated. `more` are
+/// Key fields the caller knows beyond the result's own (a database record's date, ISSN,
+/// language …); `origin` says where it was found. With `lookup`, a work with a DOI is looked up
+/// in OpenAlex: after the answer where lookups queue (the app), at once on tests' shelves; the
+/// lookup only fills what the caller's record leaves out, unless the record has no title.
+pub fn add_to_library(web: &WebSearch, library: &dyn Library, work: WebResult, collection: Option<&str>, lookup: bool, more: &Json, origin: &Json) -> Result<Json, String> {
     let mut work = work;
     let doi = types::bare_doi(work.doi.as_deref()).filter(|d| d.starts_with("10."));
-    // "Add" answers as soon as the row is written: a work that already has a title is added
-    // as it is and looked up right after, in the background (first in the lookup queue).
-    if lookup && doi.is_some() && !work.title.trim().is_empty() && library.queues_lookups() {
-        let existing = library::existing(library, &[library::Asked::from(&work)], true);
-        if let Some(id) = existing.get("work").and_then(Json::as_str) {
-            return Ok(json!({ "source": library.source(id)?, "existed": true, "work": work }));
-        }
-        let source = library.create(library::source_input(&work, collection))?;
-        if let Some(id) = source["id"].as_str() {
-            library.enrich_later(id);
-        }
-        return Ok(json!({ "source": source, "existed": false, "work": work, "lookup": "queued" }));
-    }
-    if lookup {
-        if let Some(doi) = doi {
-            if let Ok(Some(found)) = web.lookup("openalex", &doi) {
+    let untitled = work.title.trim().is_empty();
+    if lookup && (untitled || !library.queues_lookups()) {
+        if let Some(doi) = &doi {
+            if let Ok(Some(found)) = web.lookup("openalex", doi) {
                 if !found.title.trim().is_empty() {
-                    work = found;
+                    work = if untitled { fill_work(&found, &work) } else { fill_work(&work, &found) };
                 }
             }
         }
@@ -651,6 +668,21 @@ pub fn add_to_library(web: &WebSearch, library: &dyn Library, work: WebResult, c
     if work.title.trim().is_empty() {
         return Err("Nothing to add".into());
     }
+    let mut candidate = more.as_object().cloned().unwrap_or_default();
+    candidate.insert("work".into(), serde_json::to_value(&work).map_err(|e| e.to_string())?);
+    let origin = if origin.is_object() { origin.clone() } else { json!({ "kind": "web-search" }) };
+    let request = json!({ "candidate": candidate, "origin": origin, "target": { "to": "library", "collectionId": collection } });
+    if let Some(answer) = library.ingest(request) {
+        let mut out = answer?;
+        let created = out["created"].as_bool().unwrap_or(false);
+        if let (true, true, true, Some(id)) = (lookup, created, doi.is_some() && library.queues_lookups(), out["sourceId"].as_str().map(String::from)) {
+            library.enrich_later(&id);
+            out["lookup"] = json!("queued");
+        }
+        out["work"] = serde_json::to_value(&work).unwrap_or(Json::Null);
+        return Ok(out);
+    }
+    // Libraries without the source move (tests' shelves): match, else create.
     let existing = library::existing(library, &[library::Asked::from(&work)], true);
     if let Some(id) = existing.get("work").and_then(Json::as_str) {
         return Ok(json!({ "source": library.source(id)?, "existed": true, "work": work }));
@@ -696,7 +728,9 @@ pub fn dispatch(web: &WebSearch, library: &dyn Library, command: &str, args: &Js
             let work: WebResult = arg::<Option<WebResult>>(args, "work")?.ok_or("Nothing to add")?;
             let collection: Option<String> = arg(args, "collectionId")?;
             let lookup = arg::<Option<bool>>(args, "lookup")?.unwrap_or(false);
-            json_output(add_to_library(web, library, work, collection.as_deref(), lookup)?)
+            let more = args.get("candidate").cloned().unwrap_or(Json::Null);
+            let origin = args.get("origin").cloned().unwrap_or(Json::Null);
+            json_output(add_to_library(web, library, work, collection.as_deref(), lookup, &more, &origin)?)
         })(),
         // Find PDF for a source without a file (find_pdf.rs).
         "web_find_pdf" => (|| {
@@ -781,6 +815,9 @@ impl Library for StoreLibrary<'_> {
     }
     fn tag(&self, id: &str, tag: &str) -> Result<Json, String> {
         self.call("store_bulk_tag", json!({ "ids": [id], "add": [tag] }))
+    }
+    fn ingest(&self, request: Json) -> Option<Result<Json, String>> {
+        Some(self.call("source_ingest", request))
     }
 }
 
@@ -1031,17 +1068,17 @@ pub(crate) mod tests {
         let work = fixture("openalex-search.json")["results"][1].to_string();
         let (calls, web) = Recorded::routed(move |_| (200, work.clone())).search();
         let shelf = Shelf(Mutex::new(vec![json!({ "id": "s1", "title": "BERT (my copy)", "doi": "https://doi.org/10.18653/V1/N19-1423" })]));
-        let page_work = WebResult { provider: "web".into(), title: "A page".into(), doi: Some("10.5555/page".into()), ..Default::default() };
-        let added = add_to_library(&web, &shelf, page_work, Some("c1"), true).unwrap();
-        // The page's DOI led to OpenAlex's record of BERT, which the library has.
+        // An untitled page: its DOI led to OpenAlex's record of BERT, which the library has.
+        let page_work = WebResult { provider: "web".into(), title: "".into(), doi: Some("10.5555/page".into()), ..Default::default() };
+        let added = add_to_library(&web, &shelf, page_work, Some("c1"), true, &Json::Null, &Json::Null).unwrap();
         assert_eq!((added["existed"].as_bool(), added["source"]["id"].as_str()), (Some(true), Some("s1")));
         assert_eq!(calls.lock().unwrap().urls[0].path(), "/works/doi:10.5555/page");
         let fresh = WebResult { provider: "reader".into(), title: "A new work".into(), authors: vec!["Ada Lovelace".into()], year: Some(1843), ..Default::default() };
-        let added = add_to_library(&web, &shelf, fresh.clone(), Some("c1"), false).unwrap();
+        let added = add_to_library(&web, &shelf, fresh.clone(), Some("c1"), false, &Json::Null, &Json::Null).unwrap();
         assert_eq!(added["existed"], false);
         assert_eq!(added["source"]["creators"][0]["family"], "Lovelace");
         assert_eq!(added["source"]["collections"], json!(["c1"]));
-        assert_eq!(add_to_library(&web, &shelf, fresh, None, false).unwrap()["existed"], true);
+        assert_eq!(add_to_library(&web, &shelf, fresh, None, false, &Json::Null, &Json::Null).unwrap()["existed"], true);
     }
 
     /// Engines' answers by host: `spent` hosts answer 432 (Tavily's "over the plan's limit").

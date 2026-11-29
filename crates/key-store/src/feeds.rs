@@ -194,7 +194,7 @@ pub struct LibraryEntity {
 /// A work's fields worth keeping in an item (web hits carry ranking noise).
 fn clean_work(work: &Json) -> Json {
     let mut out = Map::new();
-    for key in ["title", "authors", "year", "venue", "abstract", "doi", "ids", "landingUrl", "pdfUrl", "type", "published", "openAccess", "oaStatus", "citedBy", "url", "isRetracted"] {
+    for key in ["title", "authors", "year", "venue", "abstract", "doi", "ids", "landingUrl", "pdfUrl", "type", "published", "openAccess", "oaStatus", "citedBy", "url", "isRetracted", "record"] {
         if let Some(v) = work.get(key).filter(|v| !v.is_null()) {
             out.insert(key.into(), v.clone());
         }
@@ -923,10 +923,13 @@ impl Store {
         for id in item_ids.iter().take(100) {
             let work: Option<String> = self.feeds_db()?.query_row("SELECT work FROM feed_items WHERE id = ?1 AND source_id IS NULL", [id], |r| r.get(0)).optional().map_err(e)?;
             let Some(work) = work.and_then(|w| serde_json::from_str::<Json>(&w).ok()) else { continue };
-            if library_hits(self, std::slice::from_ref(&work))?.first().is_some_and(Option::is_some) {
+            let origin = json!({ "kind": "feed", "label": "a feed" });
+            let candidate = crate::ingest::work_candidate(&work);
+            if let Some(Some(existing)) = library_hits(self, std::slice::from_ref(&work))?.first() {
+                self.reconcile(existing, &candidate, &origin, &[])?;
                 continue;
             }
-            let source = self.insert_source(crate::inbox_selection::work_source_input(&work, vec![collection_id.to_string()]))?;
+            let source = self.create_from(&candidate, &origin, vec![collection_id.to_string()])?;
             self.feed_item_added(id, &source.id)?;
             added += 1;
         }

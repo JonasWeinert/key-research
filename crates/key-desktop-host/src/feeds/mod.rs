@@ -497,7 +497,17 @@ pub fn dispatch(feeds: &Feeds, command: &str, args: &Json) -> Option<Result<Outp
         "inbox_save" => (|| {
             let work: Json = arg(args, "work")?;
             let origin: Option<Json> = arg(args, "origin")?;
-            json_output(store.save_to_inbox(&work, origin.as_ref().unwrap_or(&json!({})))?)
+            // Through the source move (key-store ingest.rs): a work the library has is filled in
+            // from it; one it does not is kept with its whole record.
+            let candidate = key_store::ingest::work_candidate(&work);
+            let request = key_store::ingest::IngestRequest {
+                candidate,
+                origin: origin.unwrap_or_else(|| json!({})),
+                target: key_store::ingest::Target { to: Some("inbox".into()), ..Default::default() },
+                matching: None,
+                inbox_work: Some(work),
+            };
+            json_output(store.ingest(&request)?)
         })(),
         "inbox_state" => arg::<Vec<Json>>(args, "works").and_then(|works| json_output(store.inbox_states(&works)?)),
         // The Inbox's selection panel (key_store::inbox_selection): the overview of works not in

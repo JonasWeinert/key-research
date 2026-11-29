@@ -41,6 +41,7 @@ pub mod reading;
 pub mod priority;
 pub mod selection;
 pub mod inbox_selection;
+pub mod ingest;
 pub mod structure;
 pub mod full_text;
 pub use analysis::{CarriedAnalysis, CitationInput, DetectedSection, ReferenceInput, SourceAnalysis, SourceCitation, SourceReference};
@@ -570,6 +571,7 @@ impl Store {
         full_text::ensure_schema(&conn)?;
         graph::ensure_people_index(&conn)?;
         changes::ensure_schema(&conn)?;
+        ingest::ensure_schema(&conn)?;
         formula::register(&conn)?;
         formula_values::ensure_schema(&conn)?;
         // The change log only serves the duplicate index (duplicates.rs), which rebuilds when it lags further.
