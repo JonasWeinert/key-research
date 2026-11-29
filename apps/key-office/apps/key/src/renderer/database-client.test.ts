@@ -82,6 +82,20 @@ describe("database client", () => {
     client.dispose();
   });
 
+  it("resolves adjacent rows across a client window boundary", async () => {
+    const { client } = fixture();
+    client.setViewport({}, 199, 3);
+    await client.open();
+    await settled();
+    expect([199, 200, 201].map(index => client.rowAt(index)?.row.id)).toEqual(["r199", "r200", "r201"]);
+    client.setViewport({}, 10_000, 1);
+    await settled();
+    expect(client.rowAt(199)).toBeUndefined();
+    expect(client.rowAt(200)).toBeUndefined();
+    expect(client.rowAt(10_000)?.row.id).toBe("r10000");
+    client.dispose();
+  });
+
   it("requests disjoint visible groups without fetching the hidden span", async () => {
     const { client, calls } = fixture();
     await client.open();

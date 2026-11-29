@@ -174,7 +174,7 @@ thing (`LibraryHome.tsx`, `LibraryTable.tsx`, `motion/table`, `PropertyEditor.ts
 - [x] 5b.12 Row page: opens as the app's side panel / sheet pattern, with the row's
       properties editable through the same cell editors and the body in the note editor;
       next / previous row moves within the current view.
-- [ ] 5b.13 The window size lives in the client only: the page asks the client for
+- [x] 5b.13 The window size lives in the client only: the page asks the client for
       `rowAt(index)`; no `% 200` anywhere else.
 - [ ] 5b.14 Code shape: split `UserDatabasePage.tsx` into the page, view tabs, toolbar and
       a table hook; format like the rest of the renderer (no several-hundred-character
