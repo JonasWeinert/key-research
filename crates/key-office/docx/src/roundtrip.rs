@@ -40,8 +40,6 @@ const WORD_BIBL: &str = " BIBLIOGRAPHY ";
 const ZOTERO_BREF: &str = "ZOTERO_BREF_";
 /// Word's custom property limit, as Zotero chunks its codes.
 const CHUNK: usize = 255;
-/// The longest content control tag a Word file keeps as it opens (craft-docx's `MAX_CONTROL_TEXT`).
-const MAX_TAG: usize = 1024;
 
 /// How a citation sits in the document.
 #[derive(Clone, Debug, PartialEq)]
@@ -906,15 +904,8 @@ impl RoundTrip {
                 }
                 Act::New => {
                     let base = base_props(&d, f).unwrap_or_default();
-                    let mut form = self.new_form();
-                    let mut code = self.code_for(self.format, &form, None, &items, &f.text, f.note, &records, &csl, &d, &mut new_sources);
-                    // Word files keep a content control's tag to 1024 characters as they open
-                    // (craft-docx): a longer Mendeley Cite tag would lose its works, so the
-                    // citation is a Mendeley Desktop field, which Mendeley Cite reads too.
-                    if form == Form::Control && code.chars().count() > MAX_TAG {
-                        form = Form::Range;
-                        code = self.code_for(self.format, &form, None, &items, &f.text, f.note, &records, &csl, &d, &mut new_sources);
-                    }
+                    let form = self.new_form();
+                    let code = self.code_for(self.format, &form, None, &items, &f.text, f.note, &records, &csl, &d, &mut new_sources);
                     let at = d.delete_range(&f.whole.0, &f.whole.1).map_err(|e| e.to_string())?;
                     self.insert_new(&mut d, &at, &form, &code, &f.text, &base)?;
                 }

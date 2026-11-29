@@ -188,12 +188,13 @@ fn untouched(path: &Path) -> Result<(usize, usize, Same), String> {
     if problems.is_empty() { Ok((converted, foreign_before, same)) } else { Err(problems.join("\n")) }
 }
 
-const ROUND_TRIP_FIXTURES: [&str; 13] = [
+const ROUND_TRIP_FIXTURES: [&str; 14] = [
     "zotero-intext",
     "zotero-notes",
     "zotero-bookmarks",
     "mendeley-desktop",
     "mendeley-cite",
+    "mendeley-cite-long",
     "endnote-inline",
     "endnote-flddata",
     "word-citations",
@@ -220,7 +221,7 @@ fn untouched_citations_save_back_byte_for_byte() {
             Ok((_, _, Same::JoinedRuns)) => failures.push(format!("{stem}: text runs were joined")),
             Ok((converted, foreign, Same::Bytes)) => {
                 // Every citation of a manager Key writes is converted (Citavi, Papers… stay).
-                let expect_some = ROUND_TRIP_FIXTURES[..11].contains(&stem.as_str());
+                let expect_some = ROUND_TRIP_FIXTURES[..12].contains(&stem.as_str());
                 if expect_some && converted == 0 {
                     failures.push(format!("{stem}: nothing converted ({foreign} foreign)"));
                 }
@@ -295,6 +296,7 @@ fn an_edited_citation_is_the_only_one_that_changes() {
         "zotero-bookmarks",
         "mendeley-desktop",
         "mendeley-cite",
+        "mendeley-cite-long",
         "endnote-inline",
         "endnote-flddata",
         "word-citations",
@@ -371,6 +373,7 @@ fn a_new_citation_is_written_in_the_documents_format() {
         ("zotero-bookmarks", "zotero"),
         ("mendeley-desktop", "mendeley"),
         ("mendeley-cite", "mendeley"),
+        ("mendeley-cite-long", "mendeley"),
         ("endnote-inline", "endnote"),
         ("word-citations", "word"),
     ] {
@@ -558,4 +561,53 @@ fn real_corpus_round_trips() {
         }
     }
     assert!(failures.is_empty(), "{}", failures.join("\n\n"));
+}
+
+/// The `w:tag` values of a story part, in order.
+fn tags(xml: &str) -> Vec<String> {
+    xml.split("<w:tag w:val=\"").skip(1).filter_map(|t| t.split('"').next().map(str::to_string)).collect()
+}
+
+#[test]
+fn long_mendeley_cite_tags_keep_every_work() {
+    // The engine keeps 1024 characters of a content control's tag; this one is several thousand.
+    let path = fixture("mendeley-cite-long");
+    let orig = text(&unzip(&std::fs::read(&path).unwrap())["word/document.xml"]);
+    let orig_tags = tags(&orig);
+    assert!(orig_tags[0].len() > 4000, "the fixture's tag is real-size: {}", orig_tags[0].len());
+    for round in [false, true] {
+        let (mut c, _r) = core();
+        let d = open(&mut c, &path, round);
+        let l = list(&mut c, d);
+        if round {
+            // Its three works, with their details, are Key's for the session.
+            assert_eq!(l[0]["items"].as_array().unwrap().len(), 3, "{:#?}", l[0]);
+            assert_eq!(l[0]["origin"], json!("Mendeley"));
+        } else {
+            assert_eq!(l[0]["kind"], json!("mendeley"));
+            assert_eq!(l[0]["items"].as_array().unwrap().len(), 3, "{:#?}", l[0]);
+            let titles: Vec<&str> = l[0]["embedded"].as_array().unwrap().iter().map(|e| e["title"].as_str().unwrap()).collect();
+            assert!(titles.iter().any(|t| t.starts_with("Wheels, Stoking")), "{titles:?}");
+            assert!(l[0]["embedded"][0]["abstract"].as_str().unwrap().ends_with("decides for them."));
+        }
+        // Saved (an edit elsewhere): the tags are the file's, byte for byte, and nothing of the
+        // workaround is in the file.
+        call(&mut c, "cmd.run", json!({"doc": d, "id": "caret.docStart"}));
+        call(&mut c, "input.text", json!({"doc": d, "text": "Edited. "}));
+        let dir = out_dir("longtags");
+        let saved = dir.join(format!("long-{round}.docx"));
+        call(&mut c, "doc.save", json!({"doc": d, "path": saved.to_str().unwrap()}));
+        for bytes in [std::fs::read(&saved).unwrap(), export(&mut c, d, json!({}))] {
+            let pkg = unzip(&bytes);
+            let xml = text(&pkg["word/document.xml"]);
+            assert!(xml.contains("Edited. "));
+            assert_eq!(tags(&xml), orig_tags, "round trip {round}");
+            assert!(!xml.contains("KEYTAG") && !pkg.keys().any(|k| k.contains("controlTags")), "round trip {round}");
+        }
+        // Reopened: the same three works.
+        let re = open(&mut c, &saved, false);
+        let again = list(&mut c, re);
+        assert_eq!(again[0]["embedded"].as_array().map(Vec::len), Some(3), "round trip {round}: {:#?}", again[0]);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

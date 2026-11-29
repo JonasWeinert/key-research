@@ -146,15 +146,10 @@ pub fn file_stamp(path: &std::path::Path) -> Option<(i64, u64)> {
 /// the one Key saw, write atomically.
 fn write_autosave(job: &SaveJob) -> Result<Value, String> {
     let mut bytes = wordcraft_engine::io::save_bytes_with(&job.path, &job.doc, job.password.as_deref(), &job.opts)?;
-    if is_word_package(&job.path) {
-        let fixed = match &job.kept {
-            Some((kept, sources, style)) => crate::package::restore_sources(&bytes, kept, *sources, *style),
-            None if !job.doc.sources.is_empty() => crate::package::sources_content_type(&bytes),
-            None => None,
-        };
-        if let Some(b) = fixed {
-            bytes = b;
-        }
+    if is_word_package(&job.path)
+        && let Some(b) = finish_package(&bytes, &job.doc, job.kept.as_ref().map(|(k, sources, style)| (k, *sources, *style)))
+    {
+        bytes = b;
     }
     let target = std::path::Path::new(&job.path);
     if let Some((mtime, size)) = job.expect {
@@ -619,6 +614,7 @@ impl Core {
                 // EndNote's field data moves into its field codes, where the engine keeps it, and
                 // Word's sources part is kept for saving back.
                 let mut kept = None;
+                let mut long_tags = None;
                 if is_word_package(&name) {
                     let read;
                     let bytes: Option<&[u8]> = if command == "doc.open" {
@@ -629,9 +625,11 @@ impl Core {
                     };
                     if let Some(bytes) = bytes {
                         kept = crate::package::kept_sources(bytes);
-                        if let Some(b) = crate::package::prepare(bytes) {
+                        let prepared = crate::package::prepare(bytes);
+                        if let Some(b) = prepared.bytes {
                             params["data"] = json!(base64::engine::general_purpose::STANDARD.encode(b));
                         }
+                        long_tags = prepared.long_tags;
                     }
                 }
                 let first = s.document_id();
@@ -643,6 +641,11 @@ impl Core {
                     // Bytes have no place on disk to save back to.
                     s.file_name = Some(name.clone());
                     s.path = None;
+                }
+                // Long content control tags (Mendeley Cite's): the engine keeps placeholders,
+                // the document the tags (see `package`).
+                if let Some(t) = long_tags {
+                    s.doc.passthrough.insert(crate::package::LONG_TAGS.into(), std::sync::Arc::new(t.into_bytes()));
                 }
                 let roundtrip = open_round_trip(&mut s, &name, a);
                 s.dirty = false;
@@ -1194,12 +1197,22 @@ fn restored_sources(e: &DocEntry, saved: &[u8]) -> Option<Vec<u8>> {
 
 /// The same for a copy `doc` of the document (a round-trip save's, an export's).
 fn restored_sources_for(e: &DocEntry, doc: &wordcraft_doc::Document, saved: &[u8]) -> Option<Vec<u8>> {
-    match e.kept_sources.as_ref() {
-        Some((kept, sources, style)) => crate::package::restore_sources(saved, kept, doc.sources != *sources, doc.settings.bib_style != *style),
-        // Sources Key wrote (a copy for Word): their part's content type fixed.
+    let kept = e.kept_sources.as_ref().map(|(kept, sources, style)| (kept, doc.sources != *sources, doc.settings.bib_style != *style));
+    finish_package(saved, doc, kept)
+}
+
+/// A Word package the engine saved `doc` as, as Key leaves it: Word's sources part put back
+/// (`kept`, with whether the sources and the style changed) or, for sources Key wrote, their
+/// content type fixed; long content control tags back in place of their placeholders (see
+/// `package`). `None` when nothing changes.
+fn finish_package(saved: &[u8], doc: &wordcraft_doc::Document, kept: Option<(&crate::package::KeptSources, bool, bool)>) -> Option<Vec<u8>> {
+    let sources = match kept {
+        Some((kept, edited, style)) => crate::package::restore_sources(saved, kept, edited, style),
         None if !doc.sources.is_empty() => crate::package::sources_content_type(saved),
         None => None,
-    }
+    };
+    let tags = doc.passthrough.get(crate::package::LONG_TAGS).and_then(|t| crate::package::restore_long_tags(sources.as_deref().unwrap_or(saved), t));
+    tags.or(sources)
 }
 
 /// After the engine saved a Word package: a round-trip document's file is written again with its
@@ -1235,7 +1248,7 @@ fn after_engine_save(e: &mut DocEntry, id: &str) -> Result<(), String> {
 
 /// The same for a file just saved: rewritten in place (through a temporary file beside it).
 fn restore_sources_file(e: &DocEntry, path: &std::path::Path) -> Result<(), String> {
-    if e.kept_sources.is_none() {
+    if e.kept_sources.is_none() && e.s.doc.sources.is_empty() && !e.s.doc.passthrough.contains_key(crate::package::LONG_TAGS) {
         return Ok(());
     }
     let Ok(saved) = std::fs::read(path) else { return Ok(()) };
