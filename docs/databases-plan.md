@@ -46,6 +46,21 @@ adapt the plan and note it under "Progress and deviations" below.
 7. **Scale escape hatch is designed, not built.** The window request must not assume the
    snapshot, so that a SQL-backed answer can be added later for very large databases.
 
+8. **Workspace identity and recovery.** A table database is a `database` workspace record
+   with `properties.table = true`. Create the record before its default key-store schema;
+   opening a marked record creates a missing schema. Delete the record before its schema.
+   At host startup and after record deletion, sweep schemas only when their record is
+   absent from `workspace_records`, including records hidden by trash. Legacy records
+   without the marker retain their existing saved-view behaviour. There is no cross-file
+   transaction.
+9. **Host generation and windows.** A host-wide generation advances for dispatched writes
+   and `library_changed()`. Snapshots retain refs, not titles; resolve titles, existence and
+   lookup values per window. Indexes and lookup results depending on resolved data carry a
+   generation and are rebuilt after it changes; indexes using only database cells survive.
+   Row writes go through host apply or journal undo/redo, which update or drop the snapshot.
+   Apply emits `database-changed` with database id and revision; renderers refetch on that
+   event and `library-changed`.
+
 ## Storage (key-store, next migration number)
 
 Schema and rows live in key-store next to `links` and formulas. The workspace record in
@@ -239,33 +254,32 @@ what you touched until the last phase.
 
 ## Progress and deviations
 
-- Phase 4 is **incomplete**. This run added a host `store_database_resolve` command
-  which combines key-store refs and a batch of key-library workspace-record summaries,
-  preserving input order. It has not added open/window/apply/row/create/delete host
-  commands, snapshot eviction, database change events, or external-change invalidation.
-  The renderer has not been changed. In particular, workspace metadata is not yet
-  incorporated into a window response and the existing eager snapshot path is unchanged.
-- A new unresolved-snapshot path and window-ref collector permit a future host window
-  to resolve only its own refs. Relation-title searches must first resolve all refs and
-  update the snapshot; the update invalidates cached view indexes. A separate store API
-  merges batches of **cell edits only** against current rows in one transaction and
-  rewrites their links in that transaction. Older base revisions are accepted, future
-  revisions rejected. It is not the complete phase-4 apply API and is not wired to a
-  host command. A failure-injection test checks rollback after link writes. Row moves,
-  additions, deletions, bodies, schemas and views still need transactional operations.
-- The 50,000-row relation benchmark has two relation columns, each with 1–3 refs,
-  distributed across 3,000 sources. A store-only unresolved load and first 200-row
-  window with 800 distinct resolved refs took **518.8 ms + 18.3 ms in debug** and
-  **85.1 ms + 3.87 ms in release**. The test checks that a source used outside the
-  window is not among its resolved refs. This is not the requested end-to-end host
-  measurement: it does not include key-library lookup, host dispatch or events.
-  Release testing was explicitly authorized by the user for this run.
-- The source change log does not cover every ref kind or all row and workspace-record
-  writes. A complete host invalidation design still needs to observe those changes,
-  including background writes and undo/restore, and notify open views. Atomic database
-  and workspace-record creation/deletion across the two SQLite files also remains to
-  be designed and tested; two independent commits are insufficient. No visible app or
-  browser was launched.
+- Phase 4 remains **incomplete**. This run records the two decisions above and adds
+  the workspace-identity lifecycle: `store_database_create`, `store_database_open`,
+  `store_database_row`, and `store_database_delete`. Create saves the marked record first;
+  open heals a missing schema; delete permanently removes the marked record first; a
+  startup and post-delete sweep removes schemas only if the raw workspace record is absent.
+  Workspace records have no general delete/restore API today; document trash retains its
+  record, and the sweep explicitly preserves it. The lifecycle is serialized within one
+  host, not across separate host processes. Tests cover both interrupted write sequences,
+  owned-link cleanup, legacy records and a trashed document.
+- The open command currently loads a fresh unresolved snapshot and returns its schema,
+  revision and row count; row reads include body. There is no snapshot map or eviction,
+  window, complete transactional apply, generation-based invalidation, database event,
+  or Electron forwarding. The current unresolved load still fills lookups eagerly and the
+  older snapshot path holds resolved titles. Relation sorting by resolved title and
+  generation-sensitive indexes need implementation. Undo/redo must drop affected snapshots.
+  The new open path and synchronous startup sweep do not yet satisfy the memory and
+  scheduling requirements; do not build the renderer on this partial interface.
+- The existing store batch API merges **cell edits only** against current rows and rewrites
+  links in one transaction; it is not the complete phase-4 apply API and is not wired to a
+  host command. A rollback test exists. The requested stale-edit host tests, rename and
+  deletion invalidation tests, eviction test, and end-to-end 50,000-row host measurement
+  in debug and release are outstanding. No new host timing or RSS measurements were made.
+- The previous store-only 50,000-row relation benchmark with two relation columns measured
+  **518.8 ms load + 18.3 ms first 200-row window in debug**, and **85.1 ms + 3.87 ms in
+  release**. It excludes host dispatch, workspace lookup and events, so it is not the
+  requested end-to-end measurement. No visible app or browser was launched.
 
 - Phases 1 and 2 are implemented in key-store. Migration 015 adds database and row
   storage plus column-id history so deleted ids cannot expose their old cells. Schema and

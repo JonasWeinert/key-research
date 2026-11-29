@@ -207,6 +207,14 @@ impl Library {
     pub fn workspace_record(&self, id: &str) -> Result<Option<WorkspaceRecord>> {
         self.connection()?.query_row("SELECT id,kind,document_hash,title,properties,body,revision,updated_at FROM workspace_records WHERE id=?1", [id], record).optional().map_err(err)
     }
+    /// Permanently delete a table database's identity. Legacy saved views are excluded.
+    pub fn delete_table_record(&self, id: &str) -> Result<bool> {
+        let id = id.to_owned();
+        self.writer.run(true, move |c| {
+            c.execute("DELETE FROM workspace_records WHERE id=?1 AND kind='database' AND json_type(properties,'$.table')='true'", [&id])
+                .map(|n| n != 0).map_err(err)
+        })
+    }
     /// Resolve a batch without the pagination limit of the workspace listing.
     pub fn records_by_id(&self, ids: &[String]) -> Result<Vec<WorkspaceRecordSummary>> {
         if ids.is_empty() { return Ok(Vec::new()); }

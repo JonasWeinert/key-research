@@ -2951,6 +2951,7 @@ pub struct Host {
     feeds: feeds::Feeds,
     /// Database search through declarative connectors (databases.rs).
     databases: Arc<databases::Databases>,
+    user_databases: user_database::Lifecycle,
 }
 impl Host {
     pub fn new(root: PathBuf) -> Result<Self, String> {
@@ -2959,6 +2960,8 @@ impl Host {
         // The workspace library lives in key-store; the legacy pipeline is kept but no
         // longer resumes processing on start.
         let library = library_store::Library::open(&root, native.clone(), search.library().clone())?;
+        let user_databases = user_database::Lifecycle::default();
+        user_databases.sweep(&library.store, search.library())?;
         let web: Arc<web_search::WebSearch> = Arc::default();
         let feeds = feeds::Feeds::new(library.store.clone(), web.clone());
         let root_for_databases = root.clone();
@@ -2980,6 +2983,7 @@ impl Host {
             web,
             feeds,
             databases: Arc::new(databases::Databases::new(root_for_databases)),
+            user_databases,
         };
         host.databases.start_background_checks();
         scholarly_resolver::start_retry_worker(host.search.library().clone());
@@ -2987,6 +2991,26 @@ impl Host {
     }
     /// Workspace-library commands and reader commands for sources that live in key-store.
     async fn library_dispatch(&self, command: &str, args: &serde_json::Value) -> Option<Result<Output, String>> {
+        if matches!(command, "store_database_create" | "store_database_open" | "store_database_delete" | "store_database_row") {
+            return Some(tokio::task::block_in_place(|| {
+                let store = &self.library.store;
+                let library = self.search.library();
+                match command {
+                    "store_database_create" => json_output(self.user_databases.create(store, library, &arg::<String>(args, "title")?)?),
+                    "store_database_open" => {
+                        let snapshot = self.user_databases.open(store, library, &arg::<String>(args, "databaseId")?)?;
+                        let row_count = snapshot.len();
+                        json_output(serde_json::json!({"schema": snapshot.database.schema, "revision": snapshot.database.revision, "rowCount": row_count}))
+                    }
+                    "store_database_delete" => json_output(self.user_databases.delete(store, library, &arg::<String>(args, "databaseId")?)?),
+                    "store_database_row" => {
+                        let id: String = arg(args, "databaseId")?;
+                        json_output(self.user_databases.row(store, library, &id, &arg::<String>(args, "rowId")?)?)
+                    }
+                    _ => unreachable!(),
+                }
+            }));
+        }
         if command == "store_database_resolve" {
             return Some(tokio::task::block_in_place(|| {
                 let refs: Vec<key_store::ItemRef> = arg(args, "refs")?;

@@ -84,6 +84,14 @@ pub struct CellEditResult {
 }
 
 impl Store {
+    /// All schema identities, including those whose workspace record is missing.
+    pub fn database_ids(&self) -> Result<Vec<String>> {
+        let db = self.read()?;
+        let mut stmt = db.prepare("SELECT id FROM db_databases ORDER BY id").map_err(e)?;
+        let ids = stmt.query_map([], |r| r.get(0)).map_err(e)?
+            .collect::<std::result::Result<Vec<_>, _>>().map_err(e)?;
+        Ok(ids)
+    }
     /// Merge cell edits against the rows as they exist under the writer lock.
     /// The base may be older, but cannot refer to a revision that never existed.
     pub fn apply_database_cells(
