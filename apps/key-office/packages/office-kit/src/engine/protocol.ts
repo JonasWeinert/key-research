@@ -217,6 +217,8 @@ export interface DocCitation {
    *  (RefWorks, Papers, Paperpile, Sciwheel, JabRef…); `manager` names it when known. */
   kind: "key" | "zotero" | "mendeley" | "endnote" | "citavi" | "word" | "other";
   manager?: string;
+  /** Round-trip mode: the manager a Key citation is saved back as ("Zotero", "Word"…). */
+  origin?: string;
   /** For Key citations: the link address (`key://source/<id>?cite=…`). */
   href?: string;
   /** The text shown in the document. */
@@ -359,6 +361,8 @@ export interface HostCommands {
   /** Stores Key's document citation data (style, locale, CSL-JSON of cited works) in a custom XML part. */
   "cite.setData": { args: { doc: DocId; data: CiteData }; result: {} };
   "cite.getData": { args: { doc: DocId }; result: CiteData | null };
+  /** Round-trip mode off: the citations are saved as Key's from now on. */
+  "cite.useKeyFormat": { args: { doc: DocId }; result: { was: string | null } };
   /** Text of the paragraph around the selection (up to 80 characters each side), for the finder's header. */
   "cite.context": { args: { doc: DocId }; result: { before: string; after: string } };
 }
@@ -374,6 +378,26 @@ export interface CiteData {
   /** The user's answers to “likely in your library” (Confirm / Not the same), by work identity
    *  (`doi:…`, `t:…`): the library work it is (`same`) or isn't. Kept so they survive a save. */
   links?: Record<string, { id: string; same: boolean }>;
+  /** Set by the host (never stored): the document came with another manager's citations, which
+   *  are Key citations while it is open and are saved back in that manager's format. */
+  roundTrip?: RoundTripInfo;
+}
+
+/** A document in round-trip mode (DOCX: Zotero, Mendeley, Word, EndNote; weak: Citavi, Papers…). */
+export interface RoundTripInfo {
+  format: "zotero" | "mendeley" | "word" | "endnote" | "citavi" | "other";
+  /** "Zotero", "Mendeley", "Word", "EndNote", "Citavi", "Papers"… */
+  manager: string;
+  /** full: edits and new citations are the manager's; partial (EndNote): new citations lack its
+   *  record; weak: its citations stay as they are and new ones are Key's. */
+  support: "full" | "partial" | "weak";
+  converted: number;
+  kept: number;
+  /** One line to show ("Zotero document — citations stay Zotero-compatible."). */
+  notice?: string;
+  /** The document's own style (a CSL id or Word's style name), and Key's id for it. */
+  docStyle?: string;
+  styleId?: string;
 }
 
 export interface BibliographyEntry {

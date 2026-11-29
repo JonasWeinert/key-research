@@ -3,7 +3,7 @@
 // verbs the built-in Citations pane uses. A host that renders the Citations pane itself
 // (`HostIntegration.panes`) or the card over a cited work (`CitationProvider.showWork`) works
 // through this, never through the controller.
-import type { CiteItemRef } from "../engine/protocol";
+import type { CiteItemRef, RoundTripInfo } from "../engine/protocol";
 import type { EditorController } from "../state/editor";
 import { controllerFor, type AnyCitation, type CitationController } from "./controller";
 import type { CiteStatus, DocWork, LibStatus } from "./library";
@@ -117,6 +117,9 @@ export interface CitationsSnapshot {
   selected: string | null;
   /** The work whose citations are highlighted, and which of them is current. */
   focus: { work: string; index: number; total: number } | null;
+  /** The document came with another manager's citations: they are Key's while it is open and
+   *  are saved back in that manager's format (`useKeyFormat` stops that). */
+  roundTrip?: RoundTripInfo;
 }
 
 export type ConvertMode = "keep" | "library" | "inbox";
@@ -159,6 +162,8 @@ export interface CitationsApi {
   /** Changes the style; while other managers' citations aren't Key citations, the convert sheet
    *  asks to convert them first (the style changes after, or not at all). */
   setStyle(style: string): Promise<void>;
+  /** Round-trip mode off: the document's citations are saved as Key's from now on. */
+  useKeyFormat(): Promise<void>;
   insertBibliography(): Promise<void>;
   refresh(): Promise<void>;
   check(): Promise<void>;
@@ -303,6 +308,7 @@ function createApi(c: CitationController): CitationsApi {
       canCheck: !!c.provider.check,
       selected: c.ui.bubble?.citationId ?? c.ui.selected ?? null,
       focus: source && focusWork ? { work: source.id, index: source.index, total: focusWork.citations.length } : null,
+      ...(s.roundTrip ? { roundTrip: s.roundTrip } : {}),
     };
   };
 
@@ -376,6 +382,7 @@ function createApi(c: CitationController): CitationsApi {
       if (id) await c.removeWork(id);
     },
     insertCitation: () => c.insertCitation(),
+    useKeyFormat: () => c.session.useKeyFormat(),
     setStyle: async (style) => void (await c.chooseStyle(style)),
     insertBibliography: () => c.session.insertBibliography(),
     refresh: () => c.session.refresh(true),

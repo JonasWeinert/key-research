@@ -4,17 +4,22 @@
 use serde_json::{Value, json};
 
 use crate::schema::{any, array, boolean, doc, integer, object, one_of, open_object, string};
-use crate::{BOTH, Ctx, Spec, copy, count_words, doc_of, str_of};
+use crate::{BOTH, Ctx, DOCX, Spec, copy, count_words, doc_of, str_of};
 
 pub fn specs() -> Vec<Spec> {
     vec![
         Spec {
             name: "document.open",
             title: "Open document",
-            description: "Opens a Word document (.docx .dotx .docm .dotm .doc .odt .rtf) or a deck (.pptx .potx .ppsx .pptm .ppt) from a path. Answers its `doc`, which every other action takes. An encrypted file needs `password` (the error starts PASSWORD_REQUIRED: without one).",
+            description: "Opens a Word document (.docx .dotx .docm .dotm .doc .odt .rtf) or a deck (.pptx .potx .ppsx .pptm .ppt) from a path. Answers its `doc`, which every other action takes. An encrypted file needs `password` (the error starts PASSWORD_REQUIRED: without one). A Word file with Zotero, Mendeley, Word or EndNote citations opens in round-trip mode: they are Key citations while it is open and are saved back in that manager's format (`roundTrip: false` keeps them as they are instead; citations.list says which).",
             kinds: BOTH,
             mutates: false,
-            params: || object(json!({"path": string("The file"), "password": string("The file's password, if it is encrypted")}), &["path"]),
+            params: || {
+                object(
+                    json!({"path": string("The file"), "password": string("The file's password, if it is encrypted"), "roundTrip": boolean("DOCX: other managers' citations as Key's, saved back in their format (default true)")}),
+                    &["path"],
+                )
+            },
             result: opened_schema,
             run: open,
         },
@@ -64,13 +69,32 @@ pub fn specs() -> Vec<Spec> {
                         "doc": doc(),
                         "format": string("The copy's format: pdf, docx, odt, rtf, html, md, txt, pptx, potx, png"),
                         "path": string("Where to write it (not the document's own file)"),
-                        "params": open_object(json!({}), "The engine's export options (decks: layout, perPage, slides, slide, scale)"),
+                        "params": open_object(json!({"citations": one_of(&["zotero", "word", "plain", "key"], "DOCX copies: the citations for Zotero, as Word's own, as plain text, or Key's (default: as the document saves them)")}), "The engine's export options (decks: layout, perPage, slides, slide, scale; Word copies: citations)"),
                     }),
                     &["doc", "format", "path"],
                 )
             },
             result: || object(json!({"path": string("The file written"), "bytes": integer("Its size")}), &["path"]),
             run: export,
+        },
+        Spec {
+            name: "document.exportFor",
+            title: "Export for a citation manager",
+            description: "Writes a .docx copy whose citations are another manager's: for Zotero (Zotero fields with every work's details, Zotero's style preferences, a Zotero bibliography), for Word (Word's CITATION fields and sources, a BIBLIOGRAPHY field) or plain (citations and bibliography as static text, links and fields removed). The document and its file stay as they are. Key opens any of them again (Zotero's and Word's as round-trip citations).",
+            kinds: DOCX,
+            mutates: false,
+            params: || {
+                object(
+                    json!({
+                        "doc": doc(),
+                        "target": one_of(&["zotero", "word", "plain"], "For Zotero, for Word, or plain citations"),
+                        "path": string("Where to write the .docx copy (not the document's own file)"),
+                    }),
+                    &["doc", "target", "path"],
+                )
+            },
+            result: || object(json!({"path": string("The file written"), "bytes": integer("Its size")}), &["path"]),
+            run: export_for,
         },
         Spec {
             name: "document.close",
@@ -205,7 +229,7 @@ fn open(c: &Ctx, p: &Value) -> Result<Value, String> {
         return Err(format!("{path}: no such file"));
     }
     let mut args = json!({"path": path});
-    copy(p, &mut args, &[("password", "password")]);
+    copy(p, &mut args, &[("password", "password"), ("roundTrip", "roundTrip")]);
     let v = c.call("doc.open", args)?;
     opened(c, v)
 }
@@ -264,14 +288,24 @@ fn export(c: &Ctx, p: &Value) -> Result<Value, String> {
         c.cmd(doc, "file.exportPdf", args)?;
     } else {
         let mut args = json!({"doc": doc, "format": format, "params": params});
-        // Decks' png: the slide and scale beside the format.
-        copy(&params, &mut args, &[("slide", "slide"), ("scale", "scale")]);
+        // Decks' png: the slide and scale beside the format; Word copies' citations.
+        copy(&params, &mut args, &[("slide", "slide"), ("scale", "scale"), ("citations", "citations")]);
         let (_, bytes) = c.host.request("doc.export", args)?;
         let bytes = bytes.filter(|b| !b.is_empty()).ok_or("the engine gave nothing to export")?;
         write_atomic(std::path::Path::new(path), &bytes)?;
     }
     let bytes = std::fs::metadata(path).map(|m| m.len()).unwrap_or(0);
     Ok(json!({"path": path, "bytes": bytes}))
+}
+
+fn export_for(c: &Ctx, p: &Value) -> Result<Value, String> {
+    let target = str_of(p, "target").unwrap_or("");
+    if !["zotero", "word", "plain"].contains(&target) {
+        return Err("`target` is zotero, word or plain".into());
+    }
+    let mut q = json!({"doc": doc_of(p)?, "format": "docx", "params": {"citations": target}});
+    copy(p, &mut q, &[("path", "path")]);
+    export(c, &q)
 }
 
 /// The properties under one set of names: a Word document's core properties as a deck's.

@@ -8,7 +8,7 @@ use key_office_kit::cite::{CiteItemRef, cite_href};
 use serde_json::{Value, json};
 
 use crate::schema::{any, array, boolean, cite_item, doc, integer, object, one_of, open_object, slide, string};
-use crate::{BOTH, Ctx, Spec, copy, doc_of, str_of};
+use crate::{BOTH, Ctx, DOCX, Spec, copy, doc_of, str_of};
 
 fn items_of(p: &Value, k: &str) -> Result<Vec<CiteItemRef>, String> {
     let v = p.get(k).cloned().unwrap_or(Value::Null);
@@ -54,7 +54,7 @@ pub fn specs() -> Vec<Spec> {
             params: || object(json!({"doc": doc()}), &["doc"]),
             result: || {
                 object(
-                    json!({"hasBibliography": boolean("The document has Key's bibliography (citations.bibliography rewrites it)"), "citations": array(open_object(json!({"id": string("Stable while the document is open"), "kind": string("key, zotero, mendeley, endnote, citavi, word, other"), "foreign": boolean(""), "manager": string(""), "text": string(""), "items": array(cite_item(), "Key's: the works it cites"), "embedded": array(any(""), "Works the citation carries (CSL-JSON)"), "noteIndex": integer("Footnote number; 0 in the text"), "page": integer("DOCX, 0-based"), "slide": integer("PPTX, 0-based"), "inNotes": boolean("PPTX")}), ""), "")}),
+                    json!({"hasBibliography": boolean("The document has Key's bibliography (citations.bibliography rewrites it)"), "roundTrip": open_object(json!({"format": string("zotero, mendeley, word, endnote, citavi, other"), "manager": string(""), "support": one_of(&["full", "partial", "weak"], ""), "notice": string("")}), "DOCX in round-trip mode: the manager its citations are saved back for"), "citations": array(open_object(json!({"id": string("Stable while the document is open"), "kind": string("key, zotero, mendeley, endnote, citavi, word, other"), "foreign": boolean(""), "manager": string(""), "origin": string("Round-trip mode: the manager a Key citation is saved back as"), "text": string(""), "items": array(cite_item(), "Key's: the works it cites"), "embedded": array(any(""), "Works the citation carries (CSL-JSON)"), "noteIndex": integer("Footnote number; 0 in the text"), "page": integer("DOCX, 0-based"), "slide": integer("PPTX, 0-based"), "inNotes": boolean("PPTX")}), ""), "")}),
                     &["citations", "hasBibliography"],
                 )
             },
@@ -130,6 +130,16 @@ pub fn specs() -> Vec<Spec> {
             run: |c, p| c.call("cite.remove", json!({"doc": doc_of(p)?, "id": p["id"]})).map(|_| json!({})),
         },
         Spec {
+            name: "citations.useKeyFormat",
+            title: "Switch to Key format",
+            description: "Round-trip mode off: a Word file opened with Zotero, Mendeley, Word or EndNote citations saves them as Key citations from now on (with Key's citation data), not back in that manager's format. Answers the manager it was saved for (`was`, null when it wasn't in round-trip mode).",
+            kinds: DOCX,
+            mutates: true,
+            params: || object(json!({"doc": doc()}), &["doc"]),
+            result: || object(json!({"was": string("Zotero, Mendeley, Word, EndNote… or null")}), &[]),
+            run: use_key_format,
+        },
+        Spec {
             name: "citations.getData",
             title: "Citation data",
             description: "The citation data Key keeps in the document (its style, locale, works known only to this document, decided matches), or null.",
@@ -184,7 +194,7 @@ fn list(c: &Ctx, p: &Value) -> Result<Value, String> {
         .flatten()
         .map(|f| {
             let mut o = json!({"id": f["id"], "kind": f["kind"], "foreign": f["kind"] != "key", "text": f["text"], "noteIndex": f["noteIndex"]});
-            for k in ["manager", "href", "items", "embedded", "slide"] {
+            for k in ["manager", "origin", "href", "items", "embedded", "slide"] {
                 if let Some(x) = f.get(k).filter(|x| !x.is_null()) {
                     o[k] = x.clone();
                 }
@@ -203,7 +213,19 @@ fn list(c: &Ctx, p: &Value) -> Result<Value, String> {
     } else {
         deck_has_bibliography(c, doc)?
     };
-    Ok(json!({"citations": citations, "hasBibliography": bibliography}))
+    let mut out = json!({"citations": citations, "hasBibliography": bibliography});
+    // Round-trip mode: the manager the citations are saved back for.
+    if c.kind(doc)? == "docx"
+        && let Some(rt) = c.call("cite.getData", json!({"doc": doc}))?.get("roundTrip").filter(|r| r.is_object())
+    {
+        out["roundTrip"] = rt.clone();
+    }
+    Ok(out)
+}
+
+fn use_key_format(c: &Ctx, p: &Value) -> Result<Value, String> {
+    let v = c.call("cite.useKeyFormat", json!({"doc": doc_of(p)?}))?;
+    Ok(json!({"was": v["was"]}))
 }
 
 /// Puts the caret where a citation or bibliography goes.

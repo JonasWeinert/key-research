@@ -22,8 +22,8 @@ pub const BIB_STYLE: &str = "Bibliography";
 /// The custom XML part holding Key's citation data.
 pub const DATA_PART: &str = "customXml/keyCitations.xml";
 pub const DATA_NS: &str = "urn:key:citations:1";
-const EMBEDDED_PARTS: &str = "wordcraft:embedded.parts";
-const CUSTOM_XML_ROOTS: &str = "wordcraft:customXml.roots";
+pub(crate) const EMBEDDED_PARTS: &str = "wordcraft:embedded.parts";
+pub(crate) const CUSTOM_XML_ROOTS: &str = "wordcraft:customXml.roots";
 const CUSTOM_XML_REL: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/customXml";
 /// Most citations listed (no real document comes near it).
 const MAX_CITATIONS: usize = 50_000;
@@ -35,21 +35,21 @@ pub use key_office_kit::cite::{CiteIds, is_key_link, items_of_href};
 pub struct Found {
     pub id: String,
     pub kind: &'static str,
-    key: String,
+    pub(crate) key: String,
     pub href: Option<String>,
     pub text: String,
-    items: Option<Vec<CiteItemRef>>,
-    embedded: Option<Vec<Value>>,
+    pub(crate) items: Option<Vec<CiteItemRef>>,
+    pub(crate) embedded: Option<Vec<Value>>,
     pub note: u32,
     /// The whole citation: the link's text, or a field from its start marker to after its end.
     pub whole: (Pos, Pos),
     /// Its text (a field's result).
     pub text_range: (Pos, Pos),
     /// A simple field (one object holding its result).
-    simple: bool,
+    pub(crate) simple: bool,
     /// Zotero's bookmarks mode: the bookmark holding the citation (its code is in the document
     /// properties `<name>_1`, `<name>_2`…).
-    bref: Option<String>,
+    pub(crate) bref: Option<String>,
 }
 
 // ── Reading ──────────────────────────────────────────────────────────────────
@@ -81,7 +81,7 @@ pub fn all_fields(doc: &Document) -> Vec<(Pos, String)> {
 }
 
 /// The field kind of a citation field code, and whether it is a citation (not a bibliography).
-fn field_kind(instr: &str) -> Option<&'static str> {
+pub(crate) fn field_kind(instr: &str) -> Option<&'static str> {
     let t = instr.trim_start();
     let up = t.to_ascii_uppercase();
     let word = up.split_whitespace().next().unwrap_or("");
@@ -108,7 +108,7 @@ fn field_kind(instr: &str) -> Option<&'static str> {
 }
 
 /// The JSON object in a field code (from its first `{` to the last `}` that parses).
-fn json_in(instr: &str) -> Option<Value> {
+pub(crate) fn json_in(instr: &str) -> Option<Value> {
     let start = instr.find('{')?;
     let body = &instr[start..];
     let mut end = body.len();
@@ -181,12 +181,18 @@ fn strip_tags(s: &str) -> String {
 }
 
 /// Items of an EndNote field (`<EndNote><Cite>…`): record numbers, and a CSL-ish item each.
-fn endnote_items(instr: &str) -> (Vec<CiteItemRef>, Vec<Value>) {
+pub(crate) fn endnote_items(instr: &str) -> (Vec<CiteItemRef>, Vec<Value>) {
     let mut items = Vec::new();
     let mut embedded = Vec::new();
     for cite in instr.split("<Cite").skip(1) {
         let cite = cite.split("</Cite>").next().unwrap_or(cite);
-        let Some(rec) = xml_tag(cite, "RecNum").map(strip_tags) else { continue };
+        // A citation Key wrote has no record number until EndNote links it to its library.
+        let Some(rec) = xml_tag(cite, "RecNum")
+            .map(strip_tags)
+            .or_else(|| xml_tag(cite, "title").map(|t| format!("key-{}", crate::roundtrip::hash(&strip_tags(t)))))
+        else {
+            continue;
+        };
         let id = format!("endnote:{rec}");
         items.push(CiteItemRef {
             id: id.clone(),
@@ -259,7 +265,7 @@ fn doi_in(s: &str) -> Option<String> {
 }
 
 /// Items of a Word `CITATION Tag \l 1033 \p 4 \m Other` field, with the document's sources.
-fn word_items(doc: &Document, instr: &str) -> (Vec<CiteItemRef>, Vec<Value>) {
+pub(crate) fn word_items(doc: &Document, instr: &str) -> (Vec<CiteItemRef>, Vec<Value>) {
     let words: Vec<&str> = instr.split_whitespace().collect();
     let mut tags = Vec::new();
     let mut locator = None;
@@ -329,7 +335,7 @@ fn word_items(doc: &Document, instr: &str) -> (Vec<CiteItemRef>, Vec<Value>) {
     (items, embedded)
 }
 
-fn plain_between(doc: &Document, a: &Pos, b: &Pos) -> String {
+pub(crate) fn plain_between(doc: &Document, a: &Pos, b: &Pos) -> String {
     let mut out = String::new();
     if a.story != b.story {
         return out;
@@ -451,7 +457,7 @@ fn wrapping_control(doc: &Document, start: &Pos, after: &Pos, tag: &str) -> Opti
     }
 }
 
-const MENDELEY_CITE_TAG: &str = "MENDELEY_CITATION_v3_";
+pub(crate) const MENDELEY_CITE_TAG: &str = "MENDELEY_CITATION_v3_";
 
 /// Mendeley Cite's citations: content controls tagged `MENDELEY_CITATION_v3_<base64 JSON>`.
 fn control_citations(doc: &Document, story: StoryRef, note: u32) -> Vec<Found> {
@@ -552,7 +558,7 @@ fn bookmark_citations(doc: &Document, story: StoryRef, note: u32) -> Vec<Found> 
 }
 
 /// A bookmarks-mode citation's field code, from its numbered document properties.
-fn bookmark_code(doc: &Document, name: &str) -> String {
+pub(crate) fn bookmark_code(doc: &Document, name: &str) -> String {
     let prefix = format!("{name}_");
     let mut parts: Vec<(u32, &str)> = doc
         .custom_props
@@ -564,12 +570,12 @@ fn bookmark_code(doc: &Document, name: &str) -> String {
 }
 
 /// Drops a bookmarks-mode citation's document properties.
-fn drop_bookmark_code(doc: &mut Document, name: &str) {
+pub(crate) fn drop_bookmark_code(doc: &mut Document, name: &str) {
     let prefix = format!("{name}_");
     doc.custom_props.retain(|p| !p.name.strip_prefix(&prefix).is_some_and(|n| n.parse::<u32>().is_ok()));
 }
 
-fn decode_base64_json(b64: &str) -> Option<Value> {
+pub(crate) fn decode_base64_json(b64: &str) -> Option<Value> {
     let clean: String = b64.chars().filter(|c| !c.is_whitespace()).collect();
     serde_json::from_slice(&crate::package::lenient_base64(&clean)?).ok()
 }
@@ -770,6 +776,7 @@ fn to_doc_citation(e: &mut DocEntry, f: &Found) -> DocCitation {
         id: f.id.clone(),
         kind: f.kind.into(),
         manager: (f.kind == "other").then(|| crate::managers::other_manager(&f.key)).flatten(),
+        origin: e.roundtrip.as_ref().filter(|_| f.kind == "key").and_then(|rt| rt.origin_of(f.href.as_deref().unwrap_or(""))),
         href: f.href.clone(),
         text: f.text.clone(),
         items: f.items.clone(),
@@ -962,7 +969,7 @@ fn edit<T>(s: &mut Session, label: &str, merge: bool, f: impl FnOnce(&mut Docume
 
 /// Replaces the text of [a, b) in one paragraph with `text`, formatted as the first character
 /// was (or `base`), with link `href` when given.
-fn replace_text(doc: &mut Document, a: &Pos, b: &Pos, text: &str, href: Option<&str>, base: Option<CharProps>) -> Result<Pos, String> {
+pub(crate) fn replace_text(doc: &mut Document, a: &Pos, b: &Pos, text: &str, href: Option<&str>, base: Option<CharProps>) -> Result<Pos, String> {
     if a.path != b.path || a.story != b.story {
         return Err("a citation spans paragraphs".into());
     }
@@ -1002,7 +1009,7 @@ fn map_sel(sel: &mut Selection, a: &Pos, b: &Pos, end: &Pos) {
 }
 
 /// Rewrites one citation's text (and address); the selection follows.
-fn rewrite(doc: &mut Document, sel: &mut Selection, f: &Found, text: &str, href: Option<&str>) -> Result<(), String> {
+pub(crate) fn rewrite(doc: &mut Document, sel: &mut Selection, f: &Found, text: &str, href: Option<&str>) -> Result<(), String> {
     let same_text = f.text == text;
     let same_href = href.is_none() || href == f.href.as_deref();
     if same_text && same_href {
@@ -1224,11 +1231,11 @@ fn insert_bibliography(doc: &mut Document, sel: &mut Selection, entries: &[Bibli
 
 // ── Custom XML data ───────────────────────────────────────────────────────────
 
-fn xml_escape(s: &str) -> String {
+pub(crate) fn xml_escape(s: &str) -> String {
     s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
 }
 
-fn data_key(doc: &Document) -> Option<String> {
+pub(crate) fn data_key(doc: &Document) -> Option<String> {
     doc.passthrough.keys().find(|k| k.eq_ignore_ascii_case(DATA_PART)).cloned().or_else(|| {
         doc.passthrough
             .iter()
@@ -1420,7 +1427,9 @@ pub fn dispatch(e: &mut DocEntry, snaps: &Snapshots, command: &str, a: &Value) -
             for u in &updates {
                 let (Some(id), Some(text)) = (arg_str(u, "id"), arg_str(u, "text")) else { continue };
                 if let Some(f) = found.iter().find(|f| f.id == id) {
-                    todo.push((f.clone(), text.to_string(), arg_str(u, "href").map(str::to_string)));
+                    // A round-trip citation keeps the mark of the original it saves back to.
+                    let href = arg_str(u, "href").map(|h| crate::roundtrip::carry_mark(f.href.as_deref(), h));
+                    todo.push((f.clone(), text.to_string(), href));
                 }
             }
             // Last first, so earlier positions stay valid.
@@ -1562,7 +1571,15 @@ pub fn dispatch(e: &mut DocEntry, snaps: &Snapshots, command: &str, a: &Value) -
             Ok(json!({"patch": patch(e, false)}))
         }
         "cite.setData" => {
-            let data = a.get("data").cloned().filter(Value::is_object).ok_or("`data` (object) is required")?;
+            let mut data = a.get("data").cloned().filter(Value::is_object).ok_or("`data` (object) is required")?;
+            // What `cite.getData` adds isn't the document's.
+            if let Some(o) = data.as_object_mut() {
+                o.remove("roundTrip");
+                o.remove("format");
+            }
+            if let Some(rt) = &mut e.roundtrip {
+                rt.saw_style(data.get("style").and_then(Value::as_str));
+            }
             let same = get_data(&e.s.doc).as_ref() == Some(&data);
             if !same {
                 set_data(&mut e.s.doc, &data);
@@ -1570,7 +1587,23 @@ pub fn dispatch(e: &mut DocEntry, snaps: &Snapshots, command: &str, a: &Value) -
             }
             Ok(json!({}))
         }
-        "cite.getData" => Ok(get_data(&e.s.doc).unwrap_or(Value::Null)),
+        "cite.getData" => {
+            let mut data = get_data(&e.s.doc);
+            // Round-trip mode: which manager the citations are saved back for.
+            if let Some(rt) = &e.roundtrip {
+                let d = data.get_or_insert_with(|| json!({}));
+                d["roundTrip"] = rt.info();
+            }
+            Ok(data.unwrap_or(Value::Null))
+        }
+        // Round-trip mode off: the document's citations are saved as Key's from now on.
+        "cite.useKeyFormat" => {
+            let was = e.roundtrip.take().map(|rt| rt.manager);
+            if was.is_some() {
+                e.s.dirty = true;
+            }
+            Ok(json!({"was": was}))
+        }
         "cite.context" => {
             let (from, to) = e.s.sel.ordered();
             let (before, after) = around(&e.s.doc, &from, &to, 80);

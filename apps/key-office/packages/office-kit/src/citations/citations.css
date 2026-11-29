@@ -1096,6 +1096,32 @@
   border-top: 0.5px solid var(--kx-line);
   background: var(--kx-bg);
 }
+.kd-cpane-roundtrip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--kx-text-2, var(--kx-text));
+}
+.kd-cpane-roundtrip > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kd-cpane-roundtrip > button {
+  flex: none;
+  border: 0;
+  background: none;
+  padding: 2px 4px;
+  font: inherit;
+  color: var(--kx-accent-text);
+  cursor: pointer;
+}
+.kd-cpane-roundtrip > button:hover {
+  text-decoration: underline;
+}
 .kd-cpane-foot .kd-cite-style {
   padding: 0;
 }

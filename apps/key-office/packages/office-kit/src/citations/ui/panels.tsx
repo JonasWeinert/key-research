@@ -84,7 +84,7 @@ export function CitationsGroup({ editor, compact }: { editor: EditorController; 
     />
   );
   const style = (
-    <label className="kd-cite-style" title="Citation style">
+    <label className="kd-cite-style" title={state.roundTrip && state.roundTrip.support !== "weak" ? `Citation style (saved as ${state.roundTrip.manager}’s style too)` : "Citation style"}>
       {!compact && <span>Style</span>}
       <select aria-label="Citation style" value={state.style} onChange={(e) => void c.chooseStyle(e.target.value)}>
         {/* "" = the style chosen in Key's Settings (as notes' "Default style"). */}

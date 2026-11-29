@@ -93,10 +93,11 @@ A bookmark takes inline text.
 | Action | Kinds | Writes | Parameters |
 | --- | --- | --- | --- |
 | `host.capabilities` | docx/pptx |  | doc?, kind? |
-| `document.open` | docx/pptx |  | path, password? |
+| `document.open` | docx/pptx |  | path, password?, roundTrip? |
 | `document.new` | docx/pptx |  | kind, template?, theme? |
 | `document.save` | docx/pptx | yes | doc, path?, format? |
-| `document.export` | docx/pptx | yes | doc, format, path, params? |
+| `document.export` | docx/pptx | yes | doc, format, path, params? (params.citations for Word copies) |
+| `document.exportFor` | docx | yes | doc, target (zotero, word, plain), path |
 | `document.close` | docx/pptx |  | doc |
 | `document.info` | docx/pptx |  | doc |
 | `document.setProperties` | docx/pptx | yes | doc, title?, subject?, author?, keywords?, category?, comments? |
@@ -119,6 +120,7 @@ A bookmark takes inline text.
 | `citations.update` | docx/pptx | yes | doc, updates, bibliography? |
 | `citations.convert` | docx/pptx | yes | doc, conversions |
 | `citations.remove` | docx/pptx | yes | doc, id |
+| `citations.useKeyFormat` | docx | yes | doc |
 | `citations.getData` | docx/pptx |  | doc |
 | `citations.setData` | docx/pptx | yes | doc, data |
 | `citations.bibliography` | docx/pptx | yes | doc, entries, hangingIndent?, anchor?, position?, slide?, title? |
@@ -140,7 +142,15 @@ Notes on some:
 - `document.export` writes the copy itself (atomically) and refuses the document's own file: a
   Word document's PDF is WordCraft's PDF writer, other copies the engines' encoders; decks take
   `params` (`layout: slides|notes|handouts`, `perPage`, `slides: "1-3,5"`, `slide`, `scale`). File
-  › Export and a deck's Print go through it (main/index.ts).
+  › Export and a deck's Print go through it (main/index.ts). A Word copy's `params.citations`
+  (`zotero`, `word`, `plain`, `key`) writes its citations for that manager; `document.exportFor`
+  is the same as one action (Key's export menu: Word Document for Zotero, with Word Citations,
+  with Plain Citations).
+- Round-trip mode (`docx/src/roundtrip.rs`): `document.open` turns a Word file's Zotero,
+  Mendeley, Word and EndNote citations into Key citations for the session and every save puts them
+  back in that manager's format (`roundTrip: false` keeps them as other managers' citations);
+  `citations.list` then has `roundTrip` (`format`, `manager`, `support`, `notice`) and each Key
+  citation its `origin`; `citations.useKeyFormat` turns it off.
 - Citations: `items` are Key's `CiteItem`s (`{id, locator?, label?, prefix?, suffix?,
   suppressAuthor?, authorOnly?, narrative?}`); the address is made as the editors and notes make it
   (`key_office_kit::cite::cite_href`, the same bytes as office-kit's `citeHref`). `citations.list`

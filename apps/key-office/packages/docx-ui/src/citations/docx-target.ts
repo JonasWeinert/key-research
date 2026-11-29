@@ -114,6 +114,9 @@ export class DocxCitationTarget implements CitationTarget {
   async setData(data: CitationData): Promise<void> {
     await this.editor.client.run("cite.setData", { doc: this.doc, data });
   }
+  async useKeyFormat(): Promise<void> {
+    await this.editor.client.run("cite.useKeyFormat", { doc: this.doc });
+  }
 
   /** Runs a call the host may not have yet; false when it doesn't. */
   private async optional(name: string, call: () => Promise<void>): Promise<boolean> {

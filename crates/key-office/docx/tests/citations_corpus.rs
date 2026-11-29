@@ -747,7 +747,7 @@ fn run(path: &Path, out_dir: &Path, all: bool) -> Row {
     let (mut c, r) = core();
 
     let t = Instant::now();
-    let opened = match call(&mut c, "doc.open", json!({"path": path.to_str().unwrap()})) {
+    let opened = match call(&mut c, "doc.open", json!({"path": path.to_str().unwrap(), "roundTrip": false})) {
         Ok(v) => v,
         Err(e) => {
             row.errors.push(format!("open: {e}"));
@@ -898,7 +898,7 @@ fn run(path: &Path, out_dir: &Path, all: bool) -> Row {
 
     // Reopen and list again.
     let (mut c2, _) = core();
-    match call(&mut c2, "doc.open", json!({"path": conv_path.to_str().unwrap()})) {
+    match call(&mut c2, "doc.open", json!({"path": conv_path.to_str().unwrap(), "roundTrip": false})) {
         Ok(o) => {
             let d2 = o["doc"].as_u64().unwrap();
             let after = call(&mut c2, "cite.list", json!({"doc": d2})).unwrap();
@@ -1281,7 +1281,7 @@ fn edited_word_sources_keep_what_word_tracks() {
     let orig = unzip(&std::fs::read(&path).unwrap());
     let out = out_dir("sources");
     let (mut c, _) = core();
-    let d = call(&mut c, "doc.open", json!({"path": path.to_str().unwrap()})).unwrap()["doc"].as_u64().unwrap();
+    let d = call(&mut c, "doc.open", json!({"path": path.to_str().unwrap(), "roundTrip": false})).unwrap()["doc"].as_u64().unwrap();
     call(
         &mut c,
         "cmd.run",
@@ -1317,7 +1317,7 @@ fn edited_word_sources_keep_what_word_tracks() {
     assert!(item.contains("<b:Guid>{11111111-2222-3333-4444-555555555555}</b:Guid>"), "{item}");
     // Unedited, the part is the original's, byte for byte (the corpus test checks that too).
     let (mut c, _) = core();
-    let d = call(&mut c, "doc.open", json!({"path": path.to_str().unwrap()})).unwrap()["doc"].as_u64().unwrap();
+    let d = call(&mut c, "doc.open", json!({"path": path.to_str().unwrap(), "roundTrip": false})).unwrap()["doc"].as_u64().unwrap();
     let exported = c.dispatch_safe("doc.export", &json!({"doc": d, "format": "docx"}), &[]).unwrap().binary.unwrap();
     let saved = unzip(&exported);
     assert!(saved.values().any(|b| *b == orig["customXml/item1.xml"]), "export keeps the sources part");
@@ -1417,7 +1417,7 @@ fn engine_saves_keep_word_sources() {
     let orig = unzip(&std::fs::read(&path).unwrap());
     let out = out_dir("engine-saves");
     let (mut c, _) = core();
-    let d = call(&mut c, "doc.open", json!({"path": path.to_str().unwrap()})).unwrap()["doc"].as_u64().unwrap();
+    let d = call(&mut c, "doc.open", json!({"path": path.to_str().unwrap(), "roundTrip": false})).unwrap()["doc"].as_u64().unwrap();
     call(&mut c, "input.text", json!({"doc": d, "text": "x"})).unwrap();
     let saved_path = out.join("save-as.docx");
     call(&mut c, "cmd.run", json!({"doc": d, "id": "file.saveAs", "params": {"path": saved_path.to_str().unwrap()}})).unwrap();

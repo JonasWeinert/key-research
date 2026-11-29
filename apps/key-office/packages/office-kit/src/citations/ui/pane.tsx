@@ -11,7 +11,7 @@ import { IconButton, PaneTabs, SearchBox } from "../../panes/kit";
 import { type AnyCitation, type CitationController } from "../controller";
 import type { CiteStatus, DocWork } from "../library";
 import { isDocId, ORIGINS, originName, type Origin } from "../model";
-import { flagsOf } from "./overlays";
+import { flagsOf, switchToKeyFormat } from "./overlays";
 import { useCiteState, useCiteUi, useController } from "./hooks";
 import { Icon } from "./icons";
 import { LibBadge, OriginBadge } from "./status";
@@ -471,9 +471,20 @@ function keyIdOf(c: CitationController, w: DocWork): string {
 function Footer({ c }: { c: CitationController }) {
   const state = c.session.state;
   const problems = (state.issues ?? []).filter((i) => i.severity !== "info").length;
+  const rt = state.roundTrip && state.roundTrip.support !== "weak" ? state.roundTrip : undefined;
   return (
     <div className="kd-cpane-foot">
-      <label className="kd-cite-style">
+      {rt && (
+        <div className="kd-cpane-roundtrip" role="status">
+          <span title={rt.notice}>
+            {rt.manager} document — citations stay {rt.manager}-compatible
+          </span>
+          <button type="button" onClick={() => void switchToKeyFormat(c)} title={`Save this document's citations as Key citations from now on (${rt.manager} won't update them)`}>
+            Switch to Key format
+          </button>
+        </div>
+      )}
+      <label className="kd-cite-style" title={rt ? `Saved as ${rt.manager}’s style too` : undefined}>
         <span>Style</span>
         <select aria-label="Citation style" value={state.style} onChange={(e) => void c.chooseStyle(e.target.value)}>
           <option value="">Default style</option>

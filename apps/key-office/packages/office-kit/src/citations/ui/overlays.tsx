@@ -128,12 +128,45 @@ export function HoverCard({ c, hover, flags }: { c: CitationController; hover: H
   );
 }
 
+/** A document in round-trip mode: its manager's citations are Key's while it is open and go back
+ *  in that manager's format; one click makes them Key's for good. */
+export function RoundTripBanner({ c, state }: { c: CitationController; state: CitationState }) {
+  const rt = state.roundTrip;
+  if (!rt || rt.support === "weak" || c.ui.bannerDismissed) return null;
+  const detail =
+    rt.support === "partial"
+      ? `Edits and new citations are saved as ${rt.manager} citations. New ones have no ${rt.manager} record yet: ${rt.manager} shows them unformatted until they are linked to its library.`
+      : `Edits and new citations are saved as ${rt.manager} citations, in the document's own style, so ${rt.manager} keeps working on them.`;
+  return (
+    <div className="kd-cite-banner is-roundtrip" role="status" title={detail}>
+      <Icon name="quote" size={14} />
+      <span className="kd-cite-banner-text">
+        {rt.manager} document — citations stay {rt.manager}-compatible
+      </span>
+      <button type="button" className="kd-cite-banner-action" title={`Save this document's citations as Key citations from now on (${rt.manager} won't update them)`} onClick={() => void switchToKeyFormat(c)}>
+        Switch to Key format
+      </button>
+      <button type="button" className="kd-cite-icon" aria-label="Dismiss" title="Dismiss" onClick={() => c.setUi({ bannerDismissed: true })}>
+        <Icon name="close" size={12} />
+      </button>
+    </div>
+  );
+}
+
+/** Round-trip mode off, said once. */
+export async function switchToKeyFormat(c: CitationController): Promise<void> {
+  const manager = c.session.state.roundTrip?.manager;
+  await c.session.useKeyFormat();
+  if (manager) c.editor.host.notify?.(`This document's citations are saved as Key citations now. ${manager} won't update them.`, "info");
+}
+
 export function ForeignBanner({ c, state }: { c: CitationController; state: CitationState }) {
   if (!state.foreign.length || c.ui.bannerDismissed) return null;
+  const weak = state.roundTrip?.support === "weak" ? state.roundTrip.notice : undefined;
   return (
     <div className="kd-cite-banner" role="status">
       <Icon name="quote" size={14} />
-      <span className="kd-cite-banner-text">This document has {describeForeign(state.foreign)}. They stay as they are unless you convert them.</span>
+      <span className="kd-cite-banner-text">{weak ?? `This document has ${describeForeign(state.foreign)}. They stay as they are unless you convert them.`}</span>
       <button type="button" className="kd-cite-banner-action" onClick={() => c.editor.openDialog(CONVERT_DIALOG)}>
         Convert to Key…
       </button>

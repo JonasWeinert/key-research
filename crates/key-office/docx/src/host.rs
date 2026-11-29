@@ -146,11 +146,15 @@ pub fn file_stamp(path: &std::path::Path) -> Option<(i64, u64)> {
 /// the one Key saw, write atomically.
 fn write_autosave(job: &SaveJob) -> Result<Value, String> {
     let mut bytes = wordcraft_engine::io::save_bytes_with(&job.path, &job.doc, job.password.as_deref(), &job.opts)?;
-    if is_word_package(&job.path)
-        && let Some((kept, sources, style)) = &job.kept
-        && let Some(b) = crate::package::restore_sources(&bytes, kept, *sources, *style)
-    {
-        bytes = b;
+    if is_word_package(&job.path) {
+        let fixed = match &job.kept {
+            Some((kept, sources, style)) => crate::package::restore_sources(&bytes, kept, *sources, *style),
+            None if !job.doc.sources.is_empty() => crate::package::sources_content_type(&bytes),
+            None => None,
+        };
+        if let Some(b) = fixed {
+            bytes = b;
+        }
     }
     let target = std::path::Path::new(&job.path);
     if let Some((mtime, size)) = job.expect {
@@ -311,9 +315,13 @@ impl Core {
         });
         // As `file.save` does: Word's save stamps, then the copy without headers just made empty.
         e.s.stamp_save();
-        let doc = wordcraft_engine::cmd::insert::saved_copy(&e.s).unwrap_or_else(|| e.s.doc.clone());
+        let mut doc = wordcraft_engine::cmd::insert::saved_copy(&e.s).unwrap_or_else(|| e.s.doc.clone());
+        // Round-trip documents: the citations go back to their manager's format.
+        if let Some(rt) = e.roundtrip.as_ref().filter(|_| is_word_package(&path)) {
+            doc = rt.write_back(&doc);
+        }
         let opts = wordcraft_engine::cmd::file::export_options(&e.s, &json!({}));
-        let kept = e.kept_sources.as_ref().map(|(k, sources, style)| (k.clone(), e.s.doc.sources != *sources, e.s.doc.settings.bib_style != *style));
+        let kept = e.kept_sources.as_ref().map(|(k, sources, style)| (k.clone(), doc.sources != *sources, doc.settings.bib_style != *style));
         Ok(Some(SaveJob { id, path, doc, password: e.s.password.as_ref().map(|p| p.as_str().to_string()), opts, kept, revision: e.s.rev(), expect }))
     }
 
@@ -625,12 +633,14 @@ impl Core {
                     s.file_name = Some(name.clone());
                     s.path = None;
                 }
+                let roundtrip = open_round_trip(&mut s, &name, a);
                 s.dirty = false;
                 self.with_recovery(&mut s);
                 let kept = kept.map(|k| (k, s.doc.sources.clone(), s.doc.settings.bib_style.clone()));
                 let v = self.add(s, &ext_of(&name));
                 if let Some(e) = v["doc"].as_u64().and_then(|id| self.docs.get_mut(&id)) {
                     e.kept_sources = kept;
+                    e.roundtrip = roundtrip;
                 }
                 j(v)
             }
@@ -645,7 +655,7 @@ impl Core {
                 e.s.run("file.save", &params).map_err(|e| e.to_string())?;
                 e.format = ext_of(&path);
                 if is_word_package(&path) {
-                    restore_sources_file(e, std::path::Path::new(&path))?;
+                    finish_word_save(e, std::path::Path::new(&path))?;
                 }
                 let patch = self.patch_of(a, false, false)?;
                 j(json!({"path": path, "patch": patch}))
@@ -654,10 +664,11 @@ impl Core {
                 let e = self.entry(a)?;
                 let format = arg_str(a, "format").unwrap_or("docx").trim_start_matches('.').to_ascii_lowercase();
                 let pw = e.s.password.as_ref().map(|p| p.as_str().to_string());
-                let mut bytes = wordcraft_engine::io::save_bytes_with(&format!("document.{format}"), &e.s.doc, pw.as_deref(), &Default::default())?;
-                if is_word_package(&format!(".{format}"))
-                    && let Some(b) = restored_sources(e, &bytes)
-                {
+                let word = is_word_package(&format!(".{format}"));
+                let converted = if word { exported_citations(e, a)? } else { None };
+                let doc = converted.as_ref().unwrap_or(&e.s.doc);
+                let mut bytes = wordcraft_engine::io::save_bytes_with(&format!("document.{format}"), doc, pw.as_deref(), &Default::default())?;
+                if word && let Some(b) = restored_sources_for(e, doc, &bytes) {
                     bytes = b;
                 }
                 Ok(Reply::with_bytes(json!({"bytes": bytes.len()}), bytes))
@@ -1003,6 +1014,30 @@ impl Core {
     }
 }
 
+/// Another manager's citations in a Word file just opened are Key's for the session, and go back
+/// to its format on every save (`roundTrip: false` keeps them as they are).
+fn open_round_trip(s: &mut Session, name: &str, a: &Value) -> Option<crate::roundtrip::RoundTrip> {
+    if !is_word_package(name) || a.get("roundTrip").and_then(Value::as_bool) == Some(false) {
+        return None;
+    }
+    let rt = crate::roundtrip::open(&mut s.doc)?;
+    s.touch();
+    s.reset_history();
+    s.clamp_selection();
+    Some(rt)
+}
+
+/// A Word copy's citations: as `citations` asks (zotero, word, plain, key), else as the document
+/// saves them (round-trip documents in their manager's format). `None`: the document as it is.
+fn exported_citations(e: &DocEntry, a: &Value) -> Result<Option<wordcraft_doc::Document>, String> {
+    let citations = arg_str(a, "citations").or_else(|| a.get("params").and_then(|p| p.get("citations")).and_then(Value::as_str));
+    Ok(match (citations, &e.roundtrip) {
+        (Some(t), rt) => Some(crate::roundtrip::export(&e.s.doc, rt.as_ref(), t)?),
+        (None, Some(rt)) => Some(rt.write_back(&e.s.doc)),
+        _ => None,
+    })
+}
+
 /// What `doc.open` answers for an entry: its `DocInfo` and the patch.
 fn opened(e: &DocEntry, patch: &Patch) -> Value {
     let info = DocInfo {
@@ -1138,8 +1173,33 @@ fn is_word_package(name: &str) -> bool {
 /// A saved Word package with the document's original sources part put back (see
 /// `package::restore_sources`), or `None` when nothing changes.
 fn restored_sources(e: &DocEntry, saved: &[u8]) -> Option<Vec<u8>> {
-    let (kept, sources, style) = e.kept_sources.as_ref()?;
-    crate::package::restore_sources(saved, kept, e.s.doc.sources != *sources, e.s.doc.settings.bib_style != *style)
+    restored_sources_for(e, &e.s.doc, saved)
+}
+
+/// The same for a copy `doc` of the document (a round-trip save's, an export's).
+fn restored_sources_for(e: &DocEntry, doc: &wordcraft_doc::Document, saved: &[u8]) -> Option<Vec<u8>> {
+    match e.kept_sources.as_ref() {
+        Some((kept, sources, style)) => crate::package::restore_sources(saved, kept, doc.sources != *sources, doc.settings.bib_style != *style),
+        // Sources Key wrote (a copy for Word): their part's content type fixed.
+        None if !doc.sources.is_empty() => crate::package::sources_content_type(saved),
+        None => None,
+    }
+}
+
+/// After the engine saved a Word package: a round-trip document's file is written again with its
+/// citations in their manager's format; any other gets Word's sources part back.
+fn finish_word_save(e: &mut DocEntry, path: &std::path::Path) -> Result<(), String> {
+    let Some(rt) = &e.roundtrip else { return restore_sources_file(e, path) };
+    let name = path.to_string_lossy().to_string();
+    let doc = wordcraft_engine::cmd::insert::saved_copy(&e.s).unwrap_or_else(|| e.s.doc.clone());
+    let doc = rt.write_back(&doc);
+    let opts = wordcraft_engine::cmd::file::export_options(&e.s, &json!({}));
+    let pw = e.s.password.as_ref().map(|p| p.as_str().to_string());
+    let mut bytes = wordcraft_engine::io::save_bytes_with(&name, &doc, pw.as_deref(), &opts)?;
+    if let Some(b) = restored_sources_for(e, &doc, &bytes) {
+        bytes = b;
+    }
+    wordcraft_engine::io::write_file(&name, &bytes)
 }
 
 /// After an engine save that didn't go through `doc.save` (the Save button, ⌘S, Save As), put
@@ -1152,7 +1212,7 @@ fn after_engine_save(e: &mut DocEntry, id: &str) -> Result<(), String> {
     let name = path.to_string_lossy().to_string();
     e.format = ext_of(&name);
     if is_word_package(&name) {
-        restore_sources_file(e, &path)?;
+        finish_word_save(e, &path)?;
     }
     Ok(())
 }

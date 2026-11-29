@@ -883,7 +883,8 @@ fn hovers_tell_notes_changes_comments_fields_and_other_managers_citations() {
 fn another_manager_s_citation_hovers_as_a_citation() {
     let (mut c, _) = core();
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/citations/zotero-intext.docx");
-    let d = call(&mut c, "doc.open", json!({"path": path.to_str().unwrap()}))["doc"].as_u64().unwrap();
+    // Kept as Zotero's (round-trip mode would make it a Key citation for the session).
+    let d = call(&mut c, "doc.open", json!({"path": path.to_str().unwrap(), "roundTrip": false}))["doc"].as_u64().unwrap();
     let list = call(&mut c, "cite.list", json!({"doc": d}));
     let z = list
         .as_array()
