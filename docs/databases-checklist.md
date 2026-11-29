@@ -36,7 +36,7 @@ with `BLOCKED:` saying why, and go on to the next.
       contradicting the interactive apply requirement that link syncing be proportional to
       rows written. A durable column mapping, migration of existing links, and cleanup
       strategy are needed before the full apply command can be exposed safely.
-- [ ] 4.7 Host-wide generation counter (decision B in the plan): moved by every command not
+- [x] 4.7 Host-wide generation counter (decision B in the plan): moved by every command not
       on a read-only allowlist and by `events::library_changed()`; resolved-data-dependent
       indexes rebuild when it has moved. Tests: a renamed source shows its new title in the
       next window and re-sorts a relation-sorted view; a deleted source shows as broken.

@@ -21,6 +21,7 @@ struct CacheEntry {
     total: usize,
     loading: bool,
     failure: Option<String>,
+    resolved_generation: Option<u64>,
     token: u64,
 }
 struct Cache {
@@ -205,6 +206,7 @@ impl Lifecycle {
                 total,
                 loading,
                 failure: None,
+                resolved_generation: None,
                 token,
             },
         );
@@ -413,6 +415,42 @@ impl Lifecycle {
             return result;
         }
     }
+    fn refs_in_steps(
+        &self,
+        id: &str,
+        token: u64,
+        generation: u64,
+    ) -> Result<Option<Vec<ItemRef>>, String> {
+        let mut offset = 0;
+        let mut refs = std::collections::HashSet::new();
+        loop {
+            if key_store::priority::current() != key_store::priority::Class::Interactive {
+                key_store::priority::yield_if_needed();
+            }
+            let cache = self
+                .0
+                .cache
+                .lock()
+                .map_err(|_| "Database cache lock poisoned")?;
+            if crate::events::generation() != generation {
+                return Ok(None);
+            }
+            let Some(entry) = cache
+                .entries
+                .get(id)
+                .filter(|entry| entry.token == token && !entry.loading)
+            else {
+                return Ok(None);
+            };
+            let length = entry.snapshot.len();
+            refs.extend(entry.snapshot.refs_range(offset, SNAPSHOT_CHUNK));
+            drop(cache);
+            offset = offset.saturating_add(SNAPSHOT_CHUNK);
+            if offset >= length {
+                return Ok(Some(refs.into_iter().collect()));
+            }
+        }
+    }
     /// Unsorted windows can use the rows already read; ordered views wait for all rows.
     pub fn window(
         &self,
@@ -450,6 +488,40 @@ impl Lifecycle {
                     .changed
                     .wait(cache)
                     .map_err(|_| "Database lifecycle lock poisoned")?;
+                continue;
+            }
+            if entry.snapshot.view_uses_relation_titles(view)
+                && entry.resolved_generation != Some(crate::events::generation())
+            {
+                let generation = crate::events::generation();
+                let token = entry.token;
+                drop(cache);
+                let Some(refs) = self.refs_in_steps(id, token, generation)? else {
+                    cache = self
+                        .0
+                        .cache
+                        .lock()
+                        .map_err(|_| "Database cache lock poisoned")?;
+                    continue;
+                };
+                let ends = resolve(store, library, &refs)?;
+                cache = self
+                    .0
+                    .cache
+                    .lock()
+                    .map_err(|_| "Database cache lock poisoned")?;
+                if crate::events::generation() != generation {
+                    continue;
+                }
+                let Some(entry) = cache
+                    .entries
+                    .get_mut(id)
+                    .filter(|entry| entry.token == token)
+                else {
+                    continue;
+                };
+                entry.snapshot.update_resolved_refs(&refs, ends)?;
+                entry.resolved_generation = Some(generation);
                 continue;
             }
             let schema = entry.snapshot.database.schema.clone();
@@ -836,6 +908,103 @@ mod tests {
         assert!(!cache.entries.contains_key(&second.id));
         assert!(cache.entries.contains_key(&first.id));
         assert!(cache.entries.contains_key(&third.id));
+    }
+
+    #[test]
+    fn generation_refreshes_relation_sort_and_broken_sources() {
+        use key_store::databases::ViewSort;
+        let root = tempfile::tempdir().unwrap();
+        let store = Store::open(root.path()).unwrap();
+        let library = key_library::Library::open(root.path()).unwrap();
+        let lifecycle = Lifecycle::default();
+        let table = lifecycle.create(&store, &library, "Table").unwrap();
+        let a = store
+            .insert_source(serde_json::from_value(json!({"kind":"pdf","title":"Alpha"})).unwrap())
+            .unwrap();
+        let b = store
+            .insert_source(serde_json::from_value(json!({"kind":"pdf","title":"Beta"})).unwrap())
+            .unwrap();
+        let mut schema = store.database(&table.id).unwrap().unwrap().schema;
+        schema.columns.push(Column {
+            id: "relation".into(),
+            name: "Relation".into(),
+            kind: "relation".into(),
+            config: json!({}),
+        });
+        store.save_database_schema(&table.id, &schema).unwrap();
+        for (rank, row, source) in [("A", "a", &a), ("B", "b", &b)] {
+            store
+                .save_database_row(
+                    &table.id,
+                    Some(row),
+                    rank,
+                    None,
+                    json!({"title":row,"relation":[{"kind":"source","id":source.id}]})
+                        .as_object()
+                        .unwrap(),
+                    "",
+                )
+                .unwrap();
+        }
+        let sort = ViewSpec {
+            sorts: vec![ViewSort {
+                column: "relation".into(),
+                descending: false,
+            }],
+            ..Default::default()
+        };
+        let first = lifecycle
+            .window(&store, &library, &table.id, &sort, 0, 10)
+            .unwrap();
+        assert_eq!(
+            first
+                .rows
+                .iter()
+                .map(|row| row.id.as_str())
+                .collect::<Vec<_>>(),
+            vec!["a", "b"]
+        );
+        store
+            .update_source(&a.id, json!({"title":"Zulu"}).as_object().unwrap())
+            .unwrap();
+        crate::events::library_changed();
+        let renamed = lifecycle
+            .window(&store, &library, &table.id, &sort, 0, 10)
+            .unwrap();
+        assert_eq!(
+            renamed
+                .rows
+                .iter()
+                .map(|row| row.id.as_str())
+                .collect::<Vec<_>>(),
+            vec!["b", "a"]
+        );
+        assert!(
+            renamed
+                .resolved_refs
+                .iter()
+                .any(|end| end.id == a.id && end.title == "Zulu" && end.exists)
+        );
+        let search = ViewSpec {
+            search: "Zulu".into(),
+            ..Default::default()
+        };
+        let found = lifecycle
+            .window(&store, &library, &table.id, &search, 0, 10)
+            .unwrap();
+        assert_eq!(found.total, 1);
+        assert_eq!(found.rows[0].id, "a");
+        store.delete(&[a.id.clone()]).unwrap();
+        crate::events::library_changed();
+        let deleted = lifecycle
+            .window(&store, &library, &table.id, &ViewSpec::default(), 0, 10)
+            .unwrap();
+        assert!(
+            deleted
+                .resolved_refs
+                .iter()
+                .any(|end| end.id == a.id && !end.exists)
+        );
     }
 
     #[test]

@@ -190,6 +190,7 @@ pub struct ViewWindow {
 struct ViewIndex {
     positions: Vec<usize>,
     groups: Vec<ViewGroup>,
+    resolved_dependent: bool,
 }
 /// In-memory rows and cached view indexes. The cache is cleared whenever rows change.
 pub struct TableSnapshot {
@@ -528,6 +529,17 @@ impl TableSnapshot {
             resolved_heap_bytes: self.resolved_heap_bytes,
         }
     }
+    /// Relation titles are required for searching or sorting relation columns.
+    pub fn view_uses_relation_titles(&self, spec: &ViewSpec) -> bool {
+        let columns = &self.database.schema.columns;
+        columns.iter().any(|column| column.kind == "relation")
+            && (!spec.search.trim().is_empty()
+                || spec.sorts.iter().any(|sort| {
+                    columns
+                        .iter()
+                        .any(|column| column.kind == "relation" && column.id == sort.column)
+                }))
+    }
     /// Whether this view needs lookup values across the full row set to evaluate it.
     pub fn view_uses_lookups(&self, spec: &ViewSpec) -> bool {
         fn filter_uses(filter: &ViewFilter, ids: &HashSet<&str>) -> bool {
@@ -637,17 +649,32 @@ impl TableSnapshot {
     }
     /// Distinct refs needed to search relation titles throughout this snapshot.
     pub fn refs(&self) -> Vec<ItemRef> {
-        self.rows
+        self.refs_range(0, self.rows.len())
+    }
+    /// Reference identities in a bounded range of snapshot rows.
+    pub fn refs_range(&self, offset: usize, limit: usize) -> Vec<ItemRef> {
+        let columns = self
+            .database
+            .schema
+            .columns
             .iter()
-            .flat_map(|row| {
-                super::relations::refs_in_row(
-                    &row.to_public(&self.database.schema),
-                    &self.database.schema,
-                )
-            })
-            .collect::<HashSet<_>>()
-            .into_iter()
-            .collect()
+            .enumerate()
+            .filter(|(_, c)| c.kind == "relation")
+            .collect::<Vec<_>>();
+        let mut refs = HashSet::new();
+        for row in self.rows.iter().skip(offset).take(limit) {
+            refs.extend(row.subject.iter().cloned());
+            for (index, column) in &columns {
+                if let Some(values) = row.value(*index, column).as_array() {
+                    refs.extend(
+                        values.iter().filter_map(|value| {
+                            serde_json::from_value::<ItemRef>(value.clone()).ok()
+                        }),
+                    );
+                }
+            }
+        }
+        refs.into_iter().collect()
     }
     /// Update titles and existence together; search indexes depend on these values.
     pub fn update_resolved_refs(
@@ -662,10 +689,12 @@ impl TableSnapshot {
         {
             return Err("Resolved refs do not match request".into());
         }
+        self.resolved = Default::default();
+        self.resolved_heap_bytes = 0;
         for (item, end) in refs.iter().cloned().zip(ends) {
             self.put_resolved(item, end);
         }
-        self.cache.clear();
+        self.cache.retain(|(_, index)| !index.resolved_dependent);
         Ok(())
     }
     #[cfg(test)]
@@ -776,7 +805,19 @@ impl TableSnapshot {
                 let group_key = group.map(|(i, c, t)| t.sort_key(&row.value(i, c), &c.config));
                 let keys = sorts
                     .iter()
-                    .map(|(i, c, t, _)| t.sort_key(&row.value(*i, c), &c.config))
+                    .map(|(i, c, t, _)| {
+                        let value = row.value(*i, c);
+                        if c.kind == "relation"
+                            && value.as_array().is_some_and(|items| !items.is_empty())
+                        {
+                            SortKey::Text(
+                                t.search_text(&value, &c.config, &self.resolved)
+                                    .to_lowercase(),
+                            )
+                        } else {
+                            t.sort_key(&value, &c.config)
+                        }
+                    })
                     .collect::<Vec<_>>();
                 (i, group_key, keys)
             })
@@ -829,6 +870,7 @@ impl TableSnapshot {
         Ok(ViewIndex {
             positions: entries.into_iter().map(|e| e.0).collect(),
             groups,
+            resolved_dependent: self.view_uses_relation_titles(spec),
         })
     }
     /// A window is independent of the representation of the cached view index.
@@ -1195,6 +1237,68 @@ impl ViewWindow {
 mod compact_tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn refreshing_relation_titles_keeps_cell_only_indexes() {
+        let root = tempfile::tempdir().unwrap();
+        let store = Store::open(root.path()).unwrap();
+        let note = store.save_note(None, None, "Note", "", None).unwrap();
+        let schema = Schema {
+            columns: vec![
+                Column {
+                    id: "title".into(),
+                    name: "Title".into(),
+                    kind: "title".into(),
+                    config: json!({}),
+                },
+                Column {
+                    id: "link".into(),
+                    name: "Link".into(),
+                    kind: "relation".into(),
+                    config: json!({}),
+                },
+            ],
+            title_column: "title".into(),
+            views: vec![],
+        };
+        store.create_database("db", &schema).unwrap();
+        store
+            .save_database_row(
+                "db",
+                Some("r"),
+                "A",
+                None,
+                json!({"title":"Row", "link":[{"kind":"note","id":note.id}]})
+                    .as_object()
+                    .unwrap(),
+                "",
+            )
+            .unwrap();
+        let mut snapshot = store.database_snapshot_unresolved("db").unwrap();
+        let plain = ViewSpec::default();
+        let relation = ViewSpec {
+            sorts: vec![ViewSort {
+                column: "link".into(),
+                descending: false,
+            }],
+            ..Default::default()
+        };
+        let refs = snapshot.refs();
+        snapshot
+            .update_resolved_refs(&refs, store.resolve_item_refs(&refs).unwrap())
+            .unwrap();
+        snapshot.window(&plain, 0, 1).unwrap();
+        snapshot.window(&relation, 0, 1).unwrap();
+        assert_eq!(snapshot.cache_len_for_test(), 2);
+        snapshot
+            .update_resolved_refs(&refs, store.resolve_item_refs(&refs).unwrap())
+            .unwrap();
+        assert_eq!(snapshot.cache_len_for_test(), 1);
+        snapshot.window(&plain, 0, 1).unwrap();
+        assert_eq!(snapshot.cache_len_for_test(), 1);
+        snapshot.window(&relation, 0, 1).unwrap();
+        assert_eq!(snapshot.cache_len_for_test(), 2);
+    }
 
     #[test]
     fn snapshot_pages_use_rank_and_id_and_reject_a_changed_revision() {

@@ -3177,6 +3177,7 @@ impl Host {
         binary: &[u8],
         headers: &http::HeaderMap,
     ) -> Result<Output, String> {
+        let _generation = crate::events::CommandGeneration::new(command);
         let body = ipc::InvokeBody::Raw(binary.to_vec());
         let request = ipc::Request {
             headers,
