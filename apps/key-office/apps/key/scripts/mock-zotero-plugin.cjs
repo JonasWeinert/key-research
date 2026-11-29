@@ -16,6 +16,8 @@ async function startMockZotero({ port = 0, token = "a".repeat(48), library = { c
   let edits = 0;
   // "ok", "missing" (Zotero without the plugin: 404 for /key-sync/…).
   let mode = "ok";
+  // The plugin's "Let Key change items in this library".
+  let writable = true;
   const children = (record) => [
     ...(record.attachments ?? []).flatMap((a) => [a.key, ...(a.annotations ?? []).map((n) => n.key)]),
     ...(record.notes ?? []).map((n) => n.key),
@@ -52,8 +54,37 @@ async function startMockZotero({ port = 0, token = "a".repeat(48), library = { c
       return { records: [...found.values()], missing };
     },
     versions: async () => [...items.values()].map((r) => ({ key: r.key, stamp: r.stamp, deleted: !!r.deleted })),
+    canWrite: () => writable,
+    // As the plugin does it: a field goes to the first name given (the mock has no item
+    // types to check against), and nothing is saved when the item changed since `stamp`.
+    write: async (_, writes) => {
+      const results = [];
+      const written = [];
+      for (const write of writes) {
+        const record = items.get(write.key);
+        if (!record) results.push({ key: write.key, ok: false, error: "missing" });
+        else if (record.deleted) results.push({ key: write.key, ok: false, error: "trashed" });
+        else if (write.stamp !== null && write.stamp !== record.stamp) results.push({ key: write.key, ok: false, error: "stale" });
+        else {
+          const next = structuredClone(record);
+          const skipped = [];
+          for (const field of write.fields) {
+            if (!field.names.length) skipped.push(field.id);
+            else if (field.value === "") delete next.fields[field.names[0]];
+            else next.fields[field.names[0]] = field.value;
+          }
+          if (write.creators) next.creators = write.creators;
+          const lower = (list) => list.map((t) => t.toLowerCase());
+          next.tags = [...next.tags.filter((t) => !lower(write.removeTags).includes(t.toLowerCase())), ...write.addTags.filter((t) => !lower(next.tags).includes(t.toLowerCase()))];
+          next.collections = [...next.collections.filter((c) => !write.removeCollections.includes(c)), ...write.addCollections.filter((c) => collections.has(c) && !next.collections.includes(c))];
+          written.push(put(next));
+          results.push({ key: write.key, ok: true, skipped });
+        }
+      }
+      return { results, items: written };
+    },
   };
-  const api = createAPI({ journal, adapter, token: () => token, version: "1.0.0", zoteroVersion: () => "9.0.6 (mock)" });
+  const api = createAPI({ journal, adapter, token: () => token, version: "1.1.0", zoteroVersion: () => "9.0.6 (mock)" });
 
   const server = http.createServer((req, res) => {
     let body = "";
@@ -80,6 +111,7 @@ async function startMockZotero({ port = 0, token = "a".repeat(48), library = { c
     token,
     journal,
     setMode: (next) => (mode = next),
+    setWritable: (next) => (writable = !!next),
     put: (record) => put(record),
     edit: (key, change) => {
       const record = structuredClone(items.get(key));

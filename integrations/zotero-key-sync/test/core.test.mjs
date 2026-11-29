@@ -90,3 +90,67 @@ test("the API checks the pairing code and pages items by scope", async () => {
   const changes = JSON.parse((await call("GET", "/key-sync/changes", { token: "secret-token", search: { since: "0" } }))[2]);
   assert.deepEqual(changes.changes.map((c) => c.kind), ["ping"]);
 });
+
+test("write is offered only by an adapter that writes, and passes clean writes on", async () => {
+  const journal = new Journal({});
+  const seen = [];
+  const base = {
+    libraries: async () => [],
+    defaultLibraryID: () => 1,
+  };
+  const call = (adapter, name, data) =>
+    createAPI({ journal, adapter, token: () => "t".repeat(48), version: "1.1.0", zoteroVersion: () => "9" }).handle({
+      method: data ? "POST" : "GET",
+      pathname: `/key-sync/${name}`,
+      headers: { authorization: `Bearer ${"t".repeat(48)}` },
+      data,
+    });
+  const body = async (answer) => JSON.parse((await answer)[2]);
+
+  assert.equal((await body(call(base, "handshake"))).write, false);
+  assert.equal((await call(base, "write", { items: [] }))[0], 403);
+
+  let allowed = false;
+  const writer = {
+    ...base,
+    canWrite: () => allowed,
+    write: async (libraryID, writes) => {
+      seen.push([libraryID, writes]);
+      return { results: writes.map((w) => ({ key: w.key, ok: true, skipped: [] })), items: [] };
+    },
+  };
+  assert.equal((await body(call(writer, "handshake"))).write, false);
+  assert.equal((await call(writer, "write", { items: [{ key: "A" }] }))[0], 403);
+  allowed = true;
+  assert.equal((await body(call(writer, "handshake"))).write, true);
+  const answer = await body(
+    call(writer, "write", {
+      libraryID: 3,
+      items: [
+        { key: "A", stamp: "s1", fields: [{ id: "f:title", names: ["title", 7], value: 12 }, "junk"], creators: [{ creatorType: "author", name: "WHO" }, { lastName: "Palma" }, {}], addTags: ["x", 1], removeCollections: "no" },
+        { stamp: "s2" },
+      ],
+    }),
+  );
+  assert.deepEqual(answer.results, [{ key: "A", ok: true, skipped: [] }]);
+  assert.deepEqual(seen, [
+    [
+      3,
+      [
+        {
+          key: "A",
+          stamp: "s1",
+          fields: [{ id: "f:title", names: ["title"], value: "12" }],
+          creators: [
+            { creatorType: "author", name: "WHO" },
+            { creatorType: "", firstName: "", lastName: "Palma" },
+          ],
+          addTags: ["x"],
+          removeTags: [],
+          addCollections: [],
+          removeCollections: [],
+        },
+      ],
+    ],
+  ]);
+});

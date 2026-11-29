@@ -589,7 +589,7 @@ impl Store {
         db.query_row(
             "SELECT (SELECT count(*) || ':' || coalesce(max(updated_at), 0) || ':' || coalesce(sum(trashed_at IS NOT NULL), 0) FROM sources)
               || '/' || (SELECT count(*) || ':' || coalesce(sum(rowid), 0) FROM source_collections)
-              || '/' || (SELECT count(*) || ':' || group_concat(id || name || coalesce(parent_id, ''), '') FROM collections)
+              || '/' || (SELECT count(*) || ':' || coalesce(group_concat(id || name || coalesce(parent_id, ''), ''), '') FROM collections)
               || '/' || (SELECT count(*) || ':' || coalesce(max(updated_at), 0) FROM notes)
               || '/' || coalesce((SELECT value FROM meta WHERE key = ?1), '0')",
             [REVISION_META],

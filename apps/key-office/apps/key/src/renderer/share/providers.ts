@@ -56,7 +56,7 @@ function copyActions(t: ShareTarget): ShareAction[] {
   ];
 }
 
-/** Export references (BibTeX, RIS, CSL-JSON…) and highlights (Markdown) for sources. */
+/** Export references (BibTeX, RIS, EndNote, CSL-JSON…) and highlights (Markdown) for sources. */
 function sourceExports(t: ShareTarget): ShareAction[] {
   const ids = wholeSources(t).map(({ item }) => item.id);
   const workspaceId = t.workspaceId ?? invoker().workspaceId;

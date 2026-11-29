@@ -2,7 +2,7 @@
 // duplicate checks and undo): drop or pick a file or paste text, check a preview, choose
 // where it goes and what happens to duplicates, follow the progress, read the summary
 // and undo the whole import in one click. Export writes a selection, a collection or the
-// library to BibTeX, BibLaTeX, RIS, CSL-JSON or CSV, copies it, or keeps it exported.
+// library to BibTeX, BibLaTeX, RIS, EndNote, CSL-JSON, CSV or TSV, copies it, or keeps it exported.
 // Opened anywhere with `openBibImport()` / `openBibExport()`.
 import { Button } from "@key/design-system";
 import { SegmentedTabs } from "@key-reader/ui/SegmentedTabs";
@@ -15,23 +15,30 @@ import type { StatusItem } from "../shared/status-items";
 import "./biblio.css";
 import { Explain } from "./explain";
 
-export type BibFormat = "bibtex" | "biblatex" | "ris" | "csl-json" | "csv" | "tsv" | "endnote-xml";
+// The formats key-biblio reads (`Format`); it writes all but PubMed (MEDLINE) and MODS.
+export type BibFormat = "bibtex" | "biblatex" | "ris" | "csl-json" | "csv" | "tsv" | "endnote-xml" | "endnote-tagged" | "medline" | "mods";
 export const EXPORT_FORMATS: [BibFormat, string, string][] = [
   ["bibtex", "BibTeX", "bib"],
   ["biblatex", "BibLaTeX", "bib"],
   ["ris", "RIS", "ris"],
+  ["endnote-xml", "EndNote XML", "xml"],
+  ["endnote-tagged", "EndNote (.enw)", "enw"],
   ["csl-json", "CSL-JSON", "json"],
   ["csv", "CSV", "csv"],
+  ["tsv", "TSV", "tsv"],
 ];
 const IMPORT_FORMATS: [BibFormat, string][] = [
   ["bibtex", "BibTeX or BibLaTeX"],
   ["ris", "RIS"],
+  ["endnote-xml", "EndNote XML"],
+  ["endnote-tagged", "EndNote (.enw)"],
+  ["medline", "PubMed (.nbib)"],
+  ["mods", "MODS XML"],
   ["csl-json", "CSL-JSON"],
   ["csv", "CSV"],
   ["tsv", "TSV"],
-  ["endnote-xml", "EndNote XML"],
 ];
-const IMPORT_EXTENSIONS = ["bib", "bibtex", "ris", "json", "csv", "tsv", "txt", "xml", "enw"];
+const IMPORT_EXTENSIONS = ["bib", "bibtex", "ris", "enw", "nbib", "medline", "xml", "json", "csv", "tsv", "tab", "txt"];
 
 export interface ExportOptions {
   notes: boolean;
@@ -158,7 +165,7 @@ export interface ExportRequest {
 export const openBibImport = (request: ImportRequest = {}) => window.dispatchEvent(new CustomEvent("key:open-bib-import", { detail: request }));
 export const openBibExport = (request: ExportRequest = {}) => window.dispatchEvent(new CustomEvent("key:open-bib-export", { detail: request }));
 /** Bibliography files among dropped paths (the rest are sources to add). */
-export const isBibliographyPath = (path: string) => /\.(bib|bibtex|ris|enw|nbib)$/i.test(path);
+export const isBibliographyPath = (path: string) => /\.(bib|bibtex|ris|enw|nbib|medline)$/i.test(path);
 
 /** The sheets, over any tab (mounted once by the shell). */
 export function BiblioSheets({ invoke, workspaceId }: { invoke: Invoke; workspaceId?: string }) {
@@ -312,7 +319,7 @@ function ImportFlow({ invoke, workspaceId, request, onClose, onBusy }: { invoke:
   const title = report ? (report.undone ? "Import undone" : "Import finished") : "Import references";
   const lede =
     step === "source"
-      ? "BibTeX, BibLaTeX, RIS, CSL-JSON, CSV or EndNote XML. Fields Key has no place for are kept as properties."
+      ? "BibTeX, BibLaTeX, RIS, EndNote (XML or .enw), PubMed (.nbib), MODS, CSL-JSON or CSV. Fields Key has no place for are kept as properties."
       : step === "preview" && preview
         ? `${preview.formatLabel} · ${plural(preview.total, "entry", "entries")}${input.name ? ` from ${input.name}` : ""}`
         : step === "done" && report

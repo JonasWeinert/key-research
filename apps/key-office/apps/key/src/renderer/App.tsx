@@ -622,9 +622,10 @@ export default function App() {
     task(() => api().tabAction("switch-workspace", { workspaceId: id, newWindow }));
   const [switcherRequest, setSwitcherRequest] = useState(0);
   // The Zotero sheet, from the status bar or the library's Add menu, over any tab.
-  const [zoteroSheet, setZoteroSheet] = useState(false);
+  const [zoteroSheet, setZoteroSheet] = useState<boolean | "import" | "sync">(false);
   useEffect(() => {
-    const open = () => setZoteroSheet(true);
+    // The Add sheet opens it on a mode's second step (`detail.mode`); otherwise at the start.
+    const open = (e: Event) => setZoteroSheet((e as CustomEvent<{ mode?: "import" | "sync" } | undefined>).detail?.mode ?? true);
     window.addEventListener("key:open-zotero", open);
     return () => window.removeEventListener("key:open-zotero", open);
   }, []);
@@ -1429,6 +1430,7 @@ export default function App() {
           workspaceId={workspaceId}
           // The window's own workspace: another one syncing already is not this one's setup.
           target={workspaceId ?? undefined}
+          initialMode={zoteroSheet === true ? undefined : zoteroSheet}
           onClose={() => setZoteroSheet(false)}
           onDone={(workspace, report, mode) => {
             toast(mode === "sync" ? `“${workspace.name}” is now in sync with Zotero` : `Imported ${report.items.toLocaleString()} items from Zotero into “${workspace.name}”`);

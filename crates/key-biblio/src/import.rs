@@ -688,6 +688,6 @@ pub fn undo(store: &Store, id: &str) -> Result<Report, String> {
 
 /// Reads a file or pasted text into records, picking the format when it is not given.
 pub fn read(text: &str, file_name: Option<&str>, format: Option<Format>, progress: &dyn Fn(usize, usize)) -> Result<Parsed, String> {
-    let format = format.or_else(|| crate::detect(text, file_name)).ok_or("Key could not tell the format. Choose BibTeX, RIS, CSL-JSON, CSV or EndNote XML.")?;
+    let format = format.or_else(|| crate::detect(text, file_name)).ok_or("Key could not tell the format. Choose BibTeX, RIS, EndNote XML, EndNote tagged, PubMed (MEDLINE), MODS XML, CSL-JSON or CSV.")?;
     crate::parse(text, format, progress)
 }

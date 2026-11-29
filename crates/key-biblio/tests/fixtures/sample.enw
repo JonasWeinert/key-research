@@ -1,0 +1,51 @@
+%0 Journal Article
+%A Palma, Michelle A.
+%A Huseynov, Samir
+%A World Health Organization,
+%T Health information and
+dietary choices
+%J Journal of Health Economics
+%O J Health Econ
+%D 2022
+%8 Mar 15
+%V 81
+%N 2
+%P 102565
+%@ 0167-6296
+%R 10.1016/j.jhealeco.2021.102565
+%M 35000001
+%W NLM
+%2 PMC7654321
+%U https://example.org/a
+%X An abstract that runs
+over two lines.
+%K nutrition
+labels
+%G eng
+%F palma2022
+
+%0 Book
+%A Knuth, Donald E.
+%T The Art of Computer Programming
+%I Addison-Wesley
+%C Reading, MA
+%D 1968
+%7 1
+%@ 978-0-201-03801-3
+
+%0 Book Section
+%A Doe, Jane
+%E Editor, Ed
+%T A Chapter
+%B A Book of Chapters
+%S A Series
+%D 2010
+%P 5-25
+
+%0 Thesis
+%A Öztürk, Ayşe
+%T Straßenverkehr in Großstädten
+%I Technische Universität München
+%C München
+%D 2015
+%9 PhD thesis

@@ -17,6 +17,7 @@ import { FileSettings } from "./file-names";
 import { FeedsManager } from "./FeedsManager";
 import MergeReview from "./MergeReview";
 import { ZoteroImport } from "./ZoteroImport";
+import { BibLinksSettings, EndNoteSettings } from "./ReferenceManagerSettings";
 import { ZoteroSettings, zoteroWorkspaceOf } from "./ZoteroSyncSettings";
 import { openTagManager } from "./tag-manager-open";
 import { WORKSPACE_COLORS, WORKSPACE_ICONS } from "./WorkspaceSwitcher";
@@ -137,6 +138,9 @@ export default function WorkspaceSettings({
         )}
         {current === "workspace" && <General invoke={invoke} workspace={workspace} ws={ws} onClose={onClose} onChanged={onWorkspacesChanged} onRemoved={onRemoved} />}
         {current === "zotero" && <Zotero invoke={invoke} workspace={workspace} workspaces={workspaces} info={info} settings={settings} onSettings={onSettings} onWorkspace={onWorkspace} onChanged={onWorkspacesChanged} />}
+        {/* The other reference managers this workspace follows; each shows nothing until one is set up. */}
+        {current === "zotero" && <EndNoteSettings invoke={invoke} workspaceId={workspace.id} />}
+        {current === "zotero" && <BibLinksSettings invoke={invoke} workspaceId={workspace.id} />}
         {current === "indexing" && <Indexing invoke={invoke} workspaceId={id} ws={ws} />}
         {current === "citations" && (
           <>

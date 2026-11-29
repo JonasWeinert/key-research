@@ -2309,8 +2309,10 @@ version = "0.1.0"
 dependencies = [
  "key-cite",
  "key-store",
+ "rusqlite",
  "serde",
  "serde_json",
+ "sha2 0.10.9",
  "unicode-normalization",
 ]
 
@@ -2353,6 +2355,7 @@ dependencies = [
  "key-cite",
  "key-connectors",
  "key-embed",
+ "key-endnote",
  "key-index",
  "key-library",
  "key-models",
@@ -2387,6 +2390,17 @@ dependencies = [
  "serde",
  "serde_json",
  "zed-reqwest",
+]
+
+[[package]]
+name = "key-endnote"
+version = "0.1.0"
+dependencies = [
+ "key-store",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]

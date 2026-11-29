@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<modsCollection xmlns="http://www.loc.gov/mods/v3" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.loc.gov/mods/v3 http://www.loc.gov/standards/mods/v3/mods-3-2.xsd">
+  <mods>
+    <titleInfo><title>Health information and dietary choices</title></titleInfo>
+    <titleInfo type="abbreviated"><title>Health information</title></titleInfo>
+    <typeOfResource>text</typeOfResource>
+    <genre authority="local">journalArticle</genre>
+    <genre authority="marcgt">periodical</genre>
+    <name type="personal"><namePart type="family">Palma</namePart><namePart type="given">Michelle A.</namePart><role><roleTerm type="code" authority="marcrelator">aut</roleTerm></role></name>
+    <name type="personal"><namePart type="family">Huseynov</namePart><namePart type="given">Samir</namePart><role><roleTerm type="code" authority="marcrelator">aut</roleTerm></role></name>
+    <name type="corporate"><namePart>World Health Organization</namePart><role><roleTerm type="code" authority="marcrelator">aut</roleTerm></role></name>
+    <abstract>An abstract with 5 &lt; 6.</abstract>
+    <subject><topic>nutrition</topic></subject>
+    <subject><topic>labels</topic></subject>
+    <language><languageTerm type="text">en</languageTerm></language>
+    <identifier type="doi">10.1016/j.jhealeco.2021.102565</identifier>
+    <identifier type="citekey">palma2022</identifier>
+    <location><url dateLastAccessed="2022-04-01" usage="primary display">https://example.org/a</url></location>
+    <note>A reader's note.</note>
+    <relatedItem type="host">
+      <titleInfo><title>Journal of Health Economics</title></titleInfo>
+      <titleInfo type="abbreviated"><title>J Health Econ</title></titleInfo>
+      <originInfo><issuance>continuing</issuance></originInfo>
+      <genre authority="marcgt">periodical</genre>
+      <genre>academic journal</genre>
+      <identifier type="issn">0167-6296</identifier>
+      <part>
+        <detail type="volume"><number>81</number></detail>
+        <detail type="issue"><number>2</number></detail>
+        <extent unit="pages"><start>102565</start></extent>
+        <date encoding="w3cdtf">2022-03-15</date>
+      </part>
+    </relatedItem>
+  </mods>
+  <mods ID="knuth1968">
+    <titleInfo><nonSort>The</nonSort><title>Art of Computer Programming</title></titleInfo>
+    <typeOfResource>text</typeOfResource>
+    <genre authority="marcgt">book</genre>
+    <name type="personal"><namePart>Knuth, Donald E.</namePart></name>
+    <originInfo><place><placeTerm type="code" authority="marccountry">mau</placeTerm></place><place><placeTerm type="text">Reading, MA</placeTerm></place><publisher>Addison-Wesley</publisher><dateIssued>1968</dateIssued><edition>1</edition><issuance>monographic</issuance></originInfo>
+    <identifier type="isbn">978-0-201-03801-3</identifier>
+  </mods>
+  <mods>
+    <titleInfo><title>A Chapter</title></titleInfo>
+    <genre authority="local">bookSection</genre>
+    <name type="personal"><namePart type="given">Jane</namePart><namePart type="family">Doe</namePart><role><roleTerm type="text">author</roleTerm></role></name>
+    <relatedItem type="host">
+      <titleInfo><title>A Book of Chapters</title></titleInfo>
+      <name type="personal"><namePart type="family">Editor</namePart><namePart type="given">Ed</namePart><role><roleTerm type="code" authority="marcrelator">edt</roleTerm></role></name>
+      <genre authority="marcgt">book</genre>
+      <originInfo><publisher>Press</publisher><copyrightDate encoding="w3cdtf">2010</copyrightDate><issuance>monographic</issuance></originInfo>
+      <part><extent unit="pages"><start>5</start><end>25</end></extent></part>
+      <relatedItem type="series"><titleInfo><title>A Series</title></titleInfo></relatedItem>
+    </relatedItem>
+  </mods>
+  <mods>
+    <titleInfo><title>Straßenverkehr in Großstädten</title></titleInfo>
+    <genre authority="marcgt">thesis</genre>
+    <genre>Ph.D. thesis</genre>
+    <name type="personal"><namePart type="family">Öztürk</namePart><namePart type="given">Ayşe</namePart></name>
+    <originInfo><publisher>Technische Universität München</publisher><dateIssued encoding="iso8601">2015-06-01T00:00:00Z</dateIssued></originInfo>
+  </mods>
+</modsCollection>

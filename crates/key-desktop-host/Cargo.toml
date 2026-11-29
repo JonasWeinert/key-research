@@ -36,6 +36,7 @@ key-embed = { path = "../key-embed" }
 key-models = { path = "../key-models" }
 key-index = { path = "../key-index" }
 key-zotero = { path = "../key-zotero" }
+key-endnote = { path = "../key-endnote" }
 key-review = { path = "../key-review" }
 key-reference = { path = "../../extensions/key-reference" }
 opendataloader-pdf = { path = "../opendataloader-pdf-rs", default-features = false, features = ["onnx"] }

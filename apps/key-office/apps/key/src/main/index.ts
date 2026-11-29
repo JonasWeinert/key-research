@@ -33,6 +33,8 @@ import { WebSearch } from "./web-search";
 import { publicSettings, type KeyedServices } from "./services";
 import { hostKeyRequests, onWebProvidersChanged, pushHostKeys, startKeyedServices } from "./services/setup";
 import { startZoteroPluginSync } from "./zotero-sync";
+import { startEndnoteSync } from "./endnote-sync";
+import { startBibSync } from "./bib-sync";
 import { registerAddFromSource } from "./add-from-source";
 import { Registry, type WorkspaceInfo } from "./workspaces";
 import { OfficeActions } from "./office-actions";
@@ -3942,6 +3944,12 @@ else
         const result = await dialog.showOpenDialog(w.window, { title: request.title, defaultPath: request.defaultPath, filters, properties: request.allowFolders ? ["openFile", "openDirectory"] : ["openFile"] });
         return result.canceled ? null : result.filePaths[0] ?? null;
       });
+      // Several files (and folders) at once, for the Add sheet, which sorts them itself.
+      ipcMain.handle("key:choose-paths", async (event, request: { title?: string; allowFolders?: boolean }) => {
+        const w = shell(event.sender.id);
+        const result = await dialog.showOpenDialog(w.window, { title: request?.title, properties: request?.allowFolders ? ["openFile", "openDirectory", "multiSelections"] : ["openFile", "multiSelections"] });
+        return result.canceled ? [] : result.filePaths;
+      });
       ipcMain.handle("key:add-files", async (event, workspaceId, collectionId) => {
         const w = shell(event.sender.id);
         const result = await dialog.showOpenDialog(w.window, {
@@ -4079,6 +4087,16 @@ else
         changed: () => emit("library-changed"),
         syncing: (running) => emit("zotero-syncing", running),
         check: (sender) => void shell(sender),
+      });
+      startEndnoteSync({
+        invoke: (command, args, workspaceId) => registry.invoke(command, args as Record<string, unknown>, workspaceId),
+        workspaces: () => registry.known(),
+        changed: () => emit("library-changed"),
+      });
+      startBibSync({
+        invoke: (command, args, workspaceId) => registry.invoke(command, args as Record<string, unknown>, workspaceId),
+        workspaces: () => registry.known(),
+        changed: () => emit("library-changed"),
       });
       registerAddFromSource({
         shellFor: (sender) => {

@@ -7,6 +7,7 @@ pub mod plugin;
 mod snapshot;
 mod state;
 mod sync;
+mod write;
 
 use key_store::{SourceInput, Store};
 use serde::{Deserialize, Serialize};
@@ -58,6 +59,14 @@ pub struct ImportOptions {
     /// Create Key collections for Zotero's collections and keep items filed in them.
     #[serde(default = "yes")]
     pub mirror_collections: bool,
+    /// A sync through the plugin also sends changes made in Key to Zotero: fields, creators,
+    /// tags and filing of items both have.
+    #[serde(default)]
+    pub write_back: bool,
+    /// With `write_back`: also send what Key changed on its own (metadata it looked up,
+    /// answers it filled in), not only what the user edited by hand.
+    #[serde(default)]
+    pub write_back_all: bool,
 }
 
 impl Default for ImportOptions {
@@ -72,6 +81,8 @@ impl Default for ImportOptions {
             notes: true,
             annotations: true,
             mirror_collections: true,
+            write_back: false,
+            write_back_all: false,
         }
     }
 }
@@ -114,6 +125,10 @@ pub struct ImportReport {
     pub skipped: usize,
     /// Synced before, now outside the sync's scope: kept in Key, no longer updated.
     pub unlinked: usize,
+    /// Items whose changes made in Key were written to Zotero.
+    pub pushed: usize,
+    /// Items whose changes could not be sent this time; the next sync tries again.
+    pub push_failed: usize,
     pub conflict_count: usize,
     pub conflicts: Vec<Conflict>,
 }

@@ -10,6 +10,10 @@ use std::time::Instant;
 
 const NASTY: &str = include_str!("fixtures/nasty.bib");
 const RIS: &str = include_str!("fixtures/sample.ris");
+const ENDNOTE_XML: &str = include_str!("fixtures/sample-endnote.xml");
+const ENW: &str = include_str!("fixtures/sample.enw");
+const NBIB: &str = include_str!("fixtures/sample.nbib");
+const MODS: &str = include_str!("fixtures/sample-mods.xml");
 
 fn summary(record: &Record) -> Json {
     let f = &record.source.fields;
@@ -154,6 +158,173 @@ fn csl_json_roundtrips() {
 #[test]
 fn csv_roundtrips() {
     roundtrip(RIS, Format::Ris, Format::Csv, Encoding::Unicode);
+}
+
+#[test]
+fn endnote_xml_roundtrips() {
+    roundtrip(ENDNOTE_XML, Format::EndnoteXml, Format::EndnoteXml, Encoding::Unicode);
+    roundtrip(RIS, Format::Ris, Format::EndnoteXml, Encoding::Unicode);
+    roundtrip(ENW, Format::EndnoteTagged, Format::EndnoteXml, Encoding::Unicode);
+}
+
+#[test]
+fn endnote_tagged_roundtrips() {
+    roundtrip(ENW, Format::EndnoteTagged, Format::EndnoteTagged, Encoding::Unicode);
+    roundtrip(RIS, Format::Ris, Format::EndnoteTagged, Encoding::Unicode);
+    roundtrip(ENDNOTE_XML, Format::EndnoteXml, Format::EndnoteTagged, Encoding::Unicode);
+}
+
+#[test]
+fn endnote_files_read_as_expected() {
+    let text = |r: &Record, f: &str| r.source.fields.get(f).and_then(Json::as_str).map(String::from);
+    for (file, format) in [(ENDNOTE_XML, Format::EndnoteXml), (ENW, Format::EndnoteTagged)] {
+        let parsed = parse(file, format, &|_, _| {}).unwrap();
+        assert!(parsed.warnings.is_empty(), "{:?}", parsed.warnings);
+        assert_eq!(parsed.records.len(), 4);
+        let article = &parsed.records[0];
+        assert_eq!(text(article, "itemType").as_deref(), Some("article"));
+        assert!(article.title().starts_with("Health information") && article.title().ends_with("dietary choices"), "{}", article.title());
+        assert_eq!(article.source.creators.len(), 3);
+        assert_eq!(article.source.creators[0].family.as_deref(), Some("Palma"));
+        assert_eq!(article.source.creators[2].literal.as_deref(), Some("World Health Organization"));
+        assert_eq!(text(article, "containerTitle").as_deref(), Some("Journal of Health Economics"));
+        assert_eq!(text(article, "containerShort").as_deref(), Some("J Health Econ"));
+        assert_eq!(text(article, "date").as_deref(), Some("2022-03-15"));
+        assert_eq!((text(article, "volume").as_deref(), text(article, "issue").as_deref()), (Some("81"), Some("2")));
+        assert_eq!(text(article, "issn").as_deref(), Some("0167-6296"));
+        assert_eq!(text(article, "isbn"), None);
+        assert_eq!(text(article, "doi").as_deref(), Some("10.1016/j.jhealeco.2021.102565"));
+        assert_eq!(text(article, "pmid").as_deref(), Some("35000001"));
+        assert_eq!(text(article, "pmcid").as_deref(), Some("PMC7654321"));
+        assert_eq!(text(article, "citationKey").as_deref(), Some("palma2022"));
+        assert_eq!(article.source.tags, ["nutrition", "labels"]);
+        assert_eq!(text(&parsed.records[1], "isbn").as_deref(), Some("978-0-201-03801-3"));
+        let chapter = &parsed.records[2];
+        assert_eq!(text(chapter, "itemType").as_deref(), Some("chapter"));
+        assert_eq!(text(chapter, "containerTitle").as_deref(), Some("A Book of Chapters"));
+        assert_eq!(text(chapter, "series").as_deref(), Some("A Series"));
+        assert!(chapter.source.creators.iter().any(|c| c.role == "editor" && c.family.as_deref() == Some("Editor")));
+        let thesis = &parsed.records[3];
+        assert_eq!(text(thesis, "institution").as_deref(), Some("Technische Universität München"));
+        assert_eq!(text(thesis, "genre").as_deref(), Some("PhD thesis"));
+    }
+}
+
+#[test]
+fn endnote_xml_is_written_the_way_endnote_reads_it() {
+    let (_dir, store) = store();
+    import_all(&store, ENDNOTE_XML, Format::EndnoteXml);
+    let (written, count) = export::export(&store, &Scope::default(), Format::EndnoteXml, &ExportOptions::default()).unwrap();
+    assert_eq!(count, 4);
+    assert!(written.starts_with("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<xml><records>\n<record>"), "{written}");
+    assert!(written.trim_end().ends_with("</records></xml>"));
+    assert!(written.contains("<ref-type name=\"Journal Article\">17</ref-type>"));
+    assert!(written.contains("<ref-type name=\"Book Section\">5</ref-type>"));
+    assert!(written.contains("<author>World Health Organization,</author>"));
+    assert!(written.contains("<periodical><full-title>Journal of Health Economics</full-title><abbr-1>J Health Econ</abbr-1></periodical>"));
+    assert!(written.contains("<dates><year>2022</year><pub-dates><date>Mar 15</date></pub-dates></dates>"));
+    assert!(written.contains("<abstract>An abstract with 5 &lt; 6.</abstract>"));
+    assert!(written.contains("<accession-num>35000001</accession-num>") && written.contains("<custom2>PMC7654321</custom2>"));
+    // The children of a record come in the DTD's order.
+    let record = written.split("</record>").find(|r| r.contains("Journal Article")).unwrap();
+    let at = |tag: &str| record.find(&format!("<{tag}")).unwrap_or_else(|| panic!("{tag} missing"));
+    let order = ["database", "source-app", "rec-number", "ref-type", "contributors", "titles", "periodical", "pages", "volume", "number", "keywords", "dates", "isbn", "accession-num", "electronic-resource-num", "abstract", "label", "remote-database-provider", "language", "urls", "custom2"];
+    assert!(order.windows(2).all(|pair| at(pair[0]) < at(pair[1])), "{record}");
+}
+
+#[test]
+fn medline_reads_into_the_library() {
+    let text = |r: &Record, f: &str| r.source.fields.get(f).and_then(Json::as_str).map(String::from);
+    assert_eq!(key_biblio::detect(NBIB, Some("pubmed-set.txt")), Some(Format::Medline));
+    assert_eq!(key_biblio::detect("", Some("pubmed.nbib")), Some(Format::Medline));
+    let parsed = import::read(NBIB, Some("pubmed.nbib"), None, &|_, _| {}).unwrap();
+    assert_eq!(parsed.format, Format::Medline);
+    assert_eq!(parsed.records.len(), 2);
+    let article = &parsed.records[0];
+    assert_eq!(text(article, "title").as_deref(), Some("Health information and dietary choices: evidence from a field experiment."));
+    assert_eq!(text(article, "itemType").as_deref(), Some("article"));
+    assert_eq!(text(article, "containerTitle").as_deref(), Some("Journal of health economics"));
+    assert_eq!(text(article, "containerShort").as_deref(), Some("J Health Econ"));
+    assert_eq!(text(article, "date").as_deref(), Some("2022-03-15"));
+    assert_eq!(text(article, "doi").as_deref(), Some("10.1016/j.jhealeco.2021.102565"));
+    assert_eq!(text(article, "issn").as_deref(), Some("1879-1646"));
+    assert_eq!(text(article, "pmid").as_deref(), Some("35000001"));
+    assert_eq!(text(article, "pmcid").as_deref(), Some("PMC7654321"));
+    assert!(text(article, "abstract").unwrap().ends_with("spans more than one line."));
+    assert_eq!(article.source.creators.iter().map(|c| c.family.clone().or(c.literal.clone()).unwrap()).collect::<Vec<_>>(), ["Palma", "Huseynov", "Label Study Group"]);
+    assert_eq!(article.source.tags, ["Food Labeling", "Humans", "nutrition"]);
+    assert_eq!(article.source.properties.get("medline.PT").and_then(Json::as_str), Some("Journal Article; Randomized Controlled Trial"));
+    assert_eq!(text(&parsed.records[1], "itemType").as_deref(), Some("preprint"));
+    assert_eq!(text(&parsed.records[1], "date").as_deref(), Some("2021"));
+    let (_dir, store) = store();
+    assert_eq!(import_all(&store, NBIB, Format::Medline).added, 2);
+    // What PubMed gave goes out again in the formats Key writes; MEDLINE itself is read only.
+    let (ris, _) = export::export(&store, &Scope::default(), Format::Ris, &ExportOptions::default()).unwrap();
+    let back = parse(&ris, Format::Ris, &|_, _| {}).unwrap();
+    assert!(back.records.iter().any(|r| text(r, "doi").as_deref() == Some("10.1016/j.jhealeco.2021.102565")));
+    let refused = export::export(&store, &Scope::default(), Format::Medline, &ExportOptions::default()).unwrap_err();
+    assert_eq!(refused, "PubMed (MEDLINE) can be imported but not exported");
+}
+
+#[test]
+fn mods_reads_into_the_library() {
+    let text = |r: &Record, f: &str| r.source.fields.get(f).and_then(Json::as_str).map(String::from);
+    assert_eq!(key_biblio::detect(MODS, Some("export.xml")), Some(Format::Mods));
+    assert_eq!(key_biblio::detect(ENDNOTE_XML, Some("export.xml")), Some(Format::EndnoteXml));
+    let parsed = import::read(MODS, Some("export.xml"), None, &|_, _| {}).unwrap();
+    assert_eq!(parsed.records.len(), 4);
+    let article = &parsed.records[0];
+    assert_eq!(text(article, "itemType").as_deref(), Some("article"));
+    assert_eq!(text(article, "title").as_deref(), Some("Health information and dietary choices"));
+    assert_eq!(text(article, "shortTitle").as_deref(), Some("Health information"));
+    assert_eq!(text(article, "containerTitle").as_deref(), Some("Journal of Health Economics"));
+    assert_eq!(text(article, "containerShort").as_deref(), Some("J Health Econ"));
+    assert_eq!((text(article, "volume").as_deref(), text(article, "issue").as_deref(), text(article, "pages").as_deref()), (Some("81"), Some("2"), Some("102565")));
+    assert_eq!(text(article, "date").as_deref(), Some("2022-03-15"));
+    assert_eq!(text(article, "issn").as_deref(), Some("0167-6296"));
+    assert_eq!(text(article, "doi").as_deref(), Some("10.1016/j.jhealeco.2021.102565"));
+    assert_eq!(text(article, "url").as_deref(), Some("https://example.org/a"));
+    assert_eq!(text(article, "accessed").as_deref(), Some("2022-04-01"));
+    assert_eq!(text(article, "citationKey").as_deref(), Some("palma2022"));
+    assert_eq!(text(article, "abstract").as_deref(), Some("An abstract with 5 < 6."));
+    assert_eq!(article.source.creators[2].literal.as_deref(), Some("World Health Organization"));
+    assert_eq!(article.source.tags, ["nutrition", "labels"]);
+    assert_eq!(article.notes, ["A reader's note."]);
+    let book = &parsed.records[1];
+    assert_eq!(text(book, "itemType").as_deref(), Some("book"));
+    assert_eq!(text(book, "title").as_deref(), Some("The Art of Computer Programming"));
+    assert_eq!((book.source.creators[0].family.as_deref(), book.source.creators[0].given.as_deref()), (Some("Knuth"), Some("Donald E.")));
+    assert_eq!(text(book, "place").as_deref(), Some("Reading, MA"));
+    assert_eq!(text(book, "citationKey").as_deref(), Some("knuth1968"));
+    let chapter = &parsed.records[2];
+    assert_eq!(text(chapter, "itemType").as_deref(), Some("chapter"));
+    assert_eq!(text(chapter, "containerTitle").as_deref(), Some("A Book of Chapters"));
+    assert_eq!(text(chapter, "pages").as_deref(), Some("5-25"));
+    assert_eq!(text(chapter, "series").as_deref(), Some("A Series"));
+    assert_eq!(text(chapter, "publisher").as_deref(), Some("Press"));
+    assert_eq!(text(chapter, "date").as_deref(), Some("2010"));
+    assert!(chapter.source.creators.iter().any(|c| c.role == "editor" && c.family.as_deref() == Some("Editor")));
+    let thesis = &parsed.records[3];
+    assert_eq!(text(thesis, "itemType").as_deref(), Some("thesis"));
+    assert_eq!(text(thesis, "institution").as_deref(), Some("Technische Universität München"));
+    assert_eq!(text(thesis, "date").as_deref(), Some("2015-06-01"));
+    assert_eq!(text(thesis, "genre").as_deref(), Some("Ph.D. thesis"));
+    // Into the library and out again as BibTeX with nothing the summary compares lost.
+    roundtrip(MODS, Format::Mods, Format::Biblatex, Encoding::Unicode);
+}
+
+#[test]
+fn formats_are_told_apart() {
+    assert_eq!(key_biblio::detect(ENW, None), Some(Format::EndnoteTagged));
+    assert_eq!(key_biblio::detect("", Some("scholar.enw")), Some(Format::EndnoteTagged));
+    assert_eq!(key_biblio::detect(NBIB, None), Some(Format::Medline));
+    assert_eq!(key_biblio::detect(RIS, None), Some(Format::Ris));
+    assert_eq!(key_biblio::detect(NASTY, None), Some(Format::Bibtex));
+    for format in [Format::Bibtex, Format::Biblatex, Format::Ris, Format::CslJson, Format::Csv, Format::Tsv, Format::EndnoteXml, Format::EndnoteTagged] {
+        assert!(format.can_export(), "{format:?}");
+    }
+    assert!(!Format::Medline.can_export() && !Format::Mods.can_export());
+    assert_eq!(serde_json::to_value([Format::EndnoteXml, Format::EndnoteTagged, Format::Medline, Format::Mods]).unwrap(), json!(["endnote-xml", "endnote-tagged", "medline", "mods"]));
 }
 
 #[test]

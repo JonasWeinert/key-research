@@ -53,10 +53,11 @@ const assert = require("node:assert/strict");
     await page.getByRole("heading", { name: "All sources", exact: true }).waitFor();
     await page.locator('summary[aria-label="More ways to add"]:visible').click();
     await page.getByRole("button", { name: /^Add by identifier/ }).click();
+    // The Add sheet (its frame and the sheet inside both carry the name).
     const dialog = page.getByRole("dialog", {
-      name: "Add by identifier",
+      name: "Add to library",
       exact: true,
-    });
+    }).first();
     await dialog.waitFor();
     const appearance = async (locator) => locator.evaluate(el => {
       const css = getComputedStyle(el);
@@ -66,8 +67,8 @@ const assert = require("node:assert/strict");
     // Shell surfaces use the native system font and macOS control metrics.
     assert(projectField.font.includes('-apple-system'), 'Real dialog field uses the system font');
     assert.equal(projectField.size, '13px', 'Real dialog field uses body type');
-    // The identifier field is a sunken well that takes several lines.
-    const well = await appearance(dialog.locator('.kx-identifier-text'));
+    // The identifier field is a well that holds tokens and grows by the line.
+    const well = await appearance(dialog.locator('.kx-add-ids-field'));
     assert(well.height >= 32, 'Real dialog field meets default density: ' + JSON.stringify(well));
     await dialog.evaluate(async el => { await Promise.all(el.getAnimations({subtree: true}).map(a => a.finished.catch(() => {}))); });
     await page.screenshot({path: path.join(temp, 'identifier-dialog.png')});

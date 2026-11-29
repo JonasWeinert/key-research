@@ -1237,6 +1237,25 @@ impl Store {
             .map_err(e)
     }
 
+    /// The collections each source from `origin` is filed in (filing does not touch a
+    /// source's last change, so an importer that writes back reads it here).
+    pub fn origin_collections(&self, origin: &str) -> Result<HashMap<String, Vec<String>>> {
+        let db = self.read()?;
+        let mut statement = db
+            .prepare(
+                "SELECT sc.source_id, sc.collection_id FROM source_collections sc JOIN sources s ON s.id = sc.source_id
+                 WHERE s.origin = ? ORDER BY sc.source_id, sc.collection_id",
+            )
+            .map_err(e)?;
+        let mut filed: HashMap<String, Vec<String>> = HashMap::new();
+        let rows = statement.query_map([origin], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))).map_err(e)?;
+        for row in rows {
+            let (source, collection) = row.map_err(e)?;
+            filed.entry(source).or_default().push(collection);
+        }
+        Ok(filed)
+    }
+
     pub fn annotations(&self, source_id: &str) -> Result<Vec<Json>> {
         let db = self.db()?;
         let mut statement = db

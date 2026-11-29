@@ -45,8 +45,8 @@ pub fn upsert(store: &Store, mut target: Target) -> Result<Target, String> {
     if !target.path.is_absolute() {
         return Err("Choose where the file goes".into());
     }
-    if target.format == Format::EndnoteXml {
-        return Err("EndNote XML can be imported but not exported".into());
+    if !target.format.can_export() {
+        return Err(target.format.export_refusal());
     }
     let mut all = targets(store)?;
     if target.id.is_empty() {

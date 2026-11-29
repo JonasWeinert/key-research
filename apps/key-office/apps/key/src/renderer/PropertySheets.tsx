@@ -173,6 +173,4 @@ export function TagManagerSheet({ invoke, workspaceId, onClose, onSaved }: { inv
   return <TagManagerDialog invoke={invoke} workspaceId={workspaceId} onClose={onClose} onSaved={onSaved} />;
 }
 
-/** Add by identifier lives in identifier-sheet.tsx (many identifiers at once). */
-export { IdentifierSheet } from "./identifier-sheet";
 

@@ -2,12 +2,15 @@
 // (a source as key-store takes it, plus its notes, files and groups) through a declarative
 // field map; values with no column are kept as namespaced custom properties
 // (`bibtex.howpublished`, `ris.M3`, `csl.event-place`) so nothing is lost and an export to
-// the same format writes them back. Writers take key-store sources.
+// the same format writes them back. Writers take key-store sources. PubMed's MEDLINE format
+// and MODS XML are read only.
 pub mod autoexport;
+pub mod bibsync;
 pub mod bibtex;
 pub mod csl;
 pub mod csv;
 pub mod endnote;
+pub mod enw;
 pub mod export;
 pub mod fields;
 pub mod file_mirror;
@@ -16,9 +19,12 @@ pub mod import;
 pub mod latex;
 pub mod md_export;
 pub mod md_region;
+pub mod medline;
+pub mod mods;
 pub mod template;
 pub mod names;
 pub mod ris;
+pub mod xml;
 
 use key_store::SourceInput;
 use serde::{Deserialize, Serialize};
@@ -33,6 +39,11 @@ pub enum Format {
     Csv,
     Tsv,
     EndnoteXml,
+    /// EndNote's tagged format (.enw).
+    EndnoteTagged,
+    /// PubMed's MEDLINE format (.nbib).
+    Medline,
+    Mods,
 }
 
 impl Format {
@@ -45,6 +56,9 @@ impl Format {
             Format::Csv => "CSV",
             Format::Tsv => "TSV",
             Format::EndnoteXml => "EndNote XML",
+            Format::EndnoteTagged => "EndNote tagged",
+            Format::Medline => "PubMed (MEDLINE)",
+            Format::Mods => "MODS XML",
         }
     }
     pub fn extension(self) -> &'static str {
@@ -54,8 +68,18 @@ impl Format {
             Format::CslJson => "json",
             Format::Csv => "csv",
             Format::Tsv => "tsv",
-            Format::EndnoteXml => "xml",
+            Format::EndnoteXml | Format::Mods => "xml",
+            Format::EndnoteTagged => "enw",
+            Format::Medline => "nbib",
         }
+    }
+    /// Whether Key writes the format as well as reading it.
+    pub fn can_export(self) -> bool {
+        !matches!(self, Format::Medline | Format::Mods)
+    }
+    /// What an export or auto-export of a format Key only reads is told.
+    pub fn export_refusal(self) -> String {
+        format!("{} can be imported but not exported", self.label())
     }
 }
 
@@ -106,6 +130,8 @@ pub fn detect(text: &str, file_name: Option<&str>) -> Option<Format> {
         Some("ris") => Some(Format::Ris),
         Some("csv") => Some(Format::Csv),
         Some("tsv" | "tab") => Some(Format::Tsv),
+        Some("enw") => Some(Format::EndnoteTagged),
+        Some("nbib" | "medline") => Some(Format::Medline),
         _ => None,
     };
     if by_name.is_some() {
@@ -117,10 +143,19 @@ pub fn detect(text: &str, file_name: Option<&str>) -> Option<Format> {
     }
     if head.starts_with('<') {
         let sample: String = head.chars().take(4000).collect::<String>().to_ascii_lowercase();
+        if mods::looks_like(&sample) {
+            return Some(Format::Mods);
+        }
         if sample.contains("<records") || sample.contains("<record>") || sample.contains("<xml") {
             return Some(Format::EndnoteXml);
         }
         return None;
+    }
+    if medline::looks_like(head) {
+        return Some(Format::Medline);
+    }
+    if enw::looks_like(head) {
+        return Some(Format::EndnoteTagged);
     }
     if head.lines().take(50).any(|l| ris::tag_line(l).is_some_and(|(tag, _)| tag == "TY")) {
         return Some(Format::Ris);
@@ -148,6 +183,9 @@ pub fn parse(text: &str, format: Format, progress: &dyn Fn(usize, usize)) -> Res
         Format::Csv => csv::parse(text, ',', None)?,
         Format::Tsv => csv::parse(text, '\t', None)?,
         Format::EndnoteXml => endnote::parse(text)?,
+        Format::EndnoteTagged => enw::parse(text, progress),
+        Format::Medline => medline::parse(text, progress),
+        Format::Mods => mods::parse(text)?,
     };
     Ok(Parsed { format, records, warnings })
 }
