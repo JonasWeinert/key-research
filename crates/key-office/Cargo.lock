@@ -2220,8 +2220,14 @@ dependencies = [
 name = "key-office-pptx"
 version = "0.1.0"
 dependencies = [
+ "base64 0.23.1",
+ "chrono",
+ "deckcraft-color",
  "deckcraft-engine",
+ "deckcraft-format",
+ "deckcraft-text",
  "key-office-kit",
+ "serde",
  "serde_json",
  "zip 3.0.0",
 ]
