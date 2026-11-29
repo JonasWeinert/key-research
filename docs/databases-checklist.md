@@ -31,6 +31,11 @@ with `BLOCKED:` saying why, and go on to the next.
       add / update / delete / reorder column, add / update / delete view. Stale base
       revisions merge per cell. Tests: two stale applies to different cells both survive;
       same cell, last wins; every op round-trips through a window.
+      BLOCKED: Existing row-owned links have no relation-column identity. Relation column
+      renames, deletion and type changes currently require a database-wide link resync,
+      contradicting the interactive apply requirement that link syncing be proportional to
+      rows written. A durable column mapping, migration of existing links, and cleanup
+      strategy are needed before the full apply command can be exposed safely.
 - [ ] 4.7 Host-wide generation counter (decision B in the plan): moved by every command not
       on a read-only allowlist and by `events::library_changed()`; resolved-data-dependent
       indexes rebuild when it has moved. Tests: a renamed source shows its new title in the

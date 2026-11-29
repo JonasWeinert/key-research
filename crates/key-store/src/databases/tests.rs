@@ -23,6 +23,139 @@ mod store_tests {
         }
     }
     #[test]
+    fn batch_delete_undo_restores_cross_links_once() {
+        let root = tempfile::tempdir().unwrap();
+        let store = Store::open(root.path()).unwrap();
+        let mut schema = schema();
+        schema.columns.push(Column {
+            id: "links".into(),
+            name: "Links".into(),
+            kind: "relation".into(),
+            config: json!({}),
+        });
+        let database = store.create_database("db", &schema).unwrap();
+        let ops: Vec<DatabaseOp> = serde_json::from_value(json!([
+            {"type":"addRow", "rowId":"a", "rank":"A", "cells":{"title":"A","links":[{"kind":"record","id":"db","anchor":"row:b"}]}},
+            {"type":"addRow", "rowId":"b", "rank":"B", "cells":{"title":"B","links":[{"kind":"record","id":"db","anchor":"row:a"}]}}
+        ])).unwrap();
+        let created = store
+            .apply_database_ops("db", database.revision, &ops)
+            .unwrap();
+        let deletes = vec![
+            DatabaseOp::DeleteRow { row_id: "a".into() },
+            DatabaseOp::DeleteRow { row_id: "b".into() },
+        ];
+        store
+            .apply_database_ops("db", created.revision, &deletes)
+            .unwrap();
+        store.undo().unwrap();
+        assert!(store.database_row("db", "a").unwrap().is_some());
+        assert!(store.database_row("db", "b").unwrap().is_some());
+        let links = store.item_links("record", "db").unwrap();
+        assert_eq!(links.outgoing.len(), 2);
+        assert!(links.outgoing.iter().all(|link| !link.broken));
+    }
+
+    #[test]
+    fn operation_batches_merge_and_roll_back_with_journaled_deletions() {
+        let root = tempfile::tempdir().unwrap();
+        let store = Store::open(root.path()).unwrap();
+        store.create_database("db", &schema()).unwrap();
+        let note = store.save_note(None, None, "Linked", "", None).unwrap();
+        let base = store.database("db").unwrap().unwrap().revision;
+        let apply = |base, value: Json| {
+            let ops: Vec<DatabaseOp> = serde_json::from_value(value).unwrap();
+            store.apply_database_ops("db", base, &ops)
+        };
+        let batch = apply(base, json!([
+            {"type":"addColumn", "column":{"id":"links","name":"Links","type":"relation","config":{}}},
+            {"type":"addColumn", "column":{"id":"extra","name":"Extra","type":"text","config":{}}},
+            {"type":"reorderColumns", "columnIds":["title","extra","n","links"]},
+            {"type":"addView", "view":{"id":"v","name":"One"}},
+            {"type":"updateView", "view":{"id":"v","name":"Two"}},
+            {"type":"addRow", "rowId":"r", "rank":"A", "cells":{"title":"old","n":1,"extra":"42","links":[{"kind":"note","id":note.id}]}, "body":"body"},
+            {"type":"moveRow", "rowId":"r", "rank":"B"},
+            {"type":"setBody", "rowId":"r", "body":"new body"}
+        ])).unwrap();
+        assert_eq!(batch.rows.len(), 1);
+        assert_eq!(batch.rows[0].rank, "B");
+        assert_eq!(batch.rows[0].body, "new body");
+        assert_eq!(
+            store.item_links("note", &note.id).unwrap().backlinks.len(),
+            1
+        );
+        let revision = batch.revision;
+        apply(
+            revision,
+            json!([{"type":"setCell","rowId":"r","columnId":"title","value":"first"}]),
+        )
+        .unwrap();
+        let merged = apply(
+            revision,
+            json!([{"type":"setCell","rowId":"r","columnId":"n","value":2}]),
+        )
+        .unwrap();
+        assert_eq!(merged.rows[0].cells["title"], "first");
+        assert_eq!(merged.rows[0].cells["n"], 2);
+        let last = apply(
+            revision,
+            json!([{"type":"setCell","rowId":"r","columnId":"title","value":"last"}]),
+        )
+        .unwrap();
+        assert_eq!(last.rows[0].cells["title"], "last");
+        let failed = apply(
+            last.revision,
+            json!([
+                {"type":"setCell","rowId":"r","columnId":"links","value":[]},
+                {"type":"setCell","rowId":"r","columnId":"n","value":"invalid"}
+            ]),
+        );
+        assert!(failed.is_err());
+        assert_eq!(
+            store.item_links("note", &note.id).unwrap().backlinks.len(),
+            1
+        );
+        assert_eq!(
+            store.database("db").unwrap().unwrap().revision,
+            last.revision
+        );
+        let edited = apply(last.revision, json!([
+            {"type":"updateColumn","column":{"id":"extra","name":"Count","type":"number","config":{}}},
+            {"type":"deleteColumn","columnId":"extra"},
+            {"type":"deleteView","viewId":"v"}
+        ])).unwrap();
+        let db = store.database("db").unwrap().unwrap();
+        assert_eq!(
+            db.schema
+                .columns
+                .iter()
+                .map(|c| c.id.as_str())
+                .collect::<Vec<_>>(),
+            vec!["title", "n", "links"]
+        );
+        assert!(db.schema.views.is_empty());
+        let deleted = apply(edited.revision, json!([{"type":"deleteRow","rowId":"r"}])).unwrap();
+        assert_eq!(deleted.deleted_row_ids, vec!["r"]);
+        assert!(deleted.entry.is_some());
+        assert!(
+            store
+                .item_links("note", &note.id)
+                .unwrap()
+                .backlinks
+                .is_empty()
+        );
+        store.undo().unwrap();
+        assert_eq!(
+            store.database_row("db", "r").unwrap().unwrap().cells["title"],
+            "last"
+        );
+        assert_eq!(
+            store.item_links("note", &note.id).unwrap().backlinks.len(),
+            1
+        );
+    }
+
+    #[test]
     fn cell_batches_merge_stale_edits_and_roll_back_links() {
         let dir = tempfile::tempdir().unwrap();
         let store = Store::open(dir.path()).unwrap();
