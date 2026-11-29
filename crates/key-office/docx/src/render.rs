@@ -221,7 +221,14 @@ impl Queue {
     fn pop(&mut self) -> Option<Waiting> {
         let best = self.jobs.iter().map(|w| w.prio).min()?;
         let last = self.last_doc;
-        let pick = |rotate: bool| self.jobs.iter().enumerate().filter(|(_, w)| w.prio == best && (!rotate || Some(w.job.doc()) != last)).min_by_key(|(_, w)| w.seq).map(|(i, _)| i);
+        let pick = |rotate: bool| {
+            self.jobs
+                .iter()
+                .enumerate()
+                .filter(|(_, w)| w.prio == best && (!rotate || Some(w.job.doc()) != last))
+                .min_by_key(|(_, w)| w.seq)
+                .map(|(i, _)| i)
+        };
         let i = pick(true).or_else(|| pick(false))?;
         let w = self.jobs.swap_remove(i);
         self.last_doc = Some(w.job.doc());
@@ -238,10 +245,20 @@ struct Stats {
     superseded: u64,
 }
 
+/// A page's draw items at one revision, made once for all its tiles (made by the first worker
+/// that needs them; the others wait for it).
+type Layers = Arc<std::sync::OnceLock<[(f32, Vec<wordcraft_layout::display::Draw>); 2]>>;
+
+/// The pages whose draw items are kept: about the ones on screen (each tile used to make its
+/// page's again).
+const LAYER_PAGES: usize = 12;
+
 pub struct Renderer {
     queue: Mutex<Queue>,
     ready: Condvar,
     cache: Mutex<Cache>,
+    /// Draw items by (document, page, page revision), newest last.
+    layers: Mutex<Vec<((DocId, usize, u64), Layers)>>,
     stats: Mutex<Stats>,
     pub snaps: Arc<Snapshots>,
     sink: Arc<dyn Sink>,
@@ -254,6 +271,7 @@ impl Renderer {
             queue: Mutex::new(Queue { jobs: Vec::new(), seq: 0, last_doc: None, closed: false, last_work: Instant::now(), trimmed: true }),
             ready: Condvar::new(),
             cache: Mutex::new(Cache::new(budget)),
+            layers: Mutex::new(Vec::new()),
             stats: Mutex::new(Stats::default()),
             snaps,
             sink,
@@ -305,12 +323,14 @@ impl Renderer {
     pub fn release(&self, doc: DocId) -> usize {
         let n = self.cancel(doc, None);
         lock(&self.cache).drop_doc(doc);
+        lock(&self.layers).retain(|((d, ..), _)| *d != doc);
         n
     }
 
     pub fn forget(&self, doc: DocId) {
         self.cancel(doc, None);
         lock(&self.cache).drop_doc(doc);
+        lock(&self.layers).retain(|((d, ..), _)| *d != doc);
         self.snaps.remove(doc);
     }
 
@@ -362,6 +382,25 @@ impl Renderer {
         }
     }
 
+    /// The draw items of a page at a revision, kept for the next tiles of it.
+    fn layers_of(&self, key: (DocId, usize, u64)) -> Layers {
+        let mut l = lock(&self.layers);
+        if let Some(k) = l.iter().position(|(k, _)| *k == key) {
+            let e = l.remove(k);
+            let v = e.1.clone();
+            l.push(e);
+            return v;
+        }
+        // An older revision of the page is never drawn again.
+        l.retain(|((d, p, _), _)| (*d, *p) != (key.0, key.1));
+        if l.len() >= LAYER_PAGES {
+            l.remove(0);
+        }
+        let v = Layers::default();
+        l.push((key, v.clone()));
+        v
+    }
+
     /// Renders a job now (also used directly by tests).
     pub fn run(&self, job: &Job) -> Result<Reply, String> {
         match job {
@@ -375,7 +414,9 @@ impl Renderer {
                     lock(&self.stats).cache_hits += 1;
                     return Ok(Reply::with_bytes(json!({"rev": snap.rev, "w": w, "h": h}), bytes[..(w * h * 4) as usize].to_vec()));
                 }
-                let (bytes, w, h) = tile(&snap, pg, *scale, *tx, *ty, *size, dark)?;
+                let layers = self.layers_of((*doc, *page, page_rev));
+                let layers = layers.get_or_init(|| wordcraft_render::page_draw_layers(&snap.doc, pg, &snap.opts));
+                let (bytes, w, h) = tile(&snap, (pg, layers), *scale, (*tx, *ty, *size), dark)?;
                 lock(&self.stats).rendered += 1;
                 if let Some(m) = mapped(&bytes) {
                     lock(&self.cache).put(key, (m, w, h));
@@ -395,7 +436,13 @@ impl Renderer {
 
 /// One tile: `size`×`size` pixels at (`tx`, `ty`) tiles from the page's top left, clipped to the
 /// page, straight RGBA8.
-fn tile(snap: &RenderSnap, pg: &wordcraft_layout::Page, scale: f32, tx: u32, ty: u32, size: u32, dark: bool) -> Result<(Vec<u8>, u32, u32), String> {
+fn tile(
+    snap: &RenderSnap,
+    (pg, layers): (&wordcraft_layout::Page, &[(f32, Vec<wordcraft_layout::display::Draw>)]),
+    scale: f32,
+    (tx, ty, size): (u32, u32, u32),
+    dark: bool,
+) -> Result<(Vec<u8>, u32, u32), String> {
     let page_w = (pg.w * scale).ceil() as u64;
     let page_h = (pg.h.min(1e6) * scale).ceil() as u64;
     let (x0, y0) = (u64::from(tx) * u64::from(size), u64::from(ty) * u64::from(size));
@@ -407,7 +454,7 @@ fn tile(snap: &RenderSnap, pg: &wordcraft_layout::Page, scale: f32, tx: u32, ty:
     let mut opts = snap.opts.clone();
     opts.dark = dark;
     let area = wordcraft_geom::Rect::new(x0 as f32 / scale, y0 as f32 / scale, w as f32 / scale, h as f32 / scale);
-    let img = wordcraft_render::render_area(&snap.doc, pg, area, scale, &opts);
+    let img = wordcraft_render::render_area_layers(&snap.doc, pg, layers, area, scale, &opts);
     let px = img.to_straight();
     if img.width == w && img.height == h {
         return Ok((px, w, h));
@@ -486,6 +533,32 @@ mod tests {
         }
     }
 
+    /// A page's tiles share its draw items, made once per revision of the page; a newer revision
+    /// replaces them, and only the last few pages' are kept.
+    #[test]
+    fn the_tiles_of_a_page_share_its_draw_items() {
+        let r = Renderer {
+            queue: Mutex::new(Queue { jobs: Vec::new(), seq: 0, last_doc: None, closed: false, last_work: Instant::now(), trimmed: false }),
+            ready: Condvar::new(),
+            cache: Mutex::new(Cache::new(CACHE_BYTES)),
+            layers: Mutex::new(Vec::new()),
+            stats: Mutex::new(Stats::default()),
+            snaps: Arc::new(Snapshots::default()),
+            sink: Arc::new(Collect::default()),
+        };
+        let a = r.layers_of((1, 3, 7));
+        assert!(Arc::ptr_eq(&a, &r.layers_of((1, 3, 7))), "the same page and revision");
+        let b = r.layers_of((1, 3, 8));
+        assert!(!Arc::ptr_eq(&a, &b));
+        assert_eq!(lock(&r.layers).iter().filter(|((d, p, _), _)| (*d, *p) == (1, 3)).count(), 1, "the older revision went");
+        for page in 0..2 * LAYER_PAGES {
+            r.layers_of((2, page, 1));
+        }
+        assert_eq!(lock(&r.layers).len(), LAYER_PAGES);
+        r.release(2);
+        assert!(lock(&r.layers).is_empty());
+    }
+
     #[test]
     fn cancel_and_release_answer_the_waiting_jobs_of_one_document() {
         let sink = Arc::new(Collect::default());
@@ -494,6 +567,7 @@ mod tests {
             queue: Mutex::new(Queue { jobs: Vec::new(), seq: 0, last_doc: None, closed: false, last_work: Instant::now(), trimmed: false }),
             ready: Condvar::new(),
             cache: Mutex::new(Cache::new(CACHE_BYTES)),
+            layers: Mutex::new(Vec::new()),
             stats: Mutex::new(Stats::default()),
             snaps: Arc::new(Snapshots::default()),
             sink: sink.clone(),
