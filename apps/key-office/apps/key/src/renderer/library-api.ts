@@ -442,6 +442,10 @@ export interface Bridge {
   /** Forgets a workspace (its folder stays); answers with the workspace this window now shows. */
   removeWorkspace?(workspaceId: string): Promise<{ workspaceId: string }>;
   tabAction(action: string, payload?: unknown): Promise<unknown>;
+  /** The office actions' catalogue (main/office-actions.ts, docs/office/actions.md). */
+  officeActions(kind?: string): Promise<{ name: string; title: string; description: string; kinds: string[]; mutates: boolean; params: unknown; result: unknown }[]>;
+  /** Runs an office action by name (`document.info`, `citations.cite`…). */
+  officeAction<T = unknown>(name: string, params?: Record<string, unknown>): Promise<T>;
   addFiles(workspaceId: string, collectionId?: string): Promise<unknown[]>;
   importPaths(workspaceId: string, paths: string[], collectionId?: string): Promise<unknown[]>;
   importZotero(options?: ZoteroOptions): Promise<{ workspace: WorkspaceSummary; report: ZoteroReport }>;

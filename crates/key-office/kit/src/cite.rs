@@ -69,6 +69,46 @@ pub fn items_of_href(href: &str) -> Vec<CiteItemRef> {
     if id.is_empty() { Vec::new() } else { vec![CiteItemRef { id, ..Default::default() }] }
 }
 
+/// `encodeURIComponent`, and with `keep_marks` false also `!'()*` escaped (Key's notes'
+/// `encode`), so an address made here is the one the editors and notes make.
+fn uri_encode(s: &str, keep_marks: bool) -> String {
+    let mut out = String::with_capacity(s.len());
+    for b in s.bytes() {
+        let plain =
+            b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'~') || (keep_marks && matches!(b, b'!' | b'*' | b'\'' | b'(' | b')'));
+        if plain {
+            out.push(b as char);
+        } else {
+            out.push_str(&format!("%{b:02X}"));
+        }
+    }
+    out
+}
+
+/// Only what is set, trimmed (a page label is the default), as Key's notes write a citation.
+pub fn compact_item(item: &CiteItemRef) -> CiteItemRef {
+    let keep = |v: &Option<String>| v.as_deref().map(str::trim).filter(|v| !v.is_empty()).map(str::to_string);
+    CiteItemRef {
+        id: item.id.clone(),
+        locator: keep(&item.locator),
+        label: keep(&item.label).filter(|l| l != "page"),
+        prefix: keep(&item.prefix),
+        suffix: keep(&item.suffix),
+        suppress_author: item.suppress_author.filter(|b| *b),
+        author_only: item.author_only.filter(|b| *b),
+        narrative: item.narrative.filter(|b| *b),
+    }
+}
+
+/// The address of a Key citation of these works (`key://source/<first>?cite=<items>`), the
+/// same as `citeHref` in office-kit's citations model and Key's notes.
+pub fn cite_href(items: &[CiteItemRef]) -> Result<String, String> {
+    let list: Vec<CiteItemRef> = items.iter().filter(|i| !i.id.is_empty()).map(compact_item).collect();
+    let first = list.first().ok_or("a citation needs a source")?;
+    let json = serde_json::to_string(&list).map_err(|e| e.to_string())?;
+    Ok(format!("key://source/{}?cite={}", uri_encode(&first.id, true), uri_encode(&json, false)))
+}
+
 /// Host-assigned citation ids, kept stable while the document is open: a citation keeps the id
 /// the previous listing gave the citation with the same key (its address or field code, with the
 /// kind before a `\u{1}`) in the same order.
@@ -123,6 +163,7 @@ impl CiteIds {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
 
@@ -134,6 +175,24 @@ mod tests {
         assert_eq!((items[0].id.as_str(), items[0].locator.as_deref()), ("8f2c1a", Some("12")));
         assert_eq!(items_of_href("key://source/abc#slide:3")[0].id, "abc");
         assert!(items_of_href("https://example.org").is_empty());
+    }
+
+    #[test]
+    fn an_address_is_made_as_the_editors_make_it() {
+        let items = [CiteItemRef {
+            id: "8f2c1a".into(),
+            locator: Some(" 12 ".into()),
+            label: Some("page".into()),
+            suppress_author: Some(false),
+            ..Default::default()
+        }];
+        let href = cite_href(&items).unwrap();
+        // citeHref([{id: "8f2c1a", locator: " 12 ", label: "page", suppressAuthor: false}])
+        assert_eq!(href, "key://source/8f2c1a?cite=%5B%7B%22id%22%3A%228f2c1a%22%2C%22locator%22%3A%2212%22%7D%5D");
+        assert_eq!(items_of_href(&href)[0].locator.as_deref(), Some("12"));
+        let odd = cite_href(&[CiteItemRef { id: "a(b)".into(), prefix: Some("see ".into()), ..Default::default() }]).unwrap();
+        assert!(odd.starts_with("key://source/a(b)?cite=%5B%7B%22id%22%3A%22a%28b%29%22"), "{odd}");
+        assert!(cite_href(&[]).is_err());
     }
 
     #[test]

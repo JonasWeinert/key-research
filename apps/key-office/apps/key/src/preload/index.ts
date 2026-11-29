@@ -42,6 +42,8 @@ contextBridge.exposeInMainWorld("key", {
     ipcRenderer.invoke("key:open-source", source, hit, results),
   tabAction: (action: string, payload?: unknown) =>
     ipcRenderer.invoke("key:tab-action", action, payload),
+  officeActions: (kind?: string) => ipcRenderer.invoke("key:office-actions", kind),
+  officeAction: (name: string, params?: Record<string, unknown>) => ipcRenderer.invoke("key:office-action", name, params),
   readerBack: () => ipcRenderer.invoke("key:reader-back"),
   readerDismiss: () => ipcRenderer.invoke("key:reader-dismiss"),
   readerNotes: (tab?: string) => ipcRenderer.invoke("key:reader-notes", tab),

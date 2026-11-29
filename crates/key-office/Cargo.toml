@@ -9,7 +9,9 @@
 #   pptx      key-office-pptx: the PowerPoint back-end (sessions, patches, slides, pointer, keys,
 #             autosave, recovery, citations, tiles by slide id, extraction)
 #   macspell  key-office-macspell: macOS's own spell checker
-#   host      key-office-host: the binary (stdio, --dev-ws, --extract)
+#   actions   key-office-actions: typed document actions over the protocol (`actions.list`,
+#             `actions.run`, `key-office-host run`); see docs/office/actions.md
+#   host      key-office-host: the binary (stdio, --dev-ws, --extract, run, actions)
 #
 # Build: cargo build --release --manifest-path crates/key-office/Cargo.toml -p key-office-host
 # (scripts/build-backend.mjs does, with CRAFT_I18N_DIR). Both forks pin the same craft-libs
@@ -17,7 +19,7 @@
 # revisions differ from theirs. See docs/office/.
 [workspace]
 resolver = "3"
-members = ["kit", "docx", "macspell", "pptx", "host"]
+members = ["kit", "docx", "macspell", "pptx", "actions", "host"]
 
 [workspace.package]
 version = "0.1.0"
@@ -30,6 +32,7 @@ key-office-kit = { path = "kit" }
 key-office-docx = { path = "docx" }
 key-office-pptx = { path = "pptx" }
 key-office-macspell = { path = "macspell" }
+key-office-actions = { path = "actions" }
 
 # The engines, from the forks' checkouts.
 wordcraft-doc = { path = "../../vendor/key-docx/crates/doc" }

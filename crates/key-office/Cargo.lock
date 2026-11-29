@@ -2163,6 +2163,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "key-office-actions"
+version = "0.1.0"
+dependencies = [
+ "key-office-docx",
+ "key-office-kit",
+ "key-office-pptx",
+ "serde_json",
+ "wordcraft-doc",
+ "wordcraft-engine",
+]
+
+[[package]]
 name = "key-office-docx"
 version = "0.1.0"
 dependencies = [
@@ -2189,6 +2201,7 @@ dependencies = [
 name = "key-office-host"
 version = "0.1.0"
 dependencies = [
+ "key-office-actions",
  "key-office-docx",
  "key-office-kit",
  "key-office-pptx",

@@ -17,7 +17,7 @@ use crate::protocol::{CommandInfo, DocId, DocInfo, Modifiers, Patch};
 use crate::render::{Renderer, Snapshots};
 
 /// Commands the host implements itself (not engine commands), runnable through `cmd.run`.
-pub const HOST_COMMANDS: &[&str] = &["view.shownZoom", "picture.cropMode", "find.highlight"];
+pub const HOST_COMMANDS: &[&str] = &["view.shownZoom", "picture.cropMode", "find.highlight", "anchor.select"];
 // (`cmd.runSteps` is a protocol command, not a `cmd.run` id.)
 
 /// Largest text one `input.text`/commit/paste carries.
@@ -882,6 +882,12 @@ impl Core {
                 j(crate::query::styles(&e.s))
             }
             "query.fonts" => j(crate::query::fonts()),
+            // Every section's text by anchor, as `--extract` gives the index (PPTX's `query.text`).
+            "query.text" => {
+                let e = self.entry(a)?;
+                let stem = e.s.path.as_ref().and_then(|p| p.file_stem()).map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| e.title());
+                j(crate::extract::extract(&e.s.doc, &stem))
+            }
             "query.outline" => {
                 let e = self.entry(a)?;
                 j(crate::query::outline(&mut e.s))
@@ -1015,6 +1021,7 @@ fn opened(e: &DocEntry, patch: &Patch) -> Value {
 /// Commands the host runs itself through `cmd.run` (`HOST_COMMANDS`); `None` for engine ones.
 fn host_command(e: &mut DocEntry, id: &str, params: &Value) -> Result<Option<Value>, String> {
     Ok(Some(match id {
+        "anchor.select" => crate::anchors::select(&mut e.s, params)?,
         "view.shownZoom" => {
             let pct = params.get("value").and_then(Value::as_f64).ok_or("`value` (percent) is required")? as f32;
             if !(1.0..=1000.0).contains(&pct) {

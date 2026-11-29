@@ -2,7 +2,8 @@
 // The DOCX editor in a document tab: a .docx opens from its file (main/office-host.ts starts
 // key-office-host), typing reaches the engine, ⌃⌘C opens Key's citation finder, two works go
 // into one citation (the second at a page the query names), the citation is formatted by
-// key-cite in the library's style, the tab shows unsaved
+// key-cite in the library's style, Key's citations.cite office action cites a work and adds a
+// bibliography, the tab shows unsaved
 // changes, File › Save writes the file (the tab's dot goes) and the saved document.xml holds
 // the text and the `key://source/…?cite=` link. Needs the host built: npm run build:backend.
 const { electron } = require("./lib/launch.cjs");
@@ -156,6 +157,18 @@ const documentXml = (file) => execFileSync("unzip", ["-p", file, "word/document.
     await page.waitForFunction(() => !!document.activeElement?.closest(".kd-cite-bubble"));
     await page.keyboard.press("Escape");
     await page.locator(".kd-cite-bubble").waitFor({ state: "detached" });
+
+    // Key's office action cites a library work at the document's end, formatted by key-cite, and
+    // puts a bibliography in (main/office-actions.ts over the host's citations.* actions); the
+    // editor follows (its citations list it).
+    const docId = await editor((e) => e.state.doc);
+    const work = (await editor((e) => e.client.run("cite.list", { doc: e.state.doc })))[0].items[0].id;
+    const byAction = await page.evaluate(({ doc, workspaceId, id }) => window.key.officeAction("citations.cite", { doc, workspaceId, items: [{ id }], anchor: "end", bibliography: "ensure" }), { doc: docId, workspaceId: ws.id, id: work });
+    assert.equal(byAction.bibliography, "inserted");
+    assert.match(byAction.text, /Doe|Lee/);
+    const listed = await page.evaluate((doc) => window.key.officeAction("citations.list", { doc }), docId);
+    assert.ok(listed.hasBibliography && listed.citations.some((c) => c.id === byAction.id), "the action's citation and bibliography are in the document");
+    await page.waitForFunction((id) => window.__keyDocx[id].state.dirty, viewId);
 
     // File › Save: written in place, the tab's unsaved mark goes.
     await app.evaluate(({ Menu }) => {

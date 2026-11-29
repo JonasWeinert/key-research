@@ -136,6 +136,32 @@ pub fn read_frame(input: &mut impl Read) -> Result<Option<(Value, Vec<u8>)>, Str
     Ok(Some((header, body)))
 }
 
+/// A whole response frame held in memory, decoded: its id and its answer (a JSON result too
+/// large for the control frame comes back from its body).
+pub fn decode_response(frame: &[u8]) -> Option<(u64, Result<Reply, String>)> {
+    let (header, body) = read_frame(&mut std::io::Cursor::new(frame)).ok().flatten()?;
+    let id = header.get("id").and_then(Value::as_u64)?;
+    if header.get("ok").and_then(Value::as_bool) != Some(true) {
+        let error = header.get("error").and_then(Value::as_str).unwrap_or("failed").to_string();
+        return Some((id, Err(error)));
+    }
+    if header.get("json").and_then(Value::as_bool) == Some(true) {
+        return Some((id, serde_json::from_slice(&body).map(Reply::json).map_err(|e| e.to_string())));
+    }
+    let result = header.get("result").cloned().unwrap_or(Value::Null);
+    Some((id, Ok(if body.is_empty() { Reply::json(result) } else { Reply::with_bytes(result, body) })))
+}
+
+/// The id of a frame in memory (0 for events), reading only its header.
+pub fn frame_id(frame: &[u8]) -> Option<u64> {
+    #[derive(Deserialize)]
+    struct Id {
+        id: u64,
+    }
+    let len = u32::from_le_bytes(frame.get(..4)?.try_into().ok()?) as usize;
+    serde_json::from_slice::<Id>(frame.get(4..4 + len)?).ok().map(|h| h.id)
+}
+
 /// Where frames go: stdout or a WebSocket client.
 pub trait Sink: Send + Sync {
     fn send(&self, frame: Vec<u8>);
@@ -163,6 +189,13 @@ impl Sink for Stdout {
             std::process::exit(0);
         }
     }
+}
+
+/// Drops every frame (the headless CLI: nobody listens for events).
+pub struct Discard;
+
+impl Sink for Discard {
+    fn send(&self, _frame: Vec<u8>) {}
 }
 
 /// Collects frames in memory (tests).

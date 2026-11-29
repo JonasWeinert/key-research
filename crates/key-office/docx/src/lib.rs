@@ -3,6 +3,7 @@
 //! shared renderer, which draws the snapshots [`host::Core`] publishes ([`render`]).
 #![deny(clippy::unwrap_used, clippy::expect_used)]
 
+pub mod anchors;
 pub mod cite;
 pub mod crop;
 pub mod doc;

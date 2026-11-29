@@ -16,6 +16,12 @@ Routing: a request with `doc` goes to the engine that owns that document (ids ar
 engines); one without goes by its `path`, `name` or `fileName` extension, or by `format`, and
 otherwise to DOCX. `host.engines` answers `[{kind, extensions}]`.
 
+Office actions (`actions.list {kind?}`, `actions.run {action, doc?, params?}`) are a layer above
+the engines that the router answers through its extension: typed, schema'd document actions
+composed from the commands below, also run headless by `key-office-host actions` and
+`key-office-host run <action> [file] --json '{…}'` ([actions.md](actions.md)). Patches from an
+action's inner calls reach the app as `doc.patch` events before its answer.
+
 ## Framing
 
 Each frame: `u32` little-endian length of a JSON header, the header, then `binaryLength` bytes.
@@ -164,6 +170,14 @@ WebSocket for the UI's dev harness, one binary WebSocket message per frame.
 - **Requests the host answers**: Load System Installed Fonts rescans the font folders, lays out
   again and sends a `message`; View › New Window is disabled with a reason, and run anyway sends
   a `message` (Key shows a document in one tab).
+- **Anchors** (`src/anchors.rs`, for the office actions): `cmd.run anchor.select {anchor, part?}`
+  selects a place by name — `heading:<slug>` (its section, down to the next heading of its level
+  or higher), `bookmark:<name>` (its text, inside its marks), `document`, `start`, `end`,
+  `bibliography` — `part` `start` / `end` (a caret), `content`, `heading` or `all`, and answers
+  `{kind, empty, text}`; `query {name: "anchor.resolve", params: {anchor}}` describes one without
+  selecting; `query {name: "text.search", params: {text, matchCase?, wholeWord?, regex?, limit?}}`
+  finds in the body with each match's context and page, leaving the selection and the Find pane's
+  search as they were. `query.text {doc}` is `--extract`'s JSON for the open document (as PPTX's).
 - **Queries**: `query {name: "names"}` lists them: host names (`para.state`, `char.state`,
   `styles.get`, `bookmarks.list`, `page.setup`, `fields.list`, `session.props`, `doc.props`,
   `doc.settings`, `view`, `selection`, `ruler`, `protection.state`, `selection.altText`,

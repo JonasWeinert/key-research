@@ -16,4 +16,5 @@ path = "src/main.rs"
 key-office-kit = { workspace = true }
 key-office-docx = { workspace = true }
 key-office-pptx = { workspace = true }
+key-office-actions = { workspace = true }
 serde_json = { workspace = true }

@@ -12,7 +12,8 @@
 // citations by slide, and Bibliography puts the references on a slide of their own. The slide
 // show runs in its own windows (hidden in test mode): the show and the presenter view, moving
 // next and back, ending at the slide it was on. The deck prints its slides, notes pages and
-// handouts and exports as a PDF through Key's menus; the inspector shows its Info. Quitting
+// handouts and exports as a PDF through Key's menus; the inspector shows its Info; the office
+// actions list and run on the deck, and the editor follows an edit made through one. Quitting
 // right after typing saves the last words, in a deck's notes and in the slide of a deck in
 // front, and ends the engine cleanly.
 // Needs the hosts built: npm run build:backend.
@@ -278,6 +279,24 @@ async function until(what, check, timeout = 20000) {
     await info.getByText("Slides", { exact: true }).waitFor();
     await info.getByText("Words in notes").waitFor();
     await shot(page, "9-info");
+
+    // The office actions (main/office-actions.ts over the host's catalogue): listed for decks
+    // with Key's own beside the host's, run by name; an edit made through one reaches the open
+    // editor (the host's doc.patch events), and one undo takes it back.
+    const catalog = await page.evaluate(() => window.key.officeActions("pptx"));
+    const names = catalog.map((a) => a.name);
+    for (const n of ["slides.add", "document.info", "citations.cite"]) assert.ok(names.includes(n), `${n} is listed`);
+    assert.ok(!names.includes("style.apply"), "Word-only actions aren't listed for decks");
+    const deckDoc = await deck((e) => e.state.doc);
+    const outline = await page.evaluate((doc) => window.key.officeAction("document.outline", { doc }), deckDoc);
+    const slideKeys = await deck((e) => e.deck.slides.map((s) => s.key));
+    assert.deepEqual(outline.items.map((i) => i.anchor), slideKeys.map((k) => `slide:${k}`));
+    const slidesBefore = await deck((e) => e.deck.slides.length);
+    const added = await page.evaluate((doc) => window.key.officeAction("slides.add", { doc, title: "Added by an action" }), deckDoc);
+    assert.equal(added.index, slidesBefore);
+    await until("the editor showing the action's slide", async () => (await deck((e) => e.deck.slides.length)) === slidesBefore + 1 || undefined);
+    await page.evaluate((doc) => window.key.officeAction("engine.command", { doc, id: "edit.undo" }), deckDoc);
+    await until("the action's slide undone in the editor", async () => (await deck((e) => e.deck.slides.length)) === slidesBefore || undefined);
 
     // The library's thumbnail of a deck: its first slide, drawn by the host.
     const thumb = await page.evaluate((p) => window.key.thumbnail(p, 200), deckFile);

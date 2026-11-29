@@ -43,6 +43,8 @@ pub const NAMES: &[&str] = &[
     "font.chars",
     "view",
     "doc.digest",
+    "anchor.resolve",
+    "text.search",
     "names",
 ];
 
@@ -104,6 +106,8 @@ pub fn run(e: &mut DocEntry, name: &str, params: &Value) -> Result<Value, String
         })),
         "doc.settings" => Ok(serde_json::to_value(&s.doc.settings).unwrap_or(Value::Null)),
         "doc.digest" => Ok(digest(&s.doc)),
+        "anchor.resolve" => crate::anchors::describe_anchor(s, params),
+        "text.search" => crate::anchors::search(s, params),
         "view" => Ok(serde_json::to_value(&s.view).unwrap_or(Value::Null)),
         "selection" => Ok(
             json!({"anchor": s.sel.anchor, "focus": s.sel.focus, "text": s.selected_text().chars().take(100_000).collect::<String>(), "story": crate::doc::story_kind(s)}),
@@ -327,7 +331,7 @@ fn alt_text(s: &Session) -> Value {
     }
 }
 
-fn find_results(s: &mut Session, limit: usize) -> Value {
+pub(crate) fn find_results(s: &mut Session, limit: usize) -> Value {
     let layout = s.layout();
     let results: Vec<_> = s.find.results.iter().take(limit).cloned().collect();
     Value::Array(
@@ -421,7 +425,7 @@ fn table_styles(s: &Session) -> Value {
     })
 }
 
-fn bookmark_ends(doc: &wordcraft_doc::Document) -> std::collections::HashMap<String, wordcraft_doc::Pos> {
+pub(crate) fn bookmark_ends(doc: &wordcraft_doc::Document) -> std::collections::HashMap<String, wordcraft_doc::Pos> {
     let mut out = std::collections::HashMap::new();
     for story in crate::cite::stories(doc) {
         for path in doc.para_paths(story) {

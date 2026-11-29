@@ -1,6 +1,7 @@
 //! key-office-host: one process for Key's office editors (DOCX and PPTX) on one renderer.
-//! Framed stdio protocol (default), `--dev-ws <port>` for the UI harnesses, or `--extract <path>`
-//! (one document's text by section, for Key's search index).
+//! Framed stdio protocol (default), `--dev-ws <port>` for the UI harnesses, `--extract <path>`
+//! (one document's text by section, for Key's search index), or headless office actions:
+//! `actions` (the catalogue) and `run <action> [file] --json '{…}'` (docs/office/actions.md).
 #![deny(clippy::unwrap_used, clippy::expect_used)]
 
 use std::sync::Arc;
@@ -11,12 +12,18 @@ use key_office_kit::ipc::Sink;
 /// The engines, in order: the first answers requests that name no document and no format.
 const ENGINES: &[StartBackend] = &[key_office_docx::start, key_office_pptx::start];
 
+/// The engines, with Key's office actions (`actions.list`, `actions.run`) above them.
 fn start(sink: Arc<dyn Sink>) -> Router {
-    Router::new(sink, ENGINES)
+    Router::with_extension(sink, ENGINES, Some(Arc::new(key_office_actions::Actions)))
 }
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    match args.first().map(String::as_str) {
+        Some("actions") => std::process::exit(key_office_actions::cli::actions(&args[1..])),
+        Some("run") => std::process::exit(key_office_actions::cli::run(&args[1..], start)),
+        _ => {}
+    }
     // Headless: no command threads, no renderer.
     if let Some(i) = args.iter().position(|a| a == "--extract") {
         key_office_kit::lower_priority();

@@ -19,7 +19,7 @@ import {
 import { existsSync } from "node:fs";
 import { join, resolve, basename, dirname, extname } from "node:path";
 import { randomUUID } from "node:crypto";
-import { access, copyFile, mkdtemp, readdir, readFile, realpath, rename, rm, stat, writeFile } from "node:fs/promises";
+import { access, copyFile, mkdtemp, readdir, readFile, realpath, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { AiService } from "./ai/service";
 import { secrets as secretStore } from "./services/setup";
@@ -33,6 +33,7 @@ import { hostKeyRequests, onWebProvidersChanged, pushHostKeys, startKeyedService
 import { startZoteroPluginSync } from "./zotero-sync";
 import { registerAddFromSource } from "./add-from-source";
 import { Registry, type WorkspaceInfo } from "./workspaces";
+import { OfficeActions } from "./office-actions";
 import { OfficeHost, WORD_EXTENSIONS, PRESENTATION_EXTENSIONS, isDocumentPath, isPresentationPath, officeKind, type OfficeKind } from "./office-host";
 import { coldViewers } from "./viewer-residency";
 import { DocumentFiles, READ_ONLY_DOCUMENT, type AutosaveResult } from "./document-files";
@@ -264,6 +265,8 @@ function focusedShell(): ShellWindow {
 }
 let registry: Registry;
 let officeHost: OfficeHost;
+/** The office actions (main/office-actions.ts): the host's and Key's, for the UI and the menus. */
+let officeActions: OfficeActions;
 /** Documents' files: autosave, another app's changes, new documents' place (main/document-files.ts). */
 let documents: DocumentFiles;
 /** Decks being presented (main/slide-show.ts). */
@@ -2482,7 +2485,6 @@ async function exportDocument(w: ShellWindow, view: OwnedView, format: string): 
   const content = view.content;
   const doc = content?.docId;
   if (content?.section !== "document" || doc === undefined || !officeHost.isOpen(doc)) throw Error(`“${view.title}” is not open any more. Reopen it from its file.`);
-  const deck = formatOf(content) === "pptx";
   const kind = (exportFormats(content) as { format: string; label: string; id?: string; params?: Record<string, unknown> }[]).find((f) => (f.id ?? f.format) === format);
   if (!kind) throw Error(`Key can't export ${format} files`);
   format = kind.format;
@@ -2493,15 +2495,9 @@ async function exportDocument(w: ShellWindow, view: OwnedView, format: string): 
   });
   if (result.canceled || !result.filePath) return undefined;
   const path = result.filePath;
-  if (content.path && resolve(path) === resolve(content.path)) throw Error("Choose another name: the export would replace the document itself.");
-  if (format === "pdf" && !deck) await officeHost.invoke("cmd.run", { doc, id: "file.exportPdf", params: { path } });
-  else {
-    const { binary } = await officeHost.invoke("doc.export", { doc, format, ...(kind.params ? { params: kind.params } : {}) });
-    if (!binary) throw Error("The document engine gave nothing to export");
-    const temp = join(dirname(path), `.${basename(path)}.key-export`);
-    await writeFile(temp, binary);
-    await rename(temp, path);
-  }
+  // The office action writes the copy (each engine's own way: WordCraft's PDF writer, the decks'
+  // layouts) and refuses to replace the document's own file.
+  await officeActions.run("document.export", { doc, format, path, ...(kind.params ? { params: kind.params } : {}) });
   return path;
 }
 /** File › Print: the pages as a PDF from the engine, printed through the system's print panel
@@ -2533,9 +2529,7 @@ async function printDocument(view: OwnedView, options: { pages?: string; range?:
     // asked for, else all of them (the panel offers its own range).
     if (formatOf(content) === "pptx") {
       const params = { layout: options.layout ?? "slides", ...(options.perPage ? { perPage: options.perPage } : {}), ...(options.pages?.trim() ? { slides: options.pages.trim().slice(0, 500) } : {}) };
-      const { binary } = await officeHost.invoke("doc.export", { doc, format: "pdf", params });
-      if (!binary) throw Error("The presentation engine gave nothing to print");
-      await writeFile(pdf, binary);
+      await officeActions.run("document.export", { doc, format: "pdf", path: pdf, params });
       return await printPdf(pdf, name, {});
     }
     const range = options.pages?.trim() ? { pages: options.pages.trim().slice(0, 500) } : options.range && ["current", "selection"].includes(options.range) ? { range: options.range } : {};
@@ -3222,6 +3216,10 @@ else
         recoveryDir: join(app.getPath("userData"), "document-recovery"),
         beforeClose: (doc) => documents.flush(doc),
       });
+      officeActions = new OfficeActions({
+        office: (command, args) => officeHost.invoke(command, args),
+        library: (command, args, workspaceId) => registry.invoke(command, args, workspaceId),
+      });
       documents = new DocumentFiles({
         host: officeHost,
         documentsFolder: async (workspaceId) => ((await linkedFolders.handle("store_documents_folder", {}, workspaceId)) as { path: string }).path,
@@ -3273,6 +3271,12 @@ else
       if (testMode) (globalThis as { __keyShows?: () => unknown }).__keyShows = () => slideShows.list();
       ipcMain.on("key:docx-connect", (event) => officeHost.connect(event.sender));
       ipcMain.handle("key:docx-available", () => officeHost.available());
+      // Office actions (main/office-actions.ts): the catalogue, and one run by name.
+      ipcMain.handle("key:office-actions", (_event, kind?: unknown) => officeActions.list(typeof kind === "string" ? kind : undefined));
+      ipcMain.handle("key:office-action", (_event, name: unknown, params?: unknown) => {
+        if (typeof name !== "string") throw Error("Name an office action");
+        return officeActions.run(name, params && typeof params === "object" ? (params as Record<string, unknown>) : {});
+      });
       watchFeedsEnvironment((command, args) => void registry.broadcast(command, args).catch(() => undefined));
       watchPowerState((command, args) => void registry.broadcast(command, args).catch(() => undefined));
       serveNoteMedia(registry);

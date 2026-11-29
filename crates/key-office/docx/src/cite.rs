@@ -1071,7 +1071,7 @@ fn decode_entities(s: &str) -> String {
 }
 
 /// The bibliography paragraphs: (story, first path, last path).
-fn bibliography(doc: &Document) -> Option<(StoryRef, wordcraft_doc::Path, wordcraft_doc::Path)> {
+pub(crate) fn bibliography(doc: &Document) -> Option<(StoryRef, wordcraft_doc::Path, wordcraft_doc::Path)> {
     for story in stories(doc) {
         let mut first = None;
         for path in doc.para_paths(story) {

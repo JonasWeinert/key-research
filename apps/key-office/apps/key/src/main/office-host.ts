@@ -39,7 +39,7 @@ export const isDocumentPath = (path: string) => officeKind(path) !== undefined;
 export const isPresentationPath = (path: string) => officeKind(path) === "pptx";
 
 /** Calls that read or write whole files may take a while on a large document. */
-const LONG = new Set(["doc.open", "doc.openBytes", "doc.save", "doc.export", "doc.autosave", "doc.openRecovered"]);
+const LONG = new Set(["doc.open", "doc.openBytes", "doc.save", "doc.export", "doc.autosave", "doc.openRecovered", "actions.run"]);
 /** Answers that name a newly opened document. */
 const OPENS = new Set(["doc.new", "doc.open", "doc.openBytes", "doc.openRecovered", "doc.attach"]);
 /** Calls whose patch can announce a document a command made (`{kind: "openDocument", doc}`). */

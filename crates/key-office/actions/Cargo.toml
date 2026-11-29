@@ -1,0 +1,19 @@
+[package]
+name = "key-office-actions"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Key's office actions: typed, schema'd document operations over the office host's protocol, for the editors, the CLI and later MCP / Key's local API"
+
+[lints]
+workspace = true
+
+[dependencies]
+key-office-kit = { workspace = true }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+key-office-docx = { workspace = true }
+key-office-pptx = { workspace = true }
+wordcraft-doc = { workspace = true }
+wordcraft-engine = { workspace = true }
