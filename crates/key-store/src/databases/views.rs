@@ -24,19 +24,20 @@ enum OptionCell {
     Index(usize),
     Unknown(Json),
 }
+type ExtraKeys = std::collections::HashMap<String, std::sync::Arc<str>>;
 #[derive(Clone, Debug)]
 struct CompactRow {
     id: String,
     rank: String,
     subject: Option<ItemRef>,
     cells: Vec<StoredCell>,
-    extra: Option<Box<Map<String, Json>>>,
+    extra: Option<Box<[(std::sync::Arc<str>, Json)]>>,
     revision: i64,
     created_at: i64,
     updated_at: i64,
 }
 impl CompactRow {
-    fn from_public(mut row: SnapshotRow, schema: &Schema) -> Self {
+    fn from_public(mut row: SnapshotRow, schema: &Schema, extra_keys: &mut ExtraKeys) -> Self {
         let cells = schema
             .columns
             .iter()
@@ -69,12 +70,29 @@ impl CompactRow {
                 }
             })
             .collect();
+        let extra = if row.cells.is_empty() {
+            None
+        } else {
+            Some(
+                row.cells
+                    .into_iter()
+                    .map(|(key, value)| {
+                        let shared = extra_keys
+                            .entry(key.clone())
+                            .or_insert_with(|| std::sync::Arc::<str>::from(key))
+                            .clone();
+                        (shared, value)
+                    })
+                    .collect::<Vec<_>>()
+                    .into_boxed_slice(),
+            )
+        };
         Self {
             id: row.id,
             rank: row.rank,
             subject: row.subject,
             cells,
-            extra: (!row.cells.is_empty()).then(|| Box::new(row.cells)),
+            extra,
             revision: row.revision,
             created_at: row.created_at,
             updated_at: row.updated_at,
@@ -116,7 +134,13 @@ impl CompactRow {
         }
     }
     fn to_public(&self, schema: &Schema) -> SnapshotRow {
-        let mut cells = self.extra.as_deref().cloned().unwrap_or_default();
+        let mut cells: Map<String, Json> = self
+            .extra
+            .as_deref()
+            .unwrap_or(&[])
+            .iter()
+            .map(|(key, value)| (key.to_string(), value.clone()))
+            .collect();
         for (index, col) in schema.columns.iter().enumerate() {
             if !matches!(self.cells[index], StoredCell::Missing) {
                 cells.insert(col.id.clone(), self.stored_value(index, col).into_owned());
@@ -196,6 +220,7 @@ struct ViewIndex {
 pub struct TableSnapshot {
     pub database: Database,
     rows: Vec<CompactRow>,
+    extra_keys: ExtraKeys,
     cache: std::collections::VecDeque<(String, ViewIndex)>,
     resolved: std::collections::HashMap<ItemRef, crate::LinkEnd>,
     row_heap_bytes: usize,
@@ -274,12 +299,12 @@ impl CompactRow {
                     _ => 0,
                 })
                 .sum::<usize>()
-            + self.extra.as_ref().map_or(0, |map| {
-                map.iter()
-                    .map(|(key, value)| {
-                        key.capacity() + size_of::<(String, Json)>() + json_heap_size(value) + 32
-                    })
-                    .sum()
+            + self.extra.as_ref().map_or(0, |extra| {
+                extra.len() * size_of::<(std::sync::Arc<str>, Json)>()
+                    + extra
+                        .iter()
+                        .map(|(_, value)| json_heap_size(value))
+                        .sum::<usize>()
             })
     }
 }
@@ -294,7 +319,7 @@ fn resolved_entry_size(item: &ItemRef, end: &crate::LinkEnd) -> usize {
 /// snapshot's compact representation.
 pub struct SnapshotChunk {
     revision: i64,
-    rows: Vec<CompactRow>,
+    rows: Vec<SnapshotRow>,
 }
 impl Store {
     fn database_snapshot_page(
@@ -357,10 +382,6 @@ impl Store {
                 .map_err(e)?;
             rows
         };
-        let rows = rows
-            .into_iter()
-            .map(|row| CompactRow::from_public(row, &database.schema))
-            .collect();
         tx.commit().map_err(e)?;
         Ok((database, total, SnapshotChunk { revision, rows }))
     }
@@ -392,11 +413,18 @@ impl Store {
             return Err("Snapshot chunk size must be positive".into());
         }
         let (database, total, chunk) = self.database_snapshot_page(id, None, limit, None)?;
-        let row_heap_bytes = chunk.rows.iter().map(CompactRow::heap_size).sum();
+        let mut extra_keys = ExtraKeys::new();
+        let rows: Vec<CompactRow> = chunk
+            .rows
+            .into_iter()
+            .map(|row| CompactRow::from_public(row, &database.schema, &mut extra_keys))
+            .collect();
+        let row_heap_bytes = rows.iter().map(CompactRow::heap_size).sum();
         Ok((
             TableSnapshot {
                 database,
-                rows: chunk.rows,
+                rows,
+                extra_keys,
                 cache: Default::default(),
                 resolved: Default::default(),
                 row_heap_bytes,
@@ -447,6 +475,7 @@ impl Store {
         let mut stmt=tx.prepare("SELECT id,rank,subject_kind,subject_id,cells,revision,created_at,updated_at FROM db_rows WHERE database_id=? ORDER BY rank,id").map_err(e)?;
         let mut query = stmt.query_map([id], snapshot_row).map_err(e)?;
         let mut rows = Vec::new();
+        let mut extra_keys = ExtraKeys::new();
         let mut refs = HashSet::new();
         loop {
             let mut chunk = query
@@ -468,7 +497,7 @@ impl Store {
             rows.extend(
                 chunk
                     .into_iter()
-                    .map(|row| CompactRow::from_public(row, &database.schema)),
+                    .map(|row| CompactRow::from_public(row, &database.schema, &mut extra_keys)),
             );
         }
         drop(query);
@@ -488,6 +517,7 @@ impl Store {
         Ok(TableSnapshot {
             database,
             rows,
+            extra_keys,
             cache: Default::default(),
             resolved,
             row_heap_bytes,
@@ -523,6 +553,7 @@ impl TableSnapshot {
         Self {
             database: self.database.clone(),
             rows: self.rows.clone(),
+            extra_keys: self.extra_keys.clone(),
             cache: Default::default(),
             resolved: self.resolved.clone(),
             row_heap_bytes: self.row_heap_bytes,
@@ -588,7 +619,7 @@ impl TableSnapshot {
             hydrate(schema, &mut public)?;
             for (row, public) in rows.iter_mut().zip(public) {
                 self.row_heap_bytes -= row.heap_size();
-                *row = CompactRow::from_public(public, schema);
+                *row = CompactRow::from_public(public, schema, &mut self.extra_keys);
                 self.row_heap_bytes += row.heap_size();
             }
         }
@@ -612,8 +643,11 @@ impl TableSnapshot {
             }
         }
         let count = chunk.rows.len();
-        self.row_heap_bytes += chunk.rows.iter().map(CompactRow::heap_size).sum::<usize>();
-        self.rows.extend(chunk.rows);
+        for row in chunk.rows {
+            let row = CompactRow::from_public(row, &self.database.schema, &mut self.extra_keys);
+            self.row_heap_bytes += row.heap_size();
+            self.rows.push(row);
+        }
         self.cache.clear();
         Ok(count)
     }
@@ -623,6 +657,12 @@ impl TableSnapshot {
         size_of::<Self>()
             + self.rows.capacity() * size_of::<CompactRow>()
             + self.row_heap_bytes
+            + self.extra_keys.capacity() * (size_of::<(String, std::sync::Arc<str>)>() + 1)
+            + self
+                .extra_keys
+                .iter()
+                .map(|(key, shared)| key.capacity() + shared.len() + 2 * size_of::<usize>())
+                .sum::<usize>()
             + self.resolved_heap_bytes
             + self
                 .cache
@@ -1034,7 +1074,7 @@ impl TableSnapshot {
             self.put_resolved(item, resolved);
         }
         self.row_heap_bytes -= self.rows[pos].heap_size();
-        self.rows[pos] = CompactRow::from_public(row, &self.database.schema);
+        self.rows[pos] = CompactRow::from_public(row, &self.database.schema, &mut self.extra_keys);
         self.row_heap_bytes += self.rows[pos].heap_size();
         self.database.revision += 1;
         self.database.updated_at = now;
@@ -1126,7 +1166,8 @@ impl TableSnapshot {
         let pos = self
             .rows
             .partition_point(|r| (&r.rank, &r.id) < (&row.rank, &row.id));
-        let compact = CompactRow::from_public(row.clone(), &self.database.schema);
+        let compact =
+            CompactRow::from_public(row.clone(), &self.database.schema, &mut self.extra_keys);
         self.row_heap_bytes += compact.heap_size();
         self.rows.insert(pos, compact);
         self.database.revision += 1;
@@ -1322,6 +1363,58 @@ mod compact_tests {
     }
 
     #[test]
+    fn deleted_column_keys_are_interned_across_loaded_chunks() {
+        let root = tempfile::tempdir().unwrap();
+        let store = Store::open(root.path()).unwrap();
+        let mut schema = Schema {
+            columns: vec![
+                Column {
+                    id: "title".into(),
+                    name: "Title".into(),
+                    kind: "title".into(),
+                    config: json!({}),
+                },
+                Column {
+                    id: "old".into(),
+                    name: "Old".into(),
+                    kind: "text".into(),
+                    config: json!({}),
+                },
+            ],
+            title_column: "title".into(),
+            views: vec![],
+        };
+        store.create_database("db", &schema).unwrap();
+        for (id, rank) in [("a", "A"), ("b", "B")] {
+            store
+                .save_database_row(
+                    "db",
+                    Some(id),
+                    rank,
+                    None,
+                    json!({"title":id, "old":"preserved"}).as_object().unwrap(),
+                    "",
+                )
+                .unwrap();
+        }
+        schema.columns.pop();
+        store.save_database_schema("db", &schema).unwrap();
+        let (mut snapshot, total) = store.database_snapshot_start("db", 1).unwrap();
+        assert_eq!(total, 2);
+        let cursor = snapshot.last_cursor().unwrap();
+        let next = store
+            .database_snapshot_next("db", (&cursor.0, &cursor.1), 1, snapshot.database.revision)
+            .unwrap();
+        snapshot.append_chunk(next).unwrap();
+        let first = &snapshot.rows[0].extra.as_ref().unwrap()[0].0;
+        let second = &snapshot.rows[1].extra.as_ref().unwrap()[0].0;
+        assert!(std::sync::Arc::ptr_eq(first, second));
+        assert_eq!(snapshot.extra_keys.len(), 1);
+        let page = snapshot.window(&ViewSpec::default(), 0, 2).unwrap();
+        assert!(page.rows.iter().all(|row| row.cells["old"] == "preserved"));
+    }
+
+    #[test]
     fn snapshot_pages_use_rank_and_id_and_reject_a_changed_revision() {
         let root = tempfile::tempdir().unwrap();
         let store = Store::open(root.path()).unwrap();
@@ -1453,7 +1546,13 @@ mod compact_tests {
         let row = SnapshotRow { id: "row".into(), rank: "A".into(), subject: None,
             cells: json!({"title":"Name", "single":"b", "multi":["b","removed","a"], "created": 7, "$types":{"old": 4}, "deleted":"kept"}).as_object().unwrap().clone(),
             revision: 1, created_at: 42, updated_at: 50 };
-        let compact = CompactRow::from_public(row.clone(), &schema);
+        let mut extra_keys = ExtraKeys::new();
+        let compact = CompactRow::from_public(row.clone(), &schema, &mut extra_keys);
+        let another = CompactRow::from_public(row.clone(), &schema, &mut extra_keys);
+        assert!(std::sync::Arc::ptr_eq(
+            &compact.extra.as_ref().unwrap()[0].0,
+            &another.extra.as_ref().unwrap()[0].0
+        ));
         assert!(matches!(compact.cells[1], StoredCell::Select(1)));
         assert!(
             matches!(&compact.cells[2], StoredCell::MultiSelect(v) if matches!(v.as_slice(), [OptionCell::Index(1), OptionCell::Unknown(_), OptionCell::Index(0)]))
