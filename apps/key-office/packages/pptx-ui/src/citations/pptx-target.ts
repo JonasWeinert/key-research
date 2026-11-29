@@ -40,8 +40,10 @@ export class PptxCitationTarget implements CitationTarget {
   async insert(href: string, text: string, _note: NotePlacement): Promise<string> {
     // As in documents: a space after a new citation in running text, typed first (and stepped
     // over after) so the citation stays the latest undo step. A shape selected without a caret
-    // takes the citation at the end of its text (the host's own rule).
-    const typing = !!this.editor.state.selection.caret;
+    // takes the citation at the end of its text (the host's own rule). In the notes the caret is
+    // `selection.notes.caret` (the slide's is null then).
+    const sel = this.editor.state.selection as typeof this.editor.state.selection & { notes?: { caret: unknown } };
+    const typing = !!(sel.caret || sel.notes?.caret);
     if (typing) {
       this.applyPatch(await this.run("input.text", { text: " " }));
       await this.editor.run("caret.left", {});

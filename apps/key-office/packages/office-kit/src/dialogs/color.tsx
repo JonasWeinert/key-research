@@ -3,7 +3,7 @@
 // More Colors…). Colours here are document data, so swatches show them as they are in any theme.
 import type { ReactNode } from "react";
 import { useContext, useEffect, useRef, useState } from "react";
-import { EditorContext } from "../state/editor";
+import { EditorContext, type EditorController, type EditorRegistry } from "../state/editor";
 
 /** `#RRGGBB`, `auto`, `none`, or `""` when mixed. */
 export type ColorValue = string;
@@ -16,6 +16,27 @@ let themeColors = DEFAULT_THEME;
 /** The document's theme colours (dark 1 … accent 6), when the host reports them. */
 export function setThemeColors(colors: string[] | null): void {
   themeColors = colors && colors.length >= 10 ? colors.slice(0, 10) : DEFAULT_THEME;
+}
+
+/** Reads a document's theme colours (dark 1 … accent 6, `#RRGGBB`), or null when it has none. */
+export type ThemeColorReader = (editor: EditorController) => Promise<string[] | null>;
+const themeReaders = new Map<EditorRegistry, ThemeColorReader>();
+/** How an editor's documents report their theme colours; without one, the host's `doc.settings`
+ *  (`themeColors: [[r,g,b] × 10+]`, Word's). Registered on an editor's registry (and its children). */
+export function registerThemeColors(registry: EditorRegistry, read: ThemeColorReader): void {
+  themeReaders.set(registry, read);
+}
+const docSettingsTheme: ThemeColorReader = async (editor) => {
+  const v = await editor.client.run("query", { doc: editor.state.doc, name: "doc.settings" });
+  return ((v as { themeColors?: unknown[] })?.themeColors ?? []).map((c) => fromEngineColor(c)).filter(Boolean);
+};
+/** The theme colour reader for an editor on `registry` (its own, a parent's, else `doc.settings`). */
+export function themeReaderFor(registry: EditorRegistry | undefined): ThemeColorReader {
+  for (let r = registry; r; r = r.parent) {
+    const read = themeReaders.get(r);
+    if (read) return read;
+  }
+  return docSettingsTheme;
 }
 
 const recent: string[] = [];
@@ -81,14 +102,12 @@ export function ColorInput({ value, onChange, empty = "auto", emptyLabel, autoCo
   const editor = useContext(EditorContext);
   const [, setThemeTick] = useState(0);
   useEffect(() => {
-    // The document's theme colours (`doc.settings` themeColors: [[r,g,b] × 10+]).
+    // The document's theme colours (the editor's reader, else `doc.settings`).
     if (!editor) return;
     let live = true;
-    editor.client
-      .run("query", { doc: editor.state.doc, name: "doc.settings" })
-      .then((v) => {
-        const list = ((v as { themeColors?: unknown[] })?.themeColors ?? []).map((c) => fromEngineColor(c)).filter(Boolean);
-        if (live && list.length >= 10) (setThemeColors(list), setThemeTick((t) => t + 1));
+    themeReaderFor(editor.registry)(editor)
+      .then((list) => {
+        if (live && list && list.length >= 10) (setThemeColors(list), setThemeTick((t) => t + 1));
       })
       .catch(() => {});
     return () => {

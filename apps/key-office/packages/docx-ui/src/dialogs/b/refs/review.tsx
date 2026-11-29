@@ -1,7 +1,8 @@
 // Review dialogs: Compare / Combine Documents, AutoCorrect Options (egui dialogs_review.rs), Track Changes
 // Options (dialogs_lists.rs) and Language (dialogs_layout/text.rs).
-import { useEffect, useMemo, useState } from "react";
-import type { DialogComponent, EditorController } from "../../../state/editor";
+import { useEffect, useState } from "react";
+import { languageName, registerLanguageDialog, type LanguageBinding } from "@key/office-kit/dialogs/shared/language";
+import { docxRegistry, type DialogComponent, type EditorController } from "../../../state/editor";
 import {
   Btn,
   Check,
@@ -27,6 +28,8 @@ import {
   useRun,
   type Option,
 } from "../kit";
+
+export { languageName };
 
 // ── Compare / Combine ───────────────────────────────────────────────────
 
@@ -452,6 +455,7 @@ const TrackChangesOptions: DialogComponent = ({ editor, close }) => {
 };
 
 // ── Language ────────────────────────────────────────────────────────────
+// The dialog's body is the office kit's (`@key/office-kit/dialogs/shared`); this is Word's binding.
 
 const LANGUAGES = [
   "en-US", "en-GB", "en-AU", "en-CA", "en-IN", "en-IE", "en-NZ", "en-ZA", "de-DE", "fr-FR", "es-ES", "es-MX", "es-419", "es-UY", "it-IT", "pt-BR",
@@ -459,73 +463,32 @@ const LANGUAGES = [
   "ja-JP", "zh-CN", "zh-TW", "ko-KR", "id-ID", "ar-SA", "he-IL",
 ];
 
-export function languageName(tag: string): string {
-  try {
-    const names = new Intl.DisplayNames([typeof navigator !== "undefined" ? navigator.language : "en"], { type: "language" });
-    return names.of(tag) ?? tag;
-  } catch {
-    return tag;
-  }
-}
-
-const sameLanguage = (a: string, b: string) => a.toLowerCase() === b.toLowerCase() || (a.split("-").length === 1 && b.toLowerCase().startsWith(`${a.toLowerCase()}-`));
-
-const Language: DialogComponent = ({ editor, close }) => {
-  const extra = editor.state.format.extra ?? {};
-  const initialLang = editor.state.format.lang || "en-US";
-  const initialNoProof = bool(extra.noProof);
-  const [lang, setLang] = useState(initialLang);
-  const [noProof, setNoProof] = useState(initialNoProof);
-  const [touched, setTouched] = useState(false);
-  const [detect, setDetect] = useState(bool(extra.detectLanguage));
-  const [whole, setWhole] = useState(false);
-  const [status, setStatus] = useState<string | null>(null);
-  const { run, error, setError } = useRun(editor, close);
-  const list = useMemo(() => {
-    const tags = LANGUAGES.some((t) => sameLanguage(initialLang, t)) ? LANGUAGES : [...LANGUAGES, initialLang];
-    return tags.map((t) => ({ key: t, label: languageName(t), detail: t })).sort((a, b) => a.label.localeCompare(b.label));
-  }, [initialLang]);
-  const picked = list.find((l) => sameLanguage(lang, l.key))?.key ?? null;
-  const accept = () => {
+/** Word's Language dialog: the caret's language in, one `review.language` out (the whole document: only what changed). */
+export const docxLanguage: LanguageBinding = {
+  languages: LANGUAGES,
+  start(editor) {
+    const extra = editor.state.format.extra ?? {};
+    return { lang: editor.state.format.lang || "en-US", noProof: bool(extra.noProof), detect: bool(extra.detectLanguage), whole: false };
+  },
+  detect: true,
+  scope: { kind: "check", label: "Apply to the whole document" },
+  titles: { selected: "Mark selected text as", whole: "Mark the whole document as" },
+  ok({ state: { lang, noProof, touched, detect, whole }, start, run }) {
     if (!whole) return run("review.language", { lang, noProof, detect });
     // Whole document: send only what changed, so runs that differ elsewhere are kept.
     const v: Record<string, unknown> = { scope: "document", detect };
-    if (lang !== initialLang || !touched) v.lang = lang;
+    if (lang !== start.lang || !touched) v.lang = lang;
     if (touched) v.noProof = noProof;
     return run("review.language", v);
-  };
-  const setDefault = async () => {
-    try {
-      setError(null);
-      await engine(editor, "review.language", { lang, default: true, detect });
-      setStatus(`${languageName(lang)} is now the document's default language.`);
-    } catch (e) {
-      setError(errorText(e));
-    }
-  };
-  return (
-    <Sheet title="Language" onCancel={close} onAccept={accept} error={error} start={<Btn onClick={() => void setDefault()}>Set As Default</Btn>}>
-      <Section title={whole ? "Mark the whole document as" : "Mark selected text as"}>
-        <ListBox label="Languages" items={list} value={picked} onChange={setLang} height={240} />
-      </Section>
-      <Section>
-        <Row>
-          <Check checked={noProof} onChange={(v) => (setNoProof(v), setTouched(true))} label="Do not check spelling or grammar" />
-        </Row>
-        <Row>
-          <Check checked={detect} onChange={setDetect} label="Detect language automatically" />
-        </Row>
-        <Row>
-          <Check checked={whole} onChange={setWhole} label="Apply to the whole document" />
-        </Row>
-      </Section>
-      {status && <div className="kdxb-note">{status}</div>}
-    </Sheet>
-  );
+  },
+  async setDefault({ editor, state: { lang, detect } }) {
+    await engine(editor, "review.language", { lang, default: true, detect });
+    return `${languageName(lang)} is now the document's default language.`;
+  },
 };
 
 dialog("compare", compareDialog(false), { "review.compare": lacks("path", "text") });
 dialog("combine", compareDialog(true), { "review.combine": lacks("path", "text") });
 dialog("autoCorrect", AutoCorrect, { "tools.autocorrect": noSettings });
 dialog("trackChangesOptions", TrackChangesOptions, { "review.trackingOptions": noSettings });
-dialog("language", Language, { "review.language": noSettings });
+registerLanguageDialog(docxRegistry, "language", docxLanguage, { "review.language": noSettings });

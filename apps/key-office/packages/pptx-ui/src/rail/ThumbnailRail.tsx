@@ -6,7 +6,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { MenuPopover } from "@key/office-kit/ribbon/Menu";
 import { useEditorState } from "@key/office-kit/state/editor";
 import { useDeck, type PptxController } from "../state/controller";
-import { moveSlides, slideMenu } from "./slide-menu";
+import { moveSlides, sectionAt, sectionMenu, slideMenu } from "./slide-menu";
 import { SlideThumb } from "./thumbs";
 
 const PAD = 10;
@@ -47,7 +47,7 @@ export function ThumbnailRail({ editor }: { editor: PptxController }) {
   const scroller = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(180);
   const [view, setView] = useState({ top: 0, height: 600 });
-  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  const [menu, setMenu] = useState<{ x: number; y: number; section?: number } | null>(null);
   const [drop, setDrop] = useState<number | null>(null);
   const drag = useRef<{ x: number; y: number; id: number; started: boolean; index: number } | null>(null);
 
@@ -123,6 +123,8 @@ export function ThumbnailRail({ editor }: { editor: PptxController }) {
         onScroll={(e) => setView({ top: e.currentTarget.scrollTop, height: e.currentTarget.clientHeight })}
         onContextMenu={(e) => {
           e.preventDefault();
+          const header = (e.target as HTMLElement).closest<HTMLElement>("[data-section]");
+          if (header) return setMenu({ x: e.clientX, y: e.clientY, section: Number(header.dataset.section) });
           const t = (e.target as HTMLElement).closest<HTMLElement>("[data-slide]");
           if (t) {
             const i = Number(t.dataset.slide);
@@ -175,7 +177,7 @@ export function ThumbnailRail({ editor }: { editor: PptxController }) {
             return (
               <div key={s && s.id >= 0 ? `id${s.id}` : `i${r.index}`}>
                 {r.section !== undefined && (
-                  <div className="kpx-rail-section" style={{ top: r.top - SECTION_H }}>
+                  <div className="kpx-rail-section" style={{ top: r.top - SECTION_H }} data-section={sectionAt(sections, r.index)}>
                     {r.section || "Untitled Section"}
                   </div>
                 )}
@@ -202,7 +204,7 @@ export function ThumbnailRail({ editor }: { editor: PptxController }) {
           {drop !== null && <div className="kpx-rail-drop" style={{ top: (rows[drop]?.top ?? height - PAD + GAP) - GAP / 2 - 1 }} />}
         </div>
       </div>
-      {menu && <MenuPopover anchor={menu} spec={slideMenu(editor)} onClose={() => setMenu(null)} label="Slide" />}
+      {menu && <MenuPopover anchor={menu} spec={menu.section !== undefined && menu.section >= 0 ? sectionMenu(editor, menu.section) : slideMenu(editor)} onClose={() => setMenu(null)} label={menu.section !== undefined ? "Section" : "Slide"} />}
     </nav>
   );
 }

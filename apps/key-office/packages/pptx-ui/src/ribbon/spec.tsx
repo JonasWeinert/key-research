@@ -68,6 +68,8 @@ export const pptxRibbon: RibbonSpec = {
   storage: "key-pptx",
   // Decks have no backstage: files are the host app's.
   fileTab: false,
+  // DeckCraft keeps no customized ribbon: the layout is the UI's.
+  engineLayout: false,
   qat: { defaults: DEFAULT_QAT, choices: QAT_CHOICES },
   StripEnd,
 };

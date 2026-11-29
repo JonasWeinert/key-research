@@ -184,16 +184,16 @@ async function until(what, check, timeout = 20000) {
     await notes.click();
     await page.keyboard.press("End");
     await page.keyboard.type(" @");
-    await finder.waitFor();
-    await search.fill("Bed nets");
-    await finder.getByRole("option", { name: /Bed nets and childhood malaria/ }).click();
-    await finder.getByRole("button", { name: "Insert", exact: true }).click();
-    await finder.waitFor({ state: "detached" });
+    // As in a slide's text: `@` suggests sources as it is typed; picking one cites it.
+    await page.getByText("Open finder…").waitFor();
+    await page.keyboard.type("Bed nets");
+    await page.getByText("Bed nets and childhood malaria", { exact: true }).last().click();
     const inNotes = await until("the citation in the notes", async () => (await deck((e) => e.client.run("cite.list", { doc: e.state.doc }))).find((c) => c.notes && /Doe/.test(c.text)));
     assert.equal(inNotes.slide, 0);
-    await until("the notes pane to show it", async () => /kingfisher survey here\.\s*\(Doe/.test(await notes.inputValue()));
+    // The notes are the host's text story: their text comes back in the deck's patches.
+    await until("the notes pane to show it", async () => /kingfisher survey here\.\s*\(Doe/.test((await deck((e) => e.deck.notes)) ?? ""));
     // Typing on in the notes keeps the citation a citation.
-    await notes.press("End");
+    await page.keyboard.press("End");
     await page.keyboard.type(" Thanks.");
     await page.locator("[data-testid=kpx-slide]").click({ position: { x: 4, y: 4 } });
     await until("the notes written", async () => (await deck((e) => e.client.run("query.text", { doc: e.state.doc }))).sections[0].notes.join("\n").includes("Thanks."));

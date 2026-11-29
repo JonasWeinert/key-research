@@ -406,7 +406,7 @@ export function Ribbon() {
   const customizing = useEditorState((s) => s.dialogs.some((d) => d.id === "customizeRibbon" || d.id === "customizeQuickAccess"));
   const layoutRead = useRef(false);
   useEffect(() => {
-    if (customizing) return;
+    if (customizing || spec.engineLayout === false) return;
     let live = true;
     void editor.client
       .run("query", { doc: editor.state.doc, name: "ribbonLayout" })

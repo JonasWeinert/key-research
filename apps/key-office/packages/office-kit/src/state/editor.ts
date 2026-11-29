@@ -42,6 +42,9 @@ export interface EditorSnapshot {
 export interface Decoration {
   rect: PageRect;
   className: string;
+  /** A line instead of a box (squiggles under turned text): drawn from the first point to the
+   *  second, page points, as a strip `rect.h` points thick centred on it; `rect` is its bounds. */
+  line?: [[number, number], [number, number]];
 }
 
 /** Where and over what the user right-clicked the document. */

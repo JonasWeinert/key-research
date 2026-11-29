@@ -87,4 +87,5 @@ Parts: `scenarios`, `dialogs`, `panes`, `backstage`, `ribbon`, `layout` (ribbon 
 1440 px). Output (default `$TMPDIR/kdx-sweep`, `--out`): `summary.txt` (the pass / no-op / layout /
 fail / skip matrix and every failure), `results.json`, `shots/`. The ribbon is slow (every control
 and menu row, undone one by one): run tabs in parallel shards with `--tabs`. `SWEEP_URL` points it
-at another dev server.
+at another dev server. The format-free parts (capture, layout checks, the ribbon / dialog /
+pane loops, the matrix) are the office kit's `dev/sweep-kit.mjs`, shared with pptx-ui's sweep.

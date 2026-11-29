@@ -1,0 +1,120 @@
+/* PowerPoint's panes on the kit's pane column (tokens only). Rows, cards, buttons and fields are
+   the kit's (office-kit panes/panes.css, fill-line.css). */
+
+.kpxp-toolbar { flex-wrap: nowrap; align-items: center; margin: 0 0 8px; }
+.kpxp-grow { flex: 1; }
+.kpxp-slide-head { margin: 12px 4px 6px; color: var(--kx-text-2); font-size: 11px; font-weight: 600; }
+.kpxp-slide-head:first-child { margin-top: 2px; }
+
+/* Selection pane */
+.kpxp-list { display: flex; flex-direction: column; gap: 1px; border-radius: 8px; outline: none; }
+.kpxp-list:focus-visible { box-shadow: 0 0 0 3px var(--kx-accent-soft); }
+.kpxp-layer { position: relative; align-items: center; min-height: 26px; padding-top: 2px; padding-bottom: 2px; padding-right: 2px; gap: 4px; }
+.kpxp-layer > .kdxp-grow { white-space: nowrap; }
+.kpxp-layer .kdxp-twisty { cursor: default; }
+.kpxp-layer-tools { display: flex; flex: none; gap: 0; opacity: 0.55; }
+.kpxp-layer:hover .kpxp-layer-tools, .kpxp-layer[aria-selected="true"] .kpxp-layer-tools { opacity: 1; }
+.kpxp-layer-tools .kdxp-icon[data-on] { color: var(--kx-text); }
+.kpxp-layer[data-dim] > .kdxp-grow { color: var(--kx-text-3); }
+.kpxp-layer[data-drop="before"]::before, .kpxp-layer[data-drop="after"]::after,
+.kpxp-anim-row[data-drop="before"]::before, .kpxp-anim-row[data-drop="after"]::after {
+  content: "";
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--kx-accent);
+  pointer-events: none;
+}
+.kpxp-layer[data-drop="before"]::before, .kpxp-anim-row[data-drop="before"]::before { top: -1px; }
+.kpxp-layer[data-drop="after"]::after, .kpxp-anim-row[data-drop="after"]::after { bottom: -1px; }
+.kpxp-rename {
+  flex: 1;
+  min-width: 0;
+  height: 20px;
+  padding: 0 5px;
+  border: 0;
+  border-radius: 5px;
+  background: var(--kx-bg-sunken);
+  color: var(--kx-text);
+  font: 12.5px var(--kx-font);
+  box-shadow: 0 0 0 3px var(--kx-accent-soft), inset 0 0 0 1px var(--kx-accent);
+  outline: none;
+}
+
+/* Animation pane */
+.kpxp-anim-list { display: flex; flex-direction: column; gap: 1px; }
+.kpxp-anim-row { position: relative; align-items: center; min-height: 34px; padding: 3px 2px 3px 4px; gap: 6px; }
+.kpxp-anim-row[data-from] { box-shadow: inset 0 0 0 1.5px var(--kx-accent); }
+.kpxp-anim-step { flex: none; width: 14px; color: var(--kx-text-3); font-size: 11px; text-align: right; font-variant-numeric: tabular-nums; }
+.kpxp-anim-kind { flex: none; width: 8px; height: 8px; border-radius: 2px; background: var(--kx-accent); transform: rotate(45deg); }
+.kpxp-anim-kind[data-class="entrance"] { background: var(--kx-green); }
+.kpxp-anim-kind[data-class="emphasis"] { background: var(--kx-amber); }
+.kpxp-anim-kind[data-class="exit"] { background: var(--kx-red); }
+.kpxp-anim-name { display: flex; flex-direction: column; line-height: 1.25; }
+.kpxp-anim-name > span, .kpxp-anim-name > small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kpxp-anim-name > small { color: var(--kx-text-3); font-size: 11px; }
+.kpxp-anim-track { position: relative; flex: 0 0 38%; height: 14px; border-radius: 3px; background: var(--kx-fill); }
+.kpxp-bar {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  min-width: 4px;
+  border-radius: 2px;
+  background: var(--kx-accent);
+  cursor: grab;
+  touch-action: none;
+}
+.kpxp-bar[data-class="entrance"] { background: var(--kx-green); }
+.kpxp-bar[data-class="emphasis"] { background: var(--kx-amber); }
+.kpxp-bar[data-class="exit"] { background: var(--kx-red); }
+.kpxp-bar[data-live] { box-shadow: 0 0 0 2px var(--kx-accent-soft); }
+.kpxp-bar[data-live="body"] { cursor: grabbing; }
+.kpxp-bar-edge { position: absolute; top: -3px; right: -4px; bottom: -3px; width: 8px; cursor: ew-resize; }
+.kpxp-bar-loop { position: absolute; left: calc(100% + 3px); top: -3px; color: var(--kx-text-3); font-size: 10px; }
+.kpxp-anim-more { position: relative; flex: none; }
+.kpxp-ruler { display: flex; justify-content: flex-end; padding: 2px 30px 0 0; }
+.kpxp-ruler > span { position: relative; height: 16px; box-shadow: inset 0 0.5px 0 var(--kx-line-strong); }
+.kpxp-ruler i { position: absolute; top: 3px; color: var(--kx-text-3); font-size: 10px; font-style: normal; transform: translateX(-50%); }
+.kpxp-ruler i:first-child { transform: none; }
+
+/* Row menus and their small forms */
+.kpxp-popover {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  min-width: 190px;
+  max-width: min(280px, calc(100vw - 32px));
+  padding: 5px;
+  border-radius: 10px;
+  background: var(--kx-bg-raised);
+  box-shadow: var(--kx-shadow-pop);
+  color: var(--kx-text);
+}
+.kpxp-popover hr { width: 100%; margin: 4px 0; border: 0; border-top: 0.5px solid var(--kx-line); }
+.kpxp-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 8px 0 4px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--kx-text);
+  font: 12.5px var(--kx-font);
+  text-align: left;
+  white-space: nowrap;
+  cursor: default;
+}
+.kpxp-menu-item:hover:not(:disabled), .kpxp-menu-item:focus-visible { outline: none; background: var(--kx-accent); color: var(--kx-accent-ink); }
+.kpxp-menu-item:disabled { color: var(--kx-text-3); }
+.kpxp-menu-check { display: grid; flex: none; place-items: center; width: 14px; }
+.kpxp-form { display: flex; flex-direction: column; gap: 2px; padding: 4px 6px; }
+.kpxp-form > b { margin-bottom: 4px; font-size: 12px; font-weight: 600; }
+.kpxp-form .kdxb-row { min-height: 28px; gap: 8px; }
+.kpxp-form .kdxp-actions { justify-content: flex-end; }

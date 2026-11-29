@@ -173,13 +173,23 @@
 }
 
 /* ── the notes ──────────────────────────────────────────────────── */
+/* The pane is chrome (Key's tokens); the notes inside are document content: the host draws them
+   in their own colours (black where they don't say), so they sit on a paper surface that stays
+   light in both themes, like the slide's page. */
 .kpx-notes {
+  /* Document content: never re-themed. */
+  --kpx-notes-paper: #ffffff;
+  --kpx-notes-ink: #000000;
+  --kpx-notes-prompt: #8a8a8e;
+  --kpx-notes-edge: rgb(16 22 28 / 0.1);
+  --kdx-ink: var(--kpx-notes-ink);
   position: relative;
   flex: none;
   display: flex;
+  flex-direction: column;
   min-height: 48px;
   border-top: 1px solid var(--kx-line);
-  background: var(--kx-bg);
+  background: var(--kx-bg-sunken);
 }
 .kpx-notes-edge {
   position: absolute;
@@ -188,24 +198,121 @@
   top: -3px;
   height: 6px;
   cursor: ns-resize;
-  z-index: 1;
+  z-index: 4;
 }
-.kpx-notes-edge:hover {
+.kpx-notes-edge:hover,
+.kpx-notes-edge:active {
   background: color-mix(in srgb, var(--kx-accent) 30%, transparent);
 }
-.kpx-notes-text {
+.kpx-notes-body {
+  position: relative;
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+.kpx-notes-scroll {
   flex: 1;
   min-width: 0;
-  resize: none;
-  border: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   outline: none;
-  padding: 10px 18px;
-  background: transparent;
-  color: var(--kx-text);
-  font: 13px/1.5 var(--kx-font);
+  padding: 6px 10px 8px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--kx-line-strong) transparent;
+  -webkit-user-select: none;
+  user-select: none;
 }
-.kpx-notes-text::placeholder {
-  color: var(--kx-text-3);
+.kpx-notes-scroll::-webkit-scrollbar {
+  width: 11px;
+}
+.kpx-notes-scroll::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background: var(--kx-line-strong);
+  background-clip: content-box;
+}
+.kpx-notes-scroll::-webkit-scrollbar-thumb:hover {
+  background: var(--kx-text-3);
+  background-clip: content-box;
+}
+.kpx-notes-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+/* The paper: the text area (its padding is the notes' margin). */
+.kpx-notes-text {
+  position: relative;
+  box-sizing: border-box;
+  min-height: 100%;
+  padding: 8px 14px 10px;
+  border-radius: 6px;
+  background: var(--kpx-notes-paper);
+  box-shadow: 0 0 0 1px var(--kpx-notes-edge);
+  cursor: text;
+  transition: box-shadow 120ms var(--kx-ease, ease);
+}
+.kpx-notes-body.is-focused .kpx-notes-text {
+  box-shadow:
+    0 0 0 1px var(--kpx-notes-edge),
+    0 0 0 3px color-mix(in srgb, var(--kx-accent) 45%, transparent);
+}
+.kpx-notes-content {
+  position: relative;
+}
+.kpx-notes-picture {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: block;
+  pointer-events: none;
+}
+.kpx-notes-overlay,
+.kpx-notes-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.kpx-notes-sel,
+.kpx-notes-squiggle,
+.kpx-notes-comp {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.kpx-notes-sel {
+  background: color-mix(in srgb, var(--kx-accent) 26%, transparent);
+  mix-blend-mode: multiply;
+}
+.kpx-notes-body:not(.is-focused) .kpx-notes-sel {
+  background: color-mix(in srgb, var(--kx-text-3) 30%, transparent);
+}
+.kpx-notes-comp {
+  height: 1px;
+  background: var(--kpx-notes-ink);
+}
+.kpx-notes-comp.is-thick {
+  height: 2px;
+}
+/* Spelling (red) and grammar (blue) squiggles: a wave masked out of the mark's colour. */
+.kpx-notes-squiggle {
+  height: 3px;
+  background: var(--kx-red);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='3'%3E%3Cpath d='M0 2.5 L1 0.5 L2 0.5 L3 2.5 L4 2.5' fill='none' stroke='black' stroke-width='1'/%3E%3C/svg%3E") repeat-x left center / 4px 3px;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='3'%3E%3Cpath d='M0 2.5 L1 0.5 L2 0.5 L3 2.5 L4 2.5' fill='none' stroke='black' stroke-width='1'/%3E%3C/svg%3E") repeat-x left center / 4px 3px;
+}
+.kpx-notes-squiggle.is-grammar {
+  background: var(--kx-accent);
+}
+.kpx-notes-caret {
+  background: var(--kpx-notes-ink);
+}
+.kpx-notes-prompt {
+  position: absolute;
+  left: 14px;
+  top: 8px;
+  color: var(--kpx-notes-prompt);
+  font: 16px/1.2 var(--kx-font);
+  pointer-events: none;
 }
 
 /* ── Slide Sorter ──────────────────────────────────────────────── */
@@ -414,4 +521,78 @@
   background: color-mix(in srgb, var(--kx-accent) 12%, transparent);
   box-shadow: inset 0 0 0 1px var(--kx-accent);
   pointer-events: none;
+}
+
+/* Galleries drawn in the deck's own theme colours (document content: `--kpx-t-*` / `--kpx-qs-*`
+   are set inline from the host's scheme, never re-themed). */
+.kpx-theme-tile.is-deck,
+.kpx-variant-tile.is-deck {
+  background: var(--kpx-t-bg);
+}
+.kpx-theme-tile.is-deck .kpx-theme-aa {
+  color: var(--kpx-t-fg);
+  font-family: var(--kpx-t-font, var(--kx-font-display)), var(--kx-font-display);
+}
+.kpx-qs-tile.is-deck {
+  box-shadow: none;
+  border: 1.5px solid transparent;
+}
+.kpx-qs-tile.is-deck.is-row0 { background: var(--kpx-qs-lt); border-color: var(--kpx-qs-c); color: var(--kpx-qs-dk); }
+.kpx-qs-tile.is-deck.is-row1 { background: var(--kpx-qs-c); border-color: var(--kpx-qs-c); color: var(--kpx-qs-lt); }
+.kpx-qs-tile.is-deck.is-row2 { background: color-mix(in srgb, var(--kpx-qs-c) 22%, var(--kpx-qs-lt)); color: color-mix(in srgb, var(--kpx-qs-c) 55%, var(--kpx-qs-dk)); }
+.kpx-qs-tile.is-deck.is-row3 { background: color-mix(in srgb, var(--kpx-qs-c) 70%, var(--kpx-qs-lt)); color: var(--kpx-qs-lt); }
+.kpx-qs-tile.is-deck.is-row4 { background: linear-gradient(var(--kpx-qs-c), color-mix(in srgb, var(--kpx-qs-c) 75%, var(--kpx-qs-dk))); color: var(--kpx-qs-lt); box-shadow: var(--kx-shadow-sm); }
+.kpx-qs-tile.is-deck.is-row5 { background: color-mix(in srgb, var(--kpx-qs-c) 75%, var(--kpx-qs-dk)); border-color: var(--kpx-qs-lt); color: var(--kpx-qs-lt); }
+
+/* Over the slide (canvas/overlays.ts): selection on turned text, input-method underlines, what a
+   drawing tool draws, connection sites, ink, gridlines and drawing guides. */
+.kpx-sel-quad {
+  background: color-mix(in srgb, var(--kx-accent) 26%, transparent);
+  mix-blend-mode: multiply;
+  pointer-events: none;
+}
+.kpx-ime {
+  background: currentColor;
+  color: var(--kdx-ink, var(--kx-text));
+  pointer-events: none;
+}
+.kpx-draw-box {
+  box-shadow: inset 0 0 0 1px var(--kx-accent);
+  background: color-mix(in srgb, var(--kx-accent) 8%, transparent);
+  pointer-events: none;
+}
+.kpx-draw-box.is-ellipse {
+  border-radius: 50%;
+}
+.kpx-draw-line {
+  background: var(--kx-accent);
+  pointer-events: none;
+}
+.kpx-ink {
+  background: var(--kx-text);
+  border-radius: 999px;
+  pointer-events: none;
+}
+.kpx-site {
+  border-radius: 50%;
+  background: var(--kx-bg-raised);
+  box-shadow: 0 0 0 1px var(--kx-accent);
+  pointer-events: none;
+}
+.kpx-site.is-glue {
+  background: var(--kx-accent);
+}
+.kpx-gridline {
+  background: color-mix(in srgb, var(--kx-text) 14%, transparent);
+  pointer-events: none;
+}
+.kpx-guide {
+  box-sizing: border-box;
+  pointer-events: none;
+}
+.kpx-guide.is-v {
+  border-left: 1px dashed var(--kx-text-2);
+}
+.kpx-guide.is-h {
+  border-top: 1px dashed var(--kx-text-2);
 }

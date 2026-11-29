@@ -1,10 +1,11 @@
-// Home › Paste › Paste Special… (`pasteSpecial`): the formats the clipboard can be pasted as, with
-// what each does. OK runs `edit.pasteSpecial {as, text?, html?, rtf?, picture?, privateClipboard?}`.
-// Opened by the engine's request, the props carry `formats` and the clipboard payload; opened from
-// the ribbon, the dialog reads the clipboard itself and asks the engine which formats apply.
-import { useEffect, useState } from "react";
-import { registerDialog, type DialogComponent } from "../../state/editor";
-import { arr, errorText, Note, obj, Radios, Section, Sheet, str } from "../shared";
+// Home › Paste › Paste Special… (`pasteSpecial`), the office kit's body bound to Word: the formats
+// the clipboard can be pasted as, with what each does. OK runs `edit.pasteSpecial {as, text?, html?,
+// rtf?, picture?, privateClipboard?}`. Opened by the engine's request, the props carry `formats` and
+// the clipboard payload; opened from the ribbon, the dialog reads the clipboard itself and asks the
+// engine which formats apply.
+import { registerPasteSpecialDialog, type PasteChoices, type PasteSpecialBinding } from "@key/office-kit/dialogs/shared/paste-special";
+import { docxRegistry } from "../../state/editor";
+import { arr, obj, str } from "../shared";
 import { runForValue } from "./insert-util";
 
 const FORMAT_LABELS: Record<string, string> = {
@@ -59,72 +60,21 @@ async function readClipboard(): Promise<Payload> {
   return p;
 }
 
-const PasteSpecialDialog: DialogComponent = ({ editor, props, close }) => {
-  const given = Array.isArray(props?.formats) ? (props!.formats as unknown[]).map((f) => (typeof f === "string" ? f : str(obj(f).id))).filter(Boolean) : null;
-  const [formats, setFormats] = useState<string[] | null>(given);
-  const [payload, setPayload] = useState<Payload>(() => payloadOf(props));
-  const [choice, setChoice] = useState(0);
-  const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    if (given) {
-      setFormats(given);
-      setPayload(payloadOf(props));
-      return;
-    }
-    void (async () => {
-      try {
-        const clip = await readClipboard();
-        setPayload(clip);
-        // Without `as` the command lists the formats (its dialog request is dropped).
-        const answer = obj(await runForValue(editor, "edit.pasteSpecial", clip));
-        setFormats(arr(answer.formats).map((f) => (typeof f === "string" ? f : str(obj(f).id))).filter(Boolean));
-      } catch (e) {
-        setError(errorText(e));
-        setFormats([]);
-      }
-    })();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [props]);
-  const chosen = formats?.[choice];
-  return (
-    <Sheet
-      title="Paste Special"
-      width={440}
-      onOk={
-        formats && formats.length
-          ? async () => {
-              if (!chosen) return;
-              await editor.run("edit.pasteSpecial", { ...payload, as: chosen });
-              close();
-            }
-          : undefined
-      }
-      okDisabled={!chosen}
-      cancelLabel={formats && !formats.length ? "Close" : "Cancel"}
-      close={close}
-      error={error}
-      name="pasteSpecial"
-    >
-      {formats === null ? (
-        <Note>Reading the clipboard…</Note>
-      ) : formats.length === 0 ? (
-        <Note>The clipboard is empty.</Note>
-      ) : (
-        <>
-          <Section title="Paste as:">
-            <div className="kdx-pad">
-              <Radios value={choice} options={formats.map((f, i) => [i, FORMAT_LABELS[f] ?? f] as [number, string])} onChange={setChoice} />
-            </div>
-          </Section>
-          {chosen && (
-            <Section title="Result" plain>
-              <Note>{HINTS[chosen] ?? HINTS.text}</Note>
-            </Section>
-          )}
-        </>
-      )}
-    </Sheet>
-  );
+const ids = (list: unknown[]) => list.map((f) => (typeof f === "string" ? f : str(obj(f).id))).filter(Boolean);
+const choices = (formats: string[], payload: Payload): PasteChoices => ({
+  formats: formats.map((id) => ({ id, label: FORMAT_LABELS[id] ?? id, hint: HINTS[id] ?? HINTS.text })),
+  payload,
+});
+
+export const docxPasteSpecialBinding: PasteSpecialBinding = {
+  given: (props) => (Array.isArray(props?.formats) ? choices(ids(props!.formats as unknown[]), payloadOf(props)) : null),
+  load: async (editor) => {
+    const clip = await readClipboard();
+    // Without `as` the command lists the formats (its dialog request is dropped).
+    const answer = obj(await runForValue(editor, "edit.pasteSpecial", clip));
+    return choices(ids(arr(answer.formats)), clip);
+  },
+  apply: async (editor, as, payload) => void (await editor.run("edit.pasteSpecial", { ...(payload as Payload), as })),
 };
 
-registerDialog("pasteSpecial", PasteSpecialDialog);
+registerPasteSpecialDialog(docxRegistry, "pasteSpecial", docxPasteSpecialBinding);

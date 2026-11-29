@@ -483,10 +483,14 @@ export class CanvasView {
       const list = byPage.get(page);
       const was = this.prevRevs[page];
       if (!list || was === undefined) continue;
+      // Tiles start at the page's extent corner (a slide's pasteboard); rects are page points.
+      const ext = this.state.pages[page]?.extent;
+      const ox = ext?.x ?? 0;
+      const oy = ext?.y ?? 0;
       for (const e of this.store.entriesOf(page)) {
         if (e.rev < was) continue;
-        const x0 = (e.tx * TILE) / e.scale;
-        const y0 = (e.ty * TILE) / e.scale;
+        const x0 = ox + (e.tx * TILE) / e.scale;
+        const y0 = oy + (e.ty * TILE) / e.scale;
         const x1 = x0 + e.w / e.scale;
         const y1 = y0 + e.h / e.scale;
         const touched = list.some((r) => r.x < x1 + 1 && r.x + r.w > x0 - 1 && r.y < y1 + 1 && r.y + r.h > y0 - 1);
@@ -677,6 +681,9 @@ export class CanvasView {
         p.el.style.transform = `translate(${b.x}px, ${b.y}px)`;
         p.el.style.width = `${b.w}px`;
         p.el.style.height = `${b.h}px`;
+        // A slide whose shapes reach off it: its tiles cover the pasteboard too, unclipped.
+        const e = this.state.pages[i]?.extent;
+        p.el.classList.toggle("has-extent", !!e && (e.x < 0 || e.y < 0 || e.w > this.state.pages[i].w + 0.5 || e.h > this.state.pages[i].h + 0.5));
         for (const t of p.tiles.values()) this.positionTile(t);
         p.layoutVersion = this.layoutVersion;
       }
@@ -901,8 +908,22 @@ export class CanvasView {
       marks.map((d) => d.rect),
       layout,
       (node, n) => {
-        const cls = `kdx-deco ${marks[n].className}`;
+        const d = marks[n];
+        const cls = `kdx-deco ${d.className}`;
         if (node.className !== cls) node.className = cls;
+        if (d.line) {
+          // A strip along the line, turned to its angle about its start.
+          const b = layout.boxes[d.rect.page];
+          const [[x1, y1], [x2, y2]] = d.line;
+          const s = layout.s;
+          const t = Math.max(1, d.rect.h * s);
+          const len = Math.hypot(x2 - x1, y2 - y1) * s;
+          const deg = (Math.atan2(y2 - y1, x2 - x1) * 180) / Math.PI;
+          node.style.transformOrigin = "0 50%";
+          node.style.transform = `translate(${b.x + x1 * s}px, ${b.y + y1 * s - t / 2}px) rotate(${deg}deg)`;
+          node.style.width = `${len}px`;
+          node.style.height = `${t}px`;
+        } else if (node.style.transformOrigin) node.style.transformOrigin = "";
       },
     );
     const selRects = sel.collapsed ? [] : sel.rects.filter((r) => visible.has(r.page));
@@ -1025,6 +1046,21 @@ export class CanvasView {
     }
     const d = this.layout.dpr;
     const w = Math.max(1, Math.round(Math.max(1, this.zoom) * d)) / d;
+    // The colour of the text typed there (a dark slide's white text), else the ink.
+    const ink = c.color && /^#[0-9a-f]{6}$/i.test(c.color) ? c.color : "";
+    if (this.caret.el.style.background !== ink) this.caret.el.style.background = ink;
+    if (c.x2 !== undefined && c.y2 !== undefined && (Math.abs(c.x2 - c.x) > 0.01 || Math.abs(c.y2 - c.y - c.h) > 0.01)) {
+      // Turned text: the bar stands on its foot (x2, y2) and turns to reach (x, y).
+      const foot = toContent(this.layout, { page: c.page, x: c.x2, y: c.y2, w: 0, h: 0 });
+      if (foot) {
+        const len = Math.hypot(c.x2 - c.x, c.y2 - c.y) * this.layout.s;
+        const turn = Math.atan2(c.y - c.y2, c.x - c.x2) + Math.PI / 2;
+        this.caret.set({ x: foot.x - w / 2, y: foot.y - len, h: len, w, slant: 0, turn }, this.caretCause, this.viewRect());
+        this.caret.el.classList.remove("kdx-caret-rtl");
+        this.caretCause = "view";
+        return;
+      }
+    }
     // Device-pixel aligned so the bar stays crisp.
     const x = Math.round((r.x - (c.rtl ? 0 : w / 2)) * d) / d;
     const y = Math.round(r.y * d) / d;

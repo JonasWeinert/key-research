@@ -110,6 +110,19 @@ Engine change (key-pptx `key/p4`, local): `render::shape_extent` made public.
 | `apps/key/src/main/index.ts` | File › Print Presentation (slides, notes pages, handouts) and Export Presentation › PDF, Notes Pages / Handouts through `doc.export {format: "pdf", params}`; `print-document` takes `layout`/`perPage` |
 | `renderer/office/DocumentInfo.tsx` | A deck's Info: its properties (`file.properties`), slides, hidden slides, sections, words on slides and in notes, dates, where it is kept |
 
+## Wave 2: PowerPoint's editor surface (pptx-ui, P5)
+
+| Area | As built |
+|---|---|
+| Shared bodies | `office-kit/src/dialogs/shared/` (Font, Paragraph, Tabs, Language, Find / Replace, Symbol, Link, Date and Time, Paste Special, Chart, SmartArt) and `office-kit/src/panes/{fill-line,threads}.tsx`, bound per editor; Word unchanged |
+| Dialogs | Every DeckCraft dialog with a ribbon entry, plus PowerPoint's own (`pptx-ui/src/dialogs/{shared,design,format}`); a command run without its input opens its dialog, engine requests (`font`, `paragraph`, `tabs`, `columns`, `dateTime`, `photoAlbum`, `themeColors`, `themeFonts`, `sizePosition`) open by id |
+| Panes | Format Shape, Format Background, Selection, Animation, Comments (`pptx-ui/src/panes`); Design Ideas off |
+| Galleries | Themes, variants and quick styles in the deck's own colours and fonts; transitions, animations, picture styles, recolours from the engine's lists |
+| Canvas | Turned carets and selection quads, input-method underlines, drawing tools, drag feedback, gridlines, guides; pasteboard content; untouched tiles kept through `changedRects` (offset by the extent) |
+| Host wave 2 in the UI | Notes story, proofing marks and menu, `proof.list` Spelling, the richer format state on the ribbon and in Format Shape |
+| Key | The editor is a lazy chunk (`DocumentPane.tsx`); `revealSlide` asks `doc.slideOf` for keys the slide list doesn't know |
+| Sweep | `office-kit/dev/sweep-kit.mjs` with docx-ui's and pptx-ui's `dev/sweep.mjs` on it |
+
 ## What the spike built and proved
 
 `crates/key-office-host/` (its own Cargo workspace, like `key-desktop-host`):

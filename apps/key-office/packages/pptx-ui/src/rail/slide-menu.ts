@@ -28,6 +28,25 @@ export function slideMenu(editor: PptxController): MenuItem[] {
   ];
 }
 
+/** What a right click on a section's header offers (PowerPoint's section menu). */
+export function sectionMenu(editor: PptxController, index: number): MenuItem[] {
+  const count = editor.deck.sections.length;
+  return [
+    { cmd: "ui.dialog", label: "Rename Section…", params: { name: "renameSection", index }, about: "section.rename", icon: "editing" },
+    { cmd: "section.remove", label: "Remove Section", params: { index } },
+    { cmd: "section.remove", label: "Remove Section & Slides", params: { index, slides: true }, icon: "deleteSlide" },
+    { cmd: "section.removeAll", label: "Remove All Sections" },
+    sep,
+    { cmd: "section.move", label: "Move Section Up", params: { index, to: index - 1 }, icon: "moveUp", enabled: () => index > 0 },
+    { cmd: "section.move", label: "Move Section Down", params: { index, to: index + 1 }, icon: "moveDown", enabled: () => index < count - 1 },
+  ];
+}
+
+/** The section whose header starts at slide `start` (the last of several empty ones there, as drawn). */
+export function sectionAt(sections: { start: number }[], start: number): number {
+  return sections.findLastIndex((s) => s.start === start);
+}
+
 /** Moves the selected slides (or `from`) so they start at `to` (an index in the deck as it is). */
 export async function moveSlides(editor: PptxController, to: number): Promise<void> {
   const d = editor.deck;

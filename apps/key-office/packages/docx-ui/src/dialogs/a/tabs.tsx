@@ -3,17 +3,16 @@
 // document's default interval (`doc.settings` defaultTab). OK runs one `para.tabs` with what changed:
 // `set` (new or changed stops), `clear` (positions cleared), `clearAll`, `default`.
 // Child mode (style forms): `onResult` answers `{tabs}` (the full stop list) and `{default}`.
-import { useEffect, useMemo, useState } from "react";
-import { registerDialog, type DialogComponent } from "../../state/editor";
-import { arr, Button, Field, formatLength, ListBox, MeasureInput, num, obj, query, Radios, Section, Sheet, str } from "../shared";
+// The dialog's body is the office kit's (`@key/office-kit/dialogs/shared`); this is Word's binding.
+import { registerTabsDialog, type TabsBinding, type TabsOptions, type TabStop as KitTabStop } from "@key/office-kit/dialogs/shared/tabs";
+import { docxRegistry } from "../../state/editor";
+import { arr, num, obj, query, str } from "../shared";
+
+export { TabsDialog } from "@key/office-kit/dialogs/shared/tabs";
 
 export type TabAlign = "left" | "center" | "right" | "decimal" | "bar";
 export type TabLeader = "none" | "dot" | "hyphen" | "underscore" | "middleDot";
-export interface TabStop {
-  pos: number;
-  align: TabAlign;
-  leader: TabLeader;
-}
+export type TabStop = KitTabStop<TabAlign, TabLeader>;
 
 const MAX_STOPS = 64;
 const same = (a: TabStop, b: TabStop) => Math.abs(a.pos - b.pos) < 1e-3 && a.align === b.align && a.leader === b.leader;
@@ -39,142 +38,41 @@ export function readStops(rp: Record<string, unknown>): TabStop[] {
     .map((t) => ({ pos: num(t.pos, 0)!, align: (str(t.align) || "left") as TabAlign, leader: (str(t.leader) || "none") as TabLeader }));
 }
 
-const TabsDialog: DialogComponent = ({ editor, props, close }) => {
-  const onResult = props?.onResult as ((v: unknown) => void) | undefined;
-  const [basis, setBasis] = useState<TabStop[]>([]);
-  const [defaultBasis, setDefaultBasis] = useState(36);
-  const [stops, setStops] = useState<TabStop[]>([]);
-  const [cleared, setCleared] = useState<number[]>([]);
-  const [interval, setTabInterval] = useState<number | null>(36);
-  const [pos, setPos] = useState<number | null>(null);
-  const [align, setAlign] = useState<TabAlign>("left");
-  const [leader, setLeader] = useState<TabLeader>("none");
-  const [selected, setSelected] = useState<number | null>(null);
-  const [loaded, setLoaded] = useState(false);
-
-  useEffect(() => {
-    let live = true;
-    (async () => {
-      const rp = props?.initial ? obj(props.initial) : obj(await query(editor, "para.state"));
-      const settings = obj(await query(editor, "doc.settings").catch(() => ({})));
-      const s = readStops(rp);
-      const d = num(props?.defaultTab ?? settings.defaultTab, 36) ?? 36;
-      if (!live) return;
-      setBasis(s);
-      setStops(s);
-      setDefaultBasis(d);
-      setTabInterval(d);
-      if (s[0]) pick(s[0]);
-      setLoaded(true);
-    })().catch(() => setLoaded(true));
-    return () => {
-      live = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const pick = (t: TabStop) => {
-    setSelected(t.pos);
-    setPos(t.pos);
-    setAlign(t.align);
-    setLeader(t.leader);
-  };
-  const sorted = useMemo(() => [...stops].sort((a, b) => a.pos - b.pos), [stops]);
-
-  const setStop = () => {
-    const at = pos ?? (sorted.length ? sorted[sorted.length - 1].pos + (interval ?? 36) : interval ?? 36);
-    if (stops.length >= MAX_STOPS && !stops.some((t) => Math.abs(t.pos - at) < 1e-3)) return;
-    const next = { pos: at, align, leader };
-    setStops((s) => [...s.filter((t) => Math.abs(t.pos - at) >= 1e-3), next]);
-    setCleared((c) => c.filter((p) => Math.abs(p - at) >= 1e-3));
-    setSelected(at);
-    setPos(at);
-  };
-  const clearStop = () => {
-    const at = selected ?? pos;
-    if (at === null) return;
-    const hit = stops.find((t) => Math.abs(t.pos - at) < 1e-3);
-    if (!hit) return;
-    setStops((s) => s.filter((t) => t !== hit));
-    if (basis.some((b) => Math.abs(b.pos - at) < 1e-3)) setCleared((c) => [...c, at]);
-    const rest = sorted.filter((t) => t !== hit);
-    if (rest[0]) pick(rest[0]);
-    else (setSelected(null), setPos(null));
-  };
-  const clearAll = () => {
-    setCleared(basis.map((b) => b.pos));
-    setStops([]);
-    setSelected(null);
-    setPos(null);
-  };
-
-  const ok = async () => {
-    // A position typed but not Set is set, as Word does on OK.
-    let final = stops;
-    if (pos !== null && !stops.some((t) => Math.abs(t.pos - pos) < 1e-3)) final = [...stops, { pos, align, leader }];
-    if (onResult) return onResult({ tabs: final, default: interval ?? defaultBasis });
-    const params = tabsParams(basis, defaultBasis, final, cleared, interval ?? defaultBasis);
-    if (params) await editor.run("para.tabs", params);
-    close();
-  };
-
-  return (
-    <Sheet title="Tabs" width={520} onOk={ok} okDisabled={!loaded} close={close} name="tabs">
-      <div className="kdx-columns" style={{ marginTop: 14 }}>
-        <div className="kdx-stack">
-          <Field label="Tab stop position">
-            <MeasureInput value={pos} onChange={setPos} min={-1584} max={1584} label="Tab stop position" />
-          </Field>
-          <ListBox
-            items={sorted.map((t) => ({ value: t.pos, label: formatLength(t.pos), detail: t.align === "left" ? undefined : t.align }))}
-            value={selected}
-            onChange={(p) => {
-              const t = stops.find((x) => Math.abs(x.pos - p) < 1e-3);
-              if (t) pick(t);
-            }}
-            height={150}
-            label="Tab stops"
-            empty="No tab stops"
-          />
-          <div className="kdx-inline">
-            <Button onClick={setStop}>Set</Button>
-            <Button onClick={clearStop} disabled={selected === null}>
-              Clear
-            </Button>
-            <Button onClick={clearAll} disabled={stops.length === 0}>
-              Clear All
-            </Button>
-          </div>
-        </div>
-        <div className="kdx-stack">
-          <Field label="Default tab stops">
-            <MeasureInput value={interval} onChange={setTabInterval} min={0} max={1584} label="Default tab stops" />
-          </Field>
-          <Section title="Alignment">
-            <div className="kdx-pad">
-              <Radios<TabAlign> value={align} onChange={setAlign} options={[["left", "Left"], ["center", "Center"], ["right", "Right"], ["decimal", "Decimal"], ["bar", "Bar"]]} />
-            </div>
-          </Section>
-          <Section title="Leader">
-            <div className="kdx-pad">
-              <Radios<TabLeader>
-                value={leader}
-                onChange={setLeader}
-                options={[
-                  ["none", "1 None"],
-                  ["dot", "2 ……."],
-                  ["hyphen", "3 -------"],
-                  ["underscore", "4 ______"],
-                  ["middleDot", "5 ·······"],
-                ]}
-              />
-            </div>
-          </Section>
-        </div>
-      </div>
-      {cleared.length > 0 && <p className="kdx-note">Tab stops to be cleared: {cleared.map((p) => formatLength(p)).join(", ")}</p>}
-    </Sheet>
-  );
+/** Word's stops: five alignments (Bar included) and five leaders. */
+export const WORD_TABS_OPTIONS: TabsOptions = {
+  aligns: [
+    ["left", "Left"],
+    ["center", "Center"],
+    ["right", "Right"],
+    ["decimal", "Decimal"],
+    ["bar", "Bar"],
+  ],
+  leaders: [
+    ["none", "1 None"],
+    ["dot", "2 ……."],
+    ["hyphen", "3 -------"],
+    ["underscore", "4 ______"],
+    ["middleDot", "5 ·······"],
+  ],
+  maxStops: MAX_STOPS,
+  detail: (t) => (t.align === "left" ? undefined : t.align),
 };
 
-registerDialog("tabs", TabsDialog);
+/** Word's Tabs dialog: `para.state` and `doc.settings` in, one `para.tabs` out; the style forms' child mode. */
+export const docxTabs: TabsBinding = {
+  options: WORD_TABS_OPTIONS,
+  async load(editor, props) {
+    const rp = props.initial ? obj(props.initial) : obj(await query(editor, "para.state"));
+    const settings = obj(await query(editor, "doc.settings").catch(() => ({})));
+    return { stops: readStops(rp), defaultTab: num(props.defaultTab ?? settings.defaultTab, 36) ?? 36 };
+  },
+  async ok({ editor, props, close, basis, defaultBasis, stops, cleared, interval }) {
+    const onResult = props.onResult as ((v: unknown) => void) | undefined;
+    if (onResult) return onResult({ tabs: stops, default: interval });
+    const params = tabsParams(basis as TabStop[], defaultBasis, stops as TabStop[], cleared, interval);
+    if (params) await editor.run("para.tabs", params);
+    close();
+  },
+};
+
+registerTabsDialog(docxRegistry, "tabs", docxTabs);
