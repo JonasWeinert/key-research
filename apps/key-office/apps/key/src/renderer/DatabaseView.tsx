@@ -54,6 +54,11 @@ export interface DatabaseColumn<T> {
   /** Adds "Edit property…" to the column's menu. */
   onEdit?: () => void;
   editLabel?: string;
+  onRename?: (name: string) => void;
+  onType?: (position: { x: number; y: number }) => void;
+  onFilter?: () => void;
+  onLookup?: (position: { x: number; y: number }) => void;
+  onDelete?: () => void;
 }
 
 const LAYOUTS: [DatabaseLayout, string, IconName][] = [
@@ -384,6 +389,9 @@ interface Props<T> {
   onRowContextMenu?: (row: T, event: React.MouseEvent) => void;
   dragHandleOnly?: boolean;
   tableFooter?: ReactNode;
+  tableHeaderEnd?: ReactNode;
+  renameColumnId?: string;
+  onColumnRenameStarted?: () => void;
   /** Extra attributes on each row or card (the item it shows, for previews and menus). */
   rowAttrs?: (row: T) => Record<string, string | undefined>;
   /** List layout: the row element itself, absolutely placed at `top`. */
@@ -427,6 +435,9 @@ function DatabaseViewInner<T>(
     onRowContextMenu,
     dragHandleOnly,
     tableFooter,
+    tableHeaderEnd,
+    renameColumnId,
+    onColumnRenameStarted,
     rowAttrs,
     renderListRow,
     listRowHeight = 58,
@@ -507,10 +518,10 @@ function DatabaseViewInner<T>(
   // In a table the columns give up width to fit the pane rather than scroll it sideways.
   const [resized, setResized] = useState<string>();
   const visible = useMemo(
-    () => fitColumns(resolved.filter((r) => !r.hidden), table ? width : 0, (r) => r.column.id === resized),
-    [resolved, table, width, resized],
+    () => fitColumns(resolved.filter((r) => !r.hidden), table ? Math.max(0, width - (tableHeaderEnd ? 34 : 0)) : 0, (r) => r.column.id === resized),
+    [resolved, table, width, resized, tableHeaderEnd],
   );
-  const tableWidth = visible.reduce((sum, r) => sum + r.width, 0);
+  const tableWidth = visible.reduce((sum, r) => sum + r.width, 0) + (tableHeaderEnd ? 34 : 0);
 
   const rowProps = (row: T) => ({
     role: "option" as const,
@@ -540,7 +551,7 @@ function DatabaseViewInner<T>(
         empty
       ) : (
         <>
-          {table && <TableHead resolved={resolved} visible={visible} width={tableWidth} sorts={state.sorts} onChange={onChange} onResized={setResized} />}
+          {table && <TableHead resolved={resolved} visible={visible} width={tableWidth} sorts={state.sorts} onChange={onChange} onResized={setResized} headerEnd={tableHeaderEnd} renameColumnId={renameColumnId} onRenameStarted={onColumnRenameStarted} />}
           {!rowCount && empty}
           <div className="kx-db-body" style={{ height: virtualizer.getTotalSize(), width: table ? tableWidth : undefined }}>
             {items.map((item) => {
@@ -582,7 +593,7 @@ function DatabaseViewInner<T>(
                   key={rowId(row)}
                   className="kx-table-row"
                   {...rowProps(row)}
-                  style={{ transform: `translateY(${item.start}px)`, gridTemplateColumns: gridTemplate(visible) }}
+                  style={{ transform: `translateY(${item.start}px)`, gridTemplateColumns: gridTemplate(visible, !!tableHeaderEnd) }}
                 >
                   {visible.map((r) => (
                     <span
@@ -612,7 +623,7 @@ export const DatabaseView = forwardRef(DatabaseViewInner) as <T>(
   props: Props<T> & { ref?: React.Ref<DatabaseViewHandle> },
 ) => ReturnType<typeof DatabaseViewInner>;
 
-const gridTemplate = <C,>(visible: ResolvedColumn<DatabaseColumn<C>>[]) => `${visible.map((r) => `${r.width}px`).join(" ")} minmax(0, 1fr)`;
+const gridTemplate = <C,>(visible: ResolvedColumn<DatabaseColumn<C>>[], headerEnd = false) => `${visible.map((r) => `${r.width}px`).join(" ")} ${headerEnd ? "34px" : "minmax(0, 1fr)"}`;
 const pinnedLeft = <C,>(visible: ResolvedColumn<DatabaseColumn<C>>[], column: ResolvedColumn<DatabaseColumn<C>>) =>
   visible.slice(0, visible.indexOf(column)).reduce((sum, r) => sum + (r.pinned ? r.width : 0), 0);
 
@@ -624,6 +635,9 @@ function TableHead<T>({
   sorts,
   onChange,
   onResized,
+  headerEnd,
+  renameColumnId,
+  onRenameStarted,
 }: {
   resolved: ResolvedColumn<DatabaseColumn<T>>[];
   visible: ResolvedColumn<DatabaseColumn<T>>[];
@@ -632,11 +646,33 @@ function TableHead<T>({
   onChange: (patch: Partial<DatabaseViewState>) => void;
   /** A column resized by hand: fitting the pane leaves its width as set. */
   onResized?: (id: string) => void;
+  headerEnd?: ReactNode;
+  renameColumnId?: string;
+  onRenameStarted?: () => void;
 }) {
   const cells = useRef<Record<string, HTMLElement | null>>({});
   const [drag, setDrag] = useState<{ id: string; drop: number; offset: number }>();
   const [resizing, setResizing] = useState<{ id: string; width: number }>();
   const [menu, setMenu] = useState<{ id: string; x: number; y: number }>();
+  const [renaming, setRenaming] = useState<string>();
+  const [name, setName] = useState("");
+  const renameInput = useRef<HTMLInputElement>(null);
+  const cancelledRename = useRef(false);
+  const startRename = (column: DatabaseColumn<T>) => {
+    cancelledRename.current = false;
+    setName(column.label);
+    setRenaming(column.id);
+  };
+  useEffect(() => {
+    if (!renameColumnId) return;
+    const column = resolved.find(item => item.column.id === renameColumnId)?.column;
+    if (column?.onRename) { startRename(column); onRenameStarted?.(); }
+  }, [renameColumnId, resolved]);
+  useEffect(() => { if (renaming) { renameInput.current?.focus(); renameInput.current?.select(); } }, [renaming]);
+  const finishRename = (column: DatabaseColumn<T>) => {
+    if (!cancelledRename.current && name.trim() && name.trim() !== column.label) column.onRename?.(name.trim());
+    setRenaming(undefined);
+  };
   const live = resizing ? visible.map((r) => (r.column.id === resizing.id ? { ...r, width: resizing.width } : r)) : visible;
 
   // Index into `resolved` (the full order) that a drop at x lands before.
@@ -719,7 +755,7 @@ function TableHead<T>({
     onChange({ sorts: additive ? [...sorts.filter((s) => s.field !== field), { field, descending }] : [{ field, descending }] });
 
   return (
-    <div className="kx-table-head" role="row" style={{ gridTemplateColumns: gridTemplate(live), width }} data-dragging={drag ? true : undefined}>
+    <div className="kx-table-head" role="row" style={{ gridTemplateColumns: gridTemplate(live, !!headerEnd), width }} data-dragging={drag ? true : undefined}>
       {live.map((r) => {
         const level = r.column.sortField ? sorts.findIndex((s) => s.field === r.column.sortField) : -1;
         const index = resolved.findIndex((c) => c.column.id === r.column.id);
@@ -751,7 +787,9 @@ function TableHead<T>({
             <span className="kx-db-head-label">
               {r.column.icon && <Icon name={r.column.icon} size={11} className="kx-db-head-icon" />}
               {r.column.mark}
-              {r.column.label}
+              {renaming === r.column.id ? <Input ref={renameInput} aria-label={`Rename ${r.column.label}`} value={name}
+                onPointerDown={event => event.stopPropagation()} onChange={event => setName(event.target.value)} onBlur={() => finishRename(r.column)}
+                onKeyDown={event => { if (event.key === "Enter") { event.preventDefault(); finishRename(r.column); } else if (event.key === "Escape") { event.preventDefault(); cancelledRename.current = true; setRenaming(undefined); } }} /> : r.column.label}
             </span>
             {level >= 0 && (
               <span className="kx-db-sort-mark">
@@ -789,6 +827,7 @@ function TableHead<T>({
           </div>
         );
       })}
+      {headerEnd}
       {drag && drag.drop === resolved.length && <span className="kx-db-drop-end" />}
       {menu && menuColumn && (
         <ContextMenu x={menu.x} y={menu.y} onClose={() => setMenu(undefined)} label={`${menuColumn.column.label} column`}>
@@ -809,14 +848,19 @@ function TableHead<T>({
               </Button>
             );
             return [
+              menuColumn.column.onRename && item("Rename", "text", () => startRename(menuColumn.column)),
+              menuColumn.column.onType && item("Type", "list", () => menuColumn.column.onType?.({ x: menu.x, y: menu.y })),
               field && item("Sort ascending", "chevronUpDown", () => sortBy(field, false, false)),
               field && item("Sort descending", "chevronUpDown", () => sortBy(field, true, false)),
               field && sorts.length > 0 && !(sorts.length === 1 && sorts[0].field === field) && item("Then sort by this", "sort", () => sortBy(field, false, true)),
+              menuColumn.column.onFilter && item("Filter", "filter", () => menuColumn.column.onFilter?.()),
+              menuColumn.column.onLookup && item("Lookup field", "search", () => menuColumn.column.onLookup?.({ x: menu.x, y: menu.y })),
               field && <hr key="sort-rule" />,
               item(menuColumn.pinned ? "Unpin column" : "Pin column", "pin", () => set(menuColumn.column.id, { pinned: !menuColumn.pinned })),
               item("Hide column", "close", () => set(menuColumn.column.id, { hidden: true }), visible.length <= 1),
               item("Reset width", "columns", () => set(menuColumn.column.id, { width: menuColumn.column.width })),
               menuColumn.column.onEdit && item(menuColumn.column.editLabel ?? "Edit property…", "gear", () => menuColumn.column.onEdit?.()),
+              menuColumn.column.onDelete && item("Delete", "trash", () => menuColumn.column.onDelete?.()),
             ];
           }}
         </ContextMenu>

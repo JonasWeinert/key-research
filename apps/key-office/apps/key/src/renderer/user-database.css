@@ -328,3 +328,21 @@
   color: var(--kx-text-3);
   font: 12px var(--kx-font);
 }
+
+.key-ui-root .key-db-add-column.kui-button {
+  width: 34px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--kx-text-3);
+}
+.key-ui-root .kx-db-head-label .kui-input {
+  min-width: 0;
+  width: 100%;
+  min-height: 22px;
+  padding: 1px 4px;
+  border-radius: 4px;
+  font: inherit;
+}

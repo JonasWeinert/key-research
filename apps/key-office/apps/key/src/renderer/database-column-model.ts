@@ -29,3 +29,48 @@ export function columnViewState(view: Record<string, unknown> | undefined): Data
 export function withColumnSettings(view: Record<string, unknown>, columns: ColumnSetting[]): Record<string, unknown> {
   return { ...view, columns };
 }
+
+export const COLUMN_TYPE_LABELS: Record<string, string> = {
+  title: "Title", text: "Text", number: "Number", date: "Date", checkbox: "Checkbox", select: "Select",
+  multiSelect: "Multiple select", url: "URL", relation: "Relation", lookup: "Lookup", createdAt: "Created time", updatedAt: "Updated time",
+};
+export function columnTypeIcon(type: string): import("./icons").IconName {
+  if (type === "number") return "hash";
+  if (["date", "createdAt", "updatedAt"].includes(type)) return "clock";
+  if (type === "checkbox") return "check";
+  if (["select", "multiSelect"].includes(type)) return "list";
+  if (type === "url") return "link";
+  if (type === "relation") return "relations";
+  if (type === "lookup") return "search";
+  return "text";
+}
+export function columnOfType(id: string, type: string): DatabaseColumn {
+  return { id, name: COLUMN_TYPE_LABELS[type] ?? "Column", type, config: type === "lookup" ? { field: "title" } : {} };
+}
+
+/** Remove conditions referencing a column; an empty group has no condition. */
+export function withoutColumnFilter(filter: import("./database-client").DatabaseFilter | null, columnId: string): import("./database-client").DatabaseFilter | null {
+  if (!filter) return null;
+  if (filter.kind === "condition") return filter.column === columnId ? null : filter;
+  if (filter.kind === "not") {
+    const child = withoutColumnFilter(filter.filter, columnId);
+    return child ? { ...filter, filter: child } : null;
+  }
+  if ((filter.kind !== "all" && filter.kind !== "any") || !Array.isArray(filter.filters)) return filter;
+  const filters = filter.filters.map(child => withoutColumnFilter(child, columnId)).filter((child): child is import("./database-client").DatabaseFilter => child !== null);
+  return filters.length ? { ...filter, filters } : null;
+}
+
+/** Keep saved views usable after deleting a column or changing its filter value type. */
+export function removeColumnFromView(view: Record<string, unknown>, columnId: string, deleting: boolean): Record<string, unknown> {
+  const filter = withoutColumnFilter((view.filter ?? null) as import("./database-client").DatabaseFilter | null, columnId);
+  return {
+    ...view,
+    filter,
+    ...(deleting ? {
+      columns: Array.isArray(view.columns) ? view.columns.filter(item => item?.id !== columnId) : view.columns,
+      sorts: Array.isArray(view.sorts) ? view.sorts.filter(item => item?.column !== columnId) : view.sorts,
+      group: view.group === columnId ? null : view.group,
+    } : {}),
+  };
+}

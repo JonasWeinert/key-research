@@ -14,7 +14,7 @@ function initialValue(column: DatabaseColumn, op: string): unknown {
   if (column.type === "select" || column.type === "multiSelect") return cellOptions(column)[0]?.id ?? null;
   return "";
 }
-function condition(column: DatabaseColumn, operators: Record<string, string[]>): DatabaseFilter {
+export function condition(column: DatabaseColumn, operators: Record<string, string[]>): DatabaseFilter {
   const op = operators[column.type]?.[0] ?? "is";
   return { kind: "condition", column: column.id, op, value: initialValue(column, op) };
 }

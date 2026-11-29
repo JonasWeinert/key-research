@@ -1,0 +1,21 @@
+// @vitest-environment jsdom
+import { act, type ReactNode } from "react";
+import { createRoot } from "react-dom/client";
+import { afterEach, expect, it, vi } from "vitest";
+import { DatabaseOptionsSheet } from "./DatabaseOptionsSheet";
+vi.mock("./GlobalDrawer", () => ({ GlobalDrawer: ({ children }: { children: ReactNode }) => <div>{children}</div> }));
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+const host = document.createElement("div"); document.body.appendChild(host); const root = createRoot(host);
+afterEach(async () => { await act(async () => root.render(null)); });
+it("preserves option identities while renaming, recolouring and reordering", async () => {
+  const save = vi.fn(async () => {}), close = vi.fn();
+  const column = { id: "c", name: "Status", type: "select", config: { options: [{ id: "a", name: "Ready", color: "gray" }, { id: "b", name: "Done", color: "blue" }] } };
+  await act(async () => root.render(<DatabaseOptionsSheet column={column} onSave={save} onClose={close} />));
+  const input = host.querySelector<HTMLInputElement>('input[aria-label="Option 1 name"]')!;
+  await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "Started"); input.dispatchEvent(new Event("input", { bubbles: true })); });
+  await act(async () => { const select = host.querySelector<HTMLSelectElement>('select[aria-label="Option 1 colour"]')!; select.value = "green"; select.dispatchEvent(new Event("change", { bubbles: true })); });
+  await act(async () => { host.querySelector<HTMLButtonElement>('button[aria-label="Move Started down"]')!.click(); });
+  await act(async () => { host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
+  expect(save).toHaveBeenCalledWith({ ...column, config: { options: [{ id: "b", name: "Done", color: "blue" }, { id: "a", name: "Started", color: "green" }] } });
+  expect(close).toHaveBeenCalledOnce();
+});

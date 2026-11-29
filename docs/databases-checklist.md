@@ -148,7 +148,7 @@ thing (`LibraryHome.tsx`, `LibraryTable.tsx`, `motion/table`, `PropertyEditor.ts
       host resolves the ids). Undo is the app's standard undo (Cmd-Z, Edit menu): find how
       `store_undo` is wired and join it. No Add row below / Open row / Delete / Undo
       buttons in the page.
-- [ ] 5b.5 Columns: a "+" at the end of the header opens a type picker and creates the
+- [x] 5b.5 Columns: a "+" at the end of the header opens a type picker and creates the
       column with its name in edit mode. A header's menu has Rename (in place), Type,
       Sort Ascending / Descending, Filter, Hide, Pin, Delete. Headers show a type icon.
       The column sheet remains only where a sheet is right (editing select options).
