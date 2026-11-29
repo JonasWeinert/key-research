@@ -45,6 +45,8 @@ export interface Decoration {
   /** A line instead of a box (squiggles under turned text): drawn from the first point to the
    *  second, page points, as a strip `rect.h` points thick centred on it; `rect` is its bounds. */
   line?: [[number, number], [number, number]];
+  /** The line's thickness in CSS pixels whatever the zoom (squiggles), instead of `rect.h` points. */
+  thickness?: number;
 }
 
 /** Where and over what the user right-clicked the document. */

@@ -4,7 +4,10 @@
 import type { Decoration } from "@key/office-kit/state/editor";
 import type { Caret, ProofMark, Proofing } from "../engine/protocol";
 
-/** Squiggle thickness, slide points (the strip the CSS draws the wave or double line in). */
+/** Squiggle thickness in CSS pixels at any zoom (the strip the CSS draws the wave or double line
+ *  in), as Word and PowerPoint keep it. */
+export const SQUIGGLE_PX = 3.5;
+/** The strip's height in slide points for its bounds (hit tests, what is visible). */
 export const SQUIGGLE = 2.6;
 
 /** The slide marks of `proofing` as line decorations on page `page` (notes marks are the notes pane's). */
@@ -20,6 +23,7 @@ export function squiggles(proofing: Proofing | null, page: number): Decoration[]
         className,
         rect: { page, x: Math.min(x1, x2), y: Math.min(y1, y2), w: Math.max(Math.abs(x2 - x1), 0.5), h: SQUIGGLE },
         line: [[x1, y1], [x2, y2]],
+        thickness: SQUIGGLE_PX,
       });
     }
   }
