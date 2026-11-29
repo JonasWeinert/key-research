@@ -197,7 +197,7 @@ export const chartDesign: TabDef = {
   groups: [
     { id: "layouts", title: "Chart Layouts", icon: "chart", controls: [menu("Add Chart\nElement", (_s, editor) => chartElementsMenu(editor), { size: "large", icon: "chartTitle", cmd: "chart.options", keytip: "A" })] },
     { id: "data", title: "Data", icon: "editData", controls: [big("chart.data", { label: "Edit\nData", icon: "editData" })] },
-    { id: "type", title: "Type", icon: "chartType", controls: [{ type: "gallery", gallery: "chartTypes", rows: 1, tileWidth: 40, label: "Change Chart Type", cmd: "chart.type" }] },
+    { id: "type", title: "Type", icon: "chartType", controls: [{ type: "gallery", gallery: "pptx.chartTypes", rows: 1, tileWidth: 40, label: "Change Chart Type", cmd: "chart.type" }] },
   ],
 };
 
@@ -214,7 +214,7 @@ export const smartArtDesign: TabDef = {
         stack(small("smartArt.picture", { label: "Add Picture", icon: "picture" }), small("smartArt.nodes", { label: "Text Pane", icon: "textPane" }), small("smartArt.setNodes", { label: "Set Text…", icon: "textBox" })),
       ],
     },
-    { id: "layouts", title: "Layouts", icon: "smartArtLayouts", controls: [{ type: "gallery", gallery: "smartArtLayouts", rows: 1, tileWidth: 44, label: "Layouts", cmd: "smartArt.layout" }] },
+    { id: "layouts", title: "Layouts", icon: "smartArtLayouts", controls: [{ type: "gallery", gallery: "pptx.smartArtLayouts", rows: 1, tileWidth: 44, label: "Layouts", cmd: "smartArt.layout" }] },
     { id: "styles", title: "SmartArt Styles", icon: "changeColors", controls: [menu("Change\nColors", smartArtColorsMenu, { size: "large", icon: "changeColors", cmd: "smartArt.colors", keytip: "C" }), menu("Style", smartArtStyleMenu, { size: "large", icon: "styles", cmd: "smartArt.style", keytip: "S" })] },
     { id: "reset", title: "Reset", icon: "resetGraphic", controls: [stack(small("smartArt.toShapes", { label: "Convert to Shapes", icon: "convert" }), small("smartArt.toText", { label: "Convert to Text", icon: "normalText" }))] },
   ],

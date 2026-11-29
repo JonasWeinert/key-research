@@ -522,3 +522,71 @@
   box-shadow: inset 0 0 0 1px var(--kx-accent);
   pointer-events: none;
 }
+
+/* Galleries drawn in the deck's own theme colours (document content: `--kpx-t-*` / `--kpx-qs-*`
+   are set inline from the host's scheme, never re-themed). */
+.kpx-theme-tile.is-deck,
+.kpx-variant-tile.is-deck {
+  background: var(--kpx-t-bg);
+}
+.kpx-theme-tile.is-deck .kpx-theme-aa {
+  color: var(--kpx-t-fg);
+  font-family: var(--kpx-t-font, var(--kx-font-display)), var(--kx-font-display);
+}
+.kpx-qs-tile.is-deck {
+  box-shadow: none;
+  border: 1.5px solid transparent;
+}
+.kpx-qs-tile.is-deck.is-row0 { background: var(--kpx-qs-lt); border-color: var(--kpx-qs-c); color: var(--kpx-qs-dk); }
+.kpx-qs-tile.is-deck.is-row1 { background: var(--kpx-qs-c); border-color: var(--kpx-qs-c); color: var(--kpx-qs-lt); }
+.kpx-qs-tile.is-deck.is-row2 { background: color-mix(in srgb, var(--kpx-qs-c) 22%, var(--kpx-qs-lt)); color: color-mix(in srgb, var(--kpx-qs-c) 55%, var(--kpx-qs-dk)); }
+.kpx-qs-tile.is-deck.is-row3 { background: color-mix(in srgb, var(--kpx-qs-c) 70%, var(--kpx-qs-lt)); color: var(--kpx-qs-lt); }
+.kpx-qs-tile.is-deck.is-row4 { background: linear-gradient(var(--kpx-qs-c), color-mix(in srgb, var(--kpx-qs-c) 75%, var(--kpx-qs-dk))); color: var(--kpx-qs-lt); box-shadow: var(--kx-shadow-sm); }
+.kpx-qs-tile.is-deck.is-row5 { background: color-mix(in srgb, var(--kpx-qs-c) 75%, var(--kpx-qs-dk)); border-color: var(--kpx-qs-lt); color: var(--kpx-qs-lt); }
+
+/* Over the slide (canvas/overlays.ts): selection on turned text, input-method underlines, what a
+   drawing tool draws, connection sites, ink, gridlines and drawing guides. */
+.kpx-sel-quad {
+  background: color-mix(in srgb, var(--kx-accent) 26%, transparent);
+  mix-blend-mode: multiply;
+  pointer-events: none;
+}
+.kpx-ime {
+  background: currentColor;
+  color: var(--kdx-ink, var(--kx-text));
+  pointer-events: none;
+}
+.kpx-draw-box {
+  box-shadow: inset 0 0 0 1px var(--kx-accent);
+  background: color-mix(in srgb, var(--kx-accent) 8%, transparent);
+  pointer-events: none;
+}
+.kpx-draw-box.is-ellipse {
+  border-radius: 50%;
+}
+.kpx-draw-line {
+  background: var(--kx-accent);
+  pointer-events: none;
+}
+.kpx-ink {
+  background: var(--kx-text);
+  border-radius: 999px;
+  pointer-events: none;
+}
+.kpx-site {
+  border-radius: 50%;
+  background: var(--kx-bg-raised);
+  box-shadow: 0 0 0 1px var(--kx-accent);
+  pointer-events: none;
+}
+.kpx-site.is-glue {
+  background: var(--kx-accent);
+}
+.kpx-gridline {
+  background: color-mix(in srgb, var(--kx-text) 14%, transparent);
+  pointer-events: none;
+}
+.kpx-guide {
+  outline: 0.5px dashed var(--kx-text-2);
+  pointer-events: none;
+}
