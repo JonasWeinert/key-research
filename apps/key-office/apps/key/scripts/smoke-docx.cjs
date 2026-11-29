@@ -188,7 +188,8 @@ const documentXml = (file) => execFileSync("unzip", ["-p", file, "word/document.
     assert.match(after.find((c) => c.href === cited.href).after, /^Roe/, "the typing went after it");
 
     // The status bar's Citations item: the count, and the pane shown or hidden; ⌃⌘⇧C too.
-    const status = page.locator(".kr-status").getByRole("button", { name: /citations?$/ });
+    // The editor's items are in the window's status bar (main/status-bar.tsx hosts them).
+    const status = page.getByRole("contentinfo", { name: "Status" }).getByRole("button", { name: /citations?$/ });
     await status.waitFor();
     assert.match(await status.innerText(), /^\d+ citations?$/);
     await status.click();
