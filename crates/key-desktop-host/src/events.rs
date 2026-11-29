@@ -3,12 +3,13 @@
 // `library-changed` frame (id 0, see rust-bridge.ts) so open views refresh instead of polling.
 use std::io::Write;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::sync::{Arc, Mutex, OnceLock, mpsc};
+use std::time::{Duration, Instant};
 
 const THROTTLE: Duration = Duration::from_millis(1500);
 static LIBRARY_CHANGED: AtomicBool = AtomicBool::new(false);
 static GENERATION: AtomicU64 = AtomicU64::new(1);
+static EVENTS: OnceLock<mpsc::Sender<(String, serde_json::Value)>> = OnceLock::new();
 
 pub fn generation() -> u64 {
     GENERATION.load(Ordering::Acquire)
@@ -88,33 +89,64 @@ pub fn library_changed() {
     LIBRARY_CHANGED.store(true, Ordering::Relaxed);
 }
 
+/// Enqueue an immediate database event. Database apply calls this only after commit.
+pub fn database_changed(database_id: &str, revision: i64) {
+    if let Some(events) = EVENTS.get() {
+        let _ = events.send((
+            "database-changed".into(),
+            serde_json::json!({"databaseId":database_id, "revision":revision}),
+        ));
+    }
+}
+
 /// The frame of an event (shares the response framing; id 0 is never a request's).
-pub fn frame(name: &str) -> Vec<u8> {
-    let header = serde_json::to_vec(
-        &serde_json::json!({ "id": 0, "ok": true, "event": name, "binaryLength": 0 }),
-    )
-    .unwrap_or_default();
+pub fn frame_with_result(name: &str, result: serde_json::Value) -> Vec<u8> {
+    let header = serde_json::to_vec(&serde_json::json!({ "id": 0, "ok": true, "event": name, "result": result, "binaryLength": 0 })).unwrap_or_default();
     let mut out = (header.len() as u32).to_le_bytes().to_vec();
     out.extend(header);
     out
 }
+pub fn frame(name: &str) -> Vec<u8> {
+    frame_with_result(name, serde_json::Value::Null)
+}
 
-/// Starts the thread that sends the throttled events on `out`.
+/// Starts the event writer; library changes remain throttled and database events are immediate.
 pub fn start<W: Write + Send + 'static>(out: Arc<Mutex<W>>) {
+    let (sender, receiver) = mpsc::channel::<(String, serde_json::Value)>();
+    if EVENTS.set(sender).is_err() {
+        return;
+    }
     std::thread::Builder::new()
         .name("key-host-events".into())
         .spawn(move || {
+            let mut deadline = Instant::now() + THROTTLE;
             loop {
-                std::thread::sleep(THROTTLE);
-                if LIBRARY_CHANGED.swap(false, Ordering::Relaxed) {
-                    let Ok(mut out) = out.lock() else { return };
-                    if out
-                        .write_all(&frame("library-changed"))
-                        .and_then(|()| out.flush())
-                        .is_err()
-                    {
-                        return;
+                match receiver.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
+                    Ok((name, result)) => {
+                        let Ok(mut out) = out.lock() else { return };
+                        if out
+                            .write_all(&frame_with_result(&name, result))
+                            .and_then(|()| out.flush())
+                            .is_err()
+                        {
+                            return;
+                        }
                     }
+                    Err(mpsc::RecvTimeoutError::Disconnected) => return,
+                    Err(mpsc::RecvTimeoutError::Timeout) => {}
+                }
+                if Instant::now() >= deadline {
+                    if LIBRARY_CHANGED.swap(false, Ordering::Relaxed) {
+                        let Ok(mut out) = out.lock() else { return };
+                        if out
+                            .write_all(&frame("library-changed"))
+                            .and_then(|()| out.flush())
+                            .is_err()
+                        {
+                            return;
+                        }
+                    }
+                    deadline = Instant::now() + THROTTLE;
                 }
             }
         })
@@ -133,6 +165,46 @@ mod tests {
         assert!(after_write > before);
         super::library_changed();
         assert!(super::generation() > after_write);
+    }
+    #[test]
+    fn database_event_is_delivered_without_waiting_for_library_throttle() {
+        struct Writer(std::sync::mpsc::Sender<Vec<u8>>);
+        impl std::io::Write for Writer {
+            fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+                self.0.send(bytes.to_vec()).map_err(std::io::Error::other)?;
+                Ok(bytes.len())
+            }
+            fn flush(&mut self) -> std::io::Result<()> {
+                Ok(())
+            }
+        }
+        let (sender, receiver) = std::sync::mpsc::channel();
+        super::start(std::sync::Arc::new(std::sync::Mutex::new(Writer(sender))));
+        super::database_changed("db", 42);
+        let frame = receiver
+            .recv_timeout(std::time::Duration::from_secs(1))
+            .unwrap();
+        let header: serde_json::Value = serde_json::from_slice(&frame[4..]).unwrap();
+        assert_eq!(header["event"], "database-changed");
+        assert_eq!(
+            header["result"],
+            serde_json::json!({"databaseId":"db", "revision":42})
+        );
+    }
+    #[test]
+    fn database_event_frame_carries_id_and_revision() {
+        let frame = super::frame_with_result(
+            "database-changed",
+            serde_json::json!({"databaseId":"db", "revision":42}),
+        );
+        let length = u32::from_le_bytes(frame[..4].try_into().unwrap()) as usize;
+        let header: serde_json::Value = serde_json::from_slice(&frame[4..]).unwrap();
+        assert_eq!(length, frame.len() - 4);
+        assert_eq!(header["event"], "database-changed");
+        assert_eq!(
+            header["result"],
+            serde_json::json!({"databaseId":"db", "revision":42})
+        );
     }
     #[test]
     fn frames_like_a_response() {

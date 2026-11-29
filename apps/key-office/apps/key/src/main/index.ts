@@ -3358,7 +3358,13 @@ else
             : join(root, "vendor/pdfium/lib/libpdfium.dylib")),
         prelude: () => [...hostKeyRequests(), feedsEnvironmentRequest(), powerStateRequest()],
         // Background lookups filled sources in: open views refresh (the host throttles it).
-        onHostEvent: (workspaceId, name) => {
+        onHostEvent: (workspaceId, name, result) => {
+          if (name === "database-changed" && result && typeof result === "object") {
+            const payload = result as { databaseId?: unknown; revision?: unknown };
+            if (typeof payload.databaseId === "string" && typeof payload.revision === "number") {
+              emit("database-changed", { workspaceId, databaseId: payload.databaseId, revision: payload.revision });
+            }
+          }
           if (name === "library-changed") {
             emit("library-sources-changed", { workspaceId });
             void refreshReaderTitles(workspaceId);

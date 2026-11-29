@@ -20,7 +20,7 @@ export interface RegistryOptions {
   /** Sent to every host when it starts (see RustHost's prelude). */
   prelude?: () => HostRequest[]
   /** An event a workspace's host sent unasked. */
-  onHostEvent?: (workspaceId: string, name: string) => void
+  onHostEvent?: (workspaceId: string, name: string, result: unknown) => void
 }
 type SearchPage = {
   hits: Record<string, unknown>[]
@@ -219,7 +219,7 @@ export class Registry {
         libraryRoot: join(canonical, '.key'),
         pdfiumPath: this.options.pdfiumPath,
         // Kept as the workspace's host: its events (sources changed) must reach the views.
-        onEvent: (name) => void (hostId && this.options.onHostEvent?.(hostId, name)),
+        onEvent: (name, result) => void (hostId && this.options.onHostEvent?.(hostId, name, result)),
       })
       try {
         const info = await host.invoke<WorkspaceInfo>('workspace_initialize', {
@@ -269,7 +269,7 @@ export class Registry {
       pdfiumPath: this.options.pdfiumPath,
       env,
       // The host keeps running as this workspace's: its events count too.
-      onEvent: (name) => void (hostId && this.options.onHostEvent?.(hostId, name)),
+      onEvent: (name, result) => void (hostId && this.options.onHostEvent?.(hostId, name, result)),
     })
     try {
       const info = await host.invoke<WorkspaceInfo>('workspace_initialize', { name, workspaceRoot: canonical })
@@ -319,7 +319,7 @@ export class Registry {
         pdfiumPath: this.options.pdfiumPath,
         env: (workspace as HiddenWorkspace).env,
         prelude: this.options.prelude,
-        onEvent: (name) => this.options.onHostEvent?.(workspace.id, name),
+        onEvent: (name, result) => this.options.onHostEvent?.(workspace.id, name, result),
       })
       this.hosts.set(workspace.id, host)
     }

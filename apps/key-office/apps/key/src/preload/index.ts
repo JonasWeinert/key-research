@@ -112,6 +112,7 @@ contextBridge.exposeInMainWorld("key", {
         "save-content",
         "property-definitions-changed",
         "library-changed",
+        "database-changed",
         "fill-progress",
         "open-settings",
         "open-workspace-settings",

@@ -45,6 +45,8 @@ with `BLOCKED:` saying why, and go on to the next.
 - [ ] 4.9 `database-changed` event with a payload (database id, revision) after every apply;
       Electron main forwards it to renderers (`rust-bridge.ts` and wherever
       `library-changed` is forwarded). Rust test for the frame; typecheck passes.
+      BLOCKED: Event framing, delivery and renderer forwarding are implemented and tested,
+      but the event cannot be emitted after each apply until 4.6 exposes that command.
 - [ ] 4.10 Every database command is in `crates/key-desktop-host/src/priority.rs` at the
       class the plan's "Memory and scheduling" section gives it; the startup orphan sweep
       runs at idle class off the startup path and yields between steps. Test in the style

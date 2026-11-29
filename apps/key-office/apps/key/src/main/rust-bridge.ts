@@ -14,8 +14,8 @@ export interface RustHostOptions {
   /** Requests sent first whenever the process starts (again): how the host learns the
    *  user's API keys, which never go through its environment. */
   prelude?: () => HostRequest[];
-  /** Events the host sends unasked (id 0 frames: `library-changed` while lookups fill sources in),
-   *  with the frame's `result` when it has one (the DOCX host's `doc.patch`). */
+  /** Events the host sends unasked (id 0 frames), with their `result` payload when present,
+   *  including `database-changed` and the DOCX host's `doc.patch`. */
   onEvent?: (name: string, result?: unknown) => void;
   /** The process ended or was given up on with requests unanswered or documents open: what
    *  it held is gone (the next call starts a new one). Not called for `close()`. */
