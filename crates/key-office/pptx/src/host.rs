@@ -799,7 +799,7 @@ impl Core {
             }
             _ => crate::input::up(e, x, y, m, tol)?,
         };
-        let cursor = crate::input::cursor(&e.s);
+        let cursor = crate::modes::cursor(e.mode).unwrap_or_else(|| crate::input::cursor(&e.s));
         let mut r = json!({"cursor": if e.crop.is_some() { "crosshair" } else { cursor }});
         if o.changed || command != "pointer.move" {
             let mut patch = self.patch_of(a, false, false)?;
@@ -821,8 +821,15 @@ impl Core {
 /// Commands the host runs itself through `cmd.run` (`states::HOST_COMMANDS`); `None` for the
 /// engine's.
 fn host_command(e: &mut DocEntry, id: &str, p: &Value) -> Result<Option<Value>, String> {
+    if let Some(mode) = crate::modes::mode_of(id, p) {
+        e.crop = None;
+        return crate::modes::toggle(&mut e.mode, &e.s, mode, p.get("value").and_then(Value::as_bool)).map(Some);
+    }
     Ok(Some(match id {
-        "picture.cropMode" => crate::input::crop_mode(e, p.get("value").and_then(Value::as_bool))?,
+        "picture.cropMode" => {
+            e.mode = None;
+            crate::input::crop_mode(e, p.get("value").and_then(Value::as_bool))?
+        }
         "slide.setTitle" => {
             let text = arg_str(p, "text").ok_or("`text` is required")?;
             let st = e.s.active().ok_or("no presentation open")?;
@@ -843,6 +850,7 @@ fn host_command(e: &mut DocEntry, id: &str, p: &Value) -> Result<Option<Value>, 
             let name = arg_str(p, "tool").ok_or("`tool` is required")?;
             let kind = deckcraft_engine::ToolKind::named(name, arg_str(p, "preset")).ok_or_else(|| format!("unknown tool `{name}`"))?;
             e.s.set_tool(kind);
+            e.mode = None;
             e.s.tool.sticky = p.get("sticky").and_then(Value::as_bool).unwrap_or(false);
             json!({"tool": name})
         }

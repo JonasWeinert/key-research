@@ -867,6 +867,56 @@ fn comment_buttons_step_from_the_last_comment_and_proofing_reports_its_state() {
     assert_eq!(p["commands"]["proof.check"]["checked"], false, "{}", p["commands"]);
 }
 
+/// Set Transparent Color, Draw Table and the table Eraser are pointer modes: the ribbon's
+/// command turns one on, the pointer then does what it says, Esc puts it away.
+#[test]
+fn transparent_colour_draw_table_and_eraser_are_pointer_modes() {
+    const RED: &str = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==";
+    let mut h = H::new();
+    let doc = h.open();
+    let run = |h: &mut H, id: &str, params: Value| h.call("cmd.run", json!({"doc": doc, "id": id, "params": params}));
+    let press = |h: &mut H, x: f64, y: f64, to: (f64, f64)| {
+        let down = h.call("pointer.down", json!({"doc": doc, "page": 0, "x": x, "y": y, "clicks": 1, "button": 0, "mods": {}}));
+        h.call("pointer.move", json!({"doc": doc, "page": 0, "x": to.0, "y": to.1, "buttons": 1, "mods": {}}));
+        let up = h.call("pointer.up", json!({"doc": doc, "page": 0, "x": to.0, "y": to.1, "mods": {}}));
+        (down, up)
+    };
+    let state = |h: &mut H, id: &str| h.call("cmd.states", json!({"doc": doc, "ids": [id]}))[id]["checked"].clone();
+    // Set Transparent Color: refused without a picture, then one click on it.
+    run(&mut h, "edit.deselect", json!({}));
+    assert!(h.try_call("cmd.run", json!({"doc": doc, "id": "picture.transparentColor", "params": {}})).is_err());
+    let pic = run(&mut h, "insert.picture", json!({"data": RED, "name": "red.png", "rect": [100, 100, 200, 200]}))["value"]["id"].clone();
+    run(&mut h, "edit.select", json!({"ids": [pic]}));
+    run(&mut h, "picture.transparentColor", json!({}));
+    assert_eq!(state(&mut h, "picture.transparentColor"), true);
+    let hover = h.call("pointer.move", json!({"doc": doc, "page": 0, "x": 150, "y": 150, "buttons": 0, "mods": {}}));
+    assert_eq!(hover["cursor"], "crosshair");
+    press(&mut h, 150.0, 150.0, (150.0, 150.0));
+    assert_eq!(state(&mut h, "picture.transparentColor"), false, "one click");
+    let shape = h.call("query", json!({"doc": doc, "name": "shape.inspect", "params": {"id": pic}}));
+    assert!(shape.to_string().contains("clearColor"), "{shape}");
+
+    // Draw Table: a drag across a cell splits it; Eraser: a click on that border merges it again.
+    let t = run(&mut h, "insert.table", json!({"rows": 2, "cols": 2, "rect": [300, 200, 200, 100]}))["value"]["id"].clone();
+    let cells = |h: &mut H| {
+        let v = h.call("query", json!({"doc": doc, "name": "shape.inspect", "params": {"id": t}}));
+        v["shape"]["kind"]["Table"]["cols"].as_array().or_else(|| v["shape"]["kind"]["cols"].as_array()).map(Vec::len).unwrap_or(0)
+    };
+    let before = cells(&mut h);
+    run(&mut h, "table.drawLine", json!({}));
+    let (_, up) = press(&mut h, 350.0, 205.0, (350.0, 295.0));
+    assert!(up["patch"].is_object());
+    assert_eq!(cells(&mut h), before + 1, "a new column line");
+    assert_eq!(state(&mut h, "table.drawLine"), true, "the pencil stays on");
+    h.call("input.key", json!({"doc": doc, "key": "Escape", "code": "Escape", "mods": {}}));
+    assert_eq!(state(&mut h, "table.drawLine"), false);
+    run(&mut h, "table.eraseLine", json!({}));
+    press(&mut h, 350.0, 230.0, (350.0, 230.0));
+    assert_eq!(state(&mut h, "table.eraseLine"), true);
+    let undo = h.call("query", json!({"doc": doc, "name": "document.inspect"}))["undo"].clone();
+    assert_eq!(undo, "Table Eraser", "the cells either side of the line merged");
+}
+
 /// A show that jumps to a slide with Morph morphs from the slide it left, neighbour or not.
 #[test]
 fn morph_plays_between_slides_that_are_not_neighbours() {

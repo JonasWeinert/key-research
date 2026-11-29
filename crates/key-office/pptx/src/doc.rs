@@ -60,6 +60,8 @@ pub struct DocEntry {
     /// The comment Previous / Next Comment last went to (`(slide, index)`), where the ribbon's
     /// buttons step from.
     pub comment_at: Option<(usize, usize)>,
+    /// Set Transparent Color, Draw Table or the table Eraser ([`crate::modes`]).
+    pub mode: Option<crate::modes::Mode>,
 }
 
 /// The deck's slide revisions by slide id, for thumbnails while a master view shows.
@@ -143,12 +145,13 @@ impl DocEntry {
             proof_lang: None,
             proof_pending: false,
             comment_at: None,
+            mode: None,
         }
     }
 
     /// What the commands' states read beside the session.
     pub fn host_view(&self) -> crate::states::HostView {
-        crate::states::HostView { crop: self.crop.is_some(), comment_at: self.comment_at, proof_on: self.proof_on }
+        crate::states::HostView { crop: self.crop.is_some(), comment_at: self.comment_at, proof_on: self.proof_on, mode: self.mode.map(|m| m.command()) }
     }
 
     /// The proofing marks the UI was last sent.
@@ -209,7 +212,7 @@ impl DocEntry {
             dirty: st.is_dirty(),
             current: st.selection.slide,
             selection: crate::geometry::selection(&self.s, self.crop.as_ref()),
-            feedback: crate::geometry::feedback(&self.s),
+            feedback: crate::modes::feedback(self.mode, current, crate::geometry::feedback(&self.s)),
             ..Default::default()
         };
         if full || published.layout_changed || pages != self.sent.pages {

@@ -21,6 +21,8 @@ pub struct HostView {
     pub comment_at: Option<(usize, usize)>,
     /// Check Spelling as You Type (`proof.check`).
     pub proof_on: bool,
+    /// The command whose pointer mode is on ([`crate::modes`]).
+    pub mode: Option<&'static str>,
 }
 
 /// The comment Previous / Next Comment step from: the one they last went to while its slide is
@@ -97,6 +99,9 @@ fn derived(s: &Session, f: &FormatState, v: HostView) -> Vec<(&'static str, Opti
         ("design.hideBackgroundGraphics", Some(slide.is_some_and(|sl| !sl.show_master_shapes)), None),
         ("picture.cropMode", Some(v.crop), None),
         ("proof.check", Some(v.proof_on), None),
+        ("picture.transparentColor", Some(v.mode == Some("picture.transparentColor")), None),
+        ("table.drawLine", Some(v.mode == Some("table.drawLine")), None),
+        ("table.eraseLine", Some(v.mode == Some("table.eraseLine")), None),
         ("tool.select", None, Some(serde_json::to_value(&s.tool.kind).unwrap_or(Value::Null))),
     ]
 }
