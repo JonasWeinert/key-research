@@ -43,9 +43,7 @@ pub fn start(renderer: Arc<Renderer>, sink: Arc<dyn Sink>) -> Arc<dyn Backend> {
     let (tx, rx) = mpsc::channel::<(Envelope, Vec<u8>)>();
     let settings = key_office_kit::Settings::from_env();
     // The Language packs Key ships (spelling and hyphenation beyond the embedded English).
-    if let Some(packs) = settings.language_packs.clone() {
-        wordcraft_engine::proof::packs::set_packs_dir(Some(packs));
-    }
+    key_office_kit::proof::configure(&settings);
     // macOS's own spell checker for the languages Key ships no dictionary for.
     crate::spell::install();
     let commands = std::thread::Builder::new().name("key-docx-commands".into()).spawn(move || {

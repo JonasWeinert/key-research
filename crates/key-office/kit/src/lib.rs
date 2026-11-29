@@ -1,5 +1,6 @@
 //! The host plumbing Key's office engines share: Key's framing ([`ipc`]), the dev WebSocket
-//! ([`ws`]), Key's citation addresses ([`cite`]), one render queue, tile cache and byte budget for every document of every engine
+//! ([`ws`]), Key's citation addresses ([`cite`]), proofing ([`proof`]: craft-proof, Key's Language
+//! packs and macOS's spell checker, one worker), one render queue, tile cache and byte budget for every document of every engine
 //! ([`render`]), the request router ([`host`]) and what the embedding app tells every engine
 //! ([`Settings`]). An engine adds a [`host::Backend`] and a [`render::TileSource`].
 #![deny(clippy::unwrap_used, clippy::expect_used)]
@@ -7,6 +8,7 @@
 pub mod cite;
 pub mod host;
 pub mod ipc;
+pub mod proof;
 pub mod render;
 pub mod ws;
 
