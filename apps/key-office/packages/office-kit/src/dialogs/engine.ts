@@ -1,6 +1,6 @@
 // Reading engine state from dialogs and running the commands they end with.
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { EditorController } from "../../state/editor";
+import type { EditorController } from "../state/editor";
 
 /** Runs the host's generic `query`: host-provided names ("para.state", "styles.get", "bookmarks.list",
  * "page.setup", "fields.list", "doc.props", "session.props") or any pure engine command id run read-only. */

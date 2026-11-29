@@ -7,7 +7,7 @@ import { Icon, iconFor, type IconName } from "../icons";
 import { useEditor } from "../state/editor";
 import { Popover } from "./popover";
 import { tipProps } from "./tooltip";
-import { searchEntries, ALL_TABS } from "./tabs";
+import { searchEntries } from "./search";
 import { formatShortcut, isMac, runCommand } from "./util";
 
 interface Hit {
@@ -51,7 +51,7 @@ export const CommandSearch = forwardRef<CommandSearchHandle, { compact?: boolean
     requestAnimationFrame(() => input.current?.focus());
   };
   useImperativeHandle(ref, () => ({ focus: focusField }), []);
-  const entries = useMemo(() => searchEntries(ALL_TABS), []);
+  const entries = useMemo(() => searchEntries(editor.registry.ribbon?.allTabs ?? []), [editor]);
   const hits = useMemo<Hit[]>(() => {
     const words = q.toLowerCase().split(/\s+/).filter(Boolean);
     if (!words.length) return [];

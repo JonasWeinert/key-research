@@ -3,7 +3,7 @@
 // More Colors…). Colours here are document data, so swatches show them as they are in any theme.
 import type { ReactNode } from "react";
 import { useContext, useEffect, useRef, useState } from "react";
-import { EditorContext } from "../../state/editor";
+import { EditorContext } from "../state/editor";
 
 /** `#RRGGBB`, `auto`, `none`, or `""` when mixed. */
 export type ColorValue = string;

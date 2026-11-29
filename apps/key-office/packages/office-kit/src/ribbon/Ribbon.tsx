@@ -5,16 +5,14 @@
 // can be collapsed to its tab strip (double-click a tab, ⌘F1) and shown on demand.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Icon, iconFor, type IconName } from "../icons";
-import { registerUiCommand, ribbonGroupsFor, useEditor, useEditorState, type EditorController, type RibbonGroupDefinition } from "../state/editor";
+import { registerUiCommand, useEditor, useEditorState, type EditorController, type EditorRegistry, type RibbonGroupDefinition } from "../state/editor";
 import { CommandSearch, type CommandSearchHandle } from "./CommandSearch";
 import { applyLayout, parseLayout, type RibbonLayout } from "./customized";
 import { ControlView } from "./controls";
 import { useKeytips } from "./keytips";
 import { MenuPopover } from "./Menu";
-import { commandIds, item, sep, type Control, type GroupDef, type MenuItem, type TabDef } from "./model";
+import { commandIds, item, sep, type Control, type GroupDef, type MenuItem, type RibbonSpec, type TabDef } from "./model";
 import { Popover } from "./popover";
-import { activeContexts, autoSelect, visibleTabs } from "./tabs";
-import { detectWordCitations, wordCitations } from "./tabs/review";
 import { TooltipLayer, hideTip, tipProps } from "./tooltip";
 import { formatShortcut, isMac, labelOf, remember, remembered, runCommand } from "./util";
 
@@ -38,24 +36,31 @@ registerUiCommand("ui.commandSearch", (editor) => apis.get(editor)?.focusSearch(
 registerUiCommand("tools.search", (editor) => apis.get(editor)?.focusSearch());
 registerUiCommand("ui.quickAccessToolbar", (editor, p) => apis.get(editor)?.setQat((p as { value?: boolean } | undefined)?.value));
 
+// ── the editor's ribbon ──────────────────────────────────────────────
+const NO_SPEC: RibbonSpec = {
+  allTabs: [],
+  activeContexts: () => new Set(),
+  visibleTabs: () => ({ tabs: [], contextual: [] }),
+  autoSelect: () => null,
+  qat: { defaults: [], choices: [] },
+};
+/** The spec an editor's registry (or one of its parents) carries. */
+export function ribbonSpec(registry: EditorRegistry | undefined): RibbonSpec {
+  return registry ? (registry.ribbon ?? ribbonSpec(registry.parent)) : NO_SPEC;
+}
+
 // ── Quick Access Toolbar ─────────────────────────────────────────────
-export const DEFAULT_QAT = ["file.save", "edit.undo", "edit.redo"];
-const QAT_CHOICES: [string, string][] = [
-  ["file.autosave", "AutoSave"], ["file.new", "New"], ["file.open", "Open"], ["file.save", "Save"], ["file.print", "Print"], ["edit.undo", "Undo"],
-  ["edit.redo", "Redo"], ["edit.repeat", "Repeat"], ["review.spelling", "Spelling & Grammar"], ["review.readAloud", "Read Aloud"],
-  ["table.draw", "Draw Table"], ["view.readMode", "Read Mode"], ["file.exportPdf", "Export PDF"],
-];
 
 interface QatState {
   ids: string[];
   shown: boolean;
 }
-function useQat(editor: EditorController) {
-  const [qat, setQatState] = useState<QatState>(() => remembered("qat", { ids: DEFAULT_QAT, shown: true }));
+function useQat(editor: EditorController, spec: RibbonSpec) {
+  const [qat, setQatState] = useState<QatState>(() => remembered("qat", { ids: spec.qat.defaults, shown: true }, spec.storage));
   const set = useCallback((next: QatState) => {
     setQatState(next);
-    remember("qat", next);
-  }, []);
+    remember("qat", next, spec.storage);
+  }, [spec]);
   const add = (id: string) => {
     if (qat.ids.includes(id)) return;
     set({ ...qat, ids: [...qat.ids, id] });
@@ -68,14 +73,14 @@ function useQat(editor: EditorController) {
   return { qat, set, add, remove: removeId };
 }
 
-function QuickAccess({ qat, onToggle, onHide }: { qat: string[]; onToggle(id: string, on: boolean): void; onHide(): void }) {
+function QuickAccess({ qat, choices, onToggle, onHide }: { qat: string[]; choices: [string, string][]; onToggle(id: string, on: boolean): void; onHide(): void }) {
   const editor = useEditor();
   useEditorState((s) => qat.map((id) => `${s.commands[id]?.enabled ?? true}${s.commands[id]?.checked ?? ""}`).join() + s.dirty);
   const ref = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const menu: MenuItem[] = [
     { kind: "heading", label: "Customize Quick Access Toolbar" },
-    ...QAT_CHOICES.map(([id, label]): MenuItem => ({ cmd: id, label, checked: () => qat.includes(id), action: () => onToggle(id, !qat.includes(id)) })),
+    ...choices.map(([id, label]): MenuItem => ({ cmd: id, label, checked: () => qat.includes(id), action: () => onToggle(id, !qat.includes(id)) })),
     sep,
     item("ui.dialog", "More Commands…", { name: "customizeQuickAccess" }),
     { cmd: "ui.quickAccessToolbar", label: "Hide Quick Access Toolbar", action: onHide },
@@ -212,9 +217,9 @@ function ContributedGroup({ g, level }: { g: RibbonGroupDefinition; level: Level
 
 type Slot = { kind: "built"; g: GroupDef } | { kind: "contributed"; g: RibbonGroupDefinition };
 
-function slotsFor(tab: TabDef): Slot[] {
+function slotsFor(tab: TabDef, registry: EditorRegistry): Slot[] {
   const slots: Slot[] = tab.groups.map((g) => ({ kind: "built", g }));
-  for (const c of ribbonGroupsFor(tab.name)) {
+  for (const c of registry.ribbonGroupsFor(tab.name)) {
     const at = c.after ? slots.findIndex((s) => s.kind === "built" && s.g.title === c.after) : -1;
     slots.splice(at >= 0 ? at + 1 : 0, 0, { kind: "contributed", g: c });
   }
@@ -270,7 +275,8 @@ type FitPhase = 0 | 1 | 2 | "fit" | "check";
 const LIVE_SETTLE_MS = 150;
 
 function TabBody({ tab, version }: { tab: TabDef; version: number }) {
-  const slots = useMemo(() => slotsFor(tab), [tab]);
+  const registry = useEditor().registry;
+  const slots = useMemo(() => slotsFor(tab, registry), [tab, registry]);
   const order = useMemo(() => shrinkOrder(slots), [slots]);
   const steps = useMemo(() => reductions(order, slots), [order, slots]);
   const body = useRef<HTMLDivElement>(null);
@@ -382,17 +388,19 @@ export function Ribbon() {
   const editor = useEditor();
   const root = useRef<HTMLDivElement>(null);
   const search = useRef<CommandSearchHandle>(null);
-  const [tabName, setTabName] = useState<string>(() => remembered("tab", "Home"));
-  const [collapsed, setCollapsed] = useState<boolean>(() => remembered("ribbonCollapsed", false));
+  const spec = ribbonSpec(editor.registry);
+  const home = spec.defaultTab ?? "Home";
+  const [tabName, setTabName] = useState<string>(() => remembered("tab", home, spec.storage));
+  const [collapsed, setCollapsed] = useState<boolean>(() => remembered("ribbonCollapsed", false, spec.storage));
   const [peek, setPeek] = useState(false);
-  const { qat, set: setQat, add: qatAdd, remove: qatRemove } = useQat(editor);
+  const { qat, set: setQat, add: qatAdd, remove: qatRemove } = useQat(editor, spec);
   const qatRef = useRef(qat);
   qatRef.current = qat;
   const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number; cmd?: string } | null>(null);
 
-  const contextKey = useEditorState((s) => [...activeContexts(s)].sort().join(","));
-  const devKey = useEditorState((s) => s.commands["developer.designMode"] !== undefined);
-  const { tabs: builtIn, contextual } = useMemo(() => visibleTabs(editor.state), [contextKey, devKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const contextKey = useEditorState((s) => [...spec.activeContexts(s)].sort().join(","));
+  const specKey = useEditorState((s) => spec.tabsKey?.(s) ?? "");
+  const { tabs: builtIn, contextual } = useMemo(() => spec.visibleTabs(editor.state), [contextKey, specKey]); // eslint-disable-line react-hooks/exhaustive-deps
   // The user's ribbon (Customize Ribbon), read again when its dialogs close.
   const [layout, setLayout] = useState<RibbonLayout | null>(null);
   const customizing = useEditorState((s) => s.dialogs.some((d) => d.id === "customizeRibbon" || d.id === "customizeQuickAccess"));
@@ -417,17 +425,18 @@ export function Ribbon() {
   }, [customizing, editor]); // eslint-disable-line react-hooks/exhaustive-deps
   const tabs = useMemo(() => applyLayout(builtIn, layout), [builtIn, layout]);
   const all = useMemo(() => {
-    const outline = contextual.filter((t) => t.name === "Outlining");
-    return [...outline, ...tabs, ...contextual.filter((t) => t.name !== "Outlining")];
-  }, [tabs, contextual]);
-  const current = all.find((t) => t.name === tabName) ?? all.find((t) => t.name === "Home")!;
+    const leading = spec.leading ?? [];
+    const first = contextual.filter((t) => leading.includes(t.name));
+    return [...first, ...tabs, ...contextual.filter((t) => !leading.includes(t.name))];
+  }, [tabs, contextual]); // eslint-disable-line react-hooks/exhaustive-deps
+  const current = all.find((t) => t.name === tabName) ?? all.find((t) => t.name === home)!;
 
   // A contextual tab appearing is selected (Picture Format for a new picture); leaving it goes back.
   const prevCtx = useRef<Set<string>>(new Set(contextKey ? contextKey.split(",") : []));
-  const prevTab = useRef<string>("Home");
+  const prevTab = useRef<string>(home);
   useEffect(() => {
     const next = new Set(contextKey ? contextKey.split(",") : []);
-    const pick = autoSelect(prevCtx.current, next);
+    const pick = spec.autoSelect(prevCtx.current, next);
     prevCtx.current = next;
     if (pick && all.some((t) => t.name === pick)) {
       if (!all.find((t) => t.name === tabName)?.contextual) prevTab.current = tabName;
@@ -437,34 +446,11 @@ export function Ribbon() {
 
   const selectTab = useCallback((name: string) => {
     setTabName(name);
-    if (!all.find((t) => t.name === name)?.contextual) remember("tab", name);
-  }, [all]);
+    if (!all.find((t) => t.name === name)?.contextual) remember("tab", name, spec.storage);
+  }, [all]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // References shows Word's own citation group only in documents that use Word citations.
-  const [, bump] = useState(0);
-  useEffect(() => {
-    if (current.name !== "References") return;
-    let timer: number | undefined;
-    let live = true;
-    const check = () =>
-      void detectWordCitations(editor).then((v) => {
-        if (live && v !== wordCitations.get(editor)) {
-          wordCitations.set(editor, v);
-          bump((n) => n + 1);
-        }
-      });
-    check();
-    const off = editor.onPatch((p) => {
-      if (p.rev === undefined) return;
-      window.clearTimeout(timer);
-      timer = window.setTimeout(check, 800);
-    });
-    return () => {
-      live = false;
-      off();
-      window.clearTimeout(timer);
-    };
-  }, [current, editor]);
+  // The editor may draw the shown tab again (Word: References once it knows of Word citations).
+  const version = spec.useTabVersion?.(editor, current) ?? 0;
 
   // States for the shown tab's commands.
   useEffect(() => {
@@ -474,7 +460,7 @@ export function Ribbon() {
   const toggleCollapsed = useCallback((value?: boolean) => {
     setCollapsed((c) => {
       const next = value ?? !c;
-      remember("ribbonCollapsed", next);
+      remember("ribbonCollapsed", next, spec.storage);
       return next;
     });
     setPeek(false);
@@ -574,11 +560,7 @@ export function Ribbon() {
   const moreRef = useRef<HTMLButtonElement>(null);
   const [moreOpen, setMoreOpen] = useState(false);
 
-  const track = useEditorState((s) => !!s.commands["review.trackChanges"]?.checked);
-  const commentsOn = useEditorState((s) => s.panes.includes("comments") || !!s.commands["view.commentsPane"]?.checked);
   const bodyShown = !collapsed || peek;
-  const editingRef = useRef<HTMLButtonElement>(null);
-  const [editingOpen, setEditingOpen] = useState(false);
 
   const ctxSpec: MenuItem[] = ctxMenu
     ? [
@@ -610,6 +592,7 @@ export function Ribbon() {
         {qat.shown && (
           <QuickAccess
             qat={qat.ids}
+            choices={spec.qat.choices}
             onToggle={(id, on) => (on ? qatAdd(id) : qatRemove(id))}
             onHide={() => setQat({ ...qat, shown: false })}
           />
@@ -683,53 +666,12 @@ export function Ribbon() {
         )}
         <div className="kr-strip-end">
           <CommandSearch ref={search} iconOnly={stripFit.level >= 1} />
-          <button
-            type="button"
-            className={`kr-strip-btn${commentsOn ? " is-on" : ""}`}
-            aria-pressed={commentsOn}
-            onMouseDown={(e) => e.preventDefault()}
-            {...tipProps({ title: "Comments", body: "Show the comments in this document." })}
-            onClick={() => void runCommand(editor, "view.commentsPane", {})}
-          >
-            <Icon name="comment" size={16} />
-            <span>Comments</span>
-          </button>
-          <button
-            ref={editingRef}
-            type="button"
-            className={`kr-strip-btn${track ? " is-reviewing" : ""}`}
-            aria-haspopup="menu"
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => setEditingOpen(true)}
-          >
-            <Icon name={track ? "reviewing" : "editing"} size={16} />
-            <span>{track ? "Reviewing" : "Editing"}</span>
-            <Icon name="chevronDown" size={9} />
-          </button>
-          {editingOpen && (
-            <MenuPopover
-              anchor={editingRef.current}
-              onClose={() => setEditingOpen(false)}
-              spec={[
-                item("review.trackChanges", "Editing", { value: false }, { icon: "editing", tip: "Edit the document directly", checked: () => !track }),
-                item("review.trackChanges", "Reviewing", { value: true }, { icon: "reviewing", tip: "Edits become suggestions", checked: () => track }),
-              ]}
-            />
-          )}
-          <button
-            type="button"
-            className="kr-strip-btn is-primary"
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => void runCommand(editor, "ui.backstage", { open: true, page: "export" })}
-          >
-            <Icon name="share" size={15} />
-            <span>Share</span>
-          </button>
+          {spec.StripEnd && <spec.StripEnd editor={editor} />}
         </div>
       </div>
       {bodyShown && (
         <div className="kr-ribbon-body">
-          <TabBody key={current.name} tab={current} version={wordCitations.get(editor) ? 1 : 0} />
+          <TabBody key={current.name} tab={current} version={version} />
           <button
             type="button"
             className="kr-ribbon-pin"

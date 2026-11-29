@@ -30,6 +30,8 @@ export interface CitationTarget {
   at(): Promise<DocCitation | null>;
   getData(): Promise<CitationData | null>;
   setData(data: CitationData): Promise<void>;
+  /** Text around the selection, for the finder's header. */
+  context?(): Promise<{ before: string; after: string }>;
 }
 
 export const SOURCE_HREF_PREFIX = "key://source/";

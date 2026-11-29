@@ -2,7 +2,7 @@
 // (crates/ui-egui/src/ribbon/home.rs).
 import type { EditorSnapshot } from "../../state/editor";
 import { underlineItems } from "../samples";
-import { big, dialog, dialogFor, heading, ico, item, menu, row, sep, small, split, stack, sub, type ColorControl, type MenuItem, type Read, type TabDef } from "../model";
+import { big, dialog, dialogFor, heading, ico, item, menu, row, sep, small, split, stack, sub, type ColorControl, type MenuItem, type Read, type TabDef } from "@key/office-kit/ribbon/model";
 
 /** Checked from the command state when the host sends it, else from the formatting at the caret. */
 export const fmt = (cmd: string, key: keyof EditorSnapshot["format"]): Read<boolean> => (s) => s.commands[cmd]?.checked ?? !!s.format[key];

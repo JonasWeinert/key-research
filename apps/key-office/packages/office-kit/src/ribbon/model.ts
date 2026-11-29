@@ -1,5 +1,6 @@
 // The ribbon as data: tabs → groups → controls, each control naming the engine command it runs.
-// Tabs are described in `tabs/*.ts`; `controls.tsx` draws them. Keeping the layout declarative
+// Each editor describes its tabs (docx-ui's and pptx-ui's `ribbon/tabs/*`) and hands them to the
+// ribbon as a `RibbonSpec` (`EditorRegistry.ribbon`); `controls.tsx` draws them. Keeping the layout declarative
 // lets the keytips, the command search, the state refresh and the tests walk it.
 import type { ComponentType } from "react";
 import type { IconName } from "../icons";
@@ -275,4 +276,32 @@ export function commandIds(tab: TabDef): string[] {
     if (g.launcher && !g.launcher.cmd.startsWith("ui.")) out.add(g.launcher.cmd);
   }
   return [...out];
+}
+
+// ── the editor's ribbon ───────────────────────────────────────────────
+/** What an editor kind gives the kit's ribbon (`EditorRegistry.ribbon`): its tabs and how the
+ *  selection brings up contextual ones, its Quick Access Toolbar and the buttons at the strip's end. */
+export interface RibbonSpec {
+  /** Every tab, built-in and contextual (command search, keytips, `findCommand`). */
+  allTabs: TabDef[];
+  /** Contexts of the selection (`picture`, `table`…) that contextual tabs are shown for. */
+  activeContexts(s: EditorSnapshot): Set<string>;
+  /** Tabs to show for this state. */
+  visibleTabs(s: EditorSnapshot): { tabs: TabDef[]; contextual: TabDef[] };
+  /** The tab a contextual one jumps to when it appears; null keeps the current tab. */
+  autoSelect(prev: Set<string>, next: Set<string>): string | null;
+  /** Anything else `visibleTabs` reads (compared as a string; Word's Developer tab). */
+  tabsKey?(s: EditorSnapshot): string;
+  /** Contextual tabs shown before the built-in ones (Word's Outlining). */
+  leading?: string[];
+  /** The tab shown first (default "Home"). */
+  defaultTab?: string;
+  /** Quick Access Toolbar: shown at first, and offered in its menu. */
+  qat: { defaults: string[]; choices: [string, string][] };
+  /** Remembered choices (tab, QAT, collapsed) are kept under this name (default "key-docx"). */
+  storage?: string;
+  /** Buttons after the command search at the strip's end (Comments, Share…). */
+  StripEnd?: ComponentType<{ editor: EditorController }>;
+  /** Bumped to draw the shown tab's body again (Word: References learns the document has Word citations). */
+  useTabVersion?(editor: EditorController, tab: TabDef): number;
 }

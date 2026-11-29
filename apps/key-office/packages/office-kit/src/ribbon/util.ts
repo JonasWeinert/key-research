@@ -63,18 +63,19 @@ export function formatShortcut(shortcut: string | undefined): string {
   return mods.join("") + rest.join("");
 }
 
-/** Remembered UI choices (last colour, QAT, ribbon collapsed…), per user. */
-export function remembered<T>(key: string, fallback: T): T {
+/** Remembered UI choices (last colour, QAT, ribbon collapsed…), per user; `ns` keeps an editor
+ *  kind's own apart (the ribbon passes its spec's `storage`). */
+export function remembered<T>(key: string, fallback: T, ns = "key-docx"): T {
   try {
-    const raw = localStorage.getItem(`key-docx.${key}`);
+    const raw = localStorage.getItem(`${ns}.${key}`);
     return raw == null ? fallback : (JSON.parse(raw) as T);
   } catch {
     return fallback;
   }
 }
-export function remember(key: string, value: unknown): void {
+export function remember(key: string, value: unknown, ns = "key-docx"): void {
   try {
-    localStorage.setItem(`key-docx.${key}`, JSON.stringify(value));
+    localStorage.setItem(`${ns}.${key}`, JSON.stringify(value));
   } catch {
     /* storage unavailable: the choice lasts for this session only */
   }

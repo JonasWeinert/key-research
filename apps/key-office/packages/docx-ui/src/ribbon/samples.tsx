@@ -2,9 +2,9 @@
 // Drawn in the text colour (they show a line's form, not a document colour).
 import type { ComponentType } from "react";
 import { useEditor } from "../state/editor";
-import { ColorPalette, type ColorPaletteProps } from "./colors";
-import { dialog, item, sep, sub, type ComponentItem, type MenuItem } from "./model";
-import { runCommand } from "./util";
+import { ColorPalette, type ColorPaletteProps } from "@key/office-kit/ribbon/colors";
+import { dialog, item, sep, sub, type ComponentItem, type MenuItem } from "@key/office-kit/ribbon/model";
+import { runCommand } from "@key/office-kit/ribbon/util";
 
 const sample = (draw: (w: number) => React.ReactNode, w = 72): ComponentType =>
   function Sample() {

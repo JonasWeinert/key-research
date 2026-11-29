@@ -1,5 +1,5 @@
-// Starts key-office-host with --dev-ws for the harness (or points it at KEY_DOCX_WS) and tells the
-// page where it is at /__kdx/host.
+// Starts key-office-host with --dev-ws for the office editors' dev harnesses (docx-ui, pptx-ui),
+// or points them at KEY_DOCX_WS, and tells the page where it is at /__kdx/host.
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync } from "node:fs";
 import { dirname, resolve } from "node:path";

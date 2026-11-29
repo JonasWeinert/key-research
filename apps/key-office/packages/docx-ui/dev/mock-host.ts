@@ -1,7 +1,7 @@
 // A tiny in-browser stand-in for key-office-host, for layout work when no host binary is running:
 // plain paragraphs, one font, Letter pages, a caret and a range selection, tiles drawn with
 // canvas text. It speaks the real protocol (Transport), so the canvas can't tell the difference.
-import type { Transport } from "../src/engine/client";
+import type { Transport } from "@key/office-kit/engine/client";
 import type { CommandInfo, HostEvent, PageRect, Patch, ViewState } from "../src/engine/protocol";
 
 const PAGE = { w: 612, h: 792 };

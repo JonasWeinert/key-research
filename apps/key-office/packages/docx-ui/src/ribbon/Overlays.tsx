@@ -5,13 +5,13 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useEditor, useEditorState, type EditorController, type EditorSnapshot } from "../state/editor";
-import { ColorButton, CommandButton, FontBox, MenuButton, SizeBox, SplitButton } from "./controls";
-import { MenuPopover } from "./Menu";
-import { dialog, item, sep, sub, type MenuItem } from "./model";
+import { ColorButton, CommandButton, FontBox, MenuButton, SizeBox, SplitButton } from "@key/office-kit/ribbon/controls";
+import { MenuPopover } from "@key/office-kit/ribbon/Menu";
+import { dialog, item, sep, sub, type MenuItem } from "@key/office-kit/ribbon/model";
 import { bulletsMenu, fmt, fontColor, highlight, numberingMenu } from "./tabs/home";
 import { activeContexts } from "./tabs";
 import { wrapMenu } from "./tabs/page";
-import { ask, runCommand } from "./util";
+import { ask, runCommand } from "@key/office-kit/ribbon/util";
 
 // ── mini toolbar ─────────────────────────────────────────────────────
 function MiniBar({ editor }: { editor: EditorController }) {

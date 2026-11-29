@@ -4,16 +4,16 @@
 // citation layer.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Backstage, fileByHost } from "./backstage";
-import { DocumentView } from "./canvas";
-import type { TileSurface } from "./canvas/tiles";
+import { DocumentView } from "@key/office-kit/canvas";
+import type { TileSurface } from "@key/office-kit/canvas/tiles";
 import { CitationLayer } from "./citations";
 import "./dialogs";
-import type { EngineClient } from "./engine/client";
+import type { EngineClient } from "@key/office-kit/engine/client";
 import type { DocInfo, Patch } from "./engine/protocol";
-import type { HostIntegration } from "./host/integration";
+import type { HostIntegration } from "@key/office-kit/host/integration";
 import { flushCommentDrafts, PaneColumn } from "./panes";
 import { Ribbon, RibbonOverlays, StatusBar } from "./ribbon";
-import { dialogFor, EditorContext, EditorController, type OpenDialog, registeredUiCommands, registerUiCommand, useEditorState } from "./state/editor";
+import { dialogFor, docxRegistry, EditorContext, EditorController, type OpenDialog, registeredUiCommands, registerUiCommand, useEditorState } from "./state/editor";
 import "./docx-editor.css";
 
 /** What the editor opens: a file, bytes, a new document, a crash recovery copy (`recovered`, a
@@ -120,7 +120,7 @@ export function DocxEditor({ client, host, open, onReady, onError, className, ti
         void client.run("doc.close", { doc: info.doc }).catch(() => {});
         return;
       }
-      const ed = new EditorController(client, host, { doc: info.doc, title: info.title, pages: info.pages, patch: info.patch });
+      const ed = new EditorController(client, host, { doc: info.doc, title: info.title, pages: info.pages, patch: info.patch }, docxRegistry);
       ed.commandList = commands;
       opened = ed;
       setEditor(ed);

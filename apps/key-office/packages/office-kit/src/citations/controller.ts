@@ -5,9 +5,8 @@ import type { CiteItemRef, DocCitation, Hover, PageRect, Patch } from "../engine
 import type { CitationPickOptions, CitationProvider, CitedWork, WorkCardHandle, WorkCardRequest } from "../host/integration";
 import { apiFor } from "./api";
 import type { Decoration, DocumentPointerEvent, EditorController } from "../state/editor";
-import { DocxCitationTarget } from "./docx-target";
 import { DocLibrary, type DocWork } from "./library";
-import { citedCounts, cslAuthors, cslTitle, cslYear, isDocId, originName, locatorLabel, sameItems, sameText, splitLocator } from "./model";
+import { type CitationTarget, citedCounts, cslAuthors, cslTitle, cslYear, isDocId, originName, locatorLabel, sameItems, sameText, splitLocator } from "./model";
 import { CitationSession, type KeyCitation } from "./session";
 
 export interface Suggestion {
@@ -77,7 +76,8 @@ const controllers = new WeakMap<EditorController, CitationController>();
 /** The document's citation controller; null when the host app supplies no citation provider. */
 export function controllerFor(editor: EditorController): CitationController | null {
   const provider = editor.host.citations;
-  if (!provider) return null;
+  // An editor whose document can't hold citations (its kind gives no target) has none.
+  if (!provider || !editor.registry.citationTarget) return null;
   let c = controllers.get(editor);
   if (!c) {
     c = new CitationController(editor, provider);
@@ -94,7 +94,7 @@ const rectsOf = (c: { rects?: PageRect[]; where: PageRect | null }): PageRect[] 
 
 export class CitationController {
   readonly session: CitationSession;
-  readonly target: DocxCitationTarget;
+  readonly target: CitationTarget;
   /** The document's works and whether each is in the library. */
   readonly library: DocLibrary;
   private uiState: UiState = { suggest: null, hover: null, bubble: null, hoverId: null, selected: null, bannerDismissed: false, paneTab: "text", source: null, worksRev: 0 };
@@ -128,7 +128,7 @@ export class CitationController {
     readonly editor: EditorController,
     readonly provider: CitationProvider,
   ) {
-    this.target = new DocxCitationTarget(editor);
+    this.target = editor.registry.citationTarget!(editor);
     this.session = new CitationSession(this.target, provider, { notify: (m, k) => editor.host.notify?.(m, k) });
     this.library = new DocLibrary(this.session, provider);
     this.lastRev = editor.state.rev;
@@ -524,7 +524,7 @@ export class CitationController {
   /** Opens Key's finder with what it needs to know about this document. */
   async pick(options: Omit<CitationPickOptions, "cited" | "context" | "styleClass" | "style" | "locale">, around?: KeyCitation): Promise<CiteItemRef[] | null> {
     // Editing: the words around the citation; inserting: around the caret.
-    const context = around && (around.before !== undefined || around.after !== undefined) ? { before: around.before ?? "", after: around.after ?? "" } : await this.target.context().catch(() => undefined);
+    const context = around && (around.before !== undefined || around.after !== undefined) ? { before: around.before ?? "", after: around.after ?? "" } : await (this.target.context?.() ?? Promise.reject()).catch(() => undefined);
     const s = this.session.state;
     this.finderOpen = true;
     try {

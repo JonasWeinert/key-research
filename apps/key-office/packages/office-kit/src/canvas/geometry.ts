@@ -12,7 +12,8 @@ export const MAX_ZOOM = 5;
 export const PAD = 24;
 export const GAP = 16;
 
-export type Arrangement = "vertical" | "grid" | "sideToSide";
+/** `single`: one page (a slide) centred on a pasteboard, the others not laid out. */
+export type Arrangement = "vertical" | "grid" | "sideToSide" | "single";
 
 export interface LayoutInput {
   pages: PageSize[];
@@ -27,6 +28,10 @@ export interface LayoutInput {
   gapless?: boolean;
   /** At least this many pages per row (Multiple Pages / the engine's side to side: 2). */
   minColumns?: number;
+  /** `single`: the page shown. */
+  only?: number;
+  /** Room around the pages (CSS px); default PAD. */
+  pad?: number;
 }
 
 export interface PageBox {
@@ -63,6 +68,22 @@ export function layoutPages(input: LayoutInput): Layout {
   const pad = input.gapless ? 0 : PAD;
   const boxes: PageBox[] = new Array(pages.length);
   const rows: Layout["rows"] = [];
+  if (input.arrangement === "single") {
+    // One page centred in the viewport (or with `pad` around it when larger); the other pages
+    // have no box, so nothing is drawn, hit or fetched for them.
+    const i = Math.min(Math.max(input.only ?? 0, 0), pages.length - 1);
+    const p = pages[i];
+    const room = input.pad ?? PAD;
+    const w = p ? p.w * s : 0;
+    const h = p ? p.h * s : 0;
+    const width = Math.max(viewportW, w + 2 * room);
+    const height = Math.max(viewportH, h + 2 * room);
+    if (p) {
+      boxes[i] = { x: snap((width - w) / 2, dpr), y: snap((height - h) / 2, dpr), w, h };
+      rows.push({ top: boxes[i].y, bottom: boxes[i].y + h, first: i, last: i });
+    }
+    return { s, scale, dpr, boxes, rows, width, height, horizontal: false };
+  }
   if (input.arrangement === "sideToSide") {
     let x = pad;
     let maxH = 0;
@@ -250,6 +271,11 @@ export function fitZoom(fit: string, pages: PageSize[], page: number, viewportW:
       return clampZoom(w / (widest * 0.8 * PX_PER_PT));
     case "onePage":
       return clampZoom(Math.min(w / (p.w * PX_PER_PT), h / (p.h * PX_PER_PT)));
+    case "slide": {
+      // PowerPoint's Fit to Window: the slide with a pasteboard margin around it.
+      const m = Math.max(PAD, Math.min(viewportW, viewportH) * 0.05);
+      return clampZoom(Math.min((viewportW - 2 * m) / (p.w * PX_PER_PT), (viewportH - 2 * m) / (p.h * PX_PER_PT)));
+    }
     case "multiplePages":
       return clampZoom(Math.min((w - GAP) / (2 * p.w * PX_PER_PT), h / (p.h * PX_PER_PT)));
     default:

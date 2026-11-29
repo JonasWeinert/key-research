@@ -36,6 +36,11 @@ export interface CanvasOptions {
   dark?: boolean;
   /** How tiles reach the screen (default images; see TileSurface). */
   tiles?: TileSurface;
+  /** One page at a time (a slide on its pasteboard: `showPage` picks it), fit to the window
+   *  (`fit`, default "slide") until the user zooms. Without it the pages are a scrolled list. */
+  single?: { page: number; fit?: string; pad?: number };
+  /** Tell the host the zoom a fit mode shows (`view.shownZoom`; default true). */
+  reportZoom?: boolean;
 }
 
 const CURSORS: Record<string, string> = {
@@ -272,6 +277,22 @@ export class CanvasView {
     if (commit) void this.editor.run("view.zoom", { value: Math.round(target * 100) }).catch(() => {});
   }
 
+  /** One page at a time (`options.single`): shows page `page` (a slide picked in the rail). */
+  showPage(page: number): void {
+    const single = this.options.single;
+    if (!single || single.page === page) return;
+    single.page = page;
+    this.dirty.layout = this.dirty.tiles = this.dirty.overlay = this.dirty.caret = true;
+    this.schedule();
+  }
+  /** The zoom fits the window again (Fit to Window, the status bar's fit button). */
+  fitAgain(): void {
+    this.autoZoom = true;
+    this.zoomOverride = null;
+    this.dirty.layout = true;
+    this.schedule();
+  }
+
   /** Shows a vertical guide line at page-x `x` (ruler drags); null hides it. */
   showGuide(page: number, x: number | null, vertical = true): void {
     if (x === null || !this.layout?.boxes[page]) {
@@ -496,6 +517,7 @@ export class CanvasView {
   }
 
   private arrangement(): { arrangement: Arrangement; singleColumn: boolean; minColumns?: number } {
+    if (this.options.single) return { arrangement: "single", singleColumn: true };
     const v = this.state.view;
     const extra = (v.extra ?? {}) as Record<string, unknown>;
     // The engine's Side to Side is Multiple Pages (two or more pages a row, like egui's min_columns: 2).
@@ -514,16 +536,17 @@ export class CanvasView {
     if ((!vw || !vh) && this.layout) return false;
     this.dirty.layout = false;
     const v = this.state.view;
-    const fit = (v.extra?.fit as string | undefined) ?? "";
+    const single = this.options.single;
+    const fit = (v.extra?.fit as string | undefined) ?? (single && this.autoZoom ? (single.fit ?? "slide") : "");
     const { arrangement, singleColumn, minColumns } = this.arrangement();
     const caretPage = this.state.selection.caret?.page ?? this.currentPage();
     // Opening zoom, until the user picks one: 100 %, or Page Width when 100 % is wider than the
     // document area (Word on a laptop). A zoom stored in the file is not used: it was chosen for
     // someone else's window. It follows the area as panes, the sidebar or the window change.
-    const auto = this.autoZoom && !fit ? Math.min(1, fitZoom("pageWidth", this.state.pages, caretPage, vw, vh) ?? 1) : null;
+    const auto = this.autoZoom && !fit && !single ? Math.min(1, fitZoom("pageWidth", this.state.pages, caretPage, vw, vh) ?? 1) : null;
     let zoom = this.zoomOverride?.zoom ?? auto ?? (fit ? (fitZoom(fit, this.state.pages, caretPage, vw, vh) ?? v.zoom) : v.zoom);
     zoom = clampZoom(zoom || 1);
-    const key = [vw, vh, this.dpr, zoom, arrangement, singleColumn, minColumns, v.mode, this.state.pages.length, this.state.pages].join("|");
+    const key = [vw, vh, this.dpr, zoom, arrangement, singleColumn, minColumns, v.mode, this.state.pages.length, this.state.pages, single?.page].join("|");
     if (key === this.layoutKey && this.layout && this.state.pages === this.lastPages) {
       this.pendingAnchor = null;
       return false;
@@ -533,7 +556,7 @@ export class CanvasView {
     this.viewportW = vw;
     this.viewportH = vh;
     const prev = this.layout;
-    this.layout = layoutPages({ pages: this.state.pages, zoom, viewportW: vw, viewportH: vh, dpr: this.dpr, arrangement, singleColumn, minColumns, gapless: v.mode === "web" });
+    this.layout = layoutPages({ pages: this.state.pages, zoom, viewportW: vw, viewportH: vh, dpr: this.dpr, arrangement, singleColumn, minColumns, gapless: v.mode === "web", only: single?.page, pad: single?.pad });
     this.layoutVersion++;
     this.content.style.width = `${this.layout.width}px`;
     this.content.style.height = `${this.layout.height}px`;
@@ -542,7 +565,7 @@ export class CanvasView {
       this.gesture = null;
     }
     this.restoreAnchor(prev);
-    if (!this.live && (fit || auto !== null) && !this.zoomOverride && Math.abs(zoom - this.reportedShownZoom) > 0.004 && Math.abs(zoom - v.zoom) > 0.004) {
+    if (this.options.reportZoom !== false && !this.live && (fit || auto !== null) && !this.zoomOverride && Math.abs(zoom - this.reportedShownZoom) > 0.004 && Math.abs(zoom - v.zoom) > 0.004) {
       this.reportedShownZoom = Math.round(zoom * 1000) / 1000;
       this.reportedZooms = [...this.reportedZooms.slice(-15), this.reportedShownZoom];
       perf.count("view.shownZoom");
@@ -620,7 +643,7 @@ export class CanvasView {
     if (visible.length) {
       const lo = Math.max(0, visible[0] - PAGE_SLACK);
       const hi = Math.min(layout.boxes.length - 1, visible[visible.length - 1] + PAGE_SLACK);
-      for (let i = lo; i <= hi; i++) keep.add(i);
+      for (let i = lo; i <= hi; i++) if (layout.boxes[i]) keep.add(i);
     }
     for (const [i, p] of this.pageEls) {
       if (!keep.has(i)) {

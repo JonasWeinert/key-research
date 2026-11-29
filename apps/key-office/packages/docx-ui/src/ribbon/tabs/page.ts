@@ -1,6 +1,6 @@
 // Draw, Design and Layout (crates/ui-egui/src/ribbon/{draw,design,layout,arrange}.rs).
-import { HIGHLIGHTS } from "../colors";
-import { big, dialog, dialogFor, extra, heading, item, menu, sep, small, split, stack, sub, toggle, valueIs, type ColorControl, type MenuItem, type Read, type NumberControl, type TabDef } from "../model";
+import { HIGHLIGHTS } from "@key/office-kit/ribbon/colors";
+import { big, dialog, dialogFor, extra, heading, item, menu, sep, small, split, stack, sub, toggle, valueIs, type ColorControl, type MenuItem, type Read, type NumberControl, type TabDef } from "@key/office-kit/ribbon/model";
 import { pageBorderItems, paletteItem, weightItems } from "../samples";
 
 const PAPER: [string, string][] = [
