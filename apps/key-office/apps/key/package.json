@@ -139,19 +139,309 @@
       "target": "dir",
       "identity": null,
       "category": "public.app-category.productivity",
-      "icon": "../../../key/src-tauri/icons/icon.png"
+      "icon": "../../../key/src-tauri/icons/icon.png",
+      "extendInfo": {
+        "CFBundleDocumentTypes": [
+          {
+            "CFBundleTypeName": "Word Document",
+            "CFBundleTypeRole": "Editor",
+            "LSHandlerRank": "Alternate",
+            "LSItemContentTypes": [
+              "org.openxmlformats.wordprocessingml.document",
+              "org.openxmlformats.wordprocessingml.document.macroenabled"
+            ],
+            "CFBundleTypeExtensions": [
+              "docx",
+              "docm"
+            ]
+          },
+          {
+            "CFBundleTypeName": "Word Template",
+            "CFBundleTypeRole": "Editor",
+            "LSHandlerRank": "Alternate",
+            "LSItemContentTypes": [
+              "org.openxmlformats.wordprocessingml.template",
+              "org.openxmlformats.wordprocessingml.template.macroenabled"
+            ],
+            "CFBundleTypeExtensions": [
+              "dotx",
+              "dotm"
+            ]
+          },
+          {
+            "CFBundleTypeName": "Word 97-2004 Document",
+            "CFBundleTypeRole": "Viewer",
+            "LSHandlerRank": "Alternate",
+            "LSItemContentTypes": [
+              "com.microsoft.word.doc"
+            ],
+            "CFBundleTypeExtensions": [
+              "doc"
+            ]
+          },
+          {
+            "CFBundleTypeName": "OpenDocument Text",
+            "CFBundleTypeRole": "Editor",
+            "LSHandlerRank": "Alternate",
+            "LSItemContentTypes": [
+              "org.oasis-open.opendocument.text"
+            ],
+            "CFBundleTypeExtensions": [
+              "odt"
+            ]
+          },
+          {
+            "CFBundleTypeName": "Rich Text Document",
+            "CFBundleTypeRole": "Editor",
+            "LSHandlerRank": "Alternate",
+            "LSItemContentTypes": [
+              "public.rtf"
+            ],
+            "CFBundleTypeExtensions": [
+              "rtf"
+            ]
+          },
+          {
+            "CFBundleTypeName": "PowerPoint Presentation",
+            "CFBundleTypeRole": "Editor",
+            "LSHandlerRank": "Alternate",
+            "LSItemContentTypes": [
+              "org.openxmlformats.presentationml.presentation",
+              "org.openxmlformats.presentationml.presentation.macroenabled"
+            ],
+            "CFBundleTypeExtensions": [
+              "pptx",
+              "pptm"
+            ]
+          },
+          {
+            "CFBundleTypeName": "PowerPoint Template",
+            "CFBundleTypeRole": "Editor",
+            "LSHandlerRank": "Alternate",
+            "LSItemContentTypes": [
+              "org.openxmlformats.presentationml.template"
+            ],
+            "CFBundleTypeExtensions": [
+              "potx"
+            ]
+          },
+          {
+            "CFBundleTypeName": "PowerPoint Show",
+            "CFBundleTypeRole": "Editor",
+            "LSHandlerRank": "Alternate",
+            "LSItemContentTypes": [
+              "org.openxmlformats.presentationml.slideshow"
+            ],
+            "CFBundleTypeExtensions": [
+              "ppsx"
+            ]
+          },
+          {
+            "CFBundleTypeName": "PowerPoint 97-2004 Presentation",
+            "CFBundleTypeRole": "Viewer",
+            "LSHandlerRank": "Alternate",
+            "LSItemContentTypes": [
+              "com.microsoft.powerpoint.ppt"
+            ],
+            "CFBundleTypeExtensions": [
+              "ppt"
+            ]
+          }
+        ],
+        "UTImportedTypeDeclarations": [
+          {
+            "UTTypeIdentifier": "org.openxmlformats.wordprocessingml.document",
+            "UTTypeDescription": "Word Document",
+            "UTTypeConformsTo": [
+              "public.data",
+              "public.composite-content",
+              "public.zip-archive"
+            ],
+            "UTTypeTagSpecification": {
+              "public.filename-extension": [
+                "docx"
+              ],
+              "public.mime-type": [
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+              ]
+            }
+          },
+          {
+            "UTTypeIdentifier": "org.openxmlformats.wordprocessingml.document.macroenabled",
+            "UTTypeDescription": "Word Macro-Enabled Document",
+            "UTTypeConformsTo": [
+              "public.data",
+              "public.composite-content",
+              "public.zip-archive"
+            ],
+            "UTTypeTagSpecification": {
+              "public.filename-extension": [
+                "docm"
+              ],
+              "public.mime-type": [
+                "application/vnd.ms-word.document.macroEnabled.12"
+              ]
+            }
+          },
+          {
+            "UTTypeIdentifier": "org.openxmlformats.wordprocessingml.template",
+            "UTTypeDescription": "Word Template",
+            "UTTypeConformsTo": [
+              "public.data",
+              "public.composite-content",
+              "public.zip-archive"
+            ],
+            "UTTypeTagSpecification": {
+              "public.filename-extension": [
+                "dotx"
+              ],
+              "public.mime-type": [
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.template"
+              ]
+            }
+          },
+          {
+            "UTTypeIdentifier": "org.openxmlformats.wordprocessingml.template.macroenabled",
+            "UTTypeDescription": "Word Macro-Enabled Template",
+            "UTTypeConformsTo": [
+              "public.data",
+              "public.composite-content",
+              "public.zip-archive"
+            ],
+            "UTTypeTagSpecification": {
+              "public.filename-extension": [
+                "dotm"
+              ],
+              "public.mime-type": [
+                "application/vnd.ms-word.template.macroEnabled.12"
+              ]
+            }
+          },
+          {
+            "UTTypeIdentifier": "com.microsoft.word.doc",
+            "UTTypeDescription": "Word 97-2004 Document",
+            "UTTypeConformsTo": [
+              "public.data",
+              "public.composite-content"
+            ],
+            "UTTypeTagSpecification": {
+              "public.filename-extension": [
+                "doc"
+              ],
+              "public.mime-type": [
+                "application/msword"
+              ]
+            }
+          },
+          {
+            "UTTypeIdentifier": "org.oasis-open.opendocument.text",
+            "UTTypeDescription": "OpenDocument Text",
+            "UTTypeConformsTo": [
+              "public.data",
+              "public.composite-content",
+              "public.zip-archive"
+            ],
+            "UTTypeTagSpecification": {
+              "public.filename-extension": [
+                "odt"
+              ],
+              "public.mime-type": [
+                "application/vnd.oasis.opendocument.text"
+              ]
+            }
+          },
+          {
+            "UTTypeIdentifier": "org.openxmlformats.presentationml.presentation",
+            "UTTypeDescription": "PowerPoint Presentation",
+            "UTTypeConformsTo": [
+              "public.data",
+              "public.composite-content",
+              "public.zip-archive",
+              "public.presentation"
+            ],
+            "UTTypeTagSpecification": {
+              "public.filename-extension": [
+                "pptx"
+              ],
+              "public.mime-type": [
+                "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+              ]
+            }
+          },
+          {
+            "UTTypeIdentifier": "org.openxmlformats.presentationml.presentation.macroenabled",
+            "UTTypeDescription": "PowerPoint Macro-Enabled Presentation",
+            "UTTypeConformsTo": [
+              "public.data",
+              "public.composite-content",
+              "public.zip-archive",
+              "public.presentation"
+            ],
+            "UTTypeTagSpecification": {
+              "public.filename-extension": [
+                "pptm"
+              ],
+              "public.mime-type": [
+                "application/vnd.ms-powerpoint.presentation.macroEnabled.12"
+              ]
+            }
+          },
+          {
+            "UTTypeIdentifier": "org.openxmlformats.presentationml.template",
+            "UTTypeDescription": "PowerPoint Template",
+            "UTTypeConformsTo": [
+              "public.data",
+              "public.composite-content",
+              "public.zip-archive",
+              "public.presentation"
+            ],
+            "UTTypeTagSpecification": {
+              "public.filename-extension": [
+                "potx"
+              ],
+              "public.mime-type": [
+                "application/vnd.openxmlformats-officedocument.presentationml.template"
+              ]
+            }
+          },
+          {
+            "UTTypeIdentifier": "org.openxmlformats.presentationml.slideshow",
+            "UTTypeDescription": "PowerPoint Show",
+            "UTTypeConformsTo": [
+              "public.data",
+              "public.composite-content",
+              "public.zip-archive",
+              "public.presentation"
+            ],
+            "UTTypeTagSpecification": {
+              "public.filename-extension": [
+                "ppsx"
+              ],
+              "public.mime-type": [
+                "application/vnd.openxmlformats-officedocument.presentationml.slideshow"
+              ]
+            }
+          },
+          {
+            "UTTypeIdentifier": "com.microsoft.powerpoint.ppt",
+            "UTTypeDescription": "PowerPoint 97-2004 Presentation",
+            "UTTypeConformsTo": [
+              "public.data",
+              "public.composite-content",
+              "public.presentation"
+            ],
+            "UTTypeTagSpecification": {
+              "public.filename-extension": [
+                "ppt"
+              ],
+              "public.mime-type": [
+                "application/vnd.ms-powerpoint"
+              ]
+            }
+          }
+        ]
+      }
     },
-    "fileAssociations": [
-      { "ext": ["docx", "docm"], "name": "Word Document", "role": "Editor", "rank": "Alternate" },
-      { "ext": ["dotx", "dotm"], "name": "Word Template", "role": "Editor", "rank": "Alternate" },
-      { "ext": "doc", "name": "Word 97-2004 Document", "role": "Viewer", "rank": "Alternate" },
-      { "ext": "odt", "name": "OpenDocument Text", "role": "Editor", "rank": "Alternate" },
-      { "ext": "rtf", "name": "Rich Text Document", "role": "Editor", "rank": "Alternate" },
-      { "ext": ["pptx", "pptm"], "name": "PowerPoint Presentation", "role": "Editor", "rank": "Alternate" },
-      { "ext": "potx", "name": "PowerPoint Template", "role": "Editor", "rank": "Alternate" },
-      { "ext": "ppsx", "name": "PowerPoint Show", "role": "Editor", "rank": "Alternate" },
-      { "ext": "ppt", "name": "PowerPoint 97-2004 Presentation", "role": "Viewer", "rank": "Alternate" }
-    ],
     "protocols": [
       {
         "name": "Key link",
