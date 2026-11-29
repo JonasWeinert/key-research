@@ -71,7 +71,8 @@ export function formFromState(st: Record<string, unknown>, text = ""): FontForm 
     size: num(st.size),
     bold: bool(st.bold),
     italic: bool(st.italic),
-    underline: typeof st.underline === "string" ? (st.underline === "" ? "none" : st.underline) : bool(st.underline) ? "single" : "none",
+    // `format.state` names the style (`underlineStyle`); a resolved style's props give it as `underline`.
+    underline: typeof st.underlineStyle === "string" ? st.underlineStyle : typeof st.underline === "string" ? (st.underline === "" ? "none" : st.underline) : bool(st.underline) ? "single" : "none",
     strike: bool(st.strike),
     doubleStrike: bool(st.doubleStrike),
     sup: bool(st.superscript),

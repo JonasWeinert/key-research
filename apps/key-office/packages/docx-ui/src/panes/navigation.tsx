@@ -55,10 +55,17 @@ function Navigation({ editor }: { editor: EditorController }) {
     return () => void focusListeners.delete(take);
   }, [editor]);
 
+  // Every match highlighted on the pages while the box has a search, as in Word (the host's
+  // `find.highlight`; it draws them through the patches' `find`). Off when the search is cleared
+  // or the pane closes.
+  const highlight = (on: boolean) => editor.client.run("cmd.run", { doc: editor.state.doc, id: "find.highlight", params: { value: on } }).then((r) => editor.apply(r.patch), () => {});
+  useEffect(() => () => void highlight(false), [editor]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Search as the user types (Word's incremental find).
   useEffect(() => {
     if (!query) {
       setHits(null);
+      void highlight(false);
       return;
     }
     let live = true;
@@ -76,6 +83,7 @@ function Navigation({ editor }: { editor: EditorController }) {
         if (live) {
           setHits({ count: r.count, items });
           setError(null);
+          void highlight(true);
         }
       } catch (e) {
         if (live) setError(errorText(e));
@@ -265,6 +273,11 @@ export function Thumb({ editor, page, w, h, max = 120 }: { editor: EditorControl
 function Results({ editor, query, hits }: { editor: EditorController; query: string; hits: { count: number; items: Hit[] } | null }) {
   const [active, setActive] = useState<number | null>(null);
   useEffect(() => setActive(null), [hits]);
+  // The match selected in the document (Enter, Find Next, a click on a row) is the current row.
+  const current = useEditorState((s) => s.highlights?.current ?? null);
+  useEffect(() => {
+    if (current != null) setActive(current);
+  }, [current]);
   if (!query) return <Placeholder>Search for text, or use the search box's arrow keys to step through matches.</Placeholder>;
   if (!hits) return <Placeholder>Searching…</Placeholder>;
   if (!hits.count) return <Placeholder>{`No results for “${query}”.`}</Placeholder>;

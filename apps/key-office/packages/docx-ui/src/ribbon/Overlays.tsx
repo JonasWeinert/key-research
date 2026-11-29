@@ -211,7 +211,7 @@ function buildMenu(s: EditorSnapshot, issue: Issue | null, synonyms: string[], h
   if (ctx.has("table")) {
     out.push(
       sep,
-      sub("Insert", [item("table.insertColumnLeft", "Insert Columns to the Left"), item("table.insertColumnRight", "Insert Columns to the Right"), item("table.insertRowAbove", "Insert Rows Above"), item("table.insertRowBelow", "Insert Rows Below")]),
+      sub("Insert", [item("table.insertColumnLeft", "Insert Columns to the Left"), item("table.insertColumnRight", "Insert Columns to the Right"), item("table.insertRowAbove", "Insert Rows Above"), item("table.insertRowBelow", "Insert Rows Below"), dialog("insertCells", "Insert Cells…")]),
       sub("Delete", [item("table.deleteCells", "Delete Cells…"), item("table.deleteColumn", "Delete Columns"), item("table.deleteRow", "Delete Rows"), item("table.deleteTable", "Delete Table")]),
       item("table.merge", "Merge Cells", undefined, { when: (st) => st.commands["table.merge"]?.enabled === true }),
       dialog("splitCells", "Split Cells…"),

@@ -54,7 +54,18 @@ const InsertPicture: DialogComponent = ({ editor, close }) => {
   return null;
 };
 registerUiCommand("ui.changePicture", (editor) => pickAndRun(editor, "picture.change"));
-registerUiCommand("ui.crop", (editor) => editor.openDialog("formatPicture", { tab: "crop" }));
+// Crop: crop mode on the page (the host's `picture.cropMode`: handles on the picture, Enter or
+// Esc to finish); a turned picture, or a host without it, gets Format Picture's crop boxes.
+registerUiCommand("ui.crop", async (editor) => {
+  try {
+    await editor.run("picture.cropMode", {});
+    editor.focus();
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    if (/unturned/.test(msg)) editor.host.notify?.(msg, "info");
+    editor.openDialog("formatPicture", { tab: "crop" });
+  }
+});
 
 interface Form {
   sharpen: number;

@@ -145,8 +145,26 @@
   mix-blend-mode: multiply;
 }
 .kdx-handle-tableMove,
-.kdx-handle-tableResize {
+.kdx-handle-tableResize,
+.kdx-handle-cropShade {
   box-shadow: none;
+}
+/* Crop mode: the cropped-away source around the frame, dimmed; the source's edge, dashed. */
+.kdx-handle-cropShade {
+  background: color-mix(in srgb, var(--kx-text) 38%, transparent);
+}
+.kdx-handle-cropSource {
+  box-shadow: none;
+  outline: 1px dashed color-mix(in srgb, var(--kx-text) 55%, transparent);
+}
+.kdx-handle-crop {
+  box-shadow: 0 0 0 1px var(--kdx-ink);
+}
+/* Where a dragged table goes. */
+.kdx-handle-tableOutline {
+  box-shadow: none;
+  outline: 1px dashed var(--kx-text-2);
+  pointer-events: none;
 }
 .kdx-grip {
   position: absolute;
@@ -199,8 +217,23 @@
   background: var(--kx-bg-raised);
   box-shadow: 0 0 0 1px var(--kx-line-strong), var(--kx-shadow-sm);
 }
-.kdx-table-move { left: -16px; top: -16px; }
-.kdx-table-resize { right: -8px; bottom: -8px; }
+/* The handle frame is the handle's own square (page points from the host). */
+.kdx-table-move,
+.kdx-table-resize {
+  inset: 0;
+  width: auto;
+  height: auto;
+}
+.kdx-table-move::before,
+.kdx-table-move::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  background: var(--kx-text-2);
+}
+.kdx-table-move::before { width: 60%; height: 1px; transform: translate(-50%, -50%); }
+.kdx-table-move::after { width: 1px; height: 60%; transform: translate(-50%, -50%); }
 
 .kdx-guide-v {
   width: 0;
@@ -283,6 +316,17 @@
 }
 .kdx-tooltip-title {
   overflow-wrap: anywhere;
+}
+.kdx-tooltip-body {
+  margin-top: 2px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.kdx-tooltip[data-kind="revision"] .kdx-tooltip-title,
+.kdx-tooltip[data-kind="comment"] .kdx-tooltip-title,
+.kdx-tooltip[data-kind="footnote"] .kdx-tooltip-title,
+.kdx-tooltip[data-kind="field"] .kdx-tooltip-title {
+  font-weight: 600;
 }
 .kdx-tooltip-hint {
   margin-top: 2px;
