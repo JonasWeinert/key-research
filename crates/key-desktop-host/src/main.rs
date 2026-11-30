@@ -203,7 +203,7 @@ fn run() -> Result<(), String> {
             if class == Class::Interactive && std::env::var("KEY_LOCK_TRACE_MS").ok().and_then(|v| v.parse::<u128>().ok()).is_some_and(|ms| started.elapsed().as_millis() > ms) {
                 eprintln!("key slow: {command} took {:?}", started.elapsed());
             }
-            let result = actions::finish(action.as_deref(), result);
+            let result = actions::finish_with_dispatch(action.as_deref(), &envelope.command, &envelope.args, result);
             if let Err(error) = ipc::write_response(&mut *out.lock().unwrap(), envelope.id, result)
             {
                 eprintln!("Key IPC output: {error}");

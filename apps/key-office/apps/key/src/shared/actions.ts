@@ -22,7 +22,8 @@ export interface ActionTransportOptions {
 export type ActionErrorCode = "unknown_action" | "invalid_params" | "target_unavailable" | "execution_failed";
 export interface ActionFailure { action: string; code: ActionErrorCode; message: string }
 /** Internal host/IPC envelope; public action calls unwrap successes to the existing JSON. */
-export type ActionReply<T = unknown> = { ok: true; result: T } | { ok: false; error: ActionFailure };
+export interface ActionDispatch { command: string; args: Record<string, unknown> }
+export type ActionReply<T = unknown> = { ok: true; result: T; dispatch?: ActionDispatch } | { ok: false; error: ActionFailure };
 export class ActionRunError extends Error {
   constructor(readonly failure: ActionFailure) { super(`${failure.action}: ${failure.message}`); this.name = "ActionRunError"; }
 }

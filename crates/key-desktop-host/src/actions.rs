@@ -60,6 +60,24 @@ pub fn finish(action: Option<&str>, result: Result<Output, String>) -> Result<Ou
     })
 }
 
+/// Main needs the actual normalized command for its existing UI notifications. This
+/// metadata stays in the internal host envelope; public action calls expose only result.
+pub fn finish_with_dispatch(
+    action: Option<&str>,
+    command: &str,
+    args: &Value,
+    result: Result<Output, String>,
+) -> Result<Output, String> {
+    let output = finish(action, result)?;
+    Ok(match output {
+        Output::Json(mut reply) if action.is_some() && reply["ok"] == true => {
+            reply["dispatch"] = json!({"command":command,"args":args});
+            Output::Json(reply)
+        }
+        other => other,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -949,5 +967,61 @@ mod tests {
             run("library.source.trash", json!({"ids":[id]}));
             assert_eq!(run("library.source.enrich", json!({"ids":[id]})), 0);
         });
+    }
+    #[test]
+    fn actions_dispatch_metadata_reports_only_successful_normalized_host_calls() {
+        let mut request = envelope(
+            "library.source.refresh",
+            json!({"workspaceId":"one","id":"s","force":false}),
+        );
+        let action = normalize(&mut request, &[]).unwrap();
+        let reply = value(
+            finish_with_dispatch(
+                action.as_deref(),
+                &request.command,
+                &request.args,
+                Ok(Output::Json(json!({"id":"s"}))),
+            )
+            .unwrap(),
+        );
+        assert_eq!(
+            reply,
+            json!({"ok":true,"result":{"id":"s"},"dispatch":{"command":"store_refresh","args":{"kind":"source","id":"s","force":false}}})
+        );
+        let failure = value(
+            finish_with_dispatch(
+                action.as_deref(),
+                &request.command,
+                &request.args,
+                Err("Read failed".into()),
+            )
+            .unwrap(),
+        );
+        assert_eq!(failure["ok"], false);
+        assert!(failure.get("dispatch").is_none());
+        let legacy = json!({"ok":true,"custom":"legacy data"});
+        assert_eq!(
+            value(
+                finish_with_dispatch(
+                    None,
+                    "store_source",
+                    &json!({"id":"s"}),
+                    Ok(Output::Json(legacy.clone()))
+                )
+                .unwrap()
+            ),
+            legacy
+        );
+        let binary = value(
+            finish_with_dispatch(
+                action.as_deref(),
+                &request.command,
+                &request.args,
+                Ok(Output::Binary(vec![1])),
+            )
+            .unwrap(),
+        );
+        assert_eq!(binary["ok"], false);
+        assert!(binary.get("dispatch").is_none());
     }
 }

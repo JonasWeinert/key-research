@@ -1,0 +1,80 @@
+import { readFileSync } from "node:fs";
+import { expect, it, vi } from "vitest";
+import { commandNotifications } from "./actions-events";
+import { ActionCatalogueService, type ActionHosts } from "./actions";
+import type { ActionReply } from "../shared/actions";
+
+function notifications() {
+  const events: [string, unknown?][] = [], followed: string[] = [];
+  return { events, followed, notify: commandNotifications({ emit: (name, value) => events.push([name, value]), followSharedFiles: workspace => followed.push(workspace) }) };
+}
+it("preserves exact property definition notification targets and rename payloads", () => {
+  const fixture = notifications();
+  fixture.notify("workspace_save_attribute", { name: "Status" }, null, "one");
+  fixture.notify("workspace_rename_attribute", { name: "Status", newName: "Stage" }, { attribute: {} }, "two");
+  fixture.notify("workspace_delete_attribute", { name: "Stage", deleteValues: false }, 0, "two");
+  expect(fixture.events).toEqual([
+    ["property-definitions-changed", { workspaceId: "one", name: "Status", newName: undefined }],
+    ["property-definitions-changed", { workspaceId: "two", name: "Status", newName: "Stage" }],
+    ["property-definitions-changed", { workspaceId: "two", name: "Stage", newName: undefined }],
+  ]); expect(fixture.followed).toEqual([]);
+});
+it("keeps note identities from the saved result, deletion fallbacks and backlink notifications", () => {
+  const fixture = notifications();
+  fixture.notify("store_note_save", { id: null, sourceId: "s" }, { id: "saved", sourceId: "s" }, "one");
+  fixture.notify("store_note_meta", { id: "saved" }, { id: "saved", sourceId: "s" }, "one");
+  fixture.notify("store_note_delete", { id: "saved" }, null, "one");
+  expect(fixture.events).toEqual([
+    ["note-changed", { workspaceId: "one", noteId: "saved", sourceId: "s" }], ["links-changed", { workspaceId: "one", command: "store_note_save" }],
+    ["note-changed", { workspaceId: "one", noteId: "saved", sourceId: "s" }],
+    ["library-changed", undefined], ["note-changed", { workspaceId: "one", noteId: "saved", sourceId: undefined }], ["links-changed", { workspaceId: "one", command: "store_note_delete" }],
+  ]);
+});
+it("preserves undo review/file/metadata/property/link effects and tag definition conditions", () => {
+  const fixture = notifications(); fixture.notify("store_undo", {}, { entry: null }, "one");
+  expect(fixture.events).toEqual([
+    ["review-changed", { workspaceId: "one" }], ["source-metadata-changed", { workspaceId: "one" }], ["library-changed", undefined],
+    ["property-definitions-changed", { workspaceId: "one" }], ["links-changed", { workspaceId: "one", command: "store_undo" }],
+  ]); expect(fixture.followed).toEqual(["one"]);
+  fixture.events.length = 0;
+  fixture.notify("store_tag_apply_many", { operations: [{ property: { name: "Reviewed" } }] }, {}, "two");
+  expect(fixture.events).toEqual([["library-changed", undefined], ["property-definitions-changed", { workspaceId: "two" }]]);
+  fixture.events.length = 0; fixture.notify("store_tag_apply_many", { operations: [{ tree: {} }] }, {}, "two"); expect(fixture.events).toEqual([["library-changed", undefined]]);
+});
+it("retains legacy review/file notifications and leaves reads silent", () => {
+  const fixture = notifications();
+  for (const command of ["store_source", "workspace_attributes", "store_formula_analyze", "store_refresh", "review_get"]) fixture.notify(command, {}, {}, "one");
+  expect(fixture.events).toEqual([]); fixture.notify("review_links_refresh", {}, { linked: 0, repointed: 0 }, "one");
+  expect(fixture.events).toEqual([["review-changed", { workspaceId: "one", reviewId: undefined }]]); expect(fixture.followed).toEqual(["one"]);
+  fixture.events.length = 0; fixture.notify("store_merge_sources", {}, {}, "two");
+  expect(fixture.events.map(e => e[0])).toEqual(["library-changed", "library-changed", "links-changed"]);
+});
+function catalogue(transport: ActionHosts["desktop"], fixture = notifications()) {
+  const service = new ActionCatalogueService({ desktop: transport, office: { list: vi.fn(), run: vi.fn() }, completed: (dispatch, workspace, result) => fixture.notify(dispatch.command, dispatch.args, result, workspace) });
+  return { service, ...fixture };
+}
+const desktop = JSON.parse(readFileSync(new URL("../../../../../../crates/key-actions/fixtures/desktop.json", import.meta.url), "utf8"));
+it("uses the host's validated dispatch after success and keeps metadata out of public results", async () => {
+  const transport = vi.fn(async (command: string): Promise<unknown> => command === "actions_list" ? desktop : { ok: true, result: { attribute: { name: "Stage" } }, dispatch: { command: "workspace_rename_attribute", args: { name: "Status", newName: "Stage" } } });
+  const fixture = catalogue(transport as ActionHosts["desktop"]);
+  const reply = await fixture.service.reply("library.properties.rename", { workspaceId: "two", name: "Status", newName: "Stage" });
+  expect(reply).toEqual({ ok: true, result: { attribute: { name: "Stage" } } }); expect(fixture.events).toEqual([["property-definitions-changed", { workspaceId: "two", name: "Status", newName: "Stage" }]]);
+});
+it("does not broadcast failed actions or rejected requests", async () => {
+  const transport = vi.fn(async (command: string): Promise<unknown> => command === "actions_list" ? desktop : { ok: false, error: { action: "library.note.save", code: "execution_failed", message: "Write failed" } });
+  const fixture = catalogue(transport as ActionHosts["desktop"]);
+  expect(await fixture.service.reply("library.note.save", { workspaceId: "one", body: "text" })).toMatchObject({ ok: false });
+  expect(await fixture.service.reply("library.note.save", { workspaceId: "all", body: "text" })).toMatchObject({ ok: false }); expect(fixture.events).toEqual([]);
+});
+it("keeps out-of-order completions on each request's workspace and normalized saved note", async () => {
+  const pending: ((reply: ActionReply) => void)[] = [];
+  const transport = vi.fn(async (command: string): Promise<unknown> => command === "actions_list" ? desktop : new Promise<ActionReply>(resolve => pending.push(resolve)));
+  const fixture = catalogue(transport as ActionHosts["desktop"]);
+  const a = fixture.service.run("library.note.save", { workspaceId: "one", body: "A" }), b = fixture.service.run("library.note.save", { workspaceId: "two", body: "B" });
+  await vi.waitFor(() => expect(pending).toHaveLength(2));
+  pending[1]({ ok: true, result: { id: "b", sourceId: null }, dispatch: { command: "store_note_save", args: { body: "B" } } }); await b;
+  pending[0]({ ok: true, result: { id: "a", sourceId: "s" }, dispatch: { command: "store_note_save", args: { body: "A" } } }); await a;
+  expect(fixture.events.filter(e => e[0] === "note-changed")).toEqual([
+    ["note-changed", { workspaceId: "two", noteId: "b", sourceId: undefined }], ["note-changed", { workspaceId: "one", noteId: "a", sourceId: "s" }],
+  ]);
+});
