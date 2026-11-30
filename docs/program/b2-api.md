@@ -179,14 +179,20 @@ Use focused typechecking/builds and preserve supplied Cargo target/profile varia
   Test: `main/api/server.test.ts`; write opt-in `server.socket.test.ts` for the reviewer.
 - [x] 8 Add guarded Settings IPC and create/revoke/configure controls.
   Test: `main/api/settings.test.ts` and `renderer/LocalApiSettings.test.tsx`.
-- [ ] 9 Generate all MCP tool definitions and result/error adapters from the catalogue.
+- [x] 9 Generate all MCP tool definitions and result/error adapters from the catalogue.
   Test: `main/api/tools.test.ts` (all fixtures, uniqueness, annotations, exact schemas).
 - [ ] 10 Install the official MIT MCP SDK and serve authenticated streamable HTTP.
   Test: `main/api/mcp.test.ts` using SDK clients and in-memory HTTP streams.
+  BLOCKED: Official SDK is absent and npm registry DNS fails (`ENOTFOUND`); no SDK
+  client/transport contract can be run in this sandbox.
 - [ ] 11 Add the `key-mcp` stdio launcher connecting to the running app.
   Test: `packages/key-mcp` launcher tests (SDK stdio, token handling, shutdown and errors).
+  BLOCKED: Requires the same unavailable official SDK as item 10. No replacement
+  stdio protocol implementation is being substituted.
 - [ ] 12 Prove every live catalogue action reachable through REST and SDK MCP identically.
   Test: `main/api/contracts.test.ts` (all names, unknown/closed params, scope/routing parity).
+  BLOCKED: SDK MCP transport is unavailable (item 10). REST and pure tool-adapter
+  parity tests pass, but do not prove SDK transport reachability.
 - [ ] 13 Generate API/MCP reference and B3 connection instructions deterministically.
   Test: `scripts/api-reference.test.mjs` and generation drift check.
 - [ ] 14 Build, capture and personally inspect Settings specimens in both themes.
