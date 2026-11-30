@@ -2,6 +2,8 @@
 mod discovery;
 mod identifiers;
 mod json_ld;
+mod microdata;
+mod platforms;
 mod tags;
 
 use crate::{
@@ -119,6 +121,7 @@ pub fn extract(html: &str, url: &str) -> Result<Extracted> {
     }
     tags::finish(&mut b);
     json_ld::extract(&dom, &mut b);
+    platforms::extract(&dom, &page, &mut b);
     let hints = discovery::extract(&dom, &page, &mut b);
     if let Some((_, Value::String(date))) = b.fields.get("date") {
         if let Some(year) = date
@@ -152,6 +155,129 @@ pub fn extract(html: &str, url: &str) -> Result<Extracted> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn structured_types_and_graph_references() {
+        for (ty, expected) in [
+            ("NewsArticle", "newspaperArticle"),
+            ("ReportageNewsArticle", "newspaperArticle"),
+            ("BlogPosting", "blogPost"),
+            ("Book", "book"),
+            ("Chapter", "bookSection"),
+            ("Thesis", "thesis"),
+            ("Report", "report"),
+            ("Dataset", "dataset"),
+            ("SoftwareSourceCode", "computerProgram"),
+            ("PodcastEpisode", "podcast"),
+        ] {
+            let html = format!(
+                r#"<script type="application/ld+json">{{"@type":"{ty}","name":"Work","author":{{"name":"Jane Doe"}}}}</script>"#
+            );
+            let c = extract(&html, "https://e.org/work").unwrap().candidate;
+            assert_eq!(c.fields["itemType"], expected);
+            assert_eq!(c.creators[0].creator.literal.as_deref(), Some("Jane Doe"));
+        }
+        let html = r##"<script type="application/ld+json">{"@graph":[
+            {"@type":"Organization","@id":"#publisher","name":"Publisher"},
+            {"@type":"Person","@id":"#author","familyName":"Doe","givenName":"Jane"},
+            {"@type":"Periodical","@id":"#journal","name":"Journal","issn":"1476-4687"},
+            {"@type":"PublicationVolume","@id":"#volume","volumeNumber":8,"isPartOf":{"@id":"#journal"}},
+            {"@type":"ScholarlyArticle","headline":"Work","author":{"@id":"#author"},"publisher":{"@id":"#publisher"},"isPartOf":{"@type":"PublicationIssue","issueNumber":2,"isPartOf":{"@id":"#volume"}},"pageStart":10,"pageEnd":19,"citation":{"@type":"ScholarlyArticle","name":"Wrong"}}
+        ]}</script>"##;
+        let c = extract(html, "https://e.org").unwrap().candidate;
+        for (k, v) in [
+            ("title", "Work"),
+            ("publisher", "Publisher"),
+            ("containerTitle", "Journal"),
+            ("volume", "8"),
+            ("issue", "2"),
+            ("pages", "10–19"),
+            ("issn", "1476-4687"),
+        ] {
+            assert_eq!(c.fields[k], v);
+        }
+        assert_eq!(c.creators[0].creator.family.as_deref(), Some("Doe"));
+    }
+    #[test]
+    fn microdata_scopes_and_partial_media_records() {
+        let html = r#"<article itemscope itemtype="https://schema.org/ScholarlyArticle"><h1 itemprop="headline">Work</h1><span itemprop="author" itemscope itemtype="https://schema.org/Person"><span itemprop="givenName">Jane</span><span itemprop="familyName">Doe</span></span><time itemprop="datePublished" datetime="2024-02-01">February</time><aside itemscope itemtype="https://schema.org/Person"><span itemprop="name">Not the author</span></aside></article>"#;
+        let c = extract(html, "https://e.org").unwrap().candidate;
+        assert_eq!(c.fields["title"], "Work");
+        assert_eq!(c.fields["itemType"], "journalArticle");
+        assert_eq!(c.fields["date"], "2024-02-01");
+        assert_eq!(c.creators.len(), 1);
+        assert_eq!(c.creators[0].creator.family.as_deref(), Some("Doe"));
+        let html = r#"<script type="application/ld+json">[{"@type":"VideoObject","@id":"https://video.test/one","name":"Work","uploadDate":"2024-01-01"},{"@type":"VideoObject","@id":"https://video.test/one","author":"Creator","duration":"PT1120S"},{"@type":"VideoObject","@id":"https://video.test/two","author":"Wrong"}]</script>"#;
+        let c = extract(html, "https://video.test/one").unwrap().candidate;
+        assert_eq!(c.creators.len(), 1);
+        assert_eq!(c.creators[0].creator.literal.as_deref(), Some("Creator"));
+        assert_eq!(c.properties["mediaMetadata"]["duration"], "PT1120S");
+        let c=extract("<meta property=og:type content=video.other><meta property=og:title content=Film><meta property=og:video:duration content=1202>","https://www.ted.com/talks/film").unwrap().candidate;
+        assert_eq!(c.kind.as_deref(), Some("video"));
+        assert_eq!(c.fields["itemType"], "videoRecording");
+        assert_eq!(c.fields["containerTitle"], "TED");
+        assert_eq!(
+            extract("", "https://github.com/pytorch/pytorch")
+                .unwrap()
+                .candidate
+                .fields["itemType"],
+            "computerProgram"
+        );
+        assert!(
+            !extract("", "https://github.com.evil.test/pytorch/pytorch")
+                .unwrap()
+                .candidate
+                .fields
+                .contains_key("title")
+        );
+    }
+    #[test]
+    fn structured_corpus_types_and_creators() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../apps/key-office/extensions/key-browser/test/corpus/fixtures");
+        for name in [
+            "jstor-article",
+            "medium-post",
+            "news-apnews",
+            "news-bbc",
+            "news-guardian",
+            "news-lemonde",
+            "news-scientificamerican",
+            "news-spiegel",
+            "news-washingtonpost",
+            "news-wired",
+            "springer-book",
+            "ted-talk",
+            "vimeo-video",
+            "youtube-video",
+            "github-repo",
+            "arxiv-abs",
+            "biorxiv-preprint",
+        ] {
+            let expected: Value = serde_json::from_str(
+                &std::fs::read_to_string(root.join(format!("{name}.expected.json"))).unwrap(),
+            )
+            .unwrap();
+            let c = extract(
+                &std::fs::read_to_string(root.join(format!("{name}.html"))).unwrap(),
+                expected["url"].as_str().unwrap(),
+            )
+            .unwrap()
+            .candidate;
+            assert_eq!(
+                c.fields["itemType"], expected["expected"]["fields"]["itemType"],
+                "{name}"
+            );
+            let authors: Vec<String> = if !c.authors.is_empty() {
+                c.authors
+            } else {
+                c.creators
+                    .iter()
+                    .map(|a| a.creator.literal.clone().unwrap_or_default())
+                    .collect()
+            };
+            assert_eq!(json!(authors), expected["expected"]["authors"], "{name}");
+        }
+    }
     #[test]
     fn publisher_vocabularies() {
         for html in [
