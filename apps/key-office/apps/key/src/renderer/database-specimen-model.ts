@@ -7,6 +7,7 @@ import type {
   ResolvedDatabaseRef,
 } from "./database-client";
 import type { Invoke } from "./library-api";
+import { relationItems } from "./database-relation-model";
 import hostFixture from "./fixtures/database-host.json";
 import { dayNumber } from "./database-calendar-model";
 
@@ -65,6 +66,7 @@ export function createDatabaseSpecimen(seedFromHost = false): Invoke {
   let columns = structuredClone(seedFromHost ? hostColumns : specimenColumns);
   let doneColumn: string | null = "done";
   let rows: DatabaseRow[] = structuredClone(seedFromHost ? hostFixture.list.rows : specimenRows);
+  for (const row of rows) for (const column of columns.filter(column => column.type === "relation")) if (row.cells[column.id] != null) row.cells[column.id] = relationItems(row.cells[column.id]);
   const parents = new Map<string, string>(seedFromHost ? [["child", "parent"]] : [["row-1", "row-0"], ["row-2", "row-0"], ["row-3", "row-2"]]);
   const groupOptions = seedFromHost ? (hostColumns.find(column => column.id === "status")!.config as { options: typeof options }).options : options;
   const filter = { kind: "condition", column: "done", op: "is", value: true };
@@ -306,7 +308,7 @@ export function createDatabaseSpecimen(seedFromHost = false): Invoke {
           return (value == null ? "" : String(value)) === args.group;
         })
         : typeof args.group === "string" && view.group === "relation" ? visible.filter(row => relationKey(groupRow(row, view)) === args.group) : visible;
-      return {
+      const result = {
         revision,
         total: ordered.length,
         groups,
@@ -317,7 +319,12 @@ export function createDatabaseSpecimen(seedFromHost = false): Invoke {
           const parentId = parents.get(row.id) ?? null;
           const ref = (id: string) => ({ kind: "record", id: seedFromHost ? "fixture-db" : "specimen", anchor: `row:${id}` });
           const cells = { ...row.cells, "$parent": parentId ? [ref(parentId)] : [], "$subitems": children.map(child => ref(child.id)), formula: row.subject ? row.cells.lookup : row.cells.title ?? null, progress: { done: children.filter(child => child.cells.done === true).length, total: children.length } };
-          return { ...row, cells, parentId, depth, childCount: children.length, childDone: doneColumn ? children.filter(item => item.cells[doneColumn!] === true).length : 0, context: !!view.nested && !rowMatches(row, view) };
+          const projected: Record<string, unknown> = { ...cells };
+          for (const id of [...columns.filter(column => column.type === "relation").map(column => column.id), "$parent", "$subitems"]) {
+            if (projected[id] != null) { const items = relationItems(projected[id]); projected[id] = { refs: items.slice(0, 8), more: Math.max(0, items.length - 8) }; }
+          }
+          for (const id of view.hiddenColumns ?? []) delete projected[id];
+          return { ...row, cells: projected, parentId, depth, childCount: children.length, childDone: doneColumn ? children.filter(item => item.cells[doneColumn!] === true).length : 0, context: !!view.nested && !rowMatches(row, view) };
         }),
         resolvedRefs: seedFromHost ? hostFixture.list.resolvedRefs.filter(ref => {
           const selected = ordered.slice(Number(args.offset), Number(args.offset) + Number(args.limit));
@@ -326,7 +333,10 @@ export function createDatabaseSpecimen(seedFromHost = false): Invoke {
           const ref = group.value as DatabaseRef | null;
           return ref && !refs.some(item => item.kind === ref.kind && item.id === ref.id && (item.anchor ?? null) === (ref.anchor ?? null)) ? [{ ...ref, title: ref.id, exists: true }] : [];
         })] : refs,
-      } as T;
+      };
+      const sent = result.rows.flatMap(row => [...(row.subject ? [row.subject] : []), ...Object.values(row.cells).flatMap(relationItems)]);
+      result.resolvedRefs = result.resolvedRefs.filter(ref => sent.some(item => item.kind === ref.kind && item.id === ref.id && (item.anchor ?? null) === (ref.anchor ?? null)));
+      return result as T;
     }
     if (command === "store_database_row_position") {
       const index = filtered(args.view as DatabaseViewSpec).findIndex((row) => row.id === args.rowId);

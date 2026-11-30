@@ -307,6 +307,8 @@ pub struct ViewSort {
 #[serde(rename_all = "camelCase")]
 pub struct ViewSpec {
     #[serde(default)]
+    pub hidden_columns: Vec<String>,
+    #[serde(default)]
     pub filter: Option<ViewFilter>,
     #[serde(default)]
     pub sorts: Vec<ViewSort>,

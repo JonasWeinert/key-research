@@ -55,12 +55,12 @@ pub(super) fn delete_row_links(db: &Connection, database_id: &str, row_id: &str)
 pub(super) fn refs_in_row(row: &SnapshotRow, schema: &Schema) -> Vec<ItemRef> {
     let mut refs = row.subject.iter().cloned().collect::<Vec<_>>();
     for id in ["$parent", "$subitems"] {
-        if let Some(values) = row.cells.get(id).and_then(Json::as_array) {
+        if let Some(values) = row.cells.get(id).and_then(|v| v.as_array().or_else(|| v.get("refs").and_then(Json::as_array))) {
             refs.extend(values.iter().filter_map(|v| serde_json::from_value(v.clone()).ok()));
         }
     }
     for col in schema.columns.iter().filter(|c| c.kind == "relation") {
-        if let Some(values) = row.cells.get(&col.id).and_then(Json::as_array) {
+        if let Some(values) = row.cells.get(&col.id).and_then(|v| v.as_array().or_else(|| v.get("refs").and_then(Json::as_array))) {
             refs.extend(
                 values
                     .iter()

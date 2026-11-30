@@ -1,3 +1,4 @@
+import { relationItems, relationMore } from "./database-relation-model";
 import type { DatabaseColumn, DatabaseRow, ResolvedDatabaseRef } from "./database-client";
 
 export interface CellPosition { row: number; column: number }
@@ -106,8 +107,6 @@ export function displayCell(column: DatabaseColumn, row: DatabaseRow, refs: Reso
     return (Array.isArray(value) ? value : [value]).map(id => labels.get(String(id)) ?? String(id)).join(", ");
   }
   if (column.type === "checkbox") return value ? "Checked" : "Unchecked";
-  if (column.type === "relation" && Array.isArray(value)) return value
-    .filter((item): item is { kind: string; id: string; anchor?: string | null } => !!item && typeof item === "object" && typeof item.kind === "string" && typeof item.id === "string")
-    .map(label).join(", ");
+  if (column.type === "relation") return [...relationItems(value).map(label), ...(relationMore(value) ? [`+${relationMore(value)} more`] : [])].join(", ");
   return typeof value === "string" ? value : JSON.stringify(value);
 }

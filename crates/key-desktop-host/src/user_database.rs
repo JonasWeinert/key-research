@@ -931,7 +931,7 @@ impl Lifecycle {
                     window.total = total;
                 }
                 hydrate_lookups(store, library, &schema, &mut window.rows)?;
-                store.hydrate_database_tree_relations(&schema, &mut window.rows)?;
+                store.project_database_window(&schema, view, &mut window.rows)?;
                 let refs = window.refs(&schema);
                 window.resolved_refs = resolve(store, library, &refs)?;
                 if crate::events::generation() != generation {
@@ -991,7 +991,7 @@ impl Lifecycle {
                 let mut window = raw?;
                 drop(cache);
                 hydrate_lookups(store, library, &schema, &mut window.rows)?;
-                store.hydrate_database_tree_relations(&schema, &mut window.rows)?;
+                store.project_database_window(&schema, view, &mut window.rows)?;
                 let refs = window.refs(&schema);
                 window.resolved_refs = resolve(store, library, &refs)?;
                 if crate::events::generation() != generation {
@@ -1016,7 +1016,7 @@ impl Lifecycle {
                 window.total = total;
             }
             hydrate_lookups(store, library, &schema, &mut window.rows)?;
-            store.hydrate_database_tree_relations(&schema, &mut window.rows)?;
+            store.project_database_window(&schema, view, &mut window.rows)?;
             let refs = window.refs(&schema);
             window.resolved_refs = resolve(store, library, &refs)?;
             if crate::events::generation() != generation {
@@ -2394,7 +2394,7 @@ mod tests {
         }), ..Default::default() };
         let window = lifecycle.window(&store, &library, &table.id, &view, 0, 1).unwrap();
         assert_eq!(window.rows[0].cells["parent_score"], json!(3.0));
-        assert_eq!(window.rows[0].cells["$parent"], json!([
+        assert_eq!(window.rows[0].cells["$parent"]["refs"], json!([
             {"kind":"record","id":table.id,"anchor":"row:parent-a"}
         ]));
         assert!(window.resolved_refs.iter().any(|r| r.anchor.as_deref() == Some("row:parent-a") && r.exists));
@@ -2410,13 +2410,13 @@ mod tests {
         }]).unwrap();
         let window = lifecycle.window(&store, &library, &table.id, &view, 0, 1).unwrap();
         assert_eq!(window.rows[0].cells["parent_score"], json!(8.0));
-        assert_eq!(window.rows[0].cells["$parent"][0]["anchor"], "row:parent-b");
+        assert_eq!(window.rows[0].cells["$parent"]["refs"][0]["anchor"], "row:parent-b");
         let parents = ViewSpec { filter: Some(key_store::databases::ViewFilter::Condition {
             column: "$subitems".into(), op: "notEmpty".into(), value: json!(null),
         }), ..Default::default() };
         let window = lifecycle.window(&store, &library, &table.id, &parents, 0, 10).unwrap();
         assert_eq!(window.rows.iter().map(|row| row.id.as_str()).collect::<Vec<_>>(), ["parent-b"]);
-        assert_eq!(window.rows[0].cells["$subitems"][0]["anchor"], "row:child");
+        assert_eq!(window.rows[0].cells["$subitems"]["refs"][0]["anchor"], "row:child");
         assert!(window.resolved_refs.iter().any(|r| r.anchor.as_deref() == Some("row:child") && r.exists));
     }
 

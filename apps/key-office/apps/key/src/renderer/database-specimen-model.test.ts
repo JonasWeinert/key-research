@@ -52,7 +52,7 @@ it("provides every database column type, a broken relation and grouped filtered 
   expect(result.total).toBe(100);
   expect(result.groups.map((group) => group.count)).toEqual([34, 33, 33]);
   expect(result.groups.map((group) => group.offset)).toEqual([0, 34, 67]);
-  expect(result.rows[0].cells.relation).toEqual([{ kind: "record", id: "missing" }]);
+  expect(result.rows[0].cells.relation).toEqual({ refs: [{ kind: "record", id: "missing" }], more: 0 });
   expect(result.resolvedRefs.find((ref) => ref.id === "missing")?.exists).toBe(false);
 });
 

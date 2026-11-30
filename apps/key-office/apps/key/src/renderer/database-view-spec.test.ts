@@ -33,3 +33,7 @@ it("sends the local offset for relative filters and date grouping", () => {
     expect(viewSpec({ filter, group: "date" }, "")).toMatchObject({ filter, group: "date", utcOffsetMinutes: 120 });
   } finally { offset.mockRestore(); }
 });
+
+it("sends hidden columns as projection hints", () => {
+  expect(viewSpec({ columns: [{ id: "relation", hidden: true }, { id: "$subitems", hidden: true }, { id: "title" }] }, "").hiddenColumns).toEqual(["relation", "$subitems"]);
+});

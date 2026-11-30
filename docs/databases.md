@@ -80,7 +80,7 @@ Saved views have `layout`, optional `nested` and `collapsedRows`, and per-layout
 board `{groupColumn, subGroupColumn?, hiddenGroups, collapsedGroups, properties}`; list
 `{properties}`; gallery `{properties, size}`; calendar `{dateColumn, mode}`; timeline
 `{startColumn, endColumn?, zoom, properties}`. A `ViewSpec` has optional `filter`, `sorts`,
-`group`, `search`, `nested`, `collapsedRows` and `utcOffsetMinutes`. Filters are typed
+`group`, `search`, `nested`, `collapsedRows`, `hiddenColumns` and `utcOffsetMinutes`. Hidden columns affect projection only; filtering, sorting and grouping still evaluate their complete values. Filters are typed
 `all`, `any`, `not`, or `{kind: "condition", column, op, value}` trees. They are separate
 from the source-oriented `QueryFilter`, which cannot represent the same typed tree.
 
@@ -88,7 +88,7 @@ from the source-oriented `QueryFilter`, which cannot represent the same typed tr
 | --- | --- |
 | `store_database_create` | `{title}` → marked workspace record. |
 | `store_database_open` | `{databaseId}` → `{schema, revision, rowCount}`; heals a missing schema. |
-| `store_database_window` | `{databaseId, view, offset, limit, group?}` → `{revision, rows, groups, total, resolvedRefs}`. A row has `id`, `parentId`, `depth`, `childCount`, `childDone`, `context`, `rank`, `subject`, `cells`, `revision`, `createdAt`, `updatedAt`; no body. Groups are `{key, value, count, offset}`. With `group`, the requested offset and returned total are group-local. |
+| `store_database_window` | `{databaseId, view, offset, limit, group?}` → `{revision, rows, groups, total, resolvedRefs}`. A row has `id`, `parentId`, `depth`, `childCount`, `childDone`, `context`, `rank`, `subject`, `cells`, `revision`, `createdAt`, `updatedAt`; no body. Relation cells (including `$parent` and `$subitems`) are `{refs: ItemRef[], more: number}` with at most eight ordered refs; `more` counts omitted refs. Hidden cells are absent. `resolvedRefs` covers only refs sent and row subjects. Groups are `{key, value, count, offset}`. With `group`, the requested offset and returned total are group-local. |
 | `store_database_row_position` | `{databaseId, rowId, view}` → zero-based evaluated position or null. |
 | `store_database_row_ids` | `{databaseId, view, offset, limit}` → `{revision, ids}` in evaluated order. |
 | `store_database_row` | `{databaseId, rowId}` → full row including `body`, or null. |

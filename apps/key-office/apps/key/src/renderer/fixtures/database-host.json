@@ -77,14 +77,20 @@
     "rows": [
       {
         "cells": {
-          "$parent": [],
-          "$subitems": [
-            {
-              "anchor": "row:child",
-              "id": "fixture-db",
-              "kind": "record"
-            }
-          ],
+          "$parent": {
+            "more": 0,
+            "refs": []
+          },
+          "$subitems": {
+            "more": 0,
+            "refs": [
+              {
+                "anchor": "row:child",
+                "id": "fixture-db",
+                "kind": "record"
+              }
+            ]
+          },
           "ambiguous": {
             "error": "Formula must return a scalar value"
           },
@@ -98,12 +104,15 @@
             "done": 1,
             "total": 1
           },
-          "relation": [
-            {
-              "id": "missing",
-              "kind": "record"
-            }
-          ],
+          "relation": {
+            "more": 0,
+            "refs": [
+              {
+                "id": "missing",
+                "kind": "record"
+              }
+            ]
+          },
           "status": "ready"
         },
         "childCount": 1,
@@ -163,14 +172,20 @@
     "rows": [
       {
         "cells": {
-          "$parent": [],
-          "$subitems": [
-            {
-              "anchor": "row:child",
-              "id": "fixture-db",
-              "kind": "record"
-            }
-          ],
+          "$parent": {
+            "more": 0,
+            "refs": []
+          },
+          "$subitems": {
+            "more": 0,
+            "refs": [
+              {
+                "anchor": "row:child",
+                "id": "fixture-db",
+                "kind": "record"
+              }
+            ]
+          },
           "ambiguous": {
             "error": "Formula must return a scalar value"
           },
@@ -184,12 +199,15 @@
             "done": 1,
             "total": 1
           },
-          "relation": [
-            {
-              "id": "missing",
-              "kind": "record"
-            }
-          ],
+          "relation": {
+            "more": 0,
+            "refs": [
+              {
+                "id": "missing",
+                "kind": "record"
+              }
+            ]
+          },
           "status": "ready"
         },
         "childCount": 1,
@@ -209,14 +227,20 @@
       },
       {
         "cells": {
-          "$parent": [
-            {
-              "anchor": "row:parent",
-              "id": "fixture-db",
-              "kind": "record"
-            }
-          ],
-          "$subitems": [],
+          "$parent": {
+            "more": 0,
+            "refs": [
+              {
+                "anchor": "row:parent",
+                "id": "fixture-db",
+                "kind": "record"
+              }
+            ]
+          },
+          "$subitems": {
+            "more": 0,
+            "refs": []
+          },
           "ambiguous": {
             "error": "Formula must return a scalar value"
           },
@@ -619,14 +643,20 @@
     "rows": [
       {
         "cells": {
-          "$parent": [],
-          "$subitems": [
-            {
-              "anchor": "row:child",
-              "id": "fixture-db",
-              "kind": "record"
-            }
-          ],
+          "$parent": {
+            "more": 0,
+            "refs": []
+          },
+          "$subitems": {
+            "more": 0,
+            "refs": [
+              {
+                "anchor": "row:child",
+                "id": "fixture-db",
+                "kind": "record"
+              }
+            ]
+          },
           "ambiguous": {
             "error": "Formula must return a scalar value"
           },
@@ -640,12 +670,15 @@
             "done": 1,
             "total": 1
           },
-          "relation": [
-            {
-              "id": "missing",
-              "kind": "record"
-            }
-          ],
+          "relation": {
+            "more": 0,
+            "refs": [
+              {
+                "id": "missing",
+                "kind": "record"
+              }
+            ]
+          },
           "status": "ready"
         },
         "childCount": 1,
@@ -665,14 +698,20 @@
       },
       {
         "cells": {
-          "$parent": [
-            {
-              "anchor": "row:parent",
-              "id": "fixture-db",
-              "kind": "record"
-            }
-          ],
-          "$subitems": [],
+          "$parent": {
+            "more": 0,
+            "refs": [
+              {
+                "anchor": "row:parent",
+                "id": "fixture-db",
+                "kind": "record"
+              }
+            ]
+          },
+          "$subitems": {
+            "more": 0,
+            "refs": []
+          },
           "ambiguous": {
             "error": "Formula must return a scalar value"
           },
@@ -701,6 +740,87 @@
         "parentId": "parent",
         "rank": "B",
         "revision": 1,
+        "subject": null,
+        "updatedAt": 0
+      }
+    ],
+    "total": 2
+  },
+  "hidden": {
+    "groups": [],
+    "resolvedRefs": [
+      {
+        "detail": "page",
+        "exists": true,
+        "id": "fixture-subject",
+        "kind": "record",
+        "title": "Subject"
+      }
+    ],
+    "revision": 13,
+    "rows": [
+      {
+        "cells": {
+          "ambiguous": {
+            "error": "Formula must return a scalar value"
+          },
+          "bad": {
+            "error": "“Bad” has a problem: Division by zero"
+          },
+          "date": "2026-12-01",
+          "formula": "Subject",
+          "lookup": "Subject",
+          "progress": {
+            "done": 1,
+            "total": 1
+          },
+          "status": "ready"
+        },
+        "childCount": 1,
+        "childDone": 1,
+        "context": false,
+        "createdAt": 0,
+        "depth": 0,
+        "id": "parent",
+        "parentId": null,
+        "rank": "A",
+        "revision": 2,
+        "subject": {
+          "id": "fixture-subject",
+          "kind": "record"
+        },
+        "updatedAt": 0
+      },
+      {
+        "cells": {
+          "ambiguous": {
+            "error": "Formula must return a scalar value"
+          },
+          "bad": {
+            "error": "“Bad” has a problem: Division by zero"
+          },
+          "date": {
+            "end": "2026-12-04",
+            "start": "2026-12-02"
+          },
+          "done": true,
+          "formula": "Updated",
+          "progress": {
+            "done": 0,
+            "total": 0
+          },
+          "status": "review",
+          "title": "Updated"
+        },
+        "childCount": 0,
+        "childDone": 0,
+        "context": false,
+        "createdAt": 0,
+        "depth": 0,
+        "id": "child",
+        "parentId": "parent",
+        "rank": "B",
+        "revision": 2,
         "subject": null,
         "updatedAt": 0
       }
@@ -1012,14 +1132,20 @@
     "rows": [
       {
         "cells": {
-          "$parent": [],
-          "$subitems": [
-            {
-              "anchor": "row:child",
-              "id": "fixture-db",
-              "kind": "record"
-            }
-          ],
+          "$parent": {
+            "more": 0,
+            "refs": []
+          },
+          "$subitems": {
+            "more": 0,
+            "refs": [
+              {
+                "anchor": "row:child",
+                "id": "fixture-db",
+                "kind": "record"
+              }
+            ]
+          },
           "ambiguous": {
             "error": "Formula must return a scalar value"
           },
@@ -1033,12 +1159,15 @@
             "done": 1,
             "total": 1
           },
-          "relation": [
-            {
-              "id": "missing",
-              "kind": "record"
-            }
-          ],
+          "relation": {
+            "more": 0,
+            "refs": [
+              {
+                "id": "missing",
+                "kind": "record"
+              }
+            ]
+          },
           "status": "ready"
         },
         "childCount": 1,
@@ -1058,14 +1187,20 @@
       },
       {
         "cells": {
-          "$parent": [
-            {
-              "anchor": "row:parent",
-              "id": "fixture-db",
-              "kind": "record"
-            }
-          ],
-          "$subitems": [],
+          "$parent": {
+            "more": 0,
+            "refs": [
+              {
+                "anchor": "row:parent",
+                "id": "fixture-db",
+                "kind": "record"
+              }
+            ]
+          },
+          "$subitems": {
+            "more": 0,
+            "refs": []
+          },
           "ambiguous": {
             "error": "Formula must return a scalar value"
           },
@@ -1214,6 +1349,218 @@
         }
       ]
     }
+  },
+  "paging": {
+    "groups": [],
+    "resolvedRefs": [
+      {
+        "anchor": "row:child",
+        "anchorLabel": "Updated",
+        "detail": "database",
+        "exists": true,
+        "id": "fixture-db",
+        "kind": "record",
+        "title": "Fixture"
+      },
+      {
+        "anchor": "row:parent",
+        "anchorLabel": "Subject",
+        "detail": "database",
+        "exists": true,
+        "id": "fixture-db",
+        "kind": "record",
+        "title": "Fixture"
+      },
+      {
+        "detail": "page",
+        "exists": true,
+        "id": "fixture-subject",
+        "kind": "record",
+        "title": "Subject"
+      },
+      {
+        "exists": false,
+        "id": "ref-0",
+        "kind": "record",
+        "title": "Missing item"
+      },
+      {
+        "exists": false,
+        "id": "ref-1",
+        "kind": "record",
+        "title": "Missing item"
+      },
+      {
+        "exists": false,
+        "id": "ref-2",
+        "kind": "record",
+        "title": "Missing item"
+      },
+      {
+        "exists": false,
+        "id": "ref-3",
+        "kind": "record",
+        "title": "Missing item"
+      },
+      {
+        "exists": false,
+        "id": "ref-4",
+        "kind": "record",
+        "title": "Missing item"
+      },
+      {
+        "exists": false,
+        "id": "ref-5",
+        "kind": "record",
+        "title": "Missing item"
+      },
+      {
+        "exists": false,
+        "id": "ref-6",
+        "kind": "record",
+        "title": "Missing item"
+      },
+      {
+        "exists": false,
+        "id": "ref-7",
+        "kind": "record",
+        "title": "Missing item"
+      }
+    ],
+    "revision": 13,
+    "rows": [
+      {
+        "cells": {
+          "$parent": {
+            "more": 0,
+            "refs": []
+          },
+          "$subitems": {
+            "more": 0,
+            "refs": [
+              {
+                "anchor": "row:child",
+                "id": "fixture-db",
+                "kind": "record"
+              }
+            ]
+          },
+          "ambiguous": {
+            "error": "Formula must return a scalar value"
+          },
+          "bad": {
+            "error": "“Bad” has a problem: Division by zero"
+          },
+          "date": "2026-12-01",
+          "formula": "Subject",
+          "lookup": "Subject",
+          "progress": {
+            "done": 1,
+            "total": 1
+          },
+          "relation": {
+            "more": 4,
+            "refs": [
+              {
+                "id": "ref-0",
+                "kind": "record"
+              },
+              {
+                "id": "ref-1",
+                "kind": "record"
+              },
+              {
+                "id": "ref-2",
+                "kind": "record"
+              },
+              {
+                "id": "ref-3",
+                "kind": "record"
+              },
+              {
+                "id": "ref-4",
+                "kind": "record"
+              },
+              {
+                "id": "ref-5",
+                "kind": "record"
+              },
+              {
+                "id": "ref-6",
+                "kind": "record"
+              },
+              {
+                "id": "ref-7",
+                "kind": "record"
+              }
+            ]
+          },
+          "status": "ready"
+        },
+        "childCount": 1,
+        "childDone": 1,
+        "context": false,
+        "createdAt": 0,
+        "depth": 0,
+        "id": "parent",
+        "parentId": null,
+        "rank": "A",
+        "revision": 2,
+        "subject": {
+          "id": "fixture-subject",
+          "kind": "record"
+        },
+        "updatedAt": 0
+      },
+      {
+        "cells": {
+          "$parent": {
+            "more": 0,
+            "refs": [
+              {
+                "anchor": "row:parent",
+                "id": "fixture-db",
+                "kind": "record"
+              }
+            ]
+          },
+          "$subitems": {
+            "more": 0,
+            "refs": []
+          },
+          "ambiguous": {
+            "error": "Formula must return a scalar value"
+          },
+          "bad": {
+            "error": "“Bad” has a problem: Division by zero"
+          },
+          "date": {
+            "end": "2026-12-04",
+            "start": "2026-12-02"
+          },
+          "done": true,
+          "formula": "Updated",
+          "progress": {
+            "done": 0,
+            "total": 0
+          },
+          "status": "review",
+          "title": "Updated"
+        },
+        "childCount": 0,
+        "childDone": 0,
+        "context": false,
+        "createdAt": 0,
+        "depth": 0,
+        "id": "child",
+        "parentId": "parent",
+        "rank": "B",
+        "revision": 2,
+        "subject": null,
+        "updatedAt": 0
+      }
+    ],
+    "total": 2
   },
   "sourceFields": {
     "fields": [
@@ -1633,14 +1980,20 @@
     "rows": [
       {
         "cells": {
-          "$parent": [],
-          "$subitems": [
-            {
-              "anchor": "row:child",
-              "id": "fixture-db",
-              "kind": "record"
-            }
-          ],
+          "$parent": {
+            "more": 0,
+            "refs": []
+          },
+          "$subitems": {
+            "more": 0,
+            "refs": [
+              {
+                "anchor": "row:child",
+                "id": "fixture-db",
+                "kind": "record"
+              }
+            ]
+          },
           "ambiguous": {
             "error": "Formula must return a scalar value"
           },
@@ -1654,12 +2007,15 @@
             "done": 1,
             "total": 1
           },
-          "relation": [
-            {
-              "id": "missing",
-              "kind": "record"
-            }
-          ],
+          "relation": {
+            "more": 0,
+            "refs": [
+              {
+                "id": "missing",
+                "kind": "record"
+              }
+            ]
+          },
           "status": "ready"
         },
         "childCount": 1,
@@ -1679,14 +2035,20 @@
       },
       {
         "cells": {
-          "$parent": [
-            {
-              "anchor": "row:parent",
-              "id": "fixture-db",
-              "kind": "record"
-            }
-          ],
-          "$subitems": [],
+          "$parent": {
+            "more": 0,
+            "refs": [
+              {
+                "anchor": "row:parent",
+                "id": "fixture-db",
+                "kind": "record"
+              }
+            ]
+          },
+          "$subitems": {
+            "more": 0,
+            "refs": []
+          },
           "ambiguous": {
             "error": "Formula must return a scalar value"
           },
@@ -1760,14 +2122,20 @@
     "rows": [
       {
         "cells": {
-          "$parent": [],
-          "$subitems": [
-            {
-              "anchor": "row:child",
-              "id": "fixture-db",
-              "kind": "record"
-            }
-          ],
+          "$parent": {
+            "more": 0,
+            "refs": []
+          },
+          "$subitems": {
+            "more": 0,
+            "refs": [
+              {
+                "anchor": "row:child",
+                "id": "fixture-db",
+                "kind": "record"
+              }
+            ]
+          },
           "ambiguous": {
             "error": "Formula must return a scalar value"
           },
@@ -1781,12 +2149,15 @@
             "done": 1,
             "total": 1
           },
-          "relation": [
-            {
-              "id": "missing",
-              "kind": "record"
-            }
-          ],
+          "relation": {
+            "more": 0,
+            "refs": [
+              {
+                "id": "missing",
+                "kind": "record"
+              }
+            ]
+          },
           "status": "ready"
         },
         "childCount": 1,
@@ -1806,14 +2177,20 @@
       },
       {
         "cells": {
-          "$parent": [
-            {
-              "anchor": "row:parent",
-              "id": "fixture-db",
-              "kind": "record"
-            }
-          ],
-          "$subitems": [],
+          "$parent": {
+            "more": 0,
+            "refs": [
+              {
+                "anchor": "row:parent",
+                "id": "fixture-db",
+                "kind": "record"
+              }
+            ]
+          },
+          "$subitems": {
+            "more": 0,
+            "refs": []
+          },
           "ambiguous": {
             "error": "Formula must return a scalar value"
           },

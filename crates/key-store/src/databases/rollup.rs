@@ -140,7 +140,7 @@ impl super::Store {
         Ok(())
     }
 
-    fn database_child_done_counts(&self, rows: &[super::SnapshotRow], column: &str) -> super::Result<std::collections::HashMap<String, usize>> {
+    pub(super) fn database_child_done_counts(&self, rows: &[super::SnapshotRow], column: &str) -> super::Result<std::collections::HashMap<String, usize>> {
         if rows.is_empty() { return Ok(Default::default()); }
         let ids: Vec<_> = rows.iter().map(|row| &row.id).collect();
         let db = self.read()?;

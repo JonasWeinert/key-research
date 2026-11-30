@@ -75,3 +75,13 @@ it("reproduces the host fixtures when the specimen starts with the same data", a
   expect(await commands.formulaCheck("fixture-db", "1 +")).toEqual(fixture.invalidCheck);
   expect(await commands.apply("fixture-db", fixture.open.revision, [{ type: "setCell", rowId: "child", columnId: "title", value: "Updated" }])).toEqual(fixture.apply);
 });
+
+
+it("bounds host relation previews and omits hidden refs", () => {
+  const row = fixture.paging.rows[0];
+  expect(row.cells.relation.more).toBe(4);
+  expect(row.cells.relation.refs).toHaveLength(8);
+  expect(fixture.paging.resolvedRefs.some(ref => ref.id === "ref-8")).toBe(false);
+  expect(fixture.hidden.rows[0].cells).not.toHaveProperty("relation");
+  expect(fixture.hidden.rows[0].cells).not.toHaveProperty("$subitems");
+});

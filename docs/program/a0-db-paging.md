@@ -34,7 +34,7 @@ specimen screenshots in light/dark inspected under `/tmp`. No Electron launch or
 ## Checklist
 
 - [x] 0 Plan written (this file).
-- [ ] 1 Window rows carry at most the first 8 refs of every relation cell, `$subitems`
+- [x] 1 Window rows carry at most the first 8 refs of every relation cell, `$subitems`
       included, plus `more: number`; hidden columns carry nothing; resolved refs cover only
       the refs sent. Contract recorded in `docs/databases.md` and the fixtures from 6c.2
       updated; the vitest contract test passes against the new fixtures.

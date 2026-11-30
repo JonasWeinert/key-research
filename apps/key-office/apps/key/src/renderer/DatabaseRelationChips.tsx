@@ -5,9 +5,8 @@ import { ITEM_KINDS, type ItemKind } from "./note-editor/types";
 import type { DatabaseRef, ResolvedDatabaseRef } from "./database-client";
 import type { Invoke } from "./library-api";
 
-export function relationItems(value: unknown): DatabaseRef[] {
-  return Array.isArray(value) ? value.filter((item): item is DatabaseRef => item && typeof item === "object" && typeof item.kind === "string" && typeof item.id === "string") : [];
-}
+import { relationItems } from "./database-relation-model";
+export { relationItems } from "./database-relation-model";
 export function relationEnd(item: DatabaseRef, refs: ResolvedDatabaseRef[]): ResolvedDatabaseRef | undefined {
   return refs.find(ref => ref.kind === item.kind && ref.id === item.id && (ref.anchor ?? null) === (item.anchor ?? null));
 }

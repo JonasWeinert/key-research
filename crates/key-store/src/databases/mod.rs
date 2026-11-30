@@ -7,6 +7,8 @@ use std::cmp::Ordering;
 use std::collections::HashSet;
 mod column_types;
 mod relations;
+mod paging;
+pub use paging::RELATION_PREVIEW;
 mod rollup;
 mod row_formula;
 mod schema;
