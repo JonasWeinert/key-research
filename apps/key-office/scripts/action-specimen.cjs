@@ -8,7 +8,7 @@ async function main() {
   try {
     for (const theme of ['light', 'dark']) for (const [surface, fixture] of Object.entries(cases)) {
       // A context per image prevents selection, preferences, caches or editor state leaking.
-      const context = await browser.newContext({ viewport: { width: 1200, height: 900 }, deviceScaleFactor: 1, reducedMotion: 'reduce', colorScheme: theme, locale: 'en-GB', timezoneId: 'UTC', serviceWorkers: 'block' });
+      const context = await browser.newContext({ viewport: { width: fixture.width ?? 1200, height: 900 }, deviceScaleFactor: 1, reducedMotion: 'reduce', colorScheme: theme, locale: 'en-GB', timezoneId: 'UTC', serviceWorkers: 'block' });
       try {
         const page = await context.newPage(), errors = [];
         page.setDefaultTimeout(20000);
@@ -38,9 +38,18 @@ async function main() {
           assert.equal(await page.getByLabel('Journal', { exact: true }).inputValue(), 'Journal of Learning');
         }
         if (surface === 'canvas') assert.equal(await page.locator('.kx-canvas-node').count(), 3);
+        // Shell states: a sheet opened by its event, a row hovered or selected (shell-specimen-cases.json).
+        for (const step of fixture.steps ?? []) {
+          if (step.dispatch) await page.evaluate(([name, detail]) => window.dispatchEvent(new CustomEvent(name, { detail })), step.dispatch);
+          if (step.click) await page.locator(step.within ?? 'body').getByText(step.click, { exact: true }).first().click();
+          if (step.hover) await page.locator(step.within ?? 'body').getByText(step.hover, { exact: true }).first().hover();
+          if (step.wait) await page.locator(step.wait).first().waitFor();
+          if (step.settle) await page.waitForTimeout(step.settle);
+          if (step.waitText) await page.getByText(step.waitText, { exact: true }).first().waitFor();
+        }
         await page.evaluate(() => document.fonts.ready);
         await page.waitForFunction(() => !document.getAnimations().some(animation => animation.playState === 'running' && animation.effect?.getComputedTiming().iterations !== Infinity));
-        await page.mouse.move(1195, 895);
+        if (!fixture.steps?.some((step) => step.hover)) await page.mouse.move(1195, 895);
         assert.deepEqual(await page.evaluate(() => window.actionSpecimenHost.unexpected), [], `${surface}: unexpected host calls`);
         assert.deepEqual(errors, [], `${surface}: page errors`);
         await page.screenshot({ path: shot(surface, theme), animations: 'disabled' });

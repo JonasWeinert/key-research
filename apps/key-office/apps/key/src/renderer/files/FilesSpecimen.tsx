@@ -4,6 +4,7 @@ import ConnectedTextFile from "./ConnectedTextFile";
 import TerminalPane from "./TerminalPane";
 import OpenIn from "./OpenIn";
 import type { Invoke } from "../library-api";
+import "@key/design-system/styles.css";
 import "../native.css";
 import "./files.css";
 import "./specimen.css";
@@ -36,7 +37,7 @@ function Specimen() {
   const [mode,setMode]=useState("code");
   document.documentElement.dataset.theme=new URLSearchParams(location.search).get("theme")==="dark"?"dark":"light";
   const name=mode==="csv"?"results.csv":mode==="large"?"pipeline.log":languages[currentLanguage][0];
-  return <main className="kx-files-specimen"><header><span>Workspace / Research / Files</span><OpenIn path={`/project/${name}`} /></header>
+  return <main className="kx-files-specimen key-ui-root"><header><span>Workspace / Research / Files</span><OpenIn path={`/project/${name}`} /></header>
     <nav aria-label="Specimen views">{["code","csv","large"].map(value=><button key={value} aria-pressed={mode===value} onClick={()=>{conflict=false;text=original;if(value==="code")currentLanguage="code";setMode(value);}}>{value==="code"?"Source editor":value==="csv"?"CSV file":"100 MB log"}</button>)}<button onClick={()=>{conflict=true;disk++;}}>Simulate external edit</button></nav>
     <label>Language <select aria-label="Specimen language" value={currentLanguage} onChange={event=>{ currentLanguage=event.target.value; text=languages[currentLanguage][1]; conflict=false; setMode(`source-${currentLanguage}`); }}>{Object.entries(languages).map(([id,[name]])=><option value={id} key={id}>{name}</option>)}</select></label>
     <h1>{name}</h1><p className="kx-files-specimen-subtitle">Project files stay in their connected folder.</p>

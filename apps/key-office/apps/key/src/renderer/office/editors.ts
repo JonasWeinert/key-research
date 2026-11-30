@@ -23,4 +23,4 @@ export function onDocumentEditors(listener: () => void): () => void {
 }
 
 /** Show a document's Info (its properties and statistics) in the inspector. */
-export const SHOW_DOCUMENT_INFO = "key:show-document-info";
+export { SHOW_DOCUMENT_INFO } from "../shell-events";

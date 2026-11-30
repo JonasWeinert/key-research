@@ -8,6 +8,8 @@ import { registerSurfaceCommands } from "../commands/surface-commands";
 import DelimitedTable from "./DelimitedTable";
 import TextEditor from "./TextEditor";
 import RunControl, { useFileRunner } from "./RunControl";
+import { FileBanner } from "./FileBanner";
+import { Toolbar } from "@key/design-system";
 import { lazyComponent } from "../lazy";
 const TerminalPane = lazyComponent(() => import("./TerminalPane").then(m => m.default));
 import type { RunResult } from "./run-controller";
@@ -39,14 +41,14 @@ export default function ConnectedTextFile({ workspaceId, id, name, onBinary, for
   useEffect(() => { if (state?.error && /binary|valid UTF|Incomplete text BOM/.test(state.error)) onBinary(); }, [state?.error]);
   const doc = state?.document;
   return <div ref={root} className="kx-connected-text">
-    {state?.error && <p role="alert" className="kx-file-error">{state.error} {state.conflict && <button onClick={() => void controller.reload()}>Reload from disk</button>}</p>}
+    {state?.error && <FileBanner action={state.conflict && <button onClick={() => void controller.reload()}>Reload from disk</button>}>{state.error}</FileBanner>}
     {doc && <>
       <RunControl runner={runner} />
-      {(delimiter || (formatted && doc.editable)) && <div className="kx-file-toolbar" aria-label="File view">
+      {(delimiter || (formatted && doc.editable)) && <Toolbar className="kx-file-toolbar" aria-label="File view">
         <button aria-pressed={view === "source"} disabled={state.dirty || state.saving} onClick={() => setView("source")}>Source</button>
         {delimiter && <button aria-pressed={view === "table"} disabled={state.dirty || state.saving} onClick={() => setView("table")}>Table</button>}
         {formatted && doc.editable && <button aria-pressed={view === "formatted"} disabled={state.dirty || state.saving} onClick={() => setView("formatted")}>Formatted</button>}
-      </div>}
+      </Toolbar>}
       {view === "table" && delimiter ? <DelimitedTable workspaceId={workspaceId} id={id} delimiter={delimiter} version={doc.revision.hash ?? doc.revision.modified} /> : view === "formatted" && formatted ? <div key={state.version}>{formatted(doc.text, (text) => void controller.save(text), state.conflict)}</div> : <TextEditor key={state.version} name={name} text={doc.text} readOnly={!doc.editable || state.conflict} onChange={(text) => void controller.save(text)} />}
       <div className="kx-file-status" role="status">{!doc.editable ? doc.complete ? "Read-only file" : "Large file · read-only window" : state.saving ? "Saving…" : state.dirty ? "Unsaved changes" : "Saved to disk"} · {doc.encoding.toUpperCase()}</div>
       {!doc.complete && <nav className="kx-file-paging" aria-label="File windows">

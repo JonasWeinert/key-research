@@ -11,6 +11,8 @@ import { lazyComponent } from "./lazy";
 export const TagManager = lazyComponent(() => import("./TagManager").then((m) => m.default));
 
 const EVENT = "key:open-tag-manager";
+/** Asks for the offer to tidy a workspace’s tags (`detail: { workspaceId }`), after an import. */
+export const OFFER_TAG_CLEANUP = "key:offer-tag-cleanup";
 
 export function openTagManager(workspaceId: string, focus?: string) {
   window.dispatchEvent(new CustomEvent(EVENT, { detail: { workspaceId, focus } }));

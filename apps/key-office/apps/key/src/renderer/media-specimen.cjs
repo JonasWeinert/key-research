@@ -54,6 +54,8 @@ const path = require('node:path');
             await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
             await image.screenshot({ path: shot("image-viewer", theme) });
             await video.screenshot({ path: shot("video-player", theme) });
+            // The image's annotations: each one's place as a tag pill (ui-audit item 9).
+            await image.locator('.kx-media-annotations').screenshot({ path: shot("media-annotations", theme) });
         }
         assert.deepEqual(errors, []);
         console.log('Light/dark media screenshots and image selection, video seeking, speed, transcript following, comments and focus assertions passed.');

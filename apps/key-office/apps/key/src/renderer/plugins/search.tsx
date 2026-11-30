@@ -1,7 +1,12 @@
-// org.key.search in the renderer: the search tab.
+// org.key.search in the renderer: the search tab and the status bar's background-work item.
 import { contributeView } from "../contributions/views";
 import SearchPage from "../SearchPage";
+import { contributeStatusItem } from "../contributions/status";
+import { useWorkStatus } from "../work-status";
 
 contributeView("org.key.search", { id: "search", title: "Search", icon: "search", opens: [], ui: { kind: "native", component: "search" } }, ({ invoke, workspaceId, viewId, active }) => (
   <SearchPage invoke={invoke} workspaceId={workspaceId} active={active} viewId={viewId} />
 ));
+
+// The status bar's background-work item, after the leading items and before the other plugins'.
+contributeStatusItem("org.key.search", { id: "work", order: 50 }, { use: useWorkStatus });

@@ -6,7 +6,6 @@ import { Icon } from "./icons";
 import "./models.css";
 import { type Invoke } from "./library-api";
 import { Group, Row } from "./Settings";
-import type { StatusItem } from "../shared/status-items";
 import { shellUi } from "./actions-shell";
 
 export interface ModelInfo {
@@ -42,19 +41,6 @@ export interface ModelsListing {
 
 export const megabytes = (bytes: number) => (bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)} GB` : `${Math.max(1, Math.round(bytes / 1e6)).toLocaleString()} MB`);
 const percent = (m: ModelInfo) => (m.total ? Math.min(100, Math.floor((m.received / m.total) * 100)) : 0);
-
-/** The status bar's item while a model downloads. */
-export function modelsWorkItem(listing: ModelsListing | undefined): StatusItem | undefined {
-  const active = listing?.models.find((m) => m.state === "downloading");
-  if (!active) return undefined;
-  return {
-    id: "work",
-    label: `${active.name} ${percent(active)}%`,
-    progress: active.total ? active.received / active.total : 0,
-    title: `Downloading ${active.title}: ${megabytes(active.received)} of ${megabytes(active.total)}`,
-    priority: 90,
-  };
-}
 
 function ModelState({ model, busy, onDownload, onRemove }: { model: ModelInfo; busy: boolean; onDownload: () => void; onRemove: () => void }) {
   if (model.state === "downloading")

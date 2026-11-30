@@ -58,15 +58,11 @@
 .kx-inspector-card:active {
   cursor: grabbing;
 }
+/* The card's action row: one 12px step to the summary below it. */
 .kx-inspector-actions {
   display: flex;
   gap: 4px;
-  padding: 0 12px 8px;
-}
-/* reference-library.css styles the same class for the library's detail pane; inside the
-   inspector card the action row keeps one 12px step to the summary below it. */
-.kx-inspector-card .kx-inspector-actions {
-  margin: var(--kx-space-3) 0 var(--kx-space-3);
+  margin: var(--kx-space-3) 0;
   padding: 0 var(--kx-space-3);
 }
 .kx-inspector-actions button {

@@ -2,6 +2,8 @@
 import { lazyComponent } from "../lazy";
 import { contributeView } from "../contributions/views";
 import type { ContentSpec } from "../WorkspaceContent";
+// Documents opened at a heading or passage: announced before their (lazy) editor loads.
+import "../office/open";
 
 const DocumentPane = lazyComponent(() => import("../office/DocumentPane").then((m) => m.default));
 

@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Toolbar } from "@key/design-system";
+import { FileBanner } from "./FileBanner";
 import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import { WebLinksAddon } from "@xterm/addon-web-links";
@@ -27,7 +29,7 @@ export default function TerminalPane({ workspaceId, session, folderId, dir, owns
     return () => { off(); input.dispose(); observer.disconnect(); theme.disconnect(); scheme.removeEventListener("change", recolor); disconnect(); terminal.dispose(); };
   }, [controller]);
   return <section className="kx-terminal" aria-label={title}>
-    <header className="kx-file-toolbar"><strong>{title}</strong><span className="kx-file-toolbar-spacer"/><span role="status">{exit === null ? "Running" : `Exited with status ${exit}`}</span>{onClose && <button onClick={onClose} aria-label="Close terminal">Close</button>}</header>
-    <div className="kx-terminal-mount" ref={mount}/>{dropped > 0 && <p className="kx-file-status">{dropped.toLocaleString()} bytes of older output omitted</p>}{error && <p role="alert" className="kx-file-error">{error}</p>}
+    <Toolbar className="kx-file-toolbar" leading={<strong>{title}</strong>} trailing={<><span role="status">{exit === null ? "Running" : `Exited with status ${exit}`}</span>{onClose && <button onClick={onClose} aria-label="Close terminal">Close</button>}</>} />
+    <div className="kx-terminal-mount" ref={mount}/>{dropped > 0 && <p className="kx-file-status">{dropped.toLocaleString()} bytes of older output omitted</p>}{error && <FileBanner>{error}</FileBanner>}
   </section>;
 }

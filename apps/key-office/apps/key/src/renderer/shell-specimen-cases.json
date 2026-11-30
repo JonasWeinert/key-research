@@ -1,5 +1,60 @@
 {
-  "shell-home": { "selector": "[data-content-view=\"v1\"]", "text": "Good afternoon" },
-  "shell-library": { "selector": "[data-content-view=\"v1\"]", "text": "Memory, sleep and learning" },
-  "shell-search": { "selector": "[data-content-view=\"v1\"]", "text": "Click the sidebar to filter" }
+  "shell-home": {
+    "selector": "[data-content-view=\"v1\"]",
+    "text": "Good afternoon"
+  },
+  "shell-library": {
+    "selector": "[data-content-view=\"v1\"]",
+    "text": "Memory, sleep and learning"
+  },
+  "shell-search": {
+    "selector": "[data-content-view=\"v1\"]",
+    "text": "Click the sidebar to filter"
+  },
+  "shell-library-hover": {
+    "selector": "[data-content-view=\"v1\"]",
+    "text": "Memory, sleep and learning",
+    "steps": [
+      {
+        "hover": "Memory, sleep and learning",
+        "within": "[data-content-view=\"v1\"]"
+      }
+    ]
+  },
+  "shell-library-selected": {
+    "selector": "[data-content-view=\"v1\"]",
+    "text": "Memory, sleep and learning",
+    "steps": [
+      {
+        "click": "Memory, sleep and learning",
+        "within": "[data-content-view=\"v1\"]"
+      }
+    ]
+  },
+  "shell-library-900": {
+    "selector": "[data-content-view=\"v1\"]",
+    "text": "Memory, sleep and learning",
+    "width": 900
+  },
+  "shell-tag-manager": {
+    "selector": "[data-content-view=\"v1\"]",
+    "text": "Memory, sleep and learning",
+    "steps": [
+      {
+        "dispatch": [
+          "key:open-tag-manager",
+          {
+            "workspaceId": "b1-specimen"
+          }
+        ]
+      },
+      {
+        "wait": ".kx-tag-manager"
+      }
+    ]
+  },
+  "shell-onboarding": {
+    "selector": "body",
+    "text": "Welcome to Key"
+  }
 }

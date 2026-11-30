@@ -6,6 +6,7 @@
 // (ContributedButtons) and a toolbar (ContributedToolbar).
 import type { MenuId, MenuItem } from "@key/plugin-api";
 import type { IconName } from "../icons";
+import type { Invoke } from "../library-api";
 import { ContributionPoint, type Contributed, type PluginId } from "./registry";
 import { nativeShortcutLabel, shortcutLabel } from "./shortcuts";
 import type { WhenContext } from "./when";
@@ -46,7 +47,11 @@ export interface PaletteContext {
   projectId?: string;
   panelOpen(id: string): boolean;
   togglePanel(id: string): void;
+  invoke?: Invoke;
 }
+/** Palette rows in this group come before the shell's own (the window's create and go-to
+ *  commands), the rest after them. */
+export const PALETTE_LEAD = "lead";
 export const menus = new ContributionPoint<MenuItem, AnyBinding>("menus", (d) => `${d.menu} ${d.action}`, (d) => d.order ?? 0);
 
 /** Adds a menu entry owned by `owner`; returns the function that takes it away again. */
