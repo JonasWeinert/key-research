@@ -1,31 +1,18 @@
 // Popover placement and dismissal (as notes' SuggestionMenu/useDismiss do it).
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef } from "react";
+import { useAnchoredOverlay } from "@key/design-system/anchored";
 import type { CSSProperties, RefObject } from "react";
 
 /** Places a popover under (or above) an anchor rect, kept inside the viewport; `above` prefers
- *  the space over the anchor (the citation bubble), centred on it. */
-export function usePopoverPosition(rect: DOMRect | null, deps: unknown[], above = false) {
+ *  the space over the anchor (the citation bubble), centred on it. The shared anchored
+ *  overlay does the placing: it flips, shifts and caps its height to the room there is. */
+export function usePopoverPosition(rect: DOMRect | null, _deps: unknown[], above = false) {
   const ref = useRef<HTMLDivElement>(null);
-  const [style, setStyle] = useState<CSSProperties>({ visibility: "hidden" });
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el || !rect) return;
-    const gap = 6;
-    const { offsetWidth: w, offsetHeight: h } = el;
-    const vw = window.innerWidth;
-    const vh = window.innerHeight;
-    let top: number;
-    if (above) {
-      top = rect.top - gap - h;
-      if (top < 8) top = rect.bottom + gap;
-    } else {
-      top = rect.bottom + gap;
-      if (top + h > vh - 8 && rect.top - gap - h > 8) top = rect.top - gap - h;
-    }
-    const want = above ? rect.left + rect.width / 2 - w / 2 : rect.left;
-    const left = Math.max(8, Math.min(want, vw - w - 8));
-    setStyle({ top, left });
-  }, [rect?.top, rect?.left, rect?.bottom, rect?.width, ...deps]);
+  const key = rect ? `${rect.left},${rect.top},${rect.width},${rect.height}` : "";
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const anchor = useMemo(() => rect, [key]);
+  useAnchoredOverlay(!!anchor, ref, anchor, { gap: 6, placement: above ? "top" : "bottom-start" });
+  const style: CSSProperties = {};
   return { ref, style };
 }
 

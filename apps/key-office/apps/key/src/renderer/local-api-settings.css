@@ -26,7 +26,7 @@
   box-shadow: inset 0 0 0 1px var(--kx-accent), 0 0 0 3px var(--kx-accent-soft);
 }
 .kx-local-api-field::placeholder {
-  color: var(--kx-text-3);
+  color: var(--kx-field-placeholder);
 }
 .kx-local-api-field {
   width: 240px;

@@ -7,6 +7,7 @@ import { AnnotationText } from "./annotation-text";
 import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { coverBackground, readAppearance } from "./page-appearance";
 import { useDismiss } from "@key-reader/ui/dismiss";
+import { liveAnchor, useAnchoredOverlay } from "@key/design-system/anchored";
 import { Icon, type IconName } from "./icons";
 import {
   describeItem,
@@ -299,27 +300,18 @@ setMapCenterSearch(async (query) => {
 /** Resting this long on an item previews it (Space previews at once). */
 const HOVER_DELAY = 1100;
 
-function placeNear(rect: DOMRect, box: HTMLElement | null): CSSProperties {
-  if (!box) return { visibility: "hidden" };
-  const w = box.offsetWidth,
-    h = box.offsetHeight;
-  const below = rect.bottom + 8 + h < window.innerHeight - 8;
-  const top = below ? rect.bottom + 8 : Math.max(8, rect.top - 8 - h);
-  const left = Math.max(8, Math.min(rect.left, window.innerWidth - w - 8));
-  return { top, left };
-}
-
 function HoverCard({ target, onEnter, onLeave, onDismiss }: { target: { rect: DOMRect; item: ItemLink }; onEnter: () => void; onLeave: () => void; onDismiss: () => void }) {
   const { invoke, workspaceId } = shellContext();
   const info = useItemInfo(invoke, workspaceId, target.item);
   const box = useRef<HTMLDivElement>(null);
   // Passive: a press elsewhere goes through; scrolling inside the card keeps it.
   useDismiss(true, { refs: [box], kind: "passive", onDismiss });
-  const [style, setStyle] = useState<CSSProperties>({ visibility: "hidden" });
-  useLayoutEffect(() => setStyle(placeNear(target.rect, box.current)), [target.rect, info]);
+  // Under the item it previews (above when there is no room), following it as lists scroll.
+  const [anchor] = useState(() => liveAnchor(target.rect));
+  useAnchoredOverlay(true, box, anchor, { gap: 6 });
   if (!invoke || !workspaceId) return null;
   return (
-    <div ref={box} className="kx-hover-card" style={style} role="tooltip" onPointerEnter={onEnter} onPointerLeave={onLeave}>
+    <div ref={box} className="kx-hover-card" role="tooltip" onPointerEnter={onEnter} onPointerLeave={onLeave}>
       {info ? (
         <>
           <ItemHeader info={info} />
@@ -353,19 +345,11 @@ export { itemMenuEntries } from "./item-menu";
 
 function ContextMenu({ request, onClose }: { request: MenuRequest; onClose: () => void }) {
   const box = useRef<HTMLDivElement>(null);
-  const [style, setStyle] = useState<CSSProperties>({ visibility: "hidden" });
   const [index, setIndex] = useState(-1);
   const entries = request.entries;
   const actionable = entries.map((e, i) => (e !== "-" && !e.disabled ? i : -1)).filter((i) => i >= 0);
-  useLayoutEffect(() => {
-    const el = box.current;
-    if (!el) return;
-    setStyle({
-      left: Math.min(request.x, window.innerWidth - el.offsetWidth - 8),
-      top: Math.min(request.y, window.innerHeight - el.offsetHeight - 8),
-    });
-    el.focus();
-  }, [request]);
+  // At the pointer, opening leftward or upward where the window ends (as NSMenu does).
+  useAnchoredOverlay(true, box, { x: request.x, y: request.y }, { gap: 2, onPlace: () => box.current?.focus({ preventScroll: true }) });
   // Outside presses (here or in another view), scrolling away and Escape: ui/dismiss.
   useDismiss(true, { refs: [box], onDismiss: onClose });
   // Moving to another tab or pane, or resizing the window, closes it too.
@@ -387,7 +371,6 @@ function ContextMenu({ request, onClose }: { request: MenuRequest; onClose: () =
       className="kx-item-menu"
       role="menu"
       tabIndex={-1}
-      style={style}
       onKeyDown={(e) => {
         if (e.key === "Escape") onClose();
         else if (e.key === "ArrowDown" || e.key === "ArrowUp") {

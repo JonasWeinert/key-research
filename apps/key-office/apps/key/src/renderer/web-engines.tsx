@@ -4,6 +4,7 @@
 // engines (WebSearchSettings.tsx); the host's "web" chain asks them (web_search/mod.rs).
 import { useRef, useState } from "react";
 import { useDismiss } from "@key-reader/ui/dismiss";
+import { useAnchoredOverlay } from "@key/design-system/anchored";
 import { Icon } from "./icons";
 import { CHAIN_ID, type WebSearchState } from "./web-search";
 import "./web-engines.css";
@@ -14,7 +15,10 @@ const labelOf = (web: WebSearchState, id?: string) => (id ? (web.infos.find((p) 
 export function EnginePicker({ web }: { web: WebSearchState }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
   useDismiss(open, { refs: [ref], anchor: ref, onDismiss: () => setOpen(false) });
+  useAnchoredOverlay(open, menu, button, { placement: "bottom-end" });
   const chain = web.providers.find((p) => p.info.id === CHAIN_ID);
   if (!chain || !web.engines.length) return null;
   const answered = labelOf(web, chain.answeredBy);
@@ -27,6 +31,7 @@ export function EnginePicker({ web }: { web: WebSearchState }) {
   return (
     <div className="kx-menu kx-engine-picker" ref={ref}>
       <button
+        ref={button}
         type="button"
         className="kx-engine-button"
         aria-haspopup="menu"
@@ -41,7 +46,7 @@ export function EnginePicker({ web }: { web: WebSearchState }) {
         <Icon name="chevronDown" size={9} />
       </button>
       {open && (
-        <div className="kx-menu-popover kx-engine-menu" role="menu" aria-label="Ask this engine">
+        <div ref={menu} className="kx-menu-popover kx-engine-menu" role="menu" aria-label="Ask this engine">
           <p className="kx-menu-hint">Ask this engine</p>
           <button type="button" role="menuitemradio" aria-checked={!web.engine} onClick={() => pick(undefined)}>
             <span className="kx-engine-check">{!web.engine && <Icon name="check" size={11} />}</span>

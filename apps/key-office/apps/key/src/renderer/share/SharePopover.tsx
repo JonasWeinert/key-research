@@ -7,6 +7,7 @@ import { useOverlayFrames } from "../overlay-frames";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { useDismiss } from "@key-reader/ui/dismiss";
+import { useAnchoredOverlay } from "@key/design-system/anchored";
 import { Icon, type IconName } from "../icons";
 import { bridge, type Invoke } from "../library-api";
 import { selectedItems, useSelectedItems } from "../item-ui";
@@ -124,16 +125,14 @@ function SharePopover({ request, invoke, viewTitle, onClose }: { request: ShareR
     if (!el) return;
     const width = el.offsetWidth;
     const height = el.offsetHeight;
-    const rect = request.anchor?.getBoundingClientRect();
-    if (rect) {
-      // Under the button, its trailing edge on the button's (it sits at the strip's end).
-      const left = Math.max(8, Math.min(rect.right - width, innerWidth - width - 8));
-      setPlace({ left, top: Math.min(rect.bottom + 6, innerHeight - height - 8), origin: "top right" });
-    } else {
+    if (request.anchor) return;
+    {
       const at = request.at ?? { x: innerWidth / 2 - width / 2, y: 80 };
       setPlace({ left: Math.max(8, Math.min(at.x, innerWidth - width - 8)), top: Math.max(8, Math.min(at.y, innerHeight - height - 8)), origin: "top left" });
     }
   }, [request, sections, expanded]);
+  // Under the button, its trailing edge on the button's (it sits at the strip's end).
+  useAnchoredOverlay(!!request.anchor, box, request.anchor, { placement: "bottom-end", gap: 6 });
   // The first action takes the focus, so the keyboard can go straight on.
   useEffect(() => {
     if (resolved) box.current?.querySelector<HTMLButtonElement>("button[data-share-action]:not(:disabled)")?.focus();
@@ -175,7 +174,7 @@ function SharePopover({ request, invoke, viewTitle, onClose }: { request: ShareR
         aria-label={`Share “${title}”`}
         data-share-kind={target.kind}
         data-share-ready={resolved ? "" : undefined}
-        style={{ left: place?.left ?? -9999, top: place?.top ?? -9999, transformOrigin: place?.origin }}
+        style={request.anchor ? undefined : { left: place?.left ?? -9999, top: place?.top ?? -9999, transformOrigin: place?.origin }}
         onKeyDown={onKeyDown}
       >
         <header className="kx-share-head">

@@ -14,6 +14,7 @@ import { useOverlayFrames } from "./overlay-frames";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useDismiss } from "@key-reader/ui/dismiss";
+import { liveAnchor, useAnchoredOverlay } from "@key/design-system/anchored";
 import { Icon } from "./icons";
 import { toast } from "./item-actions";
 import { bridge, type AppSettings, type Collection, type Invoke, type Source } from "./library-api";
@@ -199,15 +200,12 @@ function Chooser({ request, onDone }: { request: Request; onDone: (choice: Choic
   const frames = useOverlayFrames("add-from-source", !!request.remote);
   // Beside the button that asked, inside the window; centred near the top otherwise.
   const [place, setPlace] = useState<{ left: number; top: number }>();
+  const [target] = useState(() => (request.anchor && !request.remote ? liveAnchor(request.anchor) : request.anchor));
+  useAnchoredOverlay(!!target, box, target, { gap: 6 });
   useLayoutEffect(() => {
     const el = box.current;
-    if (!el) return;
-    const w = el.offsetWidth;
-    const h = el.offsetHeight;
-    const a = request.anchor;
-    if (!a) return setPlace({ left: Math.round((innerWidth - w) / 2), top: Math.max(56, Math.round(innerHeight * 0.18)) });
-    const below = a.bottom + 6 + h < innerHeight - 8;
-    setPlace({ left: Math.max(8, Math.min(a.left, innerWidth - w - 8)), top: below ? a.bottom + 6 : Math.max(8, a.top - h - 6) });
+    if (!el || request.anchor) return;
+    setPlace({ left: Math.round((innerWidth - el.offsetWidth) / 2), top: Math.max(56, Math.round(innerHeight * 0.18)) });
   }, [request.anchor]);
   useEffect(() => box.current?.querySelector<HTMLElement>(".kx-add-chooser-primary")?.focus(), []);
   const toggle = (id: string) =>
@@ -231,7 +229,7 @@ function Chooser({ request, onDone }: { request: Request; onDone: (choice: Choic
         role="dialog"
         aria-label="Add to library"
         data-anchored={!!request.anchor}
-        style={place ? { left: place.left, top: place.top } : { left: -9999, top: 0 }}
+        style={request.anchor ? undefined : place ? { left: place.left, top: place.top } : { left: -9999, top: 0 }}
         onKeyDown={(e) => {
           if (e.key === "Escape") {
             e.preventDefault();

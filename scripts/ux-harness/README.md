@@ -69,7 +69,7 @@ With `--baseline=<findings.json>` the run fails when any (check, surface) count 
 | `text-spills` | `nowrap` text running out of its box |
 | `text-clipped-vertically` | A control's text taller than the control |
 | `overlap` | Two controls painted over each other (by `elementFromPoint`) |
-| `toolbar-wraps` | A toolbar or header whose children sit on more than one line |
+| `toolbar-wraps` | A toolbar or header laid out as a row (flex or grid) whose children sit on more than one line; a block header that stacks a title and subtitle is not a toolbar |
 | `pills-wrap` | A chip or pill row that wraps and pushes content down |
 | `squeezed-column`, `squeezed-text` | A column under 48px, words in a box under 28px |
 | `outside-pane` | A control reaching past its pane's edge, unclipped |
@@ -78,7 +78,7 @@ With `--baseline=<findings.json>` the run fails when any (check, surface) count 
 | `overlay-covers-anchor` | An overlay drawn over its own trigger |
 | `overlay-does-not-follow-scroll` | The anchor scrolled, the overlay stayed |
 | `popup-trigger-opened-nothing` | `aria-haspopup` but nothing opened |
-| `input-edge-invisible`, `input-edge-faint` | A text field's border and fill under 1.25:1 / 1.5:1 against its backdrop |
+| `input-edge-invisible`, `input-edge-faint` | A text field's border and fill under 1.25:1 / 1.5:1 against its backdrop. A bare input inside a wrapper about its own size that draws the field (a search field with its icon) is measured on the wrapper |
 | `input-placeholder-faint` | Placeholder under 3:1 |
 | `input-placeholder-like-value` | Placeholder and value the same colour |
 | `input-faded-but-enabled`, `input-disabled-looks-enabled` | Opacity and state disagree |

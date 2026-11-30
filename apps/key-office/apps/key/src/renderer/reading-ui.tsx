@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useDismiss } from "@key-reader/ui/dismiss";
+import { useAnchoredOverlay } from "@key/design-system/anchored";
 import { ContextMenu } from "./DatabaseView";
 import { Icon, type IconName } from "./icons";
 import { toast } from "./item-actions";
@@ -157,7 +158,7 @@ interface Related {
 /** A source page's related sources: linked by hand (add with the picker, or drop a source
  *  here), and those the library knows of: what it cites, what cites it, other versions. */
 export function RelatedSources({ invoke, workspaceId, source }: { invoke: Invoke; workspaceId: string; source: Source }) {
-  const [picking, setPicking] = useState<DOMRect>();
+  const [picking, setPicking] = useState<HTMLElement>();
   const [related, setRelated] = useState<Related>();
   const [dropping, setDropping] = useState(false);
   const load = useCallback(() => {
@@ -225,7 +226,7 @@ export function RelatedSources({ invoke, workspaceId, source }: { invoke: Invoke
     >
       <header className="kx-related-head">
         <h2>Related</h2>
-        <button className="kx-page-action" aria-expanded={!!picking} onClick={(e) => setPicking(e.currentTarget.getBoundingClientRect())}>
+        <button className="kx-page-action" aria-expanded={!!picking} onClick={(e) => setPicking(e.currentTarget)}>
           <Icon name="plus" size={12} /> Add related…
         </button>
       </header>
@@ -251,12 +252,15 @@ export function RelatedSources({ invoke, workspaceId, source }: { invoke: Invoke
 }
 
 /** Finds a source by its title, authors or identifiers, as you type. */
-function SourcePicker({ invoke, workspaceId, anchor, exclude, onPick, onClose }: { invoke: Invoke; workspaceId: string; anchor: DOMRect; exclude: string[]; onPick: (id: string) => void; onClose: () => void }) {
+function SourcePicker({ invoke, workspaceId, anchor, exclude, onPick, onClose }: { invoke: Invoke; workspaceId: string; anchor: HTMLElement; exclude: string[]; onPick: (id: string) => void; onClose: () => void }) {
   const box = useRef<HTMLDivElement>(null);
   const [text, setText] = useState("");
   const [found, setFound] = useState<Source[]>([]);
   const [at, setAt] = useState(0);
-  useDismiss(true, { refs: [box], onDismiss: onClose });
+  // Hangs from the "Add related…" button the rect was measured from: flips above it near the
+  // bottom of the page and follows it as the page scrolls.
+  useAnchoredOverlay(true, box, anchor);
+  useDismiss(true, { refs: [box], onDismiss: onClose, anchor: () => anchor });
   useEffect(() => {
     let live = true;
     const timer = setTimeout(
@@ -277,7 +281,7 @@ function SourcePicker({ invoke, workspaceId, anchor, exclude, onPick, onClose }:
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [invoke, workspaceId, text]);
   return createPortal(
-    <div ref={box} className="kx-menu-popover kx-related-picker" role="dialog" aria-label="Add a related source" style={{ left: Math.max(8, Math.min(anchor.left, innerWidth - 368)), top: anchor.bottom + 4 }}>
+    <div ref={box} className="kx-menu-popover kx-related-picker" role="dialog" aria-label="Add a related source">
       <input
         autoFocus
         className="kx-related-picker-field"

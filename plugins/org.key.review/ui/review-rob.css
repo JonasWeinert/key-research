@@ -522,7 +522,7 @@
   padding: 0 4px;
   border: 0;
   background: none;
-  color: var(--kx-text-3);
+  color: var(--kx-text-2);
   line-height: 0;
 }
 @media (max-width: 900px) {

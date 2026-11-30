@@ -13,6 +13,7 @@ import { createPortal } from "react-dom";
 import type { PdfReaderHandle } from "@key-reader/pdfjs/PdfJsBenchmarkApp";
 import { HIGHLIGHT_COLORS, HIGHLIGHT_COLOR_RGB, type HighlightColor } from "@key-reader/pdfjs/reader-model";
 import { useDismiss } from "@key-reader/ui/dismiss";
+import { useAnchoredOverlay } from "@key/design-system/anchored";
 import { SegmentedTabs } from "@key-reader/ui/SegmentedTabs";
 import { SelectionMenu, type ReaderMark, type ReaderMarkMenu, type ReaderPassage, type ReaderSelectionActions, type ReaderSelectionMode } from "@key-reader/ui/SelectionMenu";
 import { markAt, paintTextMarks } from "@key-reader/ui/text-marks";
@@ -179,10 +180,9 @@ export function TypographyPopover({ anchor, value, onChange, onClose, original =
   const anchorRef = useRef<HTMLElement | null>(anchor);
   anchorRef.current = anchor;
   useDismiss(true, { refs: [box, anchorRef], onDismiss: onClose, scroll: false });
-  const r = anchor.getBoundingClientRect();
-  const left = Math.max(8, Math.min(r.left + r.width / 2 - 140, innerWidth - 288));
+  useAnchoredOverlay(true, box, anchor, { placement: "bottom", gap: 8 });
   return createPortal(
-    <div ref={box} className="kx-reading-popover" role="dialog" aria-label="Text options" style={{ left, top: r.bottom + 8 }}>
+    <div ref={box} className="kx-reading-popover" role="dialog" aria-label="Text options">
       <div className="kx-reading-popover-row" role="group" aria-label="Text size">
         <button type="button" className="kx-reading-size" aria-label="Smaller text" disabled={value.size <= 13} onClick={() => onChange({ ...value, size: value.size - 1 })}>
           <span style={{ fontSize: 12 }}>A</span>
@@ -243,11 +243,10 @@ export function ContentsPopover({ anchor, entries, onPick, onClose, original = "
   const anchorRef = useRef<HTMLElement | null>(anchor);
   anchorRef.current = anchor;
   useDismiss(true, { refs: [box, anchorRef], onDismiss: onClose, scroll: false });
-  const r = anchor.getBoundingClientRect();
-  const left = Math.max(8, Math.min(r.left + r.width / 2 - 160, innerWidth - 328));
+  useAnchoredOverlay(true, box, anchor, { placement: "bottom", gap: 8 });
   const pages = original === "PDF";
   return createPortal(
-    <div ref={box} className="kx-reading-popover kx-reading-contents" role="dialog" aria-label="Contents" style={{ left, top: r.bottom + 8 }}>
+    <div ref={box} className="kx-reading-popover kx-reading-contents" role="dialog" aria-label="Contents">
       {entries.length ? (
         <nav aria-label="Contents">
           {entries.map((entry) => (

@@ -643,6 +643,7 @@
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
 }
 .kx-hit-meta {
   overflow: hidden;
@@ -911,7 +912,7 @@
   border: 0;
   border-radius: var(--kx-radius-sm);
   background: transparent;
-  color: var(--kx-text-3);
+  color: var(--kx-text-2);
 }
 .kx-creator-row > button:hover,
 .kx-row-remove:hover {
@@ -1013,7 +1014,7 @@
   box-shadow: 0 0 0 2px var(--kx-accent-soft);
 }
 .kx-field-row > input::placeholder {
-  color: var(--kx-text-3);
+  color: var(--kx-field-placeholder);
 }
 .kx-field-row > a {
   display: grid;
@@ -1103,7 +1104,7 @@
   border: 0;
   border-radius: 50%;
   background: transparent;
-  color: var(--kx-text-3);
+  color: var(--kx-text-2);
 }
 .kx-chip > button:not(.kx-filter-link):hover {
   background: var(--kx-fill-2);
@@ -1443,7 +1444,7 @@
   border: 0;
   border-radius: var(--kx-radius-sm);
   background: transparent;
-  color: var(--kx-text-3);
+  color: var(--kx-text-2);
 }
 .kx-columns-popover > label > button:hover {
   background: var(--kx-fill-2);
@@ -1593,7 +1594,7 @@
   border: 0;
   border-radius: var(--kx-radius-sm);
   background: transparent;
-  color: var(--kx-text-3);
+  color: var(--kx-text-2);
   opacity: 0;
   transition: opacity 120ms var(--kx-ease);
 }
@@ -1979,7 +1980,7 @@
   padding: 2px 0;
   border: 0;
   background: transparent;
-  color: var(--kx-text-3);
+  color: var(--kx-text-2);
   font: var(--kx-font-size-small) var(--kx-font);
 }
 .kx-page-properties-foot button:hover {

@@ -196,6 +196,9 @@
     }
     // Toolbars and headers that broke onto two lines.
     for (const el of all.filter((e) => e.matches(TOOLBARS) && inRoot(e))) {
+      // A block header stacks its title and subtitle on purpose (a sheet's centred header);
+      // only a row of controls (flex or grid) can wrap.
+      if (!/flex|grid/.test(getComputedStyle(el).display)) continue;
       const n = lines(el);
       if (n > 1) out.toolbarWrap.push({ ...describe(el), lines: n, height: Math.round(el.getBoundingClientRect().height) });
     }
@@ -211,6 +214,20 @@
 
   // ── Inputs ──
   const CONTROLS = "input:not([type=hidden]), select, textarea, button, [role=checkbox], [role=switch], [role=radio], [role=combobox], [role=slider], [contenteditable=true]";
+  /** How visible an element's edge is: its border (or a 0 0 0 Npx box-shadow ring) and its
+   *  fill, each against what is behind it. */
+  function edgeOf(el) {
+    const s = getComputedStyle(el);
+    const own = parseColor(s.backgroundColor) || { r: 0, g: 0, b: 0, a: 0 };
+    const behind = backdropOf(el, false);
+    const field = over(own, behind);
+    const bw = Math.max(px(s.borderTopWidth), px(s.borderBottomWidth), px(s.borderLeftWidth));
+    const bc = parseColor(s.borderTopColor);
+    const border = bw > 0 && bc && bc.a > 0 ? over(bc, behind) : null;
+    const ring = s.boxShadow && s.boxShadow !== "none" ? s.boxShadow.match(/rgba?\([^)]+\)\s+0px\s+0px\s+0px\s+([\d.]+)px/) : null;
+    const ringColor = ring ? over(parseColor(ring[0].match(/rgba?\([^)]+\)/)[0]), behind) : null;
+    return { own, behind, field, border, cBorder: border ? contrast(border, behind) : ringColor ? contrast(ringColor, behind) : null, cField: contrast(field, behind) };
+  }
   function controlStyle(el) {
     const s = getComputedStyle(el);
     const own = parseColor(s.backgroundColor) || { r: 0, g: 0, b: 0, a: 0 };
@@ -223,6 +240,21 @@
     // A box-shadow ring (0 0 0 Npx colour) counts as a border.
     const ring = s.boxShadow && s.boxShadow !== "none" ? s.boxShadow.match(/rgba?\([^)]+\)\s+0px\s+0px\s+0px\s+([\d.]+)px/) : null;
     const ringColor = ring ? over(parseColor(ring[0].match(/rgba?\([^)]+\)/)[0]), behind) : null;
+    // A bare input inside a wrapper that draws the field (a search field with its icon): the
+    // wrapper's edge is the field's edge. Only a wrapper about the input's own height counts.
+    let wrapped = null;
+    if (!border && !ringColor && own.a === 0 && el.matches("input, textarea, select")) {
+      const r = el.getBoundingClientRect();
+      for (let n = el.parentElement, i = 0; n && i < 2; n = n.parentElement, i++) {
+        const w = n.getBoundingClientRect();
+        if (w.height > r.height + 16 || w.width > r.width + 120) break;
+        const e = edgeOf(n);
+        if (Math.max(e.cBorder || 1, e.cField || 1) >= 1.25) {
+          wrapped = e;
+          break;
+        }
+      }
+    }
     let placeholder = null;
     if (el.matches("input, textarea") && el.placeholder) placeholder = parseColor(getComputedStyle(el, "::placeholder").color);
     const disabled = el.disabled || el.getAttribute("aria-disabled") === "true";
@@ -242,8 +274,9 @@
       borderColor: hex(border),
       cText: text ? contrast(over(text, field), field) : null,
       cPlaceholder: placeholder ? contrast(over(placeholder, field), field) : null,
-      cBorder: border ? contrast(border, behind) : ringColor ? contrast(ringColor, behind) : null,
-      cField: contrast(field, behind),
+      cBorder: wrapped ? wrapped.cBorder : border ? contrast(border, behind) : ringColor ? contrast(ringColor, behind) : null,
+      cField: wrapped ? wrapped.cField : contrast(field, behind),
+      edgeFrom: wrapped ? "wrapper" : "self",
       cursor: s.cursor,
     };
   }

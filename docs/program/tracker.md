@@ -20,7 +20,7 @@ Status keys:
 | K10 themes as plugin contributions (see below) | done | `wave/k10-themes` |
 | CLI and MCP bugs from the live test (MCP tool names `.`→`_`, MCP default workspace, hybrid search for unembedded sources, `key open` not found, null result line) | done | merged from `wave/b3-fixes` |
 | Agent UI and UX polish | done | merged from `wave/agent-ux` |
-| UX review of the real running app: done (`docs/design/ux-review.md`, harness `scripts/ux-harness`). Fix batch A (shared causes S2 inputs, S3 positioning, S4 design-system skin, S5 ellipsis, S8 leaking classes) | active | `wave/ux-fix-a` |
+| UX review of the real running app: done (`docs/design/ux-review.md`, harness `scripts/ux-harness`). Fix batch A (shared causes S2 inputs, S3 positioning, S4 design-system skin, S5 ellipsis, S8 leaking classes): done. Full harness run against the review's baseline: S2 147→23 unique (the rest are bare inline titles, by design), S5 7→2 (PRISMA SVG text, S1), S3 48→19 unique against the right-edge pass, P0-1, P0-4 and P0-6 fixed. Tests: vitest (renderer suites, anchored-overlay), key-plugin-api themes, test:ui-standards, typecheck, layers, ownership, ui-standards, theme-colors, build | done | `wave/ux-fix-a` |
 | UX fix batch B: S1 pane-sized overflow, remaining P0/P1 view fixes, S6 sheet and button unification, S7 shell state, the gaps (onboarding, quick capture, workspace switcher, launcher) | open | after the first area moves land |
 | Push main to origin (everything since af2b1831; held until the user tested) | open | main |
 
@@ -273,6 +273,10 @@ Tests: key-zotero (33 unit, 2 action, 2 lifecycle), key-endnote (10, 2, 2), key-
 
 ## Known bugs and gaps (not yet assigned)
 
+- Decisions (lead, UX batch A): accept the two harness rule changes (measure a field's drawn wrapper; a title-plus-subtitle block header is not a wrapping toolbar). The S1 counts rose only because the S8 fix made the narrow database table visible; it goes to batch B.
+
+- Decisions (lead, review): the layer lint ignoring `[dev-dependencies]` is accepted. Add a help contribution point so packages own their help texts (review and feeds help sits in the shell registry for now).
+
 - Decisions (lead, canvas and Inbox): accept the canvas specimen's lazy-load baseline. Plugins need to declare keybindings in their manifest (contract addition), so ⌘⌥C moves to the canvas package. Main's tab restore must go through typed actions; when a plugin is off, its tabs restore as a "turned off" placeholder. Move the stray search-details test out of canvas. The library purges the Inbox itself (a library job), not only feeds. The library seam as key-store methods is fine while key-store is shared. Bug to fix: unfollowing a feed removes items the user saved then dismissed.
 
 - Decision (lead, feeds): the Inbox belongs to the library (clips, alerts and feeds all deliver into it). Feeds owns only subscriptions and fetching, and delivers through a library seam; the Inbox sidebar row moves to the library. The renderer's raw `feeds_*` host calls must become typed actions decided by the kernel. The first poll waiting for the scheduler (1–2 minutes) is accepted.
@@ -302,6 +306,7 @@ Tests: key-zotero (33 unit, 2 action, 2 lifecycle), key-endnote (10, 2, 2), key-
 - The extension's "Add" for a missing citation opens Cite with the key rather than importing from the document's `.bib`. A bot-check page can't save from the DOI in the URL.
 - ~~12 GPUI-era crates sit outside ownership coverage.~~ Retired in K8 (Q3); `key-extension-wasm` and `-package` reused and owned by `org.key.kernel`.
 - `tree_performance_50000_rows` RSS budget is tight under parallel load (passes alone).
+- UX batch A leftovers (for batch B): the harness still reports "Add related…" (source page) and review Explain as not following scroll and far from their anchor although the screenshots show them anchored (likely the harness pairing the wrong "Explain" trigger, and measuring the picker before its results load); Note's Library panel (a side panel, not a popover) and the Reading status pop-up at the right edge. Showing the database table at narrow widths (P0-1 fix) exposes its S1 overflow (outside-pane 101→288, nested sideways scroll, board "+ New" overlap), now measurable. The ID field's "Choose files…" and three sheet headers count as fixed once the sheet header probe skips stacked block headers.
 - B1's recaptured visual baseline (`target/key-baselines-recapture`) was deleted with the wave-a-merge worktree. Recapture at a known commit before the next zero-pixel gate.
 - The T3 Code upstream clone was deleted with the c-key-agent worktree. Reclone from github.com/JonasWeinert/key-agent when the fork needs updating.
 - `host.test.ts` (agent) needs `key-agent-host` built first; the test should build or skip clearly.

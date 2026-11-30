@@ -4,7 +4,7 @@ import { entityPage } from "./actions-library";
 // "Search library", which filters the library by it, and "Open overview", its own page;
 // right-click offers both as menu items. Item links in notes (key://person/…) take part
 // through `ItemLayer`, which shows the same popover.
-import { useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { Creator } from "./citation";
 import { FilterLink, FilterLinks, showInLibrary, sourceFilter } from "./filter-links";
@@ -17,6 +17,7 @@ import type { MenuEntry } from "./contributions/menus";
 import type { SearchFilter } from "./search-field";
 import "./entity.css";
 import { useDismiss } from "@key-reader/ui/dismiss";
+import { useAnchoredOverlay } from "@key/design-system/anchored";
 
 export type EntityKind = "person" | "venue" | "topic" | "tag";
 export const ENTITY_KINDS: readonly EntityKind[] = ["person", "venue", "topic", "tag"];
@@ -123,7 +124,6 @@ export function EntityPopover({
   const [current, setCurrent] = useState(entity);
   const [data, setData] = useState<Facts | null>();
   const ref = useRef<HTMLDivElement>(null);
-  const [place, setPlace] = useState<{ left: number; top: number }>();
   useEffect(() => {
     if (!invoke || !workspaceId) return;
     let live = true;
@@ -135,13 +135,7 @@ export function EntityPopover({
       live = false;
     };
   }, [invoke, workspaceId, current.kind, current.id]);
-  useLayoutEffect(() => {
-    const box = anchor instanceof Element ? anchor.getBoundingClientRect() : anchor;
-    const width = ref.current?.offsetWidth ?? 300;
-    const height = ref.current?.offsetHeight ?? 160;
-    const below = box.bottom + 6 + height < window.innerHeight;
-    setPlace({ left: Math.max(8, Math.min(box.left, window.innerWidth - width - 8)), top: below ? box.bottom + 6 : Math.max(8, box.top - height - 6) });
-  }, [anchor, data]);
+  useAnchoredOverlay(true, ref, anchor, { gap: 6 });
   // Outside presses, scrolling away (or the chip scrolling out of view) and Escape close it.
   const anchorRef = useRef<Element | null>(anchor instanceof Element ? anchor : null);
   anchorRef.current = anchor instanceof Element ? anchor : null;
@@ -163,7 +157,6 @@ export function EntityPopover({
       role="dialog"
       aria-label={data?.title ?? current.name}
       data-kind={current.kind}
-      style={place ? { left: place.left, top: place.top } : { visibility: "hidden" }}
       {...entityAttrs(current)}
       data-no-preview=""
       onKeyDown={(e) => {

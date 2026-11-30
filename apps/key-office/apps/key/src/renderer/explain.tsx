@@ -11,6 +11,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { useDismiss } from "@key-reader/ui/dismiss";
+import { useAnchoredOverlay } from "@key/design-system/anchored";
 import { Icon, type IconName } from "./icons";
 import { HELP, type EmptyEntry, type EmptyId, type ExplainEntry, type ExplainId, type HintEntry, type HintId, type TermEntry, type TipEntry, type TipId } from "./help-content";
 import "./menu.css";
@@ -88,30 +89,12 @@ function ExplainPopover({
   onClose: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  const [place, setPlace] = useState<{ left: number; top: number; maxHeight: number }>();
+  const [placed, setPlaced] = useState(false);
   const titleId = `${id}-title`;
-  useLayoutEffect(() => {
-    const position = () => {
-      const box = anchor.current?.getBoundingClientRect();
-      const el = ref.current;
-      if (!box || !el) return;
-      const margin = 8;
-      const width = el.offsetWidth;
-      const height = el.scrollHeight;
-      const below = window.innerHeight - box.bottom - margin - 6;
-      const above = box.top - margin - 6;
-      const down = height <= below || below >= above;
-      const maxHeight = Math.max(120, down ? below : above);
-      const top = down ? box.bottom + 6 : Math.max(margin, box.top - 6 - Math.min(height, maxHeight));
-      setPlace({ left: Math.max(margin, Math.min(box.left - 12, window.innerWidth - width - margin)), top, maxHeight });
-    };
-    position();
-    window.addEventListener("resize", position);
-    return () => window.removeEventListener("resize", position);
-  }, [anchor]);
+  // Under its ⓘ (above when there is no room), kept on screen and following it as the page scrolls.
+  useAnchoredOverlay(true, ref, anchor, { gap: 6, onPlace: () => setPlaced(true) });
   // Focus moves in once it is placed (a hidden element takes no focus), so screen readers
   // read it; the dismiss layer gives focus back to the trigger on Escape.
-  const placed = !!place;
   useEffect(() => {
     if (placed) ref.current?.focus({ preventScroll: true });
   }, [placed]);
@@ -125,7 +108,6 @@ function ExplainPopover({
       aria-labelledby={titleId}
       tabIndex={-1}
       data-help={help}
-      style={place ? { left: place.left, top: place.top, maxHeight: place.maxHeight } : { visibility: "hidden" }}
     >
       <header>
         <h4 id={titleId}>{entry.title}</h4>

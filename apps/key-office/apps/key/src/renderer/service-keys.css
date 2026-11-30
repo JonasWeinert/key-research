@@ -66,7 +66,7 @@
   font-family: var(--kx-font);
 }
 .kx-service-input::placeholder {
-  color: var(--kx-text-3);
+  color: var(--kx-field-placeholder);
 }
 .kx-service-link {
   display: inline-flex;

@@ -53,7 +53,7 @@
   font: var(--kx-font-size-body) var(--kx-font);
 }
 .kx-settings-search input::placeholder {
-  color: var(--kx-text-3);
+  color: var(--kx-field-placeholder);
 }
 .kx-settings-search input::-webkit-search-cancel-button {
   -webkit-appearance: none;
@@ -339,7 +339,7 @@ input.kx-settings-select {
   box-shadow: inset 0 0 0 0.5px var(--kx-line-strong);
 }
 input.kx-settings-select::placeholder {
-  color: var(--kx-text-3);
+  color: var(--kx-field-placeholder);
 }
 .kx-settings-link {
   display: inline-flex;
@@ -480,7 +480,7 @@ input.kx-settings-select::placeholder {
   font: var(--kx-font-size-small) var(--kx-font);
 }
 .kx-settings-form input::placeholder {
-  color: var(--kx-text-3);
+  color: var(--kx-field-placeholder);
 }
 .kx-settings-form input:focus {
   box-shadow: inset 0 0 0 1px var(--kx-accent), 0 0 0 3px var(--kx-accent-soft);

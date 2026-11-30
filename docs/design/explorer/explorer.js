@@ -1,4 +1,4 @@
-/* Key design explorer. Offline, no dependencies. Renders four directions from tokens.js. */
+/* Key design explorer. Offline, no dependencies. Renders six directions from tokens.js. */
 (function () {
   "use strict";
   const KX = window.KX;
@@ -51,16 +51,20 @@
   const alpha = (c, a) => { const p = parse(c); return `rgb(${p.r} ${p.g} ${p.b} / ${a})`; };
 
   /* ───────────── State ───────────── */
-  const DEF = { view: "overview", dir: "A", theme: "light", density: "regular", accent: "default", pane: 520, cmpL: "A", cmpR: "D", win: 1280 };
+  const DEF = { view: "overview", dir: "A", theme: "light", density: "regular", accent: "default", bg: "default", badges: "default", pane: 520, cmpL: "A", cmpR: "D", win: 1280 };
   const state = { ...DEF };
   try { Object.assign(state, JSON.parse(localStorage.getItem("kx-explorer") || "{}")); } catch (e) { /* storage unavailable */ }
   (location.hash.slice(1) || "").split("&").forEach((kv) => {
     const [k, v] = kv.split("=");
     if (k in DEF && v) state[k] = k === "pane" || k === "win" ? Math.max(200, Math.min(2400, +v)) : decodeURIComponent(v);
   });
+  if (!KX.directions[state.dir]) state.dir = "A";
+  if (!KX.directions[state.cmpL]) state.cmpL = "A";
+  if (!KX.directions[state.cmpR]) state.cmpR = "D";
+  if (!(state.bg === "default" || /^#[0-9a-f]{6}$/i.test(state.bg) || KX.backgrounds.some((b) => b.id === state.bg))) state.bg = "default";
   const save = () => {
     try { localStorage.setItem("kx-explorer", JSON.stringify(state)); } catch (e) { /* ignore */ }
-    const hash = ["view", "dir", "theme", "density", "accent", "pane"].map((k) => `${k}=${encodeURIComponent(state[k])}`).join("&");
+    const hash = ["view", "dir", "theme", "density", "accent", "bg", "badges", "pane"].map((k) => `${k}=${encodeURIComponent(state[k])}`).join("&");
     history.replaceState(null, "", "#" + hash);
   };
   const media = window.matchMedia("(prefers-color-scheme: dark)");
@@ -69,33 +73,113 @@
   const CONTENT_W = 1040;
   const PRESETS = [["20/80", 0.2], ["33/67", 0.33], ["50/50", 0.5]];
 
+  /* ───────────── Background derivation ───────────── */
+  function toHsl(hex) {
+    const { r, g, b } = parse(hex);
+    const R = r / 255, G = g / 255, B = b / 255, mx = Math.max(R, G, B), mn = Math.min(R, G, B), l = (mx + mn) / 2;
+    if (mx === mn) return { h: 0, s: 0, l };
+    const dd = mx - mn, s = l > 0.5 ? dd / (2 - mx - mn) : dd / (mx + mn);
+    const h = mx === R ? (G - B) / dd + (G < B ? 6 : 0) : mx === G ? (B - R) / dd + 2 : (R - G) / dd + 4;
+    return { h: h * 60, s, l };
+  }
+  function fromHsl({ h, s, l }) {
+    s = Math.max(0, Math.min(1, s)); l = Math.max(0, Math.min(1, l));
+    const k = (n) => (n + h / 30) % 12, a = s * Math.min(l, 1 - l);
+    const f = (n) => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
+    return toHex({ r: f(0) * 255, g: f(8) * 255, b: f(4) * 255 });
+  }
+  const step = (hex, dl, ds = 1) => { const x = toHsl(hex); return fromHsl({ h: x.h, s: x.s * ds, l: x.l + dl }); };
+  // The base colour for the chosen background in this mode, or null for the direction default.
+  // A custom colour keeps its own value in light mode; in dark mode it becomes a dark colour of
+  // the same hue, with its saturation capped so the ground stays neutral enough for ink.
+  function bgBase(id, m) {
+    if (!id || id === "default") return null;
+    if (id[0] === "#") {
+      if (m === "light") return id;
+      const x = toHsl(id);
+      return fromHsl({ h: x.h, s: Math.min(x.s, 0.4) * 0.45, l: 0.115 });
+    }
+    const b = KX.backgrounds.find((x) => x.id === id);
+    return b ? b[m] : null;
+  }
+  // Raised, sunken, sidebar and header follow one rule in each mode, so any base keeps the same
+  // structure: in light the sidebar is the deepest step and raised is lighter than the window;
+  // in dark raised and sidebar are lighter than the window and sunken darker.
+  function deriveSurfaces(c, base, dark, d) {
+    const headerTinted = d[dark ? "dark" : "light"]["header-bg"] !== d[dark ? "dark" : "light"].bg;
+    c.bg = base;
+    if (!dark) {
+      c["bg-raised"] = mix(base, "#ffffff", 0.7);
+      c["bg-sunken"] = step(base, -0.03);
+      c["sidebar-solid"] = step(base, -0.075, 1.15);
+      c["header-bg"] = headerTinted ? step(base, -0.015) : base;
+    } else {
+      c["bg-raised"] = step(base, 0.055);
+      c["bg-sunken"] = step(base, -0.025);
+      c["sidebar-solid"] = step(base, 0.03);
+      c["header-bg"] = headerTinted ? step(base, 0.012) : base;
+    }
+  }
+
   /* ───────────── Tokens ───────────── */
-  function resolve(dirId, m, density, accentId) {
+  function resolve(dirId, m, density, accentId, bgId, badgeMode) {
     const d = KX.directions[dirId];
+    const fl = d.flags || {};
     const c = { ...d[m] };
     const dark = m === "dark";
+    const base = bgBase(bgId, m);
+    if (base) {
+      deriveSurfaces(c, base, dark, d);
+      // A tinted ground eats the field edge: raise the border's alpha until the edge holds
+      // Key's 1.5:1 floor (S2) against the new window colour.
+      const edge = (k, fill, hover) => {
+        const p = parse(c[k]); let a = p.a;
+        const on = over(c[fill], c.bg);
+        for (let i = 0; i < 30 && ratio(toHex(over(alpha(c[k], a), on)), c.bg) < 1.55; i++) a = Math.min(0.7, a + 0.02);
+        if (a !== p.a) { c[k] = alpha(c[k], +a.toFixed(3)); if (hover) c[hover] = alpha(c[k], +Math.min(0.8, a + 0.1).toFixed(3)); }
+      };
+      edge("field-border", "field-bg", "field-border-hover");
+      edge("search-border", "search-bg");
+    }
     const acc = KX.accents.find((a) => a.id === accentId);
     if (acc && acc.id !== "default") {
       c.accent = acc[m];
       c["accent-text"] = acc[m];
-      c["selection-inactive"] = dirId === "B" ? c["selection-inactive"] : alpha(acc[m], dark ? 0.22 : 0.12);
-      if (dirId === "D") c["sidebar-selected"] = acc[m];
+      if (!fl.greyInactive) c["selection-inactive"] = alpha(acc[m], dark ? 0.22 : 0.12);
+      if (fl.filledSelection) c["sidebar-selected"] = acc[m];
     }
     c["accent-ink"] = ratio("#ffffff", c.accent) >= 4.5 ? "#ffffff" : "#111114";
-    if (dirId === "D") c["sidebar-selected-ink"] = ratio("#ffffff", c["sidebar-selected"]) >= 4.5 ? "#ffffff" : "#10180b";
+    if (fl.filledSelection) c["sidebar-selected-ink"] = ratio("#ffffff", c["sidebar-selected"]) >= 4.5 ? "#ffffff" : "#10180b";
     c["accent-text"] = textSafe(c["accent-text"], [c.bg, c["bg-sunken"], c["bg-raised"]], dark);
     c["accent-soft"] = alpha(c.accent, dark ? 0.2 : 0.11);
     // Guarantee AA for secondary ink and placeholders on every surface they sit on.
     const fieldOn = over(c["field-bg"], c.bg), searchOn = over(c["search-bg"], c.bg);
-    c["text-2"] = textSafe(c["text-2"], [c.bg, c["bg-sunken"], c["sidebar-solid"], c["bg-raised"]], dark);
+    c["text-2"] = textSafe(c["text-2"], [c.bg, c["bg-sunken"], c["sidebar-solid"], c["bg-raised"], c["header-bg"]], dark);
     c["field-placeholder"] = textSafe(c["field-placeholder"], [fieldOn, searchOn, c.bg], dark);
     for (const s of ["red", "green", "amber"]) {
       c[`${s}-text`] = textSafe(c[s], [c.bg, c["bg-raised"], over(alpha(c[s], 0.12), c.bg)], dark);
     }
-    c["pill-fill"] = c["badge-fill"] === "100%" ? "100%" : dark ? "24%" : "16%";
+    // Matched search terms: Key's highlight yellow as a tint, so ink keeps its own contrast.
+    c["match-bg"] = dark ? "rgb(255 204 0 / 0.3)" : "rgb(255 196 0 / 0.36)";
+    // Status capsules. Solid capsules darken (light) or lighten (dark) each fill until one label
+    // colour holds 4.5:1 on all of them; tinted capsules keep the status hue as a dot.
+    const solid = !!fl.solidCapsules;
+    c["pill-fill"] = solid ? "100%" : dark ? "24%" : "16%";
+    const capInk = dark ? "#121210" : "#ffffff";
+    for (const s of ["green", "amber", "red"]) {
+      let f = c[s];
+      if (solid) for (let i = 0; i < 24 && ratio(capInk, f) < 4.5; i++) f = mix(f, dark ? "#ffffff" : "#000000", 0.06);
+      c[`cap-${s}`] = f;
+    }
+    c["cap-grey"] = solid ? (dark ? "#a9a8a0" : "#6b6960") : c["text-2"];
+    c["cap-ink"] = solid ? capInk : c.text;
+    // Kind badges: filled, tinted, or glyph only (a 0% fill), by direction or by the Badges control.
+    const mode = badgeMode === "filled" || badgeMode === "tinted" ? badgeMode : fl.filledBadges ? "filled" : d[m]["badge-fill"] === "0%" ? "glyph" : "tinted";
+    if (mode === "filled") { c["badge-fill"] = "100%"; c["badge-ink-mix"] = "0%"; }
+    if (mode === "tinted" && (c["badge-fill"] === "100%" || c["badge-fill"] === "0%")) { c["badge-fill"] = dark ? "20%" : "15%"; c["badge-ink-mix"] = "100%"; }
     const kinds = KX.kinds[m];
     for (const k in kinds) c[`kind-${k}`] = kinds[k];
-    if (dirId === "B") for (const k in kinds) c[`kind-${k}`] = textSafe(kinds[k], [c.bg], dark, 3);
+    if (mode === "glyph") for (const k in kinds) c[`kind-${k}`] = textSafe(kinds[k], [c.bg], dark, 3);
 
     const mt = { ...d.metrics };
     const dn = KX.density[density] || KX.density.regular;
@@ -116,15 +200,20 @@
     vars["--kx-ease"] = "cubic-bezier(0.2, 0.8, 0.2, 1)";
     vars["--kx-duration-fast"] = "120ms"; vars["--kx-duration"] = "180ms"; vars["--kx-duration-slow"] = "240ms";
     vars["--kx-radius-pill"] = "999px";
-    return { vars, c, mt, d };
+    return { vars, c, mt, d, flags: fl, badgeMode: mode };
   }
   function applyStage(el, dirId) {
     const m = mode();
-    const t = resolve(dirId, m, state.density, state.accent);
+    const t = resolve(dirId, m, state.density, state.accent, state.bg, state.badges);
     for (const k in t.vars) el.style.setProperty(k, t.vars[k]);
     el.dataset.dir = dirId;
     el.dataset.mode = m;
     el.dataset.density = state.density;
+    // Direction behaviour reaches the stylesheet as data attributes, never as direction ids.
+    el.dataset.selection = t.flags.filledSelection ? "filled" : "plain";
+    el.dataset.badges = t.badgeMode;
+    el.dataset.capsules = t.flags.solidCapsules ? "solid" : "tinted";
+    el.dataset.rowTitles = t.flags.heavyRowTitles ? "heavy" : "regular";
     return t;
   }
 
@@ -330,7 +419,8 @@
     more.hidden = true;
     const w = row.getBoundingClientRect().width;
     const active = chips.filter((c) => c.getAttribute("aria-pressed") === "true").length;
-    $(".filters-btn .n", row).textContent = active ? `${active} on` : `${chips.length}`;
+    const cur = chips.find((c) => c.getAttribute("aria-pressed") === "true");
+    $(".filters-btn .n", row).textContent = row.classList.contains("single") ? (cur ? cur.firstChild.textContent.trim() : "") : active ? `${active} on` : `${chips.length}`;
     if (w < 300) { row.classList.add("as-button"); return; }
     const edge = () => rightOf(row) + 0.5;
     if (chips.every((c) => rightOf(c) <= edge())) return;
@@ -386,6 +476,7 @@
       else if (t.classList.contains("otabs")) fitTabs(t);
       else if (t.classList.contains("tabbar")) fitTabStrip(t);
       else if (t.classList.contains("pane-body")) updatePaneMeta(t);
+      else if (t.classList.contains("gs-field")) fitTokens(t);
     }
   });
   function updatePaneMeta(body) {
@@ -397,7 +488,9 @@
     $(".tier", meta).textContent = tier;
   }
   function wire(root) {
-    $$(".otb, .chiprow, .otabs, .tabbar, .pane-body", root).forEach((el) => ro.observe(el));
+    const els = $$(".otb, .chiprow, .otabs, .tabbar, .pane-body, .gs-field", root);
+    if (root.matches && root.matches(".gs-field, .chiprow")) els.push(root);
+    els.forEach((el) => ro.observe(el));
     $$(".tblwrap", root).forEach((w) => w.addEventListener("scroll", () => w.classList.toggle("scrolled-x", w.scrollLeft > 0), { passive: true }));
   }
 
@@ -584,7 +677,7 @@
   }
 
   /* ───────────── Overlay contents ───────────── */
-  function overlayFor(kind, anchor) {
+  function overlayFor(kind, anchor, o2) {
     if (kind === "sort") {
       const el = document.createElement("div");
       el.className = "popover";
@@ -642,6 +735,44 @@
     if (kind === "sync") {
       return { el: menuEl([{ head: "Zotero · plugin sync" }, { label: "Sync now", icon: "sync" }, { label: "Show sync log" }, "-", { label: "Zotero settings…", icon: "gear" }]), side: "top", align: "start" };
     }
+    if (kind === "gsfilter") {
+      const field = (o2 && o2.field) || anchor.dataset.field;
+      const el = document.createElement("div");
+      el.className = "popover";
+      if (field === "year") {
+        el.style.width = "272px";
+        el.innerHTML = `<p class="pop-title">Year</p><div class="frow" style="grid-template-columns:auto minmax(0,1fr) auto minmax(0,1fr)"><span class="t2" style="font-size:var(--kx-font-size-small)">From</span><label class="field"><input value="2018" aria-label="From year" inputmode="numeric"></label><span class="t2" style="font-size:var(--kx-font-size-small)">to</span><label class="field"><input value="2026" aria-label="To year" inputmode="numeric"></label></div>
+          <div class="wrap" style="gap:4px;margin-top:2px">${["Last 5 years", "Since 2020", "Any year"].map((l) => `<button class="chip" aria-pressed="false">${l}</button>`).join("")}</div>
+          <div class="pop-foot"><button class="btn btn-quiet btn-sm">Remove filter</button><span class="push"></span><button class="btn btn-primary btn-sm">Apply</button></div>`;
+      } else if (field === "collection") {
+        el.style.width = "300px";
+        el.innerHTML = `<label class="field search">${ic("search")}<input placeholder="Find a collection" aria-label="Find a collection"></label>
+          <div class="picker-list" role="listbox" aria-label="Collections">${[["Thesis", 86, true], ["Chapter 2: why preregistered effects shrink", 34], ["Chapter 3: health and income in later life, panel evidence", 52], ["Systematic review: implementation intentions", 140], ["Methods reading group, winter term 2026–27", 23]].map(([l, n, on]) => `<button class="pick gs-pick" role="option" aria-selected="${!!on}"><span class="ck">${on ? ic("check") : ""}</span><span class="t trunc">${esc(l)}</span><span class="t2 tnum">${n}</span></button>`).join("")}</div>
+          <div class="pop-foot"><label class="check" style="font-size:var(--kx-font-size-small)"><input type="checkbox" checked>Include subcollections</label></div>`;
+      } else if (field === "tag") {
+        el.style.width = "300px";
+        el.innerHTML = `<p class="pop-title">Tag</p><div class="frow" style="grid-template-columns:minmax(0,0.9fr) minmax(0,1.1fr)"><span class="popup"><select aria-label="Operator"><option>is not</option><option>is</option></select>${ic("chev-down")}</span><label class="field"><input value="draft" aria-label="Tag"></label></div>
+          <div class="pop-foot"><button class="btn btn-quiet btn-sm">Remove filter</button><span class="push"></span><button class="btn btn-primary btn-sm">Apply</button></div>`;
+      } else if (field === "author") {
+        el.style.width = "300px";
+        el.innerHTML = `<label class="field search">${ic("search")}<input value="Ok" aria-label="Author"></label><div class="picker-list" role="listbox" aria-label="Authors">${[["Okafor, Amara", 9], ["Okonkwo, Chidi", 2]].map(([l, n]) => `<button class="pick gs-pick" role="option"><span class="ck"></span><span class="t trunc">${l}</span><span class="t2 tnum">${n}</span></button>`).join("")}</div>`;
+      } else {
+        return { el: menuEl([{ head: "Type" }, ...["Journal article", "PDF", "Book", "Book chapter", "Preprint", "Thesis", "Dataset", "Web page", "Video"].map((l, i) => ({ label: l, check: i < 2 }))]), side: "bottom", align: "start" };
+      }
+      return { el, side: "bottom", align: "start" };
+    }
+    if (kind === "gsadd") {
+      const p = anchor.closest("[data-gs]");
+      const add = (key, k, v) => () => {
+        const toks = $(".gs-toks", p), more = $(".ftok.more", toks);
+        const t = document.createElement("span");
+        t.className = "ftok"; t.dataset.ftok = key;
+        t.innerHTML = `<button class="ftok-b" data-overlay="gsfilter" data-field="${key}" aria-label="${k} ${v}. Edit filter"><span class="k">${k}</span><span class="v">${v}</span></button><button class="ftok-x" aria-label="Remove the ${k} filter">${ic("x")}</button>`;
+        toks.insertBefore(t, more);
+        fitTokens($(".gs-field", p));
+      };
+      return { el: menuEl([{ head: "Add a filter" }, { label: "Type", icon: "article", run: add("type", "Type", "Article, PDF") }, { label: "Year", icon: "clock", run: add("year", "Year", "2020–2026") }, { label: "Author", icon: "person", run: add("author", "Author", "Okafor") }, { label: "Tag", icon: "tag", run: add("tag", "Tag", "replication") }, { label: "Collection", icon: "folder", run: add("collection", "Collection", "Chapter 2") }, "-", { label: "Search syntax…", sc: "⌘/" }]), side: "bottom", align: "end" };
+    }
     if (kind === "cite") return { el: citePicker(), side: "bottom", align: "start" };
     return { el: menuEl([{ label: "Open" }]), side: "bottom", align: "start" };
   }
@@ -654,7 +785,7 @@
     return el;
   }
   document.addEventListener("click", (e) => {
-    const trig = e.target.closest("[data-overlay], [data-more], [data-chips-more], [data-tabs-more], [data-tabstrip-more]");
+    const trig = e.target.closest("[data-overlay], [data-more], [data-chips-more], [data-tabs-more], [data-tabstrip-more], [data-gs-more]");
     if (!trig) return;
     e.preventDefault();
     const open = Overlay.stack.find((s) => s.anchor === trig && !s.opts.tooltip);
@@ -663,10 +794,14 @@
       const tb = trig.closest(".otb");
       return Overlay.open(trig, menuEl(toolbarMoreItems(tb)), { side: "bottom", align: "end" });
     }
+    if (trig.dataset.gsMore != null) {
+      const items = $$(".ftok.is-collapsed", trig.closest(".gs-toks")).map((t) => ({ label: `${$(".k", t).textContent}: ${$(".v", t).textContent}`, run: () => setTimeout(() => { const sp = overlayFor("gsfilter", trig, { field: t.dataset.ftok }); Overlay.open(trig, sp.el, { side: sp.side, align: sp.align }); }, 0) }));
+      return Overlay.open(trig, menuEl([{ head: "Filters" }, ...items]), { side: "bottom", align: "start" });
+    }
     if (trig.dataset.chipsMore != null) {
       const row = trig.closest(".chiprow");
       const items = $$(".chip:not(.more):not(.filters-btn)", row).filter((c) => row.classList.contains("as-button") || c.classList.contains("is-collapsed"))
-        .map((c) => ({ label: c.firstChild.textContent.trim(), check: c.getAttribute("aria-pressed") === "true", run: () => { c.setAttribute("aria-pressed", c.getAttribute("aria-pressed") !== "true"); fitChips(row); } }));
+        .map((c) => ({ label: c.firstChild.textContent.trim(), check: c.getAttribute("aria-pressed") === "true", run: () => pressChip(c) }));
       return Overlay.open(trig, menuEl(items), { side: "bottom", align: "start" });
     }
     if (trig.dataset.tabsMore != null) {
@@ -701,8 +836,8 @@
       const wrap = seg.closest(".otabs");
       if (wrap) fitTabs(wrap);
     }
-    const chip = e.target.closest(".chip:not(.more):not(.filters-btn)");
-    if (chip) { chip.setAttribute("aria-pressed", chip.getAttribute("aria-pressed") !== "true"); fitChips(chip.closest(".chiprow")); }
+    const chip = e.target.closest(".chiprow .chip:not(.more):not(.filters-btn)");
+    if (chip) pressChip(chip);
     const row = e.target.closest(".row");
     if (row && !e.target.closest("button")) {
       $$(".row", row.parentElement).forEach((r) => { r.classList.toggle("sel", r === row); r.setAttribute("aria-selected", r === row); });
@@ -735,6 +870,14 @@
     const closeM = e.target.closest("[data-close]");
     if (closeM) closeModal(closeM.closest(".win"));
   });
+  // Facet rows toggle; single-choice rows (search scopes) select one and re-run the search.
+  function pressChip(chip) {
+    const row = chip.closest(".chiprow");
+    if (!row.classList.contains("single")) { chip.setAttribute("aria-pressed", chip.getAttribute("aria-pressed") !== "true"); fitChips(row); return; }
+    $$(".chip", row).forEach((c) => c.setAttribute("aria-pressed", c === chip));
+    const p = row.closest("[data-gs]");
+    if (p) gsRefresh(p, { scope: chip.dataset.scope, sel: 0 }); else fitChips(row);
+  }
   // Lists: arrow keys move the selection (selection is the focus indicator).
   document.addEventListener("keydown", (e) => {
     const list = e.target.closest && e.target.closest(".list");
@@ -787,34 +930,55 @@
 
   /* ───────────── Top bar ───────────── */
   const KEY_MARK = `<svg viewBox="0 0 96 94" aria-hidden="true"><rect width="96" height="94" rx="26" fill="#16161D"/><rect x="10" y="10" width="76" height="62" rx="16" fill="#DCD7BA"/><rect x="28" y="24" width="9" height="34" rx="2.5" fill="#6F9B4B"/><path d="M63 28L46 41L63 54" fill="none" stroke="#16161D" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-  function renderTop() {
-    const D = KX.directions;
+  function renderTop(t) {
+    const D = KX.directions, m = mode(), cur = D[state.dir];
+    const custom = state.bg[0] === "#";
+    const fails = state.bg !== "default" ? contrastRows(t.c).filter((r) => r[4] >= 4.5 && ratio(hexOf(r[2]), hexOf(r[3])) < r[4]) : [];
+    const bgSw = KX.backgrounds.map((b) => `<button class="x-swatch ${b.id === "default" ? "is-default" : "is-bg"}" style="--sw:${b.id === "default" ? "transparent" : b[m]}" aria-pressed="${state.bg === b.id}" data-bg="${b.id}" aria-label="${b.name}" data-tip="${b.name}${b.id === "default" ? "" : ` · ${b[m]}`}"></button>`).join("");
+    const customVal = custom ? state.bg : "#e8e4d4";
     $("#top").innerHTML = `
       <div class="x-bar">
         <div class="x-brand">${KEY_MARK}<span>Key design explorer</span></div>
         <div class="seg" role="tablist" aria-label="View" data-x>${[["overview", "Overview"], ["components", "Components"], ["screens", "Screens"], ["compare", "Compare"]].map(([v, l]) => `<button class="seg-btn" role="tab" aria-pressed="${state.view === v}" data-view="${v}">${l}</button>`).join("")}</div>
         <span class="x-spacer"></span>
-        <div class="seg x-dirseg" role="radiogroup" aria-label="Direction (keys 1 to 4)" data-x>${Object.values(D).map((d, i) => `<button class="seg-btn" role="radio" aria-checked="${state.dir === d.id}" aria-pressed="${state.dir === d.id}" data-dir="${d.id}" data-tip="${d.name} · key ${i + 1}"><b>${d.id}</b>${d.name}</button>`).join("")}</div>
+        <div class="x-group"><span class="x-label" id="lbl-badge">Badges</span><div class="seg" role="radiogroup" aria-labelledby="lbl-badge" data-x>${[["default", "Direction"], ["tinted", "Tinted"], ["filled", "Filled"]].map(([k, l]) => `<button class="seg-btn" aria-pressed="${state.badges === k}" data-badges="${k}">${l}</button>`).join("")}</div></div>
+        <div class="x-group"><span class="x-label" id="lbl-dir">Direction</span>
+          <div class="seg x-dirseg" role="radiogroup" aria-labelledby="lbl-dir" data-x>${Object.values(D).map((d, i) => `<button class="seg-btn" role="radio" aria-checked="${state.dir === d.id}" aria-pressed="${state.dir === d.id}" data-dir="${d.id}" aria-label="${d.id} · ${d.name}" data-tip="${d.name} · key ${i + 1}">${d.id}</button>`).join("")}</div>
+          <span class="x-dirname">${esc(cur.name)}</span></div>
       </div>
       <div class="x-bar">
-        <div class="x-group"><span class="x-label" id="lbl-app">Appearance</span><div class="seg" role="radiogroup" aria-labelledby="lbl-app" data-x>${["light", "dark", "auto"].map((t) => `<button class="seg-btn" aria-pressed="${state.theme === t}" data-theme-set="${t}">${t[0].toUpperCase() + t.slice(1)}</button>`).join("")}</div></div>
-        <div class="x-group"><span class="x-label" id="lbl-den">Density</span><div class="seg" role="radiogroup" aria-labelledby="lbl-den" data-x>${["compact", "regular", "comfortable"].map((t) => `<button class="seg-btn" aria-pressed="${state.density === t}" data-density="${t}">${t[0].toUpperCase() + t.slice(1)}</button>`).join("")}</div></div>
-        <div class="x-group"><span class="x-label" id="lbl-acc">Accent</span><div class="x-swatches" role="radiogroup" aria-labelledby="lbl-acc">${KX.accents.map((a) => `<button class="x-swatch ${a.id === "default" ? "is-default" : ""}" style="--sw:${a.id === "default" ? "transparent" : a[mode()]}" aria-pressed="${state.accent === a.id}" data-accent="${a.id}" aria-label="${a.name}" data-tip="${a.name}"></button>`).join("")}</div></div>
+        <div class="x-group"><span class="x-label" id="lbl-app">Appearance</span><div class="seg" role="radiogroup" aria-labelledby="lbl-app" data-x>${["light", "dark", "auto"].map((th) => `<button class="seg-btn" aria-pressed="${state.theme === th}" data-theme-set="${th}">${th[0].toUpperCase() + th.slice(1)}</button>`).join("")}</div></div>
+        <div class="x-group"><span class="x-label" id="lbl-den">Density</span><div class="seg" role="radiogroup" aria-labelledby="lbl-den" data-x>${["compact", "regular", "comfortable"].map((th) => `<button class="seg-btn" aria-pressed="${state.density === th}" data-density="${th}">${th[0].toUpperCase() + th.slice(1)}</button>`).join("")}</div></div>
+        <div class="x-group"><span class="x-label" id="lbl-acc">Accent</span><div class="x-swatches" role="radiogroup" aria-labelledby="lbl-acc">${KX.accents.map((a) => `<button class="x-swatch ${a.id === "default" ? "is-default" : ""}" style="--sw:${a.id === "default" ? "transparent" : a[m]}" aria-pressed="${state.accent === a.id}" data-accent="${a.id}" aria-label="${a.name}" data-tip="${a.name}"></button>`).join("")}</div></div>
+        <div class="x-group"><span class="x-label" id="lbl-bg">Background</span><div class="x-swatches" role="radiogroup" aria-labelledby="lbl-bg">${bgSw}<label class="x-swatch is-custom" aria-pressed="${custom}" data-tip="Custom colour${custom ? ` · ${state.bg}` : ""}" style="--sw:${custom ? bgBase(state.bg, m) : "transparent"}">${ic("plus")}<input type="color" data-bg-custom value="${customVal}" aria-label="Custom background colour"></label></div>
+          ${fails.length ? `<span class="x-warn" role="status" data-tip="${esc(`Below AA: ${fails.map((r) => r[1]).join("; ")}`)}">${ic("warn", "sm")}<span>${fails.length} below AA</span></span>` : ""}</div>
         <span class="x-spacer"></span>
         <div class="x-group x-range"><label class="x-label" for="pane-range">Pane width</label><input id="pane-range" type="range" min="200" max="1400" step="1" value="${state.pane}"><output id="pane-out" for="pane-range">${state.pane}px</output>
           <div class="seg" role="group" aria-label="Split presets (pane is the narrow side of a 1280px window)" data-x>${PRESETS.map(([l, f]) => `<button class="seg-btn" data-preset="${f}" aria-pressed="false" data-tip="Narrow side of a ${l} split: ${Math.round(CONTENT_W * f)}px">${l}</button>`).join("")}<button class="seg-btn" data-preset="1" aria-pressed="false" data-tip="Whole content area: 1040px">Full</button></div></div>
       </div>`;
   }
+  const hexOf = (v) => (typeof v === "string" ? v : toHex(v));
   document.addEventListener("click", (e) => {
-    const b = e.target.closest("#top [data-view], #top [data-dir], #top [data-theme-set], #top [data-density], #top [data-accent], #top [data-preset]");
+    const b = e.target.closest("#top [data-view], #top [data-dir], #top [data-theme-set], #top [data-density], #top [data-accent], #top [data-preset], #top [data-bg], #top [data-badges]");
     if (!b) return;
     if (b.dataset.view) { state.view = b.dataset.view; render(true); }
     else if (b.dataset.dir) setDir(b.dataset.dir);
     else if (b.dataset.themeSet) { state.theme = b.dataset.themeSet; render(); }
     else if (b.dataset.density) { state.density = b.dataset.density; render(); }
     else if (b.dataset.accent) { state.accent = b.dataset.accent; render(); }
+    else if (b.dataset.bg) { state.bg = b.dataset.bg; render(); }
+    else if (b.dataset.badges) { state.badges = b.dataset.badges; render(); }
     else if (b.dataset.preset) setPane(Math.round(CONTENT_W * +b.dataset.preset));
   });
+  // The colour picker restyles live while it is open, and re-renders (contrast table, warning) on change.
+  document.addEventListener("input", (e) => {
+    if (!e.target.matches("[data-bg-custom]")) return;
+    state.bg = e.target.value;
+    applyStage(document.body, state.dir);
+    $$("[data-cmp-stage]").forEach((el) => applyStage(el, state[el.dataset.cmpStage]));
+    document.documentElement.style.background = getComputedStyle(document.body).getPropertyValue("--kx-bg-sunken");
+  });
+  document.addEventListener("change", (e) => { if (e.target.matches("[data-bg-custom]")) { state.bg = e.target.value; render(); } });
   document.addEventListener("input", (e) => { if (e.target.id === "pane-range") setPane(+e.target.value); if (e.target.matches("[data-win]")) { state.win = +e.target.value; render(); } });
   document.addEventListener("change", (e) => {
     if (e.target.matches("[data-cmp]")) { state[e.target.dataset.cmp] = e.target.value; render(); }
@@ -824,8 +988,9 @@
   document.addEventListener("keydown", (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.target.closest && e.target.closest("input, textarea, select, [contenteditable]")) return;
-    const n = ["1", "2", "3", "4"].indexOf(e.key);
-    if (n >= 0) { e.preventDefault(); setDir("ABCD"[n]); }
+    const ids = Object.keys(KX.directions);
+    const n = /^[1-9]$/.test(e.key) ? +e.key - 1 : -1;
+    if (n >= 0 && n < ids.length) { e.preventDefault(); setDir(ids[n]); }
   });
   media.addEventListener("change", () => { if (state.theme === "auto") render(); });
 
@@ -840,7 +1005,7 @@
     const d = t.d, c = t.c;
     const fix = d.fixes.map(([k, v]) => `<dt><span class="tag">${k}</span></dt><dd>${esc(v)}</dd>`).join("");
     const imp = d.impeccable.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("");
-    const sw = [["bg", "Window"], ["bg-raised", "Raised"], ["bg-sunken", "Sunken"], ["sidebar-solid", "Sidebar"], ["text", "Ink"], ["text-2", "Secondary ink"], ["text-3", "Tertiary (disabled only)"], ["line", "Hairline"], ["line-strong", "Strong hairline"], ["fill", "Fill"], ["fill-2", "Strong fill"], ["field-bg", "Field (NEW)"], ["field-border", "Field border (NEW)"], ["field-placeholder", "Placeholder (NEW)"], ["search-bg", "Search fill (NEW)"], ["accent", "Accent"], ["accent-text", "Accent text"], ["sidebar-selected", "Source list selection"], ["selection-inactive", "Inactive selection (NEW)"], ["green", "Green"], ["amber", "Amber"], ["red", "Red"]]
+    const sw = [["bg", "Window"], ["bg-raised", "Raised"], ["bg-sunken", "Sunken"], ["sidebar-solid", "Sidebar"], ["text", "Ink"], ["text-2", "Secondary ink"], ["text-3", "Tertiary (disabled only)"], ["line", "Hairline"], ["line-strong", "Strong hairline"], ["fill", "Fill"], ["fill-2", "Strong fill"], ["field-bg", "Field (NEW)"], ["field-border", "Field border (NEW)"], ["field-placeholder", "Placeholder (NEW)"], ["search-bg", "Search fill (NEW)"], ["header-bg", "Toolbar band (NEW)"], ["match-bg", "Search match (NEW)"], ["accent", "Accent"], ["accent-text", "Accent text"], ["sidebar-selected", "Source list selection"], ["selection-inactive", "Inactive selection (NEW)"], ["green", "Green"], ["amber", "Amber"], ["red", "Red"]]
       .map(([k, l]) => `<div class="sw"><i style="background:${c[k]}"></i><div style="min-width:0"><b>${l}</b><code>--kx-${k}: ${c[k]}</code></div></div>`).join("");
     const mt = t.mt;
     const ts = [["large", "Preregistration and the shrinking effect"], ["title1", "All sources"], ["title2", "Coding sheet: 2026 replication"], ["title3", "Show sources where"], ["body", "Analytic flexibility in published behavioural research"], ["small", "Brenner, Raman · Methods in Behavioural Science"], ["caption", "Looking up references · 46 of 73"], ["mini", "⌘F  12  325"]]
@@ -873,11 +1038,28 @@
     </div>`;
   }
   function contrastTable(c) {
+    const rowsT = contrastRows(c);
+    const fails = rowsT.filter((r) => r[4] > 0 && ratio(hexOf(r[2]), hexOf(r[3])) < r[4]);
+    const bgNote = state.bg === "default" ? "" : fails.length
+      ? `<div class="banner" role="alert">${ic("warn")}<div class="bt"><b>This background breaks AA in ${fails.length} ${fails.length === 1 ? "pair" : "pairs"}</b><span>${esc(fails.map((r) => `${r[1]} (${ratio(hexOf(r[2]), hexOf(r[3])).toFixed(2)}:1)`).join("; "))}. Secondary ink, placeholders and accent text are corrected automatically; primary ink is not. Choose a lighter colour in light mode.</span></div><button class="btn btn-sm" data-bg-reset>Use direction default</button></div>`
+      : `<div class="banner ok" role="status">${ic("check")}<div class="bt"><b>Every pair passes on this background</b><span>Window ${esc(toHex(parse(c.bg)))}, sidebar ${esc(toHex(parse(c["sidebar-solid"])))}, raised ${esc(toHex(parse(c["bg-raised"])))}, sunken ${esc(toHex(parse(c["bg-sunken"])))}.</span></div></div>`;
+    return `${bgNote}<table class="crtable"><thead><tr><th>Role</th><th>Pair</th><th>Sample</th><th class="num">Ratio</th><th class="num">Target</th><th>Result</th></tr></thead><tbody>${rowsT.map(([role, l, fg, b, tgt]) => {
+      const fgS = hexOf(fg), bS = hexOf(b);
+      const r = ratio(fgS, bS);
+      const res = tgt === 0 ? `<span class="t2">Informational</span>` : r >= tgt ? `<span class="ok">Pass</span>` : `<span class="bad">Below</span>`;
+      return `<tr><td class="t2">${role}</td><td>${l}</td><td><span class="chip-s" style="background:${bS};box-shadow:inset 0 0 0 3px ${bS}, inset 0 0 0 7px ${fgS}"></span></td><td class="num">${r.toFixed(2)}:1</td><td class="num t2">${tgt ? tgt + ":1" : "–"}</td><td>${res}</td></tr>`;
+    }).join("")}</tbody></table>`;
+  }
+  document.addEventListener("click", (e) => { if (e.target.closest("[data-bg-reset]")) { state.bg = "default"; render(); } });
+  function contrastRows(c) {
     const bg = c.bg, sun = over(c["bg-sunken"], bg), sb = over(c["sidebar-solid"], bg);
     const fieldOnBg = over(c["field-bg"], bg);
-    const rowsT = [
+    const cap = (s) => over(alpha(c[`cap-${s}`], parseFloat(c["pill-fill"]) / 100), bg);
+    return [
       ["Text", "Ink on window", c.text, bg, 4.5],
+      ["Text", "Ink on raised (menus, sheets)", c.text, over(c["bg-raised"], bg), 4.5],
       ["Text", "Ink on sidebar", c.text, sb, 4.5],
+      ["Text", "Ink on toolbar band", c.text, over(c["header-bg"], bg), 4.5],
       ["Text", "Secondary ink on window", c["text-2"], bg, 4.5],
       ["Text", "Secondary ink on sunken", c["text-2"], sun, 4.5],
       ["Text", "Secondary ink on sidebar", c["text-2"], sb, 4.5],
@@ -900,13 +1082,12 @@
       ["Control", "Primary button fill against window", c.accent, bg, 3],
       ["Control", "Checkbox edge against window", over(c["field-border"], fieldOnBg), bg, 1.5],
       ["Control", "Hairline against window (decorative)", over(c.line, bg), bg, 0],
+      ["Control", "Sidebar against window (tonal step)", sb, bg, 0],
+      ["Text", "Status capsule label, green", c["cap-ink"], cap("green"), 4.5],
+      ["Text", "Status capsule label, amber", c["cap-ink"], cap("amber"), 4.5],
+      ["Text", "Status capsule label, red", c["cap-ink"], cap("red"), 4.5],
+      ["Text", "Search match on window", c.text, over(c["match-bg"], bg), 4.5],
     ];
-    return `<table class="crtable"><thead><tr><th>Role</th><th>Pair</th><th>Sample</th><th class="num">Ratio</th><th class="num">Target</th><th>Result</th></tr></thead><tbody>${rowsT.map(([role, l, fg, b, tgt]) => {
-      const fgS = typeof fg === "string" ? fg : toHex(fg), bS = typeof b === "string" ? b : toHex(b);
-      const r = ratio(fgS, bS);
-      const res = tgt === 0 ? `<span class="t2">Informational</span>` : r >= tgt ? `<span class="ok">Pass</span>` : `<span class="bad">Below</span>`;
-      return `<tr><td class="t2">${role}</td><td>${l}</td><td><span class="chip-s" style="background:${bS};box-shadow:inset 0 0 0 3px ${bS}, inset 0 0 0 7px ${fgS}"></span></td><td class="num">${r.toFixed(2)}:1</td><td class="num t2">${tgt ? tgt + ":1" : "–"}</td><td>${res}</td></tr>`;
-    }).join("")}</tbody></table>`;
   }
 
   function stateCell(label, html, crHtml = "") {
@@ -965,6 +1146,8 @@
         pane("Overlay playground", `<div class="pad" style="padding-bottom:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center"><div class="seg" role="radiogroup" aria-label="Overlay" id="pg-kind" data-x>${[["menu", "Context menu"], ["popover", "Popover"], ["dropdown", "Dropdown"], ["picker", "Picker"], ["tooltip", "Tooltip"], ["filter", "Filter builder"]].map(([k, l], i) => `<button class="seg-btn" data-pg="${k}" aria-pressed="${i === 0}">${l}</button>`).join("")}</div><span class="ov-readout" id="pg-read" aria-live="polite"></span></div>
           <div class="playground" id="pg"><button class="btn anchor" id="pg-anchor" style="left:40%;top:40%">${ic("more")}<span>Anchor</span></button><span class="hint">Drag the anchor. Arrow keys move it when focused.</span></div>`)
         + `<div class="stack" style="margin-top:16px">${pane("In context: table header menus and row menus", `<div class="pad t2" style="font-size:var(--kx-font-size-small);padding-bottom:0">Open a column chevron or right-click a row: the menu is content-width and sits under its trigger, even for the right-most column.</div>` + table({ limit: 5 }))}</div>`),
+      sec("search", "Global search and quick open", ["S1", "S2", "S3", "P1-8", "P1-13", "P2-6"], "Search everything (⌘⇧F) and quick open (⌘P) share one panel. Filter tokens sit in the field and give way to “+N”, then to one “N filters” token, so the typed words keep 120px. Scope chips carry counts and turn into one Show pop-up under 300px. Results are grouped by kind with matched terms marked; passages show their page. The preview pane narrows under 760px and leaves under 520px. ↑ and ↓ move the selection from the field, ⇥ switches to Online, and every filter popover is placed by the shared overlay function.",
+        `<div class="gs-demo stack">${gsSwitch()}${pane("Search everything", gsPanel({}))}</div>`),
       sec("lists", "Lists", ["S5", "P0-3", "P1-22", "P1-23", "P2-15"], "Library rows are two-line full-bleed bands with a fixed badge column, a truncating text column and a trailing column that gives way first: tags hide under 760px, status under 520px, the date under 300px. Selection is accent when the list has focus, soft when it does not. Hover a cut title to see the full text. The table keeps a sticky header and first column, shows an edge when scrolled, and hides low-priority columns by tier with a count in the toolbar.",
         `<div class="stack">${pane("Library rows, list focused", `<div class="list-scroll">${rows(SRC.slice(0, 8), { sel: 1, hover: 3 }).replace('class="list"', 'class="list is-focused"')}</div>`)}
           <div class="wrap" style="gap:16px;align-items:flex-start">${pane("Same list, not focused", rows(SRC.slice(2, 4), { sel: 0 }), { style: "width:min(var(--pane-w), 100%)" })}</div>
@@ -1003,7 +1186,7 @@
             <div class="bar"><button class="btn btn-quiet btn-icon in-row" ${tip("Attach")}>${ic("clip")}</button><button class="btn btn-quiet btn-icon in-row" ${tip("Mention a source")}>${ic("at")}</button><span class="popup quiet" style="height:var(--kx-control-h-sm)"><select aria-label="Model" style="font-size:var(--kx-font-size-small)"><option>Library only</option><option>Library and web</option></select>${ic("chev-down")}</span><span class="push"></span><button class="btn btn-primary send" ${tip("Send (↩)")}>${ic("up")}</button></div></div>
         </div>`)),
     ];
-    const nav = [["inputs", "Inputs and fields", "S2"], ["buttons", "Buttons", "S4"], ["toolbars", "Toolbars and overflow", "S1"], ["overlays", "Anchored overlays", "S3"], ["lists", "Lists", "S5"], ["sidebar", "Sidebar"], ["tabs", "Tabs and splits", "S1"], ["inspector", "Inspector"], ["sheets", "Sheets and alerts", "S6"], ["states", "Empty, loading, error"], ["statusbar", "Status bar"], ["agent", "Agent and citations"]];
+    const nav = [["inputs", "Inputs and fields", "S2"], ["buttons", "Buttons", "S4"], ["toolbars", "Toolbars and overflow", "S1"], ["overlays", "Anchored overlays", "S3"], ["search", "Global search", "S1"], ["lists", "Lists", "S5"], ["sidebar", "Sidebar"], ["tabs", "Tabs and splits", "S1"], ["inspector", "Inspector"], ["sheets", "Sheets and alerts", "S6"], ["states", "Empty, loading, error"], ["statusbar", "Status bar"], ["agent", "Agent and citations"]];
     return `<div class="x-layout"><nav class="x-nav" aria-label="Components"><h4>Components</h4>${nav.map(([id, l, s]) => `<a href="#${id}" data-jump="${id}">${l}${s ? `<span class="tag">${s}</span>` : ""}</a>`).join("")}</nav><div class="x-content">${parts.join("")}</div></div>`;
   }
   function sheetWindow() {
@@ -1019,6 +1202,263 @@
           <div class="btns"><button class="btn btn-primary" data-close>Move to Trash</button><button class="btn" data-close>Cancel</button></div></div>
       </div></div>`;
   }
+
+  /* ───────────── Global search (Search everything ⌘⇧F) and quick open (⌘P) ───────────── */
+  // Modelled on Key's CommandCenter → SearchPicker: a field with filter tokens, scope chips with
+  // counts, results grouped by kind, a detail pane at ≥ 520px of panel width, key hints.
+  const mk = (s) => s.replace(/\[\[(.+?)\]\]/g, "<mark>$1</mark>");
+  const GS_SCOPES = [["all", "All"], ["sources", "Sources"], ["notes", "Notes"], ["passages", "Passages"], ["highlights", "Highlights"], ["collections", "Collections"], ["databases", "Databases"]];
+  const GS_FILTERS = [
+    { key: "year", k: "Year", v: "2018–2026" },
+    { key: "collection", k: "Collection", v: "Thesis" },
+    { key: "tag", k: "Tag", v: "not draft", neg: true },
+  ];
+  const GS = {
+    sources: { label: "Sources", icon: "article", total: 9, hits: [
+      { s: SRC[0], t: "[[Preregistration]] and the shrinking effect: evidence from 412 psychology studies", m: "Okafor, Brenner, Tanaka · 2023 · Journal of Open Research Practice", snip: "Abstract: …effect sizes in 412 [[preregistered]] and non-[[preregistered]] studies published between 2012 and 2021…", n: 14 },
+      { s: SRC[6], t: "Why vague [[preregistrations]] behave like no plan at all", m: "Raman · 2026 · blog.methods-notebook.example", snip: "…a [[preregistration]] that names no model leaves every fork open…", n: 6 },
+      { s: SRC[4], t: "Supplementary_Materials_S1-S14_Okafor_et_al_2023_[[preregistration]]_deviations_coded_by_two_independent_raters.pdf", m: "Okafor, Tanaka · 2023 · Journal of Open Research Practice", snip: "", n: 3 },
+    ] },
+    passages: { label: "Passages", icon: "quote", total: 21, hits: [
+      { s: SRC[0], page: 1, t: "Preregistration and the shrinking effect", snip: "We compared effect sizes in 412 [[preregistered]] and non-[[preregistered]] studies published between 2012 and 2021. [[Preregistered]] studies reported effects about half as large…", ctx: "Results" },
+      { s: SRC[3], page: 7, t: "Analytic flexibility in published behavioural research", snip: "…[[preregistration]] constrains the garden of forking paths only when the plan names the model, the exclusions and the outcome in advance.", ctx: "Discussion" },
+      { s: SRC[2], page: 12, t: "What a registered report changes", snip: "Authors who had used [[preregistration]] before were twice as likely to submit a registered report within two years.", ctx: "Table 3" },
+    ] },
+    highlights: { label: "Highlights", icon: "highlight", total: 7, hits: [
+      { s: SRC[0], hc: "#f5d74a", page: 2, t: "[[Preregistration]] answers this by fixing the analysis before the data are seen.", note: "Use as the opening claim of 2.1" },
+      { s: SRC[6], hc: "#8fd18a", page: 0, t: "Vague [[preregistrations]] leave as much room for flexibility as no plan at all.", note: "" },
+    ] },
+    notes: { label: "Notes", icon: "note", total: 5, hits: [
+      { t: "Chapter 2 draft: why [[preregistered]] effects shrink", m: "Note · edited yesterday · 3,420 words", snip: "…the [[preregistration]] gap is widest where plans are most specific (Okafor et al. 2023), which suggests the mechanism is…" },
+      { t: "Reading notes: registered reports", m: "Note · 12 Nov", snip: "Registered reports go further than [[preregistration]]: the plan alone decides publication." },
+    ] },
+    collections: { label: "Collections", icon: "folder", total: 1, hits: [
+      { t: "Chapter 2: why [[preregistered]] effects shrink", m: "Thesis › Chapter 2 · 34 sources" },
+    ] },
+    databases: { label: "Databases", icon: "db", total: 3, hits: [
+      { t: "Coding sheet: 2026 replication", m: "Row “Okafor et al. 2023” · [[Preregistered]]: Yes", snip: "3 rows match in Title and [[Preregistered]]" },
+    ] },
+  };
+  const GS_ORDER = ["sources", "passages", "highlights", "notes", "collections", "databases"];
+  const GS_LIMIT = { sources: 3, passages: 3, highlights: 2, notes: 2, collections: 1, databases: 1 };
+  const gsTotal = GS_ORDER.reduce((n, k) => n + GS[k].total, 0);
+
+  function gsLead(kind, h) {
+    if (kind === "highlights") return `<span class="gs-swatch" style="--hc:${h.hc}" aria-hidden="true"></span>`;
+    if (kind === "notes") return badge("note");
+    if (kind === "collections") return badge("folder");
+    if (kind === "databases") return badge("db");
+    return badge(h.s.kind);
+  }
+  function gsHit(kind, h, i, sel) {
+    const id = `gsh-${kind}-${i}`;
+    let title = h.t, where = "", meta = h.m || "", snip = h.snip || "";
+    if (kind === "passages") { where = `p.&nbsp;${h.page}`; meta = `${auShort(h.s.au)} ${h.s.year} · ${h.ctx}`; title = esc(h.t); }
+    if (kind === "highlights") { meta = `${auShort(h.s.au)} ${h.s.year}${h.page ? ` · p. ${h.page}` : " · web page"}${h.note ? ` · 1 note` : ""}`; }
+    if (kind === "sources") where = `${h.n}&nbsp;matches`;
+    const cls = kind === "highlights" ? "gs-hit is-quote" : kind === "passages" ? "gs-hit is-passage" : "gs-hit";
+    return `<div class="${cls} ${sel ? "sel" : ""}" role="option" id="${id}" aria-selected="${!!sel}" data-hit="${kind}:${i}">
+      <span class="gs-lead">${gsLead(kind, h)}</span>
+      <div class="gs-main">
+        <div class="gs-t"><span class="gs-title">${kind === "passages" ? title : mk(esc(title))}</span>${where ? `<span class="gs-where tnum">${where}</span>` : ""}</div>
+        ${kind === "passages" ? `<div class="gs-snip">${mk(esc(snip))}</div><div class="gs-m">${esc(meta)}</div>` : `<div class="gs-m">${mk(esc(meta))}</div>${snip ? `<div class="gs-snip">${mk(esc(snip))}</div>` : ""}`}
+      </div>
+    </div>`;
+  }
+  function gsGroups(scope, sel, skip) {
+    const keys = scope === "all" ? GS_ORDER : [scope];
+    let n = 0;
+    return keys.filter((k) => !(skip || []).includes(k)).map((k) => {
+      const g = GS[k], hits = g.hits.slice(0, scope === "all" ? GS_LIMIT[k] : 8);
+      const more = g.total - hits.length;
+      const rows = hits.map((h, i) => gsHit(k, h, i, n++ === sel)).join("");
+      return `<div class="gs-group" role="group" aria-label="${g.label}"><div class="gs-gh"><span>${g.label}</span><span class="n tnum">${g.total}</span>${more > 0 ? `<button class="btn btn-quiet btn-sm accent" data-gs-scope="${k}">${scope === "all" ? `Show all ${g.total}` : `Show ${more} more`}</button>` : ""}</div>${rows}</div>`;
+    }).join("");
+  }
+  function gsFindHit(key) {
+    const [k, i] = key.split(":");
+    return { kind: k, h: GS[k] && GS[k].hits[+i] };
+  }
+  function gsPreview(key) {
+    if (!key) return `<div class="gs-pv-empty t2">Nothing selected</div>`;
+    const { kind, h } = gsFindHit(key);
+    const acts = (open) => `<div class="gs-pv-acts"><button class="btn btn-primary btn-sm">${open}</button><button class="btn btn-sm">Beside</button>${kind === "sources" || kind === "highlights" || kind === "passages" ? `<button class="btn btn-quiet btn-sm accent">Copy citation</button>` : ""}</div>`;
+    if (kind === "sources") {
+      const s = h.s;
+      return `<div class="gs-pv-head">${badge(s.kind)}<div style="min-width:0"><h4>${mk(esc(h.t))}</h4><div class="gs-pv-sub">${esc(auLong(s.au))} · ${s.year}</div><div class="gs-pv-sub">${esc(s.venue)}</div></div></div>
+        ${acts("Open")}
+        <div class="gs-pv-h">Matches in this source <span class="tnum">${h.n}</span></div>
+        <ul class="gs-pv-matches">${[["Abstract", "…effect sizes in 412 [[preregistered]] and non-[[preregistered]] studies…"], ["p. 1", "[[Preregistered]] studies reported effects about half as large, and the gap was widest where analysis plans were most specific."], ["p. 2", "[[Preregistration]] answers this by fixing the analysis before the data are seen."], ["p. 3", "Each [[preregistered]] study was matched to a non-[[preregistered]] study on subfield, design and year."]].slice(0, h.n > 3 ? 4 : 2).map(([w, t]) => `<li><span class="w tnum">${w}</span><span>${mk(esc(t))}</span></li>`).join("")}</ul>`;
+    }
+    if (kind === "passages") {
+      return `<div class="gs-pv-head">${badge(h.s.kind)}<div style="min-width:0"><h4>${esc(h.s.title)}</h4><div class="gs-pv-sub">${esc(auShort(h.s.au))} ${h.s.year} · Page ${h.page} · ${esc(h.ctx)}</div></div></div>
+        ${acts(`Open at page ${h.page}`)}
+        <div class="gs-pv-h">Passage in context</div>
+        <div class="gs-pv-ctx"><p class="around">${h.page === 1 ? "Preregistration answers this by fixing the analysis before the data are seen. Registered reports go further and decide publication on the plan alone." : "Flexibility in the analysis is rarely visible in the published paper."}</p><p>${mk(esc(h.snip.replace(/^…|…$/g, "")))}</p><p class="around">${h.page === 1 ? "The gap was widest where analysis plans were most specific." : "We return to this in the final section."}</p></div>`;
+    }
+    if (kind === "highlights") {
+      return `<div class="gs-pv-head">${badge(h.s.kind)}<div style="min-width:0"><h4>${esc(h.s.title)}</h4><div class="gs-pv-sub">${esc(auShort(h.s.au))} ${h.s.year}${h.page ? ` · Page ${h.page}` : ""}</div></div></div>
+        ${acts("Open highlight")}
+        <div class="hl gs-pv-hl" style="--hc:${h.hc}"><q>${mk(esc(h.t))}</q>${h.note ? `<div class="t2">${ic("note", "sm")}${esc(h.note)}</div>` : ""}</div>`;
+    }
+    if (kind === "notes") {
+      return `<div class="gs-pv-head">${badge("note")}<div style="min-width:0"><h4>${mk(esc(h.t))}</h4><div class="gs-pv-sub">${esc(h.m)}</div></div></div>
+        ${acts("Open note")}
+        <div class="gs-pv-ctx"><p>${mk(esc(h.snip.replace(/^…|…$/g, "")))}</p><p class="around">Two readings are possible. Either specific plans remove inflated estimates, or they select for designs with smaller true effects.</p></div>`;
+    }
+    if (kind === "collections") {
+      return `<div class="gs-pv-head">${badge("folder")}<div style="min-width:0"><h4>${mk(esc(h.t))}</h4><div class="gs-pv-sub">${esc(h.m)}</div></div></div>
+        ${acts("Open collection")}<div class="gs-pv-h">Recently added</div>
+        <ul class="gs-pv-list">${[SRC[0], SRC[6], SRC[3], SRC[7]].map((s) => `<li>${badge(s.kind, "sm")}<span class="trunc">${esc(s.title)}</span></li>`).join("")}</ul>`;
+    }
+    return `<div class="gs-pv-head">${badge("db")}<div style="min-width:0"><h4>${esc(h.t)}</h4><div class="gs-pv-sub">Database · 60 rows · 3 match</div></div></div>
+      ${acts("Open row")}<div class="gs-pv-h">Matching row</div>
+      <div class="fr-list gs-pv-fr"><div class="fr"><span class="k">Title</span><span class="v">Preregistration and the shrinking effect</span></div><div class="fr"><span class="k">Coder</span><span class="v">Okafor</span></div><div class="fr"><span class="k">Status</span><span class="v"><span class="pill green">Coded</span></span></div><div class="fr"><span class="k">Preregistered</span><span class="v"><mark>Yes</mark></span></div><div class="fr"><span class="k">N</span><span class="v tnum">412</span></div></div>`;
+  }
+  function gsEmptyField(sel) {
+    let n = 0;
+    const row = (lead, t, sub, k) => `<div class="gs-hit is-plain ${n === sel ? "sel" : ""}" role="option" aria-selected="${n++ === sel}" data-hit="${k}"><span class="gs-lead">${lead}</span><div class="gs-main"><div class="gs-t"><span class="gs-title">${t}</span></div>${sub ? `<div class="gs-m">${sub}</div>` : ""}</div></div>`;
+    const tile = (i) => `<span class="gs-ico">${ic(i)}</span>`;
+    return `<div class="gs-group"><div class="gs-gh"><span>Recent searches</span><button class="btn btn-quiet btn-sm accent">Clear</button></div>
+        ${row(tile("clock"), "preregistration", "Year 2018–2026 · Collection Thesis", "recent")}
+        ${row(tile("clock"), "“garden of forking paths”", "Highlights", "recent")}
+        ${row(tile("clock"), "specification curve", "", "recent")}</div>
+      <div class="gs-group"><div class="gs-gh"><span>Suggestions</span></div>
+        ${row(tile("filter"), "Unread PDFs added this week", `<code>has:pdf reading:unread added:this-week</code>`, "suggest")}
+        ${row(tile("highlight"), "Highlights in Chapter 2", `<code>in:highlights collection:"Chapter 2"</code>`, "suggest")}
+        ${row(tile("link"), "Sources that cite Okafor et al. 2023", `<code>cites:okafor2023preregistration</code>`, "suggest")}</div>
+      <div class="gs-group"><div class="gs-gh"><span>Recently opened</span></div>
+        ${[SRC[0], SRC[1], SRC[8]].map((s) => row(badge(s.kind), esc(s.title), `${esc(auShort(s.au))} · ${s.year}`, "opened")).join("")}</div>`;
+  }
+  const GS_SYNTAX = `<div class="gs-pv-h" style="margin-top:0">Search syntax</div>
+    <dl class="gs-syntax">${[["year:2015..2020", "a range"], ["-tag:draft", "leave out"], ["author:Okafor | author:Raman", "either"], ["“exact phrase”", "these words in order"], ["has:pdf reading:unread", "properties"], ["10.1038/nature12373", "a DOI opens its source"]].map(([k, v]) => `<dt><code>${esc(k)}</code></dt><dd>${v}</dd>`).join("")}</dl>
+    <p class="gs-pv-note">Search runs on this Mac. Only Online sends the words and filters to the catalogues you turned on in Settings › Search.</p>`;
+
+  function gsField(o) {
+    const loading = o.state === "loading", empty = o.state === "empty", quick = o.mode === "quick";
+    const q = quick ? "prereg" : o.state === "none" ? "preregistered dance therapy" : empty ? "" : "preregistration";
+    const ph = quick ? "Open a note, source, highlight, canvas or page…" : "Search notes, sources, highlights, canvases and pages…";
+    const toks = quick || empty ? "" : GS_FILTERS.map((f) => `<span class="ftok ${f.neg ? "neg" : ""}" data-ftok="${f.key}"><button class="ftok-b" data-overlay="gsfilter" data-field="${f.key}" aria-label="${f.k} ${f.v}. Edit filter"><span class="k">${f.k}</span><span class="v">${f.v}</span></button><button class="ftok-x" aria-label="Remove the ${f.k} filter">${ic("x")}</button></span>`).join("");
+    return `<label class="field search gs-field">${ic("search")}<span class="gs-toks">${toks}<button class="ftok more" data-gs-more hidden><span class="v">+0</span></button></span><input class="gs-input" value="${esc(q)}" placeholder="${empty && !quick ? "Search everything" : esc(ph)}" aria-label="${quick ? "Quick open" : "Search everything"}" role="combobox" aria-expanded="true" aria-autocomplete="list">${loading ? `<span class="spin-sm" role="status" aria-label="Searching"></span>` : ""}${q && !loading ? `<button class="gs-clear" aria-label="Clear search">${ic("x")}</button>` : ""}${quick ? `<span class="kbd">⌘P</span>` : `<button class="btn btn-quiet btn-icon in-row" data-overlay="gsadd" ${tip("Add a filter")}>${ic("filter")}</button>`}</label>`;
+  }
+  function gsPanel(o) {
+    o = { mode: "search", state: "results", scope: "all", sel: 0, place: "inline", ...o };
+    const quick = o.mode === "quick", st = o.state;
+    const chipN = (k) => st === "loading" ? "…" : st === "none" || st === "empty" ? "" : k === "all" ? (st === "error" ? gsTotal - GS.passages.total : gsTotal) : st === "error" && k === "passages" ? "–" : GS[k].total;
+    const scopes = quick ? "" : `<div class="chiprow single gs-scopes" aria-label="Show">${GS_SCOPES.map(([k, l]) => `<button class="chip" data-scope="${k}" aria-pressed="${o.scope === k}" ${st === "error" && k === "passages" ? `data-tip="Unavailable while the full-text index rebuilds"` : ""}>${l} <span class="n">${chipN(k)}</span></button>`).join("")}<button class="chip more" data-chips-more hidden>+0</button><button class="chip filters-btn" data-chips-more><span class="fl">Show</span> <span class="n"></span>${ic("chev-down", "sm")}</button></div>`;
+    const where = quick ? "" : `<div class="seg gs-where" role="radiogroup" aria-label="Search in" data-x><button class="seg-btn" aria-pressed="${st !== "online"}" data-gs-where="library" ${tip("Your library (⇥)")}>Library</button><button class="seg-btn" aria-pressed="${st === "online"}" data-gs-where="online" ${tip("Scholarly catalogues and web engines (⇥)")}>Online</button></div>`;
+    let list = "", prev = "", single = false;
+    if (quick) {
+      let n = 0;
+      list = `<div class="gs-group"><div class="gs-gh"><span>Sources</span></div>${[[SRC[0], "[[Prereg]]istration and the shrinking effect: evidence from 412 psychology studies"], [SRC[6], "Why vague [[prereg]]istrations behave like no plan at all"], [SRC[4], "Supplementary_Materials_S1-S14_Okafor_et_al_2023_[[prereg]]istration_deviations…"]].map(([s, t]) => `<div class="gs-hit ${n === o.sel ? "sel" : ""}" role="option" aria-selected="${n++ === o.sel}" data-hit="sources:0"><span class="gs-lead">${badge(s.kind)}</span><div class="gs-main"><div class="gs-t"><span class="gs-title">${mk(esc(t))}</span></div><div class="gs-m">${esc(auShort(s.au))} · ${s.year}</div></div></div>`).join("")}</div>
+        <div class="gs-group"><div class="gs-gh"><span>Notes and pages</span></div>${[["note", "Chapter 2 draft: why [[prereg]]istered effects shrink", "Note · edited yesterday"], ["folder", "Chapter 2: why [[prereg]]istered effects shrink", "Collection · 34 sources"]].map(([k, t, m]) => `<div class="gs-hit ${n === o.sel ? "sel" : ""}" role="option" aria-selected="${n++ === o.sel}" data-hit="notes:0"><span class="gs-lead">${badge(k)}</span><div class="gs-main"><div class="gs-t"><span class="gs-title">${mk(esc(t))}</span></div><div class="gs-m">${m}</div></div></div>`).join("")}</div>
+        <div class="gs-group"><div class="gs-gh"><span>Commands</span></div><div class="gs-hit ${n === o.sel ? "sel" : ""}" role="option" aria-selected="${n++ === o.sel}" data-hit="cmd"><span class="gs-lead"><span class="gs-ico">${ic("search")}</span></span><div class="gs-main"><div class="gs-t"><span class="gs-title">Search everything for “prereg”</span><span class="gs-where kbd">⌘⇧F</span></div></div></div></div>`;
+      single = true;
+    } else if (st === "empty") {
+      list = gsEmptyField(o.sel); prev = GS_SYNTAX;
+    } else if (st === "loading") {
+      list = ["Sources", "Passages", "Highlights"].map((g, gi) => `<div class="gs-group"><div class="gs-gh"><span>${g}</span><span class="n">Searching…</span></div>${[0, 1].slice(0, gi === 2 ? 1 : 2).map(() => `<div class="skel gs-skel"><i class="b"></i><div class="l"><i style="width:68%"></i><i style="width:40%"></i></div></div>`).join("")}</div>`).join("");
+      prev = `<div class="gs-pv-skel" aria-hidden="true"><div class="skel"><i class="b"></i><div class="l"><i style="width:80%"></i><i style="width:50%"></i></div></div><i style="width:90%"></i><i style="width:72%"></i><i style="width:84%"></i></div>`;
+    } else if (st === "none") {
+      single = true;
+      list = `<div class="empty gs-none"><div class="tile">${ic("search", "lg")}</div><h5>Nothing matches “preregistered dance therapy”</h5><p>Three filters are on: Year 2018–2026, Collection Thesis and Tag not draft. Clearing them searches the whole library.</p><div class="wrap" style="justify-content:center"><button class="btn">Clear filters</button><button class="btn btn-quiet accent" data-gs-where="online">Search online</button></div></div>`;
+    } else if (st === "online") {
+      single = true;
+      list = `<div class="empty gs-none"><div class="tile">${ic("web", "lg")}</div><h5>Search online for “preregistration”</h5><p>Looks for works you do not have yet in OpenAlex and Semantic Scholar. Only the words and filters are sent.</p><div class="wrap" style="justify-content:center"><button class="btn btn-primary">Search online</button><button class="btn btn-quiet" data-gs-where="library">Back to library</button></div></div>`;
+    } else {
+      const err = st === "error";
+      const banner = err ? `<div class="banner warn gs-banner" role="status">${ic("warn")}<div class="bt"><b>Passages are unavailable while the full-text index rebuilds</b><span>62% done. Titles, notes, highlights and databases still match.</span></div><button class="btn btn-sm">Retry</button></div>` : "";
+      list = banner + gsGroups(err && o.scope === "passages" ? "all" : o.scope, o.sel, err ? ["passages"] : []);
+      const keys = []; (o.scope === "all" ? GS_ORDER : [o.scope]).filter((k) => !(err && k === "passages")).forEach((k) => GS[k].hits.slice(0, o.scope === "all" ? GS_LIMIT[k] : 8).forEach((_, i) => keys.push(`${k}:${i}`)));
+      prev = gsPreview(keys[o.sel] || keys[0]);
+    }
+    const keysHint = quick
+      ? `<span><kbd>↩</kbd> open</span><span class="k2"><kbd>⌥↩</kbd> beside</span><span class="k3"><kbd>⌘↩</kbd> open as tab</span>`
+      : `<span><kbd>↑</kbd><kbd>↓</kbd> move</span><span><kbd>↩</kbd> open</span><span class="k2"><kbd>⌘↩</kbd> beside</span><span class="k3"><kbd>⇥</kbd> ${st === "online" ? "library" : "online"}</span><span class="k3"><kbd>⌘Y</kbd> Quick Look</span>`;
+    return `<div class="gs ${quick ? "quick" : ""} ${o.place} ${single || quick ? "single" : ""}" data-gs data-mode="${o.mode}" data-state="${st}" data-scope="${o.scope}" data-sel="${o.sel}" data-place="${o.place}" role="dialog" aria-label="${quick ? "Quick open" : "Search everything"}">
+      <div class="gs-head">${gsField(o)}${where}${scopes}</div>
+      <div class="gs-body"><div class="gs-list" role="listbox" aria-label="Results" tabindex="-1">${list}</div>${single || quick ? "" : `<aside class="gs-prev" aria-label="Preview">${prev}</aside>`}</div>
+      <div class="gs-foot"><span class="gs-keys">${keysHint}</span><span class="push"></span>${quick ? "" : `<button class="btn btn-quiet btn-sm">Open in tab<span class="kbd">⌘⇧↩</span></button>`}</div>
+    </div>`;
+  }
+  function gsRefresh(p, patch) {
+    const o = { mode: p.dataset.mode, state: p.dataset.state, scope: p.dataset.scope, sel: +p.dataset.sel, place: p.dataset.place, ...patch };
+    const focused = p.contains(document.activeElement) && document.activeElement.matches(".gs-input");
+    const tmp = document.createElement("div");
+    tmp.innerHTML = gsPanel(o);
+    const np = tmp.firstElementChild;
+    p.replaceWith(np);
+    wire(np);
+    if (focused) { const inp = $(".gs-input", np); inp.focus({ preventScroll: true }); inp.setSelectionRange(inp.value.length, inp.value.length); }
+    return np;
+  }
+  // Filter tokens give way to a "+N" token, then to one "N filters" token, so the typed words
+  // keep at least 120px at any pane width.
+  function fitTokens(field) {
+    const toks = $$(".ftok:not(.more)", field), more = $(".ftok.more", field), inp = $(".gs-input", field);
+    if (!more) return;
+    toks.forEach((t) => t.classList.remove("is-collapsed"));
+    more.hidden = true;
+    if (!toks.length) return;
+    const ok = () => inp.getBoundingClientRect().width >= 120;
+    if (ok()) return;
+    more.hidden = false;
+    for (let i = toks.length - 1; i >= 0; i--) {
+      toks[i].classList.add("is-collapsed");
+      const n = toks.filter((t) => t.classList.contains("is-collapsed")).length;
+      $(".v", more).textContent = n === toks.length ? `${n} filters` : `+${n}`;
+      more.setAttribute("aria-label", `${n} more filters`);
+      if (ok()) break;
+    }
+  }
+  function gsSelect(p, idx) {
+    const hits = $$(".gs-hit", p);
+    if (!hits.length) return;
+    const n = Math.max(0, Math.min(hits.length - 1, idx));
+    hits.forEach((h, j) => { h.classList.toggle("sel", j === n); h.setAttribute("aria-selected", j === n); });
+    p.dataset.sel = n;
+    const inp = $(".gs-input", p); if (hits[n].id) inp.setAttribute("aria-activedescendant", hits[n].id);
+    hits[n].scrollIntoView({ block: "nearest" });
+    const pv = $(".gs-prev", p);
+    if (pv && p.dataset.state !== "empty" && p.dataset.state !== "loading") pv.innerHTML = gsPreview(hits[n].dataset.hit);
+  }
+  document.addEventListener("keydown", (e) => {
+    const inp = e.target.closest && e.target.closest(".gs-input");
+    if (!inp) return;
+    const p = inp.closest("[data-gs]");
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); gsSelect(p, +p.dataset.sel + (e.key === "ArrowDown" ? 1 : -1)); }
+    else if (e.key === "Enter") { e.preventDefault(); const s = $(".gs-hit.sel", p); if (s) { s.classList.add("is-opening"); setTimeout(() => s.classList.remove("is-opening"), 260); } }
+    else if (e.key === "Tab" && p.dataset.mode === "search") { e.preventDefault(); gsRefresh(p, { state: p.dataset.state === "online" ? "results" : "online", sel: 0 }); }
+    else if (e.key === "Backspace" && !inp.value) { const t = $$(".ftok:not(.more)", p).pop(); if (t) { t.remove(); fitTokens($(".gs-field", p)); } }
+  });
+  document.addEventListener("click", (e) => {
+    const p = e.target.closest("[data-gs]");
+    if (!p) return;
+    const hit = e.target.closest(".gs-hit");
+    if (hit && !e.target.closest("button")) { gsSelect(p, $$(".gs-hit", p).indexOf(hit)); return; }
+    const sc = e.target.closest("[data-gs-scope]");
+    if (sc) { gsRefresh(p, { scope: sc.dataset.gsScope, sel: 0 }); return; }
+    const wh = e.target.closest("[data-gs-where]");
+    if (wh) { gsRefresh(p, { state: wh.dataset.gsWhere === "online" ? "online" : "results", sel: 0 }); return; }
+    const x = e.target.closest(".ftok-x");
+    if (x) { e.preventDefault(); x.closest(".ftok").remove(); fitTokens($(".gs-field", p)); return; }
+    const cl = e.target.closest(".gs-clear");
+    if (cl) { e.preventDefault(); gsRefresh(p, { state: "empty", sel: 0 }); }
+  });
+  // Scenario switchers above a panel (Components and Screens).
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-gs-set]");
+    if (!b) return;
+    const host = b.closest(".gs-demo"), p = $("[data-gs]", host);
+    $$(`[data-gs-set="${b.dataset.gsSet}"]`, host).forEach((x) => x.setAttribute("aria-pressed", x === b));
+    const patch = { [b.dataset.gsSet]: b.dataset.v, sel: 0 };
+    if (b.dataset.gsSet === "mode") patch.state = b.dataset.v === "quick" ? "results" : $(`[data-gs-set="state"][aria-pressed="true"]`, host).dataset.v;
+    if (b.dataset.gsSet === "state") patch.mode = "search";
+    if (patch.mode === "search") $$(`[data-gs-set="mode"]`, host).forEach((x) => x.setAttribute("aria-pressed", x.dataset.v === "search"));
+    gsRefresh(p, patch);
+  });
+  const gsSwitch = () => `<div class="wrap gs-switch"><div class="seg" role="radiogroup" aria-label="Surface" data-x>${[["search", "Search everything ⌘⇧F"], ["quick", "Quick open ⌘P"]].map(([v, l], i) => `<button class="seg-btn" data-gs-set="mode" data-v="${v}" aria-pressed="${i === 0}">${l}</button>`).join("")}</div>
+    <div class="seg" role="radiogroup" aria-label="State" data-x>${[["results", "Results"], ["empty", "Empty field"], ["loading", "Loading"], ["none", "No results"], ["error", "Error"]].map(([v, l], i) => `<button class="seg-btn" data-gs-set="state" data-v="${v}" aria-pressed="${i === 0}">${l}</button>`).join("")}</div></div>`;
 
   /* ───────────── Composite screens ───────────── */
   function viewScreens() {
@@ -1046,10 +1486,12 @@
         <div class="sp focused" id="db-pane" style="flex:0 0 auto">${dbToolbar()}${table({ sel: 1 })}</div>
       </div></div>`, "Coding sheet: 2026 replication");
     const s4 = settingsWindow();
+    const s5 = win(`${sidebar({ sel: "All sources" }).replace('<nav class="sb"', '<nav class="sb" inert')}<div class="content" inert>${tabStrip()}<div class="page" style="display:flex;flex-direction:column;flex:1 1 auto;min-height:0">${libraryHeader()}<div class="scroll">${rows(SRC, { sel: 0 })}</div>${statusbar()}</div></div><div class="gs-scrim"></div><div class="gs-float-wrap">${gsPanel({ place: "float" })}</div>`, "Key — Personal");
     const cap = (h, p, extra = "") => `<div class="screen-cap"><h2>${h}</h2><p>${p}</p>${extra}</div>`;
     return `<div style="max-width:1460px;margin:0 auto" class="x-content" id="screens">
       <div class="wrap"><span class="x-label">Screens render at</span>${wsel}<span class="x-label">and narrow with the browser window when it is smaller.</span></div>
       <section class="screen">${cap("Library list", "All 325 sources, scope tabs, facets and the status bar. Rows use the direction's selection and density.")}${s1}</section>
+      <section class="screen gs-demo" id="search-screen">${cap("Search everything", "⌘⇧F over the library. Scopes with counts, filter tokens, results grouped by kind, a preview of the selected result. Use ↑ ↓ in the field.", gsSwitch())}${s5}</section>
       <section class="screen">${cap("Source page with inspector", "Item page at the reading measure with highlights; inspector at 320px. Page actions read as enabled.")}${s2}</section>
       <section class="screen">${cap("Database in a narrow split", `PDF beside the coding sheet. The sheet pane follows the global pane width (now <b id="db-w" class="tnum"></b>): toolbar collapses, view tabs overflow, columns hide by priority.`, `<div class="seg" data-x>${PRESETS.map(([l, f]) => `<button class="seg-btn" data-preset="${f}" aria-pressed="${Math.round(CONTENT_W * f) === state.pane}">${l}</button>`).join("")}</div>`)}${s3}</section>
       <section class="screen">${cap("Settings", "System Settings structure: source list, grouped rows, values trailing. One disabled row shows why it is disabled.")}${s4}</section>
@@ -1176,7 +1618,7 @@
     document.documentElement.style.setProperty("--win-w", `${state.win}px`);
     document.documentElement.style.background = t.c["bg-sunken"];
     document.documentElement.style.colorScheme = mode();
-    renderTop();
+    renderTop(t);
     const v = $("#view");
     v.innerHTML = state.view === "components" ? viewComponents(t) : state.view === "screens" ? viewScreens() : state.view === "compare" ? viewCompare() : viewOverview(t);
     $$("[data-cmp-stage]").forEach((el) => applyStage(el, state[el.dataset.cmpStage]));
@@ -1195,6 +1637,6 @@
     if (j) { e.preventDefault(); const el = document.getElementById(j.dataset.jump); if (el) { el.scrollIntoView({ block: "start" }); history.replaceState(null, "", location.hash); } }
   });
   window.addEventListener("resize", layoutDbSplit);
-  window.KXExplorer = { state, render, place, resolve, ratio };
+  window.KXExplorer = { state, render, place, resolve, ratio, contrastRows, toHex };
   render();
 })();

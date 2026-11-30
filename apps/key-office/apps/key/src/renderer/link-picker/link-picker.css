@@ -49,7 +49,7 @@
   color: var(--kx-text);
   font: inherit;
 }
-.key-link-picker-input input::placeholder { color: var(--kx-text-3); }
+.key-link-picker-input input::placeholder { color: var(--kx-field-placeholder); }
 .key-link-picker-spinner {
   width: 12px;
   height: 12px;
@@ -185,7 +185,7 @@
   border: 0;
   border-radius: var(--kx-radius-xs);
   background: transparent;
-  color: var(--kx-text-3);
+  color: var(--kx-text-2);
 }
 .key-link-chip button:hover { background: var(--kx-fill-2); color: var(--kx-text); }
 .key-link-more { border: 0; color: var(--kx-text-2); }
