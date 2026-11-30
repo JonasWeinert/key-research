@@ -11,7 +11,7 @@ import { bridge, relativeDate, type Invoke } from "../../../apps/key-office/apps
 import { libraryAction } from "../../../apps/key-office/apps/key/src/renderer/actions-library";
 import { workspaceAction } from "../../../apps/key-office/apps/key/src/renderer/actions-workspace";
 import { Explain } from "../../../apps/key-office/apps/key/src/renderer/explain";
-import { FormulaValue } from "../../../apps/key-office/apps/key/src/renderer/formula-display";
+import { FormulaValue } from "./formula-value";
 import type { Recipe } from "./FillSheet";
 import "./fill-cells.css";
 

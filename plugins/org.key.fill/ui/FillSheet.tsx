@@ -12,7 +12,7 @@ import { workspaceAction } from "../../../apps/key-office/apps/key/src/renderer/
 import { libraryChanged } from "../../../apps/key-office/apps/key/src/renderer/library-nav";
 import { bridge, type Collection, type Invoke } from "../../../apps/key-office/apps/key/src/renderer/library-api";
 import { Explain, Hint } from "../../../apps/key-office/apps/key/src/renderer/explain";
-import { FormulaValue } from "../../../apps/key-office/apps/key/src/renderer/formula-display";
+import { FormulaValue } from "./formula-value";
 import type { PropertyDefinition } from "../../../apps/key-office/apps/key/src/renderer/PropertySheets";
 import "../../../apps/key-office/apps/key/src/renderer/formula-builder.css";
 import "./fill.css";
