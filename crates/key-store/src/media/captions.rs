@@ -447,6 +447,20 @@ mod tests {
         assert!(parse(r#"[{"start":"0:61","text":"x"}]"#).is_err());
         assert!(parse(r#"[{"text":"no time"}]"#).is_err());
     }
+    /// The extension's committed caption fixtures (excerpts of real pages, test/corpus/captions).
+    #[test]
+    fn real_page_excerpts_parse() {
+        let vimeo = include_str!("../../../../apps/key-office/extensions/key-browser/test/corpus/captions/vimeo-tracks.vtt");
+        let cues = parse(vimeo).unwrap();
+        assert_eq!(cues.len(), 4);
+        assert_eq!(cues[0], Cue { start: 5.237, end: 8.043, text: "Here at Vimeo, there's always\none thing on our minds:".into() });
+        let ted = include_str!("../../../../apps/key-office/extensions/key-browser/test/corpus/captions/ted-talk.html");
+        let data = ted.split("type=\"application/json\">").nth(1).unwrap().split("</script>").next().unwrap();
+        let cues = parse_as(data, Format::Ted).unwrap();
+        assert_eq!(cues[0].start, 1.6);
+        assert!(cues[0].text.starts_with("So, I'll start with this"));
+        assert!(cues.windows(2).all(|w| w[0].end <= w[1].start + 1e-9));
+    }
     #[test]
     fn detects_formats() {
         assert_eq!(Format::detect("WEBVTT\n"), Format::Webvtt);
