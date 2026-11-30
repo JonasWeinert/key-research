@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Invoke } from "./library-api";
 import UserDatabasePage from "./UserDatabasePage";
+import { withDatabaseActions } from "./database-specimen-actions";
 
 const status = vi.hoisted(() => vi.fn());
 vi.mock("./status-bar", () => ({ useStatusItems: status }));
@@ -26,7 +27,7 @@ describe("table database page", () => {
     };
     const on = () => () => {};
     await act(async () => {
-      root.render(<UserDatabasePage viewId="pane" record={{ id: "db", kind: "database", title: "Table", body: "", revision: 1, properties: { table: true } }} workspaceId="w" invoke={invoke} on={on} visible />);
+      root.render(<UserDatabasePage viewId="pane" record={{ id: "db", kind: "database", title: "Table", body: "", revision: 1, properties: { table: true } }} workspaceId="w" invoke={withDatabaseActions(invoke)} on={on} visible />);
       await new Promise(resolve => setTimeout(resolve, 0));
     });
     expect(status).toHaveBeenLastCalledWith("pane", [{ id: "database-rows", label: "1 row", text: true, priority: 35 }]);
@@ -48,10 +49,10 @@ describe("table database page", () => {
     };
     const on = () => () => {};
     const record = { id: "db", kind: "database", title: "Table", body: "", revision: 1, properties: { table: true } };
-    await act(async () => { root.render(<UserDatabasePage record={record} workspaceId="w" invoke={invoke} on={on} visible focused={false} />); await new Promise(resolve => setTimeout(resolve, 0)); });
+    await act(async () => { root.render(<UserDatabasePage record={record} workspaceId="w" invoke={withDatabaseActions(invoke)} on={on} visible focused={false} />); await new Promise(resolve => setTimeout(resolve, 0)); });
     expect(priorities.length).toBeGreaterThan(0);
     expect(priorities.every(value => value === "visible")).toBe(true);
-    await act(async () => { root.render(<UserDatabasePage record={record} workspaceId="w" invoke={invoke} on={on} visible focused />); });
+    await act(async () => { root.render(<UserDatabasePage record={record} workspaceId="w" invoke={withDatabaseActions(invoke)} on={on} visible focused />); });
     priorities.length = 0;
     await act(async () => { [...host.querySelectorAll<HTMLButtonElement>("button")].find(button => button.textContent === "Scroll")!.click(); await new Promise(resolve => setTimeout(resolve, 0)); });
     expect(priorities.length).toBeGreaterThan(0);
@@ -71,7 +72,7 @@ describe("table database page", () => {
     };
     const on = () => () => {};
     await act(async () => {
-      root.render(<UserDatabasePage record={{ id: "db", kind: "database", title: "Table", body: "", revision: 1, properties: { table: true } }} workspaceId="w" invoke={invoke} on={on} visible />);
+      root.render(<UserDatabasePage record={{ id: "db", kind: "database", title: "Table", body: "", revision: 1, properties: { table: true } }} workspaceId="w" invoke={withDatabaseActions(invoke)} on={on} visible />);
       await new Promise(resolve => setTimeout(resolve, 0));
     });
     await act(async () => {
@@ -95,16 +96,16 @@ describe("table database page", () => {
     const on = (event: string, callback: (value: unknown) => void) => { listeners.set(event, callback); return () => listeners.delete(event); };
     const record = { id: "db", kind: "database", title: "Table", body: "", revision: 1, properties: { table: true } };
     const flush = () => new Promise(resolve => setTimeout(resolve, 0));
-    await act(async () => { root.render(<UserDatabasePage record={record} workspaceId="w" invoke={invoke} on={on} visible={false} />); await flush(); });
+    await act(async () => { root.render(<UserDatabasePage record={record} workspaceId="w" invoke={withDatabaseActions(invoke)} on={on} visible={false} />); await flush(); });
     expect(calls).toEqual([]);
-    await act(async () => { root.render(<UserDatabasePage record={record} workspaceId="w" invoke={invoke} on={on} visible />); await flush(); });
+    await act(async () => { root.render(<UserDatabasePage record={record} workspaceId="w" invoke={withDatabaseActions(invoke)} on={on} visible />); await flush(); });
     expect(host.textContent).toContain("row");
-    await act(async () => { root.render(<UserDatabasePage record={record} workspaceId="w" invoke={invoke} on={on} visible={false} />); await flush(); });
+    await act(async () => { root.render(<UserDatabasePage record={record} workspaceId="w" invoke={withDatabaseActions(invoke)} on={on} visible={false} />); await flush(); });
     expect(host.textContent).toBe("");
     const before = calls.length;
     await act(async () => { listeners.get("library-changed")?.(null); await flush(); });
     expect(calls).toHaveLength(before);
-    await act(async () => { root.render(<UserDatabasePage record={record} workspaceId="w" invoke={invoke} on={on} visible />); await flush(); });
+    await act(async () => { root.render(<UserDatabasePage record={record} workspaceId="w" invoke={withDatabaseActions(invoke)} on={on} visible />); await flush(); });
     await act(async () => { await flush(); });
     expect(calls.slice(before)).toContain("store_database_window");
     expect(host.textContent).toContain("row");

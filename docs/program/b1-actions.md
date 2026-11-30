@@ -502,8 +502,41 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   Test: focus/remap/selection/note suites, undo/indexing tests and pixel diff (3b, 11).
 - [ ] 13 Migrate files/terminal/media/import/citation controls, adding their Rust specs.
   Test: focused area suites, action side-effect tests and pixel diff (3b, 11).
-- [ ] 14 Migrate database apply/schema/cell/view controls and remaining commands.
+- [x] 14 Migrate database apply/schema/cell/view controls and remaining commands.
   Test: database action/keyboard/paging/undo suites and database pixel diff (3b, 11).
+  Split into 14a–e; all ticked. No intended pixel difference.
+  - [x] 14a Rust specs for the 17 `store_database_*` commands as `library.database.*`
+    (create, open, delete, window, rowIds, rowPosition, row, cellRefs, resolve, suggestions,
+    rankBetween, operators, formulaCheck, formulaPreview, rollupFields, apply, residency) in
+    `crates/key-actions/src/databases.rs`. Closed envelopes and view specs; `apply` ops are
+    16 closed tagged variants; stored columns, views, filters, sorts and cell values stay JSON.
+    Tests: `tests/library_databases.rs` (exact args incl. omitted/null/false, refusals, schema/
+    routes) and all 77 portable tests; real host `actions/database_tests.rs` (typed database
+    built beside a legacy twin with identical apply results; window/rowIds/rowPosition over five
+    views, groups, row, cellRefs paging, resolve, suggestions, rank, operators and its error,
+    formula check/preview, rollup fields, residency, stale/invalid apply leaving state unchanged,
+    library undo of a typed delete, database delete); 35 action, 5 priority and 61 database host
+    tests passed. Commit b9765d01.
+  - [x] 14b Migrate `databaseCommands` (every table/list/gallery/board/calendar/timeline, cell,
+    relation, sub-item, rollup, schema, view and apply control), table creation and project
+    membership, and FormulaBuilder's database mode. Window paging keeps its priority as a
+    transport option. Commit 51bc4f34.
+    Tests: new `actions-database-views.test.tsx` passed before (`B1_DATABASE_BEFORE=1`, legacy
+    path) and after; the 63 existing database suites (248 tests) passed before and, after,
+    with every legacy `store_database_*` call refused and every typed call validated against
+    the Rust-published schema (`database-specimen-actions.ts`).
+  - [x] 14c Main's database residency scheduler sends `library.database.residency` through the
+    catalogue (`databaseResidencyAction`). Test: viewer-residency (7). Commit b5b03824.
+  - [x] 14d The database specimen serves the typed actions from its in-memory host. Gate:
+    `/tmp/b1d-shots-1` at b5b03824, 110 images, zero changed against the recapture baseline;
+    database table/board inspected.
+  - [x] 14e Inventory recognises `databaseAction`: no renderer `store_database_*` call remains
+    (17 typed database call sites). Final: 88 focused files/420 Vitest cases, typecheck, theme
+    check, Electron build, inventory tests and the final zero-image gate.
+    Left on legacy paths, outside 14: `store_find` in the relation picker (search-everywhere, no
+    typed action yet; item 12), and the literature-search `db_*` commands (connectors, search
+    runs; item 13's import area). Database toolbar/schema/cell keyboard commands remain in the
+    keyboard audit (coverage.md; 18/19).
 - [ ] 15 Migrate canvas/review/source-details/metadata actions and commands.
   Test: area action/keyboard behaviour tests and light/dark pixel diff (3b, 11).
 - [x] 16 Add notes rich-text Vim adapter through explicit engine operations.

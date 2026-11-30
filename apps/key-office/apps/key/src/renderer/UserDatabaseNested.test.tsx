@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 import UserDatabasePage from "./UserDatabasePage";
 import type { Invoke } from "./library-api";
+import { withDatabaseActions } from "./database-specimen-actions";
 
 vi.mock("@tanstack/react-virtual", () => ({ useVirtualizer: () => ({
   getVirtualItems: () => [{ index: 0, key: 0, start: 0 }, { index: 1, key: 1, start: 34 }],
@@ -28,7 +29,7 @@ it("uses host depth and disclosure state, and reserves Tab for row indentation o
   };
   const host = document.createElement("div"); document.body.appendChild(host); const root = createRoot(host);
   try {
-    await act(async () => { root.render(<UserDatabasePage record={{ id: "db", kind: "database", title: "Tasks", body: "", revision: 1, properties: { table: true } }} workspaceId="w" invoke={invoke} on={() => () => {}} visible />); await new Promise(resolve => setTimeout(resolve, 0)); });
+    await act(async () => { root.render(<UserDatabasePage record={{ id: "db", kind: "database", title: "Tasks", body: "", revision: 1, properties: { table: true } }} workspaceId="w" invoke={withDatabaseActions(invoke)} on={() => () => {}} visible />); await new Promise(resolve => setTimeout(resolve, 0)); });
     expect(host.querySelectorAll<HTMLElement>(".key-db-row-indent")[1].style.width).toBe("18px");
     await act(async () => { host.querySelector<HTMLButtonElement>('[aria-label="Collapse sub-items"]')!.click(); await new Promise(resolve => setTimeout(resolve, 0)); });
     expect(calls.some(call => JSON.stringify(call.args?.ops)?.includes('"collapsedRows":["r0"]'))).toBe(true);

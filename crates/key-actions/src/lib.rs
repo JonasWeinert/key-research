@@ -6,6 +6,7 @@ pub use contract::*;
 pub mod control;
 mod desktop;
 pub mod documents;
+pub mod databases;
 pub mod entities;
 pub mod fill_cells;
 pub mod fill_recipes;

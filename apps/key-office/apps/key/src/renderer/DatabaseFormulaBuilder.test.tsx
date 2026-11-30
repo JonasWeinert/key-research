@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 import FormulaBuilder from "./FormulaBuilder";
 import type { Invoke } from "./library-api";
+import { withDatabaseActions } from "./database-specimen-actions";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 it("checks database formulas with database fields and never previews source data", async () => {
@@ -20,7 +21,7 @@ it("checks database formulas with database fields and never previews source data
     expect(name).toBe("library.formula.catalog"); expect(params).toEqual({ workspaceId: "w" }); return invoke<T>("store_formula_catalog", {}, "w");
   } };
   const host = document.createElement("div"); document.body.append(host); const root = createRoot(host);
-  await act(async () => { root.render(<FormulaBuilder invoke={invoke} workspaceId="w" formula="bad" database={{ id: "db", columnId: "formula", columns: [{ id: "c", name: "Effort", type: "number", config: {} }] }} onDone={vi.fn()} onCancel={vi.fn()} />); });
+  await act(async () => { root.render(<FormulaBuilder invoke={withDatabaseActions(invoke)} workspaceId="w" formula="bad" database={{ id: "db", columnId: "formula", columns: [{ id: "c", name: "Effort", type: "number", config: {} }] }} onDone={vi.fn()} onCancel={vi.fn()} />); });
   await act(async () => { await new Promise(resolve => setTimeout(resolve, 180)); });
   expect(host.querySelector('[data-ref="Effort"]')).not.toBeNull();
   expect(host.querySelector('[data-ref="Source year"]')).toBeNull();
@@ -46,7 +47,7 @@ it("shows database blocks and row previews and treats an absent result type as t
     expect(name).toBe("library.formula.catalog"); expect(params).toEqual({ workspaceId: "w" }); return invoke<T>("store_formula_catalog", {}, "w");
   } };
   const host = document.createElement("div"); document.body.append(host); const root = createRoot(host); const done = vi.fn();
-  await act(async () => { root.render(<FormulaBuilder invoke={invoke} workspaceId="w" formula="{Title}" database={{ id: "db", columns: [{ id: "title", name: "Title", type: "title", config: {} }] }} onDone={done} onCancel={vi.fn()} />); });
+  await act(async () => { root.render(<FormulaBuilder invoke={withDatabaseActions(invoke)} workspaceId="w" formula="{Title}" database={{ id: "db", columns: [{ id: "title", name: "Title", type: "title", config: {} }] }} onDone={done} onCancel={vi.fn()} />); });
   await act(async () => { await new Promise(resolve => setTimeout(resolve, 180)); });
   expect(calls.find(call => call.command === "store_database_formula_preview")?.args).toEqual({ databaseId: "db", formula: "{Title}", limit: 6 });
   expect(host.querySelector('[aria-label="Preview"]')?.textContent).toContain("A row");

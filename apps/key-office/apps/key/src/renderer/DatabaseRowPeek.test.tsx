@@ -6,6 +6,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { DatabaseRowPeek } from "./DatabaseRowPeek";
 import type { DatabaseClient } from "./database-client";
 import type { Invoke } from "./library-api";
+import { withDatabaseActions } from "./database-specimen-actions";
 function windowRow(row: { databaseId: string; body: string; [key: string]: unknown }) { const { databaseId, body, ...rest } = row; return rest; }
 vi.mock("./GlobalDrawer", () => ({ GlobalDrawer: ({ children, presentation }: { children: ReactNode; presentation: string }) => <div data-presentation={presentation}>{children}</div> }));
 vi.mock("./note-sources", () => ({ noteSources: () => ({ searchSources: async () => [], resolveSource: async () => undefined, onOpenSource: () => {}, searchItems: async () => [], onOpenItem: () => {} }) }));
@@ -21,7 +22,7 @@ it("shows the resolved parent row as a breadcrumb", async () => {
     throw Error(command);
   };
   const client = { databaseId: "db", revision: 1, schema: { titleColumn: "title", columns: [{ id: "title", name: "Title", type: "title", config: {} }], views: [] } } as unknown as DatabaseClient;
-  await act(async () => { root.render(<DatabaseRowPeek client={client} rowId="child" index={0} total={1} onNavigate={async () => {}} spec={{ nested: true }} invoke={invoke} workspaceId="w" onClose={() => {}} />); });
+  await act(async () => { root.render(<DatabaseRowPeek client={client} rowId="child" index={0} total={1} onNavigate={async () => {}} spec={{ nested: true }} invoke={withDatabaseActions(invoke)} workspaceId="w" onClose={() => {}} />); });
   await vi.waitFor(() => expect(host.querySelector('nav[aria-label="Parent row"]')?.textContent).toContain("Parent task"));
 });
 it("loads row properties and embeds the note editor, saving the body through apply", async () => {
@@ -35,7 +36,7 @@ it("loads row properties and embeds the note editor, saving the body through app
   };
   const client = { databaseId: "db", revision: 1, schema: { titleColumn: "title", columns: [{ id: "title", name: "Title", type: "title", config: {} }, { id: "status", name: "Status", type: "text", config: {} }], views: [] }, apply: vi.fn() } as unknown as DatabaseClient;
   const close = vi.fn();
-  await act(async () => { root.render(<DatabaseRowPeek client={client} rowId="r" index={0} total={1} onNavigate={async () => {}} spec={{}} invoke={invoke} workspaceId="w" onClose={close} />); });
+  await act(async () => { root.render(<DatabaseRowPeek client={client} rowId="r" index={0} total={1} onNavigate={async () => {}} spec={{}} invoke={withDatabaseActions(invoke)} workspaceId="w" onClose={close} />); });
   await vi.waitFor(() => expect(host.querySelector(".ProseMirror")).not.toBeNull());
   expect(host.textContent).toContain("Row title");
   expect(host.textContent).toContain("Ready");
@@ -56,7 +57,7 @@ it("saves the editor's final flush even when the peek unmounts", async () => {
     throw Error(command);
   };
   const client = { databaseId: "db", revision: 1, schema: { titleColumn: "title", columns: [{ id: "title", name: "Title", type: "title", config: {} }], views: [] } } as unknown as DatabaseClient;
-  await act(async () => { root.render(<DatabaseRowPeek client={client} rowId="r" index={0} total={1} onNavigate={async () => {}} spec={{}} invoke={invoke} workspaceId="w" onClose={() => {}} />); });
+  await act(async () => { root.render(<DatabaseRowPeek client={client} rowId="r" index={0} total={1} onNavigate={async () => {}} spec={{}} invoke={withDatabaseActions(invoke)} workspaceId="w" onClose={() => {}} />); });
   await vi.waitFor(() => expect(host.querySelector(".ProseMirror")).not.toBeNull());
   const editor = (host.querySelector(".ProseMirror") as HTMLElement & { editor: Editor }).editor;
   await act(async () => { editor.commands.insertContentAt(editor.state.doc.firstChild!.nodeSize - 1, " after"); });
@@ -79,7 +80,7 @@ it("waits for the final body save before navigating and keeps the row open on fa
   };
   const client = { databaseId: "db", revision: 1, schema: { titleColumn: "title", columns: [{ id: "title", name: "Title", type: "title", config: {} }], views: [] } } as unknown as DatabaseClient;
   const navigate = vi.fn(async () => {});
-  await act(async () => { root.render(<DatabaseRowPeek client={client} rowId="r" index={1} total={3} onNavigate={navigate} spec={{}} invoke={invoke} workspaceId="w" onClose={() => {}} />); });
+  await act(async () => { root.render(<DatabaseRowPeek client={client} rowId="r" index={1} total={3} onNavigate={navigate} spec={{}} invoke={withDatabaseActions(invoke)} workspaceId="w" onClose={() => {}} />); });
   await vi.waitFor(() => expect(host.querySelector(".ProseMirror")).not.toBeNull());
   expect(host.querySelector('[data-presentation="sheet"]')).not.toBeNull();
   const editor = (host.querySelector(".ProseMirror") as HTMLElement & { editor: Editor }).editor;
@@ -105,7 +106,7 @@ it("rolls back overlapping failed edits to the last confirmed cell value", async
   const failures: ((error: Error) => void)[] = [];
   const apply = vi.fn(() => new Promise((_resolve, reject) => failures.push(reject)));
   const client = { databaseId: "db", revision: 1, schema: { titleColumn: "title", columns: [{ id: "title", name: "Title", type: "title", config: {} }, { id: "done", name: "Done", type: "checkbox", config: {} }], views: [] }, apply } as unknown as DatabaseClient;
-  await act(async () => { root.render(<DatabaseRowPeek client={client} rowId="r" index={0} total={1} onNavigate={async () => {}} spec={{}} invoke={invoke} workspaceId="w" onClose={() => {}} />); });
+  await act(async () => { root.render(<DatabaseRowPeek client={client} rowId="r" index={0} total={1} onNavigate={async () => {}} spec={{}} invoke={withDatabaseActions(invoke)} workspaceId="w" onClose={() => {}} />); });
   await vi.waitFor(() => expect(host.querySelector('[role="checkbox"]')).not.toBeNull());
   const checkbox = () => host.querySelector<HTMLButtonElement>('[role="checkbox"]')!;
   await act(async () => checkbox().click());
@@ -130,7 +131,7 @@ it("refreshes bound titles on background changes without replacing the open body
   const listeners = new Map<string, Set<(value: unknown) => void>>();
   const on = (event: string, callback: (value: unknown) => void) => { const callbacks = listeners.get(event) ?? new Set(); callbacks.add(callback); listeners.set(event, callbacks); return () => { callbacks.delete(callback); }; };
   const client = { databaseId: "db", revision: 1, schema: { titleColumn: "title", columns: [{ id: "title", name: "Title", type: "title", config: {} }], views: [] }, whenSettled: async () => {} } as unknown as DatabaseClient;
-  await act(async () => { root.render(<DatabaseRowPeek client={client} rowId="r" index={0} total={1} onNavigate={async () => {}} spec={{}} invoke={invoke} on={on} workspaceId="w" onClose={() => {}} />); });
+  await act(async () => { root.render(<DatabaseRowPeek client={client} rowId="r" index={0} total={1} onNavigate={async () => {}} spec={{}} invoke={withDatabaseActions(invoke)} on={on} workspaceId="w" onClose={() => {}} />); });
   await vi.waitFor(() => expect(host.querySelector("h2")?.textContent).toBe("Before"));
   title = "After"; body = "Different remote body";
   await act(async () => { listeners.get("library-sources-changed")?.forEach(callback => callback({ workspaceId: "w" })); await new Promise(resolve => setTimeout(resolve, 0)); });
@@ -152,7 +153,7 @@ it("previews and pages full-row relations even when the row is outside the view"
   };
   const apply = vi.fn(async () => ({ rows: [] }));
   const client = { databaseId: "db", schema: { titleColumn: "title", columns: [{ id: "title", name: "Title", type: "title", config: {} }, { id: "links", name: "Links", type: "relation", config: {} }], views: [] }, apply } as unknown as DatabaseClient;
-  await act(async () => root.render(<DatabaseRowPeek client={client} rowId="r" index={0} total={1} spec={{ hiddenColumns: ["links"] }} invoke={invoke} workspaceId="w" onClose={() => {}} onNavigate={async () => {}} />));
+  await act(async () => root.render(<DatabaseRowPeek client={client} rowId="r" index={0} total={1} spec={{ hiddenColumns: ["links"] }} invoke={withDatabaseActions(invoke)} workspaceId="w" onClose={() => {}} onNavigate={async () => {}} />));
   await vi.waitFor(() => expect(host.textContent).toContain("+4 more"));
   expect(host.textContent).not.toContain("note-8");
   await act(async () => [...host.querySelectorAll("button")].find(button => button.textContent === "+4 more")!.click());

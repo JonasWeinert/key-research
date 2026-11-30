@@ -5,6 +5,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DatabaseRelationEditor } from "./DatabaseRelationEditor";
 import type { Invoke } from "./library-api";
+import { withDatabaseActions } from "./database-specimen-actions";
 
 const search = vi.hoisted(() => vi.fn());
 vi.mock("./item-links", () => ({ linkTargets: search, targetRef: (item: { id: string; kind: "note"; title: string }) => ({ id: item.id, itemKind: item.kind, title: item.title }) }));
@@ -22,10 +23,10 @@ describe("relation cell picker", () => {
     const invoke: Invoke = async <T,>() => null as T;
     const save = vi.fn();
     await act(async () => {
-      root.render(<DatabaseRelationEditor column={column} value={[]} invoke={invoke} workspaceId="w" onSave={save} onCancel={() => {}} onMove={() => {}} />);
+      root.render(<DatabaseRelationEditor column={column} value={[]} invoke={withDatabaseActions(invoke)} workspaceId="w" onSave={save} onCancel={() => {}} onMove={() => {}} />);
       await new Promise(resolve => setTimeout(resolve, 0));
     });
-    expect(search).toHaveBeenCalledWith(invoke, "w", "", ["note"], 12);
+    expect(search).toHaveBeenCalledWith(withDatabaseActions(invoke), "w", "", ["note"], 12);
     const suggestion = [...document.querySelectorAll<HTMLButtonElement>(".ne-menu-item")].find(button => button.textContent?.includes("A note"));
     expect(suggestion).toBeDefined();
     await act(async () => suggestion!.click());
@@ -43,7 +44,7 @@ describe("relation cell picker", () => {
     };
     const save = vi.fn();
     await act(async () => {
-      root.render(<DatabaseRelationEditor column={{ ...column, config: { targetDatabase: "target", kinds: ["record"] } }} value={[]} invoke={invoke} workspaceId="w" onSave={save} onCancel={() => {}} onMove={() => {}} />);
+      root.render(<DatabaseRelationEditor column={{ ...column, config: { targetDatabase: "target", kinds: ["record"] } }} value={[]} invoke={withDatabaseActions(invoke)} workspaceId="w" onSave={save} onCancel={() => {}} onMove={() => {}} />);
       await new Promise(resolve => setTimeout(resolve, 0));
     });
     const suggestion = [...document.querySelectorAll<HTMLButtonElement>(".ne-menu-item")].find(button => button.textContent?.includes("A row"));
@@ -58,7 +59,7 @@ describe("relation cell picker", () => {
       throw Error(command);
     };
     await act(async () => {
-      root.render(<DatabaseRelationEditor column={{ ...column, config: { targetDatabase: "target" } }} value={[]} invoke={invoke} workspaceId="w" onSave={() => {}} onCancel={() => {}} onMove={() => {}} />);
+      root.render(<DatabaseRelationEditor column={{ ...column, config: { targetDatabase: "target" } }} value={[]} invoke={withDatabaseActions(invoke)} workspaceId="w" onSave={() => {}} onCancel={() => {}} onMove={() => {}} />);
       await new Promise(resolve => setTimeout(resolve, 0));
     });
     expect(document.querySelector(".ne-menu")?.textContent).toContain("Current title");
@@ -92,10 +93,10 @@ describe("relation cell picker", () => {
     search.mockResolvedValue([{ kind: "note", id: "n", title: "Whole note" }, { kind: "note", id: "n", title: "Section", anchor: "heading:a" }]);
     const invoke: Invoke = async <T,>() => null as T;
     await act(async () => {
-      root.render(<DatabaseRelationEditor column={column} value={[]} invoke={invoke} workspaceId="w" allowAnchors={false} onSave={() => {}} onCancel={() => {}} onMove={() => {}} />);
+      root.render(<DatabaseRelationEditor column={column} value={[]} invoke={withDatabaseActions(invoke)} workspaceId="w" allowAnchors={false} onSave={() => {}} onCancel={() => {}} onMove={() => {}} />);
       await new Promise(resolve => setTimeout(resolve, 0));
     });
-    expect(search).toHaveBeenCalledWith(invoke, "w", "", ["note"], 60);
+    expect(search).toHaveBeenCalledWith(withDatabaseActions(invoke), "w", "", ["note"], 60);
     expect(document.querySelector(".ne-menu")?.textContent).toContain("Whole note");
     expect(document.querySelector(".ne-menu")?.textContent).not.toContain("Section");
   });
@@ -107,7 +108,7 @@ describe("relation cell picker", () => {
     };
     const save = vi.fn();
     await act(async () => {
-      root.render(<DatabaseRelationEditor column={{ ...column, config: { kinds: ["record"] } }} value={[]} invoke={invoke} workspaceId="w" allowAnchors={false} onSave={save} onCancel={() => {}} onMove={() => {}} />);
+      root.render(<DatabaseRelationEditor column={{ ...column, config: { kinds: ["record"] } }} value={[]} invoke={withDatabaseActions(invoke)} workspaceId="w" allowAnchors={false} onSave={save} onCancel={() => {}} onMove={() => {}} />);
       await new Promise(resolve => setTimeout(resolve, 0));
     });
     const suggestion = [...document.querySelectorAll<HTMLButtonElement>(".ne-menu-item")].find(button => button.textContent?.includes("Workspace page"));
@@ -129,7 +130,7 @@ it("pages selected refs and saves removals while preserving unread refs", async 
     return { refs: refs.slice(offset, offset + 50), resolvedRefs: refs.slice(offset, offset + 50).map(ref => ({ ...ref, title: `Label ${ref.id}`, exists: true })), total: refs.length } as T;
   };
   const save = vi.fn();
-  await act(async () => root.render(<DatabaseRelationEditor cell={{ databaseId: "db", rowId: "row" }} column={column} value={{ refs: refs.slice(0, 8), more: 55 }} invoke={invoke} workspaceId="w" onSave={save} onCancel={() => {}} onMove={() => {}} />));
+  await act(async () => root.render(<DatabaseRelationEditor cell={{ databaseId: "db", rowId: "row" }} column={column} value={{ refs: refs.slice(0, 8), more: 55 }} invoke={withDatabaseActions(invoke)} workspaceId="w" onSave={save} onCancel={() => {}} onMove={() => {}} />));
   await act(async () => [...host.querySelectorAll("button")].find(button => button.textContent === "+55 more")!.click());
   expect(host.textContent).toContain("Label r8");
   await act(async () => host.querySelector<HTMLButtonElement>('[aria-label="Remove Label r8"]')!.click());
@@ -150,7 +151,7 @@ it("retries a failed save without losing refs fetched before the failure", async
     return { refs: refs.slice(offset, offset + 50), resolvedRefs: [], total: 63 } as T;
   };
   const save = vi.fn();
-  await act(async () => root.render(<DatabaseRelationEditor cell={{ databaseId: "db", rowId: "row" }} column={column} value={{ refs: refs.slice(0, 8), more: 55 }} invoke={invoke} workspaceId="w" onSave={save} onCancel={() => {}} onMove={() => {}} />));
+  await act(async () => root.render(<DatabaseRelationEditor cell={{ databaseId: "db", rowId: "row" }} column={column} value={{ refs: refs.slice(0, 8), more: 55 }} invoke={withDatabaseActions(invoke)} workspaceId="w" onSave={save} onCancel={() => {}} onMove={() => {}} />));
   const done = () => [...host.querySelectorAll("button")].find(button => button.textContent === "Done")!;
   await act(async () => done().click());
   expect(save).not.toHaveBeenCalled();
@@ -167,7 +168,7 @@ it("keeps stored order and avoids duplicates when adding an unread selection", a
     throw Error(command);
   };
   const save = vi.fn();
-  await act(async () => { root.render(<DatabaseRelationEditor cell={{ databaseId: "db", rowId: "row" }} column={column} value={{ refs: refs.slice(0, 8), more: 4 }} invoke={invoke} workspaceId="w" onSave={save} onCancel={() => {}} onMove={() => {}} />); await new Promise(resolve => setTimeout(resolve, 0)); });
+  await act(async () => { root.render(<DatabaseRelationEditor cell={{ databaseId: "db", rowId: "row" }} column={column} value={{ refs: refs.slice(0, 8), more: 4 }} invoke={withDatabaseActions(invoke)} workspaceId="w" onSave={save} onCancel={() => {}} onMove={() => {}} />); await new Promise(resolve => setTimeout(resolve, 0)); });
   const select = (title: string) => [...document.querySelectorAll<HTMLButtonElement>(".ne-menu-item")].find(button => button.textContent?.includes(title))!;
   await act(async () => select("Linked later").click());
   await act(async () => select("New note").click());

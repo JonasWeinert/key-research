@@ -55,7 +55,7 @@ import { groupLayoutActions } from "./actions-group-layout";
 import { tabLayoutActions } from "./actions-tab-layout";
 import { requireUiOpenTarget, uiWindowSnapshot } from "./actions-shell";
 import { OfficeHost, WORD_EXTENSIONS, PRESENTATION_EXTENSIONS, isDocumentPath, isPresentationPath, officeKind, type OfficeKind } from "./office-host";
-import { coldViewers, databaseResidencies, DatabaseResidencyController } from "./viewer-residency";
+import { coldViewers, databaseResidencies, databaseResidencyAction, DatabaseResidencyController } from "./viewer-residency";
 import { databaseRowReveal } from "./database-row-reveal";
 import { DocumentFiles, READ_ONLY_DOCUMENT, type AutosaveResult } from "./document-files";
 import { OpenFileQueue, addFilesToWorkspace, clipboardFilePaths, duplicateFiles, filePathsPlist, renameFile } from "./workspace-drop";
@@ -299,10 +299,9 @@ function focusedShell(): ShellWindow {
   );
 }
 let registry: Registry;
-const databaseResidency = new DatabaseResidencyController(({ workspaceId, id, state }) =>
-  registry.invoke("store_database_residency", { databaseId: id, state }, workspaceId));
+const databaseResidency = new DatabaseResidencyController(databaseResidencyAction((name, params) => actionCatalogue.run(name, params)));
 function syncDatabaseResidency() {
-  if (!registry) return;
+  if (!registry || !actionCatalogue) return;
   const shown = new Set(liveShells().flatMap(shell => shownViewIds(shell)));
   databaseResidency.update(databaseResidencies(residentViewers(), shown));
 }

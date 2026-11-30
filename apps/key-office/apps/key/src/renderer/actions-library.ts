@@ -19,6 +19,8 @@ export interface LibraryQuery {
   descending?: boolean; sorts?: { field: string; descending?: boolean }[];
   group?: string | null; offset?: number; limit?: number | null;
 }
+type DB = import("./database-client").DatabaseTypes;
+type DatabaseId = { databaseId: string };
 type Id = { id: string };
 type Ids = { ids: string[] };
 type Empty = Record<string, never>;
@@ -72,6 +74,24 @@ export interface LibraryActionContract {
   "library.source.setLabels": [{ hash: string; tags: string[]; collections: string[] }, null];
   "library.source.updateMetadata": [{ hash: string; title: string; year: number | null; authors: string[] }, null];
   "library.source.setProperty": [{ hash: string; name: string; value: unknown }, null];
+  // User databases (crates/key-actions/src/databases.rs).
+  "library.database.create": [{ title: string }, DB["DatabaseRecord"]];
+  "library.database.open": [DatabaseId, DB["DatabaseOpen"]];
+  "library.database.delete": [DatabaseId, boolean];
+  "library.database.window": [DatabaseId & { view: DB["DatabaseViewSpec"]; offset: number; limit: number; group?: string | null }, DB["DatabaseWindow"]];
+  "library.database.rowIds": [DatabaseId & { view: DB["DatabaseViewSpec"]; offset: number; limit: number }, { revision: number; ids: string[] }];
+  "library.database.rowPosition": [DatabaseId & { rowId: string; view: DB["DatabaseViewSpec"] }, number | null];
+  "library.database.row": [DatabaseId & { rowId: string }, DB["DatabasePageRow"] | null];
+  "library.database.cellRefs": [DatabaseId & { rowId: string; columnId: string; offset: number; limit: number }, { refs: DB["DatabaseRef"][]; resolvedRefs: DB["ResolvedDatabaseRef"][]; total: number }];
+  "library.database.resolve": [{ refs: DB["DatabaseRef"][] }, DB["ResolvedDatabaseRef"][]];
+  "library.database.suggestions": [DatabaseId & { search: string }, { titleColumn: string; window: DB["DatabaseWindow"] }];
+  "library.database.rankBetween": [{ left?: string | null; right?: string | null }, string];
+  "library.database.operators": [{ types: string[] }, Record<string, string[]>];
+  "library.database.formulaCheck": [DatabaseId & { formula: string; columnId?: string | null }, DB["DatabaseFormulaCheck"]];
+  "library.database.formulaPreview": [DatabaseId & { formula: string; rowIds?: string[] | null; limit?: number | null }, { rows: import("./FormulaBuilder").PreviewRow[] }];
+  "library.database.rollupFields": [DatabaseId & { relation: string }, { fields: DB["DatabaseRollupField"][] }];
+  "library.database.apply": [DatabaseId & { baseRevision: number; ops: DB["DatabaseOp"][] }, DB["DatabaseApply"]];
+  "library.database.residency": [DatabaseId & { state: DB["DatabaseResidency"] }, null];
   "library.links.highlightUses": [{ sourceId: string; highlightId: string }, import("./highlight-usage").HighlightUse[]];
   "library.fill.recipes": [Empty, Recipe[]];
   "library.fill.starters": [Empty, Recipe[]];

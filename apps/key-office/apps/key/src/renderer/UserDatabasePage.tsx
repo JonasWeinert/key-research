@@ -153,7 +153,7 @@ export default function UserDatabasePage(
     if (!visible || !client?.schema || total === undefined || !reveal || handledReveal.current === reveal.token) return;
     if (client.schema.views.length && (!savedView || savedView.id !== viewId)) return;
     let active = true;
-    void databaseCommands(invoke, workspaceId).rowPosition(record.id, reveal.rowId, spec).then((index) => {
+    void databaseCommands(workspaceId).rowPosition(record.id, reveal.rowId, spec).then((index) => {
       if (!active) return;
       if (index === null && !revealAll && specKey !== "{}") {
         setRevealAll(true);
