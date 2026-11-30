@@ -1,0 +1,4 @@
+//! The portable action contract. Data operations adapt existing host commands, preserving
+//! their transactions, events and worker wakeups. No renderer state or transport lives here.
+mod contract;
+pub use contract::*;

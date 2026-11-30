@@ -160,7 +160,7 @@ tests and explicit reviewer integration checks for those.
   the B1 brief. Existing static specimens build; the eight main-view builders and their
   real captured outcomes remain required. The baseline command deliberately refuses to
   certify this incomplete suite. Continue independent backend work; no existing UI edits.
-- [ ] 4 Add versioned Rust spec/error contract and TS mirror with shared fixtures.
+- [x] 4 Add versioned Rust spec/error contract and TS mirror with shared fixtures.
   Test: portable `contract` Cargo tests and TS contract fixture test, full typecheck.
 - [ ] 5 Add typed source get/summary/selection read functions wrapping existing commands.
   Test: portable read tests for valid/invalid inputs and exact legacy command arguments.
