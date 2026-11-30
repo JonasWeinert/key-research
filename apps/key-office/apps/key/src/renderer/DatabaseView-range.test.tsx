@@ -102,5 +102,19 @@ describe("range-backed database view", () => {
     expect(onRange).toHaveBeenLastCalledWith(0, 1);
     expect(host.textContent).toContain("New");
   });
+  it("virtualizes gallery cards by grid row and applies card dimensions", async () => {
+    const width = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(520);
+    try {
+      virtual.indices = [0, 1];
+      const onRange = vi.fn();
+      await act(async () => root.render(<DatabaseView {...props} state={{ ...state, layout: "grid" }} rows={[]}
+        range={{ total: 50_000, rowAt: index => ({ id: `row-${index}` }) }}
+        cardSize={{ minWidth: 220, height: 200 }} renderCard={row => row.id} onRange={onRange} />));
+      expect(virtual.count).toBe(25_000);
+      expect(onRange).toHaveBeenLastCalledWith(0, 3);
+      expect(host.querySelectorAll('.kx-db-card')).toHaveLength(4);
+      expect((host.querySelector('.kx-db-grid-row') as HTMLElement).style.height).toBe("180px");
+    } finally { width.mockRestore(); }
+  });
 
 });

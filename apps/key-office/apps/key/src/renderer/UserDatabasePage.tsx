@@ -380,10 +380,11 @@ export default function UserDatabasePage(
     }).filter((view, index) => JSON.stringify(view) !== JSON.stringify(client?.schema?.views[index]));
   type IndexedRow = DatabaseRow & { index: number; refs: ResolvedDatabaseRef[]; parentId?: string | null; depth?: number; childCount?: number; context?: boolean };
   const columnList = client?.schema?.columns ?? [];
-  const listOptions = (savedView?.options as { list?: { properties?: unknown } } | undefined)?.list;
-  const listProperties = Array.isArray(listOptions?.properties) ? listOptions.properties.filter((id): id is string => typeof id === "string") : [];
-  const visibleColumns = viewState.layout === "list"
-    ? [...new Set([client?.schema?.titleColumn, ...listProperties])].filter((id): id is string => !!id && columnList.some(column => column.id === id))
+  const layoutOptions = savedView?.options as { list?: { properties?: unknown }; gallery?: { properties?: unknown; size?: unknown } } | undefined;
+  const properties = viewState.layout === "grid" ? layoutOptions?.gallery?.properties : layoutOptions?.list?.properties;
+  const layoutProperties = Array.isArray(properties) ? properties.filter((id): id is string => typeof id === "string") : [];
+  const visibleColumns = viewState.layout !== "table"
+    ? [...new Set([client?.schema?.titleColumn, ...layoutProperties])].filter((id): id is string => !!id && columnList.some(column => column.id === id))
     : resolveColumns(columnList.map((column) => ({ id: column.id, width: 180 })), viewState.columns)
       .filter((column) => !column.hidden).map((column) => column.column.id);
   const columns: DatabaseColumn<IndexedRow>[] = columnList.map((column) => {
@@ -994,7 +995,13 @@ export default function UserDatabasePage(
                 return column && <span key={id} className={`kx-db-cell ${index === 0 ? "key-db-list-title" : "key-db-list-property"}`}>{column.render(row)}</span>;
               })}
             </>}
-            renderCard={() => null}
+            cardSize={layoutOptions?.gallery?.size === "small" ? { minWidth: 160, height: 150 } : layoutOptions?.gallery?.size === "large" ? { minWidth: 300, height: 250 } : { minWidth: 220, height: 200 }}
+            renderCard={(row) => <div className="key-db-gallery-content">
+              {visibleColumns.map((id, index) => {
+                const column = columns.find(item => item.id === id);
+                return column && <span key={id} className={`kx-db-cell ${index === 0 ? "key-db-gallery-title" : "key-db-gallery-property"}`}>{column.render(row)}</span>;
+              })}
+            </div>}
           />
         </>
       )}

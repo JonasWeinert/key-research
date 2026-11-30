@@ -329,6 +329,10 @@
 .key-user-database .key-db-list-row { display: flex; align-items: center; width: 100%; }
 .key-db-list-title { flex: 1; min-width: 0; }
 .key-db-list-property { flex: 0 1 180px; min-width: 0; color: var(--kx-text-2); }
+.key-db-gallery-content { display: flex; flex-direction: column; min-width: 0; padding: 12px; gap: 4px; }
+.key-db-gallery-title { font-weight: 600; }
+.key-db-gallery-property { color: var(--kx-text-2); }
+.key-user-database .kx-db-card { border: 1px solid var(--kx-line); background: var(--kx-bg-raised); overflow: hidden; }
 .key-db-nested-title { display: flex; align-items: center; height: 100%; min-width: 0; }
 .key-db-row-indent { flex: none; }
 .key-db-row-disclosure-space { flex: none; width: 18px; }

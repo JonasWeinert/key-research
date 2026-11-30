@@ -403,6 +403,7 @@ interface Props<T> {
   listRowHeight?: number;
   /** Grid layout: the card's cover and caption. */
   renderCard: (row: T, state: RowState) => ReactNode;
+  cardSize?: { minWidth: number; height: number };
   /** The visible range changed (indices into `rows`), for paging and prefetch. */
   onRange?: (first: number, last: number) => void;
   /** Disjoint visible row spans, used when groups hide intervening rows. */
@@ -451,6 +452,7 @@ function DatabaseViewInner<T>(
     managedListRows,
     listRowHeight = 58,
     renderCard,
+    cardSize,
     onRange,
     onRanges,
     groupOf,
@@ -471,7 +473,7 @@ function DatabaseViewInner<T>(
   const layout = state.layout;
   const rowCount = range?.total ?? rows.length;
   const rowAt = (index: number) => range ? range.rowAt(index) : rows[index];
-  const perRow = layout === "grid" ? Math.max(1, Math.floor((width - GRID_PAD * 2 + CARD_GAP) / (CARD_MIN + CARD_GAP))) : 1;
+  const perRow = layout === "grid" ? Math.max(1, Math.floor((width - GRID_PAD * 2 + CARD_GAP) / ((cardSize?.minWidth ?? CARD_MIN) + CARD_GAP))) : 1;
   // With groups, a header slot goes before the first row of each.
   const slots = useMemo<Slot[] | undefined>(() => {
     if (range || !groupOf || layout === "grid") return undefined;
@@ -488,7 +490,7 @@ function DatabaseViewInner<T>(
   const rangeGroups = layout !== "grid" ? range?.groups ?? [] : [];
   const groupedLayout = useMemo(() => rangeLayout(rangeGroups, range?.collapsedGroups), [rangeGroups, range?.collapsedGroups]);
   const count = slots ? slots.length : layout === "grid" ? Math.ceil(rowCount / perRow) : rangeGroups.length ? groupedLayout.count : rowCount;
-  const size = layout === "grid" ? CARD_HEIGHT : layout === "table" ? TABLE_ROW : listRowHeight;
+  const size = layout === "grid" ? (cardSize?.height ?? CARD_HEIGHT) : layout === "table" ? TABLE_ROW : listRowHeight;
   const virtualizer = useVirtualizer({
     count,
     getScrollElement: () => scrollRef.current,
@@ -569,7 +571,7 @@ function DatabaseViewInner<T>(
       aria-multiselectable
       data-layout={layout}
     >
-      {!rowCount && empty && !(range && (table || managedListRows)) ? (
+      {!rowCount && empty && !(range && (table || (layout === "list" && managedListRows))) ? (
         empty
       ) : (
         <>
@@ -583,7 +585,7 @@ function DatabaseViewInner<T>(
                   <div
                     key={item.key}
                     className="kx-db-grid-row"
-                    style={{ transform: `translateY(${item.start}px)`, gridTemplateColumns: `repeat(${perRow}, minmax(0, 1fr))` }}
+                    style={{ transform: `translateY(${item.start}px)`, gridTemplateColumns: `repeat(${perRow}, minmax(0, 1fr))`, height: cardSize ? size - CARD_GAP : undefined }}
                   >
                     {slice.map((row) => (
                       <div key={rowId(row)} className="kx-db-card" {...rowProps(row)}>
@@ -637,7 +639,7 @@ function DatabaseViewInner<T>(
               );
             })}
           </div>
-          {(table || managedListRows) && tableFooter}
+          {(table || (layout === "list" && managedListRows)) && tableFooter}
         </>
       )}
     </div>

@@ -24,7 +24,7 @@ export function columnViewState(view: Record<string, unknown> | undefined): Data
   const sorts = Array.isArray(view?.sorts) ? view.sorts.filter((entry): entry is { column: string; descending?: boolean } =>
     !!entry && typeof entry === "object" && typeof entry.column === "string")
     .map(entry => ({ field: entry.column, descending: !!entry.descending })) : [];
-  return { layout: view?.layout === "list" ? "list" : "table", columns, sorts, group: typeof view?.group === "string" ? view.group : undefined };
+  return { layout: view?.layout === "list" ? "list" : view?.layout === "gallery" ? "grid" : "table", columns, sorts, group: typeof view?.group === "string" ? view.group : undefined };
 }
 export function withColumnSettings(view: Record<string, unknown>, columns: ColumnSetting[]): Record<string, unknown> {
   return { ...view, columns };

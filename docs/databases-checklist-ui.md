@@ -43,7 +43,7 @@ Rules for this half:
 - [x] 6.14 List layout: one compact line per row (title, then chosen properties as quiet
       trailing text and pills), sub-items nested with disclosure triangles, the same
       selection, context menu, keyboard and "New" row as the table.
-- [ ] 6.15 Gallery layout: a responsive grid of cards with the title and chosen
+- [x] 6.15 Gallery layout: a responsive grid of cards with the title and chosen
       properties, three card sizes, virtualized by row of cards.
 - [ ] 6.16 Calendar layout: month and week, rows placed by the view's date column
       (spanning days when the date has an end), "+" on a day adds a row with that date,
@@ -75,6 +75,7 @@ Rules for this half:
 
 ## Progress
 
+- 6.15: Saved gallery views use the shared grid virtualizer, configured properties and small, medium or large card dimensions. A focused test verifies row-of-cards windowing over 50,000 rows; three vitest files passed (13 tests), and the theme-colour check passed. Gallery option controls remain in 6.18; its appearance and interactions have not yet been visually inspected.
 - 6.14: Saved list views use the shared range virtualizer, host ordering and hierarchy, with title and configured properties, disclosure controls, row selection and menus, the existing cell keyboard handling, and the New row control. Group headers and collapsed ranges also use the host windows. Three focused vitest files passed (12 tests); the theme-colour check passed. Property configuration controls remain part of 6.18, and the list has not yet been visually inspected.
 - 6.4: Added Formula and Rollup column creation and editing, database formula checking,
   read-only computed cell rendering, and related-database field selection. FormulaBuilder
