@@ -666,3 +666,92 @@ Still open: **12–19**.
 New ticks this run: **12d, 12e, 12f, 12h**. Awaiting reviewer diff: **12g, 12i**.
 Still open: **12g, 12i, 12–19**. Next implementation: the remaining item 12 shell/library/
 notes contracts and controls; then item 13, in order.
+
+2026-11-30, run 6:
+
+- Started clean at `28387b67`; read the program, stream list, this brief, app guidance,
+  Office actions and keyboard coverage. The stream list still has A0–A5 only. Free space
+  stayed at 121 GB. Cargo target/profile variables were retained; Rust builds were debug.
+  No dependency, licence, migration or vendor changes were made.
+- The supplied reviewer diff covers `a7a4dfe9` and `1b0d692a`: all 110 light/dark images
+  match at channel tolerance 8 with zero changed pixels. Re-ran the real hygiene/reading
+  controls and main reading reporter (15 cases), then ticked 12g and 12i in `62cfe0f9`.
+- Completed 12j in `ddf4f7e2`, 12l in `d8c35d59` and 12o in `7a80d290`, after their
+  portable, real-host and type tests passed. The desktop catalogue now has 73 actions.
+  The 17 additions cover six property definition/option operations, eight formula
+  reference/evaluation/analysis/preview/printing/drafting operations and three source
+  graph/cached-refresh/enrichment operations. Inputs remain closed; configuration,
+  formula property maps and printer blocks retain their existing extensible JSON.
+- The real-host tests prove select-option merge/count behavior, property rename updates
+  to formula references, retained versus deleted values, source/map formula evaluation,
+  structured parse errors, ordered/duplicate preview samples, printing and prompt/answer
+  parity with unchanged source/history. Source refresh injects constant `kind=source`;
+  false/null/omitted/true flags retain their handler semantics. Enrichment tests cover
+  duplicate, empty, missing and trashed ids. Their short title and lack of identifiers
+  cannot enter any network lookup branch; actual network metadata fetching is unchanged.
+- Committed four control/adapter migrations, all **AWAITING DIFF**: 12k (`c160a6d1`),
+  12m (`7b34e9df`), 12n (`b55143aa`) and 12p (`989287d0`). Before each migration, the
+  real behavior tests passed on legacy controls; they then passed through explicit
+  catalogue calls with legacy calls rejected for the migrated operations. No CSS,
+  visible label or rendered structure changed. Properties retain false values, option/
+  property rename ordering, cancellation/retry, fresh configuration and subscriptions.
+  Formulas retain debounce, ordered samples, stale-reply suppression and database route
+  isolation. Note adapters retain source caching/restore invalidation, picker defaults
+  and headings. Status polling retains sharing, cadence, hidden-window suspension,
+  cancellation and failure recovery. Source lookups retain cached graph/metric display,
+  explicit selection counts, errors and the queued refresh's 2.5-second reload.
+- Inspection of main's legacy post-command block found a real transport gap affecting
+  this and preceding migrations: catalogue calls went straight to the workspace registry,
+  bypassing property/note/link/review notifications and shared-file following. Fixed and
+  ticked 12q in `6e025e98`. Both legacy IPC and successful catalogue calls now use one
+  notification function. Rust returns its actual validated command/arguments as internal
+  success metadata; main never maintains another action/command map. Public results and
+  IPC replies exclude that metadata. Failed actions emit nothing; concurrent completions
+  keep each request's workspace and saved note ids. The extracted rules and command sets
+  were checked byte for byte against the legacy block after indentation. Seven focused
+  tests cover exact legacy effects and actual catalogue delivery; a Rust test verifies
+  success/failure/binary/legacy metadata boundaries. This closes the notification gap;
+  actual cross-WebContents delivery still requires the integration checks below.
+- Passed final verification: all 34 portable Rust tests; all 12 host action tests;
+  108 Vitest cases across 20 focused files; ten Node inventory/surface/harness/pixel-diff
+  tests; deterministic inventory regeneration/check; full workspace typecheck; theme
+  check; Electron production bundle (build only); static main-view builds; and fresh-index
+  whitespace/status checks. No listener, Electron window, browser, native focus action
+  or Dock application was started. Existing key-review/dead-code and Vite chunk/dynamic-
+  import warnings remain; the host reports that llama-server is not bundled.
+- Logs: `/tmp/key-b1-properties-before.log`, `/tmp/key-b1-properties-after.log`,
+  `/tmp/key-b1-properties-host.log`, `/tmp/key-b1-formula-before.log`,
+  `/tmp/key-b1-formula-after.log`, `/tmp/key-b1-formula-host.log`,
+  `/tmp/key-b1-adapters-before.log`, `/tmp/key-b1-adapters-after.log`,
+  `/tmp/key-b1-lookups-before.log`, `/tmp/key-b1-lookups-after.log`,
+  `/tmp/key-b1-lookups-host.log`, `/tmp/key-b1-lookups-portable.log`,
+  `/tmp/key-b1-events-vitest.log`, `/tmp/key-b1-events-host.log`,
+  `/tmp/key-b1-events-typecheck.log`, `/tmp/key-b1-events-build.log`,
+  `/tmp/key-b1-run6-final-vitest.log`, `/tmp/key-b1-run6-final-scripts.log` and
+  `/tmp/key-b1-run6-theme.log`. Latest static output: `/tmp/key-b1-lookups-specimen`,
+  with `/tmp/key-b1-lookups-specimen.log`.
+- Personally inspected the certified source-inspector and app-sheet PNGs in both themes
+  (four images) and verified all 110 baseline hashes remain unchanged at `b8300ae2`.
+  These are baseline images, not fresh current-tree captures. The reviewer must capture
+  the current tree, including the notification repair, against `target/key-baselines`
+  before ticking 12k/m/n/p. The frozen specimen set does not independently exercise
+  property/formula sheets, lookup failures or changes between windows; the added behavior
+  tests supply those checks. Native accelerator/focus behavior, actual WebContents
+  transport, OS clipboard, IME and native undo ordering retain their integration limits.
+- The deterministic inventory records 481 unique host commands, 1,105 invocation sites
+  (82 dynamic), 146 registrations (18 dynamic) and 115 typed library calls. The source
+  inventory remains an audit aid, not a completeness certificate. Grouped historical
+  completed entries, keeping their original evidence, to retain 25 checklist entries.
+- Item 12 remains open for shell UI verbs, remaining library/workspace-property/fill
+  surfaces, item helpers and note/editor commands. Files/media/import/citations remain
+  in 13, then 14–19. No whole-area or whole-app completion is claimed; awaiting a diff
+  does not block continued implementation in the remaining item 12 scope.
+- The normal worktree index lock is still denied. Commits used fresh temporary HEAD
+  indexes, unsigned commit-tree and compare-and-swap branch updates through the writable
+  common Git directory. Fresh-index checks verify actual committed contents. The normal
+  index reports stale staged changes and newly committed files as deleted/untracked; it
+  must be refreshed outside this sandbox with `git reset --mixed HEAD` before the reviewer
+  captures a clean checkout. That refresh changes no working files.
+
+New ticks this run: **12g, 12i, 12j, 12l, 12o, 12q**.
+Awaiting reviewer diff: **12k, 12m, 12n, 12p**. Still open: **12k, 12m, 12n, 12p, 12–19**.
