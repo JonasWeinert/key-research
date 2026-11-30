@@ -51,10 +51,10 @@ describe("ApiSessionHost", () => {
     const session = await sessions.open({ name: "Agent: Test", workspaceId: "w", confirm: async (s) => { asked.push(`session:${s.name}`); return true; }, stop: async () => {} });
     const listed = (await rpc(session, "tools/list", {})).body.result.tools.map((t: { name: string }) => t.name);
     // Links and open OS services are outside a session's grant; dialogs are in, and always ask.
-    expect(listed).toEqual(["library.source.get", "library.source.delete", "os.dialog.open"]);
+    expect(listed).toEqual(["library_source_get", "library_source_delete", "os_dialog_open"]);
     expect(session.mcp.url).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/mcp\?workspaceId=w$/);
-    expect((await rpc(session, "tools/call", { name: "library.source.delete", arguments: { workspaceId: "w", ids: ["a"] } })).body.result.isError).toBeUndefined();
-    expect((await rpc(session, "tools/call", { name: "os.dialog.open", arguments: {} })).body.result.isError).toBeUndefined();
+    expect((await rpc(session, "tools/call", { name: "library_source_delete", arguments: { workspaceId: "w", ids: ["a"] } })).body.result.isError).toBeUndefined();
+    expect((await rpc(session, "tools/call", { name: "os_dialog_open", arguments: {} })).body.result.isError).toBeUndefined();
     expect(asked).toEqual(["session:library.source.delete", "key:os.dialog.open"]);
     const elsewhere = await rpc(session, "tools/list", {}, "other");
     expect(JSON.stringify(elsewhere.body)).toMatch(/outside this client's grant/);
@@ -83,15 +83,15 @@ describe("ApiSessionHost", () => {
     let stopped = 0;
     const session = await sessions.open({ name: "Tidy the methods", workspaceId: "w", folder, confirm: async () => false, stop: async () => { stopped++; } });
     const listed = (await rpc(session, "tools/list", {})).body.result.tools.map((t: { name: string }) => t.name);
-    expect(listed).toContain("os.file.open");
-    const inside = await rpc(session, "tools/call", { name: "os.file.open", arguments: { path: join(folder, "draft.docx") } });
+    expect(listed).toContain("os_file_open");
+    const inside = await rpc(session, "tools/call", { name: "os_file_open", arguments: { path: join(folder, "draft.docx") } });
     expect(inside.body.result.isError).toBeUndefined();
-    const refused = await rpc(session, "tools/call", { name: "os.file.open", arguments: { path: join(outside, "secret.docx") } });
+    const refused = await rpc(session, "tools/call", { name: "os_file_open", arguments: { path: join(outside, "secret.docx") } });
     expect(refused.body.result.isError).toBe(true);
     expect(ran).toEqual(["os.file.open"]);
     // Without a folder there are no file actions at all.
     const bare = await sessions.open({ name: "No folder", workspaceId: "w", confirm: async () => false, stop: async () => {} });
-    expect((await rpc(bare, "tools/list", {})).body.result.tools.map((t: { name: string }) => t.name)).not.toContain("os.file.open");
+    expect((await rpc(bare, "tools/list", {})).body.result.tools.map((t: { name: string }) => t.name)).not.toContain("os_file_open");
     expect(sessions.list().map((s) => [s.name, s.workspaceId, s.fileRoots])).toEqual([["Tidy the methods", "w", [folder]], ["No folder", "w", []]]);
     await sessions.stopSession(session.clientId);
     expect(stopped).toBe(1);

@@ -81,7 +81,7 @@ fn valid_name(name: &str) -> bool {
             part.as_bytes().first().is_some_and(u8::is_ascii_alphabetic)
                 && part
                     .bytes()
-                    .all(|c| c.is_ascii_alphanumeric() || c == b'_' || c == b'-')
+                    .all(|c| c.is_ascii_alphanumeric() || c == b'-')
         })
 }
 
@@ -92,6 +92,8 @@ pub enum ErrorCode {
     InvalidParams,
     TargetUnavailable,
     ExecutionFailed,
+    /// The action exists but what it names (a source, a note…) does not.
+    NotFound,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
@@ -154,7 +156,7 @@ mod contract_tests {
         let mut bad = catalogue.clone();
         bad.version = 2;
         assert!(bad.validate().is_err());
-        for name in ["", "one", ".open", "ui..open", "ui.3open", "ui.open!"] {
+        for name in ["", "one", ".open", "ui..open", "ui.3open", "ui.open!", "ui.open_tab"] {
             bad = catalogue.clone();
             bad.actions[0].name = name.into();
             assert!(bad.validate().is_err(), "{name}");

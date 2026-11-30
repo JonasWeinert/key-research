@@ -3902,6 +3902,11 @@ else
         ui: new UiActions({
           windows: () => liveShells().map(uiHost),
           renderer: (name, params) => rendererActionRouter.run(name, params),
+          // ui.tab.open reports an id that names nothing; each read answers null when absent.
+          exists: async (workspaceId, kind, id) => {
+            const read = { source: "library.source.get", note: "note.get", canvas: "library.canvas.get" }[kind];
+            return actionCatalogue.run(read, { workspaceId, id }).then((item) => item != null, () => undefined);
+          },
         }),
       });
       documents = new DocumentFiles({

@@ -11,7 +11,7 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { LocalApiRuntime } from "./runtime";
 import { fixture, grant } from "./testing";
-import { toolResult } from "./tools";
+import { mcpToolName, toolResult } from "./tools";
 
 const port = Number(process.env.KEY_API_TEST_PORT ?? 47626), base = `http://127.0.0.1:${port}`;
 const launcher = fileURLToPath(new URL("../../../../../packages/key-mcp/bin/key-mcp.mjs", import.meta.url));
@@ -80,12 +80,13 @@ describe.skipIf(process.env.KEY_API_SOCKET_TESTS !== "1")("real loopback API soc
     try {
       const tools = (await client.listTools()).tools;
       const rest = (await (await fetch(`${base}/v1/actions?workspaceId=w1`, { headers: { authorization: `Bearer ${reader}` } })).json()) as { actions: { name: string }[] };
-      expect(tools.map((tool) => tool.name)).toEqual(rest.actions.map((spec) => spec.name));
-      expect(tools.find((tool) => tool.name === "library.summary.get")?.annotations).toEqual({ readOnlyHint: true, destructiveHint: false });
+      expect(tools.map((tool) => tool.name)).toEqual(rest.actions.map((spec) => mcpToolName(spec.name)));
+      for (const tool of tools) expect(tool.name).toMatch(/^[a-zA-Z0-9_-]{1,64}$/);
+      expect(tools.find((tool) => tool.name === "library_summary_get")?.annotations).toEqual({ readOnlyHint: true, destructiveHint: false });
       const ok = await post(reader, "library.summary.get", { workspaceId: "w1" });
-      expect(await client.callTool({ name: "library.summary.get", arguments: { workspaceId: "w1" } })).toEqual(toolResult((await ok.json()) as never));
+      expect(await client.callTool({ name: "library_summary_get", arguments: {} })).toEqual(toolResult((await ok.json()) as never));
       const denied = (await (await post(reader, "note.save", { workspaceId: "w1", id: "n", body: "x" })).json()) as { error: unknown };
-      expect(await client.callTool({ name: "note.save", arguments: { workspaceId: "w1", id: "n", body: "x" } })).toEqual({ isError: true, content: [{ type: "text", text: JSON.stringify({ error: denied.error }) }], structuredContent: { error: denied.error } });
+      expect(await client.callTool({ name: "note_save", arguments: { workspaceId: "w1", id: "n", body: "x" } })).toEqual({ isError: true, content: [{ type: "text", text: JSON.stringify({ error: denied.error }) }], structuredContent: { error: denied.error } });
     } finally { await client.close(); }
   });
 
@@ -95,10 +96,10 @@ describe.skipIf(process.env.KEY_API_SOCKET_TESTS !== "1")("real loopback API soc
     await client.connect(transport);
     try {
       const names = (await client.listTools()).tools.map((tool) => tool.name);
-      expect(names).toContain("note.delete"); expect(names).not.toContain("library.note.delete");
-      expect(await client.callTool({ name: "library.summary.get", arguments: { workspaceId: "w1" } })).toMatchObject({ structuredContent: { result: { sources: 7, notes: 2 } } });
+      expect(names).toContain("note_delete"); expect(names).not.toContain("library_note_delete");
+      expect(await client.callTool({ name: "library_summary_get", arguments: { workspaceId: "w1" } })).toMatchObject({ structuredContent: { result: { sources: 7, notes: 2 } } });
       expect(await client.callTool({ name: "library.summary", arguments: { workspaceId: "w1" } })).toMatchObject({ structuredContent: { result: { sources: 7, notes: 2 } } });
-      expect(await client.callTool({ name: "note.delete", arguments: { workspaceId: "w1", id: "n" } })).toMatchObject({ isError: true, structuredContent: { error: { code: "confirmation_required" } } });
+      expect(await client.callTool({ name: "note_delete", arguments: { workspaceId: "w1", id: "n" } })).toMatchObject({ isError: true, structuredContent: { error: { code: "confirmation_required" } } });
     } finally { await client.close(); }
   });
 
