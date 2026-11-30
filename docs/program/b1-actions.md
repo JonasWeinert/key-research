@@ -246,6 +246,23 @@ tests and explicit reviewer integration checks for those.
   Tests: nine Node diff/harness/surface cases passed, including bounds and inert provenance.
   This is diagnostic evidence, not a repaired or approved visual result. Continue nonvisual
   catalogue prerequisites while reviewer capture is unavailable, per the reviewer rule.
+  DIFF INVESTIGATION (run 9): the capture at 7bdd8224 changes 30 images (33,695
+  material pixels); the two additional images are database-details. Personally inspected
+  magnified baseline/current native arrows, timeline borders and the additional text
+  raster differences. The cause remains unverified; 12u/v/x remain unticked.
+  `node scripts/specimen-native-replay.mjs --build-only` independently extracts the
+  original extension options page, JS/CSS and native theme tokens from the certified
+  revision and current tree. All five source files and emitted files are byte-identical.
+  The script defaults to build-only and never changes baselines, masks, browser flags or
+  tolerance. Its three Node tests cover source copying, immutable/symlink path guards,
+  both real options-page theme states and read-only metric collection.
+  Reviewer diagnostic, outside the sandbox, from apps/key-office:
+  `node scripts/specimen-native-replay.mjs --capture`. Inspect `/tmp/key-native-replay/`:
+  replay.json compares both source replays with each other and the certified PNGs,
+  recording computed native-control geometry/fonts/appearance, device scale and locale;
+  capture-environment.jsonl records the selected browser. If unchanged baseline-source
+  replay also differs, investigate the capture environment. The isolated replay is
+  diagnostic only: all 110 full specimens must still pass before ticking UI migrations.
 - [x] 4–10 Add the versioned Rust/TS spec/error contract and typed source, collection and
   note reads/edits, preserving defaults, manual origins, bodies and explicit workspaces.
   Completed separately in run 1. Tests: contract cross-language fixtures, portable
