@@ -1,5 +1,14 @@
 import { expect, it } from "vitest";
 import { createDatabaseSpecimen, specimenColumns, specimenRows } from "./database-specimen-model";
+
+it("uses the host's filter operator names in the specimen", async () => {
+  const invoke = createDatabaseSpecimen();
+  expect(await invoke("store_database_operators", { types: ["title", "date", "checkbox"] })).toEqual({
+    title: ["is", "isNot", "empty", "notEmpty", "contains"],
+    date: ["is", "isNot", "empty", "notEmpty", "greater", "less", "onOrAfter", "onOrBefore", "between", "relative"],
+    checkbox: ["is", "isNot", "empty", "notEmpty"],
+  });
+});
 import { calendarViewSpec } from "./database-calendar-model";
 it("provides every database column type, a broken relation and grouped filtered windows", async () => {
   expect(specimenRows).toHaveLength(200);

@@ -390,6 +390,11 @@ what you touched until the last phase.
 
 ## Progress and deviations
 
+- The mock specimen's filter operators now match the host registry rather than using
+  obsolete empty-operator names. Six focused files (27 tests) and Electron typecheck
+  passed. Its in-memory row filtering and sorting simulate the host only in the specimen;
+  production database views request host-evaluated windows.
+
 - Phase 7.4 fixes retrying a failed first-row insertion when failure arrives before
   the optimistic row paints. Five focused files (22 tests) and Electron typecheck passed.
 

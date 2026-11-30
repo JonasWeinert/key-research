@@ -259,7 +259,17 @@ export function createDatabaseSpecimen(seedFromHost = false): Invoke {
       return { revision, rowCount: rows.length, schema: { titleColumn: "title", doneColumn, columns, views } } as T;
     }
     if (command === "store_database_operators") {
-      return Object.fromEntries(columns.map((column) => [column.type, ["is", "isNot", "isEmpty", "isNotEmpty"]])) as T;
+      const basic = ["is", "isNot", "empty", "notEmpty"];
+      const text = [...basic, "contains"];
+      const ordered = [...basic, "greater", "less"];
+      const known = ["title", "text", "url", "multiSelect", "date", "number", "createdAt", "updatedAt", "rollup", "lookup", "formula", "checkbox", "select", "relation"];
+      if ((args.types as string[]).some(type => !known.includes(type))) throw Error("Unknown database column type");
+      return Object.fromEntries((args.types as string[]).map(type => [type,
+        ["title", "text", "url", "multiSelect"].includes(type) ? text
+          : type === "date" ? [...ordered, "onOrAfter", "onOrBefore", "between", "relative"]
+            : ["number", "createdAt", "updatedAt", "rollup"].includes(type) ? ordered
+              : ["lookup", "formula"].includes(type) ? [...text, "greater", "less"] : basic,
+      ])) as T;
     }
     if (command === "store_database_window") {
       const view = args.view as DatabaseViewSpec;
