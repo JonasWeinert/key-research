@@ -2,15 +2,14 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import { WebLinksAddon } from "@xterm/addon-web-links";
-import { type Invoke } from "../library-api";
 import { registerSurfaceCommands } from "../commands/surface-commands";
 import { TerminalController, type TerminalTarget } from "./terminal-controller";
 import { terminalTheme } from "./terminal-theme";
 import "@xterm/xterm/css/xterm.css";
 import "./files.css";
-export default function TerminalPane({ invoke, workspaceId, session, folderId, dir, ownsSession, title = "Terminal", onClose }: TerminalTarget & { invoke: Invoke; workspaceId: string; title?: string; onClose?(): void }) {
+export default function TerminalPane({ workspaceId, session, folderId, dir, ownsSession, title = "Terminal", onClose }: TerminalTarget & { workspaceId: string; title?: string; onClose?(): void }) {
   const mount = useRef<HTMLDivElement>(null), [exit, setExit] = useState<number | null>(null), [error, setError] = useState(""), [dropped, setDropped] = useState(0);
-  const controller = useMemo(() => new TerminalController(invoke, workspaceId, { session, folderId, dir, ownsSession }), [invoke, workspaceId, session, folderId, dir, ownsSession]);
+  const controller = useMemo(() => new TerminalController(workspaceId, { session, folderId, dir, ownsSession }), [workspaceId, session, folderId, dir, ownsSession]);
   useEffect(() => {
     if (!mount.current) return;
     const element = mount.current, terminal = new Terminal({ theme: terminalTheme(element), fontFamily: 'ui-monospace, "SFMono-Regular", Menlo, monospace', fontSize: 13, scrollback: 5000, allowProposedApi: false }), fit = new FitAddon();

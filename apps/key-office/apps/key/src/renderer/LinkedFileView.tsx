@@ -91,7 +91,7 @@ export default function LinkedFileView({ invoke, workspaceId, fileId }: { invoke
         </header>
         <h1 className="kx-linked-file-title">{file.name}</h1>
         {file.missing && <p className="kx-linked-file-banner">This file is not in its folder any more, or the folder is offline. Links to it come back when it does.</p>}
-        {!binary && !file.missing && <ConnectedTextFile key={`${workspaceId}:${fileId}`} invoke={invoke} workspaceId={workspaceId} id={fileId} name={file.name} formatted={/\.(md|markdown|mdown)$/i.test(file.name) ? (text, onChange, readOnly) => <MarkdownFileEditor invoke={invoke} workspaceId={workspaceId} text={text} onChange={onChange} readOnly={readOnly} /> : undefined} onBinary={() => setBinary(true)} />}
+        {!binary && !file.missing && <ConnectedTextFile key={`${workspaceId}:${fileId}`} workspaceId={workspaceId} id={fileId} name={file.name} formatted={/\.(md|markdown|mdown)$/i.test(file.name) ? (text, onChange, readOnly) => <MarkdownFileEditor invoke={invoke} workspaceId={workspaceId} text={text} onChange={onChange} readOnly={readOnly} /> : undefined} onBinary={() => setBinary(true)} />}
         {binary && (
           <div className="kx-linked-file-preview">
             {preview ? <img src={preview} alt="" draggable={false} /> : <Icon name={shows === "image" ? "image" : "doc"} size={40} />}

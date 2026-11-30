@@ -26,7 +26,10 @@ const invoke:Invoke=async <T,>(command:string,args:Record<string,unknown>={}) =>
   if(command==="file_table_read") return {rows:[["name","value"],["Quoted, name","12"],["Two\nlines","24"]],columns:2,truncated:false} as T;
   throw Error(`Unexpected specimen command ${command}`);
 };
-Object.assign(window,{key:{on:()=>()=>{},fileOpenIn:async(_path:string,application?:string)=>application?undefined:{apps:[{id:"default",title:"Default app"},{id:"finder",title:"Show in Finder"},{id:"cursor",title:"Cursor"},{id:"code",title:"Visual Studio Code"}],preferred:"cursor"}},fileSpecimen:{saved,conflict:()=>{conflict=true;disk++;},reset:()=>{conflict=false;text=original;}}});
+// The views call typed actions (item 13); each answers like the command it adapts.
+const ROUTES:Record<string,string>={"library.file.text.read":"file_text_read","library.file.text.save":"file_text_save","library.file.table.read":"file_table_read","library.file.run.plan":"file_run_plan","library.file.run":"file_run","library.terminal.open":"file_terminal_open","library.terminal.input":"file_terminal_input","library.terminal.resize":"file_terminal_resize","library.terminal.poll":"file_terminal_poll","library.terminal.close":"file_terminal_close"};
+const action=async(name:string,{workspaceId,...args}:Record<string,unknown>)=>{ if(!ROUTES[name]) throw Error(`Unexpected specimen action ${name}`); return invoke(ROUTES[name],args,String(workspaceId)); };
+Object.assign(window,{key:{on:()=>()=>{},action,fileOpenIn:async(_path:string,application?:string)=>application?undefined:{apps:[{id:"default",title:"Default app"},{id:"finder",title:"Show in Finder"},{id:"cursor",title:"Cursor"},{id:"code",title:"Visual Studio Code"}],preferred:"cursor"}},fileSpecimen:{saved,conflict:()=>{conflict=true;disk++;},reset:()=>{conflict=false;text=original;}}});
 function Specimen() {
   const [mode,setMode]=useState("code");
   document.documentElement.dataset.theme=new URLSearchParams(location.search).get("theme")==="dark"?"dark":"light";
@@ -35,8 +38,8 @@ function Specimen() {
     <nav aria-label="Specimen views">{["code","csv","large"].map(value=><button key={value} aria-pressed={mode===value} onClick={()=>{conflict=false;text=original;if(value==="code")currentLanguage="code";setMode(value);}}>{value==="code"?"Source editor":value==="csv"?"CSV file":"100 MB log"}</button>)}<button onClick={()=>{conflict=true;disk++;}}>Simulate external edit</button></nav>
     <label>Language <select aria-label="Specimen language" value={currentLanguage} onChange={event=>{ currentLanguage=event.target.value; text=languages[currentLanguage][1]; conflict=false; setMode(`source-${currentLanguage}`); }}>{Object.entries(languages).map(([id,[name]])=><option value={id} key={id}>{name}</option>)}</select></label>
     <h1>{name}</h1><p className="kx-files-specimen-subtitle">Project files stay in their connected folder.</p>
-    <ConnectedTextFile key={mode} invoke={invoke} workspaceId="specimen" id={mode==="code"?"code":mode} name={name} onBinary={()=>{throw Error("Unexpected binary file");}} />
-    <div data-testid="folder-terminal"><TerminalPane invoke={invoke} workspaceId="specimen" folderId="folder" title="Terminal · Research" /></div>
+    <ConnectedTextFile key={mode} workspaceId="specimen" id={mode==="code"?"code":mode} name={name} onBinary={()=>{throw Error("Unexpected binary file");}} />
+    <div data-testid="folder-terminal"><TerminalPane workspaceId="specimen" folderId="folder" title="Terminal · Research" /></div>
   </main>;
 }
 createRoot(document.getElementById("root")!).render(<Specimen />);

@@ -1,4 +1,5 @@
-import type { Invoke } from "../library-api";
+import "../actions-files";
+import { libraryAction } from "../actions-library";
 export interface TerminalPoll { data: number[]; dropped: number; exitCode: number | null; eof: boolean }
 export interface TerminalTarget { session?: number; folderId?: string; dir?: string; ownsSession?: boolean }
 /** Own one Rust PTY through StrictMode replay and late open/poll replies. */
@@ -9,9 +10,9 @@ export class TerminalController {
   private timer?: ReturnType<typeof setTimeout>;
   private polling = false;
   private sink?: { data(bytes: Uint8Array): void; status(poll: TerminalPoll): void; error(error: string): void };
-  constructor(private invoke: Invoke, private workspaceId: string, private target: TerminalTarget) {}
+  constructor(private workspaceId: string, private target: TerminalTarget) {}
   private session() {
-    return this.opening ??= this.target.session !== undefined ? Promise.resolve(this.target.session) : this.invoke<{ session: number }>("file_terminal_open", { folderId: this.target.folderId, dir: this.target.dir ?? "" }, this.workspaceId).then(result => result.session);
+    return this.opening ??= this.target.session !== undefined ? Promise.resolve(this.target.session) : libraryAction("library.terminal.open", { workspaceId: this.workspaceId, folderId: this.target.folderId!, dir: this.target.dir ?? "" }).then(result => result.session);
   }
   connect(sink: NonNullable<TerminalController["sink"]>) {
     this.active = true; this.sink = sink;
@@ -28,7 +29,7 @@ export class TerminalController {
     try {
       const session = await this.session();
       if (!this.active || this.closed) return;
-      const result = await this.invoke<TerminalPoll>("file_terminal_poll", { session }, this.workspaceId);
+      const result = await libraryAction("library.terminal.poll", { workspaceId: this.workspaceId, session });
       if (!this.active || this.closed) return;
       if (result.data.length) this.sink?.data(Uint8Array.from(result.data));
       this.sink?.status(result);
@@ -36,14 +37,14 @@ export class TerminalController {
     } catch (error) { if (this.active && !this.closed) this.sink?.error(String(error).replace(/^Error: /, "")); }
     finally { this.polling = false; }
   }
-  async input(text: string) { if (!this.active || this.closed) return; const session = await this.session(); if (this.active && !this.closed) await this.invoke("file_terminal_input", { session, text }, this.workspaceId); }
+  async input(text: string) { if (!this.active || this.closed) return; const session = await this.session(); if (this.active && !this.closed) await libraryAction("library.terminal.input", { workspaceId: this.workspaceId, session, text }); }
   async resize(cols: number, rows: number) {
     if (!this.active || this.closed) return;
     const session = await this.session();
-    if (this.active && !this.closed) await this.invoke("file_terminal_resize", { session, cols: Math.max(1, Math.min(1000, cols)), rows: Math.max(1, Math.min(1000, rows)) }, this.workspaceId);
+    if (this.active && !this.closed) await libraryAction("library.terminal.resize", { workspaceId: this.workspaceId, session, cols: Math.max(1, Math.min(1000, cols)), rows: Math.max(1, Math.min(1000, rows)) });
   }
   async close() {
     if (this.closed) return; this.closed = true; this.active = false; clearTimeout(this.timer);
-    if (this.opening && this.target.ownsSession !== false) { try { await this.invoke("file_terminal_close", { session: await this.opening }, this.workspaceId); } catch { /* An exited/restarted host already owns cleanup. */ } }
+    if (this.opening && this.target.ownsSession !== false) { try { await libraryAction("library.terminal.close", { workspaceId: this.workspaceId, session: await this.opening }); } catch { /* An exited/restarted host already owns cleanup. */ } }
   }
 }

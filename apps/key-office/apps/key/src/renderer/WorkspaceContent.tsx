@@ -802,7 +802,7 @@ export default function WorkspaceContent({
       {section === "review" && workspaceId && spec.entityId && <ReviewPage invoke={invoke} workspaceId={workspaceId} reviewId={spec.entityId} viewId={viewId} active={visible && tabs.activeViewId === viewId} />}
       {section === "databases" && workspaceId && <DatabaseSearchPage invoke={invoke} workspaceId={workspaceId} viewId={viewId} active={visible && tabs.activeViewId === viewId} />}
       {section === "search" && workspaceId && <SearchPage invoke={invoke} workspaceId={workspaceId} active={visible && tabs.activeViewId === viewId} viewId={viewId} />}
-      {section === "terminal" && workspaceId && spec.folderId && <TerminalPane invoke={invoke} workspaceId={workspaceId} folderId={spec.folderId} dir={spec.dir} />}
+      {section === "terminal" && workspaceId && spec.folderId && <TerminalPane workspaceId={workspaceId} folderId={spec.folderId} dir={spec.dir} />}
       {section === "file" && workspaceId && spec.fileId && <LinkedFileView invoke={invoke} workspaceId={workspaceId} fileId={spec.fileId} />}
       {section === "document" && workspaceId && (
         <DocumentPane

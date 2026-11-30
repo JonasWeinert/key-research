@@ -3618,7 +3618,7 @@ else
       const workspaceActions = new WorkspaceActions({ registry, refreshWorkspaces, launcherChanged: () => launcher?.changed(), fill: (command, args, workspaceId) => ai.handle(command, args, workspaceId) });
       actionCatalogue = new ActionCatalogueService({
         completed: (dispatch, workspaceId, result) => notifyCommand(dispatch.command, dispatch.args, result, workspaceId),
-        desktop: (command, args, workspaceId, options) => registry.invoke(command, args, workspaceId, options),
+        desktop: (command, args, workspaceId, options) => { const request = fileRequest(command, args, options); return registry.invoke(command, request.args, workspaceId, request.options); },
         office: officeActions,
         main: workspaceActions,
         ui: new UiActions({

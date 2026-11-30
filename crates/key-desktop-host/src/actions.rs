@@ -11,6 +11,10 @@ mod main_workspace_tests;
 #[cfg(test)]
 #[path = "actions/property_fill_tests.rs"]
 mod property_fill_tests;
+// Item 13: files, terminal, media, import and citations.
+#[cfg(test)]
+#[path = "actions/files_tests.rs"]
+mod files_tests;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -51,6 +55,19 @@ pub fn main_request(envelope: &Envelope, binary: &[u8]) -> Option<Output> {
             })
         }
         _ => None,
+    }
+}
+
+/// Parameters too large for the 1 MiB control frame (a large text save) arrive as JSON in
+/// the binary frame, with `{action}` alone in the envelope. They become ordinary JSON
+/// parameters before normalization, so no prepared command sees the binary frame.
+pub fn binary_params(envelope: &mut Envelope, binary: &mut Vec<u8>) {
+    if envelope.command != "actions_run" || binary.is_empty() || envelope.args.get("params").is_some() {
+        return;
+    }
+    if let (Ok(params), Some(args)) = (serde_json::from_slice::<Value>(binary), envelope.args.as_object_mut()) {
+        args.insert("params".into(), params);
+        binary.clear();
     }
 }
 
