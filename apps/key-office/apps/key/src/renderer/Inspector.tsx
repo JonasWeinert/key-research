@@ -16,6 +16,7 @@ import { markdownToPlainText, type DraggedItem, type ItemLink } from "./note-edi
 import { currentTheme, highlightColor } from "./canvas/canvas-colors";
 import "./inspector.css";
 import { withShortcut } from "./contributions/shortcuts";
+import { contributeInspectorSection, InspectorSections, type InspectorContext } from "./contributions/inspector";
 
 // A document tab's Info (properties, statistics, protection), loaded with the first one shown.
 const DocumentInfo = lazy(() => import("./office/DocumentInfo"));
@@ -121,6 +122,70 @@ function LinksTo({ invoke, workspaceId, item }: { invoke: Invoke; workspaceId: s
   );
 }
 
+// The sections under the card, contributed by the plugins that own them (contributions/inspector.tsx).
+function SourceFacts({ info, workspaceId }: InspectorContext) {
+  const source = info.source!;
+  return (
+    <FilterLinks.Provider value={(filter) => showInLibrary(workspaceId, filter)}>
+      <section className="kx-inspector-section kx-inspector-facts">
+        {source.creators.length > 0 && (
+          <p>
+            <span>Authors</span>
+            {source.creators.map((c, i) => (
+              <Fragment key={i}>
+                {i > 0 && ", "}
+                <CreatorLink creator={c} />
+              </Fragment>
+            ))}
+          </p>
+        )}
+        {source.year && (
+          <p>
+            <span>Year</span>
+            <FilterLink filter={sourceFilter.year(source.year)}>{source.year}</FilterLink>
+          </p>
+        )}
+        {source.containerTitle && (
+          <p>
+            <span>In</span>
+            <VenueLink venueId={source.venueId} title={source.containerTitle} />
+          </p>
+        )}
+        {source.doi && (
+          <p>
+            <span>DOI</span>
+            <a href={`https://doi.org/${source.doi}`} target="_blank" rel="noreferrer">
+              {source.doi}
+            </a>
+          </p>
+        )}
+        {source.tags.length > 0 && (
+          <p>
+            <span>Tags</span>
+            {source.tags.map((tag, i) => (
+              <Fragment key={tag}>
+                {i > 0 && ", "}
+                <TagLink tag={tag} />
+              </Fragment>
+            ))}
+          </p>
+        )}
+      </section>
+    </FilterLinks.Provider>
+  );
+}
+contributeInspectorSection("org.key.library", { id: "facts", title: "Details", kinds: [], ui: { kind: "native", component: "SourceFacts" }, order: 10, when: "item.isSource && !item.isHighlight" }, (cx) => <SourceFacts {...cx} />);
+contributeInspectorSection("org.key.office", { id: "document-info", title: "Document", ui: { kind: "native", component: "DocumentInfo" }, order: 20, when: "document.view" }, ({ documentViewId }) => (
+  <Suspense fallback={<div className="kx-skeleton-line" />}>
+    <DocumentInfo viewId={documentViewId!} />
+  </Suspense>
+));
+contributeInspectorSection("org.key.library", { id: "source-extras", title: "Notes and highlights", ui: { kind: "native", component: "SourceExtras" }, order: 30, when: "item.isSource && !item.anchor" }, ({ invoke, workspaceId, info }) => (
+  <SourceExtras invoke={invoke} workspaceId={workspaceId} sourceId={info.source!.id} sourceTitle={info.source!.title || "Untitled"} />
+));
+contributeInspectorSection("org.key.library", { id: "links-to", title: "Links to", ui: { kind: "native", component: "LinksTo" }, order: 40 }, ({ invoke, workspaceId, item }) => <LinksTo invoke={invoke} workspaceId={workspaceId} item={item} />);
+contributeInspectorSection("org.key.library", { id: "linked-from", title: "Linked from", ui: { kind: "native", component: "LinkedFrom" }, order: 50 }, ({ invoke, workspaceId, item }) => <LinkedFrom invoke={invoke} workspaceId={workspaceId} item={{ kind: item.kind, id: item.id }} />);
+
 /** `documentViewId`: the inspector shows a document tab (what it is, or nothing else selected):
  *  its Info section comes with it, in place of the editor's File › Info page. */
 export default function Inspector({ invoke, workspaceId, items, onClose, documentViewId }: { invoke: Invoke; workspaceId?: string; items: DraggedItem[]; onClose: () => void; documentViewId?: string }) {
@@ -174,62 +239,7 @@ export default function Inspector({ invoke, workspaceId, items, onClose, documen
               <ItemBody info={info} invoke={invoke} workspaceId={workspaceId} />
             </div>
           </div>
-          {info.source && !info.highlight && (
-            <FilterLinks.Provider value={(filter) => showInLibrary(workspaceId, filter)}>
-              <section className="kx-inspector-section kx-inspector-facts">
-                {info.source.creators.length > 0 && (
-                  <p>
-                    <span>Authors</span>
-                    {info.source.creators.map((c, i) => (
-                      <Fragment key={i}>
-                        {i > 0 && ", "}
-                        <CreatorLink creator={c} />
-                      </Fragment>
-                    ))}
-                  </p>
-                )}
-                {info.source.year && (
-                  <p>
-                    <span>Year</span>
-                    <FilterLink filter={sourceFilter.year(info.source.year)}>{info.source.year}</FilterLink>
-                  </p>
-                )}
-                {info.source.containerTitle && (
-                  <p>
-                    <span>In</span>
-                    <VenueLink venueId={info.source.venueId} title={info.source.containerTitle} />
-                  </p>
-                )}
-                {info.source.doi && (
-                  <p>
-                    <span>DOI</span>
-                    <a href={`https://doi.org/${info.source.doi}`} target="_blank" rel="noreferrer">
-                      {info.source.doi}
-                    </a>
-                  </p>
-                )}
-                {info.source.tags.length > 0 && (
-                  <p>
-                    <span>Tags</span>
-                    {info.source.tags.map((tag, i) => (
-                      <Fragment key={tag}>
-                        {i > 0 && ", "}
-                        <TagLink tag={tag} />
-                      </Fragment>
-                    ))}
-                  </p>
-                )}
-              </section>
-            </FilterLinks.Provider>
-          )}
-          {documentViewId && (
-            <Suspense fallback={<div className="kx-skeleton-line" />}>
-              <DocumentInfo viewId={documentViewId} />
-            </Suspense>
-          )}
-          {info.source && !item.anchor && <SourceExtras invoke={invoke} workspaceId={workspaceId} sourceId={info.source.id} sourceTitle={info.source.title || "Untitled"} />}
-          <LinksTo invoke={invoke} workspaceId={workspaceId} item={item} />
-          <LinkedFrom invoke={invoke} workspaceId={workspaceId} item={{ kind: item.kind, id: item.id }} />
+          <InspectorSections cx={{ invoke, workspaceId, item, items, info, documentViewId }} />
         </div>
       )}
     </aside>

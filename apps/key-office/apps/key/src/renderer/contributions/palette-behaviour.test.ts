@@ -11,7 +11,7 @@ const before = !!process.env.B1_BEFORE;
 
 it("offers the same commands in the same contexts", () => {
   const contexts = [{}, { view: "pdf:a" }, { view: "pdf:b", surface: "media.image" }, { surface: "media.image", editor: "docx" }, { workspace: true, selected: false }];
-  const whens = [undefined, {}, { view: "pdf:a" }, { surface: "media.image" }, { surface: "media.image", editor: "docx" }, { view: "it's" }];
+  const whens: (registry.When | undefined)[] = [undefined, {}, { view: "pdf:a" }, { surface: "media.image" }, { surface: "media.image", editor: "docx" }, { view: "it's" }];
   expect(whens.map((when) => contexts.map((context) => matchesContext(when, context)))).toMatchSnapshot();
 });
 
