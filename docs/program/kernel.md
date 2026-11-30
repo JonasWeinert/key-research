@@ -57,6 +57,9 @@ K1 status (wave/k1-kernel): built as described in `docs/architecture/kernel-api.
 The goal is not manifests over one app. The running app becomes the kernel, the shell, and
 plugin packages loaded by the kernel.
 
+The convention is [plugin-packages.md](../architecture/plugin-packages.md); `org.key.feeds`
+moved first (wave/p-feeds, recorded in `tracker.md`).
+
 **Package layout.** Every area in §1 "Every current area, mapped" moves into its own package
 under `plugins/<id>/`:
 - its manifest;

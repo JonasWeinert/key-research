@@ -5,7 +5,7 @@ fn database_contract_fixtures_match_dispatch() {
         let mut child = std::process::Command::new(std::env::current_exe().unwrap());
         child.args(["--exact", "backend::tests::database_contract_fixtures_match_dispatch", "--nocapture", "--test-threads=1"])
             .env(CHILD, "1").env("KEY_OPENALEX_ENABLED", "0").env("KEY_INDEX_EMBEDDINGS", "0")
-            .env("KEY_CONNECTORS_NO_AUTO_CHECK", "1").env("KEY_FEEDS_START_DELAY_MS", "3600000");
+            .env("KEY_CONNECTORS_NO_AUTO_CHECK", "1");
         let output = child.output().unwrap();
         print!("{}", String::from_utf8_lossy(&output.stdout));
         eprint!("{}", String::from_utf8_lossy(&output.stderr));

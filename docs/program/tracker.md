@@ -82,7 +82,7 @@ Done: `crates/key-scheduler` (ledger, shares, preemption, idle borrowing on the 
 | Main's PDF and document viewer residency is not reported to the ledger (databases are) | open |
 | Network bytes are not booked (needs the `net` service, K1); tokens only for fill runs, not the AI assistant or agent | open |
 | Per-instance memory and the unload and job callbacks act only for sandboxed runtimes (K5, K8); compiled-in plugins are measured | open (K5, K8) |
-| Feed polling keeps its own tick, gated by the ledger; it becomes a declared scheduled job when feeds is a package. Jobs' `when` conditions are not evaluated (K6) | open |
+| Feed polling keeps its own tick, gated by the ledger; it becomes a declared scheduled job when feeds is a package. Jobs' `when` conditions are not evaluated (K6) | job done (wave/p-feeds: `feeds.poll`, manifest `scheduling.jobs`); `when` open (K6) |
 | Uninstall in the monitor is disabled for built-in plugins and not wired for installed ones (K7). The page sits in Key Settings as "Plugin activity"; K4 nests it under Settings › Plugins. A resident grant uses the default budget (no budget editor yet) | K4 part done (wave/k4-ui: Activity is a tab of Settings › Plugins); open (K7) |
 
 ## K10 themes (wave/k10-themes)
@@ -97,6 +97,39 @@ Done: themes are plugin contributions. `key_plugin_api::theme` types every thema
 | The citation site is not themed: it is a public page read by other people, so a reader's personal theme does not apply | decided |
 | Theme specimens run alone (`scripts/theme-specimen.cjs`), not yet in `specimen:shots`/B1 baselines | open |
 | A packaged build ships `plugins/<id>/fonts/**` (extraResources filter); not checked with `dist:mac` | verify |
+
+## Phase 2b plugin packages (wave/p-feeds)
+
+Done: the package convention (`docs/architecture/plugin-packages.md`): `plugins/<id>/` with
+manifest, `crates/`, `ui/`, `main/`, `tests/`; `crates/key-plugin` (`register!`, `Plugins`,
+`Host` with JSON seams, manifest-checked typed actions); the registration entry written from
+the manifests (`tools/plugin-packages.mjs` → the host's Cargo block and `src/plugins.rs`,
+checked by `check:layers`); the kernel loads package manifests and routes a Rust package's
+`contributes.actions` to the desktop host with the manifest's facts; the shell loads `ui/`
+from `renderer/plugin-index.ts` and main loads `main/plugin.ts` by glob; renderer seams
+(`contributions/seams.ts`); hosts hear which packages are off (`plugins_state`,
+`main/kernel/native-plugins.ts`). `org.key.feeds` moved first: `crates/key-feeds` (engine,
+parsing, suggestions, OPML, fetching over `key-safe-http`, OpenAlex through the host's
+`web.openalex` seam), 18 typed `feeds.*` actions, polling as the `poll` job, FeedsManager,
+follow UI, the Inbox row and status item and the settings page as contributions and seams,
+main's network and power watcher as `main/plugin.ts`. Tests: `key-feeds` (9 unit, 2 lifecycle:
+kernel refuses and drops the job, host stops and refuses, data kept, both restored), the host's
+8 feeds tests over its real seams (`plugins/org.key.feeds/tests/host.rs`), `key-plugin` (1),
+`tests/disable.test.tsx` (4: every surface hidden and restored, the Inbox without feeds, main's
+half stopped). Pixels: zero changed on all 30 main-view, shell and web specimens, including a
+new `shell-inbox` (baseline recaptured at f85c22c3 + the specimen, `target/key-baselines-feeds-f85c22c3`).
+Layer baseline 487 → 476 (the 11 feeds violations; none added).
+
+| Item | Status |
+|---|---|
+| Feeds' tables (`feed_subscriptions`, `feed_items`, `feed_item_subscriptions`, `feed_item_keys`) are still in key-store's `feeds.rs`: the Inbox's items are the same rows. Decide: the Inbox (page, items, `library.inbox.*`, saving web results) stays the library's and feeds gets only subscriptions (split the schema, the Inbox offers "deliver items" to feeds), or the Inbox moves into org.key.feeds (then web's Save to Inbox needs a seam) | decide |
+| The sidebar's Inbox row and the new-items status item are feeds' (K4's assignment, kept), so with feeds off the Inbox page (library's) has no sidebar entry; it is still reached from "Saved to your Inbox" toasts and open tabs | decide (with the row above) |
+| The Inbox's own commands keep their `feeds_*` names (`feeds_items`, `feeds_set`, `feeds_added`, `feeds_mark_read`, `feeds_counts`), now served by the host's `inbox_commands.rs`; give them `inbox_*` names with aliases | open |
+| The renderer still calls feeds' raw host commands (`invoke("feeds_…")`), which a host refuses while feeds is off but which skip the kernel's decision; move the UI onto `window.key.action("feeds.…")` with the other areas | open |
+| The host's class and ledger-family tables still name `feeds_*` commands (`priority.rs`, `scheduler_host.rs`); a package should declare its commands' class in the manifest | open |
+| Polling: the first check after launch now waits for the ledger's job (a minute or two; on battery about five) instead of the old 20 s start delay; follows, imports and changed subscriptions are still checked at once | verify (acceptable?) |
+| `inbox.css` (the library's) is imported by feeds' UI for shared Inbox classes; split the classes when the Inbox decision is made | open |
+| The packaged app's new layout (`plugins/first-party/*.json`, `plugins/org.key.*/manifest.json`) is untested without a `dist:mac` run | verify |
 
 ## Verify with the user (signed in, real Chrome or real app)
 

@@ -142,7 +142,8 @@ use is an audit entry (`<data-dir>/audit.jsonl`, rotated at 8 MB; parameters nev
 
 ## Lifecycle
 
-States: `declared`, `enabled`, `active`, `idle`, `disabled`. First-party plugins start on unless
+Manifests come from `--plugins <plugins/first-party>` and the first-party packages beside it
+(`plugins/org.key.*/manifest.json`). States: `declared`, `enabled`, `active`, `idle`, `disabled`. First-party plugins start on unless
 turned off; third-party ones start off until turned on (Q10); the choice persists in
 `<data-dir>/plugins.json`. Kernel and shell are always on. Disabling a plugin first disables
 the plugins that require it (`dependencies` and providers of required `consumes`), then undoes
@@ -158,4 +159,6 @@ turned on and unregistered when it is turned off; an approved call activates its
 
 `route` is `desktop`, `office`, `main`, `ui` or `plugin` (a plugin's own runtime for
 `<pluginId>.*`). The table main's executor reads is `crates/key-kernel/fixtures/routes.json`
-(`KEY_KERNEL_BLESS=1 cargo test` rewrites it).
+(`KEY_KERNEL_BLESS=1 cargo test` rewrites it). A compiled-in plugin package's own actions
+(`runtime.kind: "rust"`, its manifest's `contributes.actions`) route to `desktop`, with the
+manifest's facts; the workspace host runs them through `key-plugin` ([plugin-packages.md](plugin-packages.md)).
