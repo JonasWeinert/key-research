@@ -14,7 +14,7 @@ use serde_json::Value as Json;
 use std::{fmt::Write as _, str::FromStr};
 
 /// One cited work inside a citation.
-#[derive(Clone, Debug, Default, Deserialize)]
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CiteItem {
     pub id: String,

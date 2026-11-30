@@ -146,6 +146,22 @@ pub fn public_id(csl: &Value) -> String {
     "-".into()
 }
 
+/// Library-independent service for editors, exports, CLI and browser bridge. The caller
+/// resolves the first work from the library (or embedded CSL data) before calling.
+pub fn citation_href(host: &str, workspace: &str, csl: &Value, items: &Value) -> Result<String, String> {
+    let list = items.as_array().filter(|a| !a.is_empty() && a.len() <= 64).ok_or("A citation needs 1 to 64 works")?;
+    let id = list[0]["id"].as_str().filter(|s| !s.is_empty()).ok_or("Citation needs a source")?;
+    let link = CitationLink { public_id: public_id(csl), key_id: id.into(), workspace_id: workspace.into(), metadata: compact_metadata(csl) };
+    let href = format!("{}&cite={}", build(host, &link)?, encode(&serde_json::to_string(items).map_err(|e| e.to_string())?));
+    if href.len() > 16000 { return Err("Citation URL too long".into()); }
+    Ok(href)
+}
+
+/// App settings are read by the caller; there is one default in shared/config.json.
+pub fn configured_origin(settings: &Value) -> Result<String, String> {
+    origin(settings["citationHost"].as_str().filter(|s| !s.is_empty()).unwrap_or(&default_origin()))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -163,6 +179,20 @@ mod tests {
             assert_eq!(public_id(&v),expected);
         }
         assert_eq!(public_id(&json!({"URL":"javascript:alert(1)"})), "-");
+    }
+    #[test]
+    fn citation_service() {
+        use serde_json::json;
+        let host = configured_origin(&json!({"citationHost":"https://citations.example"})).unwrap();
+        let items = json!([{"id":"s1","locator":"12"},{"id":"s2","prefix":"see"}]);
+        let href = citation_href(&host,"workspace",&json!({"DOI":"10.1000/x","title":"Hello","abstract":"private"}),&items).unwrap();
+        let parsed = parse(&host,&href).unwrap();
+        assert_eq!(parsed.public_id,"doi:10.1000/x");
+        assert_eq!(parsed.metadata, json!({"title":"Hello"}));
+        let u = Url::parse(&href).unwrap();
+        assert_eq!(u.query_pairs().find(|(k,_)| k == "cite").unwrap().1, serde_json::to_string(&items).unwrap());
+        assert!(citation_href(&host,"workspace",&json!({}),&json!([])).is_err());
+        assert!(configured_origin(&json!({"citationHost":"javascript:x"})).is_err());
     }
     #[test]
     fn wire_fixtures() {

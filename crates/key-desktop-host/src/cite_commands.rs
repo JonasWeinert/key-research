@@ -92,6 +92,24 @@ pub fn dispatch(library: &Library, command: &str, args: &Json) -> Option<Result<
             value["style"] = serde_json::to_value(styles().summary(&style_id)).map_err(|e| e.to_string())?;
             json_output(value)
         })(),
+        // Public links, built once in Rust for notes, Office, copy and the browser bridge.
+        "store_cite_links" => (|| {
+            let workspace: String = arg(args, "workspaceId")?;
+            let citations: Vec<CitationInput> = arg(args, "citations")?;
+            if citations.len() > 5000 { return Err("Too many citations in one request".into()); }
+            let host = key_cite::links::configured_origin(&super::workspace_settings::app_file())?;
+            let embedded: Vec<Json> = arg::<Option<Vec<Json>>>(args, "cslItems")?.unwrap_or_default();
+            let mut links = Vec::with_capacity(citations.len());
+            for citation in citations {
+                let first = citation.items.first().ok_or("A citation needs a source")?;
+                let csl = match library.store.source(&first.id)? {
+                    Some(source) => csl_json::from_source(&source),
+                    None => embedded.iter().find(|v| v["id"].as_str() == Some(&first.id)).cloned().unwrap_or_else(|| json!({})),
+                };
+                links.push(key_cite::links::citation_href(&host, &workspace, &csl, &serde_json::to_value(citation.items).map_err(|e| e.to_string())?)?);
+            }
+            json_output(links)
+        })(),
         // CSL-JSON for sources (export, the Word add-in): { ids } -> [item].
         "store_cite_items" => arg::<Vec<String>>(args, "ids").and_then(|ids| json_output(csl_items(library, &ids)?)),
         "store_cite_styles" => chosen(&library.store, &Json::Null).and_then(|(style, locale)| {
