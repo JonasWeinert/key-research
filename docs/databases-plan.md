@@ -377,6 +377,16 @@ what you touched until the last phase.
 
 ## Progress and deviations
 
+- This run added the nested tree-index builder for phase 6.9. It preserves the
+  supplied sibling order, marks retained ancestors as context, counts all direct
+  children, and excludes collapsed descendants. Traversal is iterative and linear;
+  focused debug tests passed for filtering and collapse, a 50,000-row three-level
+  forest, and a 50,000-level chain. It is not yet wired into snapshot view indexes or
+  host windows, and the required end-to-end tree timing and RSS measurements have
+  not been made. No checklist item was ticked. Phase 6.3 still needs computed
+  rollup targets; phase 6.5 still needs bound-subject title search and the picker
+  detail fix outside this worktree. The remaining phase 6 items are unchanged.
+
 - This run added `$parent` filters (`empty`, `notEmpty`, `is`, `isNot`) over snapshot
   parent identities, and verified host windows refresh after a parent edit. It also made
   `$subitems` rollups read direct children in a batch through the sibling index, even

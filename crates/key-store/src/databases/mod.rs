@@ -11,12 +11,14 @@ mod rollup;
 mod row_formula;
 mod schema;
 mod store;
+mod tree;
 mod views;
 pub use column_types::*;
 pub use rollup::{RollupTarget, aggregate_rollup};
 pub use row_formula::{RowFormulaCache, RowFormulaPlan, SubjectFormulaFields};
 pub use schema::*;
 pub use store::*;
+pub use tree::{TreeRow, tree_index};
 use store::{ROW, row};
 pub use views::*;
 #[cfg(test)]
