@@ -44,6 +44,20 @@ describe("main action catalogue", () => {
     expect(transport).toHaveBeenLastCalledWith("actions_run", { action: "library.summary.get", params, $supersede: "view:list", $background: false }, "two", { priority: "visible", gesture: true });
     expect(params).toEqual({ workspaceId: "two" });
   });
+  it("runs a plugin's own data actions only with the caller main or the kernel stamps", async () => {
+    const { service, transport } = fixture();
+    const params = { workspaceId: "two", item: { kind: "source", id: "s" }, field: "state" };
+    // A client cannot run it, nor stamp itself through parameters or transport options.
+    await expect(service.reply("plugin.data.field.get", params)).resolves.toMatchObject({ ok: false, error: { code: "invalid_params" } });
+    await expect(service.reply("plugin.data.field.get", params, { plugin: "org.example.replications" } as never)).resolves.toMatchObject({ ok: false, error: { code: "invalid_params" } });
+    expect(transport).not.toHaveBeenCalledWith("actions_run", expect.anything(), "two");
+    await service.run("plugin.data.field.get", params, undefined, { plugin: "org.example.replications" });
+    expect(transport).toHaveBeenLastCalledWith("actions_run", { action: "plugin.data.field.get", params, $plugin: "org.example.replications" }, "two");
+    // The user's view of plugin data names the plugin as a target and needs no caller.
+    await service.run("plugin.data.list", { workspaceId: "two" });
+    expect(transport).toHaveBeenLastCalledWith("actions_run", { action: "plugin.data.list", params: { workspaceId: "two" } }, "two");
+    expect((await service.list("two")).actions.find(spec => spec.name === "plugin.data.delete")?.destructive).toBe(true);
+  });
   it("rejects malformed transport hints without host dispatch", async () => {
     const { service, transport } = fixture();
     for (const options of [null, [], { priority: "urgent" }, { gesture: 1 }, { supersede: "" }, { supersede: "x".repeat(513) }, { background: "yes" }, { headers: { authorization: "no" } }, { binary: [] }]) {

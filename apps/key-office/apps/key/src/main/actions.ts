@@ -30,7 +30,13 @@ export const officeRegisterName = (host: string) => OFFICE_REGISTER.get(host) ??
 const officeHostName = (name: string) => OFFICE_HOST.get(name) ?? name.slice("office.".length);
 /** Namespaces the desktop host owns (route by owner, plugins.md §2.4). Main and the UI say
  *  which names they own; Office owns office.*; everything here goes to the workspace's host. */
-const DESKTOP_NAMESPACES = ["library.", "note.", "database.", "fill.", "metadata.", "search.", "history.", "annotation.", "link.", "scheduler.", "workspace.settings.", "workspace.uiState."];
+const DESKTOP_NAMESPACES = ["library.", "note.", "database.", "fill.", "metadata.", "search.", "history.", "annotation.", "link.", "scheduler.", "plugin.data.", "workspace.settings.", "workspace.uiState."];
+/** Actions that run as the calling plugin (plugin data's own calls, plugins.md §2.8): the
+ *  desktop host refuses them unless main or the kernel stamps the caller. */
+export const PLUGIN_CALLER_ACTIONS: ReadonlySet<string> = new Set(registerTable.pluginCaller);
+/** The caller identity main or the kernel stamps on a call; never taken from a client's
+ *  parameters or transport options. K1's kernel supplies it for plugin callers. */
+export interface ActionCaller { plugin?: string }
 const isDesktopName = (name: string) => DESKTOP_NAMESPACES.some(prefix => name.startsWith(prefix));
 const isUiName = (name: string) => name.startsWith("ui.") || name.startsWith("os.");
 
@@ -104,7 +110,7 @@ export class ActionCatalogueService {
     else spec = mergeCatalogues(await this.desktop(workspaceId), []).actions.find(spec => spec.name === name);
     return spec && structuredClone(spec);
   }
-  async run<T = unknown>(name: string, params: Record<string, unknown>, transport?: ActionTransportOptions): Promise<T> {
+  async run<T = unknown>(name: string, params: Record<string, unknown>, transport?: ActionTransportOptions, caller?: ActionCaller): Promise<T> {
     try {
       if (typeof name !== "string" || !name) return fail("actions.run", "invalid_params", "Name an action");
       if (!params || typeof params !== "object" || Array.isArray(params)) return fail(name, "invalid_params", "Parameters must be an object");
@@ -118,7 +124,7 @@ export class ActionCatalogueService {
       if (this.hosts.main?.handles(name)) return await this.hosts.main.run(name, params, options) as T;
       if (name.startsWith("workspace.") && !isDesktopName(name)) return fail(name, "unknown_action", "No such workspace action");
       // Desktop edits must not start or depend on the Office engines for discovery.
-      if (isDesktopName(name)) return await this.runDesktop<T>(name, params, options);
+      if (isDesktopName(name)) return await this.runDesktop<T>(name, params, options, caller);
       // Office keeps its original schemas/implementation and works without inventing a
       // workspace parameter for engine-only actions (office.document.new, …).
       if (name.startsWith("office.")) {
@@ -138,11 +144,12 @@ export class ActionCatalogueService {
       return fail(name, "execution_failed", error instanceof Error ? error.message : String(error));
     }
   }
-  private async runDesktop<T>(name: string, params: Record<string, unknown>, options?: ActionTransportOptions): Promise<T> {
+  private async runDesktop<T>(name: string, params: Record<string, unknown>, options?: ActionTransportOptions, caller?: ActionCaller): Promise<T> {
     const workspaceId = actionWorkspace(name, params.workspaceId);
     const catalogue = mergeCatalogues(await this.desktop(workspaceId), []);
     if (!catalogue.actions.some(spec => spec.name === name)) return fail(name, "unknown_action", "No such action");
-    const args = { action: name, params, ...(options?.background === undefined ? {} : { $background: options.background }), ...(options?.supersede === undefined ? {} : { $supersede: options.supersede }) };
+    if (PLUGIN_CALLER_ACTIONS.has(name) && !caller?.plugin) return fail(name, "invalid_params", "This action runs as a plugin, and no plugin called it");
+    const args = { action: name, params, ...(caller?.plugin === undefined ? {} : { $plugin: caller.plugin }), ...(options?.background === undefined ? {} : { $background: options.background }), ...(options?.supersede === undefined ? {} : { $supersede: options.supersede }) };
     const hints = options && { ...(options.gesture === undefined ? {} : { gesture: options.gesture }), ...(options.priority === undefined ? {} : { priority: options.priority }) };
     const reply = await (hints && Object.keys(hints).length ? this.hosts.desktop<ActionReply<T>>("actions_run", args, workspaceId, hints) : this.hosts.desktop<ActionReply<T>>("actions_run", args, workspaceId));
     const result = unwrapActionReply(reply);
