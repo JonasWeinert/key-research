@@ -1,2 +1,4 @@
 0001-isolate-provider-kernel.patch # Localize type-only contracts and identify the unofficial kernel fork; Key-specific, not for upstream.
 0002-document-upstream-watch.patch # Document the explicit fetch-only upstream watch; Key-specific, not for upstream.
+0003-remove-t3-names-from-protocol-clients.patch # From the fork's key branch: no T3 names in the shipped protocol clients.
+0004-add-headless-runtime.patch # From the fork's key branch: packages/key-agent-runtime (Codex, Claude Code CLI, ACP).

@@ -1,0 +1,39 @@
+diff --git a/packages/effect-acp/src/client.ts b/packages/effect-acp/src/client.ts
+index 6be6f675bb..62675a9dd2 100644
+--- a/packages/effect-acp/src/client.ts
++++ b/packages/effect-acp/src/client.ts
+@@ -697,7 +697,7 @@ function toV2InitializeRequest(
+   const capabilities = request.clientCapabilities;
+   return {
+     protocolVersion: 2,
+-    info: request.clientInfo ?? { name: "t3-code", version: "unknown" },
++    info: request.clientInfo ?? { name: "acp-client", version: "unknown" },
+     capabilities: {
+       ...(capabilities?.auth?.terminal === true ? { auth: { terminal: {} } } : {}),
+       ...(capabilities?.elicitation == null ? {} : { elicitation: capabilities.elicitation }),
+diff --git a/packages/effect-acp/src/protocol.ts b/packages/effect-acp/src/protocol.ts
+index 7140efbcd3..7be7f62c03 100644
+--- a/packages/effect-acp/src/protocol.ts
++++ b/packages/effect-acp/src/protocol.ts
+@@ -38,7 +38,7 @@ export interface AcpRequestContext {
+ }
+ 
+ export function acpRequestIdentity(requestId: AcpError.AcpRequestId): string {
+-  const prefix = "$t3:jsonrpc:";
++  const prefix = "$acp:jsonrpc:";
+   if (typeof requestId === "number") return `${prefix}number:${requestId}`;
+   return requestId.startsWith(prefix) ? `${prefix}string:${requestId}` : requestId;
+ }
+diff --git a/packages/effect-codex-app-server/src/protocol.ts b/packages/effect-codex-app-server/src/protocol.ts
+index 0faf9e44e4..2716aaf744 100644
+--- a/packages/effect-codex-app-server/src/protocol.ts
++++ b/packages/effect-codex-app-server/src/protocol.ts
+@@ -559,7 +559,7 @@ export const makeCodexAppServerPatchedProtocol = Effect.fn("makeCodexAppServerPa
+               method,
+               ...(payload !== undefined ? { params: payload } : {}),
+             }).pipe(Effect.withSpan("CodexAppServerProtocol.request.enqueue", { attributes }));
+-            // Includes queue/stdin delivery, Codex work and response routing, not just T3 CPU.
++            // Includes queue/stdin delivery, Codex work and response routing, not just this client CPU.
+             return yield* Deferred.await(deferred).pipe(
+               Effect.withSpan("CodexAppServerProtocol.request.awaitResponse", { attributes }),
+             );

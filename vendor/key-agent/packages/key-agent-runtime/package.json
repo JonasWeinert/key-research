@@ -1,0 +1,20 @@
+{
+  "name": "@key-agent/runtime",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "Headless provider runtime for Key, built on the upstream protocol packages.",
+  "scripts": {
+    "build": "node build.mjs",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "effect": "4.1.6"
+  },
+  "devDependencies": {
+    "@types/node": "24.12.4",
+    "esbuild": "0.25.12",
+    "typescript": "5.9.3"
+  }
+}
