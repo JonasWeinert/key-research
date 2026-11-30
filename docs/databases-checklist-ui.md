@@ -65,6 +65,13 @@ Rules for this half:
 - [x] 6.21 `npm run typecheck`, the vitest files touched, `npm run check:theme-colors`,
       and "Progress" below updated with what was built and what is visually unverified.
 
+- [ ] 6.20b Apply docs/databases-contract-2.md throughout what is already built: the
+      `doneColumn` and `childDone` fields, relation group values, the rollup field list
+      command, formula blocks and preview in `FormulaBuilder`'s database mode, absent
+      formula result types, and local-time range bounds with `utcOffsetMinutes`.
+- [ ] 6.22 After everything above: `npm run typecheck`, the vitest files touched,
+      `npm run check:theme-colors`, and "Progress" updated with what is visually unverified.
+
 ## Contract requests
 
 - Specify the calendar and timeline time zone for offset-bearing date-times and how visible civil-day bounds map to the host's offset-aware range comparisons. The unconnected calendar model currently uses the date prefix for placement and preserves the original offset when moving values.
