@@ -16,27 +16,22 @@ export interface ApiGrant {
   /** Folders whose files Office actions may open or write. */
   fileRoots: string[];
 }
-/** Native OS services (plugins.md §2.11). Dialogs and drag-out are sealed seams. */
+/** Native OS services (plugins.md §2.11). Dialogs and drag-out are sealed seams. Which action
+ *  needs which service, and every other grant check, is the kernel's (crates/key-kernel). */
 export const OS_SERVICES = ["dialogs", "dragOut", "share", "mail", "notifications", "openWith", "systemServices"] as const;
 export type OsService = (typeof OS_SERVICES)[number];
 export const SEALED_OS_SERVICES: readonly OsService[] = ["dialogs", "dragOut"];
-const OS_NAMESPACES: Record<string, OsService> = { dialog: "dialogs", drag: "dragOut", share: "share", mail: "mail", notification: "notifications", file: "openWith", services: "systemServices" };
-/** Opening links is its own permission, not an OS service. */
-export const opensExternalUrl = (action: string) => action.startsWith("os.url.");
-/** The OS service an os.* action belongs to; undefined for links (openExternalUrl) and any other action. */
-export function osService(action: string): OsService | undefined {
-  const [namespace, service] = action.split(".");
-  return namespace === "os" && !opensExternalUrl(action) ? OS_NAMESPACES[service] ?? "systemServices" : undefined;
-}
-/** `a.b.*` matches names under `a.b.`; anything else matches exactly (as manifests do). */
-export const actionPatternMatches = (pattern: string, name: string) => pattern.endsWith(".*") ? name.startsWith(pattern.slice(0, -1)) : pattern === name;
-export interface ApiClient { id: string; name: string; createdAt: string; grant: ApiGrant }
+/** A client the kernel holds (`kernel.permissions`): `cli` ones were paired by `key login` and
+ *  call as `cli:<id>`; the others as `api:client:<id>`. */
+export interface ApiClient { id: string; name: string; createdAt: string; grant: ApiGrant; kind?: "api" | "cli" }
 /** Live use since Key started; nothing here is stored. */
 export interface ApiClientActivity { lastSeenAt?: string; streams: number }
 export interface ApiConfiguration { enabled: boolean; port: number }
 /** A caller another plugin opened for a process it runs (an agent thread): read-only here. */
 export interface ApiSessionInfo { id: string; name: string; workspaceId: string; startedAt: string; fileRoots: string[] }
 export interface LocalApiStatus { configuration: ApiConfiguration; listening: boolean; error?: string; clients: ApiClient[]; activity: Record<string, ApiClientActivity>; sessions?: ApiSessionInfo[] }
+/** One call in a client's audit trail, from the kernel (shared/kernel.ts `CallerActivity`). */
+export type { CallerActivity as ApiCallActivity } from "./kernel";
 export interface LocalApiSettingsBridge {
   status(): Promise<LocalApiStatus>;
   configure(configuration: ApiConfiguration): Promise<LocalApiStatus>;
@@ -44,4 +39,6 @@ export interface LocalApiSettingsBridge {
   revoke(id: string): Promise<void>;
   /** Revokes a session caller and stops what runs it. */
   stopSession?(id: string): Promise<void>;
+  /** A client's recent calls over REST, MCP and the CLI, newest first, from the kernel's audit log. */
+  activity?(clientId: string): Promise<import("./kernel").CallerActivity[]>;
 }

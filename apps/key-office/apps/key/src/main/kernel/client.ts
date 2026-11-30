@@ -6,11 +6,14 @@
 import { existsSync, mkdirSync } from "node:fs";
 import { isAbsolute } from "node:path";
 import { RustHost, type HostRequest } from "../rust-bridge";
-import type { ApiGrant } from "../../shared/local-api";
+import type { ApiClient, ApiGrant } from "../../shared/local-api";
 import {
-  KERNEL_UNAVAILABLE, type AuditEntry, type Caller, type KernelCall, type KernelDecision, type KernelEffect,
-  type PluginInfo, type SecretInfo, type SecretsStatus, type SpecFacts, type Verdict, type WindowFacts,
+  KERNEL_UNAVAILABLE, type AgentSessionInfo, type AuditEntry, type Caller, type CallerActivity, type KernelCall, type KernelDecision, type KernelEffect,
+  type PluginGrant, type PluginInfo, type SecretInfo, type SecretsStatus, type SpecFacts, type Verdict, type WindowFacts,
 } from "../../shared/kernel";
+
+/** A record of main's old credential store (B2's `<userData>/api/clients.json`), for migration. */
+export interface LegacyApiClient { id: string; name: string; createdAt: string; grant: ApiGrant; digest: string }
 
 export interface KernelClientOptions {
   executable: string;
@@ -40,7 +43,7 @@ export class KernelClient {
   private restarting?: ReturnType<typeof setTimeout>;
   private delay: number;
   private stopped = false;
-  private agents = new Map<string, { sessionId: string; workspaceId: string; folder: string | null }>();
+  private agents = new Map<string, { sessionId: string; workspaceId: string; folder: string | null; name?: string; openedAt?: string }>();
   private facts = new Map<string, SpecFacts>();
   private listeners = new Set<(name: string, result?: unknown) => void>();
   restarts = 0;
@@ -143,12 +146,34 @@ export class KernelClient {
     return new Set(reply.windowIds);
   }
   scopeWorkspace(caller: Caller, workspaceId: string, grant?: ApiGrant): Promise<Verdict> { return this.invoke("scope.workspace", { caller, workspaceId, ...(grant ? { grant } : {}) }); }
-  async openAgent(sessionId: string, workspaceId: string, folder: string | null): Promise<ApiGrant> {
-    const entry = { sessionId, workspaceId, folder };
+  /** Opens an agent session caller: the kernel canonicalises the folder and defines the grant. */
+  async openAgent(sessionId: string, workspaceId: string, folder: string | null, name?: string): Promise<ApiGrant> {
+    const entry = { sessionId, workspaceId, folder, ...(name ? { name } : {}) };
     const { grant } = await this.invoke<{ grant: ApiGrant }>("callers.openAgent", entry);
-    this.agents.set(sessionId, entry);
+    // A restarted kernel gets the same session back, with the time it first opened.
+    this.agents.set(sessionId, { ...entry, openedAt: new Date().toISOString() });
     return grant;
   }
+  /** The agent sessions the kernel holds. */
+  async agentSessions(): Promise<AgentSessionInfo[]> { return (await this.invoke<{ agents: AgentSessionInfo[] }>("callers.list")).agents; }
+  /** `kernel.permissions`: API and CLI clients, their hashed tokens and grants. */
+  readonly clients = {
+    list: async () => (await this.invoke<{ clients: ApiClient[] }>("clients.list")).clients,
+    get: async (id: string) => (await this.invoke<{ client: ApiClient | null }>("clients.get", { id })).client ?? undefined,
+    issue: (name: string, grant: ApiGrant, kind: "api" | "cli" = "api") => this.invoke<{ client: ApiClient; token: string }>("clients.issue", { name, grant, kind }),
+    /** The client a bearer token belongs to, and the caller main stamps for it. */
+    authenticate: (token: string) => this.invoke<{ client: ApiClient | null; caller: Caller | null }>("clients.authenticate", { token }),
+    update: async (id: string, grant: ApiGrant) => (await this.invoke<{ client: ApiClient }>("clients.update", { id, grant })).client,
+    revoke: async (id: string) => (await this.invoke<{ revoked: boolean }>("clients.revoke", { id })).revoked,
+    import: async (clients: LegacyApiClient[]) => (await this.invoke<{ imported: number }>("clients.import", { clients })).imported,
+    activity: async (id: string, limit = 50) => (await this.invoke<{ activity: CallerActivity[] }>("clients.activity", { id, limit })).activity,
+  };
+  /** A caller's recent calls (an agent session's, a plugin's). */
+  async callerActivity(caller: Caller, limit = 50): Promise<CallerActivity[]> { return (await this.invoke<{ activity: CallerActivity[] }>("callers.activity", { caller, limit })).activity; }
+  readonly grants = {
+    plugin: async (plugin: string) => (await this.invoke<{ grant: PluginGrant | null }>("grants.plugin.get", { plugin })).grant ?? undefined,
+    setPlugin: (plugin: string, grant: PluginGrant) => this.invoke<void>("grants.plugin.set", { plugin, ...grant }),
+  };
   async closeCaller(caller: Caller): Promise<void> {
     if (caller.kind === "agent") this.agents.delete(caller.sessionId);
     await this.invoke("callers.close", { caller }).catch(() => undefined);

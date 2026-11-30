@@ -68,6 +68,9 @@ pub struct AgentSession {
     /// The working folder the kernel granted (canonical), if any.
     pub folder: Option<String>,
     pub opened_at: String,
+    /// The order sessions opened in this run (ties in `opened_at`).
+    #[serde(skip)]
+    order: u64,
 }
 
 /// The app plugin of a caller's text form (`api:client:…`, `cli:…`, `agent:session:…`).
@@ -441,6 +444,7 @@ impl Kernel {
             workspace_id: workspace_id.into(),
             folder: grant.file_roots.first().cloned(),
             opened_at: opened_at.map_or_else(permissions::iso_now, str::to_string),
+            order: self.agents.values().map(|a| a.order + 1).max().unwrap_or(0),
         };
         self.agents.insert(session_id.into(), session);
         self.audit.append("caller", &caller, "agent.session", Some(workspace_id), "opened", None);
@@ -450,7 +454,7 @@ impl Kernel {
     /// The open agent sessions, oldest first (Settings › Local API › Agent sessions).
     pub fn agent_sessions(&self) -> Vec<AgentSession> {
         let mut list: Vec<_> = self.agents.values().cloned().collect();
-        list.sort_by(|a, b| a.opened_at.cmp(&b.opened_at));
+        list.sort_by(|a, b| (&a.opened_at, a.order).cmp(&(&b.opened_at, b.order)));
         list
     }
 

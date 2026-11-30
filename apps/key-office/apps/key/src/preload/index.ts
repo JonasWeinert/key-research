@@ -36,6 +36,7 @@ contextBridge.exposeInMainWorld("key", {
     issue: (name: string, grant: unknown) => ipcRenderer.invoke("key:local-api-issue", name, grant),
     revoke: (id: string) => ipcRenderer.invoke("key:local-api-revoke", id),
     stopSession: (id: string) => ipcRenderer.invoke("key:local-api-stop-session", id),
+    activity: (id: string) => ipcRenderer.invoke("key:local-api-activity", id),
   },
   // Settings › Plugins › Activity (main/scheduler-activity.ts).
   scheduler: {

@@ -13,6 +13,7 @@ import { ApiSettings } from "./settings";
 import { ApiMcp } from "./mcp";
 import { ApiWriteApproval } from "./approval";
 import { ApiPairing, type PairingAnswer, type PairingPrompt, type PairingWorkspace } from "./pairing";
+import { kernel } from "../kernel/client";
 export interface LocalApiRuntimeOptions {
   directory: string;
   catalogue: Pick<ActionCatalogueService, "list" | "reply"> & Partial<Pick<ActionCatalogueService, "describe" | "decide">>;
@@ -54,7 +55,7 @@ export class LocalApiRuntime {
     this.mcp = new ApiMcp(this.actions);
     this.stopMcpRevocations = this.credentials.onRevoked(id => this.mcp.revoke(id));
     const workspaces = options.workspaces ?? (async () => []);
-    const pairing = options.ask ? new ApiPairing({ credentials: this.credentials, workspaces, ask: options.ask }) : undefined;
+    const pairing = options.ask ? new ApiPairing({ credentials: this.credentials, workspaces, ask: options.ask, enabled: async () => (await kernel().plugins()).plugins.some((p) => p.id === "org.key.cli" && p.state !== "disabled") }) : undefined;
     this.handler = new ApiHttpHandler({
       credentials: this.credentials, actions: this.actions, events: this.events, mcp: (id, workspaceId, request, response) => this.mcp.handle(id, workspaceId, request, response), seen: id => { this.lastSeen.set(id, new Date().toISOString()); },
       version: options.version, pairing, session: { workspaces, current: id => this.credentials.current(id), revoke: id => this.credentials.revoke(id) },
@@ -67,5 +68,5 @@ export class LocalApiRuntime {
   }
   async start(): Promise<void> { await this.credentials.list(); await this.server.start(); }
   changed(workspaceId: string, name: string): void { this.events.change(workspaceId, name); }
-  async stop(): Promise<void> { await this.server.stop(); this.events.stop(); this.mcp.disconnect(); this.stopMcpRevocations(); this.office.reset(); }
+  async stop(): Promise<void> { await this.server.stop(); this.events.stop(); this.mcp.disconnect(); this.stopMcpRevocations(); this.credentials.close(); this.office.reset(); }
 }
