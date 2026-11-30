@@ -36,6 +36,7 @@ pub mod smart_query;
 pub mod field_query;
 pub mod web_references;
 pub mod web_pages;
+pub mod web_meta;
 pub mod html_dom;
 pub mod feeds;
 pub mod reading;

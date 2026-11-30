@@ -69,7 +69,7 @@ Check free disk space before builds; stop below 25 GB.
 ## Checklist
 
 - [x] 0 Plan written — test: inspect required sections, numbered checklist, owned paths and clean initial status.
-- [ ] 1 Extract Highwire, Dublin Core and Open Graph metadata with deterministic precedence — test: `web_meta::tests::meta_tags`.
+- [x] 1 Extract Highwire, Dublin Core and Open Graph metadata with deterministic precedence — test: `web_meta::tests::meta_tags`.
 - [ ] 2 Extract schema.org JSON-LD articles, images and videos with structured creators — test: `web_meta::tests::json_ld`.
 - [ ] 3 Read COinS, canonical/alternate and unAPI hints with safe URL resolution — test: `web_meta::tests::discovery`.
 - [ ] 4 Find fallback DOI/arXiv/PMID/ISBN identifiers without overriding explicit metadata; prove ingest preserves edits — test: `web_meta::tests::identifiers` and `web_meta::tests::ingest`.
