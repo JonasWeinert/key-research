@@ -1,0 +1,69 @@
+/** UI routing only. Window adapters reuse the shell's existing tab/save/reader paths. */
+import { ActionRunError } from "../shared/actions";
+import { uiActionSpecs, validateUiAction, type RendererUiContext, type UiActionName, type UiActionParams, type UiOpenContent, type UiRevealAnchor, type UiWindow } from "../shared/actions-ui";
+
+export interface UiWindowHost {
+  snapshot(): UiWindow;
+  open(groupId: string, workspaceId: string, content: UiOpenContent): Promise<{ tabId: string; viewId: string }>;
+  activate(tabId: string): void;
+  close(tabId: string): Promise<boolean>;
+  focus(viewId: string): void;
+  revealPdf(viewId: string, anchor: Extract<UiRevealAnchor, { kind: "pdf" }>): void;
+}
+export interface UiHosts {
+  windows(): UiWindowHost[];
+  renderer<T>(action: string, params: Record<string, unknown>): Promise<T>;
+}
+const unavailable = (action: string, message: string): never => { throw new ActionRunError({ action, code: "target_unavailable", message }); };
+
+export class UiActions {
+  constructor(private readonly hosts: UiHosts) {}
+  list() { return uiActionSpecs(); }
+  async run(name: string, params: Record<string, unknown>): Promise<unknown> {
+    const p = validateUiAction(name as UiActionName, params);
+    const windows = this.hosts.windows();
+    if (name === "ui.context" && p.windowId === undefined) return { windows: windows.map(window => window.snapshot()) };
+    const window = windows.find(window => window.snapshot().windowId === p.windowId);
+    if (!window) return unavailable(name, "The specified window is unavailable");
+    const state = window.snapshot();
+    switch (name) {
+      case "ui.context": {
+        const renderer = await this.hosts.renderer<RendererUiContext>(name, p);
+        // Never report a closed/replaced target as though its context were still live.
+        if (!this.hosts.windows().some(live => live.snapshot().windowId === state.windowId)) return unavailable(name, "The specified window closed while reading context");
+        return { windows: this.hosts.windows().map(window => window.snapshot()), renderer };
+      }
+      case "ui.tab.open": {
+        const input = p as UiActionParams["ui.tab.open"];
+        if (input.workspaceId !== state.workspaceId) return unavailable(name, "workspaceId differs from the specified window");
+        if (!state.groups.some(group => group.groupId === input.groupId)) return unavailable(name, "The specified group does not belong to this window");
+        return window.open(input.groupId, input.workspaceId, input.content);
+      }
+      case "ui.tab.activate":
+      case "ui.tab.close": {
+        const { tabId } = p as UiActionParams["ui.tab.activate"];
+        if (!state.tabs.some(tab => tab.tabId === tabId)) return unavailable(name, "The specified tab does not belong to this window");
+        if (name === "ui.tab.close") return { closed: await window.close(tabId) };
+        window.activate(tabId); return window.snapshot();
+      }
+      default: {
+        const viewId = (p as UiActionParams["ui.pane.focus"]).viewId;
+        const tab = state.tabs.find(tab => tab.views.some(view => view.viewId === viewId));
+        if (!tab) return unavailable(name, "The specified view does not belong to this window");
+        if (name === "ui.pane.focus") { window.focus(viewId); return window.snapshot(); }
+        // An action may not operate on a tab that is mounted but hidden. Activate explicitly.
+        if (!state.groups.some(group => group.activeTabId === tab.tabId)) return unavailable(name, "The specified view is hidden; activate its tab first");
+        if (name === "ui.reveal") {
+          const { anchor } = p as UiActionParams["ui.reveal"];
+          const view = tab.views.find(view => view.viewId === viewId)!;
+          if (anchor.kind === "pdf") {
+            if (view.kind !== "pdf") return unavailable(name, "A PDF anchor requires a PDF reader view");
+            window.revealPdf(viewId, anchor); return { queued: true };
+          }
+          if (view.kind === "pdf") return unavailable(name, "This reader requires a PDF anchor");
+        }
+        return this.hosts.renderer(name, p);
+      }
+    }
+  }
+}

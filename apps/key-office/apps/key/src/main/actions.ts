@@ -5,16 +5,18 @@ import type { OfficeActions } from "./office-actions";
 export interface ActionHosts {
   desktop<T>(command: string, args: Record<string, unknown>, workspaceId: string): Promise<T>;
   office: Pick<OfficeActions, "list" | "run">;
+  ui?: { list(): ActionSpec[]; run(name: string, params: Record<string, unknown>): Promise<unknown> };
 }
 const fail = (action: string, code: "invalid_params" | "unknown_action" | "execution_failed", message: string): never => { throw new ActionRunError({ action, code, message }); };
 export function actionWorkspace(action: string, value: unknown): string {
   if (typeof value !== "string" || !value.trim() || value === "all") return fail(action, "invalid_params", "workspaceId must name one workspace");
   return value;
 }
-export function mergeCatalogues(desktop: ActionCatalogue, office: ActionSpec[]): ActionCatalogue {
+export function mergeCatalogues(desktop: ActionCatalogue, office: ActionSpec[], ui: ActionSpec[] = []): ActionCatalogue {
   if (desktop.version !== 1) throw Error(`Unsupported action catalogue version ${desktop.version}`);
   if (desktop.actions.some(spec => spec.target !== "desktop")) throw Error("Desktop host returned an action owned by another target");
-  const actions = [...desktop.actions, ...office], names = new Set<string>();
+  if (ui.some(spec => !spec.name.startsWith("ui.") || !["main", "renderer"].includes(spec.target))) throw Error("UI catalogue returned an action owned by another target");
+  const actions = [...desktop.actions, ...office, ...ui], names = new Set<string>();
   for (const spec of actions) {
     if (names.has(spec.name)) throw Error(`Duplicate action: ${spec.name}`);
     names.add(spec.name);
@@ -31,7 +33,7 @@ export class ActionCatalogueService {
   }
   private async office(): Promise<ActionSpec[]> {
     return (await this.hosts.office.list()).map(spec => {
-      if (spec.name.startsWith("library.")) throw Error(`Office action uses the reserved library namespace: ${spec.name}`);
+      if (spec.name.startsWith("library.") || spec.name.startsWith("ui.")) throw Error(`Office action uses a reserved namespace: ${spec.name}`);
       return { ...spec, target: "office" as const, contexts: ["document"] };
     });
   }
@@ -39,12 +41,16 @@ export class ActionCatalogueService {
   async list(workspaceId: string): Promise<ActionCatalogue> {
     actionWorkspace("actions.list", workspaceId);
     const [desktop, office] = await Promise.all([this.desktop(workspaceId), this.office()]);
-    return mergeCatalogues(desktop, office);
+    return mergeCatalogues(desktop, office, this.hosts.ui?.list());
   }
   async run<T = unknown>(name: string, params: Record<string, unknown>): Promise<T> {
     try {
       if (typeof name !== "string" || !name) return fail("actions.run", "invalid_params", "Name an action");
       if (!params || typeof params !== "object" || Array.isArray(params)) return fail(name, "invalid_params", "Parameters must be an object");
+      if (name.startsWith("ui.")) {
+        if (!this.hosts.ui) return fail(name, "unknown_action", "No such UI action");
+        return await this.hosts.ui.run(name, params) as T;
+      }
       // Library edits must not start or depend on the Office engines for discovery.
       if (name.startsWith("library.")) return await this.runDesktop<T>(name, params);
       // Office keeps its original schemas/implementation and works without inventing a
