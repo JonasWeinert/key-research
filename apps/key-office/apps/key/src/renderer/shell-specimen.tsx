@@ -30,4 +30,6 @@ export const shellSpecimens = {
   "shell-onboarding": shell("home", undefined, { onboarded: false }),
   // The Inbox with what two feeds brought and a work saved by the user (org.key.feeds' gate).
   "shell-inbox": shell("inbox"),
+  // Feeds & alerts over the Inbox: what is followed, by kind, and how long items are kept.
+  "shell-feeds": shell("inbox"),
 } satisfies Record<string, ShellSpecimen>;
