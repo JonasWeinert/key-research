@@ -3119,651 +3119,658 @@
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 352,
+      "line": 353,
       "method": "invoke",
       "name": "release_disposable_document",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 357,
+      "line": 358,
       "method": "invoke",
       "name": "native_close",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 432,
+      "line": 433,
       "method": "invoke",
       "name": "library_source_info",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 437,
+      "line": 438,
       "method": "invoke",
       "name": "resolve_search_target",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 697,
+      "line": 698,
       "method": "invoke",
       "name": "workspace_record",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 795,
+      "line": 796,
       "method": "invoke",
       "name": "workspace_record",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 823,
-      "method": "invoke",
-      "name": "store_import_files",
-      "dynamic": false
-    },
-    {
-      "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 932,
+      "line": 882,
       "method": "runViewCommand",
       "name": null,
       "dynamic": true
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 954,
+      "line": 901,
       "method": "invoke",
       "name": "review_reader_follow",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 962,
+      "line": 909,
       "method": "invoke",
       "name": "library_source_info",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 986,
+      "line": 933,
       "method": "invoke",
       "name": "library_source_info",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 1344,
+      "line": 1291,
       "method": "invoke",
       "name": "web_landing_page",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 1543,
+      "line": 1490,
       "method": "invoke",
       "name": "store_source",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 1613,
+      "line": 1560,
       "method": "invoke",
       "name": null,
       "dynamic": true
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 1627,
+      "line": 1574,
       "method": "invoke",
       "name": "library_source_info",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 1699,
+      "line": 1646,
       "method": "invoke",
       "name": "library_source_info",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 1713,
+      "line": 1660,
       "method": "invoke",
       "name": "library_annotations",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 1714,
+      "line": 1661,
       "method": "invoke",
       "name": "library_apply_annotations",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 1716,
+      "line": 1663,
       "method": "invoke",
       "name": "store_notes",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 1718,
+      "line": 1665,
       "method": "invoke",
       "name": "store_note_save",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 1735,
+      "line": 1682,
       "method": "invoke",
       "name": "store_attach_file",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 1746,
+      "line": 1693,
       "method": "invoke",
       "name": "store_sources",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 1759,
+      "line": 1706,
       "method": "invoke",
       "name": "library_import_file",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 1761,
+      "line": 1708,
       "method": "invoke",
       "name": "store_update",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 1763,
+      "line": 1710,
       "method": "invoke",
       "name": "library_processing_control",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 1782,
+      "line": 1729,
       "method": "invoke",
       "name": "store_attach_file",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 1783,
+      "line": 1730,
       "method": "invoke",
       "name": "library_import_file",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 1784,
+      "line": 1731,
       "method": "invoke",
       "name": "library_processing_control",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 2252,
+      "line": 2199,
       "method": "invoke",
       "name": "library_source_info",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 2258,
+      "line": 2205,
       "method": "invoke",
       "name": "resolve_search_target",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 2317,
+      "line": 2264,
       "method": "invoke",
       "name": "library_import_file",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 2323,
+      "line": 2270,
       "method": "invoke",
       "name": "library_processing_control",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 2357,
+      "line": 2304,
       "method": "invoke",
       "name": "store_import_zotero",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 2380,
+      "line": 2327,
       "method": "invoke",
       "name": "store_zotero_sync",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 2428,
+      "line": 2375,
       "method": "invoke",
       "name": "store_collections",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 2431,
+      "line": 2378,
       "method": "invoke",
       "name": "store_collection_create",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 2433,
+      "line": 2380,
       "method": "invoke",
       "name": "source_ingest",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 2440,
+      "line": 2387,
       "method": "invoke",
       "name": "store_note_save",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 2720,
+      "line": 2667,
       "method": "invoke",
       "name": "store_import_files",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 2728,
+      "line": 2675,
       "method": "invoke",
       "name": "store_import_files",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 3048,
+      "line": 2995,
       "method": "invoke",
       "name": "cmd.run",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 3088,
+      "line": 3035,
       "method": "invoke",
       "name": "store_sources",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 3258,
+      "line": 3205,
       "method": "invoke",
       "name": "workspace_record",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 3263,
+      "line": 3210,
       "method": "invoke",
       "name": "workspace_projects",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 3348,
+      "line": 3295,
       "method": "invoke",
       "name": "library_source_info",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 3356,
+      "line": 3303,
       "method": "invoke",
       "name": "workspace_record",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 3359,
+      "line": 3306,
       "method": "invoke",
       "name": "store_note",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 3360,
+      "line": 3307,
       "method": "invoke",
       "name": "store_canvas",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 3361,
+      "line": 3308,
       "method": "invoke",
       "name": "store_source",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 3362,
+      "line": 3309,
       "method": "invoke",
       "name": "store_linked_file",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 3363,
+      "line": 3310,
       "method": "invoke",
       "name": null,
       "dynamic": true
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 3925,
+      "line": 3872,
       "method": "invoke",
       "name": null,
       "dynamic": true
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 3926,
+      "line": 3873,
       "method": "invoke",
       "name": null,
       "dynamic": true
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 3933,
+      "line": 3880,
       "method": "invoke",
       "name": null,
       "dynamic": true
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 3944,
+      "line": 3891,
       "method": "invoke",
       "name": "store_document_file",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 3947,
+      "line": 3894,
       "method": "invoke",
       "name": "store_document_source",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 3952,
+      "line": 3899,
       "method": "invoke",
       "name": "store_index_control",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 3953,
+      "line": 3900,
       "method": "invoke",
       "name": "store_document_moved",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 3980,
+      "line": 3927,
       "method": "invoke",
       "name": "cmd.runSteps",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 4005,
+      "line": 3952,
       "method": "invoke",
       "name": null,
       "dynamic": true
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 4006,
+      "line": 3953,
       "method": "invoke",
       "name": null,
       "dynamic": true
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 4031,
+      "line": 3978,
       "method": "invoke",
       "name": null,
       "dynamic": true
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 4062,
+      "line": 4009,
       "method": "invoke",
       "name": "web_access_routes",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 4114,
+      "line": 4061,
       "method": "invoke",
       "name": null,
       "dynamic": true
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 4116,
+      "line": 4063,
       "method": "invoke",
       "name": null,
       "dynamic": true
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 4125,
+      "line": 4072,
       "method": "invoke",
       "name": null,
       "dynamic": true
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 4139,
+      "line": 4086,
       "method": "invoke",
       "name": "web_landing_page",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 4153,
+      "line": 4100,
       "method": "invoke",
       "name": "store_source",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 4160,
+      "line": 4107,
       "method": "invoke",
       "name": "store_attach_file",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 4172,
+      "line": 4119,
       "method": "invoke",
       "name": null,
       "dynamic": true
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 4273,
+      "line": 4220,
       "method": "invoke",
       "name": "review_ai_request",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 4278,
+      "line": 4225,
       "method": "invoke",
       "name": "review_ai_answer",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 4281,
+      "line": 4228,
       "method": "invoke",
       "name": "review_ai_extract_request",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 4285,
+      "line": 4232,
       "method": "invoke",
       "name": "review_ai_extract_answer",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 4302,
+      "line": 4249,
       "method": "invoke",
       "name": "library_import_file",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 4319,
+      "line": 4266,
       "method": "invoke",
       "name": null,
       "dynamic": true
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 4377,
+      "line": 4324,
       "method": "runViewCommand",
       "name": null,
       "dynamic": true
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 4424,
+      "line": 4371,
       "method": "invoke",
       "name": "store_analysis_options",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 4427,
+      "line": 4374,
       "method": "invoke",
       "name": "store_models_options",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 4430,
+      "line": 4377,
       "method": "invoke",
       "name": "store_models_options",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 4434,
+      "line": 4381,
       "method": "invoke",
       "name": "store_enrich_options",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 4596,
+      "line": 4528,
       "method": "invoke",
       "name": "web_access_institutions",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 4597,
+      "line": 4529,
       "method": "invoke",
       "name": "web_access_platforms",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 4639,
+      "line": 4571,
       "method": "invoke",
       "name": null,
       "dynamic": true
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 4646,
+      "line": 4578,
       "method": "invoke",
       "name": null,
       "dynamic": true
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 4651,
+      "line": 4583,
       "method": "invoke",
       "name": null,
       "dynamic": true
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 4711,
+      "line": 4643,
       "method": "invoke",
       "name": "store_sources",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 4738,
+      "line": 4670,
       "method": "invoke",
       "name": "store_sources",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 4786,
+      "line": 4718,
       "method": "invoke",
       "name": "store_sources",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 4801,
+      "line": 4733,
       "method": "invoke",
       "name": "store_sources",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 4814,
+      "line": 4746,
       "method": "invoke",
       "name": "store_analysis",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 4819,
+      "line": 4751,
       "method": "invoke",
       "name": "store_reanalyze",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 4827,
+      "line": 4759,
+      "method": "invoke",
+      "name": "store_source",
+      "dynamic": false
+    },
+    {
+      "path": "apps/key-office/apps/key/src/main/index.ts",
+      "line": 4777,
+      "method": "invoke",
+      "name": "store_source",
+      "dynamic": false
+    },
+    {
+      "path": "apps/key-office/apps/key/src/main/index.ts",
+      "line": 4802,
       "method": "invoke",
       "name": "store_source",
       "dynamic": false
@@ -3772,103 +3779,89 @@
       "path": "apps/key-office/apps/key/src/main/index.ts",
       "line": 4845,
       "method": "invoke",
-      "name": "store_source",
-      "dynamic": false
-    },
-    {
-      "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 4870,
-      "method": "invoke",
-      "name": "store_source",
-      "dynamic": false
-    },
-    {
-      "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 4913,
-      "method": "invoke",
       "name": "store_sources",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 5065,
+      "line": 4996,
       "method": "invoke",
       "name": null,
       "dynamic": true
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 5094,
+      "line": 5025,
       "method": "invoke",
       "name": null,
       "dynamic": true
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 5103,
+      "line": 5034,
       "method": "invoke",
       "name": null,
       "dynamic": true
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 5138,
+      "line": 5069,
       "method": "invoke",
       "name": "doc.discardRecovered",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 5144,
+      "line": 5075,
       "method": "invoke",
       "name": "doc.openRecovered",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 5147,
+      "line": 5078,
       "method": "invoke",
       "name": "doc.autosave",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 5148,
+      "line": 5079,
       "method": "invoke",
       "name": "doc.save",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 5150,
+      "line": 5081,
       "method": "invoke",
       "name": "doc.close",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 5160,
+      "line": 5091,
       "method": "invoke",
       "name": "doc.discardRecovered",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 5479,
+      "line": 5420,
       "method": "invoke",
       "name": "workspace_link_folder",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 5484,
+      "line": 5425,
       "method": "invoke",
       "name": "workspace_scan_linked_folder",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 5542,
+      "line": 5484,
       "method": "invoke",
       "name": "store_import_files",
       "dynamic": false
@@ -3882,21 +3875,21 @@
     },
     {
       "path": "apps/key-office/apps/key/src/main/linked-folders.ts",
-      "line": 53,
+      "line": 55,
       "method": "invoke",
       "name": null,
       "dynamic": true
     },
     {
       "path": "apps/key-office/apps/key/src/main/linked-folders.ts",
-      "line": 82,
+      "line": 84,
       "method": "invoke",
       "name": "store_linked_folders",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/main/linked-folders.ts",
-      "line": 163,
+      "line": 165,
       "method": "invoke",
       "name": "store_linked_sync",
       "dynamic": false
@@ -4862,189 +4855,70 @@
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/App.tsx",
-      "line": 315,
-      "method": "tabAction",
-      "name": null,
-      "dynamic": true
-    },
-    {
-      "path": "apps/key-office/apps/key/src/renderer/App.tsx",
-      "line": 411,
+      "line": 409,
       "method": "libraryAction",
       "name": "library.projects.list",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/App.tsx",
-      "line": 412,
+      "line": 410,
       "method": "libraryAction",
       "name": "library.records.list",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/App.tsx",
-      "line": 467,
+      "line": 465,
       "method": "libraryAction",
       "name": "library.note.list",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/App.tsx",
-      "line": 477,
+      "line": 475,
       "method": "libraryAction",
       "name": "library.note.save",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/App.tsx",
-      "line": 487,
+      "line": 485,
       "method": "libraryAction",
       "name": "library.canvas.list",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/App.tsx",
-      "line": 498,
+      "line": 496,
       "method": "libraryAction",
       "name": "library.canvas.create",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/App.tsx",
-      "line": 877,
-      "method": "action",
-      "name": "split-right",
-      "dynamic": false
-    },
-    {
-      "path": "apps/key-office/apps/key/src/renderer/App.tsx",
-      "line": 977,
+      "line": 975,
       "method": "workspaceAction",
       "name": "workspace.appearance.set",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/App.tsx",
-      "line": 1069,
-      "method": "action",
-      "name": "open-document",
-      "dynamic": false
-    },
-    {
-      "path": "apps/key-office/apps/key/src/renderer/App.tsx",
-      "line": 1078,
-      "method": "action",
-      "name": "open-document",
-      "dynamic": false
-    },
-    {
-      "path": "apps/key-office/apps/key/src/renderer/App.tsx",
-      "line": 1087,
-      "method": "action",
-      "name": "choose-document",
-      "dynamic": false
-    },
-    {
-      "path": "apps/key-office/apps/key/src/renderer/App.tsx",
-      "line": 1105,
-      "method": "action",
-      "name": "link-folder",
-      "dynamic": false
-    },
-    {
-      "path": "apps/key-office/apps/key/src/renderer/App.tsx",
-      "line": 1254,
-      "method": "action",
-      "name": "panel-tab",
-      "dynamic": false
-    },
-    {
-      "path": "apps/key-office/apps/key/src/renderer/App.tsx",
-      "line": 1255,
-      "method": "action",
-      "name": "panel-pop-out",
-      "dynamic": false
-    },
-    {
-      "path": "apps/key-office/apps/key/src/renderer/App.tsx",
-      "line": 1256,
-      "method": "action",
-      "name": "panel-close",
-      "dynamic": false
-    },
-    {
-      "path": "apps/key-office/apps/key/src/renderer/App.tsx",
-      "line": 1265,
-      "method": "action",
-      "name": "panel-tab",
-      "dynamic": false
-    },
-    {
-      "path": "apps/key-office/apps/key/src/renderer/App.tsx",
-      "line": 1266,
-      "method": "action",
-      "name": "panel-pop-out",
-      "dynamic": false
-    },
-    {
-      "path": "apps/key-office/apps/key/src/renderer/App.tsx",
-      "line": 1267,
-      "method": "action",
-      "name": "panel-close",
-      "dynamic": false
-    },
-    {
-      "path": "apps/key-office/apps/key/src/renderer/App.tsx",
-      "line": 1288,
-      "method": "action",
-      "name": "web-page",
-      "dynamic": false
-    },
-    {
-      "path": "apps/key-office/apps/key/src/renderer/App.tsx",
-      "line": 1295,
-      "method": "action",
-      "name": "find-pdf-banner",
-      "dynamic": false
-    },
-    {
-      "path": "apps/key-office/apps/key/src/renderer/App.tsx",
-      "line": 1303,
-      "method": "action",
-      "name": "web-page",
-      "dynamic": false
-    },
-    {
-      "path": "apps/key-office/apps/key/src/renderer/App.tsx",
-      "line": 1381,
-      "method": "action",
-      "name": "panel-resize",
-      "dynamic": false
-    },
-    {
-      "path": "apps/key-office/apps/key/src/renderer/App.tsx",
-      "line": 1382,
-      "method": "tabAction",
-      "name": "panel-resize",
-      "dynamic": false
-    },
-    {
-      "path": "apps/key-office/apps/key/src/renderer/App.tsx",
-      "line": 1474,
+      "line": 1472,
       "method": "libraryAction",
       "name": "library.projects.create",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/App.tsx",
-      "line": 1477,
+      "line": 1475,
       "method": "libraryAction",
       "name": "library.projectFolders.link",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/App.tsx",
-      "line": 1478,
+      "line": 1476,
       "method": "libraryAction",
       "name": "library.projectFolders.scan",
       "dynamic": false
@@ -5807,20 +5681,6 @@
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/LinkedFolders.tsx",
-      "line": 141,
-      "method": "tabAction",
-      "name": "files-trash",
-      "dynamic": false
-    },
-    {
-      "path": "apps/key-office/apps/key/src/renderer/LinkedFolders.tsx",
-      "line": 153,
-      "method": "tabAction",
-      "name": "files-duplicate",
-      "dynamic": false
-    },
-    {
-      "path": "apps/key-office/apps/key/src/renderer/LinkedFolders.tsx",
       "line": 221,
       "method": "libraryAction",
       "name": "library.folder.set",
@@ -5838,20 +5698,6 @@
       "line": 237,
       "method": "libraryAction",
       "name": "library.folder.unlink",
-      "dynamic": false
-    },
-    {
-      "path": "apps/key-office/apps/key/src/renderer/LinkedFolders.tsx",
-      "line": 392,
-      "method": "tabAction",
-      "name": "file-rename",
-      "dynamic": false
-    },
-    {
-      "path": "apps/key-office/apps/key/src/renderer/LinkedFolders.tsx",
-      "line": 443,
-      "method": "tabAction",
-      "name": "clipboard-write-files",
       "dynamic": false
     },
     {
@@ -6668,13 +6514,6 @@
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/WebPageReader.tsx",
-      "line": 542,
-      "method": "tabAction",
-      "name": "web-panel",
-      "dynamic": false
-    },
-    {
-      "path": "apps/key-office/apps/key/src/renderer/WebPageReader.tsx",
       "line": 567,
       "method": "invoke",
       "name": "store_web_reflow_document",
@@ -6843,13 +6682,6 @@
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/WorkspaceSection.tsx",
-      "line": 461,
-      "method": "tabAction",
-      "name": "file-rename",
-      "dynamic": false
-    },
-    {
-      "path": "apps/key-office/apps/key/src/renderer/WorkspaceSection.tsx",
       "line": 494,
       "method": "libraryAction",
       "name": "library.canvas.get",
@@ -6913,30 +6745,9 @@
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/WorkspaceSection.tsx",
-      "line": 540,
-      "method": "tabAction",
-      "name": "files-duplicate",
-      "dynamic": false
-    },
-    {
-      "path": "apps/key-office/apps/key/src/renderer/WorkspaceSection.tsx",
       "line": 541,
       "method": "libraryAction",
       "name": "library.document.file",
-      "dynamic": false
-    },
-    {
-      "path": "apps/key-office/apps/key/src/renderer/WorkspaceSection.tsx",
-      "line": 569,
-      "method": "tabAction",
-      "name": "clipboard-files",
-      "dynamic": false
-    },
-    {
-      "path": "apps/key-office/apps/key/src/renderer/WorkspaceSection.tsx",
-      "line": 586,
-      "method": "tabAction",
-      "name": "clipboard-write-files",
       "dynamic": false
     },
     {
@@ -7193,10 +7004,24 @@
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/actions-shell.ts",
-      "line": 12,
+      "line": 14,
       "method": "action",
       "name": null,
       "dynamic": true
+    },
+    {
+      "path": "apps/key-office/apps/key/src/renderer/actions-shell.ts",
+      "line": 66,
+      "method": "libraryAction",
+      "name": "library.import.files",
+      "dynamic": false
+    },
+    {
+      "path": "apps/key-office/apps/key/src/renderer/actions-shell.ts",
+      "line": 75,
+      "method": "libraryAction",
+      "name": "library.folder.link",
+      "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/actions-workspace.ts",
@@ -8144,13 +7969,6 @@
       "dynamic": false
     },
     {
-      "path": "apps/key-office/apps/key/src/renderer/index.tsx",
-      "line": 24,
-      "method": "tabAction",
-      "name": "full-screen-state",
-      "dynamic": false
-    },
-    {
       "path": "apps/key-office/apps/key/src/renderer/item-actions.ts",
       "line": 102,
       "method": "libraryAction",
@@ -8578,13 +8396,6 @@
       "dynamic": false
     },
     {
-      "path": "apps/key-office/apps/key/src/renderer/media-open.ts",
-      "line": 14,
-      "method": "tabAction",
-      "name": "open-content",
-      "dynamic": false
-    },
-    {
       "path": "apps/key-office/apps/key/src/renderer/models-ui.tsx",
       "line": 142,
       "method": "invoke",
@@ -8669,41 +8480,6 @@
       "dynamic": false
     },
     {
-      "path": "apps/key-office/apps/key/src/renderer/office/DocumentPane.tsx",
-      "line": 131,
-      "method": "tabAction",
-      "name": "autosave-document",
-      "dynamic": false
-    },
-    {
-      "path": "apps/key-office/apps/key/src/renderer/office/DocumentPane.tsx",
-      "line": 342,
-      "method": "tabAction",
-      "name": "document-recovery",
-      "dynamic": false
-    },
-    {
-      "path": "apps/key-office/apps/key/src/renderer/office/DocumentPane.tsx",
-      "line": 365,
-      "method": "tabAction",
-      "name": "document-recovery",
-      "dynamic": false
-    },
-    {
-      "path": "apps/key-office/apps/key/src/renderer/office/DocumentPane.tsx",
-      "line": 410,
-      "method": "tabAction",
-      "name": "save-document",
-      "dynamic": false
-    },
-    {
-      "path": "apps/key-office/apps/key/src/renderer/office/integration.ts",
-      "line": 60,
-      "method": "tabAction",
-      "name": null,
-      "dynamic": true
-    },
-    {
       "path": "apps/key-office/apps/key/src/renderer/office/integration.ts",
       "line": 196,
       "method": "libraryAction",
@@ -8715,27 +8491,6 @@
       "line": 206,
       "method": "libraryAction",
       "name": "library.cite.check",
-      "dynamic": false
-    },
-    {
-      "path": "apps/key-office/apps/key/src/renderer/office/integration.ts",
-      "line": 291,
-      "method": "tabAction",
-      "name": "open-document",
-      "dynamic": false
-    },
-    {
-      "path": "apps/key-office/apps/key/src/renderer/office/integration.ts",
-      "line": 299,
-      "method": "tabAction",
-      "name": "start-show",
-      "dynamic": false
-    },
-    {
-      "path": "apps/key-office/apps/key/src/renderer/office/open.ts",
-      "line": 18,
-      "method": "tabAction",
-      "name": "open-document",
       "dynamic": false
     },
     {
@@ -8963,13 +8718,6 @@
       "dynamic": false
     },
     {
-      "path": "apps/key-office/apps/key/src/renderer/review/ReviewPage.tsx",
-      "line": 236,
-      "method": "tabAction",
-      "name": "close-view",
-      "dynamic": false
-    },
-    {
       "path": "apps/key-office/apps/key/src/renderer/review/review-actions.ts",
       "line": 7,
       "method": "action",
@@ -8999,13 +8747,6 @@
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/review/review-browser.tsx",
-      "line": 55,
-      "method": "tabAction",
-      "name": null,
-      "dynamic": true
-    },
-    {
-      "path": "apps/key-office/apps/key/src/renderer/review/review-browser.tsx",
       "line": 154,
       "method": "invoke",
       "name": "embedded_browser_pdf",
@@ -9013,14 +8754,14 @@
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/review/review-browser.tsx",
-      "line": 186,
+      "line": 187,
       "method": "invoke",
       "name": "embedded_browser_pdf",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/review/review-browser.tsx",
-      "line": 195,
+      "line": 196,
       "method": "invoke",
       "name": "saved_page_capture",
       "dynamic": false
@@ -9107,13 +8848,6 @@
       "line": 1256,
       "method": "libraryAction",
       "name": "library.source.get",
-      "dynamic": false
-    },
-    {
-      "path": "apps/key-office/apps/key/src/renderer/review/review-screen.tsx",
-      "line": 1265,
-      "method": "tabAction",
-      "name": "split",
       "dynamic": false
     },
     {
@@ -9209,13 +8943,6 @@
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/share/providers.ts",
-      "line": 14,
-      "method": "tabAction",
-      "name": null,
-      "dynamic": true
-    },
-    {
-      "path": "apps/key-office/apps/key/src/renderer/share/providers.ts",
       "line": 52,
       "method": "libraryAction",
       "name": "library.bibliography.copy",
@@ -9237,21 +8964,14 @@
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/share/share.ts",
-      "line": 118,
-      "method": "tabAction",
-      "name": "share-info",
-      "dynamic": false
-    },
-    {
-      "path": "apps/key-office/apps/key/src/renderer/share/share.ts",
-      "line": 125,
+      "line": 126,
       "method": "invoke",
       "name": "store_source",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/share/share.ts",
-      "line": 129,
+      "line": 130,
       "method": "libraryAction",
       "name": "library.file.get",
       "dynamic": false
@@ -9356,21 +9076,14 @@
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/source-notices.tsx",
-      "line": 19,
-      "method": "tabAction",
-      "name": null,
-      "dynamic": true
-    },
-    {
-      "path": "apps/key-office/apps/key/src/renderer/source-notices.tsx",
-      "line": 26,
+      "line": 25,
       "method": "libraryAction",
       "name": "library.retractions.dismiss",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/source-notices.tsx",
-      "line": 93,
+      "line": 92,
       "method": "libraryAction",
       "name": "library.versions.list",
       "dynamic": false
@@ -9461,7 +9174,7 @@
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/test-action-host.ts",
-      "line": 72,
+      "line": 87,
       "method": "tabAction",
       "name": null,
       "dynamic": true
@@ -9471,13 +9184,6 @@
       "line": 64,
       "method": "libraryAction",
       "name": "library.find",
-      "dynamic": false
-    },
-    {
-      "path": "apps/key-office/apps/key/src/renderer/web-page-open.ts",
-      "line": 49,
-      "method": "tabAction",
-      "name": "web-panel",
       "dynamic": false
     },
     {
@@ -9558,13 +9264,6 @@
       "dynamic": false
     },
     {
-      "path": "apps/key-office/apps/key/src/renderer/workspace-files.ts",
-      "line": 154,
-      "method": "tabAction",
-      "name": "workspace-add-files",
-      "dynamic": false
-    },
-    {
       "path": "apps/key-office/apps/key/src/renderer/workspace-settings-api.ts",
       "line": 18,
       "method": "libraryAction",
@@ -9589,112 +9288,112 @@
   "registrations": [
     {
       "path": "apps/key-office/apps/key/src/renderer/App.tsx",
-      "line": 865,
+      "line": 863,
       "kind": "selection",
       "id": "new-note",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/App.tsx",
-      "line": 866,
+      "line": 864,
       "kind": "selection",
       "id": "new-canvas",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/App.tsx",
-      "line": 867,
+      "line": 865,
       "kind": "selection",
       "id": "library",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/App.tsx",
-      "line": 868,
+      "line": 866,
       "kind": "selection",
       "id": "tags",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/App.tsx",
-      "line": 869,
+      "line": 867,
       "kind": "selection",
       "id": "databases",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/App.tsx",
-      "line": 871,
+      "line": 869,
       "kind": "selection",
       "id": "review-new",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/App.tsx",
-      "line": 872,
+      "line": 870,
       "kind": "selection",
       "id": "review-open",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/App.tsx",
-      "line": 874,
+      "line": 872,
       "kind": "selection",
       "id": "highlights",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/App.tsx",
-      "line": 875,
+      "line": 873,
       "kind": "selection",
       "id": "inspector",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/App.tsx",
-      "line": 876,
+      "line": 874,
       "kind": "selection",
       "id": "sidebar",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/App.tsx",
-      "line": 877,
+      "line": 875,
       "kind": "selection",
       "id": "split",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/App.tsx",
-      "line": 878,
+      "line": 876,
       "kind": "selection",
       "id": "capture",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/App.tsx",
-      "line": 879,
+      "line": 877,
       "kind": "selection",
       "id": "settings",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/App.tsx",
-      "line": 880,
+      "line": 878,
       "kind": "selection",
       "id": "workspace-settings",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/App.tsx",
-      "line": 881,
+      "line": 879,
       "kind": "selection",
       "id": "shortcuts",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/App.tsx",
-      "line": 882,
+      "line": 880,
       "kind": "selection",
       "id": "all-tabs",
       "dynamic": false
@@ -10628,8 +10327,8 @@
     "hostDispatchArms": 508,
     "uniqueHostCommands": 481,
     "officeDefinitions": 36,
-    "invocationSites": 979,
-    "dynamicInvocations": 81,
+    "invocationSites": 936,
+    "dynamicInvocations": 76,
     "registrationSites": 148,
     "dynamicRegistrations": 20
   }
