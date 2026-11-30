@@ -15,6 +15,8 @@ export default defineConfig({
   },
   // Every action is decided by the real kernel (crates/key-kernel), built once per run.
   // Plugin packages (plugins/<id>) sit outside this package; their tests beside them.
+  // Their JSX too: outside this package no tsconfig sets the automatic runtime for esbuild.
+  esbuild: { jsx: "automatic" },
   server: { fs: { allow: [resolve(__dirname, "../../../..")] } },
   test: { include: ["src/**/*.test.{ts,tsx}", "../../../../plugins/org.key.*/tests/**/*.test.{ts,tsx}"], environment: "node", globalSetup: ["src/main/kernel/test-global.ts"], setupFiles: ["src/main/kernel/test-setup.ts"] },
 });

@@ -7,6 +7,7 @@ import { chromeStyle, contributeHost } from "../contributions/hosts";
 import { WebReaderPanel, type WebPanelTab } from "../WebReaderPanel";
 import { BrowserBar, type WebBarState } from "../BrowserBar";
 import { shellUi } from "../actions-shell";
+import { provideSeam } from "../contributions/seams";
 
 contributeView<ContentSpec & { panelTab?: string }>("org.key.web", { id: "webpage", title: "Web page", icon: "globe", opens: [], ui: { kind: "native", component: "webpage" } }, ({ invoke, workspaceId, viewId, spec }) =>
   spec.sourceId && <WebPageReader invoke={invoke} workspaceId={workspaceId} sourceId={spec.sourceId} viewId={viewId} panelTab={spec.panelTab as "details" | undefined} />,
@@ -36,3 +37,10 @@ contributeHost("org.key.web", { id: "browser-bar", slot: "web.chrome", order: 10
     <BrowserBar state={web as unknown as WebBarState} viewId={viewId} style={chromeStyle(rect)} onStep={(step) => task(() => history(step))} onPage={(op) => task(() => shellUi.webPage(viewId, op))} />
   ),
 });
+
+/** `org.key.web.browserBar`: the browser's bar, for a browser placed inside another view (a
+ *  review's full-text pane). */
+export interface WebBrowserBar {
+  BrowserBar: typeof BrowserBar;
+}
+provideSeam<WebBrowserBar>("org.key.web", "org.key.web.browserBar", { BrowserBar });

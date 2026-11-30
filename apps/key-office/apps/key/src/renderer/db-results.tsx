@@ -16,7 +16,8 @@ import { toast } from "./item-actions";
 import type { Collection, Invoke, Source } from "./library-api";
 import { libraryChanged } from "./library-nav";
 // Sample runs live only in this window, not on the host, so they cannot go to a review.
-import { SendRunToReview } from "./review/review-entry";
+import { useSeam } from "./contributions/seams";
+import type { ReviewSend } from "../../../../../../plugins/org.key.review/ui/api";
 import { SourceListItem, type ListWork } from "./source-list";
 import { openWebLink } from "./web-search";
 
@@ -475,6 +476,12 @@ export function DbResults({ api, invoke, workspaceId, runId, connectors, label, 
       )}
     </div>
   );
+}
+
+/** "Send to review…": org.key.review's button, through its seam; nothing while it is off. */
+function SendRunToReview(props: { invoke: Invoke; workspaceId: string; runId: string; keys?: string[]; label: string }) {
+  const review = useSeam<ReviewSend>("org.key.review.send");
+  return review ? <review.SendRunToReview {...props} /> : null;
 }
 
 function RecordPreview({ api, runId, record, state, name, onClose, onInbox, onLibrary }: { api: DbSearchApi; runId: string; record: DbRecord; state: LibraryState; name: (id: string) => string; onClose: () => void; onInbox: () => void; onLibrary: () => void }) {
