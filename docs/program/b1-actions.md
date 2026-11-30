@@ -909,3 +909,109 @@ Awaiting reviewer diff: **12k, 12m, 12n, 12p**. Still open: **12k, 12m, 12n, 12p
 
 New ticks this run: **12k, 12m, 12n, 12p, 12r, 12s, 12t, 12w**.
 Awaiting reviewer diff: **12u, 12v, 12x**. Still open: **12u, 12v, 12x, 12–19**.
+
+
+2026-11-30, run 8:
+
+- Started clean at `3826215e`; ran Git status/log and disk checks first, then read the
+  program, stream list, this brief, app guidance, Office actions and keyboard coverage.
+  The stream list still has A0–A5 only. Free space remained 121 GB. Retained the supplied
+  Cargo target and dev/test profile settings; all Rust builds were debug. No dependency,
+  licence, migration, vendor, API, MCP, CLI or deployment change.
+- The supplied reviewer capture at `3826215e` **fails for 28 images**, not just the
+  truncated timeline entry in the prompt. Re-ran the immutable comparison and checked all
+  110 baseline hashes. Personally inspected baseline/current native-control comparisons
+  for timeline, files, video, app settings and extension options. Changes are concentrated
+  in native select arrows and, on intrinsically sized selects, widths and adjacent controls.
+  The timeline dark delta is confined to x=203–218, y=220–251 (136 pixels). The extension
+  options source has no change since the certified baseline; DatabaseTimeline.tsx is
+  byte-identical too, and renderer CSS/design-system sources have no baseline-to-HEAD diff.
+  This suggests an environment/native-control rendering difference, but does not establish
+  its cause or certify any UI item. **12u/v/x remain unticked.**
+- Committed diagnostic repair `0fb1ce65`: material pixel bounds in diff output and inert
+  capture provenance in `capture-environment.jsonl` (browser version/executable SHA-256,
+  explicit launch arguments, OS, Node/Playwright versions and locale). Existing browser
+  choices/flags, pixels, masks, noise tolerance and baselines are unchanged. Both shared
+  and database capture paths record provenance. Node tests prove the report includes
+  every material changed pixel and that metadata recording starts no browser or executable.
+- Attempted only a headless, socket-free diagnostic Chromium launch. The sandbox rejects
+  its Mach-port registration (`bootstrap_check_in ... Permission denied (1100)`), before
+  a page exists. No window, user browser profile, native focus or Dock app was opened.
+  Further root-cause capture requires the reviewer outside this sandbox. Replay the
+  unchanged baseline-source options/native controls with the same browser and machine
+  settings as the current tree; compare executable/version/OS/locale provenance and
+  computed native-select metrics. Keep the original baseline; do not mask these differences
+  or raise tolerance. A subsequent clean diff including the migrations is required to
+  tick 12u/v/x. The reviewer rule permits continued nonvisual catalogue prerequisites.
+- Completed 12y (`e36aab48`): three explicit project list/create/membership actions.
+  Real-host tests initialize an actual temporary workspace with its library in `.key`,
+  verify project folder creation and slug/name normalization, ordering, invalid-name
+  rejection, idempotent add/remove membership and foreign-key errors. Existing record
+  bodies remain unchanged. The shared host test harness now supports initialized
+  workspaces and raw failure replies; all earlier action tests still pass.
+- Completed 12z (`25874624`): three explicit legacy workspace-record get/list/save
+  actions. Tests preserve omitted/null defaults, false/nested properties, exact bodies,
+  signed expected revisions, project scope, phrase search, ordering and clamped paging.
+  Real transactions enforce revision fences, immutable kinds and size/title validation;
+  stale, missing and invalid saves leave the stored record unchanged. Search updates
+  with a successful save. These retain key-library's existing revision transactions;
+  they do not claim new key-store journaling or database apply behavior.
+- Completed 12aa (`6cf4c29e`): four analysis options/report/Markdown/reanalysis actions.
+  The real host runs with indexing paused throughout; literal stored fixtures exercise
+  layout-engine choice, omitted/null/false flags, outdated PDF counts, file/trashed/kind
+  filters and selective bulk queuing. Bulk queuing retains old analysis until replaced;
+  single-source reanalysis clears analysis, references and citations. Missing-id reanalysis
+  retains the legacy true result without creating a source. No PDF extraction, model,
+  provider completion or network lookup is run.
+- Completed 12ab (`2d954605`): workspace-settings read/update actions. Tests prove the
+  read path persists one-time legacy defaults, later reads are stable, overrides and
+  inheritance retain their semantics, non-text/nonboolean reset coercions reach the
+  existing handler, invalid settings leave persisted data unchanged, and reopening sees
+  the saved values. Both specs advertise mutation because even reading can migrate.
+  Patch field names are closed, while values retain the handler's existing JSON semantics.
+  Main catalogue delivery tests cover record/membership library-change notifications
+  and the existing silent project/settings/analysis reads and other silent operations.
+- All four items add typed Rust preparation, JSON schemas, catalogue fixtures/routes
+  and type-only renderer mirrors. The catalogue now has 114 desktop actions (12 added).
+  Full existing host dispatch remains authoritative. No UI handler, command callback,
+  markup, label or stylesheet was migrated during this run. Workspace rename/appearance
+  remain in item 12: their main registry/menu hooks preclude a simple desktop alias.
+- Passed: all 58 portable Rust tests; all 20 real-host action tests; 68 focused Vitest
+  cases across nine contract/main/view/fill/item/link/specimen files; 12 Node inventory/
+  diff/harness/surface tests; deterministic inventory regeneration/check; full workspace
+  typecheck and a final Electron typecheck after the added notification test; capture
+  runner syntax checks; static main-view Vite build; fresh-index whitespace/status checks.
+  The 19 pending fill/item/link behavior cases passed again but do not override the diff.
+  No test started a listening server or launched Electron. Existing key-review/dead-code,
+  missing llama-server and Vite chunk/dynamic-import warnings remain.
+- Static output `/tmp/key-b1-run8-specimen`: personally compared the hashes of **all 26
+  build files** against `/tmp/key-action-specimen`, the supplied failed capture's artifacts;
+  every file is byte-identical. This establishes no new specimen runtime/CSS output in
+  run 8, not visual equivalence against the certified baseline. Native focus/accelerators,
+  actual WebContents transport, clipboard, IME and native undo retain their earlier limits.
+- Logs: `/tmp/key-b1-run8-pending.log`, `/tmp/key-b1-projects-portable.log`,
+  `/tmp/key-b1-projects-host.log`, `/tmp/key-b1-projects-typecheck.log`,
+  `/tmp/key-b1-projects-contract.log`, `/tmp/key-b1-records-portable.log`,
+  `/tmp/key-b1-records-host.log`, `/tmp/key-b1-records-typecheck.log`,
+  `/tmp/key-b1-analysis-portable.log`, `/tmp/key-b1-analysis-host.log`,
+  `/tmp/key-b1-analysis-typecheck.log`, `/tmp/key-b1-settings-portable.log`,
+  `/tmp/key-b1-settings-typecheck.log`, `/tmp/key-b1-run8-host.log`,
+  `/tmp/key-b1-run8-vitest.log`, `/tmp/key-b1-run8-scripts.log`,
+  `/tmp/key-b1-run8-test-typecheck.log` and `/tmp/key-b1-run8-specimen.log`.
+  Inspected comparisons: `/tmp/b1-{database-timeline-dark,file-typescript-light,
+  app-settings-light,video-player-light,extension-options-light}-comparison.png`.
+- Regenerated the inventory: 481 distinct host commands, 1,113 invocation sites (80
+  dynamic), 146 registrations (18 dynamic), 152 typed library call sites. Counts remain
+  an audit aid. Grouped completed 12a–d, 12e–i, 12j–q and 12y/z without losing their
+  separate commits/evidence, retaining 25 checklist entries. Item 12 still includes main's
+  provider driver, shell UI verbs, remaining workspace controls and note/editor commands;
+  items 13–19 remain in their documented order. No whole-area completion is claimed.
+- Normal worktree index locking remains denied. Commits use fresh temporary HEAD indexes,
+  unsigned commit-tree and compare-and-swap branch updates through the writable common
+  Git directory. Fresh-index checks verify actual content. The normal index is stale;
+  the reviewer should refresh it outside this sandbox with `git reset --mixed HEAD`
+  before clean-checkout captures. That refresh changes no working files.
+
+New ticks this run: **12y, 12z, 12aa, 12ab**.
+Unresolved visual regression / awaiting reviewer verification: **12u, 12v, 12x**.
+Still open: **12u, 12v, 12x, 12–19**.
