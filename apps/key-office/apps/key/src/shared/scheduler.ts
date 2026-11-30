@@ -1,0 +1,32 @@
+// The sealed scheduler's activity, as `scheduler.activity.list` answers it (crates/key-scheduler
+// activity.rs), and the user's controls over a plugin.
+export type PluginState = "active" | "idle" | "resident" | "paused" | "unloaded";
+export interface SchedulerLimits { callMs: number; memoryMb: number }
+export interface ResidentBudget { cpuMsPerHour: number; memoryMb: number; wakeupsPerHour: number }
+export interface ActivityRow {
+  plugin: string; name: string; layer: "core" | "app" | "user" | "kernel" | "shell";
+  state: PluginState; pausedBy: "user" | "pressure" | null;
+  lastActivation: { kind: string; name?: string } | null; lastUsed: number; share: number;
+  cpuMsMinute: number; cpuMsHour: number; cpuMsTotal: number; wallMsTotal: number;
+  memoryBytes: number; peakMemoryBytes: number; netBytes: number; netBytesHour: number;
+  tokens: number; tokensHour: number; wakeups: number; wakeupsHour: number; residentMs: number;
+  calls: number; errors: number; overruns: number; queued: number; running: number; views: number;
+  residentRequested: string | null; residentGrant: ResidentBudget | null;
+  limits: SchedulerLimits; defaultLimits: SchedulerLimits; sandboxed: boolean;
+  jobs: { id: string; everySecs: number; lastRun: number | null; running: boolean }[];
+  overBudget: string | null;
+}
+export interface SchedulerSignals { userIdleSecs: number; onPower: boolean; lowPowerMode: boolean; thermal: "nominal" | "fair" | "serious" | "critical"; memory: "normal" | "warning" | "critical" }
+export interface SchedulerActivity {
+  now: number; signals: SchedulerSignals; borrowing: boolean; pressure: "none" | "shed" | "critical";
+  summary: string; slots: number; backgroundLimit: number; rows: ActivityRow[];
+}
+export interface SchedulerHostActivity { workspaceId: string; activity: SchedulerActivity }
+export type SchedulerControl =
+  | { kind: "pause" | "resume" | "unload"; plugin: string }
+  | ({ kind: "limits"; plugin: string } & SchedulerLimits)
+  | { kind: "resident"; plugin: string; granted: boolean; budget?: ResidentBudget | null };
+export interface SchedulerBridge {
+  activity(): Promise<SchedulerHostActivity[]>;
+  control(request: SchedulerControl): Promise<SchedulerHostActivity[]>;
+}

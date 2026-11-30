@@ -260,6 +260,9 @@ pub fn resolve_alias(name: &str) -> &str {
 /// A destructive call from an external client (local API, MCP) is confirmed in Key unless its
 /// grant pre-approves destructive actions; MCP's `destructiveHint` is this fact.
 pub const DESTRUCTIVE: &[&str] = &[
+    // Resources the user grants: a resident slot, higher safety limits.
+    "scheduler.resident.set",
+    "scheduler.limits.set",
     "library.source.delete",
     "library.collection.delete",
     "library.merge.apply",

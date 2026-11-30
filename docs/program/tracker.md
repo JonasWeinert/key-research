@@ -15,10 +15,26 @@ Status keys:
 
 | Item | Status | Where |
 |---|---|---|
+| K3 scheduler and activity monitor (see below) | active | `wave/k3-sched` |
 | Plugin architecture, the whole implementation (see `kernel.md`): kernel, shell, every area rebuilt as a plugin package, runtimes, themes, data, scheduler, extension contributions | active | `wave/k*` |
 | CLI and MCP bugs from the live test (MCP tool names `.`→`_`, MCP default workspace, hybrid search for unembedded sources, `key open` not found, null result line) | done | merged from `wave/b3-fixes` |
 | Agent UI and UX polish: resizable sidebar, no overlaps, model picker, chat, streaming, tool rows, approvals, composer, threads, panes | active | `wave/agent-ux` |
 | Push main to origin (everything since af2b1831; held until the user tested) | open | main |
+
+## K3 scheduler and activity (wave/k3-sched)
+
+Done: `crates/key-scheduler` (ledger, shares, preemption, idle borrowing on the Mac's HID idle, power, thermal and memory signals, on-demand activation, idle unload, resident grants, scheduled jobs, budgets, limits); `scheduler.*` actions (kernel-owned); host commands, feed polls, metadata lookups, fill tokens, database residency and the indexer hold on the ledger; Settings › Plugin activity.
+
+| Item | Status |
+|---|---|
+| One app-wide ledger: today each workspace host keeps its own and main merges them for the monitor. Moves into `key-kernel-host` with K1 | open (K1) |
+| K1 adapter: registrations come from the embedded first-party manifests; the registry should call `register`/`unregister`, and `invoke(action)` per stamped call. `kernel.activity.list` as an alias of `scheduler.activity.list` | open (K1) |
+| Indexing CPU is not metered (key-index threads); idle borrowing does not yet widen key-index's own concurrency (pause and pressure hold it) | open |
+| Main's PDF and document viewer residency is not reported to the ledger (databases are) | open |
+| Network bytes are not booked (needs the `net` service, K1); tokens only for fill runs, not the AI assistant or agent | open |
+| Per-instance memory and the unload and job callbacks act only for sandboxed runtimes (K5, K8); compiled-in plugins are measured | open (K5, K8) |
+| Feed polling keeps its own tick, gated by the ledger; it becomes a declared scheduled job when feeds is a package. Jobs' `when` conditions are not evaluated (K6) | open |
+| Uninstall in the monitor is disabled for built-in plugins and not wired for installed ones (K7). The page sits in Key Settings as "Plugin activity"; K4 nests it under Settings › Plugins. A resident grant uses the default budget (no budget editor yet) | open (K4, K7) |
 
 ## Verify with the user (signed in, real Chrome or real app)
 
