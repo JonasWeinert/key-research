@@ -67,7 +67,7 @@ it("reuses only a top-level Inbox and creates it with an explicit null parent ot
 it("uses the collection's ordered source page for bibliography and handles empty or failed reads",async()=>{
   const fixture=host();cite.bibliography.mockResolvedValue({entries:[{text:"Beta"},{text:"Alpha"}],html:"<p>References</p>",rtf:"rtf"});cite.writeRichClipboard.mockResolvedValue(undefined);
   await copyCollectionBibliography(fixture.invoke,workspaceId,"collection-proof","Proof");expect(fixture.calls[0]).toEqual({command:"store_sources",args:{collectionId:"collection-proof",limit:5000,offset:0,sort:"title"},workspace:workspaceId});
-  expect(cite.bibliography).toHaveBeenCalledWith(fixture.invoke,workspaceId,[specimenSources[1].id,source.id]);expect(cite.writeRichClipboard).toHaveBeenCalledWith({text:"Beta\n\nAlpha",html:"<p>References</p>",rtf:"rtf"});
+  expect(cite.bibliography).toHaveBeenCalledWith(workspaceId,[specimenSources[1].id,source.id]);expect(cite.writeRichClipboard).toHaveBeenCalledWith({text:"Beta\n\nAlpha",html:"<p>References</p>",rtf:"rtf"});
   fixture.replies.store_sources={items:[]};await copyCollectionBibliography(fixture.invoke,workspaceId,"empty","Empty");expect(cite.bibliography).toHaveBeenCalledOnce();
   fixture.replies.store_sources=()=>{throw Error("Read failed");};await copyCollectionBibliography(fixture.invoke,workspaceId,"failed","Failed");expect(cite.writeRichClipboard).toHaveBeenCalledOnce();
 });
