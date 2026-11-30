@@ -1,4 +1,4 @@
-/* Key design explorer: the four directions as complete token sets.
+/* Key design explorer: the six directions as complete token sets.
    Every name is a Key `--kx-*` token. Names marked NEW in README.md do not exist in
    native.css yet; the rest are drop-in replacements for the values in native.css. */
 
@@ -17,6 +17,8 @@
 
   const A = {
     id: "A",
+    // Behaviour flags read by explorer.js and, through data attributes, by explorer.css.
+    flags: { filledSelection: false, filledBadges: false, solidCapsules: false, greyInactive: false, heavyRowTitles: false },
     name: "Refined native",
     thesis: "Today's Key, corrected where the audit measured it failing. Closest to Sonoma and Sequoia system apps.",
     rationale: [
@@ -57,7 +59,7 @@
       "row-h-compact": 24, "row-h": 28, "row-h-library": 56, "header-h": 44, "sidebar-row-h": 28,
       gutter: 24, "gutter-list": 20, "toolbar-gap": 8,
       "radius-xs": 4, "radius-sm": 6, "radius-md": 8, "radius-lg": 12,
-      "badge-w": 30, "badge-h": 34,
+      "badge-w": 30, "badge-h": 34, "badge-glyph": 16,
     },
     light: {
       bg: "#ffffff", "bg-raised": "#ffffff", "bg-sunken": "#f5f5f7", "sidebar-solid": "#ececee",
@@ -101,6 +103,8 @@
 
   const B = {
     id: "B",
+    // Behaviour flags read by explorer.js and, through data attributes, by explorer.css.
+    flags: { filledSelection: false, filledBadges: false, solidCapsules: false, greyInactive: true, heavyRowTitles: false },
     name: "Pro dense",
     thesis: "Finder and Xcode density: 22px controls, 22px rows, crisp hairlines, grey inactive selection.",
     rationale: [
@@ -141,7 +145,7 @@
       "row-h-compact": 20, "row-h": 22, "row-h-library": 40, "header-h": 36, "sidebar-row-h": 22,
       gutter: 16, "gutter-list": 12, "toolbar-gap": 4,
       "radius-xs": 3, "radius-sm": 5, "radius-md": 6, "radius-lg": 10,
-      "badge-w": 20, "badge-h": 24,
+      "badge-w": 20, "badge-h": 24, "badge-glyph": 16,
     },
     light: {
       bg: "#ffffff", "bg-raised": "#ffffff", "bg-sunken": "#f4f4f5", "sidebar-solid": "#e9e9eb",
@@ -185,6 +189,8 @@
 
   const C = {
     id: "C",
+    // Behaviour flags read by explorer.js and, through data attributes, by explorer.css.
+    flags: { filledSelection: false, filledBadges: false, solidCapsules: false, greyInactive: false, heavyRowTitles: true },
     name: "Calm editorial",
     thesis: "Reading first. Warm neutrals, Source Serif 4 for the content people read, a slower rhythm.",
     rationale: [
@@ -225,7 +231,7 @@
       "row-h-compact": 28, "row-h": 32, "row-h-library": 68, "header-h": 52, "sidebar-row-h": 30,
       gutter: 32, "gutter-list": 28, "toolbar-gap": 8,
       "radius-xs": 4, "radius-sm": 7, "radius-md": 10, "radius-lg": 14,
-      "badge-w": 32, "badge-h": 40,
+      "badge-w": 32, "badge-h": 40, "badge-glyph": 18,
     },
     light: {
       bg: "#fdfcfa", "bg-raised": "#ffffff", "bg-sunken": "#f5f3ef", "sidebar-solid": "#efebe5",
@@ -269,6 +275,8 @@
 
   const D = {
     id: "D",
+    // Behaviour flags read by explorer.js and, through data attributes, by explorer.css.
+    flags: { filledSelection: true, filledBadges: true, solidCapsules: true, greyInactive: false, heavyRowTitles: true },
     name: "Confident accent",
     thesis: "Key's own colours, from its logo: keycap khaki for the shell, ink for titles, leaf green for action.",
     rationale: [
@@ -309,7 +317,7 @@
       "row-h-compact": 24, "row-h": 28, "row-h-library": 56, "header-h": 48, "sidebar-row-h": 28,
       gutter: 24, "gutter-list": 20, "toolbar-gap": 8,
       "radius-xs": 4, "radius-sm": 6, "radius-md": 8, "radius-lg": 12,
-      "badge-w": 30, "badge-h": 34,
+      "badge-w": 30, "badge-h": 34, "badge-glyph": 16,
     },
     light: {
       bg: "#ffffff", "bg-raised": "#ffffff", "bg-sunken": "#f6f5f0", "sidebar-solid": "#eceadf",
@@ -351,6 +359,121 @@
     },
   };
 
+  const E = {
+    id: "E",
+    name: "Bold dense",
+    flags: { filledSelection: true, filledBadges: true, solidCapsules: true, greyInactive: false, heavyRowTitles: true },
+    thesis: "Key's own colours at Finder density: keycap shell, ink titles, leaf green, 22px controls and 40px rows.",
+    rationale: [
+      "D gives Key a face; B gives a large library room to breathe. This direction keeps D's palette and its filled signature (kind badges, source-list selection, solid status capsules) and sets it in B's metrics: 22px controls, 40px two-line library rows, 12px body and a 12px list gutter. About 18 rows fit where D shows 12.",
+      "Colour density rises as rows shrink, so the colour is retuned rather than copied. Titles are heavier and smaller (700 at 18px for views), badges shrink to 20×24 with a 13px glyph so the filled tile stays a mark instead of a block, capsules move to 11px semibold on fills darkened until white holds 4.5:1, and hairlines are raised to 11% and 19% so dense regions group by line, not by fill.",
+    ],
+    bestFor: "Power users who also want Key to look like Key. Costs: the smaller hit targets and 12px body text of B, and the non-blue accent of D.",
+    fixes: [
+      ["S1", "22px controls halve the width toolbars need; titles keep the first claim on width, actions collapse first"],
+      ["S2", "Bordered white search field on the khaki shell (22% edge); field borders at 26%; quiet actions in green text"],
+      ["S3", "Shared anchored overlays; 20px menu rows with a filled pressed anchor while open"],
+      ["S4", "Kit sizes at 22/26px, 5px radius; filled pills only for status, at 11px semibold"],
+      ["S5", "Single-line rows everywhere; truncation with tooltip; heavier titles still clamp"],
+      ["S6", "Compact sheets: 26px buttons, a filled green default and a quiet Cancel in a hairline footer"],
+      ["P2-15", "Trailing metadata in a fixed column; filled badges at 20×24 keep the title column wide"],
+    ],
+    impeccable: [
+      ["Operate mode", "Density matched to use frequency; the world lends palette, weight and one signature move."],
+      ["Signature move", "Filled kind badges and filled selection, shrunk to stay marks at 40px rows."],
+      ["Colorize: Committed shell", "Keycap khaki owns the sidebar and toolbar band; green carries action and selection only."],
+      ["Typeset", "12px body, 700 view titles at 18px, 600 row titles, 11px semibold capsules; tabular numerals."],
+      ["Layout", "12px list gutter, 4px toolbar gap; 11% and 19% hairlines do the grouping, never fills."],
+      ["Polish", "Capsule fills tuned until their label holds 4.5:1; badges keep a 13px glyph at 20×24."],
+    ],
+    fonts: { ...D.fonts },
+    metrics: {
+      "font-size-mini": 10, "font-size-caption": 11, "font-size-small": 11, "font-size-body": 12,
+      "font-size-title3": 13, "font-size-title2": 15, "font-size-title1": 18, "font-size-large": 22,
+      "font-size-content": 12, "font-size-reading": 14,
+      "weight-title": 700, "weight-view": 700, "title-tracking": "-0.012em",
+      "control-h-sm": 18, "control-h": 22, "control-h-lg": 26,
+      "row-h-compact": 20, "row-h": 22, "row-h-library": 40, "header-h": 36, "sidebar-row-h": 22,
+      gutter: 16, "gutter-list": 12, "toolbar-gap": 4,
+      "radius-xs": 3, "radius-sm": 5, "radius-md": 6, "radius-lg": 10,
+      "badge-w": 20, "badge-h": 24, "badge-glyph": 13,
+    },
+    light: {
+      ...D.light,
+      "bg-sunken": "#f4f3ec", "sidebar-solid": "#e9e7da", "header-bg": "#f8f7f1",
+      "text-2": "#5a574c",
+      line: "rgb(22 22 29 / 0.11)", "line-strong": "rgb(22 22 29 / 0.19)",
+      fill: "rgb(22 22 29 / 0.05)", "fill-2": "rgb(22 22 29 / 0.09)",
+      "field-border": "rgb(22 22 29 / 0.26)", "field-border-hover": "rgb(22 22 29 / 0.38)",
+      "field-placeholder": "#5a574c", "search-bg": "#ffffff", "search-border": "rgb(22 22 29 / 0.22)",
+      "disabled-bg": "rgb(22 22 29 / 0.035)", "disabled-border": "rgb(22 22 29 / 0.08)",
+      "shadow-sm": "0 0.5px 0.5px rgb(22 22 29 / 0.12), 0 0 0 0.5px rgb(22 22 29 / 0.18)",
+      "shadow-card": "0 0 0 0.5px rgb(22 22 29 / 0.16)",
+      "shadow-pop": "0 8px 24px -4px rgb(22 22 29 / 0.24), 0 0 0 0.5px rgb(22 22 29 / 0.2)",
+    },
+    dark: {
+      ...D.dark,
+      "header-bg": "#1c1c21",
+      line: "rgb(255 255 245 / 0.11)", "line-strong": "rgb(255 255 245 / 0.18)",
+      "field-border": "rgb(255 255 245 / 0.22)", "field-border-hover": "rgb(255 255 245 / 0.32)",
+      "search-bg": "rgb(255 255 245 / 0.06)", "search-border": "rgb(255 255 245 / 0.2)",
+      "shadow-sm": "0 0 0 0.5px rgb(255 255 245 / 0.14)",
+      "shadow-card": "0 0 0 0.5px rgb(255 255 245 / 0.12)",
+      "shadow-pop": "0 10px 30px -4px rgb(0 0 0 / 0.7), 0 0 0 0.5px rgb(255 255 245 / 0.16)",
+    },
+  };
+
+  const F = {
+    id: "F",
+    name: "Refined + Key accent",
+    flags: { filledSelection: false, filledBadges: false, solidCapsules: false, greyInactive: false, heavyRowTitles: false },
+    thesis: "Refined native with Key's leaf green: A's metrics and greys, D's accent for action and selection.",
+    rationale: [
+      "This is the recommendation from the first round, built out. Everything a user touches keeps A's native metrics: 13px system type, 28px controls, 56px library rows, translucent greys, a grey source-list selection and tinted kind badges.",
+      "Two things come from D. The accent is the logo's leaf green (5:1 on white), so selection, focus, the primary button and enabled quiet actions such as \"Add icon\" and \"Edit\" read as Key without tinting the shell. Filled kind badges are offered as an option (the Badges control). The accent control still offers the system blue for users who want the system accent.",
+    ],
+    bestFor: "A recognisable Key at the cost of A. Costs: a non-blue default accent; nothing else changes from A.",
+    fixes: [
+      ["S1", "Overflow toolbar, overflow tabs and chip-to-count rows driven by the pane width, not the viewport"],
+      ["S2", "Field tokens from A; placeholders at text-2; quiet page actions in the green accent text, never grey"],
+      ["S3", "One anchored-overlay function: flip, shift 8px inside the window, follow on scroll"],
+      ["S4", "Kit sizes mapped to 28/32px and a 6px radius; pills only for tags and capsules"],
+      ["S5", "One truncation recipe with a tooltip that appears only when text is cut"],
+      ["S6", "One sheet: centred header, hairline footer, Cancel then the green default button"],
+      ["P1-7", "Page actions such as \"Add icon\" use the accent text colour, so they read as enabled"],
+    ],
+    impeccable: [
+      ["Operate mode", "Native affordances outrank expression; the world lends one colour."],
+      ["Colorize: Restrained", "Neutral shell, one green that marks selection, focus, links and the single primary action."],
+      ["Typeset", "One family, the macOS text-style scale, tabular numbers in every column."],
+      ["Layout", "4px grid, 20px list gutter shared by header, toolbar and first column."],
+      ["Adapt", "Container tiers at 520, 760 and 1000px on the pane, never the viewport."],
+      ["Polish", "Green accent text recomputed to 4.5:1 on window, sunken and raised surfaces."],
+    ],
+    fonts: { ...A.fonts },
+    metrics: { ...A.metrics },
+    light: {
+      ...A.light,
+      accent: "#3e7d2c", "accent-text": "#356b25", "selection-inactive": "rgb(62 125 44 / 0.13)",
+    },
+    dark: {
+      ...A.dark,
+      accent: "#7fb85a", "accent-text": "#93c96e", "selection-inactive": "rgb(127 184 90 / 0.22)",
+    },
+  };
+
+  // Background choices. "default" keeps each direction's own; the others replace the window
+  // colour and explorer.js derives raised, sunken, sidebar and header steps from it.
+  const BACKGROUNDS = [
+    { id: "default", name: "Direction default" },
+    { id: "white", name: "White", light: "#ffffff", dark: "#1e1e20" },
+    { id: "snow", name: "Snow", light: "#f7f8fa", dark: "#1b1c1f" },
+    { id: "paper", name: "Paper", light: "#fbf8f1", dark: "#1f1c18" },
+    { id: "keycap", name: "Keycap", light: "#f4f1e3", dark: "#1e1d17" },
+    { id: "sage", name: "Sage", light: "#f2f5ee", dark: "#1a1d18" },
+    { id: "mist", name: "Mist", light: "#eef2f6", dark: "#191d22" },
+  ];
+
   // Accent choices offered by the global control. "default" keeps each direction's own.
   const ACCENTS = [
     { id: "default", name: "Direction default" },
@@ -370,5 +493,5 @@
     comfortable: { control: 4, row: 4, library: 12, header: 6, gutter: 4, min: {} },
   };
 
-  window.KX = { directions: { A, B, C, D }, accents: ACCENTS, density: DENSITY, kinds: { light: KINDS_LIGHT, dark: KINDS_DARK } };
+  window.KX = { directions: { A, B, C, D, E, F }, accents: ACCENTS, backgrounds: BACKGROUNDS, density: DENSITY, kinds: { light: KINDS_LIGHT, dark: KINDS_DARK } };
 })();
