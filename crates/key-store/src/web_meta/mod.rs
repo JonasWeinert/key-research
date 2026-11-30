@@ -1,4 +1,6 @@
 //! Shared, offline web metadata extraction. Input HTML is data, never executable code.
+mod json_ld;
+
 use crate::{html_dom::{Dom, ROOT}, ingest::Candidate, Result};
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -26,6 +28,9 @@ pub struct Hint {
 struct Builder {
     fields: BTreeMap<String, (u8, Value)>,
     authors: BTreeMap<u8, Vec<String>>,
+    creators: BTreeMap<u8, Vec<crate::ingest::CandidateCreator>>,
+    properties: serde_json::Map<String, Value>,
+    kind: Option<String>,
 }
 impl Builder {
     fn put(&mut self, key: &str, value: impl Into<Value>, rank: u8) {
@@ -42,10 +47,15 @@ impl Builder {
         if !list.contains(&value) { list.push(value); }
     }
     fn finish(self) -> Candidate {
+        let authors = self.authors.into_iter().next();
+        let creators = self.creators.into_iter().next();
+        let use_authors = authors.as_ref().is_some_and(|(rank, _)| creators.as_ref().is_none_or(|(cr, _)| rank < cr));
         Candidate {
-            kind: Some("web".into()),
+            kind: self.kind.or(Some("web".into())),
+            properties: self.properties,
+            creators: if use_authors { Vec::new() } else { creators.map(|(_, c)| c).unwrap_or_default() },
             fields: self.fields.into_iter().map(|(k, (_, v))| (k, v)).collect(),
-            authors: self.authors.into_iter().next().map(|(_, a)| a).unwrap_or_default(),
+            authors: if use_authors { authors.map(|(_, a)| a).unwrap_or_default() } else { Vec::new() },
             ..Default::default()
         }
     }
@@ -109,6 +119,7 @@ pub fn extract(html: &str, url: &str) -> Result<Extracted> {
             _ => {}
         }
     }
+    json_ld::extract(&dom, &mut b);
     if let Some((_, Value::String(date))) = b.fields.get("date") {
         if let Some(year) = date.get(..4).and_then(|y| y.parse::<u16>().ok()).filter(|y| (1000..=2999).contains(y)) {
             b.put("year", json!(year), 50);
@@ -120,6 +131,38 @@ pub fn extract(html: &str, url: &str) -> Result<Extracted> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn json_ld() {
+        let html = r#"<meta name=citation_title content='Explicit title'>
+        <script type=application/ld+json>{malformed}</script>
+        <script type=application/ld+json>{"@graph":[
+          {"@type":"WebPage","name":"Wrapper"},
+          {"@type":"ImageObject","name":"Logo"},
+          {"@type":"ScholarlyArticle","headline":"Graph article","datePublished":"2023-02-01",
+           "author":[{"@type":"Person","familyName":"Doe","givenName":"Jane"},
+                     {"@type":"Organization","name":"Research Lab"},"Alex Smith"],
+           "publisher":{"name":"Publisher"},"identifier":{"@type":"PropertyValue","propertyID":"doi","value":"10.5555/XYZ"},
+           "citation":{"@type":"ScholarlyArticle","name":"Unrelated"}}
+        ]}</script>"#;
+        let c = extract(html, "https://e.org/article").unwrap().candidate;
+        assert_eq!(c.fields["title"], "Explicit title");
+        assert_eq!(c.fields["doi"], "10.5555/xyz");
+        assert_eq!(c.fields["itemType"], "journalArticle");
+        assert_eq!(c.fields["year"], 2023);
+        assert_eq!(c.creators.len(), 3);
+        assert_eq!(c.creators[0].creator.family.as_deref(), Some("Doe"));
+        assert_eq!(c.creators[1].creator.literal.as_deref(), Some("Research Lab"));
+        assert_eq!(c.creators[2].creator.literal.as_deref(), Some("Alex Smith"));
+        let highwire = extract(&format!("{html}<meta name=citation_author content='Other Author'>"), "https://e.org").unwrap().candidate;
+        assert!(highwire.creators.is_empty());
+        assert_eq!(highwire.authors, ["Other Author"]);
+        for (kind, ty) in [("image", "ImageObject"), ("video", "VideoObject")] {
+            let c = extract(&format!(r#"<script type='application/ld+json'>[{{"@type":"{ty}","name":"Media","contentUrl":"https://e.org/file","duration":"PT2M","transcript":"Speech"}}]</script>"#), "https://e.org").unwrap().candidate;
+            assert_eq!(c.kind.as_deref(), Some(kind));
+            assert_eq!(c.properties["mediaMetadata"]["transcript"], "Speech");
+        }
+        assert!(!extract(r#"<script type=application/ld+json>{"@type":"BreadcrumbList","name":"Wrong"}</script>"#, "https://e.org").unwrap().candidate.fields.contains_key("title"));
+    }
     #[test]
     fn meta_tags() {
         let result = extract(r#"<HTML lang="fr"><title>Browser title</title>
