@@ -172,7 +172,7 @@ pub struct Operation {
 }
 
 /// What an operation touches, captured before it changes anything.
-pub(crate) struct Recorder {
+pub struct Recorder {
     order: Vec<String>,
     before: HashMap<String, Map<String, Json>>,
     moves: Vec<Move>,
@@ -321,7 +321,7 @@ impl Recorder {
     }
 
     /// Watches rows by one column's values (`id IN (…)`).
-    pub(crate) fn watch_in(&mut self, db: &Connection, table: &str, column: &str, ids: &[String]) -> Result<()> {
+    pub fn watch_in(&mut self, db: &Connection, table: &str, column: &str, ids: &[String]) -> Result<()> {
         for chunk in ids.chunks(500) {
             let marks = vec!["?"; chunk.len()].join(", ");
             self.watch(db, table, &format!("{column} IN ({marks})"), chunk.iter().map(|i| Value::Text(i.clone())).collect())?;

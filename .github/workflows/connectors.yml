@@ -1,16 +1,16 @@
 # Database search connectors: check every change (schema, engine, recorded fixtures) and, on
 # main, publish a bundle that the app downloads on demand (tools/connectors/README.md).
 # Signing is optional for now: without the CONNECTORS_SIGNING_KEY secret or a root key in
-# connectors/trust.json the bundle is published unsigned (the app accepts and labels it so).
+# plugins/org.key.literature/connectors/trust.json the bundle is published unsigned (the app accepts and labels it so).
 # Once a root is in trust.json the app requires signatures, so publishing then needs the key.
 name: connectors
 
 on:
   pull_request:
-    paths: ["connectors/**", "crates/key-connectors/**", "tools/connectors/**", ".github/workflows/connectors*.yml"]
+    paths: ["plugins/org.key.literature/connectors/**", "plugins/org.key.literature/crates/key-connectors/**", "tools/connectors/**", ".github/workflows/connectors*.yml"]
   push:
     branches: [main]
-    paths: ["connectors/**", "crates/key-connectors/**", "tools/connectors/**"]
+    paths: ["plugins/org.key.literature/connectors/**", "plugins/org.key.literature/crates/key-connectors/**", "tools/connectors/**"]
   workflow_dispatch:
 
 permissions:
@@ -33,10 +33,10 @@ jobs:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
-            target
-          key: connectors-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+            plugins/org.key.literature/crates/key-connectors/target
+          key: connectors-${{ runner.os }}-${{ hashFiles('plugins/org.key.literature/crates/key-connectors/Cargo.lock') }}
       - name: Engine tests
-        run: cargo test -p key-connectors --locked
+        run: cargo test --manifest-path plugins/org.key.literature/crates/key-connectors/Cargo.toml --locked
       - name: Validate specs
         run: tools/connectors/validate
       - name: Embedded tests on recorded fixtures
@@ -62,14 +62,14 @@ jobs:
       - name: Signed or unsigned?
         id: setup
         run: |
-          root=false; grep -q '"keyId"' connectors/trust.json && root=true
+          root=false; grep -q '"keyId"' plugins/org.key.literature/connectors/trust.json && root=true
           if [ -n "$KEY_CONNECTORS_SIGNING_KEY" ] && [ "$root" = true ]; then
             echo "Signing with CONNECTORS_SIGNING_KEY."; echo "mode=signed" >> "$GITHUB_OUTPUT"
           elif [ "$root" = true ]; then
-            echo "::warning::connectors/trust.json trusts a root key, so the app only accepts signed bundles, but the CONNECTORS_SIGNING_KEY secret is missing: not publishing."
+            echo "::warning::plugins/org.key.literature/connectors/trust.json trusts a root key, so the app only accepts signed bundles, but the CONNECTORS_SIGNING_KEY secret is missing: not publishing."
             echo "mode=skip" >> "$GITHUB_OUTPUT"
           else
-            echo "No root key in connectors/trust.json: publishing an unsigned bundle."; echo "mode=unsigned" >> "$GITHUB_OUTPUT"
+            echo "No root key in plugins/org.key.literature/connectors/trust.json: publishing an unsigned bundle."; echo "mode=unsigned" >> "$GITHUB_OUTPUT"
           fi
       - name: Rust toolchain
         if: steps.setup.outputs.mode != 'skip'
@@ -80,8 +80,8 @@ jobs:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
-            target
-          key: connectors-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+            plugins/org.key.literature/crates/key-connectors/target
+          key: connectors-${{ runner.os }}-${{ hashFiles('plugins/org.key.literature/crates/key-connectors/Cargo.lock') }}
       - name: Bundle, sign when set up, and verify as the app would
         if: steps.setup.outputs.mode != 'skip'
         run: |

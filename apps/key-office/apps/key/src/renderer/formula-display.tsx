@@ -46,6 +46,11 @@ const days = (iso: string) => {
 };
 
 /** A formula value; `{error}` shows as a quiet warning with the reason on hover. */
+/** `org.key.databases.formula`: how a formula's value shows, for other plugins' UI. */
+export interface DatabasesFormula {
+  FormulaValue: typeof FormulaValue;
+}
+
 export function FormulaValue({ value, resultType, display }: { value: unknown; resultType?: string; display?: string }) {
   if (value === undefined || value === null || value === "") return null;
   if (typeof value === "object" && !Array.isArray(value) && "error" in (value as object)) {

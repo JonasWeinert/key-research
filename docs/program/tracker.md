@@ -259,6 +259,100 @@ Tests: key-zotero (33 unit, 2 action, 2 lifecycle), key-endnote (10, 2, 2), key-
 | The auto-export settings rows (`citation-keys.tsx`) and BiblioSheets' "keep exported" option do not hide while BibTeX files is off; their actions are refused then | open |
 | `priority.rs` and `scheduler_host.rs` still name these packages' commands, as with feeds | open |
 
+## Phase 2b plugin packages: org.key.literature (wave/p-literature)
+
+Done: literature database search is the package `plugins/org.key.literature`. Rust:
+`crates/key-connectors` moved in whole (engine, specs compiler, `key-connectors` tool, fixtures
+test; its own Cargo workspace, out of the root one) and the host's `databases.rs` became its
+`search.rs`, registered with `key_plugin::register!` (`commands: ["db_"]`); 28 typed actions
+`literature.*` in the manifest (connector list/status/check/rollback, options.set,
+translation.list, estimate.get/cancel, search.start/cancel/resume, result.list/add,
+record.get, saved.list/save/delete/run, report.get, strategy.get, run.get/list,
+query.parse/format/import, term.suggest, problem.report, recall.check). Search results reach the
+library only through the host's new `library.add` seam (`has`, `add`, `tag`; `seams.rs`); review
+reads search runs through the host's `Plugins` (a `Literature` callback in `review_commands.rs`,
+refused while literature is off). The 6-hourly update thread is the manifest job `checkUpdates`
+(`literature.connector.check` without force; `KEY_CONNECTORS_NO_AUTO_CHECK` still honoured).
+UI: DatabaseSearchPage, the query builder, picker, translations, results, report, strategy,
+sample data and Settings' connectors group moved to `ui/`, calling typed actions only
+(`ui/actions.ts`); seams `org.key.literature.entry` (Search page pill, search picker button),
+`.settings` (Settings › Services group) and `.search` (a review's Searches tab). Consumed seams
+added additively by their owners: `org.key.review.send` (review's, after the merge with main), `org.key.library.works`,
+`org.key.pdf.find`, `org.key.files.sourceMove`. Main: `main/plugin.ts` re-sends `db_options` when
+the plugin is turned back on. `db-ui.tsx` (Popover, downloadText …, used by review and user
+databases) stays in the renderer, now owned by the shell. Tests: key-connectors 45 unit, 2
+fixtures, 3 lifecycle (kernel refuses and drops the job; host stops, refuses, keeps saved
+searches, restores; manifest/schema checks); host 253 (1 ignored) incl. 2 in
+`plugins/org.key.literature/tests/host.rs` (routing and switch, `library.add` seam);
+`tests/disable.test.tsx` (5), `tests/db-search-api.test.ts` (3), `tests/db-query.test.ts`;
+vitest 1500 of 1501 pass besides skips (`src/main/agent/host.test.ts` as known); key-actions,
+kernel, key-plugin, scheduler pass; typecheck, ownership, layers, theme/UI checks and build pass.
+Pixels: new specimens `shell-db-search` and `settings-services`; zero changed pixels on all 42
+action/shell shots against the baseline at 7380cc48 (+ the case's wait step), `target/lit-baseline2`
+vs `target/lit-after3` in the p-literature worktree. Layer baseline 450 → 414 (36 removed, none added).
+
+| Item | Status |
+|---|---|
+| `connectors/` (specs, fixtures, schema, trust root) moved into the package (`plugins/org.key.literature/connectors`); the crate, `tools/connectors`, the three workflows and the smokes read it there | done |
+| Review's Searches tab: after the merge with main, review (its own package) draws nothing there while literature is off (review's seam usage kept); review's host reads runs through the `literature.runs` seam, which the host now serves through its packages, so refused while literature is off | done |
+| `db_options` stays in main's host key requests (`services/setup.ts`, keys are the shell's); the package's main half only re-sends it | open |
+| The host's class tables still name `db_*` commands (`priority.rs`, `scheduler_host.rs`, `events.rs`), and `db_search_cancel`/`db_estimate_cancel` are still answered "at once" by name in `backend.rs` (now through `Plugins`) | open |
+| The update check runs in the host's dispatch thread (was its own background-class thread) and first runs when the ledger wakes it rather than 60 s after start | verify |
+| Renamed to the verb list, old names kept as hidden aliases (key-actions' register; the host resolves them before its packages): `literature.search.resume` → `literature.search.run`, `literature.term.suggest` → `literature.term.list`, `literature.problem.report` → `literature.problem.create`, `literature.query.parse` → `literature.query.check`; `literature.query.import` kept (import is a list verb). Test: `plugins/org.key.literature/tests/host.rs` | done |
+| Bare `@tanstack/react-virtual` from a package needed tsconfig `paths` and Vite `dedupe` entries | open (convention) |
+
+## Phase 2b plugin packages: org.key.fill (wave/p-fill)
+
+Done: AI property fill is the package `plugins/org.key.fill`. Rust: `crates/key-fill` holds the
+engine (recipes, validation, estimates, runs, review, undo, automatic candidates: key-store's
+`fill.rs`) and the cells (provenance, out-of-date and edited marks, history: `fill_cells.rs`),
+its host commands (`store_fill_*`, was the host's `fill_commands.rs`) registered with
+`key_plugin::register!`, and 26 typed `fill.*` actions in the manifest (recipe, estimate, run,
+autoCandidates, sync, marks, sourceCells, cell, againIds) with the schemas they had in
+key-actions. Its tables (`fill_recipes`, `fill_runs`, `fill_items`, `fill_cells`) are made by the
+crate's `ensure_schema` the first time fill runs in a workspace (existing data kept as it is) and
+stay while it is off. key-store gained `plugin_store` (additive): the writer and readers, a
+journaled edit, writing a source's fields with its choices and search row, a source row, and
+formulas. A property renamed in the library is noted by a trigger fill creates
+(`fill_renames`) and followed by fill's cells, recipes and runs before fill next reads them, so
+key-store no longer calls fill on a rename (also while fill is off). Through the host's new
+seams fill wakes the indexer (`library.indexer`) and books its runs' tokens on the kernel's
+ledger (`scheduler.usage`). UI: FillSheet, the cells' marks and popover, and the status item
+are in `ui/`; the library, a source's page and details, the list's property cells, the property
+sheets and the entry tools draw them from the seam `org.key.fill.ui` (nothing while fill is off);
+fill draws formula values from databases' new seam `org.key.databases.formula`. Tests:
+`key-fill` 14 unit (moved from key-store), 9 action tests (moved from key-actions, now against
+the manifest), 2 lifecycle (kernel refuses `fill.*` including the driver's actions; host stops
+and refuses, data kept, a rename made while off is followed, restored on enable); host 253 (its
+fill action tests now normalize through the host's own packages); `tests/views.test.tsx`
+(moved, 9) and `tests/disable.test.tsx` (3: status item and seam hidden and restored, a source's
+properties without marks or fill calls while off). key-actions' catalogue fixture regenerated;
+its alias and destructive checks read the packages' manifests. Pixels: zero changed on all 50
+action, shell and action-controls shots (library list, source inspector, shell library views,
+`b1-fill-gallery`, `b1-fill-review`, …) against the baseline at 534196e8
+(`target/key-baselines-fill-534196e8` vs `target/key-after-fill-1`, after merging literature). Layer
+baseline 414 → 403 (11 fill violations removed, none added).
+
+After merging main (d78f5952): the driver and `auto` job moved, `connectors/` moved, four literature
+actions renamed. Checks: host 257 (1 ignored), key-fill 29, key-connectors 50, key-actions 92,
+key-store 365, kernel 19, scheduler 17, key-plugin 1; vitest 1542 of 1543 (the known
+`src/main/agent/host.test.ts`); typecheck, ownership, layers (370, unchanged), plugin packages,
+theme/UI checks and build pass. Pixels: zero changed on all 64 action, shell and action-controls
+shots against main at d78f5952 (`target/base-main-d78f5952` vs `target/after-merge-1`).
+`shell-db-search` and `settings-services` (only on this branch) differ from before the merge
+only where main's field-contrast change (`native.css`, `--kx-field-border` on `.kx-db-term-input
+input`, `.kx-db-name`, `.kx-db-year`, settings fields) styles them.
+
+| Item | Status |
+|---|---|
+| The fill driver moved into the package's main part (`main/driver.ts`, `main/plugin.ts`) with its actions in the manifest (`"target": "main"`); it asks main's AI service through `org.key.ai.completion` (the seam gained `ready`, `cost`, and `local`/`reason` in `status`, additively). Tests: `tests/driver.test.ts` (11, moved from main's fill-driver tests), `crates/key-fill/tests/driver_actions.rs` (4, moved from key-actions' `main_fill`) | done |
+| Automatic recipes are the manifest job `auto` (45 s, background class, `fill.driver.auto`); the ledger wakes it per running workspace, and the lifecycle test checks it is dropped while fill is off. `KEY_FILL_AUTO_MS` (used by `smoke-agent-fill.cjs`) no longer applies | done |
+| `fill.property.*` (the legacy per-property primitives: agent recipe get/save, context, guarded apply, copy known) stay in key-actions and the library's compat commands (`workspace_*`), with the key-library fallback; the kernel still refuses them while fill is off (`owns.actions: fill.*`) | open |
+| key-store's journal still lists `fill_cells` among its journaled row tables (`journal.rs` ROW_TABLES), so undo of a review covers its cells | open |
+| The host's class tables still name `store_fill_*` (`priority.rs`, `scheduler_host.rs`) | open |
+| A property renamed before fill first runs in a workspace after this update (no trigger yet) is not followed by its cells | accept (edge) |
+| Fill's review and cells show formula values only while databases is on (its `org.key.databases.formula` seam) | accept |
+
 ## Verify with the user (signed in, real Chrome or real app)
 
 | Item | Status |

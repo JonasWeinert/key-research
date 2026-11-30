@@ -11,7 +11,8 @@ import { indexLabel } from "./SourceInspector";
 import { ZoteroMark, isZoteroSource } from "./zotero-marks";
 import type { Invoke, ZoteroSyncStatus } from "./library-api";
 import { ReadingStatusControl, STATUS_LABEL, statusOf } from "./reading-ui";
-import { FillCellMark } from "./fill-cells";
+import { useSeam } from "./contributions/seams";
+import type { FillUi } from "../../../../../../plugins/org.key.fill/ui/api";
 import { useThumbnail } from "./thumbnails";
 
 export const SOURCE_SORTS: [string, string][] = [
@@ -153,6 +154,7 @@ function ReadinessCell({ source }: { source: Source }) {
 /** A typed property value; double-click edits it in place. */
 function PropertyCell({ definition: d, source, onCommit }: { definition: PropertyDefinition; source: Source; onCommit: (value: unknown) => void }) {
   const [editing, setEditing] = useState(false);
+  const fill = useSeam<FillUi>("org.key.fill.ui");
   const raw = source.properties[d.name];
   if (editing && d.type !== "formula") {
     const done = (value: unknown) => {
@@ -208,8 +210,8 @@ function PropertyCell({ definition: d, source, onCommit }: { definition: Propert
         <FormulaValue value={source.formulaValues?.[d.name]} resultType={d.resultType} display={d.display} />
       </span>
     );
-  // An AI answer the user edited, or one that is out of date, carries a mark (fill-cells.tsx).
-  const mark = <FillCellMark sourceId={source.id} property={d.name} />;
+  // An AI answer the user edited, or one that is out of date, carries a mark (org.key.fill).
+  const mark = fill && <fill.CellMark sourceId={source.id} property={d.name} />;
   if (d.type === "multiselect" || Array.isArray(raw))
     return (
       <span className="kx-cell-property has-fill-mark" onDoubleClick={(e) => (e.stopPropagation(), setEditing(true))} title="Double-click to edit">

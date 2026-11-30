@@ -1,6 +1,6 @@
 // Run serially: native windows and focus are shared with other GUI checks.
 // Database search against the library host's real engine (crates/key-connectors), with every
-// database answered by a loopback mock from the recorded fixtures (connectors/fixtures,
+// database answered by a loopback mock from the recorded fixtures (plugins/org.key.literature/connectors/fixtures,
 // KEY_CONNECTORS_MOCK): the connectors are listed from the host; PubMed's translation and count
 // come from the engine; a search on PubMed and the Crossref series runs and its results are
 // listed; works go to the library (tagged) and the Inbox; the run report comes from the host as
@@ -12,7 +12,7 @@ const { tmpdir } = require("node:os");
 const path = require("node:path");
 const assert = require("node:assert/strict");
 
-const fixtures = path.resolve(__dirname, "../../../../../connectors/fixtures");
+const fixtures = path.resolve(__dirname, "../../../../../plugins/org.key.literature/connectors/fixtures");
 
 (async () => {
   const temp = await mkdtemp(path.join(tmpdir(), "key-db-host-"));

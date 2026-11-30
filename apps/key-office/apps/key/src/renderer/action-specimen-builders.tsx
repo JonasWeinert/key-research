@@ -52,6 +52,10 @@ function SettingsPlugin({ host }: Props) {
   sessionStorage.setItem("key.settings.plugins.selected", "org.key.cli");
   return <AppSettings host={host} initial="plugins" />;
 }
+/** Settings › Services & API keys, with the database connectors' group. */
+function SettingsServices({ host }: Props) {
+  return <AppSettings host={host} initial="services" />;
+}
 function AppSheet({ host }: Props) {
   return <><AddSheet invoke={host.invoke} workspaceId={specimenWorkspace} collectionId="reading" collectionName="Reading" onClose={noop} onAdded={noop} onChanged={noop} onBlank={noop} /><GlobalDrawerHost /></>;
 }
@@ -79,6 +83,7 @@ export const actionSpecimenBuilders = {
   "app-menu": AppMenu,
   "settings-plugins": SettingsPlugins,
   "settings-plugin": SettingsPlugin,
+  "settings-services": SettingsServices,
   "app-sheet-endnote": AppSheet,
   "app-sheet-bib": AppSheet,
   "workspace-settings-zotero": WorkspaceSettingsZotero,

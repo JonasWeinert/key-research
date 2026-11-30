@@ -72,7 +72,7 @@ function body(id, outcomes) {
     "",
     "Reproduce:",
     fence(`tools/connectors/test --live --id ${id}`),
-    "If the service changed, fix `connectors/specs/" + id + ".json`, bump its version, record new fixtures with `tools/connectors/test --record --id " + id + "`, and open a pull request. The **connectors-autofix** workflow can propose one.",
+    "If the service changed, fix `plugins/org.key.literature/connectors/specs/" + id + ".json`, bump its version, record new fixtures with `tools/connectors/test --record --id " + id + "`, and open a pull request. The **connectors-autofix** workflow can propose one.",
     "",
     "<!-- key-connector-health -->",
   );

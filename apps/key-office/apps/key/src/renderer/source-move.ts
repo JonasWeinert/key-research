@@ -105,6 +105,11 @@ export function cleanCandidate(candidate: SourceCandidate): SourceCandidate {
 }
 
 /** Moves a work to the library or the Inbox; see the top of this file. */
+/** `org.key.files.sourceMove`: the source move, for other plugins (a database search's records). */
+export interface SourceMover {
+  moveSource: typeof moveSource;
+}
+
 export async function moveSource(workspaceId: string, candidate: SourceCandidate, origin: SourceOrigin, options: MoveOptions = {}): Promise<MoveResult> {
   const to = options.to ?? "library";
   const out: MoveResult = await libraryAction("library.source.ingest", {

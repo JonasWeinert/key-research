@@ -1,6 +1,7 @@
 // Systematic reviews (`review_*`): the workspace's reviews live in their own
 // SQLite file beside the library. Records come from files, the library (sources, a collection,
-// a filter) and database search runs (through the `db_*` commands, never their internals).
+// a filter) and database search runs (org.key.literature's `db_*` commands, through the
+// host's plugin packages, never their internals).
 // The library answers the rules' questions about linked sources (custom properties, files) and
 // gets a source when a record needs its full text.
 use super::{Library, arg, file_hash};

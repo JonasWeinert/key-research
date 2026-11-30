@@ -61,6 +61,15 @@
     "selector": "[data-content-view=\"v1\"]",
     "text": "Sleep spindles and overnight memory consolidation"
   },
+  "shell-db-search": {
+    "selector": "[data-content-view=\"v1\"]",
+    "text": "PubMed",
+    "steps": [
+      {
+        "waitText": "Search 2 databases"
+      }
+    ]
+  },
   "shell-feeds": {
     "selector": "[data-content-view=\"v1\"]",
     "text": "Sleep spindles and overnight memory consolidation",

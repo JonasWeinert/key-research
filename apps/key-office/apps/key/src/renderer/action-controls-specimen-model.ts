@@ -1,6 +1,6 @@
 /** Supplemental B1 control fixtures. No live host, credentials or network. */
 import { createActionSpecimenHost, specimenWorkspace } from "./action-specimen-model";
-import type { Recipe, RunSummary } from "./FillSheet";
+import type { Recipe, RunSummary } from "../../../../../../plugins/org.key.fill/ui/api";
 import type { WorkspaceSettingsState } from "./workspace-settings-api";
 import type { Invoke } from "./library-api";
 import type { RecordItem } from "./WorkspaceContent";

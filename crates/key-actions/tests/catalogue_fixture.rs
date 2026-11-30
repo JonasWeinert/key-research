@@ -22,11 +22,13 @@ fn register_fixture_matches_the_rust_table() {
 
 #[test]
 fn every_rust_alias_resolves_and_no_alias_is_listed() {
+    let packaged = package_actions();
     let listed: std::collections::BTreeSet<String> = key_actions::desktop_catalogue()
         .actions
         .into_iter()
         .chain(key_actions::main_catalogue().actions)
         .map(|spec| spec.name)
+        .chain(packaged.keys().cloned())
         .collect();
     let mut old_names = std::collections::BTreeSet::new();
     for (old, new) in key_actions::ALIASES {
@@ -41,7 +43,7 @@ fn every_rust_alias_resolves_and_no_alias_is_listed() {
             "{new} is itself an alias"
         );
         // Desktop and main names resolve to a listed action and prepare under the old name.
-        if !(new.starts_with("ui.") || new.starts_with("office.")) {
+        if !(new.starts_with("ui.") || new.starts_with("office.") || packaged.contains_key(*new)) {
             assert!(
                 listed.contains(*new),
                 "{old} -> {new}, which is not an action"
@@ -71,8 +73,14 @@ fn destructive_actions_are_listed_writes() {
         .into_iter()
         .chain(key_actions::main_catalogue().actions)
         .collect();
+    let packaged = package_actions();
     for name in key_actions::DESTRUCTIVE {
         if name.starts_with("office.") {
+            continue;
+        }
+        // A plugin package's action: its manifest says so.
+        if let Some(spec) = packaged.get(*name) {
+            assert!(spec["mutates"] == true && spec["destructive"] == true, "{name}");
             continue;
         }
         let spec = specs
@@ -117,4 +125,19 @@ fn every_action_id_maps_to_a_valid_reversible_mcp_tool_name() {
         );
         assert_eq!(tool.replace('_', "."), name);
     }
+}
+
+/// The typed actions plugin packages declare in their manifests (plugins/org.key.*/manifest.json),
+/// by name: they are listed by the hosts that link the packages, not by key-actions.
+fn package_actions() -> std::collections::BTreeMap<String, serde_json::Value> {
+    let plugins = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../plugins");
+    let mut actions = std::collections::BTreeMap::new();
+    for entry in std::fs::read_dir(plugins).unwrap().flatten() {
+        let Ok(text) = std::fs::read_to_string(entry.path().join("manifest.json")) else { continue };
+        let manifest: serde_json::Value = serde_json::from_str(&text).unwrap();
+        for action in manifest["contributes"]["actions"].as_array().into_iter().flatten() {
+            actions.insert(action["name"].as_str().unwrap().to_string(), action.clone());
+        }
+    }
+    actions
 }
