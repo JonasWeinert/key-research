@@ -219,7 +219,7 @@ profile environment unchanged; debug builds only. Recheck disk before large buil
 - [x] 4 Implement pure context-to-tool selection against discovery-shaped fixtures;
   test: `cargo test --offline --manifest-path crates/key-agent-core/Cargo.toml tools`
   covers all supported views, selection, grants, workspace isolation and schema fidelity.
-- [ ] 5 Define typed, bounded framed host commands and errors; test: the same Cargo
+- [x] 5 Define typed, bounded framed host commands and errors; test: the same Cargo
   command with filter `protocol` covers fragmented IO, EOF, malformed/oversize frames,
   unknown fields/commands and real JSON round trips.
 - [ ] 6 Persist session metadata and context revisions in Key's explicit data root;
