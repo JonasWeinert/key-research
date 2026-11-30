@@ -5,6 +5,7 @@ import { expect, it, vi } from "vitest";
 import UserDatabasePage from "./UserDatabasePage";
 import { createDatabaseSpecimen } from "./database-specimen-model";
 import type { Invoke } from "./library-api";
+vi.mock("@tanstack/react-virtual", () => ({ useVirtualizer: ({ count }: { count: number }) => ({ getVirtualItems: () => Array.from({ length: Math.min(count, 12) }, (_, index) => ({ index, key: index, start: index * 80 })), getTotalSize: () => count * 80, measureElement: () => {}, scrollToIndex: () => {}, measure: () => {} }) }));
 class Observer { observe() {} unobserve() {} disconnect() {} }
 vi.stubGlobal("ResizeObserver", Observer);
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -33,7 +34,8 @@ it("connects the board to group windows, card moves, row creation and saved opti
   expect(calls.some(call => call.command === "store_database_apply" && (call.args.ops as { type: string; columnId?: string }[]).some(op => op.type === "setCell" && op.columnId === "status"))).toBe(true);
   await act(async () => { (host.querySelector(".key-db-board-add") as HTMLButtonElement).click(); await flush(); });
   expect(calls.some(call => call.command === "store_database_apply" && (call.args.ops as { type: string; cells?: Record<string, unknown> }[]).some(op => op.type === "addRow" && !!op.cells?.status))).toBe(true);
-  await act(async () => { (host.querySelector('[aria-label^="Hide "]') as HTMLButtonElement).click(); await flush(); });
+  await act(async () => { (host.querySelector('[aria-label$="column menu"]') as HTMLButtonElement).click(); });
+  await act(async () => { [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find(button => button.textContent === "Hide")!.click(); await flush(); });
   expect(calls.some(call => call.command === "store_database_apply" && (call.args.ops as { type: string; view?: { options?: { board?: { hiddenGroups?: string[] } } } }[]).some(op => op.type === "updateView" && !!op.view?.options?.board?.hiddenGroups?.length))).toBe(true);
   await act(async () => root.unmount()); host.remove();
 });
@@ -51,7 +53,8 @@ it("gives cards enough room for their chosen properties", async () => {
   await act(async () => { await flush(); });
   const card = host.querySelector<HTMLElement>(".key-db-board-card")!;
   expect(card.querySelectorAll(".key-db-board-property")).toHaveLength(5);
-  expect(parseInt(card.style.height, 10)).toBeGreaterThanOrEqual(150);
+  expect(card.querySelector('.key-db-option-pill[data-color="green"]')?.textContent).toBe("Ready");
+  expect(card.style.height).toBe("");
   await act(async () => root.unmount()); host.remove();
 });
 

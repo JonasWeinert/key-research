@@ -306,10 +306,8 @@ interface was built against a mocked host; this phase makes it true against the 
 
 - [ ] 6c.1 `DatabaseViewNameSheet.test.tsx > creates the chosen layout` fails after the
       merge. Fix the cause, not the test.
-      BLOCKED: The test selects a removed `<select>`, but phase 6.18 explicitly requires
-      the replacement six-layout icon picker. The picker works through buttons; restoring
-      the old control would regress that requirement. The stale test must be updated to
-      exercise the picker, contrary to this item's instruction not to fix the test.
+      ANSWERED: the test is stale, not the code. Rewrite it to exercise the six-layout icon
+      picker (choose each layout, check the created view's layout and options). Tick then.
 - [x] 6c.2 One contract, checked from both sides. Add JSON fixtures produced by the real
       host (a Rust test writes or compares them under a fixtures directory in the repo):
       an open result, a window for each layout (table grouped, nested list, board column
@@ -331,13 +329,14 @@ interface was built against a mocked host; this phase makes it true against the 
       message a person can act on, so there are no transitive rollup chains and no cycle
       search at evaluation time. Formulas may read rollups of their own row. Implement the
       computed (formula) targets in batch, with tests, and record the decision.
-      BLOCKED: An unrestricted relation can contain rows from any database, including
-      databases added after the rollup is saved; its schema does not identify those target
-      schemas. A schema-only check cannot reject unsafe target formulas or later target
-      schema edits. Enforcing this without scanning relation rows on interactive writes
-      needs a maintained cross-database dependency index and rules for existing relations;
-      those are not specified by this item. The existing batched target-formula path is
-      insufficient to guarantee the stated restriction.
+      ANSWERED: enforce at evaluation, not in the schema. When a rollup reads a field of a
+      target row and that field is a rollup, or a formula whose dependencies include a
+      rollup, the rollup takes that target as an error value ("reads another rollup")
+      instead of evaluating it: one level, no transitive evaluation, no cycle search, no
+      cross-database index. Dependencies per column are already known to the formula
+      engine, so the check is a lookup. For a relation limited to one target database the
+      schema check also rejects such fields up front with a readable message. Tests for
+      both, then tick.
 - [x] 6c.5 Find and the link picker show a database row with its database's name (was
       6.5): fix `item-links.ts` so a record target keeps the detail the host supplies.
 - [x] 6c.6 Sub-item progress cell (was 6.10): a `percentChecked` rollup renders as a small
@@ -346,13 +345,17 @@ interface was built against a mocked host; this phase makes it true against the 
 - [ ] 6c.7 The plan flags high-fan-out sub-item windows for review. Test a parent with
       20,000 direct children and a 6-level chain: window, collapse, expand, indent, delete
       and undo stay within the plan's budgets, or fix what does not.
-      BLOCKED: The window contract currently includes all `$subitems` references and
-      resolved labels even for a collapsed parent. The measured 200-row response is
-      6.32 MB and takes about 300 ms in debug; a bounded response requires a contract
-      for projecting or paging those references. Release host measurements are also
-      prohibited by this run's build constraint. Deletion's quadratic traversal is
-      fixed and the diagnostic test covers the remaining operations.
-- [ ] 6c.8 Visual fixes from the reviewer's look at the layout screenshots. Re-shoot and
+      ANSWERED: window rows no longer carry the whole `$subitems` list. Contract change
+      (record it under "Contract changes" and update the fixtures from 6c.2): every relation
+      cell in a window, `$subitems` included, holds at most its first 8 refs plus
+      `more: number`; `childCount` and `childDone` stay as they are; a new
+      `store_database_cell_refs({databaseId, rowId, columnId, offset, limit})` pages the
+      rest for the cell editor and the row page; resolved refs cover only the refs sent.
+      The interface shows "+N more" and pages through that command. Release builds of
+      key-store and key-desktop-host tests are allowed for this measurement now (disk is
+      no longer tight). Then run the 20,000-children and 6-level tests in debug and
+      release against the plan's budgets and tick.
+- [x] 6c.8 Visual fixes from the reviewer's look at the layout screenshots. Re-shoot and
       look again after fixing.
       (a) Nested list ("Tasks"): the property columns of a sub-item are shifted right by
       its indentation, so pills, checkboxes and dates do not line up between levels. Only

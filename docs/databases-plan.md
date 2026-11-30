@@ -385,6 +385,15 @@ what you touched until the last phase.
 
 ## Progress and deviations
 
+- Phase 6c.8 aligns nested list properties, gives timeline dates and short bars readable
+  labels, and presents nested titles with disclosure icons and property pills. Calendar
+  rows span days, crowded days open a more menu, and today is marked. Board cards now
+  measure their content, use property pills and expose Hide and Collapse in a menu;
+  layout content shares the page edge. Twenty-four focused tests, Electron typecheck,
+  theme-colour validation and headless light/dark screenshot checks passed. I inspected
+  the four changed layouts in both themes. Real host data, native chrome, other viewport
+  sizes and pointer interactions beyond the tests remain visually unverified.
+
 - Phase 6c.7's 20,000-child, six-level host test found a quadratic subtree query. A
   parent-key foreign-key index and indexed recursive traversal reduced debug deletion
   from 47.0 s to 1.21 s; undo took 2.32 s and indent 12.0 ms. The first, collapsed and

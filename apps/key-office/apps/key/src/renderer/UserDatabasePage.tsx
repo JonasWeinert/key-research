@@ -1028,7 +1028,7 @@ export default function UserDatabasePage(
                 const column = columns.find(item => item.id === id);
                 return column && <span key={id} className={`kx-db-cell ${index === 0 ? "key-db-list-title" : "key-db-list-property"}`}>{column.render(row)}</span>;
               })}
-              {spec.nested && !!row.childCount && <span className="key-db-list-progress">{client?.schema?.doneColumn ? <DatabaseProgress done={row.childDone ?? 0} total={row.childCount} label={`${row.childDone ?? 0} of ${row.childCount} sub-items done`} /> : <span aria-label={`${row.childCount} sub-items`}>{row.childCount}</span>}</span>}
+              {spec.nested && <span className="key-db-list-progress">{!!row.childCount && (client?.schema?.doneColumn ? <DatabaseProgress done={row.childDone ?? 0} total={row.childCount} label={`${row.childDone ?? 0} of ${row.childCount} sub-items done`} /> : <span aria-label={`${row.childCount} sub-items`}>{row.childCount}</span>)}</span>}
             </>}
             cardSize={layoutOptions?.gallery?.size === "small" ? { minWidth: 160, height: 150 } : layoutOptions?.gallery?.size === "large" ? { minWidth: 300, height: 250 } : { minWidth: 220, height: 200 }}
             renderCard={(row) => <div className="key-db-gallery-content">

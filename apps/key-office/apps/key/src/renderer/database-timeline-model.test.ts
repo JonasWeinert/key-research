@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { timelineBar, timelineDateOps, timelineTicks, timelineViewSpec } from "./database-timeline-model";
+import { timelineBar, timelineDateOps, timelineTickLabel, timelineTicks, timelineViewSpec } from "./database-timeline-model";
 import { localRangeBounds } from "./database-calendar-model";
 import type { DatabaseFilter } from "./database-client";
 
 describe("timeline host range", () => {
+  it("labels axis dates locally and includes years at boundaries", () => {
+    expect(timelineTickLabel("2026-11-02", "2026-10-26", "en-US")).toBe("Nov 2");
+    expect(timelineTickLabel("2027-01-01", "2026-12-31", "en-US")).toBe("Jan 1, 2027");
+  });
   const range = { start: "2024-02-01", end: "2024-02-29" };
   const bounds = localRangeBounds(range);
   const utcOffsetMinutes = -new Date().getTimezoneOffset();

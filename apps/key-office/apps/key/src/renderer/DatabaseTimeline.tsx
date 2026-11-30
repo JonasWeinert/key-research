@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Button, Select } from "@key/design-system";
 import { databaseCommands, type DatabaseClient, type DatabaseViewSpec, type DatabaseWindowRow } from "./database-client";
 import { dayNumber, localDayNumber } from "./database-calendar-model";
-import { dateParts, displayCell } from "./database-cell-model";
-import { timelineBar, timelineDateOps, timelineTicks, timelineViewSpec, type TimelineZoom } from "./database-timeline-model";
+import { cellOptions, dateParts, displayCell } from "./database-cell-model";
+import { timelineBar, timelineDateOps, timelineTickLabel, timelineTicks, timelineViewSpec, type TimelineZoom } from "./database-timeline-model";
+import { Icon } from "./icons";
 import type { Invoke } from "./library-api";
 
 const DAY = 86_400_000, DAYS = 366, PAGE = 200, ROW = 40;
@@ -68,15 +70,20 @@ export function DatabaseTimeline({ client, invoke, workspaceId, spec, startColum
     if (ops.length) void client.apply(ops).then(() => setGeneration(n => n + 1)).catch(onError);
   };
   return <section className="key-db-timeline" aria-label="Timeline">
-    <header className="key-db-timeline-toolbar"><button type="button" aria-label="Earlier dates" onClick={() => setAxisStart(n => n - 180)}>‹</button><button type="button" aria-label="Later dates" onClick={() => setAxisStart(n => n + 180)}>›</button><label>Zoom <select aria-label="Timeline zoom" value={zoom} onChange={event => onZoom(event.target.value as TimelineZoom)}><option value="day">Day</option><option value="week">Week</option><option value="month">Month</option><option value="quarter">Quarter</option></select></label></header>
-    <div className="key-db-timeline-body"><div className="key-db-timeline-titles"><div className="key-db-timeline-title-head">Title</div>{result.rows.map(row => <div className="key-db-timeline-title" key={row.id} style={{ height: ROW, paddingLeft: 8 + row.depth * 16 }}>{spec.nested && row.childCount > 0 && <button type="button" aria-label={`${(spec.collapsedRows ?? []).includes(row.id) ? "Expand" : "Collapse"} sub-items`} onClick={() => onCollapse(row)}>{(spec.collapsedRows ?? []).includes(row.id) ? "›" : "⌄"}</button>}<button type="button" onClick={() => onOpen(row)}><strong>{displayCell(title, row, result.refs) || "Untitled"}</strong>{propertyColumns.map(column => <span key={column.id}> {displayCell(column, row, result.refs)}</span>)}</button></div>)}</div>
+    <header className="key-db-timeline-toolbar"><Button type="button" aria-label="Earlier dates" onClick={() => setAxisStart(n => n - 180)}>‹</Button><Button type="button" aria-label="Later dates" onClick={() => setAxisStart(n => n + 180)}>›</Button><label>Zoom <Select aria-label="Timeline zoom" value={zoom} onChange={event => onZoom(event.target.value as TimelineZoom)}><option value="day">Day</option><option value="week">Week</option><option value="month">Month</option><option value="quarter">Quarter</option></Select></label></header>
+    <div className="key-db-timeline-body"><div className="key-db-timeline-titles"><div className="key-db-timeline-title-head">Title</div>{result.rows.map(row => <div className="key-db-timeline-title" key={row.id} style={{ height: ROW, paddingLeft: 8 + row.depth * 18 }}>
+      {spec.nested && (row.childCount > 0 ? <Button type="button" className="key-db-row-disclosure" aria-label={`${(spec.collapsedRows ?? []).includes(row.id) ? "Expand" : "Collapse"} sub-items`} onClick={() => onCollapse(row)}><Icon name={(spec.collapsedRows ?? []).includes(row.id) ? "chevronRight" : "chevronDown"} size={14} /></Button> : <span className="key-db-row-disclosure-space" />)}
+      <Button type="button" className="key-db-timeline-row" onClick={() => onOpen(row)}><span className="key-db-timeline-row-name">{displayCell(title, row, result.refs) || "Untitled"}</span>{propertyColumns.map(column => {
+        const option = column.type === "select" ? cellOptions(column).find(item => item.id === row.cells[column.id]) : undefined;
+        return <span key={column.id} className={option ? "key-db-option-pill" : "key-db-timeline-property"} data-color={option?.color}>{displayCell(column, row, result.refs)}</span>;
+      })}</Button></div>)}</div>
       <div className="key-db-timeline-scroll" ref={scroll} onScroll={event => setViewport({ left: event.currentTarget.scrollLeft, width: event.currentTarget.clientWidth || 800 })} onPointerUp={finish} onPointerCancel={() => { gesture.current = null; }}>
         <div className="key-db-timeline-axis" style={{ width: DAYS * width, height: 32 + result.rows.length * ROW }}>
-          <div className="key-db-timeline-ticks">{timelineTicks(axisRange, zoom).map(tick => <span key={tick.start} style={{ left: tick.offset * width, width: tick.length * width }}>{tick.start}</span>)}</div>
+          <div className="key-db-timeline-ticks">{timelineTicks(axisRange, zoom).map((tick, index, ticks) => <span key={tick.start} style={{ left: tick.offset * width, width: tick.length * width }}>{timelineTickLabel(tick.start, ticks[index - 1]?.start)}</span>)}</div>
           {dayNumber(localToday())! >= axisStart && dayNumber(localToday())! < axisStart + DAYS && <div className="key-db-timeline-today" aria-label="Today" style={{ left: (dayNumber(localToday())! - axisStart) * width }} />}
-          {result.rows.map((row, index) => { const bar = timelineBar(row.cells[startColumn], endColumn ? row.cells[endColumn] : undefined, axisRange); return bar && <div className="key-db-timeline-bar" key={row.id} style={{ left: bar.offset * width, width: Math.max(bar.length * width, 24), top: 32 + index * ROW + 6 }} onPointerDown={event => begin(event, row, "move")}>
+          {result.rows.map((row, index) => { const bar = timelineBar(row.cells[startColumn], endColumn ? row.cells[endColumn] : undefined, axisRange); const text = displayCell(title, row, result.refs) || "Untitled"; const barWidth = bar ? Math.max(bar.length * width, 24) : 0; const outside = barWidth < text.length * 7 + 20; return bar && <div className={`key-db-timeline-bar${outside ? " has-outside-title" : ""}`} key={row.id} style={{ left: bar.offset * width, width: barWidth, top: 32 + index * ROW + 6 }} onPointerDown={event => begin(event, row, "move")}>
             {!bar.clippedStart && <button type="button" aria-label={`Resize start of ${displayCell(title, row, result.refs)}`} onPointerDown={event => begin(event, row, "start")} />}
-            <span>{displayCell(title, row, result.refs) || "Untitled"}</span>
+            <span className="key-db-timeline-bar-label">{text}</span>
             {!bar.clippedEnd && <button type="button" aria-label={`Resize end of ${displayCell(title, row, result.refs)}`} onPointerDown={event => begin(event, row, "end")} />}
           </div>; })}
         </div>

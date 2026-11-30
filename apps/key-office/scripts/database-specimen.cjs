@@ -117,6 +117,8 @@ async function main() {
       assert.equal(await page.getByRole("button", { name: /Columns/ }).count(), 0);
       assert.equal(await disclosure.getAttribute("aria-expanded"), "true");
       await page.screenshot({ path: `/tmp/database-specimen-${theme}-tasks.png` });
+      const listEdges = await page.locator('.key-db-list-row').evaluateAll(rows => rows.slice(0, 4).map(row => [...row.querySelectorAll('.key-db-list-property')].map(cell => cell.getBoundingClientRect().left)));
+      assert.ok(listEdges.length > 1 && listEdges.every(edges => JSON.stringify(edges) === JSON.stringify(listEdges[0])), "nested list properties must align");
       await disclosure.click();
       assert.equal(await disclosure.getAttribute("aria-expanded"), "false");
       await page.getByRole("tab", { name: "Gallery" }).click();
@@ -126,17 +128,26 @@ async function main() {
       await page.screenshot({ path: `/tmp/database-specimen-${theme}-gallery.png` });
       await page.getByRole("tab", { name: "Board" }).click();
       await page.locator(".key-db-board-card").first().waitFor();
+      assert.equal(await page.locator('.key-db-board').evaluate(el => el.getBoundingClientRect().left), await page.locator('.key-record-title').evaluate(el => el.getBoundingClientRect().left));
       await page.screenshot({ path: `/tmp/database-specimen-${theme}-board.png` });
       await page.getByRole("tab", { name: "Calendar" }).click();
       await page.locator(".key-db-calendar-day").first().waitFor();
+      assert.equal(await page.locator('.key-db-calendar').evaluate(el => el.getBoundingClientRect().left), await page.locator('.key-record-title').evaluate(el => el.getBoundingClientRect().left));
       await page.getByRole("button", { name: "Next period" }).click();
       await page.locator(".key-db-calendar-card").first().waitFor();
+      assert.ok(await page.locator('.key-db-calendar-more').count(), "crowded days must expose overflow");
+      const todayVisible = await page.locator('.key-db-calendar-day').evaluateAll(days => { const now = new Date(); const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`; return days.some(day => day.getAttribute('data-date') === today); });
+      assert.equal(await page.locator('.key-db-calendar-day time[aria-current="date"]').count(), todayVisible ? 1 : 0);
+      assert.ok(await page.locator('.key-db-calendar-segment').evaluateAll(items => items.some(item => { const [first, last] = item.style.gridColumn.split('/').map(Number); return last - first > 1; })), "multi-day rows must span their days");
       await page.screenshot({ path: `/tmp/database-specimen-${theme}-calendar.png` });
       await page.locator('[aria-label="No date"]').scrollIntoViewIfNeeded();
       assert.ok(await page.locator('[aria-label="No date"] .key-db-calendar-card').count());
       await page.screenshot({ path: `/tmp/database-specimen-${theme}-calendar-tray.png` });
       await page.getByRole("tab", { name: "Timeline" }).click();
       await page.locator(".key-db-timeline-bar").first().waitFor();
+      assert.equal(await page.locator('.key-db-timeline').evaluate(el => el.getBoundingClientRect().left), await page.locator('.key-record-title').evaluate(el => el.getBoundingClientRect().left));
+      assert.ok(await page.locator('.key-db-timeline-bar.has-outside-title').count(), "short bars must put titles outside");
+      assert.equal(await page.locator('.key-db-timeline-ticks span').first().evaluate(el => /^\d{4}-\d\d-\d\d$/.test(el.textContent)), false);
       await page.screenshot({ path: `/tmp/database-specimen-${theme}-timeline.png` });
       const timelineScroll = await page.evaluate(() => {
         const body = document.querySelector('.key-db-timeline-body');

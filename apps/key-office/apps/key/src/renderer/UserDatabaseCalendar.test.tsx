@@ -24,7 +24,7 @@ it("requests calendar and no-date windows, applies day edits and saves the mode"
   const day = host.querySelector<HTMLElement>("[data-date]")!; const date = day.dataset.date!;
   await act(async () => { day.querySelector<HTMLButtonElement>("button")!.click(); await flush(); });
   expect(calls.some(call => call.command === "store_database_apply" && (call.args.ops as { type: string; cells?: { date?: string } }[]).some(op => op.type === "addRow" && op.cells?.date === date))).toBe(true);
-  const card = day.querySelector<HTMLButtonElement>(".key-db-calendar-card")!;
+  const card = [...host.querySelectorAll<HTMLButtonElement>(".key-db-calendar-segment .key-db-calendar-card")].find(button => button.textContent === "Untitled")!;
   const destination = host.querySelectorAll<HTMLElement>("[data-date]")[1];
   const transfer = { effectAllowed: "", setData() {} };
   const drag = (target: Element, type: string) => { const event = new Event(type, { bubbles: true, cancelable: true }); Object.defineProperty(event, "dataTransfer", { value: transfer }); target.dispatchEvent(event); };

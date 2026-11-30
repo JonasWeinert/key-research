@@ -329,7 +329,7 @@
 .key-user-database .key-db-list-row { display: flex; align-items: center; width: 100%; }
 .key-db-list-title { flex: 1; min-width: 0; }
 .key-db-list-property { flex: 0 1 180px; min-width: 0; color: var(--kx-text-2); }
-.key-db-list-progress { flex: none; padding: 0 12px; color: var(--kx-text-2); font-size: 12px; }
+.key-db-list-progress { flex: 0 0 120px; padding: 0 12px; color: var(--kx-text-2); font-size: 12px; }
 .key-db-progress { display: inline-flex; align-items: center; gap: 6px; min-width: 0; color: var(--kx-text-2); font-size: 12px; }
 .key-db-progress-track { display: block; flex: none; width: 48px; height: 4px; overflow: hidden; border-radius: 4px; background: var(--kx-line); }
 .key-db-progress-fill { display: block; height: 100%; border-radius: inherit; background: var(--kx-accent); }
@@ -458,38 +458,49 @@
 .key-db-nested-drop-after { bottom: 0; }
 .key-db-nested-drop-inside { top: 50%; }
 
-.key-db-calendar { overflow: auto; padding: 16px; }
+.key-db-calendar { overflow: auto; padding: 16px 0 0; }
 .key-db-calendar-toolbar { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
 .key-db-calendar-toolbar strong { flex: 1; }
-.key-db-calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(110px, 1fr)); }
+.key-db-calendar-weekdays, .key-db-calendar-week { display: grid; grid-template-columns: repeat(7, minmax(110px, 1fr)); }
+.key-db-calendar-week { position: relative; height: 160px; }
+.key-db-calendar-weeks.is-week .key-db-calendar-week { height: 280px; }
 .key-db-calendar-weekday { padding: 6px 8px; color: var(--kx-text-2); font-size: 12px; }
-.key-db-calendar-day { min-height: 110px; min-width: 0; padding: 6px; border: 1px solid var(--kx-line); }
+.key-db-calendar-day { position: relative; min-width: 0; padding: 6px; border: 1px solid var(--kx-line); }
 .key-db-calendar-day-header { display: flex; justify-content: space-between; align-items: center; }
+.key-ui-root .key-db-calendar-day-header .kui-button[data-size] { min-width: 0; min-height: 0; width: 20px; height: 20px; padding: 0; border: 0; box-shadow: none; background: transparent; color: var(--kx-text-2); }
+.key-db-calendar-day-header time[aria-current="date"] { color: var(--kx-accent); font-weight: 700; }
+.key-db-calendar-segments { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(7, minmax(110px, 1fr)); pointer-events: none; }
+.key-db-calendar-segment { position: absolute; left: 4px; right: 4px; pointer-events: auto; min-width: 0; }
+.key-ui-root .key-db-calendar-more.kui-button[data-size] { position: absolute; bottom: 4px; left: 4px; padding: 2px 4px; min-height: 0; border: 0; box-shadow: none; background: transparent; color: var(--kx-text-2); font-size: 12px; }
 .key-db-calendar-card { display: block; width: 100%; overflow: hidden; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
 .key-db-calendar-tray { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 .key-db-calendar-tray .key-db-calendar-card { width: auto; }
 
-.key-db-board { display: flex; align-items: stretch; gap: 12px; overflow: auto; padding: 16px; min-height: 0; flex: 1; }
+.key-db-board { display: flex; align-items: stretch; gap: 12px; overflow: auto; padding: 16px 0 0; min-height: 0; flex: 1; }
 .key-db-board-column { flex: 0 0 260px; display: flex; flex-direction: column; min-height: 240px; border-radius: 8px; background: var(--kx-bg-raised); }
 .key-db-board-column.is-collapsed { flex-basis: 150px; }
-.key-db-board-column header { display: flex; align-items: center; gap: 8px; padding: 8px; }
+.key-db-board-column header { display: flex; align-items: center; gap: 8px; padding: 8px 0; }
 .key-db-board-column header strong { flex: 1; overflow: hidden; text-overflow: ellipsis; }
 .key-db-board-column header span, .key-db-board-card span, .key-db-board-card small { color: var(--kx-text-2); }
 .key-db-board-scroll { flex: 1; overflow-y: auto; min-height: 0; }
-.key-db-board-card { position: absolute; left: 8px; right: 8px; width: calc(100% - 16px); display: flex; flex-direction: column; align-items: flex-start; gap: 4px; overflow: hidden; text-align: left; padding: 10px; border: 1px solid var(--kx-line); border-radius: 6px; background: var(--kx-bg); color: var(--kx-text); }
+.key-db-board-card { position: absolute; left: 0; right: 0; width: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; overflow: hidden; text-align: left; padding: 10px; border: 1px solid var(--kx-line); border-radius: 6px; background: var(--kx-bg); color: var(--kx-text); }
 .key-db-board-card strong, .key-db-board-card span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .key-db-board-add { text-align: left; padding: 8px; }
 .key-db-board-hidden { display: flex; flex-direction: column; gap: 8px; min-width: 140px; }
 .key-db-layout-empty { padding: 24px; color: var(--kx-text-2); }
 
-.key-db-timeline { display: flex; flex: 1; flex-direction: column; min-height: 0; overflow: hidden; padding: 12px; }
+.key-db-timeline { display: flex; flex: 1; flex-direction: column; min-height: 0; overflow: hidden; padding: 12px 0 0; }
 .key-db-timeline-toolbar { display: flex; align-items: center; gap: 8px; padding-bottom: 8px; }
 .key-db-timeline-body { display: flex; flex: 1; min-height: 0; overflow-y: auto; }
 .key-db-timeline-titles { flex: 0 0 230px; min-width: 0; }
 .key-db-timeline-title-head { height: 32px; padding: 6px 8px; border-bottom: 1px solid var(--kx-line); color: var(--kx-text-2); }
 .key-db-timeline-title { display: flex; align-items: center; overflow: hidden; border-bottom: 1px solid var(--kx-line); }
 .key-db-timeline-title button { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+.key-ui-root .key-db-timeline-row.kui-button[data-size] { display: flex; flex: 1; min-width: 0; gap: 8px; padding: 0 8px; border: 0; background: transparent; box-shadow: none; font-weight: 400; }
+.key-db-timeline-row-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.key-db-timeline-property { flex: none; overflow: hidden; text-overflow: ellipsis; }
 .key-db-timeline-title span { color: var(--kx-text-2); }
+.key-db-timeline-title .key-db-timeline-row-name { color: var(--kx-text); }
 .key-db-timeline-scroll { flex: 1; min-width: 0; overflow-x: auto; }
 .key-db-timeline-axis { position: relative; background: var(--kx-bg-raised); }
 .key-db-timeline-ticks { position: relative; height: 32px; border-bottom: 1px solid var(--kx-line); }
@@ -497,6 +508,8 @@
 .key-db-timeline-today { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--kx-accent); pointer-events: none; }
 .key-db-timeline-bar { position: absolute; height: 28px; display: flex; align-items: center; overflow: hidden; border-radius: 5px; background: var(--kx-accent); color: var(--kx-bg); cursor: grab; touch-action: none; }
 .key-db-timeline-bar span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.key-db-timeline-bar.has-outside-title { overflow: visible; }
+.key-db-timeline-bar.has-outside-title .key-db-timeline-bar-label { position: absolute; left: calc(100% + 6px); max-width: 180px; color: var(--kx-text); pointer-events: none; }
 .key-db-timeline-bar button { width: 8px; align-self: stretch; cursor: ew-resize; flex-shrink: 0; }
 
 .key-db-board button, .key-db-calendar button, .key-db-timeline button { font: inherit; color: inherit; }
@@ -504,7 +517,8 @@
 .key-db-board-column header button:hover, .key-db-board-add:hover, .key-db-board-hidden button:hover, .key-db-calendar-toolbar button:hover, .key-db-calendar-day-header button:hover, .key-db-timeline-toolbar button:hover, .key-db-timeline-title button:hover { background: var(--kx-bg-sunken); }
 .key-db-board-add { color: var(--kx-text-2); }
 .key-db-calendar-day-header button { color: var(--kx-text-2); }
-.key-db-calendar-card { border: 0; border-radius: 4px; padding: 4px 6px; background: var(--kx-bg-raised); color: var(--kx-text); }
+.key-ui-root .key-db-calendar-card.kui-button[data-size] { justify-content: flex-start; min-height: 0; height: 21px; border: 0; border-radius: 4px; padding: 2px 6px; background: var(--kx-bg-sunken); box-shadow: none; color: var(--kx-text); font-weight: 400; text-align: left; }
+.key-ui-root .key-db-calendar-toolbar .kui-button[data-size], .key-ui-root .key-db-timeline-toolbar .kui-button[data-size] { min-width: 0; min-height: 0; padding: 4px 6px; border: 0; background: transparent; box-shadow: none; }
 .key-db-timeline-bar button { padding: 0; background: transparent; }
 .key-db-timeline-bar button:hover { background: var(--kx-bg-sunken); }
 .key-db-timeline-scroll { overflow-y: hidden; }

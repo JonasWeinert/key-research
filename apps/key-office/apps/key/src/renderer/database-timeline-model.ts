@@ -4,6 +4,11 @@ import { dateParts } from "./database-cell-model";
 
 export type TimelineZoom = "day" | "week" | "month" | "quarter";
 
+export function timelineTickLabel(date: string, previous?: string, locale?: string): string {
+  const yearChanged = !previous || previous.slice(0, 4) !== date.slice(0, 4);
+  return new Date(`${date}T12:00:00Z`).toLocaleDateString(locale, { month: "short", day: "numeric", ...(yearChanged ? { year: "numeric" } : {}), timeZone: "UTC" });
+}
+
 /** Calendar-aligned axis segments, clipped to the visible range in civil days. */
 export function timelineTicks(range: { start: string; end: string }, zoom: TimelineZoom): { start: string; offset: number; length: number }[] {
   const first = dayNumber(range.start), last = dayNumber(range.end);
