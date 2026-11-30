@@ -48,7 +48,7 @@ function copyActions(t: ShareTarget): ShareAction[] {
             label: "Copy BibTeX",
             icon: "copy" as const,
             run: reported("copy BibTeX", async () => {
-              await writeClipboard(await invoke<string>("store_biblio_copy", { ids, format: "bibtex" }, workspaceId));
+              await writeClipboard(await libraryAction("library.bibliography.copy", { workspaceId, ids, format: "bibtex" }));
               toast(ids.length > 1 ? `BibTeX for ${ids.length} sources copied` : "BibTeX copied");
             }),
           },

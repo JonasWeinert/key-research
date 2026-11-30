@@ -87,3 +87,14 @@ export const MEDIA_ROUTES: Record<string, string> = {
   "library.web.metadata": "store_web_meta_extract", "library.web.applyMetadata": "store_web_meta_apply",
 };
 Object.assign(ITEM13_ROUTES, MEDIA_ROUTES);
+
+export const BIBLIO_ROUTES: Record<string, string> = {
+  "library.bibliography.preview": "store_biblio_preview", "library.bibliography.import": "store_biblio_import", "library.bibliography.progress": "store_biblio_progress",
+  "library.bibliography.history": "store_biblio_history", "library.bibliography.undo": "store_biblio_undo", "library.bibliography.export": "store_biblio_export",
+  "library.bibliography.copy": "store_biblio_copy", "library.bibliography.upsert": "store_biblio_upsert", "library.citationKey.get": "store_citation_key",
+  "library.citationKey.set": "store_citation_key_set", "library.citationKey.pin": "store_citation_key_pin", "library.citationKey.regenerate": "store_citation_key_regenerate",
+  "library.citationKey.pattern": "store_citation_key_pattern", "library.citationKey.setPattern": "store_citation_key_pattern", "library.citationKey.preview": "store_citation_key_preview",
+  "library.autoExport.targets": "store_autoexport_targets", "library.autoExport.save": "store_autoexport_save", "library.autoExport.remove": "store_autoexport_remove",
+  "library.autoExport.run": "store_autoexport_run",
+};
+Object.assign(ITEM13_ROUTES, BIBLIO_ROUTES);

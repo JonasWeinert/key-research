@@ -81,6 +81,26 @@ declare module "./actions-library" {
     "library.source.importUrl": [{ url: string; title?: string | null; collectionId?: string | null }, import("./library-api").Source];
     "library.web.clipImport": [{ url: string; html?: string | null; htmlPath?: string | null }, import("./library-api").Source];
     "library.web.metadata": [{ url: string; html?: string | null; htmlPath?: string | null }, Record<string, unknown>];
+    // 13e: bibliography files, citation keys and automatic exports (results cast by their views).
+    "library.bibliography.preview": [{ path?: string | null; text?: string | null; fileName?: string | null; format?: string | null }, unknown];
+    "library.bibliography.import": [{ path?: string | null; text?: string | null; fileName?: string | null; format?: string | null; options?: object | null }, unknown];
+    "library.bibliography.progress": [Record<string, never>, unknown];
+    "library.bibliography.history": [Record<string, never>, unknown[]];
+    "library.bibliography.undo": [{ id: string }, unknown];
+    "library.bibliography.export": [{ format: string; scope?: object | null; options?: object | null; path?: string | null }, { text?: string; count: number; path?: string }];
+    "library.bibliography.copy": [{ format: string; ids?: string[] | null; sources?: unknown[] | null }, string];
+    "library.bibliography.upsert": [{ existingPath: string; incomingPath: string }, { text: string }];
+    "library.citationKey.get": [{ id: string }, unknown];
+    "library.citationKey.set": [{ id: string; key: string; pinned?: boolean | null }, unknown];
+    "library.citationKey.pin": [{ id: string; pinned: boolean }, unknown];
+    "library.citationKey.regenerate": [{ ids: string[] }, unknown];
+    "library.citationKey.pattern": [Record<string, never>, { pattern: string; default: string }];
+    "library.citationKey.setPattern": [{ pattern: string; regenerate?: boolean | null }, { pattern: string; default: string; changed?: number }];
+    "library.citationKey.preview": [{ pattern: string }, unknown];
+    "library.autoExport.targets": [Record<string, never>, import("./BiblioSheets").AutoExportTarget[]];
+    "library.autoExport.save": [{ target: object }, import("./BiblioSheets").AutoExportTarget];
+    "library.autoExport.remove": [{ id: string }, boolean];
+    "library.autoExport.run": [{ id?: string | null }, import("./BiblioSheets").AutoExportTarget[]];
     "library.web.applyMetadata": [{ id: string; url: string; html?: string | null; htmlPath?: string | null; fresh?: boolean | null }, import("./library-api").Source];
   }
 }

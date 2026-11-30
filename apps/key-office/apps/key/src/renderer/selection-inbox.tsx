@@ -7,6 +7,7 @@
 // later, mark them read or unread, copy their references or BibTeX, open their pages, dismiss
 // them, plus what other features register for Inbox works (selection-actions.ts).
 import { useEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
+import { libraryAction } from "./actions-library";
 import { Icon } from "./icons";
 import type { Invoke } from "./library-api";
 import { bridge } from "./library-api";
@@ -388,7 +389,7 @@ export async function copyWorkReferences(invoke: Invoke, workspaceId: string, id
 /** Copies the works as BibTeX, keyed by the library's citation key pattern. */
 export async function copyWorkBibtex(invoke: Invoke, workspaceId: string, ids: string[]) {
   const works = await invoke<unknown[]>("inbox_works", { ids }, workspaceId);
-  await writeRichClipboard({ text: await invoke<string>("store_biblio_copy", { sources: works, format: "bibtex" }, workspaceId) });
+  await writeRichClipboard({ text: await libraryAction("library.bibliography.copy", { workspaceId, sources: works, format: "bibtex" }) });
   return `Copied BibTeX for ${plural(works.length, "work")}`;
 }
 

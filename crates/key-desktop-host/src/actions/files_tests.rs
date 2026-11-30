@@ -294,3 +294,67 @@ fn actions_media_keep_state_captions_anchors_annotations_and_note_images_apart()
         assert_eq!(reply("library.source.importUrl", json!({"url":"not a url"}))["ok"], false);
     });
 }
+
+#[test]
+fn actions_bibliography_keys_and_autoexports_match_the_legacy_commands() {
+    with_workspace_action_host(false, |_, legacy, reply| {
+        let run = |action: &str, params: Value| ok(reply, action, params);
+        legacy("store_index_control", json!({"action":"pause"}));
+        let bib = "@article{lovelace1843,\n  title = {Notes on the Analytical Engine},\n  author = {Lovelace, Ada},\n  year = {1843},\n  journal = {Scientific Memoirs}\n}\n";
+        let preview = run("library.bibliography.preview", json!({"text":bib,"fileName":"refs.bib"}));
+        assert_eq!(preview, legacy("store_biblio_preview", json!({"text":bib,"fileName":"refs.bib"})));
+        let report = run("library.bibliography.import", json!({"text":bib,"fileName":"refs.bib"}));
+        assert!(report["id"].is_string(), "{report}");
+        assert_eq!(run("library.bibliography.progress", json!({})), Value::Null);
+        assert_eq!(run("library.bibliography.history", json!({})), legacy("store_biblio_history", json!({})));
+        let sources = run("library.source.list", json!({}));
+        let id = sources["items"][0]["id"].as_str().unwrap().to_string();
+        assert_eq!(sources["total"], 1);
+        // Copy and export.
+        for format in ["bibtex", "ris", "csl-json", "keys"] {
+            assert_eq!(run("library.bibliography.copy", json!({"ids":[id],"format":format})), legacy("store_biblio_copy", json!({"ids":[id],"format":format})), "{format}");
+        }
+        let outside_work = json!([{"title":"Outside work","itemType":"article","year":2020}]);
+        assert_eq!(run("library.bibliography.copy", json!({"sources":outside_work,"format":"bibtex"})), legacy("store_biblio_copy", json!({"sources":outside_work,"format":"bibtex"})));
+        let exported = run("library.bibliography.export", json!({"format":"bibtex","scope":{"ids":[id]}}));
+        assert_eq!(exported, legacy("store_biblio_export", json!({"format":"bibtex","scope":{"ids":[id]}})));
+        assert_eq!(exported["count"], 1);
+        let folder = outside();
+        let file = folder.path().join("refs.bib");
+        assert_eq!(run("library.bibliography.export", json!({"format":"bibtex","path":file}))["count"], 1);
+        assert!(std::fs::read_to_string(&file).unwrap().contains("Analytical Engine"));
+        let incoming = folder.path().join("incoming.bib");
+        std::fs::write(&incoming, "@article{x,title={New}}").unwrap();
+        assert_eq!(run("library.bibliography.upsert", json!({"existingPath":file,"incomingPath":incoming})), legacy("store_biblio_upsert", json!({"existingPath":file,"incomingPath":incoming})));
+        // Citation keys: read, set (pinned), unpin, regenerate, pattern and preview.
+        let key = run("library.citationKey.get", json!({"id":id}));
+        assert_eq!(key, legacy("store_citation_key", json!({"id":id})));
+        run("library.citationKey.set", json!({"id":id,"key":"ada1843"}));
+        assert_eq!(run("library.citationKey.get", json!({"id":id})), legacy("store_citation_key", json!({"id":id})));
+        assert!(run("library.citationKey.get", json!({"id":id})).to_string().contains("ada1843"));
+        run("library.citationKey.pin", json!({"id":id,"pinned":false}));
+        run("library.citationKey.regenerate", json!({"ids":[id]}));
+        assert!(!run("library.citationKey.get", json!({"id":id})).to_string().contains("ada1843"));
+        let pattern = run("library.citationKey.pattern", json!({}));
+        assert_eq!(pattern, legacy("store_citation_key_pattern", json!({})));
+        assert_eq!(run("library.citationKey.preview", json!({"pattern":"auth.lower + year"})), legacy("store_citation_key_preview", json!({"pattern":"auth.lower + year"})));
+        let set = run("library.citationKey.setPattern", json!({"pattern":"auth + year","regenerate":true}));
+        assert_eq!(set["pattern"], "auth + year");
+        assert_eq!(run("library.citationKey.pattern", json!({}))["pattern"], "auth + year");
+        // Automatic exports: add, run, list and remove.
+        assert_eq!(run("library.autoExport.targets", json!({})), json!([]));
+        let auto = folder.path().join("auto.bib");
+        let saved = run("library.autoExport.save", json!({"target":{"id":"","collectionId":null,"path":auto,"format":"bibtex"}}));
+        let target = saved["id"].as_str().map(str::to_string).unwrap_or_else(|| panic!("{saved}"));
+        assert_eq!(run("library.autoExport.targets", json!({})), legacy("store_autoexport_targets", json!({})));
+        let all = run("library.autoExport.run", json!({"id":target}));
+        assert!(all.is_array(), "{all}");
+        assert!(auto.is_file());
+        assert_eq!(run("library.autoExport.remove", json!({"id":target})), json!(true));
+        assert_eq!(run("library.autoExport.targets", json!({})), json!([]));
+        // The import is undone as one step.
+        let undone = run("library.bibliography.undo", json!({"id":report["id"]}));
+        assert!(undone.is_object(), "{undone}");
+        assert_eq!(run("library.source.list", json!({}))["total"], 0);
+    });
+}

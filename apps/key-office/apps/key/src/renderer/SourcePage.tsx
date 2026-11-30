@@ -775,7 +775,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
                   ["latex", "LaTeX \\cite"],
                 ] as const
               ).map(([format, label]) => (
-                <button key={format} onClick={() => void invoke<string>("store_biblio_copy", { ids: [sourceId], format }, workspaceId).then(async (text) => {
+                <button key={format} onClick={() => void libraryAction("library.bibliography.copy", { workspaceId, ids: [sourceId], format }).then(async (text) => {
                       await navigator.clipboard.writeText(text);
                       setCopied(label);
                       setTimeout(() => setCopied(""), 1400);

@@ -11,6 +11,7 @@ pub mod files;
 pub mod folders;
 pub mod export;
 pub mod media;
+pub mod biblio;
 pub mod fill_cells;
 pub mod fill_recipes;
 pub mod fill_runs;
