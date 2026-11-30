@@ -4,7 +4,7 @@
 //! document's citation data, and the bibliography. Formatting is Key's (key-cite): these take
 //! the formatted text; `main/office-actions.ts` composes them with Key's library.
 
-use key_office_kit::cite::{CiteItemRef, cite_href};
+use key_office_kit::cite::{CiteItemRef, validated_cite_href};
 use serde_json::{Value, json};
 
 use crate::schema::{any, array, boolean, cite_item, doc, integer, object, one_of, open_object, slide, string};
@@ -71,6 +71,7 @@ pub fn specs() -> Vec<Spec> {
                     json!({
                         "doc": doc(),
                         "items": array(cite_item(), "The works it cites, in order"),
+                        "href": string("Public citation hyperlink built by Key; must match items"),
                         "text": string("The formatted citation (\"(Doe 2020, p. 4)\")"),
                         "anchor": string("DOCX: heading:<slug>, bookmark:<name>, start, end; PPTX: the slide"),
                         "position": one_of(&["start", "end"], "DOCX: of the anchor's place (default end)"),
@@ -82,7 +83,7 @@ pub fn specs() -> Vec<Spec> {
                     &["doc", "items", "text"],
                 )
             },
-            result: || object(json!({"id": string("The new citation"), "href": string("Its key://source/… address")}), &["id", "href"]),
+            result: || object(json!({"id": string("The new citation"), "href": string("Its citation hyperlink")}), &["id", "href"]),
             run: insert,
         },
         Spec {
@@ -95,7 +96,7 @@ pub fn specs() -> Vec<Spec> {
                 object(
                     json!({
                         "doc": doc(),
-                        "updates": array(object(json!({"id": string("From citations.list"), "text": string("The new formatted text"), "items": array(cite_item(), "Cite these works now")}), &["id", "text"]), ""),
+                        "updates": array(object(json!({"id": string("From citations.list"), "text": string("The new formatted text"), "items": array(cite_item(), "Cite these works now"), "href": string("Public hyperlink matching items")}), &["id", "text"]), ""),
                         "bibliography": object(json!({"entries": entries_schema(), "hangingIndent": boolean("")}), &["entries"]),
                     }),
                     &["doc", "updates"],
@@ -112,7 +113,7 @@ pub fn specs() -> Vec<Spec> {
             mutates: true,
             params: || {
                 object(
-                    json!({"doc": doc(), "conversions": array(object(json!({"id": string("A foreign citation's id (citations.list)"), "items": array(cite_item(), "The library works it cites"), "text": string("The Key-formatted text")}), &["id", "items"]), "")}),
+                    json!({"doc": doc(), "conversions": array(object(json!({"id": string("A foreign citation's id (citations.list)"), "items": array(cite_item(), "The library works it cites"), "text": string("The Key-formatted text"), "href": string("Public hyperlink matching items")}), &["id", "items"]), "")}),
                     &["doc", "conversions"],
                 )
             },
@@ -245,7 +246,7 @@ fn place(c: &Ctx, doc: u64, p: &Value) -> Result<(), String> {
 
 fn insert(c: &Ctx, p: &Value) -> Result<Value, String> {
     let doc = doc_of(p)?;
-    let href = cite_href(&items_of(p, "items")?)?;
+    let href = validated_cite_href(&items_of(p, "items")?, str_of(p, "href"))?;
     place(c, doc, p)?;
     let mut args = json!({"doc": doc, "href": href, "text": p["text"]});
     copy(p, &mut args, &[("note", "note")]);
@@ -258,8 +259,8 @@ fn update(c: &Ctx, p: &Value) -> Result<Value, String> {
     let mut updates = Vec::new();
     for u in p["updates"].as_array().into_iter().flatten() {
         let mut o = json!({"id": u["id"], "text": u["text"]});
-        if u.get("items").is_some_and(|i| !i.is_null()) {
-            o["href"] = json!(cite_href(&items_of(u, "items")?)?);
+        if u.get("items").is_some_and(|i| !i.is_null()) || u.get("href").is_some() {
+            o["href"] = json!(validated_cite_href(&items_of(u, "items")?, str_of(u, "href"))?);
         }
         updates.push(o);
     }
@@ -275,7 +276,7 @@ fn convert(c: &Ctx, p: &Value) -> Result<Value, String> {
     let doc = doc_of(p)?;
     let mut conversions = Vec::new();
     for x in p["conversions"].as_array().into_iter().flatten() {
-        let mut o = json!({"id": x["id"], "href": cite_href(&items_of(x, "items")?)?});
+        let mut o = json!({"id": x["id"], "href": validated_cite_href(&items_of(x, "items")?, str_of(x, "href"))?});
         copy(x, &mut o, &[("text", "text")]);
         conversions.push(o);
     }

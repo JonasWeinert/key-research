@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { OfficeActions, type ActionHosts } from "./office-actions";
 
 /** A host whose document has two Key citations and one Zotero one, and a library that numbers them. */
-function fake(options: { hasBibliography?: boolean } = {}) {
+function fake(options: { hasBibliography?: boolean; publicLinks?: boolean } = {}) {
   const calls: { command: string; args: Record<string, unknown> }[] = [];
   const library: { command: string; args: Record<string, unknown>; workspaceId: string }[] = [];
   let citations = [
@@ -22,7 +22,7 @@ function fake(options: { hasBibliography?: boolean } = {}) {
           return { result: { kind: "docx" } };
         case "citations.insert":
           citations = [{ id: "c3", kind: "key", text: String(params.text), items: params.items as never }, ...citations];
-          return { result: { id: "c3", href: "key://source/w3" } };
+          return { result: { id: "c3", href: params.href ?? "key://source/w3" } };
         default:
           return { result: {} };
       }
@@ -30,7 +30,7 @@ function fake(options: { hasBibliography?: boolean } = {}) {
     library: async <T,>(command: string, args: Record<string, unknown>, workspaceId: string) => {
       library.push({ command, args, workspaceId });
       const cited = (args.citations as unknown[]) ?? [];
-      return { citations: cited.map((_, i) => ({ text: `[${i + 1}]`, html: "" })), bibliography: args.bibliography ? { entries: [{ id: "w1", text: "One.", html: "One." }], hangingIndent: true } : undefined, noteStyle: false, missing: [] } as T;
+      return { ...(options.publicLinks ? { hrefs: (args.citations as {items:{id:string}[]}[]).map(c=>`https://cite.example/r/-?k=${c.items[0].id}&w=${workspaceId}&m=e30&cite=${encodeURIComponent(JSON.stringify(c.items))}`) } : {}), citations: cited.map((_, i) => ({ text: `[${i + 1}]`, html: "" })), bibliography: args.bibliography ? { entries: [{ id: "w1", text: "One.", html: "One." }], hangingIndent: true } : undefined, noteStyle: false, missing: [] } as T;
     },
   };
   return { actions: new OfficeActions(hosts), calls, library, ran: (name: string) => calls.filter((c) => (c.args as { action?: string }).action === name).map((c) => (c.args as { params: Record<string, unknown> }).params) };
@@ -66,6 +66,14 @@ describe("OfficeActions", () => {
     expect(ran("citations.insert")).toEqual([{ doc: 2, items: [{ id: "w3" }], text: "[1]", anchor: "end" }]);
     expect(ran("citations.bibliography")).toEqual([{ doc: 2, entries: [{ id: "w1", text: "One.", html: "One." }], hangingIndent: true }]);
     expect(r).toMatchObject({ id: "c3", bibliography: "inserted" });
+  });
+
+  it("inserts public hyperlinks and refreshes them even when text is unchanged", async () => {
+    const {actions,ran} = fake({publicLinks:true});
+    await actions.run("citations.cite",{doc:2,workspaceId:"ws",items:[{id:"w3",locator:"12"}]});
+    expect(ran("citations.insert")[0]).toMatchObject({href:expect.stringMatching(/^https:\/\/cite.example\/r\//),items:[{id:"w3",locator:"12"}]});
+    const updates = ran("citations.update").flatMap(p=>p.updates as {id:string;href?:string;items?:unknown}[]);
+    expect(updates.find(u=>u.id === "c2")).toMatchObject({href:expect.stringMatching(/^https:/),items:[{id:"w2"}]});
   });
 
   it("checks Key's actions' parameters before anything runs", async () => {

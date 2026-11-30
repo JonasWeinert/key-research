@@ -121,6 +121,16 @@ pub fn cite_href(items: &[CiteItemRef]) -> Result<String, String> {
     Ok(format!("key://source/{}?cite={}", uri_encode(&first.id, true), uri_encode(&json, false)))
 }
 
+/// An explicit public href must identify exactly the supplied works, including locators.
+/// Low-level callers without library context retain the readable legacy address.
+pub fn validated_cite_href(items: &[CiteItemRef], href: Option<&str>) -> Result<String, String> {
+    let Some(href) = href else { return cite_href(items) };
+    if !is_key_link(href) || items_of_href(href).iter().map(compact_item).collect::<Vec<_>>() != items.iter().map(compact_item).collect::<Vec<_>>() {
+        return Err("Citation hyperlink does not match its works".into());
+    }
+    Ok(href.into())
+}
+
 /// Host-assigned citation ids, kept stable while the document is open: a citation keeps the id
 /// the previous listing gave the citation with the same key (its address or field code, with the
 /// kind before a `\u{1}`) in the same order.
@@ -183,6 +193,8 @@ mod tests {
     fn public_addresses_keep_citations_editable() {
         let href = public_links::citation_href("https://custom.example", "ws", &serde_json::json!({"DOI":"10.1000/x"}), &serde_json::json!([{"id":"s1","locator":"12"},{"id":"s2"}])).unwrap();
         assert!(is_key_link(&href));
+        assert_eq!(validated_cite_href(&items_of_href(&href), Some(&href)).unwrap(), href);
+        assert!(validated_cite_href(&[CiteItemRef { id:"wrong".into(), ..Default::default() }], Some(&href)).is_err());
         let items = items_of_href(&href);
         assert_eq!(items.len(),2); assert_eq!(items[0].locator.as_deref(),Some("12"));
         assert!(!is_key_link("https://example.org/r/-?k=a&w=b&m=invalid"));

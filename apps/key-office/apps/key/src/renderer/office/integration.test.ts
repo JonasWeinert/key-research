@@ -14,11 +14,12 @@ const invoke = (handlers: Record<string, (args: any) => unknown>) =>
   }) as any;
 
 describe("DOCX citations in Key", () => {
-  it("writes and reads the notes' citation links", () => {
-    const provider = citationProvider({ invoke: invoke({ store_cite_styles: () => ({ styles: [], locales: [], style: "apa" }) }), workspaceId: "w", showPicker: () => {} });
+  it("writes and reads the host public citation links", async () => {
     const items = [{ id: "a b", locator: "12", prefix: "see" }, { id: "c", suppressAuthor: true }];
-    const href = provider.href(items);
-    expect(href).toBe(citeHref(items));
+    const publicHref = "https://cite.example/r/-?k=a%20b&w=w&m=e30&cite="+encodeURIComponent(JSON.stringify(items));
+    const provider = citationProvider({ invoke: invoke({ store_cite_links: args => { expect(args.workspaceId).toBe("w"); expect(args.citations[0].items).toEqual(items); return [publicHref]; }, store_cite_styles: () => ({ styles: [], locales: [], style: "apa" }) }), workspaceId: "w", showPicker: () => {} });
+    const href = await provider.href(items);
+    expect(href).toBe(publicHref);
     expect(provider.parse(href)).toEqual(items);
     // A plain source link from an older note: its page is the locator.
     expect(citedItems("key://source/x#page%3A3")).toEqual([{ id: "x", locator: "4" }]);
