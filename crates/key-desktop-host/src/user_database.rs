@@ -777,10 +777,8 @@ impl Lifecycle {
                 if simple {
                     window.total = total;
                 }
-                if !view.nested {
-                    hydrate_child_counts(store, id, &mut window.rows)?;
-                }
                 hydrate_lookups(store, library, &schema, &mut window.rows)?;
+                store.hydrate_database_tree_relations(&mut window.rows)?;
                 let refs = window.refs(&schema);
                 window.resolved_refs = resolve(store, library, &refs)?;
                 if crate::events::generation() != generation {
@@ -839,10 +837,8 @@ impl Lifecycle {
                 }
                 let mut window = raw?;
                 drop(cache);
-                if !view.nested {
-                    hydrate_child_counts(store, id, &mut window.rows)?;
-                }
                 hydrate_lookups(store, library, &schema, &mut window.rows)?;
+                store.hydrate_database_tree_relations(&mut window.rows)?;
                 let refs = window.refs(&schema);
                 window.resolved_refs = resolve(store, library, &refs)?;
                 if crate::events::generation() != generation {
@@ -866,10 +862,8 @@ impl Lifecycle {
             if simple {
                 window.total = total;
             }
-            if !view.nested {
-                hydrate_child_counts(store, id, &mut window.rows)?;
-            }
             hydrate_lookups(store, library, &schema, &mut window.rows)?;
+            store.hydrate_database_tree_relations(&mut window.rows)?;
             let refs = window.refs(&schema);
             window.resolved_refs = resolve(store, library, &refs)?;
             if crate::events::generation() != generation {
@@ -1235,14 +1229,6 @@ pub(crate) fn link_targets_with_rows(
         }));
     }
     Ok(targets)
-}
-
-fn hydrate_child_counts(store: &Store, database_id: &str, rows: &mut [SnapshotRow]) -> Result<(), String> {
-    let counts = store.database_child_counts(database_id, rows)?;
-    for row in rows {
-        row.child_count = counts.get(&row.id).copied().unwrap_or(0);
-    }
-    Ok(())
 }
 
 fn hydrate_lookups(
@@ -1614,6 +1600,56 @@ mod tests {
         assert!(store.find_with_database_rows(&other, &[], &rows, None).unwrap().titles.is_empty());
         library.delete_table_record(&table.id).unwrap();
         assert!(find_rows(&store, &library, "spar", 10).unwrap().is_empty());
+    }
+
+    #[test]
+    fn parent_rollup_window_refreshes_after_parent_edit_and_reparenting() {
+        use key_store::databases::DatabaseOp;
+        let root = tempfile::tempdir().unwrap();
+        let store = Store::open(root.path()).unwrap();
+        let library = key_library::Library::open(root.path()).unwrap();
+        let lifecycle = Lifecycle::default();
+        let table = lifecycle.create(&store, &library, "Tree").unwrap();
+        let mut schema = default_schema();
+        schema.columns.push(Column { id: "score".into(), name: "Score".into(), kind: "number".into(), config: json!({}) });
+        schema.columns.push(Column { id: "parent_score".into(), name: "Parent score".into(), kind: "rollup".into(), config: json!({"relation":"$parent", "field":"score", "fn":"sum"}) });
+        store.save_database_schema(&table.id, &schema).unwrap();
+        let revision = store.database(&table.id).unwrap().unwrap().revision;
+        let ops: Vec<DatabaseOp> = serde_json::from_value(json!([
+            {"type":"addRow","rowId":"parent-a","rank":"A","cells":{"score":3}},
+            {"type":"addRow","rowId":"parent-b","rank":"B","cells":{"score":8}},
+            {"type":"addRow","rowId":"child","rank":"C","parentId":"parent-a"}
+        ])).unwrap();
+        store.apply_database_ops(&table.id, revision, &ops).unwrap();
+        let view = ViewSpec { filter: Some(key_store::databases::ViewFilter::Condition {
+            column: "$parent".into(), op: "notEmpty".into(), value: json!(null),
+        }), ..Default::default() };
+        let window = lifecycle.window(&store, &library, &table.id, &view, 0, 1).unwrap();
+        assert_eq!(window.rows[0].cells["parent_score"], json!(3.0));
+        assert_eq!(window.rows[0].cells["$parent"], json!([
+            {"kind":"record","id":table.id,"anchor":"row:parent-a"}
+        ]));
+        assert!(window.resolved_refs.iter().any(|r| r.anchor.as_deref() == Some("row:parent-a") && r.exists));
+        let revision = store.database(&table.id).unwrap().unwrap().revision;
+        lifecycle.apply(&store, &library, &table.id, revision, &[DatabaseOp::SetCell {
+            row_id: "parent-a".into(), column_id: "score".into(), value: json!(5),
+        }]).unwrap();
+        let window = lifecycle.window(&store, &library, &table.id, &view, 0, 1).unwrap();
+        assert_eq!(window.rows[0].cells["parent_score"], json!(5.0));
+        let revision = store.database(&table.id).unwrap().unwrap().revision;
+        lifecycle.apply(&store, &library, &table.id, revision, &[DatabaseOp::SetParent {
+            row_id: "child".into(), parent_id: Some("parent-b".into()), after: None,
+        }]).unwrap();
+        let window = lifecycle.window(&store, &library, &table.id, &view, 0, 1).unwrap();
+        assert_eq!(window.rows[0].cells["parent_score"], json!(8.0));
+        assert_eq!(window.rows[0].cells["$parent"][0]["anchor"], "row:parent-b");
+        let parents = ViewSpec { filter: Some(key_store::databases::ViewFilter::Condition {
+            column: "$subitems".into(), op: "notEmpty".into(), value: json!(null),
+        }), ..Default::default() };
+        let window = lifecycle.window(&store, &library, &table.id, &parents, 0, 10).unwrap();
+        assert_eq!(window.rows.iter().map(|row| row.id.as_str()).collect::<Vec<_>>(), ["parent-b"]);
+        assert_eq!(window.rows[0].cells["$subitems"][0]["anchor"], "row:child");
+        assert!(window.resolved_refs.iter().any(|r| r.anchor.as_deref() == Some("row:child") && r.exists));
     }
 
     #[test]

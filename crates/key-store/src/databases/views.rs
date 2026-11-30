@@ -700,6 +700,7 @@ enum CompiledFilter<'a> {
     Any(Vec<CompiledFilter<'a>>),
     Not(Box<CompiledFilter<'a>>),
     Parent(&'a str, Option<&'a str>),
+    Subitems(&'a str, &'a Json),
     Condition(
         usize,
         &'a Column,
@@ -709,11 +710,11 @@ enum CompiledFilter<'a> {
     ),
 }
 impl CompiledFilter<'_> {
-    fn matches(&self, row: &CompactRow, formulas: Option<&RowFormulaCache>) -> bool {
+    fn matches(&self, row: &CompactRow, formulas: Option<&RowFormulaCache>, subitems: &HashMap<&str, Json>) -> bool {
         match self {
-            Self::All(fs) => fs.iter().all(|f| f.matches(row, formulas)),
-            Self::Any(fs) => fs.iter().any(|f| f.matches(row, formulas)),
-            Self::Not(f) => !f.matches(row, formulas),
+            Self::All(fs) => fs.iter().all(|f| f.matches(row, formulas, subitems)),
+            Self::Any(fs) => fs.iter().any(|f| f.matches(row, formulas, subitems)),
+            Self::Not(f) => !f.matches(row, formulas, subitems),
             Self::Parent(op, value) => match *op {
                 "empty" => row.parent_id.is_none(),
                 "notEmpty" => row.parent_id.is_some(),
@@ -721,6 +722,9 @@ impl CompiledFilter<'_> {
                 "isNot" => row.parent_id.as_deref() != *value,
                 _ => unreachable!("parent operator was validated"),
             },
+            Self::Subitems(op, value) => column_type("relation").unwrap().matches(
+                subitems.get(row.id.as_str()).unwrap_or(&Json::Null), op, value, &Json::Null,
+            ),
             Self::Condition(i, c, t, op, v) => {
                 t.matches(&projected_value(row, *i, c, formulas), op, v, &c.config)
             }
@@ -1193,6 +1197,13 @@ impl TableSnapshot {
                     };
                     return Ok(CompiledFilter::Parent(op, parent));
                 }
+                if column == "$subitems" {
+                    let ty = column_type("relation").unwrap();
+                    if !ty.operators().contains(&op.as_str()) || !ty.valid_filter(op, value, &Json::Null) {
+                        return Err("Invalid filter".into());
+                    }
+                    return Ok(CompiledFilter::Subitems(op, value));
+                }
                 let col = self.column(column)?;
                 let ty = self.effective_type(col, types);
                 if !ty.operators().contains(&op.as_str())
@@ -1223,6 +1234,13 @@ impl TableSnapshot {
         column_type(kind).unwrap()
     }
     fn index(&self, spec: &ViewSpec) -> Result<ViewIndex> {
+        fn uses_subitems(filter: &ViewFilter) -> bool {
+            match filter {
+                ViewFilter::All { filters } | ViewFilter::Any { filters } => filters.iter().any(uses_subitems),
+                ViewFilter::Not { filter } => uses_subitems(filter),
+                ViewFilter::Condition { column, .. } => column == "$subitems",
+            }
+        }
         let types = RowFormulaPlan::result_types(&self.database.schema);
         let filter = spec
             .filter
@@ -1259,11 +1277,22 @@ impl TableSnapshot {
             .enumerate()
             .map(|(i, c)| (i, c, self.effective_type(c, &types)))
             .collect::<Vec<_>>();
+        let mut subitems = HashMap::new();
+        if spec.filter.as_ref().is_some_and(uses_subitems) {
+            for row in self.rows.iter() {
+                if let Some(parent) = row.parent_id.as_deref() {
+                    let value = subitems.entry(parent).or_insert_with(|| Json::Array(Vec::new()));
+                    value.as_array_mut().unwrap().push(serde_json::json!({
+                        "kind": "record", "id": self.database.id, "anchor": format!("row:{}", row.id)
+                    }));
+                }
+            }
+        }
         let matches: Vec<bool> = self
             .rows
             .iter()
             .map(|row| {
-                filter.as_ref().is_none_or(|f| f.matches(row, self.formulas.as_ref()))
+                filter.as_ref().is_none_or(|f| f.matches(row, self.formulas.as_ref(), &subitems))
                     && (search.is_empty() || search_cols.iter().any(|(i, c, t)| {
                         t.search_text(&projected_value(row, *i, c, self.formulas.as_ref()), &c.config, &self.resolved)
                             .to_lowercase().contains(&search)

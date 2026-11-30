@@ -377,6 +377,18 @@ what you touched until the last phase.
 
 ## Progress and deviations
 
+- Phase 6.10 is partially implemented: windows expose `$parent` and `$subitems` as
+  ordered, read-only row references, resolve those references in the existing batch,
+  and rollups can use either relation. `$subitems` also supports the relation type's
+  filters using the snapshot rather than per-row queries. Ten store rollup tests, the
+  parent/subitem filter test, six host rollup tests and two nested-window tests passed
+  in debug. Built-in sorting and computed rollup targets remain open; the requested
+  progress-bar cell belongs to the concurrent interface worktree. Windows currently
+  include all direct-child refs even when the column is hidden: high-fan-out parents
+  can therefore make a window large, and this needs review against the window budget.
+  The same batch now supplies child counts for host windows, avoiding a separate query;
+  standalone nested snapshots still get counts from the tree index.
+
 - Phase 6.9 connects the iterative tree index to windows, row positions and row-id
   selection. It sorts siblings, groups root subtrees, retains matching rows' ancestors as
   context, and excludes collapsed descendants. Nested views wait for the full snapshot:

@@ -1200,6 +1200,21 @@ mod view_tests {
         assert_eq!(ids(&mut snapshot, "isNot", json!("parent")), ["other", "parent"]);
         assert!(snapshot.window(&filter("is", Json::Null), 0, 10).is_err());
         assert!(snapshot.window(&filter("contains", json!("parent")), 0, 10).is_err());
+        let children = |op: &str, value: Json| ViewSpec {
+            filter: Some(ViewFilter::Condition { column: "$subitems".into(), op: op.into(), value }),
+            ..Default::default()
+        };
+        let ids = |snapshot: &mut TableSnapshot, op, value| {
+            let mut ids = snapshot.window(&children(op, value), 0, 10).unwrap().rows
+                .into_iter().map(|row| row.id).collect::<Vec<_>>();
+            ids.sort();
+            ids
+        };
+        assert_eq!(ids(&mut snapshot, "empty", Json::Null), ["child", "other"]);
+        assert_eq!(ids(&mut snapshot, "notEmpty", Json::Null), ["parent"]);
+        assert_eq!(ids(&mut snapshot, "is", json!([{"kind":"record","id":"db","anchor":"row:child"}])), ["parent"]);
+        assert_eq!(ids(&mut snapshot, "isNot", json!([{"kind":"record","id":"db","anchor":"row:child"}])), ["child", "other"]);
+        assert!(snapshot.window(&children("contains", json!("child")), 0, 10).is_err());
     }
 
     #[test]

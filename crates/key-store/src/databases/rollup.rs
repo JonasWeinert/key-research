@@ -88,30 +88,22 @@ pub enum RollupTarget {
 }
 
 impl super::Store {
-    /// Count direct children for a window, including children outside a partial
-    /// snapshot and rows excluded by the view's filter.
-    pub fn database_child_counts(
-        &self,
-        database_id: &str,
-        rows: &[super::SnapshotRow],
-    ) -> super::Result<std::collections::HashMap<String, usize>> {
-        if rows.is_empty() {
-            return Ok(Default::default());
+    /// Populate the two read-only tree relations for a batch of window rows.
+    pub fn hydrate_database_tree_relations(&self, rows: &mut [super::SnapshotRow]) -> super::Result<()> {
+        let (parents, parent_indices) = self.database_parent_rollup_refs(rows)?;
+        let (children, child_indices) = self.database_subitem_rollup_refs(rows)?;
+        for ((row, parent), child) in rows.iter_mut().zip(parent_indices).zip(child_indices) {
+            row.child_count = child.len();
+            let values = |refs: &[crate::ItemRef], indices: Vec<usize>| -> super::Result<Json> {
+                indices.into_iter().map(|i| serde_json::to_value(&refs[i]).map_err(super::e))
+                    .collect::<super::Result<Vec<_>>>().map(Json::Array)
+            };
+            row.cells.insert("$parent".into(), values(&parents, parent)?);
+            row.cells.insert("$subitems".into(), values(&children, child)?);
         }
-        let ids: Vec<_> = rows.iter().map(|row| &row.id).collect();
-        let db = self.read()?;
-        let mut statement = db.prepare(
-            "SELECT child.parent_id, count(*) FROM (SELECT DISTINCT value FROM json_each(?2)) wanted \
-             CROSS JOIN db_rows child INDEXED BY db_rows_siblings \
-               ON child.database_id=?1 AND child.parent_id=wanted.value \
-             GROUP BY child.parent_id"
-        ).map_err(super::e)?;
-        let encoded = serde_json::to_string(&ids).map_err(super::e)?;
-        let counts = statement.query_map(rusqlite::params![database_id, encoded], |row| {
-            Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)? as usize))
-        }).map_err(super::e)?.collect::<std::result::Result<_, _>>().map_err(super::e)?;
-        Ok(counts)
+        Ok(())
     }
+
     /// Fill rollup values for a batch of rows. One target projection is made per
     /// rollup column, rather than per row or relation cell.
     pub fn hydrate_database_rollups(
@@ -148,6 +140,8 @@ impl super::Store {
         for (relation, columns) in relations {
             let (refs, row_indices) = if relation == "$subitems" {
                 self.database_subitem_rollup_refs(rows)?
+            } else if relation == "$parent" {
+                self.database_parent_rollup_refs(rows)?
             } else {
                 collect_rollup_refs(rows, relation)?
             };
@@ -174,6 +168,43 @@ impl super::Store {
             }
         }
         Ok(())
+    }
+
+    // A snapshot row stores the parent id, while the row reference also needs the
+    // database id. Resolve the identities for the whole input batch in one query.
+    fn database_parent_rollup_refs(
+        &self,
+        rows: &[super::SnapshotRow],
+    ) -> super::Result<(Vec<crate::ItemRef>, Vec<Vec<usize>>)> {
+        use std::collections::HashMap;
+        if rows.is_empty() {
+            return Ok((Vec::new(), Vec::new()));
+        }
+        let ids: Vec<_> = rows.iter().map(|row| &row.id).collect();
+        let db = self.read()?;
+        let mut statement = db.prepare(
+            "SELECT id, database_id, parent_id FROM db_rows \
+             WHERE id IN (SELECT value FROM json_each(?1)) AND parent_id IS NOT NULL"
+        ).map_err(super::e)?;
+        let encoded = serde_json::to_string(&ids).map_err(super::e)?;
+        let identities = statement.query_map([encoded], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?, row.get::<_, String>(2)?))
+        }).map_err(super::e)?;
+        let mut refs = Vec::new();
+        let mut seen = HashMap::new();
+        let mut by_row = HashMap::new();
+        for identity in identities {
+            let (row_id, database_id, parent_id) = identity.map_err(super::e)?;
+            let item = crate::ItemRef::new("record", &database_id, Some(&format!("row:{parent_id}")));
+            let index = *seen.entry(item.clone()).or_insert_with(|| {
+                let index = refs.len();
+                refs.push(item);
+                index
+            });
+            by_row.insert(row_id, index);
+        }
+        let indices = rows.iter().map(|row| by_row.get(&row.id).copied().into_iter().collect()).collect();
+        Ok((refs, indices))
     }
 
     // A chunked snapshot may not contain all children yet. Read direct children for
@@ -805,6 +836,58 @@ mod tests {
     }
 
     #[test]
+    fn parent_rollups_batch_and_deduplicate_parent_targets() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = super::super::Store::open(dir.path()).unwrap();
+        let schema = super::super::Schema {
+            columns: vec![
+                super::super::Column { id: "title".into(), name: "Title".into(), kind: "title".into(), config: json!({}) },
+                super::super::Column { id: "score".into(), name: "Score".into(), kind: "number".into(), config: json!({}) },
+                super::super::Column { id: "count".into(), name: "Parents".into(), kind: "rollup".into(), config: json!({"relation":"$parent", "field":null, "fn":"count"}) },
+                super::super::Column { id: "total".into(), name: "Parent score".into(), kind: "rollup".into(), config: json!({"relation":"$parent", "field":"score", "fn":"sum"}) },
+            ],
+            title_column: "title".into(), views: vec![],
+        };
+        store.create_database("db", &schema).unwrap();
+        let revision = store.database("db").unwrap().unwrap().revision;
+        let ops: Vec<super::super::DatabaseOp> = serde_json::from_value(json!([
+            {"type":"addRow","rowId":"parent","rank":"A","cells":{"score":7}},
+            {"type":"addRow","rowId":"child1","rank":"B","parentId":"parent","cells":{"score":3}},
+            {"type":"addRow","rowId":"child2","rank":"C","parentId":"parent"},
+            {"type":"addRow","rowId":"grandchild","rank":"D","parentId":"child1"}
+        ])).unwrap();
+        store.apply_database_ops("db", revision, &ops).unwrap();
+        let mut snapshot = store.database_snapshot("db").unwrap();
+        let mut rows = snapshot.window(&super::super::ViewSpec::default(), 0, 4).unwrap().rows;
+        rows.push(rows[1].clone());
+        let (refs, indices) = store.database_parent_rollup_refs(&rows).unwrap();
+        assert_eq!(refs.len(), 2);
+        assert_eq!(indices[0], Vec::<usize>::new());
+        assert_eq!(indices[1], indices[2]);
+        assert_eq!(indices[1], indices[4]);
+        store.hydrate_database_tree_relations(&mut rows).unwrap();
+        assert_eq!(rows[0].cells["$parent"], json!([]));
+        assert_eq!(rows[0].cells["$subitems"], json!([
+            {"kind":"record","id":"db","anchor":"row:child1"},
+            {"kind":"record","id":"db","anchor":"row:child2"}
+        ]));
+        assert_eq!(rows[1].cells["$parent"], json!([
+            {"kind":"record","id":"db","anchor":"row:parent"}
+        ]));
+        assert_eq!(rows[1].cells["$subitems"], json!([
+            {"kind":"record","id":"db","anchor":"row:grandchild"}
+        ]));
+        store.hydrate_database_rollups(&schema, &mut rows).unwrap();
+        assert_eq!(rows[0].cells["count"], json!(0));
+        assert_eq!(rows[0].cells["total"], Json::Null);
+        for row in [&rows[1], &rows[2], &rows[4]] {
+            assert_eq!(row.cells["count"], json!(1));
+            assert_eq!(row.cells["total"], json!(7.0));
+        }
+        assert_eq!(rows[3].cells["total"], json!(3.0));
+    }
+
+    #[test]
     fn subitem_rollups_batch_direct_children_even_in_partial_snapshots() {
         let dir = tempfile::tempdir().unwrap();
         let store = super::super::Store::open(dir.path()).unwrap();
@@ -829,11 +912,11 @@ mod tests {
         let (mut snapshot, _) = store.database_snapshot_start("db", 2).unwrap();
         let mut rows = snapshot.window(&super::super::ViewSpec::default(), 0, 2).unwrap().rows;
         rows.push(rows[0].clone());
-        let counts = store.database_child_counts("db", &rows).unwrap();
-        assert_eq!(counts.get("parent"), Some(&2));
-        assert_eq!(counts.get("other"), None);
-        assert!(store.database_child_counts("other-db", &rows).unwrap().is_empty());
-        assert!(store.database_child_counts("db", &[]).unwrap().is_empty());
+        store.hydrate_database_tree_relations(&mut rows).unwrap();
+        assert_eq!(rows[0].child_count, 2);
+        assert_eq!(rows[1].child_count, 0);
+        assert_eq!(rows[2].child_count, 2);
+        store.hydrate_database_tree_relations(&mut []).unwrap();
         store.hydrate_database_rollups(&schema, &mut rows).unwrap();
         assert_eq!(rows[0].cells["count"], json!(2));
         assert_eq!(rows[0].cells["progress"], json!({"done":1,"total":2}));
