@@ -238,6 +238,13 @@ impl Library {
         if let Some(result) = super::media_commands::dispatch_with_fetch(&self.store, command, args, &super::media_fetch::fetch) {
             return Some(result.and_then(|value| {
                 if matches!(command,"store_source_import_url"|"store_web_clip_import"|"store_web_meta_apply"|"store_media_import_file") {self.indexer.wake();if let Some(id)=value.get("id").and_then(Json::as_str){self.openalex.focus(id);}self.openalex.wake();}
+                // Sources saved from the web take their site's icon in the background.
+                if matches!(command, "store_source_import_url" | "store_web_clip_import") {
+                    if let (Some(id), Some(url)) = (value.get("id").and_then(Json::as_str), value.get("url").and_then(Json::as_str).or(args.get("url").and_then(Json::as_str))) {
+                        let html = args.get("html").and_then(Json::as_str).map(String::from).or_else(|| args.get("htmlPath").and_then(Json::as_str).and_then(|p| std::fs::read(p).ok()).filter(|b| b.len() <= key_store::web_meta::MAX_HTML_BYTES).map(|b| String::from_utf8_lossy(&b).into_owned()));
+                        super::site_icons::capture_later(self.store.clone(), id.to_string(), url.to_string(), html, Vec::new());
+                    }
+                }
                 json_output(value)
             }));
         }

@@ -79,6 +79,9 @@ pub fn preview(
             Ok(None)
         },
     )?;
+    if page && args["siteIcon"].as_bool() != Some(false) {
+        result.site_icon = super::site_icons::for_preview(store, url, &html, args);
+    }
     if !page {
         let kind = args["kind"].as_str().unwrap_or("link");
         if let Some((physical, item_type)) = match kind {
@@ -176,6 +179,9 @@ pub fn save(
             .source(value["id"].as_str().ok_or("No saved source")?)?
             .ok_or("Saved source disappeared".into())
     })?;
+    if matches!(kind, "page" | "selection") {
+        super::site_icons::capture_later(store.clone(), result.id.clone(), url.to_string(), Some(html), super::site_icons::extension_links(args));
+    }
     library.indexer.wake();
     library.openalex.focus(&result.id);
     library.openalex.wake();
