@@ -46,7 +46,7 @@ it("offers Clear filter for an empty result and returns to the unfiltered view",
     if (command === "store_database_open") return { revision, rowCount: 1, schema: { columns: [column], titleColumn: "title", views: [view] } } as T;
     if (command === "store_database_window") {
       const filtered = !!(args?.view as { filter?: unknown })?.filter;
-      return { revision, rows: filtered ? [] : [{ id: "r", rank: "A", subject: null, cells: { title: "Present" }, revision: 1, createdAt: 0, updatedAt: 0 }], total: filtered ? 0 : 1, groups: [], resolvedRefs: [] } as T;
+      return { revision, rows: filtered ? [] : [{ id: "r", rank: "A", subject: null, cells: { title: "Present" }, revision: 1, createdAt: 0, updatedAt: 0, parentId: null, depth: 0, childCount: 0, childDone: 0, context: false }], total: filtered ? 0 : 1, groups: [], resolvedRefs: [] } as T;
     }
     if (command === "store_database_apply") { view = (args!.ops as { view: Record<string, unknown> }[])[0].view; revision++; return { revision, rows: [], deletedRowIds: [], entry: null } as T; }
     throw Error(command);

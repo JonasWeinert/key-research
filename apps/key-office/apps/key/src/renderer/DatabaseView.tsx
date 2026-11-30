@@ -386,6 +386,7 @@ interface Props<T> {
   onOpen: (row: T) => void;
   onDragStart?: (row: T, event: React.DragEvent) => void;
   onDrop?: (row: T, event: React.DragEvent) => void;
+  onRowDragOver?: (row: T, event: React.DragEvent) => void;
   onDragEnd?: () => void;
   onRowContextMenu?: (row: T, event: React.MouseEvent) => void;
   dragHandleOnly?: boolean;
@@ -397,9 +398,12 @@ interface Props<T> {
   rowAttrs?: (row: T) => Record<string, string | undefined>;
   /** List layout: the row element itself, absolutely placed at `top`. */
   renderListRow: (row: T, top: number, state: RowState) => ReactNode;
+  /** Let the shared view position and attach row interactions to list content. */
+  managedListRows?: boolean;
   listRowHeight?: number;
   /** Grid layout: the card's cover and caption. */
   renderCard: (row: T, state: RowState) => ReactNode;
+  cardSize?: { minWidth: number; height: number };
   /** The visible range changed (indices into `rows`), for paging and prefetch. */
   onRange?: (first: number, last: number) => void;
   /** Disjoint visible row spans, used when groups hide intervening rows. */
@@ -434,6 +438,7 @@ function DatabaseViewInner<T>(
     onPointer,
     onOpen,
     onDragStart,
+    onRowDragOver,
     onDrop,
     onDragEnd,
     onRowContextMenu,
@@ -444,8 +449,10 @@ function DatabaseViewInner<T>(
     onColumnRenameStarted,
     rowAttrs,
     renderListRow,
+    managedListRows,
     listRowHeight = 58,
     renderCard,
+    cardSize,
     onRange,
     onRanges,
     groupOf,
@@ -466,7 +473,7 @@ function DatabaseViewInner<T>(
   const layout = state.layout;
   const rowCount = range?.total ?? rows.length;
   const rowAt = (index: number) => range ? range.rowAt(index) : rows[index];
-  const perRow = layout === "grid" ? Math.max(1, Math.floor((width - GRID_PAD * 2 + CARD_GAP) / (CARD_MIN + CARD_GAP))) : 1;
+  const perRow = layout === "grid" ? Math.max(1, Math.floor((width - GRID_PAD * 2 + CARD_GAP) / ((cardSize?.minWidth ?? CARD_MIN) + CARD_GAP))) : 1;
   // With groups, a header slot goes before the first row of each.
   const slots = useMemo<Slot[] | undefined>(() => {
     if (range || !groupOf || layout === "grid") return undefined;
@@ -480,10 +487,10 @@ function DatabaseViewInner<T>(
     });
     return out;
   }, [rows, range, groupOf, layout]);
-  const rangeGroups = layout === "table" ? range?.groups ?? [] : [];
+  const rangeGroups = layout !== "grid" ? range?.groups ?? [] : [];
   const groupedLayout = useMemo(() => rangeLayout(rangeGroups, range?.collapsedGroups), [rangeGroups, range?.collapsedGroups]);
   const count = slots ? slots.length : layout === "grid" ? Math.ceil(rowCount / perRow) : rangeGroups.length ? groupedLayout.count : rowCount;
-  const size = layout === "grid" ? CARD_HEIGHT : layout === "table" ? TABLE_ROW : listRowHeight;
+  const size = layout === "grid" ? (cardSize?.height ?? CARD_HEIGHT) : layout === "table" ? TABLE_ROW : listRowHeight;
   const virtualizer = useVirtualizer({
     count,
     getScrollElement: () => scrollRef.current,
@@ -549,7 +556,7 @@ function DatabaseViewInner<T>(
     onContextMenu: onRowContextMenu ? (e: React.MouseEvent) => onRowContextMenu(row, e) : undefined,
     onDragStart: onDragStart ? (e: React.DragEvent) => onDragStart(row, e) : undefined,
     onDragEnd: onDragEnd ? () => onDragEnd() : undefined,
-    onDragOver: onDrop ? (e: React.DragEvent) => e.preventDefault() : undefined,
+    onDragOver: onDrop ? (e: React.DragEvent) => { e.preventDefault(); onRowDragOver?.(row, e); } : undefined,
     onDrop: onDrop ? (e: React.DragEvent) => onDrop(row, e) : undefined,
     ...rowAttrs?.(row),
   });
@@ -564,7 +571,7 @@ function DatabaseViewInner<T>(
       aria-multiselectable
       data-layout={layout}
     >
-      {!rowCount && empty && !(range && table) ? (
+      {!rowCount && empty && !(range && (table || (layout === "list" && managedListRows))) ? (
         empty
       ) : (
         <>
@@ -578,7 +585,7 @@ function DatabaseViewInner<T>(
                   <div
                     key={item.key}
                     className="kx-db-grid-row"
-                    style={{ transform: `translateY(${item.start}px)`, gridTemplateColumns: `repeat(${perRow}, minmax(0, 1fr))` }}
+                    style={{ transform: `translateY(${item.start}px)`, gridTemplateColumns: `repeat(${perRow}, minmax(0, 1fr))`, height: cardSize ? size - CARD_GAP : undefined }}
                   >
                     {slice.map((row) => (
                       <div key={rowId(row)} className="kx-db-card" {...rowProps(row)}>
@@ -590,7 +597,7 @@ function DatabaseViewInner<T>(
               }
               if (rangeGroups.length) {
                 const entry = groupedLayout.slotAt(item.index);
-                if (entry.kind === "group") return <div key={`group:${item.index}`} className="kx-db-group-head" role="presentation" style={{ transform: `translateY(${item.start}px)`, height: GROUP_HEAD, width: tableWidth }}>
+                if (entry.kind === "group") return <div key={`group:${item.index}`} className="kx-db-group-head" role="presentation" style={{ transform: `translateY(${item.start}px)`, height: GROUP_HEAD, width: table ? tableWidth : undefined }}>
                   {range?.onToggleGroup ? <Button type="button" className="kx-db-group-toggle" aria-expanded={!range.collapsedGroups?.has(rangeGroupKey(entry.group.value))} onClick={() => range.onToggleGroup?.(entry.group)}>
                     <Icon name={range.collapsedGroups?.has(rangeGroupKey(entry.group.value)) ? "chevronRight" : "chevronDown"} size={14} />
                     {range.renderGroup ? range.renderGroup(entry.group) : String(entry.group.value ?? "Empty")}
@@ -607,7 +614,9 @@ function DatabaseViewInner<T>(
                     {renderGroup ? renderGroup(slot.header, row) : slot.header}
                   </div>
                 );
-              if (layout === "list") return <ListSlot key={rowId(row)}>{renderListRow(row, item.start, { selected: isSelected(row), focused: isFocused(row) })}</ListSlot>;
+              if (layout === "list") return managedListRows
+                ? <div key={rowId(row)} className="kx-table-row key-db-list-row" {...rowProps(row)} style={{ transform: `translateY(${item.start}px)`, height: listRowHeight }}>{renderListRow(row, item.start, { selected: isSelected(row), focused: isFocused(row) })}</div>
+                : <ListSlot key={rowId(row)}>{renderListRow(row, item.start, { selected: isSelected(row), focused: isFocused(row) })}</ListSlot>;
               return (
                 <div
                   key={rowId(row)}
@@ -630,7 +639,7 @@ function DatabaseViewInner<T>(
               );
             })}
           </div>
-          {table && tableFooter}
+          {(table || (layout === "list" && managedListRows)) && tableFooter}
         </>
       )}
     </div>

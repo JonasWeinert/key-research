@@ -5,10 +5,11 @@ import NoteEditor from "./note-editor";
 import { noteSources } from "./note-sources";
 import { GlobalDrawer } from "./GlobalDrawer";
 import { DatabaseCell } from "./DatabaseCell";
+import { DatabaseSubItems } from "./DatabaseSubItems";
 import { createDatabaseOption } from "./database-column-model";
 import { displayCell } from "./database-cell-model";
 import { databaseCommands, type DatabaseClient, type DatabasePageRow, type DatabaseRef, type DatabaseViewSpec, type ResolvedDatabaseRef } from "./database-client";
-import { relationItems } from "./DatabaseRelationChips";
+import { openDatabaseReference, relationItems } from "./DatabaseRelationChips";
 import { Icon } from "./icons";
 import { DatabaseRowBodyWriter } from "./database-row-body";
 import type { Invoke } from "./library-api";
@@ -21,6 +22,7 @@ export function DatabaseRowPeek({ client, rowId, index, total, spec, invoke, wor
   const sources = useMemo(() => noteSources(invoke, workspaceId), [invoke, workspaceId]);
   const [row, setRow] = useState<DatabasePageRow | null>();
   const [refs, setRefs] = useState<ResolvedDatabaseRef[]>([]);
+  const [parent, setParent] = useState<{ id: string; title: string }>();
   const [closing, setClosing] = useState(false);
   const container = useRef<HTMLDivElement>(null);
   const writer = useRef<DatabaseRowBodyWriter | undefined>(undefined);
@@ -32,11 +34,15 @@ export function DatabaseRowPeek({ client, rowId, index, total, spec, invoke, wor
       const [full, window] = await Promise.all([commands.row(client.databaseId, rowId), commands.window(client.databaseId, spec, index, 1).catch(() => null)]);
       if (!full) { if (active) setRow(null); return; }
       const visible = window?.rows[0]?.id === rowId ? window.rows[0] : undefined;
+      const parentId = visible?.parentId;
+      const parentRef: DatabaseRef | undefined = parentId ? { kind: "record", id: client.databaseId, anchor: `row:${parentId}` } : undefined;
+      const parentEnd = parentRef ? (await commands.resolve([parentRef]))[0] : undefined;
       const merged = visible ? { ...full, cells: { ...full.cells, ...visible.cells } } : full;
       const items: DatabaseRef[] = [...(full.subject ? [full.subject] : []), ...(client.schema?.columns.filter(column => column.type === "relation").flatMap(column => relationItems(full.cells[column.id])) ?? [])];
       const ends = visible && window ? window.resolvedRefs : await commands.resolve(items);
       if (!active) return;
       writer.current = new DatabaseRowBodyWriter(commands, client, rowId, full.body);
+      setParent(parentId && parentEnd ? { id: parentId, title: parentEnd.anchorLabel || parentEnd.title || "Untitled row" } : undefined);
       setRefs(ends); setRow(merged);
     })().catch(reason => { if (active) toast("Could not open this row. Try again."); });
     return () => { active = false; alive.current = false; };
@@ -55,6 +61,7 @@ export function DatabaseRowPeek({ client, rowId, index, total, spec, invoke, wor
   const titleColumn = columns.find(column => column.id === client.schema?.titleColumn);
   return <GlobalDrawer presentation="sheet" label="Database row" busy={closing} onClose={() => void close()}>
     <div ref={container} className="key-db-row-peek">
+      {parent && <nav aria-label="Parent row"><Button type="button" onClick={() => void leave(() => openDatabaseReference({ kind: "record", id: client.databaseId, anchor: `row:${parent.id}` }, [], invoke, workspaceId))}>{parent.title}</Button> /</nav>}
       <header>
         <h2>{row && titleColumn ? displayCell(titleColumn, row, refs) || "Untitled row" : "Row"}</h2>
         <div className="key-db-row-navigation">
@@ -77,6 +84,7 @@ export function DatabaseRowPeek({ client, rowId, index, total, spec, invoke, wor
               catch (reason) { setRow(current => current ? { ...current, cells: { ...current.cells, [column.id]: before } } : current); throw reason; }
             }} />
         </div>)}</div>
+        <DatabaseSubItems client={client} rowId={rowId} invoke={invoke} workspaceId={workspaceId} leave={leave} />
         <NoteEditor value={row.body} onChange={body => { void writer.current?.write(body).catch(() => { if (alive.current) toast("Could not save the row body. Try again."); }); }}
           searchSources={sources.searchSources} resolveSource={sources.resolveSource} onOpenSource={sources.onOpenSource} searchItems={sources.searchItems} searchItemsMore={sources.searchItemsMore} onOpenItem={sources.onOpenItem} media={sources.media}
           citationFinder={sources.citationFinder} citeLabel={sources.citeLabel} formatCitations={sources.formatCitations} formatBibliography={sources.formatBibliography} renderCitations={sources.renderCitations} checkCitations={sources.checkCitations} listCitationStyles={sources.listCitationStyles} restoreSource={sources.restoreSource} placeholder="Start writing…" />

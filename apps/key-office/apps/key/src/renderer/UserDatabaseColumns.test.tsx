@@ -74,3 +74,33 @@ it("creates and renames columns in the header, changes type, edits options, filt
   expect(view.filter).toBeNull();
   expect(ops.some(op => op.type === "deleteColumn")).toBe(true);
 });
+
+it("adds a validated formula and a rollup through the column picker", async () => {
+  let revision = 1;
+  let columns: DatabaseColumn[] = [{ id: "title", name: "Title", type: "title", config: {} }];
+  const invoke: Invoke = async <T,>(command: string, args?: Record<string, unknown>) => {
+    if (command === "store_database_operators") return {} as T;
+    if (command === "store_database_open") return { revision, rowCount: 0, schema: { columns, titleColumn: "title", views: [{ id: "all", name: "All", layout: "table" }] } } as T;
+    if (command === "store_database_window") return { revision, rows: [], total: 0, groups: [], resolvedRefs: [] } as T;
+    if (command === "store_formula_catalog") return { fields: [], properties: [], functions: [], templates: [], blocks: [], operators: [] } as T;
+    if (command === "ai_status") return { configured: false } as T;
+    if (command === "store_database_formula_check") return { ok: true, resultType: "text", fields: [{ id: "title", name: "Title", type: "title" }] } as T;
+    if (command === "store_database_apply") {
+      for (const op of args!.ops as { type: string; column?: DatabaseColumn }[]) if (op.type === "addColumn") columns = [...columns, op.column!];
+      return { revision: ++revision, rows: [], deletedRowIds: [], entry: null } as T;
+    }
+    throw Error(command);
+  };
+  const click = async (element: HTMLElement | null) => { expect(element).not.toBeNull(); await act(async () => { element!.click(); await new Promise(resolve => setTimeout(resolve, 0)); }); };
+  const menu = (text: string) => [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find(button => button.textContent?.trim() === text) ?? null;
+  await act(async () => { root.render(<UserDatabasePage record={{ id: "db", kind: "database", title: "Table", body: "", revision: 1, properties: { table: true } }} workspaceId="w" invoke={invoke} on={() => () => {}} visible />); await new Promise(resolve => setTimeout(resolve, 0)); });
+  await click(host.querySelector('[aria-label="Add column"]')); await click(menu("Formula"));
+  const input = host.querySelector<HTMLTextAreaElement>('textarea[aria-label="Formula text"]')!;
+  await act(async () => { Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(input, "{Title}"); input.dispatchEvent(new Event("input", { bubbles: true })); });
+  await act(async () => { await new Promise(resolve => setTimeout(resolve, 180)); });
+  await click([...host.querySelectorAll<HTMLButtonElement>("button")].find(button => button.textContent === "Use formula") ?? null);
+  expect(columns[1]).toMatchObject({ type: "formula", config: { formula: "{Title}" } });
+  await click(host.querySelector('[aria-label="Add column"]')); await click(menu("Rollup"));
+  await act(async () => { host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); await new Promise(resolve => setTimeout(resolve, 0)); });
+  expect(columns[2]).toMatchObject({ type: "rollup", config: { relation: "$subitems", field: null, fn: "count" } });
+});

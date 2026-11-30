@@ -21,7 +21,7 @@ describe("table database page", () => {
       calls.push(command);
       if (command === "store_database_operators") return { title: ["is", "contains"], text: ["is", "contains"] } as T;
     if (command === "store_database_open") return { revision: 1, rowCount: 1, schema: { columns: [{ id: "title", name: "Title", type: "title", config: {} }], titleColumn: "title", views: [] } } as T;
-      if (command === "store_database_window") return { revision: 1, rows: [{ id: "row", rank: "A", subject: null, cells: { title: "Example" }, revision: 1, createdAt: 0, updatedAt: 0 }], groups: [], total: 1, resolvedRefs: [] } as T;
+      if (command === "store_database_window") return { revision: 1, rows: [{ id: "row", rank: "A", subject: null, cells: { title: "Example" }, revision: 1, createdAt: 0, updatedAt: 0, parentId: null, depth: 0, childCount: 0, childDone: 0, context: false }], groups: [], total: 1, resolvedRefs: [] } as T;
       throw new Error(command);
     };
     const on = () => () => {};
@@ -65,7 +65,7 @@ describe("table database page", () => {
       if (command === "store_database_window") {
         const offset = args?.offset as number;
         offsets.push(offset);
-        return { revision: 1, rows: [{ id: `row-${offset}`, rank: "A", subject: null, cells: {}, revision: 1, createdAt: 0, updatedAt: 0 }], groups: [], total: 50_000, resolvedRefs: [] } as T;
+        return { revision: 1, rows: [{ id: `row-${offset}`, rank: "A", subject: null, cells: {}, revision: 1, createdAt: 0, updatedAt: 0, parentId: null, depth: 0, childCount: 0, childDone: 0, context: false }], groups: [], total: 50_000, resolvedRefs: [] } as T;
       }
       throw new Error(command);
     };

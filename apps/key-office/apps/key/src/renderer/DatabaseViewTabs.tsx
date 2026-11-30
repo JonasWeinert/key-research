@@ -5,7 +5,7 @@ import { Icon } from "./icons";
 
 type View = Record<string, unknown>;
 
-export function DatabaseViewTabs({ views, selectedId, onSelect, onAdd, onRename, onDuplicate, onDelete }: {
+export function DatabaseViewTabs({ views, selectedId, onSelect, onAdd, onRename, onDuplicate, onDelete, onLayout }: {
   views: View[];
   selectedId?: string;
   onSelect: (id: string) => void;
@@ -13,6 +13,7 @@ export function DatabaseViewTabs({ views, selectedId, onSelect, onAdd, onRename,
   onRename: (view: View, name: string) => void;
   onDuplicate: (view: View) => void;
   onDelete: (view: View) => void;
+  onLayout: (view: View) => void;
 }) {
   const [editing, setEditing] = useState<View>();
   const [name, setName] = useState("");
@@ -45,6 +46,7 @@ export function DatabaseViewTabs({ views, selectedId, onSelect, onAdd, onRename,
     <Button type="button" aria-label="Add view" title="Add view" onClick={onAdd}><Icon name="plus" size={14} /></Button>
     {menu && <ContextMenu x={menu.x} y={menu.y} label={`${String(menu.view.name ?? "View")} view`} onClose={() => setMenu(undefined)}>
       {close => <>
+        <Button type="button" role="menuitem" onClick={() => { const target = menu.view; close(); onLayout(target); }}>Layout…</Button>
         <Button type="button" role="menuitem" onClick={() => { const target = menu.view; close(); onDuplicate(target); }}>Duplicate</Button>
         <Button type="button" role="menuitem" disabled={views.length <= 1} onClick={() => { const target = menu.view; close(); onDelete(target); }}>Delete</Button>
       </>}

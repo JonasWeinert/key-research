@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
-import { DatabaseClient, databaseCommands, type DatabaseApply, type DatabaseOp } from "./database-client";
+import { DatabaseClient, databaseCommands, applySchemaOps, type DatabaseApply, type DatabaseOp } from "./database-client";
 import type { Invoke } from "./library-api";
 
 const schema = { columns: [{ id: "title", name: "Title", type: "title", config: {} }], titleColumn: "title", views: [] };
-const row = (n: number) => ({ id: `r${n}`, rank: `${n}`, subject: null, cells: { title: `Row ${n}` }, revision: 1, createdAt: 0, updatedAt: 0 });
+const row = (n: number) => ({ id: `r${n}`, rank: `${n}`, subject: null, cells: { title: `Row ${n}` }, revision: 1, createdAt: 0, updatedAt: 0, parentId: null, depth: 0, childCount: 0, childDone: 0, context: false });
 function deferred<T>() {
   let resolve!: (value: T) => void;
   let reject!: (reason: unknown) => void;
@@ -41,6 +41,7 @@ describe("database client", () => {
     await commands.create("Table");
     await commands.open("db");
     await commands.window("db", {}, 200, 100, "visible");
+    await commands.window("db", { group: "status" }, 0, 30, "visible", "ready");
     await commands.apply("db", 4, [{ type: "setCell", rowId: "row", columnId: "title", value: "New" }]);
     await commands.rowIds("db", {}, 10, 20);
     await commands.row("db", "row");
@@ -53,6 +54,7 @@ describe("database client", () => {
       ["store_database_create", { title: "Table" }, "workspace"],
       ["store_database_open", { databaseId: "db" }, "workspace"],
       ["store_database_window", { databaseId: "db", view: {}, offset: 200, limit: 100, $priority: "visible" }, "workspace"],
+      ["store_database_window", { databaseId: "db", view: { group: "status" }, offset: 0, limit: 30, $priority: "visible", group: "ready" }, "workspace"],
       ["store_database_apply", { databaseId: "db", baseRevision: 4, ops: [{ type: "setCell", rowId: "row", columnId: "title", value: "New" }] }, "workspace"],
       ["store_database_row_ids", { databaseId: "db", view: {}, offset: 10, limit: 20 }, "workspace"],
       ["store_database_row", { databaseId: "db", rowId: "row" }, "workspace"],
@@ -79,6 +81,20 @@ describe("database client", () => {
     expect(client.getWindow(0)).toBeUndefined();
     expect(calls.find(call => call.command === "store_database_window" && call.args.offset === 200)?.args.$priority).toBe("foreground");
     expect(calls.some(call => call.args.$priority === "visible")).toBe(true);
+    client.dispose();
+  });
+
+  it("keeps group reference labels available from the current bounded window", async () => {
+    const { client, commands } = fixture();
+    const ref = { kind: "record", id: "db", anchor: "row:a", title: "Tasks", anchorLabel: "A", exists: true };
+    vi.spyOn(commands, "window").mockImplementation(async (_id, _view, offset) => ({ revision: 1, total: 50_000, rows: [row(offset)], groups: [{ key: "record:db#row:a", value: { kind: "record", id: "db", anchor: "row:a" }, count: 50_000, offset: 0 }], resolvedRefs: [ref] }));
+    client.setViewport({ group: "relation" }, 0, 1);
+    await client.open(); await settled();
+    expect(client.groupRefs).toEqual([ref]);
+    client.setViewport({ group: "relation" }, 45_000, 1);
+    await settled();
+    expect(client.getWindow(0)).toBeUndefined();
+    expect(client.groupRefs).toEqual([ref]);
     client.dispose();
   });
 
@@ -171,13 +187,13 @@ describe("database client", () => {
 
   it("exposes the host's filtered total and group metadata for the current view", async () => {
     const { client, commands } = fixture();
-    vi.spyOn(commands, "window").mockResolvedValue({ revision: 1, rows: [row(0)], total: 1, groups: [{ value: "Ready", offset: 0, count: 1 }], resolvedRefs: [] });
+    vi.spyOn(commands, "window").mockResolvedValue({ revision: 1, rows: [row(0)], total: 1, groups: [{ key: "Ready", value: "Ready", offset: 0, count: 1 }], resolvedRefs: [] });
     await client.open();
     client.setViewport({ group: "status", search: "Ready" }, 0, 1);
     await settled();
     expect(client.rowCount).toBe(1);
     expect(client.databaseRowCount).toBe(50_000);
-    expect(client.groups).toEqual([{ value: "Ready", offset: 0, count: 1 }]);
+    expect(client.groups).toEqual([{ key: "Ready", value: "Ready", offset: 0, count: 1 }]);
     client.dispose();
   });
 
@@ -265,17 +281,17 @@ describe("database client", () => {
 
   it("adjusts group counts while a deletion is pending and restores them on failure", async () => {
     const { client, commands } = fixture();
-    vi.spyOn(commands, "window").mockResolvedValue({ revision: 1, rows: [row(0), row(1), row(2)], total: 3, groups: [{ value: "A", offset: 0, count: 2 }, { value: "B", offset: 2, count: 1 }], resolvedRefs: [] });
+    vi.spyOn(commands, "window").mockResolvedValue({ revision: 1, rows: [row(0), row(1), row(2)], total: 3, groups: [{ key: "A", value: "A", offset: 0, count: 2 }, { key: "B", value: "B", offset: 2, count: 1 }], resolvedRefs: [] });
     client.setViewport({ group: "status" }, 0, 3); await client.open(); await settled();
     const write = deferred<DatabaseApply>();
     vi.spyOn(commands, "apply").mockReturnValue(write.promise);
     const pending = client.stageRow({ kind: "delete", rows: [client.tokenAt(0)!, client.tokenAt(2)!] }, async () => [{ type: "deleteRow", rowId: "r0" }, { type: "deleteRow", rowId: "r2" }]);
     expect(client.rowCount).toBe(1);
-    expect(client.groups).toEqual([{ value: "A", offset: 0, count: 1 }]);
+    expect(client.groups).toEqual([{ key: "A", value: "A", offset: 0, count: 1 }]);
     const rejected = expect(pending).rejects.toThrow("failed");
     write.reject(new Error("failed"));
     await rejected;
-    expect(client.groups).toEqual([{ value: "A", offset: 0, count: 2 }, { value: "B", offset: 2, count: 1 }]);
+    expect(client.groups).toEqual([{ key: "A", value: "A", offset: 0, count: 2 }, { key: "B", value: "B", offset: 2, count: 1 }]);
     client.dispose();
   });
 
@@ -481,4 +497,17 @@ describe("database client", () => {
     client.dispose();
   });
 
+});
+
+
+it("projects the host completion-column rules", () => {
+  const first = { id: "first", name: "First", type: "checkbox", config: {} };
+  const second = { id: "second", name: "Second", type: "checkbox", config: {} };
+  const added = applySchemaOps(schema, [{ type: "addColumn", column: first }, { type: "addColumn", column: second }]);
+  expect(added.doneColumn).toBe("first");
+  const selected = applySchemaOps(added, [{ type: "setDoneColumn", columnId: "second" }]);
+  expect(selected.doneColumn).toBe("second");
+  expect(applySchemaOps(selected, [{ type: "updateColumn", column: { ...second, type: "text" } }]).doneColumn).toBeNull();
+  expect(applySchemaOps(selected, [{ type: "deleteColumn", columnId: "second" }]).doneColumn).toBeNull();
+  expect(applySchemaOps(selected, [{ type: "setDoneColumn", columnId: null }]).doneColumn).toBeNull();
 });

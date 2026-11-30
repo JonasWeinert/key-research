@@ -28,6 +28,23 @@ async function render(type: string, value: unknown = null, config: unknown = {},
 }
 
 describe("database cells", () => {
+  it("indents a newly inserted empty title on Tab while preserving ordinary editor navigation", async () => {
+    const indent = vi.fn(), move = vi.fn(), commit = vi.fn(async () => {});
+    const renderNew = async () => {
+      await act(async () => root.render(<DatabaseCell column={column("title")} row={row} position={{ row: 0, column: 0 }} refs={[]} invoke={invoke} workspaceId="w" editOnMount onSelect={() => {}} onMove={move} onReturn={() => {}} onCommit={commit} onIndent={indent} />));
+    };
+    await renderNew();
+    await act(async () => { keyboard(host.querySelector("input")!, "Tab"); });
+    expect(indent).toHaveBeenCalledWith(false);
+    expect(commit).not.toHaveBeenCalled();
+    expect(move).not.toHaveBeenCalled();
+    await act(async () => root.render(null));
+    await renderNew();
+    await act(async () => { const input = host.querySelector("input")!; setInput(input, "Task"); keyboard(input, "Tab"); });
+    expect(commit).toHaveBeenCalledWith("Task");
+    expect(move).toHaveBeenCalledWith("Tab", false);
+    expect(indent).toHaveBeenCalledTimes(1);
+  });
   it("starts on typing, commits text, cancels with Escape and moves with arrows", async () => {
     const { commit, move, back } = await render("text", "old");
     await act(async () => { keyboard(host.querySelector("button")!, "x"); });

@@ -83,5 +83,38 @@ describe("range-backed database view", () => {
     await act(async () => button?.click());
     expect(toggle).toHaveBeenCalledWith(groups[1]);
   });
+  it("keeps list rows virtual and attaches selection and context interactions", async () => {
+    virtual.indices = [0, 1];
+    const pointer = vi.fn(), menu = vi.fn(), open = vi.fn(), onRange = vi.fn();
+    await act(async () => root.render(<DatabaseView {...props} state={{ ...state, layout: "list" }} rows={[]}
+      range={{ total: 50_000, rowAt: index => ({ id: `row-${index}` }) }} managedListRows
+      onPointer={pointer} onRowContextMenu={menu} onOpen={open} onRange={onRange}
+      renderListRow={row => <span>{row.id}</span>} tableFooter={<button>New</button>} />));
+    const row = host.querySelector('[role="option"]')!;
+    await act(async () => {
+      row.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+      row.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true }));
+      row.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+    });
+    expect(pointer.mock.calls[0][0]).toEqual({ id: "row-0" });
+    expect(menu.mock.calls[0][0]).toEqual({ id: "row-0" });
+    expect(open.mock.calls[0][0]).toEqual({ id: "row-0" });
+    expect(onRange).toHaveBeenLastCalledWith(0, 1);
+    expect(host.textContent).toContain("New");
+  });
+  it("virtualizes gallery cards by grid row and applies card dimensions", async () => {
+    const width = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(520);
+    try {
+      virtual.indices = [0, 1];
+      const onRange = vi.fn();
+      await act(async () => root.render(<DatabaseView {...props} state={{ ...state, layout: "grid" }} rows={[]}
+        range={{ total: 50_000, rowAt: index => ({ id: `row-${index}` }) }}
+        cardSize={{ minWidth: 220, height: 200 }} renderCard={row => row.id} onRange={onRange} />));
+      expect(virtual.count).toBe(25_000);
+      expect(onRange).toHaveBeenLastCalledWith(0, 3);
+      expect(host.querySelectorAll('.kx-db-card')).toHaveLength(4);
+      expect((host.querySelector('.kx-db-grid-row') as HTMLElement).style.height).toBe("180px");
+    } finally { width.mockRestore(); }
+  });
 
 });

@@ -37,7 +37,6 @@ export function useDatabaseTable({ databaseId, workspaceId, invoke, on, focused,
     const next = new DatabaseClient(databaseCommands(invoke, workspaceId), workspaceId, databaseId, on);
     setClient(next);
     const off = next.subscribe(() => redraw((n) => n + 1));
-    next.setViewport({}, 0, 40, focused ? "foreground" : "visible");
     void next.open().catch((error) => {
       if (active) {
         next.error = error;
@@ -104,14 +103,15 @@ export function useDatabaseTable({ databaseId, workspaceId, invoke, on, focused,
     setSelected(next);
   };
   useEffect(() => {
-    if (!client) return;
+    if (!client?.schema || (!savedView && client.schema.views.length)) return;
+    if (["board", "calendar", "timeline"].includes(String(savedView?.layout))) { client.setViewportRanges(spec, [], focused ? "foreground" : "visible"); return; }
     client.setViewport(spec, 0, 40, focused ? "foreground" : "visible");
     view.current?.scrollToIndex(0);
     replaceSelection(new Map());
     selectionAnchor.current = undefined;
     selectionRequest.current++;
     // specKey captures the host view definition; changing it restarts at its first window.
-  }, [client, specKey]);
+  }, [client, !!client?.schema, client?.schema?.views.length, specKey, savedView?.id, savedView?.layout]);
   const saveView = (next: Record<string, unknown>) => {
     if (!client) return;
     viewRef.current = next;

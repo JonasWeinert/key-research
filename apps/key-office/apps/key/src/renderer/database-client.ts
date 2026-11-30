@@ -5,19 +5,33 @@ import type { RangeGroup } from "./database-range-model";
 
 export interface DatabaseRef { kind: string; id: string; anchor?: string | null }
 export interface ResolvedDatabaseRef extends DatabaseRef { title: string; exists: boolean; detail?: string | null; anchorLabel?: string | null }
-export interface DatabaseColumn { id: string; name: string; type: string; config: unknown }
-export interface DatabaseSchema { columns: DatabaseColumn[]; titleColumn: string; views: Record<string, unknown>[] }
+export interface DatabaseColumn { id: string; name: string; type: string; config: unknown; resultType?: "text" | "number" | "date" | "boolean" }
+export interface DatabaseRollupField { id: string; name: string; type: string; of: "database" | "source" }
+export interface DatabaseFormulaCheck { ok: boolean; resultType?: "text" | "number" | "date" | "boolean"; error?: { message: string; from: number; to: number }; fields: { id: string; name: string; type: string }[]; blocks?: import("./FormulaBuilder").Block }
+export type DatabaseLayout = "table" | "board" | "list" | "gallery" | "calendar" | "timeline";
+export interface DatabaseLayoutOptions {
+  board?: { groupColumn: string; subGroupColumn?: string; hiddenGroups: string[]; collapsedGroups: string[]; properties: string[] };
+  list?: { properties: string[] };
+  gallery?: { properties: string[]; size: "small" | "medium" | "large" };
+  calendar?: { dateColumn: string; mode: "month" | "week" };
+  timeline?: { startColumn: string; endColumn?: string; zoom: "day" | "week" | "month" | "quarter"; properties: string[] };
+}
+export interface DatabaseSchema { columns: DatabaseColumn[]; titleColumn: string; doneColumn?: string | null; views: Record<string, unknown>[] }
 export interface DatabaseRow { id: string; rank: string; subject: DatabaseRef | null; cells: Record<string, unknown>; revision: number; createdAt: number; updatedAt: number }
+export interface DatabaseWindowRow extends DatabaseRow { parentId: string | null; depth: number; childCount: number; childDone: number; context: boolean }
 export interface DatabasePageRow extends DatabaseRow { databaseId: string; body: string }
 export type DatabaseFilter = { kind: "all" | "any"; filters: DatabaseFilter[] } | { kind: "not"; filter: DatabaseFilter } | { kind: "condition"; column: string; op: string; value: unknown };
-export interface DatabaseViewSpec { filter?: DatabaseFilter | null; sorts?: { column: string; descending?: boolean }[]; group?: string | null; search?: string }
-export interface DatabaseWindow { revision: number; rows: DatabaseRow[]; groups: { value: unknown; count: number; offset: number }[]; total: number; resolvedRefs: ResolvedDatabaseRef[] }
+export interface DatabaseViewSpec { filter?: DatabaseFilter | null; sorts?: { column: string; descending?: boolean }[]; group?: string | null; search?: string; nested?: boolean; collapsedRows?: string[]; utcOffsetMinutes?: number }
+export interface DatabaseWindow { revision: number; rows: DatabaseWindowRow[]; groups: { key: string; value: unknown; count: number; offset: number }[]; total: number; resolvedRefs: ResolvedDatabaseRef[] }
 export interface DatabaseOpen { schema: DatabaseSchema; revision: number; rowCount: number }
 export interface DatabaseRecord { id: string; kind: string; documentHash: string | null; title: string; properties: Record<string, unknown>; body: string; revision: number; updatedAt: number }
 export type DatabaseOp =
   | { type: "setCell"; rowId: string; columnId: string; value: unknown }
-  | { type: "addRow"; rowId?: string; rank: string; subject?: DatabaseRef | null; cells?: Record<string, unknown>; body?: string }
+  | { type: "addRow"; rowId?: string; rank: string; subject?: DatabaseRef | null; cells?: Record<string, unknown>; body?: string; parentId?: string | null }
+  | { type: "setParent"; rowId: string; parentId: string | null; after?: string | null }
+  | { type: "indent" | "outdent"; rowId: string }
   | { type: "deleteRow"; rowId: string } | { type: "moveRow"; rowId: string; rank: string }
+  | { type: "setDoneColumn"; columnId: string | null }
   | { type: "setBody"; rowId: string; body: string }
   | { type: "addColumn"; column: DatabaseColumn; index?: number } | { type: "updateColumn"; column: DatabaseColumn }
   | { type: "deleteColumn"; columnId: string } | { type: "reorderColumns"; columnIds: string[] }
@@ -30,9 +44,11 @@ export type DatabaseResidency = "shown" | "warm" | "putAway";
 export function databaseCommands(invoke: Invoke, workspaceId: string) {
   return {
     create: (title: string) => invoke<DatabaseRecord>("store_database_create", { title }, workspaceId),
+    formulaCheck: (databaseId: string, formula: string, columnId?: string) => invoke<DatabaseFormulaCheck>("store_database_formula_check", { databaseId, formula, ...(columnId ? { columnId } : {}) }, workspaceId),
+    rollupFields: (databaseId: string, relation: string) => invoke<{ fields: DatabaseRollupField[] }>("store_database_rollup_fields", { databaseId, relation }, workspaceId),
     open: (databaseId: string) => invoke<DatabaseOpen>("store_database_open", { databaseId }, workspaceId),
-    window: (databaseId: string, view: DatabaseViewSpec, offset: number, limit: number, priority: "foreground" | "visible" = "foreground") =>
-      invoke<DatabaseWindow>("store_database_window", { databaseId, view, offset, limit, $priority: priority }, workspaceId),
+    window: (databaseId: string, view: DatabaseViewSpec, offset: number, limit: number, priority: "foreground" | "visible" = "foreground", group?: string) =>
+      invoke<DatabaseWindow>("store_database_window", { databaseId, view, offset, limit, $priority: priority, ...(group !== undefined ? { group } : {}) }, workspaceId),
     apply: (databaseId: string, baseRevision: number, ops: DatabaseOp[]) => invoke<DatabaseApply>("store_database_apply", { databaseId, baseRevision, ops }, workspaceId),
     rowIds: (databaseId: string, view: DatabaseViewSpec, offset: number, limit: number) => invoke<{ revision: number; ids: string[] }>("store_database_row_ids", { databaseId, view, offset, limit }, workspaceId),
     rowPosition: (databaseId: string, rowId: string, view: DatabaseViewSpec) => invoke<number | null>("store_database_row_position", { databaseId, rowId, view }, workspaceId),
@@ -47,17 +63,18 @@ export function databaseCommands(invoke: Invoke, workspaceId: string) {
 
 /** Apply schema operations only; row ordering and membership remain host-owned. */
 export function applySchemaOps(base: DatabaseSchema, ops: DatabaseOp[]): DatabaseSchema {
-  let columns = base.columns, views = base.views;
+  let columns = base.columns, views = base.views, doneColumn = base.doneColumn;
   for (const op of ops) {
-    if (op.type === "addColumn") { columns = [...columns]; columns.splice(Math.min(op.index ?? columns.length, columns.length), 0, op.column); }
-    else if (op.type === "updateColumn") columns = columns.map(column => column.id === op.column.id ? op.column : column);
-    else if (op.type === "deleteColumn") columns = columns.filter(column => column.id !== op.columnId);
+    if (op.type === "addColumn") { columns = [...columns]; columns.splice(Math.min(op.index ?? columns.length, columns.length), 0, op.column); if (!doneColumn && op.column.type === "checkbox") doneColumn = op.column.id; }
+    else if (op.type === "updateColumn") { columns = columns.map(column => column.id === op.column.id ? op.column : column); if (doneColumn === op.column.id && op.column.type !== "checkbox") doneColumn = null; }
+    else if (op.type === "deleteColumn") { columns = columns.filter(column => column.id !== op.columnId); if (doneColumn === op.columnId) doneColumn = null; }
     else if (op.type === "reorderColumns") { const byId = new Map(columns.map(column => [column.id, column])); columns = op.columnIds.flatMap(id => byId.has(id) ? [byId.get(id)!] : []); }
+    else if (op.type === "setDoneColumn") doneColumn = op.columnId;
     else if (op.type === "addView") views = [...views, op.view];
     else if (op.type === "updateView") views = views.map(view => view.id === op.view.id ? op.view : view);
     else if (op.type === "deleteView") views = views.filter(view => view.id !== op.viewId);
   }
-  return columns === base.columns && views === base.views ? base : { ...base, columns, views };
+  return columns === base.columns && views === base.views && doneColumn === base.doneColumn ? base : { ...base, columns, views, doneColumn };
 }
 
 type Commands = ReturnType<typeof databaseCommands>;
@@ -157,6 +174,8 @@ export class DatabaseClient {
     return this.projectedGroups;
   }
   get cachedWindowCount() { return this.windows.size; }
+  /** Group references are supplied alongside each window and follow the bounded cache. */
+  get groupRefs(): ResolvedDatabaseRef[] { return this.windows.values().next().value?.resolvedRefs ?? []; }
   /** Row positions and groups are always those supplied by the host. */
   getWindow(offset: number): DatabaseWindow | undefined {
     const window = this.windows.get(Math.floor(offset / WINDOW) * WINDOW);
@@ -184,7 +203,7 @@ export class DatabaseClient {
     const fallback = this.pending.flatMap(item => item.viewKey === this.viewKey && item.intent?.kind === "move" && "base" in item.intent.row && item.intent.row.base === token.base && item.intent.fallback ? [item.intent.fallback] : []).at(-1);
     return fallback ? { row: this.withPendingCells(fallback.row), refs: fallback.refs } : undefined;
   }
-  private withPendingCells(row: DatabaseRow): DatabaseRow {
+  private withPendingCells<T extends DatabaseRow>(row: T): T {
     if (!this.cellOverlay) {
       this.cellOverlay = new Map();
       for (const item of this.pending) for (const op of item.ops ?? []) if (op.type === "setCell") {
@@ -422,7 +441,7 @@ export class DatabaseClient {
       const page = Math.floor(index / WINDOW) * WINDOW;
       let window = next.get(page);
       if (!window) { window = { revision: result.revision, rows: [], total: acknowledged.length, groups: [], resolvedRefs: [] }; next.set(page, window); }
-      window.rows[index - page] = row;
+      window.rows[index - page] = { parentId: null, depth: 0, childCount: 0, childDone: 0, context: false, ...row };
       let sources = referenceSources.get(page);
       if (!sources) { sources = new Set(); referenceSources.set(page, sources); }
       if (source !== undefined && sources.has(source)) return;

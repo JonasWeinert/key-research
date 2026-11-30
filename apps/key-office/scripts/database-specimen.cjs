@@ -111,7 +111,44 @@ async function main() {
       assert.equal(await row.locator('.key-db-row-affordances').evaluate(el => getComputedStyle(el).opacity), "1");
       assert.equal(await row.getByRole("button", { name: "Open row" }).count(), 1);
       await page.screenshot({ path: `/tmp/database-specimen-${theme}-hover.png` });
-      console.log(`${theme}: grouped and filtered table, missing relation, details, focus and scrolling verified`);
+      await page.getByRole("tab", { name: "Tasks" }).click();
+      const disclosure = page.locator(".key-db-row-disclosure").first();
+      await disclosure.waitFor();
+      assert.equal(await page.getByRole("button", { name: /Columns/ }).count(), 0);
+      assert.equal(await disclosure.getAttribute("aria-expanded"), "true");
+      await page.screenshot({ path: `/tmp/database-specimen-${theme}-tasks.png` });
+      await disclosure.click();
+      assert.equal(await disclosure.getAttribute("aria-expanded"), "false");
+      await page.getByRole("tab", { name: "Gallery" }).click();
+      await page.locator(".key-db-gallery-content").first().waitFor();
+      assert.equal(await page.getByRole("button", { name: /Columns/ }).count(), 0);
+      assert.equal(await page.getByRole("button", { name: /Group/ }).count(), 0);
+      await page.screenshot({ path: `/tmp/database-specimen-${theme}-gallery.png` });
+      await page.getByRole("tab", { name: "Board" }).click();
+      await page.locator(".key-db-board-card").first().waitFor();
+      await page.screenshot({ path: `/tmp/database-specimen-${theme}-board.png` });
+      await page.getByRole("tab", { name: "Calendar" }).click();
+      await page.locator(".key-db-calendar-day").first().waitFor();
+      await page.getByRole("button", { name: "Next period" }).click();
+      await page.locator(".key-db-calendar-card").first().waitFor();
+      await page.screenshot({ path: `/tmp/database-specimen-${theme}-calendar.png` });
+      await page.locator('[aria-label="No date"]').scrollIntoViewIfNeeded();
+      assert.ok(await page.locator('[aria-label="No date"] .key-db-calendar-card').count());
+      await page.screenshot({ path: `/tmp/database-specimen-${theme}-calendar-tray.png` });
+      await page.getByRole("tab", { name: "Timeline" }).click();
+      await page.locator(".key-db-timeline-bar").first().waitFor();
+      await page.screenshot({ path: `/tmp/database-specimen-${theme}-timeline.png` });
+      const timelineScroll = await page.evaluate(() => {
+        const body = document.querySelector('.key-db-timeline-body');
+        const title = document.querySelector('.key-db-timeline-title');
+        const bar = document.querySelector('.key-db-timeline-bar');
+        const before = [title.getBoundingClientRect().top, bar.getBoundingClientRect().top];
+        body.scrollTop = 200;
+        return { scroll: body.scrollTop, title: title.getBoundingClientRect().top - before[0], bar: bar.getBoundingClientRect().top - before[1] };
+      });
+      assert.ok(timelineScroll.scroll > 0, "timeline rows must scroll vertically");
+      assert.equal(timelineScroll.title, timelineScroll.bar, "timeline titles and bars must scroll together");
+      console.log(`${theme}: table, nested list, gallery, board, calendar and timeline captured`);
     }
     assert.deepEqual(errors, []);
   } finally {

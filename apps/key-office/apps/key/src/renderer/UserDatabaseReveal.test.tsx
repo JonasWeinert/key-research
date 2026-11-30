@@ -28,7 +28,7 @@ it("reveals a filtered-out row in a temporary all-rows view and supports repeate
     if (command === "store_database_row_position") { positions.push(args!); return (Object.keys(args!.view as object).length ? null : 320) as T; }
     if (command === "store_database_window") {
       const offset = args!.offset as number;
-      return { revision: 1, total: 500, groups: [], resolvedRefs: [], rows: Array.from({ length: 200 }, (_, i) => ({ id: offset + i === 320 ? "target" : `r${offset+i}`, rank: "A", subject: null, cells: {}, revision: 1, createdAt: 0, updatedAt: 0 })) } as T;
+      return { revision: 1, total: 500, groups: [], resolvedRefs: [], rows: Array.from({ length: 200 }, (_, i) => ({ id: offset + i === 320 ? "target" : `r${offset+i}`, rank: "A", subject: null, cells: {}, revision: 1, createdAt: 0, updatedAt: 0, parentId: null, depth: 0, childCount: 0, childDone: 0, context: false })) } as T;
     }
     throw new Error(command);
   };

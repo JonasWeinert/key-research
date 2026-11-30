@@ -6,17 +6,30 @@ import { afterEach, expect, it, vi } from "vitest";
 import { DatabaseRowPeek } from "./DatabaseRowPeek";
 import type { DatabaseClient } from "./database-client";
 import type { Invoke } from "./library-api";
+function windowRow(row: { databaseId: string; body: string; [key: string]: unknown }) { const { databaseId, body, ...rest } = row; return rest; }
 vi.mock("./GlobalDrawer", () => ({ GlobalDrawer: ({ children, presentation }: { children: ReactNode; presentation: string }) => <div data-presentation={presentation}>{children}</div> }));
 vi.mock("./note-sources", () => ({ noteSources: () => ({ searchSources: async () => [], resolveSource: async () => undefined, onOpenSource: () => {}, searchItems: async () => [], onOpenItem: () => {} }) }));
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const host = document.createElement("div"); document.body.appendChild(host); const root = createRoot(host);
 afterEach(async () => { await act(async () => root.render(null)); });
+it("shows the resolved parent row as a breadcrumb", async () => {
+  const row = { id: "child", databaseId: "db", rank: "A", subject: null, cells: { title: "Child" }, body: "", revision: 1, createdAt: 0, updatedAt: 0 };
+  const invoke: Invoke = async <T,>(command: string, args?: Record<string, unknown>) => {
+    if (command === "store_database_row") return row as T;
+    if (command === "store_database_window") return { revision: 1, rows: [{ ...windowRow(row), parentId: "parent", depth: 1, childCount: 0, childDone: 0, context: false }], total: 1, groups: [], resolvedRefs: [] } as T;
+    if (command === "store_database_resolve") { expect(args?.refs).toEqual([{ kind: "record", id: "db", anchor: "row:parent" }]); return [{ kind: "record", id: "db", anchor: "row:parent", title: "Tasks", anchorLabel: "Parent task", exists: true }] as T; }
+    throw Error(command);
+  };
+  const client = { databaseId: "db", revision: 1, schema: { titleColumn: "title", columns: [{ id: "title", name: "Title", type: "title", config: {} }], views: [] } } as unknown as DatabaseClient;
+  await act(async () => { root.render(<DatabaseRowPeek client={client} rowId="child" index={0} total={1} onNavigate={async () => {}} spec={{ nested: true }} invoke={invoke} workspaceId="w" onClose={() => {}} />); });
+  await vi.waitFor(() => expect(host.querySelector('nav[aria-label="Parent row"]')?.textContent).toContain("Parent task"));
+});
 it("loads row properties and embeds the note editor, saving the body through apply", async () => {
   const writes: unknown[] = [];
   const row = { id: "r", databaseId: "db", rank: "A", subject: null, cells: { title: "Row title", status: "Ready" }, body: "Hello", revision: 1, createdAt: 0, updatedAt: 0 };
   const invoke: Invoke = async <T,>(command: string, args?: Record<string, unknown>) => {
     if (command === "store_database_row") return row as T;
-    if (command === "store_database_window") return { revision: 1, rows: [row], total: 1, groups: [], resolvedRefs: [] } as T;
+    if (command === "store_database_window") return { revision: 1, rows: [{ ...windowRow(row), parentId: null, depth: 0, childCount: 0, childDone: 0, context: false }], total: 1, groups: [], resolvedRefs: [] } as T;
     if (command === "store_database_apply") { writes.push(args?.ops); return { revision: 2, rows: [], deletedRowIds: [], entry: null } as T; }
     throw Error(command);
   };
@@ -38,7 +51,7 @@ it("saves the editor's final flush even when the peek unmounts", async () => {
   const row = { id: "r", databaseId: "db", rank: "A", subject: null, cells: { title: "Row" }, body: "Before", revision: 1, createdAt: 0, updatedAt: 0 };
   const invoke: Invoke = async <T,>(command: string, args?: Record<string, unknown>) => {
     if (command === "store_database_row") return row as T;
-    if (command === "store_database_window") return { revision: 1, rows: [row], total: 1, groups: [], resolvedRefs: [] } as T;
+    if (command === "store_database_window") return { revision: 1, rows: [{ ...windowRow(row), parentId: null, depth: 0, childCount: 0, childDone: 0, context: false }], total: 1, groups: [], resolvedRefs: [] } as T;
     if (command === "store_database_apply") { writes.push(args?.ops); return { revision: 2, rows: [], deletedRowIds: [], entry: null } as T; }
     throw Error(command);
   };
@@ -60,7 +73,7 @@ it("waits for the final body save before navigating and keeps the row open on fa
   const row = { id: "r", databaseId: "db", rank: "A", subject: null, cells: { title: "Row" }, body: "Before", revision: 1, createdAt: 0, updatedAt: 0 };
   const invoke: Invoke = async <T,>(command: string, args?: Record<string, unknown>) => {
     if (command === "store_database_row") return row as T;
-    if (command === "store_database_window") return { revision: 1, rows: [row], total: 3, groups: [], resolvedRefs: [] } as T;
+    if (command === "store_database_window") return { revision: 1, rows: [{ ...windowRow(row), parentId: null, depth: 0, childCount: 0, childDone: 0, context: false }], total: 3, groups: [], resolvedRefs: [] } as T;
     if (command === "store_database_apply") { writes.push(String((args!.ops as { body: string }[])[0].body)); await pending; if (fail) throw Error("save failed"); return { revision: 2 } as T; }
     throw Error(command);
   };

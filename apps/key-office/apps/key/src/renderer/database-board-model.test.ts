@@ -1,0 +1,40 @@
+import { expect, it, vi } from "vitest";
+import { boardCellValue, boardGroups, prepareBoardReorder } from "./database-board-model";
+import { databaseCommands } from "./database-client";
+import type { Invoke } from "./library-api";
+it("uses configured select order and keeps empty options and host counts", () => {
+  const column = { id: "s", name: "Status", type: "select", config: { options: [{ id: "a", name: "A" }, { id: "b", name: "B" }] } };
+  const groups = boardGroups(column, [{ key: "b", value: { id: "b", name: "B" }, count: 5 }, { key: "", value: null, count: 2 }]);
+  expect(groups.map(({ key, count }) => [key, count])).toEqual([["a", 0], ["b", 5], ["", 2]]);
+  expect(boardCellValue(column, groups[1])).toBe("b");
+  expect(boardCellValue(column, groups[2])).toBeNull();
+});
+
+it("uses group-relative host windows to rank before a card and detects stale targets", async () => {
+  const rows = [{ id: "first", rank: "A" }, { id: "moving", rank: "C" }, { id: "target", rank: "E" }].map(row => ({ subject: null, cells: {}, revision: 1, createdAt: 0, updatedAt: 0, parentId: null, depth: 0, childCount: 0, childDone: 0, context: false, ...row }));
+  const invoke = vi.fn(async (command: string, args: Record<string, unknown> = {}) => {
+    if (command === "store_database_window") return { revision: 1, total: rows.length, groups: [{ key: "ready", value: "ready", count: rows.length, offset: 0 }], resolvedRefs: [], rows: rows.slice(Number(args.offset), Number(args.offset) + Number(args.limit)) };
+    if (command === "store_database_rank_between") return "B";
+    throw Error(command);
+  });
+  const commands = databaseCommands(invoke as Invoke, "workspace");
+  const view = { group: "status" };
+  expect(await prepareBoardReorder(commands, "db", view, "ready", "moving", { id: "target", offset: 2 })).toEqual([{ type: "moveRow", rowId: "moving", rank: "B" }]);
+  expect(invoke).toHaveBeenCalledWith("store_database_window", expect.objectContaining({ group: "ready", offset: 0, limit: 3 }), "workspace");
+  expect(invoke).toHaveBeenCalledWith("store_database_rank_between", { left: "A", right: "E" }, "workspace");
+  await expect(prepareBoardReorder(commands, "db", view, "ready", "moving", { id: "stale", offset: 2 })).rejects.toThrow("group order changed");
+  await expect(prepareBoardReorder(commands, "db", { ...view, sorts: [{ column: "title" }] }, "ready", "moving", { id: "target", offset: 2 })).rejects.toThrow("sorted board");
+});
+it("maps checkbox and relation group values without parsing reference ids", () => {
+  const checkbox = { id: "c", name: "Done", type: "checkbox", config: {} };
+  expect(boardGroups(checkbox, []).map(group => boardCellValue(checkbox, group))).toEqual([false, true]);
+  const relation = { id: "r", name: "Related", type: "relation", config: {} };
+  const ref = { kind: "record", id: "with:colon", anchor: "row:a" };
+  const other = { kind: "source", id: "second" };
+  const groups = boardGroups(relation, [{ key: "record:with:colon#row:a", value: ref, count: 1 }, { key: "", value: null, count: 1 }], [{ ...ref, title: "Database", anchorLabel: "Task", exists: true }]);
+  expect(groups[0].label).toBe("Database · Task");
+  expect(boardCellValue(relation, groups[0], [{ kind: "source", id: "first" }, other])).toEqual([ref, other]);
+  expect(boardCellValue(relation, groups[1], [ref, other])).toEqual([]);
+  expect(boardCellValue(relation, groups[0], [other, ref])).toEqual([ref, other]);
+  expect(() => boardCellValue(relation, { key: "bad", value: null, label: "Bad", count: 0 })).toThrow();
+});

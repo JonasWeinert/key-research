@@ -4,7 +4,11 @@ export type RangeSlot = { kind: "group"; group: RangeGroup } | { kind: "row"; in
 
 /** Select-option groups keep their identity when the option is renamed. */
 export function rangeGroupKey(value: unknown): string {
-  if (value && typeof value === "object" && !Array.isArray(value) && typeof (value as { id?: unknown }).id === "string") return `option:${(value as { id: string }).id}`;
+  if (value && typeof value === "object" && !Array.isArray(value) && typeof (value as { id?: unknown }).id === "string") {
+    const item = value as { id: string; kind?: unknown; anchor?: unknown };
+    if (typeof item.kind === "string") return `ref:${JSON.stringify([item.kind, item.id, item.anchor ?? null])}`;
+    return `option:${item.id}`;
+  }
   return `value:${JSON.stringify(value)}`;
 }
 

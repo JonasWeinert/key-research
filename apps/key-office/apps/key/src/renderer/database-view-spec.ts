@@ -3,7 +3,9 @@ import type { DatabaseViewState } from "./database-view-model";
 
 export function viewSpec(view: Record<string, unknown> | undefined, search: string): DatabaseViewSpec {
   const sorts = Array.isArray(view?.sorts) ? view.sorts.filter((entry): entry is { column: string; descending?: boolean } => !!entry && typeof entry === "object" && typeof entry.column === "string") : [];
-  return { filter: (view?.filter ?? null) as DatabaseFilter | null, sorts, group: typeof view?.group === "string" ? view.group : null, search };
+  return { filter: (view?.filter ?? null) as DatabaseFilter | null, sorts, group: typeof view?.group === "string" ? view.group : null, search, utcOffsetMinutes: -new Date().getTimezoneOffset(),
+    ...(view?.nested === true ? { nested: true, collapsedRows: Array.isArray(view.collapsedRows) ? view.collapsedRows.filter((id): id is string => typeof id === "string") : [] } : {}),
+  };
 }
 export function applyViewPatch(view: Record<string, unknown>, patch: Partial<DatabaseViewState>): Record<string, unknown> {
   return { ...view,
@@ -12,11 +14,16 @@ export function applyViewPatch(view: Record<string, unknown>, patch: Partial<Dat
     ...(Object.prototype.hasOwnProperty.call(patch, "group") ? { group: patch.group ?? null } : {}),
   };
 }
-export function groupLabel(value: unknown): string {
+export function groupLabel(value: unknown, refs: import("./database-client").ResolvedDatabaseRef[] = []): string {
   if (value == null || value === "" || (Array.isArray(value) && !value.length)) return "Empty";
-  if (Array.isArray(value)) return value.map(groupLabel).join(", ");
+  if (Array.isArray(value)) return value.map(item => groupLabel(item, refs)).join(", ");
   if (typeof value === "object") {
-    const object = value as { name?: unknown; label?: unknown };
+    const object = value as { name?: unknown; label?: unknown; kind?: unknown; id?: unknown; anchor?: unknown };
+    if (typeof object.kind === "string" && typeof object.id === "string") {
+      const ref = refs.find(item => item.kind === object.kind && item.id === object.id && (item.anchor ?? null) === (object.anchor ?? null));
+      if (ref) return [ref.title, ref.anchorLabel].filter(Boolean).join(" · ");
+      return object.id;
+    }
     return String(object.name ?? object.label ?? JSON.stringify(value));
   }
   return String(value);
@@ -34,4 +41,11 @@ export function setGroupCollapsed(view: Record<string, unknown>, column: string,
   if (collapsed) keys.add(key); else keys.delete(key);
   const previous = view.collapsedGroups && typeof view.collapsedGroups === "object" && !Array.isArray(view.collapsedGroups) ? view.collapsedGroups : {};
   return { ...view, collapsedGroups: { ...previous, [column]: [...keys] } };
+}
+
+/** Persist disclosure state in the view; the host decides which descendants are visible. */
+export function setRowCollapsed(view: Record<string, unknown>, rowId: string, collapsed: boolean): Record<string, unknown> {
+  const ids = new Set(Array.isArray(view.collapsedRows) ? view.collapsedRows.filter((id): id is string => typeof id === "string") : []);
+  if (collapsed) ids.add(rowId); else ids.delete(rowId);
+  return { ...view, collapsedRows: [...ids] };
 }

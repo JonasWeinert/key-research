@@ -200,6 +200,9 @@
   border-bottom: 1px solid var(--kx-line);
 }
 .key-db-row-properties > div > span:first-child { color: var(--kx-text-3); }
+.key-db-subitems h3 { margin: 0 0 8px; font-size: 13px; color: var(--kx-text-3); }
+.key-db-subitem, .key-db-subitems form { display: flex; align-items: center; gap: 8px; }
+.key-db-subitems form input { min-width: 0; flex: 1; }
 
 .key-user-database .kx-table-row[data-linked-row="true"] { outline: 2px solid var(--kx-accent); outline-offset: -2px; }
 
@@ -322,8 +325,23 @@
   opacity: 0;
 }
 .key-user-database .kx-db-cell { position: relative; }
+.key-db-cell-content { display: contents; }
+.key-user-database .key-db-list-row { display: flex; align-items: center; width: 100%; }
+.key-db-list-title { flex: 1; min-width: 0; }
+.key-db-list-property { flex: 0 1 180px; min-width: 0; color: var(--kx-text-2); }
+.key-db-list-progress { flex: none; padding: 0 12px; color: var(--kx-text-2); font-size: 12px; }
+.key-db-gallery-content { display: flex; flex-direction: column; min-width: 0; padding: 12px; gap: 4px; }
+.key-db-gallery-title { font-weight: 600; }
+.key-db-gallery-property { color: var(--kx-text-2); }
+.key-user-database .kx-db-card { border: 1px solid var(--kx-line); background: var(--kx-bg-raised); overflow: hidden; }
+.key-db-nested-title { display: flex; align-items: center; height: 100%; min-width: 0; }
+.key-db-row-indent { flex: none; }
+.key-db-row-disclosure-space { flex: none; width: 18px; }
+.key-ui-root .key-db-row-disclosure.kui-button[data-size] { flex: none; width: 18px; min-width: 0; min-height: 0; padding: 2px; border: 0; background: transparent; box-shadow: none; color: var(--kx-text-2); }
+.key-db-nested-title > .key-db-cell-button, .key-db-nested-title > .key-db-relation-cell, .key-db-nested-title > .key-db-cell-editor { flex: 1; min-width: 0; }
 .key-user-database .kx-db-cell[data-pinned] { position: sticky; }
-.key-ui-root .key-db-row-affordances + .key-db-cell-button.kui-button[data-size] { padding-right: 34px; }
+.key-ui-root .key-db-row-affordances + .key-db-cell-content > .key-db-cell-button.kui-button[data-size],
+.key-ui-root .key-db-row-affordances + .key-db-nested-title > .key-db-cell-button.kui-button[data-size] { padding-right: 34px; }
 .key-user-database .kx-db-cell:first-child { color: var(--kx-text); }
 .kx-table-row:hover .key-db-row-affordances,
 .key-db-row-affordances:focus-within { opacity: 1; }
@@ -430,3 +448,63 @@
 .key-db-new-row-input { display: flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 12px; color: var(--kx-text-3); }
 .key-ui-root .key-db-new-row-input .kui-input { flex: 1; min-height: 30px; padding: 0; border: 0; border-radius: 0; color: var(--kx-text); background: transparent; font: 12px var(--kx-font); }
 .key-user-database .kui-empty { margin: 16px 20px; }
+
+.key-db-nested-drop { position: absolute; right: 0; height: 2px; background: var(--kx-accent); pointer-events: none; z-index: 2; }
+.key-db-nested-drop-before { top: 0; }
+.key-db-nested-drop-after { bottom: 0; }
+.key-db-nested-drop-inside { top: 50%; }
+
+.key-db-calendar { overflow: auto; padding: 16px; }
+.key-db-calendar-toolbar { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+.key-db-calendar-toolbar strong { flex: 1; }
+.key-db-calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(110px, 1fr)); }
+.key-db-calendar-weekday { padding: 6px 8px; color: var(--kx-text-2); font-size: 12px; }
+.key-db-calendar-day { min-height: 110px; min-width: 0; padding: 6px; border: 1px solid var(--kx-line); }
+.key-db-calendar-day-header { display: flex; justify-content: space-between; align-items: center; }
+.key-db-calendar-card { display: block; width: 100%; overflow: hidden; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
+.key-db-calendar-tray { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.key-db-calendar-tray .key-db-calendar-card { width: auto; }
+
+.key-db-board { display: flex; align-items: stretch; gap: 12px; overflow: auto; padding: 16px; min-height: 0; flex: 1; }
+.key-db-board-column { flex: 0 0 260px; display: flex; flex-direction: column; min-height: 240px; border-radius: 8px; background: var(--kx-bg-raised); }
+.key-db-board-column.is-collapsed { flex-basis: 150px; }
+.key-db-board-column header { display: flex; align-items: center; gap: 8px; padding: 8px; }
+.key-db-board-column header strong { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+.key-db-board-column header span, .key-db-board-card span, .key-db-board-card small { color: var(--kx-text-2); }
+.key-db-board-scroll { flex: 1; overflow-y: auto; min-height: 0; }
+.key-db-board-card { position: absolute; left: 8px; right: 8px; width: calc(100% - 16px); display: flex; flex-direction: column; align-items: flex-start; gap: 4px; overflow: hidden; text-align: left; padding: 10px; border: 1px solid var(--kx-line); border-radius: 6px; background: var(--kx-bg); color: var(--kx-text); }
+.key-db-board-card strong, .key-db-board-card span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.key-db-board-add { text-align: left; padding: 8px; }
+.key-db-board-hidden { display: flex; flex-direction: column; gap: 8px; min-width: 140px; }
+.key-db-layout-empty { padding: 24px; color: var(--kx-text-2); }
+
+.key-db-timeline { display: flex; flex: 1; flex-direction: column; min-height: 0; overflow: hidden; padding: 12px; }
+.key-db-timeline-toolbar { display: flex; align-items: center; gap: 8px; padding-bottom: 8px; }
+.key-db-timeline-body { display: flex; flex: 1; min-height: 0; overflow-y: auto; }
+.key-db-timeline-titles { flex: 0 0 230px; min-width: 0; }
+.key-db-timeline-title-head { height: 32px; padding: 6px 8px; border-bottom: 1px solid var(--kx-line); color: var(--kx-text-2); }
+.key-db-timeline-title { display: flex; align-items: center; overflow: hidden; border-bottom: 1px solid var(--kx-line); }
+.key-db-timeline-title button { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+.key-db-timeline-title span { color: var(--kx-text-2); }
+.key-db-timeline-scroll { flex: 1; min-width: 0; overflow-x: auto; }
+.key-db-timeline-axis { position: relative; background: var(--kx-bg-raised); }
+.key-db-timeline-ticks { position: relative; height: 32px; border-bottom: 1px solid var(--kx-line); }
+.key-db-timeline-ticks span { position: absolute; overflow: hidden; white-space: nowrap; height: 32px; padding: 6px 4px; border-left: 1px solid var(--kx-line); color: var(--kx-text-2); font-size: 11px; }
+.key-db-timeline-today { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--kx-accent); pointer-events: none; }
+.key-db-timeline-bar { position: absolute; height: 28px; display: flex; align-items: center; overflow: hidden; border-radius: 5px; background: var(--kx-accent); color: var(--kx-bg); cursor: grab; touch-action: none; }
+.key-db-timeline-bar span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.key-db-timeline-bar button { width: 8px; align-self: stretch; cursor: ew-resize; flex-shrink: 0; }
+
+.key-db-board button, .key-db-calendar button, .key-db-timeline button { font: inherit; color: inherit; }
+.key-db-board-column header button, .key-db-board-add, .key-db-board-hidden button, .key-db-calendar-toolbar button, .key-db-calendar-day-header button, .key-db-timeline-toolbar button, .key-db-timeline-title button, .key-db-timeline-bar button { border: 0; background: transparent; border-radius: 4px; }
+.key-db-board-column header button:hover, .key-db-board-add:hover, .key-db-board-hidden button:hover, .key-db-calendar-toolbar button:hover, .key-db-calendar-day-header button:hover, .key-db-timeline-toolbar button:hover, .key-db-timeline-title button:hover { background: var(--kx-bg-sunken); }
+.key-db-board-add { color: var(--kx-text-2); }
+.key-db-calendar-day-header button { color: var(--kx-text-2); }
+.key-db-calendar-card { border: 0; border-radius: 4px; padding: 4px 6px; background: var(--kx-bg-raised); color: var(--kx-text); }
+.key-db-timeline-bar button { padding: 0; background: transparent; }
+.key-db-timeline-bar button:hover { background: var(--kx-bg-sunken); }
+.key-db-timeline-scroll { overflow-y: hidden; }
+.key-db-layout-picker { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.key-db-layout-picker button { display: flex; align-items: center; gap: 8px; }
+.key-db-layout-picker button[aria-pressed="true"] { outline: 2px solid var(--kx-accent); }
+.key-db-layout-pages { display: flex; align-items: center; gap: 8px; padding: 4px 12px; color: var(--kx-text-2); }

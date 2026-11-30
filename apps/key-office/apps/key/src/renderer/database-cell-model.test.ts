@@ -31,6 +31,15 @@ describe("database cell model", () => {
     expect(safeDatabaseUrl("javascript:alert(1)")).toBeNull();
     expect(safeDatabaseUrl("https://example.org/path")).toBe("https://example.org/path");
   });
+  it("renders host-computed values as read-only, including errors and progress", () => {
+    const formula = { ...col("formula"), resultType: "boolean" as const };
+    expect(cellEditable(formula, row)).toBe(false);
+    expect(cellEditable(col("rollup"), row)).toBe(false);
+    expect(displayCell(formula, { ...row, cells: { c: false } })).toBe("Unchecked");
+    expect(displayCell(formula, { ...row, cells: { c: { error: "Cycle" } } })).toBe("Cycle");
+    expect(displayCell(col("rollup"), { ...row, cells: { c: { done: 2, total: 4 } } })).toBe("2 / 4 (50%)");
+    expect(displayCell(col("rollup"), { ...row, cells: { c: { done: 0, total: 0 } } })).toBe("0 / 0 (0%)");
+  });
   it("displays option names and keeps computed and bound titles read-only", () => {
     expect(displayCell(col("multiSelect", { options: [{ id: "a", name: "Ready" }] }), { ...row, cells: { c: ["a"] } })).toBe("Ready");
     expect(cellEditable(col("lookup"), row)).toBe(false);
