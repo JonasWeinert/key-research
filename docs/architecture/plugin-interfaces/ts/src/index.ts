@@ -74,6 +74,22 @@ export interface Signature {
 
 // Seams, hooks, events ---------------------------------------------------------------------
 
+/** Seams only the kernel provides; no plugin may provide or hook them. Checked against Rust's `SEAMS`. */
+export const SEALED_SEAMS = [
+  "kernel.secrets",
+  "kernel.scheduler",
+  "kernel.plugins",
+  "kernel.permissions",
+  "kernel.store.integrity",
+  "kernel.sync.conflicts",
+  "kernel.updates",
+  "kernel.audit",
+  "kernel.history",
+  "os.dialogs",
+  "os.dragOut",
+] as const;
+export type SealedSeam = (typeof SEALED_SEAMS)[number];
+
 export interface SeamProvision {
   seam: string;
   version: string;

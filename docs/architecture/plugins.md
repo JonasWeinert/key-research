@@ -4,7 +4,7 @@ Status: proposal for review (2026-11-30). Nothing is migrated yet. The contract 
 as compiling code in [`crates/key-plugin-api`](../../crates/key-plugin-api) and
 [`plugin-interfaces/`](plugin-interfaces) (TS types, WIT, JSON Schema and example manifests).
 
-**Sources.** Every decision cites one of these. **[Q1]–[Q14]** are the user's answers of
+**Sources.** Every decision cites one of these. **[Q1]–[Q15]** are the user's answers of
 2026-11-30 to this document's open questions, recorded in
 [§13](#13-decisions-on-the-open-questions).
 
@@ -327,9 +327,11 @@ actions are not interceptable [U]:
 | `kernel.updates` | package signatures, app and plugin updates | new; `key-extension-package` verifies digests |
 | `kernel.audit` | the audit log of sensitive calls | new |
 | `kernel.history` | undo, redo and the edit history; plugins observe `history.changed` but never provide or intercept it [Q6] | `library.history.*`, `journal.rs` |
+| `os.dialogs` | file and folder open/save panels; a replacement would see every file the user picks. Plugins call it with `os [dialogs]` [Q15] | `dialog.show*` in main |
+| `os.dragOut` | dragging items out as files; a replacement would see every file the user drags. Plugins call it with `os [dragOut]` [Q15] | `webContents.startDrag` |
 
 **Open seams** (the full table is `SEAMS` in [`seam.rs`](../../crates/key-plugin-api/src/seam.rs)):
-`os.share`, `os.mail`, `os.notifications`, `os.dialogs`, `os.files`, `os.dragOut`, `os.services` ([§2.11](#211-native-os-services)),
+`os.share`, `os.mail`, `os.notifications`, `os.files`, `os.services` ([§2.11](#211-native-os-services)),
 `kernel.sync.transport`, `kernel.settings.storage`, `pdf.renderer`, `pdf.text`, `ocr.engine`,
 `cite.processor`, `cite.styles`, `cite.locales`, `office.engine`, `office.citations`,
 `database.columnTypes`, `database.formula`, `note.editor`, `search.index`, `search.providers`,
@@ -510,22 +512,24 @@ quarantined shows why in one line.
 ### 2.11 Native OS services
 
 Every native OS interface is a kernel service in Rust, exposed as a seam behind the `os`
-permission; features that use one are plugins [Q12]. The kernel is each seam's default provider;
-a plugin may provide an alternative (a webmail composer for `os.mail`) and the user picks it under
-Providers. Window-bound presentation (sheets attached to a window, drag sessions) is drawn by a
+permission; features that use one are plugins [Q12]. Sharing, mail, notifications, open-with and
+reveal, and system services keep the kernel as default provider and accept replacements (a
+webmail composer for `os.mail`), which the user picks under Providers. **File and folder dialogs
+and drag-out are sealed** [Q15]: plugins may call them, with permission, but cannot provide or
+intercept them, because a replacement would see every file the user picks or drags. Window-bound presentation (sheets attached to a window, drag sessions) is drawn by a
 thin presenter in main, because only the process that owns the window can; the Rust service
 decides, resolves handles, checks the grant and writes the audit log.
 
-| Seam | Actions (sketch) | macOS implementation | Grant | Replaces today |
-|---|---|---|---|---|
-| `os.share` | `os.share.show {attachments, text, urls}` | `NSSharingServicePicker` (presenter in main) | `os [share]` | `main/share.ts` `ShareMenu` |
-| `os.mail` | `os.mail.compose {to, subject, body, attachments}` | `NSSharingService` `composeEmail` | `os [mail]` | nothing (Electron has no API) |
-| `os.notifications` | `os.notification.post/withdraw` | `UNUserNotificationCenter` | `os [notifications]` | `app-notices.ts` |
-| `os.dialogs` | `os.dialog.open/save {kinds, multiple, folders}` → file handles | `NSOpenPanel`/`NSSavePanel` (sheet via main) | `os [dialogs]` | `dialog.show*` calls in main |
-| `os.files` | `os.file.openWith {app?}`, `os.file.reveal` | `NSWorkspace` | `os [openWith]` | `file-open-in.ts`, Show in Finder |
-| `os.dragOut` | `os.drag.start {attachments}` | file promises (`NSFilePromiseProvider`, session via main) | `os [dragOut]` | `webContents.startDrag` calls |
-| `os.services` | `os.services.provide`, `os.services.invoke` | `NSServices`, `NSApp.servicesProvider` | `os [systemServices]` | none |
-| `kernel.secrets` (sealed) | `secrets.has`, `secrets.set` (via Settings only), secret placement in `net` | Keychain (`security-framework`) | `secrets` | `main/secrets.ts` `safeStorage` |
+| Seam | Actions (sketch) | macOS implementation | Grant | Replaceable | Replaces today |
+|---|---|---|---|---|---|
+| `os.share` | `os.share.show {attachments, text, urls}` | `NSSharingServicePicker` (presenter in main) | `os [share]` | yes | `main/share.ts` `ShareMenu` |
+| `os.mail` | `os.mail.compose {to, subject, body, attachments}` | `NSSharingService` `composeEmail` | `os [mail]` | yes | nothing (Electron has no API) |
+| `os.notifications` | `os.notification.post/withdraw` | `UNUserNotificationCenter` | `os [notifications]` | yes | `app-notices.ts` |
+| `os.dialogs` | `os.dialog.open/save {kinds, multiple, folders}` → file handles | `NSOpenPanel`/`NSSavePanel` (sheet via main) | `os [dialogs]` | **sealed** | `dialog.show*` calls in main |
+| `os.files` | `os.file.openWith {app?}`, `os.file.reveal` | `NSWorkspace` | `os [openWith]` | yes | `file-open-in.ts`, Show in Finder |
+| `os.dragOut` | `os.drag.start {attachments}` | file promises (`NSFilePromiseProvider`, session via main) | `os [dragOut]` | **sealed** | `webContents.startDrag` calls |
+| `os.services` | `os.services.provide`, `os.services.invoke` | `NSServices`, `NSApp.servicesProvider` | `os [systemServices]` | yes | none |
+| `kernel.secrets` (sealed) | `secrets.has`, `secrets.set` (via Settings only), secret placement in `net` | Keychain (`security-framework`) | `secrets` | **sealed** | `main/secrets.ts` `safeStorage` |
 
 Files cross these services as handles (`{workspaceId, itemId, file}` or a dialog result), never as
 paths a sandboxed plugin can read.
@@ -911,3 +915,4 @@ The user answered on 2026-11-30. No question is open.
 | Q12 | Mail compose and other native interfaces | **Changed**: every native OS interface is a kernel service in Rust behind an `os.*` seam and the `os` permission (share sheet, mail compose, notifications, file and folder dialogs, open-with and reveal, drag-out, system services; the Keychain is `kernel.secrets`). Features that use them are plugins | [§2.11](#211-native-os-services), [§6](#6-worked-examples); `Permission::Os`, `OsService`, `os.*` in `SEAMS`; Attach as Email example |
 | Q13 | Data grants per workspace | **Accepted**: asked once per workspace, "All workspaces" offered | [§2.7](#27-permissions-and-grants) |
 | Q14 | Replacing a core plugin's UI only via kit trees or webviews | **Accepted** | [§2.3](#23-services-and-seams), [§3.4](#34-sandboxed-webviews) |
+| Q15 | Should any `os.*` seam be sealed? | **Sealed: `os.dialogs` and `os.dragOut`** (callable with permission, never provided or intercepted, since a replacement would see every file the user picks or drags). Sharing, mail, notifications, open-with and reveal, and system services stay replaceable | [§2.3](#23-services-and-seams), [§2.11](#211-native-os-services); sealed in `SEAMS` and `SEALED_SEAMS`; `file_dialogs_and_drag_out_are_sealed_others_replaceable` |
