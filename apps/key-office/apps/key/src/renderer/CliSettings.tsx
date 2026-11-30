@@ -27,7 +27,10 @@ function Command({ text, label }: { text: string; label: string }) {
   );
 }
 
-export default function CliSettings({ api = bridge().cliInstall }: { api?: CliInstallBridge }) {
+/** The preload's `cliInstall` bridge; the shell's Bridge type doesn't name plugins' bridges. */
+const installBridge = () => (bridge() as { cliInstall?: CliInstallBridge }).cliInstall;
+
+export default function CliSettings({ api = installBridge() }: { api?: CliInstallBridge }) {
   const [status, setStatus] = useState<CliInstallStatus>();
   const [chosen, setChosen] = useState<string>();
   const [busy, setBusy] = useState(false), [error, setError] = useState<string>();

@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ApiCredentials } from "./credentials";
 import { ApiHttpHandler } from "./http";
-import { ApiPairing, pairingGrant, validatePairing, type PairingAnswer } from "./pairing";
+import { ApiPairing, pairingGrant, validatePairing, type PairingAnswer, type PairingPrompt } from "./pairing";
 import { LocalApiServer } from "./server";
 import { request, MemoryResponse } from "./http-testing";
 import { fixture } from "./testing";
@@ -18,7 +18,7 @@ const workspaces = async () => [{ id: "w1", name: "Thesis" }, { id: "w2", name: 
 async function setup(answer: (workspaceId: string | undefined) => PairingAnswer | undefined) {
   const dir = await mkdtemp(join(tmpdir(), "key-api-pair-")); dirs.push(dir);
   const credentials = new ApiCredentials(join(dir, "clients.json"));
-  const ask = vi.fn(async (workspaceId: string | undefined) => answer(workspaceId));
+  const ask = vi.fn(async (workspaceId: string | undefined, _prompt: PairingPrompt) => answer(workspaceId));
   const pairing = new ApiPairing({ credentials, workspaces, ask });
   const f = fixture();
   const handler = new ApiHttpHandler({ credentials, actions: f.api, version: "1.2.3", pairing, session: { workspaces, current: (id) => credentials.current(id), revoke: (id) => credentials.revoke(id) } });
