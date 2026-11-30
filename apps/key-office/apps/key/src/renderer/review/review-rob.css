@@ -126,7 +126,7 @@
 .kx-rob-short {
   display: inline-flex;
   align-items: center;
-  height: 17px;
+  height: 18px;
   padding: 0 4px;
   border-radius: var(--kx-radius-sm);
   background: var(--kx-fill);

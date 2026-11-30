@@ -24,7 +24,7 @@
   display: grid;
   place-items: center;
   color: var(--kx-text-2);
-  font: 15px var(--kx-font);
+  font: var(--kx-font-size-title3) var(--kx-font);
 }
 .kx-show-end {
   position: absolute;
@@ -33,7 +33,7 @@
   right: 0;
   text-align: center;
   color: var(--kx-text-2);
-  font: 15px var(--kx-font);
+  font: var(--kx-font-size-title3) var(--kx-font);
 }
 .kx-show-blank {
   position: absolute;
@@ -47,7 +47,7 @@
   position: absolute;
   width: 14px;
   height: 14px;
-  margin: -7px 0 0 -7px;
+  margin: -8px 0 0 -8px;
   border-radius: 50%;
   background: var(--kx-show-laser);
   box-shadow: 0 0 10px 4px var(--kx-show-laser-glow);
@@ -58,11 +58,11 @@
   bottom: 24px;
   left: 50%;
   transform: translateX(-50%);
-  padding: 8px 14px;
-  border-radius: 8px;
+  padding: 8px 12px;
+  border-radius: var(--kx-radius-md);
   background: var(--kx-bg-raised);
   color: var(--kx-red);
-  font: 13px var(--kx-font);
+  font: var(--kx-font-size-body) var(--kx-font);
 }
 
 .kx-presenter {
@@ -71,10 +71,10 @@
   display: grid;
   grid-template-rows: auto 1fr auto;
   gap: 12px;
-  padding: 14px 18px;
+  padding: 12px 16px;
   background: var(--kx-bg-sunken);
   color: var(--kx-text);
-  font: 13px var(--kx-font);
+  font: var(--kx-font-size-body) var(--kx-font);
   user-select: none;
 }
 .kx-presenter button {
@@ -82,8 +82,8 @@
   color: var(--kx-text);
   background: var(--kx-fill);
   border: 0;
-  border-radius: 6px;
-  padding: 4px 10px;
+  border-radius: var(--kx-radius-sm);
+  padding: 4px 8px;
   cursor: default;
 }
 .kx-presenter button:hover {
@@ -96,7 +96,7 @@
 .kx-presenter-bar {
   display: flex;
   align-items: center;
-  gap: 18px;
+  gap: 16px;
 }
 .kx-presenter-timer {
   display: flex;
@@ -104,7 +104,7 @@
   gap: 6px;
 }
 .kx-presenter-elapsed {
-  font: 600 22px var(--kx-font-display);
+  font: 600 var(--kx-font-size-title1) var(--kx-font-display);
   font-variant-numeric: tabular-nums;
   min-width: 4.5em;
 }
@@ -124,7 +124,7 @@
 .kx-presenter-main {
   display: grid;
   grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
-  gap: 18px;
+  gap: 16px;
   min-height: 0;
 }
 .kx-presenter-current {
@@ -142,7 +142,7 @@
   position: relative;
   min-height: 0;
   background: var(--kx-show-backdrop);
-  border-radius: 6px;
+  border-radius: var(--kx-radius-sm);
   overflow: hidden;
 }
 .kx-presenter-slide[data-laser] {
@@ -164,12 +164,12 @@
 .kx-presenter-side {
   display: grid;
   grid-template-rows: auto 1fr;
-  gap: 14px;
+  gap: 12px;
   min-height: 0;
 }
 .kx-presenter-next h2 {
   margin: 0 0 6px;
-  font: 600 12px var(--kx-font);
+  font: 600 var(--kx-font-size-small) var(--kx-font);
   color: var(--kx-text-2);
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -182,8 +182,8 @@
   overflow: auto;
   white-space: pre-wrap;
   line-height: 1.4;
-  padding: 12px 14px;
-  border-radius: 8px;
+  padding: 12px 12px;
+  border-radius: var(--kx-radius-md);
   background: var(--kx-bg);
   user-select: text;
 }
@@ -193,7 +193,7 @@
   float: right;
   display: flex;
   gap: 4px;
-  font-size: 12px;
+  font-size: var(--kx-font-size-small);
 }
 .kx-presenter-none {
   margin: 0;
@@ -212,7 +212,7 @@
   padding: 4px;
   background: transparent;
   color: var(--kx-text-2);
-  font-size: 11px;
+  font-size: var(--kx-font-size-caption);
 }
 .kx-presenter-thumb[aria-current="true"] {
   background: var(--kx-accent-soft);

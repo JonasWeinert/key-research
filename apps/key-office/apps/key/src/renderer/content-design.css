@@ -207,7 +207,7 @@
   height: auto;
   min-height: 44px;
   padding: 4px 0;
-  font-size: 32px;
+  font-size: 32px; /* ui-standards: allow display type */
   font-weight: 600;
   letter-spacing: -0.8px;
 }

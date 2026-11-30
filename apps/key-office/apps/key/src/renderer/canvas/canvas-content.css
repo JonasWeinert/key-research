@@ -1,3 +1,4 @@
+/* ui-standards: content (cards, text and labels are what the user put on the canvas). */
 /* Infinite canvas: what is drawn on it (cards, text, shapes, ink, edges and their labels).
    Content colours come from canvas-colors.ts's theme-keyed table; it is document content and
    keeps its own type. The chrome over it is canvas-chrome.css. */

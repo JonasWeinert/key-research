@@ -9,7 +9,10 @@
 //   rows      a hovered or selected list/table row is a full-bleed band, never a rounded box
 //             (menus, popovers, palettes and sidebar source lists are exempt).
 // Only the diff is checked, so old lines never fail. A line or rule containing
-// `ui-standards: allow` (with a reason) is skipped.
+// `ui-standards: allow` (with a reason) is skipped. A stylesheet of document content (canvas
+// cards, the reading mode's reflowed text), whose type the standards exempt, says so once in
+// its first lines with `ui-standards: content <reason>` and is skipped whole; so are the
+// specimen hosts' own stylesheets (`*specimen.css`), which are fixtures, not Key's UI.
 //
 //   node tools/check-ui-standards.mjs [--base <ref>]   (default base: main)
 //   node tools/check-ui-standards.mjs --all            (report every line, not only the diff)
@@ -20,6 +23,9 @@ import { fileURLToPath } from "node:url";
 
 export const SCOPE = /^apps\/key-office\/apps\/key\/src\/renderer\/.+\.css$/;
 const ALLOW = /ui-standards:\s*allow/;
+const CONTENT = /ui-standards:\s*content\s+[(\w]/;
+/** A whole stylesheet the standards do not cover: document content or a specimen host. */
+export const exemptFile = (file, source) => /specimen\.css$/.test(file) || CONTENT.test(source.split("\n").slice(0, 6).join("\n"));
 const DEFINITION = /^\s*--[\w-]+\s*:/;
 const COMMENT = /^\s*(\/\*|\*)/;
 const SPACING = /(?<![-\w])(padding(?:-[a-z-]+)?|margin(?:-[a-z-]+)?|gap|row-gap|column-gap)\s*:\s*([^;{}]+)/g;
@@ -147,6 +153,7 @@ function main() {
   for (const [file, lines] of changed) {
     let source;
     try { source = readFileSync(resolve(root, file), "utf8"); } catch { continue; }
+    if (exemptFile(file, source)) continue;
     const text = source.split("\n");
     text.forEach((body, index) => {
       if (lines && !lines.has(index + 1)) return;
