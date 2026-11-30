@@ -45,7 +45,7 @@ interface Highlight {
   comment?: string;
   color?: string;
   range?: { start?: { page?: number } };
-  anchor?: { pages?: { page?: number }[] };
+  anchor?: { kind?: string; pages?: { page?: number }[] };
   /** A review mark kept as this highlight: where it comes from (the review opens there). */
   reviewLink?: { reviewId: string; reviewName?: string; recordId?: string; stage?: string; page?: number; quote?: string; markId?: string; label?: string };
 }
@@ -181,7 +181,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
   const loadHighlights = useCallback(
     () =>
       invoke<Highlight[]>("library_annotations", { hash: sourceId }, workspaceId)
-        .then((list) => setHighlights(list.filter((h) => h.text?.trim() || h.comment?.trim())))
+        .then((list) => setHighlights(list.filter((h) => h.anchor?.kind !== "time" && h.anchor?.kind !== "region" && (h.text?.trim() || h.comment?.trim()))))
         .catch(() => setHighlights([])),
     [invoke, workspaceId, sourceId],
   );

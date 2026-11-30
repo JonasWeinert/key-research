@@ -7,8 +7,8 @@ pub mod web_import;
 use crate::{Result, Store, e, now_ms};
 use anchors::Anchor;
 use captions::Cue;
-use rusqlite::{params, OptionalExtension};
-use serde::{Serialize, Deserialize};
+use rusqlite::{OptionalExtension, params};
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
@@ -22,15 +22,27 @@ pub struct Media {
 }
 impl Media {
     pub fn validate(&self, kind: &str) -> Result<()> {
-        if !matches!(kind, "image" | "video" | "audio") { return Err("Source is not image, video or audio".into()); }
-        if self.duration.is_some_and(|d| !d.is_finite() || d <= 0.0) || self.width == Some(0) || self.height == Some(0) || ![0, 90, 180, 270].contains(&self.rotation) {
+        if !matches!(kind, "image" | "video" | "audio") {
+            return Err("Source is not image, video or audio".into());
+        }
+        if self.duration.is_some_and(|d| !d.is_finite() || d <= 0.0)
+            || self.width == Some(0)
+            || self.height == Some(0)
+            || ![0, 90, 180, 270].contains(&self.rotation)
+        {
             return Err("Invalid media duration, dimensions or rotation".into());
         }
-        if self.captions.len() > captions::MAX_CUES || serde_json::to_vec(&self.captions).map_err(e)?.len() > captions::MAX_CAPTION_BYTES { return Err("Transcript is too large".into()); }
+        if self.captions.len() > captions::MAX_CUES
+            || serde_json::to_vec(&self.captions).map_err(e)?.len() > captions::MAX_CAPTION_BYTES
+        {
+            return Err("Transcript is too large".into());
+        }
         let mut prev = 0.0;
         for cue in &self.captions {
             cue.validate()?;
-            if cue.start < prev || self.duration.is_some_and(|d| cue.end > d) || kind == "image" { return Err("Transcript is unordered or outside media duration".into()); }
+            if cue.start < prev || self.duration.is_some_and(|d| cue.end > d) || kind == "image" {
+                return Err("Transcript is unordered or outside media duration".into());
+            }
             prev = cue.start;
         }
         Ok(())
@@ -52,12 +64,19 @@ pub struct MediaAnnotation {
 impl MediaAnnotation {
     fn validate(&self, source: &crate::Source, media: &Media) -> Result<()> {
         self.anchor.validate()?;
-        if self.id.trim().is_empty() || self.id.len() > 200 || self.document_id != source.id || self.text.len() > 64 * 1024 || self.comment.as_ref().is_some_and(|s| s.len() > 64 * 1024) {
+        if self.id.trim().is_empty()
+            || self.id.len() > 200
+            || self.document_id != source.id
+            || self.text.len() > 64 * 1024
+            || self.comment.as_ref().is_some_and(|s| s.len() > 64 * 1024)
+        {
             return Err("Invalid annotation id, source or text length".into());
         }
         match self.anchor {
             Anchor::Time { start, end } if matches!(source.kind.as_str(), "video" | "audio") => {
-                if media.duration.is_some_and(|d| end.unwrap_or(start) > d) { return Err("Annotation exceeds media duration".into()); }
+                if media.duration.is_some_and(|d| end.unwrap_or(start) > d) {
+                    return Err("Annotation exceeds media duration".into());
+                }
             }
             Anchor::Region { .. } if source.kind == "image" => {}
             _ => return Err("Annotation anchor does not match source medium".into()),
@@ -68,7 +87,14 @@ impl MediaAnnotation {
 impl Store {
     pub fn media(&self, id: &str) -> Result<Media> {
         let source = self.source(id)?.ok_or("Source not found")?;
-        let media: Media = source.properties.get("media").cloned().map(serde_json::from_value).transpose().map_err(e)?.unwrap_or_default();
+        let media: Media = source
+            .properties
+            .get("media")
+            .cloned()
+            .map(serde_json::from_value)
+            .transpose()
+            .map_err(e)?
+            .unwrap_or_default();
         media.validate(&source.kind)?;
         Ok(media)
     }
@@ -76,45 +102,146 @@ impl Store {
     pub fn save_media(&self, id: &str, media: &Media) -> Result<()> {
         let db = self.db()?;
         let tx = db.unchecked_transaction().map_err(e)?;
-        let (kind, properties): (String, String) = tx.query_row("SELECT kind, properties FROM sources WHERE id=?1 AND trashed_at IS NULL", [id], |r| Ok((r.get(0)?, r.get(1)?))).optional().map_err(e)?.ok_or("Source not found")?;
+        let (kind, properties): (String, String) = tx
+            .query_row(
+                "SELECT kind, properties FROM sources WHERE id=?1 AND trashed_at IS NULL",
+                [id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()
+            .map_err(e)?
+            .ok_or("Source not found")?;
         media.validate(&kind)?;
         // Refuse a duration change that would strand an existing time anchor.
         let annotations: Vec<String> = {
-            let mut stmt = tx.prepare("SELECT payload FROM annotations WHERE source_id=?").map_err(e)?;
-            stmt.query_map([id], |r| r.get(0)).map_err(e)?.collect::<std::result::Result<_, _>>().map_err(e)?
+            let mut stmt = tx
+                .prepare("SELECT payload FROM annotations WHERE source_id=?")
+                .map_err(e)?;
+            stmt.query_map([id], |r| r.get(0))
+                .map_err(e)?
+                .collect::<std::result::Result<_, _>>()
+                .map_err(e)?
         };
         for raw in annotations {
             let value: Value = serde_json::from_str(&raw).map_err(e)?;
-            if let Ok(Anchor::Time { start, end }) = serde_json::from_value(value["anchor"].clone()) {
-                if media.duration.is_some_and(|d| end.unwrap_or(start) > d) { return Err("New duration would strand an annotation".into()); }
+            if let Ok(Anchor::Time { start, end }) = serde_json::from_value(value["anchor"].clone())
+            {
+                if media.duration.is_some_and(|d| end.unwrap_or(start) > d) {
+                    return Err("New duration would strand an annotation".into());
+                }
             }
         }
-        let mut properties: serde_json::Map<String, Value> = serde_json::from_str(&properties).map_err(e)?;
+        let mut properties: serde_json::Map<String, Value> =
+            serde_json::from_str(&properties).map_err(e)?;
         properties.insert("media".into(), json!(media));
-        tx.execute("UPDATE sources SET properties=?2, updated_at=?3 WHERE id=?1", params![id, json!(properties).to_string(), now_ms()]).map_err(e)?;
-        tx.execute("DELETE FROM chunks WHERE source_id=? AND kind='caption'", [id]).map_err(e)?;
+        tx.execute(
+            "UPDATE sources SET properties=?2, updated_at=?3 WHERE id=?1",
+            params![id, json!(properties).to_string(), now_ms()],
+        )
+        .map_err(e)?;
+        tx.execute(
+            "DELETE FROM chunks WHERE source_id=? AND kind='caption'",
+            [id],
+        )
+        .map_err(e)?;
         {
             let mut insert = tx.prepare("INSERT INTO chunks(source_id,seq,start_seconds,text,kind,embedded) VALUES (?1,?2,?3,?4,'caption',0)").map_err(e)?;
-            for (seq, cue) in media.captions.iter().enumerate() { insert.execute(params![id, seq as i64, cue.start, cue.text]).map_err(e)?; }
+            for (seq, cue) in media.captions.iter().enumerate() {
+                insert
+                    .execute(params![id, seq as i64, cue.start, cue.text])
+                    .map_err(e)?;
+            }
         }
         tx.commit().map_err(e)
     }
-    pub fn apply_media_annotations(&self, id: &str, upserts: &[MediaAnnotation], deleted: &[String]) -> Result<()> {
-        let source = self.source(id)?.ok_or("Source not found")?;
-        let media = self.media(id)?;
-        let mut seen = std::collections::HashSet::new();
-        for a in upserts { a.validate(&source, &media)?; if !seen.insert(&a.id) { return Err("Duplicate annotation id".into()); } }
+    pub fn apply_media_annotations(
+        &self,
+        id: &str,
+        upserts: &[MediaAnnotation],
+        deleted: &[String],
+    ) -> Result<()> {
+        let mut source = self.source(id)?.ok_or("Source not found")?;
         let db = self.db()?;
         let tx = db.unchecked_transaction().map_err(e)?;
+        let (kind, properties): (String, String) = tx
+            .query_row(
+                "SELECT kind,properties FROM sources WHERE id=? AND trashed_at IS NULL",
+                [id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()
+            .map_err(e)?
+            .ok_or("Source not found")?;
+        source.kind = kind;
+        let properties: Value = serde_json::from_str(&properties).map_err(e)?;
+        let media: Media = properties
+            .get("media")
+            .cloned()
+            .map(serde_json::from_value)
+            .transpose()
+            .map_err(e)?
+            .unwrap_or_default();
+        media.validate(&source.kind)?;
+        let mut seen = std::collections::HashSet::new();
         for a in upserts {
-            let owner: Option<String> = tx.query_row("SELECT source_id FROM annotations WHERE id=?", [&a.id], |r| r.get(0)).optional().map_err(e)?;
-            if owner.is_some_and(|owner| owner != id) { return Err("Annotation belongs to another source".into()); }
+            a.validate(&source, &media)?;
+            if !seen.insert(&a.id) {
+                return Err("Duplicate annotation id".into());
+            }
+        }
+
+        for a in upserts {
+            let owner: Option<String> = tx
+                .query_row(
+                    "SELECT source_id FROM annotations WHERE id=?",
+                    [&a.id],
+                    |r| r.get(0),
+                )
+                .optional()
+                .map_err(e)?;
+            if owner.is_some_and(|owner| owner != id) {
+                return Err("Annotation belongs to another source".into());
+            }
             tx.execute("INSERT INTO annotations(id,source_id,payload,updated_at) VALUES (?1,?2,?3,?4) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload,updated_at=excluded.updated_at WHERE source_id=excluded.source_id", params![a.id, id, json!(a).to_string(), now_ms()]).map_err(e)?;
         }
-        for a in deleted { tx.execute("DELETE FROM annotations WHERE id=?1 AND source_id=?2", params![a,id]).map_err(e)?; }
-        tx.execute("DELETE FROM chunks WHERE source_id=? AND kind='media-annotation'",[id]).map_err(e)?;
-        let payloads:Vec<String>={let mut stmt=tx.prepare("SELECT payload FROM annotations WHERE source_id=? ORDER BY updated_at,id").map_err(e)?;stmt.query_map([id],|r|r.get(0)).map_err(e)?.collect::<std::result::Result<_,_>>().map_err(e)?};
-        for (seq,payload) in payloads.iter().enumerate(){if let Ok(annotation)=serde_json::from_str::<MediaAnnotation>(payload){let text=format!("{}\n{}",annotation.text,annotation.comment.unwrap_or_default());if text.trim().is_empty(){continue;}let start=match annotation.anchor{Anchor::Time{start,..}=>Some(start),_=>None};tx.execute("INSERT INTO chunks(source_id,seq,start_seconds,text,kind,section,embedded) VALUES (?1,?2,?3,?4,'media-annotation',?5,0)",params![id,seq as i64,start,text,annotation.anchor.fragment()?]).map_err(e)?;}}
+        for a in deleted {
+            tx.execute(
+                "DELETE FROM annotations WHERE id=?1 AND source_id=?2",
+                params![a, id],
+            )
+            .map_err(e)?;
+        }
+        tx.execute(
+            "DELETE FROM chunks WHERE source_id=? AND kind='media-annotation'",
+            [id],
+        )
+        .map_err(e)?;
+        let payloads: Vec<String> = {
+            let mut stmt = tx
+                .prepare("SELECT payload FROM annotations WHERE source_id=? ORDER BY updated_at,id")
+                .map_err(e)?;
+            stmt.query_map([id], |r| r.get(0))
+                .map_err(e)?
+                .collect::<std::result::Result<_, _>>()
+                .map_err(e)?
+        };
+        for (seq, payload) in payloads.iter().enumerate() {
+            if let Ok(annotation) = serde_json::from_str::<MediaAnnotation>(payload) {
+                let text = format!(
+                    "{}\n{}",
+                    annotation.text,
+                    annotation.comment.unwrap_or_default()
+                );
+                if text.trim().is_empty() {
+                    continue;
+                }
+                let start = match annotation.anchor {
+                    Anchor::Time { start, .. } => Some(start),
+                    _ => None,
+                };
+                tx.execute("INSERT INTO chunks(source_id,seq,start_seconds,text,kind,section,embedded) VALUES (?1,?2,?3,?4,'media-annotation',?5,0)",params![id,seq as i64,start,text,annotation.anchor.fragment()?]).map_err(e)?;
+            }
+        }
         crate::links::sync_highlight_links(&tx, id)?;
         tx.commit().map_err(e)
     }
@@ -123,50 +250,213 @@ impl Store {
 #[cfg(test)]
 mod tests {
     use super::*;
-    fn source(store: &Store, kind: &str) -> String { store.insert_source(serde_json::from_value(json!({"kind":kind,"title":"Media"})).unwrap()).unwrap().id }
-    fn annotation(id: &str, key: &str, anchor: Anchor) -> MediaAnnotation { MediaAnnotation { id: key.into(), document_id: id.into(), anchor, text:"Speech".into(), comment:Some("Comment".into()), color:"orange".into(), created_at:1, updated_at:1 } }
+    fn source(store: &Store, kind: &str) -> String {
+        store
+            .insert_source(serde_json::from_value(json!({"kind":kind,"title":"Media"})).unwrap())
+            .unwrap()
+            .id
+    }
+    fn annotation(id: &str, key: &str, anchor: Anchor) -> MediaAnnotation {
+        MediaAnnotation {
+            id: key.into(),
+            document_id: id.into(),
+            anchor,
+            text: "Speech".into(),
+            comment: Some("Comment".into()),
+            color: "orange".into(),
+            created_at: 1,
+            updated_at: 1,
+        }
+    }
     #[test]
     fn persistence_and_search() {
         let dir = tempfile::tempdir().unwrap();
         let store = Store::open(dir.path()).unwrap();
         let id = source(&store, "video");
-        let media = Media { duration: Some(10.0), captions: vec![Cue { start:2.0, end:4.0, text:"Distinctive transcript phrase".into() }], ..Default::default() };
+        let media = Media {
+            duration: Some(10.0),
+            captions: vec![Cue {
+                start: 2.0,
+                end: 4.0,
+                text: "Distinctive transcript phrase".into(),
+            }],
+            ..Default::default()
+        };
         store.save_media(&id, &media).unwrap();
-        let a = annotation(&id, "a", Anchor::Time {start:2.0, end:Some(4.0)});
+        let a = annotation(
+            &id,
+            "a",
+            Anchor::Time {
+                start: 2.0,
+                end: Some(4.0),
+            },
+        );
         store.apply_media_annotations(&id, &[a], &[]).unwrap();
-        let search = store.search(&crate::SearchQuery { text:"Distinctive".into(), ..Default::default() }, None).unwrap();
+        let search = store
+            .search(
+                &crate::SearchQuery {
+                    text: "Distinctive".into(),
+                    ..Default::default()
+                },
+                None,
+            )
+            .unwrap();
         assert_eq!(search.hits[0].source_id, id);
         assert_eq!(search.hits[0].passages[0].start_seconds, Some(2.0));
         drop(store);
         let store = Store::open(dir.path()).unwrap();
         assert_eq!(store.media(&id).unwrap(), media);
         assert_eq!(store.annotations(&id).unwrap()[0]["comment"], "Comment");
-        store.apply_media_annotations(&id, &[], &["a".into()]).unwrap();
+        store
+            .apply_media_annotations(&id, &[], &["a".into()])
+            .unwrap();
         assert!(store.annotations(&id).unwrap().is_empty());
         store.save_media(&id, &Media::default()).unwrap();
-        assert!(store.search(&crate::SearchQuery {text:"Distinctive".into(), ..Default::default()}, None).unwrap().hits.is_empty());
+        assert!(
+            store
+                .search(
+                    &crate::SearchQuery {
+                        text: "Distinctive".into(),
+                        ..Default::default()
+                    },
+                    None
+                )
+                .unwrap()
+                .hits
+                .is_empty()
+        );
     }
     #[test]
     fn searchable_citable_media_anchors() {
-        let dir=tempfile::tempdir().unwrap();let store=Store::open(dir.path()).unwrap();let id=source(&store,"image");
-        let mut a=annotation(&id,"a",Anchor::Region{x:0.1,y:0.2,width:0.3,height:0.4});a.comment=Some("Microscope canary".into());store.apply_media_annotations(&id,&[a],&[]).unwrap();
-        let search=store.search(&crate::SearchQuery{text:"canary".into(),..Default::default()},None).unwrap();let fragment=search.hits[0].passages[0].anchor.as_deref().unwrap();assert_eq!(fragment,"region=0.1,0.2,0.3,0.4");assert!(Anchor::from_fragment(fragment).unwrap().source_link(&id).unwrap().contains("#region="));
-        let found=store.find(&crate::find::FindQuery{text:"canary".into(),..Default::default()},&[],None).unwrap();assert!(found.text.iter().any(|f|f.anchor.as_deref()==Some(fragment)));
-        store.apply_media_annotations(&id,&[],&["a".into()]).unwrap();assert!(store.search(&crate::SearchQuery{text:"canary".into(),..Default::default()},None).unwrap().hits.is_empty());
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path()).unwrap();
+        let id = source(&store, "image");
+        let mut a = annotation(
+            &id,
+            "a",
+            Anchor::Region {
+                x: 0.1,
+                y: 0.2,
+                width: 0.3,
+                height: 0.4,
+            },
+        );
+        a.comment = Some("Microscope canary".into());
+        store.apply_media_annotations(&id, &[a], &[]).unwrap();
+        let search = store
+            .search(
+                &crate::SearchQuery {
+                    text: "canary".into(),
+                    ..Default::default()
+                },
+                None,
+            )
+            .unwrap();
+        let fragment = search.hits[0].passages[0].anchor.as_deref().unwrap();
+        assert_eq!(fragment, "region=0.1,0.2,0.3,0.4");
+        assert!(
+            Anchor::from_fragment(fragment)
+                .unwrap()
+                .source_link(&id)
+                .unwrap()
+                .contains("#region=")
+        );
+        let found = store
+            .find(
+                &crate::find::FindQuery {
+                    text: "canary".into(),
+                    ..Default::default()
+                },
+                &[],
+                None,
+            )
+            .unwrap();
+        assert!(
+            found
+                .text
+                .iter()
+                .any(|f| f.anchor.as_deref() == Some(fragment))
+        );
+        store
+            .apply_media_annotations(&id, &[], &["a".into()])
+            .unwrap();
+        assert!(
+            store
+                .search(
+                    &crate::SearchQuery {
+                        text: "canary".into(),
+                        ..Default::default()
+                    },
+                    None
+                )
+                .unwrap()
+                .hits
+                .is_empty()
+        );
     }
     #[test]
     fn rejects_invalid_edits_atomically() {
-        let dir = tempfile::tempdir().unwrap(); let store = Store::open(dir.path()).unwrap();
-        let image = source(&store, "image"); let video = source(&store, "video");
-        let good = annotation(&image, "region", Anchor::Region {x:0.1,y:0.2,width:0.3,height:0.4});
-        store.apply_media_annotations(&image, std::slice::from_ref(&good), &[]).unwrap();
-        let mut stolen = good.clone(); stolen.document_id=video.clone(); stolen.anchor=Anchor::Time {start:0.0,end:None};
-        assert!(store.apply_media_annotations(&video, &[stolen], &[]).is_err());
-        assert_eq!(store.annotations(&image).unwrap()[0]["anchor"]["kind"], "region");
-        assert!(store.apply_media_annotations(&image, &[annotation(&image, "wrong", Anchor::Time {start:0.0,end:None})], &["region".into()]).is_err());
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path()).unwrap();
+        let image = source(&store, "image");
+        let video = source(&store, "video");
+        let good = annotation(
+            &image,
+            "region",
+            Anchor::Region {
+                x: 0.1,
+                y: 0.2,
+                width: 0.3,
+                height: 0.4,
+            },
+        );
+        store
+            .apply_media_annotations(&image, std::slice::from_ref(&good), &[])
+            .unwrap();
+        let mut stolen = good.clone();
+        stolen.document_id = video.clone();
+        stolen.anchor = Anchor::Time {
+            start: 0.0,
+            end: None,
+        };
+        assert!(
+            store
+                .apply_media_annotations(&video, &[stolen], &[])
+                .is_err()
+        );
+        assert_eq!(
+            store.annotations(&image).unwrap()[0]["anchor"]["kind"],
+            "region"
+        );
+        assert!(
+            store
+                .apply_media_annotations(
+                    &image,
+                    &[annotation(
+                        &image,
+                        "wrong",
+                        Anchor::Time {
+                            start: 0.0,
+                            end: None
+                        }
+                    )],
+                    &["region".into()]
+                )
+                .is_err()
+        );
         assert_eq!(store.annotations(&image).unwrap().len(), 1);
-        assert!(store.save_media(&video, &Media {duration:Some(f64::NAN), ..Default::default()}).is_err());
+        assert!(
+            store
+                .save_media(
+                    &video,
+                    &Media {
+                        duration: Some(f64::NAN),
+                        ..Default::default()
+                    }
+                )
+                .is_err()
+        );
         assert_eq!(store.media(&video).unwrap(), Media::default());
-        assert!(store.media(&source(&store,"web")).is_err());
+        assert!(store.media(&source(&store, "web")).is_err());
     }
 }

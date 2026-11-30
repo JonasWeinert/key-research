@@ -276,6 +276,9 @@ export interface Passage {
   id: string;
   page: number | null;
   startSeconds: number | null;
+  /** A document section, media time or normalized image region supplied by Rust. */
+  anchor?: string | null;
+  heading?: string | null;
   snippet: string;
   text: string;
   score: number;

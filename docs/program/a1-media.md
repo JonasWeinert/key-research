@@ -92,7 +92,52 @@ Check free disk space before builds; stop below 25 GB.
 - [x] 14 Route source tabs/import/drop/paste into the media readers and register commands — test: `media-routing.test.ts`.
 - [x] 15 Wire Rust HTML extraction into web import/clip ingestion and existing lookup — test: host extraction/ingest fixture and web import Vitest.
 - [x] 16 Add searchable/citable anchors and note-link reveal for each medium — test: media search and anchor reveal fixtures.
-- [ ] 17 Inspect static media specimens in light and dark and fix observed issues — test: headless screenshot/DOM assertions; record paths and limitations.
+- [x] 17 Inspect static media specimens in light and dark and fix observed issues — test: headless screenshot/DOM assertions; record paths and limitations.
+
+## Specimen verification
+
+Build from `apps/key-office/apps/key`:
+
+```sh
+npx vite build --config src/renderer/media-specimen.vite.config.ts --outDir /tmp/media-specimen-dist --emptyOutDir
+```
+
+Run from `apps/key-office`:
+
+```sh
+node apps/key/src/renderer/media-specimen.cjs
+```
+
+The runner uses Chromium's headless shell, saved fixtures and request
+interception (including byte ranges); no socket or Electron window. Inspected
+`/tmp/media-specimen-light.png`, `/tmp/media-specimen-dark.png`,
+`/tmp/media-specimen-light-annotations.png` and
+`/tmp/media-specimen-dark-annotations.png`. Checked unchanged document colors,
+rotated region alignment, readable comments, complete annotation panels,
+active transcript, speed, actual seek/decode/play/pause and keyboard focus.
+Fixed standalone controls that initially fell back to browser styling, and
+kept the canvas focus ring inside the clipped viewport. Annotated screenshots
+are full-page. The fixture origin is HTTPS so UUID creation uses a secure context.
+
+Screenshots cannot prove live YouTube/Vimeo availability or provider API
+compatibility, authenticated/proxy capture, registry HTTP results, macOS file
+protocol range behavior, or unsupported platform codecs. These remain review
+limitations, not claims of live testing. Embedded message formats/origins,
+range forwarding, metadata merging and registry-worker wiring are tested with
+fixtures; native file playback and provider smoke tests require later review.
+Remote HTML import accepts UTF-8, up to 8 MiB; larger/non-UTF-8 pages report an
+error. The readable snapshot preserves text/structure/safe links and image alt
+text, not remote page styling or image assets; browser capture retains its
+existing richer snapshot path. Caption tracks are fetched when explicitly
+available; providers that hide captions require importing a VTT/SRT file.
+HEIC/TIFF import keeps copies even where Chromium cannot decode them, and the
+reader reports unsupported formats/codecs with the original file available.
+
+Focused Rust host verification (no PDF/ONNX engines):
+
+```sh
+cargo test --manifest-path crates/key-desktop-host/media-tests/Cargo.toml --offline
+```
 
 ## Progress
 

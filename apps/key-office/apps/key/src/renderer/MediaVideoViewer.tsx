@@ -1,28 +1,76 @@
-import {registerCommand} from "./media-commands";
+import { registerCommand } from "./media-commands";
 import React, { useEffect, useRef, useState } from "react";
 import { embedCommand, embedTime, formatTime, safePlayback, videoKey } from "./media-video";
 import type { Playback } from "./media-video";
 import type { TimeAnchor } from "./media-types";
 import "./media.css";
-export function MediaVideoViewer({ playback, title, seek, onTime, onAnnotate }: { playback: Playback; title: string; seek?: TimeAnchor; onTime?: (time:number)=>void; onAnnotate?: (a:TimeAnchor)=>void }) {
- const paused=useRef(true),frame=useRef<HTMLIFrameElement>(null),video=useRef<HTMLVideoElement>(null),[time,setTime]=useState(0),[rangeStart,setRangeStart]=useState<number>(),[error,setError]=useState("");
- const safe=safePlayback(playback);
- const send=(action:"listen"|"play"|"pause"|"seek"|"speed",value?:number)=>{if(action==="play")paused.current=false;if(action==="pause")paused.current=true;if(safe?.mode==="embed")frame.current?.contentWindow?.postMessage(JSON.stringify(embedCommand(safe.url,action,value)),new URL(safe.url).origin);};
- useEffect(()=>{if(safe?.mode!=="embed")return;const receive=(e:MessageEvent)=>{if(e.source!==frame.current?.contentWindow||e.origin!==new URL(safe.url).origin)return;const t=embedTime(e.data);if(t!==undefined){setTime(t);onTime?.(t);}};window.addEventListener("message",receive);return()=>window.removeEventListener("message",receive);},[playback.url,onTime]);
- useEffect(()=>{if(seek&&safe?.mode==="embed")send("seek",seek.start);},[seek,playback.url]);
- useEffect(()=>{setError("");setRangeStart(undefined);setTime(0);},[playback.url]);
- useEffect(()=>{const v=video.current;if(!v||!seek)return;const apply=()=>{v.currentTime=seek.start;v.pause();};if(v.readyState>0)apply();else v.addEventListener("loadedmetadata",apply,{once:true});return()=>v.removeEventListener("loadedmetadata",apply);},[seek,playback.url]);
- useEffect(()=>{const enabled=()=>!!(video.current?.parentElement||frame.current?.parentElement)?.contains(document.activeElement);const actions=[
- {id:"media.video.playPause",title:"Play or pause",keys:["Space"],run:()=>{const v=video.current;if(v){if(v.paused)void v.play().catch(e=>setError(String(e)));else v.pause();}else send(paused.current?"play":"pause");}},
- {id:"media.video.annotate",title:"Annotate timestamp",keys:["a"],run:()=>onAnnotate?.({kind:"time",start:video.current?.currentTime??time})},
- ];const cleanup=actions.map(s=>registerCommand({...s,category:"Media",when:"media.video",keys:{mac:s.keys,other:s.keys},enabled}));return()=>cleanup.forEach(f=>f());},[playback.url,onAnnotate,time]);
- if(!safe)return <p role="alert">This video address is not supported.</p>;
-
- return <section className="kx-media" aria-label="Video reader" tabIndex={0} onKeyDown={e=>{if(safe.mode!=="embed"||e.target!==e.currentTarget)return;const next=videoKey(e.key,time,Infinity,paused.current);if(!next)return;e.preventDefault();if(next.time!==undefined)send("seek",next.time);if(next.paused!==undefined)send(next.paused?"pause":"play");}}>
-  {safe.mode==="embed"?<iframe ref={frame} src={safe.url+(safe.url.includes("youtube")?"?enablejsapi=1":"")} title={title} onLoad={()=>{send("listen");if(seek)send("seek",seek.start);}} sandbox="allow-scripts allow-same-origin allow-presentation" allow="fullscreen; encrypted-media; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin"/>:<video ref={video} src={safe.url} aria-label={title} controls preload="metadata" onError={()=>setError("This video cannot be played here. Its codec may not be supported.")}
-   onTimeUpdate={e=>{setTime(e.currentTarget.currentTime);onTime?.(e.currentTarget.currentTime);}} onKeyDown={e=>{if((e.target as HTMLElement).tagName!=="VIDEO")return;const v=e.currentTarget;const next=videoKey(e.key,v.currentTime,v.duration,v.paused);if(!next)return;e.preventDefault();if(next.time!==undefined)v.currentTime=next.time;if(next.paused===true)v.pause();if(next.paused===false)void v.play().catch(e=>setError(String(e)));}}/>}
-  <div className="kx-media-toolbar" role="toolbar" aria-label="Video controls">{safe.mode==="embed"&&<><button onClick={()=>send("play")}>Play</button><button onClick={()=>send("pause")}>Pause</button></>}<output aria-label="Playback time">{formatTime(time)}</output><label>Speed <select aria-label="Playback speed" defaultValue="1" onChange={e=>{if(safe.mode==="embed")send("speed",Number(e.target.value));else if(video.current)video.current.playbackRate=Number(e.target.value);}}>{[.5,.75,1,1.25,1.5,2].map(n=><option key={n} value={n}>{n}×</option>)}</select></label>
-  {onAnnotate&&<><button onClick={()=>onAnnotate({kind:"time",start:time})}>Annotate timestamp</button><button aria-pressed={rangeStart!==undefined} onClick={()=>{if(rangeStart===undefined)setRangeStart(time);else {onAnnotate({kind:"time",start:Math.min(rangeStart,time),end:Math.max(rangeStart,time)});setRangeStart(undefined);}}}>{rangeStart===undefined?"Start range":`End range from ${formatTime(rangeStart)}`}</button></>}
-  </div>{error&&<p role="alert">{error}</p>}
+export function MediaVideoViewer({ playback, title, seek, onTime, onAnnotate }: {
+    playback: Playback;
+    title: string;
+    seek?: TimeAnchor;
+    onTime?: (time: number) => void;
+    onAnnotate?: (a: TimeAnchor) => void;
+}) {
+    const paused = useRef(true), frame = useRef<HTMLIFrameElement>(null), video = useRef<HTMLVideoElement>(null), [time, setTime] = useState(0), [rangeStart, setRangeStart] = useState<number>(), [error, setError] = useState("");
+    const safe = safePlayback(playback);
+    const send = (action: "listen" | "play" | "pause" | "seek" | "speed", value?: number) => { if (action === "play")
+        paused.current = false; if (action === "pause")
+        paused.current = true; if (safe?.mode === "embed")
+        frame.current?.contentWindow?.postMessage(JSON.stringify(embedCommand(safe.url, action, value)), new URL(safe.url).origin); };
+    useEffect(() => { if (safe?.mode !== "embed")
+        return; const receive = (e: MessageEvent) => { if (e.source !== frame.current?.contentWindow || e.origin !== new URL(safe.url).origin)
+        return; const t = embedTime(e.data); if (t !== undefined) {
+        setTime(t);
+        onTime?.(t);
+    } }; window.addEventListener("message", receive); return () => window.removeEventListener("message", receive); }, [playback.url, onTime]);
+    useEffect(() => { if (seek && safe?.mode === "embed")
+        send("seek", seek.start); }, [seek, playback.url]);
+    useEffect(() => { setError(""); setRangeStart(undefined); setTime(0); }, [playback.url]);
+    useEffect(() => { const v = video.current; if (!v || !seek)
+        return; const apply = () => { v.currentTime = seek.start; v.pause(); }; if (v.readyState > 0)
+        apply();
+    else
+        v.addEventListener("loadedmetadata", apply, { once: true }); return () => v.removeEventListener("loadedmetadata", apply); }, [seek, playback.url]);
+    useEffect(() => {
+        const enabled = () => !!(video.current?.parentElement || frame.current?.parentElement)?.contains(document.activeElement);
+        const actions = [
+            { id: "media.video.playPause", title: "Play or pause", keys: ["Space"], run: () => { const v = video.current; if (v) {
+                    if (v.paused)
+                        void v.play().catch(e => setError(String(e)));
+                    else
+                        v.pause();
+                }
+                else
+                    send(paused.current ? "play" : "pause"); } },
+            { id: "media.video.annotate", title: "Annotate timestamp", keys: ["a"], run: () => onAnnotate?.({ kind: "time", start: video.current?.currentTime ?? time }) },
+        ];
+        const cleanup = actions.map(s => registerCommand({ ...s, category: "Media", when: "media.video", keys: { mac: s.keys, other: s.keys }, enabled }));
+        return () => cleanup.forEach(f => f());
+    }, [playback.url, onAnnotate, time]);
+    if (!safe)
+        return <p role="alert">This video address is not supported.</p>;
+    return <section className="kx-media" aria-label="Video reader" tabIndex={0} onKeyDown={e => { if (safe.mode !== "embed" || e.target !== e.currentTarget)
+        return; const next = videoKey(e.key, time, Infinity, paused.current); if (!next)
+        return; e.preventDefault(); if (next.time !== undefined)
+        send("seek", next.time); if (next.paused !== undefined)
+        send(next.paused ? "pause" : "play"); }}>
+  {safe.mode === "embed" ? <iframe ref={frame} src={safe.url + (safe.url.includes("youtube") ? "?enablejsapi=1" : "")} title={title} onLoad={() => { send("listen"); if (seek)
+            send("seek", seek.start); }} sandbox="allow-scripts allow-same-origin allow-presentation" allow="fullscreen; encrypted-media; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin"/> : <video ref={video} src={safe.url} aria-label={title} controls preload="metadata" onError={() => setError("This video cannot be played here. Its codec may not be supported.")} onTimeUpdate={e => { setTime(e.currentTarget.currentTime); onTime?.(e.currentTarget.currentTime); }} onKeyDown={e => { if ((e.target as HTMLElement).tagName !== "VIDEO")
+            return; const v = e.currentTarget; const next = videoKey(e.key, v.currentTime, v.duration, v.paused); if (!next)
+            return; e.preventDefault(); if (next.time !== undefined)
+            v.currentTime = next.time; if (next.paused === true)
+            v.pause(); if (next.paused === false)
+            void v.play().catch(e => setError(String(e))); }}/>}
+  <div className="kx-media-toolbar" role="toolbar" aria-label="Video controls">{safe.mode === "embed" && <><button onClick={() => send("play")}>Play</button><button onClick={() => send("pause")}>Pause</button></>}<output aria-label="Playback time">{formatTime(time)}</output><label>Speed <select aria-label="Playback speed" defaultValue="1" onChange={e => { if (safe.mode === "embed")
+        send("speed", Number(e.target.value));
+    else if (video.current)
+        video.current.playbackRate = Number(e.target.value); }}>{[.5, .75, 1, 1.25, 1.5, 2].map(n => <option key={n} value={n}>{n}×</option>)}</select></label>
+  {onAnnotate && <><button onClick={() => onAnnotate({ kind: "time", start: time })}>Annotate timestamp</button><button aria-pressed={rangeStart !== undefined} onClick={() => { if (rangeStart === undefined)
+        setRangeStart(time);
+    else {
+        onAnnotate({ kind: "time", start: Math.min(rangeStart, time), end: Math.max(rangeStart, time) });
+        setRangeStart(undefined);
+    } }}>{rangeStart === undefined ? "Start range" : `End range from ${formatTime(rangeStart)}`}</button></>}
+  </div>{error && <p role="alert">{error}</p>}
  </section>;
 }
