@@ -20,6 +20,7 @@ exports[`lists Key Settings' pages in groups and finds pages of both windows 1`]
       "services:Services & API keys",
       "ai:AI assistant",
       "local-api:Local API",
+      "command-line:Command Line",
     ],
     [
       "about:About Key",
