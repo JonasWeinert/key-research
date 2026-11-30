@@ -5,6 +5,7 @@
   --kx-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", system-ui, sans-serif;
   --kx-font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", system-ui, sans-serif;
   --kx-font-serif: "New York", "Iowan Old Style", Charter, Georgia, serif;
+  --kx-font-mono: ui-monospace, "SF Mono", Menlo, monospace;
   --kx-bg: #ffffff;
   --kx-bg-raised: #ffffff;
   --kx-bg-sunken: #f5f5f7;

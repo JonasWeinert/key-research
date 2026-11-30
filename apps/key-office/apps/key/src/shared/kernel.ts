@@ -39,7 +39,27 @@ export interface KernelCall {
   confirmed?: boolean;
   /** For a `workspace` confirmation (Q13): "all" when the person chose All workspaces. */
   grantScope?: "workspace" | "all";
+  /** How an external call arrived, for the audit trail. */
+  via?: CallChannel;
 }
+
+/** How an external call arrived: B2's REST routes, MCP, the event stream or an agent session. */
+export type CallChannel = "rest" | "mcp" | "events" | "agent";
+
+/** One external call in a caller's audit trail (`clients.activity`): the kernel's decision
+ *  joined with its result. Parameters are never recorded. */
+export interface CallerActivity {
+  seq: number; at: number; caller: string; action: string; workspaceId?: string; via?: CallChannel;
+  /** `refused` by the grant, `asked` the person (and not approved yet), `declined` by them. */
+  outcome: "ok" | "error" | "declined" | "refused" | "asked" | "running";
+  code?: string;
+}
+
+/** An agent session the kernel holds (`callers.list`). */
+export interface AgentSessionInfo { sessionId: string; name: string; workspaceId: string; folder: string | null; openedAt: string }
+
+/** The person's narrowing of a plugin's manifest grant (Q13): null is "all". */
+export interface PluginGrant { workspaceIds: string[] | null; actionNames: string[] | null }
 
 export type Verdict =
   | { verdict: "allow" }
@@ -109,7 +129,7 @@ export type KernelEffect =
   | { kind: "external"; label: string };
 export interface AuditEntry {
   seq: number; at: number; kind: string; caller: string; subject: string;
-  workspaceId?: string; outcome: string; detail?: string;
+  workspaceId?: string; outcome: string; detail?: string; via?: CallChannel;
 }
 export interface SecretsStatus { backend: "keychain" | "local"; locked: boolean; error?: string }
 export interface SecretInfo { name: string; hint: string; updatedAt: number }

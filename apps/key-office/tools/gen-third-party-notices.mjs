@@ -342,6 +342,14 @@ or not.
     }
 }
 
+// Fonts that first-party theme plugins ship in their packages (plugins/first-party/<id>/fonts).
+const themeFonts = join(REPO, "plugins/first-party/org.key.theme-paper/fonts");
+if (existsSync(join(themeFonts, "OFL.txt"))) {
+  out += section("8. Theme fonts");
+  out += "Shipped unmodified in the Paper theme plugin (plugins/first-party/org.key.theme-paper/fonts), loaded only from the app's own files.\n";
+  out += entry("Source Serif 4 (Adobe), SIL Open Font License 1.1") + read(join(themeFonts, "OFL.txt")) + "\n";
+}
+
 const at = process.argv.indexOf("--out");
 const dest = at > 0 ? resolve(process.argv[at + 1]) : join(ROOT, "apps/key/build/THIRD-PARTY-NOTICES.txt");
 mkdirSync(dirname(dest), { recursive: true });

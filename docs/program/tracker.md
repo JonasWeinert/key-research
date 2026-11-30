@@ -17,6 +17,7 @@ Status keys:
 |---|---|---|
 | K3 scheduler and activity monitor (see below) | active | `wave/k3-sched` |
 | Plugin architecture, the whole implementation (see `kernel.md`): kernel, shell, every area rebuilt as a plugin package, runtimes, themes, data, scheduler, extension contributions | active | `wave/k*` |
+| K10 themes as plugin contributions (see below) | done | `wave/k10-themes` |
 | CLI and MCP bugs from the live test (MCP tool names `.`→`_`, MCP default workspace, hybrid search for unembedded sources, `key open` not found, null result line) | done | merged from `wave/b3-fixes` |
 | Agent UI and UX polish | done | merged from `wave/agent-ux` |
 | UX review of the real running app (impeccable skill): overlay anchoring, narrow-width scrambling, inputs that look disabled, native-quality critique. Analysis first, then fix batches | active | `wave/ux-audit` |
@@ -28,19 +29,30 @@ Done: `crates/key-kernel` and `key-kernel-host` (docs/architecture/kernel-api.md
 
 | Item | Status |
 |---|---|
-| API client grants are still stored by B2's credential store in main and attached to each call; move the store into `kernel.permissions` (K9) | open (K9) |
+| API client grants are still stored by B2's credential store in main and attached to each call; move the store into `kernel.permissions` (K9) | done (K9, `wave/k9-callers`) |
 | Share sheet, notifications, open and save panels, drag-out and mail as kernel services: `crates/key-kernel/src/native.rs` turns each approved decision into an exact instruction (panel filters and properties, the share sheet's one kind of item, existing files only, notification text), owns the share copies (written, released, swept), validates and audits results without paths; main's `native-services.ts` only draws (sheets, `ShareMenu`, `startDrag`, `Notification` under Key's bundle identity). Every `dialog.show{Open,Save}Dialog`, `ShareMenu`, `startDrag` and `new Notification` in main goes through it; `share.ts` keeps only the file-name helper, `app-notices.ts` no panel logic. Mail compose runs in the kernel (one-shot `--os-helper mail` with its own AppKit run loop). New actions `os.drag.start`, `os.notification.post/withdraw`, `os.mail.compose`, `os.services.invoke`. Tests: `crates/key-kernel/tests/native.rs` (9), `native-services.test.ts` (6), `actions-shell-dialogs.test.ts` through the real kernel | done (wave/k1b-native 45134078, 4cd18bec, a2722498) |
 | `os.services.invoke` (run a Services menu service on text, `NSPerformService`) | done (wave/k1b-native 45134078, 4cd18bec) |
 | `os.services.provide` (a plugin offering a Services menu entry) needs `NSServices` in Key's Info.plist and `NSApp.servicesProvider` in main's process, which Electron does not expose | open |
 | Native call sites pass paths; plugins.md §2.11 wants handles (`{workspaceId, itemId, file}`) for sandboxed plugins. Paths are confined to the caller's file folders (share, drag, mail attachments, `os.file.*`) | open (K8, K9) |
 | `KernelGate` asks through `workspaceSheet` (Allow, Allow in All Workspaces, Don't Allow) once it is constructed with it; K5's worker pool constructs the gate | open (K5) |
-| Per-workspace data grants for plugins (Q13): third-party plugin callers are asked once per workspace in Key's sheet (All workspaces offered), the answer persists in the kernel (`workspace-grants.json`, `grants.workspaces.get/set`), `scope.workspace`/`scope.windows` follow it; own actions and own plugin data are not asked for; first-party plugins have every workspace. Tests: `third_party_plugins_ask_once_per_workspace_and_all_workspaces_is_offered`, `gate.test.ts` | done (wave/k1b-native fadf5ce7); the Settings › Plugins › Permissions list for it is K4/K7's |
+| Per-workspace data grants for plugins (Q13): third-party plugin callers are asked once per workspace in Key's sheet (All workspaces offered), the answer persists in the kernel (`workspace-grants.json`, `grants.workspaces.get/set`), `scope.workspace`/`scope.windows` follow it; own actions and own plugin data are not asked for; first-party plugins have every workspace. K9's narrowing (`grants.plugin.*`) applies on top: what is narrowed away is refused, not asked. Tests: `third_party_plugins_ask_once_per_workspace_and_all_workspaces_is_offered`, `gate.test.ts` | done (wave/k1b-native fadf5ce7); the Settings › Plugins › Permissions list for it is K4/K7's |
 | `action.run` interceptors are listed by the kernel (`actions.owner` → `interceptors`) but not called yet; hooks dispatch is K6 | done (K6, wave/k6-events) |
 | Settings › Plugins: main answers `key:kernel-status`, `key:kernel-plugins`, `key:kernel-plugin-set`; the preload bridge and the page are K4's. Main's app plugins start and stop with `plugin.stateChanged` | done (wave/k4-ui: preload bridge, the page, live contributions, `plugin-state-changed` to every window) |
 | The renderer's catalogue (`key:actions`) still lists a disabled plugin's actions (calls are refused); filter discovery through `actions.visible` for the UI too | done (wave/k4-ui: `ActionCatalogueService.listFor`) |
 | Plugin runtime executor: `KernelGate.useRuntime` takes K5's worker pool; WASM (K8) next | open (K5, K8) |
 | The Keychain path of `kernel.secrets` is untested headless (tests use the local backend); verify a signed build asks at most once, after the migration from Electron's safeStorage | verify |
 | The packaged app ships `key-kernel-host` and `plugins/*.json` (package.json extraResources); a `dist:mac` run has not been done | verify |
+
+## K9 callers on the kernel (wave/k9-callers)
+
+Done: `kernel.permissions` (`crates/key-kernel/src/permissions.rs`): API and CLI clients with SHA-256-hashed tokens in `<data-dir>/permissions.json` (0600), validated grants, issue/authenticate/update/revoke/list through kernel commands, main's old `api/clients.json` imported once and deleted; main's `ApiCredentials` is a thin client and attaches no grants. `key login` pairing makes `cli` clients (`cli:<id>` callers). Agent sessions: the kernel canonicalises the working folder, holds the grant and lists sessions (`callers.list`, Settings' Agent sessions). `org.key.api`, `.cli` and `.agent` are boundaries: off refuses their callers (`plugin_disabled`), pairing and new sessions, ends open sessions; the API server stops and starts with `plugin.stateChanged`. One audit trail with `via` (rest, mcp, agent) and `clients.activity`; Settings › Local API › Activity per client. Plugin grants per workspace and per action. Tests: `crates/key-kernel/tests/permissions.rs` (8), `main/api/credentials.test.ts` (hashed storage, migration, revoke, kernel restart), `main/api/lifecycle.test.ts` (disable/enable of each plugin, audit per client), `LocalApiSettings.test.tsx`; B2 socket and contract tests and the CLI socket suite unchanged and passing. Screenshots: `b2-local-api-activity-{light,dark}` (local-api specimen).
+
+| Item | Status |
+|---|---|
+| Refusals before a decision (`scope.workspace`: plugin off, workspace outside the grant) are audited as that call's decision and show in Recent activity | done |
+| The agent tool gate's own same-workspace pre-check is dropped; the kernel alone decides (key-agent-core keeps its view filter, which only narrows) | done |
+| `client.revoked` reaches the API's streams as a live event on main's `EventBus`; a client's write (`action.changed`) carries `{caller, via}` | done |
+| No Settings editor yet for an existing client's grant (`clients.update` exists) | open |
 
 ## K6 events and hooks (wave/k6-events)
 
@@ -72,6 +84,19 @@ Done: `crates/key-scheduler` (ledger, shares, preemption, idle borrowing on the 
 | Per-instance memory and the unload and job callbacks act only for sandboxed runtimes (K5, K8); compiled-in plugins are measured | open (K5, K8) |
 | Feed polling keeps its own tick, gated by the ledger; it becomes a declared scheduled job when feeds is a package. Jobs' `when` conditions are not evaluated (K6) | open |
 | Uninstall in the monitor is disabled for built-in plugins and not wired for installed ones (K7). The page sits in Key Settings as "Plugin activity"; K4 nests it under Settings › Plugins. A resident grant uses the default budget (no budget editor yet) | K4 part done (wave/k4-ui: Activity is a tab of Settings › Plugins); open (K7) |
+
+## K10 themes (wave/k10-themes)
+
+Done: themes are plugin contributions. `key_plugin_api::theme` types every themable `--kx-*` token (colours, shadows, spacing and radii; a test keeps the list equal to native.css, with a reason for each fixed token), types slot values, refuses URLs, `var()`, `calc()`, raw CSS and fonts set through tokens with the reason, measures WCAG contrast and compiles a light/dark pair to custom properties only. The kernel lists themes of plugins that are on, keeps the theme and density choice (`plugins.json`), resolves font files inside the package (real font, under 16 MB, no symlink out) and emits `theme.changed`; a theme whose plugin turns off or whose fonts break falls back to Key's with the reason. Main (`main/themes.ts`) serves fonts as `key-media://theme-fonts/<id>` and sends the theme to every Key window (shells, readers, the workspaces window) live; renderers load fonts with FontFace from that URL only. The add-on's panel and popup take the colour tokens (checked again in `model.js`). Settings › Appearance is a contributed page (light/dark/automatic, theme tiles with light and dark previews, density). First-party: Paper (`org.key.theme-paper`, Source Serif 4, OFL, in the notices) and High contrast (`org.key.theme-contrast`, every text token AA in both appearances, body text AAA). Tests: key-plugin-api `tests/themes.rs`, key-kernel `tests/themes.rs`, `main/themes.test.ts`, `renderer/theme/apply-theme.test.tsx`, add-on `test/theme.test.mjs`; specimens `scripts/theme-specimen.cjs` (14 PNGs, document content checked identical under every theme).
+
+| Item | Status |
+|---|---|
+| Slots wired: window, sidebar (+ material), sidebar.row.selected, tabBar, tab.active, inspector, statusBar, list.row.selected (library list), menu and menu.item.highlighted (item, context and menu popovers), sheet, button.primary, field, note.page, palette. Not wired yet: `toolbar`, `popover`, `badge`, `reader.canvas`, `reader.toolbar` (the PDF reader view loads the design system only) | open |
+| Density changes the scale tokens plus sidebar rows, tab bars and primary buttons; most surfaces still have fixed heights (the library's virtualised 58px rows keep theirs) | open |
+| The mono role sets `--kx-font-mono`, but most monospace text still names its own stack | open |
+| The citation site is not themed: it is a public page read by other people, so a reader's personal theme does not apply | decided |
+| Theme specimens run alone (`scripts/theme-specimen.cjs`), not yet in `specimen:shots`/B1 baselines | open |
+| A packaged build ships `plugins/<id>/fonts/**` (extraResources filter); not checked with `dist:mac` | verify |
 
 ## Verify with the user (signed in, real Chrome or real app)
 

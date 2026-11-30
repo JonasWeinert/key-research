@@ -359,6 +359,10 @@ fn third_party_plugins_ask_once_per_workspace_and_all_workspaces_is_offered() {
     assert_eq!(code(&k.scope_workspace(&beta, None, "w2")), "scope_denied");
     let windows = [WindowFacts { window_id: 1, workspace_id: "w1".into(), view_workspace_ids: vec![] }, WindowFacts { window_id: 2, workspace_id: "w2".into(), view_workspace_ids: vec![] }];
     assert_eq!(k.scope_windows(&beta, None, &windows).unwrap(), vec![1]);
+    // K9's narrowing in Settings applies on top: what the person narrowed away is refused, not asked.
+    k.permissions.set_plugin_grant("org.example.beta", key_kernel::PluginGrant { workspace_ids: Some(vec!["w2".into()]), action_names: None }).unwrap();
+    assert_eq!(code(&k.decide(in_ws("w1", false, None)).verdict), "scope_denied");
+    k.permissions.set_plugin_grant("org.example.beta", key_kernel::PluginGrant::default()).unwrap();
     // The choice outlives the process.
     let mut again = Kernel::new(Registry::from_manifests(all.clone()), Audit::memory(), Some(choices.clone()));
     assert_eq!(again.decide(in_ws("w1", false, None)).verdict, Verdict::Allow);

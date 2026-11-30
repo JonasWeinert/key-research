@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Group, Row } from "./Settings";
 import { bridge, type WorkspaceSummary } from "./library-api";
 import { OS_SERVICES, SEALED_OS_SERVICES, type ApiClient, type ApiClientActivity, type LocalApiSettingsBridge, type LocalApiStatus, type OsService } from "../shared/local-api";
+import type { CallerActivity } from "../shared/kernel";
 import "./local-api-settings.css";
 
 const SERVICE_LABELS: Record<OsService, string> = {
@@ -33,6 +34,45 @@ function grantSummary(client: ApiClient, workspaces: WorkspaceSummary[]): string
   return [access, where, actions].filter(Boolean).join(" · ");
 }
 
+const VIA: Record<string, string> = { rest: "REST", mcp: "MCP", events: "Events", agent: "Agent" };
+const OUTCOME: Record<CallerActivity["outcome"], string> = { ok: "Done", error: "Failed", declined: "You declined", refused: "Refused", asked: "Asked you", running: "Running" };
+const CODES: Record<string, string> = {
+  scope_denied: "outside its grant", plugin_disabled: "plugin off", unauthorized: "revoked", invalid_params: "invalid input",
+  target_unavailable: "unavailable", execution_failed: "failed", confirmation_required: "not approved",
+};
+
+function clock(at: number, now = Date.now()): string {
+  const date = new Date(at);
+  const time = date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  return now - at < 86_400_000 && new Date(now).getDate() === date.getDate() ? time : `${date.toLocaleDateString([], { month: "short", day: "numeric" })}, ${time}`;
+}
+
+/** A client's recent calls over REST, MCP and the CLI, from the kernel's audit log. */
+function RecentActivity({ entries, workspaces }: { entries?: CallerActivity[]; workspaces: WorkspaceSummary[] }) {
+  if (!entries) return <div className="kx-local-api-activity" aria-busy="true"><p className="kx-local-api-activity-empty">Loading…</p></div>;
+  return (
+    <div className="kx-local-api-activity" role="region" aria-label="Recent activity">
+      {!entries.length && <p className="kx-local-api-activity-empty">No calls yet.</p>}
+      {entries.length > 0 && (
+        <ol>
+          {entries.map((entry) => {
+            const workspace = entry.workspaceId ? workspaces.find((w) => w.id === entry.workspaceId)?.name ?? entry.workspaceId : undefined;
+            const reason = entry.code ? CODES[entry.code] ?? entry.code.replaceAll("_", " ") : undefined;
+            return (
+              <li key={entry.seq}>
+                <time dateTime={new Date(entry.at).toISOString()}>{clock(entry.at)}</time>
+                <code title={entry.action}>{entry.action}</code>
+                <span className="kx-local-api-activity-where">{[entry.via && VIA[entry.via], workspace].filter(Boolean).join(" · ")}</span>
+                <span className={`kx-local-api-outcome kx-local-api-outcome-${entry.outcome}`}>{OUTCOME[entry.outcome]}{reason && entry.outcome !== "ok" ? `, ${reason}` : ""}</span>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+    </div>
+  );
+}
+
 function ConnectionState({ activity }: { activity?: ApiClientActivity }) {
   if (activity?.streams) return <span className="kx-local-api-state kx-local-api-live">Connected</span>;
   if (activity?.lastSeenAt) return <span className="kx-local-api-state">Last request {since(activity.lastSeenAt)}</span>;
@@ -45,6 +85,12 @@ export default function LocalApiSettings({ workspaces, api = bridge().localApi }
   const [name, setName] = useState(""), [readOnly, setReadOnly] = useState(true), [preapproved, setPreapproved] = useState(false);
   const [allWorkspaces, setAllWorkspaces] = useState(false), [selected, setSelected] = useState<string[]>(workspaces[0] ? [workspaces[0].id] : []);
   const [actions, setActions] = useState(""), [roots, setRoots] = useState(""), [services, setServices] = useState<OsService[]>([]), [links, setLinks] = useState(false);
+  const [shown, setShown] = useState<string>(), [activity, setActivity] = useState<Record<string, CallerActivity[]>>({});
+  const toggleActivity = (id: string) => {
+    if (shown === id) { setShown(undefined); return; }
+    setShown(id);
+    api?.activity?.(id).then((entries) => setActivity((old) => ({ ...old, [id]: entries }))).catch((cause) => setError(cause instanceof Error ? cause.message : String(cause)));
+  };
   const [adding, setAdding] = useState(false), [token, setToken] = useState<string>(), [copied, setCopied] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState<string>();
   const applyStatus = (next: LocalApiStatus) => { setStatus(next); setEnabled(next.configuration.enabled); setPort(String(next.configuration.port)); };
   useEffect(() => {
@@ -77,12 +123,16 @@ export default function LocalApiSettings({ workspaces, api = bridge().localApi }
         {status?.error && <p role="alert" className="kx-local-api-error">{status.error}</p>}
       </Group>
 
-      <Group title={clients.length ? `Clients (${clients.length})` : "Clients"} footer="Revoking a client ends its event streams and refuses its later requests.">
+      <Group title={clients.length ? `Clients (${clients.length})` : "Clients"} footer={`Revoking a client ends its event streams and refuses its later requests.${api.activity ? " Activity lists each call with its outcome; Key never records what a call sent." : ""}`}>
         {!clients.length && <Row label="No clients have access" detail="Add a client to give an agent or tool its own token." />}
         {clients.map((client) => (
-          <Row key={client.id} label={<>{client.name}<ConnectionState activity={status?.activity?.[client.id]} /></>} detail={grantSummary(client, workspaces)}>
-            <button className="kx-settings-button" aria-label={`Revoke ${client.name}`} disabled={busy} onClick={() => void run(async () => { await api.revoke(client.id); setToken(undefined); applyStatus(await api.status()); })}>Revoke</button>
-          </Row>
+          <div key={client.id} className="kx-local-api-client">
+            <Row label={<>{client.name}{client.kind === "cli" && <em className="kx-settings-badge">Command line</em>}<ConnectionState activity={status?.activity?.[client.id]} /></>} detail={grantSummary(client, workspaces)}>
+              {api.activity && <button className="kx-settings-button" aria-expanded={shown === client.id} aria-label={`Recent activity of ${client.name}`} onClick={() => toggleActivity(client.id)}>Activity</button>}
+              <button className="kx-settings-button" aria-label={`Revoke ${client.name}`} disabled={busy} onClick={() => void run(async () => { await api.revoke(client.id); setToken(undefined); applyStatus(await api.status()); })}>Revoke</button>
+            </Row>
+            {shown === client.id && <RecentActivity entries={activity[client.id]} workspaces={workspaces} />}
+          </div>
         ))}
         {!adding && (
           <div className="kx-settings-row kx-local-api-add">

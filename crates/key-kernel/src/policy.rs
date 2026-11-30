@@ -71,6 +71,9 @@ pub struct Call {
     /// For a `workspace` confirmation: `"all"` when the person chose All workspaces.
     #[serde(default)]
     pub grant_scope: Option<String>,
+    /// How an external call arrived (`rest`, `mcp`, `events`, `agent`), for the audit trail.
+    #[serde(default)]
+    pub via: Option<String>,
 }
 
 fn empty_object() -> Value {

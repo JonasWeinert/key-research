@@ -52,7 +52,7 @@ export function contributeSettingsPage(owner: PluginId, window: SettingsPageBind
   return settingsPages.contribute(owner, { id: `${window}.${info.id}`, title: info.label, icon: info.icon, schema: { type: "object", order: group * 1000 + order++ } }, { window, section: info.id, group, keywords: info.keywords, render });
 }
 const page = contributeSettingsPage;
-page("org.key.shell", "app", 0, { id: "general", label: "General", icon: "gear", keywords: "appearance theme light dark automatic welcome tour keyboard shortcuts startup when key opens launch reopen windows" });
+page("org.key.shell", "app", 0, { id: "general", label: "General", icon: "gear", keywords: "welcome tour keyboard shortcuts startup when key opens launch reopen windows" });
 page("org.key.shell", "app", 1, { id: "keyboard", label: "Keyboard shortcuts", icon: "key", keywords: "keyboard shortcuts keybindings remap reset vim commands keymap" });
 page("org.key.shell", "app", 1, { id: "workspaces", label: "Workspaces", icon: "books", keywords: "library libraries folder add workspace list open" });
 page("org.key.citations", "app", 1, { id: "citations", label: "Citations", icon: "quote", keywords: "default citation style csl apa chicago mla harvard ieee vancouver bibliography reference locale language install styles quick copy" });

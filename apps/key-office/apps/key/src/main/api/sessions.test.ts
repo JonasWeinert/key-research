@@ -92,11 +92,11 @@ describe("ApiSessionHost", () => {
     // Without a folder there are no file actions at all.
     const bare = await sessions.open({ name: "No folder", workspaceId: "w", confirm: async () => false, stop: async () => {} });
     expect((await rpc(bare, "tools/list", {})).body.result.tools.map((t: { name: string }) => t.name)).not.toContain("os_file_open");
-    expect(sessions.list().map((s) => [s.name, s.workspaceId, s.fileRoots])).toEqual([["Tidy the methods", "w", [folder]], ["No folder", "w", []]]);
+    expect((await sessions.list()).map((s) => [s.name, s.workspaceId, s.fileRoots])).toEqual([["Tidy the methods", "w", [folder]], ["No folder", "w", []]]);
     await sessions.stopSession(session.clientId);
     expect(stopped).toBe(1);
     expect((await rpc(session, "tools/list", {})).status).toBe(401);
-    expect(sessions.list().map((s) => s.name)).toEqual(["No folder"]);
+    expect((await sessions.list()).map((s) => s.name)).toEqual(["No folder"]);
     await expect(sessions.stopSession(session.clientId)).rejects.toThrow(/already ended/);
   });
 });

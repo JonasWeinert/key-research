@@ -29,6 +29,29 @@ pub struct AuditEntry {
     /// The refusal or error code; for results, the decision they complete.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub detail: Option<String>,
+    /// How an external call arrived: `rest`, `mcp`, `events` or `agent`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub via: Option<String>,
+}
+
+/// One external call as Settings › Local API › Recent activity shows it: the decision joined
+/// with its result. Parameters are never recorded, so there are none to show.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Activity {
+    pub seq: u64,
+    pub at: u64,
+    pub caller: String,
+    pub action: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub workspace_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub via: Option<String>,
+    /// `ok`, `error`, `declined` (the person said no), `refused` (the grant), `asked`
+    /// (waiting for, or not given, the person's approval) or `running`.
+    pub outcome: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub code: Option<String>,
 }
 
 pub struct Audit {
@@ -74,6 +97,11 @@ impl Audit {
     }
 
     pub fn append(&mut self, kind: &str, caller: &str, subject: &str, workspace_id: Option<&str>, outcome: &str, detail: Option<String>) -> u64 {
+        self.append_via(kind, caller, subject, workspace_id, outcome, detail, None)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn append_via(&mut self, kind: &str, caller: &str, subject: &str, workspace_id: Option<&str>, outcome: &str, detail: Option<String>, via: Option<&str>) -> u64 {
         self.seq += 1;
         let entry = AuditEntry {
             seq: self.seq,
@@ -84,6 +112,7 @@ impl Audit {
             workspace_id: workspace_id.map(Into::into),
             outcome: outcome.into(),
             detail,
+            via: via.map(Into::into),
         };
         if let Some(writer) = self.writer.as_mut()
             && let Ok(line) = serde_json::to_string(&entry)
@@ -126,6 +155,36 @@ impl Audit {
         let list: Vec<_> = self.ring.iter().filter(|e| after.is_none_or(|a| e.seq > a)).cloned().collect();
         let skip = list.len().saturating_sub(limit);
         list.into_iter().skip(skip).collect()
+    }
+
+    /// The recent calls of these callers (their text forms), newest first: each decision with
+    /// the result that completed it. From the log's last 2048 entries.
+    pub fn activity(&self, callers: &[String], limit: usize) -> Vec<Activity> {
+        let mut results = std::collections::BTreeMap::new();
+        for e in &self.ring {
+            if e.kind == "result"
+                && let Some(rest) = e.detail.as_deref().and_then(|d| d.strip_prefix("decision "))
+            {
+                let (id, code) = rest.split_once(": ").map_or((rest, None), |(id, code)| (id, Some(code.to_string())));
+                if let Ok(id) = id.parse::<u64>() {
+                    results.insert(id, (e.outcome.clone(), code));
+                }
+            }
+        }
+        self.ring
+            .iter()
+            .rev()
+            .filter(|e| e.kind == "decision" && callers.contains(&e.caller))
+            .take(limit)
+            .map(|e| {
+                let (outcome, code) = match e.outcome.as_str() {
+                    "refuse" => ("refused".to_string(), e.detail.clone()),
+                    "confirm" => ("asked".to_string(), None),
+                    _ => results.get(&e.seq).cloned().unwrap_or(("running".into(), None)),
+                };
+                Activity { seq: e.seq, at: e.at, caller: e.caller.clone(), action: e.subject.clone(), workspace_id: e.workspace_id.clone(), via: e.via.clone(), outcome, code }
+            })
+            .collect()
     }
 
     pub fn last_seq(&self) -> u64 {

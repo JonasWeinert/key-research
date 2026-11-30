@@ -249,7 +249,7 @@ export const KEY_TOOL_CALLS = [
   { type: "mcp_call", label: "write declined", method: "tools/call", name: "library_source_update", arguments: { workspaceId: "w", ids: ["s1"], edit: { patch: { title: "Declined" } } }, expect: { isError: true, contains: "declined" } },
   { type: "mcp_call", label: "destructive approved", method: "tools/call", name: "library_source_delete", arguments: { workspaceId: "w", ids: ["s2"] }, expect: { isError: false, contains: "deleted" } },
   { type: "mcp_call", label: "hidden", method: "tools/call", name: "office_document_outline", arguments: { doc: 1 }, expect: { isError: true, contains: "not available in the current view" } },
-  { type: "mcp_call", label: "other workspace", method: "tools/call", workspace: "other", name: "library_source_get", arguments: { workspaceId: "other", id: "s1" }, expect: { isError: true, contains: "outside this agent session" } },
+  { type: "mcp_call", label: "other workspace", method: "tools/call", workspace: "other", name: "library_source_get", arguments: { workspaceId: "other", id: "s1" }, expect: { isError: true, contains: "outside this client's grant" } },
   { type: "mcp_call", label: "dotted name", method: "tools/call", name: "library.source.get", arguments: { workspaceId: "w", id: "s1" }, expect: { isError: false, contains: "Attention Is All You Need" } },
 ];
 

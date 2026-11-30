@@ -13,20 +13,23 @@ pub mod host;
 pub mod ledger;
 pub mod native;
 pub mod os;
+pub mod permissions;
 pub mod policy;
 pub mod register;
 pub mod registry;
 pub mod seams;
 pub mod secrets;
 pub mod workspaces;
+pub mod themes;
 
-pub use audit::{Audit, AuditEntry};
+pub use audit::{Activity, Audit, AuditEntry};
 pub use bus::{Bus, Draft, Fact, Filter};
 pub use hooks::{HookResult, Hooks, LocalListener, Outcome};
 pub use caller::{Caller, Grant, pattern_matches};
 pub use policy::{Asker, Call, CallFacts, Decision, DocumentFacts, Verdict, WindowFacts};
 pub use register::{Register, Route, SpecFacts};
 pub use registry::{Effect, LoadIssue, PluginInfo, PluginState, Registry};
+pub use permissions::{ClientInfo, ClientKind, PluginGrant, Permissions};
 pub use seams::Seams;
 
 use key_plugin_api::{Layer, Permission, hook_definition};
@@ -55,6 +58,9 @@ struct Choices {
     disabled: BTreeSet<String>,
     #[serde(default)]
     enabled: BTreeSet<String>,
+    /// The theme and density the person chose in Settings › Appearance (themes.rs).
+    #[serde(default)]
+    appearance: themes::AppearanceChoice,
 }
 
 struct Pending {
@@ -63,6 +69,45 @@ struct Pending {
     workspace: Option<String>,
     /// The call as decided, so params an `action.run` interceptor rewrites are decided again.
     call: Call,
+    via: Option<String>,
+}
+
+/// An open agent session caller (`callers.openAgent`): its grant and what Settings shows.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AgentSession {
+    pub session_id: String,
+    pub name: String,
+    pub workspace_id: String,
+    /// The working folder the kernel granted (canonical), if any.
+    pub folder: Option<String>,
+    pub opened_at: String,
+    /// The order sessions opened in this run (ties in `opened_at`).
+    #[serde(skip)]
+    order: u64,
+}
+
+/// The app plugin of a caller's text form (`api:client:…`, `cli:…`, `agent:session:…`).
+fn caller_key_plugin(key: &str) -> Option<&'static str> {
+    if key.starts_with("api:client:") {
+        Some("org.key.api")
+    } else if key.starts_with("cli:") {
+        Some("org.key.cli")
+    } else if key.starts_with("agent:session:") {
+        Some("org.key.agent")
+    } else {
+        None
+    }
+}
+
+/// The app plugin an external caller belongs to: turning it off refuses its callers.
+pub fn caller_plugin(caller: &Caller) -> Option<&'static str> {
+    match caller {
+        Caller::Api { .. } => Some("org.key.api"),
+        Caller::Cli { .. } => Some("org.key.cli"),
+        Caller::Agent { .. } => Some("org.key.agent"),
+        _ => None,
+    }
 }
 
 /// The actions a manifest owns: `owns.actions`, its contributed actions and, for third
@@ -81,9 +126,13 @@ pub struct Kernel {
     pub register: Register,
     pub seams: Seams,
     pub audit: Audit,
-    /// Grants the kernel holds: agent sessions (opened through it) and the last grant record
-    /// main attached for each API client.
+    /// Grants the kernel holds for callers without a stored record: agent sessions (opened
+    /// through it) and grants main attached for clients the kernel does not know.
     callers: BTreeMap<String, Grant>,
+    /// Open agent sessions, by session id.
+    agents: BTreeMap<String, AgentSession>,
+    /// `kernel.permissions`: API clients (hashed tokens) and plugin grants, persisted.
+    pub permissions: Permissions,
     choices: Choices,
     choices_path: Option<PathBuf>,
     pending: BTreeMap<u64, Pending>,
@@ -163,6 +212,8 @@ impl Kernel {
             seams: Seams::new(),
             audit,
             callers: BTreeMap::new(),
+            agents: BTreeMap::new(),
+            permissions: Permissions::memory(),
             choices,
             choices_path,
             pending: BTreeMap::new(),
@@ -187,6 +238,16 @@ impl Kernel {
         kernel.events.clear();
         kernel.started = true;
         kernel
+    }
+
+    /// The kernel with its persisted permissions (`key-kernel-host` opens
+    /// `<data-dir>/permissions.json`).
+    pub fn with_permissions(mut self, permissions: Permissions) -> Self {
+        if let Some(e) = &permissions.recovered {
+            self.audit.append("caller", "kernel", "kernel.permissions", None, "recovered", Some(e.clone()));
+        }
+        self.permissions = permissions;
+        self
     }
 
     /// The enabled plugins' data declarations (manifest `data`), for main to declare in each
@@ -239,6 +300,11 @@ impl Kernel {
             draft.context = bus::context_of(&draft.data);
             self.publish(draft, "kernel");
         }
+        // The active theme's plugin turned off or on: every window applies the theme again
+        // (a live event in main, never a fact; themes.rs).
+        if self.choices.appearance.theme.as_deref().is_some_and(|t| t.starts_with(&format!("{id}/"))) {
+            self.events.push(KernelEvent { name: "theme.changed".into(), payload: json!(self.choices.appearance) });
+        }
     }
 
     /// Enables one plugin whose requirements are on: its manifest's registrations become effects.
@@ -288,6 +354,15 @@ impl Kernel {
         self.bus.unsubscribe(id);
         self.scheduler.unregister(id);
         self.callers.remove(&Caller::Plugin { plugin_id: id.into() }.to_string());
+        // Its external callers stop: agent sessions end, attached client grants are dropped.
+        let gone: Vec<String> = self.callers.keys().filter(|k| caller_key_plugin(k) == Some(id)).cloned().collect();
+        for key in gone {
+            self.callers.remove(&key);
+            self.audit.append("caller", &key, "caller", None, "closed", Some(format!("{id} turned off")));
+        }
+        if id == "org.key.agent" {
+            self.agents.clear();
+        }
         self.audit.append("lifecycle", "kernel", id, None, "disabled", None);
         self.changed(id);
     }
@@ -434,28 +509,126 @@ impl Kernel {
         cx
     }
 
+    /// Refuses an external caller whose app plugin (`org.key.api`, `.cli`, `.agent`) is off.
+    fn caller_plugin_refusal(&self, caller: &Caller) -> Option<Verdict> {
+        let plugin = caller_plugin(caller)?;
+        let m = self.registry.manifest(plugin)?;
+        (!self.registry.is_on(plugin)).then(|| refuse(403, "plugin_disabled", format!("{} is turned off. Turn it on in Settings › Plugins.", m.name)))
+    }
+
     /// Opens an agent session caller: the kernel defines its grant.
     pub fn open_agent(&mut self, session_id: &str, workspace_id: &str, folder: Option<&str>) -> Grant {
-        let grant = Grant::agent_session(workspace_id, folder);
+        let folder = folder.filter(|f| f.starts_with('/') && *f != "/").map(str::to_string);
+        self.store_agent(session_id, workspace_id, folder, "Agent session", None)
+    }
+
+    /// Opens an agent session for `org.key.agent`: the working folder is canonicalised and
+    /// held here (an existing directory other than `/`, or no files at all), and the session
+    /// is listed by `callers.list`. Refused while the agent plugin is off.
+    pub fn open_agent_session(&mut self, session_id: &str, workspace_id: &str, folder: Option<&str>, name: Option<&str>, opened_at: Option<&str>) -> Result<Grant, String> {
+        if session_id.is_empty() || session_id.len() > 128 || workspace_id.is_empty() || workspace_id == "all" {
+            return Err("An agent session needs an id and one workspace".into());
+        }
+        if let Some(Verdict::Refuse { message, .. }) = self.caller_plugin_refusal(&Caller::Agent { session_id: session_id.into() }) {
+            return Err(message);
+        }
+        let folder = folder.and_then(permissions::canonical_folder);
+        let name = name.map(str::trim).filter(|n| !n.is_empty()).map(|n| n.chars().take(200).collect::<String>()).unwrap_or_else(|| "Agent session".into());
+        Ok(self.store_agent(session_id, workspace_id, folder, &name, opened_at))
+    }
+
+    fn store_agent(&mut self, session_id: &str, workspace_id: &str, folder: Option<String>, name: &str, opened_at: Option<&str>) -> Grant {
+        let grant = Grant::agent_session(workspace_id, folder.as_deref());
         let caller = Caller::Agent { session_id: session_id.into() }.to_string();
         self.callers.insert(caller.clone(), grant.clone());
+        let session = AgentSession {
+            session_id: session_id.into(),
+            name: name.into(),
+            workspace_id: workspace_id.into(),
+            folder: grant.file_roots.first().cloned(),
+            opened_at: opened_at.map_or_else(permissions::iso_now, str::to_string),
+            order: self.agents.values().map(|a| a.order + 1).max().unwrap_or(0),
+        };
+        self.agents.insert(session_id.into(), session);
         self.audit.append("caller", &caller, "agent.session", Some(workspace_id), "opened", None);
         grant
+    }
+
+    /// The open agent sessions, oldest first (Settings › Local API › Agent sessions).
+    pub fn agent_sessions(&self) -> Vec<AgentSession> {
+        let mut list: Vec<_> = self.agents.values().cloned().collect();
+        list.sort_by(|a, b| (&a.opened_at, a.order).cmp(&(&b.opened_at, b.order)));
+        list
     }
 
     /// Forgets a caller (a revoked client, a closed session): its calls are refused.
     pub fn close_caller(&mut self, caller: &Caller) {
         let key = caller.to_string();
+        if let Caller::Agent { session_id } = caller {
+            self.agents.remove(session_id);
+        }
         if self.callers.remove(&key).is_some() {
             self.audit.append("caller", &key, "caller", None, "closed", None);
         }
     }
 
-    /// The grant a caller runs under now; `None` refuses it.
+    /// Issues an API client (Settings › Local API) or a CLI client (`key login` pairing).
+    pub fn issue_client(&mut self, name: &str, grant: Grant, kind: ClientKind) -> Result<(ClientInfo, String), String> {
+        let plugin = if kind == ClientKind::Cli { "org.key.cli" } else { "org.key.api" };
+        if let Some(m) = self.registry.manifest(plugin)
+            && !self.registry.is_on(plugin)
+        {
+            return Err(format!("{} is turned off. Turn it on in Settings › Plugins.", m.name));
+        }
+        let (info, token) = self.permissions.issue(name, grant, kind)?;
+        self.audit.append("caller", &info.caller().to_string(), "client", None, "issued", None);
+        Ok((info, token))
+    }
+
+    /// Revokes a client: its token and grant are gone at once. `false` when there was none.
+    pub fn revoke_client(&mut self, id: &str) -> Result<bool, String> {
+        let caller = self.permissions.client(id).map(ClientInfo::caller);
+        let revoked = self.permissions.revoke(id)?;
+        for key in [Caller::Api { client_id: id.into() }, Caller::Cli { client_id: id.into() }] {
+            self.callers.remove(&key.to_string());
+        }
+        if let Some(caller) = caller.filter(|_| revoked) {
+            self.audit.append("caller", &caller.to_string(), "client", None, "revoked", None);
+            self.events.push(KernelEvent { name: "client.revoked".into(), payload: json!({"id": id}) });
+        }
+        Ok(revoked)
+    }
+
+    /// Changes a client's grant; takes effect on its next call.
+    pub fn update_client(&mut self, id: &str, grant: Grant) -> Result<ClientInfo, String> {
+        let info = self.permissions.update(id, grant)?;
+        self.audit.append("caller", &info.caller().to_string(), "client", None, "updated", None);
+        Ok(info)
+    }
+
+    /// Narrows a plugin's grant to some workspaces and actions (Q13); takes effect on its next call.
+    pub fn set_plugin_grant(&mut self, plugin: &str, grant: PluginGrant) -> Result<(), String> {
+        if self.registry.manifest(plugin).is_none() {
+            return Err(format!("No plugin {plugin}"));
+        }
+        self.permissions.set_plugin_grant(plugin, grant)?;
+        self.audit.append("caller", &Caller::Plugin { plugin_id: plugin.into() }.to_string(), "grant", None, "updated", None);
+        Ok(())
+    }
+
+    /// The grant a caller runs under now; `None` refuses it. A stored client's grant is the
+    /// kernel's own: anything main attaches is ignored. A grant main attaches is honoured only
+    /// for a client id the kernel has never issued nor revoked (in-process test doubles).
     fn grant_for(&mut self, call: &Call) -> Option<Grant> {
         match &call.caller {
             Caller::Ui { .. } | Caller::Main => Some(Grant::person()),
-            Caller::Api { .. } | Caller::Cli { .. } => {
+            Caller::Api { client_id } | Caller::Cli { client_id } => {
+                if let Some(client) = self.permissions.client(client_id) {
+                    return (client.caller() == call.caller).then(|| client.grant.clone());
+                }
+                if self.permissions.is_revoked(client_id) {
+                    return None;
+                }
                 let key = call.caller.to_string();
                 match &call.grant {
                     Some(g) => {
@@ -471,12 +644,28 @@ impl Kernel {
                     return None;
                 }
                 let mut grant = self.registry.manifest(plugin_id).map(Grant::from_manifest)?;
+                if let Some(narrow) = self.permissions.plugin_grant(plugin_id) {
+                    grant.workspace_ids = narrow.workspace_ids.clone();
+                }
+                // Q13: a third-party plugin has only the workspaces the person allowed it.
                 if !self.first_party(plugin_id) {
-                    grant.workspace_ids = self.workspace_grants.workspace_ids(plugin_id);
+                    let asked = self.workspace_grants.workspace_ids(plugin_id);
+                    grant.workspace_ids = match (grant.workspace_ids.take(), asked) {
+                        (None, asked) => asked,
+                        (narrow, None) => narrow,
+                        (Some(narrow), Some(asked)) => Some(narrow.into_iter().filter(|w| asked.contains(w)).collect()),
+                    };
                 }
                 Some(grant)
             }
         }
+    }
+
+    /// A plugin's per-action narrowing (`PluginGrant::action_names`), on top of its manifest.
+    fn plugin_action_refusal(&self, caller: &Caller, action: &str) -> Option<String> {
+        let Caller::Plugin { plugin_id } = caller else { return None };
+        let names = self.permissions.plugin_grant(plugin_id)?.action_names.as_ref()?;
+        (!names.iter().any(|p| pattern_matches(p, action))).then(|| format!("{action} is not among the actions you allowed this plugin"))
     }
 
     /// The decision for one call, recorded in the audit log.
@@ -492,7 +681,7 @@ impl Kernel {
             Verdict::Confirm { reason, .. } => ("confirm", Some(reason.clone())),
             Verdict::Refuse { code, .. } => ("refuse", Some(code.clone())),
         };
-        let id = self.audit.append("decision", &caller, &action, call.workspace_id.as_deref(), outcome, detail);
+        let id = self.audit.append_via("decision", &caller, &action, call.workspace_id.as_deref(), outcome, detail, call.via.as_deref());
         if matches!(verdict, Verdict::Allow) {
             // On-demand activation: the call wakes its owner in the ledger and the registry.
             if let Some(owner) = self.scheduler.invoke(&action, now_ms())
@@ -509,7 +698,7 @@ impl Kernel {
             let mut decided = call.clone();
             decided.action = action.clone();
             decided.params = params.clone();
-            self.pending.insert(id, Pending { caller, action: action.clone(), workspace: call.workspace_id.clone(), call: decided });
+            self.pending.insert(id, Pending { caller, action: action.clone(), workspace: call.workspace_id.clone(), via: call.via.clone(), call: decided });
         }
         let interceptors = if matches!(verdict, Verdict::Allow) { self.interceptors(&action) } else { Vec::new() };
         Decision { id, action, params, owner, route, known: facts.is_some(), mutates: facts.is_some_and(|f| f.mutates), verdict, interceptors }
@@ -527,6 +716,12 @@ impl Kernel {
         }
         if call.caller.is_person() {
             return Verdict::Allow;
+        }
+        if let Some(v) = self.caller_plugin_refusal(&call.caller) {
+            return v;
+        }
+        if let Some(reason) = self.plugin_action_refusal(&call.caller, action) {
+            return refuse(403, "scope_denied", reason);
         }
         let Some(grant) = self.grant_for(call) else {
             return match &call.caller {
@@ -596,7 +791,7 @@ impl Kernel {
             Some(c) => format!("decision {decision}: {c}"),
             None => format!("decision {decision}"),
         });
-        self.audit.append("result", &pending.caller, &pending.action, pending.workspace.as_deref(), outcome, detail);
+        self.audit.append_via("result", &pending.caller, &pending.action, pending.workspace.as_deref(), outcome, detail, pending.via.as_deref());
         Ok(())
     }
 
@@ -608,14 +803,20 @@ impl Kernel {
 
     /// The windows of `windows` this caller's grant may see (results of `ui.*` reads).
     pub fn scope_windows(&mut self, caller: &Caller, grant: Option<Grant>, windows: &[WindowFacts]) -> Result<Vec<u64>, Verdict> {
-        let call = Call { caller: caller.clone(), grant, action: String::new(), params: Value::Null, workspace_id: None, spec: None, facts: CallFacts::default(), confirmed: false, grant_scope: None };
+        if let Some(v) = self.caller_plugin_refusal(caller) {
+            return Err(v);
+        }
+        let call = Call { caller: caller.clone(), grant, action: String::new(), params: Value::Null, workspace_id: None, spec: None, facts: CallFacts::default(), confirmed: false, grant_scope: None, via: None };
         let Some(grant) = self.grant_for(&call) else { return Err(refuse(401, "unauthorized", "API client has been revoked")) };
         Ok(windows.iter().filter(|w| policy::window_allowed(&grant, w)).map(|w| w.window_id).collect())
     }
 
     /// Whether a caller may use a workspace at all (event streams, discovery).
     pub fn scope_workspace(&mut self, caller: &Caller, grant: Option<Grant>, workspace_id: &str) -> Verdict {
-        let call = Call { caller: caller.clone(), grant, action: String::new(), params: Value::Null, workspace_id: Some(workspace_id.into()), spec: None, facts: CallFacts::default(), confirmed: false, grant_scope: None };
+        if let Some(v) = self.caller_plugin_refusal(caller) {
+            return v;
+        }
+        let call = Call { caller: caller.clone(), grant, action: String::new(), params: Value::Null, workspace_id: Some(workspace_id.into()), spec: None, facts: CallFacts::default(), confirmed: false, grant_scope: None, via: None };
         match self.grant_for(&call) {
             None => refuse(401, "unauthorized", "API client has been revoked"),
             Some(g) if !g.workspace_allowed(workspace_id) => refuse(403, "scope_denied", "Workspace is outside this client's grant"),
@@ -623,17 +824,32 @@ impl Kernel {
         }
     }
 
+    /// `scope_workspace` before a named call: a refusal is audited as that call's decision, so
+    /// calls refused before they are decided (plugin off, workspace outside the grant) appear
+    /// in the caller's activity.
+    pub fn scope_workspace_for(&mut self, caller: &Caller, grant: Option<Grant>, workspace_id: &str, action: Option<&str>, via: Option<&str>) -> Verdict {
+        let verdict = self.scope_workspace(caller, grant, workspace_id);
+        if let (Verdict::Refuse { code, .. }, Some(action)) = (&verdict, action) {
+            let (action, _) = register::resolve_call(action, Value::Null);
+            self.audit.append_via("decision", &caller.to_string(), &action, Some(workspace_id), "refuse", Some(code.clone()), via);
+        }
+        verdict
+    }
+
     /// Which of these actions a caller may see (discovery: REST, MCP `tools/list`, agents).
     /// Actions of turned-off plugins are hidden from everyone. Returns `(name, mutates)`.
     pub fn visible(&mut self, caller: &Caller, grant: Option<Grant>, specs: &[SpecFacts]) -> Result<Vec<(String, bool)>, Verdict> {
-        let call = Call { caller: caller.clone(), grant, action: String::new(), params: Value::Null, workspace_id: None, spec: None, facts: CallFacts::default(), confirmed: false, grant_scope: None };
+        let call = Call { caller: caller.clone(), grant, action: String::new(), params: Value::Null, workspace_id: None, spec: None, facts: CallFacts::default(), confirmed: false, grant_scope: None, via: None };
+        if let Some(v) = self.caller_plugin_refusal(caller) {
+            return Err(v);
+        }
         let grant = if caller.is_person() { Grant::person() } else { self.grant_for(&call).ok_or_else(|| refuse(401, "unauthorized", "API client has been revoked"))? };
         Ok(specs
             .iter()
             .filter_map(|s| {
                 let facts = self.register.facts(&s.name, Some(s)).unwrap_or_default();
                 let on = self.register.owner(&s.name).is_none_or(|o| self.registry.is_on(o));
-                (on && policy::grant_refusal(&grant, &s.name, &facts).is_none()).then(|| (s.name.clone(), facts.mutates))
+                (on && policy::grant_refusal(&grant, &s.name, &facts).is_none() && self.plugin_action_refusal(caller, &s.name).is_none()).then(|| (s.name.clone(), facts.mutates))
             })
             .collect())
     }
