@@ -1,4 +1,5 @@
-import { useState, useSyncExternalStore } from "react";
+import { bridge } from "../library-api";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { commandRegistry, type CommandRegistry, type CommandSpec, type Platform } from "./registry";
 import { currentPlatform, displayBinding, normalizeBinding, type KeyPress } from "./keys";
 import { effectiveKeys, keymapConflicts, parseKeymap, remap, unknownCommands } from "./keymap";
@@ -19,6 +20,11 @@ export function shortcutRows(commands: readonly CommandSpec[], query: string, pr
 }
 function ShortcutRow({ spec, prefs, platform, onChange }: { spec: CommandSpec; prefs: Preferences; platform: Platform; onChange: (prefs: Preferences) => void }) {
   const [recording, setRecording] = useState(false);
+  useEffect(() => {
+    if (!recording) return;
+    bridge()?.keyboardRecording?.(true);
+    return () => bridge()?.keyboardRecording?.(false);
+  }, [recording]);
   const keys = effectiveKeys(spec, prefs.keymap, platform);
   return <div className="kx-keyboard-row" data-shortcut-command-id={spec.id}>
     <div><strong>{spec.title}</strong><small>{spec.category}</small></div>

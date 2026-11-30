@@ -436,6 +436,7 @@ export interface WorkspaceSummary {
 }
 
 export interface Bridge {
+  keyboardRecording?(recording: boolean): void;
   viewCommands?(viewId: string): Promise<import("./commands/registry").CommandMetadata[]>;
   runViewCommand?(viewId: string, id: string): Promise<unknown>;
   runShellCommand?(id: string): void;

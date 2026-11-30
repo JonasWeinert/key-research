@@ -4050,6 +4050,11 @@ else
             throw Error(`Unknown spelling action ${action}`);
         }
       });
+      ipcMain.on("key:keyboard-recording", (event, recording) => {
+        // Recording must see chords before the application menu consumes them.
+        const owner = liveShells().find(w => w.window.webContents.id === event.sender.id);
+        owner?.window.webContents.setIgnoreMenuShortcuts(recording === true);
+      });
       ipcMain.on("key:run-shell-command", (event, id) => {
         const record = bound(event.sender.id);
         const owner = record ? shellOfView(record.id) : shellBySender(event.sender.id);
