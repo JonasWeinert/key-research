@@ -77,15 +77,10 @@ Rules for this half:
 
 - Resolve the relation-board "No value" drop when a cell has more than one ref: should it clear all refs, retain the remaining refs and land in their group, or use another behavior? The model currently follows round 2 and removes only the first ref.
 - For a calendar or timeline move to a local time that does not exist during a daylight-saving transition, specify whether to reject it or normalize it. The unconnected model currently uses JavaScript's local-time normalization; ambiguous local times use the earlier occurrence.
-- For board sub-item progress, expose completed and total direct-child counts without requiring users to add a rollup column; meanwhile no progress line is rendered.
-- Specify the relation group's `value` shape, including how anchors are retained, so a card drop can write an exact relation reference. The board model currently assumes the value is an ItemRef or an array of ItemRefs; it is not yet wired into the UI.
-
-- Specify which checkbox represents completion when a database has multiple checkbox columns; the row-page sub-item list currently uses the first checkbox column, and omits checks when there is none.
-
-- For unrestricted relations, provide a way to enumerate compatible target database fields; meanwhile the rollup editor accepts a field ID when the relation has no target database.
-- To offer FormulaBuilder's block mode and row previews for database formulas, provide a database-scoped parsed block tree and preview command; meanwhile its database mode uses text and does not show source previews.
 
 ## Progress
+
+- This run, 6.20b partially aligned: the row sheet uses the designated `doneColumn`, nested list rows show host-supplied direct-child completion counts, and optimistic schema updates and the specimen implement completion-column changes. Rollup field choices use `store_database_rollup_fields`, including unrestricted relations. Database FormulaBuilder supports host blocks and row previews and defaults an absent result type to text. Eight focused vitest files passed (43 tests), Electron typecheck and the theme-colour check passed. These changes have not been visually inspected or tested against the real host. Board completion and the remaining contract alignment still require the unbuilt layouts and fixture audit; 6.20b remains open.
 
 - This run, 6.16 prerequisite: the specimen's mock host evaluates combined date-range and empty filters before paging, including civil spans and offset-bearing instants. Its focused test passed (6 tests). Calendar rendering and interaction still need implementation and visual review.
 - This run, 6.16/6.17 prerequisites: calendar and timeline models now place offset-bearing date-times in local civil days, send full local-day bounds and `utcOffsetMinutes`, and preserve local time and the original offset when moving dates, including across a daylight-saving boundary. Three focused vitest files passed (36 tests) and Electron typecheck passed. The layouts and their interactions are still unconnected and visually unverified; daylight-saving gaps and folds need the decision requested above.

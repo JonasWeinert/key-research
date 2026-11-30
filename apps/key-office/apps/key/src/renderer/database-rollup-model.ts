@@ -7,9 +7,3 @@ export function rollupConfig(column: DatabaseColumn): RollupConfig {
   const value = column.config && typeof column.config === "object" ? column.config as Record<string, unknown> : {};
   return { relation: typeof value.relation === "string" ? value.relation : "$subitems", field: typeof value.field === "string" ? value.field : null, fn: ROLLUP_FUNCTIONS.find(fn => fn === value.fn) ?? "count" };
 }
-export function rollupTarget(relation: string, columns: DatabaseColumn[], databaseId: string): string | undefined {
-  if (relation === "$subitems") return databaseId;
-  const column = columns.find(item => item.id === relation && item.type === "relation");
-  const config = column?.config as { targetDatabase?: unknown } | undefined;
-  return typeof config?.targetDatabase === "string" ? config.targetDatabase : undefined;
-}

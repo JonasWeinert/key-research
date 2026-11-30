@@ -99,3 +99,32 @@ it("evaluates visible date ranges and existing filters before paging", async () 
   const instant = await invoke<{ rows: { id: string }[] }>("store_database_window", { view: { filter: { kind: "condition", column: "date", op: "between", value: { start: "2026-12-01T00:00:00+02:00", end: "2026-12-01T23:59:59+02:00" } } }, offset: 0, limit: 300 });
   expect(instant.rows.some(row => row.id === "instant")).toBe(true);
 });
+
+
+it("returns direct completion counts using the selected checkbox", async () => {
+  const invoke = createDatabaseSpecimen();
+  const open = () => invoke<{ schema: { doneColumn: string | null } }>("store_database_open", {});
+  const window = () => invoke<{ rows: { id: string; childCount: number; childDone: number }[] }>("store_database_window", { view: { nested: true }, offset: 0, limit: 1 });
+  expect((await open()).schema.doneColumn).toBe("done");
+  expect((await window()).rows[0]).toMatchObject({ id: "row-0", childCount: 2, childDone: 1 });
+  await invoke("store_database_apply", { ops: [{ type: "setDoneColumn", columnId: null }] });
+  expect((await window()).rows[0]).toMatchObject({ childCount: 2, childDone: 0 });
+  await invoke("store_database_apply", { ops: [{ type: "addColumn", column: { id: "checked", name: "Checked", type: "checkbox", config: {} } }, { type: "setCell", rowId: "row-1", columnId: "checked", value: true }] });
+  expect((await open()).schema.doneColumn).toBe("checked");
+  expect((await window()).rows[0]).toMatchObject({ childCount: 2, childDone: 1 });
+  await invoke("store_database_apply", { ops: [{ type: "deleteColumn", columnId: "checked" }] });
+  expect((await open()).schema.doneColumn).toBeNull();
+});
+
+
+it("provides contract-shaped formula and rollup fixtures", async () => {
+  const invoke = createDatabaseSpecimen();
+  const check = await invoke<{ blocks: { t: string; name: string } }>("store_database_formula_check", { databaseId: "specimen", formula: "{Title}" });
+  expect(check.blocks).toEqual({ t: "field", name: "Title" });
+  const preview = await invoke<{ rows: { id: string; title: string; value: unknown }[] }>("store_database_formula_preview", { databaseId: "specimen", formula: "{Title}", rowIds: ["row-1"], limit: 6 });
+  expect(preview.rows).toEqual([{ id: "row-1", title: "Research project 002", value: "Research project 002", type: "text" }]);
+  const fields = await invoke<{ fields: { id: string; of: string }[] }>("store_database_rollup_fields", { databaseId: "specimen", relation: "$subitems" });
+  expect(fields.fields).toContainEqual(expect.objectContaining({ id: "title", of: "database" }));
+  const source = await invoke<{ fields: { id: string; of: string }[] }>("store_database_rollup_fields", { databaseId: "specimen", relation: "relation" });
+  expect(source.fields).toContainEqual(expect.objectContaining({ id: "title", of: "source" }));
+});

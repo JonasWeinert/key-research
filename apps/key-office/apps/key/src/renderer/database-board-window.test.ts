@@ -5,7 +5,7 @@ import type { Invoke } from "./library-api";
 
 const flush = () => new Promise(resolve => setTimeout(resolve, 0));
 function windowAt(offset: number, revision = 1): DatabaseWindow {
-  return { revision, total: 50000, groups: [], resolvedRefs: [], rows: Array.from({ length: 100 }, (_, n) => ({ id: `r${offset + n}`, rank: "a", subject: null, cells: {}, revision, createdAt: 0, updatedAt: 0, parentId: null, depth: 0, childCount: 0, context: false })) };
+  return { revision, total: 50000, groups: [], resolvedRefs: [], rows: Array.from({ length: 100 }, (_, n) => ({ id: `r${offset + n}`, rank: "a", subject: null, cells: {}, revision, createdAt: 0, updatedAt: 0, parentId: null, depth: 0, childCount: 0, childDone: 0, context: false })) };
 }
 
 it("requests group-relative pages and discards pages after scrolling", async () => {

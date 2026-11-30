@@ -329,6 +329,7 @@
 .key-user-database .key-db-list-row { display: flex; align-items: center; width: 100%; }
 .key-db-list-title { flex: 1; min-width: 0; }
 .key-db-list-property { flex: 0 1 180px; min-width: 0; color: var(--kx-text-2); }
+.key-db-list-progress { flex: none; padding: 0 12px; color: var(--kx-text-2); font-size: 12px; }
 .key-db-gallery-content { display: flex; flex-direction: column; min-width: 0; padding: 12px; gap: 4px; }
 .key-db-gallery-title { font-weight: 600; }
 .key-db-gallery-property { color: var(--kx-text-2); }

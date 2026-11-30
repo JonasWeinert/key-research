@@ -55,6 +55,7 @@ const refs: ResolvedDatabaseRef[] = [
 export function createDatabaseSpecimen(): Invoke {
   let revision = 1;
   let columns = structuredClone(specimenColumns);
+  let doneColumn: string | null = "done";
   let rows = structuredClone(specimenRows);
   const parents = new Map<string, string>([["row-1", "row-0"], ["row-2", "row-0"], ["row-3", "row-2"]]);
   const filter = { kind: "condition", column: "done", op: "is", value: true };
@@ -162,10 +163,19 @@ export function createDatabaseSpecimen(): Invoke {
     if (command === "ai_status") return { configured: false } as T;
     if (command === "store_database_formula_check") {
       const fields = columns.map(({ id, name, type }) => ({ id, name, type }));
-      return (args.formula === "{Title}" ? { ok: true, resultType: "text", fields } : { ok: false, error: { message: "The specimen only checks {Title}.", from: 0, to: String(args.formula ?? "").length }, fields }) as T;
+      return (args.formula === "{Title}" ? { ok: true, resultType: "text", fields, blocks: { t: "field", name: "Title" } } : { ok: false, error: { message: "The specimen only checks {Title}.", from: 0, to: String(args.formula ?? "").length }, fields }) as T;
+    }
+    if (command === "store_database_formula_preview") {
+      const selected = Array.isArray(args.rowIds) ? rows.filter(row => (args.rowIds as unknown[]).includes(row.id)) : rows;
+      return { rows: selected.slice(0, Number(args.limit ?? 6)).map(row => ({ id: row.id, title: String(row.cells.title ?? ""), value: args.formula === "{Title}" ? row.cells.title : null, type: "text" })) } as T;
+    }
+    if (command === "store_database_rollup_fields") {
+      const relation = String(args.relation);
+      const fieldColumns = relation === "$subitems" ? columns.map(({ id, name, type }) => ({ id, name, type, of: "database" })) : [{ id: "title", name: "Title", type: "text", of: "source" }];
+      return { fields: fieldColumns } as T;
     }
     if (command === "store_database_open") {
-      return { revision, rowCount: rows.length, schema: { titleColumn: "title", columns, views } } as T;
+      return { revision, rowCount: rows.length, schema: { titleColumn: "title", doneColumn, columns, views } } as T;
     }
     if (command === "store_database_operators") {
       return Object.fromEntries(columns.map((column) => [column.type, ["is", "isNot", "isEmpty", "isNotEmpty"]])) as T;
@@ -191,7 +201,8 @@ export function createDatabaseSpecimen(): Invoke {
         rows: ordered.slice(Number(args.offset), Number(args.offset) + Number(args.limit)).map(row => {
           let depth = 0, parent = parents.get(row.id);
           while (view.nested && parent) { depth++; parent = parents.get(parent); }
-          return { ...row, parentId: parents.get(row.id) ?? null, depth, childCount: rows.filter(item => parents.get(item.id) === row.id).length, context: false };
+          const children = rows.filter(item => parents.get(item.id) === row.id);
+          return { ...row, parentId: parents.get(row.id) ?? null, depth, childCount: children.length, childDone: doneColumn ? children.filter(item => item.cells[doneColumn!] === true).length : 0, context: false };
         }),
         resolvedRefs: refs,
       } as T;
@@ -231,10 +242,13 @@ export function createDatabaseSpecimen(): Invoke {
         }[]
       ) {
         if (op.type === "updateView" && op.view) views = views.map((view) => view.id === op.view!.id ? op.view! : view);
-        if (op.type === "addColumn" && op.column) columns = [...columns, op.column];
+        if (op.type === "addColumn" && op.column) { columns = [...columns, op.column]; if (!doneColumn && op.column.type === "checkbox") doneColumn = op.column.id; }
         if (op.type === "updateColumn" && op.column) {
           columns = columns.map((column) => column.id === op.column!.id ? op.column! : column);
+          if (doneColumn === op.column.id && op.column.type !== "checkbox") doneColumn = null;
         }
+        if (op.type === "deleteColumn" && op.columnId) { columns = columns.filter(column => column.id !== op.columnId); if (doneColumn === op.columnId) doneColumn = null; }
+        if (op.type === "setDoneColumn") doneColumn = op.columnId ?? null;
         if (op.type === "addRow") {
           const id = op.rowId ?? `row-${crypto.randomUUID()}`;
           rows.push({ id, rank: op.rank ?? "z", subject: null, cells: op.cells ?? {}, revision: 1, createdAt: 0, updatedAt: 0 });

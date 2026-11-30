@@ -8,7 +8,7 @@ import type { Invoke } from "./library-api";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 it("requests direct children and checks, opens and adds them through the host", async () => {
   const element = document.createElement("div"); document.body.appendChild(element); const root = createRoot(element);
-  const child = { id: "c", rank: "A", subject: null, cells: { title: "Child", done: false }, revision: 1, createdAt: 0, updatedAt: 0, parentId: "p", depth: 0, childCount: 0, context: false };
+  const child = { id: "c", rank: "A", subject: null, cells: { title: "Child", done: false }, revision: 1, createdAt: 0, updatedAt: 0, parentId: "p", depth: 0, childCount: 0, childDone: 0, context: false };
   const requests: Record<string, unknown>[] = [];
   const invoke: Invoke = async <T,>(command: string, args?: Record<string, unknown>) => {
     if (command === "store_database_window") { requests.push(args!); return { revision: 1, rows: [child], total: 1, groups: [], resolvedRefs: [] } as T; }
@@ -16,7 +16,7 @@ it("requests direct children and checks, opens and adds them through the host", 
     throw Error(command);
   };
   const apply = vi.fn(async () => ({}));
-  const client = { databaseId: "db", databaseRowCount: 1, schema: { titleColumn: "title", columns: [{ id: "title", name: "Title", type: "title", config: {} }, { id: "done", name: "Done", type: "checkbox", config: {} }], views: [] }, apply } as unknown as DatabaseClient;
+  const client = { databaseId: "db", databaseRowCount: 1, schema: { titleColumn: "title", doneColumn: "done", columns: [{ id: "title", name: "Title", type: "title", config: {} }, { id: "done", name: "Done", type: "checkbox", config: {} }], views: [] }, apply } as unknown as DatabaseClient;
   const leave = vi.fn(async () => {});
   await act(async () => { root.render(<DatabaseSubItems client={client} rowId="p" invoke={invoke} workspaceId="w" leave={leave} />); });
   await vi.waitFor(() => expect(element.textContent).toContain("Child"));
@@ -29,5 +29,26 @@ it("requests direct children and checks, opens and adds them through the host", 
   await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "Next"); input.dispatchEvent(new Event("input", { bubbles: true })); });
   await act(async () => { element.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
   await vi.waitFor(() => expect(apply).toHaveBeenCalledWith([{ type: "addRow", rank: "B", parentId: "p", cells: { title: "Next" } }]));
+  await act(async () => root.unmount()); element.remove();
+});
+
+
+it("uses the designated checkbox and hides checks when none is designated", async () => {
+  const element = document.createElement("div"); document.body.appendChild(element); const root = createRoot(element);
+  const child = { id: "c", rank: "A", subject: null, cells: { title: "Child", first: false, second: true }, revision: 1, createdAt: 0, updatedAt: 0, parentId: "p", depth: 0, childCount: 0, childDone: 0, context: false };
+  const invoke: Invoke = async <T,>(command: string) => { if (command === "store_database_window") return { revision: 1, rows: [child], total: 1, groups: [], resolvedRefs: [] } as T; throw Error(command); };
+  const apply = vi.fn(async () => ({}));
+  const schema = { titleColumn: "title", doneColumn: "second" as string | null, columns: [{ id: "title", name: "Title", type: "title", config: {} }, { id: "first", name: "First", type: "checkbox", config: {} }, { id: "second", name: "Second", type: "checkbox", config: {} }], views: [] };
+  const client = { databaseId: "db", schema, apply } as unknown as DatabaseClient;
+  const leave = async () => {};
+  await act(async () => { root.render(<DatabaseSubItems client={client} rowId="p" invoke={invoke} workspaceId="w" leave={leave} />); });
+  const check = element.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+  expect(check.checked).toBe(true);
+  await act(async () => { check.click(); });
+  expect(apply).toHaveBeenCalledWith([{ type: "setCell", rowId: "c", columnId: "second", value: false }]);
+  schema.doneColumn = null;
+  await act(async () => { root.render(<DatabaseSubItems client={client} rowId="p" invoke={invoke} workspaceId="w" leave={leave} />); });
+  expect(element.querySelector('input[type="checkbox"]')).toBeNull();
+  expect(element.textContent).toContain("Sub-items (1)");
   await act(async () => root.unmount()); element.remove();
 });

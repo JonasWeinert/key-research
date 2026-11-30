@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
-import { DatabaseClient, databaseCommands, type DatabaseApply, type DatabaseOp } from "./database-client";
+import { DatabaseClient, databaseCommands, applySchemaOps, type DatabaseApply, type DatabaseOp } from "./database-client";
 import type { Invoke } from "./library-api";
 
 const schema = { columns: [{ id: "title", name: "Title", type: "title", config: {} }], titleColumn: "title", views: [] };
-const row = (n: number) => ({ id: `r${n}`, rank: `${n}`, subject: null, cells: { title: `Row ${n}` }, revision: 1, createdAt: 0, updatedAt: 0, parentId: null, depth: 0, childCount: 0, context: false });
+const row = (n: number) => ({ id: `r${n}`, rank: `${n}`, subject: null, cells: { title: `Row ${n}` }, revision: 1, createdAt: 0, updatedAt: 0, parentId: null, depth: 0, childCount: 0, childDone: 0, context: false });
 function deferred<T>() {
   let resolve!: (value: T) => void;
   let reject!: (reason: unknown) => void;
@@ -483,4 +483,17 @@ describe("database client", () => {
     client.dispose();
   });
 
+});
+
+
+it("projects the host completion-column rules", () => {
+  const first = { id: "first", name: "First", type: "checkbox", config: {} };
+  const second = { id: "second", name: "Second", type: "checkbox", config: {} };
+  const added = applySchemaOps(schema, [{ type: "addColumn", column: first }, { type: "addColumn", column: second }]);
+  expect(added.doneColumn).toBe("first");
+  const selected = applySchemaOps(added, [{ type: "setDoneColumn", columnId: "second" }]);
+  expect(selected.doneColumn).toBe("second");
+  expect(applySchemaOps(selected, [{ type: "updateColumn", column: { ...second, type: "text" } }]).doneColumn).toBeNull();
+  expect(applySchemaOps(selected, [{ type: "deleteColumn", columnId: "second" }]).doneColumn).toBeNull();
+  expect(applySchemaOps(selected, [{ type: "setDoneColumn", columnId: null }]).doneColumn).toBeNull();
 });

@@ -380,7 +380,7 @@ export default function UserDatabasePage(
       const current = viewRef.current && viewRef.current.id === view.id ? viewRef.current : view;
       return removeColumnFromView(current, id, deleting);
     }).filter((view, index) => JSON.stringify(view) !== JSON.stringify(client?.schema?.views[index]));
-  type IndexedRow = DatabaseRow & { index: number; refs: ResolvedDatabaseRef[]; parentId?: string | null; depth?: number; childCount?: number; context?: boolean };
+  type IndexedRow = DatabaseRow & { index: number; refs: ResolvedDatabaseRef[]; parentId?: string | null; depth?: number; childCount?: number; childDone?: number; context?: boolean };
   const columnList = client?.schema?.columns ?? [];
   const layoutOptions = savedView?.options as { list?: { properties?: unknown }; gallery?: { properties?: unknown; size?: unknown } } | undefined;
   const properties = viewState.layout === "grid" ? layoutOptions?.gallery?.properties : layoutOptions?.list?.properties;
@@ -999,6 +999,7 @@ export default function UserDatabasePage(
                 const column = columns.find(item => item.id === id);
                 return column && <span key={id} className={`kx-db-cell ${index === 0 ? "key-db-list-title" : "key-db-list-property"}`}>{column.render(row)}</span>;
               })}
+              {spec.nested && !!row.childCount && <span className="key-db-list-progress" aria-label={client?.schema?.doneColumn ? `${row.childDone ?? 0} of ${row.childCount} sub-items done` : `${row.childCount} sub-items`}>{client?.schema?.doneColumn ? `${row.childDone ?? 0}/${row.childCount}` : row.childCount}</span>}
             </>}
             cardSize={layoutOptions?.gallery?.size === "small" ? { minWidth: 160, height: 150 } : layoutOptions?.gallery?.size === "large" ? { minWidth: 300, height: 250 } : { minWidth: 220, height: 200 }}
             renderCard={(row) => <div className="key-db-gallery-content">

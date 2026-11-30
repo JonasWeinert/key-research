@@ -28,7 +28,7 @@ export function DatabaseSubItems({ client, rowId, invoke, workspaceId, leave }: 
     return () => { active = false; };
   }, [client, commands, rowId]);
   const titleColumn = client.schema?.columns.find(column => column.id === client.schema?.titleColumn);
-  const checkColumn = client.schema?.columns.find(column => column.type === "checkbox");
+  const checkColumn = client.schema?.columns.find(column => column.id === client.schema?.doneColumn && column.type === "checkbox");
   const add = async () => {
     if (!title.trim() || !titleColumn || busy) return;
     setBusy(true);

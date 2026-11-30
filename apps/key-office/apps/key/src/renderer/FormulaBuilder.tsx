@@ -712,7 +712,7 @@ export default function FormulaBuilder({
 
   useEffect(() => {
     void invoke<Catalog>("store_formula_catalog", {}, workspaceId).then((source) => setCatalog(database ? {
-      ...source, fields: [], properties: database.columns.map((column) => ({ name: column.name, type: column.resultType ?? column.type, group: "properties", kind: column.type })), templates: [],
+      ...source, fields: [], properties: database.columns.map((column) => ({ name: column.name, type: column.type === "formula" ? column.resultType ?? "text" : column.type, group: "properties", kind: column.type })), templates: [],
     } : source)).catch((e) => setError(errorText(e)));
     void invoke<{ configured: boolean }>("ai_status", {}, workspaceId).then(setAi).catch(() => setAi({ configured: false }));
   }, [invoke, workspaceId, database]);
@@ -723,11 +723,12 @@ export default function FormulaBuilder({
       return;
     }
     setAnalysis(undefined);
+    setRows([]);
     setError("");
     let live = true;
     const timer = setTimeout(() => {
       const check = database
-        ? invoke<import("./database-client").DatabaseFormulaCheck>("store_database_formula_check", { databaseId: database.id, formula, ...(database.columnId ? { columnId: database.columnId } : {}) }, workspaceId).then((result): Analysis => ({ ok: result.ok, resultType: result.resultType ?? "any", highlights: [], warnings: [], ...(result.error ? { error: { message: result.error.message, start: result.error.from, end: result.error.to } } : {}) }))
+        ? invoke<import("./database-client").DatabaseFormulaCheck>("store_database_formula_check", { databaseId: database.id, formula, ...(database.columnId ? { columnId: database.columnId } : {}) }, workspaceId).then((result): Analysis => ({ ok: result.ok, resultType: result.resultType ?? "text", highlights: [], warnings: [], blocks: result.blocks, ...(result.error ? { error: { message: result.error.message, start: result.error.from, end: result.error.to } } : {}) }))
         : invoke<Analysis>("store_formula_analyze", { formula, name: name || null }, workspaceId);
       void check
         .then((a) => {
@@ -736,7 +737,7 @@ export default function FormulaBuilder({
           if (a.blocks) tree.current = a.blocks;
         })
         .catch((e) => { if (live) { setAnalysis(undefined); setError(errorText(e)); } });
-      if (!database) void invoke<{ rows: PreviewRow[] }>("store_formula_preview", { formula, ids: sampleIds?.length ? sampleIds.slice(0, 6) : null, limit: 6 }, workspaceId)
+      void invoke<{ rows: PreviewRow[] }>(database ? "store_database_formula_preview" : "store_formula_preview", database ? { databaseId: database.id, formula, ...(sampleIds?.length ? { rowIds: sampleIds.slice(0, 6) } : {}), limit: 6 } : { formula, ids: sampleIds?.length ? sampleIds.slice(0, 6) : null, limit: 6 }, workspaceId)
         .then((r) => live && setRows(r.rows))
         .catch(() => {});
     }, 120);
@@ -786,7 +787,9 @@ export default function FormulaBuilder({
     const root = tree.current;
     const slot = root ? firstEmpty(root) : undefined;
     if (!slot || !root) return start(text);
-    const piece = await invoke<Analysis>("store_formula_analyze", { formula: text }, workspaceId).catch(() => undefined);
+    const piece = database
+      ? await invoke<import("./database-client").DatabaseFormulaCheck>("store_database_formula_check", { databaseId: database.id, formula: text }, workspaceId).catch(() => undefined)
+      : await invoke<Analysis>("store_formula_analyze", { formula: text }, workspaceId).catch(() => undefined);
     if (piece?.blocks && tree.current) setBlocks(setAt(tree.current, slot, piece.blocks));
   };
 
@@ -839,7 +842,7 @@ export default function FormulaBuilder({
         {!database && <button type="button" className="kx-settings-button" aria-pressed={gallery} onClick={() => setGallery((g) => !g)}>
           <Icon name="sparkle" size={12} /> Examples
         </button>}
-        {!database && <SegmentedTabs
+        <SegmentedTabs
           label="Edit as"
           size="small"
           className="kx-fb-modes"
@@ -852,7 +855,7 @@ export default function FormulaBuilder({
             { id: "blocks", label: "Blocks" },
             { id: "text", label: "Text" },
           ]}
-        />}
+        />
         <button type="button" className="kx-sheet-close" aria-label="Close formula builder" onClick={onCancel}>
           <Icon name="close" size={10} />
         </button>
@@ -891,9 +894,9 @@ export default function FormulaBuilder({
                 {problems}
                 {mode === "text" && !problem && <Hint help="formula.text" />}
               </section>
-              {!database && <section className="kx-fb-preview" aria-label="Preview">
+              <section className="kx-fb-preview" aria-label="Preview">
                 <header>
-                  <h4>Preview on your sources</h4>
+                  <h4>Preview on your {database ? "rows" : "sources"}</h4>
                   {analysis?.ok && (
                     <span className="kx-fb-type" data-type={resultType}>
                       {TYPE_LABEL[resultType] ?? "Mixed"}
@@ -916,9 +919,9 @@ export default function FormulaBuilder({
                     </tbody>
                   </table>
                 ) : (
-                  <small className="kx-fb-hint">{formula.trim() ? "No sources to preview yet." : "The result on a few of your sources shows here."}</small>
+                  <small className="kx-fb-hint">{formula.trim() ? `No ${database ? "rows" : "sources"} to preview yet.` : `The result on a few of your ${database ? "rows" : "sources"} shows here.`}</small>
                 )}
-              </section>}
+              </section>
             </>
           )}
         </main>
