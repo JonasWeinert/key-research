@@ -126,6 +126,10 @@ async function contentRequest(message, sender) {
   return answer;
 }
 async function uiRequest(message) {
+  if (message.keyUi === "panelView") {
+    if (!["document", "cite", "save"].includes(message.view) || !Number.isInteger(message.tabId)) throw Error("Choose a panel view and tab");
+    return panel.remember(await api.tabs.get(message.tabId), message.view);
+  }
   if (message.keyUi === "panelState") {
     const tab = Number.isInteger(message.tabId) ? await api.tabs.get(message.tabId) : (await api.tabs.query({ active: true, currentWindow: true }))[0];
     if (!tab) throw Error("Choose a browser tab");

@@ -329,6 +329,11 @@ signed-in service checks are recorded separately, never called passing tests.
 - [x] 1 Inventory the real corpus and add a reproducible headless refresh command with explicit capture outcomes. Test: `node --test apps/key-office/extensions/key-browser/test/corpus.test.mjs` checks all inventory records, missing files and refresh arguments.
 - [x] 2 Route toolbar, shortcut, context-menu and content gestures to per-tab native panels before asynchronous work. Test: `node --test apps/key-office/extensions/key-browser/test/panel-routing.test.mjs` checks gesture ordering, Firefox, failures and navigation isolation; extension build checks both manifests.
 - [ ] 3 Build the token-based three-view panel shell with connection, skeleton, empty, error and check states. Test: `node --test apps/key-office/extensions/key-browser/test/panel.test.mjs` plus `test/panel-specimen.mjs` screenshots inspected at both widths/themes.
+  BLOCKED: Shell and its 10 focused DOM/routing tests pass; both packages build.
+  Headless Chromium aborts before creating a page: MachPortRendezvous bootstrap
+  permission denied (1100). The 36-shot shell matrix is planned at
+  `/tmp/key-a10-panel/manifest.json`, capture log `/tmp/key-a10-panel-capture.log`.
+  No PNG was produced or visually approved; item 3 stays unticked.
 - [ ] 4 Read every corpus page and commit trimmed fixtures plus independent expected metadata, including failed captures. Test: corpus fixture integrity tests and an audit report mapping each expectation to page evidence.
 - [ ] 5 Expand Highwire, DC/DCTERMS, PRISM, BE Press, eprints, COinS and identifier extraction. Test: `cargo test -p key-store web_meta::tests` plus vocabulary and identifier regressions.
 - [ ] 6 Add ranked schema.org JSON-LD/microdata types, OpenGraph media and software/video platform facts. Test: focused Rust structured-metadata fixtures and corpus type/creator expectations.

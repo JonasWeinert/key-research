@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL(".", import.meta.url));
 const outputRoot = process.env.KEY_BROWSER_BUILD_DIR || `${root}dist`;
-const files = ["background.js", "panel-routing.js", "panel.html", "panel.js", "pair.js", "find-pdf.js", "model.js", "popup.html", "popup.js", "ui.css", "options.html", "options.js", "capture.js", "editor.js", "adapters.js", "overleaf.js", "google-docs.js", "trigger.js", "content.js", "picker.html", "picker.js", "picker.css", "commands.js"];
+const files = ["background.js", "panel-routing.js", "panel.html", "panel.js", "panel.css", "pair.js", "find-pdf.js", "model.js", "popup.html", "popup.js", "ui.css", "options.html", "options.js", "capture.js", "editor.js", "adapters.js", "overleaf.js", "google-docs.js", "trigger.js", "content.js", "picker.html", "picker.js", "picker.css", "commands.js"];
 const registry = await bundle({ stdin: { contents: `export { CommandRegistry } from "./apps/key/src/renderer/commands/registry.ts"; export { default as browserCommands } from "./apps/key/src/shared/browser-commands.json";`, resolveDir: `${root}../../`, loader: "ts" }, bundle: true, write: false, format: "iife", globalName: "KeyCommandRegistry", platform: "browser", target: "es2022" });
 const registryJs = registry.outputFiles[0].text;
 const links = await bundle({ entryPoints: [`${root}src/citation-links.ts`], bundle: true, write: false, format: "iife", globalName: "KeyCitationLinks", platform: "browser", target: "es2022" });
