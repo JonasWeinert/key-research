@@ -197,12 +197,10 @@ tests and explicit reviewer integration checks for those.
   zero changed images. If the diff shows a change, fix it before anything else.
 - [x] 4 Add versioned Rust spec/error contract and TS mirror with shared fixtures.
   Test: portable `contract` Cargo tests and TS contract fixture test, full typecheck.
-- [x] 5 Add typed source get/summary/selection read functions wrapping existing commands.
-  Test: portable read tests for valid/invalid inputs and exact legacy command arguments.
-- [x] 6 Add typed source edits/trash/tags and collection actions preserving defaults.
-  Test: portable mutation tests for false/null/omitted values and closed input envelopes.
-- [x] 7 Add typed note list/get/save/metadata/delete functions, preserving stored bodies.
-  Test: portable note tests for null source IDs, create/update, metadata and invalid bodies.
+- [x] 5–7 Add typed source reads/edits/trash/tags, collections and note reads/save/metadata/
+  delete functions, preserving legacy defaults and bodies. Completed separately in run 1.
+  Tests: portable library_reads/library_mutations/notes valid/invalid/closed-input tests,
+  exact command arguments, false/null/omitted values and note body preservation.
 - [x] 8 Expose host list/run through existing dispatch and scheduling.
   Test: focused host action tests with temporary stores, legacy/result/error parity,
   portable catalogue/route tests, host compile, and `actions-priority.test.ts` proving
@@ -257,6 +255,14 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   specimen/tag/selection/command regressions, full typecheck/theme/build and reviewer diff.
   AWAITING DIFF: implemented and behavior-tested without CSS, labels or layout changes;
   the next reviewer capture must include this run's hygiene-control migration commit.
+- [x] 12h Add Rust reading-state/event/manual-status and related-source read/link actions.
+  Test: portable `library_reading` validation/argument tests and real-host hash/id parity,
+  manual-vs-automatic reading, reset, symmetric related links and journal undo.
+  Passed: all 28 portable Rust tests and the real-host reading/related test. Pages retain
+  zero-based/negative/null semantics and events reuse the existing manual-status rules.
+- [ ] 12i Migrate reading-status and related-source library controls and picker calls.
+  Test: real reading/menu/unlink/picker behavior before and after migration, action/view
+  specimens, full typecheck/theme/build and reviewer pixel diff.
 - [ ] 12 Migrate remaining shell/library/notes commands and controls to catalogue calls.
   Test: focus/remap/selection/note suites, undo/indexing tests and pixel diff (3b, 11).
 - [ ] 13 Migrate files/terminal/media/import/citation controls, adding their Rust specs.

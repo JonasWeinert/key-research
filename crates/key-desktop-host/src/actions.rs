@@ -640,4 +640,84 @@ mod tests {
             assert!(tree.get("index").is_none());
         });
     }
+
+    #[test]
+    fn actions_reading_and_related_keep_hash_resolution_manual_status_and_symmetric_undo() {
+        with_action_host(|legacy, run| {
+            let a = run(
+                "library.source.create",
+                json!({"source":{"kind":"reference","title":"Reading proof","fileHash":"reading-hash","pageCount":3,"indexStatus":"metadata"}}),
+            );
+            let b = run(
+                "library.source.create",
+                json!({"source":{"kind":"reference","title":"Related proof","indexStatus":"metadata"}}),
+            );
+            let (aid, bid) = (a["id"].as_str().unwrap(), b["id"].as_str().unwrap());
+            assert_eq!(
+                run("library.reading.get", json!({"id":"reading-hash"})),
+                legacy("store_reading", json!({"id":aid}))
+            );
+            let opened = run(
+                "library.reading.event",
+                json!({"id":"reading-hash","kind":"open","page":0,"pageCount":3}),
+            );
+            assert_eq!(opened["status"], "reading");
+            assert_eq!(opened["pagesRead"], 1);
+            assert_eq!(
+                run("library.reading.get", json!({"id":aid})),
+                legacy("store_reading", json!({"id":"reading-hash"}))
+            );
+            run(
+                "library.reading.set",
+                json!({"ids":["reading-hash"],"status":"unread"}),
+            );
+            let reached = run(
+                "library.reading.event",
+                json!({"id":aid,"page":2,"pageCount":3}),
+            );
+            assert_eq!(reached["status"], "unread");
+            assert_eq!(reached["manual"], true);
+            run("library.history.undo", json!({}));
+            assert_eq!(
+                run("library.reading.get", json!({"id":aid}))["status"],
+                "reading"
+            );
+            run("library.reading.set", json!({"ids":[aid],"status":null}));
+            let reached = run(
+                "library.reading.event",
+                json!({"id":aid,"page":2,"pageCount":3}),
+            );
+            assert_eq!(reached["status"], "read");
+            assert_eq!(reached["manual"], false);
+            assert_eq!(reached["pagesRead"], 2);
+            run("library.related.link", json!({"a":aid,"b":bid}));
+            assert_eq!(
+                run("library.related.list", json!({"id":aid})),
+                legacy("store_related", json!({"id":aid}))
+            );
+            assert_eq!(
+                run("library.related.list", json!({"id":aid}))["manual"][0]["id"],
+                bid
+            );
+            assert_eq!(
+                run("library.related.list", json!({"id":bid}))["manual"][0]["id"],
+                aid
+            );
+            run(
+                "library.related.link",
+                json!({"a":aid,"b":bid,"linked":false}),
+            );
+            assert!(
+                run("library.related.list", json!({"id":aid}))["manual"]
+                    .as_array()
+                    .unwrap()
+                    .is_empty()
+            );
+            run("library.history.undo", json!({}));
+            assert_eq!(
+                run("library.related.list", json!({"id":aid}))["manual"][0]["id"],
+                bid
+            );
+        });
+    }
 }
