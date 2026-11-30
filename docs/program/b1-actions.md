@@ -523,6 +523,15 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   entries tests; main actions-files (follow-up before the answer, same calls as legacy);
   actions-folders-views before (B1_LEGACY=1) and after; renderer suite 753 cases; typecheck.
   Gate: /tmp/b1f-shots-2 at 54708937, 110 images, zero changed.
+- [x] 13c File names, the readable file mirror and Markdown export: 17 typed actions
+  (`library.fileNames.*`, `library.fileMirror.get/configure/run`, `library.export.markdown.*`);
+  reads and saves of one setting are separate actions over the same command. Workspace Settings ›
+  Files and › Markdown, the rename sheet, the highlight export sheet, the status item, the source
+  page's readable name and the library's drag-out paths call them (with library.history.undo,
+  library.collection.list and library.folder.list where those views used legacy reads). Tests:
+  key-actions library_export; host naming/mirror/Markdown test (real export folder); actions-
+  export-views before (B1_LEGACY=1) and after; renderer suite 755 cases; typecheck.
+  Gate: /tmp/b1f-shots-3 at 239d4fd9, 110 images, zero changed.
 - [ ] 14 Migrate database apply/schema/cell/view controls and remaining commands.
   Test: database action/keyboard/paging/undo suites and database pixel diff (3b, 11).
 - [ ] 15 Migrate canvas/review/source-details/metadata actions and commands.
