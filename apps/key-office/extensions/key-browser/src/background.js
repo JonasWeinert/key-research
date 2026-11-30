@@ -14,7 +14,7 @@
 // While a tab waits for the person, a small card on the page says what Key needs there
 // (`guide`): it covers nothing they have to reach and can be hidden.
 // State lives in session storage: Chromium stops the worker between events.
-if (typeof importScripts === "function") importScripts("registry.js", "model.js", "commands.js", "panel-routing.js", "panel-protocol.js", "save-model.js", "pdf-bytes.js", "docs-oauth.js", "capture-jobs.js");
+if (typeof importScripts === "function") importScripts("registry.js", "model.js", "commands.js", "panel-routing.js", "panel-protocol.js", "save-model.js", "pdf-bytes.js", "docs-oauth.js", "capture-jobs.js", "pill-detect.js");
 const api = globalThis.browser ?? globalThis.chrome;
 const FIREFOX = typeof api.webRequest.filterResponseData === "function";
 const NAME = FIREFOX ? "firefox" : "chrome";
@@ -97,6 +97,10 @@ async function contentRequest(message, sender) {
     const { overleafBibliographies = {} } = await api.storage.local.get("overleafBibliographies");
     return { settings: KeyBrowser.settings(settings), bibliography: overleafBibliographies[KeyBrowser.overleafProject(sender.url)] };
   }
+  if (message.action === "pill") return pillState(sender.tab, message.facts);
+  if (message.action === "pillDo") return pillDo(sender.tab, String(message.op ?? ""));
+  if (message.action === "pillHide") return pillHide(sender.tab, message.scope === "day" ? "day" : "site");
+  if (message.action === "pillPosition") return pillPosition(sender.tab, Number(message.top));
   if (message.action === "docsExport") return docsExport(message, sender);
   if (message.action === "docsApi") return docsApi(message, sender);
   if (message.action === "documentEvent") { void api.runtime.sendMessage({ keyDocumentEvent: message.keyDocumentEvent === "confirmed" ? "confirmed" : "unconfirmed", op: String(message.op ?? "").slice(0, 40), tabId: sender.tab.id })?.catch?.(() => {}); return { ok: true }; }
@@ -647,7 +651,7 @@ async function restoreContentScripts() {
   const tabs = await api.tabs.query({ url: ["http://*/*", "https://*/*"] });
   for (const tab of tabs) {
     if (!Number.isInteger(tab.id) || new URL(tab.url).hostname === "127.0.0.1") continue;
-    await api.scripting.executeScript({ target: { tabId: tab.id, allFrames: true }, files: ["citation-links.js", "model.js", "editor.js", "trigger.js", "google-docs-read.js", "document-api.js", "content.js"] }).catch(() => undefined);
+    await api.scripting.executeScript({ target: { tabId: tab.id, allFrames: true }, files: ["citation-links.js", "model.js", "editor.js", "trigger.js", "google-docs-read.js", "document-api.js", "content.js", "pill-detect.js", "pill.js"] }).catch(() => undefined);
   }
   await api.storage.session.set({ contentReady: true });
 }
@@ -671,6 +675,7 @@ function patchCapture(id, change) {
     all[id] = record;
     await api.storage.session.set({ captures: all });
     void api.runtime.sendMessage?.({ keyCapture: record })?.catch?.(() => {});
+    if (Number.isInteger(record.tabId) && record.tabId >= 0) void api.tabs.sendMessage?.(record.tabId, { keyPill: { capture: record } })?.catch?.(() => {});
     return record;
   };
   captureWrites = captureWrites.then(run, run);
@@ -814,4 +819,95 @@ async function startTranscript(id) {
   } catch (error) {
     await patchCapture(id, c => { c.transcript = { ...c.transcript, state: "failed", detail: String(error.message ?? error).slice(0, 300) }; });
   }
+}
+
+// ── The floating button ──
+// Whether it shows is decided here, with the person's settings: off, the block list, the allow
+// list, then the page's kind. The kind comes from the page's address and tags (pill-detect.js);
+// only when those are not enough, and only for kinds the person turned on, is the page sent to
+// Key's preview, once per address. Editors keep their own quote button (content.js) instead.
+const siteOf = url => { try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return ""; } };
+async function pillPreview(tab, enrich = false) {
+  const { pillCache = {} } = await api.storage.session.get("pillCache");
+  const address = (() => { try { const u = new URL(tab.url); u.hash = ""; return u.href; } catch { return ""; } })();
+  if (pillCache[address]) return pillCache[address];
+  const { targetPreferences } = await api.storage.local.get("targetPreferences"), { settings } = await api.storage.local.get("settings");
+  const remembered = KeyBrowser.targetPreferences(targetPreferences).sites[new URL(tab.url).origin] ?? KeyBrowser.settings(settings).defaultTarget;
+  const capture = await captureTab(tab.id, {});
+  if (!capture) return undefined;
+  const response = await key("/preview", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...capture, ...(remembered?.workspaceId ? { workspaceId: remembered.workspaceId } : {}), enrich }) });
+  const preview = await response.json().catch(() => ({}));
+  if (!response.ok) return undefined;
+  const candidate = preview.candidate ?? {}, match = preview.matches?.find(m => m.certain);
+  const record = { itemType: candidate.itemType ?? "", title: String(candidate.title ?? "").slice(0, 300), doi: candidate.doi ?? "", pdfUrl: preview.hints?.find(h => h.mediaType === "application/pdf")?.url ?? "", pageState: preview.pageState ?? "page",
+    workspaceId: preview.workspace?.id ?? remembered?.workspaceId ?? "", collectionId: remembered?.workspaceId === preview.workspace?.id ? remembered?.collectionId : undefined, ...(match ? { match: { sourceId: match.sourceId, title: match.title ?? "" } } : {}) };
+  const kept = Object.entries(pillCache).slice(-49);
+  await api.storage.session.set({ pillCache: Object.fromEntries([...kept, [address, record]]) });
+  return record;
+}
+async function pillState(tab, facts) {
+  const { settings: raw } = await api.storage.local.get("settings"), settings = KeyBrowser.settings(raw);
+  const { pillSnooze = {} } = await api.storage.local.get("pillSnooze");
+  if ((pillSnooze[siteOf(tab.url)] ?? 0) > Date.now()) return { show: false, reason: "snoozed" };
+  const local = KeyBrowser.detectPage({ ...(facts && typeof facts === "object" ? facts : {}), url: tab.url });
+  if (!local.category || local.category === "editors") return { show: false, reason: local.category ? "editor" : "nothing" };
+  const allowed = c => KeyBrowser.pillAllowed(settings, tab.url, c).show;
+  if (local.confident ? !allowed(local.category) : !(local.maybe ?? [local.category]).some(allowed)) return { show: false, reason: "settings" };
+  if (!(await token())) return { show: false, reason: "unpaired" };
+  let category = local.category, preview;
+  // Video pages are known by their address: no page goes to Key until the person adds one.
+  if (category !== "video" || !local.confident) {
+    preview = await pillPreview(tab).catch(() => undefined);
+    if (!preview || preview.pageState !== "page") return { show: false, reason: "preview" };
+    category = KeyBrowser.categoryOfType(preview.itemType) ?? (local.confident ? category : undefined);
+    if (!category || !allowed(category)) return { show: false, reason: "settings" };
+  }
+  const { pillPositions = {} } = await api.storage.local.get("pillPositions");
+  const capture = (await capturesFor(tab))[0];
+  return { show: true, category, pdf: !!preview?.pdfUrl, ...(preview?.match ? { inLibrary: preview.match } : {}), ...(capture ? { capture } : {}), ...(Number.isFinite(pillPositions[siteOf(tab.url)]) ? { position: pillPositions[siteOf(tab.url)] } : {}) };
+}
+async function pillDo(tab, op) {
+  if (!["add", "readingList", "transcript", "readPdf"].includes(op)) throw Error("Unknown action");
+  const preview = await pillPreview(tab);
+  if (!preview || preview.pageState !== "page") throw Error("Key could not read this page");
+  const site = new URL(tab.url).origin;
+  const { capturePreferences } = await api.storage.local.get("capturePreferences"), { settings } = await api.storage.local.get("settings");
+  const defaults = KeyBrowser.settings(settings), choice = KeyBrowser.captureChoice(KeyBrowser.capturePreferences(capturePreferences), site, { fullText: defaults.fullText, transcript: defaults.transcript, readingList: defaults.saveTo === "readingList" });
+  let sourceId = preview.match?.sourceId;
+  if (!sourceId) {
+    const itemType = op === "transcript" && !KeyBrowser.isVideoType(preview.itemType) ? "videoRecording" : preview.itemType;
+    const draft = { patch: op === "transcript" && itemType !== preview.itemType ? { itemType } : {}, tags: [], note: "", ...(KeyBrowser.isAcademicType(itemType) ? { fullText: op === "readPdf" ? true : choice.fullText } : {}), ...(KeyBrowser.isVideoType(itemType) ? { transcript: op === "transcript" ? true : choice.transcript } : {}), ...(op === "readingList" || (op === "add" && choice.readingList) ? { readingList: true } : {}), ...(preview.collectionId ? { collectionId: preview.collectionId } : {}) };
+    const result = await uiRequest({ keyUi: "save", tabId: tab.id, url: tab.url, workspaceId: preview.workspaceId || undefined, draft, itemType, doi: preview.doi, pdfUrl: preview.pdfUrl || undefined });
+    sourceId = result.id;
+    // The page is now in the library: later visits show Open.
+    const { pillCache = {} } = await api.storage.session.get("pillCache"), address = (() => { const u = new URL(tab.url); u.hash = ""; return u.href; })();
+    if (pillCache[address]) { pillCache[address].match = { sourceId, title: result.title ?? "" }; await api.storage.session.set({ pillCache }); }
+  } else if (op === "readPdf") {
+    // In the library already: its full text is captured the same way when it has none yet.
+    await uiRequest({ keyUi: "attachFullText", tabId: tab.id, url: tab.url, workspaceId: preview.workspaceId || undefined, sourceId, title: preview.title, pdfUrl: preview.pdfUrl || undefined, doi: preview.doi });
+  }
+  // Read PDF: Key opens the source in its reader; the PDF follows as it arrives.
+  if (op === "readPdf") await api.tabs.update(tab.id, { url: `key://source/${encodeURIComponent(sourceId)}${preview.workspaceId ? `?w=${encodeURIComponent(preview.workspaceId)}` : ""}` }).catch(() => undefined);
+  const capture = (await capturesFor(tab))[0];
+  return { state: { inLibrary: { sourceId }, ...(capture ? { capture } : {}) } };
+}
+async function pillHide(tab, scope) {
+  const site = siteOf(tab.url);
+  if (!site) return { ok: true };
+  if (scope === "day") {
+    const { pillSnooze = {} } = await api.storage.local.get("pillSnooze");
+    const live = Object.fromEntries(Object.entries(pillSnooze).filter(([, until]) => until > Date.now()).slice(-199));
+    await api.storage.local.set({ pillSnooze: { ...live, [site]: Date.now() + 24 * 60 * 60 * 1000 } });
+  } else {
+    const { settings } = await api.storage.local.get("settings"), current = KeyBrowser.settings(settings);
+    await api.storage.local.set({ settings: KeyBrowser.settings({ ...current, pill: { ...current.pill, block: [...current.pill.block, site] } }) });
+  }
+  return { ok: true };
+}
+async function pillPosition(tab, top) {
+  if (!Number.isFinite(top)) throw Error("Invalid position");
+  const { pillPositions = {} } = await api.storage.local.get("pillPositions"), site = siteOf(tab.url);
+  const kept = Object.entries(pillPositions).filter(([k]) => k !== site).slice(-199);
+  await api.storage.local.set({ pillPositions: Object.fromEntries([...kept, [site, Math.max(8, Math.min(92, top))]]) });
+  return { ok: true };
 }
