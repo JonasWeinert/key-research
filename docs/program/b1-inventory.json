@@ -5302,13 +5302,6 @@
       "dynamic": false
     },
     {
-      "path": "apps/key-office/apps/key/src/renderer/DatabaseRelationEditor.tsx",
-      "line": 104,
-      "method": "invoke",
-      "name": "store_find",
-      "dynamic": false
-    },
-    {
       "path": "apps/key-office/apps/key/src/renderer/DatabaseRowPeek.tsx",
       "line": 101,
       "method": "action",
@@ -5422,49 +5415,28 @@
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/EntryTools.tsx",
-      "line": 186,
-      "method": "invoke",
-      "name": "workspace_entry",
-      "dynamic": false
+      "line": 21,
+      "method": "libraryAction",
+      "name": null,
+      "dynamic": true
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/EntryTools.tsx",
-      "line": 231,
+      "line": 22,
       "method": "invoke",
-      "name": "workspace_save_entry",
-      "dynamic": false
+      "name": null,
+      "dynamic": true
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/EntryTools.tsx",
-      "line": 283,
-      "method": "invoke",
-      "name": "scholarly_lookup_resource",
-      "dynamic": false
-    },
-    {
-      "path": "apps/key-office/apps/key/src/renderer/EntryTools.tsx",
-      "line": 376,
+      "line": 388,
       "method": "invoke",
       "name": "library_download_pdf",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/EntryTools.tsx",
-      "line": 387,
-      "method": "invoke",
-      "name": "workspace_save_entry",
-      "dynamic": false
-    },
-    {
-      "path": "apps/key-office/apps/key/src/renderer/EntryTools.tsx",
-      "line": 578,
-      "method": "invoke",
-      "name": "workspace_entries",
-      "dynamic": false
-    },
-    {
-      "path": "apps/key-office/apps/key/src/renderer/EntryTools.tsx",
-      "line": 670,
+      "line": 682,
       "method": "tabAction",
       "name": "open-url",
       "dynamic": false
@@ -5878,8 +5850,8 @@
     {
       "path": "apps/key-office/apps/key/src/renderer/LibraryHome.tsx",
       "line": 290,
-      "method": "invoke",
-      "name": "library_metadata_details",
+      "method": "libraryAction",
+      "name": "library.source.details",
       "dynamic": false
     },
     {
@@ -5898,35 +5870,35 @@
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/LibraryHome.tsx",
-      "line": 450,
+      "line": 446,
       "method": "action",
       "name": null,
       "dynamic": true
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/LibraryHome.tsx",
-      "line": 649,
+      "line": 637,
       "method": "libraryAction",
       "name": "library.properties.rename",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/LibraryHome.tsx",
-      "line": 653,
+      "line": 641,
       "method": "libraryAction",
       "name": "library.properties.list",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/LibraryHome.tsx",
-      "line": 656,
+      "line": 644,
       "method": "libraryAction",
       "name": "library.properties.save",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/LibraryHome.tsx",
-      "line": 663,
+      "line": 651,
       "method": "libraryAction",
       "name": "library.properties.list",
       "dynamic": false
@@ -6213,7 +6185,7 @@
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/PdfReader.tsx",
-      "line": 301,
+      "line": 302,
       "method": "invoke",
       "name": "store_sources",
       "dynamic": false
@@ -6283,21 +6255,21 @@
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/ReaderPanel.tsx",
-      "line": 105,
+      "line": 106,
       "method": "invoke",
       "name": null,
       "dynamic": true
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/ReaderPanel.tsx",
-      "line": 129,
+      "line": 130,
       "method": "invoke",
       "name": "store_reanalyze",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/ReaderPanel.tsx",
-      "line": 139,
+      "line": 140,
       "method": "tabAction",
       "name": "reader-focus",
       "dynamic": false
@@ -6437,14 +6409,14 @@
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/SearchSourceMetadata.tsx",
-      "line": 38,
-      "method": "invoke",
-      "name": "semantic_library_page",
+      "line": 35,
+      "method": "libraryAction",
+      "name": "library.documents.page",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/SearchSourceMetadata.tsx",
-      "line": 43,
+      "line": 36,
       "method": "libraryAction",
       "name": "library.source.details",
       "dynamic": false
@@ -7382,14 +7354,14 @@
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/actions-library.ts",
-      "line": 207,
+      "line": 220,
       "method": "action",
       "name": null,
       "dynamic": true
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/actions-library.ts",
-      "line": 212,
+      "line": 225,
       "method": "libraryAction",
       "name": null,
       "dynamic": true
@@ -7949,35 +7921,35 @@
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/db-search-api.ts",
-      "line": 386,
+      "line": 387,
       "method": "invoke",
       "name": null,
       "dynamic": true
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/db-search-api.ts",
-      "line": 423,
+      "line": 424,
       "method": "invoke",
       "name": "db_connectors",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/db-search-api.ts",
-      "line": 438,
-      "method": "invoke",
-      "name": "inbox_state",
+      "line": 439,
+      "method": "libraryAction",
+      "name": "library.inbox.state",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/db-search-api.ts",
-      "line": 473,
+      "line": 474,
       "method": "invoke",
       "name": "store_match_identifiers",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/db-search-api.ts",
-      "line": 476,
+      "line": 477,
       "method": "invoke",
       "name": "store_create",
       "dynamic": false
@@ -8447,8 +8419,8 @@
     {
       "path": "apps/key-office/apps/key/src/renderer/inbox-save.tsx",
       "line": 79,
-      "method": "invoke",
-      "name": "inbox_state",
+      "method": "libraryAction",
+      "name": "library.inbox.state",
       "dynamic": false
     },
     {
@@ -9076,16 +9048,16 @@
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/office/work-card.tsx",
-      "line": 129,
+      "line": 130,
       "method": "tabAction",
       "name": "open-source-page",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/office/work-card.tsx",
-      "line": 137,
-      "method": "invoke",
-      "name": "inbox_state",
+      "line": 138,
+      "method": "libraryAction",
+      "name": "library.inbox.state",
       "dynamic": false
     },
     {
@@ -9132,44 +9104,58 @@
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/reader-library-works.ts",
-      "line": 76,
-      "method": "invoke",
-      "name": "store_match_identifiers",
+      "line": 79,
+      "method": "libraryAction",
+      "name": "library.inbox.save",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/reader-library-works.ts",
-      "line": 90,
-      "method": "invoke",
-      "name": "web_add_to_library",
-      "dynamic": false
-    },
-    {
-      "path": "apps/key-office/apps/key/src/renderer/reader-library-works.ts",
-      "line": 98,
-      "method": "invoke",
-      "name": "store_membership",
-      "dynamic": false
-    },
-    {
-      "path": "apps/key-office/apps/key/src/renderer/reader-library-works.ts",
-      "line": 104,
-      "method": "invoke",
-      "name": "store_source",
-      "dynamic": false
-    },
-    {
-      "path": "apps/key-office/apps/key/src/renderer/reader-library-works.ts",
-      "line": 105,
+      "line": 79,
       "method": "invoke",
       "name": "inbox_save",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/reader-library-works.ts",
-      "line": 113,
+      "line": 80,
+      "method": "libraryAction",
+      "name": "library.inbox.state",
+      "dynamic": false
+    },
+    {
+      "path": "apps/key-office/apps/key/src/renderer/reader-library-works.ts",
+      "line": 80,
       "method": "invoke",
       "name": "inbox_state",
+      "dynamic": false
+    },
+    {
+      "path": "apps/key-office/apps/key/src/renderer/reader-library-works.ts",
+      "line": 83,
+      "method": "invoke",
+      "name": "store_match_identifiers",
+      "dynamic": false
+    },
+    {
+      "path": "apps/key-office/apps/key/src/renderer/reader-library-works.ts",
+      "line": 97,
+      "method": "invoke",
+      "name": "web_add_to_library",
+      "dynamic": false
+    },
+    {
+      "path": "apps/key-office/apps/key/src/renderer/reader-library-works.ts",
+      "line": 105,
+      "method": "invoke",
+      "name": "store_membership",
+      "dynamic": false
+    },
+    {
+      "path": "apps/key-office/apps/key/src/renderer/reader-library-works.ts",
+      "line": 111,
+      "method": "invoke",
+      "name": "store_source",
       "dynamic": false
     },
     {
@@ -9497,8 +9483,8 @@
     {
       "path": "apps/key-office/apps/key/src/renderer/review/review-screen.tsx",
       "line": 1598,
-      "method": "invoke",
-      "name": "store_collection_add",
+      "method": "libraryAction",
+      "name": "library.collection.membership",
       "dynamic": false
     },
     {
@@ -9545,42 +9531,49 @@
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/selection-inbox.tsx",
-      "line": 169,
-      "method": "invoke",
-      "name": "inbox_add_undo",
+      "line": 74,
+      "method": "libraryAction",
+      "name": "library.inbox.overview",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/selection-inbox.tsx",
-      "line": 381,
-      "method": "invoke",
-      "name": "inbox_works",
+      "line": 171,
+      "method": "libraryAction",
+      "name": "library.inbox.addUndo",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/selection-inbox.tsx",
-      "line": 391,
-      "method": "invoke",
-      "name": "inbox_works",
+      "line": 383,
+      "method": "libraryAction",
+      "name": "library.inbox.works",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/selection-inbox.tsx",
-      "line": 392,
+      "line": 393,
+      "method": "libraryAction",
+      "name": "library.inbox.works",
+      "dynamic": false
+    },
+    {
+      "path": "apps/key-office/apps/key/src/renderer/selection-inbox.tsx",
+      "line": 394,
       "method": "libraryAction",
       "name": "library.bibliography.copy",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/selection-inbox.tsx",
-      "line": 400,
-      "method": "invoke",
-      "name": "inbox_add",
+      "line": 402,
+      "method": "libraryAction",
+      "name": "library.inbox.add",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/selection-inbox.tsx",
-      "line": 412,
+      "line": 414,
       "method": "tabAction",
       "name": "open-url",
       "dynamic": false
@@ -9853,9 +9846,9 @@
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/unified-search.ts",
-      "line": 63,
-      "method": "invoke",
-      "name": "store_find",
+      "line": 64,
+      "method": "libraryAction",
+      "name": "library.find",
       "dynamic": false
     },
     {
@@ -9888,28 +9881,28 @@
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/web-reader-references.tsx",
-      "line": 87,
+      "line": 88,
       "method": "tabAction",
       "name": "open-source-page",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/web-reader-references.tsx",
-      "line": 88,
+      "line": 89,
       "method": "invoke",
       "name": "store_source",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/web-reader-references.tsx",
-      "line": 102,
+      "line": 103,
       "method": "invoke",
       "name": "store_web_references_detect",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/web-reader-references.tsx",
-      "line": 256,
+      "line": 257,
       "method": "tabAction",
       "name": "open-source-page",
       "dynamic": false
@@ -10219,70 +10212,70 @@
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/PdfReader.tsx",
-      "line": 479,
+      "line": 480,
       "kind": "command",
       "id": "pdf.find",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/PdfReader.tsx",
-      "line": 480,
+      "line": 481,
       "kind": "command",
       "id": "pdf.reading",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/PdfReader.tsx",
-      "line": 481,
+      "line": 482,
       "kind": "command",
       "id": "pdf.zoom-in",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/PdfReader.tsx",
-      "line": 482,
+      "line": 483,
       "kind": "command",
       "id": "pdf.zoom-out",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/PdfReader.tsx",
-      "line": 483,
+      "line": 484,
       "kind": "command",
       "id": "pdf.actual-size",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/PdfReader.tsx",
-      "line": 484,
+      "line": 485,
       "kind": "command",
       "id": "pdf.fit",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/PdfReader.tsx",
-      "line": 485,
+      "line": 486,
       "kind": "command",
       "id": "pdf.next-match",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/PdfReader.tsx",
-      "line": 486,
+      "line": 487,
       "kind": "command",
       "id": "pdf.previous-match",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/PdfReader.tsx",
-      "line": 487,
+      "line": 488,
       "kind": "command",
       "id": "pdf.details",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/PdfReader.tsx",
-      "line": 488,
+      "line": 489,
       "kind": "command",
       "id": "pdf.references",
       "dynamic": false
@@ -11048,8 +11041,8 @@
     "hostDispatchArms": 508,
     "uniqueHostCommands": 481,
     "officeDefinitions": 36,
-    "invocationSites": 1039,
-    "dynamicInvocations": 78,
+    "invocationSites": 1038,
+    "dynamicInvocations": 80,
     "registrationSites": 148,
     "dynamicRegistrations": 20
   }
