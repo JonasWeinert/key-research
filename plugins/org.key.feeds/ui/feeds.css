@@ -1,3 +1,107 @@
+/* Feeds & alerts: the manager (FeedsManager.tsx), the Follow toggles and the settings glyph;
+   the Inbox's own styles are the library's (renderer/inbox.css). */
+
+/* "Follow" toggles on pages. */
+.kx-follow-button[data-following] {
+  color: var(--kx-accent);
+}
+
+/* Feeds & alerts */
+.kx-settings-glyph[data-section="feeds"] {
+  --glyph: var(--kx-red);
+}
+.kx-feeds-sheet {
+  --kx-modal-width: 700px;
+}
+.kx-feeds-manager .kx-settings-group + .kx-settings-group {
+  margin-top: 16px;
+}
+.kx-feeds-add-form {
+  display: flex;
+  flex: 1;
+  gap: 6px;
+}
+.kx-feeds-input {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 8px;
+  border: 0.5px solid var(--kx-line-strong);
+  border-radius: var(--kx-radius-sm);
+  background: var(--kx-bg);
+  color: var(--kx-text);
+  font: var(--kx-font-size-body) var(--kx-font);
+}
+.kx-feeds-input:focus {
+  outline: 2px solid var(--kx-accent-soft);
+  border-color: var(--kx-accent);
+}
+/* Where the row is narrow (the sheet over the Inbox), the controls move under the title and
+   status instead of squeezing them to a word per line. */
+.kx-feeds-row {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.kx-feeds-row > div:nth-child(2) {
+  display: grid;
+  flex: 1 1 240px;
+  gap: 1px;
+  min-width: 0;
+}
+.kx-feeds-row > .kx-feeds-controls {
+  margin-left: auto;
+}
+.kx-feeds-title {
+  overflow: hidden;
+  font-size: var(--kx-font-size-body);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kx-feeds-add > div:first-child {
+  flex: 0 1 180px !important;
+}
+.kx-feeds-row small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kx-feeds-kind {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--kx-radius-sm);
+  background: var(--kx-fill);
+  color: var(--kx-text-2);
+}
+.kx-feeds-row[data-paused] .kx-feeds-title {
+  color: var(--kx-text-3);
+}
+.kx-feeds-error {
+  color: var(--kx-red);
+}
+.kx-feeds-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: var(--kx-radius-sm);
+  background: transparent;
+  color: var(--kx-text-3);
+}
+.kx-feeds-remove:hover {
+  background: var(--kx-fill);
+  color: var(--kx-red);
+}
+.kx-feeds-opml {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+
 /* Feeds & alerts: "Follow something" (search, suggestions, preview) and the grouped list. */
 .kx-follow {
   display: grid;

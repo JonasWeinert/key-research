@@ -40,7 +40,7 @@ pub mod web_meta;
 pub mod icons;
 pub mod media;
 pub mod html_dom;
-pub mod feeds;
+pub mod inbox;
 pub mod reading;
 pub mod priority;
 pub mod selection;
@@ -49,6 +49,7 @@ pub mod ingest;
 pub mod structure;
 pub mod full_text;
 pub mod plugin_data;
+pub use rusqlite;
 pub use analysis::{CarriedAnalysis, CitationInput, DetectedSection, ReferenceInput, SourceAnalysis, SourceCitation, SourceReference};
 pub use filters::{Filter, Suggestion};
 pub use graph::{
@@ -592,7 +593,7 @@ impl Store {
             tx.commit().map_err(e)?;
         }
         citation_keys::ensure_schema(&conn)?;
-        feeds::ensure_schema(&conn)?;
+        inbox::ensure_schema(&conn)?;
         reading::ensure_schema(&conn)?;
         fill::ensure_schema(&conn)?;
         structure::ensure_schema(&conn)?;
@@ -636,6 +637,14 @@ impl Store {
 
     fn read(&self) -> Result<priority::Guard<'_, Connection>> {
         self.reader.lock()
+    }
+
+    /// A plugin crate's own tables in the workspace database (docs/architecture/plugin-packages.md,
+    /// "Data"): the crate creates them with its own `ensure_schema` and keeps its rows through
+    /// this; it never reads or writes the library's tables here, only through the store's API.
+    pub fn plugin_tables<T>(&self, f: impl FnOnce(&Connection) -> Result<T>) -> Result<T> {
+        let db = self.db()?;
+        f(&db)
     }
 
     pub fn meta(&self, key: &str) -> Result<Option<String>> {

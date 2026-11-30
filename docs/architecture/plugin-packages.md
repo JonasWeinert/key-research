@@ -104,8 +104,8 @@ registration entry rather than an import.
   exported from `ui/api.ts` and imported with `import type`, which is no runtime dependency.
   Feeds provides `org.key.feeds.follow` (Follow and "Alert me" buttons on entity pages, web
   results, source pages and collections) and `org.key.feeds.inbox` (the Inbox's feed filters,
-  "why it is here", Check now and Feeds & alerts); it consumes the library's
-  `org.key.library.inbox` (the Inbox changed, was looked at, open it).
+  "why it is here", what is followed, Check now and Feeds & alerts); it consumes the library's
+  `org.key.library.inbox` (the Inbox changed, was looked at, open it, its counts).
 - Import app modules by relative path (`../../../apps/key-office/apps/key/src/renderer/…`);
   bare imports resolve through the app's `tsconfig.json` paths and Vite's `dedupe`. CSS is
   imported by the component that uses it; keep the import order of moved files (it sets the
@@ -171,21 +171,14 @@ these rows: feeds' are `crates/key-feeds/tests/lifecycle.rs` (kernel and host) a
 
 Moved: the feed engine, parsing, suggestions, previews, OPML and its fetching
 (`crates/key-feeds`); its 18 typed actions (`feeds.*`); polling as the `poll` job (60 s,
-background class); its host commands; FeedsManager, the follow finder and buttons, the Inbox
-row and count, the new-items status item and the workspace settings page (`ui/`); the
+background class); its host commands; FeedsManager, the follow finder and buttons, the
+new-items status item and the workspace settings page (`ui/`); the
 network and power watcher (`main/plugin.ts`); its tests.
 
 Stayed, on purpose or for a decision:
 
-- **The tables.** `feed_subscriptions`, `feed_items`, `feed_item_subscriptions` and
-  `feed_item_keys` are still created and read by `key-store` (`feeds.rs`): the Inbox's items
-  are the same rows, and the Inbox (page, selection panel, saving a web result to it,
-  `library.inbox.*`) is the library's. Moving them needs the decision in the tracker.
-- **The Inbox's commands** (`inbox_*`, and `feeds_items`, `feeds_set`, `feeds_added`,
-  `feeds_mark_read`, `feeds_counts`, which list and triage its items) moved from feeds'
-  dispatch to the host's `inbox_commands.rs`, so the Inbox works while feeds is off.
-- **The host's scheduling tables** still name `feeds_*` commands for their class and ledger
-  family (`priority.rs`, `scheduler_host.rs`).
+- **The host's scheduling tables** still name feeds' own `feeds_*` commands for their class and
+  ledger family (`priority.rs`, `scheduler_host.rs`).
 - **Timing.** Polling waits for the ledger's job instead of a 60-second thread tick that
   started 20 seconds after the host: the first check after launch comes a minute or two later,
   on battery up to about five. A follow, an import or a changed subscription is still checked
@@ -221,3 +214,33 @@ Stayed, on purpose or for a decision:
   every command's default keys; contributions cannot declare keys yet.
 - **Main's tab restore** still asks `store_canvas` whether a saved canvas tab exists; while the
   plugin is off the host refuses it and the tab is not restored.
+
+### The Inbox is the library's (the follow-up)
+
+The lead's decision: clips, saves and feeds all deliver into the Inbox, so the Inbox belongs to
+the library and feeds owns only subscriptions and fetching.
+
+- **Tables.** The library keeps the Inbox's rows in key-store (`inbox.rs`): `inbox_items`,
+  `inbox_item_keys`, and `inbox_senders` / `inbox_item_senders` (what delivered each item, with
+  the sender's plugin, kind and title, so the Inbox filters and says why an item came while
+  feeds is off). Feeds keeps `feed_subscriptions` (what is followed and its fetch state) through
+  its own `ensure_schema` (`crates/key-feeds/src/subscriptions.rs`, on `Store::plugin_tables`).
+  A workspace from before the split is migrated once on open, in one transaction: the shared
+  tables are renamed to the library's and each subscription becomes a sender; the subscriptions
+  table is feeds' and keeps its name and rows.
+- **The library seam.** Feeds registers each subscription as a sender (`register_inbox_sender`,
+  renamed with it), delivers what it found (`Store::deliver_to_inbox`), reads its senders'
+  counts (`inbox_sender_counts`) and removes a sender with what only it brought
+  (`remove_inbox_sender`). Retention and purging are the Inbox's (`inbox_retention`,
+  `purge_inbox_items`); feeds' settings page and its `poll` job call them.
+- **Commands and actions.** The Inbox's item commands are `inbox_items`, `inbox_set`,
+  `inbox_added`, `inbox_mark_read` and `inbox_counts` (host `inbox_commands.rs`), typed as
+  `library.inbox.items`, `.set`, `.added`, `.markRead` and `.counts` (key-actions `inbox.rs`).
+  Their old `feeds_*` names stay as hidden aliases: answered, classed and booked as the new
+  ones. The renderer makes no raw `feeds_*` call: feeds' UI uses its typed `feeds.*` actions
+  (`ui/actions.ts`), the Inbox page the library's.
+- **UI.** The Inbox's sidebar row and count are the library's (`renderer/plugins/library.tsx`,
+  `useInboxCounts`), so the row stays when feeds is off. Feeds keeps the new-items status item,
+  reading the counts through `org.key.library.inbox` (`counts`), and offers the Inbox
+  `subscriptions` and `checkNow` through `org.key.feeds.inbox`. Feeds' styles (the manager,
+  Follow toggles, its settings glyph) left `inbox.css` for `ui/feeds.css`.

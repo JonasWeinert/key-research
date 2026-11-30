@@ -142,16 +142,33 @@ host 253 (1 ignored), key-actions, kernel, scheduler, key-plugin and key-feeds t
 typecheck, ownership, layers and build pass.
 Layer baseline 487 → 476 (the 11 feeds violations; none added).
 
+Follow-up (the Inbox is the library's, wave/p-inbox): the schema split with a one-time migration,
+`library.inbox.items/set/added/markRead/counts` with `feeds_*` aliases, typed `feeds.*` calls in
+the renderer, the Inbox row in the library, `inbox.css` split. Tests: key-store inbox (7, two
+new: a sender that stops, the pre-split migration), key-feeds (12 unit incl. 3 new for
+subscriptions, 2 lifecycle: the kernel allows `library.inbox.*` with feeds off and the host
+leaves `inbox_*` to the library), key-actions (library_inbox with the five new actions), the
+host's feeds tests (9, new `the_inbox_works_with_feeds_turned_off`: save a clip, list, triage,
+count, mark read, add, with feeds off) and its real-host action test, `tests/disable.test.tsx`
+(4: the library's row stays and counts, the Inbox lists and triages without any feeds call).
+Pixels: zero changed on all 41 main-view and shell specimens, including a new `shell-feeds` (the
+Feeds & alerts sheet), against the base with the specimen; then one intended change: the
+sheet's rows no longer squeeze titles to a word per line (`shell-feeds` only). Layer baseline 450
+→ 449.
+
 | Item | Status |
 |---|---|
-| Feeds' tables (`feed_subscriptions`, `feed_items`, `feed_item_subscriptions`, `feed_item_keys`) are still in key-store's `feeds.rs`: the Inbox's items are the same rows. Decide: the Inbox (page, items, `library.inbox.*`, saving web results) stays the library's and feeds gets only subscriptions (split the schema, the Inbox offers "deliver items" to feeds), or the Inbox moves into org.key.feeds (then web's Save to Inbox needs a seam) | decide |
-| The sidebar's Inbox row and the new-items status item are feeds' (K4's assignment, kept), so with feeds off the Inbox page (library's) has no sidebar entry; it is still reached from "Saved to your Inbox" toasts and open tabs | decide (with the row above) |
-| The Inbox's own commands keep their `feeds_*` names (`feeds_items`, `feeds_set`, `feeds_added`, `feeds_mark_read`, `feeds_counts`), now served by the host's `inbox_commands.rs`; give them `inbox_*` names with aliases | open |
-| The renderer still calls feeds' raw host commands (`invoke("feeds_…")`), which a host refuses while feeds is off but which skip the kernel's decision; move the UI onto `window.key.action("feeds.…")` with the other areas | open |
-| The host's class and ledger-family tables still name `feeds_*` commands (`priority.rs`, `scheduler_host.rs`); a package should declare its commands' class in the manifest | open |
+| Feeds' tables split (lead: the Inbox is the library's). key-store `inbox.rs` keeps `inbox_items`, `inbox_item_keys` and the senders (`inbox_senders`, `inbox_item_senders`: what delivered each item, with its kind and title); `key-feeds` keeps `feed_subscriptions` (what is followed, its fetch state) through its own `ensure_schema` on `Store::plugin_tables`. Older workspaces are migrated once in a transaction (tests: key-store `a_workspace_from_before_the_split_keeps_every_item_and_link`, key-feeds `a_workspace_from_before_the_split_keeps_its_subscriptions`). Feeds delivers through `Store::deliver_to_inbox` and registers senders | done |
+| The Inbox's sidebar row and unread count are the library's (`plugins/library.tsx`, `useInboxCounts`) and stay with feeds off; feeds keeps the new-items status item, reading counts through `org.key.library.inbox` | done |
+| The Inbox's commands are `inbox_items`, `inbox_set`, `inbox_added`, `inbox_mark_read`, `inbox_counts` (typed `library.inbox.items`, `.set`, `.added`, `.markRead`, `.counts`); the old `feeds_*` names are hidden aliases, answered, classed and booked as the new ones | done |
+| The renderer makes no raw `feeds_*` call: feeds' UI uses its typed `feeds.*` actions (`ui/actions.ts`), the Inbox page the library's; the follow seam no longer takes `invoke` | done |
+| The host's class and ledger tables name the Inbox's new commands (old names resolve to them); feeds' own `feeds_*` commands are still classed by name in `priority.rs` and `scheduler_host.rs`; a package should declare its commands' class in the manifest | open (feeds' own) |
 | Polling: the first check after launch now waits for the ledger's job (a minute or two; on battery about five) instead of the old 20 s start delay; follows, imports and changed subscriptions are still checked at once | verify (acceptable?) |
-| `inbox.css` (the library's) is imported by feeds' UI for shared Inbox classes; split the classes when the Inbox decision is made | open |
+| `inbox.css` is the library's only; feeds' manager, Follow toggle and settings-glyph rules moved to `ui/feeds.css`; feeds imports nothing of the library's at run time (types only) | done |
 | The packaged app's new layout (`plugins/first-party/*.json`, `plugins/org.key.*/manifest.json`) is untested without a `dist:mac` run | verify |
+| The Inbox's retention policy and purge are the library's (`inbox_retention`, `purge_inbox_items`, meta key `feeds.retention` kept so settings survive); feeds' settings page and `poll` job call them, so with feeds off nothing is purged. Decide whether the library should purge on its own | decide |
+| Feeds reaches the library seam as key-store methods (a kernel crate), not as a host JSON service; enough while key-store is shared | note |
+| Pre-existing: unfollowing removes dismissed items the user saved (dismissing clears `saved`, and such items have no sender); kept as it was | open |
 
 ## Phase 2b: org.key.canvas (wave/p-canvas)
 

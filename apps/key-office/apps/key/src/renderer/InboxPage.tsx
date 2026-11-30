@@ -1,6 +1,6 @@
 import { useNavigation } from "./commands/useNavigation";
-// The Inbox: what the user's feeds and alerts brought in, and works the user saved with Add to
-// Inbox, newest first, in the shared source row. Triage from the keyboard: j/k or the arrows
+// The Inbox (the library's): works the user saved with Add to Inbox, and what the feeds and
+// alerts they follow delivered (org.key.feeds, through its seam when it is on), newest first, in the shared source row. Triage from the keyboard: j/k or the arrows
 // move, a adds to the library (asking where, as every add does, then Find PDF when that is
 // on), e or ⌫ dismisses, s saves for later, u marks unread, o opens the work's page beside
 // the Inbox. Rows select as the library's do (list-selection.ts): ⌘-click picks one, ⇧-click a
@@ -12,10 +12,11 @@ import { useNavigation } from "./commands/useNavigation";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { SegmentedTabs } from "@key-reader/ui/SegmentedTabs";
 import { ContextMenu } from "./DatabaseView";
-import { inboxChanged as feedsChanged, markInboxSeen, onInboxChanged as onFeedsChanged } from "./inbox-events";
+import { inboxChanged as feedsChanged, markInboxSeen, onInboxChanged as onFeedsChanged, type InboxItem, type InboxItemPage, type InboxWork } from "./inbox-events";
+import { libraryAction } from "./actions-library";
 import { useSeam } from "./contributions/seams";
-// Feeds (org.key.feeds) fills the Inbox; what it shows here comes through its seam.
-import type { FeedItem, FeedKind, FeedWork, FeedsInbox, ItemPage, Subscription } from "../../../../../../plugins/org.key.feeds/ui/api";
+// Feeds (org.key.feeds) delivers into the Inbox; what it shows here comes through its seam.
+import type { FeedKind, FeedsInbox, Subscription } from "../../../../../../plugins/org.key.feeds/ui/api";
 import type { SourceCandidate } from "./source-move";
 import { Icon } from "./icons";
 import { openItemAt, toast } from "./item-actions";
@@ -53,7 +54,7 @@ function byline(authors?: string[]) {
   if (list.length <= 3) return list.join(", ");
   return `${list.slice(0, 3).join(", ")} et al.`;
 }
-function when(item: FeedItem) {
+function when(item: InboxItem) {
   const date = item.published ?? item.work.published;
   if (!date) return "";
   const at = Date.parse(date);
@@ -72,16 +73,16 @@ function dayOf(at: number) {
   return day.toLocaleDateString(undefined, { day: "numeric", month: "long", year: days > 300 ? "numeric" : undefined });
 }
 /** A work the user saved, and where from (the part of "why here" the Inbox knows itself). */
-const savedFrom = (item: FeedItem) =>
+const savedFrom = (item: InboxItem) =>
   item.origin ? `You saved it from ${item.origin.label || "elsewhere in Key"}${item.origin.at ? ` on ${new Date(item.origin.at).toLocaleDateString(undefined, { day: "numeric", month: "short" })}` : ""}.` : "";
-const fromOf = (item: FeedItem) => (item.origin ? "Saved by you" : (item.subscriptions[0] ?? "Elsewhere"));
+const fromOf = (item: InboxItem) => (item.origin ? "Saved by you" : (item.subscriptions[0] ?? "Elsewhere"));
 /** The item's whole record (what it was saved to the Inbox with) and its work as the feed
  *  describes it: both go to the library with it (source-move.ts). */
-const inboxCandidate = (item: FeedItem): SourceCandidate => {
-  const { record, ...work } = item.work as FeedWork & { record?: SourceCandidate };
+const inboxCandidate = (item: InboxItem): SourceCandidate => {
+  const { record, ...work } = item.work as InboxWork & { record?: SourceCandidate };
   return { ...(record ?? {}), work: work as unknown as Record<string, unknown> };
 };
-const listWork = (item: FeedItem): ListWork => ({
+const listWork = (item: InboxItem): ListWork => ({
   title: item.work.title,
   byline: byline(item.work.authors),
   year: item.work.year ?? null,
@@ -107,11 +108,11 @@ export default function InboxPage({ invoke, workspaceId, viewId, active }: { inv
   const [view, setView] = useState<View>("unread");
   const [filter, setFilter] = useState<Filter>({});
   const [grouping, setGrouping] = useState<Grouping>(readGrouping);
-  const [page, setPage] = useState<ItemPage>();
+  const [page, setPage] = useState<InboxItemPage>();
   const [subscriptions, setSubscriptions] = useState<Subscription[]>([]);
   const feeds = useSeam<FeedsInbox>("org.key.feeds.inbox");
   /** Why an item is here: feeds says for what it brought; a work saved by the user says where from. */
-  const whyHere = (item: FeedItem, subs: Subscription[]) => (feeds ? feeds.whyHere(item, subs) : savedFrom(item));
+  const whyHere = (item: InboxItem, subs: Subscription[]) => (feeds ? feeds.whyHere(item, subs) : savedFrom(item));
   const [sel, setSel] = useState<ListSelection>({ selected: new Set() });
   const picked = sel.selected;
   const setPicked = (selected: Set<string>) => setSel((s) => ({ ...s, selected }));
@@ -146,19 +147,15 @@ export default function InboxPage({ invoke, workspaceId, viewId, active }: { inv
   }, [view, filter]);
   const load = useCallback(async () => {
     const [items, subs] = await Promise.all([
-      invoke<ItemPage>(
-        "feeds_items",
-        { view, subscriptionId: filter.subscriptionId ?? null, kind: filter.kind ?? null, savedByYou: !!filter.savedByYou, limit: PAGE, keep: [...readHere.current] },
-        workspaceId,
-      ),
-      feeds ? invoke<Subscription[]>("feeds_subscriptions", {}, workspaceId) : Promise.resolve([] as Subscription[]),
+      libraryAction("library.inbox.items", { workspaceId, view, subscriptionId: filter.subscriptionId ?? null, kind: filter.kind ?? null, savedByYou: !!filter.savedByYou, limit: PAGE, keep: [...readHere.current] }),
+      feeds ? feeds.subscriptions(workspaceId) : Promise.resolve([] as Subscription[]),
     ]);
     setPage(items);
     setSubscriptions(subs);
     setGone(new Set());
     // What is shown while the Inbox is in front has been seen.
     if (shown.current) markInboxSeen(workspaceId);
-  }, [invoke, workspaceId, view, filter, feeds]);
+  }, [workspaceId, view, filter, feeds]);
   useEffect(() => {
     void load().catch(() => {});
   }, [load]);
@@ -173,8 +170,8 @@ export default function InboxPage({ invoke, workspaceId, viewId, active }: { inv
   const { items, heads } = useMemo(() => {
     const live = (page?.items ?? []).filter((i) => !gone.has(i.id));
     if (grouping === "none") return { items: live, heads: new Map<string, string>() };
-    const key = grouping === "day" ? (i: FeedItem) => dayOf(i.origin?.at ?? i.foundAt) : fromOf;
-    const groups = new Map<string, FeedItem[]>();
+    const key = grouping === "day" ? (i: InboxItem) => dayOf(i.origin?.at ?? i.foundAt) : fromOf;
+    const groups = new Map<string, InboxItem[]>();
     for (const item of live) groups.set(key(item), [...(groups.get(key(item)) ?? []), item]);
     const heads = new Map<string, string>();
     for (const [label, members] of groups) heads.set(members[0].id, `${label} · ${members.length}`);
@@ -189,14 +186,14 @@ export default function InboxPage({ invoke, workspaceId, viewId, active }: { inv
     lastIndex.current = index;
     setSel((s) => ({ ...s, focus: undefined }));
   };
-  const patch = (ids: string[], change: Partial<FeedItem>) => setPage((p) => p && { ...p, items: p.items.map((i) => (ids.includes(i.id) ? { ...i, ...change } : i)) });
+  const patch = (ids: string[], change: Partial<InboxItem>) => setPage((p) => p && { ...p, items: p.items.map((i) => (ids.includes(i.id) ? { ...i, ...change } : i)) });
 
   const set = useCallback(
     (ids: string[], change: { read?: boolean; saved?: boolean; dismissed?: boolean }) => {
       if (change.read || change.saved) ids.forEach((id) => readHere.current.add(id));
-      return invoke("feeds_set", { ids, ...change }, workspaceId).then(() => feedsChanged());
+      return libraryAction("library.inbox.set", { workspaceId, ids, ...change }).then(() => feedsChanged());
     },
-    [invoke, workspaceId],
+    [workspaceId],
   );
   // Looking at an item a moment reads it.
   useEffect(() => {
@@ -220,11 +217,11 @@ export default function InboxPage({ invoke, workspaceId, viewId, active }: { inv
   }, [cursor, items.length]);
 
   /** The rows an action applies to: those picked, else the one the keyboard is on. */
-  const targets = (item?: FeedItem) => {
+  const targets = (item?: InboxItem) => {
     const ids = new Set(selectionIds({ ...sel, focus: item?.id ?? current?.id }));
     return items.filter((i) => ids.has(i.id));
   };
-  const dismiss = (chosen: FeedItem[]) => {
+  const dismiss = (chosen: InboxItem[]) => {
     if (!chosen.length) return;
     const ids = chosen.map((i) => i.id);
     setGone((g) => new Set([...g, ...ids]));
@@ -233,7 +230,7 @@ export default function InboxPage({ invoke, workspaceId, viewId, active }: { inv
       .then(() => toast(ids.length > 1 ? `Dismissed ${ids.length}` : "Dismissed", () => void set(ids, { dismissed: false }).then(load)))
       .catch((e) => toast(String(e)));
   };
-  const save = (chosen: FeedItem[]) => {
+  const save = (chosen: InboxItem[]) => {
     if (!chosen.length) return;
     const on = chosen.some((i) => !i.saved);
     const ids = chosen.map((i) => i.id);
@@ -241,26 +238,26 @@ export default function InboxPage({ invoke, workspaceId, viewId, active }: { inv
     void set(ids, { saved: on, read: true }).then(() => toast(on ? (ids.length > 1 ? `Saved ${ids.length} for later` : "Saved for later") : "No longer saved"));
     if (view === "saved" && !on) setGone((g) => new Set([...g, ...ids]));
   };
-  const toggleRead = (chosen: FeedItem[]) => {
+  const toggleRead = (chosen: InboxItem[]) => {
     if (!chosen.length) return;
     const read = chosen.some((i) => !i.read);
     const ids = chosen.map((i) => i.id);
     patch(ids, { read });
     void set(ids, { read });
   };
-  const added = (item: FeedItem, source: Source) => {
+  const added = (item: InboxItem, source: Source) => {
     readHere.current.add(item.id);
     patch([item.id], { added: true, read: true, sourceId: source.id, inLibrary: "added" });
-    void invoke("feeds_added", { id: item.id, sourceId: source.id }, workspaceId).then(() => feedsChanged());
+    void libraryAction("library.inbox.added", { workspaceId, id: item.id, sourceId: source.id }).then(() => feedsChanged());
   };
-  const add = (item: FeedItem, anchor?: Element | null) => {
+  const add = (item: InboxItem, anchor?: Element | null) => {
     if (item.inLibrary) return toast("Already in your library");
     // Saved from a source's references: its collections are offered first.
     void addFromSource(invoke, { workspaceId, sourceId: item.origin?.sourceId ?? null }, { ...listWork(item), url: item.work.landingUrl ?? null, authors: item.work.authors ?? null, pdfUrl: item.work.pdfUrl ?? null, candidate: inboxCandidate(item), from: { kind: "inbox", label: "the Inbox" } }, anchor)
       .then((source) => source && added(item, source))
       .catch((e) => toast(String(e).replace(/^Error: /, "")));
   };
-  const open = (item: FeedItem) => {
+  const open = (item: InboxItem) => {
     const url = item.work.landingUrl || (item.work.doi ? `https://doi.org/${item.work.doi}` : "");
     if (!url) return toast("This item has no page to open");
     patch([item.id], { read: true });
@@ -268,7 +265,7 @@ export default function InboxPage({ invoke, workspaceId, viewId, active }: { inv
     void shellUi.openUrl({ url, placement: "split", fromViewId: viewId });
   };
   // Space or ⌘Y: Quick Look on the row, stepping through the Inbox with ↑↓ (the cursor follows).
-  const lookEntryOf = (item: FeedItem): LookEntry => ({
+  const lookEntryOf = (item: InboxItem): LookEntry => ({
     key: `inbox:${item.id}`,
     title: item.work.title,
     work: { ...item.work, kindLabel: item.inLibrary ? "In your library" : "Inbox item", note: whyHere(item, subscriptions) || undefined },
@@ -297,7 +294,7 @@ export default function InboxPage({ invoke, workspaceId, viewId, active }: { inv
       ];
     },
   });
-  const look = (item: FeedItem | undefined) => {
+  const look = (item: InboxItem | undefined) => {
     if (!item) return;
     toggleQuickLookEntry(lookEntryOf(item), { ...lookOptions(), from: list.current?.querySelector(`[data-selected="true"]`) ?? undefined, origin: list.current });
   };
@@ -340,13 +337,15 @@ export default function InboxPage({ invoke, workspaceId, viewId, active }: { inv
     markRead();
   };
   const markRead = () =>
-    void invoke<number>("feeds_mark_read", { subscriptionId: filter.subscriptionId ?? null, kind: filter.kind ?? null, savedByYou: !!filter.savedByYou }, workspaceId).then((n) => {
+    void libraryAction("library.inbox.markRead", { workspaceId, subscriptionId: filter.subscriptionId ?? null, kind: filter.kind ?? null, savedByYou: !!filter.savedByYou }).then((n) => {
       feedsChanged();
       toast(n ? `Marked ${n} as read` : "Nothing unread here");
     });
   const refresh = () => {
+    if (!feeds) return;
     setRefreshing(true);
-    void invoke<{ added: number; errors: { title: string; error: string }[] }>("feeds_refresh", { id: filter.subscriptionId ?? null }, workspaceId)
+    void feeds
+      .checkNow(workspaceId, filter.subscriptionId ?? null)
       .then((r) => {
         feedsChanged();
         toast(r.errors.length ? `${r.errors[0].title}: ${r.errors[0].error}` : r.added ? `${r.added} new ${r.added === 1 ? "item" : "items"}` : "No new items");
@@ -628,7 +627,7 @@ export default function InboxPage({ invoke, workspaceId, viewId, active }: { inv
         </ul>
       )}
       {page && page.nextOffset !== null && <p className="kx-inbox-more">Showing the newest {items.length} of {page.total.toLocaleString()}.</p>}
-      {managing && feeds && <feeds.ManageSheet invoke={invoke} workspaceId={workspaceId} onClose={() => (setManaging(false), void load())} />}
+      {managing && feeds && <feeds.ManageSheet workspaceId={workspaceId} onClose={() => (setManaging(false), void load())} />}
       {row && (
         <ContextMenu x={row.x} y={row.y} label="Inbox items" onClose={() => setRow(undefined)}>
           {(close) => {

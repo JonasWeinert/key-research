@@ -247,7 +247,6 @@
     "apps/key-office/apps/key/src/renderer/actions-library.ts -> apps/key-office/apps/key/src/renderer/item-links.ts (org.key.kernel -> org.key.library)",
     "apps/key-office/apps/key/src/renderer/actions-library.ts -> apps/key-office/apps/key/src/renderer/library-api.ts (org.key.kernel -> org.key.shell)",
     "apps/key-office/apps/key/src/renderer/actions-library.ts -> apps/key-office/apps/key/src/renderer/reader-analysis.tsx (org.key.kernel -> org.key.search)",
-    "apps/key-office/apps/key/src/renderer/actions-library.ts -> apps/key-office/apps/key/src/renderer/selection-inbox.tsx (org.key.kernel -> org.key.library)",
     "apps/key-office/apps/key/src/renderer/actions-library.ts -> apps/key-office/apps/key/src/renderer/unified-search.ts (org.key.kernel -> org.key.search)",
     "apps/key-office/apps/key/src/renderer/actions-library.ts -> apps/key-office/apps/key/src/renderer/workspace-settings-api.ts (org.key.kernel -> org.key.shell)",
     "apps/key-office/apps/key/src/renderer/actions-react.ts -> apps/key-office/apps/key/src/renderer/library-api.ts (org.key.kernel -> org.key.shell)",

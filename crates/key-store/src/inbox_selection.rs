@@ -3,7 +3,7 @@
 // found them, how many the library has already or possibly has, open access, a PDF link,
 // retractions), and adding many of them to the library at once in batches, skipping those
 // the library has. The library's own panel reads sources instead (selection.rs).
-use crate::feeds::{creator_of, match_query, text};
+use crate::inbox::{creator_of, match_query, text};
 use crate::matching::{MatchQuery, bare_openalex};
 use crate::selection::{Count, Years, year_histogram};
 use crate::{Result, SourceInput, Store, e};
@@ -191,11 +191,11 @@ struct Row {
 impl Store {
     fn inbox_rows(&self, ids: &[String]) -> Result<Vec<Row>> {
         let selected = serde_json::to_string(ids).map_err(e)?;
-        let db = self.feeds_db()?;
+        let db = self.inbox_db()?;
         let mut statement = db
             .prepare(
                 "SELECT i.id, i.work, i.read, i.saved, i.source_id, i.origin IS NOT NULL
-                 FROM (SELECT DISTINCT value AS id FROM json_each(?1)) sel JOIN feed_items i ON i.id = sel.id",
+                 FROM (SELECT DISTINCT value AS id FROM json_each(?1)) sel JOIN inbox_items i ON i.id = sel.id",
             )
             .map_err(e)?;
         let rows = statement
@@ -322,9 +322,9 @@ impl Store {
             let db = self.read()?;
             let mut statement = db
                 .prepare(
-                    "SELECT x.subscription_id, min(s.title), min(s.kind), count(*) FROM json_each(?1) sel
-                     JOIN feed_item_subscriptions x ON x.item_id = sel.value JOIN feed_subscriptions s ON s.id = x.subscription_id
-                     GROUP BY x.subscription_id",
+                    "SELECT x.sender_id, min(s.title), min(s.kind), count(*) FROM json_each(?1) sel
+                     JOIN inbox_item_senders x ON x.item_id = sel.value JOIN inbox_senders s ON s.id = x.sender_id
+                     GROUP BY x.sender_id",
                 )
                 .map_err(e)?;
             let found = statement
@@ -423,7 +423,7 @@ impl Store {
             let tx = db.unchecked_transaction().map_err(e)?;
             // What the library had already is remembered as well, so the Inbox says "In library".
             for (item, source) in out.added.iter().map(|a| (&a.item_id, &a.source_id)).chain(linked.iter().map(|(i, s)| (i, s))) {
-                tx.execute("UPDATE feed_items SET source_id = ?2, read = 1 WHERE id = ?1", params![item, source]).map_err(e)?;
+                tx.execute("UPDATE inbox_items SET source_id = ?2, read = 1 WHERE id = ?1", params![item, source]).map_err(e)?;
             }
             tx.commit().map_err(e)?;
         }
@@ -445,7 +445,7 @@ impl Store {
         let db = self.db()?;
         let tx = db.unchecked_transaction().map_err(e)?;
         for a in added {
-            tx.execute("UPDATE feed_items SET source_id = NULL WHERE id = ?1 AND source_id = ?2", params![a.item_id, a.source_id]).map_err(e)?;
+            tx.execute("UPDATE inbox_items SET source_id = NULL WHERE id = ?1 AND source_id = ?2", params![a.item_id, a.source_id]).map_err(e)?;
         }
         tx.commit().map_err(e)?;
         Ok(trashed)
@@ -455,17 +455,17 @@ impl Store {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::feeds::{ItemQuery, SubscriptionInput};
+    use crate::inbox::{ItemQuery, Sender};
 
+    /// A sender, as feeds registers one of its subscriptions.
     fn subscribe(store: &Store, title: &str, kind: &str) -> String {
-        store
-            .save_feed_subscription(&SubscriptionInput { kind: kind.into(), title: Some(title.into()), config: Some(json!({ "url": format!("https://x.org/{title}") }).as_object().unwrap().clone()), ..Default::default() })
-            .unwrap()
-            .id
+        let id = crate::new_id();
+        store.register_inbox_sender(&Sender { id: id.clone(), plugin: "org.key.feeds".into(), kind: kind.into(), title: title.into() }).unwrap();
+        id
     }
 
     fn ids_of(store: &Store) -> HashMap<String, String> {
-        store.feed_items(&ItemQuery { limit: Some(500), ..Default::default() }).unwrap().items.into_iter().map(|i| (i.work["title"].as_str().unwrap().to_string(), i.id)).collect()
+        store.inbox_items(&ItemQuery { limit: Some(500), ..Default::default() }).unwrap().items.into_iter().map(|i| (i.work["title"].as_str().unwrap().to_string(), i.id)).collect()
     }
 
     #[test]
@@ -484,7 +484,7 @@ mod tests {
             )
             .unwrap();
         store
-            .add_feed_items(
+            .deliver_to_inbox(
                 &journal,
                 &[
                     json!({"title": "Already here by its DOI", "doi": "10.1/here", "year": 2020, "authors": ["Jane Doe"], "venue": "Journal of Growth", "type": "article"}),
@@ -494,7 +494,7 @@ mod tests {
             )
             .unwrap();
         store
-            .add_feed_items(&alert, &[json!({"title": "A new preprint on poverty traps", "year": 2024, "authors": ["Jane Doe"], "type": "preprint", "doi": "10.1/new"}), json!({"title": "Retracted: a flawed study of growth", "published": "2018-03-01"})])
+            .deliver_to_inbox(&alert, &[json!({"title": "A new preprint on poverty traps", "year": 2024, "authors": ["Jane Doe"], "type": "preprint", "doi": "10.1/new"}), json!({"title": "Retracted: a flawed study of growth", "published": "2018-03-01"})])
             .unwrap();
         let ids = ids_of(&store);
         assert_eq!(ids.len(), 4);
@@ -568,9 +568,9 @@ mod tests {
             })
             .collect();
         for chunk in works.chunks(500) {
-            store.add_feed_items(&feed, chunk).unwrap();
+            store.deliver_to_inbox(&feed, chunk).unwrap();
         }
-        let ids: Vec<String> = store.read().unwrap().prepare("SELECT id FROM feed_items").unwrap().query_map([], |r| r.get(0)).unwrap().map(|r| r.unwrap()).collect();
+        let ids: Vec<String> = store.read().unwrap().prepare("SELECT id FROM inbox_items").unwrap().query_map([], |r| r.get(0)).unwrap().map(|r| r.unwrap()).collect();
         assert_eq!(ids.len(), 3_000);
         let start = std::time::Instant::now();
         let o = store.inbox_selection_overview(&ids).unwrap();

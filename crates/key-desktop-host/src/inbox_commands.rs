@@ -1,22 +1,34 @@
-// The Inbox's own commands (the library's): works saved to it, their states, the selection
-// panel's overview and adds, and the item list the Inbox page reads and triages. The items
-// live in the workspace store (key-store feeds.rs, inbox_selection.rs); feeds (org.key.feeds,
-// plugins/org.key.feeds) is one of the things that fill it. These keep working while feeds is
-// turned off.
+// The Inbox's own commands (the library's, `library.inbox.*`): works saved to it, their
+// states, the selection panel's overview and adds, and the item list the Inbox page reads and
+// triages. The items live in the workspace store (key-store inbox.rs, inbox_selection.rs);
+// feeds (plugins/org.key.feeds) is one of the things that deliver into it. These keep working
+// while feeds is turned off.
 use crate::ipc::{Output, arg, json_output};
-use key_store::{Store, feeds::ItemQuery};
+use key_store::{Store, inbox::ItemQuery};
 use serde_json::{Value as Json, json};
 
-/// The Inbox's commands handled here (the `inbox_*` prefix and these item commands).
-pub const ITEM_COMMANDS: &[&str] = &["feeds_items", "feeds_set", "feeds_added", "feeds_mark_read", "feeds_counts"];
+/// The item commands' names from when they were feeds' (`feeds_*`): hidden aliases, answered
+/// as the commands they became and booked to the library.
+pub const OLD_NAMES: &[(&str, &str)] = &[
+    ("feeds_items", "inbox_items"),
+    ("feeds_set", "inbox_set"),
+    ("feeds_added", "inbox_added"),
+    ("feeds_mark_read", "inbox_mark_read"),
+    ("feeds_counts", "inbox_counts"),
+];
+
+/// The command an old name stands for (or the command itself).
+pub fn canonical(command: &str) -> &str {
+    OLD_NAMES.iter().find(|(old, _)| *old == command).map_or(command, |(_, new)| new)
+}
 
 pub fn answers(command: &str) -> bool {
-    command.starts_with("inbox_") || ITEM_COMMANDS.contains(&command)
+    canonical(command).starts_with("inbox_")
 }
 
 pub fn dispatch(store: &Store, command: &str, args: &Json) -> Option<Result<Output, String>> {
     let query = || serde_json::from_value::<ItemQuery>(args.clone()).map_err(|e| e.to_string());
-    let result = match command {
+    let result = match canonical(command) {
         // "Add to Inbox" for a work not in the library, wherever it is shown.
         "inbox_save" => (|| {
             let work: Json = arg(args, "work")?;
@@ -45,25 +57,25 @@ pub fn dispatch(store: &Store, command: &str, args: &Json) -> Option<Result<Outp
         })(),
         "inbox_add_undo" => arg::<Vec<key_store::inbox_selection::AddedItem>>(args, "added").and_then(|added| json_output(store.undo_inbox_add(&added)?)),
         "inbox_works" => arg::<Vec<String>>(args, "ids").and_then(|ids| json_output(store.inbox_works(&ids)?)),
-        "feeds_items" => query().and_then(|q| json_output(store.feed_items(&q)?)),
-        "feeds_set" => (|| {
+        "inbox_items" => query().and_then(|q| json_output(store.inbox_items(&q)?)),
+        "inbox_set" => (|| {
             let ids: Vec<String> = arg(args, "ids")?;
-            json_output(store.set_feed_items(&ids, arg(args, "read")?, arg(args, "saved")?, arg(args, "dismissed")?)?)
+            json_output(store.set_inbox_items(&ids, arg(args, "read")?, arg(args, "saved")?, arg(args, "dismissed")?)?)
         })(),
         // An item added to the library: it remembers the source, which goes on the reading
         // list ("To read") unless the user already gave it a status.
-        "feeds_added" => (|| {
+        "inbox_added" => (|| {
             let id: String = arg(args, "id")?;
             let source_id: String = arg(args, "sourceId")?;
-            store.feed_item_added(&id, &source_id)?;
+            store.inbox_item_added(&id, &source_id)?;
             let reading = store.reading(&source_id)?;
             if !reading.manual && reading.status == "unread" && reading.opened_at.is_none() {
                 store.set_reading_status(std::slice::from_ref(&source_id), Some("unread"))?;
             }
             json_output(true)
         })(),
-        "feeds_mark_read" => query().and_then(|q| json_output(store.mark_feed_read(&q)?)),
-        "feeds_counts" => arg::<Option<i64>>(args, "since").and_then(|since| json_output(store.feed_counts(since)?)),
+        "inbox_mark_read" => query().and_then(|q| json_output(store.mark_inbox_read(&q)?)),
+        "inbox_counts" => arg::<Option<i64>>(args, "since").and_then(|since| json_output(store.inbox_counts(since)?)),
         _ => return None,
     };
     Some(result)
