@@ -19,6 +19,7 @@ Status keys:
 | Plugin architecture, the whole implementation (see `kernel.md`): kernel, shell, every area rebuilt as a plugin package, runtimes, themes, data, scheduler, extension contributions | active | `wave/k*` |
 | CLI and MCP bugs from the live test (MCP tool names `.`→`_`, MCP default workspace, hybrid search for unembedded sources, `key open` not found, null result line) | done | merged from `wave/b3-fixes` |
 | Agent UI and UX polish | done | merged from `wave/agent-ux` |
+| UX review of the real running app (impeccable skill): overlay anchoring, narrow-width scrambling, inputs that look disabled, native-quality critique. Analysis first, then fix batches | active | `wave/ux-audit` |
 | Push main to origin (everything since af2b1831; held until the user tested) | open | main |
 
 ## K1 kernel authority (wave/k1-kernel)
