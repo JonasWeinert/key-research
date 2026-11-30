@@ -17,6 +17,7 @@ Status keys:
 |---|---|---|
 | K3 scheduler and activity monitor (see below) | active | `wave/k3-sched` |
 | Plugin architecture, the whole implementation (see `kernel.md`): kernel, shell, every area rebuilt as a plugin package, runtimes, themes, data, scheduler, extension contributions | active | `wave/k*` |
+| K10 themes as plugin contributions (see below) | done | `wave/k10-themes` |
 | CLI and MCP bugs from the live test (MCP tool names `.`→`_`, MCP default workspace, hybrid search for unembedded sources, `key open` not found, null result line) | done | merged from `wave/b3-fixes` |
 | Agent UI and UX polish | done | merged from `wave/agent-ux` |
 | Push main to origin (everything since af2b1831; held until the user tested) | open | main |
@@ -52,6 +53,19 @@ Done: `crates/key-scheduler` (ledger, shares, preemption, idle borrowing on the 
 | Per-instance memory and the unload and job callbacks act only for sandboxed runtimes (K5, K8); compiled-in plugins are measured | open (K5, K8) |
 | Feed polling keeps its own tick, gated by the ledger; it becomes a declared scheduled job when feeds is a package. Jobs' `when` conditions are not evaluated (K6) | open |
 | Uninstall in the monitor is disabled for built-in plugins and not wired for installed ones (K7). The page sits in Key Settings as "Plugin activity"; K4 nests it under Settings › Plugins. A resident grant uses the default budget (no budget editor yet) | K4 part done (wave/k4-ui: Activity is a tab of Settings › Plugins); open (K7) |
+
+## K10 themes (wave/k10-themes)
+
+Done: themes are plugin contributions. `key_plugin_api::theme` types every themable `--kx-*` token (colours, shadows, spacing and radii; a test keeps the list equal to native.css, with a reason for each fixed token), types slot values, refuses URLs, `var()`, `calc()`, raw CSS and fonts set through tokens with the reason, measures WCAG contrast and compiles a light/dark pair to custom properties only. The kernel lists themes of plugins that are on, keeps the theme and density choice (`plugins.json`), resolves font files inside the package (real font, under 16 MB, no symlink out) and emits `theme.changed`; a theme whose plugin turns off or whose fonts break falls back to Key's with the reason. Main (`main/themes.ts`) serves fonts as `key-media://theme-fonts/<id>` and sends the theme to every Key window (shells, readers, the workspaces window) live; renderers load fonts with FontFace from that URL only. The add-on's panel and popup take the colour tokens (checked again in `model.js`). Settings › Appearance is a contributed page (light/dark/automatic, theme tiles with light and dark previews, density). First-party: Paper (`org.key.theme-paper`, Source Serif 4, OFL, in the notices) and High contrast (`org.key.theme-contrast`, every text token AA in both appearances, body text AAA). Tests: key-plugin-api `tests/themes.rs`, key-kernel `tests/themes.rs`, `main/themes.test.ts`, `renderer/theme/apply-theme.test.tsx`, add-on `test/theme.test.mjs`; specimens `scripts/theme-specimen.cjs` (14 PNGs, document content checked identical under every theme).
+
+| Item | Status |
+|---|---|
+| Slots wired: window, sidebar (+ material), sidebar.row.selected, tabBar, tab.active, inspector, statusBar, list.row.selected (library list), menu and menu.item.highlighted (item, context and menu popovers), sheet, button.primary, field, note.page, palette. Not wired yet: `toolbar`, `popover`, `badge`, `reader.canvas`, `reader.toolbar` (the PDF reader view loads the design system only) | open |
+| Density changes the scale tokens plus sidebar rows, tab bars and primary buttons; most surfaces still have fixed heights (the library's virtualised 58px rows keep theirs) | open |
+| The mono role sets `--kx-font-mono`, but most monospace text still names its own stack | open |
+| The citation site is not themed: it is a public page read by other people, so a reader's personal theme does not apply | decided |
+| Theme specimens run alone (`scripts/theme-specimen.cjs`), not yet in `specimen:shots`/B1 baselines | open |
+| A packaged build ships `plugins/<id>/fonts/**` (extraResources filter); not checked with `dist:mac` | verify |
 
 ## Verify with the user (signed in, real Chrome or real app)
 

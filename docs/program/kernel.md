@@ -50,7 +50,7 @@ K1 status (wave/k1-kernel): built as described in `docs/architecture/kernel-api.
 | K7 plugin manager | M5 rest | Enable and disable app plugins (feeds, canvas, review, reading list, agent, API, CLI). Disabling tests run per app plugin. The layer lint is tightened. |
 | K8 plugin host | M9 rest + §5 | `key-plugin-host` (WASM, reusing `key-extension-wasm` and `-package`). One site extractor moves from `web_meta` to WASM. The add-on gets declarative contributions and the fixed set of page capabilities. |
 | K9 re-home | M11 | B2, B3 and key-agent become proper app plugins on the kernel's callers and grants. Their dispatchers keep no checks of their own. |
-| K10 themes | §4.2 | Theme contributions: tokens, slots and fonts. |
+| K10 themes | §4.2 | Theme contributions: tokens, slots and fonts. Done on `wave/k10-themes` (tracker § K10). |
 
 ## Phase 2b: rebuild the app as kernel, shell and plugins (the whole implementation)
 
