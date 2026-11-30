@@ -498,8 +498,40 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   Passed (run 12): reviewed Codex's interrupted work; kept it and fixed the palette's Split
   Right, which errored instead of opening Home when no tab is active (bbe7a31a). 89 focused
   cases across 13 files, Electron typecheck; zero-image diff in /tmp/b1m-shots-3.
+- [x] 12as Route library/note surfaces through their existing typed actions (no duplicate
+  invoke paths): Home, entity pages, merge review, highlights, Settings counts, trash/delete
+  menu, record previews, App projects/records, LibraryHome properties, switcher rename and
+  onboarding/App appearance (workspace.*). Passed: actions-library-surfaces (12 cases, run on
+  the legacy code first with B1_LEGACY=1, then strict), full vitest; zero-image diff
+  /tmp/b1m-shots-4 and -5 (826043cc, 06b65a9a).
+- [x] 12at Add typed people/venue/topic/tag pages, person/venue metric refresh, OpenAlex extra,
+  person merges, relation maps/centers and source highlights (13 Rust actions) and route
+  their surfaces; one entityPage helper replaces the renderer's command map. Passed: portable
+  library_entities, real-host actions_entities (legacy parity, merges, maps, null centers),
+  all host action/priority tests, surfaces before/after; zero-image diff /tmp/b1m-shots-5.
+- [x] 12au Add explicit shell UI actions ui.content.open, ui.source.open, ui.pane.title,
+  ui.sidebar.width, ui.inspector.width, ui.overlay.open/close and ui.window.focus. Main's
+  legacy tab actions and the catalogue now call one shared implementation each; the
+  renderer names its own window (preload actionWindowId). Four duplicated overlay-frame hooks
+  became one (overlay-frames.ts). Migrated App, Home, WorkspaceContent, CommandCenter,
+  item links, note reveal, Source/Note/Entity titles, drawer, popovers and quick look.
+  Passed: main actions-shell-content (4), renderer actions-shell-verbs (6, legacy-equivalent
+  before/after), UI spec list, full vitest, Electron build; zero-image diff /tmp/b1m-shots-8.
+- [x] 12av Add typed semantic-library document actions (library.documents.page/processing,
+  library.source.setRemoved/setLabels/updateMetadata/setProperty/purge) and route LibraryHome.
+  Passed: portable library_documents, real-host actions_documents; zero-image diff
+  /tmp/b1m-shots-9. LibraryHome is imported for its types but never rendered; it calls a
+  library_relink command no host implements (left as found; item 19 should remove the view).
 - [ ] 12 Migrate remaining shell/library/notes commands and controls to catalogue calls.
   Test: focus/remap/selection/note suites, undo/indexing tests and pixel diff (3b, 11).
+  REMAINING (run 12): shell verbs without typed actions yet: focus (legacy focus does not
+  move native focus, unlike ui.pane.focus), switch-workspace, quick-capture, tab-switcher,
+  open-home, open-record-file, take-note-appends, content-state/content-saved, preview-result,
+  reader-focus, runViewCommand; library calls: inbox_* (selection inbox), store_find (search
+  and the database relation picker), store_canvas* in App/Home/CommandCenter/WorkspaceSection
+  (b1-canvas adds library.canvas.*), library_metadata_details (b1-canvas adds
+  library.source.details), store_biblio_copy (b1-files). Leftovers from b1-files/b1-canvas
+  that need these shell actions are migrated after their merges.
 - [ ] 13 Migrate files/terminal/media/import/citation controls, adding their Rust specs.
   Test: focused area suites, action side-effect tests and pixel diff (3b, 11).
 - [x] 14 Migrate database apply/schema/cell/view controls and remaining commands.
@@ -1514,3 +1546,24 @@ Still open: **12al, 12am, 12an, 12–19**.
   recur on recapture and the area has no Vim code, so it is treated as environmental.
 - Mode indicator and block cursor inspected in light and dark (static page on the real CSS):
   scratchpad `vimshots/vim-{light,dark}-*.png`.
+
+
+2026-11-30, run 12 (Claude, b1-actions):
+
+- Reviewed Codex's interrupted 12ar commit: kept it, fixed the palette's Split Right with no
+  active tab (legacy opened Home; the typed call failed), ticked 12al, 12am, 12an and 12ar.
+- Visual gate: every capture differs from `target/key-baselines` in one image only,
+  `pdf-toolbar-dark` (2 pixels, the PDF page's top corners, 148 vs 184 per channel). The
+  certified source b8300ae2 itself produced 184 at 06:14 and 148 at 10:38; at 11:21 a fresh
+  capture of b8300ae2 in a scratch worktree (scratchpad `basecheck`) matched every capture of
+  this branch on all 110 images. It is environmental. That recapture is
+  `target/key-baselines-recapture`; the gate runs against it (`/tmp/b1m/b1m-gate.sh`, inside
+  the /tmp/key-specimen.lock). `target/key-baselines` is unchanged.
+- Fixed tests broken by earlier migrations (LinkedFrom, UserDatabaseKeyboard: typed calls the
+  fixtures did not answer). Specimen hosts (main view, database, web, keyboard) now answer
+  the shell chrome actions; the keyboard specimen's palette depended on it.
+- Merged wave/b1-vim (16, 17) and wave/b1-db (14); each merge passed typecheck, full vitest,
+  host action tests and a zero-image gate (/tmp/b1m-shots-6, /tmp/b1m-shots-9). Under the
+  machine's load two timing tests (share copy cleanup, row peek) failed once in the full run
+  and passed alone.
+
