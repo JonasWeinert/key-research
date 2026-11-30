@@ -129,7 +129,9 @@ fn token_file() -> Option<PathBuf> {
 }
 
 pub fn load_token() -> Result<Option<(String, TokenSource)>> {
-    if let Ok(token) = std::env::var("KEY_API_TOKEN") {
+    if let Ok(token) = std::env::var("KEY_API_TOKEN")
+        && !token.trim().is_empty()
+    {
         let token = token.trim().to_string();
         if !valid_token(&token) {
             return Err(CliError::new(crate::error::Class::Unauthorized, "invalid_token", "KEY_API_TOKEN isn't a Key API token (key_ followed by 43 characters)"));

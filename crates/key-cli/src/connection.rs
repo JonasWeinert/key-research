@@ -106,6 +106,10 @@ fn app_process_running() -> bool {
 
 /// The error for "nothing answers": explains whether Key is closed or its API is off.
 pub fn not_running(endpoint: &Endpoint) -> CliError {
+    if endpoint.source == "--url" || endpoint.source == "KEY_API_URL" {
+        return CliError::new(Class::NotRunning, "not_running", format!("Key isn't running at {}", endpoint.url()))
+            .hint(format!("Check that Key is open with its local API on, and the address ({}).", endpoint.source));
+    }
     let running = app_process_running();
     let enabled = api_enabled_in_settings();
     if running && enabled != Some(true) {

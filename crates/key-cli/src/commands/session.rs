@@ -84,7 +84,7 @@ pub fn login(ctx: &mut Ctx, args: Login) -> Result<()> {
     let code = pairing_code();
     let name = args.name.unwrap_or_else(|| format!("key on {}", hostname()));
     let mut request = json!({ "name": name, "code": code, "readOnly": args.read_only });
-    if let Some(workspace) = ctx.global.workspace.clone().or_else(|| std::env::var("KEY_WORKSPACE").ok()) {
+    if let Some(workspace) = ctx.global.workspace.clone().or_else(|| std::env::var("KEY_WORKSPACE").ok()).filter(|w| !w.trim().is_empty()) {
         request["workspace"] = json!(workspace);
     }
     if ctx.out.human() {
@@ -102,7 +102,7 @@ pub fn login(ctx: &mut Ctx, args: Login) -> Result<()> {
 }
 
 fn pick_workspace(ctx: &Ctx, session: &Session) -> Result<Option<api::Workspace>> {
-    let wanted = ctx.global.workspace.clone().or_else(|| std::env::var("KEY_WORKSPACE").ok());
+    let wanted = ctx.global.workspace.clone().or_else(|| std::env::var("KEY_WORKSPACE").ok()).filter(|w| !w.trim().is_empty());
     Ok(match wanted {
         Some(w) => Some(session.workspaces.iter().find(|x| x.id == w || x.name.eq_ignore_ascii_case(&w)).cloned().ok_or_else(|| CliError::not_found("unknown_workspace", format!("No workspace `{w}` for this client")))?),
         None => session.workspaces.first().cloned(),

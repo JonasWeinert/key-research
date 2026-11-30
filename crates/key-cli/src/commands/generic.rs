@@ -234,7 +234,16 @@ pub fn build_params(spec: &Spec, run: &RunArgs, stdin: impl FnOnce() -> Result<S
 }
 
 pub fn run(ctx: &mut Ctx, args: Run) -> Result<()> {
-    let run = split_run_args(&args.args);
+    let mut run = split_run_args(&args.args);
+    // `key run x --json '{…}'`: clap takes `--json` as the output flag when it comes first, and
+    // the object lands in the arguments. An object right there means parameters.
+    if ctx.global.json && run.json_params.is_none() && args.args.first().is_some_and(|a| a.trim_start().starts_with('{')) {
+        run.json_params = Some(run.flags.remove(0));
+        ctx.global.json = false;
+        let tty = ctx.out.tty;
+        ctx.out = Output::new(false, ctx.global.quiet, ctx.global.no_color);
+        ctx.out.tty = tty;
+    }
     if run.output_json || run.quiet || run.yes {
         ctx.global.json |= run.output_json;
         ctx.global.quiet |= run.quiet;
