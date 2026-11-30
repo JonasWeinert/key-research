@@ -95,6 +95,26 @@ Done: `crates/key-scheduler` (ledger, shares, preemption, idle borrowing on the 
 - The T3 Code upstream clone was deleted with the c-key-agent worktree. Reclone from github.com/JonasWeinert/key-agent when the fork needs updating.
 - `host.test.ts` (agent) needs `key-agent-host` built first; the test should build or skip clearly.
 
+## K5 JS UI runtime (`wave/k5-jsui`)
+
+Done: pooled sandboxed renderers, `@key/plugin-ui`, the shell's kit renderer, webviews, the
+escape suite (108 checks, no escapes, pooling kept), Q11 measured (plugins.md §3.3), the
+Reading Time example and the developer loader, all on K1's gate and ledger. Open:
+
+| Item | Status |
+|---|---|
+| `key.data`, `key.events`, `key.net.fetch` answer `unknown_action` until K2's plugin data, K6's bus and a `net` seam; settings pages keep values in `userData/plugin-settings.json` until K2 | open |
+| A plugin's destructive or `confirm` call has no sheet yet: the caller gets `confirmation_required` | open |
+| Panels show at `agentSidebar` only; `sidebar`, `inspector`, `drawer` follow K4. Contributed views have no opener in the UI; `columnTypes` cells and editors are not wired into the database view | open |
+| `Image` serves package images only (no `item:` thumbnails); `ItemRow` resolves sources only | open |
+| The full app with `KEY_PLUGIN_DEV` (real library host) is not smoke-tested: the harness runs main's real pool, router, kernel and IPC with the shell's real modules, but a fake library behind the catalogue | verify |
+| A shared renderer crash charges every plugin in it, so a neighbour that crashed with a culprit twice is re-homed too (conservative) | parked |
+| The activity monitor shows no JS-worker rows (renderer total, per-worker estimates) | open |
+| Developer mode turning a package on persists in the kernel's `plugins.json` | parked |
+| One `KernelGate` is made in `index.ts` for plugins; K8 should share it (`useRuntime(run, owns)` composes runtimes) | open |
+| Re-run `measure.cjs` on an idle machine (the recorded numbers were taken under load 8–15) | verify |
+| Phase 3: sideloading, the install sheet and grants UI, the directory, signing | parked |
+
 ## Structural UI (after B1 item 18)
 
 The 11 TSX items in `docs/design/ui-audit.md`:
