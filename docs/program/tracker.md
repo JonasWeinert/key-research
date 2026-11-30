@@ -20,6 +20,7 @@ Status keys:
 | K10 themes as plugin contributions (see below) | done | `wave/k10-themes` |
 | CLI and MCP bugs from the live test (MCP tool names `.`→`_`, MCP default workspace, hybrid search for unembedded sources, `key open` not found, null result line) | done | merged from `wave/b3-fixes` |
 | Agent UI and UX polish | done | merged from `wave/agent-ux` |
+| UX review of the real running app (impeccable skill): overlay anchoring, narrow-width scrambling, inputs that look disabled, native-quality critique. Analysis first, then fix batches | active | `wave/ux-audit` |
 | Push main to origin (everything since af2b1831; held until the user tested) | open | main |
 
 ## K1 kernel authority (wave/k1-kernel)
@@ -32,12 +33,26 @@ Done: `crates/key-kernel` and `key-kernel-host` (docs/architecture/kernel-api.md
 | Share sheet, notifications, open and save panels, drag-out and mail: the kernel decides and audits them as actions, but they are still drawn by main's existing code (`share.ts`, `app-notices.ts`, `dialog.show*`, `startDrag`). `os.mail.compose` (`NSSharingService`) and `os.notification.post` (`UNUserNotificationCenter`) need an app bundle identity and a run loop in the kernel host; not built | open |
 | `os.services` (Services menu) not built | open |
 | Per-workspace data grants for plugins (Q13): plugin callers see every workspace | open (K7/K9) |
-| `action.run` interceptors are listed by the kernel (`actions.owner` → `interceptors`) but not called yet; hooks dispatch is K6 | open (K6) |
+| `action.run` interceptors are listed by the kernel (`actions.owner` → `interceptors`) but not called yet; hooks dispatch is K6 | done (K6, wave/k6-events) |
 | Settings › Plugins: main answers `key:kernel-status`, `key:kernel-plugins`, `key:kernel-plugin-set`; the preload bridge and the page are K4's. Main's app plugins start and stop with `plugin.stateChanged` | done (wave/k4-ui: preload bridge, the page, live contributions, `plugin-state-changed` to every window) |
 | The renderer's catalogue (`key:actions`) still lists a disabled plugin's actions (calls are refused); filter discovery through `actions.visible` for the UI too | done (wave/k4-ui: `ActionCatalogueService.listFor`) |
 | Plugin runtime executor: `KernelGate.useRuntime` takes K5's worker pool; WASM (K8) next | open (K5, K8) |
 | The Keychain path of `kernel.secrets` is untested headless (tests use the local backend); verify a signed build asks at most once, after the migration from Electron's safeStorage | verify |
 | The packaged app ships `key-kernel-host` and `plugins/*.json` (package.json extraResources); a `dist:mac` run has not been done | verify |
+
+## K6 events and hooks (wave/k6-events)
+
+Done: `crates/key-kernel` `bus.rs` (facts journaled with cursors in `events.jsonl`, consumer cursors persisted, each fact once per consumer per process, replay from the acknowledged cursor after a restart, `replay_unavailable` past the 4,096-fact window; manifest filters with `when` and `batchMs` evaluated by the kernel, waking only matching plugins; lifecycle changes are facts; live events never journaled), `hooks.rs` (waterfall and serial by priority then install order, budgets, fail-closed vetoes, before-only out-of-process listeners, first-party Rust around listeners, sealed seams never intercepted, every step and outcome audited), `facts.rs` (what was `actions-events.ts`, and the host-event mapping). Main's `EventBus` (`main/kernel/bus.ts`) carries command facts, host events (held while the kernel is down), every `emit`, app plugins' changes (`onWorkspaceChange`, `context.events`), B2's `/v1/events` (client writes are the fact `action.changed`) and the agent's thread events and context changes. `actions.decide` lists `interceptors`; `ActionCatalogueService` runs `action.run` before executing (`useHooks`), the kernel decides rewritten params again, a veto is the `vetoed` error (403). Tests: `cargo test` in `crates/key-kernel` (`tests/events.rs`, 12), `main/kernel/bus.test.ts`, `actions-events.test.ts`, B2's events and socket suites and the CLI watch test (`KEY_API_SOCKET_TESTS=1`).
+
+| Item | Status |
+|---|---|
+| Facts come from host commands and host events as main sees them; the store journal and `source_input_changes` (`changes.rs`) do not publish to the bus themselves yet, so item-level facts (`item.created` with `item.kind`, `file.attached`, …) have no producer. Move the producers into `key-desktop-host` (after commit) | open |
+| B2's SSE keeps its own 256-event replay window and ids (its contract); it is fed from the bus. Resuming `/v1/events` from kernel cursors across app restarts would change the contract | open |
+| Private `action-result` events stay on the API's own stream (they are replies to one client, not events) | decided |
+| Plugin runtimes have no event delivery or hook runner yet: `events.wake` reaches main but nothing hands facts to K5 workers or K8 WASM; `KernelGate.useHooks` has no runtime behind it, so a sandboxed `action.run` listener answers `error` and is skipped (fail-open) | open (K5, K8) |
+| Kernel-dispatched hooks other than `action.run` (`item.create`, `export.write`, `metadata.merge`, …) are defined and dispatchable (`hooks.begin`/`step`, `run_hook`) but no operation calls them yet; they come with each area's plugin move | open |
+| Scheduled jobs' `when` conditions (K3) are still not evaluated | open |
+| `key.events` in the JS worker API (K5) should read through `events.read`/`ack` with the plugin's id | open (K5) |
 
 ## K3 scheduler and activity (wave/k3-sched)
 
@@ -108,6 +123,57 @@ Done: themes are plugin contributions. `key_plugin_api::theme` types every thema
 - B1's recaptured visual baseline (`target/key-baselines-recapture`) was deleted with the wave-a-merge worktree. Recapture at a known commit before the next zero-pixel gate.
 - The T3 Code upstream clone was deleted with the c-key-agent worktree. Reclone from github.com/JonasWeinert/key-agent when the fork needs updating.
 - `host.test.ts` (agent) needs `key-agent-host` built first; the test should build or skip clearly.
+
+## K5 JS UI runtime (`wave/k5-jsui`)
+## Plugin data (K2, `wave/k2-data`)
+
+Built: key-store `plugin_data` (fields, collections, indexes, versions, scopes, bundle export
+and import, CSL-JSON carry, uninstall, queryable fields in filters, search syntax, sorts and
+column values), the `plugin.data.*` actions with a kernel-stamped caller, and the host commands.
+Wired to K1's kernel: `runAs` stamps a plugin caller as `$plugin`; the kernel's decide lets a
+plugin use its own data and checks `pluginData {plugin, write}` for export, column values,
+import, uninstall and delete (`policy::plugin_data_verdict`); main declares each enabled
+plugin's data in every host (host prelude, and on `plugin.stateChanged`) through
+`main/kernel/plugin-data.ts`; the kernel's ledger holds its idle jobs (`KERNEL_JOBS`:
+`plugin.data.upgrade.step` hourly, `plugin.data.sweep` daily), which main runs in each running
+workspace, along with plugins' due manifest jobs.
+Open:
+- K8/K5: register each runtime's `upgrade` export as the host's `Upgrader`
+  (`plugin_data_commands::upgrader`, `NoUpgrader` today: an old record fails with a clear message).
+- The host prelude's declarations are stamped by main for the kernel's lifecycle without a
+  per-call kernel decision (the prelude is synchronous); calls after start go through `runAs`.
+- K4: the uninstall sheet (Keep / Export, then delete / Delete) in Settings › Plugins, a plugin
+  field column type in the library table (`plugin.data.columns`, `plugin.data.columnValues`,
+  sort `plugin:<key>`) and an inspector section for queryable fields (writes with `undoable`).
+- B1 databases: a plugin-field column type in `databases/column_types.rs` (database views run on
+  snapshots, not on the library filter SQL).
+- Search: free-text search does not read plugin fields (only the field syntax `replication:failed`
+  does); adding text fields to `sources_fts` needs a declared `searchable` flag.
+- Sync: Key has no sync engine yet; scopes `item` and `plugin` are what it must carry, `cache` never.
+- Library backup: there is no library backup feature; the `key.pluginData` bundle
+  (`plugin.data.export`) is the format it should include.
+- Item kinds other than sources (notes, canvases, files, database rows) lose their plugin data
+  through `plugin.data.sweep`, not at deletion.
+
+## Structural UI (after B1 item 18)
+
+Done: pooled sandboxed renderers, `@key/plugin-ui`, the shell's kit renderer, webviews, the
+escape suite (108 checks, no escapes, pooling kept), Q11 measured (plugins.md §3.3), the
+Reading Time example and the developer loader, all on K1's gate and ledger. Open:
+
+| Item | Status |
+|---|---|
+| `key.data`, `key.events`, `key.net.fetch` answer `unknown_action` until K2's plugin data, K6's bus and a `net` seam; settings pages keep values in `userData/plugin-settings.json` until K2 | open |
+| A plugin's destructive or `confirm` call has no sheet yet: the caller gets `confirmation_required` | open |
+| Panels show at `agentSidebar` only; `sidebar`, `inspector`, `drawer` follow K4. Contributed views have no opener in the UI; `columnTypes` cells and editors are not wired into the database view | open |
+| `Image` serves package images only (no `item:` thumbnails); `ItemRow` resolves sources only | open |
+| The full app with `KEY_PLUGIN_DEV` (real library host) is not smoke-tested: the harness runs main's real pool, router, kernel and IPC with the shell's real modules, but a fake library behind the catalogue | verify |
+| A shared renderer crash charges every plugin in it, so a neighbour that crashed with a culprit twice is re-homed too (conservative) | parked |
+| The activity monitor shows no JS-worker rows (renderer total, per-worker estimates) | open |
+| Developer mode turning a package on persists in the kernel's `plugins.json` | parked |
+| One `KernelGate` is made in `index.ts` for plugins; K8 should share it (`useRuntime(run, owns)` composes runtimes) | open |
+| Re-run `measure.cjs` on an idle machine (the recorded numbers were taken under load 8–15) | verify |
+| Phase 3: sideloading, the install sheet and grants UI, the directory, signing | parked |
 
 ## Structural UI (K4, `wave/k4-ui`)
 

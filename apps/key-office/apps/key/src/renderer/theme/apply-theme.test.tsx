@@ -123,5 +123,6 @@ describe("Settings › Appearance", () => {
     await act(async () => tiles[2].click());
     expect(host.querySelector("[role=alert]")!.textContent).toBe("Paper is missing fonts/x.ttf");
     act(() => root.unmount());
-  });
+    // The first import of Settings loads every plugin's renderer part.
+  }, 30_000);
 });

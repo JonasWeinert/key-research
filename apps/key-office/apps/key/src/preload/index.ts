@@ -30,6 +30,26 @@ contextBridge.exposeInMainWorld("key", {
   runViewCommand: (viewId: string, id: string) => ipcRenderer.invoke("key:run-view-command", viewId, id),
   runShellCommand: (id: string) => ipcRenderer.send("key:run-shell-command", id),
   syncCommands: (metadata: unknown) => ipcRenderer.send("key:commands", metadata),
+  // Sandboxed plugins' UI (main/plugin-runtime/ipc.ts): the shell mounts surfaces and draws the
+  // trees main relays; it never talks to a plugin's worker itself.
+  pluginUi: {
+    plugins: () => ipcRenderer.invoke("plugin-ui:plugins"),
+    mount: (surface: string, pluginId: string, render: string, props: unknown) => ipcRenderer.send("plugin-ui:mount", surface, pluginId, render, props),
+    update: (surface: string, props: unknown) => ipcRenderer.send("plugin-ui:update", surface, props),
+    unmount: (surface: string) => ipcRenderer.send("plugin-ui:unmount", surface),
+    event: (surface: string, handler: string, args: unknown[]) => ipcRenderer.send("plugin-ui:event", surface, handler, args),
+    action: (surface: string, name: string, params: unknown) => ipcRenderer.invoke("plugin-ui:action", surface, name, params),
+    menu: (pluginId: string, name: string, params: unknown) => ipcRenderer.invoke("plugin-ui:menu", pluginId, name, params),
+    restart: (pluginId: string) => ipcRenderer.send("plugin-ui:restart", pluginId),
+    settings: (pluginId: string, values?: unknown) => ipcRenderer.invoke("plugin-ui:settings", pluginId, values),
+    asset: (pluginId: string, path: string) => ipcRenderer.invoke("plugin-ui:asset", pluginId, path),
+    webview: (op: "show" | "move" | "close", id: string, payload?: unknown) => ipcRenderer.send("plugin-ui:webview", op, id, payload),
+    onMessage: (callback: (message: unknown) => void) => {
+      const listener = (_: unknown, message: unknown) => callback(message);
+      ipcRenderer.on("plugin-ui:message", listener);
+      return () => ipcRenderer.removeListener("plugin-ui:message", listener);
+    },
+  },
   localApi: {
     status: () => ipcRenderer.invoke("key:local-api-status"),
     configure: (configuration: unknown) => ipcRenderer.invoke("key:local-api-configure", configuration),

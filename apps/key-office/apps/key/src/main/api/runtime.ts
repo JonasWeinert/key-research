@@ -21,6 +21,9 @@ export interface LocalApiRuntimeOptions {
   officeInfo(doc: number): Promise<{ path?: string | null }>;
   confirm(client: ApiClient, spec: ActionSpec, workspaceId: string, params: Record<string, unknown>): Promise<boolean>;
   createServer?: typeof createServer;
+  /** Where a client's write is announced: the event bus in the app (the stream hears it back
+   *  as a change); without it, straight to this runtime's stream. */
+  publish?(workspaceId: string, name: string): void;
   /** Key's version, shown by `GET /v1/info` and the connection file. */
   version?: string;
   /** The registered, visible workspaces (pairing and `GET /v1/session`). */
@@ -48,7 +51,7 @@ export class LocalApiRuntime {
     this.actions = new ExternalActions({
       catalogue: options.catalogue, credentials: this.credentials, workspaceExists: options.workspaceExists, office: this.office,
       confirm: (client, spec, workspaceId, params, signal) => approval.request(client, spec, workspaceId, params, signal),
-      changed: (workspaceId, name) => this.events.change(workspaceId, name),
+      changed: (workspaceId, name) => options.publish ? options.publish(workspaceId, name) : this.events.change(workspaceId, name),
       completed: (clientId, workspaceId, action, reply) => this.events.completed(clientId, workspaceId, action, reply),
     });
     this.mcp = new ApiMcp(this.actions);

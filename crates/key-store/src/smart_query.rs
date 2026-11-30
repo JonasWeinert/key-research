@@ -125,6 +125,9 @@ pub struct KnownProperty {
     /// A formula's result type.
     #[serde(default)]
     pub result_type: Option<String>,
+    /// A plugin's queryable field (`<plugin id>#<field>`): filters on it are `plugin` filters.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub plugin_key: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -1056,7 +1059,8 @@ impl Store {
         let mut statement = db.prepare("SELECT id, name FROM collections").map_err(e)?;
         let collections = statement.query_map([], |r| Ok(KnownCollection { id: r.get(0)?, name: r.get(1)? })).map_err(e)?.filter_map(|r| r.ok()).collect();
         drop(statement);
-        let properties = self.known_properties(&db)?;
+        let mut properties = self.known_properties(&db)?;
+        properties.extend(crate::plugin_data::query::known_properties(&db)?);
         Ok(KnownNames { tags, collections, properties, today: None })
     }
 
@@ -1084,7 +1088,7 @@ impl Store {
                     }
                 }
             }
-            out.push(KnownProperty { name, kind, options, result_type });
+            out.push(KnownProperty { name, kind, options, result_type, plugin_key: None });
         }
         Ok(out)
     }

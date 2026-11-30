@@ -4,7 +4,7 @@ import type { OfficeActions } from "./office-actions";
 import registerTable from "../../../../../../crates/key-actions/fixtures/register.json";
 import routes from "../../../../../../crates/key-kernel/fixtures/routes.json";
 import { KernelUnavailableError, kernel as processKernel, type KernelClient } from "./kernel/client";
-import { KERNEL_UNAVAILABLE, type Caller, type KernelCall, type KernelDecision, type KernelRoute, type SpecFacts } from "../shared/kernel";
+import { KERNEL_UNAVAILABLE, type Caller, type HookResult, type KernelCall, type KernelDecision, type KernelRoute, type SpecFacts } from "../shared/kernel";
 
 /** Deprecated names (plugins.md §7), from key-actions' register table: old → new, never listed. */
 export const ACTION_ALIASES: Readonly<Record<string, string>> = registerTable.aliases;
@@ -17,6 +17,9 @@ const OFFICE_REGISTER = new Map(Object.entries(ACTION_ALIASES).filter(([, curren
 const OFFICE_HOST = new Map([...OFFICE_REGISTER].map(([host, current]) => [current, host]));
 export const officeRegisterName = (host: string) => OFFICE_REGISTER.get(host) ?? `office.${host}`;
 const officeHostName = (name: string) => OFFICE_HOST.get(name) ?? name.slice("office.".length);
+/** Actions that run as the calling plugin (plugin data's own calls, plugins.md §2.8): the
+ *  desktop host refuses them unless the kernel's caller is that plugin. */
+export const PLUGIN_CALLER_ACTIONS: ReadonlySet<string> = new Set(registerTable.pluginCaller);
 /** Where a current name executes, from the kernel's register (crates/key-kernel, routes.json).
  *  The kernel's decision carries the same route; the catalogue's discovery uses this table. */
 export function actionRoute(name: string): KernelRoute | null {
@@ -40,6 +43,8 @@ export interface ActionHosts {
   runtime?: { run(pluginId: string, name: string, params: Record<string, unknown>): Promise<unknown> };
   /** The kernel that decides every call; the process kernel by default. */
   kernel?: () => KernelClient;
+  /** Runs one plugin's hook listener in its runtime (K5 workers, K8 WASM, main's own). */
+  hooks?: { run(pluginId: string, hook: string, value: unknown): Promise<HookResult> };
 }
 /** What a call carries to the kernel beyond its caller, name and parameters. */
 export type DecideExtra = Omit<KernelCall, "caller" | "action" | "params">;
@@ -122,6 +127,32 @@ export class ActionCatalogueService {
     else spec = mergeCatalogues(await this.desktop(workspaceId), []).actions.find(spec => spec.name === name);
     return spec && structuredClone(spec);
   }
+  /** Where plugins' hook listeners run. */
+  useHooks(hooks: ActionHosts["hooks"]): void { this.hosts.hooks = hooks; }
+  /** `action.run` before an approved call runs: the kernel names its interceptors in order and
+   *  decides each answer (rewritten params are decided again). Out-of-process listeners act
+   *  before the call only. */
+  private async intercept(decision: KernelDecision): Promise<{ params: unknown } | { answer: unknown }> {
+    const begun = await this.kernel().hooks.begin({ hook: "action.run", subject: decision.action, value: { action: decision.action, params: decision.params }, decision: decision.id });
+    const run = begun.run;
+    let next: string | undefined = begun.listeners[0]?.plugin, value: unknown = { action: decision.action, params: decision.params };
+    if (run === undefined || !next) return { params: decision.params };
+    while (next) {
+      const started = Date.now();
+      let result: HookResult;
+      try { result = this.hosts.hooks ? await this.hosts.hooks.run(next, "action.run", value) : { kind: "error", message: "The plugin's runtime is not running" }; }
+      catch (error) { result = { kind: "error", message: error instanceof Error ? error.message : String(error) }; }
+      const stepped = await this.kernel().hooks.step(run, next, result, Date.now() - started);
+      value = stepped.value;
+      if (stepped.done) {
+        if (stepped.done.outcome === "answered") return { answer: stepped.done.value };
+        if (stepped.done.outcome === "vetoed") return fail(decision.action, "vetoed", stepped.done.reason);
+        return { params: (stepped.done.value as { params?: unknown } | null)?.params ?? decision.params };
+      }
+      next = stepped.next;
+    }
+    return { params: decision.params };
+  }
   /** Where `<pluginId>.*` actions run (K5's worker pool, K8's WASM host). */
   useRuntime(runtime: ActionHosts["runtime"]): void { this.hosts.runtime = runtime; }
   private kernel(): KernelClient { return (this.hosts.kernel ?? processKernel)(); }
@@ -143,11 +174,16 @@ export class ActionCatalogueService {
     }
   }
   /** Runs a call the kernel approved, on the decision's route, and records how it ended. */
-  async execute<T = unknown>(decision: KernelDecision, transport?: ActionTransportOptions): Promise<T> {
+  async execute<T = unknown>(decision: KernelDecision, transport?: ActionTransportOptions, caller?: Caller): Promise<T> {
     if (decision.verdict !== "allow") return fail(decision.action, decision.verdict === "refuse" ? decision.code as ActionErrorCode : "confirmation_required", decision.verdict === "refuse" ? decision.message : "The person using Key has not approved this action");
     let outcome: "ok" | "error" = "error", code: string | undefined;
     try {
-      const result = await this.route<T>(decision, transport);
+      if (decision.interceptors?.length && decision.id) {
+        const intercepted = await this.intercept(decision);
+        if ("answer" in intercepted) { outcome = "ok"; return intercepted.answer as T; }
+        decision = { ...decision, params: intercepted.params };
+      }
+      const result = await this.route<T>(decision, transport, caller);
       outcome = "ok";
       return result;
     } catch (error) {
@@ -162,13 +198,13 @@ export class ActionCatalogueService {
     if (typeof name !== "string" || !name) return fail("actions.run", "invalid_params", "Name an action");
     if (!params || typeof params !== "object" || Array.isArray(params)) return fail(name, "invalid_params", "Parameters must be an object");
     transportOptions(name, transport);
-    return this.execute<T>(await this.decide(caller, name, params, extra), transport);
+    return this.execute<T>(await this.decide(caller, name, params, extra), transport, caller);
   }
   /** Main's own call (menus, deep links, residency): decided for `main`. */
   run<T = unknown>(name: string, params: Record<string, unknown>, transport?: ActionTransportOptions): Promise<T> {
     return this.runAs<T>({ kind: "main" }, name, params, transport);
   }
-  private async route<T>(decision: KernelDecision, transport?: ActionTransportOptions): Promise<T> {
+  private async route<T>(decision: KernelDecision, transport?: ActionTransportOptions, caller?: Caller): Promise<T> {
     const name = decision.action;
     const params = decision.params as Record<string, unknown>;
     try {
@@ -186,7 +222,7 @@ export class ActionCatalogueService {
       }
       if (name.startsWith("workspace.") && decision.route !== "desktop") return fail(name, "unknown_action", "No such workspace action");
       // Desktop edits must not start or depend on the Office engines for discovery.
-      if (decision.route === "desktop") return await this.runDesktop<T>(name, params, options);
+      if (decision.route === "desktop") return await this.runDesktop<T>(name, params, options, caller);
       // Office keeps its original schemas/implementation and works without inventing a
       // workspace parameter for engine-only actions (office.document.new, …).
       if (decision.route === "office") {
@@ -206,11 +242,14 @@ export class ActionCatalogueService {
       return fail(name, "execution_failed", error instanceof Error ? error.message : String(error));
     }
   }
-  private async runDesktop<T>(name: string, params: Record<string, unknown>, options?: ActionTransportOptions): Promise<T> {
+  private async runDesktop<T>(name: string, params: Record<string, unknown>, options?: ActionTransportOptions, caller?: Caller): Promise<T> {
     const workspaceId = actionWorkspace(name, params.workspaceId);
     const catalogue = mergeCatalogues(await this.desktop(workspaceId), []);
     if (!catalogue.actions.some(spec => spec.name === name)) return fail(name, "unknown_action", "No such action");
-    const args = { action: name, params, ...(options?.background === undefined ? {} : { $background: options.background }), ...(options?.supersede === undefined ? {} : { $supersede: options.supersede }) };
+    // A plugin's own data calls run as that plugin: the kernel's caller, stamped for the host.
+    const plugin = caller?.kind === "plugin" ? caller.pluginId : undefined;
+    if (PLUGIN_CALLER_ACTIONS.has(name) && !plugin) return fail(name, "invalid_params", "This action runs as a plugin, and no plugin called it");
+    const args = { action: name, params, ...(plugin === undefined ? {} : { $plugin: plugin }), ...(options?.background === undefined ? {} : { $background: options.background }), ...(options?.supersede === undefined ? {} : { $supersede: options.supersede }) };
     const hints = options && { ...(options.gesture === undefined ? {} : { gesture: options.gesture }), ...(options.priority === undefined ? {} : { priority: options.priority }) };
     const reply = await (hints && Object.keys(hints).length ? this.hosts.desktop<ActionReply<T>>("actions_run", args, workspaceId, hints) : this.hosts.desktop<ActionReply<T>>("actions_run", args, workspaceId));
     const result = unwrapActionReply(reply);

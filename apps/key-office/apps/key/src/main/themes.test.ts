@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import type { WebContents } from "electron";
 import { KernelClient } from "./kernel/client";
+import { EventBus } from "./kernel/bus";
 import { kernelTestExecutable, repository } from "./kernel/test-paths";
 import { KEY_THEME, ThemeService, keyPages, themeChoice } from "./themes";
 
@@ -20,14 +21,18 @@ function setup() {
   const client = new KernelClient({ executable: kernelTestExecutable(), dataDir, plugins: join(repository, "plugins/first-party") });
   const sent: [string, unknown][] = [];
   const window = { isDestroyed: () => false, send: (channel: string, value: unknown) => sent.push([channel, value]) } as unknown as WebContents;
-  const service = new ThemeService({ kernel: () => client, targets: () => [window] });
+  // As in index.ts: the theme travels as the live event `theme.changed` on main's bus.
+  const bus = new EventBus(() => client);
+  const live: string[] = [];
+  const service: ThemeService = new ThemeService({ kernel: () => client, targets: () => [window], publish: (theme) => bus.live("theme.changed", theme) });
+  bus.on((event) => { live.push(event.name); service.send(event.payload as never); }, (event) => event.name === "theme.changed");
   client.onEvent((name) => service.kernelEvent(name));
-  return { client, service, sent };
+  return { client, service, sent, live };
 }
 
 describe("themes through the kernel", () => {
   it("lists, chooses, serves package fonts only, and falls back when the plugin turns off", async () => {
-    const { client, service, sent } = setup();
+    const { client, service, sent, live } = setup();
     try {
       const list = await service.list();
       expect(list.themes.map((t) => t.title)).toEqual(["High contrast", "Paper"]);
@@ -47,6 +52,9 @@ describe("themes through the kernel", () => {
       expect(service.font("../../etc/passwd")).toBeUndefined();
       // Every Key window hears about it at once.
       expect(sent.at(-1)).toEqual(["theme-changed", expect.objectContaining({ id: "org.key.theme-paper/paper" })]);
+      expect(live).toContain("theme.changed");
+      // A live event, never a journaled fact: the kernel accepts the name for live delivery.
+      await expect(client.invoke("events.live", { name: "theme.changed" })).resolves.toBeDefined();
       expect(await service.extensionTheme()).toMatchObject({ id: "org.key.theme-paper/paper", colors: { light: { "kx-bg": "#f7f2e8" }, dark: { "kx-bg": "#1f1b16" } } });
 
       await expect(service.choose({ theme: "org.key.theme-paper/missing" })).rejects.toThrow(/No theme/);

@@ -16,9 +16,11 @@ const MEDIA_FILE = /^[0-9a-f]{16,64}\.[a-z0-9]{2,5}$/;
 const ICON_FILE = /^([0-9a-f]{2})[0-9a-f]{62}(-64)?\.png$/;
 
 /** Before `ready`: the scheme loads like https (fetch, streaming, secure context). */
-export function registerMediaScheme() {
+/** Electron takes one list of privileged schemes: other features pass theirs in. */
+export function registerMediaScheme(...others: Electron.CustomScheme[]) {
   protocol.registerSchemesAsPrivileged([
     { scheme: MEDIA_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } },
+    ...others,
   ]);
 }
 

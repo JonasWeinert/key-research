@@ -40,6 +40,8 @@ fn first_party_themes_are_listed_chosen_kept_and_dropped_with_their_plugin() {
         assert_eq!(f["family"], "Source Serif 4");
     }
     assert_eq!(events(&mut h), ["theme.changed"]);
+    // Main sends it on as a live event: UI state, never a journaled fact.
+    h.dispatch("events.live", json!({"name": "theme.changed"})).unwrap();
     // Choosing the same again changes nothing and says nothing.
     h.dispatch("themes.choose", json!({"theme": "org.key.theme-paper/paper"})).unwrap();
     assert!(events(&mut h).is_empty());

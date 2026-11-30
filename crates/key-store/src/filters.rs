@@ -178,8 +178,9 @@ fn empty_condition(filter: &Filter) -> Option<String> {
         "keyword" => "NOT EXISTS (SELECT 1 FROM source_keywords k WHERE k.source_id = s.id)".into(),
         "institution" => "NOT EXISTS (SELECT 1 FROM source_person_institutions x WHERE x.source_id = s.id)".into(),
         "read" => format!("{} IS NULL", crate::reading::LAST_READ_SQL),
-        "property" => {
-            let v = crate::formula::property_sql(filter.key.as_deref()?);
+        "property" | "plugin" => {
+            let key = filter.key.as_deref()?;
+            let v = if filter.field == "plugin" { crate::plugin_data::query::field_sql(key) } else { crate::formula::property_sql(key) };
             format!("({v} IS NULL OR CAST({v} AS TEXT) IN ('', '[]'))")
         }
         _ => return None,
@@ -356,7 +357,9 @@ fn base_condition(filter: &Filter) -> Option<(String, Vec<Value>)> {
             [target_values(value), target_values(value)].concat(),
         ),
         // A property (a formula by its computed value), by its type.
-        ("property", is) => property_condition(filter.key.as_deref()?, filter.value_type.as_deref(), op, value, is)?,
+        ("property", is) => property_condition(&crate::formula::property_sql(filter.key.as_deref()?), filter.value_type.as_deref(), op, value, is)?,
+        // A plugin's queryable field, typed like a property (plugin_data/query.rs).
+        ("plugin", is) => property_condition(&crate::plugin_data::query::field_sql(filter.key.as_deref()?), filter.value_type.as_deref(), op, value, is)?,
         (field, _) => {
             let column = text_column(field)?;
             if exact {
@@ -369,8 +372,8 @@ fn base_condition(filter: &Filter) -> Option<(String, Vec<Value>)> {
     Some((sql, values))
 }
 
-fn property_condition(name: &str, value_type: Option<&str>, op: Option<&str>, value: &str, is: bool) -> Option<(String, Vec<Value>)> {
-    let v = crate::formula::property_sql(name);
+/// A typed comparison of `v`, the SQL value of a property or a plugin field.
+fn property_condition(v: &str, value_type: Option<&str>, op: Option<&str>, value: &str, is: bool) -> Option<(String, Vec<Value>)> {
     let compares = matches!(op, Some("gt" | "gte" | "lt" | "lte" | "between")) || value.contains("..");
     let compared = || numeric(&format!("CAST({v} AS REAL)"), op, value).map(|(sql, b)| (format!("({v} IS NOT NULL AND CAST({v} AS TEXT) <> '' AND {sql})"), b));
     match value_type {

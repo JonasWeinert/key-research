@@ -97,6 +97,10 @@ pub struct Record {
     pub files: Vec<String>,
     /// Collections the entry belongs to, each as a path from the top.
     pub groups: Vec<Vec<String>>,
+    /// Plugin data that travelled with the entry (CSL-JSON `custom.keyPluginData`, as
+    /// `Store::plugin_data_by_item` writes it); imported with the new source.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub plugin_data: Option<serde_json::Value>,
 }
 
 impl Record {

@@ -48,6 +48,7 @@ pub mod inbox_selection;
 pub mod ingest;
 pub mod structure;
 pub mod full_text;
+pub mod plugin_data;
 pub use analysis::{CarriedAnalysis, CitationInput, DetectedSection, ReferenceInput, SourceAnalysis, SourceCitation, SourceReference};
 pub use filters::{Filter, Suggestion};
 pub use graph::{
@@ -115,6 +116,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("migrations/019_database_bound_title_search.sql"),
     include_str!("migrations/020_database_parent_fk_index.sql"),
     include_str!("migrations/021_database_auto_add.sql"),
+    include_str!("migrations/022_plugin_data.sql"),
 ];
 /// The migration after which existing sources are linked to the new people and venue tables.
 const GRAPH_MIGRATION: usize = 10;
@@ -355,6 +357,10 @@ fn sort_expression(field: &str) -> String {
     // `property:<name>` sorts by a typed property; the name is quoted into a JSON path.
     if let Some(name) = field.strip_prefix("property:") {
         return formula::property_sql(name);
+    }
+    // `plugin:<plugin id>#<field>` sorts by a queryable plugin field.
+    if let Some(key) = field.strip_prefix("plugin:") {
+        return plugin_data::query::field_sql(key);
     }
     match field {
         "title" => "s.title COLLATE NOCASE",
@@ -597,6 +603,7 @@ impl Store {
         formula::register(&conn)?;
         formula_values::ensure_schema(&conn)?;
         icons::ensure_schema(&conn)?;
+        plugin_data::on_open(&conn)?;
         // Once: sources the library already has with a title and authors but no identifier
         // join the lookups, behind everything else.
         if conn.query_row("SELECT 1 FROM meta WHERE key = 'titleLookupBackfill'", [], |_| Ok(())).optional().map_err(e)?.is_none() {
@@ -895,6 +902,7 @@ impl Store {
                 links::forget_item(&tx, links::NOTE, &note)?;
             }
             links::forget_item(&tx, links::SOURCE, id)?;
+            plugin_data::forget_item(&tx, id)?;
             removed += tx.execute("DELETE FROM sources WHERE id = ?", [id]).map_err(e)?;
         }
         graph::prune_orphans(&tx)?;

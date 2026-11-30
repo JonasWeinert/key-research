@@ -97,20 +97,29 @@ impl Registry {
     /// Reads and validates every `*.json` manifest in `dir`. Invalid ones are reported in
     /// `issues` and not loaded; the rest are declared.
     pub fn load_dir(dir: &Path) -> std::io::Result<Self> {
+        Self::load(dir, &[])
+    }
+
+    /// `load_dir`, plus third-party plugin packages (developer mode, K5): each folder's
+    /// `manifest.json`, which must be a `user`-layer plugin. Like every third-party plugin it
+    /// starts off until the person turns it on (Q10).
+    pub fn load(dir: &Path, packages: &[std::path::PathBuf]) -> std::io::Result<Self> {
         let mut names: Vec<_> = std::fs::read_dir(dir)?
             .filter_map(|e| e.ok())
             .map(|e| e.path())
             .filter(|p| p.extension().is_some_and(|e| e == "json"))
             .collect();
         names.sort();
+        let packaged = packages.iter().map(|p| (p.join("manifest.json"), true));
         let mut manifests = Vec::new();
         let mut issues = Vec::new();
-        for path in names {
-            let file = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
+        for (path, package) in names.into_iter().map(|p| (p, false)).chain(packaged) {
+            let file = if package { path.display().to_string() } else { path.file_name().unwrap_or_default().to_string_lossy().into_owned() };
             let parsed = std::fs::read_to_string(&path)
                 .map_err(|e| e.to_string())
                 .and_then(|text| serde_json::from_str::<Manifest>(&text).map_err(|e| e.to_string()));
             match parsed {
+                Ok(m) if package && m.layer != Layer::User => issues.push(LoadIssue { file, message: "a plugin package must be a user-layer plugin".into() }),
                 Ok(m) => match m.validate() {
                     Ok(()) => manifests.push(m),
                     Err(list) => issues.extend(list.into_iter().map(|i| LoadIssue { file: file.clone(), message: format!("{}: {}", i.path, i.message) })),

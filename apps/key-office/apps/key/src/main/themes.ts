@@ -26,7 +26,13 @@ export class ThemeService {
   private timer?: ReturnType<typeof setTimeout>;
   private last: ActiveTheme = KEY_THEME;
 
-  constructor(private readonly o: { kernel: () => KernelClient | undefined; targets: () => WebContents[] }) {}
+  constructor(private readonly o: {
+    kernel: () => KernelClient | undefined;
+    targets: () => WebContents[];
+    /** Publishes the live event `theme.changed` on main's bus (K6); its listener calls `send`.
+     *  Without it the theme goes to the windows directly. */
+    publish?: (theme: ActiveTheme) => void;
+  }) {}
 
   /** The theme every window applies, with font files as `key-media://theme-fonts/…` URLs. */
   async active(): Promise<ActiveTheme> {
@@ -58,11 +64,18 @@ export class ThemeService {
     return this.broadcast();
   }
 
-  /** Sends the active theme to every Key window (shells, readers, the workspaces window). */
+  /** Publishes the active theme as the live event `theme.changed`: UI state, never a fact
+   *  (the choice itself is kept and audited by the kernel). */
   async broadcast(): Promise<ActiveTheme> {
     const theme = await this.active();
-    for (const wc of this.o.targets()) if (!wc.isDestroyed()) wc.send("theme-changed", theme);
+    if (this.o.publish) this.o.publish(theme);
+    else this.send(theme);
     return theme;
+  }
+
+  /** Sends a theme to every Key window (shells, readers, the workspaces window). */
+  send(theme: ActiveTheme) {
+    for (const wc of this.o.targets()) if (!wc.isDestroyed()) wc.send("theme-changed", theme);
   }
 
   /** Kernel events that change what windows show: a choice, or a theme plugin turned off or on. */

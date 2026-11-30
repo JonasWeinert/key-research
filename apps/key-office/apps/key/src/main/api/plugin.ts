@@ -10,7 +10,10 @@ const plugin: MainPlugin = {
   id: "org.key.api",
   async activate(context) {
     let runtime: LocalApiRuntime | undefined;
+    // A client's write is a fact on the bus (`action.changed`); the stream hears it back below.
+    const publish = (workspaceId: string, name: string) => name === "action-changed" ? context.events.fact("action.changed", workspaceId, name) : context.events.live(name, undefined, workspaceId, name);
     runtime = new LocalApiRuntime({
+      publish,
       directory: context.directory, catalogue: context.catalogue, workspaceExists: context.workspaceExists,
       officeOwner: context.officeDocumentOwner, officeInfo: context.officeDocumentInfo,
       version: context.appVersion, workspaces: () => context.workspaces(), ask: (workspaceId, prompt) => context.ask(workspaceId, prompt),
@@ -26,7 +29,7 @@ const plugin: MainPlugin = {
     // Callers for processes other plugins run (agent sessions), with their own loopback MCP.
     const sessions = new ApiSessionHost({
       catalogue: context.catalogue, workspaceExists: context.workspaceExists, office: runtime.office,
-      changed: (workspaceId, name) => runtime?.changed(workspaceId, name),
+      changed: publish,
       confirmInKey: (client, spec, workspaceId, params) => context.confirm(workspaceId, {
         message: `Allow “${client.name}” to run “${spec.title}”?`,
         detail: `Workspace: ${workspaceId}\nAction: ${spec.name}\n\n${approvalDetails(params)}`,

@@ -47,8 +47,39 @@ Main stamps the caller; nothing a renderer, client or plugin sends names one.
 | `audit.read` | `{after?, limit?}` → `{entries, last}` |
 | `secrets.status`, `secrets.list`, `secrets.set`, `secrets.delete`, `secrets.clear`, `secrets.unlock`, `secrets.import`, `secrets.values` | `kernel.secrets`; only main sends these; `values` is for host preludes |
 | `os.file.open`, `os.file.reveal`, `os.file.openWith`, `os.file.apps` | `{path, app?, caller?}`: performed through `NSWorkspace` after the decision |
+| `events.command` | `{command, args, result, workspaceId}` → `{notices, followSharedFiles}`: a host command's facts, journaled (`facts.rs`) |
+| `events.host` | `{workspaceId, name, result}` → `{notices}`: a desktop host's own event |
+| `events.publish` | `{events: [{name, workspaceId?, context?, data?}], source?}` → `{events}`: facts main or a plugin (own `<id>.*` only) observed |
+| `events.subscribe` / `events.read` / `events.ack` | `{consumer: "main:<name>", filters?, from?}` / `{consumer, limit?, redeliver?}` → `{events, cursor, more}` / `{consumer, cursor}` |
+| `events.replay` | `{after, filters?, limit?}` → `{events, cursor, more}`; `replay_unavailable` past the kept window |
+| `events.subscriptions`, `events.live` | consumers with filters and cursors / checks a live event's name (never a fact's) |
+| `hooks.list` / `hooks.begin` / `hooks.step` | listeners / `{hook, subject?, caller?, workspaceId?, context?, value, decision?}` → `{run?, mode, budgetMs, listeners, sealed?}` / `{run, plugin, result, elapsedMs?}` → `{value, next?, done?}` |
 
-Events (id-0 frames): `plugin.stateChanged {id, state}`; `theme.changed {theme, density}` (a choice, or the active theme's plugin turned off or on).
+Events (id-0 frames): `plugin.stateChanged {id, state}`, `events.wake {plugin, event, cursor}`, `theme.changed {theme, density}` (a choice, or the active theme's plugin turned off or on; main sends it on as the live event `theme.changed`, never a fact: the choice is kept in `plugins.json` and audited).
+
+## Events and hooks (K6)
+
+**Facts** (`crates/key-kernel/src/bus.rs`) are journaled in `<data-dir>/events.jsonl` with a
+cursor (`seq`, rotated at 8 MB); consumer cursors persist in `event-cursors.json`. A consumer
+gets each fact once per process (`read`), acknowledges a cursor (`ack`, idempotent, never
+backwards) and after a restart is handed again what it had not acknowledged. Plugins'
+manifest `events` filters (`event`, `.*` families, `when`, `batchMs`) are evaluated by the
+kernel; a match wakes the plugin (`events.wake`, scheduler `Trigger::Event`). Lifecycle
+changes after start-up are facts (`plugin.stateChanged`). **Live events** (window and process
+signals) are main's only and never journaled. `facts.rs` holds what was `actions-events.ts`:
+which facts and renderer channels a command or a host event makes.
+
+Main's `EventBus` (`main/kernel/bus.ts`) delivers notices in order to windows (renderer
+channels), app plugins (`onWorkspaceChange`, `context.events`) and so B2's `/v1/events`
+stream; a client write is the fact `action.changed`. Host events wait while the kernel is down.
+
+**Hooks** (`hooks.rs`): waterfall (rewrite, answer, veto) and serial (pass, veto) by priority
+then install order; overruns are skipped; fail-closed hooks veto on errors. Out-of-process
+listeners (main, workers, WASM) run step by step and act before the operation only (`after`
+is refused); first-party Rust in the same process may wrap (`Kernel::listen_local`,
+`run_hook`). Sealed seams' actions have no interceptors. `actions.decide` lists
+`interceptors`; main runs `action.run` before executing and the kernel decides rewritten
+params again (`vetoed` otherwise). Every step and outcome is an audit entry (`kind: "hook"`).
 
 ## Decisions
 

@@ -29,7 +29,9 @@ import { access, copyFile, mkdtemp, readdir, readFile, realpath, rm, stat, write
 import { tmpdir } from "node:os";
 import { AiService } from "./ai/service";
 import { secrets as secretStore } from "./services/setup";
-import { KernelClient, kernel, useKernel } from "./kernel/client";
+import { KernelClient, hasKernel, kernel, useKernel } from "./kernel/client";
+import { EventBus } from "./kernel/bus";
+import { PluginDataLifecycle } from "./kernel/plugin-data";
 import { registerKernelIpc } from "./kernel/ipc";
 import { ThemeService, keyPages, registerThemeIpc } from "./themes";
 import { preferredBackend } from "./secrets";
@@ -49,7 +51,7 @@ import { startBibSync } from "./bib-sync";
 import { registerAddFromSource } from "./add-from-source";
 import { Registry, type WorkspaceInfo } from "./workspaces";
 import { OfficeActions } from "./office-actions";
-import { ActionCatalogueService } from "./actions";
+import { ActionCatalogueService, DESTRUCTIVE_ACTIONS } from "./actions";
 import { MainPlugins } from "./app-plugins";
 import { WorkspaceActions, requireWorkspaceActionOwner } from "./actions-workspace";
 import { commandNotifications } from "./actions-events";
@@ -74,6 +76,12 @@ import { fatal, installErrorHandlers, notify, serveNotices, isTestRun } from "./
 import { serveStatusItems } from "./status-items";
 import { STATUS_BAR_HEIGHT } from "../shared/status-items";
 import { registerMediaScheme, routeEmbeddedMedia, serveNoteMedia } from "./note-media";
+import { devPluginFolders, loadDevPlugin } from "./plugin-runtime/dev-loader";
+import { fileSettingsStore, startPluginHost } from "./plugin-runtime/ipc";
+import { connectKernel, gateBridge } from "./plugin-runtime/kernel-wiring";
+import { KernelGate } from "./kernel/gate";
+import { POOL_SCHEME_PRIVILEGES } from "./plugin-runtime/sandbox";
+import { WEBVIEW_SCHEME_PRIVILEGES } from "./plugin-runtime/webview";
 import { deliverDeepLinks, listenForDeepLinks } from "./deep-links";
 import { citationTarget } from "./citation-deep-links";
 import { BrowserService, creatingPage } from "./browser/pages";
@@ -309,6 +317,7 @@ function focusedShell(): ShellWindow {
   );
 }
 let registry: Registry;
+let pluginData: PluginDataLifecycle;
 const databaseResidency = new DatabaseResidencyController(databaseResidencyAction((name, params) => actionCatalogue.run(name, params)));
 function syncDatabaseResidency() {
   if (!registry || !actionCatalogue) return;
@@ -330,6 +339,17 @@ let officeHost: OfficeHost;
 let officeActions: OfficeActions;
 let actionCatalogue: ActionCatalogueService;
 const appPlugins = new MainPlugins();
+/** Main's event bus (main/kernel/bus.ts): facts the kernel journals and live events, delivered
+ *  to app plugins (scoped changes) and to windows (renderer channels). */
+const bus = new EventBus(() => (hasKernel() ? kernel() : undefined));
+appPlugins.useBus(bus);
+bus.on((event) => {
+  if (!event.renderer) return;
+  const windows = event.windows === "all" ? BrowserWindow.getAllWindows() : liveShells().map((w) => w.window);
+  for (const window of windows) if (!window.isDestroyed()) window.webContents.send(event.renderer, event.payload);
+});
+// Background lookups filled sources in: library readers take their new titles.
+bus.on((event) => void refreshReaderTitles(event.workspaceId!), (event) => event.name === "library.sources.changed" && !!event.workspaceId);
 /** Documents' files: autosave, another app's changes, new documents' place (main/document-files.ts). */
 let documents: DocumentFiles;
 /** Decks being presented (main/slide-show.ts). */
@@ -531,6 +551,7 @@ function dismissSearchPreview(sourceViewId: string) {
   if (w) layout(w);
 }
 const preload = join(__dirname, "../preload/index.js");
+let pluginHost: ReturnType<typeof startPluginHost> | undefined;
 const renderer = join(__dirname, "../renderer");
 /** The icon kind a view's tab shows. */
 function viewKind(v: OwnedView | undefined) {
@@ -927,11 +948,10 @@ async function followSharedFiles(workspaceId: string) {
     tabsChanged(w);
   }
 }
-/** Library-wide events reach every window. */
+/** Library-wide events reach every window: a live event on the bus (app plugins hear it when
+ *  it names a workspace). */
 function emit(event: string, value?: unknown) {
-  const workspaceId = (value as { workspaceId?: unknown } | undefined)?.workspaceId;
-  if (typeof workspaceId === "string") appPlugins.workspaceChanged(workspaceId, event);
-  for (const w of liveShells()) w.window.webContents.send(event, value);
+  bus.emit(event, value);
 }
 function emitTo(w: ShellWindow, event: string, value?: unknown) {
   if (!w.window.isDestroyed()) w.window.webContents.send(event, value);
@@ -3779,7 +3799,7 @@ function baseMenu() {
 }
 startupMark("main-evaluated");
 app.setName("Key");
-registerMediaScheme();
+registerMediaScheme(POOL_SCHEME_PRIVILEGES, WEBVIEW_SCHEME_PRIVILEGES);
 listenForDeepLinks();
 if (process.env.KEY_USER_DATA)
   app.setPath("userData", process.env.KEY_USER_DATA);
@@ -3801,7 +3821,13 @@ let pluginsStopped = false;
 let kernelStopped = false;
 let kernelClient: KernelClient | undefined;
 // Plugin themes (K10): the kernel keeps the choice; every Key window applies it live.
-const themes = new ThemeService({ kernel: () => kernelClient, targets: () => keyPages(webContents.getAllWebContents(), join(__dirname, "../renderer")) });
+const themes = new ThemeService({
+  kernel: () => kernelClient,
+  targets: () => keyPages(webContents.getAllWebContents(), join(__dirname, "../renderer")),
+  // A live event on the bus (K6): app plugins can follow it; this listener reaches every Key page.
+  publish: (theme) => bus.live("theme.changed", theme),
+});
+bus.on((event) => themes.send(event.payload as Parameters<ThemeService["send"]>[0]), (event) => event.name === "theme.changed");
 app.on("will-quit", (event) => {
   if (!kernelStopped) {
     kernelStopped = true; event.preventDefault();
@@ -3846,19 +3872,25 @@ else
         executable: process.env.KEY_KERNEL_EXECUTABLE ?? (app.isPackaged ? join(process.resourcesPath, "backend/key-kernel-host") : join(root, "apps/key/src-tauri/target/debug/key-kernel-host")),
         dataDir: join(app.getPath("userData"), "kernel"),
         plugins: app.isPackaged ? join(process.resourcesPath, "plugins") : join(root, "plugins/first-party"),
+        // Developer mode's plugin packages are declared to the kernel (plugin-runtime/dev-loader.ts).
+        packages: devPluginFolders(),
         secretsDir: join(app.getPath("userData"), "kernel"),
         secretsBackend: secretsChoice.backend,
         onDown: (error) => notify("error", "Key's kernel stopped. Actions are paused until it restarts.", error.message),
-        onUp: () => notify("info", "Key's kernel restarted. Actions run again."),
+        onUp: () => { notify("info", "Key's kernel restarted. Actions run again."); void bus.flush(); },
         onEvent: (name, result) => {
           themes.kernelEvent(name);
           if (name !== "plugin.stateChanged") return;
           void appPlugins.stateChanged(result as { id: string; state: string });
           // Every window's shell shows or hides the plugin's contributions and actions.
           emit("plugin-state-changed", result);
+          void pluginData.stateChanged(result as { id: string; state: string });
         },
       });
       useKernel(kernelClient);
+      // Plugin data: declarations ahead of everything in each host, and the ledger's due jobs.
+      pluginData = new PluginDataLifecycle({ kernel, actions: () => actionCatalogue, running: () => registry?.running() ?? [] });
+      if (kernelClient.available()) pluginData.start();
       if (!kernelClient.available()) notify("error", "Key's kernel is not built, so no action can run.", "Run npm run build:backend.");
       workspaceParent =
         process.env.KEY_WORKSPACE_PARENT ?? join(app.getPath("documents"), "Key");
@@ -3889,21 +3921,10 @@ else
           (app.isPackaged
             ? join(process.resourcesPath, "backend/libpdfium.dylib")
             : join(root, "vendor/pdfium/lib/libpdfium.dylib")),
-        prelude: () => [...hostKeyRequests(), feedsEnvironmentRequest(), powerStateRequest()],
+        prelude: () => [...hostKeyRequests(), feedsEnvironmentRequest(), powerStateRequest(), ...pluginData.preludeRequests()],
         // Background lookups filled sources in: open views refresh (the host throttles it).
-        onHostEvent: (workspaceId, name, result) => {
-          if (!["database-changed", "library-changed"].includes(name)) appPlugins.workspaceChanged(workspaceId, name);
-          if (name === "database-changed" && result && typeof result === "object") {
-            const payload = result as { databaseId?: unknown; revision?: unknown };
-            if (typeof payload.databaseId === "string" && typeof payload.revision === "number") {
-              emit("database-changed", { workspaceId, databaseId: payload.databaseId, revision: payload.revision });
-            }
-          }
-          if (name === "library-changed") {
-            emit("library-sources-changed", { workspaceId });
-            void refreshReaderTitles(workspaceId);
-          }
-        },
+        // The kernel journals the facts and names their channels (crates/key-kernel/src/facts.rs).
+        onHostEvent: (workspaceId, name, result) => void bus.host(workspaceId, name, result),
       });
       // The DOCX editor's engine, started with the first document (main/office-host.ts).
       officeHost = new OfficeHost(process.env.KEY_OFFICE_HOST_EXECUTABLE, documentSaved, {
@@ -3922,11 +3943,11 @@ else
         office: (command, args) => officeHost.invoke(command, args),
         library: (command, args, workspaceId) => registry.invoke(command, args, workspaceId),
       });
-      const notifyCommand = commandNotifications({ emit: (name, value) => emit(name, value), followSharedFiles });
+      const notifyCommand = commandNotifications({ bus, followSharedFiles });
       const workspaceActions = new WorkspaceActions({ registry, refreshWorkspaces, launcherChanged: () => launcher?.changed(), fill: (command, args, workspaceId) => ai.handle(command, args, workspaceId) });
       actionCatalogue = new ActionCatalogueService({
         // Commands that change which folders are watched have main's watcher follow too.
-        completed: async (dispatch, workspaceId, result) => { notifyCommand(dispatch.command, dispatch.args, result, workspaceId); await linkedFolders?.afterCommand(dispatch.command, dispatch.args, result, workspaceId); },
+        completed: async (dispatch, workspaceId, result) => { await notifyCommand(dispatch.command, dispatch.args, result, workspaceId); await linkedFolders?.afterCommand(dispatch.command, dispatch.args, result, workspaceId); },
         desktop: (command, args, workspaceId, options) => { const request = fileRequest(command, args, options); return registry.invoke(command, request.args, workspaceId, request.options); },
         office: officeActions,
         main: workspaceActions,
@@ -3989,6 +4010,29 @@ else
         },
       });
       if (testMode) (globalThis as { __keyShows?: () => unknown }).__keyShows = () => slideShows.list();
+      // Third-party JS plugins: off unless the developer flag names packages (plugin-runtime/).
+      const devFolders = devPluginFolders();
+      if (devFolders.length) {
+        const loaded = await Promise.allSettled(devFolders.map((folder) => loadDevPlugin(folder)));
+        for (const failed of loaded) if (failed.status === "rejected") console.error(`[plugins] ${failed.reason instanceof Error ? failed.reason.message : failed.reason}`);
+        const catalogue = actionCatalogue;
+        const ledger = kernelClient;
+        // Every call from a plugin's worker or webview goes through the kernel's decide.
+        const gate = new KernelGate(catalogue);
+        const plugins = loaded.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
+        pluginHost = startPluginHost({
+          preloadDir: dirname(preload),
+          run: (name, params, options) => catalogue.reply(name, params, options),
+          destructive: (name) => DESTRUCTIVE_ACTIONS.has(name),
+          kernel: gateBridge(gate),
+          activated: (id) => void ledger.activate(id).catch(() => undefined),
+          window: (contents) => BrowserWindow.fromWebContents(contents),
+          log: (pluginId, level, message) => console.log(`[plugin ${pluginId}] ${level}: ${message}`),
+          settings: fileSettingsStore(join(app.getPath("userData"), "plugin-settings.json")),
+        }, plugins);
+        connectKernel(pluginHost.runtime, gate, ledger, { enable: plugins.map((p) => p.manifest.id) });
+        if (testMode) (globalThis as { __keyPlugins?: unknown }).__keyPlugins = pluginHost;
+      } else ipcMain.handle("plugin-ui:plugins", () => []);
       ipcMain.on("key:native-edit-history", (event, undo: unknown) => {
         if (undo === true) event.sender.undo();
         else if (undo === false) event.sender.redo();

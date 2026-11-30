@@ -10,6 +10,7 @@ import type { ApiGrant } from "../../shared/local-api";
 import {
   KERNEL_UNAVAILABLE, type AuditEntry, type Caller, type KernelCall, type KernelDecision, type KernelEffect,
   type PluginInfo, type SecretInfo, type SecretsStatus, type SpecFacts, type Verdict, type WindowFacts,
+  type BusEvent, type EventFilter, type FactBatch, type HookBegun, type HookResult, type HookStepped, type KernelFact,
 } from "../../shared/kernel";
 
 export interface KernelClientOptions {
@@ -18,6 +19,8 @@ export interface KernelClientOptions {
   dataDir: string;
   /** The first-party manifests (plugins/first-party). */
   plugins: string;
+  /** Third-party plugin package folders in developer mode (K5): declared, off until enabled. */
+  packages?: string[];
   /** Where kernel.secrets keeps its file; secrets commands fail without it. */
   secretsDir?: string;
   secretsBackend?: "local" | "keychain";
@@ -28,6 +31,9 @@ export interface KernelClientOptions {
   /** Restart backoff, first and longest (ms). */
   backoff?: [number, number];
 }
+
+export interface PluginDataDeclaration { plugin: string; data: Record<string, unknown> }
+export interface DueJob { plugin: string; job: string; action: string; class: string }
 
 export class KernelUnavailableError extends Error {
   readonly code = KERNEL_UNAVAILABLE;
@@ -57,7 +63,7 @@ export class KernelClient {
   private process(): RustHost {
     if (this.host) return this.host;
     mkdirSync(this.options.dataDir, { recursive: true });
-    const args = ["--data-dir", this.options.dataDir, "--plugins", this.options.plugins];
+    const args = ["--data-dir", this.options.dataDir, "--plugins", this.options.plugins, ...(this.options.packages ?? []).flatMap((p) => ["--plugin-package", p])];
     if (this.options.secretsDir) args.push("--secrets-dir", this.options.secretsDir, "--secrets-backend", this.options.secretsBackend ?? "local");
     const host: RustHost = new RustHost({
       executable: this.options.executable, args, label: "Key's kernel",
@@ -154,14 +160,41 @@ export class KernelClient {
     await this.invoke("callers.close", { caller }).catch(() => undefined);
   }
   plugins(): Promise<{ plugins: PluginInfo[]; issues: { file: string; message: string }[] }> { return this.invoke("plugins.list"); }
+  /** The enabled plugins' data declarations (manifest `data`), for each workspace (K2). */
+  async dataDeclarations(): Promise<PluginDataDeclaration[]> { return (await this.invoke<{ declarations: PluginDataDeclaration[] }>("plugins.data")).declarations; }
+  /** Jobs the app-wide ledger says are due now; report each with `jobDone`. */
+  async dueJobs(): Promise<DueJob[]> { return (await this.invoke<{ jobs: DueJob[] }>("scheduler.jobs.due")).jobs; }
+  jobDone(plugin: string, job: string, ok: boolean): Promise<void> { return this.invoke("scheduler.jobs.done", { plugin, job, ok }); }
   async enable(id: string): Promise<string[]> { return (await this.invoke<{ enabled: string[] }>("plugins.enable", { id })).enabled; }
   async disable(id: string): Promise<string[]> { return (await this.invoke<{ disabled: string[] }>("plugins.disable", { id })).disabled; }
   activate(id: string): Promise<void> { return this.invoke("plugins.activate", { id }); }
   idle(id: string): Promise<void> { return this.invoke("plugins.idle", { id }); }
+  /** The ledger's activity; asking also ticks idle unload (`plugin.stateChanged` events follow). */
+  activity(): Promise<unknown> { return this.invoke("scheduler.activity.list"); }
   register(plugin: string, effect: KernelEffect): Promise<{ effects: KernelEffect[] }> { return this.invoke("plugins.register", { plugin, effect }); }
   seams(): Promise<{ seams: { seam: string; sealed: boolean; providers: { plugin: string }[]; consumers: string[] }[] }> { return this.invoke("seams.list"); }
   chooseProvider(seam: string, plugin: string): Promise<void> { return this.invoke("seams.choose", { seam, plugin }); }
   audit(after?: number, limit = 100): Promise<{ entries: AuditEntry[]; last: number }> { return this.invoke("audit.read", { ...(after === undefined ? {} : { after }), limit }); }
+  /** The event bus (K6): facts journaled with cursors, read and acknowledged by consumers. */
+  readonly events = {
+    /** A host command that succeeded: its facts, journaled, and how main delivers each. */
+    command: (command: string, args: unknown, result: unknown, workspaceId: string) =>
+      this.invoke<{ notices: BusEvent[]; followSharedFiles: boolean }>("events.command", { command, args: projected(args), result: projected(result), workspaceId }),
+    /** A desktop host's own event (`library-changed`, `database-changed`). */
+    host: (workspaceId: string, name: string, result: unknown) => this.invoke<{ notices: BusEvent[] }>("events.host", { workspaceId, name, result: projected(result) }),
+    publish: async (events: { name: string; workspaceId?: string; context?: Record<string, unknown>; data?: unknown }[]) => (await this.invoke<{ events: KernelFact[] }>("events.publish", { events })).events,
+    subscribe: (consumer: string, filters: EventFilter[] = [], from?: number) => this.invoke<{ cursor: number; last: number }>("events.subscribe", { consumer, filters, ...(from === undefined ? {} : { from }) }),
+    read: (consumer: string, limit = 100, redeliver = false) => this.invoke<FactBatch>("events.read", { consumer, limit, redeliver }),
+    replay: (after: number, filters: EventFilter[] = [], limit = 100) => this.invoke<FactBatch>("events.replay", { after, filters, limit }),
+    ack: async (consumer: string, cursor: number) => (await this.invoke<{ cursor: number }>("events.ack", { consumer, cursor })).cursor,
+    live: (name: string) => this.invoke<void>("events.live", { name }),
+  };
+  /** Hooks (K6): main steps through out-of-process listeners; the kernel decides each answer. */
+  readonly hooks = {
+    begin: (args: { hook: string; subject?: string; caller?: Caller; workspaceId?: string; context?: Record<string, unknown>; value: unknown; decision?: number }) => this.invoke<HookBegun>("hooks.begin", args as unknown as Record<string, unknown>),
+    step: (run: number, plugin: string, result: HookResult, elapsedMs?: number) => this.invoke<HookStepped>("hooks.step", { run, plugin, result, ...(elapsedMs === undefined ? {} : { elapsedMs }) }),
+    list: async () => (await this.invoke<{ listeners: { plugin: string; hook: string; priority: number; order: number; sandboxed: boolean; when?: string }[] }>("hooks.list")).listeners,
+  };
   readonly secrets = {
     status: () => this.invoke<SecretsStatus>("secrets.status"),
     list: async () => (await this.invoke<{ secrets: SecretInfo[] }>("secrets.list")).secrets,
@@ -187,6 +220,18 @@ export class KernelClient {
     const host = this.host; this.host = undefined;
     await host?.shutdown(2000);
   }
+}
+
+/** A bounded copy of a command's arguments or result for the kernel's facts table: plain
+ *  values, a few levels deep, long strings and lists cut (frames stay small). */
+export function projected(value: unknown, depth = 4): unknown {
+  if (value === null || typeof value === "boolean" || typeof value === "number") return value;
+  if (typeof value === "string") return value.length > 1024 ? value.slice(0, 1024) : value;
+  if (depth === 0 || typeof value !== "object") return undefined;
+  if (Array.isArray(value)) return value.slice(0, 64).map((v) => projected(v, depth - 1) ?? null);
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(value).slice(0, 64)) { const p = projected(v, depth - 1); if (p !== undefined) out[k] = p; }
+  return out;
 }
 
 let current: KernelClient | undefined;
