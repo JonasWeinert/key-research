@@ -14,6 +14,7 @@ const files = { 'main.tex': '\\documentclass{article}\n\\begin{document}\nEarlie
 if (!params.has('nobib')) files['references.bib'] = '@article{roe2020,\n  title = {Older evidence},\n  author = {Roe, R.},\n  year = {2020}\n}\n';
 files['chapters/intro.tex'] = 'Intro chapter\n';
 const icon = name => name.endsWith('.bib') ? 'book_5' : 'description';
+const label = li => li.getAttribute('aria-label');
 const menu = '<button type="button" class="entity-menu-toggle btn btn-sm" aria-label="Menu"><span class="material-symbols" aria-hidden="true">more_vert</span><span class="visually-hidden">Menu</span></button>';
 const item = (path, label) => `<li role="treeitem" class="${path === 'main.tex' ? 'selected' : ''}" aria-selected="${path === 'main.tex'}" aria-label="${label}" tabindex="0" data-path="${path}"><div class="entity" role="presentation" draggable="true" data-file-id="${path}" data-file-type="doc"><div class="entity-name entity-name-react" role="presentation"><div class="file-tree-entity-details"><span class="material-symbols file-tree-icon unfilled" aria-hidden="true">${icon(label)}</span><div class="item-name"><span>${label}</span></div></div>${path === 'main.tex' ? menu : ''}</div></div></li>`;
 const top = Object.keys(files).filter(name => !name.includes('/')).map(name => item(name, name)).join('');
@@ -26,7 +27,12 @@ const view = new EditorView({ state: states.get('main.tex'), parent: document.qu
 // A second, unrelated CM6 view elsewhere on the page (Overleaf has small ones in dialogs).
 new EditorView({ doc: 'search', parent: document.querySelector('.cm-dialog-holder') });
 let current = 'main.tex';
+// Overleaf's store (window.overleaf.unstable.store): its items flip with the tree at once.
+const items = new Map([['editor.open_doc_id', { value: 'main.tex' }], ['editor.open_doc_name', { value: 'main.tex' }]]);
+globalThis.overleaf = { unstable: { store: { items } } };
 // Clicking a file's name opens it; the menu button opens Overleaf's file menu, never the file.
+// As measured on overleaf.com: the tree and the store show the new file at once, the old
+// document gets one more transaction, and the shared view takes the new document ~100 ms later.
 let menuOpened = 0;
 for (const li of document.querySelectorAll('li[role=treeitem][data-path]')) li.querySelector('.entity').addEventListener('click', event => {
   if (event.target.closest('.entity-menu-toggle')) { menuOpened++; return; }
@@ -34,7 +40,9 @@ for (const li of document.querySelectorAll('li[role=treeitem][data-path]')) li.q
   states.set(current, view.state);
   for (const other of document.querySelectorAll('li[role=treeitem]')) { other.setAttribute('aria-selected', String(other === li)); other.classList.toggle('selected', other === li); other.querySelector(':scope > .entity .entity-menu-toggle')?.remove(); }
   li.querySelector('.entity-name').insertAdjacentHTML('beforeend', menu);
-  setTimeout(() => { current = name; view.setState(states.get(name)); }, 40);
+  items.set('editor.open_doc_id', { value: li.querySelector('[data-file-id]').dataset.fileId }); items.set('editor.open_doc_name', { value: label(li) });
+  setTimeout(() => view.dispatch({ selection: view.state.selection }), 20);
+  setTimeout(() => { current = name; view.setState(states.get(name)); }, 120);
 });
 view.dispatch({ selection: { anchor: files['main.tex'].indexOf('New evidence ') + 13 } });
 globalThis.fixture = { view, menuOpened: () => menuOpened, current: () => current, text: name => name === current || !name ? view.state.doc.toString() : states.get(name).doc.toString(), edit: (name, text) => states.set(name, EditorState.create({ doc: text, extensions: extensions(name) })) };

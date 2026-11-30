@@ -82,12 +82,18 @@ async function realFixture() {
   const doc = dom.window.document, texts = { 'main.tex': 'Hello \n', 'name.bib': '' }, states = new Map(Object.entries(texts).map(([n, t]) => [n, EditorState.create({ doc: t })]));
   const view = new EditorView({ state: states.get('main.tex'), parent: doc.querySelector('.editor-pane') });
   let current = 'main.tex', menu = 0;
+  // Overleaf's store and tree flip at once; the shared view gets one more transaction on the old
+  // document, then takes the new one ~100 ms later (measured on overleaf.com).
+  const items = new Map([['editor.open_doc_id', { value: 'b' }], ['editor.open_doc_name', { value: 'main.tex' }]]);
+  dom.window.overleaf = { unstable: { store: { items } } };
   for (const li of doc.querySelectorAll('li[role=treeitem]')) li.querySelector('.entity').addEventListener('click', event => {
     if (event.target.closest('.entity-menu-toggle')) { menu++; return; }
     const name = li.getAttribute('aria-label'); if (!texts[name] && texts[name] !== '' || li.closest('[role=group]')) return;
-    states.set(current, view.state); current = name;
+    states.set(current, view.state);
     for (const other of doc.querySelectorAll('li[role=treeitem]')) { other.setAttribute('aria-selected', String(other === li)); other.classList.toggle('selected', other === li); }
-    view.setState(states.get(name));
+    items.set('editor.open_doc_id', { value: li.querySelector('[data-file-id]').getAttribute('data-file-id') }); items.set('editor.open_doc_name', { value: name });
+    setTimeout(() => view.dispatch({ selection: view.state.selection }), 20);
+    setTimeout(() => { current = name; view.setState(states.get(name)); }, 120);
   });
   view.dispatch({ selection: { anchor: 6 } }); view.focus();
   return { doc, view, current: () => current, menu: () => menu, close() { view.destroy(); dom.window.close(); for (const [key, value] of previous) { if (value === undefined) delete globalThis[key]; else globalThis[key] = value; } } };
@@ -111,5 +117,19 @@ test('the real Overleaf tree: opening the .bib clicks its name, not the selected
     assert.deepEqual([pending.existing, pending.incoming], ['', citation.bibtex]);
     assert.deepEqual(await K.adapterOperation('bibliography', { handle: saved.handle, text: citation.bibtex }, f.doc), { ok: true });
     assert.equal(f.current(), 'main.tex'); assert.equal(f.view.state.doc.toString(), 'Hello \\cite{doe2024}\n');
+    // The entry went into the .bib, never into the .tex that the shared view still held.
+    f.doc.querySelector('li[aria-label="name.bib"] .entity-name').click(); await new Promise(r => setTimeout(r, 200));
+    assert.equal(f.view.state.doc.toString(), citation.bibtex);
+  } finally { f.close(); }
+});
+test('the real Overleaf tree: nothing is written when the store says another file is open', async () => {
+  const f = await realFixture();
+  try {
+    const saved = K.adapterOperation('save', {}, f.doc);
+    await K.adapterOperation('insert', { handle: saved.handle, citation, settings: { bibliography: 'name.bib' } }, f.doc);
+    // Overleaf moved on to another document before Key's merge came back.
+    f.doc.defaultView.overleaf.unstable.store.items.set('editor.open_doc_id', { value: 'a' });
+    const answer = await K.adapterOperation('bibliography', { handle: saved.handle, text: citation.bibtex }, f.doc);
+    assert.equal(answer.clipboardText, citation.bibtex); assert.match(answer.notice, /nothing was written/);
   } finally { f.close(); }
 });

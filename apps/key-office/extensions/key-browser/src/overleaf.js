@@ -32,20 +32,44 @@
     return views[0];
   }
   const writable = view => !view.state.readOnly && view.contentDOM?.getAttribute('contenteditable') !== 'false';
+  /** A value from Overleaf's own (unstable) store: `editor.open_doc_id`, `editor.open_doc_name`. */
+  const storeValue = (doc, key) => {
+    try {
+      const store = (doc.defaultView ?? root).overleaf?.unstable?.store;
+      const item = store?.items?.get?.(key) ?? (typeof store?.get === 'function' ? store.get(key) : undefined);
+      return item && typeof item === 'object' && 'value' in item ? item.value : item;
+    } catch { return undefined; }
+  };
+  const fileIdOf = node => node?.querySelector?.('[data-file-id]')?.getAttribute('data-file-id') ?? node?.getAttribute?.('data-file-id') ?? undefined;
+  const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+  /** Whether Overleaf's store, when it has one, says this file is the open document. */
+  const storeOpen = (doc, id) => { const open = storeValue(doc, 'editor.open_doc_id'); return open === undefined || !id || open === id; };
+  // Overleaf keeps one EditorView for every file and swaps the document into it some time after
+  // the tree (and its store) already show the new file. A file is open only once the view holds a
+  // new document (a fresh Text, even for identical text), the store agrees, and it has settled.
   async function open(doc, name, preferred) {
     const node = files(doc).find(node => nameOf(node) === name);
     if (!node) throw Error(`Cannot open ${name}: the file is missing`);
-    if (nameOf(selected(doc)) === name) return viewOf(doc, preferred);
-    const previous = viewOf(doc, preferred).state;
+    const id = fileIdOf(node);
+    if (nameOf(selected(doc)) === name && storeOpen(doc, id)) return viewOf(doc, preferred);
+    const previous = viewOf(doc, preferred).state.doc;
     // The file's name, never a button (the selected file's only button is its menu).
     (node.querySelector(':scope > .entity .entity-name, .entity-name') ?? node.querySelector('.item-name') ?? node.querySelector('button, .name') ?? node).click();
-    const deadline = Date.now() + 1800;
+    const deadline = Date.now() + 5000;
+    let seen, since = 0;
     do {
-      try { const view = viewOf(doc, preferred); if (nameOf(selected(doc)) === name && view.state !== previous) return view; } catch { /* Wait for Overleaf to attach its view. */ }
-      await new Promise(resolve => setTimeout(resolve, 10));
+      await sleep(30);
+      let view;
+      try { view = viewOf(doc, preferred); } catch { continue; /* Wait for Overleaf to attach its view. */ }
+      const now = view.state.doc;
+      if (nameOf(selected(doc)) !== name || !storeOpen(doc, id) || now === previous) { seen = undefined; continue; }
+      if (now !== seen) { seen = now; since = Date.now(); continue; }
+      if (Date.now() - since >= 100) return view;
     } while (Date.now() < deadline);
     throw Error(`Overleaf did not open ${name}`);
   }
+  /** The file id of a file in the tree, for checking the store before a write. */
+  const idOf = (doc, name) => fileIdOf(files(doc).find(node => nameOf(node) === name));
   K.overleafView = doc => viewOf(doc);
   K.overleafTree = { files, nameOf, selected };
   // Every cite command in the open TeX file, in document order, with exact source positions.
@@ -108,7 +132,7 @@
       if (!service.files.includes(service.bibliography)) throw Error('Choose the project’s .bib file in Key’s panel');
       const bib = await open(doc, service.bibliography, record.dom);
       if (!writable(bib)) throw Error(`${service.bibliography} is read-only`);
-      service.bibValue = bib.state.doc.toString(); service.bibView = bib;
+      service.bibValue = bib.state.doc.toString(); service.bibView = bib; service.bibDoc = bib.state.doc; service.bibId = idOf(doc, service.bibliography);
       return { pendingBibliography: true, existing: service.bibValue, incoming: service.bibtex };
     } catch (error) { return fallback(record, doc, error.message); }
   };
@@ -123,7 +147,7 @@
       if (!service.files.includes(service.bibliography)) throw Error('Choose the project’s .bib file in Key first');
       const bib = await open(doc, service.bibliography, record.dom);
       if (!writable(bib)) throw Error(`${service.bibliography} is read-only`);
-      service.bibValue = bib.state.doc.toString(); service.bibView = bib; rememberBib(doc, service.bibliography, service.bibValue);
+      service.bibValue = bib.state.doc.toString(); service.bibView = bib; service.bibDoc = bib.state.doc; service.bibId = idOf(doc, service.bibliography); rememberBib(doc, service.bibliography, service.bibValue);
       return { pendingBibliography: true, existing: service.bibValue, incoming: service.bibtex };
     } catch (error) { return fallback(record, doc, error.message); }
   };
@@ -141,6 +165,8 @@
     try {
       const view = viewOf(doc, record.dom);
       if (nameOf(selected(doc)) !== service.bibliography || view !== service.bibView || view.state.doc.toString() !== service.bibValue) throw Error('The bibliography changed during citation insertion; its unsaved text was preserved');
+      // Defence in depth: write only while Overleaf's store says the .bib is the open document.
+      if (!storeOpen(doc, service.bibId)) throw Error(`Overleaf is not showing ${service.bibliography} any more; nothing was written to it`);
       if (!writable(view)) throw Error('The bibliography became read-only');
       if (typeof args.text !== 'string' || args.text.length > 8 * 1024 * 1024) throw Error('Key returned an invalid bibliography update');
       if (args.text !== service.bibValue) view.dispatch({ changes: K.minimalChange(service.bibValue, args.text), userEvent: 'input.paste' });
