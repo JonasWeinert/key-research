@@ -57,12 +57,136 @@ handlers in-process. Mark socket tests clearly, so the lead runs them outside.
 
 ## Plan
 
-(Item 0 writes this.)
+Investigated clean starting revision `9fe7553e`, the program decisions D1–D3,
+B1's plan, `actions.ts`, `actions-ui.ts`, `actions-workspace.ts`,
+`actions-ipc.ts`, `actions-events.ts`, `workspaces.ts`, `office-actions.ts`,
+the browser bridge, Settings and the main bootstrap. Free space: 107 GB.
+B1's exported `ActionCatalogueService.list/reply` already federates Rust desktop/main,
+Office and UI specs and preserves structured action failures. B2 consumes it unchanged.
+No action/domain implementation is copied into this stream.
+
+### Design and directories
+
+Own new files in `apps/key-office/apps/key/src/main/api/`,
+`src/shared/local-api.ts`, new `src/renderer/LocalApiSettings*` and API specimen files,
+`apps/key-office/packages/key-mcp/`, B2 scripts and generated reference under
+`docs/api/`, and this plan. Small additive wiring only in main/index.ts, preload,
+library-api.ts, Settings/settings-catalog and package/build configuration. Do not edit
+B1 controls, catalogue definitions, Rust migrations or the browser bridge.
+
+One opt-in Node HTTP listener in Electron main, bound only to `127.0.0.1` (default
+port 47616, persisted configurable port). No implicit server on first launch.
+Strict Host/Origin/peer checks, bearer authentication, bounded JSON bodies and
+connection cleanup precede routing. No CORS or browser-based token issuance.
+`GET /v1/actions?workspaceId=…` returns the live catalogue; POST
+`/v1/actions/<id>?workspaceId=…` accepts the action's parameters directly and returns
+B1's `{ok,result}` / `{ok:false,error}`. No transport controls inside action params.
+Unknown names and closed inputs reach the original validator, preserving its errors.
+The query workspace is explicit external routing context, never focused-window state.
+
+Credentials are secret-management plumbing in main: random per-client tokens shown once,
+only SHA-256 digests persisted atomically with owner-only permissions. Client metadata
+has optional read-only, workspace and exact action limits and an explicit pre-approval
+for writes. Revocation closes that client's streams and is rechecked after any await
+before invoking. Settings is the only issuance/revocation entry point, guarded by sender
+ownership. Invalid/corrupt persisted security state fails closed.
+
+The external dispatcher adds authorization around the shared catalogue, not another action
+execution path. UI targets resolve against B1's live window context and reject cross-workspace
+windows/views. Scoped clients see only allowed windows. Office calls need explicit workspace
+context and tracked document ownership for workspace-limited clients; generic engine/batch
+escapes require unrestricted grants. File paths require explicit allowed canonical roots;
+symlinks and new output parents are checked. Scope checks never confer additional host rights.
+B1's existing main workspace functions and renderer router execute the authorized calls.
+
+SSE `/v1/events` uses monotonic ids, bounded replay and backpressure/disconnect handling.
+Workspace changes are explicitly tagged; action results are visible only to the invoking
+client. Never broadcast unscoped payloads or tokens. Change events published during dispatch
+precede its completion event. Revocation and shutdown detach subscribers.
+
+MCP tools are generated from all live specs, preserving names and schemas; calls use the
+same external dispatcher. Low-level official SDK handlers avoid a second schema validator
+changing B1 errors. `readOnlyHint = !mutates`; because the current catalogue has no destructive
+fact, `destructiveHint = mutates` conservatively. All mutating external actions ask in Key
+unless the token explicitly pre-approves writes. The permission check is repeated after the
+prompt. Streamable HTTP `/mcp` uses per-request authenticated stateless SDK transports;
+`key-mcp` uses the SDK's stdio transport and connects to the running loopback API with an
+environment token (no token in argv, logs or server startup). Generated docs consume exported
+catalogues/fixtures; a deterministic drift check supports later B1 additions.
+
+### Dependencies and licences
+
+Existing Node built-ins for HTTP, crypto and filesystem; React/Vite/Vitest (MIT),
+TypeScript and Playwright (Apache-2.0). No new dependency for REST/auth/SSE/Settings.
+Official `@modelcontextprotocol/sdk` 1.27.1 is MIT, verified against its tagged
+[manifest](https://github.com/modelcontextprotocol/typescript-sdk/blob/v1.27.1/package.json)
+and [licence](https://github.com/modelcontextprotocol/typescript-sdk/blob/v1.27.1/LICENSE).
+Pin and lock it when installable; inspect its resolved dependency licences before adoption.
+Do not vendor or recreate the SDK. Current registry access fails DNS (`ENOTFOUND`), and no
+SDK is installed or cached. SDK-dependent items remain explicitly blocked until available.
+
+### Headless verification
+
+Focused Vitest tests call real handlers with in-memory Node request/response streams,
+temporary credential files and the real B1 service/UI router with injected host transports.
+Assert wire bodies, exact validator failures, no unauthorized host calls, ownership races,
+revocation while awaiting approval, ordered events, bounded replay and slow-client cleanup.
+No socket in these tests. Separately opt-in real-socket tests are written for the reviewer
+and clearly skipped here. No Electron, browser window, native dialog or Dock process runs.
+Settings tests mount with a mocked bridge; static specimen builds and light/dark captures
+are separate, with actual PNG inspection required before ticking the visual item. Screenshots
+cannot prove OS dialog focus, native IPC delivery, filesystem race freedom or real sockets.
+Use focused typechecking/builds and preserve supplied Cargo target/profile variables.
+
+## Deviations
+
+- B1 is explicitly still in flight on this branch; B2 exposes its exported catalogue,
+  without claiming catalogue completeness or waiting for its unrelated UI migrations.
+- Current specs have `mutates` but no destructive annotation. Confirm every write and
+  conservatively label writes destructive until B1 supplies more precise metadata.
+- Main owns HTTP, secrets and routing policy per the B2 brief; domain logic/validation
+  remains in the existing Rust/Office action implementations.
+- The existing B2 file was a skeleton. Item 0 replaces its placeholder checklist.
+- The SDK cannot currently be installed (registry DNS unavailable; no local cache).
+  Independent HTTP, security, events, Settings and generation work proceeds. No fabricated
+  SDK tests or hand-written MCP transport substitute will be counted as passing.
 
 ## Checklist
 
-- [ ] 0 Investigate the catalogue and bridge, write the Plan above (design, transports, auth,
-  dependencies with licences, test approach, Deviations), and replace this item with 12 to
-  25 concrete items, each naming its test. Then tick this line and go straight on.
+- [x] 0 Plan written. Test: `node --test scripts/b2-plan.test.mjs` validates scope,
+  required design sections and 10–25 concrete tested checklist entries.
+- [ ] 1 Add per-client bearer credentials with atomic hashed storage and revocation.
+  Test: `main/api/credentials.test.ts` (reload, corruption, concurrent writes, permissions).
+- [ ] 2 Add strict loopback request gates and bounded JSON parsing.
+  Test: `main/api/request.test.ts` (Host, Origin, peer, auth syntax, body limits).
+- [ ] 3 Authorize shared catalogue calls with read-only, action, workspace and window limits.
+  Test: `main/api/dispatch.test.ts` (real B1 service, forbidden calls, live ownership).
+- [ ] 4 Add REST discovery/invocation over the same validation and error envelopes.
+  Test: `main/api/http.test.ts` (unknown/closed inputs, routing and identical replies).
+- [ ] 5 Add ordered, scoped SSE events with replay, backpressure and revocation cleanup.
+  Test: `main/api/events.test.ts` and REST event-order assertions.
+- [ ] 6 Add write confirmation and canonical Office file/document confinement.
+  Test: `main/api/approval.test.ts` and `main/api/office-scope.test.ts`.
+- [ ] 7 Add opt-in loopback listener lifecycle, configurable port and bounded shutdown.
+  Test: `main/api/server.test.ts`; write opt-in `server.socket.test.ts` for the reviewer.
+- [ ] 8 Add guarded Settings IPC and create/revoke/configure controls.
+  Test: `main/api/settings.test.ts` and `renderer/LocalApiSettings.test.tsx`.
+- [ ] 9 Generate all MCP tool definitions and result/error adapters from the catalogue.
+  Test: `main/api/tools.test.ts` (all fixtures, uniqueness, annotations, exact schemas).
+- [ ] 10 Install the official MIT MCP SDK and serve authenticated streamable HTTP.
+  Test: `main/api/mcp.test.ts` using SDK clients and in-memory HTTP streams.
+- [ ] 11 Add the `key-mcp` stdio launcher connecting to the running app.
+  Test: `packages/key-mcp` launcher tests (SDK stdio, token handling, shutdown and errors).
+- [ ] 12 Prove every live catalogue action reachable through REST and SDK MCP identically.
+  Test: `main/api/contracts.test.ts` (all names, unknown/closed params, scope/routing parity).
+- [ ] 13 Generate API/MCP reference and B3 connection instructions deterministically.
+  Test: `scripts/api-reference.test.mjs` and generation drift check.
+- [ ] 14 Build, capture and personally inspect Settings specimens in both themes.
+  Test: static specimen build, headless capture and inspection of light/dark PNGs.
+- [ ] 15 Wire opt-in startup, tagged changes and shutdown into Key with no hidden default.
+  Test: `main/api/integration.test.ts`, focused API suites, typecheck and main bundle build.
 
 ## Progress
+
+2026-11-30, run 1: inspected initial state and architecture, wrote the plan and named tests.
+Starting tree clean at `9fe7553e`; disk 107 GB free. No app/window/server launched.
