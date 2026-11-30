@@ -377,6 +377,13 @@ what you touched until the last phase.
 
 ## Progress and deviations
 
+- This run advanced Phase 6.3 with batched reads for referenced database rows and
+  source lookup fields. Row reads check both database and row identity and exclude bodies;
+  source reads distinguish missing or trashed sources from empty fields. Four focused
+  rollup tests passed in debug. The column registry, target evaluation for computed fields,
+  snapshot and host integration, generation invalidation and end-to-end tests remain;
+  no checklist item was completed. Later Phase 6 items remain open.
+
 - Phase 6.3 is in progress: rollup aggregation primitives cover counts, numeric
   aggregates, civil-timeline date extrema and checkbox progress. Two focused store
   tests pass. The column is not registered or exposed yet: batched target resolution,

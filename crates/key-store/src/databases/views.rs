@@ -350,7 +350,7 @@ fn projected_value<'a>(
     }
     row.value(index, column)
 }
-fn snapshot_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<SnapshotRow> {
+pub(super) fn snapshot_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<SnapshotRow> {
     let kind: Option<String> = r.get(2)?;
     let id: Option<String> = r.get(3)?;
     let text: String = r.get(4)?;
