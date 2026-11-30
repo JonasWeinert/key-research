@@ -50,6 +50,42 @@ K1 is the critical path. It builds `crates/key-kernel` (library) and `key-kernel
 | K9 re-home | M11 | B2, B3 and key-agent become proper app plugins on the kernel's callers and grants. Their dispatchers keep no checks of their own. |
 | K10 themes | §4.2 | Theme contributions: tokens, slots and fonts. |
 
+## Phase 2b: rebuild the app as kernel, shell and plugins (the whole implementation)
+
+The goal is not manifests over one app. The running app becomes the kernel, the shell, and
+plugin packages loaded by the kernel.
+
+**Package layout.** Every area in §1 "Every current area, mapped" moves into its own package
+under `plugins/<id>/`:
+- its manifest;
+- its Rust crate or crates (engine logic, registering actions, seams, jobs and data
+  through the kernel at start);
+- its UI module (contributions only: views, panels, menus, settings and so on, registered
+  through the shell's points);
+- its tests.
+
+**Loading.** The main app's `index.ts`, `WorkspaceContent`, `App` and the host dispatch tables stop
+importing areas directly; the kernel loads plugin packages and the shell renders what they
+contribute. The import graph enforces it: the layer lint goes to errors and the baseline
+reaches 0.
+
+**Order.** Run as parallel per-area tracks once K1 (kernel) and K4 (shell contribution points
+and views) have landed:
+1. **App plugins first** (they can be switched off): feeds/RSS, reading list, canvas, review,
+   fill, literature search, institutional access, EndNote/.bib sync, Zotero, API/MCP, CLI,
+   agent, browser bridge.
+2. **Then the core plugins:** databases, notes, search/index, metadata/web, citations,
+   documents (Office), PDF, media, files and terminal.
+
+**Each area's move must keep its behaviour.** Required:
+- its tests pass;
+- B1's pixel gate passes for its UI;
+- `check:ownership` passes;
+- disabling tests pass for every app plugin.
+
+Then the kernel and shell are checked to import no plugin (lint at 0), and Settings ›
+Plugins lists, turns off and on, and monitors every plugin.
+
 ## Phase 3
 
 | Step | Scope |

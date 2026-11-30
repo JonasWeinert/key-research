@@ -15,7 +15,7 @@ Status keys:
 
 | Item | Status | Where |
 |---|---|---|
-| Kernel program (see `kernel.md`): plugin system for real, with existing features moved onto it | active | `wave/kernel-*` |
+| Plugin architecture, the whole implementation (see `kernel.md`): kernel, shell, every area rebuilt as a plugin package, runtimes, themes, data, scheduler, extension contributions | active | `wave/k*` |
 | CLI and MCP bugs from the live test: dotted MCP tool names rejected by Claude clients; MCP default workspace; hybrid search misses new sources; `key open` not-found code; "null" after a confirmed delete | active | `wave/b3-fixes` |
 | Agent UI and UX polish: resizable sidebar, no overlaps, model picker, chat, streaming, tool rows, approvals, composer, threads, panes | active | `wave/agent-ux` |
 | Push main to origin (everything since af2b1831; held until the user tested) | open | main |
@@ -53,6 +53,8 @@ Status keys:
 - The extension's "Add" for a missing citation opens Cite with the key rather than importing from the document's `.bib`. A bot-check page can't save from the DOI in the URL.
 - 12 GPUI-era crates sit outside ownership coverage (to retire with Q3).
 - `tree_performance_50000_rows` RSS budget is tight under parallel load (passes alone).
+- B1's recaptured visual baseline (`target/key-baselines-recapture`) was deleted with the wave-a-merge worktree. Recapture at a known commit before the next zero-pixel gate.
+- The T3 Code upstream clone was deleted with the c-key-agent worktree. Reclone from github.com/JonasWeinert/key-agent when the fork needs updating.
 - `host.test.ts` (agent) needs `key-agent-host` built first; the test should build or skip clearly.
 
 ## Structural UI (after B1 item 18)
