@@ -18,8 +18,10 @@
     throw Error("This editor does not expose a supported transaction API. Its document was left unchanged.");
   }
   K.adapterOperation = function (action, args = {}, doc = root.document) {
-    const blocked = K.unsupportedService(doc.location?.href);
-    if (blocked) throw Error(blocked);
+    if (action === "save" && K.docsDocument(doc.location?.href)) {
+      const handle = root.crypto.randomUUID(); while (saved.size >= 8) saved.delete(saved.keys().next().value);
+      saved.set(handle, { docs: K.docsSave(doc) }); return { handle, prefix: "", kind: "google-docs" };
+    }
     if (action === "save") {
       const found = find(doc), v = found.view;
       const overleaf = K.overleafProject(doc.location?.href) ? K.overleafInfo(doc) : undefined;
@@ -45,6 +47,7 @@
     }
     const record = saved.get(args.handle);
     if (!record) throw Error("Choose the citation again; the editor selection expired");
+    if (record.docs && action === "insert") { saved.delete(args.handle); return K.docsPaste(record.docs, args, doc); }
     if (record.overleaf && action === "insert") {
       return K.overleafPrepare(record, args, doc).then(result => { if (!result.pendingBibliography) saved.delete(args.handle); return result; }, error => { saved.delete(args.handle); throw error; });
     }

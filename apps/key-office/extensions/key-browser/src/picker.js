@@ -15,6 +15,7 @@
     if (!bibChoice.options.length) { const option = document.createElement("option"); option.value = ""; option.textContent = "No .bib file · copy BibTeX instead"; bibChoice.append(option); }
     if ([...bibChoice.options].some(option => option.value === parameters.get("bibliography"))) bibChoice.value = parameters.get("bibliography");
   }
+  if (service === "google-docs") { $("docs-choice").hidden = false; $("docs-note").hidden = false; $("docs-mode").onchange = () => { $("insert").textContent = $("docs-mode").value === "bibliography" ? "Insert bibliography" : "Insert citation"; }; }
   let items = [], chosen = new Map(), index = 0, revision = 0, workspaceId, settings;
   function draw() {
     $("results").replaceChildren();
@@ -46,7 +47,7 @@
   async function insert() {
     if (!chosen.size) return;
     $("insert").disabled = true;
-    try { const citation = await send({ keyUi: "cite", ids: [...chosen.keys()], workspaceId }); citation.href = K.citationHref(citation); close({ citation, settings: service === "overleaf" ? { ...settings, plainFormat: "latex", bibliography: bibChoice.value } : settings }); }
+    try { const citation = await send({ keyUi: "cite", ids: [...chosen.keys()], workspaceId }); citation.href = K.citationHref(citation); close({ citation, settings: service === "overleaf" ? { ...settings, plainFormat: "latex", bibliography: bibChoice.value } : service === "google-docs" ? { ...settings, docsMode: $("docs-mode").value } : settings }); }
     catch (error) { $("status").textContent = error.message; $("insert").disabled = false; }
   }
   $("insert").onclick = insert;

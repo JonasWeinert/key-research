@@ -14,11 +14,7 @@
       detail: web ? (pdf ? "Save this PDF to your library" : "Save this page to your library") : "Open a web page to save it to Key" };
   };
   K.overleafProject = function (url) { try { const u = new URL(url); return (u.hostname === "overleaf.com" || u.hostname.endsWith(".overleaf.com")) && /^\/project\/[^/]+/.test(u.pathname) ? u.origin + u.pathname.match(/^\/project\/[^/]+/)[0] : ""; } catch { return ""; } };
-  K.unsupportedService = function (url) {
-    let u; try { u = new URL(url); } catch { return ""; }
-    if (u.hostname === "docs.google.com" && u.pathname.startsWith("/document/")) return "Google Docs citation insertion needs a validated Docs integration. This document was left unchanged.";
-    return "";
-  };
+  K.docsDocument = function (url) { try { const u = new URL(url); return u.hostname === "docs.google.com" && u.pathname.startsWith("/document/"); } catch { return false; } };
   K.settings = function (value = {}) {
     return { theme: ["light", "dark", "system"].includes(value?.theme) ? value.theme : "system",
       plainFormat: ["latex", "markdown", "pandoc"].includes(value?.plainFormat) ? value.plainFormat : "markdown",

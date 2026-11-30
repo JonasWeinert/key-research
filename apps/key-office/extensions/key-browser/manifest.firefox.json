@@ -45,6 +45,7 @@
         "citation-links.js",
         "model.js",
         "editor.js",
+        "google-docs.js",
         "trigger.js",
         "content.js"
       ],

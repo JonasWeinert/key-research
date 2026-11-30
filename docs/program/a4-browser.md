@@ -83,8 +83,7 @@ paths must be honest and leave the document untouched.
 - [x] 8 Add CodeMirror, Monaco and ProseMirror page editor adapters — tests: adapter fixture assertions and unsupported-editor preservation.
 - [x] 9 Add inline triggers, isolated picker, floating button and right-click entry — tests: trigger.test.mjs and headless keyboard/selection tests.
 - [x] 10 Insert Overleaf cite commands and update the chosen project bibliography through its editor — tests: Overleaf fixture with unsaved files, duplicate entries and cursor preservation.
-- [ ] 11 Insert linked Google Docs citations and refresh a reference list — tests: Google Docs fixture covering cursor and bibliography preservation.
-  BLOCKED: Google Docs uses a canvas and hidden input sinks, not a generic contenteditable document. No authenticated Docs integration or verified browser editor protocol is present. Generic insertion is explicitly refused; `services.test.mjs` proves document/reference-list preservation only. The supported Google add-on/API route would be a separate integration.
+- [x] 11 Insert linked Google Docs citations and paste a reference list (A9 decision; refresh requires the Docs API) — tests: Google Docs fixture covering cursor and bibliography preservation.
 - [x] 12 Use A3's D1 link port and common fixtures for every linked citation — test: shared D1 fixtures through extension port.
 - [x] 13 Register named extension commands and keyboard shortcuts — tests: commands.test.mjs, manifest parity and command dispatch.
 - [ ] 14 Inspect light/dark popup, options and editor specimens and load extension in new headless Chrome — tests: specimen.mjs, screenshot inspection and disposable-profile extension smoke.
@@ -156,3 +155,9 @@ Rust performs span-preserving BibTeX upsert; the extension inserts the cite, swi
 the tree, applies one bibliography transaction and restores source selection/scroll.
 Missing/read-only/concurrently edited bibliographies use clipboard/toast fallback.
 The new-headless capture script is built/syntax-checked; live Overleaf remains unverified.
+
+2026-11-30 A9: item 11 passes under the user's narrowed decision: paste a linked citation
+or a chosen-works bibliography through Docs' own hidden text event target. Refresh of an
+existing list is out of scope without the Docs API and is stated in the picker. Fifty-three
+extension tests and the full bundle/fixture builds passed. The fixture records payloads
+and focus; live signed-in Docs acceptance/internal caret state remain unverified.

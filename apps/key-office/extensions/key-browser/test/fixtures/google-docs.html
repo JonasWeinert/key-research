@@ -1,1 +1,5 @@
-<!doctype html><title>Google Docs-like canvas fixture (no Docs API)</title><div class="kix-appview-editor"><canvas aria-label="Document content"></canvas><div class="kix-lineview" aria-label="Existing citation">(Existing, 2023)</div><div class="kix-reference-list">Existing reference list</div></div><iframe class="docs-texteventtarget-iframe" title="Text input"></iframe><div contenteditable="true" aria-label="Hidden text event target"></div>
+<!doctype html><html><head><meta charset="utf-8"><title>Google Docs-like input fixture</title><link rel="stylesheet" href="docs-fixture.css"></head><body>
+<h1>Research notes</h1><p class="muted">A Docs-like canvas with its own hidden text event target.</p>
+<div class="kix-appview-editor" tabindex="0" aria-label="Document content"><div class="kix-page"><h2>Evidence review</h2><p>Before <span aria-label="Existing citation">(Existing, 2023)</span> after.</p><h3>References</h3><p class="kix-reference-list">Existing reference list</p><div id="received-paste"></div></div></div>
+<iframe class="docs-texteventtarget-iframe" title="Docs text input"></iframe>
+<script type="module" src="docs-fixture.js"></script></body></html>

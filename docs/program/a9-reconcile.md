@@ -87,7 +87,7 @@ Preserve supplied Cargo target/profile variables and stop if free space drops be
       the page. If the .bib cannot be opened (read-only, missing), copy the entry to the
       clipboard and say so in a small toast. Test against a fixture that imitates
       Overleaf's file tree and two CM6 documents, including restore of the selection.
-- [ ] 7 Google Docs (A4 item 11). Decision: insert through Docs' own input path, a paste:
+- [x] 7 Google Docs (A4 item 11). Decision: insert through Docs' own input path, a paste:
       focus Docs' text event target and dispatch a paste carrying `text/html` (the
       linked in-text citation) and `text/plain`. "Insert bibliography" pastes the
       formatted reference list at the cursor. Refreshing an existing list is out of scope
@@ -250,3 +250,23 @@ actual page-side clipboard/toast routing. Logs: /tmp/a9-overleaf-*.log. The scre
 runner is test/overleaf-headless.mjs; capture/inspection and live signed-in Overleaf DOM
 compatibility remain outside-sandbox checks. File-tree selectors deliberately refuse
 ambiguous/unavailable editors rather than overwrite their text.
+
+### Item 7 — Google Docs paste input
+
+The service adapter saves Docs' own hidden text event target, focuses it and dispatches
+one paste carrying both escaped D1-linked text/html and text/plain. A bibliography mode
+pastes the chosen works' Rust-formatted reference list at the cursor. Active HTML/unsafe
+links are stripped from rich reference-list markup. No canvas or existing reference-list
+DOM is edited by the adapter; stale/replaced inputs and unacknowledged pastes are reported.
+The picker explicitly says that refreshing an existing list needs the Docs API and is not
+available, as the A9 decision requires. Generic insertion never edits Docs' hidden input.
+
+Observed passes: 53 extension tests, including the actual picker modes/notice and a
+same-origin hidden-input fixture recording MIME payloads, focus, formatting, existing-list
+preservation, stale input and unsafe/unacknowledged paste handling; both extension packages,
+full Electron bundle, static Docs/Overleaf fixture build and capture-runner syntax.
+Logs: /tmp/a9-docs-*.log. test/docs-headless.mjs captures both picker modes and their
+received paste with the extension loaded in new headless mode, when run by the reviewer.
+These tests do not establish acceptance of synthetic paste events by signed-in Google Docs,
+its internal canvas caret state, or a future Docs DOM version. No service login/browser was
+opened here, and no refresh capability is claimed.

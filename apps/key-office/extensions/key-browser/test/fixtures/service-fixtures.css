@@ -3,3 +3,8 @@ body { margin: 0; padding: 48px; background: var(--kx-bg-sunken); color: var(--k
 .file-tree button { background: transparent; border: 0; border-radius: 5px; width: 100%; text-align: left; padding: 8px; font: inherit; color: var(--kx-text); }
 .file-tree [aria-selected="true"] button { background: var(--kx-accent-soft); color: var(--kx-accent-text); }
 #editor { display: inline-block; width: 720px; height: 500px; background: var(--kx-bg); border: 1px solid var(--kx-line-strong); border-radius: 8px; overflow: hidden; }
+.kix-appview-editor { width: 850px; min-height: 570px; padding: 30px; background: var(--kx-bg); color: var(--kx-text); border: 1px solid var(--kx-line-strong); border-radius: 8px; }
+.kix-page { max-width: 650px; margin: 20px auto; font: 16px/1.8 var(--kx-font-serif); }
+.kix-appview-editor:focus-visible { outline: 2px solid var(--kx-accent); }
+.docs-texteventtarget-iframe { position: absolute; width: 1px; height: 1px; opacity: 0; border: 0; }
+#received-paste { margin-top: 30px; }
