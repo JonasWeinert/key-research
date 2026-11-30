@@ -21,3 +21,10 @@ test('all eight B1 builders are captured by shots and baselines in light and dar
   }
   assert.equal(new Set(baselines.map(shot => shot.path)).size, 110);
 });
+test('supplemental control captures include shell tabs without changing the certified surface set', () => {
+  const { cases } = createRequire(import.meta.url)('./action-controls-specimen.cjs');
+  assert.deepEqual(Object.keys(cases).sort(), ['fill-gallery', 'fill-review', 'record-page', 'shell-tabs', 'workspace-general', 'workspace-indexing']);
+  assert.ok(Object.values(cases).every(([selector, text]) => selector && text));
+  assert.deepEqual(cases['shell-tabs'], ['[data-group-strip]', 'Research questions']);
+  assert.equal(baselineShots('/tmp/baseline').length, 110);
+});

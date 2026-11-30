@@ -1,3 +1,4 @@
+import { groupTabsApi, shellLayoutApi } from "./actions-shell-layout";
 import { libraryAction } from "./actions-library";
 import { Button, Input } from "@key/design-system";
 import { Icon, type IconName } from "./icons";
@@ -102,6 +103,8 @@ interface TabState {
   /** The workspace this window shows; other windows' workspaces for the switcher. */
   workspaceId?: string;
   windowId?: string;
+  /** Numeric Electron id used by explicit UI catalogue actions. */
+  actionWindowId?: number;
   windowCount?: number;
   windows?: { windowId: string; workspaceId: string }[];
   /** Editor groups, left to right. */
@@ -203,23 +206,12 @@ const groupSummaries = (state: TabState) =>
   );
 const groupApis = new Map<string, TabsApi>();
 /** A group's strip acts on main through this (one object per group, so effects keyed on it stay put). */
-function groupApi(groupId: string): TabsApi {
-  let made = groupApis.get(groupId);
+function groupApi(windowId: number | undefined, groupId: string): TabsApi {
+  const key = `${windowId}:${groupId}`;
+  let made = groupApis.get(key);
   if (!made) {
-    made = {
-      activate: (tabId) => api().tabAction("activate", { tabId }),
-      close: (tabId) => api().tabAction("close", { tabId }),
-      reorder: (tabId, index) => api().tabAction("reorder", { tabId, index }),
-      showNewMenu: () => api().tabAction("new", { groupId }),
-      showMenu: (x, y) => api().tabAction("tab-menu", { x, y, groupId }),
-      showTabMenu: (tabId, x, y) => api().tabAction("tab-context-menu", { tabId, x, y }),
-      dropTab: (drop) => api().tabAction("drop-tab", drop as unknown as Record<string, unknown>),
-      tearOff: (tabId) => api().tabAction("tear-off", { tabId }),
-      notifyChromePressed: () => {
-        void api().tabAction("chrome-pressed");
-      },
-    };
-    groupApis.set(groupId, made);
+    made = groupTabsApi(bridge(), windowId, groupId);
+    groupApis.set(key, made);
   }
   return made;
 }
@@ -315,6 +307,8 @@ export default function App() {
       setError(String(e));
     }
   };
+  const shellLayout = shellLayoutApi(bridge(), tabs.actionWindowId);
+  const layoutTask = (run: () => Promise<unknown>) => void task(async () => { await run(); });
   const action = (name: string, payload?: Record<string, unknown>) =>
     void task(() => api().tabAction(name, payload));
   // App preferences, Settings and the first-run welcome.
@@ -882,7 +876,7 @@ export default function App() {
           { id: "highlights", label: "All highlights", icon: "quote", shortcut: "⌘⇧H", run: () => action("open-content", { section: "highlights", workspaceId }) },
           { id: "inspector", label: inspectorOpen ? "Hide inspector" : "Show inspector", icon: "panelRight", shortcut: "⌘⇧I", run: () => setInspectorOpen((o) => !o) },
           { id: "sidebar", label: sidebarCollapsed ? "Show sidebar" : "Hide sidebar", icon: "sidebar", run: () => setSidebarCollapsed((v) => !v) },
-          { id: "split", label: "Split right", icon: "split", shortcut: "⌘\\", run: () => action("split-right") },
+          { id: "split", label: "Split right", icon: "split", shortcut: "⌘\\", run: () => layoutTask(() => shellLayout.splitRight(tabs.activeTabId)) },
           { id: "capture", label: "Quick capture", icon: "plus", shortcut: "⌃⌥Space", run: () => action("quick-capture") },
           { id: "settings", label: "Key Settings", icon: "gear", shortcut: "⌘,", run: () => setSettingsSection("general") },
           { id: "workspace-settings", label: "Workspace settings…", icon: "folder", shortcut: "⌥⌘,", run: () => openSettingsTarget({ window: "workspace", section: "workspace" }) },
@@ -1170,7 +1164,7 @@ export default function App() {
           return (
             <GroupTabStrip
               key={group.id}
-              api={groupApi(group.id)}
+              api={groupApi(tabs.actionWindowId, group.id)}
               groupId={group.id}
               tabs={summaries.get(group.id) ?? []}
               first={index === 0}
@@ -1179,7 +1173,7 @@ export default function App() {
               style={{ position: "absolute", top: 0, left: rect.x, width: rect.width }}
               locateDrop={locateDrop}
               onContentDrag={contentDragging}
-              onFocusGroup={() => action("focus-group", { groupId: group.id })}
+              onFocusGroup={() => layoutTask(() => shellLayout.focusGroup(group.id))}
               chromeControl={index === 0 && sidebarCollapsed ? sidebarToggle : undefined}
               trailingControls={
                 <div className="key-chrome-layout-controls">
@@ -1189,7 +1183,7 @@ export default function App() {
                     title="Split right (⌘\)"
                     aria-label="Split right"
                     disabled={tabs.groups.length >= MAX_GROUPS}
-                    onClick={() => action("split-right", { tabId: group.activeTabId })}
+                    onClick={() => layoutTask(() => shellLayout.splitRight(group.activeTabId))}
                   >
                     <Icon name="split" />
                   </button>
@@ -1224,16 +1218,16 @@ export default function App() {
                 >
                   {!!(v.back?.length || v.forward) && (
                     <nav className="key-pane-history" aria-label="History">
-                      <button disabled={!v.back?.length} title={v.back?.length ? `Back to ${v.back.at(-1)} (⌘[)` : undefined} aria-label="Back" onClick={() => action("history", { viewId: v.id, step: -1 })}>
+                      <button disabled={!v.back?.length} title={v.back?.length ? `Back to ${v.back.at(-1)} (⌘[)` : undefined} aria-label="Back" onClick={() => layoutTask(() => shellLayout.history(v.id, -1))}>
                         <Icon name="chevronRight" size={13} style={{ transform: "scaleX(-1)" }} />
                       </button>
-                      <button disabled={!v.forward} title={v.forward ? `Forward to ${v.forward} (⌘])` : undefined} aria-label="Forward" onClick={() => action("history", { viewId: v.id, step: 1 })}>
+                      <button disabled={!v.forward} title={v.forward ? `Forward to ${v.forward} (⌘])` : undefined} aria-label="Forward" onClick={() => layoutTask(() => shellLayout.history(v.id, 1))}>
                         <Icon name="chevronRight" size={13} />
                       </button>
                       <ol className="key-pane-crumbs">
                         {(v.back ?? []).map((title, i, all) => (
                           <li key={i}>
-                            <button onClick={() => { for (let n = 0; n < all.length - i; n++) action("history", { viewId: v.id, step: -1 }); }}>{title}</button>
+                            <button onClick={() => { for (let n = 0; n < all.length - i; n++) layoutTask(() => shellLayout.history(v.id, -1)); }}>{title}</button>
                           </li>
                         ))}
                         <li aria-current="page">{v.title.replace(/ •$/, "")}</li>
@@ -1296,7 +1290,7 @@ export default function App() {
                   state={v.web}
                   viewId={v.id}
                   style={{ left: rect.x, top: rect.y - TAB_STRIP_HEIGHT, width: rect.width }}
-                  onStep={(step) => action("history", { viewId: v.id, step })}
+                  onStep={(step) => layoutTask(() => shellLayout.history(v.id, step as -1 | 1))}
                   onPage={(op) => action("web-page", { viewId: v.id, op })}
                 />
                 {/* Find PDF on a publisher's page: what happened and the ways on, above the page. */}
@@ -1337,8 +1331,8 @@ export default function App() {
         const sizes = () => dragSizes ?? tabs.groups.map((g) => g.size);
         const resize = (next: number[], done = false) => {
           setDragSizes(next);
-          if (done) action("resize-groups", { sizes: next, done: true });
-          else sendSash(() => void api().tabAction("resize-groups", { sizes: next }));
+          if (done) layoutTask(() => shellLayout.resize(tabs.groups.map(group => group.id), next, true));
+          else sendSash(() => void shellLayout.resize(tabs.groups.map(group => group.id), next, false));
         };
         const left = tabs.groups[sash.index],
           share = sizes()[sash.index] / (sizes().reduce((a, b) => a + b, 0) || 1);
@@ -1374,7 +1368,7 @@ export default function App() {
               sashDragging.current = false;
               setDragSizes(undefined);
             }}
-            onDoubleClick={() => action("equalize-groups")}
+            onDoubleClick={() => layoutTask(() => shellLayout.equalize())}
             onKeyDown={(e) => {
               if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
               e.preventDefault();

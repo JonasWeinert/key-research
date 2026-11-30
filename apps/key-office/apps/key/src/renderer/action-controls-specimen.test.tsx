@@ -3,6 +3,7 @@ import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 vi.mock("./GlobalDrawer", () => ({ GlobalDrawer: ({ children }: { children: React.ReactNode }) => children }));
+import { ShellTabControlsSpecimen } from "./action-shell-controls-specimen";
 import WorkspaceSettings from "./WorkspaceSettings";
 import FillSheet from "./FillSheet";
 import { createActionControlsHost, controlRun, controlWorkspace, controlRecord } from "./action-controls-specimen-model";
@@ -13,22 +14,23 @@ import { specimenInfo, specimenSettings, specimenWorkspace } from "./action-spec
 let root: Root, container: HTMLDivElement;
 beforeEach(() => {
   vi.useFakeTimers();
+  Object.defineProperty(HTMLElement.prototype, "scrollIntoView", { configurable: true, value() {} });
   vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
   Object.defineProperty(window, "matchMedia", { configurable: true, value: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }) });
   container = document.createElement("div"); document.body.append(container); root = createRoot(container);
 });
 afterEach(async () => { await act(async () => root.unmount()); container.remove(); vi.useRealTimers(); });
-it.each(["workspace-general", "workspace-indexing", "fill-gallery", "fill-review", "record-page"])("loads supplemental %s from actual controls with no unexpected calls", async surface => {
+it.each(["workspace-general", "workspace-indexing", "fill-gallery", "fill-review", "record-page", "shell-tabs"])("loads supplemental %s from actual controls with no unexpected calls", async surface => {
   const host = createActionControlsHost(), noop = () => {};
   (window as unknown as { key: unknown }).key = host.key;
-  await act(async () => root.render(surface === "record-page"
+  await act(async () => root.render(surface === "shell-tabs" ? <ShellTabControlsSpecimen bridge={host.key} /> : surface === "record-page"
     ? <WorkspaceContent viewId="control-view" spec={{ section: "record", workspaceId: specimenWorkspace, record: controlRecord }} visible tabs={{ tabs: [], activeTabId: "control-tab", activeViewId: "control-view" }} />
     : surface.startsWith("workspace-")
     ? <WorkspaceSettings section={surface === "workspace-indexing" ? "indexing" : "workspace"} onSection={noop} workspaceId={specimenWorkspace} onWorkspace={noop} invoke={host.invoke} workspaces={[controlWorkspace]} settings={specimenSettings} info={specimenInfo} onSettings={noop} onClose={noop} onWorkspacesChanged={noop} onRemoved={noop} />
     : <FillSheet invoke={host.invoke} workspaceId={specimenWorkspace} targets={[]} runId={surface === "fill-review" ? controlRun.id : undefined} onSaved={noop} onClose={noop} />));
-  const text = { "workspace-general": "Works added from a source", "workspace-indexing": "2 PDFs use an older analysis", "fill-gallery": "Start from a recipe", "fill-review": "Memory, sleep and learning", "record-page": "Revision 4" }[surface];
+  const text = { "workspace-general": "Works added from a source", "workspace-indexing": "2 PDFs use an older analysis", "fill-gallery": "Start from a recipe", "fill-review": "Memory, sleep and learning", "record-page": "Revision 4", "shell-tabs": "Research questions" }[surface];
   expect(container.textContent).toContain(text);
   expect(host.unexpected).toEqual([]);
   expect(host.calls.every(call => call.workspaceId === specimenWorkspace)).toBe(true);
-  expect(host.actionCalls.length).toBeGreaterThan(0);
+  if (surface !== "shell-tabs") expect(host.actionCalls.length).toBeGreaterThan(0);
 });

@@ -173,6 +173,13 @@ tests and explicit reviewer integration checks for those.
   12ai–ak entries are grouped with 12y–ah, preserving their tests and commits, to retain
   25 checklist entries. Failed reviewer pixels remain under 12al–an; pending diff does
   not block later work. No baseline, tolerance or capture flag is changed.
+  Item 12ar isolates the matching App layout/history and tab-strip reorder/drop adapters.
+  Existing activation/close/native menu/window paths remain in 12: activation's content
+  focus and close's final layout differ from current catalogue helpers, so they are not
+  mechanically substituted. Numeric actionWindowId is additive shell snapshot metadata;
+  persisted shell window ids keep their meaning. Alt+Left on the first tab supplies -1,
+  so typed reorder admits signed safe integers and retains the model's clamping.
+  Completed 12a–i are grouped with all evidence retained to keep 25 checklist entries.
 
 - Run 11 separates main fill start/control/active discovery (12ai–ak) and the actual
   control migration (12al) from item 12. Rust prepares fixed driver intents in the
@@ -320,7 +327,7 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   main catalogue/IPC/routing, real library/note integration, full typecheck/build and
   reviewer pixel diff. The diff after a03a49bb showed all 110 images match; item 11
   was separately ticked in be2168f6. Run 3 retains detailed behavior and test evidence.
-- [x] 12a–d Preserve action transport scheduling and add Rust list/search/create and
+- [x] 12a–i Preserve action transport scheduling and add Rust list/search/create and
   history/persisted UI/indexing contracts. Completed separately in 14507cf9, 18b3952a
   and 7dcfd3f1. Tests: preload/main action and priority tests, portable library_queries/
   library_control/catalogue/routes tests, real-host query/undo/indexing parity, full
@@ -334,7 +341,7 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   Verified 2026-11-30: supplied reviewer diff after 249d9434 covers dc4dfddd and reports
   all 110 light/dark images matching, zero changed pixels at channel tolerance 8.
   Re-ran the real action/view and specimen suites: 26 tests passed.
-- [x] 12e–i Add portable batch/hygiene/metadata, tag-plan/apply and reading/related
+  Items 12e–i add portable batch/hygiene/metadata, tag-plan/apply and reading/related
   contracts. Completed separately in bcc0952a, ae37a1c8 and 519cee16; run 5 records
   their tests. Tests: portable library_hygiene/library_tags/library_reading validation,
   exact JSON/schema/routes and real-host merge/origin/journal/hash/manual-status parity.
@@ -480,6 +487,11 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   ownership/focus, web navigation, effect ordering and explicit views; typecheck/build.
   Passed: all 56 focused cases across eight files, the eight history cases again after
   correcting a mock signature, full workspace typecheck and Electron bundle.
+- [ ] 12ar Migrate supported App layout/history and tab-strip reorder/drop controls.
+  Test: actions-shell-layout before/after production helper and real GroupTabStrip
+  keyboard interactions, exact numeric-window requests, signed reorder boundaries,
+  stale/missing targets and failure propagation; tab-drag and shell/renderer regressions,
+  supplemental shell-tabs specimen, typecheck/theme/build and reviewer pixel diff.
 - [ ] 12 Migrate remaining shell/library/notes commands and controls to catalogue calls.
   Test: focus/remap/selection/note suites, undo/indexing tests and pixel diff (3b, 11).
 - [ ] 13 Migrate files/terminal/media/import/citation controls, adding their Rust specs.

@@ -1,3 +1,4 @@
+import { ShellTabControlsSpecimen } from "./action-shell-controls-specimen";
 import { createRoot } from "react-dom/client";
 import FillSheet from "./FillSheet";
 import WorkspaceSettings from "./WorkspaceSettings";
@@ -17,13 +18,14 @@ import "./menu.css";
 import "./action-specimen.css";
 
 const query = new URLSearchParams(location.search), surface = query.get("surface") ?? "workspace-general";
-if (!["workspace-general", "workspace-indexing", "fill-gallery", "fill-review", "record-page"].includes(surface)) throw Error("Unknown control specimen surface");
+if (!["workspace-general", "workspace-indexing", "fill-gallery", "fill-review", "record-page", "shell-tabs"].includes(surface)) throw Error("Unknown control specimen surface");
 document.documentElement.dataset.theme = query.get("theme") === "dark" ? "dark" : "light";
 const host = createActionControlsHost(), noop = () => {};
 installActionSpecimenHost(host);
 (window as unknown as { actionSpecimenHost: unknown }).actionSpecimenHost = host;
 createRoot(document.getElementById("root")!).render(<main className="key-shell key-ui-root b1-specimen">
-  {surface === "record-page"
+  {surface === "shell-tabs" ? <ShellTabControlsSpecimen bridge={host.key} />
+    : surface === "record-page"
     ? <WorkspaceContent viewId="control-view" spec={{ section: "record", workspaceId: specimenWorkspace, record: controlRecord }} visible tabs={{ tabs: [], activeTabId: "control-tab", activeViewId: "control-view" }} />
     : surface.startsWith("workspace-")
     ? <WorkspaceSettings section={surface === "workspace-indexing" ? "indexing" : "workspace"} onSection={noop} workspaceId={specimenWorkspace} onWorkspace={noop} invoke={host.invoke} workspaces={[controlWorkspace]} settings={specimenSettings} info={specimenInfo} onSettings={noop} onClose={noop} onWorkspacesChanged={noop} onRemoved={noop} />

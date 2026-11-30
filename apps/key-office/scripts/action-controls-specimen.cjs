@@ -6,6 +6,7 @@ const cases = {
   'workspace-indexing': ['[data-workspace]', '2 PDFs use an older analysis'],
   'fill-gallery': ['.kx-fill', 'Start from a recipe'],
   'fill-review': ['.kx-fill', 'Memory, sleep and learning'],
+  'shell-tabs': ['[data-group-strip]', 'Research questions'],
   'record-page': ['.key-record-editor', 'Revision 4'],
 };
 async function main() {

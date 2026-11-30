@@ -571,6 +571,7 @@ function snapshot(w: ShellWindow) {
   const state = w.state;
   return {
     windowId: w.id,
+    actionWindowId: w.window.id,
     workspaceId: w.workspaceId,
     windowCount: liveShells().length,
     /** Which workspaces other windows show, for the switcher. */

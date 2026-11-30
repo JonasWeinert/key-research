@@ -32,6 +32,7 @@ describe("shell tab layout actions", () => {
     await run("ui.tab.pin", { tabId: "b", pinned: true });
     expect(first.state.groups[0].tabs.map(t => t.id)).toEqual(["b", "a", "c"]);
     await run("ui.tab.reorder", { tabId: "a", index: 0 });
+    await run("ui.tab.reorder", { tabId: "a", index: -1 });
     await run("ui.tab.reorder", { tabId: "b", index: 999 });
     expect(first.state.groups[0].tabs.map(t => t.id)).toEqual(["b", "a", "c"]);
     expect(activeWorkspaceTab(first.state)?.id).toBe("c");
@@ -39,7 +40,7 @@ describe("shell tab layout actions", () => {
     expect(pinned).toMatchObject({ tabs: [{ tabId: "b", pinned: true }, { tabId: "a", pinned: true }, { tabId: "c", pinned: false }] });
     await run("ui.tab.pin", { tabId: "b", pinned: false });
     expect(first.state.groups[0].tabs.map(t => [t.id, !!t.pinned])).toEqual([["a", true], ["b", false], ["c", false]]);
-    expect(calls).toEqual(Array(5).fill("changed")); expect(second.state).toEqual(untouched);
+    expect(calls).toEqual(Array(6).fill("changed")); expect(second.state).toEqual(untouched);
   });
   it("moves a named hidden tab, inserts at the requested index and removes an emptied source group", async () => {
     const { first, calls, run } = fixture();
