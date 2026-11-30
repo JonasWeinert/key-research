@@ -25,6 +25,14 @@ type Empty = Record<string, never>;
 type HistoryStep = { entry: JournalEntry | null; state: Record<string, unknown> };
 export type WorkspaceProperty = { name: string; type?: string; options?: string[]; formula?: string } & Record<string, unknown>;
 export interface LibraryActionContract {
+  "library.formula.catalog": [Empty, import("./FormulaBuilder").Catalog];
+  "library.formula.status": [Empty, { updating: boolean }];
+  "library.formula.evaluate": [{ formula: string; id?: string | null; properties?: Record<string, unknown> | null }, import("./formula").FormulaResult];
+  "library.formula.analyze": [{ formula: string; name?: string | null }, import("./FormulaBuilder").Analysis];
+  "library.formula.preview": [{ formula: string; ids?: string[] | null; limit?: number | null }, { rows: import("./FormulaBuilder").PreviewRow[] }];
+  "library.formula.print": [{ blocks: unknown }, { formula: string }];
+  "library.formula.prompt": [{ description: string }, { system: string; prompt: string; maxTokens: number; temperature: number; json: boolean }];
+  "library.formula.fromAnswer": [{ content: string }, { formula: string; explanation: string; analysis: import("./FormulaBuilder").Analysis }];
   "library.properties.list": [Empty, PropertyDefinition[]];
   "library.properties.save": [{ name: string; config: Record<string, unknown> }, null];
   "library.properties.rename": [{ name: string; newName: string }, { attribute: WorkspaceProperty }];

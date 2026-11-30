@@ -819,4 +819,99 @@ mod tests {
             );
         });
     }
+    #[test]
+    fn actions_formulas_share_real_catalogue_analysis_preview_and_read_only_evaluation() {
+        with_action_host(|legacy, run| {
+            let source = run(
+                "library.source.create",
+                json!({"source":{"kind":"reference","title":"Formula proof","indexStatus":"metadata","properties":{"Score":3,"Flag":false}}}),
+            );
+            let id = source["id"].as_str().unwrap();
+            run(
+                "library.properties.save",
+                json!({"name":"Score","config":{"type":"number"}}),
+            );
+            let before = run("library.source.get", json!({"id":id}));
+            let journal = run("library.history.list", json!({}));
+            assert_eq!(
+                run("library.formula.catalog", json!({})),
+                legacy("store_formula_catalog", json!({}))
+            );
+            assert!(
+                run("library.formula.catalog", json!({}))["properties"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|p| p["name"] == "Score")
+            );
+            assert_eq!(
+                run("library.formula.status", json!({})),
+                legacy("store_formula_status", json!({}))
+            );
+            let evaluated = run(
+                "library.formula.evaluate",
+                json!({"formula":"{Score} * 2","id":id}),
+            );
+            assert_eq!(
+                evaluated,
+                legacy(
+                    "store_formula_evaluate",
+                    json!({"formula":"{Score} * 2","id":id})
+                )
+            );
+            assert_eq!(evaluated["value"], 6.0);
+            assert_eq!(
+                run(
+                    "library.formula.evaluate",
+                    json!({"formula":"{Flag}","properties":{"Flag":false}})
+                )["value"],
+                false
+            );
+            let invalid = run("library.formula.analyze", json!({"formula":"1 +"}));
+            assert_eq!(invalid["ok"], false);
+            assert!(invalid["error"]["message"].is_string());
+            let preview = run(
+                "library.formula.preview",
+                json!({"formula":"{Score} * 2","ids":[id,"missing",id],"limit":0}),
+            );
+            assert_eq!(
+                preview,
+                legacy(
+                    "store_formula_preview",
+                    json!({"formula":"{Score} * 2","ids":[id,"missing",id],"limit":0})
+                )
+            );
+            assert_eq!(preview["rows"].as_array().unwrap().len(), 2);
+            assert_eq!(preview["rows"][0]["value"], 6.0);
+            assert_eq!(
+                run("library.formula.print", json!({"blocks":null})),
+                json!({"formula":"empty"})
+            );
+            let blocks = json!({"t":"op","op":"*","args":[{"t":"field","name":"Score"},{"t":"number","v":2}]});
+            assert_eq!(
+                run("library.formula.print", json!({"blocks":blocks})),
+                json!({"formula":"{Score} * 2"})
+            );
+            let prompt = run(
+                "library.formula.prompt",
+                json!({"description":"Double the score"}),
+            );
+            assert_eq!(
+                prompt,
+                legacy(
+                    "store_formula_prompt",
+                    json!({"description":"Double the score"})
+                )
+            );
+            assert!(prompt["prompt"].as_str().unwrap().contains("Score"));
+            let answer = run(
+                "library.formula.fromAnswer",
+                json!({"content":"{\"formula\":\"{Score} * 2\",\"explanation\":\"Double\"}"}),
+            );
+            assert_eq!(answer["analysis"]["ok"], true);
+            assert_eq!(answer["explanation"], "Double");
+            assert_eq!(run("library.source.get", json!({"id":id})), before);
+            assert_eq!(run("library.history.list", json!({})), journal);
+        });
+    }
 }

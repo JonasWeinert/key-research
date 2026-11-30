@@ -38,7 +38,7 @@ interface CatalogFunction {
   min: number;
   max: number | null;
 }
-interface Catalog {
+export interface Catalog {
   fields: CatalogField[];
   properties: CatalogField[];
   functions: CatalogFunction[];
@@ -52,7 +52,7 @@ interface FormulaProblem {
   start: number;
   end: number;
 }
-interface Analysis {
+export interface Analysis {
   ok: boolean;
   highlights: { kind: string; start: number; end: number }[];
   resultType: string;
@@ -60,7 +60,7 @@ interface Analysis {
   warnings: FormulaProblem[];
   blocks?: Block;
 }
-interface PreviewRow {
+export interface PreviewRow {
   id: string;
   title: string;
   value?: unknown;

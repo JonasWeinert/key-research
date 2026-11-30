@@ -175,8 +175,10 @@ tests and explicit reviewer integration checks for those.
   Remaining shell UI operations, source lookup/property controls and note/editor commands
   stay in 12; PDF toolbar/media controls stay in 13. Neither area is certified complete.
 - Run 6 isolates property contracts (12j) and shared property controls (12k) from 12.
-  Completed 12e/f/h are grouped with their original test/commit evidence retained above
-  and in run 5, keeping 25 checklist entries. No further area completion is implied.
+  Formula contracts (12l) and controls (12m) are isolated too. Completed 4–7, 12e/f/h
+  and 12g/i are grouped with original test/commit evidence retained in Progress, keeping
+  25 entries. Formula blocks remain explicit JSON data to preserve the existing printer's
+  null/empty/default behavior; the surrounding input is closed. No area completion implied.
 - Item 11 is split into contract (11a), main ownership/routing (11b), renderer transport
   (11c), then real-view integration (11). The first three change no view or control and
   have independent headless tests. Item 11 and all later UI items still require the
@@ -203,12 +205,11 @@ tests and explicit reviewer integration checks for those.
   tree and diffs it against that baseline; the result is at the top of your next prompt.
   Tick a UI item only when its tests pass and a reviewer diff that includes its commits shows
   zero changed images. If the diff shows a change, fix it before anything else.
-- [x] 4 Add versioned Rust spec/error contract and TS mirror with shared fixtures.
-  Test: portable `contract` Cargo tests and TS contract fixture test, full typecheck.
-- [x] 5–7 Add typed source reads/edits/trash/tags, collections and note reads/save/metadata/
-  delete functions, preserving legacy defaults and bodies. Completed separately in run 1.
-  Tests: portable library_reads/library_mutations/notes valid/invalid/closed-input tests,
-  exact command arguments, false/null/omitted values and note body preservation.
+- [x] 4–7 Add the versioned Rust/TS spec/error contract and typed source, collection and
+  note reads/edits, preserving defaults, manual origins, bodies and explicit workspaces.
+  Completed separately in run 1. Tests: contract cross-language fixtures, portable
+  library_reads/library_mutations/notes closed-input and exact-argument tests, full
+  typecheck; original implementation and verification evidence is retained in run 1.
 - [x] 8 Expose host list/run through existing dispatch and scheduling.
   Test: focused host action tests with temporary stores, legacy/result/error parity,
   portable catalogue/route tests, host compile, and `actions-priority.test.ts` proving
@@ -250,20 +251,13 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   contracts. Completed separately in bcc0952a, ae37a1c8 and 519cee16; run 5 records
   their tests. Tests: portable library_hygiene/library_tags/library_reading validation,
   exact JSON/schema/routes and real-host merge/origin/journal/hash/manual-status parity.
-- [x] 12g Migrate selection batch/overview, duplicate/merge, metadata, tag and notice
-  controls to explicit catalogue calls, preserving debounce, optimistic updates and undo.
-  Test: `actions-hygiene-views.test.tsx` before/after real-control behavior, action-view/
-  specimen/tag/selection/command regressions, full typecheck/theme/build and reviewer diff.
-  Verified 2026-11-30: supplied reviewer diff after 28387b67 covers a7a4dfe9; all
-  110 light/dark images match at channel tolerance 8, zero changed pixels. The real
-  hygiene/reading controls and main reading reporter suites passed again (15 cases).
-- [x] 12i Migrate reading-status and related-source library controls and picker calls.
-  Test: real reading/menu/unlink/picker behavior before and after migration, action/view
-  specimens, `src/main/reading-events.test.ts` before/after reporter behavior, full
-  typecheck/theme/build and reviewer pixel diff.
-  Verified 2026-11-30: supplied reviewer diff after 28387b67 covers 1b0d692a; all
-  110 light/dark images match at channel tolerance 8, zero changed pixels. The real
-  hygiene/reading controls and main reading reporter suites passed again (15 cases).
+- [x] 12g/i Migrate batch/duplicate/metadata/tag/notice and reading/related controls,
+  preserving debounce, optimistic updates, undo and explicit workspace/source/hash ids.
+  Completed separately in a7a4dfe9 and 1b0d692a. Tests: real before/after
+  actions-hygiene-views, main reading-events, tag/selection/commands and specimens,
+  full typecheck/theme/build. Verified 2026-11-30: reviewer diff after 28387b67 covers
+  both migrations; all 110 light/dark images match, zero changed pixels at tolerance 8.
+  Re-ran the real controls and reading reporter: 15 cases passed.
 - [x] 12j Add Rust workspace property definition and select-option contracts.
   Test: portable `library_properties` exact JSON/configuration/default/invalid-input
   cases, catalogue fixture/routes, real-host option merge/count, formula-reference rename
@@ -277,6 +271,15 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   renderer cases, full typecheck, theme check, Electron build and static main-view build
   passed. The next reviewer diff must include this property-control migration. No CSS,
   visible labels or rendered structure changed. TagManager's definition read is included.
+- [x] 12l Add Rust formula reference/status/evaluate/analyze/preview/print/draft contracts.
+  Test: portable `library_formulas` closed-envelope/default/exact-JSON cases, catalogue
+  fixture/routes and real-host source/map evaluation, ordered previews, parse errors,
+  block printing, prompt/answer parity and unchanged source/history; full typecheck.
+  Passed: all 32 portable tests, the focused real-host formula test and 21 TS cases.
+- [ ] 12m Migrate property formula evaluator and builder controls to the catalogue.
+  Test: `actions-formula-views.test.tsx` real before/after debounced analysis, ordered
+  samples, stale replies, blocks, errors and explicit values; database-builder regression,
+  property/action/view/specimen tests, full typecheck/theme/build and reviewer pixel diff.
 - [ ] 12 Migrate remaining shell/library/notes commands and controls to catalogue calls.
   Test: focus/remap/selection/note suites, undo/indexing tests and pixel diff (3b, 11).
 - [ ] 13 Migrate files/terminal/media/import/citation controls, adding their Rust specs.
