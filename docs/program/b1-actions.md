@@ -234,14 +234,15 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   Test: portable `library_queries`/catalogue/route tests and real temporary-store host parity.
 - [x] 12c Add Rust history, persisted UI and indexing actions for shell/library controls.
   Test: portable `library_control` tests, real host undo/redo/indexing tests and route tests.
-- [ ] 12d Migrate supported source/query/collection/note/history/index data calls in App,
+- [x] 12d Migrate supported source/query/collection/note/history/index data calls in App,
   WorkspaceSection, ReferenceLibrary, CollectionTree, NoteLibrary, NotePage, SourcePage,
   Inspector and the journal helper to typed catalogue calls, preserving queues/events.
   Test: `src/renderer/actions-views.test.tsx` (real query hints, manual edits, queued note
   writes, collection keyboard actions/cancellation), selection/command/note regressions,
   existing real-view specimens, full typecheck/build/theme check and reviewer pixel diff.
-  AWAITING DIFF: implementation and named tests pass in this run; the reviewer must capture
-  these commits against target/key-baselines. The preceding prompt covers earlier commits.
+  Verified 2026-11-30: supplied reviewer diff after 249d9434 covers dc4dfddd and reports
+  all 110 light/dark images matching, zero changed pixels at channel tolerance 8.
+  Re-ran the real action/view and specimen suites: 26 tests passed.
 - [ ] 12 Migrate remaining shell/library/notes commands and controls to catalogue calls.
   Test: focus/remap/selection/note suites, undo/indexing tests and pixel diff (3b, 11).
 - [ ] 13 Migrate files/terminal/media/import/citation controls, adding their Rust specs.
