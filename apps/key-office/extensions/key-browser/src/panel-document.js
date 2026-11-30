@@ -44,7 +44,7 @@
       const glyph = el('span', 'doc-glyph'); glyph.append(icon(overleaf ? 'overleaf' : 'document', 16));
       const text = el('div', 'doc-text'); text.append(el('h1', 'doc-title', scanned.title || state.tab.title || 'This document'));
       const sources = new Set(citations.flatMap(c => c.items.map(i => i.id ?? i.key)));
-      text.append(el('p', 'doc-meta', scanned.citations.length ? `${plural(scanned.citations.length, 'citation')} · ${plural(sources.size, 'source')}` : 'No citations yet'));
+      text.append(el('p', 'doc-meta', scanned.citations.length ? `${plural(scanned.citations.length, 'citation')} · ${plural(sources.size, 'source')}` : ({ overleaf: 'Overleaf project', 'google-docs': 'Google Doc' })[scanned.service] ?? 'Document'));
       head.append(glyph, text, button('', { kind: 'icon', icon: 'refresh', title: 'Read the document again', onClick: () => void load() }));
       box.append(head);
       if (!scanned.citations.length) {
