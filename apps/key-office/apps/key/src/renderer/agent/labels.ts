@@ -140,7 +140,9 @@ export function describe(item: Pick<ToolItem, "tool" | "title" | "detail" | "sta
   }
   const { name, rest } = split(item.title);
   if (cls === "edit") {
-    const paths = (rest || item.detail || "").split(/,\s*/).filter(Boolean);
+    // Codex says "Edit files" and lists the paths in its detail; Claude names the path.
+    const named = rest && /[/.]/.test(rest) ? rest : "";
+    const paths = (named || item.detail || "").split(/,\s*/).filter(Boolean);
     const target = paths.length > 1 ? plural(paths.length, "file") : paths[0] ? base(paths[0]) : "files";
     const verb = /^write$/i.test(name) ? (running ? "Writing" : "Wrote") : running ? "Editing" : "Edited";
     return { cls, text: `${verb} ${target}`, code: null, full: paths.join("\n") || full };
