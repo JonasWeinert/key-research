@@ -37,6 +37,9 @@ Rules for this half:
       a column reorders (manual rank) when the view is unsorted; "+" at the foot of a
       column adds a row with that value; columns can be hidden and collapsed. Sub-items
       show as a progress line on the parent's card when nested.
+  BLOCKED: The window supplies child counts but no completed-child count, so the requested
+  progress line cannot be populated without a configured rollup or an additional host result.
+  Relation group values also need a specified reference shape to support dropping safely.
 - [ ] 6.14 List layout: one compact line per row (title, then chosen properties as quiet
       trailing text and pills), sub-items nested with disclosure triangles, the same
       selection, context menu, keyboard and "New" row as the table.
@@ -61,6 +64,9 @@ Rules for this half:
       and "Progress" below updated with what was built and what is visually unverified.
 
 ## Contract requests
+
+- For board sub-item progress, expose completed and total direct-child counts without requiring users to add a rollup column; meanwhile no progress line is rendered.
+- Specify the relation group's `value` shape, including how anchors are retained, so a card drop can write an exact relation reference. The board model currently assumes the value is an ItemRef or an array of ItemRefs; it is not yet wired into the UI.
 
 - Specify which checkbox represents completion when a database has multiple checkbox columns; the row-page sub-item list currently uses the first checkbox column, and omits checks when there is none.
 
@@ -96,3 +102,4 @@ Rules for this half:
   reader dependencies, as in the earlier run. The theme-colour check passed.
 
 - 6.11 completed: nested table drops use the host's `setParent` operation and a host-filtered sibling window, with a depth-positioned indicator. The row sheet lists direct children in pages, adds them, opens their row references, and checks the first checkbox column when present. The specimen supports the hierarchy operations used here. Six focused vitest files passed (22 tests), Electron typecheck and theme-colour checks passed. The new interactions have not been visually inspected; the specimen remains a limited fixture rather than a full host implementation.
+- 6.13 started: the typed client and specimen can request windows within one group; layout option types and an unconnected board group/value model were added. Three focused vitest files passed (31 tests). The board UI, its interactions, and visual verification remain open; completion counts and relation group values need the contract details above.

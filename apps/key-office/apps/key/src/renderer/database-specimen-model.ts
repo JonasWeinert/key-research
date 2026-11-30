@@ -141,7 +141,7 @@ export function createDatabaseSpecimen(): Invoke {
           return [group];
         })
         : [];
-      const ordered = visible;
+      const ordered = typeof args.group === "string" && view.group === "status" ? visible.filter(row => String(row.cells.status ?? "") === args.group) : visible;
       return {
         revision,
         total: ordered.length,

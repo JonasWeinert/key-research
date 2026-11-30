@@ -7,6 +7,14 @@ export interface DatabaseRef { kind: string; id: string; anchor?: string | null 
 export interface ResolvedDatabaseRef extends DatabaseRef { title: string; exists: boolean; detail?: string | null; anchorLabel?: string | null }
 export interface DatabaseColumn { id: string; name: string; type: string; config: unknown; resultType?: "text" | "number" | "date" | "boolean" }
 export interface DatabaseFormulaCheck { ok: boolean; resultType?: "text" | "number" | "date" | "boolean"; error?: { message: string; from: number; to: number }; fields: { id: string; name: string; type: string }[] }
+export type DatabaseLayout = "table" | "board" | "list" | "gallery" | "calendar" | "timeline";
+export interface DatabaseLayoutOptions {
+  board?: { groupColumn: string; subGroupColumn?: string; hiddenGroups: string[]; collapsedGroups: string[]; properties: string[] };
+  list?: { properties: string[] };
+  gallery?: { properties: string[]; size: "small" | "medium" | "large" };
+  calendar?: { dateColumn: string; mode: "month" | "week" };
+  timeline?: { startColumn: string; endColumn?: string; zoom: "day" | "week" | "month" | "quarter"; properties: string[] };
+}
 export interface DatabaseSchema { columns: DatabaseColumn[]; titleColumn: string; views: Record<string, unknown>[] }
 export interface DatabaseRow { id: string; rank: string; subject: DatabaseRef | null; cells: Record<string, unknown>; revision: number; createdAt: number; updatedAt: number }
 export interface DatabaseWindowRow extends DatabaseRow { parentId: string | null; depth: number; childCount: number; context: boolean }
@@ -36,8 +44,8 @@ export function databaseCommands(invoke: Invoke, workspaceId: string) {
     create: (title: string) => invoke<DatabaseRecord>("store_database_create", { title }, workspaceId),
     formulaCheck: (databaseId: string, formula: string, columnId?: string) => invoke<DatabaseFormulaCheck>("store_database_formula_check", { databaseId, formula, ...(columnId ? { columnId } : {}) }, workspaceId),
     open: (databaseId: string) => invoke<DatabaseOpen>("store_database_open", { databaseId }, workspaceId),
-    window: (databaseId: string, view: DatabaseViewSpec, offset: number, limit: number, priority: "foreground" | "visible" = "foreground") =>
-      invoke<DatabaseWindow>("store_database_window", { databaseId, view, offset, limit, $priority: priority }, workspaceId),
+    window: (databaseId: string, view: DatabaseViewSpec, offset: number, limit: number, priority: "foreground" | "visible" = "foreground", group?: string) =>
+      invoke<DatabaseWindow>("store_database_window", { databaseId, view, offset, limit, $priority: priority, ...(group !== undefined ? { group } : {}) }, workspaceId),
     apply: (databaseId: string, baseRevision: number, ops: DatabaseOp[]) => invoke<DatabaseApply>("store_database_apply", { databaseId, baseRevision, ops }, workspaceId),
     rowIds: (databaseId: string, view: DatabaseViewSpec, offset: number, limit: number) => invoke<{ revision: number; ids: string[] }>("store_database_row_ids", { databaseId, view, offset, limit }, workspaceId),
     rowPosition: (databaseId: string, rowId: string, view: DatabaseViewSpec) => invoke<number | null>("store_database_row_position", { databaseId, rowId, view }, workspaceId),

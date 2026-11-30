@@ -57,3 +57,11 @@ it("exposes parent relationships and direct children through the phase 6 window 
   const after = await invoke<{ total: number }>("store_database_window", { view: { filter: { kind: "condition", column: "$parent", op: "is", value: "row-0" } }, offset: 0, limit: 50 });
   expect(after.total).toBe(0);
 });
+
+it("windows within one host group", async () => {
+  const invoke = createDatabaseSpecimen();
+  const result = await invoke<{ total: number; rows: { cells: { status: string } }[] }>("store_database_window", { view: { group: "status" }, group: "review", offset: 1, limit: 2 });
+  expect(result.total).toBe(67);
+  expect(result.rows).toHaveLength(2);
+  expect(result.rows.every(row => row.cells.status === "review")).toBe(true);
+});
