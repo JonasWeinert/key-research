@@ -27,7 +27,9 @@ async function main() {
           await page.getByLabel('Page 1 of 1', { exact: true }).waitFor();
         }
         const view = page.locator(fixture.selector);
-        await view.waitFor();
+        // The canvas world is a zero-size transformed layer; its nodes are what show.
+        await view.waitFor({ state: surface === 'canvas' ? 'attached' : 'visible' });
+        if (surface === 'canvas') await page.locator('.kx-canvas-node').first().waitFor();
         // Check real loaded content as well as the enclosing element.
         await page.waitForFunction(({ selector, text }) => document.querySelector(selector)?.textContent.replace(/\s+/g, ' ').includes(text), fixture);
         if (surface === 'source-inspector') {
