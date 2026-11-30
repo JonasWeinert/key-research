@@ -1,7 +1,7 @@
 import { fileRequest } from "./file-transport";
 import { FileOpenIn } from "./file-open-in";
 import { menuCommands, projectCommandMenus, type MenuCommand } from "./command-menu";
-import { recordShare, testMode, testWindowOptions } from "./test-mode";
+import { recordDrag, recordShare, testMode, testWindowOptions } from "./test-mode";
 import { routeDatabaseHistory } from "./database-edit-menu";
 import { startupMark } from "./startup-marks";
 import { placeSearchResultBeside, placeSearchResultTab } from "../shared/search-preview-model";
@@ -19,7 +19,6 @@ import {
   nativeImage,
   globalShortcut,
   nativeTheme,
-  Notification,
   type MenuItemConstructorOptions,
 } from "electron";
 import { existsSync } from "node:fs";
@@ -58,21 +57,23 @@ import { commandNotifications } from "./actions-events";
 import { registerActionIpc } from "./actions-ipc";
 import { RendererActionRouter, registerRendererActionReplies, rendererActionTarget } from "./actions-routing";
 import { UiActions, type UiWindowHost } from "./actions-ui";
-import { openDialogOptions, saveDialogOptions, type OsOpenDialog, type OsSaveDialog } from "../shared/actions-os";
+import type { OsOpenDialog, OsSaveDialog } from "../shared/actions-os";
 import { paneHistoryEntry as paneEntry, stepPaneHistory } from "./actions-pane-history";
 import { groupLayoutActions } from "./actions-group-layout";
 import { tabLayoutActions } from "./actions-tab-layout";
 import { requireUiOpenTarget, uiWindowSnapshot } from "./actions-shell";
 import { OfficeHost, WORD_EXTENSIONS, PRESENTATION_EXTENSIONS, isDocumentPath, isPresentationPath, officeKind, type OfficeKind } from "./office-host";
 import { registerSchedulerActivity } from "./scheduler-activity";
+import { SchedulerBridge } from "./scheduler-bridge";
 import { coldViewers, databaseResidencies, databaseResidencyAction, DatabaseResidencyController } from "./viewer-residency";
 import { databaseRowReveal } from "./database-row-reveal";
 import { DocumentFiles, READ_ONLY_DOCUMENT, type AutosaveResult } from "./document-files";
 import { OpenFileQueue, addFilesToWorkspace, clipboardFilePaths, duplicateFiles, filePathsPlist, renameFile } from "./workspace-drop";
 import { printPdf } from "./document-print";
-import { ShareCopies, shareFileName, showShareSheet } from "./share";
+import { shareFileName } from "./share";
+import { ElectronPresenter, NativeServices, RecordingPresenter, nativeServices, useNativeServices } from "./native-services";
 import { Launcher, launcherEnabled, moveFolder } from "./launcher";
-import { fatal, installErrorHandlers, notify, serveNotices, isTestRun } from "./app-notices";
+import { fatal, installErrorHandlers, logLine, notify, serveNotices, isTestRun } from "./app-notices";
 import { serveStatusItems } from "./status-items";
 import { STATUS_BAR_HEIGHT } from "../shared/status-items";
 import { registerMediaScheme, routeEmbeddedMedia, serveNoteMedia } from "./note-media";
@@ -319,6 +320,8 @@ function focusedShell(): ShellWindow {
   );
 }
 let registry: Registry;
+/** The hosts' channel to the kernel's ledger (main/scheduler-bridge.ts). */
+let schedulerBridge: SchedulerBridge | undefined;
 let pluginData: PluginDataLifecycle;
 const databaseResidency = new DatabaseResidencyController(databaseResidencyAction((name, params) => actionCatalogue.run(name, params)));
 function syncDatabaseResidency() {
@@ -836,13 +839,29 @@ async function openRecordFile(w: ShellWindow, workspaceId: string | undefined, r
 }
 
 /** Native OS services (os.*) over a window, shared by the os.* actions and the legacy preload. */
-async function openDialog(w: ShellWindow, request: OsOpenDialog) {
-  const result = await dialog.showOpenDialog(w.window, openDialogOptions(request));
-  return result.canceled ? [] : result.filePaths;
-}
-async function saveDialog(w: ShellWindow, request: OsSaveDialog) {
-  const result = await dialog.showSaveDialog(w.window, saveDialogOptions(request));
-  return result.canceled ? null : result.filePath ?? null;
+// The kernel builds each panel from the request and audits what was chosen (main/native-services.ts).
+const openDialog = (w: ShellWindow, request: OsOpenDialog, decision?: number) => nativeServices().open(w.window, request, decision);
+const saveDialog = (w: ShellWindow, request: OsSaveDialog, decision?: number) => nativeServices().save(w.window, request, decision);
+/** Drag-out, notifications, mail and system services as actions (os.*): the kernel decided,
+ *  builds and audits each; main draws what is window-bound (main/native-services.ts). */
+async function osService(w: ShellWindow, action: string, request: Record<string, unknown>, decision?: number): Promise<unknown> {
+  const services = nativeServices();
+  switch (action) {
+    case "os.drag.start":
+      return services.run(action, request, { contents: w.window.webContents }, decision);
+    case "os.notification.post":
+      return services.run(action, request, { clicked: () => { if (!w.window.isDestroyed()) { w.window.show(); w.window.focus(); } } }, decision);
+    case "os.notification.withdraw":
+      return services.run(action, request, {}, decision);
+    case "os.mail.compose":
+      await services.mail(request, decision);
+      return { composed: true };
+    case "os.services.invoke": {
+      if (!decision) throw Error("A system service runs only for an approved action");
+      return kernel().os.service(decision, { service: String(request.service ?? ""), text: String(request.text ?? "") });
+    }
+  }
+  throw Error(`No native service ${action}`);
 }
 // Files dropped or chosen, as library sources: library.import.files (its notification tells the windows).
 const importPaths = (workspaceId: string, paths: unknown, collectionId: unknown) =>
@@ -915,12 +934,13 @@ function uiHost(w: ShellWindow): UiWindowHost {
     readerFocus: target => readerFocus(target),
     runCommand: (viewId, commandId) => runViewCommand(w, viewId, commandId),
     verb: (verb, payload) => { if (!shellVerb) throw Error("The shell is not ready"); return shellVerb(w, verb, payload); },
-    openDialog: request => openDialog(w, request),
-    saveDialog: request => saveDialog(w, request),
+    openDialog: (request, decision) => openDialog(w, request, decision),
+    saveDialog: (request, decision) => saveDialog(w, request, decision),
     openPath: path => openPath(path),
     revealPath: path => revealPath(path),
     openWith: async (path, app) => openWith(path, app),
     zoteroPlugin: async op => { if (!zoteroPlugin) throw Error("Zotero sync is not ready"); return zoteroPlugin.plugin(op); },
+    osService: (action, request, decision) => osService(w, action, request, decision),
   };
   uiHosts.set(w, host);
   return host;
@@ -1474,25 +1494,29 @@ let accessRoute: AccessRoute | undefined;
 /** A fetch waits for the person in their browser: the system's notification says so (they may
  * be in another app, or in that browser), and a click brings the waiting tab forward. Key's
  * own notice stays in its windows until it is over (renderer: App.tsx). */
-const accessNotifications = new Map<string, Notification>();
+const accessNotifications = new Map<string, Promise<string | undefined>>();
 function accessNotification(need: (PersonNeeded & { title: string }) | { jobId: string; over: true }) {
   if ("over" in need) {
-    accessNotifications.get(need.jobId)?.close();
-    accessNotifications.delete(need.jobId);
+    withdrawAccessNotification(need.jobId);
     return;
   }
-  if (testMode || !Notification.isSupported()) return;
+  if (testMode) return;
   const article = need.title ? `“${need.title.length > 60 ? `${need.title.slice(0, 58)}…` : need.title}”` : "an article";
   const what = need.what === "check" ? `${need.host || "The site"} wants to check that you are human` : need.what === "page" ? `${need.host || "The page"} does not show the PDF by itself` : `Sign in${need.host ? ` at ${need.host}` : ""}`;
-  const notification = new Notification({ title: `${need.browser.name} needs you to get a PDF`, body: `${what} to get ${article}. Click to go to the tab.` });
-  notification.on("click", () => {
-    const browser = browserBridge?.show(need.jobId);
-    const app = browser && bridgeBrowser(browser.id);
-    if (app) void activateBrowser(app);
-  });
-  accessNotifications.get(need.jobId)?.close();
-  accessNotifications.set(need.jobId, notification);
-  notification.show();
+  withdrawAccessNotification(need.jobId);
+  const posted = nativeServices()
+    .notify({ title: `${need.browser.name} needs you to get a PDF`, body: `${what} to get ${article}. Click to go to the tab.` }, () => {
+      const browser = browserBridge?.show(need.jobId);
+      const app = browser && bridgeBrowser(browser.id);
+      if (app) void activateBrowser(app);
+    })
+    .catch(() => undefined);
+  accessNotifications.set(need.jobId, posted);
+}
+function withdrawAccessNotification(jobId: string) {
+  const posted = accessNotifications.get(jobId);
+  accessNotifications.delete(jobId);
+  void posted?.then((id) => { if (id) void nativeServices().withdraw(id); });
 }
 /** The banner's "finding" line is over for these tabs (the PDF came some other way, or none did). */
 function fetchingOver(tabs: OwnedView[]) {
@@ -1572,16 +1596,16 @@ const readerFinds = new Set<string>();
  * source: the system says so, and a click brings Key forward, where the page is open for
  * them to choose the PDF themselves. */
 function pageSavedNotification(title: string) {
-  if (testMode || !Notification.isSupported()) return;
+  if (testMode) return;
   const article = title ? `“${title.length > 60 ? `${title.slice(0, 58)}…` : title}”` : "an article";
-  const notification = new Notification({ title: "No PDF found, page saved", body: `Key saved the publisher’s page of ${article}. If you can see the PDF there, open it yourself. Click to go to Key.` });
-  notification.on("click", () => {
-    const window = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows().find((w) => !w.isDestroyed() && w.isVisible());
-    if (window?.isMinimized()) window.restore();
-    window?.show();
-    window?.focus();
-  });
-  notification.show();
+  void nativeServices()
+    .notify({ title: "No PDF found, page saved", body: `Key saved the publisher’s page of ${article}. If you can see the PDF there, open it yourself. Click to go to Key.` }, () => {
+      const window = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows().find((w) => !w.isDestroyed() && w.isVisible());
+      if (window?.isMinimized()) window.restore();
+      window?.show();
+      window?.focus();
+    })
+    .catch(() => undefined);
 }
 let signInService: SignInService | undefined;
 let webSearchService: WebSearch | undefined;
@@ -2285,16 +2309,8 @@ async function sourceOpen(source: any, hit?: any, results?: any[], w: ShellWindo
 }
 async function importSources(workspaceId?: string, w: ShellWindow = focusedShell()) {
   workspaceId ??= w.workspaceId;
-  const result = await dialog.showOpenDialog(w.window, {
-    properties: ["openFile", "multiSelections"],
-    filters: [
-      {
-        name: "PDFs",
-        extensions: ["pdf"],
-      },
-    ],
-  });
-  for (const path of result.filePaths) {
+  const chosen = await nativeServices().open(w.window, { multiple: true, kinds: [{ name: "PDFs", extensions: ["pdf"] }], allFiles: false });
+  for (const path of chosen) {
     const info: any = await registry.invoke(
       "library_import_file",
       { path },
@@ -2704,9 +2720,9 @@ async function openFromLauncher(workspaceId: string, options: { newWindow?: bool
       layout(target);
     }
     if (options.command === "add-files") {
-      const picked = await dialog.showOpenDialog(target.window, { title: "Add sources", properties: ["openFile", "multiSelections"] });
-      if (!picked.canceled && picked.filePaths.length) {
-        await registry.invoke("store_import_files", { paths: picked.filePaths, collectionId: null }, workspaceId);
+      const picked = await nativeServices().open(target.window, { title: "Add sources", multiple: true });
+      if (picked.length) {
+        await registry.invoke("store_import_files", { paths: picked, collectionId: null }, workspaceId);
         emit("library-changed");
       }
       await openContent(target, { section: "sources", workspaceId });
@@ -2902,15 +2918,16 @@ function deckThumbnail(path: string, edge: number): Promise<string | undefined> 
   });
 }
 async function chooseDocument(w: ShellWindow) {
-  const result = await dialog.showOpenDialog(w.window, {
-    properties: ["openFile", "multiSelections"],
-    filters: [
+  const chosen = await nativeServices().open(w.window, {
+    multiple: true,
+    allFiles: false,
+    kinds: [
       { name: "Documents and Presentations", extensions: [...WORD_EXTENSIONS, ...PRESENTATION_EXTENSIONS] },
       { name: "Documents", extensions: WORD_EXTENSIONS },
       { name: "Presentations", extensions: PRESENTATION_EXTENSIONS },
     ],
   });
-  for (const path of result.canceled ? [] : result.filePaths) openDocument(w, { path });
+  for (const path of chosen) openDocument(w, { path });
 }
 /** Saves a document tab; Save As (or a file it can't write back, or an untitled one) asks
  *  where. Returns false when the user cancelled. */
@@ -2923,12 +2940,13 @@ async function saveDocument(w: ShellWindow, view: OwnedView, saveAs = false): Pr
   if (saveAs || !path || READ_ONLY_DOCUMENT.test(path)) {
     const deck = formatOf(content) === "pptx";
     const base = path ? basename(path, extname(path)) : view.title || (deck ? "Untitled presentation" : "Untitled document");
-    const result = await dialog.showSaveDialog(w.window, {
+    const chosen = await nativeServices().save(w.window, {
       defaultPath: join(path ? dirname(path) : app.getPath("documents"), `${base}${path && !READ_ONLY_DOCUMENT.test(path) ? extname(path) : deck ? ".pptx" : ".docx"}`),
-      filters: deck ? PRESENTATION_FILTERS : DOCUMENT_FILTERS,
+      kinds: deck ? PRESENTATION_FILTERS : DOCUMENT_FILTERS,
+      allFiles: false,
     });
-    if (result.canceled || !result.filePath) return false;
-    path = result.filePath;
+    if (!chosen) return false;
+    path = chosen;
     // Another tab has that file open: it would be overwritten under it.
     const other = [...views.values()].find((v) => v !== view && v.contentKey === documentKey(path!));
     if (other) throw Error(`${basename(path)} is open in another tab. Close it first.`);
@@ -2982,12 +3000,12 @@ async function exportDocument(w: ShellWindow, view: OwnedView, format: string): 
   if (!kind) throw Error(`Key can't export ${format} files`);
   format = kind.format;
   const base = content.path ? basename(content.path, extname(content.path)) : view.title || "Untitled document";
-  const result = await dialog.showSaveDialog(w.window, {
+  const path = await nativeServices().save(w.window, {
     defaultPath: join(content.path ? dirname(content.path) : app.getPath("documents"), `${base}.${format}`),
-    filters: [{ name: kind.label, extensions: [format] }],
+    kinds: [{ name: kind.label, extensions: [format] }],
+    allFiles: false,
   });
-  if (result.canceled || !result.filePath) return undefined;
-  const path = result.filePath;
+  if (!path) return undefined;
   // The office action writes the copy (each engine's own way: WordCraft's PDF writer, the decks'
   // layouts) and refuses to replace the document's own file.
   await officeActions.run("document.export", { doc, format, path, ...(kind.params ? { params: kind.params } : {}) });
@@ -3050,9 +3068,6 @@ async function exportDocumentReporting(w: ShellWindow, view: OwnedView, format: 
   }
 }
 // ── Share (renderer/share, main/share.ts, docs/share.md) ──
-/** Copies made only to be shared (a document's PDF, a note's Markdown): swept at start, gone at quit. */
-let shareCopiesStore: ShareCopies | undefined;
-const shareCopies = () => (shareCopiesStore ??= new ShareCopies(join(app.getPath("temp"), "key-share")));
 type ExportEntry = { format: string; label: string; id?: string; params?: Record<string, unknown> };
 const CITATION_EXPORT_TITLES: Record<string, string> = { zotero: "Word Document for Zotero", word: "Word Document with Word Citations", plain: "Word Document with Plain Citations" };
 /** What a tab's Share needs that only main knows: a PDF's file and source, a document's file
@@ -3100,54 +3115,48 @@ async function shareInfoOf(view: OwnedView) {
   if (view.kind === "web" && view.web?.url) return { kind: "web", url: properUrlOf(view.web.url) };
   return { kind: content?.section ?? view.kind };
 }
-/** The share sheet with files (as they are), a document's copy in a format, a text file made
- *  for it (a note's Markdown), links or text. Copies made for it go a while after it closed. */
+/** The share sheet (os.share.show) with files (as they are), a document's copy in a format, a
+ *  text file made for it (a note's Markdown), links or text. The kernel decides it, writes and
+ *  later removes the copies, and picks what the sheet offers; main exports a document's copy
+ *  into the path the kernel gives and draws the sheet. `$decision`: the action's approval. */
 async function shareSheet(w: ShellWindow, p: Record<string, any>) {
-  const at = Number.isFinite(p.x) && Number.isFinite(p.y) ? { x: Number(p.x), y: Number(p.y) } : undefined;
-  let dir: string | undefined;
-  let filePaths: string[] = [];
+  const services = nativeServices();
+  const { $decision, document, x, y, ...rest } = p;
+  let decision = typeof $decision === "number" ? $decision : undefined;
+  let own: number | undefined;
+  const request: Record<string, unknown> = { ...rest, ...(Number.isFinite(x) && Number.isFinite(y) ? { x, y } : {}) };
+  if (!decision) {
+    const decided = await kernel().decide({ caller: { kind: "main" }, action: "os.share.show", params: request });
+    if (decided.verdict !== "allow") throw Error(decided.verdict === "refuse" ? decided.message : "Sharing was not approved");
+    decision = own = decided.id;
+  }
+  let outcome: "ok" | "error" = "error";
   try {
-    if (p.document) {
-      const view = views.get(String(p.document.viewId));
+    if (document) {
+      const view = views.get(String(document.viewId));
       const content = view?.content;
       const doc = content?.docId;
       if (!view || content?.section !== "document" || doc === undefined || !officeHost.isOpen(doc)) throw Error(`“${view?.title ?? "The document"}” is not open any more`);
       const deck = formatOf(content) === "pptx";
       const base = content.path ? basename(content.path, extname(content.path)) : view.title.replace(/ •$/, "") || (deck ? "Untitled presentation" : "Untitled document");
-      if (typeof p.document.format !== "string" && content.path && !READ_ONLY_DOCUMENT.test(content.path)) {
+      if (typeof document.format !== "string" && content.path && !READ_ONLY_DOCUMENT.test(content.path)) {
         // The file as it is: what is typed is saved into it first.
         await documents.autosave(view).catch(() => undefined);
-        filePaths = [content.path];
+        request.paths = [content.path];
       } else {
-        const wanted = typeof p.document.format === "string" ? p.document.format : deck ? "pptx" : "docx";
+        const wanted = typeof document.format === "string" ? document.format : deck ? "pptx" : "docx";
         const kind = (exportFormats(content) as ExportEntry[]).find((f) => (f.id ?? f.format) === wanted);
         if (!kind) throw Error(`Key can't share ${wanted} copies`);
-        dir = await shareCopies().folder();
-        const path = join(dir, shareFileName(base, kind.format));
+        const path = await kernel().os.copyPath(decision, base, kind.format);
         await officeActions.run("document.export", { doc, format: kind.format, path, ...(kind.params ? { params: kind.params } : {}) });
-        filePaths = [path];
+        request.paths = [path];
       }
-    } else if (p.textFile && typeof p.textFile.text === "string") {
-      const path = await shareCopies().text(String(p.textFile.name ?? "Untitled"), String(p.textFile.extension ?? "txt"), p.textFile.text);
-      dir = dirname(path);
-      filePaths = [path];
-    } else if (Array.isArray(p.paths)) {
-      const given = p.paths.filter((path: unknown): path is string => typeof path === "string" && path.startsWith("/")).slice(0, 200);
-      filePaths = (await Promise.all(given.map((path: string) => stat(path).then((s) => (s.isFile() ? path : undefined)).catch(() => undefined)))).filter((path): path is string => !!path);
-      if (given.length && !filePaths.length) throw Error(given.length > 1 ? "The files are not where Key last saw them" : "The file is not where Key last saw it");
     }
-    const copies = dir;
-    const shown = await showShareSheet(
-      w.window,
-      { filePaths, urls: Array.isArray(p.urls) ? p.urls : [], texts: Array.isArray(p.texts) ? p.texts : [] },
-      { at, record: testMode ? recordShare : undefined, closed: () => copies && shareCopies().release(copies) },
-    );
-    // No share sheet here (not macOS): the file is shown in its folder instead.
-    if (!shown && filePaths[0]) systemShell.showItemInFolder(filePaths[0]);
-    return { shared: shown, filePaths };
-  } catch (error) {
-    if (dir) void shareCopies().remove(dir);
-    throw error;
+    const result = await services.present<{ shared: boolean; filePaths: string[] }>(decision, request, { window: w.window });
+    outcome = "ok";
+    return result;
+  } finally {
+    if (own) void kernel().complete(own, outcome).catch(() => undefined);
   }
 }
 /** Export for Zotero / Word / Plain citations (`document.exportFor`, an office action): a Word
@@ -3159,14 +3168,15 @@ async function shareOfficeExport(w: ShellWindow, p: Record<string, unknown>) {
   if (!view || content?.section !== "document" || doc === undefined || !officeHost.isOpen(doc)) throw Error("This document is not open any more");
   const base = content.path ? basename(content.path, extname(content.path)) : view.title.replace(/ •$/, "") || "Untitled document";
   const label = typeof p.label === "string" ? p.label : String(p.option);
-  const result = await dialog.showSaveDialog(w.window, {
+  const chosen = await nativeServices().save(w.window, {
     defaultPath: join(content.path ? dirname(content.path) : app.getPath("documents"), shareFileName(`${base} (${label.replace(/…$/, "")})`, "docx")),
-    filters: [{ name: "Word Document", extensions: ["docx"] }],
+    kinds: [{ name: "Word Document", extensions: ["docx"] }],
+    allFiles: false,
   });
-  if (result.canceled || !result.filePath) return { path: undefined };
-  await officeActions.run(String(p.action), { doc, target: String(p.option), path: result.filePath });
-  notify("info", `Exported ${basename(result.filePath)}`);
-  return { path: result.filePath };
+  if (!chosen) return { path: undefined };
+  await officeActions.run(String(p.action), { doc, target: String(p.option), path: chosen });
+  notify("info", `Exported ${basename(chosen)}`);
+  return { path: chosen };
 }
 /** A document was written to `path`: its tab shows that file now (Save As from the editor too).
  *  `keepName`: Key named it (a new document's first save, or following its title); otherwise
@@ -3855,7 +3865,6 @@ app.on("before-quit", () => {
   quitRequested = true;
   // Ignore All words leave Chromium's (and macOS's) dictionary with the session.
   void spelling?.stop();
-  void shareCopiesStore?.clear();
   // Before any window starts closing its tabs.
   freezeWindows();
 });
@@ -3865,8 +3874,6 @@ else
     .whenReady()
     .then(async () => {
       startupMark("ready");
-      // Copies an earlier run made to share and could not remove (it crashed or was killed).
-      void shareCopies().sweep().catch(() => undefined);
       const root = resolve(app.getAppPath(), "../../../..");
       // The kernel authority (crates/key-kernel): every action call is decided there; while it
       // is down nothing runs, a notice says so, and it restarts by itself.
@@ -3885,9 +3892,12 @@ else
         packages: devPluginFolders(),
         secretsDir: join(app.getPath("userData"), "kernel"),
         secretsBackend: secretsChoice.backend,
+        // Test mode records native OS calls instead of making them.
+        ...(testMode ? { osPlatform: "fake" as const } : {}),
         onDown: (error) => notify("error", "Key's kernel stopped. Actions are paused until it restarts.", error.message),
         onUp: () => { notify("info", "Key's kernel restarted. Actions run again."); void bus.flush(); },
         onEvent: (name, result) => {
+          if (schedulerBridge?.kernelEvent(name, result)) return;
           themes.kernelEvent(name);
           // A revoked API client: a live event, so the local API closes its streams.
           if (name === "client.revoked") { bus.live("client.revoked", result); return; }
@@ -3899,9 +3909,24 @@ else
         },
       });
       useKernel(kernelClient);
+      // Workspace hosts take background slots from the kernel's ledger and report to it.
+      schedulerBridge = new SchedulerBridge({
+        kernel,
+        toHost: (workspaceId, args) => registry.invoke("scheduler_remote", args, workspaceId),
+        running: () => registry?.running() ?? [],
+      });
+      if (kernelClient.available()) await schedulerBridge.start();
       // Plugin data: declarations ahead of everything in each host, and the ledger's due jobs.
       pluginData = new PluginDataLifecycle({ kernel, actions: () => actionCatalogue, running: () => registry?.running() ?? [] });
       if (kernelClient.available()) pluginData.start();
+      // Native OS services: the kernel decides and builds them; main only draws window-bound ones.
+      const presenter = testMode
+        ? new RecordingPresenter({
+            share: (share) => recordShare({ filePaths: "filePaths" in share.item ? share.item.filePaths : [], urls: "urls" in share.item ? share.item.urls : [], texts: "texts" in share.item ? share.item.texts : [] }),
+            drag: recordDrag,
+          })
+        : new ElectronPresenter((message) => logLine("dialog", message));
+      useNativeServices(new NativeServices({ kernel, presenter: () => presenter }));
       if (!kernelClient.available()) notify("error", "Key's kernel is not built, so no action can run.", "Run npm run build:backend.");
       workspaceParent =
         process.env.KEY_WORKSPACE_PARENT ?? join(app.getPath("documents"), "Key");
@@ -3932,10 +3957,14 @@ else
           (app.isPackaged
             ? join(process.resourcesPath, "backend/libpdfium.dylib")
             : join(root, "vendor/pdfium/lib/libpdfium.dylib")),
-        prelude: () => [...hostKeyRequests(), feedsEnvironmentRequest(), powerStateRequest(), ...pluginData.preludeRequests()],
+        prelude: () => [...(schedulerBridge && kernelClient?.available() ? [schedulerBridge.prelude()] : []), ...hostKeyRequests(), feedsEnvironmentRequest(), powerStateRequest(), ...pluginData.preludeRequests()],
         // Background lookups filled sources in: open views refresh (the host throttles it).
-        // The kernel journals the facts and names their channels (crates/key-kernel/src/facts.rs).
-        onHostEvent: (workspaceId, name, result) => void bus.host(workspaceId, name, result),
+        // The kernel journals the facts and names their channels (crates/key-kernel/src/facts.rs);
+        // the scheduler's permits and reports go to the kernel's ledger (main/scheduler-bridge.ts).
+        onHostEvent: (workspaceId, name, result) => {
+          if (schedulerBridge?.hostEvent(workspaceId, name, result)) return;
+          void bus.host(workspaceId, name, result);
+        },
       });
       // The DOCX editor's engine, started with the first document (main/office-host.ts).
       officeHost = new OfficeHost(process.env.KEY_OFFICE_HOST_EXECUTABLE, documentSaved, {
@@ -4422,15 +4451,15 @@ else
           }
           if (command === "library_relink") {
             if (record) throw Error("Relink requires the library view");
-            const selected = await dialog.showOpenDialog((from ?? focusedShell()).window, {
+            const [selected] = await nativeServices().open((from ?? focusedShell()).window, {
               title: "Relink original PDF — content must match",
-              properties: ["openFile"],
-              filters: [{ name: "PDF", extensions: ["pdf"] }],
+              kinds: [{ name: "PDF", extensions: ["pdf"] }],
+              allFiles: false,
             });
-            if (selected.canceled) return { canceled: true };
+            if (!selected) return { canceled: true };
             const result = await registry.invoke(
               "library_import_file",
-              { path: selected.filePaths[0], expectedHash: args.hash },
+              { path: selected, expectedHash: args.hash },
               targetWorkspace,
             );
             emit("library-changed");
@@ -4521,11 +4550,8 @@ else
         rendererCommands.set(event.sender.id, menuCommands(metadata));
         if (readerOwner) emitTo(readerOwner, "view-commands-changed", { viewId: record.id });
       });
-      // Settings › Plugins › Activity: every running host's scheduler ledger (main/scheduler-activity.ts).
-      registerSchedulerActivity(ipcMain, (sender) => shell(sender), {
-        running: async () => (await registry.list()).map((w) => w.id).filter((id) => registry.isRunning(id)),
-        run: (name, params) => actionCatalogue.run(name, params),
-      });
+      // Settings › Plugins › Activity: the kernel's ledger, the only one (main/scheduler-activity.ts).
+      registerSchedulerActivity(ipcMain, (sender) => shell(sender), { run: (name, params) => actionCatalogue.run(name, params) });
       ipcMain.handle("key:app-settings", async (event) => {
         // A workspace window, or the workspaces window (its first-use tips read the settings).
         if (!launcher?.owns(event.sender) && bound(event.sender.id)?.kind !== "pdf") shell(event.sender.id);
@@ -4579,11 +4605,9 @@ else
       });
       ipcMain.handle("key:add-workspace", async (event) => {
         const w = shell(event.sender.id);
-        const result = await dialog.showOpenDialog(w.window, {
-          properties: ["openDirectory", "createDirectory"],
-        });
-        if (result.canceled) return null;
-        const added = await registry.add(result.filePaths[0], basename(result.filePaths[0]));
+        const [folder] = await nativeServices().open(w.window, { folders: "only" });
+        if (!folder) return null;
+        const added = await registry.add(folder, basename(folder));
         await refreshWorkspaces();
         return added;
       });
@@ -4614,9 +4638,9 @@ else
         const workspace = (await registry.known()).find((k) => k.id === workspaceId);
         if (!workspace) throw Error("This workspace is no longer available");
         if (liveShells().some((s) => s !== w && s.workspaceId === workspaceId)) throw Error("Close the other window showing this workspace first");
-        const picked = await dialog.showOpenDialog(w.window, { title: `Move “${workspace.name}” to…`, buttonLabel: "Move Here", defaultPath: dirname(workspace.root), properties: ["openDirectory", "createDirectory"] });
-        if (picked.canceled || !picked.filePaths[0]) return null;
-        const target = join(picked.filePaths[0], basename(workspace.root));
+        const [picked] = await nativeServices().open(w.window, { title: `Move “${workspace.name}” to…`, buttonLabel: "Move Here", defaultPath: dirname(workspace.root), folders: "only" });
+        if (!picked) return null;
+        const target = join(picked, basename(workspace.root));
         if (target === workspace.root) return null;
         if (await access(target).then(() => true, () => false)) throw Error(`That folder already has a “${basename(workspace.root)}”`);
         const showing = w.workspaceId === workspaceId;
@@ -4889,13 +4913,15 @@ else
       globalShortcut.register("Control+Alt+Space", quickCapture);
       app.on("will-quit", () => globalShortcut.unregisterAll());
       // ⌥-dragging a source out of the library: the files themselves, as Finder drags them.
+      // os.drag.start: the kernel decides and names the files that exist; main starts the session.
       ipcMain.on("key:start-file-drag", (event, paths: unknown) => {
-        const files = (Array.isArray(paths) ? paths : []).map(String).filter((path) => existsSync(path));
+        const files = (Array.isArray(paths) ? paths : []).filter((path): path is string => typeof path === "string");
         if (!files.length) return;
-        void app
-          .getFileIcon(files[0], { size: "normal" })
-          .then((icon) => event.sender.startDrag({ file: files[0], files, icon }))
-          .catch(() => {});
+        const record = bound(event.sender.id);
+        const owner = shellBySender(event.sender.id) ?? (record ? shellOfView(record.id) : undefined);
+        if (!owner) return;
+        const windowId = owner.window.id;
+        void nativeServices().drag(event.sender, files, undefined, { kind: "ui", windowId }).catch(() => {});
       });
       // "Send to…" on a PDF highlight: the window it is in asks where to put it.
       ipcMain.handle("key:reader-send-to", async (event, highlight: { annotationId: string; text: string; page: number; color?: string }) => {
@@ -5316,14 +5342,15 @@ else
           case "share-save": {
             if (typeof p.text !== "string") throw Error("Nothing to save");
             const extension = String(p.extension ?? "txt").replace(/[^a-z0-9]/gi, "") || "txt";
-            const result = await dialog.showSaveDialog(w.window, {
+            const chosen = await nativeServices().save(w.window, {
               defaultPath: join(app.getPath("documents"), shareFileName(String(p.name ?? "Untitled"), extension)),
-              filters: [{ name: String(p.filterName ?? extension.toUpperCase()), extensions: [extension] }],
+              kinds: [{ name: String(p.filterName ?? extension.toUpperCase()), extensions: [extension] }],
+              allFiles: false,
             });
-            if (result.canceled || !result.filePath) return { path: undefined };
-            await writeFile(result.filePath, p.text, "utf8");
-            notify("info", `Exported ${basename(result.filePath)}`);
-            return { path: result.filePath };
+            if (!chosen) return { path: undefined };
+            await writeFile(chosen, p.text, "utf8");
+            notify("info", `Exported ${basename(chosen)}`);
+            return { path: chosen };
           }
           case "share-print": {
             const path = String(p.path ?? "");
@@ -5601,13 +5628,11 @@ else
             await openRecordFile(w, p.workspaceId, p.recordId);
             break;
           case "link-folder": {
-            const result = await dialog.showOpenDialog(w.window, {
-              properties: ["openDirectory"],
-            });
-            if (!result.canceled) {
+            const [folder] = await nativeServices().open(w.window, { folders: "only" });
+            if (folder) {
               const linked: any = await registry.invoke(
                 "workspace_link_folder",
-                { projectId: p.projectId, path: result.filePaths[0] },
+                { projectId: p.projectId, path: folder },
                 p.workspaceId,
               );
               await registry.invoke(

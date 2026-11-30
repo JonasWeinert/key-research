@@ -10,7 +10,7 @@ fn first_party() -> PathBuf {
 
 fn host(plugins: &Path, data: &Path) -> Host {
     let registry = Registry::load_dir(plugins).unwrap();
-    Host { kernel: Kernel::new(registry, Audit::memory(), Some(data.join("plugins.json"))), secrets: None }
+    Host::new(Kernel::new(registry, Audit::memory(), Some(data.join("plugins.json"))), None)
 }
 
 fn events(h: &mut Host) -> Vec<String> {

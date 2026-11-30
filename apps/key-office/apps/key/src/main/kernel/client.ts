@@ -9,7 +9,7 @@ import { RustHost, type HostRequest } from "../rust-bridge";
 import type { ApiClient, ApiGrant } from "../../shared/local-api";
 import {
   KERNEL_UNAVAILABLE, type AgentSessionInfo, type AuditEntry, type Caller, type CallerActivity, type KernelCall, type KernelDecision, type KernelEffect,
-  type PluginGrant, type PluginInfo, type SecretInfo, type SecretsStatus, type SpecFacts, type Verdict, type WindowFacts,
+  type OsMail, type OsPrepared, type PluginGrant, type PluginInfo, type PluginWorkspaces, type SecretInfo, type SecretsStatus, type SpecFacts, type Verdict, type WindowFacts,
   type BusEvent, type EventFilter, type FactBatch, type HookBegun, type HookResult, type HookStepped, type KernelFact,
 } from "../../shared/kernel";
 
@@ -29,6 +29,9 @@ export interface KernelClientOptions {
   /** Where kernel.secrets keeps its file; secrets commands fail without it. */
   secretsDir?: string;
   secretsBackend?: "local" | "keychain";
+  /** "fake": the kernel records native OS calls instead of making them, and its ledger reads
+   *  no Mac signals (a user at the keyboard on power): tests and test mode. */
+  osPlatform?: "fake";
   onEvent?(name: string, result?: unknown): void;
   /** The kernel stopped: nothing runs until it is back. */
   onDown?(error: Error): void;
@@ -72,6 +75,7 @@ export class KernelClient {
     if (this.options.secretsDir) args.push("--secrets-dir", this.options.secretsDir, "--secrets-backend", this.options.secretsBackend ?? "local");
     const host: RustHost = new RustHost({
       executable: this.options.executable, args, label: "Key's kernel",
+      ...(this.options.osPlatform === "fake" ? { env: { KEY_KERNEL_OS: "fake", KEY_SCHEDULER_SIGNALS: "off" } } : {}),
       prelude: () => this.prelude(),
       onEvent: (name, result) => {
         try { this.options.onEvent?.(name, result); } catch {}
@@ -235,11 +239,38 @@ export class KernelClient {
     unlock: () => this.invoke<SecretsStatus>("secrets.unlock"),
     import: async (secrets: Record<string, { value: string; updatedAt?: number }>) => (await this.invoke<{ imported: number }>("secrets.import", { secrets })).imported,
   };
+  /** The one scheduler ledger (crates/key-kernel/src/ledger.rs). */
+  readonly scheduler = {
+    /** A `scheduler.*` action (activity, pause, resume, unload, limits, resident slots). */
+    action: <T = unknown>(name: string, params: Record<string, unknown>) => this.invoke<T>("scheduler.action", { name, params }),
+    request: (host: string, ticket: number, plugin: string, kind?: { class?: string; kind?: string }) =>
+      this.invoke<{ task: number | null; granted: boolean }>("scheduler.permit.request", { host, ticket, plugin, ...kind }),
+    finish: (task: number, usage: unknown, ok: boolean) => this.invoke<void>("scheduler.permit.finish", { task, usage, ok }),
+    release: (host: string) => this.invoke<void>("scheduler.permits.release", { host }),
+    report: (reports: unknown[]) => this.invoke<{ booked: number }>("scheduler.report", { reports }),
+    held: () => this.invoke<{ held: string[]; backgroundLimit: number }>("scheduler.held"),
+    tick: () => this.invoke<{ unload: string[]; waiting: number }>("scheduler.tick"),
+  };
+  /** Per-workspace grants for plugins (Q13). `workspaceId` undefined: All workspaces. */
+  readonly workspaceGrants = {
+    get: (plugin: string) => this.invoke<PluginWorkspaces>("grants.workspaces.get", { id: plugin }),
+    set: (plugin: string, workspaceId: string | undefined, granted: boolean) => this.invoke<PluginWorkspaces>("grants.workspaces.set", { plugin, ...(workspaceId ? { workspaceId } : {}), granted }),
+  };
   readonly os = {
     open: (path: string, caller?: Caller) => this.invoke<void>("os.file.open", { path, ...(caller ? { caller } : {}) }),
     reveal: (path: string, caller?: Caller) => this.invoke<void>("os.file.reveal", { path, ...(caller ? { caller } : {}) }),
     openWith: (path: string, app: string, caller?: Caller) => this.invoke<void>("os.file.openWith", { path, app, ...(caller ? { caller } : {}) }),
     apps: async (path: string) => (await this.invoke<{ apps: { id: string; title: string }[] }>("os.file.apps", { path })).apps,
+    /** An approved decision's presenter instruction (window-bound services). */
+    prepare: (decision: number, request: object) => this.invoke<OsPrepared>("os.prepare", { decision, request }),
+    /** The presenter's result; the kernel validates and audits it and answers the caller's result. */
+    finish: <T = Record<string, unknown>>(ticket: number, result: object) => this.invoke<T>("os.finish", { ticket, result }),
+    /** Where to write a copy made only to share (the kernel removes it after the sheet). */
+    copyPath: async (decision: number, name: string, extension: string) => (await this.invoke<{ path: string }>("os.share.copyPath", { decision, name, extension })).path,
+    mail: (decision: number, request: OsMail) => this.invoke<{ composed: boolean }>("os.mail.compose", { decision, request: request as Record<string, unknown> }),
+    service: (decision: number, request: { service: string; text: string }) => this.invoke<{ text: string | null }>("os.services.invoke", { decision, request }),
+    /** What the fake platform recorded (KEY_KERNEL_OS=fake). */
+    fakeCalls: async () => (await this.invoke<{ calls: Record<string, unknown>[] }>("os.fake.calls")).calls,
   };
 
   /** Stops the process for a crash test or quit; the supervisor restarts it unless `final`. */

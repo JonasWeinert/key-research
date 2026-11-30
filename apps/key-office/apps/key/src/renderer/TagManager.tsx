@@ -367,6 +367,8 @@ export default function TagManager({ invoke, workspaceId, onClose, focus }: { in
           <label className="kx-tm-search">
             <Icon name="search" size={12} />
             <input
+              // Initial focus belongs on the filter, never on the help button beside the title.
+              data-autofocus
               placeholder="Filter tags"
               value={query}
               aria-label="Filter tags"

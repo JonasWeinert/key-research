@@ -398,7 +398,7 @@ fn commands_make_the_same_notifications_as_before() {
 fn serve(dir: &std::path::Path, requests: &[Value]) -> Vec<Value> {
     let bus = Bus::open(dir.into(), 0).unwrap();
     let kernel = Kernel::open(Registry::load_dir(&plugins_dir()).unwrap(), Audit::memory(), None, bus);
-    let mut host = Host { kernel, secrets: None };
+    let mut host = Host::new(kernel, None);
     let mut input = Vec::new();
     for (i, r) in requests.iter().enumerate() {
         write_frame(&mut input, &json!({"id": i + 1, "command": r[0], "args": r[1]})).unwrap();

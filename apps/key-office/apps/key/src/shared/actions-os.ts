@@ -1,5 +1,6 @@
-/** Native OS services (plugin architecture §2.11, the `os.*` seams): the dialog requests main
- *  presents over a window. Shared by the os.dialog actions and the legacy preload dialogs. */
+/** Native OS services (plugin architecture §2.11, the `os.*` seams): the dialog requests. The
+ *  kernel turns them into the panel main draws (crates/key-kernel/src/native.rs). Shared by the
+ *  os.dialog actions and the legacy preload dialogs. */
 export type OsFileKind = { name?: string; extensions: string[] };
 export type OsOpenDialog = {
   title?: string; defaultPath?: string; buttonLabel?: string;
@@ -10,17 +11,6 @@ export type OsOpenDialog = {
   folders?: boolean | "only";
 };
 export type OsSaveDialog = { title?: string; defaultPath?: string; kinds?: OsFileKind[] };
-type OpenProperty = "openFile" | "openDirectory" | "multiSelections" | "createDirectory";
-const filters = (kinds?: OsFileKind[]) => kinds?.length ? [...kinds.map(kind => ({ name: kind.name ?? "Files", extensions: kind.extensions })), { name: "All files", extensions: ["*"] }] : undefined;
-/** Electron's open-panel options for a request: the one place they are made. */
-export function openDialogOptions(request: OsOpenDialog) {
-  const properties: OpenProperty[] = request.folders === "only" ? ["openDirectory", "createDirectory"] : ["openFile", ...(request.folders ? ["openDirectory" as const] : []), ...(request.multiple ? ["multiSelections" as const] : [])];
-  return { title: request.title, defaultPath: request.defaultPath, buttonLabel: request.buttonLabel, filters: request.folders === "only" ? undefined : filters(request.kinds), properties };
-}
-export function saveDialogOptions(request: OsSaveDialog) {
-  return { title: request.title, defaultPath: request.defaultPath, filters: filters(request.kinds), properties: ["createDirectory", "showOverwriteConfirmation"] as ("createDirectory" | "showOverwriteConfirmation")[] };
-}
-
 /** The preload's older one-path request (choosePath): a file to open, a file to save or a folder. */
 export interface PathRequest { mode: "open" | "save" | "folder"; title?: string; defaultPath?: string; extensions?: string[]; filterName?: string; allowFolders?: boolean }
 /** Its file kinds: one, named Bibliography unless named (as it always was). */

@@ -3,6 +3,7 @@
 // window closed, creates and opens them, and is what Key shows on launch and when the last
 // workspace window closes (see `launcherEnabled`). Renderer: src/renderer/launcher/.
 import { app, BrowserWindow, dialog, ipcMain, Menu, shell, type MenuItemConstructorOptions } from "electron";
+import { nativeServices } from "./native-services";
 import { access, mkdir, open, readFile, readdir, rename, stat } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 import { homedir } from "node:os";
@@ -236,10 +237,8 @@ export class Launcher {
     return this.isOpen() ? this.window! : undefined;
   }
   private async chooseFolder(title: string, defaultPath?: string, buttonLabel = "Choose") {
-    const options = { title, defaultPath, buttonLabel, properties: ["openDirectory", "createDirectory"] as ("openDirectory" | "createDirectory")[] };
-    const parent = this.dialogParent();
-    const result = parent ? await dialog.showOpenDialog(parent, options) : await dialog.showOpenDialog(options);
-    return result.canceled ? null : (result.filePaths[0] ?? null);
+    const [folder] = await nativeServices().open(this.dialogParent(), { title, defaultPath, buttonLabel, folders: "only" });
+    return folder ?? null;
   }
   /** What is at `path`: nothing, an empty folder, a Key workspace, a folder with files, or a file. */
   private async inspect(path: string) {

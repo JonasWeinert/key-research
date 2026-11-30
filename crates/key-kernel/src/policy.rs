@@ -68,6 +68,9 @@ pub struct Call {
     /// The person approved this call after an earlier `confirm` verdict.
     #[serde(default)]
     pub confirmed: bool,
+    /// For a `workspace` confirmation: `"all"` when the person chose All workspaces.
+    #[serde(default)]
+    pub grant_scope: Option<String>,
     /// How an external call arrived (`rest`, `mcp`, `events`, `agent`), for the audit trail.
     #[serde(default)]
     pub via: Option<String>,
@@ -304,6 +307,16 @@ pub(crate) fn decide_granted(call: &Call, grant: &Grant, name: &str, params: &Va
         && let Err(e) = confine(path, &grant.file_roots, false)
     {
         return refuse(403, "scope_denied", e);
+    }
+    // Files handed to the share sheet, a drag or a message stay inside the grant's folders.
+    if matches!(os_service(name), Some(OsService::Share | OsService::DragOut | OsService::Mail)) {
+        for key in ["paths", "attachments"] {
+            for path in p.get(key).and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str) {
+                if let Err(e) = confine(path, &grant.file_roots, false) {
+                    return refuse(403, "scope_denied", e);
+                }
+            }
+        }
     }
     if route == Some(Route::Office)
         && let Some(v) = office_refusal(grant, workspace.unwrap_or(""), name, p, call.facts.document.as_ref())

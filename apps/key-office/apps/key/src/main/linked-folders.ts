@@ -6,9 +6,10 @@
 // synced in full when it is back. Nothing is watched for workspaces no window shows; they
 // are synced in full when a window shows them again.
 import { existsSync, watch, type FSWatcher } from "node:fs";
-import { LINK_FOLDER_DIALOG, openDialogOptions } from "../shared/actions-os";
+import { LINK_FOLDER_DIALOG } from "../shared/actions-os";
+import { nativeServices } from "./native-services";
 import { sep } from "node:path";
-import { dialog, type BrowserWindow } from "electron";
+import type { BrowserWindow } from "electron";
 
 type Invoke = <T = unknown>(command: string, args: Record<string, unknown>, workspaceId: string) => Promise<T>;
 type Folder = { id: string; path: string; tracked: boolean; missing: boolean };
@@ -47,10 +48,9 @@ export class LinkedFolders {
   async handle(command: string, args: any, workspaceId: string, window?: BrowserWindow): Promise<unknown> {
     if (command === "linked_folder_choose") {
       // The os.dialog.open request Linked Folders sends (with library.folder.link) for the same chooser.
-      const options = openDialogOptions(LINK_FOLDER_DIALOG);
-      const chosen = window ? await dialog.showOpenDialog(window, options) : await dialog.showOpenDialog(options);
-      if (chosen.canceled || !chosen.filePaths[0]) return null;
-      return this.handle("store_linked_link", { path: chosen.filePaths[0] }, workspaceId);
+      const [chosen] = await nativeServices().open(window, LINK_FOLDER_DIALOG);
+      if (!chosen) return null;
+      return this.handle("store_linked_link", { path: chosen }, workspaceId);
     }
     const result = await this.invoke<any>(command, args, workspaceId);
     await this.afterCommand(command, args, result, workspaceId);

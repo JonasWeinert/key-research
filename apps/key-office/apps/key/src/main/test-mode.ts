@@ -56,6 +56,10 @@ export function recordPrint(job: TestState["printed"][number]) {
   note(`print: ${job.title} → ${job.output}`);
 }
 
+/** A drag main's recording presenter would have started (os.drag.start). */
+export function recordDrag(files: string[]) {
+  state.drags.push(files);
+}
 /** A share sheet in test mode: what it would have offered (the files exist until it is swept). */
 export function recordShare(job: TestState["shared"][number]) {
   state.shared.push(job);

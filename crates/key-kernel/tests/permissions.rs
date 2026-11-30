@@ -494,10 +494,7 @@ fn send(host: &mut Host, command: &str, args: Value) -> Value {
 #[test]
 fn one_audit_trail_per_client_across_rest_mcp_and_cli() {
     let dir = tempfile::tempdir().unwrap();
-    let mut host = Host {
-        kernel: kernel(Some(dir.path())),
-        secrets: None,
-    };
+    let mut host = Host::new(kernel(Some(dir.path())), None);
     let g = json!({"readOnly": true, "workspaceIds": ["w1"], "actionNames": null, "preapprovedDestructive": false, "os": [], "openExternalUrl": false, "fileRoots": []});
     let issued = send(
         &mut host,

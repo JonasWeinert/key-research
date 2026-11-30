@@ -30,9 +30,12 @@ Done: `crates/key-kernel` and `key-kernel-host` (docs/architecture/kernel-api.md
 | Item | Status |
 |---|---|
 | API client grants are still stored by B2's credential store in main and attached to each call; move the store into `kernel.permissions` (K9) | done (K9, `wave/k9-callers`) |
-| Share sheet, notifications, open and save panels, drag-out and mail: the kernel decides and audits them as actions, but they are still drawn by main's existing code (`share.ts`, `app-notices.ts`, `dialog.show*`, `startDrag`). `os.mail.compose` (`NSSharingService`) and `os.notification.post` (`UNUserNotificationCenter`) need an app bundle identity and a run loop in the kernel host; not built | open |
-| `os.services` (Services menu) not built | open |
-| Per-workspace data grants for plugins (Q13): plugin callers see every workspace | kernel done (K9: `grants.plugin.*`, per workspace and per action); the install sheet that asks and an editor in Settings › Plugins are open (K7) |
+| Share sheet, notifications, open and save panels, drag-out and mail as kernel services: `crates/key-kernel/src/native.rs` turns each approved decision into an exact instruction (panel filters and properties, the share sheet's one kind of item, existing files only, notification text), owns the share copies (written, released, swept), validates and audits results without paths; main's `native-services.ts` only draws (sheets, `ShareMenu`, `startDrag`, `Notification` under Key's bundle identity). Every `dialog.show{Open,Save}Dialog`, `ShareMenu`, `startDrag` and `new Notification` in main goes through it; `share.ts` keeps only the file-name helper, `app-notices.ts` no panel logic. Mail compose runs in the kernel (one-shot `--os-helper mail` with its own AppKit run loop). New actions `os.drag.start`, `os.notification.post/withdraw`, `os.mail.compose`, `os.services.invoke`. Tests: `crates/key-kernel/tests/native.rs` (9), `native-services.test.ts` (6), `actions-shell-dialogs.test.ts` through the real kernel | done (wave/k1b-native 45134078, 4cd18bec, a2722498) |
+| `os.services.invoke` (run a Services menu service on text, `NSPerformService`) | done (wave/k1b-native 45134078, 4cd18bec) |
+| `os.services.provide` (a plugin offering a Services menu entry) needs `NSServices` in Key's Info.plist and `NSApp.servicesProvider` in main's process, which Electron does not expose | open |
+| Native call sites pass paths; plugins.md §2.11 wants handles (`{workspaceId, itemId, file}`) for sandboxed plugins. Paths are confined to the caller's file folders (share, drag, mail attachments, `os.file.*`) | open (K8, K9) |
+| `KernelGate` asks through `workspaceSheet` (Allow, Allow in All Workspaces, Don't Allow) once it is constructed with it; K5's worker pool constructs the gate | open (K5) |
+| Per-workspace data grants for plugins (Q13): third-party plugin callers are asked once per workspace in Key's sheet (All workspaces offered), the answer persists in the kernel (`workspace-grants.json`, `grants.workspaces.get/set`), `scope.workspace`/`scope.windows` follow it; own actions and own plugin data are not asked for; first-party plugins have every workspace. K9's narrowing (`grants.plugin.*`) applies on top: what is narrowed away is refused, not asked. Tests: `third_party_plugins_ask_once_per_workspace_and_all_workspaces_is_offered`, `gate.test.ts` | done (wave/k1b-native fadf5ce7); the Settings › Plugins › Permissions list for it is K4/K7's |
 | `action.run` interceptors are listed by the kernel (`actions.owner` → `interceptors`) but not called yet; hooks dispatch is K6 | done (K6, wave/k6-events) |
 | Settings › Plugins: main answers `key:kernel-status`, `key:kernel-plugins`, `key:kernel-plugin-set`; the preload bridge and the page are K4's. Main's app plugins start and stop with `plugin.stateChanged` | done (wave/k4-ui: preload bridge, the page, live contributions, `plugin-state-changed` to every window) |
 | The renderer's catalogue (`key:actions`) still lists a disabled plugin's actions (calls are refused); filter discovery through `actions.visible` for the UI too | done (wave/k4-ui: `ActionCatalogueService.listFor`) |
@@ -71,7 +74,9 @@ Done: `crates/key-scheduler` (ledger, shares, preemption, idle borrowing on the 
 
 | Item | Status |
 |---|---|
-| One app-wide ledger: `key-kernel-host` now holds it (registered on enable, unregistered on disable, `invoke` per approved call, idle unload by tick, served as `scheduler.activity.list`). The workspace hosts still keep their own ledgers for in-process permits and CPU metering, and main's monitor (`scheduler-activity.ts`, `PluginActivity.tsx`) still merges the hosts'. Left: hosts report usage to the kernel's ledger and take permits from it (cross-process), then the monitor reads only the kernel | active (K1 part done, wave/k1-kernel) |
+| One app-wide ledger: `key-kernel-host` holds it and is the only authority. Hosts are attached in their prelude (`scheduler_remote`), request and return background permits as events over their channel (granted by the kernel's `scheduler.permit.granted`), report calls, tokens and database residency (`scheduler.report`), and hold what the kernel says is held (`scheduler.held`); `main/scheduler-bridge.ts` carries the messages. `scheduler.*` actions run in the kernel (except `scheduler.residency.set`, which runs in its host and is reported); the monitor reads only the kernel. A host run on its own keeps its local ledger. Tests: `crates/key-kernel/tests/ledger.rs` (2), `scheduler_host` remote test, `scheduler-bridge.test.ts` (2, real kernel), `scheduler-activity.test.ts` | done (wave/k1b-native b978972d, 5038ad2f) |
+| `docs/api/catalogue.json` was stale on main (K2's `plugin.data.*` and K3's `scheduler.*` were missing); regenerated here. API clients are refused `plugin.data.*` before their input is read, so the closed-input contract skips them: decide whether they belong in the public catalogue | open (K2) |
+| A host whose permit request gets no answer runs its work after 120 s (a kernel that is down must not stall its loops); hosts' slots are not released when a host exits (only through `scheduler.permits.release`, not yet called on host exit). `PluginActivity.tsx` still merges a list, now of one | open |
 | K1 adapter: the registry calls `register`/`unregister` and `invoke(action)`; `kernel.activity.list` is an alias of `scheduler.activity.list` | done (wave/k1-kernel) |
 | Indexing CPU is not metered (key-index threads); idle borrowing does not yet widen key-index's own concurrency (pause and pressure hold it) | open |
 | Main's PDF and document viewer residency is not reported to the ledger (databases are) | open |
@@ -97,6 +102,7 @@ Done: themes are plugin contributions. `key_plugin_api::theme` types every thema
 
 | Item | Status |
 |---|---|
+| Native services in the real app (K1b): Add sources and Link a folder open as sheets with the right filters; Save As and Export save panels (no All files where there was none); Share… shows the system sheet for a file, a note's Markdown and a document's PDF copy, and Mail/AirDrop still read the copy minutes later; ⌥-drag a source to Finder; the "No PDF found" and browser-access notifications show under Key's name and a click brings Key forward; `os.mail.compose` opens a new message in Mail with recipients and an attachment (the `--os-helper mail` run loop, from the packaged app's Resources, with no Dock icon); `os.services.invoke` with a text service | verify |
 | Overleaf insert and `.bib` upsert through the side panel itself (the page-level flow is verified live) | verify |
 | Google Docs: synthetic paste, export-read, bibliography insert/replace; optional OAuth path | verify |
 | Notion, Gmail, Word for the web insertion (or the clipboard fallback) | verify |
@@ -108,6 +114,9 @@ Done: themes are plugin contributions. `key_plugin_api::theme` types every thema
 | Vim layer on real keyboards and non-US layouts | verify |
 
 ## Known bugs and gaps (not yet assigned)
+
+- Decision (lead): the own-data `plugin.data.*` actions stay out of the public API/MCP catalogue; only plugins use them. `hosts` contribution shape goes into key-plugin-api and the manifest schema (with K8's declarative contributions).
+- Recapture the B1/K4 pixel baseline after K10 (themes) and K4b landed; the extension specimen timeout blocks the full `specimen:baselines`.
 
 - Agent: model lists are defaults plus typed or used names (a real list needs a runtime command in the fork). Provider slash commands are not forwarded (only Key's /new /retry /stop /window). Edit-and-resend can't rewind the provider conversation. Per-file revert is impossible after the provider writes (Copy patch instead). "Allow for thread" on a Key action allows that action for the rest of the thread.
 
@@ -195,11 +204,19 @@ Done:
 - Audit items 2–7 and 10 (palette empty text and footer, inspector notes preview and page label, Settings focus, Tags chip and fixed trailing columns, drop zone, `canvas.css` split and tokenised chrome). Whole-window shell specimens (sidebar, tab strip, status bar, Home, library, search) and Settings › Plugins specimens.
 - `check:ui-standards --all` is clean outside the database files (content stylesheets marked `ui-standards: content`, specimen hosts skipped).
 
+Done in K4b (`wave/k4b-shell`):
+- The `hosts` point (`contributions/hosts.tsx`): slots `app.start`/`app.end` (sheets, dialogs, overlays), `sidebar.footer`, `pane.dock` (a reader's docked panel, first host that accepts it) and `web.chrome` (over a browser tab's page), plus window drop targets. BiblioSheets, the reader panels (PDF and web), BrowserBar, Find PDF banner, sign-in card, the Zotero sheet, the tag manager, the review sheets, Add from source, the tracked-file, Markdown export and rename sheets and the model progress line are contributed from `renderer/plugins/*` (new: `ai`, `access`, `pdf`, `zotero`). App imports no plugin: its layer-lint entries went from 22 to 0 (baseline 487 → 461 with status-bar's three and `actions-library` → WorkspaceContent's one).
+- Palette rows: the area rows (new note, new canvas, library, tags, database search, reviews, highlights) are `palette` menu contributions; group `lead` puts them before the shell's own rows, keeping the order.
+- Status bar: the Zotero item (`zotero-status.tsx`, `leading`) and the background-work item (`work-status.tsx`, search) are contributions; a contributed item can open a popover (`popover`) and set its class. The bar shows the first item of an id.
+- Audit 8: the file view's inline error banner (`files/FileBanner.tsx`) and one 28px control height in the file, run and terminal toolbars, now the design system's `Toolbar`. Audit 9: the media annotation's place is a tag pill. The tag manager focuses its filter first, not the help button.
+- Audit 11: shell specimens for row hover, row selection with its preview, the 900px window, the tag manager and onboarding; a capture of the media annotations list. The capture runner takes `width` and `steps` (dispatch, click, hover, wait) per case.
+- Pixel gate: `target/key-baselines-k4b` at f85c22c3 (action, shell, media, files and keyboard specimens, 66 PNGs). Structural moves: every action and shell shot identical; deliberate changes reviewed as before/after sheets in `target/k4b-sheets`.
+
 Open:
-- App still imports areas for its sheets and hosts (BiblioSheets, ReaderPanel, WebReaderPanel, BrowserBar, Zotero sheet, TagManagerHost, ReviewSheetsHost, AddFromSource, model progress, palette rows such as tags/databases/reviews): needs an `overlays`/hosts point and palette rows as menu contributions. The status bar's Zotero item and work item are still the shell's.
-- Audit item 1, adopting `List`/`ListRow`/`SectionHeader`/`Toolbar`/`FieldRow` across views (library rows, inspector sections, "Linked from", tag manager, launcher, settings rows, files and terminal toolbars).
-- Audit items 8 (file view: inline banner, one 28px toolbar height) and 9 (media annotation chip as a tag pill).
-- Audit item 11, remaining specimens: tag manager, review screens, onboarding, launcher, hover and selected rows, 900px width.
+- `hosts` has no key-plugin-api shape yet (the TS data is local to the shell: id, slot, order, `ui`); add `Host` to `key-plugin-api` and the manifest schema with K8's declarative contributions.
+- Audit item 1, the rest: `List`/`ListRow`, `SectionHeader` and `FieldRow` are not yet adopted in the library rows, inspector sections, "Linked from", the tag manager rows, the launcher list or settings rows. Their rows are richer than `ListRow` (two-line clamps, top-aligned icons, 58px library rows), so each needs a decision on extending the primitive or keeping a modifier. Done: the files and terminal toolbars (`Toolbar`) and one rule for `.kx-inspector-actions`.
+- Audit item 11, the rest: specimens for the review screens and the launcher (the launcher is its own window, `main/launcher.ts`).
+- `app-settings` and the Settings › Plugins shots differ from the f85c22c3 baseline by K10's new Appearance row; recapture the baseline after K10.
 - Core plugins have no switch yet (Settings › Plugins shows them as always on); K7 decides when they can be switched off. (K7)
 - Database stylesheets: 469 `check:ui-standards --all` violations remain (db-ux). (db-ux)
 - The browser extension's specimen (`extensions/key-browser/test/specimen.mjs`) times out waiting for "Connected to Key" at b3edcf02, so `specimen:baselines` cannot complete.

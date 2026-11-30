@@ -76,6 +76,15 @@ grant in every workspace. Asking for them on install is K7's.
 | `audit.read` | `{after?, limit?}` → `{entries, last}` |
 | `secrets.status`, `secrets.list`, `secrets.set`, `secrets.delete`, `secrets.clear`, `secrets.unlock`, `secrets.import`, `secrets.values` | `kernel.secrets`; only main sends these; `values` is for host preludes |
 | `os.file.open`, `os.file.reveal`, `os.file.openWith`, `os.file.apps` | `{path, app?, caller?}`: performed through `NSWorkspace` after the decision |
+| `os.prepare` | `{decision, request}` → `{ticket, instruction}`: an approved `os.dialog.open/save`, `os.share.show`, `os.drag.start`, `os.notification.post/withdraw` decision becomes the exact instruction main's presenter draws (`crates/key-kernel/src/native.rs`, `main/native-services.ts`); each decision opens one ticket |
+| `os.finish` | `{ticket, result}` → the caller's result (`{paths}`, `{path}`, `{shared, filePaths}`, `{clicked}`), validated and audited without paths |
+| `os.share.copyPath` | `{decision, name, extension}` → `{path}`: where main writes a copy made only to share; the kernel removes it 10 minutes after the sheet (an hour if it never showed), at quit, and sweeps leftovers at start |
+| `os.mail.compose`, `os.services.invoke` | `{decision, request}`: performed by the kernel (`NSSharingService` in a one-shot `--os-helper mail` run loop; `NSPerformService` on a private pasteboard) |
+| `os.fake.calls` | what the fake platform recorded (`KEY_KERNEL_OS=fake`, used by tests and test mode) |
+| `grants.workspaces.get` / `grants.workspaces.set` | `{id}` / `{plugin, workspaceId?, granted}` → `{all, workspaces}`: a third-party plugin's workspaces (Q13) |
+| `scheduler.permit.request` / `.finish`, `scheduler.permits.release` | a host's background slot `{host, ticket, plugin, class?, kind?}` → `{task, granted}`; `{task, usage, ok}`; `{host}` (`crates/key-kernel/src/ledger.rs`) |
+| `scheduler.report` | `{reports: [{kind: call\|usage\|residency, …}]}`: hosts' metering, booked to plugins |
+| `scheduler.action`, `scheduler.control`, `scheduler.held`, `scheduler.tick` | the `scheduler.*` actions main routes here; the monitor's controls; what hosts hold; a tick while slots wait |
 | `events.command` | `{command, args, result, workspaceId}` → `{notices, followSharedFiles}`: a host command's facts, journaled (`facts.rs`) |
 | `events.host` | `{workspaceId, name, result}` → `{notices}`: a desktop host's own event |
 | `events.publish` | `{events: [{name, workspaceId?, context?, data?}], source?}` → `{events}`: facts main or a plugin (own `<id>.*` only) observed |
@@ -87,7 +96,7 @@ grant in every workspace. Asking for them on install is K7's.
 Events (id-0 frames): `plugin.stateChanged {id, state}`, `events.wake {plugin, event, cursor}`, `client.revoked {id}` (main delivers it as a live event on its `EventBus`, which closes that client's streams).
 
 `actions.decide` and `scope.workspace` take `via` (`rest`, `mcp`, `events`, `agent`): how an external call arrived. It is kept in the audit entry and its result; a `scope.workspace` naming `action` audits its refusal as that call's decision, so one trail (`clients.activity`) covers REST, MCP, the CLI and agents, refusals before a decision included. A client's write is the fact `action.changed` with `{caller, via}` as its data.
-Events (id-0 frames): `plugin.stateChanged {id, state}`, `events.wake {plugin, event, cursor}`, `theme.changed {theme, density}` (a choice, or the active theme's plugin turned off or on; main sends it on as the live event `theme.changed`, never a fact: the choice is kept in `plugins.json` and audited).
+Events (id-0 frames): `plugin.stateChanged {id, state}`, `events.wake {plugin, event, cursor}`, `scheduler.permit.granted {host, ticket, task}`, `scheduler.held {held, backgroundLimit}`, `theme.changed {theme, density}` (a choice, or the active theme's plugin turned off or on; main sends it on as the live event `theme.changed`, never a fact: the choice is kept in `plugins.json` and audited).
 
 ## Events and hooks (K6)
 
@@ -121,6 +130,8 @@ owner such as an agent's approval row; call again with `confirmed: true`), or `r
 `target_unavailable`, `invalid_params`. Main adds `kernel_unavailable` when the kernel is down:
 nothing runs then.
 
+A third-party plugin's first call into Key's data in a workspace is `confirm` with `by: "key"`, `reason: "workspace"` (Q13): Key's sheet (`main/kernel/workspace-sheet.ts`, through `KernelGate`) offers Allow, Allow in All Workspaces (`grantScope: "all"`) and Don't Allow; the answer persists in `<data-dir>/workspace-grants.json`. Its own actions and its own plugin data are not asked for; first-party plugins are granted every workspace.
+
 Order: alias and parameter mapping → the owner is on (every caller) → the person is allowed →
 the caller's grant (workspace, action patterns, read-only, `os` service, `openExternalUrl`,
 the request's workspace, the window's workspaces, file folders, Office documents) →
@@ -138,7 +149,7 @@ the plugins that require it (`dependencies` and providers of required `consumes`
 its effects in reverse order. Ownership is declared from manifests whether a plugin is on or
 off, so a disabled plugin's actions are refused by name.
 
-The kernel holds the app-wide `kernel.scheduler` ledger: a plugin is registered when it is
+The kernel holds the app-wide `kernel.scheduler` ledger, the only one: workspace hosts are attached to it in their prelude (`scheduler_remote`), ask it for background slots and report their calls, tokens and residencies over their own channel (`main/scheduler-bridge.ts`), and the activity monitor reads only it. a plugin is registered when it is
 turned on and unregistered when it is turned off; an approved call activates its owner
 (`enabled`/`idle` → `active`, a `plugin.stateChanged` event); a tick unloads idle ones
 (`active` → `idle`).

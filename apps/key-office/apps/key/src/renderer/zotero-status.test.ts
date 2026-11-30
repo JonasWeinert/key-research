@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { zoteroItem } from "./status-bar";
+import { zoteroItem } from "./zotero-status";
 import type { ZoteroSyncStatus } from "./library-api";
 
 const now = Date.parse("2026-11-26T12:00:00Z");

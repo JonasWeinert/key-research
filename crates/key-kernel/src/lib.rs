@@ -10,6 +10,8 @@ pub mod caller;
 pub mod facts;
 pub mod hooks;
 pub mod host;
+pub mod ledger;
+pub mod native;
 pub mod os;
 pub mod permissions;
 pub mod policy;
@@ -18,6 +20,7 @@ pub mod registry;
 pub mod runtime;
 pub mod seams;
 pub mod secrets;
+pub mod workspaces;
 pub mod themes;
 
 pub use audit::{Activity, Audit, AuditEntry};
@@ -140,6 +143,10 @@ pub struct Kernel {
     pub scheduler: key_scheduler::Scheduler,
     /// Per-site page-capability grants when the kernel has no data folder (tests).
     memory_site_grants: BTreeMap<String, std::collections::BTreeSet<String>>,
+    /// Which workspaces each third-party plugin may use (Q13).
+    pub workspace_grants: workspaces::WorkspaceGrants,
+    /// The hosts' background permits, waiting or running in [`Kernel::scheduler`].
+    pub permits: ledger::Permits,
     /// The event bus: the fact journal, consumers and their cursors (K6).
     pub bus: Bus,
     /// Hook listeners and the runs main is stepping through (K6).
@@ -201,6 +208,7 @@ impl Kernel {
             .and_then(|p| std::fs::read_to_string(p).ok())
             .and_then(|t| serde_json::from_str(&t).ok())
             .unwrap_or_default();
+        let workspace_grants = workspaces::WorkspaceGrants::open(choices_path.as_ref().and_then(|p| p.parent()).map(|d| d.join("workspace-grants.json")));
         let mut kernel = Kernel {
             registry,
             register: Register::new(),
@@ -215,6 +223,8 @@ impl Kernel {
             events: Vec::new(),
             scheduler: key_scheduler::Scheduler::new(key_scheduler::Policy::for_machine()),
             memory_site_grants: BTreeMap::new(),
+            workspace_grants,
+            permits: ledger::Permits::default(),
             bus,
             hooks: Hooks::new(),
             started: false,
@@ -641,6 +651,15 @@ impl Kernel {
                 if let Some(narrow) = self.permissions.plugin_grant(plugin_id) {
                     grant.workspace_ids = narrow.workspace_ids.clone();
                 }
+                // Q13: a third-party plugin has only the workspaces the person allowed it.
+                if !self.first_party(plugin_id) {
+                    let asked = self.workspace_grants.workspace_ids(plugin_id);
+                    grant.workspace_ids = match (grant.workspace_ids.take(), asked) {
+                        (None, asked) => asked,
+                        (narrow, None) => narrow,
+                        (Some(narrow), Some(asked)) => Some(narrow.into_iter().filter(|w| asked.contains(w)).collect()),
+                    };
+                }
                 Some(grant)
             }
         }
@@ -722,7 +741,51 @@ impl Kernel {
         if let Some(verdict) = policy::plugin_data_verdict(call, action, params, manifest) {
             return verdict;
         }
+        // Q13: a third-party plugin asks once in each workspace before it reaches Key's data
+        // there. Its own actions and its own plugin data (checked above) are not asked for.
+        let mut grant = grant;
+        if let Caller::Plugin { plugin_id } = &call.caller
+            && !self.first_party(plugin_id)
+            && owner != Some(plugin_id.as_str())
+            && !action.starts_with("plugin.data.")
+            && let Some(ws) = call.workspace_id.as_deref().or_else(|| params.get("workspaceId").and_then(Value::as_str))
+            && !self.workspace_grants.allowed(plugin_id, ws)
+        {
+            // Nothing is asked for a call its manifest refuses anyway.
+            if let Some(reason) = policy::grant_refusal(&grant, action, facts.unwrap_or(&register::Facts::default())) {
+                return refuse(403, "scope_denied", reason);
+            }
+            if !call.confirmed {
+                return Verdict::Confirm { by: policy::Asker::Key, reason: "workspace".into() };
+            }
+            let all = call.grant_scope.as_deref() == Some("all");
+            self.workspace_grants.set(plugin_id, if all { None } else { Some(ws) }, true);
+            self.audit.append("grant", &call.caller.to_string(), plugin_id, Some(ws), if all { "allWorkspaces" } else { "workspace" }, None);
+            grant.workspace_ids = self.workspace_grants.workspace_ids(plugin_id);
+        }
         policy::decide_granted(call, &grant, action, params, facts, route)
+    }
+
+    /// Plugins Key ships are granted every workspace at build time.
+    fn first_party(&self, plugin: &str) -> bool {
+        self.registry.manifest(plugin).is_some_and(|m| m.publisher.id == "org.key")
+    }
+
+    /// Allows a plugin one workspace (or all, with `None`), or stops allowing it (Settings ›
+    /// Plugins › Permissions, or the sheet's choice). Takes effect on the next call.
+    pub fn grant_workspace(&mut self, plugin: &str, workspace: Option<&str>, granted: bool) -> Result<(), String> {
+        if self.registry.manifest(plugin).is_none() {
+            return Err(format!("No plugin {plugin}"));
+        }
+        self.workspace_grants.set(plugin, workspace, granted);
+        let outcome = match (workspace, granted) {
+            (None, true) => "allWorkspaces",
+            (None, false) => "revokedAll",
+            (Some(_), true) => "workspace",
+            (Some(_), false) => "revoked",
+        };
+        self.audit.append("grant", "main", plugin, workspace, outcome, None);
+        Ok(())
     }
 
     /// How an approved call ended: `ok`, `error` (with its code) or `declined`.
@@ -736,12 +799,18 @@ impl Kernel {
         Ok(())
     }
 
+    /// An approved decision whose result is not in yet: `(caller, action, workspace)`. Native
+    /// services open their tickets only on one of these.
+    pub fn approved(&self, decision: u64) -> Option<(String, String, Option<String>)> {
+        self.pending.get(&decision).map(|p| (p.caller.clone(), p.action.clone(), p.workspace.clone()))
+    }
+
     /// The windows of `windows` this caller's grant may see (results of `ui.*` reads).
     pub fn scope_windows(&mut self, caller: &Caller, grant: Option<Grant>, windows: &[WindowFacts]) -> Result<Vec<u64>, Verdict> {
         if let Some(v) = self.caller_plugin_refusal(caller) {
             return Err(v);
         }
-        let call = Call { caller: caller.clone(), grant, action: String::new(), params: Value::Null, workspace_id: None, spec: None, facts: CallFacts::default(), confirmed: false, via: None };
+        let call = Call { caller: caller.clone(), grant, action: String::new(), params: Value::Null, workspace_id: None, spec: None, facts: CallFacts::default(), confirmed: false, grant_scope: None, via: None };
         let Some(grant) = self.grant_for(&call) else { return Err(refuse(401, "unauthorized", "API client has been revoked")) };
         Ok(windows.iter().filter(|w| policy::window_allowed(&grant, w)).map(|w| w.window_id).collect())
     }
@@ -751,7 +820,7 @@ impl Kernel {
         if let Some(v) = self.caller_plugin_refusal(caller) {
             return v;
         }
-        let call = Call { caller: caller.clone(), grant, action: String::new(), params: Value::Null, workspace_id: Some(workspace_id.into()), spec: None, facts: CallFacts::default(), confirmed: false, via: None };
+        let call = Call { caller: caller.clone(), grant, action: String::new(), params: Value::Null, workspace_id: Some(workspace_id.into()), spec: None, facts: CallFacts::default(), confirmed: false, grant_scope: None, via: None };
         match self.grant_for(&call) {
             None => refuse(401, "unauthorized", "API client has been revoked"),
             Some(g) if !g.workspace_allowed(workspace_id) => refuse(403, "scope_denied", "Workspace is outside this client's grant"),
@@ -774,7 +843,7 @@ impl Kernel {
     /// Which of these actions a caller may see (discovery: REST, MCP `tools/list`, agents).
     /// Actions of turned-off plugins are hidden from everyone. Returns `(name, mutates)`.
     pub fn visible(&mut self, caller: &Caller, grant: Option<Grant>, specs: &[SpecFacts]) -> Result<Vec<(String, bool)>, Verdict> {
-        let call = Call { caller: caller.clone(), grant, action: String::new(), params: Value::Null, workspace_id: None, spec: None, facts: CallFacts::default(), confirmed: false, via: None };
+        let call = Call { caller: caller.clone(), grant, action: String::new(), params: Value::Null, workspace_id: None, spec: None, facts: CallFacts::default(), confirmed: false, grant_scope: None, via: None };
         if let Some(v) = self.caller_plugin_refusal(caller) {
             return Err(v);
         }

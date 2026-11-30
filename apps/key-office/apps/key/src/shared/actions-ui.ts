@@ -108,6 +108,11 @@ export interface UiActionParams {
   "os.file.openWith": { windowId: number; path: string; app?: string };
   "os.url.open": { windowId: number; url: string; external?: boolean; background?: boolean; pdfFor?: { workspaceId?: string; sourceId: string; title?: string }; placement?: UiPlacement };
   "os.share.show": { windowId: number; document?: { viewId: string; format?: string }; textFile?: { text: string; name?: string; extension?: string }; paths?: string[]; urls?: string[]; texts?: string[]; x?: number; y?: number };
+  "os.drag.start": { windowId: number; paths: string[] };
+  "os.notification.post": { windowId: number; title: string; subtitle?: string; body?: string; silent?: boolean };
+  "os.notification.withdraw": { windowId: number; id: string };
+  "os.mail.compose": { windowId: number; to?: string[]; subject?: string; body?: string; attachments?: string[] };
+  "os.services.invoke": { windowId: number; service: string; text: string };
 }
 /** Where an opened view goes: beside a pane ("split") or in its place with history ("here"). Omitted: a tab in the focused group. */
 export interface UiPlacement { mode: "split" | "here"; fromViewId: string }
@@ -253,6 +258,11 @@ const specs: { [K in UiActionName]: { title: string; description: string; params
   "os.file.openWith": { title: "Open a file with an application", description: "Without app, lists the applications that can open the file and the one last chosen for its type (menu). With an app id from that list, opens the file in it (finder reveals it) and remembers the choice; menu is then null.", params: object({ windowId, path, app: id }, ["windowId", "path"]), result: object({ menu: { anyOf: [object({ apps: array(object({ id, title: text })), preferred: text }), { type: "null" }] } }), target: "main" },
   "os.url.open": { title: "Open a link", description: "Opens a web link in a browser tab of the named window (in the background, or beside or in place of placement.fromViewId), or in the system browser (external). pdfFor opens a source's landing page set to attach the PDF captured there. Zotero item links select the item in Zotero; mail and other system links open in their app.", params: object({ windowId, url: path, external: bool, background: bool, pdfFor: object({ workspaceId: id, sourceId: id, title: text }, ["sourceId"]), placement }, ["windowId", "url"]), result: windowState, target: "main" },
   "os.share.show": { title: "Show the share sheet", description: "The system's share sheet over the named window (at a point) with a document's file or a copy in a format, a text file made for it, files, links or text. Returns whether it showed and the files shared.", params: object({ windowId, document: object({ viewId: id, format: id }, ["viewId"]), textFile: object({ text, name: text, extension: text }, ["text"]), paths: array(path), urls: array(text), texts: array(text), x: { type: "number" }, y: { type: "number" } }, ["windowId"]), result: object({ shared: bool, filePaths: array(text) }), target: "main" },
+  "os.drag.start": { title: "Drag files out", description: "Starts a drag of files out of the named window, as Finder drags them (the kernel keeps only files that exist; sealed: external callers are asked first).", params: object({ windowId, paths: array(path) }), result: windowState, target: "main" },
+  "os.notification.post": { title: "Post a notification", description: "A system notification under Key's name (Notification Center). Clicking it brings the named window forward. Returns its id.", params: object({ windowId, title: id, subtitle: text, body: text, silent: bool }, ["windowId", "title"]), result: object({ id }), target: "main" },
+  "os.notification.withdraw": { title: "Withdraw a notification", description: "Removes a notification posted with os.notification.post.", params: object({ windowId, id }), result: windowState, target: "main" },
+  "os.mail.compose": { title: "Compose an email", description: "Opens a new message in the person's mail app with recipients, subject, body and files attached; the person sends it.", params: object({ windowId, to: array(text), subject: text, body: text, attachments: array(path) }, ["windowId"]), result: object({ composed: bool }), target: "main" },
+  "os.services.invoke": { title: "Run a Services menu service", description: "Runs a macOS service (the Services menu) on text, by its menu title. Returns the text it gave back, or null.", params: object({ windowId, service: id, text }), result: object({ text: { anyOf: [text, { type: "null" }] } }), target: "main" },
 };
 
 /** The small schema vocabulary above is validated from the published schema itself. */

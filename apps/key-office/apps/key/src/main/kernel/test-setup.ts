@@ -8,7 +8,7 @@ import { KernelClient, useKernel } from "./client";
 import { kernelTestExecutable, repository } from "./test-paths";
 
 const dataDir = mkdtempSync(join(tmpdir(), "key-kernel-test-"));
-const client = new KernelClient({ executable: kernelTestExecutable(), dataDir, plugins: join(repository, "plugins/first-party"), secretsDir: dataDir, secretsBackend: "local" });
+const client = new KernelClient({ executable: kernelTestExecutable(), dataDir, plugins: join(repository, "plugins/first-party"), secretsDir: dataDir, secretsBackend: "local", osPlatform: "fake" });
 useKernel(client);
 afterAll(async () => {
   await client.shutdown();

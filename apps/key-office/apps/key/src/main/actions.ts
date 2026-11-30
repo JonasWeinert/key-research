@@ -37,7 +37,7 @@ export interface ActionHosts {
   completed?(dispatch: ActionDispatch, workspaceId: string, result: unknown): void | Promise<void>;
   desktop<T>(command: string, args: Record<string, unknown>, workspaceId: string, options?: Pick<ActionTransportOptions, "gesture" | "priority">): Promise<T>;
   office: Pick<OfficeActions, "list" | "run">;
-  ui?: { list(): ActionSpec[]; run(name: string, params: Record<string, unknown>): Promise<unknown> };
+  ui?: { list(): ActionSpec[]; run(name: string, params: Record<string, unknown>, decision?: number): Promise<unknown> };
   main?: { handles(name: string): boolean; list(workspaceId: string): Promise<ActionSpec[]>; run(name: string, params: Record<string, unknown>, options?: ActionTransportOptions): Promise<unknown> };
   /** A plugin's own runtime (K5 workers, K8 WASM) for `<pluginId>.*` actions. */
   runtime?: { run(pluginId: string, name: string, params: Record<string, unknown>): Promise<unknown> };
@@ -213,12 +213,24 @@ export class ActionCatalogueService {
       // Native OS services (os.*) are presented by main over an explicit window, as UI actions are.
       if (decision.route === "ui") {
         if (!this.hosts.ui) return fail(name, "unknown_action", "No such UI action");
-        return await this.hosts.ui.run(name, params) as T;
+        return await this.hosts.ui.run(name, params, decision.id || undefined) as T;
       }
       if (decision.route === "main" && this.hosts.main?.handles(name)) return await this.hosts.main.run(name, params, options) as T;
       if (decision.route === "plugin" && decision.owner) {
         if (!this.hosts.runtime) return fail(name, "target_unavailable", "The plugin's runtime is not running");
         return await this.hosts.runtime.run(decision.owner, name, params) as T;
+      }
+      // The scheduler's ledger is the kernel's (crates/key-kernel/src/ledger.rs): its actions run
+      // there, not in a workspace host. A database's residency still runs in its host, which
+      // reports it to the kernel.
+      if (decision.owner === "org.key.kernel" && name.startsWith("scheduler.") && name !== "scheduler.residency.set") {
+        try { return await this.kernel().scheduler.action<T>(name, params); }
+        catch (error) {
+          // The kernel checks the closed input as the host did, and answers its code.
+          const coded = /^(invalid_params|unknown_action|not_found): ([\s\S]*)$/.exec(error instanceof Error ? error.message : String(error));
+          if (coded) return fail(name, coded[1] as ActionErrorCode, coded[2]);
+          throw error;
+        }
       }
       if (name.startsWith("workspace.") && decision.route !== "desktop") return fail(name, "unknown_action", "No such workspace action");
       // Desktop edits must not start or depend on the Office engines for discovery.

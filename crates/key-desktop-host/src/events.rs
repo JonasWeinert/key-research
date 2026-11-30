@@ -111,6 +111,11 @@ pub fn database_changed(database_id: &str, revision: i64) {
     }
 }
 
+/// Enqueue any event for main (the scheduler's permit requests and reports).
+pub fn emit(name: &str, result: serde_json::Value) -> bool {
+    EVENTS.get().is_some_and(|events| events.send((name.into(), result)).is_ok())
+}
+
 /// The frame of an event (shares the response framing; id 0 is never a request's).
 pub fn frame_with_result(name: &str, result: serde_json::Value) -> Vec<u8> {
     let header = serde_json::to_vec(&serde_json::json!({ "id": 0, "ok": true, "event": name, "result": result, "binaryLength": 0 })).unwrap_or_default();

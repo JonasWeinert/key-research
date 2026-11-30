@@ -1,7 +1,8 @@
 // org.key.library in the renderer: Home, the library list, source pages and records that are
 // sources, highlights, the Inbox page, entity pages, and the sidebar's collections and
-// Workspace list. The shell draws each through its contribution points.
-import type { ReactNode } from "react";
+// Workspace list, the Add-from-source and tag manager sheets and the palette's library rows. The
+// shell draws each through its contribution points.
+import { useEffect, type ReactNode } from "react";
 import { lazyComponent } from "../lazy";
 import { shellUi } from "../actions-shell";
 import { contributeView, type ViewContext, type ViewOptions } from "../contributions/views";
@@ -15,6 +16,11 @@ import type { LibrarySource } from "../LibraryHome";
 import CollectionTree from "../CollectionTree";
 import { WorkspaceSidebar } from "../WorkspaceSection";
 import { ROW_PX } from "../sidebar-budget";
+import { contributeMenu, PALETTE_LEAD, type PaletteContext } from "../contributions/menus";
+import { contributeHost } from "../contributions/hosts";
+import { AddFromSourceHost } from "../add-from-source";
+import { OFFER_TAG_CLEANUP, offerTagCleanup, openTagManager, TagManagerHost } from "../tag-manager-open";
+import type { Invoke } from "../library-api";
 
 const OWNER = "org.key.library";
 // Pages that load with their first tab (the entity pages are large).
@@ -118,3 +124,38 @@ contributeSidebarSection(OWNER, { id: "library", title: "Library", icon: "books"
   ),
 });
 contributeSidebarSection(OWNER, { id: "workspace", title: "Workspace", icon: "folder", order: 400 }, { render: (cx) => <WorkspaceSidebar cx={cx} /> });
+
+// Sheets: adding a work found elsewhere, and the tag manager (with its offer to tidy the tags of
+// a library that just arrived, asked for by an import).
+contributeHost(OWNER, { id: "add-from-source", slot: "app.start", order: 20 }, { render: ({ invoke }) => <AddFromSourceHost invoke={invoke} /> });
+contributeHost(OWNER, { id: "tag-manager", slot: "app.start", order: 30 }, {
+  render: ({ invoke }) => (
+    <>
+      <TagManagerHost invoke={invoke} />
+      <TagCleanupOffers invoke={invoke} />
+    </>
+  ),
+});
+function TagCleanupOffers({ invoke }: { invoke: Invoke }) {
+  useEffect(() => {
+    const offer = (e: Event) => {
+      const workspaceId = (e as CustomEvent<{ workspaceId?: string }>).detail?.workspaceId;
+      if (workspaceId) void offerTagCleanup(invoke, workspaceId).catch(() => {});
+    };
+    window.addEventListener(OFFER_TAG_CLEANUP, offer);
+    return () => window.removeEventListener(OFFER_TAG_CLEANUP, offer);
+  }, [invoke]);
+  return null;
+}
+
+// The palette's library rows, before the shell's own.
+const open = (payload: Record<string, unknown>) => shellUi.openContent(payload);
+contributeMenu<PaletteContext>(OWNER, { menu: "palette", action: "library", title: "Show library", icon: "books", group: PALETTE_LEAD, order: 30 }, {
+  run: ({ workspaceId }) => open({ section: "sources", workspaceId }),
+});
+contributeMenu<PaletteContext>(OWNER, { menu: "palette", action: "tags", title: "Organise tags…", icon: "tag", group: PALETTE_LEAD, order: 40, when: "workspace.open" }, {
+  run: ({ workspaceId }) => workspaceId && openTagManager(workspaceId),
+});
+contributeMenu<PaletteContext>(OWNER, { menu: "palette", action: "highlights", title: "All highlights", icon: "quote", group: PALETTE_LEAD, order: 80 }, {
+  run: ({ workspaceId }) => open({ section: "highlights", workspaceId }),
+});
