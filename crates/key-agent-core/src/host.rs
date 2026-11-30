@@ -51,6 +51,16 @@ impl Host {
             }
             Command::SessionList => answer(self.store.list(), None),
             Command::SessionRead(args) => answer(self.store.session(&args.session_id)?, None),
+            Command::SessionRename(args) => answer(
+                self.store.rename_session(&args.session_id, args.title)?,
+                None,
+            ),
+            Command::SessionDelete(args) => {
+                self.store.delete_session(&args.session_id)?;
+                let event =
+                    Event::new("agent.sessionDeleted", json!({"sessionId":args.session_id}));
+                answer(json!({"deleted":true}), Some(event))
+            }
             Command::ContextSet(args) => {
                 let previous = self.store.session(&args.session_id)?.context_revision;
                 let session = self.store.set_context(

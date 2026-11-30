@@ -13,7 +13,7 @@ import type { ActionCatalogue, ActionReply, ActionSpec } from "../../shared/acti
 import { ApiSessionHost } from "../api/sessions";
 import { AgentHost } from "./host";
 import { AgentRuntime, type AgentProviderId, type AgentRuntimeEvent } from "./runtime";
-import { AgentService } from "./service";
+import { AgentService, type AgentServiceEvent } from "./service";
 import { toolsOpener } from "./session-tools";
 
 const repo = resolve(import.meta.dirname, "../../../../../../..");
@@ -78,7 +78,7 @@ function replay(provider: AgentProviderId) {
 }
 
 function boot(r: ReturnType<typeof replay>, answers: ("allow" | "deny")[]) {
-  const events: { threadId: string; event: AgentRuntimeEvent | { type: "thread.changed" } }[] = [];
+  const events: { threadId: string; event: AgentRuntimeEvent | AgentServiceEvent }[] = [];
   const b1 = catalogue();
   const sessions = new ApiSessionHost({
     catalogue: b1.service,

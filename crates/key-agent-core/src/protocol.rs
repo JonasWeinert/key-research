@@ -45,6 +45,12 @@ pub struct SessionId {
 }
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct RenameSession {
+    pub session_id: String,
+    pub title: String,
+}
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct SetContext {
     pub session_id: String,
     pub expected_revision: u64,
@@ -92,6 +98,8 @@ pub enum Command {
     SessionOpen(OpenSession),
     SessionList,
     SessionRead(SessionId),
+    SessionRename(RenameSession),
+    SessionDelete(SessionId),
     ContextSet(SetContext),
     GrantSet(SetGrant),
     CatalogueSet(SetCatalogue),
@@ -129,6 +137,8 @@ impl Envelope {
                 Ok(Command::SessionList)
             }
             "sessions.read" => Ok(Command::SessionRead(args(self.args)?)),
+            "sessions.rename" => Ok(Command::SessionRename(args(self.args)?)),
+            "sessions.delete" => Ok(Command::SessionDelete(args(self.args)?)),
             "context.set" => Ok(Command::ContextSet(args(self.args)?)),
             "grant.set" => Ok(Command::GrantSet(args(self.args)?)),
             "catalogue.set" => Ok(Command::CatalogueSet(args(self.args)?)),
