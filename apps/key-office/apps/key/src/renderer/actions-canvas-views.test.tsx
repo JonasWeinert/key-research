@@ -24,14 +24,14 @@ const blank = { version: 1, nodes: [], edges: [] };
 // Fixture adapter only: production routes and the blank document come from the Rust catalogue.
 const routes: Record<string, string> = {
   "library.canvas.list": "store_canvases", "library.canvas.get": "store_canvas", "library.canvas.save": "store_canvas_save", "library.canvas.delete": "store_canvas_delete",
-  "library.source.details": "library_metadata_details",
+  "library.source.details": "library_metadata_details", "library.documents.page": "semantic_library_page",
   "library.note.save": "store_note_save", "library.note.list": "store_notes", "library.note.get": "store_note", "library.note.delete": "store_note_delete",
   "library.highlights.list": "library_annotations", "library.records.get": "workspace_record", "library.source.get": "store_source", "library.source.list": "store_sources",
   "library.links.get": "store_links", "library.links.targets": "store_link_targets", "library.ui.get": "store_ui_get", "library.ui.set": "store_ui_set",
   "library.index.status": "store_status", "library.history.undo": "store_undo",
   "library.folder.list": "store_linked_folders",
 };
-const migrated = new Set(["store_canvases", "store_canvas", "store_canvas_save", "store_canvas_delete", "library_metadata_details", "store_note_save", "store_notes", "store_note", "library_annotations", "workspace_record", "store_source"]);
+const migrated = new Set(["store_canvases", "store_canvas", "store_canvas_save", "store_canvas_delete", "library_metadata_details", "semantic_library_page", "store_note_save", "store_notes", "store_note", "library_annotations", "workspace_record", "store_source"]);
 const ws = "canvas-workspace";
 let root: Root, container: HTMLDivElement;
 type Call = { command: string; args: Record<string, unknown>; workspace?: string };
@@ -196,7 +196,7 @@ it("item previews and Send to canvas read and save the explicit canvas, with an 
 
 it("a search hit's details read the source's tags, collections and properties by hash", async () => {
   const fixture = host({ semantic_library_page: { documents: [{ documentHash: "h1", title: "Hit", authors: [], year: 2020 }] }, library_metadata_details: { tags: ["sleep"], collections: ["Reading"], properties: { Status: "Read" } } });
-  await act(async () => root.render(<SearchSourceMetadata invoke={fixture.invoke} workspaceId={ws} hit={{ documentHash: "h1", workspaceId: "other" } as never} onClose={() => {}} onEdit={() => {}} />));
+  await act(async () => root.render(<SearchSourceMetadata workspaceId={ws} hit={{ documentHash: "h1", workspaceId: "other" } as never} onClose={() => {}} onEdit={() => {}} />));
   await flush();
   expect(fixture.of("library_metadata_details")).toEqual([{ args: { hash: "h1" }, workspace: "other" }]);
   expect(fixture.of("semantic_library_page")).toEqual([{ args: { documentHashes: ["h1"], offset: 0, limit: 1 }, workspace: "other" }]);

@@ -1585,7 +1585,7 @@ function RecordList(props: StageProps & { stage: Stage; onOpen: (id: string) => 
 }
 
 /** A label's records outside screening: to the library or one of its collections. */
-function ExportLabel({ api, summary, viewer, label, notify, invoke, workspaceId, stage }: StageProps & { stage: Stage; label: string }) {
+function ExportLabel({ api, summary, viewer, label, notify, workspaceId, stage }: StageProps & { stage: Stage; label: string }) {
   const send = async (collection?: string) => {
     const ids: string[] = [];
     for (let offset = 0; ; offset += 1000) {
@@ -1595,7 +1595,7 @@ function ExportLabel({ api, summary, viewer, label, notify, invoke, workspaceId,
     }
     const linked = await api.linkLibrary(ids, viewer);
     const sources = Object.values(linked);
-    if (collection) await invoke("store_collection_add", { collectionId: collection, sourceIds: sources }, workspaceId);
+    if (collection) await libraryAction("library.collection.membership", { workspaceId, collectionId: collection, ids: sources });
     notify(`${plural(sources.length, "record")} labelled “${label}” are in the library${collection ? " collection" : ""}`, "ok");
   };
   void summary;

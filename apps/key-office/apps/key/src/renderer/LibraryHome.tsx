@@ -86,7 +86,7 @@ interface LibraryPage {
 interface Metadata {
   tags: string[];
   collections: string[];
-  properties: Record<string, string | number | boolean | null>;
+  properties: Record<string, unknown>;
 }
 const emptyFilter = {
   author: "",
@@ -287,7 +287,7 @@ export default function LibraryHome({
         setColumns(previous=>{const merged=mergePropertyColumns(previous,definitions,resolvedRename);try{localStorage.setItem(`key:library-columns:${workspaceId}`,JSON.stringify(merged));}catch{}return merged;});
         setMetadataRevision(n=>n+1);
         const source=selectedRef.current;
-        if(source){const metadata=await invoke<Metadata>("library_metadata_details",{hash:source.documentHash},source.workspaceId||workspaceId);if(!cancelled&&current===request&&selectedRef.current&&identity(selectedRef.current)===identity(source))setDetails(metadata);}
+        if(source){const metadata=await libraryAction("library.source.details",{workspaceId:source.workspaceId||workspaceId,hash:source.documentHash});if(!cancelled&&current===request&&selectedRef.current&&identity(selectedRef.current)===identity(source))setDetails(metadata);}
       } catch(e){if(!cancelled&&current===request)setError(String(e));}
     };
     void loadDefinitions();
@@ -395,11 +395,7 @@ export default function LibraryHome({
         if (!cancelled) setError(String(e));
       }
     })();
-    void call<Metadata>(
-      "library_metadata_details",
-      { hash: selected.documentHash },
-      selected,
-    )
+    void act("library.source.details", { hash: selected.documentHash }, selected)
       .then((d) => {
         if (!cancelled) setDetails(d);
       })
@@ -572,11 +568,7 @@ export default function LibraryHome({
     try {
       for (const d of targets) {
         if (action === "tag") {
-          const meta = await call<Metadata>(
-            "library_metadata_details",
-            { hash: d.documentHash },
-            d,
-          );
+          const meta = await act("library.source.details", { hash: d.documentHash }, d);
           await act("library.source.setLabels",
             {
               hash: d.documentHash,
@@ -631,11 +623,7 @@ export default function LibraryHome({
         for (const d of targets) {
           let next = value;
           if (attributeType === "formula") {
-            const meta = await call<Metadata>(
-              "library_metadata_details",
-              { hash: d.documentHash },
-              d,
-            );
+            const meta = await act("library.source.details", { hash: d.documentHash }, d);
             const result = await act("library.formula.evaluate", {
               formula: formulaToCalculate,
               properties: { ...meta.properties, title: d.title, year: d.year ?? null, pages: d.pageCount ?? null, authors: d.authors?.join("; ") || "" },
@@ -668,7 +656,7 @@ export default function LibraryHome({
         setMetadataRevision(n => n + 1);
         if(configureAgent) { setAgentSelection({workspaceId:targetWorkspace,hashes:(attributeContext?.targets||[]).map(d=>d.documentHash)}); setAgentProperty(name); setAgentDialog(true); }
         if (selected) {
-          const refreshed = await call<Metadata>("library_metadata_details", {hash:selected.documentHash}, selected);
+          const refreshed = await act("library.source.details", { hash: selected.documentHash }, selected);
           if (selectedRef.current && identity(selectedRef.current)===identity(selected) && propertyGeneration===context.current) setDetails(refreshed);
         }
       },
@@ -919,7 +907,7 @@ export default function LibraryHome({
               </Button>
             </div>
           )}
-          {showColumns && <PropertyManager columns={columns} onChange={updateColumns} disabled={busy||!workspaceId} onAdd={newProperty} onEdit={editProperty} onFill={c=>{setAgentProperty(c.property!);setAgentDialog(true);}} onDelete={(c,deleteValues)=>void run(async()=>{await act('library.properties.delete',{name:c.property!,deleteValues});updateColumns(columns.filter(x=>x.id!==c.id));setMetadataRevision(n=>n+1);if(selected)setDetails(await call<Metadata>('library_metadata_details',{hash:selected.documentHash},selected));},deleteValues?'Property and values deleted':'Property definition removed; values retained')} />}
+          {showColumns && <PropertyManager columns={columns} onChange={updateColumns} disabled={busy||!workspaceId} onAdd={newProperty} onEdit={editProperty} onFill={c=>{setAgentProperty(c.property!);setAgentDialog(true);}} onDelete={(c,deleteValues)=>void run(async()=>{await act('library.properties.delete',{name:c.property!,deleteValues});updateColumns(columns.filter(x=>x.id!==c.id));setMetadataRevision(n=>n+1);if(selected)setDetails(await act('library.source.details',{hash:selected.documentHash},selected));},deleteValues?'Property and values deleted':'Property definition removed; values retained')} />}
           <div className="key-filter-chips">
             {Object.entries(filter)
               .filter(
@@ -1165,11 +1153,7 @@ export default function LibraryHome({
                 isOpen={isOpen}
                 status={statusText}
                 metadata={(d) =>
-                  call<Metadata>(
-                    "library_metadata_details",
-                    { hash: d.documentHash },
-                    d,
-                  )
+                  act("library.source.details", { hash: d.documentHash }, d)
                 }
               />
             )}
@@ -1199,7 +1183,7 @@ export default function LibraryHome({
           </div>
         </div>
       </div>
-      {previewHit && !selected && <SearchSourceMetadata hit={previewHit} invoke={invoke} workspaceId={workspaceId} onClose={()=>setPreviewHit(undefined)} onEdit={setSelected}/>}
+      {previewHit && !selected && <SearchSourceMetadata hit={previewHit} workspaceId={workspaceId} onClose={()=>setPreviewHit(undefined)} onEdit={setSelected}/>}
       {activity && !selected && !previewHit && (
         <aside className="key-library-detail" aria-label="Processing activity">
           <header>
