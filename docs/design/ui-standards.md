@@ -26,7 +26,8 @@ overflow and window widths.
   - spacing off the scale;
   - a raw font size or radius;
   - an odd control height;
-  - a rounded row highlight.
+  - a rounded row highlight;
+  - an enabled control (button, select, `[role=button]`) coloured `--kx-text-3`.
 
   To exempt a line, or a row's base rule, add `/* ui-standards: allow <reason> */`. Exemptions
   need a reason a reviewer would accept: display type, a sidebar source list, or a button that
@@ -180,6 +181,18 @@ All type uses the system font (`--kx-font`). Sizes come from the macOS text styl
   control column.
 - `FieldRow` in `@key/design-system`.
 
+**Fields and quiet controls**
+- Text fields, search fields and pop-ups use the field tokens: `--kx-field-bg`, a 1px
+  `--kx-field-border` edge (3:1 against the window and grouped forms), a `--kx-field-placeholder`
+  placeholder (4.5:1) and the `--kx-field-focus` edge with the `--kx-accent-soft` halo when
+  focused. The shared look is in `native.css` ("Text fields"); a field drawn by a wrapper (a
+  search field with its icon) puts the edge on the wrapper.
+- Disabled fields drop to `--kx-fill`, a `--kx-line` hairline and `--kx-text-3`, so on and off
+  never look alike.
+- An enabled control is never `--kx-text-3`: that colour is for disabled and decorative text.
+  Quiet actions ("Add icon", "Add a property") use `--kx-text-2`.
+- Inline titles (note, canvas, page) stay bare, as macOS titles do.
+
 ## Focus
 
 - **Every focusable control** shows `:focus-visible` as a 2px `--kx-accent` outline
@@ -214,6 +227,13 @@ All type uses the system font (`--kx-font`). Sizes come from the macOS text styl
 - **Popovers and menus** have a 12px radius and a 4px inset, with 24px items using 6px inset
   selection. A popover is no wider than its content needs (at most 360px), and stays inside
   the window, flipping above its anchor when needed.
+- **Placement is shared.** Every menu, popover, picker and hover card hangs from its anchor with
+  `useAnchoredOverlay` (or `anchorTo`) from `@key/design-system/anchored`, on Floating UI: it
+  flips at the window's edge, shifts to stay 8px inside, caps its size to the room there is,
+  follows its anchor through scrolling and split-pane resizes, and is lifted into the top layer
+  so no pane clips it. `<details class="…">` menus and `.kx-menu` panels whose panel is
+  absolutely positioned are anchored to their trigger automatically. Never place an overlay
+  with your own `getBoundingClientRect` arithmetic.
 - **Full-window modals** (settings, the add sheet at narrow widths) dim the window with
   `--color-bg-overlay` and keep the 24px inset.
 
@@ -251,8 +271,10 @@ All type uses the system font (`--kx-font`). Sizes come from the macOS text styl
 ## Truncation and overflow
 
 - **Single-line text in rows, tabs, toolbars and headers** truncates with an ellipsis
-  (`overflow: hidden; text-overflow: ellipsis; white-space: nowrap`) inside a flex item with
-  `min-width: 0`. The full text is in a tooltip or the inspector.
+  (`overflow: hidden; text-overflow: ellipsis; white-space: nowrap`, or `.kx-truncate`) inside
+  a flex item with `min-width: 0`; clamped text uses `.kx-clamp-2` / `.kx-clamp-3`. Truncated
+  text shows its full text in a tooltip on hover, set by the shell
+  (`@key/design-system/truncation`), unless the element has a tooltip of its own.
 - **Titles** in pages wrap to at most two lines (`-webkit-line-clamp: 2`). Abstracts and notes
   previews clamp to three.
 - **Never clip a control.** A toolbar that runs out of room wraps its trailing group to a
