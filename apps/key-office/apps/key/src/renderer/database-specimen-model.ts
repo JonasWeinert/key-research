@@ -125,7 +125,7 @@ export function createDatabaseSpecimen(): Invoke {
         ? options.flatMap((option) => {
           const count = visible.filter((row) => row.cells.status === option.id).length;
           if (!count) return [];
-          const group = { value: { id: option.id, name: option.name }, count, offset };
+          const group = { key: option.id, value: { id: option.id, name: option.name }, count, offset };
           offset += count;
           return [group];
         })
@@ -134,7 +134,7 @@ export function createDatabaseSpecimen(): Invoke {
         revision,
         total: visible.length,
         groups,
-        rows: visible.slice(Number(args.offset), Number(args.offset) + Number(args.limit)),
+        rows: visible.slice(Number(args.offset), Number(args.offset) + Number(args.limit)).map(row => ({ ...row, parentId: null, depth: 0, childCount: 0, context: false })),
         resolvedRefs: refs,
       } as T;
     }

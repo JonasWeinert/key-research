@@ -76,5 +76,12 @@ Rules for this half:
 - 6.11 started: nested and collapsed-row settings are passed through in the host view spec,
   and parent/indent/outdent operations are typed. The disclosure-state model test passed.
   Table interactions, host-shaped window fixtures, row pages and the rest of 6.11 remain open.
+- 6.11 continued: table titles use host-supplied depth and child counts, with per-view
+  disclosure controls; Tab and Shift-Tab on a non-editing nested title send indent and
+  outdent, while Tab in an editor retains cell navigation. The row menu can add a sub-item.
+  Window types and the specimen's window response now include the contract's hierarchy and
+  group key fields. Four focused vitest files passed (38 tests), and the theme-colour check
+  passed. This remains incomplete: Tab on a newly edited empty row, nested drag and drop,
+  row-page parent and sub-items, complete host-shaped fakes, and visual inspection remain.
 - Electron typecheck passed after restoring ignored local symlinks to the installed shared
   reader dependencies, as in the earlier run. The theme-colour check passed.

@@ -11,7 +11,7 @@ import { DatabaseRelationChips, openDatabaseReference } from "./DatabaseRelation
 import type { Invoke } from "./library-api";
 
 /** One typed cell. The host validates committed values and merges stale cell writes. */
-export function DatabaseCell({ column, row, position, onSelect, onMove, onCommit, onReturn, invoke, workspaceId, refs, editOnMount, onEditStarted, onCreateOption }: {
+export function DatabaseCell({ column, row, position, onSelect, onMove, onCommit, onReturn, invoke, workspaceId, refs, editOnMount, onEditStarted, onCreateOption, onIndent }: {
   column: DatabaseColumn;
   row: DatabaseRow;
   position: { row: number; column: number };
@@ -25,6 +25,7 @@ export function DatabaseCell({ column, row, position, onSelect, onMove, onCommit
   editOnMount?: boolean;
   onEditStarted?: () => void;
   onCreateOption?: (name: string, selected: string[]) => Promise<unknown>;
+  onIndent?: (outdent: boolean) => void;
 }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
@@ -85,6 +86,8 @@ export function DatabaseCell({ column, row, position, onSelect, onMove, onCommit
       if (column.type === "title" && row.subject) { openDatabaseReference(row.subject, refs, invoke, workspaceId); return; }
       if (column.type === "checkbox" && editable) void onCommit(!value).catch(() => toast("Could not save this cell. Try again."));
       else begin();
+    } else if (event.key === "Tab" && onIndent) {
+      event.preventDefault(); onIndent(event.shiftKey);
     } else if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Tab"].includes(event.key)) {
       event.preventDefault(); onMove(event.key, event.shiftKey);
     } else if (editable && event.key.length === 1 && !event.metaKey && !event.ctrlKey && !event.altKey && ["title", "text", "number", "date", "url", "select", "multiSelect"].includes(column.type)) {

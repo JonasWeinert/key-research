@@ -15,7 +15,7 @@ import {
   selectDatabaseRow,
 } from "./database-rows-model";
 import { columnOfType, columnTypeIcon, createDatabaseOption, removeColumnFromView } from "./database-column-model";
-import { groupLabel, setGroupCollapsed } from "./database-view-spec";
+import { groupLabel, setGroupCollapsed, setRowCollapsed, viewSpec } from "./database-view-spec";
 import { rangeGroupKey } from "./database-range-model";
 import { DatabaseViewTabs } from "./DatabaseViewTabs";
 import { DatabaseViewNameSheet } from "./DatabaseViewNameSheet";
@@ -292,6 +292,26 @@ export default function UserDatabasePage(
       reportError("Could not delete the rows. Try again.")
     );
   };
+  const addSubItem = (parentId: string) => {
+    if (!client) return;
+    const id = `r_${crypto.randomUUID()}`;
+    const expanded = viewRef.current && setRowCollapsed({ ...viewRef.current, nested: true }, parentId, false);
+    if (expanded) saveView(expanded);
+    void rowAction(async () => {
+      const ops = await prepareInsertDatabaseRow(commands, client, undefined, id);
+      const add = ops[0];
+      if (add?.type !== "addRow") throw new Error("Could not prepare the sub-item");
+      await client.apply([{ ...add, parentId }]);
+      setNewRow(id);
+      const nextSpec = expanded ? viewSpec(expanded, search) : spec;
+      const index = await commands.rowPosition(client.databaseId, id, nextSpec);
+      if (index !== null) {
+        setPosition({ row: index, column: 0 });
+        client.setViewport(nextSpec, index, 40, focused ? "foreground" : "visible");
+        setRevealScroll(index);
+      }
+    });
+  };
   const removeSelected = () => removeRows(selected);
   const changeHistory = async (undo: boolean) => {
     try {
@@ -356,7 +376,7 @@ export default function UserDatabasePage(
       const current = viewRef.current && viewRef.current.id === view.id ? viewRef.current : view;
       return removeColumnFromView(current, id, deleting);
     }).filter((view, index) => JSON.stringify(view) !== JSON.stringify(client?.schema?.views[index]));
-  type IndexedRow = DatabaseRow & { index: number; refs: ResolvedDatabaseRef[] };
+  type IndexedRow = DatabaseRow & { index: number; refs: ResolvedDatabaseRef[]; depth?: number; childCount?: number; context?: boolean };
   const columnList = client?.schema?.columns ?? [];
   const visibleColumns = resolveColumns(columnList.map((column) => ({ id: column.id, width: 180 })), viewState.columns)
     .filter((column) => !column.hidden).map((column) => column.column.id);
@@ -419,6 +439,17 @@ export default function UserDatabasePage(
               </Button>
             </span>
           )}
+          <span className={spec.nested && column.id === client?.schema?.titleColumn ? "key-db-nested-title" : "key-db-cell-content"}>
+          {spec.nested && column.id === client?.schema?.titleColumn && <>
+            <span className="key-db-row-indent" style={{ width: `${(row.depth ?? 0) * 18}px` }} />
+            {(row.childCount ?? 0) > 0 ? <Button type="button" className="key-db-row-disclosure"
+              aria-label={`${(spec.collapsedRows ?? []).includes(row.id) ? "Expand" : "Collapse"} sub-items`}
+              aria-expanded={!(spec.collapsedRows ?? []).includes(row.id)}
+              onMouseDown={event => event.stopPropagation()}
+              onClick={event => { event.stopPropagation(); if (viewRef.current) saveView(setRowCollapsed(viewRef.current, row.id, !(spec.collapsedRows ?? []).includes(row.id))); }}>
+              <Icon name={(spec.collapsedRows ?? []).includes(row.id) ? "chevronRight" : "chevronDown"} size={14} />
+            </Button> : <span className="key-db-row-disclosure-space" />}
+          </>}
           <DatabaseCell
             column={column}
             row={row}
@@ -430,6 +461,9 @@ export default function UserDatabasePage(
             editOnMount={row.id === newRow && column.id === client?.schema?.titleColumn}
             onEditStarted={() => setNewRow(undefined)}
             onSelect={() => setPosition({ row: row.index, column: index })}
+            onIndent={spec.nested && column.id === client?.schema?.titleColumn ? (outdent) => {
+              if (client) void client.apply([{ type: outdent ? "outdent" : "indent", rowId: row.id }]).catch(() => reportError("Could not move the row. Try again."));
+            } : undefined}
             onReturn={() => {
               focus.current = { row: row.index, column: index };
               setPosition({ row: row.index, column: index });
@@ -444,6 +478,7 @@ export default function UserDatabasePage(
               return client!.apply([{ type: "setCell", rowId: row.id, columnId: column.id, value }]);
             }}
           />
+          </span>
         </>
       ),
     });
@@ -679,6 +714,9 @@ export default function UserDatabasePage(
                   onClick={() => useRow((index) => setPeek({ id: rowMenu.id, index }))}
                 >
                   Open
+                </Button>
+                <Button type="button" role="menuitem" onClick={() => useRow(() => addSubItem(rowMenu.id))}>
+                  New sub-item
                 </Button>
                 <Button
                   type="button"

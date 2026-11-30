@@ -9,10 +9,11 @@ export interface DatabaseColumn { id: string; name: string; type: string; config
 export interface DatabaseFormulaCheck { ok: boolean; resultType?: "text" | "number" | "date" | "boolean"; error?: { message: string; from: number; to: number }; fields: { id: string; name: string; type: string }[] }
 export interface DatabaseSchema { columns: DatabaseColumn[]; titleColumn: string; views: Record<string, unknown>[] }
 export interface DatabaseRow { id: string; rank: string; subject: DatabaseRef | null; cells: Record<string, unknown>; revision: number; createdAt: number; updatedAt: number }
+export interface DatabaseWindowRow extends DatabaseRow { parentId: string | null; depth: number; childCount: number; context: boolean }
 export interface DatabasePageRow extends DatabaseRow { databaseId: string; body: string }
 export type DatabaseFilter = { kind: "all" | "any"; filters: DatabaseFilter[] } | { kind: "not"; filter: DatabaseFilter } | { kind: "condition"; column: string; op: string; value: unknown };
 export interface DatabaseViewSpec { filter?: DatabaseFilter | null; sorts?: { column: string; descending?: boolean }[]; group?: string | null; search?: string; nested?: boolean; collapsedRows?: string[] }
-export interface DatabaseWindow { revision: number; rows: DatabaseRow[]; groups: { value: unknown; count: number; offset: number }[]; total: number; resolvedRefs: ResolvedDatabaseRef[] }
+export interface DatabaseWindow { revision: number; rows: DatabaseWindowRow[]; groups: { key: string; value: unknown; count: number; offset: number }[]; total: number; resolvedRefs: ResolvedDatabaseRef[] }
 export interface DatabaseOpen { schema: DatabaseSchema; revision: number; rowCount: number }
 export interface DatabaseRecord { id: string; kind: string; documentHash: string | null; title: string; properties: Record<string, unknown>; body: string; revision: number; updatedAt: number }
 export type DatabaseOp =
@@ -188,7 +189,7 @@ export class DatabaseClient {
     const fallback = this.pending.flatMap(item => item.viewKey === this.viewKey && item.intent?.kind === "move" && "base" in item.intent.row && item.intent.row.base === token.base && item.intent.fallback ? [item.intent.fallback] : []).at(-1);
     return fallback ? { row: this.withPendingCells(fallback.row), refs: fallback.refs } : undefined;
   }
-  private withPendingCells(row: DatabaseRow): DatabaseRow {
+  private withPendingCells<T extends DatabaseRow>(row: T): T {
     if (!this.cellOverlay) {
       this.cellOverlay = new Map();
       for (const item of this.pending) for (const op of item.ops ?? []) if (op.type === "setCell") {
@@ -426,7 +427,7 @@ export class DatabaseClient {
       const page = Math.floor(index / WINDOW) * WINDOW;
       let window = next.get(page);
       if (!window) { window = { revision: result.revision, rows: [], total: acknowledged.length, groups: [], resolvedRefs: [] }; next.set(page, window); }
-      window.rows[index - page] = row;
+      window.rows[index - page] = { parentId: null, depth: 0, childCount: 0, context: false, ...row };
       let sources = referenceSources.get(page);
       if (!sources) { sources = new Set(); referenceSources.set(page, sources); }
       if (source !== undefined && sources.has(source)) return;

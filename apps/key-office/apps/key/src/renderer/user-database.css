@@ -322,8 +322,15 @@
   opacity: 0;
 }
 .key-user-database .kx-db-cell { position: relative; }
+.key-db-cell-content { display: contents; }
+.key-db-nested-title { display: flex; align-items: center; height: 100%; min-width: 0; }
+.key-db-row-indent { flex: none; }
+.key-db-row-disclosure-space { flex: none; width: 18px; }
+.key-ui-root .key-db-row-disclosure.kui-button[data-size] { flex: none; width: 18px; min-width: 0; min-height: 0; padding: 2px; border: 0; background: transparent; box-shadow: none; color: var(--kx-text-2); }
+.key-db-nested-title > .key-db-cell-button, .key-db-nested-title > .key-db-relation-cell, .key-db-nested-title > .key-db-cell-editor { flex: 1; min-width: 0; }
 .key-user-database .kx-db-cell[data-pinned] { position: sticky; }
-.key-ui-root .key-db-row-affordances + .key-db-cell-button.kui-button[data-size] { padding-right: 34px; }
+.key-ui-root .key-db-row-affordances + .key-db-cell-content > .key-db-cell-button.kui-button[data-size],
+.key-ui-root .key-db-row-affordances + .key-db-nested-title > .key-db-cell-button.kui-button[data-size] { padding-right: 34px; }
 .key-user-database .kx-db-cell:first-child { color: var(--kx-text); }
 .kx-table-row:hover .key-db-row-affordances,
 .key-db-row-affordances:focus-within { opacity: 1; }

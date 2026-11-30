@@ -3,7 +3,7 @@ import { DatabaseClient, databaseCommands, type DatabaseApply, type DatabaseOp }
 import type { Invoke } from "./library-api";
 
 const schema = { columns: [{ id: "title", name: "Title", type: "title", config: {} }], titleColumn: "title", views: [] };
-const row = (n: number) => ({ id: `r${n}`, rank: `${n}`, subject: null, cells: { title: `Row ${n}` }, revision: 1, createdAt: 0, updatedAt: 0 });
+const row = (n: number) => ({ id: `r${n}`, rank: `${n}`, subject: null, cells: { title: `Row ${n}` }, revision: 1, createdAt: 0, updatedAt: 0, parentId: null, depth: 0, childCount: 0, context: false });
 function deferred<T>() {
   let resolve!: (value: T) => void;
   let reject!: (reason: unknown) => void;
@@ -171,13 +171,13 @@ describe("database client", () => {
 
   it("exposes the host's filtered total and group metadata for the current view", async () => {
     const { client, commands } = fixture();
-    vi.spyOn(commands, "window").mockResolvedValue({ revision: 1, rows: [row(0)], total: 1, groups: [{ value: "Ready", offset: 0, count: 1 }], resolvedRefs: [] });
+    vi.spyOn(commands, "window").mockResolvedValue({ revision: 1, rows: [row(0)], total: 1, groups: [{ key: "Ready", value: "Ready", offset: 0, count: 1 }], resolvedRefs: [] });
     await client.open();
     client.setViewport({ group: "status", search: "Ready" }, 0, 1);
     await settled();
     expect(client.rowCount).toBe(1);
     expect(client.databaseRowCount).toBe(50_000);
-    expect(client.groups).toEqual([{ value: "Ready", offset: 0, count: 1 }]);
+    expect(client.groups).toEqual([{ key: "Ready", value: "Ready", offset: 0, count: 1 }]);
     client.dispose();
   });
 
@@ -265,17 +265,17 @@ describe("database client", () => {
 
   it("adjusts group counts while a deletion is pending and restores them on failure", async () => {
     const { client, commands } = fixture();
-    vi.spyOn(commands, "window").mockResolvedValue({ revision: 1, rows: [row(0), row(1), row(2)], total: 3, groups: [{ value: "A", offset: 0, count: 2 }, { value: "B", offset: 2, count: 1 }], resolvedRefs: [] });
+    vi.spyOn(commands, "window").mockResolvedValue({ revision: 1, rows: [row(0), row(1), row(2)], total: 3, groups: [{ key: "A", value: "A", offset: 0, count: 2 }, { key: "B", value: "B", offset: 2, count: 1 }], resolvedRefs: [] });
     client.setViewport({ group: "status" }, 0, 3); await client.open(); await settled();
     const write = deferred<DatabaseApply>();
     vi.spyOn(commands, "apply").mockReturnValue(write.promise);
     const pending = client.stageRow({ kind: "delete", rows: [client.tokenAt(0)!, client.tokenAt(2)!] }, async () => [{ type: "deleteRow", rowId: "r0" }, { type: "deleteRow", rowId: "r2" }]);
     expect(client.rowCount).toBe(1);
-    expect(client.groups).toEqual([{ value: "A", offset: 0, count: 1 }]);
+    expect(client.groups).toEqual([{ key: "A", value: "A", offset: 0, count: 1 }]);
     const rejected = expect(pending).rejects.toThrow("failed");
     write.reject(new Error("failed"));
     await rejected;
-    expect(client.groups).toEqual([{ value: "A", offset: 0, count: 2 }, { value: "B", offset: 2, count: 1 }]);
+    expect(client.groups).toEqual([{ key: "A", value: "A", offset: 0, count: 2 }, { key: "B", value: "B", offset: 2, count: 1 }]);
     client.dispose();
   });
 
