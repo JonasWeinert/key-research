@@ -1,5 +1,6 @@
 //! Legacy per-property fill primitives. The existing host owns validation and storage.
 use crate::desktop::{Definition, input, spec};
+use serde::Deserialize;
 use serde_json::{Value, json};
 
 input!(RecipeGet, recipe_get, "workspace_agent_property", { name: String, });
@@ -10,10 +11,52 @@ input!(RecipeSave, recipe_save, "workspace_save_agent_property", {
     config: Value,
 });
 input!(Context, context, "workspace_agent_context", { hash: String, inputs: Vec<String>, });
+#[derive(Debug, Deserialize)]
+#[serde(untagged)]
+#[allow(dead_code)]
+pub enum ProposalValue {
+    Text(String),
+    Number(serde_json::Number),
+    Boolean(bool),
+}
+input!(Apply, apply, "workspace_apply_property_proposal", {
+    hash: String, name: String, value: ProposalValue,
+    #[serde(deserialize_with = "Value::deserialize")]
+    expected_value: Value,
+    #[serde(deserialize_with = "Value::deserialize")]
+    provenance: Value,
+});
+input!(CopyKnown, copy_known, "workspace_fill_known_property", { hashes: Vec<String>, name: String, input: String, });
 
 pub(crate) fn definitions() -> Vec<Definition> {
     let string = json!({"type":"string"});
     vec![
+        Definition {
+            spec: spec(
+                "library.propertyFill.apply",
+                "Apply guarded property proposal",
+                "Apply an explicit scalar only while the stored property equals expectedValue, and retain the supplied provenance. Source ids and file hashes keep the existing host compatibility/fallback, select-option synchronization and transaction behavior; no new undo entry is added.",
+                true,
+                json!({"hash":string,"name":string,"value":{"type":["string","number","boolean"]},"expectedValue":{},"provenance":{}}),
+                &["hash", "name", "value", "expectedValue", "provenance"],
+                json!({"type":"null"}),
+            ),
+            command: "workspace_apply_property_proposal",
+            prepare: apply,
+        },
+        Definition {
+            spec: spec(
+                "library.propertyFill.copyKnown",
+                "Copy known metadata to property",
+                "Copy known title/authors/year/pageCount into empty properties, retaining the existing ordered first-100 source-hash handling, duplicate/missing skips and metadata validation. Existing values are preserved; no provider or inference is run and no new undo behavior is introduced.",
+                true,
+                json!({"hashes":{"type":"array","items":string},"name":string,"input":string}),
+                &["hashes", "name", "input"],
+                json!({"type":"object","properties":{"filled":{"type":"integer","minimum":0},"skipped":{"type":"integer","minimum":0},"method":string},"required":["filled","skipped","method"]}),
+            ),
+            command: "workspace_fill_known_property",
+            prepare: copy_known,
+        },
         Definition {
             spec: spec(
                 "library.propertyFill.context",

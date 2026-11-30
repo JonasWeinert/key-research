@@ -90,6 +90,11 @@ it("retains record and project notifications while workspace and analysis reads 
     ["library.settings.update", "store_workspace_settings", { patch: { lookups: false } }, []],
     ["library.source.analysis", "store_analysis", { id: "s" }, []],
     ["library.source.markdown", "store_markdown", { id: "s" }, []],
+    ["library.propertyFill.recipe.get", "workspace_agent_property", { name: "Topic" }, []],
+    ["library.propertyFill.recipe.save", "workspace_save_agent_property", { name: "Topic", config: { prompt: "Classify", inputs: ["title"] } }, []],
+    ["library.propertyFill.context", "workspace_agent_context", { hash: "source", inputs: ["title"] }, []],
+    ["library.propertyFill.apply", "workspace_apply_property_proposal", { hash: "source", name: "Flag", value: false, expectedValue: null, provenance: null }, []],
+    ["library.propertyFill.copyKnown", "workspace_fill_known_property", { hashes: ["source"], name: "Title", input: "title" }, []],
   ] as const) {
     const transport = vi.fn(async (method: string): Promise<unknown> => method === "actions_list" ? desktop : { ok: true, result: null, dispatch: { command, args } });
     const fixture = catalogue(transport as ActionHosts["desktop"]);

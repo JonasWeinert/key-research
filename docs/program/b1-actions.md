@@ -378,10 +378,13 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   id/hash/legacy fallback, text bounds, ordered limits and invalid-input parity; typecheck.
   Passed: all 62 portable tests, two real-host context tests and full workspace
   typecheck. Stored Unicode text fixtures exercise both handlers; no extraction ran.
-- [ ] 12ae Add typed guarded property proposals and deterministic known-metadata copies.
+- [x] 12ae Add typed guarded property proposals and deterministic known-metadata copies.
   Test: library_property_fill required-null/exact-JSON/schema/routes; real-host compare
   guards, scalar/provenance/choice effects, missing/duplicate/capped inputs and history
   parity; typecheck. No provider scheduling or new journal behavior is claimed.
+  Passed: all 64 portable tests, all six real-host property-fill tests, 21 main/contract
+  cases and full workspace typecheck. A final Electron typecheck includes the notification
+  table additions. No control or stylesheet changed.
 - [ ] 12 Migrate remaining shell/library/notes commands and controls to catalogue calls.
   Test: focus/remap/selection/note suites, undo/indexing tests and pixel diff (3b, 11).
 - [ ] 13 Migrate files/terminal/media/import/citation controls, adding their Rust specs.

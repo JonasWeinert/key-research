@@ -7152,6 +7152,125 @@
       "target": "desktop"
     },
     {
+      "name": "library.propertyFill.apply",
+      "title": "Apply guarded property proposal",
+      "description": "Apply an explicit scalar only while the stored property equals expectedValue, and retain the supplied provenance. Source ids and file hashes keep the existing host compatibility/fallback, select-option synchronization and transaction behavior; no new undo entry is added.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "expectedValue": {},
+          "hash": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "provenance": {},
+          "value": {
+            "type": [
+              "string",
+              "number",
+              "boolean"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "hash",
+          "name",
+          "value",
+          "expectedValue",
+          "provenance"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "null"
+      },
+      "contexts": [
+        "workspace"
+      ],
+      "target": "desktop"
+    },
+    {
+      "name": "library.propertyFill.copyKnown",
+      "title": "Copy known metadata to property",
+      "description": "Copy known title/authors/year/pageCount into empty properties, retaining the existing ordered first-100 source-hash handling, duplicate/missing skips and metadata validation. Existing values are preserved; no provider or inference is run and no new undo behavior is introduced.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "hashes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "input": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "hashes",
+          "name",
+          "input"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "properties": {
+          "filled": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "method": {
+            "type": "string"
+          },
+          "skipped": {
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "filled",
+          "skipped",
+          "method"
+        ],
+        "type": "object"
+      },
+      "contexts": [
+        "workspace"
+      ],
+      "target": "desktop"
+    },
+    {
       "name": "library.propertyFill.context",
       "title": "Read property fill inputs",
       "description": "Read explicitly requested stored metadata or leading text for a source id or file hash, retaining the existing legacy-library fallback and per-handler input/text limits. Input names and order reach the original handler unchanged; no extraction or provider is started.",
