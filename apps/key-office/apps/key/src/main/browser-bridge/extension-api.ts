@@ -3,7 +3,9 @@ export interface Clip {
   kind: "page" | "selection" | "pdf" | "image" | "video" | "link";
   url: string; pageUrl: string; title: string; html: string; anchor?: unknown; workspaceId?: string;
 }
+export interface PreviewInput extends Clip { enrich: boolean }
 export interface ExtensionApi {
+  preview?(clip: PreviewInput): Promise<unknown>;
   info(): Promise<{ workspace?: { id: string; name: string }; canClip: boolean; canCite: boolean }>;
   pdf?(path: string, url: string, workspaceId?: string): Promise<{ id: string; title: string }>;
   clip(clip: Clip): Promise<{ id: string; title: string }>;
@@ -48,4 +50,10 @@ export function citeInput(raw: unknown) {
 export function bibliographyInput(raw: unknown) {
   const v = raw as Record<string, unknown> | null;
   return { existing: text(v?.existing, 6 * 1024 * 1024, "bibliography"), incoming: text(v?.incoming, 1024 * 1024, "BibTeX entries"), workspaceId: v?.workspaceId === undefined ? undefined : text(v.workspaceId, 200, "workspace") };
+}
+
+export function previewInput(raw: unknown): PreviewInput {
+  const value = raw as Record<string, unknown> | null;
+  if (value?.enrich !== undefined && typeof value.enrich !== "boolean") throw Error("Invalid registry lookup setting");
+  return { ...clipInput(raw), enrich: value?.enrich !== false };
 }

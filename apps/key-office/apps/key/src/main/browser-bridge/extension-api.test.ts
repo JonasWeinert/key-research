@@ -79,3 +79,16 @@ it("authenticates and validates the narrow bibliography-upsert route", async () 
   expect(service.bibliography).toHaveBeenCalledWith(payload.existing, payload.incoming, "w");
   expect((await route("/bibtex", { ...payload, incoming: 42 }, {}, service)).status).toBe(400);
 });
+
+it("previews authenticated bounded HTML without allowing host commands or writes", async () => {
+  const service = { ...api(), preview: vi.fn(async () => ({ candidate: { title: "Extracted" }, matches: [] })) };
+  const input = { kind: "page", url: "https://publisher.test/", pageUrl: "https://publisher.test/", title: "Page", html: "<meta name=citation_title content=Extracted>", enrich: false, command: "store_trash", htmlPath: "/private/secret" };
+  expect((await route("/preview", input, { origin: "https://evil.test" }, service)).status).toBe(403);
+  expect((await route("/preview", input, { authorization: "Bearer wrong" }, service)).status).toBe(401);
+  expect(service.preview).not.toHaveBeenCalled();
+  const result = await route("/preview", input, {}, service); expect(result.status).toBe(200);
+  expect(service.preview).toHaveBeenCalledWith({ kind: input.kind, url: input.url, pageUrl: input.pageUrl, title: input.title, html: input.html, enrich: false });
+  expect(service.clip).not.toHaveBeenCalled();
+  expect((await route("/preview", { ...input, enrich: "yes" }, {}, service)).status).toBe(400);
+  expect((await route("/preview", { ...input, html: "é".repeat(5 * 1024 * 1024) }, {}, service)).status).toBe(413);
+});

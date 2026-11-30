@@ -6,6 +6,7 @@ mod identifiers;
 mod json_ld;
 mod microdata;
 mod platforms;
+pub mod preview;
 mod tags;
 
 use crate::{

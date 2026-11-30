@@ -9,6 +9,7 @@
 // shows them in Settings. Nothing here goes to the network unless the user searches the web
 // or adds a work.
 pub mod access;
+pub mod datacite;
 pub mod brave;
 pub mod engines;
 pub mod exa;

@@ -69,3 +69,18 @@ it("hands bibliography text to Rust through temporary files and cleans up", asyn
   expect(await service.bibliography!("unsaved", "new entries", "w")).toEqual({ text: "patched" });
   for (const path of paths) await expect(access(path)).rejects.toThrow();
 });
+
+it("keeps preview HTML out of host frames and cleans temporary evidence after success or failure", async () => {
+  let path = "";
+  const invoke = vi.fn(async (command: string, args: Record<string, unknown>, w: string) => {
+    expect(command).toBe("web_clip_preview"); expect(w).toBe("w"); expect(args.html).toBeUndefined(); expect(args.enrich).toBe(false);
+    path = String(args.htmlPath); expect(await readFile(path, "utf8")).toBe(clip.html);
+    return { candidate: { title: "Rust title" }, matches: [] };
+  });
+  const changed = vi.fn(); const service = browserExtensionApi({ invoke: invoke as any, workspace, changed });
+  expect(await service.preview!({ ...clip, enrich: false })).toMatchObject({ candidate: { title: "Rust title" }, workspace: { id: "w" } });
+  expect(changed).not.toHaveBeenCalled(); await expect(access(path)).rejects.toThrow();
+  invoke.mockImplementationOnce(async (_c, args) => { path = String(args.htmlPath); throw Error("Host unavailable"); });
+  await expect(service.preview!({ ...clip, enrich: false })).rejects.toThrow("Host unavailable");
+  await expect(access(path)).rejects.toThrow();
+});

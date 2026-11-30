@@ -126,6 +126,14 @@ async function contentRequest(message, sender) {
   return answer;
 }
 async function uiRequest(message) {
+  if (message.keyUi === "preview") {
+    const capture = await captureTab(message.tabId, message.intent ?? {});
+    if (!capture) throw Error("Could not read this page. Reload the tab, then retry.");
+    const response = await key("/preview", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...capture, workspaceId: message.workspaceId, enrich: message.enrich !== false }) });
+    const preview = await response.json();
+    if (!response.ok) throw Error(preview.error ?? "Key could not read this page. Retry after it finishes loading.");
+    return preview;
+  }
   if (message.keyUi === "panelView") {
     if (!["document", "cite", "save"].includes(message.view) || !Number.isInteger(message.tabId)) throw Error("Choose a panel view and tab");
     return panel.remember(await api.tabs.get(message.tabId), message.view);

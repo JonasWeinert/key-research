@@ -7,6 +7,8 @@ mod scholarly_resolver;
 mod media_fetch;
 #[path = "media_commands.rs"]
 mod media_commands;
+#[path = "browser_preview.rs"]
+mod browser_preview;
 #[path = "library_store.rs"]
 mod library_store;
 #[path = "file_run.rs"]
@@ -3536,6 +3538,9 @@ impl Host {
             let args = serde_json::from_slice(binary).map_err(|e| e.to_string())?;
             return tokio::task::block_in_place(|| file_commands::dispatch(&self.library, command, &args))
                 .unwrap_or_else(|| Err(format!("Unknown Key command: {command}")));
+        }
+        if command == "web_clip_preview" {
+            return tokio::task::block_in_place(|| browser_preview::preview(&self.library.store, &self.web, args).and_then(json_output));
         }
         if command.starts_with("web_") {
             let library = web_search::StoreLibrary { library: &self.library, root: &self.root };

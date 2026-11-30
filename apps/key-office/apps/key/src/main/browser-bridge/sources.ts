@@ -11,6 +11,15 @@ export function browserExtensionApi(o: {
   changed(): void;
 }): ExtensionApi {
   return {
+    async preview(clip) {
+      const workspace = o.workspace(clip.workspaceId), dir = await mkdtemp(join(tmpdir(), "key-browser-preview-"));
+      try {
+        const htmlPath = join(dir, "Captured.html");
+        await writeFile(htmlPath, clip.html, "utf8");
+        const preview = await o.invoke<Record<string, unknown>>("web_clip_preview", { htmlPath, url: clip.url, kind: clip.kind, enrich: clip.enrich }, workspace.id);
+        return { ...preview, workspace };
+      } finally { await rm(dir, { recursive: true, force: true }); }
+    },
     async info() {
       let workspace;
       try { workspace = o.workspace(); } catch { return { canClip: false, canCite: false }; }
