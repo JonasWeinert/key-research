@@ -95,27 +95,37 @@ impl super::Store {
         schema: &super::Schema,
         rows: &mut [super::SnapshotRow],
     ) -> super::Result<()> {
+        let mut relations: std::collections::BTreeMap<&str, Vec<&super::Column>> =
+            std::collections::BTreeMap::new();
         for column in schema.columns.iter().filter(|c| c.kind == "rollup") {
             let relation = column
                 .config
                 .get("relation")
                 .and_then(Json::as_str)
                 .ok_or("Rollup needs a relation column")?;
-            let function = column
-                .config
-                .get("fn")
-                .and_then(Json::as_str)
-                .ok_or("Rollup needs a function")?;
-            let field = column.config.get("field").and_then(Json::as_str);
+            relations.entry(relation).or_default().push(column);
+        }
+        for (relation, columns) in relations {
             let (refs, row_indices) = collect_rollup_refs(rows, relation)?;
-            let values = self.database_rollup_target_values(&refs, field)?;
-            for (row, indices) in rows.iter_mut().zip(row_indices) {
-                let present = indices
-                    .into_iter()
-                    .filter_map(|index| values[index].clone())
-                    .collect::<Vec<_>>();
-                row.cells
-                    .insert(column.id.clone(), aggregate_rollup(function, &present)?);
+            let fields = columns
+                .iter()
+                .map(|column| column.config.get("field").and_then(Json::as_str))
+                .collect::<Vec<_>>();
+            let projections = self.database_rollup_target_projections(&refs, &fields)?;
+            for (column, values) in columns.iter().zip(projections) {
+                let function = column
+                    .config
+                    .get("fn")
+                    .and_then(Json::as_str)
+                    .ok_or("Rollup needs a function")?;
+                for (row, indices) in rows.iter_mut().zip(&row_indices) {
+                    let present = indices
+                        .iter()
+                        .filter_map(|&index| values[index].clone())
+                        .collect::<Vec<_>>();
+                    row.cells
+                        .insert(column.id.clone(), aggregate_rollup(function, &present)?);
+                }
             }
         }
         Ok(())
@@ -128,9 +138,26 @@ impl super::Store {
         refs: &[crate::ItemRef],
         field: Option<&str>,
     ) -> super::Result<Vec<Option<Json>>> {
+        Ok(self
+            .database_rollup_target_projections(refs, &[field])?
+            .remove(0))
+    }
+
+    // Resolve all requested fields for a relation from one target batch.
+    fn database_rollup_target_projections(
+        &self,
+        refs: &[crate::ItemRef],
+        fields: &[Option<&str>],
+    ) -> super::Result<Vec<Vec<Option<Json>>>> {
         use std::collections::HashMap;
-        let fields = field.into_iter().map(str::to_owned).collect::<Vec<_>>();
-        let targets = self.database_rollup_targets(refs, &fields)?;
+        let source_fields = fields
+            .iter()
+            .flatten()
+            .map(|s| (*s).to_owned())
+            .collect::<std::collections::HashSet<_>>()
+            .into_iter()
+            .collect::<Vec<_>>();
+        let targets = self.database_rollup_targets(refs, &source_fields)?;
         let ids = refs
             .iter()
             .zip(&targets)
@@ -155,16 +182,18 @@ impl super::Store {
                 .map(|(id, json)| Ok((id, serde_json::from_str(&json).map_err(super::e)?)))
                 .collect::<super::Result<_>>()?
         };
-        let mut output = vec![None; refs.len()];
+        let mut output = vec![vec![None; refs.len()]; fields.len()];
         let mut grouped: HashMap<&str, Vec<(usize, super::SnapshotRow)>> = HashMap::new();
         for (index, (item, target)) in refs.iter().zip(targets).enumerate() {
             match target {
                 Some(RollupTarget::Source(values)) => {
-                    output[index] = Some(
-                        field
-                            .and_then(|name| values.get(name).cloned())
-                            .unwrap_or(Json::Null),
-                    );
+                    for (field, projection) in fields.iter().zip(&mut output) {
+                        projection[index] = Some(
+                            field
+                                .and_then(|name| values.get(name).cloned())
+                                .unwrap_or(Json::Null),
+                        );
+                    }
                 }
                 Some(RollupTarget::Row(row)) => {
                     grouped.entry(&item.id).or_default().push((index, row))
@@ -180,30 +209,33 @@ impl super::Store {
             self.hydrate_database_lookups(schema, &mut rows)?;
             let plan = super::RowFormulaPlan::new(schema);
             let subjects = self.database_formula_source_fields(&plan, &rows)?;
-            let column = field.and_then(|name| schema.columns.iter().find(|c| c.id == name));
             for (index, row) in indices.into_iter().zip(rows) {
-                let value = match column {
-                    Some(c) if c.kind == "formula" => {
-                        let subject = row
-                            .subject
-                            .as_ref()
-                            .filter(|s| s.kind == "source")
-                            .and_then(|s| subjects.get(&s.id))
-                            .cloned()
-                            .unwrap_or_default();
-                        match plan.evaluate(&row, &subject, &c.id) {
-                            Ok(crate::formula::Value::List(_)) => {
-                                serde_json::json!({"error": "Formula must return a scalar value"})
+                for (field, projection) in fields.iter().zip(&mut output) {
+                    let column =
+                        field.and_then(|name| schema.columns.iter().find(|c| c.id == name));
+                    let value = match column {
+                        Some(c) if c.kind == "formula" => {
+                            let subject = row
+                                .subject
+                                .as_ref()
+                                .filter(|s| s.kind == "source")
+                                .and_then(|s| subjects.get(&s.id))
+                                .cloned()
+                                .unwrap_or_default();
+                            match plan.evaluate(&row, &subject, &c.id) {
+                                Ok(crate::formula::Value::List(_)) => {
+                                    serde_json::json!({"error": "Formula must return a scalar value"})
+                                }
+                                result => crate::formula_scope::json_result(result),
                             }
-                            result => crate::formula_scope::json_result(result),
                         }
-                    }
-                    Some(c) => super::column_type(&c.kind)
-                        .map(|t| t.value(&row, c).into_owned())
-                        .unwrap_or(Json::Null),
-                    None => Json::Null,
-                };
-                output[index] = Some(value);
+                        Some(c) => super::column_type(&c.kind)
+                            .map(|t| t.value(&row, c).into_owned())
+                            .unwrap_or(Json::Null),
+                        None => Json::Null,
+                    };
+                    projection[index] = Some(value);
+                }
             }
         }
         Ok(output)
@@ -532,6 +564,20 @@ mod tests {
         ];
         assert_eq!(
             store
+                .database_rollup_target_projections(
+                    &refs,
+                    &[Some("result"), Some("year"), None, Some("year")],
+                )
+                .unwrap(),
+            vec![
+                vec![Some(json!(2023)), Some(Json::Null), None],
+                vec![Some(json!(2020)), Some(json!(2020)), None],
+                vec![Some(Json::Null), Some(Json::Null), None],
+                vec![Some(json!(2020)), Some(json!(2020)), None],
+            ]
+        );
+        assert_eq!(
+            store
                 .database_rollup_target_values(&refs, Some("result"))
                 .unwrap(),
             vec![Some(json!(2023)), Some(Json::Null), None]
@@ -617,6 +663,32 @@ mod tests {
         assert_eq!(rows[1].cells["average"], Json::Null);
         assert_eq!(rows[2].cells["count"], json!(2));
         assert_eq!(rows[2].cells["average"], json!(2020.0));
+    }
+
+    #[test]
+    fn rollup_column_is_read_only_and_uses_the_aggregate_type() {
+        let ty = column_type("rollup").unwrap();
+        assert!(!ty.editable());
+        assert!(ty.valid(&json!(12), &json!({"fn":"sum"})));
+        assert!(!ty.valid(&json!("12"), &json!({"fn":"sum"})));
+        let dates = json!({"fn":"earliest"});
+        assert!(ty.valid(&json!("2025-01-01"), &dates));
+        assert_eq!(
+            ty.compare(
+                &json!("2024-01-01T01:00:00+02:00"),
+                &json!("2024-01-01T00:00:00Z"),
+                &dates
+            ),
+            Ordering::Less
+        );
+        assert_eq!(
+            ty.compare(
+                &json!({"done":1,"total":4}),
+                &json!({"done":2,"total":4}),
+                &json!({"fn":"percentChecked"})
+            ),
+            Ordering::Less
+        );
     }
 
     #[test]

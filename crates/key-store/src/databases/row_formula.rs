@@ -36,6 +36,11 @@ impl RowFormulaPlan {
             let kind =
                 match column.kind.as_str() {
                     "number" => "number",
+                    "rollup" => match column.config.get("fn").and_then(Json::as_str) {
+                        Some("earliest" | "latest") => "date",
+                        Some("count" | "countValues" | "sum" | "average" | "min" | "max") => "number",
+                        _ => "any",
+                    },
                     "date" | "createdAt" | "updatedAt" => "date",
                     "checkbox" => "boolean",
                     "title" | "text" | "url" | "select" => "text",

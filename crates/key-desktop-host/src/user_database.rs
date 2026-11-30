@@ -839,6 +839,10 @@ impl Lifecycle {
                 hydrate_lookups(store, library, &schema, &mut window.rows)?;
                 let refs = window.refs(&schema);
                 window.resolved_refs = resolve(store, library, &refs)?;
+                if crate::events::generation() != generation {
+                    cache = self.0.cache.lock().map_err(|_| "Database cache lock poisoned")?;
+                    continue;
+                }
                 return Ok(window);
             }
             let raw = entry.snapshot.window(view, offset, limit);
@@ -859,6 +863,10 @@ impl Lifecycle {
             hydrate_lookups(store, library, &schema, &mut window.rows)?;
             let refs = window.refs(&schema);
             window.resolved_refs = resolve(store, library, &refs)?;
+            if crate::events::generation() != generation {
+                cache = self.0.cache.lock().map_err(|_| "Database cache lock poisoned")?;
+                continue;
+            }
             return Ok(window);
         }
     }
@@ -1166,6 +1174,7 @@ fn hydrate_lookups(
     schema: &Schema,
     rows: &mut [SnapshotRow],
 ) -> Result<(), String> {
+    store.hydrate_database_rollups(schema, rows)?;
     if !schema.columns.iter().any(|column| column.kind == "lookup") {
         return Ok(());
     }
@@ -1351,6 +1360,97 @@ mod tests {
         assert_eq!(updated.rows.iter().map(|row| row.id.as_str()).collect::<Vec<_>>(), vec!["a", "b"]);
         assert_eq!(updated.rows[0].cells["formula"], json!(2014));
         assert!(!store.database_row(&table.id, "a").unwrap().unwrap().cells.contains_key("formula"));
+    }
+
+    #[test]
+    fn rollup_windows_sort_filter_and_refresh_after_target_changes() {
+        use key_store::databases::{ViewFilter, ViewSort};
+        let root = tempfile::tempdir().unwrap();
+        let store = Store::open(root.path()).unwrap();
+        let library = key_library::Library::open(root.path()).unwrap();
+        let lifecycle = Lifecycle::default();
+        let table = lifecycle.create(&store, &library, "Table").unwrap();
+        let a = store.insert_source(serde_json::from_value(json!({"kind":"reference","title":"A","year":2020})).unwrap()).unwrap();
+        let b = store.insert_source(serde_json::from_value(json!({"kind":"reference","title":"B","year":2022})).unwrap()).unwrap();
+        let mut schema = default_schema();
+        schema.columns.push(Column { id: "refs".into(), name: "Refs".into(), kind: "relation".into(), config: json!({}) });
+        schema.columns.push(Column { id: "avg".into(), name: "Average".into(), kind: "rollup".into(), config: json!({"relation":"refs", "field":"year", "fn":"average"}) });
+        schema.columns.push(Column { id: "formula".into(), name: "Double".into(), kind: "formula".into(), config: json!({"formula":"{Average} * 2"}) });
+        store.save_database_schema(&table.id, &schema).unwrap();
+        for (id, rank, source) in [("a", "A", &a), ("b", "B", &b)] {
+            store.save_database_row(&table.id, Some(id), rank, None, json!({"refs":[{"kind":"source", "id":source.id}]}).as_object().unwrap(), "").unwrap();
+        }
+        assert!(store.save_database_row(&table.id, Some("invalid"), "C", None, json!({"avg":1}).as_object().unwrap(), "").is_err());
+        let sort = ViewSpec { sorts: vec![ViewSort { column: "avg".into(), descending: false }], ..Default::default() };
+        let first = lifecycle.window(&store, &library, &table.id, &sort, 0, 2).unwrap();
+        assert_eq!(first.rows.iter().map(|row| row.id.as_str()).collect::<Vec<_>>(), vec!["a", "b"]);
+        assert_eq!(first.rows[0].cells["avg"], json!(2020.0));
+        assert_eq!(first.rows[0].cells["formula"], json!(4040));
+        let filtered = ViewSpec { filter: Some(ViewFilter::Condition { column: "avg".into(), op: "greater".into(), value: json!(2021) }), ..Default::default() };
+        assert_eq!(lifecycle.window(&store, &library, &table.id, &filtered, 0, 5).unwrap().rows[0].id, "b");
+        store.update_source(&a.id, json!({"year":2030}).as_object().unwrap()).unwrap();
+        crate::events::library_changed();
+        let updated = lifecycle.window(&store, &library, &table.id, &sort, 0, 2).unwrap();
+        assert_eq!(updated.rows.iter().map(|row| row.id.as_str()).collect::<Vec<_>>(), vec!["b", "a"]);
+        assert_eq!(updated.rows[1].cells["avg"], json!(2030.0));
+        assert_eq!(updated.rows[1].cells["formula"], json!(4060));
+        assert_eq!(lifecycle.window(&store, &library, &table.id, &filtered, 0, 5).unwrap().total, 2);
+        assert!(!store.database_row(&table.id, "a").unwrap().unwrap().cells.contains_key("avg"));
+    }
+
+    #[test]
+    fn rollup_windows_without_formulas_use_refreshed_view_indexes() {
+        use key_store::databases::ViewSort;
+        let root = tempfile::tempdir().unwrap();
+        let store = Store::open(root.path()).unwrap();
+        let library = key_library::Library::open(root.path()).unwrap();
+        let lifecycle = Lifecycle::default();
+        let table = lifecycle.create(&store, &library, "Table").unwrap();
+        let source = store.insert_source(serde_json::from_value(json!({"kind":"reference","title":"Source","year":2020})).unwrap()).unwrap();
+        let mut schema = default_schema();
+        schema.columns.push(Column { id:"refs".into(), name:"Refs".into(), kind:"relation".into(), config:json!({}) });
+        schema.columns.push(Column { id:"year".into(), name:"Year".into(), kind:"rollup".into(), config:json!({"relation":"refs", "field":"year", "fn":"max"}) });
+        store.save_database_schema(&table.id, &schema).unwrap();
+        store.save_database_row(&table.id, Some("a"), "A", None, json!({"refs":[{"kind":"source", "id":source.id}]}).as_object().unwrap(), "").unwrap();
+        store.save_database_row(&table.id, Some("b"), "B", None, &Default::default(), "").unwrap();
+        let sort = ViewSpec { sorts:vec![ViewSort { column:"year".into(), descending:false }], ..Default::default() };
+        let initial = lifecycle.window(&store, &library, &table.id, &sort, 0, 2).unwrap();
+        assert_eq!(initial.rows[0].cells["year"], json!(2020.0));
+        let simple = lifecycle.window(&store, &library, &table.id, &ViewSpec::default(), 0, 1).unwrap();
+        assert_eq!(simple.rows[0].cells["year"], json!(2020.0));
+        store.update_source(&source.id, json!({"year":2030}).as_object().unwrap()).unwrap();
+        crate::events::library_changed();
+        assert_eq!(lifecycle.window(&store, &library, &table.id, &sort, 0, 1).unwrap().rows[0].cells["year"], json!(2030.0));
+    }
+
+    #[test]
+    fn rollup_first_window_does_not_wait_for_full_snapshot() {
+        let root = tempfile::tempdir().unwrap();
+        let store = Store::open(root.path()).unwrap();
+        let library = key_library::Library::open(root.path()).unwrap();
+        let lifecycle = Lifecycle::default();
+        let table = lifecycle.create(&store, &library, "Table").unwrap();
+        let source = store.insert_source(serde_json::from_value(json!({"kind":"reference","title":"Source","year":2020})).unwrap()).unwrap();
+        let mut schema = default_schema();
+        schema.columns.push(Column { id:"refs".into(), name:"Refs".into(), kind:"relation".into(), config:json!({}) });
+        schema.columns.push(Column { id:"year".into(), name:"Year".into(), kind:"rollup".into(), config:json!({"relation":"refs", "field":"year", "fn":"max"}) });
+        store.save_database_schema(&table.id, &schema).unwrap();
+        let mut rank = key_store::databases::rank_between(None, None).unwrap();
+        for n in 0..300 {
+            store.save_database_row(&table.id, Some(&format!("r{n}")), &rank, None, json!({"refs":[{"kind":"source", "id":source.id}]}).as_object().unwrap(), "").unwrap();
+            rank = key_store::databases::rank_between(Some(&rank), None).unwrap();
+        }
+        lifecycle.0.cache.lock().unwrap().pause_loading = true;
+        let first = lifecycle.window(&store, &library, &table.id, &ViewSpec::default(), 0, 1).unwrap();
+        assert_eq!(first.total, 300);
+        assert_eq!(first.rows[0].cells["year"], json!(2020.0));
+        {
+            let mut cache = lifecycle.0.cache.lock().unwrap();
+            assert!(cache.entries[&table.id].loading);
+            cache.pause_loading = false;
+            lifecycle.0.changed.notify_all();
+        }
+        assert_eq!(lifecycle.window(&store, &library, &table.id, &ViewSpec::default(), 299, 1).unwrap().rows[0].cells["year"], json!(2020.0));
     }
 
     #[test]

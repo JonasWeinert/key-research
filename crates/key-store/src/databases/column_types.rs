@@ -482,7 +482,50 @@ pub fn column_type(kind: &str) -> Option<&'static dyn ColumnType> {
         "relation" => Some(&Relation),
         "lookup" => Some(&Lookup),
         "formula" => Some(&Formula),
+        "rollup" => Some(&Rollup),
         _ => None,
+    }
+}
+
+struct Rollup;
+impl ColumnType for Rollup {
+    fn editable(&self) -> bool {
+        false
+    }
+    fn convert(&self, _: &Json, _: &str, _: &Json) -> Option<Json> {
+        None
+    }
+    fn valid(&self, value: &Json, config: &Json) -> bool {
+        if matches!(
+            config.get("fn").and_then(Json::as_str),
+            Some("earliest" | "latest")
+        ) {
+            Date.valid(value, config)
+        } else {
+            value.is_null() || value.is_number()
+        }
+    }
+    fn sort_key(&self, value: &Json, config: &Json) -> SortKey {
+        if matches!(
+            config.get("fn").and_then(Json::as_str),
+            Some("earliest" | "latest")
+        ) {
+            Date.sort_key(value, config)
+        } else if let (Some(done), Some(total)) = (
+            value.get("done").and_then(Json::as_f64),
+            value.get("total").and_then(Json::as_f64),
+        ) {
+            if total > 0.0 {
+                SortKey::Number(done / total)
+            } else {
+                SortKey::Null
+            }
+        } else {
+            basic_key(value)
+        }
+    }
+    fn operators(&self) -> &'static [&'static str] {
+        ORDERED
     }
 }
 

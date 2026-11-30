@@ -377,6 +377,15 @@ what you touched until the last phase.
 
 ## Progress and deviations
 
+- This run registered read-only rollups, batched projections for all rollups sharing a
+  relation, and connected rollups to host windows and generation-sensitive view indexes.
+  Formula inputs can use those values; unsorted first windows still arrive during chunked
+  loading. Eight focused rollup tests, nine row-formula tests, and three host rollup tests
+  passed in debug. Phase 6.3 remains open: target-row lookups and formulas bound to
+  workspace records need the host's workspace resolver in the target projection, and
+  rollups of computed rollup targets and `$subitems` still need integration. The rest of
+  phase 6 remains open. No checklist item was ticked in this run.
+
 - This run deduplicated relation targets within each rollup hydration batch, while
   retaining repeated references in each row's aggregate. The test checks both the
   distinct target projection and aggregate multiplicity; all seven focused rollup

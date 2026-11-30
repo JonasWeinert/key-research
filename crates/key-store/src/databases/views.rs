@@ -734,7 +734,7 @@ impl TableSnapshot {
             .schema
             .columns
             .iter()
-            .filter(|column| column.kind == "lookup")
+            .filter(|column| matches!(column.kind.as_str(), "lookup" | "rollup"))
             .map(|column| column.id.as_str())
             .collect();
         !ids.is_empty()
@@ -883,7 +883,7 @@ impl TableSnapshot {
             .columns
             .iter()
             .enumerate()
-            .filter_map(|(i, c)| (c.kind == "lookup").then_some(i))
+            .filter_map(|(i, c)| matches!(c.kind.as_str(), "lookup" | "rollup").then_some(i))
             .collect::<Vec<_>>();
         let mut saved = Vec::with_capacity(self.rows.len() * indices.len());
         let mut result = Ok(());
