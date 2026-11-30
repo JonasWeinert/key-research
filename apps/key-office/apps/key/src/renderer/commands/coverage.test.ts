@@ -20,7 +20,8 @@ it("routes shared engine commands to the focused tab and respects live enabled s
     await registry.execute("docx.format.bold", { editor: activeEditorKind() }); expect(run2).toHaveBeenCalledOnce(); expect(run1).not.toHaveBeenCalled();
     enabled = false; expect(await registry.execute("docx.format.bold", { editor: activeEditorKind() })).toBe(false);
     first.focus(); await registry.execute("docx.format.bold", { editor: activeEditorKind() }); expect(run1).toHaveBeenCalledOnce();
-    off1(); expect(registry.list()).toHaveLength(1);
+    off1(); off1(); expect(registry.list()).toHaveLength(1);
+    enabled = true; second.focus(); await registry.execute("docx.format.bold", { editor: activeEditorKind() }); expect(run2).toHaveBeenCalledTimes(2);
   } finally { off1(); off2(); first.remove(); second.remove(); }
   expect(registry.list()).toHaveLength(0);
 });

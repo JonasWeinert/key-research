@@ -4080,7 +4080,7 @@ else
       });
       ipcMain.handle("key:app-settings", async (event) => {
         // A workspace window, or the workspaces window (its first-use tips read the settings).
-        if (!launcher?.owns(event.sender) && !bound(event.sender.id)) shell(event.sender.id);
+        if (!launcher?.owns(event.sender) && bound(event.sender.id)?.kind !== "pdf") shell(event.sender.id);
         const settings = publicSettings(appSettings.get());
         // Automated checks run on fresh profiles; onboarding would cover what they test.
         if (process.env.KEY_SKIP_ONBOARDING) settings.onboarded = true;

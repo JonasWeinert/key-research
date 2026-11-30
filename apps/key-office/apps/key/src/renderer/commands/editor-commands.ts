@@ -36,7 +36,9 @@ export function registerEditorCommands(kind: "note" | "docx" | "pptx", root: HTM
     registered.set(key, { count: 1, dispose: registry.register(spec) }); ids.push(key);
   }
   if (root.contains(root.ownerDocument.activeElement)) focus();
+  let disposed = false;
   return () => {
+    if (disposed) return; disposed = true;
     root.removeEventListener("focusin", focus); root.removeEventListener("pointerdown", focus);
     root.ownerDocument.removeEventListener("focusin", leaving); root.ownerDocument.removeEventListener("pointerdown", leaving);
     if (active === adapter) active = undefined;

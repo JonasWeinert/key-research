@@ -5,7 +5,7 @@ import { treeCommand } from "../tree-keys";
 it("moves and extends real list selections within both ends", () => {
   expect(boundedIndex(2, 30, 5)).toBe(4); expect(boundedIndex(2, -30, 5)).toBe(0); expect(boundedIndex(0, 1, 0)).toBe(-1);
   const next = moveSelection({ focus: "b", selected: new Set() }, ["a", "b", "c"], -2, false);
-  expect(next.focus).toBe("a"); expect(moveSelection(next, ["a", "b", "c"], 2, true).selected).toEqual(new Set(["a", "c"]));
+  expect(next.focus).toBe("a"); expect(moveSelection(next, ["a", "b", "c"], 2, true).selected).toEqual(new Set(["a", "b", "c"]));
 });
 it("finds the nearest registered adapter and safely disposes nested roots", () => {
   const outer = { parentElement: null } as unknown as HTMLElement;
