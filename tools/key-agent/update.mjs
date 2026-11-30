@@ -11,7 +11,7 @@ function safePath(path) {
   return path;
 }
 function run(command, args, cwd) {
-  const result = spawnSync(command, args, { cwd, encoding: "utf8", maxBuffer: 32 * 1024 * 1024, env: { ...process.env, GIT_DIR: undefined, GIT_INDEX_FILE: undefined, GIT_WORK_TREE: undefined } });
+  const result = spawnSync(command, args, { cwd, encoding: "utf8", timeout: 30_000, maxBuffer: 32 * 1024 * 1024, env: { ...process.env, GIT_DIR: undefined, GIT_INDEX_FILE: undefined, GIT_WORK_TREE: undefined } });
   if (result.error || result.status !== 0) throw new Error(`${command} ${args.join(" ")}: ${result.error?.message ?? result.stderr}`);
   return result.stdout;
 }
@@ -72,11 +72,11 @@ function build(root, source, record, commit, checkHashes) {
 export function operate(command, { root = ROOT, source = join(root, "target/t3code-upstream"), ref, fetch = false } = {}) {
   const record = readRecord(root);
   if (fetch) {
-    if (command !== "update") throw new Error("--fetch is only valid with update");
+    if (!["update", "check"].includes(command)) throw new Error("--fetch is only valid with check/update");
     run("git", ["fetch", "origin"], source);
   }
   if (command === "check") {
-    const head = run("git", ["rev-parse", "HEAD"], source).trim();
+    const head = run("git", ["rev-parse", fetch ? "origin/main" : "HEAD"], source).trim();
     return { pinned: record.commit, upstream: head, changed: head !== record.commit };
   }
   if (!["verify", "rebuild", "update"].includes(command)) throw new Error(`Unknown command: ${command}`);

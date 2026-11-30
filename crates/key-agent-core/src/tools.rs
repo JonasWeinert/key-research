@@ -139,6 +139,7 @@ pub fn select_tools(
 ) -> Result<Vec<Tool>, String> {
     discovery.validate()?;
     if grant.workspace_id.trim().is_empty()
+        || grant.workspace_id == "all"
         || context.workspace_id.as_deref() != Some(grant.workspace_id.as_str())
     {
         return Ok(vec![]);
@@ -308,6 +309,14 @@ mod tests {
         grant.allow_mutations = false;
         assert_eq!(select_tools(&discovery, &context, &grant).unwrap().len(), 1);
         grant.actions.clear();
+        assert!(
+            select_tools(&discovery, &context, &grant)
+                .unwrap()
+                .is_empty()
+        );
+        grant.workspace_id = "all".into();
+        context.workspace_id = Some("all".into());
+        grant.actions.insert("document.outline".into());
         assert!(
             select_tools(&discovery, &context, &grant)
                 .unwrap()

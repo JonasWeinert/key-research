@@ -68,8 +68,17 @@ fn no_symlink(path: &Path) -> Result<(), String> {
         Err(error) => Err(error.to_string()),
     }
 }
-fn private_file(path: &Path, create_new: bool) -> Result<File, String> {
+fn regular_if_present(path: &Path) -> Result<(), String> {
     no_symlink(path)?;
+    match fs::symlink_metadata(path) {
+        Ok(meta) if !meta.is_file() => Err("Agent state and lock must be regular files".into()),
+        Ok(_) => Ok(()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(error) => Err(error.to_string()),
+    }
+}
+fn private_file(path: &Path, create_new: bool) -> Result<File, String> {
+    regular_if_present(path)?;
     let mut options = OpenOptions::new();
     options.read(true).write(true);
     if create_new {
@@ -87,6 +96,7 @@ fn private_file(path: &Path, create_new: bool) -> Result<File, String> {
 }
 fn validate_context(context: &Context, grant: &Grant) -> Result<(), String> {
     if grant.workspace_id.trim().is_empty()
+        || grant.workspace_id == "all"
         || grant.workspace_id.len() > 256
         || context.workspace_id.as_deref() != Some(grant.workspace_id.as_str())
     {
@@ -164,7 +174,7 @@ impl Store {
         lock.try_lock()
             .map_err(|_| "Agent data directory is already in use".to_string())?;
         let path = directory.join("sessions.json");
-        no_symlink(&path)?;
+        regular_if_present(&path)?;
         let state = match File::open(&path) {
             Ok(file) => {
                 #[cfg(unix)]
@@ -372,6 +382,20 @@ mod tests {
         let mut outside = context();
         outside.workspace_id = Some("workspace-b".into());
         assert!(store.set_context("s", 1, outside).is_err());
+        let mut aggregate = grant();
+        aggregate.workspace_id = "all".into();
+        let mut aggregate_context = context();
+        aggregate_context.workspace_id = Some("all".into());
+        assert!(
+            store
+                .open_session(
+                    "aggregate".into(),
+                    "Aggregate".into(),
+                    aggregate,
+                    aggregate_context
+                )
+                .is_err()
+        );
         assert_eq!(store.session("s").unwrap().context_revision, 1);
     }
     #[test]
@@ -462,5 +486,41 @@ mod tests {
         fs::rename(&dir, &external_dir).unwrap();
         symlink(&external_dir, &dir).unwrap();
         assert!(Store::open(root.path()).is_err());
+    }
+    #[cfg(unix)]
+    #[test]
+    fn sessions_refuse_nonregular_state_before_opening_a_fifo() {
+        let root = tempdir().unwrap();
+        let directory = root.path().join("key-agent");
+        fs::create_dir(&directory).unwrap();
+        let fifo = directory.join("sessions.json");
+        assert!(
+            std::process::Command::new("mkfifo")
+                .arg(&fifo)
+                .status()
+                .unwrap()
+                .success()
+        );
+        assert!(
+            Store::open(root.path())
+                .err()
+                .unwrap()
+                .contains("regular files")
+        );
+        fs::remove_file(&fifo).unwrap();
+        fs::remove_file(directory.join(".lock")).unwrap();
+        assert!(
+            std::process::Command::new("mkfifo")
+                .arg(directory.join(".lock"))
+                .status()
+                .unwrap()
+                .success()
+        );
+        assert!(
+            Store::open(root.path())
+                .err()
+                .unwrap()
+                .contains("regular files")
+        );
     }
 }

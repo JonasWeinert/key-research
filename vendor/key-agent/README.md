@@ -11,5 +11,6 @@ Source paths are preserved. `upstream.json` pins exact source hashes and the ups
 commit. Changes are in `vendor/patches/key-agent/series`. Do not edit this generated
 tree: edit a patch, then run `node tools/key-agent/update.mjs rebuild`.
 Run `node tools/key-agent/update.mjs verify` to detect drift; `check` compares local
-upstream HEAD, and `update --fetch --ref <commit>` explicitly fetches and rebases.
+upstream HEAD. `check --fetch` watches origin/main without changing the fork, and
+`update --fetch --ref <commit>` explicitly fetches and rebases.
 The GitHub fork is created separately by the lead after user approval.

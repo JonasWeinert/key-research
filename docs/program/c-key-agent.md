@@ -130,8 +130,8 @@ patches; the kernel alone is not claimed to be the complete engine.
 
 Export the recorded files from the local git clone at the recorded commit, verify
 SHA-256 digests, apply the ordered patch series in a temporary tree, then replace
-only the generated tree. `verify` rebuilds and compares; `check` reports upstream
-movement; `update --fetch --ref <commit>` fetches explicitly, reapplies patches and
+only the generated tree. `verify` rebuilds and compares; `check` reports local upstream
+movement, and `check --fetch` refreshes origin/main without moving the fork; `update --fetch --ref <commit>` fetches explicitly, reapplies patches and
 leaves the old tree intact on conflict. All tests use temporary local git fixtures,
 no network. A small additive entry in `vendor/upstream.json` points to this workflow.
 
@@ -152,10 +152,11 @@ branch and captured an unmodified subset of its fixtures with commit provenance.
 Recognize `workspace`, `window`, `document` and explicit view scopes; only Office
 kinds are compared to the active document kind. A `library` kind is workspace
 metadata, not a document kind. Preserve the actual schemas and mutation metadata.
-Optional `requiresSelection` is Key relevance metadata, not a new B1 requirement. A missing workspace, unsupported context, unknown action or
-missing required selection denies exposure. Do not infer capabilities from titles.
+Optional `requiresSelection` is Key relevance metadata, not a new B1 requirement. A missing workspace, unsupported
+context, unknown action or missing required selection denies exposure. Do not infer capabilities from titles.
 Context controls relevance, not authority: a session's allowed actions and workspace
-must also match, and dispatch must recheck after a view/selection change. Live wiring waits for B2 reconciliation; no second action catalogue.
+must also match, and dispatch must recheck after a view/selection change. Live wiring
+waits for B2 reconciliation; no second action catalogue.
 Approvals bind a concrete action and arguments to the session/context revision and
 are one-shot. Switching context revokes pending approvals. B2 supplies actual MCP
 discovery and dispatch; this branch must not invent socket endpoints.

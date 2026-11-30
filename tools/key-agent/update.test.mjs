@@ -71,3 +71,19 @@ test("unsafe manifest paths cannot escape the staging directory", (t) => {
   writeFileSync(f.recordPath, JSON.stringify(record));
   assert.throws(() => operate("rebuild", f), /Unsafe extraction path/);
 });
+test("explicit upstream watch fetches origin without moving the installed fork or checkout", (t) => {
+  const f = fixture(t);
+  f.git("branch", "-M", "main");
+  const remote = join(f.root, "remote");
+  execFileSync("git", ["clone", "--quiet", "--bare", f.source, remote]);
+  f.git("remote", "add", "origin", remote);
+  const original = f.git("rev-parse", "HEAD");
+  const path = join(f.source,"packages/provider-core/src/server/processGroup.ts");
+  writeFileSync(path, readFileSync(path,"utf8") + "\n// Upstream movement.\n");
+  const next = f.commit(); f.git("push", "--quiet", "origin", "main");
+  f.git("reset", "--quiet", "--hard", original);
+  assert.deepEqual(operate("check", { ...f, fetch: true }), { pinned: original, upstream: next, changed: true });
+  assert.equal(f.git("rev-parse", "HEAD"), original);
+  assert.equal(JSON.parse(readFileSync(f.recordPath)).commit, original);
+  assert.equal(operate("verify",f).commit, original);
+});
