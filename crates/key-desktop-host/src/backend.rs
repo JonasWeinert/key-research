@@ -5,6 +5,8 @@ mod native_process;
 mod scholarly_resolver;
 #[path = "library_store.rs"]
 mod library_store;
+#[path = "file_run.rs"]
+mod file_run;
 #[path = "file_terminal.rs"]
 mod file_terminal;
 #[path = "file_commands.rs"]
