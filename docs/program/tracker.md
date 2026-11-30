@@ -21,14 +21,31 @@ Status keys:
 | Agent UI and UX polish | done | merged from `wave/agent-ux` |
 | Push main to origin (everything since af2b1831; held until the user tested) | open | main |
 
+## K1 kernel authority (wave/k1-kernel)
+
+Done: `crates/key-kernel` and `key-kernel-host` (docs/architecture/kernel-api.md): lifecycle over the first-party manifests with dependency order and Cordis-style unwinding; the action register as the one authority (owners, routes, facts, aliases with parameter mapping, destructive and confirmation policy, sealed seams); callers stamped by main (`ui`, `main`, `api`, `cli`, `agent`, `plugin`); grants for workspaces, action patterns, read-only, `os` services, `openExternalUrl`, file folders and Office documents; the append-only audit log; the seam registry; `kernel.secrets` (AES-GCM, key in the Keychain or a local file, migrated from main's store); `os.file.open/reveal/openWith/apps` through NSWorkspace; supervision (fail closed with a notice, restart with backoff, agent callers and action facts replayed). Main's `actions.ts`, the IPC, B2's dispatcher, MCP, the CLI and agent sessions are thin clients; `grantRefusal`, `needsConfirmation`, `workspaceAllowed`, `sessionGrant`, `confinePath` and the alias parameter mapping are gone from TypeScript.
+
+| Item | Status |
+|---|---|
+| API client grants are still stored by B2's credential store in main and attached to each call; move the store into `kernel.permissions` (K9) | open (K9) |
+| Share sheet, notifications, open and save panels, drag-out and mail: the kernel decides and audits them as actions, but they are still drawn by main's existing code (`share.ts`, `app-notices.ts`, `dialog.show*`, `startDrag`). `os.mail.compose` (`NSSharingService`) and `os.notification.post` (`UNUserNotificationCenter`) need an app bundle identity and a run loop in the kernel host; not built | open |
+| `os.services` (Services menu) not built | open |
+| Per-workspace data grants for plugins (Q13): plugin callers see every workspace | open (K7/K9) |
+| `action.run` interceptors are listed by the kernel (`actions.owner` → `interceptors`) but not called yet; hooks dispatch is K6 | open (K6) |
+| Settings › Plugins: main answers `key:kernel-status`, `key:kernel-plugins`, `key:kernel-plugin-set`; the preload bridge and the page are K4's. Main's app plugins start and stop with `plugin.stateChanged` | open (K4) |
+| The renderer's catalogue (`key:actions`) still lists a disabled plugin's actions (calls are refused); filter discovery through `actions.visible` for the UI too | open |
+| Plugin runtime executor: `KernelGate.useRuntime` takes K5's worker pool; WASM (K8) next | open (K5, K8) |
+| The Keychain path of `kernel.secrets` is untested headless (tests use the local backend); verify a signed build asks at most once, after the migration from Electron's safeStorage | verify |
+| The packaged app ships `key-kernel-host` and `plugins/*.json` (package.json extraResources); a `dist:mac` run has not been done | verify |
+
 ## K3 scheduler and activity (wave/k3-sched)
 
 Done: `crates/key-scheduler` (ledger, shares, preemption, idle borrowing on the Mac's HID idle, power, thermal and memory signals, on-demand activation, idle unload, resident grants, scheduled jobs, budgets, limits); `scheduler.*` actions (kernel-owned); host commands, feed polls, metadata lookups, fill tokens, database residency and the indexer hold on the ledger; Settings › Plugin activity.
 
 | Item | Status |
 |---|---|
-| One app-wide ledger: today each workspace host keeps its own and main merges them for the monitor. Moves into `key-kernel-host` with K1 | open (K1) |
-| K1 adapter: registrations come from the embedded first-party manifests; the registry should call `register`/`unregister`, and `invoke(action)` per stamped call. `kernel.activity.list` as an alias of `scheduler.activity.list` | open (K1) |
+| One app-wide ledger: `key-kernel-host` now holds it (registered on enable, unregistered on disable, `invoke` per approved call, idle unload by tick, served as `scheduler.activity.list`). The workspace hosts still keep their own ledgers for in-process permits and CPU metering, and main's monitor (`scheduler-activity.ts`, `PluginActivity.tsx`) still merges the hosts'. Left: hosts report usage to the kernel's ledger and take permits from it (cross-process), then the monitor reads only the kernel | active (K1 part done, wave/k1-kernel) |
+| K1 adapter: the registry calls `register`/`unregister` and `invoke(action)`; `kernel.activity.list` is an alias of `scheduler.activity.list` | done (wave/k1-kernel) |
 | Indexing CPU is not metered (key-index threads); idle borrowing does not yet widen key-index's own concurrency (pause and pressure hold it) | open |
 | Main's PDF and document viewer residency is not reported to the ledger (databases are) | open |
 | Network bytes are not booked (needs the `net` service, K1); tokens only for fill runs, not the AI assistant or agent | open |
@@ -83,14 +100,18 @@ Done: `crates/key-scheduler` (ledger, shares, preemption, idle borrowing on the 
 Built: key-store `plugin_data` (fields, collections, indexes, versions, scopes, bundle export
 and import, CSL-JSON carry, uninstall, queryable fields in filters, search syntax, sorts and
 column values), the `plugin.data.*` actions with a kernel-stamped caller, and the host commands.
+Wired to K1's kernel: `runAs` stamps a plugin caller as `$plugin`; the kernel's decide lets a
+plugin use its own data and checks `pluginData {plugin, write}` for export, column values,
+import, uninstall and delete (`policy::plugin_data_verdict`); main declares each enabled
+plugin's data in every host (host prelude, and on `plugin.stateChanged`) through
+`main/kernel/plugin-data.ts`; the kernel's ledger holds its idle jobs (`KERNEL_JOBS`:
+`plugin.data.upgrade.step` hourly, `plugin.data.sweep` daily), which main runs in each running
+workspace, along with plugins' due manifest jobs.
 Open:
-- K1: stamp `caller.plugin` from the kernel's caller identity (`ActionCatalogueService.run`'s
-  fourth argument → `$plugin`) and enforce the `pluginData {plugin, write}` grant for a plugin
-  reading another plugin's data or for the target actions (uninstall, export, import).
-- K1/K8: register each loaded plugin's `upgrade` export as the host's `Upgrader`
+- K8/K5: register each runtime's `upgrade` export as the host's `Upgrader`
   (`plugin_data_commands::upgrader`, `NoUpgrader` today: an old record fails with a clear message).
-- K1: call `plugin.data.declare` when a plugin is enabled.
-- K3: run `plugin.data.upgrade.step` (until `remaining` is 0) and `plugin.data.sweep` as idle jobs. key-scheduler takes jobs from manifests but leaves the kernel unscheduled, so the kernel needs its own idle jobs.
+- The host prelude's declarations are stamped by main for the kernel's lifecycle without a
+  per-call kernel decision (the prelude is synchronous); calls after start go through `runAs`.
 - K4: the uninstall sheet (Keep / Export, then delete / Delete) in Settings › Plugins, a plugin
   field column type in the library table (`plugin.data.columns`, `plugin.data.columnValues`,
   sort `plugin:<key>`) and an inspector section for queryable fields (writes with `undoable`).

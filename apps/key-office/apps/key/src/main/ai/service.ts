@@ -6,7 +6,7 @@
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { randomUUID } from "node:crypto";
-import type { SecretStore } from "../secrets";
+import type { Secrets as SecretStore } from "../secrets";
 import { AiError, Throttle, complete, listModels, type Completion, type CompletionRequest, type Endpoint, type Fetch } from "./client";
 import { PROVIDERS, checkBaseUrl, estimateCost, providerInfo } from "./providers";
 

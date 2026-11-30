@@ -3,12 +3,13 @@
 // export is a MainPlugin, found by the bundler's glob, so the layer lint's direction holds.
 import type { BrowserWindow, IpcMain } from "electron";
 import type { ActionCatalogueService } from "./actions";
+import { hasKernel, kernel } from "./kernel/client";
 
 /** What the kernel lends an app plugin in main. Nothing here names a plugin. */
 export interface MainPluginContext {
   /** The plugin's own folder for its state, under Key's user data. */
   directory: string;
-  catalogue: Pick<ActionCatalogueService, "list" | "reply" | "describe">;
+  catalogue: Pick<ActionCatalogueService, "list" | "reply" | "describe" | "decide" | "replyAs">;
   workspaceExists(workspaceId: string): Promise<boolean>;
   /** The workspace whose view shows an open Office document, if one does. */
   officeDocumentOwner(doc: number): string | undefined;
@@ -49,32 +50,61 @@ export class MainPlugins {
   private changes = new Set<(workspaceId: string, name: string) => void>();
   private starts = new Set<() => void>();
   private seams = new Map<string, { owner: string; service: object }>();
-  private active: { id: string; handle: MainPluginHandle }[] = [];
+  private active: { id: string; handle: MainPluginHandle; owned: (() => void)[] }[] = [];
   constructor(private readonly plugins: MainPlugin[] = Object.values(modules).map((module) => module.default)) {}
   workspaceChanged(workspaceId: string, name: string): void { for (const listener of this.changes) listener(workspaceId, name); }
   officeHostStarted(): void { for (const listener of this.starts) listener(); }
-  /** Activates every plugin; one failing plugin is reported and the others still start. */
+  private context?: (id: string) => Omit<MainPluginContext, KernelSupplied>;
+  /** Activates every plugin the kernel has on; one failing plugin is reported and the others
+   *  still start. The kernel's `plugin.stateChanged` starts and stops them later. */
   async activate(context: (id: string) => Omit<MainPluginContext, KernelSupplied>): Promise<void> {
-    for (const plugin of this.plugins) {
-      try {
-        const handle = await plugin.activate({
-          ...context(plugin.id),
-          onWorkspaceChange: (listener) => { this.changes.add(listener); return () => this.changes.delete(listener); },
-          onOfficeHostStart: (listener) => { this.starts.add(listener); return () => this.starts.delete(listener); },
-          provide: (seam, service) => {
-            if (!seam.startsWith(`${plugin.id}.`)) throw new Error(`${plugin.id} can only provide seams under its own id`);
-            if (this.seams.has(seam)) throw new Error(`${seam} already has a provider`);
-            const entry = { owner: plugin.id, service };
-            this.seams.set(seam, entry);
-            return () => { if (this.seams.get(seam) === entry) this.seams.delete(seam); };
-          },
-          service: <T extends object>(seam: string) => this.seams.get(seam)?.service as T | undefined,
-        });
-        this.active.push({ id: plugin.id, handle });
-      } catch (error) {
-        console.warn(`${plugin.id} could not start:`, error);
-      }
+    this.context = context;
+    const off = await this.disabledInKernel();
+    for (const plugin of this.plugins) if (!off.has(plugin.id)) await this.start(plugin);
+  }
+  private async disabledInKernel(): Promise<Set<string>> {
+    if (!hasKernel()) return new Set();
+    try { return new Set((await kernel().plugins()).plugins.filter((p) => p.state === "disabled").map((p) => p.id)); }
+    catch { return new Set(); }
+  }
+  private async start(plugin: MainPlugin): Promise<void> {
+    if (!this.context || this.active.some((a) => a.id === plugin.id)) return;
+    const owned: (() => void)[] = [];
+    try {
+      const handle = await plugin.activate({
+        ...this.context(plugin.id),
+        onWorkspaceChange: (listener) => { this.changes.add(listener); const off = () => { this.changes.delete(listener); }; owned.push(off); return off; },
+        onOfficeHostStart: (listener) => { this.starts.add(listener); const off = () => { this.starts.delete(listener); }; owned.push(off); return off; },
+        provide: (seam, service) => {
+          if (!seam.startsWith(`${plugin.id}.`)) throw new Error(`${plugin.id} can only provide seams under its own id`);
+          if (this.seams.has(seam)) throw new Error(`${seam} already has a provider`);
+          const entry = { owner: plugin.id, service };
+          this.seams.set(seam, entry);
+          // The kernel's seam registry records the provider too (sealed seams are refused there).
+          if (hasKernel()) void kernel().register(plugin.id, { kind: "external", label: `provides ${seam}` }).catch(() => undefined);
+          const off = () => { if (this.seams.get(seam) === entry) this.seams.delete(seam); };
+          owned.push(off);
+          return off;
+        },
+        service: <T extends object>(seam: string) => this.seams.get(seam)?.service as T | undefined,
+      });
+      this.active.push({ id: plugin.id, handle, owned });
+    } catch (error) {
+      for (const off of owned.reverse()) off();
+      console.warn(`${plugin.id} could not start:`, error);
     }
+  }
+  /** The kernel turned a plugin on or off: start it, or stop it and undo what it registered. */
+  async stateChanged(change: { id: string; state: string }): Promise<void> {
+    const plugin = this.plugins.find((p) => p.id === change.id);
+    if (!plugin) return;
+    if (change.state === "disabled") {
+      const index = this.active.findIndex((a) => a.id === change.id);
+      if (index < 0) return;
+      const [entry] = this.active.splice(index, 1);
+      await entry.handle.stop().catch(() => undefined);
+      for (const off of entry.owned.reverse()) off();
+    } else if (change.state === "enabled") await this.start(plugin);
   }
   get running(): boolean { return this.active.length > 0; }
   async stop(): Promise<void> {

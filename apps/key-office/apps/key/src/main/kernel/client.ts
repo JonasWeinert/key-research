@@ -1,0 +1,207 @@
+// The kernel authority's client in main (docs/architecture/kernel-api.md). One supervised
+// `key-kernel-host` decides every action call; this class only carries requests to it. While
+// the process is down every call fails with `kernel_unavailable` (fail closed), the person
+// sees a notice, and the supervisor restarts it with backoff, replaying what it must hold
+// again (agent session callers, the TS owners' action facts).
+import { existsSync, mkdirSync } from "node:fs";
+import { isAbsolute } from "node:path";
+import { RustHost, type HostRequest } from "../rust-bridge";
+import type { ApiGrant } from "../../shared/local-api";
+import {
+  KERNEL_UNAVAILABLE, type AuditEntry, type Caller, type KernelCall, type KernelDecision, type KernelEffect,
+  type PluginInfo, type SecretInfo, type SecretsStatus, type SpecFacts, type Verdict, type WindowFacts,
+} from "../../shared/kernel";
+
+export interface KernelClientOptions {
+  executable: string;
+  /** The kernel's own folder (audit log, plugin choices). Absolute. */
+  dataDir: string;
+  /** The first-party manifests (plugins/first-party). */
+  plugins: string;
+  /** Where kernel.secrets keeps its file; secrets commands fail without it. */
+  secretsDir?: string;
+  secretsBackend?: "local" | "keychain";
+  onEvent?(name: string, result?: unknown): void;
+  /** The kernel stopped: nothing runs until it is back. */
+  onDown?(error: Error): void;
+  onUp?(): void;
+  /** Restart backoff, first and longest (ms). */
+  backoff?: [number, number];
+}
+
+export interface PluginDataDeclaration { plugin: string; data: Record<string, unknown> }
+export interface DueJob { plugin: string; job: string; action: string; class: string }
+
+export class KernelUnavailableError extends Error {
+  readonly code = KERNEL_UNAVAILABLE;
+  constructor(cause?: string) { super(`Key's kernel is not running${cause ? ` (${cause})` : ""}; nothing runs until it restarts`); this.name = "KernelUnavailableError"; }
+}
+
+export class KernelClient {
+  private host?: RustHost;
+  private down?: Error;
+  private restarting?: ReturnType<typeof setTimeout>;
+  private delay: number;
+  private stopped = false;
+  private agents = new Map<string, { sessionId: string; workspaceId: string; folder: string | null }>();
+  private facts = new Map<string, SpecFacts>();
+  private listeners = new Set<(name: string, result?: unknown) => void>();
+  restarts = 0;
+  constructor(private readonly options: KernelClientOptions) {
+    if (!isAbsolute(options.dataDir)) throw new Error("The kernel's data folder must be absolute");
+    this.delay = options.backoff?.[0] ?? 250;
+  }
+
+  available(): boolean { return existsSync(this.options.executable); }
+  /** True while the process is down and not yet restarted. */
+  isDown(): boolean { return !!this.down; }
+  onEvent(listener: (name: string, result?: unknown) => void): () => void { this.listeners.add(listener); return () => this.listeners.delete(listener); }
+
+  private process(): RustHost {
+    if (this.host) return this.host;
+    mkdirSync(this.options.dataDir, { recursive: true });
+    const args = ["--data-dir", this.options.dataDir, "--plugins", this.options.plugins];
+    if (this.options.secretsDir) args.push("--secrets-dir", this.options.secretsDir, "--secrets-backend", this.options.secretsBackend ?? "local");
+    const host: RustHost = new RustHost({
+      executable: this.options.executable, args, label: "Key's kernel",
+      prelude: () => this.prelude(),
+      onEvent: (name, result) => {
+        try { this.options.onEvent?.(name, result); } catch {}
+        for (const listener of this.listeners) try { listener(name, result); } catch {}
+      },
+      onExit: (error) => { if (this.host === host) this.failed(error); },
+    });
+    this.host = host;
+    return host;
+  }
+
+  /** What a restarted kernel must hold again before any other request. */
+  private prelude(): HostRequest[] {
+    const requests: HostRequest[] = [...this.agents.values()].map((a) => ({ command: "callers.openAgent", args: a }));
+    if (this.facts.size) requests.push({ command: "actions.sync", args: { actions: [...this.facts.values()] } });
+    return requests;
+  }
+
+  private failed(error: Error): void {
+    this.host?.close();
+    this.host = undefined;
+    if (this.stopped) return;
+    const first = !this.down;
+    this.down = error;
+    if (first) try { this.options.onDown?.(error); } catch {}
+    this.scheduleRestart();
+  }
+
+  private scheduleRestart(): void {
+    if (this.restarting || this.stopped) return;
+    this.restarting = setTimeout(async () => {
+      this.restarting = undefined;
+      try {
+        await this.process().invoke("kernel.status", {});
+        this.down = undefined;
+        this.restarts++;
+        this.delay = this.options.backoff?.[0] ?? 250;
+        try { this.options.onUp?.(); } catch {}
+      } catch (error) {
+        this.delay = Math.min(this.delay * 2, this.options.backoff?.[1] ?? 5_000);
+        this.host?.close(); this.host = undefined;
+        this.down ??= error instanceof Error ? error : new Error(String(error));
+        this.scheduleRestart();
+      }
+    }, this.delay);
+    this.restarting.unref?.();
+  }
+
+  /** One command. Fails with KernelUnavailableError while the kernel is down or not built. */
+  async invoke<T>(command: string, args: Record<string, unknown> = {}): Promise<T> {
+    if (this.stopped) throw new KernelUnavailableError("stopped");
+    if (this.down) throw new KernelUnavailableError(this.down.message.split("\n")[0]);
+    if (!this.available()) throw new KernelUnavailableError("key-kernel-host is not built");
+    try {
+      return await this.process().invoke<T>(command, args, { priority: "interactive" });
+    } catch (error) {
+      if (this.down || !this.host) throw new KernelUnavailableError(error instanceof Error ? error.message.split("\n")[0] : String(error));
+      throw error;
+    }
+  }
+
+  decide(call: KernelCall): Promise<KernelDecision> { return this.invoke("actions.decide", call as unknown as Record<string, unknown>); }
+  complete(decision: number, outcome: "ok" | "error" | "declined", code?: string): Promise<void> {
+    return this.invoke<void>("actions.complete", { decision, outcome, ...(code ? { code } : {}) });
+  }
+  async visible(caller: Caller, actions: SpecFacts[], grant?: ApiGrant): Promise<{ name: string; mutates: boolean }[]> {
+    return (await this.invoke<{ actions: { name: string; mutates: boolean }[] }>("actions.visible", { caller, actions, ...(grant ? { grant } : {}) })).actions;
+  }
+  /** Facts of actions the TypeScript owners define (UI, Office); kept and replayed on restart. */
+  async sync(actions: SpecFacts[]): Promise<void> {
+    const fresh = actions.filter((a) => JSON.stringify(this.facts.get(a.name)) !== JSON.stringify(a));
+    if (!fresh.length) return;
+    for (const a of fresh) this.facts.set(a.name, a);
+    await this.invoke("actions.sync", { actions: fresh });
+  }
+  owner(name: string): Promise<{ action: string; owner: string | null; route: string | null; interceptors: string[] }> { return this.invoke("actions.owner", { name }); }
+  async scopeWindows(caller: Caller, windows: WindowFacts[], grant?: ApiGrant): Promise<Set<number>> {
+    const reply = await this.invoke<{ windowIds?: number[] } & Partial<Verdict>>("scope.windows", { caller, windows, ...(grant ? { grant } : {}) });
+    if (!reply.windowIds) throw Object.assign(new Error((reply as { message?: string }).message ?? "Refused"), reply);
+    return new Set(reply.windowIds);
+  }
+  scopeWorkspace(caller: Caller, workspaceId: string, grant?: ApiGrant): Promise<Verdict> { return this.invoke("scope.workspace", { caller, workspaceId, ...(grant ? { grant } : {}) }); }
+  async openAgent(sessionId: string, workspaceId: string, folder: string | null): Promise<ApiGrant> {
+    const entry = { sessionId, workspaceId, folder };
+    const { grant } = await this.invoke<{ grant: ApiGrant }>("callers.openAgent", entry);
+    this.agents.set(sessionId, entry);
+    return grant;
+  }
+  async closeCaller(caller: Caller): Promise<void> {
+    if (caller.kind === "agent") this.agents.delete(caller.sessionId);
+    await this.invoke("callers.close", { caller }).catch(() => undefined);
+  }
+  plugins(): Promise<{ plugins: PluginInfo[]; issues: { file: string; message: string }[] }> { return this.invoke("plugins.list"); }
+  /** The enabled plugins' data declarations (manifest `data`), for each workspace (K2). */
+  async dataDeclarations(): Promise<PluginDataDeclaration[]> { return (await this.invoke<{ declarations: PluginDataDeclaration[] }>("plugins.data")).declarations; }
+  /** Jobs the app-wide ledger says are due now; report each with `jobDone`. */
+  async dueJobs(): Promise<DueJob[]> { return (await this.invoke<{ jobs: DueJob[] }>("scheduler.jobs.due")).jobs; }
+  jobDone(plugin: string, job: string, ok: boolean): Promise<void> { return this.invoke("scheduler.jobs.done", { plugin, job, ok }); }
+  async enable(id: string): Promise<string[]> { return (await this.invoke<{ enabled: string[] }>("plugins.enable", { id })).enabled; }
+  async disable(id: string): Promise<string[]> { return (await this.invoke<{ disabled: string[] }>("plugins.disable", { id })).disabled; }
+  activate(id: string): Promise<void> { return this.invoke("plugins.activate", { id }); }
+  idle(id: string): Promise<void> { return this.invoke("plugins.idle", { id }); }
+  register(plugin: string, effect: KernelEffect): Promise<{ effects: KernelEffect[] }> { return this.invoke("plugins.register", { plugin, effect }); }
+  seams(): Promise<{ seams: { seam: string; sealed: boolean; providers: { plugin: string }[]; consumers: string[] }[] }> { return this.invoke("seams.list"); }
+  chooseProvider(seam: string, plugin: string): Promise<void> { return this.invoke("seams.choose", { seam, plugin }); }
+  audit(after?: number, limit = 100): Promise<{ entries: AuditEntry[]; last: number }> { return this.invoke("audit.read", { ...(after === undefined ? {} : { after }), limit }); }
+  readonly secrets = {
+    status: () => this.invoke<SecretsStatus>("secrets.status"),
+    list: async () => (await this.invoke<{ secrets: SecretInfo[] }>("secrets.list")).secrets,
+    values: async () => (await this.invoke<{ values: Record<string, string> }>("secrets.values")).values,
+    set: (name: string, value: string) => this.invoke<void>("secrets.set", { name, value }),
+    delete: (name: string) => this.invoke<{ deleted: boolean }>("secrets.delete", { name }),
+    clear: () => this.invoke<void>("secrets.clear"),
+    unlock: () => this.invoke<SecretsStatus>("secrets.unlock"),
+    import: async (secrets: Record<string, { value: string; updatedAt?: number }>) => (await this.invoke<{ imported: number }>("secrets.import", { secrets })).imported,
+  };
+  readonly os = {
+    open: (path: string, caller?: Caller) => this.invoke<void>("os.file.open", { path, ...(caller ? { caller } : {}) }),
+    reveal: (path: string, caller?: Caller) => this.invoke<void>("os.file.reveal", { path, ...(caller ? { caller } : {}) }),
+    openWith: (path: string, app: string, caller?: Caller) => this.invoke<void>("os.file.openWith", { path, app, ...(caller ? { caller } : {}) }),
+    apps: async (path: string) => (await this.invoke<{ apps: { id: string; title: string }[] }>("os.file.apps", { path })).apps,
+  };
+
+  /** Stops the process for a crash test or quit; the supervisor restarts it unless `final`. */
+  kill(): void { (this.host as unknown as { child?: { kill(signal?: string): void } } | undefined)?.child?.kill("SIGKILL"); }
+  async shutdown(): Promise<void> {
+    this.stopped = true;
+    clearTimeout(this.restarting);
+    const host = this.host; this.host = undefined;
+    await host?.shutdown(2000);
+  }
+}
+
+let current: KernelClient | undefined;
+/** Main's kernel: set once at startup (index.ts) or by the test setup. */
+export function useKernel(client: KernelClient | undefined): void { current = client; }
+export function kernel(): KernelClient {
+  if (!current) throw new KernelUnavailableError("not started");
+  return current;
+}
+export function hasKernel(): boolean { return !!current; }

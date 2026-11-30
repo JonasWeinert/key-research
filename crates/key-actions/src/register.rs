@@ -61,6 +61,8 @@ pub const ALIASES: &[(&str, &str)] = &[
     ("library.formula.fromAnswer", "database.formula.parseAnswer"),
     ("library.formula.print", "database.formula.format"),
     ("library.database.residency", "scheduler.residency.set"),
+    // plugins.md §2.10 names the monitor `kernel.activity.list`; the scheduler owns it.
+    ("kernel.activity.list", "scheduler.activity.list"),
     ("library.fill.recipes", "fill.recipe.list"),
     ("library.fill.starters", "fill.recipe.starters"),
     ("library.fill.recipe.save", "fill.recipe.save"),

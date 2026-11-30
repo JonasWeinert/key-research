@@ -4,7 +4,7 @@
 // characters and the counters, never a key.
 import type { AppSettings, AppSettingsStore } from "../app-settings";
 import type { Fetch } from "./registry";
-import type { SecretStore } from "../secrets";
+import type { Secrets as SecretStore } from "../secrets";
 import { SERVICES, secretName, serviceFor, serviceForProvider, type KeyedService, type Validation } from "./registry";
 import type { KeyMode, Outcome, UsageStore } from "./usage";
 
