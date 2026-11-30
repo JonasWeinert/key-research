@@ -14,7 +14,7 @@
 // While a tab waits for the person, a small card on the page says what Key needs there
 // (`guide`): it covers nothing they have to reach and can be hidden.
 // State lives in session storage: Chromium stops the worker between events.
-if (typeof importScripts === "function") importScripts("model.js");
+if (typeof importScripts === "function") importScripts("model.js", "commands.js");
 const api = globalThis.browser ?? globalThis.chrome;
 const FIREFOX = typeof api.webRequest.filterResponseData === "function";
 const NAME = FIREFOX ? "firefox" : "chrome";
@@ -417,20 +417,5 @@ api.tabs.onRemoved.addListener((tabId) => {
   })();
 });
 
-// Browser-native entry points use stable command IDs, shared with manifest shortcuts.
-if (api.contextMenus) {
-  api.runtime.onInstalled.addListener(() => {
-    api.contextMenus.removeAll().then(() => {
-      api.contextMenus.create({ id: "key.browser.insertCitation", title: "Insert citation from Key", contexts: ["editable"] });
-      api.contextMenus.create({ id: "key.browser.clip", title: "Save to Key", contexts: ["page", "selection", "link", "image", "video"] });
-    }).catch(() => undefined);
-  });
-  api.contextMenus.onClicked.addListener((info, tab) => {
-    if (!Number.isInteger(tab?.id)) return;
-    if (info.menuItemId === "key.browser.insertCitation") void api.tabs.sendMessage(tab.id, { keyCommand: "insert" }).catch(() => undefined);
-    if (info.menuItemId === "key.browser.clip") {
-      const kind = info.mediaType === "image" ? "image" : info.mediaType === "video" ? "video" : info.linkUrl ? "link" : info.selectionText ? "selection" : undefined;
-      void clipTab(tab.id, { kind, url: info.srcUrl ?? info.linkUrl }).catch(error => api.tabs.sendMessage(tab.id, { keyCommand: "notice", text: error.message }).catch(() => undefined));
-    }
-  });
-}
+// All browser-native entry points dispatch the same D2-shaped commands.
+KeyBrowser.installCommands(api, clipTab);

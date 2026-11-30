@@ -16,6 +16,7 @@ export function worker({ token, fetch = async () => ({ status: 204 }) } = {}) {
   };
   const context = vm.createContext({ chrome, fetch, URL, TextDecoder, Blob, setTimeout, clearTimeout, console });
   vm.runInContext(readFileSync(new URL("../src/model.js", import.meta.url), "utf8"), context);
+  vm.runInContext(readFileSync(new URL("../src/commands.js", import.meta.url), "utf8"), context);
   vm.runInContext(readFileSync(new URL("../src/background.js", import.meta.url), "utf8"), context);
   return { context, events, local, session, chrome, get reloads() { return reloads; } };
 }

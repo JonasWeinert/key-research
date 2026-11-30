@@ -89,7 +89,7 @@ paths must be honest and leave the document untouched.
   BLOCKED: Google Docs uses a canvas and hidden input sinks, not a generic contenteditable document. No authenticated Docs integration or verified browser editor protocol is present. Generic insertion is explicitly refused; `services.test.mjs` proves document/reference-list preservation only. The supported Google add-on/API route would be a separate integration.
 - [ ] 12 Use A3's D1 link port and common fixtures for every linked citation — test: shared D1 fixtures through extension port.
   BLOCKED: A3’s shared port and fixtures live in its sibling worktree and are absent from this branch. Browser citations already request `store_cite_links` in Rust; reconcile A3 and run common-fixture tests before ticking.
-- [ ] 13 Register named extension commands and keyboard shortcuts — tests: commands.test.mjs, manifest parity and command dispatch.
+- [x] 13 Register named extension commands and keyboard shortcuts — tests: commands.test.mjs, manifest parity and command dispatch.
 - [ ] 14 Inspect light/dark popup, options and editor specimens and load extension in new headless Chrome — tests: specimen.mjs, screenshot inspection and disposable-profile extension smoke.
 - [ ] 15 Document reload, packaging, privacy, limitations and reconciliation — tests: full touched extension suite, bridge unit tests and build output inspection.
 

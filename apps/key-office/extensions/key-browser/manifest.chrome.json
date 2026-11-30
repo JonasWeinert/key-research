@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Key",
-  "version": "0.4.0",
-  "description": "Lets the Key app fetch article PDFs through this browser, with your library sign-ins.",
+  "version": "0.5.0",
+  "description": "Save pages to Key and cite library sources in web editors; fetch article PDFs through this browser.",
   "permissions": [
     "tabs",
     "tabGroups",
@@ -70,5 +70,21 @@
         "https://*/*"
       ]
     }
-  ]
+  ],
+  "commands": {
+    "browser.insertCitation": {
+      "description": "Insert citation from Key",
+      "suggested_key": {
+        "default": "Alt+Shift+K",
+        "mac": "Command+Shift+K"
+      }
+    },
+    "browser.clip": {
+      "description": "Save to Key",
+      "suggested_key": {
+        "default": "Alt+Shift+S",
+        "mac": "Command+Shift+S"
+      }
+    }
+  }
 }

@@ -4,8 +4,9 @@ import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL(".", import.meta.url));
-const files = ["background.js", "pair.js", "find-pdf.js", "model.js", "popup.html", "popup.js", "ui.css", "options.html", "options.js", "capture.js", "editor.js", "adapters.js", "trigger.js", "content.js", "picker.html", "picker.js", "picker.css"];
+const files = ["background.js", "pair.js", "find-pdf.js", "model.js", "popup.html", "popup.js", "ui.css", "options.html", "options.js", "capture.js", "editor.js", "adapters.js", "trigger.js", "content.js", "picker.html", "picker.js", "picker.css", "commands.js"];
 const fingerprint = createHash("sha256");
+for (const browser of ["chrome", "firefox"]) fingerprint.update(readFileSync(`${root}manifest.${browser}.json`));
 for (const file of files) fingerprint.update(readFileSync(`${root}src/${file}`));
 const nativeCss = readFileSync(`${root}../../apps/key/src/renderer/native.css`, "utf8");
 // Copy only the token blocks, keeping Key's light/dark/system values as the source of truth.
