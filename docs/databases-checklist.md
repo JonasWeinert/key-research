@@ -242,8 +242,8 @@ only for `cargo test --release -p key-store` performance tests.
       sum / average / min / max / earliest / latest of a field of the targets (a column of
       the target database, or a lookup field of a source), resolved in batch for the rows
       needed. Invalidated by the host generation counter. Tests.
-      BLOCKED: The contract also requires `$subitems` as a rollup relation, but its
-      parent/child storage and engine are not available until 6.8. Computed rollup
+      BLOCKED: The contract also requires `$subitems` as a rollup relation; its
+      built-in relation and view integration are not available until 6.9–6.10. Computed rollup
       targets also remain to be implemented and tested before this can be ticked.
 - [ ] 6.5 Rows in global find (`find.rs`) and the `[[` picker: a row is found by its title
       and text cells, shown with its database's name, and opens the database at the row.
@@ -256,7 +256,7 @@ only for `cargo test --release -p key-store` performance tests.
       load, sort on a formula column, filter on a formula column, first window, RSS after
       load and at peak, debug and release. Targets: sort on a formula column under 60 ms
       in release once values are cached, first window unaffected by formulas outside it.
-- [ ] 6.8 Sub-items, storage and engine. A row can have a parent row in the same database
+- [x] 6.8 Sub-items, storage and engine. A row can have a parent row in the same database
       (a todo with subtasks, to any depth). Next key-store migration: nullable `parent_id`
       on `db_rows` referencing `db_rows(id)`, indexed with (database_id, parent_id, rank);
       rank orders a row among its siblings. The store rejects cycles and parents from

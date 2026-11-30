@@ -37,6 +37,8 @@ pub struct DatabaseRow {
     pub revision: i64,
     pub created_at: i64,
     pub updated_at: i64,
+    #[serde(default)]
+    pub parent_id: Option<String>,
 }
 
 /// Behavior shared by the stored column types. Null is the empty value for every type.

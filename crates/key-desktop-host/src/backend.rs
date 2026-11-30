@@ -3025,6 +3025,10 @@ mod tests {
         let invalid = call("store_database_formula_check", serde_json::json!({"databaseId":id, "formula":"1 +", "columnId":"f"}));
         assert_eq!(invalid["ok"], false);
         assert!(invalid["error"]["from"].is_number());
+        let child = call("store_database_apply", serde_json::json!({"databaseId":id, "baseRevision":added["revision"], "ops":[{"type":"addRow", "rowId":"child", "rank":"B", "parentId":row.id}]}));
+        assert_eq!(child["rows"][0]["parentId"], row.id);
+        let outdent = call("store_database_apply", serde_json::json!({"databaseId":id, "baseRevision":child["revision"], "ops":[{"type":"outdent", "rowId":"child"}]}));
+        assert!(outdent["rows"][0]["parentId"].is_null());
         assert_eq!(call("store_database_resolve", serde_json::json!({"refs":[]})), serde_json::json!([]));
         assert!(call("store_database_residency", serde_json::json!({"databaseId":id, "state":"putAway"})).is_null());
         assert_eq!(call("store_database_delete", serde_json::json!({"databaseId":id})), true);

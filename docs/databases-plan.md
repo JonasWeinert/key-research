@@ -377,16 +377,16 @@ what you touched until the last phase.
 
 ## Progress and deviations
 
-- Phase 6.8 is in progress. Migration 018 adds an indexed nullable parent foreign key;
-  database triggers reject cycles, cross-database parents and moving a row between
-  databases. Both row-deletion paths collect a subtree, delete children before parents,
-  and journal the rows and their owned and incoming links together. Focused debug tests
-  passed for the parent invariants, subtree deletion, undo/redo, restored links and the
-  older link-counter upgrade. Parent-setting, indent/outdent, sibling rank operations,
-  snapshot fields and view behavior are not implemented; no API exposes parent edits
-  yet, and 6.8 remains unticked. The nullable parent foreign key uses SQLite's default
+- Phase 6.8 adds an indexed nullable parent foreign key; database triggers reject cycles,
+  cross-database parents and moving a row between databases. Parent operations rank
+  among siblings and preserve descendants, re-spacing equal ranks when needed. Both
+  row-deletion paths collect a subtree, delete children before parents, and journal
+  its rows and owned and incoming links together. The foreign key uses SQLite's default
   no-action behavior, with explicit child-first deletion so journal replay can restore
-  the subtree. Phase 6.3's `$subitems` dependency remains open.
+  the subtree. Parent storage and operations are tested; snapshot fields and nested
+  view behavior belong to 6.9. Focused debug tests passed for parent invariants, moves,
+  sibling rank collisions, deletion and undo/redo with links, the prior deletion paths,
+  the upgrade fixture, and host dispatch. Phase 6.3's `$subitems` integration remains open.
 
 - This run added migration 017 for a per-cell FTS index, maintained transactionally
   on row writes and journal replay. It backfills existing rows and checks the current
@@ -397,7 +397,7 @@ what you touched until the last phase.
   host search test and the host dispatch shape test passed in debug. Phase 6.5 remains
   open: a bound row is not yet found by its subject's title, and the existing picker
   replaces the returned database name with "Page" in `apps/`, outside this agent's
-  allowed scope. Phase 6.3 also remains open, including its dependency on 6.8.
+  allowed scope. Phase 6.3 also remains open, including its dependency on `$subitems`.
 
 - Phase 6.6's isolated store measurement used 50,000 rows, 12 stored columns (one
   relation with one reference to the same source per row), two formulas and one count
@@ -604,14 +604,16 @@ The implemented host commands and JSON shapes are:
   change additional rows, so views must refetch. `deletedRowIds` contains deleted ids;
   `entry` is a journal entry or `null`. Each op has a `type` and these fields:
   `setCell {rowId, columnId, value}`, `addRow {rowId?, rank, subject?, cells?, body?}`,
-  `deleteRow {rowId}`, `moveRow {rowId, rank}`, `setBody {rowId, body}`,
+  `deleteRow {rowId}`, `moveRow {rowId, rank}`, `setParent {rowId, parentId, after?}`,
+  `indent {rowId}`, `outdent {rowId}`, `setBody {rowId, body}`,
   `addColumn {column, index?}`, `updateColumn {column}`, `deleteColumn {columnId}`,
   `reorderColumns {columnIds: string[]}`, `addView {view}`, `updateView {view}`, or
   `deleteView {viewId}`. String ids and rank are required unless marked optional;
   `value`, `cells`, `column` and `view` use the JSON shapes above. After a committed
   apply, renderers receive `database-changed` with `{workspaceId, databaseId, revision}`.
+  `addRow` also accepts an optional `parentId`; returned rows include `parentId`.
 - `store_database_row`: `{databaseId: string, rowId: string}` → `null` or
-  `{id, databaseId, rank, subject, cells, body, revision, createdAt, updatedAt}`.
+  `{id, databaseId, rank, subject, cells, body, revision, createdAt, updatedAt, parentId}`.
   `cells` includes the row's resolved lookup values; the body is loaded on this request.
 - `store_database_resolve`: `{refs: ItemRef[]}` → an array of resolved refs in the same
   order, with the resolved-ref shape above. An `ItemRef` is `{kind, id, anchor?}`.

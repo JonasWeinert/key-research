@@ -61,10 +61,11 @@ pub(super) fn row(r: &rusqlite::Row<'_>) -> rusqlite::Result<DatabaseRow> {
         revision: r.get(7)?,
         created_at: r.get(8)?,
         updated_at: r.get(9)?,
+        parent_id: r.get(10)?,
     })
 }
 pub(super) const ROW: &str =
-    "id,database_id,rank,subject_kind,subject_id,cells,body,revision,created_at,updated_at";
+    "id,database_id,rank,subject_kind,subject_id,cells,body,revision,created_at,updated_at,parent_id";
 
 /// A cell edit carries only the value being changed, so edits made from an older
 /// view cannot overwrite unrelated cells written in the meantime.
@@ -105,6 +106,8 @@ pub enum DatabaseOp {
         cells: Map<String, Json>,
         #[serde(default)]
         body: String,
+        #[serde(default)]
+        parent_id: Option<String>,
     },
     DeleteRow {
         row_id: String,
@@ -113,6 +116,15 @@ pub enum DatabaseOp {
         row_id: String,
         rank: String,
     },
+    SetParent {
+        row_id: String,
+        #[serde(default)]
+        parent_id: Option<String>,
+        #[serde(default)]
+        after: Option<String>,
+    },
+    Indent { row_id: String },
+    Outdent { row_id: String },
     SetBody {
         row_id: String,
         body: String,
@@ -172,6 +184,62 @@ fn subtree_ids(db: &rusqlite::Connection, database_id: &str, id: &str) -> Result
     let ids = statement.query_map(params![database_id, id], |row| row.get(0)).map_err(e)?
         .collect::<std::result::Result<Vec<_>, _>>().map_err(e)?;
     Ok(ids)
+}
+
+fn sibling_rows(db: &rusqlite::Connection, database_id: &str, parent: Option<&str>) -> Result<Vec<(String, String)>> {
+    let mut statement = db.prepare("SELECT id,rank FROM db_rows WHERE database_id=?1 AND parent_id IS ?2 ORDER BY rank,id").map_err(e)?;
+    let rows = statement.query_map(params![database_id, parent], |r| Ok((r.get(0)?, r.get(1)?))).map_err(e)?
+        .collect::<std::result::Result<Vec<_>, _>>().map_err(e)?;
+    Ok(rows)
+}
+
+fn move_under(
+    db: &rusqlite::Connection,
+    database_id: &str,
+    id: &str,
+    parent: Option<&str>,
+    after: Option<&str>,
+    now: i64,
+    changed: &mut std::collections::BTreeSet<String>,
+) -> Result<()> {
+    read_row_in(db, database_id, id)?;
+    if let Some(parent) = parent {
+        if subtree_ids(db, database_id, id)?.iter().any(|child| child == parent) {
+            return Err("A row cannot be its own ancestor".into());
+        }
+        read_row_in(db, database_id, parent)?;
+    }
+    let mut siblings = sibling_rows(db, database_id, parent)?;
+    siblings.retain(|(sibling, _)| sibling != id);
+    let position = match after {
+        Some(after) => siblings.iter().position(|(sibling, _)| sibling == after)
+            .map(|index| index + 1).ok_or("The preceding row is not a sibling")?,
+        None => 0,
+    };
+    let left = position.checked_sub(1).map(|index| siblings[index].1.as_str());
+    let right = siblings.get(position).map(|row| row.1.as_str());
+    if let Ok(rank) = rank_between(left, right) {
+        db.execute("UPDATE db_rows SET parent_id=?3,rank=?4,revision=revision+1,updated_at=?5 WHERE database_id=?1 AND id=?2", params![database_id, id, parent, rank, now]).map_err(e)?;
+        changed.insert(id.into());
+        return Ok(());
+    }
+    // Existing ranks can coincide. Re-space those siblings when there is no rank
+    // strictly between the requested neighbours, preserving their current order.
+    siblings.insert(position, (id.into(), String::new()));
+    const DIGITS: &[u8] = b"0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+    for (index, (sibling, _)) in siblings.iter().enumerate() {
+        let mut value = index as u64 * 2 + 1;
+        let mut bytes = [b'0'; 10];
+        for byte in bytes.iter_mut().rev() {
+            *byte = DIGITS[(value % 62) as usize];
+            value /= 62;
+        }
+        if value != 0 { return Err("Too many sibling rows".into()); }
+        let rank = String::from_utf8(bytes.to_vec()).map_err(e)?;
+        db.execute("UPDATE db_rows SET parent_id=?3,rank=?4,revision=revision+1,updated_at=?5 WHERE database_id=?1 AND id=?2", params![database_id, sibling, parent, rank, now]).map_err(e)?;
+        changed.insert(sibling.clone());
+    }
+    Ok(())
 }
 fn view_id(view: &Json) -> Result<&str> {
     view.as_object()
@@ -421,6 +489,14 @@ impl Store {
                 deleted.insert(row_id.clone());
             }
             if !deleted.is_empty() {
+                // A batch may move a subtree before deleting its new parent.
+                // Capture those rows and links before any operation changes them.
+                for row_id in ops.iter().filter_map(|op| match op {
+                    DatabaseOp::SetParent { row_id, .. } | DatabaseOp::Indent { row_id } | DatabaseOp::Outdent { row_id } => Some(row_id),
+                    _ => None,
+                }) {
+                    deleted.extend(subtree_ids(db, database_id, row_id)?);
+                }
                 let ids = serde_json::to_string(&deleted).map_err(e)?;
                 let anchors = serde_json::to_string(&deleted.iter().map(|id| format!("row:{id}")).collect::<Vec<_>>()).map_err(e)?;
                 recorder.watch(db, "db_rows", "database_id=?1 AND id IN (SELECT value FROM json_each(?2))", vec![database_id.to_string().into(), ids.clone().into()])?;
@@ -428,8 +504,10 @@ impl Store {
             }
             let mut changed = std::collections::BTreeSet::new();
             let mut removed = std::collections::BTreeSet::new();
+            let mut touched = false;
             let now = now_ms();
             for op in ops {
+                if !matches!(op, DatabaseOp::Indent { .. } | DatabaseOp::Outdent { .. }) { touched = true; }
                 match op {
                     DatabaseOp::SetCell { row_id, column_id, value } => {
                         let col = schema.columns.iter().find(|col| col.id == *column_id).ok_or_else(|| format!("Unknown column: {column_id}"))?;
@@ -442,7 +520,7 @@ impl Store {
                         db.execute("UPDATE db_rows SET cells=?3,revision=revision+1,updated_at=?4 WHERE database_id=?1 AND id=?2", params![database_id,row_id,Json::Object(current.cells).to_string(),now]).map_err(e)?;
                         changed.insert(row_id.clone());
                     }
-                    DatabaseOp::AddRow { row_id, rank, subject, cells, body } => {
+                    DatabaseOp::AddRow { row_id, rank, subject, cells, body, parent_id } => {
                         rank_between(Some(rank), None)?;
                         if subject.as_ref().is_some_and(|s| s.kind.is_empty() || s.id.is_empty() || s.anchor.is_some()) { return Err("Invalid subject".into()); }
                         let mut clean = Map::new();
@@ -453,7 +531,7 @@ impl Store {
                             clean.insert(id.clone(), kind.normalize(value));
                         }
                         let id = row_id.clone().unwrap_or_else(new_id);
-                        db.execute("INSERT INTO db_rows(id,database_id,rank,subject_kind,subject_id,cells,body,created_at,updated_at) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?8)", params![id,database_id,rank,subject.as_ref().map(|s| &s.kind),subject.as_ref().map(|s| &s.id),Json::Object(clean.clone()).to_string(),body,now]).map_err(e)?;
+                        db.execute("INSERT INTO db_rows(id,database_id,rank,subject_kind,subject_id,cells,body,created_at,updated_at,parent_id) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?8,?9)", params![id,database_id,rank,subject.as_ref().map(|s| &s.kind),subject.as_ref().map(|s| &s.id),Json::Object(clean.clone()).to_string(),body,now,parent_id]).map_err(e)?;
                         super::relations::sync_row(db, database_id, &id, &schema, subject.as_ref(), &clean)?;
                         db.execute("UPDATE links SET broken_at=NULL WHERE to_kind='record' AND to_id=?1 AND to_anchor=?2", params![database_id,format!("row:{id}")]).map_err(e)?;
                         removed.remove(&id);
@@ -473,6 +551,28 @@ impl Store {
                         let n = db.execute("UPDATE db_rows SET rank=?3,revision=revision+1,updated_at=?4 WHERE database_id=?1 AND id=?2", params![database_id,row_id,rank,now]).map_err(e)?;
                         if n == 0 { return Err("Unknown database row".into()); }
                         changed.insert(row_id.clone());
+                    }
+                    DatabaseOp::SetParent { row_id, parent_id, after } => {
+                        move_under(db, database_id, row_id, parent_id.as_deref(), after.as_deref(), now, &mut changed)?;
+                    }
+                    DatabaseOp::Indent { row_id } => {
+                        let row = read_row_in(db, database_id, row_id)?;
+                        let siblings = sibling_rows(db, database_id, row.parent_id.as_deref())?;
+                        if let Some(index) = siblings.iter().position(|(id, _)| id == row_id) {
+                            if let Some((previous, _)) = index.checked_sub(1).and_then(|i| siblings.get(i)) {
+                                let children = sibling_rows(db, database_id, Some(previous))?;
+                                move_under(db, database_id, row_id, Some(previous), children.last().map(|(id, _)| id.as_str()), now, &mut changed)?;
+                                touched = true;
+                            }
+                        }
+                    }
+                    DatabaseOp::Outdent { row_id } => {
+                        let row = read_row_in(db, database_id, row_id)?;
+                        if let Some(parent_id) = row.parent_id {
+                            let parent = read_row_in(db, database_id, &parent_id)?;
+                            move_under(db, database_id, row_id, parent.parent_id.as_deref(), Some(&parent_id), now, &mut changed)?;
+                            touched = true;
+                        }
                     }
                     DatabaseOp::SetBody { row_id, body } => {
                         let n = db.execute("UPDATE db_rows SET body=?3,revision=revision+1,updated_at=?4 WHERE database_id=?1 AND id=?2", params![database_id,row_id,body,now]).map_err(e)?;
@@ -515,7 +615,7 @@ impl Store {
                     }
                 }
             }
-            if !ops.is_empty() { db.execute("UPDATE db_databases SET revision=revision+1,updated_at=?2 WHERE id=?1", params![database_id,now]).map_err(e)?; }
+            if touched { db.execute("UPDATE db_databases SET revision=revision+1,updated_at=?2 WHERE id=?1", params![database_id,now]).map_err(e)?; }
             let revision = db.query_row("SELECT revision FROM db_databases WHERE id=?", [database_id], |r|r.get(0)).map_err(e)?;
             let rows = changed.into_iter().map(|id| read_row_in(db, database_id, &id)).collect::<Result<Vec<_>>>()?;
             let new_relations: Vec<Column> = schema.columns.iter().filter(|column| column.kind == "relation").cloned().collect();

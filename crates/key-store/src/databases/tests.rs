@@ -54,6 +54,67 @@ mod store_tests {
         assert_eq!(parents, vec![("a".into(), None), ("b".into(), Some("a".into())), ("c".into(), Some("b".into()))]);
     }
     #[test]
+    fn parent_operations_order_siblings_and_keep_subtrees() {
+        let root = tempfile::tempdir().unwrap();
+        let store = Store::open(root.path()).unwrap();
+        store.create_database("db", &schema()).unwrap();
+        store.create_database("other", &schema()).unwrap();
+        for (db, id, rank) in [("db", "a", "A"), ("db", "b", "B"), ("db", "c", "C"), ("other", "outside", "A")] {
+            store.save_database_row(db, Some(id), rank, None, &Default::default(), "").unwrap();
+        }
+        let apply = |ops: &[DatabaseOp]| {
+            let rev = store.database("db").unwrap().unwrap().revision;
+            store.apply_database_ops("db", rev, ops)
+        };
+        let before = store.database("db").unwrap().unwrap().revision;
+        let no_op = apply(&[DatabaseOp::Indent { row_id:"a".into() }, DatabaseOp::Outdent { row_id:"a".into() }]).unwrap();
+        assert_eq!(no_op.revision, before);
+        assert!(no_op.rows.is_empty());
+        apply(&[DatabaseOp::Indent { row_id:"b".into() }]).unwrap();
+        assert_eq!(store.database_row("db", "b").unwrap().unwrap().parent_id.as_deref(), Some("a"));
+        apply(&[DatabaseOp::SetParent { row_id:"c".into(), parent_id:Some("b".into()), after:None }]).unwrap();
+        let add: DatabaseOp = serde_json::from_value(json!({"type":"addRow","rowId":"child","rank":"A","parentId":"b"})).unwrap();
+        apply(&[add]).unwrap();
+        assert_eq!(store.database_row("db", "child").unwrap().unwrap().parent_id.as_deref(), Some("b"));
+        apply(&[DatabaseOp::MoveRow { row_id:"b".into(), rank:"Z".into() }]).unwrap();
+        assert_eq!(store.database_row("db", "c").unwrap().unwrap().parent_id.as_deref(), Some("b"));
+        assert!(apply(&[DatabaseOp::SetParent { row_id:"a".into(), parent_id:Some("c".into()), after:None }]).is_err());
+        assert!(apply(&[DatabaseOp::SetParent { row_id:"a".into(), parent_id:Some("outside".into()), after:None }]).is_err());
+        apply(&[DatabaseOp::Outdent { row_id:"b".into() }]).unwrap();
+        assert_eq!(store.database_row("db", "b").unwrap().unwrap().parent_id, None);
+        assert_eq!(store.database_row("db", "c").unwrap().unwrap().parent_id.as_deref(), Some("b"));
+        assert_eq!(store.database_row("db", "child").unwrap().unwrap().parent_id.as_deref(), Some("b"));
+        let db = store.db().unwrap();
+        let mut statement = db.prepare("SELECT id FROM db_rows WHERE database_id='db' AND parent_id IS NULL ORDER BY rank,id").unwrap();
+        let siblings = statement.query_map([], |row| row.get::<_, String>(0)).unwrap().collect::<std::result::Result<Vec<_>, _>>().unwrap();
+        assert_eq!(siblings, vec!["a", "b"]);
+        drop(statement);
+        drop(db);
+        apply(&[DatabaseOp::SetParent { row_id:"b".into(), parent_id:Some("a".into()), after:None }, DatabaseOp::DeleteRow { row_id:"a".into() }]).unwrap();
+        assert!(store.database_row("db", "c").unwrap().is_none());
+        store.undo().unwrap();
+        assert_eq!(store.database_row("db", "b").unwrap().unwrap().parent_id, None);
+        assert_eq!(store.database_row("db", "c").unwrap().unwrap().parent_id.as_deref(), Some("b"));
+        assert_eq!(store.database_row("db", "child").unwrap().unwrap().parent_id.as_deref(), Some("b"));
+    }
+    #[test]
+    fn parent_move_respaces_equal_sibling_ranks() {
+        let root = tempfile::tempdir().unwrap();
+        let store = Store::open(root.path()).unwrap();
+        store.create_database("db", &schema()).unwrap();
+        for id in ["a", "b", "c"] {
+            store.save_database_row("db", Some(id), "A", None, &Default::default(), "").unwrap();
+        }
+        let revision = store.database("db").unwrap().unwrap().revision;
+        let result = store.apply_database_ops("db", revision, &[DatabaseOp::SetParent { row_id:"c".into(), parent_id:None, after:Some("a".into()) }]).unwrap();
+        assert_eq!(result.rows.len(), 3);
+        let db = store.db().unwrap();
+        let mut statement = db.prepare("SELECT id,rank FROM db_rows WHERE database_id='db' ORDER BY rank,id").unwrap();
+        let rows = statement.query_map([], |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))).unwrap().collect::<std::result::Result<Vec<_>, _>>().unwrap();
+        assert_eq!(rows.iter().map(|(id, _)| id.as_str()).collect::<Vec<_>>(), vec!["a", "c", "b"]);
+        assert!(rows.windows(2).all(|pair| pair[0].1 < pair[1].1));
+    }
+    #[test]
     fn subtree_deletion_and_undo_restore_rows_and_links() {
         let root = tempfile::tempdir().unwrap();
         let store = Store::open(root.path()).unwrap();
@@ -519,6 +580,7 @@ mod store_tests {
         });
         let database = store.create_database("db", &schema).unwrap();
         let add = |row_id: &str| DatabaseOp::AddRow {
+            parent_id: None,
             row_id: Some(row_id.into()),
             rank: "A".into(),
             subject: None,
