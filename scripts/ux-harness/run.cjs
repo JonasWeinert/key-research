@@ -85,10 +85,11 @@ async function paneInfo(ctx, viewId) {
 async function measurePane(ctx, s, view, config) {
   const root = `[data-content-view="${view.viewId}"]`;
   const info = await paneInfo(ctx, view.viewId);
-  const shellLayout = await probe(ctx.shell, "layout", root);
+  // A native view (the PDF reader) has no DOM pane in the shell: its page is the pane.
+  const shellLayout = (await ctx.shell.locator(root).count()) ? await probe(ctx.shell, "layout", root) : null;
   const result = { surface: s.id, config, ...info, layout: shellLayout };
   if (s.native) {
-    const page = nativePages(ctx, s.native).find((p) => p.viewportSize()?.width);
+    const page = nativePages(ctx, s.native).at(-1);
     if (page) result.nativeLayout = await probe(page, "layout", null).catch((e) => ({ error: e.message }));
   }
   return result;

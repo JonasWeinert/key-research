@@ -27,3 +27,23 @@ async function contactSheets(shots, dir) {
 }
 
 module.exports = { contactSheets };
+
+// `node scripts/ux-harness/sheets.cjs [out-dir]` rebuilds the sheets from the screenshots
+// already in panes/, overlays/ and modals/ (file names are <surface>--<config>--<rest>.png).
+if (require.main === module) {
+  const { readdirSync, existsSync } = require("node:fs");
+  const out = path.resolve(process.argv[2] || path.join(__dirname, "../../target/ux-review"));
+  const shots = [];
+  for (const sub of ["panes", "overlays", "modals"]) {
+    const dir = path.join(out, sub);
+    if (!existsSync(dir)) continue;
+    for (const f of readdirSync(dir).filter((x) => x.endsWith(".png")).sort()) {
+      const [surface, config, rest = ""] = f.replace(/\.png$/, "").split("--");
+      const scheme = rest === "dark" ? "dark" : "light";
+      const group = sub === "modals" && surface.startsWith("settings-") ? surface.split("-").slice(0, 2).join("-") : surface;
+      const label = sub === "modals" && group !== surface ? `${surface.slice(group.length + 1)} | ${config}` : `${config}${sub === "overlays" ? ` | ${rest}` : ""}`;
+      shots.push({ surface: group, file: path.join(dir, f), label, scheme });
+    }
+  }
+  contactSheets(shots, path.join(out, "sheets")).then((w) => console.log(`${w.length} sheets in ${path.join(out, "sheets")}`));
+}

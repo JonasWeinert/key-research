@@ -58,10 +58,12 @@ gitignored and rebuilt by the harness.
    - Size: 140 unique controls.
 3. **No shared anchored-overlay primitive.**
    - There are 16 positioning implementations.
+   - Column and filter menus stretch to the window's edge (a 7-item menu is 890px wide).
    - Popovers align to the wrong element (the filter builder sits 414px left of its button).
    - They do not follow their anchor (Explain sits 264px from its anchor after a scroll).
-   - They do not flip (Add related… opens off the window).
-   - Size: 33 unique findings.
+   - They do not flip (database Filter, Sort, Group and Columns open off the window from a
+     right-hand pane; Add related… opens below the fold).
+   - Size: 41 unique findings.
 4. **The design system's web defaults leak into the native shell.**
    - beUI's 999px radius and 32/40/44px heights out-specify the shell's own rules.
    - Sort popover, pill inputs, pill buttons and 41px selects.
@@ -81,12 +83,14 @@ gitignored and rebuilt by the harness.
    - File names start "- -".
    - Size: 9.
 
-**P0 (5)**
+**P0 (6)**
 - The database page at narrow widths hides its table below a 1000px gap.
 - The library header overlaps itself below about 350px.
 - Library rows collapse to one letter at 207px.
 - The Sort popover is unusable.
 - The table-mode facet bar wraps into a column over the Group button.
+- Column and option menus stretch to the window edge and get shoved up to 600px from their
+  trigger.
 
 **P1**: 23 findings.
 
@@ -188,7 +192,7 @@ Focus is visible on 469 of the 474 controls checked. The 5 misses draw focus on 
 
 **Resolves:** about 130 of 140.
 
-### S3. No shared anchored-overlay primitive (33)
+### S3. No shared anchored-overlay primitive (41)
 
 **Evidence**
 - The harness clicked 113 triggers at 1440px and at the right edge of a 1280px window. 87 of
@@ -198,6 +202,8 @@ Focus is visible on 469 of the 474 controls checked. The 5 misses draw focus on 
 
 | Overlay | Anchor | Measured | Expected |
 |---|---|---|---|
+| Column menus (library table, database table), inbox "Show" and "Group" menus, reading-status menu (`.kx-menu-popover.kx-context-menu`) | 32px header chevron, or the menu button | **890–926px wide** for 4–7 items: the menu fills from its x to the window's right edge. Where that leaves no room, the clamp in `ContextMenu` (`DatabaseView.tsx:963-969`, `x = min(x, innerWidth − width − 8)`) shoves it **600px left** of its trigger ("Preregistered") | Content width (190–240px), under the chevron |
+| Database Filter, Sort, Group and Columns popovers, from a 33% pane at the right of a 1280px window | Toolbar buttons | **Outside the window** (no flip, no shift); the 620px filter popover is wider than the 380px pane | Kept 8px inside the window, flipped or shifted |
 | Library filter builder (`.kx-filter-builder`) | Filter icon in the search field (20px) | Leading edge 414px left of the anchor; popover 440px wide aligned to the search field | Anchored to the icon, or to the field with the icon as the visual origin |
 | Database "Columns" and "Group" popovers | Toolbar buttons | Leading edge 329px and 282px left of the button (`<details>` with `right: 0` on the toolbar) | Under the button |
 | Database column menu (`.kx-context-menu`) | Header chevron (32px) | One column measured 600px left of its trigger | Under the chevron |
@@ -218,6 +224,14 @@ Every overlay places itself. Five strategies coexist:
 4. A cursor point clamped to the window (`item-ui.tsx:364`).
 5. The one correct implementation (`explain.tsx:362`, the tip card).
 
+The stretched menus have a CSS cause on top of the positioning one:
+- `.kx-context-menu` (`database-view.css:312`) is `position: fixed` with `left` only.
+- It inherits the details menu's base rule (`.kx-menu-popover`, `reference-library.css:121`:
+  `display: flex; min-width: 220px`).
+- So it takes the shrink-to-fit width of its widest content, and something in it has an
+  unbounded max-content width (likely a full-width separator or hint).
+- That is a shared-class leak (S8) as well.
+
 `useDismiss` closes some of them on scroll and not others. Overlays opened from native reader
 views are drawn by the shell over a frozen frame (`overlay-frames.ts`), so their anchor lives in
 another coordinate space.
@@ -236,7 +250,7 @@ another coordinate space.
 - **Gate:** the harness checks "overlay-far-from-anchor", "outside-window" and "does not follow
   scroll".
 
-**Resolves:** all 33, and prevents the class.
+**Resolves:** all 41, and prevents the class.
 
 ### S4. The design system's web defaults leak into the native shell (19)
 
@@ -405,13 +419,14 @@ Screenshots are under `target/ux-review/`. Run the harness to rebuild them.
 | P0-3 | Library list rows | `split-1280-20` (pane 207px) | Titles collapse to one letter ("V", "W", "Q") with an ellipsis, while the trailing date column keeps its fixed width | `sheets/library-list--light.png` (tile `split-1280-20`) | The row grid keeps its fixed trailing metadata column and status-dot column at every width; there is no single-column tier below 560px as the standard asks | S1 |
 | P0-4 | Sort popover (library, databases, review) | Open Sort at any width | Field select rendered as a 24px circle with only a chevron; "Desc" pill overlaps it; remove is an empty circle | `overlays/library-list--w1440--Sort.png` | design-system `.kui-button` / `.kui-select` (0,2,0) beat `.kx-sort-*` (`database-view.css:352-380`) | S4 |
 | P0-5 | Library facet bar, table mode | pane 473–486px (`split-1680-33`) | The 6 facet pills stack in one column; "Web pages" and "Full text" wrap inside 24px pills and overlap the Group button by 30×11px; the bar is 200px tall | `panes/library-table--split-1680-33--light.png` | `.kx-facet` has no `nowrap` or `flex: none`; the stacked bar has `flex: 1 1 0` (`reference-library.css:206-209, 266-278`) | S1 |
+| P0-6 | Column and option menus (library table, database table, inbox, source page reading status) | Click any column header's chevron, w1440; or "Show: Everything" in the inbox | Menu 890–926px wide for 4–7 items, reaching the window's right edge; for right-hand columns the clamp shoves it up to 600px left of the chevron | `pass2-overlays/overlays/database-table--w1440--Title-column-options.png` | `DatabaseView.tsx:950-990` `ContextMenu` + `.kx-menu-popover` base rule (`reference-library.css:121`) on a fixed box | S3, S8 |
 
 ### P1
 
 | # | Surface | Repro | Evidence | Screenshot | Root cause | Cause |
 |---|---|---|---|---|---|---|
 | P1-1 | Library filter builder | Click the filter icon in the search field, w1440 | Popover leading edge 414px left of its 20px anchor; 600px wide (the standard is ≤ 360px); pill selects; "Value" field 4.5% fill with no border (looks disabled); disabled "Add filter" is a pill | `overlays/library-list--w1440--Add-a-filter.png` | `search-filters.css`, CSS-positioned under the form | S3, S2, S4 |
-| P1-2 | Database toolbar popovers (Columns, Group, More, Database options) | w1440 | Leading edges 125–329px left of their buttons, with no trailing alignment either | `overlays/database-table--w1440--Database-options.png` | `<details>` menus with `right: 0` on the toolbar | S3 |
+| P1-2 | Database toolbar popovers (Filter, Sort, Group, Columns, More, Database options; the popover is off-window in the right-pane capture, which also shows P0-1) | w1440; and the database in a 33% pane at the right of a 1280px window | At w1440, leading edges 125–329px left of their buttons. In the right-hand pane, Filter, Sort, Group and Columns open **outside the window** (the 620px filter popover is wider than the 380px pane), and "Database options" opens 17px to the *left* of its button | `pass2-overlays/overlays/database-board--right-1280-33--Filter.png` | `<details>` menus with `right: 0`; the filter popover has a fixed 620px width | S3 |
 | P1-3 | Explain popovers (review, databases, inbox, search) | Open ⓘ, scroll the page | Stay fixed while the anchor moves 218px (264px gap); 142–266px leading offsets | `overlays/review--w1440--Explain.png` | `explain.tsx:93-118` positions once and closes only when the anchor leaves the view | S3 |
 | P1-4 | "Add related…" picker (source page, PDF source page) | Click near the bottom of the page, w1440 | Opens partly outside the window; no flip; does not follow scroll | `overlays/source-page--w1440--Add-related-.png` | `reading-ui.tsx:259-280` always below, x clamped only | S3 |
 | P1-5 | Entity popovers and the journal hover card (library rows) | Click an author, journal or host link, then scroll | Popover stays while its row scrolls 40px (11 triggers); the hover card is 46px below and 304px left of a long link | `overlays/library-list--w1440--Okafor.png` | `entity-ui.tsx:138-148` (`DOMRect` snapshot, no scroll update) | S3 |
@@ -424,7 +439,7 @@ Screenshots are under `target/ux-review/`. Run the harness to rebuild them.
 | P1-12 | Database view tabs | pane ≤ 517px | 384px of view tabs hidden behind a sideways scroll ("Tin" for Timeline) | `panes/database-table--split-1280-50--light.png` | `.key-db-view-tabs` | S1 |
 | P1-13 | Search page header | pane ≤ 473px | Header on 4 lines (201px); kind chips wrap onto 6 lines | `panes/search--split-1680-33--light.png` | `search-page.css:17,51` (`5vw` padding), chips wrap | S1 |
 | P1-14 | Inbox, highlights, databases headers | pane ≤ 473px | Header on 2 lines (124–161px); the inbox key-hints line runs 204px past the pane | `panes/inbox--split-1280-33--light.png` | `inbox.css:6` (`5vw`), no overflow | S1 |
-| P1-15 | Video toolbar | pane ≤ 473px | Toolbar on 4 lines (128px) | `pass2-panes/panes/video--split-1280-33--light.png` | `media.css` `.kx-media-toolbar` wraps | S1 |
+| P1-15 | Video toolbar | pane ≤ 473px | Toolbar on 4 lines (128px) | `panes/video--split-1280-33--light.png` | `media.css` `.kx-media-toolbar` wraps | S1 |
 | P1-16 | Library grid covers | All widths | Cover titles cut mid-word with no ellipsis (13 titles, up to 372px hidden) and greyed to `--kx-text-3` | `panes/library-grid--w1440--light.png` | `database-view.css:293` `.kx-db-card > span` (nowrap, text-3, 11.5px) also matches `span.kx-cover` | S5, S8 |
 | P1-17 | "Add web or media" sheet | Library › Add web or media… | Browser-default "Cancel" with a black border; a different header and footer from the add sheet one click away | `modals/add-web-media--w1440--light.png` | `MediaImport.tsx:25-26` raw buttons | S6 |
 | P1-18 | Initial focus on decorative controls | Open a database or note page; open a review | Focus ring around "Add icon" / the page icon / the ⓘ help button on every open | `panes/database-table--w1440--light.png`, `panes/review--split-1280-50--light.png` | `App.tsx:536-541` | S7 |
@@ -454,6 +469,7 @@ Screenshots are under `target/ux-review/`. Run the harness to rebuild them.
 | P2-14 | Database breadcrumb | Any database | "Personal / Pages / database" (raw kind id) | `panes/database-table--w1440--light.png` | S7 |
 | P2-15 | Library rows | Any width | The trailing column keeps about 250px for a status dot and "Today", so titles truncate early at 660–1200px panes | `panes/library-list--w900--light.png` | Fixed trailing grid |
 | P2-16 | Agent error | Agent sidebar in a development build | "The agent host is not built": developer wording, shown as a red banner | `modals/agent-sidebar--w900--light.png` | Agent plugin copy |
+| P2-18 | Video source page | Any width | The kind badge says "Document" for a video; the file shows as its hash ("b2e5c1d99a81b26b1523…"); the citation key is "itemc"; the player uses Chromium's default controls; "Annotate timestamp" and "Start range" are bordered web buttons | `panes/video--split-1280-33--light.png` | `SourcePage.tsx` kind label; media file card |
 | P2-17 | Modals in dark mode | Settings, palette, w1440 dark | The window dim lightens the translucent sidebar while it darkens the content. Check this on a real window (the capture composites vibrancy over a fixed backdrop) | `modals/settings-app-local-api--w1440--dark.png` | `--color-bg-overlay` over vibrancy |
 
 ### P3
@@ -540,6 +556,14 @@ node scripts/ux-harness/run.cjs --quick             # 3 arrangements per surface
 node scripts/ux-harness/run.cjs --baseline=target/ux-review/findings.json  # fails if any count rose
 ```
 
+This review used three runs:
+1. The full run, in `target/ux-review/`.
+2. A second overlay and modal pass, in `target/ux-review/pass2-overlays/`. It added the
+   right-edge (33% pane) placement and measured painted boxes.
+3. A PDF and video pane pass, in `target/ux-review/pass2-panes/`.
+
+`node scripts/ux-harness/sheets.cjs <dir>` rebuilds a run's contact sheets from its screenshots.
+
 **Contact sheets**
 - Location: `target/ux-review/sheets/`.
 - Files: `<surface>--light.png`, `--dark.png` and `--overlays.png`, for 42 surfaces (91 sheets).
@@ -552,7 +576,7 @@ Not opened:
 - **Quick capture:** it is its own window.
 - **The workspace switcher.**
 - **The launcher:** it is a separate window, not driven.
-- **The Zotero and EndNote panels in the first run:** fixed in the second pass.
+- **The Zotero and EndNote panels in the first run:** the second pass opened and measured them.
 
 Covered only by code reading:
 - Native context menus (tab strip, rows) are OS-placed and recorded in test mode, not measured.
