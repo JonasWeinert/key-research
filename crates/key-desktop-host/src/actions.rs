@@ -901,6 +901,10 @@ mod tests {
                 );
                 assert_eq!(run("library.ui.get", json!({"key":"sidebar.workspace"})), v);
             }
+            // Pause is not a barrier for a worker already past its pause check. A trashed
+            // source is excluded by both index queues, so the exact queued-state assertion
+            // below inspects this handler's write without racing background processing.
+            run("library.source.trash", json!({"ids":[id],"trashed":true}));
             assert_eq!(
                 run("library.index.control", json!({"action":"pause"})),
                 true
