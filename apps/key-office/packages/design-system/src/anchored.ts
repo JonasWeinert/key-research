@@ -107,6 +107,10 @@ export function anchorTo(anchor: Anchor, floating: HTMLElement, options: AnchorO
   const update = () => {
     if (stopped) return;
     if (!floating.isConnected || (ref instanceof Element && !ref.isConnected)) return stop();
+    // Measure at the natural size: a cap left from the last placement would let an overlay
+    // that grew (results arriving) "fit" below and never flip.
+    style.maxHeight = prior.maxHeight;
+    style.maxWidth = prior.maxWidth;
     void computePosition(ref, floating, {
       strategy: "fixed",
       placement,

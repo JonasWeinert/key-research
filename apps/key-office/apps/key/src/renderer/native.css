@@ -426,6 +426,10 @@
 :is(.key-shell, .key-global-drawer) .kui-button[data-variant="ghost"] {
   box-shadow: none;
 }
+/* A bordered push button keeps a visible edge on white popovers and sheets, as macOS's does. */
+:is(.key-shell, .key-global-drawer) .kui-button:not([data-variant]) {
+  box-shadow: inset 0 0 0 0.5px var(--kx-line-strong), var(--kx-shadow-sm);
+}
 :is(.key-shell, .key-global-drawer) .kui-button[data-variant="primary"] {
   box-shadow: 0 0.5px 1px rgb(0 0 0 / 0.15), inset 0 0.5px 0 rgb(255 255 255 / 0.18);
 }
@@ -434,14 +438,15 @@
   filter: brightness(0.96);
 }
 :is(.key-shell, .key-global-drawer) :is(.kui-input, .kui-select) {
-  border-color: var(--kx-line-strong);
+  border-color: var(--kx-field-border);
+  background-color: var(--kx-field-bg);
 }
 :is(.key-shell, .key-global-drawer) :is(.kui-input, .kui-select)[data-density="default"] {
   padding: 4px 12px;
   font-size: var(--kx-font-size-body);
 }
 :is(.key-shell, .key-global-drawer) :is(.kui-input, .kui-select):focus {
-  border-color: var(--kx-accent);
+  border-color: var(--kx-field-focus);
   box-shadow: 0 0 0 3px var(--kx-accent-soft);
   outline: none;
 }
@@ -1912,18 +1917,20 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
   color: var(--kx-text-3);
   pointer-events: none;
 }
-.key-shell .kx-search .kui-input {
+/* The search field itself, not fields in popovers that hang inside .kx-search (the filter
+   builder's Value). */
+.key-shell .kx-search > .kui-input {
   width: 100%;
   height: 28px;
   min-height: 28px;
   padding: 0 36px 0 28px;
-  border-color: transparent;
-  background: var(--kx-fill);
+  border-color: var(--kx-field-border);
+  background: var(--kx-field-bg);
   font-size: var(--kx-font-size-small);
 }
-.key-shell .kx-search .kui-input:focus {
-  background: var(--kx-bg);
-  border-color: var(--kx-accent);
+.key-shell .kx-search > .kui-input:focus {
+  background: var(--kx-field-bg);
+  border-color: var(--kx-field-focus);
 }
 .kx-search kbd {
   position: absolute;
@@ -4306,4 +4313,13 @@ button.kx-note-source:hover {
 :root input:is(.kx-canvas-title, .key-record-title, .kx-note-title, .kx-db-concept-name):not(:focus) {
   overflow: hidden;
   text-overflow: ellipsis;
+}
+/* Rows in menus and pickers keep their height when the overlay is capped to the room there
+   is: the overlay scrolls, its rows never squash. */
+:root :is(.kx-menu-popover, .kx-item-menu, .kx-related-picker) > :is(button, a, hr, p, input, [role="option"], [role="menuitem"]) {
+  flex: none;
+}
+/* Entry fields in chip rows are fields, not capsules (the chips beside them are). */
+:root :is(.kx-chip-input, select.kx-chip-add) {
+  border-radius: var(--kx-radius-sm);
 }

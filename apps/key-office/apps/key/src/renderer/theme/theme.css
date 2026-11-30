@@ -133,10 +133,10 @@
 
 /* ── Fields ── */
 :root[data-kx-slots~="field.border"] :is(.key-shell, .key-global-drawer) :is(.kui-input, .kui-select, .kx-settings-select) {
-  border-color: var(--kx-slot-field-border, var(--kx-line-strong));
+  border-color: var(--kx-slot-field-border, var(--kx-field-border));
 }
 :root[data-kx-slots~="field.background"] :is(.key-shell, .key-global-drawer) :is(.kui-input, .kui-select, .kx-settings-select) {
-  background: var(--kx-slot-field-background, var(--kx-bg-raised));
+  background: var(--kx-slot-field-background, var(--kx-field-bg));
 }
 
 /* ── Note page: the frame around a note, not its content colours ── */
