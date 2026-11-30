@@ -4,7 +4,7 @@
 import { app, BrowserWindow, shell, type IpcMainInvokeEvent } from "electron";
 import { join, resolve } from "node:path";
 import type { MainPlugin, MainPluginContext } from "../app-plugins";
-import { API_SESSIONS_SEAM, type ApiSessions } from "../../shared/api-sessions";
+import type { ApiSessions } from "../../shared/api-sessions";
 import { AgentHost } from "./host";
 import { AgentRuntime, runtimeScript } from "./runtime";
 import { AgentService, type AgentCreate } from "./service";
@@ -15,6 +15,9 @@ const text = (value: unknown, name: string) => {
   if (typeof value !== "string" || !value) throw new Error(`${name} is required`);
   return value;
 };
+/** Consumers name the seam (manifest `consumes`), never its provider. */
+const API_SESSIONS_SEAM = "org.key.api.sessions";
+
 let agentWindow: BrowserWindow | undefined;
 
 const plugin: MainPlugin = {
@@ -34,7 +37,7 @@ const plugin: MainPlugin = {
       return service;
     };
     const openWindow = (workspaceId: string, threadId: string | null) => {
-      const hash = ["agent", workspaceId, threadId ?? ""].map(encodeURIComponent).join("/");
+      const hash = ["view", "agent", workspaceId, threadId ?? ""].map(encodeURIComponent).join("/");
       if (agentWindow && !agentWindow.isDestroyed()) {
         agentWindow.webContents.executeJavaScript(`location.hash = ${JSON.stringify(hash)}; location.reload();`).catch(() => undefined);
         agentWindow.focus();

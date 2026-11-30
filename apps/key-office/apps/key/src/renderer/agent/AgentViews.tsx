@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { List, ListRow } from "@key/design-system";
 import { Icon } from "../icons";
 import { Composer } from "./Composer";
 import { Conversation } from "./Conversation";
@@ -35,7 +36,7 @@ function Thread({ agent, compact }: { agent: AgentState; compact?: boolean }) {
 /** The app-wide agent sidebar: one thread at a time, threads in a pop-up. */
 export function AgentPanel({ agent, onClose, onOpenWindow }: { agent: AgentState; onClose?: () => void; onOpenWindow?: () => void }) {
   return (
-    <aside className="kx-agent kx-agent-panel" aria-label="Agent">
+    <aside className="kx-agent kx-agent-panel key-ui-root" aria-label="Agent">
       <header className="kx-agent-header">
         <label className="kx-agent-picker">
           <span className="kx-agent-picker-title">{agent.selected ? agent.title : "Agent"}</span>
@@ -97,23 +98,23 @@ export function AgentWindow({ agent }: { agent: AgentState }) {
   const c = agent.conversation;
   const now = Date.now();
   return (
-    <div className="kx-agent kx-agent-window">
+    <div className="kx-agent kx-agent-window key-ui-root">
       <nav className="kx-agent-threads" aria-label="Threads">
         <header className="kx-agent-header">
           <span className="kx-agent-header-title">Threads</span>
           <span className="kx-agent-spring" />
           <button className="kx-agent-icon" aria-label="New thread" title="New thread" onClick={() => void agent.open(null)}><Icon name="plus" size={16} /></button>
         </header>
-        <div className="kx-agent-thread-list" role="listbox" aria-label="Threads">
+        <List className="kx-agent-thread-list" role="listbox" aria-label="Threads">
           {!agent.threads.length && <div className="kx-agent-thread-none">No threads yet</div>}
           {agent.threads.map((t) => (
-            <div key={t.id} role="option" tabIndex={0} aria-selected={t.id === agent.selected} className={`kx-agent-thread${t.id === agent.selected ? " is-selected" : ""}`}
+            <ListRow key={t.id} role="option" tabIndex={0} aria-selected={t.id === agent.selected} selected={t.id === agent.selected} className="kx-agent-thread"
+              detail={t.provider ? PROVIDER_LABEL[t.provider] : "Agent"} trailing={relativeTime(t.updatedAt, now)}
               onClick={() => void agent.open(t.id)} onKeyDown={(e) => { if (e.key === "Enter") void agent.open(t.id); }}>
-              <span className="kx-agent-thread-title">{t.title}</span>
-              <span className="kx-agent-thread-meta"><span>{t.provider ? PROVIDER_LABEL[t.provider] : ""}</span><span className="kx-agent-num">{relativeTime(t.updatedAt, now)}</span></span>
-            </div>
+              {t.title}
+            </ListRow>
           ))}
-        </div>
+        </List>
       </nav>
       <main className="kx-agent-main">
         <header className="kx-agent-header">

@@ -1,6 +1,6 @@
-// The agent where the app shows it: the shell's right sidebar and the agent window
-// (index.html#agent, opened by main/agent-ipc.ts).
-import { useEffect } from "react";
+// The agent where the app shows it: the shell's agent sidebar panel and the agent window
+// (index.html#agent, opened by main/agent/plugin.ts); renderer/plugins/agent.tsx contributes both.
+import { useEffect, useState } from "react";
 import "./agent.css";
 import { AgentPanel, AgentWindow } from "./AgentViews";
 import { agentApi, useAgent, type AgentApi, type AgentViewContext } from "./useAgent";
@@ -16,16 +16,21 @@ export function AgentSidebar({ api, context, onClose }: { api: AgentApi; context
   );
 }
 
-const [, hashWorkspace = "", hashThread = ""] = location.hash.split("/").map(decodeURIComponent);
-const windowContext: AgentViewContext = { workspaceId: hashWorkspace, view: "agent", documentKind: null, activeResourceId: null, selection: null };
+/** `#view/agent/<workspace>/<thread>` */
+const fromHash = () => {
+  const [, , workspaceId = "", threadId = ""] = location.hash.split("/").map(decodeURIComponent);
+  return { workspaceId, threadId };
+};
 
 function WindowSurface({ api }: { api: AgentApi }) {
-  const agent = useAgent(api, windowContext);
-  useEffect(() => { if (hashThread) void agent.open(hashThread); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const [{ workspaceId, threadId }] = useState(fromHash);
+  const [context] = useState<AgentViewContext>(() => ({ workspaceId, view: "agent", documentKind: null, activeResourceId: null, selection: null }));
+  const agent = useAgent(api, context);
+  useEffect(() => { if (threadId) void agent.open(threadId); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return <AgentWindow agent={agent} />;
 }
 
-export default function AgentWindowPage() {
+export function AgentWindowPage() {
   const api = agentApi();
   return api ? <WindowSurface api={api} /> : null;
 }

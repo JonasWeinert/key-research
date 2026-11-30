@@ -22,6 +22,15 @@ export interface AgentApi {
   onEvent(callback: (message: { threadId: string; event: Event }) => void): () => void;
 }
 
+const ACCESS_KEY = "key.agent.access";
+/** The permissions new threads start with (Settings › Agent). */
+export function defaultAccess(): Access {
+  try { const value = localStorage.getItem(ACCESS_KEY); return value === "auto" || value === "full" ? value : "ask"; } catch { return "ask"; }
+}
+export function setDefaultAccess(access: Access) {
+  try { localStorage.setItem(ACCESS_KEY, access); } catch { /* private mode */ }
+}
+
 export const agentApi = (): AgentApi | undefined => (window as unknown as { keyAgent?: AgentApi }).keyAgent;
 
 export function useAgent(api: AgentApi, context: AgentViewContext) {

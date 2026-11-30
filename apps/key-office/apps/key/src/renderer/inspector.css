@@ -1,5 +1,9 @@
 /* The inspector panel at the window's right edge. */
 
+/* Contributed panels at the agent-sidebar edge (contributions/panels.tsx), left of the inspector. */
+.kx-edge-panel { position: fixed; top: 40px; bottom: 0; z-index: 5; display: flex; }
+.kx-edge-panel > * { flex: 1; min-width: 0; }
+
 .kx-inspector-panel {
   position: fixed;
   top: 40px;

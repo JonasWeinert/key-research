@@ -28,8 +28,8 @@ import { hasExternalDrop, hasItemDrag, importDrop, inboxCollection, readItemDrag
 import { describeCount, endToast, sendToCanvas, sendToNote, setShellContext, stayingToast, toast } from "./item-actions";
 import { ItemLayer, onShowInInspector, selectItems, useSelectedItems } from "./item-ui";
 import Inspector from "./Inspector";
-import { AGENT_SIDEBAR_WIDTH, AgentSidebar } from "./agent/AgentSurfaces";
-import { agentApi, type AgentViewContext } from "./agent/useAgent";
+import { usePanels } from "./contributions/panels";
+import { contributedMenu, entryBinding, entryLabel, runEntry, type PaletteContext } from "./contributions/menus";
 import CommandCenter from "./CommandCenter";
 import type { DraggedItem } from "./note-editor";
 import WorkspaceContent, { type ContentSpec } from "./WorkspaceContent";
@@ -168,20 +168,6 @@ const emptyTabs: TabState = { groups: [], tabs: [], activeTabId: "", activeViewI
 const EDGE_BAND = 140;
 const SASH_STEP = 0.025;
 const INSPECTOR_WIDTH = 300;
-const AGENT_VIEWS = new Set(["home", "library", "database", "source", "note", "document", "files", "terminal"]);
-/** What the agent sees: the active view, its document and the selection (key-agent-core selects tools from it). */
-function agentContext(workspaceId: string, content: { section?: unknown; path?: unknown } | undefined, documentViewId: string | undefined, selected: { id?: unknown }[]): AgentViewContext {
-  const section = content?.section;
-  const ids = selected.map((item) => item.id).filter((id): id is string => typeof id === "string").slice(0, 64);
-  return {
-    workspaceId,
-    view: typeof section === "string" && AGENT_VIEWS.has(section) ? section : "home",
-    documentKind: section === "document" ? (/\.(pptx|potx|odp)$/i.test(String(content?.path ?? "")) ? "pptx" : "docx") : null,
-    activeResourceId: documentViewId ?? null,
-    selection: ids.length ? { resourceIds: ids, text: null } : null,
-  };
-}
-
 /** The item a content pane shows, for the inspector when nothing is selected. */
 function paneItem(content?: ContentSpec, title?: string): DraggedItem | undefined {
   if (!content) return undefined;
@@ -613,15 +599,14 @@ export default function App() {
   }, [activeView?.id, contentIdentity(activeView?.content)]);
   const selected = useSelectedItems();
   const [inspectorOpen, setInspectorOpen] = useState(() => localStorage.getItem("key.inspector.open") === "true");
-  // The agent sidebar (renderer/agent) sits beside the inspector; native views make room for both.
-  const [agentOpen, setAgentOpen] = useState(() => localStorage.getItem("key.agent.open") === "true");
-  const agentShown = agentOpen && Boolean(agentApi()) && Boolean(workspaceId);
-  const inspectorWidth = (inspectorOpen ? INSPECTOR_WIDTH : 0) + (agentShown ? AGENT_SIDEBAR_WIDTH : 0);
+  // Contributed panels at the agent-sidebar edge sit beside the inspector; native views make room for both.
+  const edgePanels = usePanels("agentSidebar", { view: String(activeView?.content?.section ?? "home") });
+  const edgeWidth = workspaceId ? edgePanels.width : 0;
+  const inspectorWidth = (inspectorOpen ? INSPECTOR_WIDTH : 0) + edgeWidth;
   useEffect(() => {
     localStorage.setItem("key.inspector.open", String(inspectorOpen));
-    localStorage.setItem("key.agent.open", String(agentOpen));
     void shellUi.inspectorWidth(inspectorWidth).catch(() => {});
-  }, [inspectorOpen, agentOpen, inspectorWidth]);
+  }, [inspectorOpen, inspectorWidth]);
   useEffect(() => onShowInInspector(() => setInspectorOpen(true)), []);
   // The editor's File › Info (and Key's Document Info): the inspector, on the document.
   useEffect(() => {
@@ -898,6 +883,15 @@ export default function App() {
           { id: "workspace-settings", label: "Workspace settings…", icon: "folder", run: () => openSettingsTarget({ window: "workspace", section: "workspace" }) },
           { id: "shortcuts", label: "Keyboard shortcuts", icon: "info", run: () => window.dispatchEvent(new CustomEvent("key:shortcuts")) },
           { id: "all-tabs", label: "Show all tabs", icon: "tabs", keywords: "switch tab overview open tabs", run: () => setTimeout(() => layoutTask(() => shellUi.tabSwitcher("open"))) },
+          // Rows plugins contribute to the palette (contributions/menus.ts).
+          ...(() => {
+            const cx: PaletteContext = { workspaceId, panelOpen: edgePanels.isOpen, togglePanel: edgePanels.toggle };
+            return contributedMenu("palette", { view: String(activeView?.content?.section ?? "home") }).map((entry) => ({
+              id: entry.data.action, label: entryLabel(entry, cx), icon: (entry.data.icon ?? "info") as "info",
+              ...(entryBinding(entry).keywords ? { keywords: entryBinding(entry).keywords } : {}),
+              run: () => void runEntry(entry, cx),
+            }));
+          })(),
         ]}
       />
       {prefs && workspaceSettings && !welcome && workspaces.length > 0 && (
@@ -1333,11 +1327,18 @@ export default function App() {
         </div>
       </div>
       </div>
-      {agentShown && workspaceId && (
-        <div className="kx-agent-dock-frame" style={{ right: inspectorOpen ? INSPECTOR_WIDTH : 0 }}>
-          <AgentSidebar api={agentApi()!} context={agentContext(workspaceId, activeView?.content as { section?: unknown; path?: unknown } | undefined, documentViewId, selected)} onClose={() => setAgentOpen(false)} />
+      {workspaceId && edgePanels.shown.map((panel, index) => (
+        <div key={panel.data.id} className="kx-edge-panel" aria-label={panel.data.title}
+          style={{ right: (inspectorOpen ? INSPECTOR_WIDTH : 0) + edgePanels.shown.slice(0, index).reduce((sum, p) => sum + p.native.width, 0), width: panel.native.width }}>
+          {panel.native.render({
+            workspaceId,
+            content: activeView?.content as { section?: string; path?: string } | undefined,
+            documentViewId,
+            selection: selected.map((item) => item.id).filter((id): id is string => typeof id === "string"),
+            close: () => edgePanels.close(panel.data.id),
+          })}
         </div>
-      )}
+      ))}
       {inspectorOpen && (
         <div style={{ "--kx-inspector-width": `${INSPECTOR_WIDTH}px` } as React.CSSProperties}>
           <Inspector invoke={invoke} workspaceId={workspaceId} items={selected} onClose={() => setInspectorOpen(false)} documentViewId={documentViewId} />

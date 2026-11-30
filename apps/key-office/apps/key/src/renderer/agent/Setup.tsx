@@ -1,6 +1,8 @@
 import { useState } from "react";
+import { List, ListRow } from "@key/design-system";
 import { Icon } from "../icons";
 import { ACCESS_LABEL, type Access, type ProviderId, type ProviderStatus } from "./model";
+import { defaultAccess } from "./useAgent";
 
 /** Choosing the agent for a new thread: the user's installed tools, how to install the others. */
 export function Setup({ providers, onStart, onHelp, compact }: {
@@ -9,7 +11,7 @@ export function Setup({ providers, onStart, onHelp, compact }: {
   onHelp: (url: string) => void;
   compact?: boolean;
 }) {
-  const [access, setAccess] = useState<Access>("ask");
+  const [access, setAccess] = useState<Access>(defaultAccess);
   const [command, setCommand] = useState("");
   if (!providers) {
     return <div className="kx-agent-setup" aria-busy="true">{[0, 1, 2].map((i) => <div key={i} className="kx-agent-skeleton" />)}</div>;
@@ -22,34 +24,42 @@ export function Setup({ providers, onStart, onHelp, compact }: {
         <h2>Start a thread</h2>
         <p>{installed.length ? "The agent runs with your own sign-in and sees what this window shows." : "Key runs the coding agents you have installed. Install one to begin."}</p>
       </div>
-      <div className="kx-agent-group" role="list" aria-label="Agents">
+      <List separators className="kx-agent-group" role="list" aria-label="Agents">
         {providers.map((provider) => (
-          <div key={provider.id} className="kx-agent-provider" role="listitem">
-            <div className="kx-agent-provider-text">
-              <span className="kx-agent-provider-name">{provider.label}</span>
-              <span className="kx-agent-provider-meta">
-                {provider.id === "acp" ? "Any Agent Client Protocol agent" : provider.available ? `Version ${provider.version}` : provider.problem ?? "Not installed"}
-              </span>
-              {provider.install && provider.id !== "acp" && (
-                <span className="kx-agent-provider-install">
-                  {provider.install.command && <code>{provider.install.command}</code>}
-                  <button className="kx-agent-link" onClick={() => onHelp(provider.install!.url)}>Setup guide</button>
+          <ListRow
+            key={provider.id}
+            className="kx-agent-provider"
+            role="listitem"
+            detail={
+              <>
+                <span className="kx-agent-provider-meta">
+                  {provider.id === "acp" ? "Any Agent Client Protocol agent" : provider.available ? `Version ${provider.version}` : provider.problem ?? "Not installed"}
                 </span>
-              )}
-              {provider.id === "acp" && (
-                <input className="kx-agent-field" aria-label="ACP agent command" placeholder="Command, e.g. gemini --experimental-acp" value={command} onChange={(e) => setCommand(e.target.value)} />
-              )}
-            </div>
-            <button
-              className={`kx-agent-button${provider.id !== "acp" && provider.available ? " is-primary" : ""}`}
-              disabled={!provider.available || (provider.id === "acp" && !command.trim())}
-              onClick={() => onStart(provider.id, access, provider.id === "acp" ? { command: command.trim().split(/\s+/) } : {})}
-            >
-              New thread
-            </button>
-          </div>
+                {provider.install && provider.id !== "acp" && (
+                  <span className="kx-agent-provider-install">
+                    {provider.install.command && <code>{provider.install.command}</code>}
+                    <button className="kx-agent-link" onClick={() => onHelp(provider.install!.url)}>Setup guide</button>
+                  </span>
+                )}
+                {provider.id === "acp" && (
+                  <input className="kx-agent-field" aria-label="ACP agent command" placeholder="Command, e.g. gemini --experimental-acp" value={command} onChange={(e) => setCommand(e.target.value)} />
+                )}
+              </>
+            }
+            trailing={
+              <button
+                className={`kx-agent-button${provider.id !== "acp" && provider.available ? " is-primary" : ""}`}
+                disabled={!provider.available || (provider.id === "acp" && !command.trim())}
+                onClick={() => onStart(provider.id, access, provider.id === "acp" ? { command: command.trim().split(/\s+/) } : {})}
+              >
+                New thread
+              </button>
+            }
+          >
+            <span className="kx-agent-provider-name">{provider.label}</span>
+          </ListRow>
         ))}
-      </div>
+      </List>
       <fieldset className="kx-agent-access">
         <legend>Permissions</legend>
         <div className="kx-agent-segmented" role="radiogroup" aria-label="Permissions">
