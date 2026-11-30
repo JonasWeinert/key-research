@@ -9,3 +9,9 @@
 .kx-media-image-stage img { width: 100%; height: 100%; display: block; user-select: none; }
 .kx-media .kx-media-region { position: absolute; border: 2px solid var(--kx-accent); background: transparent; padding: 0; border-radius: 2px; min-width: 0; }
 .kx-media video, .kx-media iframe { display: block; width: 100%; aspect-ratio: 16 / 9; border: 0; }
+.kx-media-transcript h3 { font-size: 13px; margin: 0 auto 0 0; }
+.kx-media-cues { max-height: 300px; overflow: auto; }
+.kx-media-cues > div { display: grid; grid-template-columns: 65px minmax(0, 1fr) auto; gap: 8px; align-items: start; padding: 8px 12px; }
+.kx-media-cues > div[aria-current="true"] { background: var(--kx-accent-soft); }
+.kx-media-cues span { white-space: pre-wrap; user-select: text; }
+.kx-media-cues button { font-size: 12px; }
