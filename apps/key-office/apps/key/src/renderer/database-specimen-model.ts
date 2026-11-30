@@ -56,7 +56,7 @@ export function createDatabaseSpecimen(): Invoke {
   let revision = 1;
   let columns = structuredClone(specimenColumns);
   let rows = structuredClone(specimenRows);
-  const parents = new Map<string, string>();
+  const parents = new Map<string, string>([["row-1", "row-0"], ["row-2", "row-0"], ["row-3", "row-2"]]);
   const filter = { kind: "condition", column: "done", op: "is", value: true };
   const viewColumns = (visible: string[]) =>
     columns.map((column) => ({
@@ -89,6 +89,23 @@ export function createDatabaseSpecimen(): Invoke {
       layout: "table",
       sorts: [],
       columns: viewColumns(["title", "status", "tags", "done", "amount", "date", "relation"]),
+    },
+    {
+      id: "tasks",
+      name: "Tasks",
+      layout: "list",
+      nested: true,
+      sorts: [],
+      options: { list: { properties: ["status", "done", "date"] } },
+      columns: viewColumns(["title", "status", "done", "date"]),
+    },
+    {
+      id: "gallery",
+      name: "Gallery",
+      layout: "gallery",
+      sorts: [],
+      options: { gallery: { properties: ["status", "date"], size: "medium" } },
+      columns: viewColumns(["title", "status", "date"]),
     },
   ];
   const filtered = (view: DatabaseViewSpec) => {

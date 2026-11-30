@@ -68,7 +68,7 @@ Rules for this half:
       screenshots cannot show. vitest for every new `*-model.ts`.
   BLOCKED: The board, calendar and timeline views are not implemented; the complete
   six-layout specimen and its visual inspection depend on those views.
-- [ ] 6.21 `npm run typecheck`, the vitest files touched, `npm run check:theme-colors`,
+- [x] 6.21 `npm run typecheck`, the vitest files touched, `npm run check:theme-colors`,
       and "Progress" below updated with what was built and what is visually unverified.
 
 ## Contract requests
@@ -83,6 +83,8 @@ Rules for this half:
 - To offer FormulaBuilder's block mode and row previews for database formulas, provide a database-scoped parsed block tree and preview command; meanwhile its database mode uses text and does not show source previews.
 
 ## Progress
+
+- This run: extended the specimen with a nested task list and a gallery, inspected both in light and dark, and verified disclosure in the headless browser. The screenshots exposed table column controls on list/gallery and a group control on gallery that did not affect those layouts; those controls are now limited to layouts where they work. Two focused vitest files passed (6 tests), workspace typecheck and the theme-colour check passed, and the headless specimen passed. Screenshots do not establish real-host behavior, drag and keyboard interaction, responsiveness at other widths, or accessibility. Board, calendar and timeline remain unbuilt, and their visual review remains open. Repeat 6.21's checks after subsequent changes.
 
 - 6.18 started: New views can choose table, list or gallery. A view menu opens a sheet to switch among those layouts, select list/gallery properties and set gallery card size; the saved name, filter, sorts and other layout options are retained. The other three layouts remain unavailable until implemented. Three focused vitest files passed (5 tests), and Electron typecheck and the theme-colour check passed. These controls have not been visually inspected.
 

@@ -111,7 +111,20 @@ async function main() {
       assert.equal(await row.locator('.key-db-row-affordances').evaluate(el => getComputedStyle(el).opacity), "1");
       assert.equal(await row.getByRole("button", { name: "Open row" }).count(), 1);
       await page.screenshot({ path: `/tmp/database-specimen-${theme}-hover.png` });
-      console.log(`${theme}: grouped and filtered table, missing relation, details, focus and scrolling verified`);
+      await page.getByRole("tab", { name: "Tasks" }).click();
+      const disclosure = page.locator(".key-db-row-disclosure").first();
+      await disclosure.waitFor();
+      assert.equal(await page.getByRole("button", { name: /Columns/ }).count(), 0);
+      assert.equal(await disclosure.getAttribute("aria-expanded"), "true");
+      await page.screenshot({ path: `/tmp/database-specimen-${theme}-tasks.png` });
+      await disclosure.click();
+      assert.equal(await disclosure.getAttribute("aria-expanded"), "false");
+      await page.getByRole("tab", { name: "Gallery" }).click();
+      await page.locator(".key-db-gallery-content").first().waitFor();
+      assert.equal(await page.getByRole("button", { name: /Columns/ }).count(), 0);
+      assert.equal(await page.getByRole("button", { name: /Group/ }).count(), 0);
+      await page.screenshot({ path: `/tmp/database-specimen-${theme}-gallery.png` });
+      console.log(`${theme}: table, nested list and gallery inspected; disclosure and virtualization verified`);
     }
     assert.deepEqual(errors, []);
   } finally {

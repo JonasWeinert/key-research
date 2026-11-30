@@ -51,8 +51,8 @@ export function UserDatabaseToolbar<T>({ columns, storedColumns, viewState, filt
         onClose={() => setFilterOpen(false)} onSave={next => { onFilter(next); setFilterOpen(false); }} />}
     </div>
     <DatabaseSortMenu sorts={viewState.sorts} fields={fields} allowEmpty onChange={sorts => onViewChange({ sorts })} />
-    <DatabaseGroupMenu group={viewState.group} fields={fields} onChange={group => onViewChange({ group })} />
-    <DatabaseColumnMenu columns={columns} settings={viewState} indicateChanges onChange={onViewChange} />
+    {viewState.layout !== "grid" && <DatabaseGroupMenu group={viewState.group} fields={fields} onChange={group => onViewChange({ group })} />}
+    {viewState.layout === "table" && <DatabaseColumnMenu columns={columns} settings={viewState} indicateChanges onChange={onViewChange} />}
     <div className="key-db-toolbar-search">
       {searchOpen || search ? <Input autoFocus aria-label="Search database" placeholder="Search" value={search} onChange={event => onSearch(event.target.value)}
         onBlur={() => { if (!search) setSearchOpen(false); }} onKeyDown={event => { if (event.key === "Escape") { onSearch(""); setSearchOpen(false); } }} /> :

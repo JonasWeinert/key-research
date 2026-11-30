@@ -49,13 +49,26 @@ it("provides a deterministic database formula check and persists specimen column
 
 it("exposes parent relationships and direct children through the phase 6 window contract", async () => {
   const invoke = createDatabaseSpecimen();
-  await invoke("store_database_apply", { ops: [{ type: "addRow", rowId: "child", rank: "z", parentId: "row-0", cells: { title: "Child" } }] });
-  const result = await invoke<{ rows: { id: string; parentId: string | null; depth: number; childCount: number; context: boolean }[]; total: number }>("store_database_window", { view: { filter: { kind: "condition", column: "$parent", op: "is", value: "row-0" } }, offset: 0, limit: 50 });
+  await invoke("store_database_apply", { ops: [{ type: "addRow", rowId: "child", rank: "z", parentId: "row-10", cells: { title: "Child" } }] });
+  const result = await invoke<{ rows: { id: string; parentId: string | null; depth: number; childCount: number; context: boolean }[]; total: number }>("store_database_window", { view: { filter: { kind: "condition", column: "$parent", op: "is", value: "row-10" } }, offset: 0, limit: 50 });
   expect(result.total).toBe(1);
-  expect(result.rows[0]).toMatchObject({ id: "child", parentId: "row-0", depth: 0, childCount: 0, context: false });
+  expect(result.rows[0]).toMatchObject({ id: "child", parentId: "row-10", depth: 0, childCount: 0, context: false });
   await invoke("store_database_apply", { ops: [{ type: "setParent", rowId: "child", parentId: null }] });
-  const after = await invoke<{ total: number }>("store_database_window", { view: { filter: { kind: "condition", column: "$parent", op: "is", value: "row-0" } }, offset: 0, limit: 50 });
+  const after = await invoke<{ total: number }>("store_database_window", { view: { filter: { kind: "condition", column: "$parent", op: "is", value: "row-10" } }, offset: 0, limit: 50 });
   expect(after.total).toBe(0);
+});
+
+it("provides list and gallery views and a collapsible nested task fixture", async () => {
+  const invoke = createDatabaseSpecimen();
+  const opened = await invoke<{ schema: { views: { id: string; layout: string; nested?: boolean }[] } }>("store_database_open");
+  expect(opened.schema.views.find(view => view.id === "tasks")).toMatchObject({ layout: "list", nested: true });
+  expect(opened.schema.views.find(view => view.id === "gallery")).toMatchObject({ layout: "gallery" });
+  const window = (collapsedRows: string[]) => invoke<{ rows: { id: string; depth: number; childCount: number }[] }>("store_database_window", { view: { nested: true, collapsedRows }, offset: 0, limit: 5 });
+  expect((await window([])).rows.slice(0, 4)).toMatchObject([
+    { id: "row-0", depth: 0, childCount: 2 }, { id: "row-1", depth: 1 },
+    { id: "row-2", depth: 1, childCount: 1 }, { id: "row-3", depth: 2 },
+  ]);
+  expect((await window(["row-0"])).rows.map(row => row.id)).toEqual(["row-0", "row-4", "row-5", "row-6", "row-7"]);
 });
 
 it("windows within one host group", async () => {
