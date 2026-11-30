@@ -37,7 +37,8 @@
 .kx-settings-search:focus-within {
   box-shadow: 0 0 0 3px var(--kx-accent-soft), inset 0 0 0 1px var(--kx-accent);
 }
-.kx-settings-search input:focus-visible {
+/* The field shows focus as a whole (above); the kit's control ring would draw a second one. */
+.kx-settings .kx-settings-search input:focus-visible {
   outline: none;
 }
 .kx-settings-search input {
