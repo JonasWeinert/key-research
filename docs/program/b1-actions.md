@@ -150,6 +150,10 @@ tests and explicit reviewer integration checks for those.
   inspection are a hard gate for existing UI changes; historical images lack provenance.
 - Desktop/Office are independent Cargo workspaces. Keep the portable crate independent
   too, avoiding coupling their large dependency graphs.
+- Item 11 is split into contract (11a), main ownership/routing (11b), renderer transport
+  (11c), then real-view integration (11). The first three change no view or control and
+  have independent headless tests. Item 11 and all later UI items still require the
+  reviewer's zero-image diff including their commits; unit tests cannot replace it.
 
 ## Checklist
 
@@ -194,6 +198,15 @@ tests and explicit reviewer integration checks for those.
 - [x] 10 Add bounded routing to named renderer windows with lifecycle cleanup.
   Test: `src/main/actions-routing.test.ts` for concurrency, closure, timeout, stale replies
   and explicit targets; full typecheck.
+- [x] 11a Publish explicit UI action inputs/results and schema validation without changing
+  existing views. Test: `src/shared/actions-ui.test.ts` (closed/nested inputs, every target
+  and anchor variant, invalid values, owned metadata), contract regression, full typecheck.
+- [ ] 11b Federate UI discovery and main dispatch with explicit window/group/tab ownership.
+  Test: `src/main/actions-ui.test.ts` and catalogue/IPC/routing regressions, full typecheck
+  and Electron production bundle (build only).
+- [ ] 11c Add renderer request/reply lifecycle and view adapters, without changing views.
+  Test: `src/renderer/actions.test.ts` (correlation, explicit views, lifecycle, concurrent
+  calls, hidden targets, structured failures), full typecheck.
 - [ ] 11 Implement real `ui.context`, tab/pane/selection/reveal actions with explicit IDs.
   Test: renderer/host integration tests and pixel diff (depends on 3b, 10).
 - [ ] 12 Migrate shell/library/notes commands and controls to catalogue calls.
