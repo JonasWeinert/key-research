@@ -1,3 +1,4 @@
+import {MEDIA_FOCUS_EVENT,takeMediaFocus} from "./media-open";
 import React,{useCallback,useEffect,useState} from "react";
 import type {Invoke} from "./library-api";
 import type {MediaAnchor,MediaAnnotation,MediaState,TimeAnchor,RegionAnchor,Cue} from "./media-types";
@@ -11,6 +12,7 @@ export function MediaSourceReader({invoke,workspaceId,sourceId,initialAnchor}:{i
  const load=useCallback(async()=>{const next=await invoke<MediaState>("store_media_get",{id:sourceId},workspaceId);setState(next);},[invoke,sourceId,workspaceId]);
  useEffect(()=>{let cancelled=false;setState(undefined);setError("");setDraft(undefined);invoke<MediaState>("store_media_get",{id:sourceId},workspaceId).then(s=>{if(!cancelled)setState(s);}).catch(e=>{if(!cancelled)setError(String(e));});return()=>{cancelled=true;};},[invoke,sourceId,workspaceId]);
  useEffect(()=>{if(initialAnchor?.kind==="time")setSeek(initialAnchor);if(initialAnchor?.kind==="region")setFocus(initialAnchor);},[initialAnchor]);
+ useEffect(()=>{const apply=()=>{const anchor=takeMediaFocus(workspaceId,sourceId);if(anchor?.kind==="time")setSeek(anchor);if(anchor?.kind==="region")setFocus(anchor);};apply();const listener=(event:Event)=>{const detail=(event as CustomEvent).detail;if(detail.workspaceId===workspaceId&&detail.sourceId===sourceId)apply();};window.addEventListener(MEDIA_FOCUS_EVENT,listener);return()=>window.removeEventListener(MEDIA_FOCUS_EVENT,listener);},[workspaceId,sourceId]);
  const reveal=(a:MediaAnnotation)=>{if(a.anchor.kind==="time")setSeek({...a.anchor});else setFocus({...a.anchor});};
  const save=async(a:MediaAnnotation)=>{await invoke("store_media_annotations",{id:sourceId,upserts:[a],deleted:[]},workspaceId);await load();};
  const remove=async(id:string)=>{await invoke("store_media_annotations",{id:sourceId,upserts:[],deleted:[id]},workspaceId);await load();};

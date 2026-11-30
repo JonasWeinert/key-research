@@ -1,3 +1,4 @@
+import { openMediaSource } from "./media-open";
 import { MediaImport } from "./MediaImport";
 import { cancelFindPdfs, useFindPdfRun } from "./find-pdf";
 import { openFile } from "./office/open";
@@ -694,6 +695,8 @@ export default function ReferenceLibrary({
         if (current) void latest.current.runSearch(current.query, current.limit + 120);
       },
       onOpenPassage: (hit, passage) => {
+        if(hit.source&&(hit.source.kind==="image"||hit.source.kind==="video")) {void openMediaSource(invoke,workspaceId,hit.sourceId,passage.anchor||(passage.startSeconds!=null?`t=${passage.startSeconds}`:undefined),hit.title).catch(e=>setError(String(e)));return;}
+
         const current = latest.current.search;
         if (!current) return;
         latest.current.onOpenHit({
@@ -706,7 +709,7 @@ export default function ReferenceLibrary({
         });
       },
     }),
-    [],
+    [invoke,workspaceId],
   );
 
   // A clicked tag, author, year … joins the search's filter tokens.
@@ -1464,7 +1467,7 @@ const SearchHitRow = memo(function SearchHitRow({
                       passage={passage}
                       pattern={pattern}
                       // A note opens with its source's page; a document passage at its page.
-                      onOpen={passage.noteId ? () => handlers.onOpen(source) : passage.page !== null ? () => handlers.onOpenPassage(hit, passage) : undefined}
+                      onOpen={passage.noteId ? () => handlers.onOpen(source) : (passage.page !== null || passage.startSeconds != null || passage.anchor) ? () => handlers.onOpenPassage(hit, passage) : undefined}
                     />
                   ))}
                 </ul>

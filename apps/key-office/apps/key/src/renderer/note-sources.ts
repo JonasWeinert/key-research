@@ -142,7 +142,11 @@ export function noteSources(invoke: Invoke, workspaceId: string) {
       void (async () => {
         const source = await load(id);
         if (!source) return;
-        if (source.filePath && source.kind === "pdf") {
+        if(source.kind==="image"||source.kind==="video") {
+          const {openMediaSource,focusMediaSource}=await import("./media-open");
+          if(annotationId){const annotations=await invoke<{id:string;anchor:import("./media-types").MediaAnchor}[]>("library_annotations",{hash:source.id},workspaceId);const annotation=annotations.find(a=>a.id===annotationId);if(annotation?.anchor&&(annotation.anchor.kind==="time"||annotation.anchor.kind==="region"))focusMediaSource(workspaceId,source.id,annotation.anchor);}
+          await openMediaSource(invoke,workspaceId,source.id,undefined,source.title);
+        } else if (source.filePath && source.kind === "pdf") {
           const documentHash = source.fileHash ?? source.id;
           const key = (window as unknown as { key: { openSource: OpenSource; tabAction(action: string, payload?: unknown): Promise<unknown> } }).key;
           await key.openSource({

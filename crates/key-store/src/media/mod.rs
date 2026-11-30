@@ -112,6 +112,9 @@ impl Store {
             tx.execute("INSERT INTO annotations(id,source_id,payload,updated_at) VALUES (?1,?2,?3,?4) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload,updated_at=excluded.updated_at WHERE source_id=excluded.source_id", params![a.id, id, json!(a).to_string(), now_ms()]).map_err(e)?;
         }
         for a in deleted { tx.execute("DELETE FROM annotations WHERE id=?1 AND source_id=?2", params![a,id]).map_err(e)?; }
+        tx.execute("DELETE FROM chunks WHERE source_id=? AND kind='media-annotation'",[id]).map_err(e)?;
+        let payloads:Vec<String>={let mut stmt=tx.prepare("SELECT payload FROM annotations WHERE source_id=? ORDER BY updated_at,id").map_err(e)?;stmt.query_map([id],|r|r.get(0)).map_err(e)?.collect::<std::result::Result<_,_>>().map_err(e)?};
+        for (seq,payload) in payloads.iter().enumerate(){if let Ok(annotation)=serde_json::from_str::<MediaAnnotation>(payload){let text=format!("{}\n{}",annotation.text,annotation.comment.unwrap_or_default());if text.trim().is_empty(){continue;}let start=match annotation.anchor{Anchor::Time{start,..}=>Some(start),_=>None};tx.execute("INSERT INTO chunks(source_id,seq,start_seconds,text,kind,section,embedded) VALUES (?1,?2,?3,?4,'media-annotation',?5,0)",params![id,seq as i64,start,text,annotation.anchor.fragment()?]).map_err(e)?;}}
         crate::links::sync_highlight_links(&tx, id)?;
         tx.commit().map_err(e)
     }
@@ -142,6 +145,14 @@ mod tests {
         assert!(store.annotations(&id).unwrap().is_empty());
         store.save_media(&id, &Media::default()).unwrap();
         assert!(store.search(&crate::SearchQuery {text:"Distinctive".into(), ..Default::default()}, None).unwrap().hits.is_empty());
+    }
+    #[test]
+    fn searchable_citable_media_anchors() {
+        let dir=tempfile::tempdir().unwrap();let store=Store::open(dir.path()).unwrap();let id=source(&store,"image");
+        let mut a=annotation(&id,"a",Anchor::Region{x:0.1,y:0.2,width:0.3,height:0.4});a.comment=Some("Microscope canary".into());store.apply_media_annotations(&id,&[a],&[]).unwrap();
+        let search=store.search(&crate::SearchQuery{text:"canary".into(),..Default::default()},None).unwrap();let fragment=search.hits[0].passages[0].anchor.as_deref().unwrap();assert_eq!(fragment,"region=0.1,0.2,0.3,0.4");assert!(Anchor::from_fragment(fragment).unwrap().source_link(&id).unwrap().contains("#region="));
+        let found=store.find(&crate::find::FindQuery{text:"canary".into(),..Default::default()},&[],None).unwrap();assert!(found.text.iter().any(|f|f.anchor.as_deref()==Some(fragment)));
+        store.apply_media_annotations(&id,&[],&["a".into()]).unwrap();assert!(store.search(&crate::SearchQuery{text:"canary".into(),..Default::default()},None).unwrap().hits.is_empty());
     }
     #[test]
     fn rejects_invalid_edits_atomically() {

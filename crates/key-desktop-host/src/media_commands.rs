@@ -45,6 +45,7 @@ pub fn dispatch_with_fetch(store:&Store,command:&str,args:&Value,fetch:&impl Fn(
             Ok(json!({"saved":true}))
         })(),
         "store_media_captions_parse" => (|| { Ok(json!(key_store::media::captions::parse(&field::<String>(args,"text")?)?)) })(),
+        "store_media_anchor_parse" => (||{Ok(json!(key_store::media::anchors::Anchor::from_fragment(&field::<String>(args,"fragment")?)?))})(),
         "store_media_link" => (|| { let anchor: key_store::media::anchors::Anchor = field(args,"anchor")?; Ok(json!(anchor.source_link(&field::<String>(args,"id")?)?)) })(),
         _ => return None,
     })

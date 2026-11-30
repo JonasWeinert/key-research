@@ -2,6 +2,7 @@
 // describe itself for previews, open in a tab, beside the current pane or in its place,
 // copy a link or citation, and be sent to a canvas or note. Views register here so a
 // send reaches an open editor rather than racing it through the store.
+import { openMediaSource } from "./media-open";
 import { bibliography, inTextCitation as engineInText, renderCitations, rtfDocument, rtfText, writeRichClipboard } from "./cite";
 import type { IconName } from "./icons";
 import { bridge, shortCreators, type Invoke, type Note, type PersonPageData, type Source, type TagPageData, type TopicPageData, type VenuePageData } from "./library-api";
@@ -247,6 +248,7 @@ export function openItemAt(item: ItemLink, placement: Placement = "tab", title?:
     case "tag":
       return action("open-content", { section: item.kind, workspaceId, entityId: item.id, title });
     case "source": {
+      if(item.anchor?.startsWith("t=")||item.anchor?.startsWith("region="))return void openMediaSource(invoke,workspaceId,item.id,item.anchor,title,where).catch(e=>toast(couldNot("open the media",e)));
       const page = item.anchor?.startsWith("page:") ? Number(item.anchor.slice(5)) : undefined;
       const highlight = item.anchor?.startsWith("highlight:") ? item.anchor.slice(10) : undefined;
       if (page !== undefined || highlight) return noteSources(invoke, workspaceId).onOpenSource(item.id, page, highlight);

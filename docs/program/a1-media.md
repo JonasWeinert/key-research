@@ -29,7 +29,8 @@ ordinary sources, existing attachments/properties, annotations and chunks.
   small dispatch/module lines in library_store.rs/backend.rs only as necessary.
 - New renderer `media-*`/`Media*` files implement viewers and import controls;
   small routing lines in WorkspaceContent/SourcePage/ReferenceLibrary and item-links
-  only as necessary. The existing main/note-media.ts protocol gets a small
+  only as necessary. Search receives media anchor sections, and item-actions/
+  note-sources receive small media reveal branches. The existing main/note-media.ts protocol gets a small
   streaming plumbing change for video; it previously served images only.
   main/web-sources.ts passes captured DOM to Rust via a temporary file.
   The focused host contract test crate is crates/key-desktop-host/media-tests. Existing
@@ -90,7 +91,7 @@ Check free disk space before builds; stop below 25 GB.
 - [x] 13 Add shared annotation list, region/time comments and source links — test: `media-annotations.test.tsx`.
 - [x] 14 Route source tabs/import/drop/paste into the media readers and register commands — test: `media-routing.test.ts`.
 - [x] 15 Wire Rust HTML extraction into web import/clip ingestion and existing lookup — test: host extraction/ingest fixture and web import Vitest.
-- [ ] 16 Add searchable/citable anchors and note-link reveal for each medium — test: media search and anchor reveal fixtures.
+- [x] 16 Add searchable/citable anchors and note-link reveal for each medium — test: media search and anchor reveal fixtures.
 - [ ] 17 Inspect static media specimens in light and dark and fix observed issues — test: headless screenshot/DOM assertions; record paths and limitations.
 
 ## Progress
