@@ -1,4 +1,5 @@
 use super::*;
+use std::collections::HashMap;
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct SnapshotRow {
@@ -338,11 +339,14 @@ fn projected_value<'a>(
     formulas: Option<&'a RowFormulaCache>,
 ) -> std::borrow::Cow<'a, Json> {
     if column.kind == "formula" {
-        return std::borrow::Cow::Borrowed(
-            formulas
-                .and_then(|cache| cache.value(&row.id, index))
-                .unwrap_or(&Json::Null),
-        );
+        let value = formulas
+            .and_then(|cache| cache.value(&row.id, index))
+            .unwrap_or(&Json::Null);
+        return std::borrow::Cow::Borrowed(if value.is_object() {
+            &Json::Null
+        } else {
+            value
+        });
     }
     row.value(index, column)
 }
@@ -693,7 +697,9 @@ impl CompiledFilter<'_> {
 impl TableSnapshot {
     #[cfg(test)]
     pub(super) fn has_cached_formula_row(&self, id: &str, column: usize) -> bool {
-        self.formulas.as_ref().is_some_and(|cache| cache.value(id, column).is_some())
+        self.formulas
+            .as_ref()
+            .is_some_and(|cache| cache.value(id, column).is_some())
     }
     pub fn has_formulas(&self) -> bool {
         self.formulas.is_some()
@@ -816,7 +822,15 @@ impl TableSnapshot {
         for chunk in positions.chunks(256) {
             let mut rows = chunk
                 .iter()
-                .filter(|i| { let row = &self.rows[**i]; !self.formulas.as_ref().unwrap().contains_revision(&row.id, row.revision, generation, day) })
+                .filter(|i| {
+                    let row = &self.rows[**i];
+                    !self.formulas.as_ref().unwrap().contains_revision(
+                        &row.id,
+                        row.revision,
+                        generation,
+                        day,
+                    )
+                })
                 .map(|i| self.rows[*i].to_public(&self.database.schema))
                 .collect::<Vec<_>>();
             if rows.is_empty() {
@@ -1115,26 +1129,30 @@ impl TableSnapshot {
             .position(|c| c.id == id)
             .ok_or_else(|| format!("Unknown column: {id}"))
     }
-    fn compile_filter<'a>(&'a self, filter: &'a ViewFilter) -> Result<CompiledFilter<'a>> {
+    fn compile_filter<'a>(
+        &'a self,
+        filter: &'a ViewFilter,
+        types: &HashMap<String, &'static str>,
+    ) -> Result<CompiledFilter<'a>> {
         Ok(match filter {
             ViewFilter::All { filters } => CompiledFilter::All(
                 filters
                     .iter()
-                    .map(|f| self.compile_filter(f))
+                    .map(|f| self.compile_filter(f, types))
                     .collect::<Result<_>>()?,
             ),
             ViewFilter::Any { filters } => CompiledFilter::Any(
                 filters
                     .iter()
-                    .map(|f| self.compile_filter(f))
+                    .map(|f| self.compile_filter(f, types))
                     .collect::<Result<_>>()?,
             ),
             ViewFilter::Not { filter } => {
-                CompiledFilter::Not(Box::new(self.compile_filter(filter)?))
+                CompiledFilter::Not(Box::new(self.compile_filter(filter, types)?))
             }
             ViewFilter::Condition { column, op, value } => {
                 let col = self.column(column)?;
-                let ty = column_type(&col.kind).ok_or("Unknown column type")?;
+                let ty = self.effective_type(col, types);
                 if !ty.operators().contains(&op.as_str())
                     || !ty.valid_filter(op, value, &col.config)
                 {
@@ -1144,11 +1162,30 @@ impl TableSnapshot {
             }
         })
     }
+    fn effective_type(
+        &self,
+        column: &Column,
+        types: &HashMap<String, &'static str>,
+    ) -> &'static dyn ColumnType {
+        let kind = if column.kind == "formula" {
+            match types.get(&column.id).copied() {
+                Some("boolean") => "checkbox",
+                Some("number") => "number",
+                Some("date") => "date",
+                Some("text") => "text",
+                _ => "formula",
+            }
+        } else {
+            &column.kind
+        };
+        column_type(kind).unwrap()
+    }
     fn index(&self, spec: &ViewSpec) -> Result<ViewIndex> {
+        let types = RowFormulaPlan::result_types(&self.database.schema);
         let filter = spec
             .filter
             .as_ref()
-            .map(|f| self.compile_filter(f))
+            .map(|f| self.compile_filter(f, &types))
             .transpose()?;
         let sorts = spec
             .sorts
@@ -1158,7 +1195,7 @@ impl TableSnapshot {
                 Ok((
                     self.column_index(&s.column)?,
                     c,
-                    column_type(&c.kind).unwrap(),
+                    self.effective_type(c, &types),
                     s.descending,
                 ))
             })
@@ -1168,7 +1205,7 @@ impl TableSnapshot {
             .as_ref()
             .map(|id| -> Result<_> {
                 let c = self.column(id)?;
-                Ok((self.column_index(id)?, c, column_type(&c.kind).unwrap()))
+                Ok((self.column_index(id)?, c, self.effective_type(c, &types)))
             })
             .transpose()?;
         let search = spec.search.trim().to_lowercase();
@@ -1178,7 +1215,7 @@ impl TableSnapshot {
             .columns
             .iter()
             .enumerate()
-            .map(|(i, c)| (i, c, column_type(&c.kind).unwrap()))
+            .map(|(i, c)| (i, c, self.effective_type(c, &types)))
             .collect::<Vec<_>>();
         let mut entries = self
             .rows

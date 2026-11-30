@@ -641,6 +641,57 @@ mod tests {
     }
 
     #[test]
+    fn date_formula_filters_use_date_validation_and_order() {
+        use crate::databases::{ViewFilter, ViewSpec};
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path()).unwrap();
+        let schema = Schema {
+            title_column: "title".into(),
+            views: vec![],
+            columns: vec![
+                column("title", "Title", "title", json!({})),
+                column("date", "Due", "date", json!({})),
+                column("formula", "Result", "formula", json!({"formula":"{Due}"})),
+            ],
+        };
+        store.create_database("db", &schema).unwrap();
+        for (rank, date) in [("A", "2024-01-01"), ("B", "2025-01-01")] {
+            store
+                .save_database_row(
+                    "db",
+                    None,
+                    rank,
+                    None,
+                    json!({"date":date}).as_object().unwrap(),
+                    "",
+                )
+                .unwrap();
+        }
+        let mut snapshot = store.database_snapshot_unresolved("db").unwrap();
+        let mut resolve = |_: &Schema, rows: &mut [SnapshotRow]| {
+            Ok(vec![SubjectFormulaFields::new(); rows.len()])
+        };
+        let spec = |value: Json| ViewSpec {
+            filter: Some(ViewFilter::Condition {
+                column: "formula".into(),
+                op: "greater".into(),
+                value,
+            }),
+            ..Default::default()
+        };
+        let result = snapshot
+            .window_with_formulas(&spec(json!("2024-06-01")), 0, 10, 1, &mut resolve)
+            .unwrap();
+        assert_eq!(result.total, 1);
+        assert_eq!(result.rows[0].cells["formula"], json!("2025-01-01"));
+        assert!(
+            snapshot
+                .window_with_formulas(&spec(json!("not a date")), 0, 10, 1, &mut resolve)
+                .is_err()
+        );
+    }
+
+    #[test]
     fn snapshot_evaluates_window_lazily_and_view_inputs_before_sorting() {
         use crate::databases::{ViewSort, ViewSpec};
         let dir = tempfile::tempdir().unwrap();
@@ -702,6 +753,40 @@ mod tests {
             vec![json!(2), json!(4), json!(6)]
         );
         assert_eq!(resolved.get(), 3);
+        let filtered = ViewSpec {
+            filter: Some(crate::databases::ViewFilter::Condition {
+                column: "double".into(),
+                op: "greater".into(),
+                value: json!(3),
+            }),
+            group: Some("double".into()),
+            ..Default::default()
+        };
+        let window = snapshot
+            .window_with_formulas(&filtered, 0, 3, 1, &mut resolve)
+            .unwrap();
+        assert_eq!(window.total, 2);
+        assert_eq!(
+            window
+                .groups
+                .iter()
+                .map(|g| g.value.clone())
+                .collect::<Vec<_>>(),
+            vec![json!(4), json!(6)]
+        );
+        let invalid = ViewSpec {
+            filter: Some(crate::databases::ViewFilter::Condition {
+                column: "double".into(),
+                op: "contains".into(),
+                value: json!("4"),
+            }),
+            ..Default::default()
+        };
+        assert!(
+            snapshot
+                .window_with_formulas(&invalid, 0, 3, 1, &mut resolve)
+                .is_err()
+        );
         snapshot
             .window_with_formulas(&sort, 0, 3, 1, &mut resolve)
             .unwrap();
