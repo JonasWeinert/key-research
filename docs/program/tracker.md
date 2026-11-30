@@ -394,6 +394,14 @@ Open:
 
 ## Parked
 
+- Regression hardening, to add later (the user said current safeguards are enough for now):
+  - a capability ledger (actions, commands, contributions, settings, manifests, API/MCP tools) that fails on removals without a deprecation;
+  - one golden screenshot set on main, after fixing the extension specimen timeout;
+  - a real-app smoke suite of core flows;
+  - zero-tolerance red, with a quarantine list;
+  - one merge gate script, plus a per-merge "Behaviour changes" log;
+  - GitHub CI.
+
 - The plugin directory: public submissions, review and signing (manifest fields are designed for it).
 - Fonts beyond local and bundled files; remote assets in themes (never).
 - GitHub fork stripping of upstream apps (keep the full upstream; vendor only audited files).
