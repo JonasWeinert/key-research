@@ -335,3 +335,9 @@ New ticks this run: **0–13, 15**. Still open: **14 (capture/inspection blocked
   workspaces, permissions and system access, and a one-time token with Copy.
 - Real sockets bound on 127.0.0.1: 6 socket cases pass, including a stdio `key-mcp` child.
 
+- Final check: key-actions `cargo test` all pass; key-desktop-host `cargo test` 257 passed;
+  Electron vitest 1332 passed, 6 skipped (socket suite skipped without the flag, passed with
+  it); typecheck, `check:ownership`, layer lint (no new entries), ui-standards, theme colours,
+  `test:ui-standards`, script and launcher Node tests (21), reference `--check`, inventory
+  `--check` and the Electron build all pass. Screenshots:
+  `b2-local-api-{off,clients,scopes,token}-{light,dark}.png`, captured under the lock.
