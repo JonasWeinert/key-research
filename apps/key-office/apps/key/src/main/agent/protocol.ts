@@ -1,5 +1,4 @@
 // The main-process plumbing for crates/key-agent-core's framed commands.
-// Provider prompts and catalogue execution are deliberately absent until runtime/B2 integration.
 export type AgentView = "home" | "library" | "database" | "source" | "note" | "document" | "files" | "terminal" | "agent";
 export type AgentContext = {
   workspaceId: string | null;
@@ -11,7 +10,7 @@ export type AgentContext = {
 };
 export type AgentGrant = { workspaceId: string; actions: string[]; allowMutations: boolean };
 export type AgentActionSpec = {
-  name: string; title: string; description: string; kinds: string[]; mutates: boolean;
+  name: string; title: string; description: string; kinds: string[]; mutates: boolean; destructive?: boolean;
   params: Record<string, unknown>; result: Record<string, unknown>;
   contexts?: string[]; target?: "desktop" | "office" | "main" | "renderer"; requiresSelection?: boolean;
 };
@@ -42,6 +41,7 @@ export interface AgentArgs {
   "sessions.list": Record<string, never>;
   "sessions.read": { sessionId: string };
   "context.set": { sessionId: string; expectedRevision: number; context: AgentContext };
+  "grant.set": { sessionId: string; grant: AgentGrant };
   "catalogue.set": { discovery: AgentDiscovery };
   "tools.list": { sessionId: string };
   "approvals.request": AgentApprovalCall;
@@ -56,6 +56,7 @@ export interface AgentResults {
   "sessions.list": AgentSession[];
   "sessions.read": AgentSession;
   "context.set": AgentSession;
+  "grant.set": AgentSession;
   "catalogue.set": { actions: number };
   "tools.list": AgentTool[];
   "approvals.request": AgentApproval;

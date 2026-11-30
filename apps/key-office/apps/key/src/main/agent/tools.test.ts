@@ -2,11 +2,11 @@ import { afterEach, describe, expect, it } from "vitest";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { AgentHost } from "./agent-host";
-import type { AgentContext, AgentDiscovery } from "./agent-protocol";
-import { AgentToolGate, type AgentActionReply, type AgentCatalogueSource } from "./agent-tools";
+import { AgentHost } from "./host";
+import type { AgentContext, AgentDiscovery } from "./protocol";
+import { AgentToolGate, type AgentActionReply, type AgentCatalogueSource } from "./tools";
 
-const repo = resolve(import.meta.dirname, "../../../../../..");
+const repo = resolve(import.meta.dirname, "../../../../../../..");
 const binary = join(process.env.CARGO_TARGET_DIR ?? join(repo, "target"), "debug/key-agent-host");
 const discovery: AgentDiscovery = JSON.parse(readFileSync(join(repo, "crates/key-agent-core/tests/fixtures/discovery.json"), "utf8"));
 const cleanup: (() => Promise<unknown> | void)[] = [];

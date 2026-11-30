@@ -2,12 +2,12 @@
 // current context (view, document, selection, workspace) makes relevant, with every
 // call re-checked and every mutation approved once by the user.
 //
-// The gate has the same `list`/`run` shape as B2's ExternalActions, so B2's MCP
-// server (`keyMcpServer(actions, clientId, workspaceId)`) can serve an agent
-// session through it unchanged: hand it a gate instead of the raw ExternalActions.
-// Selection, revisions and one-shot approvals are decided in key-agent-core (Rust).
+// The gate has the same `list`/`run` shape as B2's ExternalActions: org.key.api's session
+// seam (shared/api-sessions.ts) wraps each agent session's caller in a gate, so its MCP
+// server lists and runs only what the gate allows. Selection, revisions and one-shot
+// approvals are decided in key-agent-core (Rust).
 import { randomUUID } from "node:crypto";
-import type { AgentActionSpec, AgentApproval, AgentArgs, AgentDiscovery, AgentResults } from "./agent-protocol";
+import type { AgentActionSpec, AgentApproval, AgentArgs, AgentDiscovery, AgentResults } from "./protocol";
 
 /** Structural copy of B2's catalogue reply (shared/actions ActionReply). */
 export type AgentActionReply =
@@ -28,12 +28,19 @@ export interface AgentCore {
 /** Shows the approval in Key's UI and resolves with the user's choice. */
 export type AgentApprovalPrompt = (approval: AgentApproval, signal?: AbortSignal) => Promise<"allowOnce" | "deny">;
 
+/** The discovery fields key-agent-core reads; B2 may add others. */
+const coreSpec = ({ name, title, description, kinds, mutates, destructive, params, result, contexts, target }: AgentActionSpec): AgentActionSpec =>
+  ({ name, title, description, kinds, mutates, ...(destructive ? { destructive } : {}), params, result, ...(contexts ? { contexts } : {}), ...(target ? { target } : {}) });
+const callKey = (name: string, input: unknown) => `${name}\u0000${JSON.stringify(input)}`;
+
 const refuse = (action: string, code: "unknown_action" | "execution_failed", message: string): AgentActionReply => ({
   ok: false,
   error: { action, code, message },
 });
 
 export class AgentToolGate implements AgentCatalogueSource {
+  /** Calls the user approved on the card, while B2 runs them. */
+  private readonly approved = new Set<string>();
   constructor(
     private readonly source: AgentCatalogueSource,
     private readonly core: AgentCore,
@@ -51,7 +58,7 @@ export class AgentToolGate implements AgentCatalogueSource {
   /** Refreshes the core's copy of the catalogue from the authenticated source. */
   private async refresh(clientId: string, workspaceId: string): Promise<AgentDiscovery> {
     const discovery = await this.source.list(clientId, workspaceId);
-    await this.core.invoke("catalogue.set", { discovery });
+    await this.core.invoke("catalogue.set", { discovery: { version: discovery.version, actions: discovery.actions.map(coreSpec) } });
     return discovery;
   }
 
@@ -106,6 +113,18 @@ export class AgentToolGate implements AgentCatalogueSource {
     } catch (error) {
       return refuse(name, "execution_failed", (error as Error).message);
     }
-    return this.source.run(clientId, workspaceId, name, input, signal);
+    const key = callKey(name, input);
+    this.approved.add(key);
+    try {
+      return await this.source.run(clientId, workspaceId, name, input, signal);
+    } finally {
+      this.approved.delete(key);
+    }
+  }
+
+  /** B2 asks before a destructive call: the card already answered for the exact call the
+   *  gate is running. Anything else was not approved here. */
+  confirmed(spec: Pick<AgentActionSpec, "name">, params: Record<string, unknown>): boolean {
+    return this.approved.has(callKey(spec.name, params));
   }
 }

@@ -43,7 +43,6 @@ import { startZoteroPluginSync } from "./zotero-sync";
 import { startEndnoteSync } from "./endnote-sync";
 import { startBibSync } from "./bib-sync";
 import { registerAddFromSource } from "./add-from-source";
-import { registerAgent } from "./agent-ipc";
 import { Registry, type WorkspaceInfo } from "./workspaces";
 import { OfficeActions } from "./office-actions";
 import { ActionCatalogueService } from "./actions";
@@ -3836,8 +3835,6 @@ else
       process.env.KEY_APP_SETTINGS_FILE = join(app.getPath("userData"), "app-settings.json");
       // The DOCX editor's engine; library hosts run it too, to read documents for search
       // (`key-office-host --extract`, key-index).
-      // Agent threads (main/agent-ipc.ts): nothing starts until a window asks.
-      registerAgent(root, { renderer, webPreferences: WINDOW_OPTIONS.webPreferences });
       process.env.KEY_OFFICE_HOST_EXECUTABLE ??= app.isPackaged ? join(process.resourcesPath, "backend/key-office-host") : join(root, "apps/key/src-tauri/target/debug/key-office-host");
       process.env.KEY_CITATION_STYLES_DIR = join(app.getPath("userData"), "citation-styles");
       // Site icons, shared by every workspace and stored once per icon (key-favicons).
@@ -4233,6 +4230,13 @@ else
         },
         ipc: ipcMain,
         requireShell: (sender) => { if (!shellBySender(sender)) throw Error("Only a workspace shell can do this"); },
+        openPage: (hash, options) => {
+          const window = new BrowserWindow({ ...options, show: false, titleBarStyle: "hiddenInset", trafficLightPosition: { x: 16, y: 14 }, webPreferences: WINDOW_OPTIONS.webPreferences });
+          window.once("ready-to-show", () => window.show());
+          if (process.env.ELECTRON_RENDERER_URL) void window.loadURL(`${process.env.ELECTRON_RENDERER_URL}#${hash}`);
+          else void window.loadFile(join(renderer, "index.html"), { hash });
+          return window;
+        },
       }));
       const stopActionReplies = registerRendererActionReplies(ipcMain, rendererActionRouter, sender => shellBySender(sender)?.window.id);
       app.once("will-quit", () => { stopActionReplies(); rendererActionRouter.dispose(); });

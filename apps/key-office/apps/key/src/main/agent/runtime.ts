@@ -3,7 +3,7 @@
 // the user's own agent tools. Electron starts it with ELECTRON_RUN_AS_NODE.
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { RustHost } from "./rust-bridge";
+import { RustHost } from "../rust-bridge";
 
 export type AgentProviderId = "codex" | "claude" | "acp";
 export type AgentAccess = "ask" | "auto" | "full";

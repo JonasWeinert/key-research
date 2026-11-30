@@ -2,10 +2,10 @@ import { afterEach, describe, expect, it } from "vitest";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { resolve, join } from "node:path";
-import { AgentHost } from "./agent-host";
-import type { AgentApprovalCall, AgentContext, AgentDiscovery } from "./agent-protocol";
+import { AgentHost } from "./host";
+import type { AgentApprovalCall, AgentContext, AgentDiscovery } from "./protocol";
 
-const repo = resolve(import.meta.dirname, "../../../../../..");
+const repo = resolve(import.meta.dirname, "../../../../../../..");
 const binary = join(process.env.CARGO_TARGET_DIR ?? join(repo, "target"), "debug/key-agent-host");
 const hosts: AgentHost[] = [];
 const folders: string[] = [];

@@ -3,6 +3,9 @@
 // requests to the CLI's stdin and reads its stream-json events. Permission
 // prompts arrive as `can_use_tool` control requests and go to Key's approvals.
 import { randomUUID } from "node:crypto";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 import { findExecutable, INSTALL, readVersion } from "../discovery.ts";
 import { failureMessage, readJsonLines, startProcess } from "../process.ts";
@@ -21,7 +24,29 @@ type Frame = Record<string, any>;
 
 export const DENY_MESSAGE = "The user declined this action in Key.";
 
-export function claudeArgs(start: SessionStart, nativeId: string): string[] {
+/** The MCP servers as Claude Code reads them from `--mcp-config`. */
+export function claudeMcpConfig(start: SessionStart): Frame | null {
+  if (!start.mcp?.length) return null;
+  return {
+    mcpServers: Object.fromEntries(
+      start.mcp.map((endpoint) => [
+        endpoint.name,
+        { type: "http", url: endpoint.url, ...(endpoint.headers ? { headers: endpoint.headers } : {}) },
+      ]),
+    ),
+  };
+}
+
+/** Writes the MCP config to a private file: its headers carry a bearer token, which must not
+ *  appear in the process list. Returns the file and how to remove it. */
+export function writeMcpConfig(config: Frame): { path: string; remove: () => void } {
+  const directory = mkdtempSync(join(tmpdir(), "key-agent-mcp-"));
+  const path = join(directory, "mcp.json");
+  writeFileSync(path, JSON.stringify(config), { mode: 0o600, flag: "wx" });
+  return { path, remove: () => rmSync(directory, { recursive: true, force: true }) };
+}
+
+export function claudeArgs(start: SessionStart, nativeId: string, mcpConfigPath?: string): string[] {
   const args = [
     "-p",
     "--output-format",
@@ -36,15 +61,7 @@ export function claudeArgs(start: SessionStart, nativeId: string): string[] {
   args.push(...(start.resume ? ["--resume", start.resume] : ["--session-id", nativeId]));
   if (start.model) args.push("--model", start.model);
   args.push(...accessArgs(start.access));
-  if (start.mcp?.length) {
-    const mcpServers = Object.fromEntries(
-      start.mcp.map((endpoint) => [
-        endpoint.name,
-        { type: "http", url: endpoint.url, ...(endpoint.headers ? { headers: endpoint.headers } : {}) },
-      ]),
-    );
-    args.push("--mcp-config", JSON.stringify({ mcpServers }));
-  }
+  if (mcpConfigPath) args.push("--mcp-config", mcpConfigPath);
   return args;
 }
 
@@ -118,7 +135,11 @@ export function claudeDriver(options: { executable?: () => string | null } = {})
       if (!executable) throw new Error("Claude Code is not installed");
       const { sessionId } = start;
       const nativeId = start.resume ?? randomUUID();
-      const agent = startProcess(executable, claudeArgs(start, nativeId), start.cwd);
+      const mcpConfig = claudeMcpConfig(start);
+      const mcpFile = mcpConfig ? writeMcpConfig(mcpConfig) : null;
+      const agent = startProcess(executable, claudeArgs(start, nativeId, mcpFile?.path), start.cwd);
+      // Claude Code reads the file at startup; it is removed once the CLI has exited.
+      void agent.exited.finally(() => mcpFile?.remove());
       const controls = new Map<string, { resolve: (value: Frame) => void; reject: (error: Error) => void }>();
       const approvals = new Map<string, (decision: ApprovalDecision) => void>();
       const declined = new Set<string>();
