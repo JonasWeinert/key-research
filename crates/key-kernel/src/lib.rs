@@ -7,6 +7,7 @@
 pub mod audit;
 pub mod caller;
 pub mod host;
+pub mod ledger;
 pub mod native;
 pub mod os;
 pub mod policy;
@@ -85,6 +86,8 @@ pub struct Kernel {
     pub scheduler: key_scheduler::Scheduler,
     /// Which workspaces each third-party plugin may use (Q13).
     pub workspace_grants: workspaces::WorkspaceGrants,
+    /// The hosts' background permits, waiting or running in [`Kernel::scheduler`].
+    pub permits: ledger::Permits,
 }
 
 pub(crate) fn now_ms() -> u64 {
@@ -138,6 +141,7 @@ impl Kernel {
             events: Vec::new(),
             scheduler: key_scheduler::Scheduler::new(key_scheduler::Policy::for_machine()),
             workspace_grants,
+            permits: ledger::Permits::default(),
         };
         for id in kernel.registry.order().to_vec() {
             let m = kernel.registry.manifest(&id).cloned().expect("declared");

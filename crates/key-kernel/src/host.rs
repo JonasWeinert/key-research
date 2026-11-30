@@ -172,6 +172,43 @@ struct OsPath {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
+struct PermitRequest {
+    host: String,
+    ticket: u64,
+    plugin: String,
+    #[serde(default)]
+    class: Option<String>,
+    #[serde(default)]
+    kind: Option<String>,
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct PermitFinish {
+    task: u64,
+    #[serde(default)]
+    usage: key_scheduler::Usage,
+    #[serde(default = "yes")]
+    ok: bool,
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Reports {
+    reports: Vec<crate::ledger::Report>,
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct HostName {
+    host: String,
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SchedulerAction {
+    name: String,
+    #[serde(default = "empty")]
+    params: Value,
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct GrantWorkspace {
     plugin: String,
     /// None: All workspaces.
@@ -210,6 +247,12 @@ impl Host {
     pub fn new(kernel: Kernel, secrets: Option<SecretStore>) -> Self {
         let mut native = Native::for_process();
         native.sweep(crate::native::SHARE_COPY_TTL_MS);
+        let mut kernel = kernel;
+        // The Mac's signals lend idle capacity; tests and KEY_SCHEDULER_SIGNALS=off see a user
+        // at the keyboard on power.
+        if cfg!(target_os = "macos") && std::env::var("KEY_SCHEDULER_SIGNALS").map_or(true, |v| v != "off") {
+            kernel.permits.signals = Some(Box::new(key_scheduler::signals::SystemSignals));
+        }
         Host { kernel, secrets, native }
     }
 
@@ -298,6 +341,59 @@ impl Host {
                     map.insert("jobsDue".into(), json!(tick.jobs.iter().map(|j| json!({"plugin": j.plugin, "job": j.job})).collect::<Vec<_>>()));
                 }
                 activity
+            }
+            // The one ledger across processes (crate::ledger): hosts' permits and reports, the
+            // monitor's controls, and the `scheduler.*` actions main routes here.
+            "scheduler.permit.request" => {
+                let r: PermitRequest = args(a)?;
+                k.permit_request(&r.host, r.ticket, &r.plugin, r.class.as_deref(), r.kind.as_deref())
+            }
+            "scheduler.permit.finish" => {
+                let f: PermitFinish = args(a)?;
+                k.permit_finish(f.task, f.usage, f.ok)?;
+                json!({})
+            }
+            "scheduler.permits.release" => {
+                k.permits_release_host(&args::<HostName>(a)?.host);
+                json!({})
+            }
+            "scheduler.report" => json!({"booked": k.report(args::<Reports>(a)?.reports)}),
+            "scheduler.control" => {
+                k.control(args(a)?)?;
+                serde_json::to_value(k.scheduler.activity(crate::now_ms())).map_err(|e| e.to_string())?
+            }
+            "scheduler.held" => k.held_state(),
+            "scheduler.tick" => {
+                let tick = k.tick();
+                json!({"unload": tick.unload, "waiting": k.waiting_permits()})
+            }
+            "scheduler.action" => {
+                let r: SchedulerAction = args(a)?;
+                let plugin = r.params.get("plugin").and_then(Value::as_str).unwrap_or_default().to_string();
+                let control = |c: &str| -> Result<crate::ledger::Control, String> {
+                    let mut p = r.params.clone();
+                    if let Value::Object(m) = &mut p {
+                        m.insert("control".into(), json!(c));
+                        m.remove("workspaceId");
+                    }
+                    serde_json::from_value(p).map_err(|e| format!("Invalid arguments: {e}"))
+                };
+                match r.name.as_str() {
+                    "scheduler.activity.list" | "kernel.activity.list" => {}
+                    "scheduler.plugin.pause" => k.control(control("pause")?)?,
+                    "scheduler.plugin.resume" => k.control(control("resume")?)?,
+                    "scheduler.plugin.unload" => k.control(control("unload")?)?,
+                    "scheduler.limits.set" => k.control(control("limits")?)?,
+                    "scheduler.resident.set" => k.control(control("resident")?)?,
+                    "scheduler.residency.set" => {
+                        let target = r.params.get("databaseId").or_else(|| r.params.get("target")).and_then(Value::as_str).unwrap_or_default().to_string();
+                        let state = r.params.get("state").and_then(Value::as_str).unwrap_or("putAway").to_string();
+                        let owner = if plugin.is_empty() { "org.key.databases".to_string() } else { plugin };
+                        k.report(vec![crate::ledger::Report::Residency { plugin: owner, target, state }]);
+                    }
+                    other => return Err(format!("{other} is not a scheduler action")),
+                }
+                serde_json::to_value(k.scheduler.activity(crate::now_ms())).map_err(|e| e.to_string())?
             }
             "seams.list" => json!({"seams": k.seams.list()}),
             "seams.choose" => {
@@ -404,6 +500,7 @@ impl Host {
                 Err(error) => json!({"id": id, "ok": false, "error": error, "binaryLength": 0}),
             };
             self.native.expire(crate::now_ms());
+            self.kernel.pump();
             self.kernel.audit.flush();
             write_frame(writer, &reply)?;
             for event in self.kernel.take_events() {
