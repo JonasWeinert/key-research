@@ -1,4 +1,4 @@
-// Recorded answers (connectors/fixtures/<id>/<test>.json): a transport that replays them, and
+// Recorded answers (plugins/org.key.literature/connectors/fixtures/<id>/<test>.json): a transport that replays them, and
 // one that records live answers into that shape. Credentials and contact parameters are never
 // written and are ignored when matching.
 use crate::engine::{CancellationToken, Request, Response, Transport, TransportError};

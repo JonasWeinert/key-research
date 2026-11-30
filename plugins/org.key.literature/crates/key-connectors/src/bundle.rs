@@ -1,6 +1,6 @@
 // Connector bundles: an index (ids, versions, hashes, engine version, sequence), optionally
 // signed with Ed25519, the spec files it lists, and the certificates of the signing keys. The
-// app trusts root public keys (connectors/trust.json, compiled in); a root signs signing keys
+// app trusts root public keys (plugins/org.key.literature/connectors/trust.json, compiled in); a root signs signing keys
 // for a period (key rotation), a signing key signs the index. While no root is trusted (signing
 // is postponed), unsigned bundles are accepted and labelled unsigned; once a root is added (or
 // `requireSignature` is set) nothing unsigned is activated. A bundle that is tampered (hashes),
@@ -19,7 +19,7 @@ use std::path::{Path, PathBuf};
 pub const BUNDLE_FORMAT: u64 = 1;
 const INDEX_CONTEXT: &[u8] = b"key-connectors bundle v1\n";
 const CERT_CONTEXT: &str = "key-connectors signing key v1\n";
-pub const TRUST_TEXT: &str = include_str!("../../../../../connectors/trust.json");
+pub const TRUST_TEXT: &str = include_str!("../../../connectors/trust.json");
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]

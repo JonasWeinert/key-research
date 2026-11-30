@@ -1,7 +1,7 @@
-//! Database search connectors: declarative JSON specs (see `connectors/SPEC.md`) that say how to
+//! Database search connectors: declarative JSON specs (see `plugins/org.key.literature/connectors/SPEC.md`) that say how to
 //! query a scholarly database, executed by a small engine with a fixed set of safe operations and
 //! named built-in adapters. Specs are distributed as an Ed25519-signed bundle (`bundle`); the app
-//! ships a baseline bundle built from `connectors/specs` (`baseline`).
+//! ships a baseline bundle built from `plugins/org.key.literature/connectors/specs` (`baseline`).
 //!
 //! Nothing here reads keys from a keychain or talks to the user: the host passes credentials in
 //! and sends every request through a [`Transport`] (the safe HTTP client, or recorded answers).

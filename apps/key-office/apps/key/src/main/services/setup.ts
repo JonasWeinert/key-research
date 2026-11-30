@@ -34,7 +34,7 @@ export function hostKeyRequests(): HostRequest[] {
 }
 
 /** Database search's options (org.key.literature): the connectors name the keys they use by
- *  service id (connectors/COMMANDS.md); downloaded connector bundles are app-wide, so every
+ *  service id (plugins/org.key.literature/connectors/COMMANDS.md); downloaded connector bundles are app-wide, so every
  *  workspace shares one folder. Undefined until the keyed services have started. */
 export function databaseOptionsRequest(): HostRequest | undefined {
   if (!services) return undefined;

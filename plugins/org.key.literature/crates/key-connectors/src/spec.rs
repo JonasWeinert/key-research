@@ -1,4 +1,4 @@
-// The connector spec (format 1, connectors/SPEC.md) as Rust types, and the checks of meaning
+// The connector spec (format 1, plugins/org.key.literature/connectors/SPEC.md) as Rust types, and the checks of meaning
 // the JSON Schema cannot express: hosts, templates, paths and adapters.
 use serde::{Deserialize, Serialize};
 use serde_json::Value as Json;

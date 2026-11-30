@@ -1,5 +1,5 @@
 // Database search: the shapes and calls between the UI and the library host's database
-// engine (connectors/COMMANDS.md: list connectors, translate and estimate a neutral query per
+// engine (plugins/org.key.literature/connectors/COMMANDS.md: list connectors, translate and estimate a neutral query per
 // connector, run a search, add results, saved searches, the run report). The UI only edits a
 // query and shows what the host answers; translating, searching, de-duplicating and reporting
 // are the host's.

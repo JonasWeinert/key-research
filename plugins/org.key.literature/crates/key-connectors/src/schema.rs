@@ -1,4 +1,4 @@
-// The JSON Schema for connector specs (connectors/schema/connector-1.schema.json), embedded,
+// The JSON Schema for connector specs (plugins/org.key.literature/connectors/schema/connector-1.schema.json), embedded,
 // and the subset of JSON Schema (2020-12) it uses: type, properties, required,
 // additionalProperties, items, enum, const, pattern, minimum/maximum, minLength/maxLength,
 // minItems/maxItems, anyOf/oneOf and local $ref. Editors use the same file for completion.
@@ -6,7 +6,7 @@ use regex::Regex;
 use serde_json::Value as Json;
 use std::sync::OnceLock;
 
-pub const SCHEMA_TEXT: &str = include_str!("../../../../../connectors/schema/connector-1.schema.json");
+pub const SCHEMA_TEXT: &str = include_str!("../../../connectors/schema/connector-1.schema.json");
 
 fn schema() -> &'static Json {
     static SCHEMA: OnceLock<Json> = OnceLock::new();

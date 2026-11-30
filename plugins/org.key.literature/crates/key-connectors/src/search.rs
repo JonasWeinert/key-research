@@ -1,4 +1,4 @@
-// Database search (`db_*`, connectors/COMMANDS.md; the typed `literature.*` actions): the
+// Database search (`db_*`, plugins/org.key.literature/connectors/COMMANDS.md; the typed `literature.*` actions): the
 // declarative connectors of this crate run here, in the workspace host. A search is a run in the background (one thread per
 // connector, polite to each service); the app polls `db_results`, which merges what came in
 // with key-store's duplicate matcher and marks what the library already has. Runs, saved

@@ -200,7 +200,7 @@
                 "object",
                 "null"
               ],
-              "description": "The search: a Boolean tree of terms (`expr`) with filters, as connectors/COMMANDS.md describes"
+              "description": "The search: a Boolean tree of terms (`expr`) with filters, as plugins/org.key.literature/connectors/COMMANDS.md describes"
             },
             "connectors": {
               "type": [
@@ -254,7 +254,7 @@
                 "object",
                 "null"
               ],
-              "description": "The search: a Boolean tree of terms (`expr`) with filters, as connectors/COMMANDS.md describes"
+              "description": "The search: a Boolean tree of terms (`expr`) with filters, as plugins/org.key.literature/connectors/COMMANDS.md describes"
             },
             "connectors": {
               "type": [
@@ -342,7 +342,7 @@
                 "object",
                 "null"
               ],
-              "description": "The search: a Boolean tree of terms (`expr`) with filters, as connectors/COMMANDS.md describes"
+              "description": "The search: a Boolean tree of terms (`expr`) with filters, as plugins/org.key.literature/connectors/COMMANDS.md describes"
             },
             "connectors": {
               "type": [
@@ -660,7 +660,7 @@
                 "object",
                 "null"
               ],
-              "description": "The search: a Boolean tree of terms (`expr`) with filters, as connectors/COMMANDS.md describes"
+              "description": "The search: a Boolean tree of terms (`expr`) with filters, as plugins/org.key.literature/connectors/COMMANDS.md describes"
             },
             "connectors": {
               "type": [
@@ -835,7 +835,7 @@
                 "object",
                 "null"
               ],
-              "description": "The search: a Boolean tree of terms (`expr`) with filters, as connectors/COMMANDS.md describes"
+              "description": "The search: a Boolean tree of terms (`expr`) with filters, as plugins/org.key.literature/connectors/COMMANDS.md describes"
             },
             "connectors": {
               "type": [

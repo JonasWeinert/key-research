@@ -1,4 +1,4 @@
-// Every connector's embedded tests against its recorded answers (connectors/fixtures), and an
+// Every connector's embedded tests against its recorded answers (plugins/org.key.literature/connectors/fixtures), and an
 // end-to-end search across the reference connectors: paging, local filtering and merging.
 use key_connectors::engine::{Engine, RunControl, SearchState};
 use key_connectors::fixtures::{Fixture, Replay};
@@ -8,7 +8,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 fn fixtures_of(id: &str) -> Vec<Fixture> {
-    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../connectors/fixtures").join(id);
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../connectors/fixtures").join(id);
     std::fs::read_dir(dir)
         .map(|d| d.flatten().filter_map(|e| std::fs::read_to_string(e.path()).ok()).filter_map(|t| serde_json::from_str(&t).ok()).collect())
         .unwrap_or_default()

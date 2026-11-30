@@ -9,7 +9,7 @@
 //   certify --root FILE --key FILE --not-before T --not-after T [--out keys.json]
 //   keygen --out FILE [--note TEXT]      a new Ed25519 key file (secret: never commit it)
 //   verify --dir DIR [--dev]             verify a bundle as the app would (unsigned is
-//                                        accepted while connectors/trust.json has no root)
+//                                        accepted while plugins/org.key.literature/connectors/trust.json has no root)
 //   dev-bundle --out DIR --sequence N    bundle signed with the public dev keys (smokes)
 use key_connectors::bundle::{self, KeyFile, Keys, Trust};
 use key_connectors::engine::{Credentials, Engine, RunControl};
@@ -23,7 +23,7 @@ use std::sync::Arc;
 
 fn root() -> PathBuf {
     // tools/connectors run from the repository root; fall back to the crate's location.
-    let here = PathBuf::from("connectors");
+    let here = PathBuf::from("plugins/org.key.literature/connectors");
     if here.exists() { PathBuf::from(".") } else { Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../..") }
 }
 
@@ -40,7 +40,7 @@ fn spec_files(args: &[String]) -> Vec<PathBuf> {
     if !explicit.is_empty() {
         return explicit;
     }
-    let dir = flag(args, "--specs").map(PathBuf::from).unwrap_or_else(|| root().join("connectors/specs"));
+    let dir = flag(args, "--specs").map(PathBuf::from).unwrap_or_else(|| root().join("plugins/org.key.literature/connectors/specs"));
     let mut files: Vec<PathBuf> = std::fs::read_dir(&dir).map(|d| d.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "json")).collect()).unwrap_or_default();
     files.sort();
     files
@@ -87,7 +87,7 @@ fn creds_from_env(spec: &Spec) -> Credentials {
 }
 
 fn fixture_path(id: &str, name: &str) -> PathBuf {
-    root().join("connectors/fixtures").join(id).join(format!("{name}.json"))
+    root().join("plugins/org.key.literature/connectors/fixtures").join(id).join(format!("{name}.json"))
 }
 
 fn test(args: &[String]) -> ExitCode {
@@ -184,7 +184,7 @@ fn translate(args: &[String]) -> ExitCode {
         eprintln!("usage: translate <id> <query.json>");
         return ExitCode::FAILURE;
     };
-    let spec = match load(&root().join("connectors/specs").join(format!("{id}.json"))) {
+    let spec = match load(&root().join("plugins/org.key.literature/connectors/specs").join(format!("{id}.json"))) {
         Ok(s) => s,
         Err(e) => {
             eprintln!("{e}");
@@ -229,7 +229,7 @@ fn run() -> Result<ExitCode, String> {
         "bundle" | "dev-bundle" => {
             let out = PathBuf::from(flag(rest, "--out").ok_or("--out DIR")?);
             let sequence: u64 = flag(rest, "--sequence").ok_or("--sequence N")?.parse().map_err(|_| "--sequence is a number")?;
-            let specs = flag(rest, "--specs").map(PathBuf::from).unwrap_or_else(|| root().join("connectors/specs"));
+            let specs = flag(rest, "--specs").map(PathBuf::from).unwrap_or_else(|| root().join("plugins/org.key.literature/connectors/specs"));
             let _ = std::fs::remove_dir_all(&out);
             let index = bundle::build(&specs, &out, sequence, &now_text())?;
             println!("bundle {} with {} connectors in {}", index.sequence, index.connectors.len(), out.display());
@@ -247,7 +247,7 @@ fn run() -> Result<ExitCode, String> {
             let certs: Keys = match flag(rest, "--certs").or_else(|| std::env::var("KEY_CONNECTORS_CERTS_FILE").ok()) {
                 Some(path) => serde_json::from_str(&std::fs::read_to_string(&path).map_err(|e| format!("{path}: {e}"))?).map_err(|e| e.to_string())?,
                 None => {
-                    let fallback = root().join("connectors/keys.json");
+                    let fallback = root().join("plugins/org.key.literature/connectors/keys.json");
                     std::fs::read_to_string(&fallback).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
                 }
             };
@@ -260,7 +260,7 @@ fn run() -> Result<ExitCode, String> {
             let key_file: KeyFile = serde_json::from_str(&std::fs::read_to_string(flag(rest, "--key").ok_or("--key FILE (the signing key file or its .pub.json)")?).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
             let public = bundle::verifying_key(&key_file.public_key)?;
             let cert = bundle::certify(&root_key, &public, &flag(rest, "--not-before").unwrap_or_else(now_text), &flag(rest, "--not-after").ok_or("--not-after T (e.g. 2027-12-31T00:00:00Z)")?);
-            let out = flag(rest, "--out").map(PathBuf::from).unwrap_or_else(|| root().join("connectors/keys.json"));
+            let out = flag(rest, "--out").map(PathBuf::from).unwrap_or_else(|| root().join("plugins/org.key.literature/connectors/keys.json"));
             let mut keys: Keys = std::fs::read_to_string(&out).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
             keys.keys.retain(|k| k.key_id != cert.key_id);
             keys.keys.push(cert);

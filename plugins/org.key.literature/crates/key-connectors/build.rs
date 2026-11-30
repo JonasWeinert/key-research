@@ -1,9 +1,9 @@
-// Compiles connectors/specs/*.json into the binary as the baseline bundle, so database
+// Compiles plugins/org.key.literature/connectors/specs/*.json into the binary as the baseline bundle, so database
 // search works offline and before any update was downloaded.
 use std::path::Path;
 
 fn main() {
-    let specs = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../connectors/specs");
+    let specs = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../connectors/specs");
     println!("cargo:rerun-if-changed={}", specs.display());
     let mut names: Vec<String> = std::fs::read_dir(&specs)
         .map(|dir| dir.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "json")).map(|p| p.display().to_string()).collect())

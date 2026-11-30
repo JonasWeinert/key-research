@@ -1,5 +1,5 @@
 // Sample data for database search while the build's host has no database engine (and for the
-// smokes, KEY_DB_SEARCH_MOCK=1): the connectors of connectors/COMMANDS.md with made-up but
+// smokes, KEY_DB_SEARCH_MOCK=1): the connectors of plugins/org.key.literature/connectors/COMMANDS.md with made-up but
 // stable counts and records, so every screen can be used and checked. Nothing here touches
 // the network. Adding to the library goes through the real library commands.
 import { cleanQuery, makeTerm, newId, readQuery, topParts, terms as termsOf } from "./db-query";

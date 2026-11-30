@@ -44,7 +44,7 @@ jobs:
       - name: Check the input
         run: |
           case "$ID" in (*[!a-z0-9-]*|"") echo "Bad connector id"; exit 1;; esac
-          test -f "connectors/specs/$ID.json"
+          test -f "plugins/org.key.literature/connectors/specs/$ID.json"
       - name: Rust toolchain
         run: rustup show
       - uses: actions/cache@v4
@@ -75,13 +75,13 @@ jobs:
         run: |
           changed=$(git status --porcelain | awk '{print $2}')
           for f in $changed; do
-            case "$f" in ("connectors/specs/$ID.json"|connectors/fixtures/"$ID"/*) ;; (*) echo "The agent changed $f; refusing."; exit 1;; esac
+            case "$f" in ("plugins/org.key.literature/connectors/specs/$ID.json"|plugins/org.key.literature/connectors/fixtures/"$ID"/*) ;; (*) echo "The agent changed $f; refusing."; exit 1;; esac
           done
           test -n "$changed" || { echo "The agent changed nothing."; exit 1; }
       - name: Validate and test the fix
         if: env.SKIP != '1'
         run: |
-          tools/connectors/validate "connectors/specs/$ID.json"
+          tools/connectors/validate "plugins/org.key.literature/connectors/specs/$ID.json"
           tools/connectors/test --record --id "$ID"
           tools/connectors/test --id "$ID"
       - name: Open a pull request
@@ -93,7 +93,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -b "$branch"
-          git add "connectors/specs/$ID.json" "connectors/fixtures/$ID"
+          git add "plugins/org.key.literature/connectors/specs/$ID.json" "plugins/org.key.literature/connectors/fixtures/$ID"
           git commit -m "Repair the $ID connector"
           git push -u origin "$branch"
           gh pr create --draft --title "Repair the $ID connector" --body "Proposed by the connectors-autofix workflow after the live check failed. The spec validates and its tests pass live and on the re-recorded fixtures. Review the change before merging; nothing is published until it is merged."

@@ -1,5 +1,5 @@
 // Paths into an answer: JSONPath-like for JSON, XPath-like for XML, CSS-like for HTML, column
-// names for CSV (connectors/SPEC.md, "Extraction"). A fixed, small grammar evaluated here;
+// names for CSV (plugins/org.key.literature/connectors/SPEC.md, "Extraction"). A fixed, small grammar evaluated here;
 // nothing in a path can run code.
 use crate::xml::XmlDoc;
 use key_store::html_dom::Dom;

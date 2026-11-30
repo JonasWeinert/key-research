@@ -1,4 +1,4 @@
-// The connectors built into the app (connectors/specs at build time), and the set in use:
+// The connectors built into the app (plugins/org.key.literature/connectors/specs at build time), and the set in use:
 // for each connector the newer of the built-in and the verified downloaded version.
 use crate::bundle::{self, Verified};
 use crate::engine::Connector;
