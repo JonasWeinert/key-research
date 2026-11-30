@@ -7,7 +7,7 @@ import { Icon } from "./icons";
 import { ActivityPanel, olderSources, useLibraryStatus } from "./index-activity";
 import { bridge, type AppInfo, type AppSettings, type Invoke, type MergeSuggestion, type WorkspaceSummary, type ZoteroOptions, type ZoteroStatus, type ZoteroSyncStatus } from "./library-api";
 import { Group, Overridable, Row, SettingsFrame } from "./Settings";
-import { APP_SECTIONS, WORKSPACE_GROUPS, WORKSPACE_SECTIONS, openKeySettings, type WorkspaceSettingsSection } from "./settings-catalog";
+import { settingsGroups, settingsSections, openKeySettings, type WorkspaceSettingsSection } from "./settings-catalog";
 import { workspaceSettings, type BatteryMode, type WorkspaceSettingsPatch, type WorkspaceSettingsState } from "./workspace-settings-api";
 import { ADD_MODES } from "./add-from-source";
 import CitationSettings from "./CitationSettings";
@@ -103,7 +103,7 @@ export default function WorkspaceSettings({
   const ws = useWorkspaceSettings(invoke, workspace?.id ?? "");
   if (!workspace) return null;
   const id = workspace.id;
-  const current = WORKSPACE_SECTIONS.some((s) => s.id === section) ? section : "workspace";
+  const current = settingsSections("workspace").some((s) => s.id === section) ? section : "workspace";
   return (
     <SettingsFrame
       label="Workspace Settings"
@@ -127,10 +127,10 @@ export default function WorkspaceSettings({
       }
       scope={`Applies to ${workspace.name}`}
       scopeHelp="settings.scope.workspace"
-      groups={WORKSPACE_GROUPS}
+      groups={settingsGroups<WorkspaceSettingsSection>("workspace")}
       section={current}
       onSection={onSection}
-      elsewhere={{ label: "Key Settings", sections: APP_SECTIONS, open: (s) => openKeySettings(s as never) }}
+      elsewhere={{ label: "Key Settings", sections: settingsSections("app"), open: (s) => openKeySettings(s as never) }}
       onClose={onClose}
     >
       <div key={id} className="kx-settings-workspace" data-workspace={id}>

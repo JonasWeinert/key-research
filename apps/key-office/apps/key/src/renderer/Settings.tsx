@@ -20,7 +20,7 @@ import DatabaseConnectorsSettings from "./DatabaseConnectorsSettings";
 import AiSetup from "./AiSetup";
 import CitationSettings from "./CitationSettings";
 import SpellingSettings from "./SpellingSettings";
-import { APP_GROUPS, APP_SECTIONS, WORKSPACE_SECTIONS, matches, openWorkspaceSettings, type SectionInfo, type SettingsSection } from "./settings-catalog";
+import { settingsGroups, settingsSections, matches, openWorkspaceSettings, type SectionInfo, type SettingsSection } from "./settings-catalog";
 import { Explain, Glossary, Hint, resetTips, setTipsShown, useTips } from "./explain";
 import { hintText, type ExplainId, type HintId } from "./help-content";
 import { shellUi } from "./actions-shell";
@@ -227,10 +227,10 @@ export default function Settings({
       }
       scope="Applies to Key on this Mac"
       scopeHelp="settings.scope.app"
-      groups={APP_GROUPS}
-      section={APP_SECTIONS.some((s) => s.id === section) ? section : "general"}
+      groups={settingsGroups<SettingsSection>("app")}
+      section={settingsSections("app").some((s) => s.id === section) ? section : "general"}
       onSection={onSection}
-      elsewhere={{ label: "Workspace Settings", sections: WORKSPACE_SECTIONS, open: (id) => openWorkspaceSettings(id as never) }}
+      elsewhere={{ label: "Workspace Settings", sections: settingsSections("workspace"), open: (id) => openWorkspaceSettings(id as never) }}
       onClose={onClose}
     >
       {section === "keyboard" && <KeyboardSettings keyboard={settings.keyboard} onChange={(keyboard) => onSettings({ keyboard })} />}

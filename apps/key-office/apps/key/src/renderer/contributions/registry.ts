@@ -20,8 +20,10 @@ export interface Contributed<D, B> {
 }
 
 let seq = 0;
+const whenOf = (data: object): When | null | undefined => (data as { when?: When | null }).when;
 
-export class ContributionPoint<D extends { when?: When | null }, B = undefined> {
+/** `D` is the point's key-plugin-api shape; most carry a `when` (settings pages do not). */
+export class ContributionPoint<D extends object, B = undefined> {
   private entries: Contributed<D, B>[] = [];
   private listeners = new Set<() => void>();
   private revision = 0;
@@ -34,7 +36,8 @@ export class ContributionPoint<D extends { when?: When | null }, B = undefined> 
 
   contribute(owner: PluginId, data: D, native: B): () => void {
     if (!PLUGIN_ID.test(owner)) throw new Error(`${this.id}: "${owner}" is not a plugin id`);
-    if (data.when) checkWhen(data.when);
+    const when = whenOf(data);
+    if (when) checkWhen(when);
     const entry: Contributed<D, B> = { owner, data, native, seq: seq++ };
     const key = this.key(data);
     this.entries = [...this.entries.filter((e) => this.key(e.data) !== key), entry];
@@ -50,7 +53,7 @@ export class ContributionPoint<D extends { when?: When | null }, B = undefined> 
   all = (): readonly Contributed<D, B>[] => this.sorted();
   /** The entries whose when-condition accepts this context. */
   visible(context: WhenContext, filter: (data: D) => boolean = () => true): Contributed<D, B>[] {
-    return this.sorted().filter((e) => filter(e.data) && accepts(e.data.when, context));
+    return this.sorted().filter((e) => filter(e.data) && accepts(whenOf(e.data), context));
   }
   subscribe = (listener: () => void) => {
     this.listeners.add(listener);

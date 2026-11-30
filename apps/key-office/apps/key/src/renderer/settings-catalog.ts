@@ -5,6 +5,8 @@
 //                                 the secret store or the browser profile.
 //   Workspace Settings (⌥⌘,)   — one workspace, stored in that workspace's own library.
 import type { IconName } from "./icons";
+import type { SettingsPage } from "@key/plugin-api";
+import { ContributionPoint, type PluginId } from "./contributions/registry";
 
 export type SettingsSection = "keyboard" | "general" | "workspaces" | "citations" | "spelling" | "search" | "privacy" | "web" | "access" | "services" | "ai" | "about";
 export type WorkspaceSettingsSection = "workspace" | "zotero" | "indexing" | "citations" | "markdown" | "files" | "feeds";
@@ -17,43 +19,54 @@ export interface SectionInfo<Id extends string = string> {
   keywords: string;
 }
 
-/** Key Settings' sidebar, in groups. */
-export const APP_GROUPS: SectionInfo<SettingsSection>[][] = [
-  [{ id: "general", label: "General", icon: "gear", keywords: "appearance theme light dark automatic welcome tour keyboard shortcuts startup when key opens launch reopen windows" }],
-  [
-    { id: "keyboard", label: "Keyboard shortcuts", icon: "key", keywords: "keyboard shortcuts keybindings remap reset vim commands keymap" },
-    { id: "workspaces", label: "Workspaces", icon: "books", keywords: "library libraries folder add workspace list open" },
-    { id: "citations", label: "Citations", icon: "quote", keywords: "default citation style csl apa chicago mla harvard ieee vancouver bibliography reference locale language install styles quick copy" },
-    { id: "spelling", label: "Spelling & AutoCorrect", icon: "typography", keywords: "spell checker spelling check as you type grammar proofing dictionary custom dictionary add to dictionary ignore all autocorrect auto correct text replacements language languages browser chromium macos system" },
-    { id: "search", label: "Search & indexing", icon: "search", keywords: "model models embedding download hugging face layout analysis pdf model folder" },
-  ],
-  [
-    { id: "privacy", label: "Privacy & network", icon: "lock", keywords: "privacy network leaves mac openalex crossref automatic lookups metadata default contact email" },
-    { id: "web", label: "Web & browser", icon: "globe", keywords: "web search providers semantic scholar crossref browsing data cookies sign-in passkey" },
-    { id: "access", label: "Library access", icon: "institution", keywords: "institution university library access proxy ezproxy openathens full text browser extension chrome firefox edge connect find pdf publisher elsevier pause interval" },
-    { id: "services", label: "Services & API keys", icon: "key", keywords: "api key keychain serpapi openalex google scholar usage integrations" },
-    { id: "ai", label: "AI assistant", icon: "sparkle", keywords: "provider openai ollama lm studio endpoint model" },
-  ],
-  [{ id: "about", label: "About Key", icon: "info", keywords: "version data folder electron licences licenses acknowledgements" }],
-];
+/** Both windows' pages are settings-page contributions (key-plugin-api `SettingsPage`), owned
+ *  by the plugin each belongs to; the window, sidebar group and search words are the shell's. */
+export interface SettingsPageBinding {
+  window: "app" | "workspace";
+  section: string;
+  /** The sidebar group it sits in. */
+  group: number;
+  keywords: string;
+}
+export const settingsPages = new ContributionPoint<SettingsPage, SettingsPageBinding>("settings", (d) => d.id, (d) => Number(d.schema.order ?? 0));
+let order = 0;
+/** Adds a page to a settings window; the returned function takes it away. */
+export function contributeSettingsPage(owner: PluginId, window: SettingsPageBinding["window"], group: number, info: SectionInfo) {
+  return settingsPages.contribute(owner, { id: `${window}.${info.id}`, title: info.label, icon: info.icon, schema: { type: "object", order: group * 1000 + order++ } }, { window, section: info.id, group, keywords: info.keywords });
+}
+const page = contributeSettingsPage;
+page("org.key.shell", "app", 0, { id: "general", label: "General", icon: "gear", keywords: "appearance theme light dark automatic welcome tour keyboard shortcuts startup when key opens launch reopen windows" });
+page("org.key.shell", "app", 1, { id: "keyboard", label: "Keyboard shortcuts", icon: "key", keywords: "keyboard shortcuts keybindings remap reset vim commands keymap" });
+page("org.key.shell", "app", 1, { id: "workspaces", label: "Workspaces", icon: "books", keywords: "library libraries folder add workspace list open" });
+page("org.key.citations", "app", 1, { id: "citations", label: "Citations", icon: "quote", keywords: "default citation style csl apa chicago mla harvard ieee vancouver bibliography reference locale language install styles quick copy" });
+page("org.key.shell", "app", 1, { id: "spelling", label: "Spelling & AutoCorrect", icon: "typography", keywords: "spell checker spelling check as you type grammar proofing dictionary custom dictionary add to dictionary ignore all autocorrect auto correct text replacements language languages browser chromium macos system" });
+page("org.key.search", "app", 1, { id: "search", label: "Search & indexing", icon: "search", keywords: "model models embedding download hugging face layout analysis pdf model folder" });
+page("org.key.metadata", "app", 2, { id: "privacy", label: "Privacy & network", icon: "lock", keywords: "privacy network leaves mac openalex crossref automatic lookups metadata default contact email" });
+page("org.key.web", "app", 2, { id: "web", label: "Web & browser", icon: "globe", keywords: "web search providers semantic scholar crossref browsing data cookies sign-in passkey" });
+page("org.key.access", "app", 2, { id: "access", label: "Library access", icon: "institution", keywords: "institution university library access proxy ezproxy openathens full text browser extension chrome firefox edge connect find pdf publisher elsevier pause interval" });
+page("org.key.shell", "app", 2, { id: "services", label: "Services & API keys", icon: "key", keywords: "api key keychain serpapi openalex google scholar usage integrations" });
+page("org.key.ai", "app", 2, { id: "ai", label: "AI assistant", icon: "sparkle", keywords: "provider openai ollama lm studio endpoint model" });
+page("org.key.shell", "app", 3, { id: "about", label: "About Key", icon: "info", keywords: "version data folder electron licences licenses acknowledgements" });
+page("org.key.library", "workspace", 0, { id: "workspace", label: "General", icon: "folder", keywords: "name rename icon colour color location folder finder adding sources collections tags organise remove danger" });
+page("org.key.zotero", "workspace", 1, { id: "zotero", label: "Zotero", icon: "zotero", keywords: "import sync plugin conflicts" });
+page("org.key.search", "workspace", 1, { id: "indexing", label: "Indexing & lookups", icon: "search", keywords: "index pause retry analyse again openalex metadata automatic lookups doi older sources retractions find pdfs automatically duplicates people" });
+page("org.key.citations", "workspace", 2, { id: "citations", label: "Citations & export", icon: "upload", keywords: "citation style override bibtex biblatex ris csl json csv citekey citation keys pattern auto-export overleaf latex pandoc" });
+page("org.key.library", "workspace", 2, { id: "markdown", label: "Markdown export", icon: "fileMarkdown", keywords: "obsidian logseq vault highlights annotations notes template front matter yaml sync pandoc" });
+page("org.key.files", "workspace", 2, { id: "files", label: "Files", icon: "doc", keywords: "file names rename rules template mirror folder hard links finder devonthink ipad drag" });
+page("org.key.feeds", "workspace", 2, { id: "feeds", label: "Feeds & alerts", icon: "feed", keywords: "inbox rss atom opml journal table of contents arxiv blog follow author alert citations subscriptions" });
 
-/** Workspace Settings' sidebar, in groups. */
-export const WORKSPACE_GROUPS: SectionInfo<WorkspaceSettingsSection>[][] = [
-  [{ id: "workspace", label: "General", icon: "folder", keywords: "name rename icon colour color location folder finder adding sources collections tags organise remove danger" }],
-  [
-    { id: "zotero", label: "Zotero", icon: "zotero", keywords: "import sync plugin conflicts" },
-    { id: "indexing", label: "Indexing & lookups", icon: "search", keywords: "index pause retry analyse again openalex metadata automatic lookups doi older sources retractions find pdfs automatically duplicates people" },
-  ],
-  [
-    { id: "citations", label: "Citations & export", icon: "upload", keywords: "citation style override bibtex biblatex ris csl json csv citekey citation keys pattern auto-export overleaf latex pandoc" },
-    { id: "markdown", label: "Markdown export", icon: "fileMarkdown", keywords: "obsidian logseq vault highlights annotations notes template front matter yaml sync pandoc" },
-    { id: "files", label: "Files", icon: "doc", keywords: "file names rename rules template mirror folder hard links finder devonthink ipad drag" },
-    { id: "feeds", label: "Feeds & alerts", icon: "feed", keywords: "inbox rss atom opml journal table of contents arxiv blog follow author alert citations subscriptions" },
-  ],
-];
-
-export const APP_SECTIONS = APP_GROUPS.flat();
-export const WORKSPACE_SECTIONS = WORKSPACE_GROUPS.flat();
+/** A settings window's sidebar, in groups, from its page contributions. */
+export function settingsGroups<Id extends string>(window: SettingsPageBinding["window"]): SectionInfo<Id>[][] {
+  const groups: SectionInfo<Id>[][] = [];
+  for (const { data, native } of settingsPages.all()) {
+    if (native.window !== window) continue;
+    (groups[native.group] ??= []).push({ id: native.section as Id, label: data.title, icon: data.icon as IconName, keywords: native.keywords });
+  }
+  return groups.filter(Boolean);
+}
+export const settingsSections = <Id extends string>(window: SettingsPageBinding["window"]) => settingsGroups<Id>(window).flat();
+const appSections = () => settingsSections<SettingsSection>("app");
+const workspaceSections = () => settingsSections<WorkspaceSettingsSection>("workspace");
 
 export const matches = (s: SectionInfo, query: string) => {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
@@ -79,13 +92,13 @@ const LEGACY: Record<string, SettingsTarget> = {
 export function settingsTarget(detail: unknown): SettingsTarget {
   if (detail && typeof detail === "object" && "section" in detail) {
     const d = detail as { window?: string; section: string; workspaceId?: string };
-    if (d.window === "workspace" && WORKSPACE_SECTIONS.some((s) => s.id === d.section)) return { window: "workspace", section: d.section as WorkspaceSettingsSection, workspaceId: d.workspaceId };
-    if (d.window !== "workspace" && APP_SECTIONS.some((s) => s.id === d.section)) return { window: "app", section: d.section as SettingsSection };
+    if (d.window === "workspace" && workspaceSections().some((s) => s.id === d.section)) return { window: "workspace", section: d.section as WorkspaceSettingsSection, workspaceId: d.workspaceId };
+    if (d.window !== "workspace" && appSections().some((s) => s.id === d.section)) return { window: "app", section: d.section as SettingsSection };
     return { ...(LEGACY[d.section] ?? { window: "app", section: "general" }), ...(d.workspaceId ? { workspaceId: d.workspaceId } : {}) } as SettingsTarget;
   }
   const id = typeof detail === "string" ? detail : "general";
   if (LEGACY[id]) return LEGACY[id];
-  if (APP_SECTIONS.some((s) => s.id === id)) return { window: "app", section: id as SettingsSection };
+  if (appSections().some((s) => s.id === id)) return { window: "app", section: id as SettingsSection };
   return { window: "app", section: "general" };
 }
 
