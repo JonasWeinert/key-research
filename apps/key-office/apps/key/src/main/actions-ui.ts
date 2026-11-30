@@ -26,6 +26,19 @@ export interface UiWindowHost {
   inspectorWidth(width: number): void;
   overlay(overlayId: string, open: boolean): Promise<{ frames: unknown[] } | void>;
   focusWindow(target: "shell" | "content"): void;
+  /** The shell's remaining verbs, each shared with its legacy tab action. */
+  show(viewId: string): void;
+  switchWorkspace(workspaceId: string, newWindow: boolean): Promise<void>;
+  quickCapture(): void;
+  tabSwitcher(op: UiActionParams["ui.tabSwitcher"]["op"], tabId?: string, index?: number): Promise<void>;
+  openHome(): void;
+  openRecordFile(workspaceId: string | undefined, recordId: string): Promise<void>;
+  takeNoteAppends(sourceId: string): unknown[];
+  paneState(state: Omit<UiActionParams["ui.pane.state"], "windowId">): void;
+  paneSaved(viewId: string, recordId: string): Promise<void>;
+  searchPreview(preview: Omit<UiActionParams["ui.search.preview"], "windowId">): Promise<void>;
+  readerFocus(target: Omit<UiActionParams["ui.reader.focus"], "windowId">): void;
+  runCommand(viewId: string, commandId: string): void;
 }
 export interface UiHosts {
   windows(): UiWindowHost[];
@@ -119,11 +132,50 @@ export class UiActions {
         await window.overlay((p as UiActionParams["ui.overlay.close"]).overlayId, false); return window.snapshot();
       case "ui.window.focus":
         window.focusWindow((p as UiActionParams["ui.window.focus"]).target); return window.snapshot();
+      case "ui.workspace.switch": {
+        const input = p as UiActionParams["ui.workspace.switch"];
+        await window.switchWorkspace(input.workspaceId, input.newWindow === true); return window.snapshot();
+      }
+      case "ui.capture.open":
+        window.quickCapture(); return window.snapshot();
+      case "ui.tabSwitcher": {
+        const input = p as UiActionParams["ui.tabSwitcher"];
+        await window.tabSwitcher(input.op, input.tabId, input.index); return window.snapshot();
+      }
+      case "ui.home.open":
+        window.openHome(); return window.snapshot();
+      case "ui.record.openFile": {
+        const input = p as UiActionParams["ui.record.openFile"];
+        await window.openRecordFile(input.workspaceId, input.recordId); return window.snapshot();
+      }
+      case "ui.note.takeAppends":
+        return { appends: window.takeNoteAppends((p as UiActionParams["ui.note.takeAppends"]).sourceId) };
+      case "ui.pane.state": {
+        const { windowId: _, ...state } = p as UiActionParams["ui.pane.state"];
+        window.paneState(state); return window.snapshot();
+      }
+      case "ui.pane.saved": {
+        const input = p as UiActionParams["ui.pane.saved"];
+        await window.paneSaved(input.viewId, input.recordId); return window.snapshot();
+      }
+      case "ui.search.preview": {
+        const { windowId: _, ...preview } = p as UiActionParams["ui.search.preview"];
+        await window.searchPreview(preview); return window.snapshot();
+      }
+      case "ui.reader.focus": {
+        const { windowId: _, ...target } = p as UiActionParams["ui.reader.focus"];
+        window.readerFocus(target); return window.snapshot();
+      }
+      case "ui.command.run": {
+        const input = p as UiActionParams["ui.command.run"];
+        window.runCommand(input.viewId, input.commandId); return window.snapshot();
+      }
       default: {
         const viewId = (p as UiActionParams["ui.pane.focus"]).viewId;
         const tab = state.tabs.find(tab => tab.views.some(view => view.viewId === viewId));
         if (!tab) return unavailable(name, "The specified view does not belong to this window");
         if (name === "ui.pane.focus") { window.focus(viewId); return window.snapshot(); }
+        if (name === "ui.pane.show") { window.show(viewId); return window.snapshot(); }
         // An action may not operate on a tab that is mounted but hidden. Activate explicitly.
         if (!state.groups.some(group => group.activeTabId === tab.tabId)) return unavailable(name, "The specified view is hidden; activate its tab first");
         if (name === "ui.pane.history") { window.history(viewId, (p as UiActionParams["ui.pane.history"]).step); return window.snapshot(); }

@@ -53,6 +53,18 @@ export interface UiActionParams {
   "ui.overlay.open": { windowId: number; overlayId: string };
   "ui.overlay.close": { windowId: number; overlayId: string };
   "ui.window.focus": { windowId: number; target: "shell" | "content" };
+  "ui.pane.show": { windowId: number; viewId: string };
+  "ui.workspace.switch": { windowId: number; workspaceId: string; newWindow?: boolean };
+  "ui.capture.open": { windowId: number };
+  "ui.tabSwitcher": { windowId: number; op: "open" | "pick" | "select" | "close-tab" | "cancel"; tabId?: string; index?: number };
+  "ui.home.open": { windowId: number };
+  "ui.record.openFile": { windowId: number; workspaceId?: string; recordId: string };
+  "ui.note.takeAppends": { windowId: number; sourceId: string };
+  "ui.pane.state": { windowId: number; viewId: string; dirty?: boolean; title?: string; docId?: number | null; recordId?: string | null };
+  "ui.pane.saved": { windowId: number; viewId: string; recordId: string };
+  "ui.search.preview": { windowId: number; sourceViewId: string; hit: Record<string, unknown>; results?: Record<string, unknown>[]; query?: string; beside?: boolean; source?: Record<string, unknown> | null };
+  "ui.reader.focus": { windowId: number; workspaceId: string; documentHash: string; page?: number; top?: number; annotationId?: string; text?: string };
+  "ui.command.run": { windowId: number; viewId: string; commandId: string };
 }
 /** Where an opened view goes: beside a pane ("split") or in its place with history ("here"). Omitted: a tab in the focused group. */
 export interface UiPlacement { mode: "split" | "here"; fromViewId: string }
@@ -141,6 +153,18 @@ const specs: { [K in UiActionName]: { title: string; description: string; params
   "ui.overlay.open": { title: "Show an overlay", description: "Marks a shell overlay (a sheet or drawer, by its own id) as covering the named window's native views and returns still frames of those views for the overlay to draw behind it.", params: object({ windowId, overlayId: id }), result: object({ frames: { type: "array", items: {} } }), target: "main" },
   "ui.overlay.close": { title: "Hide an overlay", description: "Ends the named overlay in the named window, showing its native views again. Closing an overlay that is no longer the current one changes nothing.", params: object({ windowId, overlayId: id }), result: windowState, target: "main" },
   "ui.window.focus": { title: "Focus window chrome or content", description: "Gives keyboard focus to the named window's shell chrome (sidebar, tab strip) or back to its shown content.", params: object({ windowId, target: literal("shell", "content") }), result: windowState, target: "main" },
+  "ui.pane.show": { title: "Show a pane", description: "Shows the named view (activating its tab or panel) through the shell's own focus path. Unlike ui.pane.focus, keyboard focus stays where it is.", params: object({ windowId, viewId: id }), result: windowState, target: "main" },
+  "ui.workspace.switch": { title: "Switch workspace", description: "Shows another workspace in the named window, or (newWindow) opens it in a new window beside it, as the workspace switcher does.", params: object({ windowId, workspaceId: id, newWindow: { enum: [true, false] } }, ["windowId", "workspaceId"]), result: windowState, target: "main" },
+  "ui.capture.open": { title: "Quick capture", description: "Opens the quick capture panel (one per app, beside the named window's screen).", params: object({ windowId }), result: windowState, target: "main" },
+  "ui.tabSwitcher": { title: "Drive the tab switcher", description: "The named window's tab switcher overlay: open it, pick or select (by index) a row, close a row's tab, or cancel.", params: object({ windowId, op: literal("open", "pick", "select", "close-tab", "cancel"), tabId: id, index: { type: "integer", minimum: 0, maximum: Number.MAX_SAFE_INTEGER } }, ["windowId", "op"]), result: windowState, target: "main" },
+  "ui.home.open": { title: "Open Home", description: "Shows the open Home view (focusing it where it is) or opens Home as a tab of the named window.", params: object({ windowId }), result: windowState, target: "main" },
+  "ui.record.openFile": { title: "Open a record's file", description: "Opens the file a workspace record stands for: a document in its editor tab, any other file in its default app. Without workspaceId the record is looked up as the library-wide host call does.", params: object({ windowId, workspaceId: id, recordId: id }, ["windowId", "recordId"]), result: windowState, target: "main" },
+  "ui.note.takeAppends": { title: "Take queued note appends", description: "Returns (as appends) and clears the passages queued for a source's note (Take note while its page was closed).", params: object({ windowId, sourceId: id }), result: object({ appends: array(object({ text, page: { type: "number" }, color: text }, ["text", "page"])) }), target: "main" },
+  "ui.pane.state": { title: "Report a pane's edit state", description: "A record or document pane reports whether it has unsaved changes and its working title (and a document its editor id, a record its saved id), so its tab shows them.", params: object({ windowId, viewId: id, dirty: { enum: [true, false] }, title: text, docId: { anyOf: [{ type: "integer", minimum: 0, maximum: Number.MAX_SAFE_INTEGER }, { type: "null" }] }, recordId: { anyOf: [text, { type: "null" }] } }, ["windowId", "viewId"]), result: windowState, target: "main" },
+  "ui.pane.saved": { title: "Report a saved record", description: "A record pane reports that its record was saved: its tab reads the saved record and becomes clean.", params: object({ windowId, viewId: id, recordId: id }), result: windowState, target: "main" },
+  "ui.search.preview": { title: "Preview a search result", description: "Opens a search hit (and its neighbours from results, for stepping) in the preview beside the named search view.", params: object({ windowId, sourceViewId: id, hit: {}, results: array({}), query: text, beside: { enum: [true, false] }, source: {} }, ["windowId", "sourceViewId", "hit"]), result: windowState, target: "main" },
+  "ui.reader.focus": { title: "Focus a place in an open PDF", description: "Queues a page, position, highlight or passage in the workspace's open reader of the document (Show in PDF). The reader must already be open.", params: object({ windowId, workspaceId: id, documentHash: id, page: { type: "number" }, top: { type: "number" }, annotationId: text, text }, ["windowId", "workspaceId", "documentHash"]), result: windowState, target: "main" },
+  "ui.command.run": { title: "Run a view's command", description: "Runs a command a pane registered (its palette entries) in that pane, when the pane belongs to the named window.", params: object({ windowId, viewId: id, commandId: id }), result: windowState, target: "main" },
 };
 
 /** The small schema vocabulary above is validated from the published schema itself. */

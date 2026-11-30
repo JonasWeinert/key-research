@@ -643,6 +643,160 @@ function focusWindowPart(w: ShellWindow, target: "shell" | "content") {
   if (target === "content") return focusShown(w);
   if (!w.window.isDestroyed()) w.window.webContents.focus();
 }
+/** The shell's own verbs, shared by its legacy tab actions and their ui.* catalogue actions. */
+async function previewResult(w: ShellWindow, p: any) {
+  const source = views.get(p.sourceViewId);
+  if (!source?.content || !p.hit?.id || !p.hit?.documentHash)
+    throw Error("Invalid search preview");
+  const hitWorkspace =
+    p.hit.workspaceId ?? p.source?.workspaceId ?? source.workspaceId;
+  if (!hitWorkspace) throw Error("Choose a workspace");
+  const all = (Array.isArray(p.results) ? p.results : []).map(
+    (h: any) => ({
+      id: h.id,
+      documentHash: h.documentHash,
+      documentTitle: h.documentTitle,
+      workspaceId: h.workspaceId ?? hitWorkspace,
+      page: h.page,
+    }),
+  );
+  const selected = all.findIndex(
+    (h: SearchResultRef) =>
+      h.id === p.hit.id && h.workspaceId === hitWorkspace,
+  );
+  const start = selected >= 1000 ? selected - 500 : 0;
+  const hits: SearchResultRef[] = all.slice(start, start + 1000);
+  let index = hits.findIndex(
+    (h) => h.id === p.hit.id && h.workspaceId === hitWorkspace,
+  );
+  if (index < 0) {
+    hits.unshift({ ...p.hit, workspaceId: hitWorkspace });
+    index = 0;
+  }
+  const previous = searchPreviews.get(source.id);
+  if (previous) ++previous.sequence;
+  const session: SearchPreviewSession = {
+    sourceViewId: source.id,
+    previewViewId: previous?.previewViewId,
+    hits,
+    index,
+    query: String(p.query || ""),
+    busy: false,
+    sequence: 0,
+    dismissed: false,
+    beside: p.beside === true,
+  };
+  searchPreviews.set(source.id, session);
+  await showSearchPreview(session, index);
+}
+
+async function contentSaved(w: ShellWindow, p: any) {
+  const view = views.get(p.viewId);
+  if (view?.content?.section !== "record")
+    throw Error("Not a record view");
+  const saved = await registry.invoke<any>(
+    "workspace_record",
+    { id: p.recordId },
+    view.workspaceId,
+  );
+  if (!saved) throw Error("Saved item is missing");
+  view.content.record = saved;
+  view.contentKey = JSON.stringify([
+    "record",
+    view.workspaceId,
+    saved.id,
+  ]);
+  view.title = saved.title;
+  view.dirty = false;
+  tabsChanged(w);
+}
+
+function contentState(w: ShellWindow, p: any) {
+  const record = views.get(p.viewId);
+  // A document's editor: its id in the DOCX host, whether it has unsaved changes,
+  // and (while untitled) its title.
+  if (record?.content?.section === "document") {
+    const docId = Number.isSafeInteger(p.docId) ? Number(p.docId) : record.content.docId;
+    const title = !record.content.path && typeof p.title === "string" && p.title ? p.title.slice(0, 200) : record.title;
+    const changed = record.dirty !== Boolean(p.dirty) || record.title !== title;
+    const opened = docId !== undefined && docId !== record.content.docId;
+    Object.assign(record, { dirty: Boolean(p.dirty), title });
+    record.content.docId = docId;
+    // Its editor shows the document a command made: the tab's from now on.
+    if (docId !== undefined && docId === record.content.hostDoc) delete record.content.hostDoc;
+    if (changed) tabsChanged(w);
+    if (opened) void documents.opened(record).catch(() => undefined);
+    return;
+  }
+  if (record?.kind !== "home" || record.content?.section !== "record")
+    return;
+  const changed =
+    record.title !== p.title || record.dirty !== Boolean(p.dirty);
+  record.title = String(p.title || "Untitled");
+  record.dirty = Boolean(p.dirty);
+  if (p.recordId && record.content.record) {
+    record.content.record.id = p.recordId;
+    record.content.record.title = record.title;
+  }
+  if (p.recordId)
+    record.contentKey = JSON.stringify([
+      "record",
+      record.workspaceId,
+      p.recordId,
+    ]);
+  if (changed) tabsChanged(w);
+}
+
+function readerFocus(p: any) {
+  const v = views.get(`pdf:${p.workspaceId}:${p.documentHash}`);
+  if (v?.kind !== "pdf") throw Error("The PDF is not open");
+  const target = {
+    page: typeof p.page === "number" ? p.page : undefined,
+    top: typeof p.top === "number" && Number.isFinite(p.top) ? p.top : undefined,
+    annotationId: p.annotationId ? String(p.annotationId) : undefined,
+    text: typeof p.text === "string" && p.text.trim() ? p.text.slice(0, 4000) : undefined,
+  };
+  queueReaderFocus(v, target);
+}
+/** Show in PDF's target, kept for a reader that is still loading. */
+function queueReaderFocus(v: OwnedView, target: OwnedView["pendingFocus"] & { top?: number }) {
+  v.pendingFocus = target;
+  v.view?.webContents.send("reader-focus", target);
+}
+
+/** A command a pane registered, run in that pane when it belongs to `owner`. */
+function runViewCommand(owner: ShellWindow, viewId: string, id: string) {
+  const view = views.get(viewId);
+  if (!view || shellOfView(viewId) !== owner || view.kind === "web" || !rendererCommands.get(view.view?.webContents.id ?? -1)?.some(spec => spec.id === id)) return;
+  view.view?.webContents.send("registered-command", id);
+}
+function takeNoteAppends(sourceId: string) {
+  const queued = pendingAppends.get(sourceId) ?? [];
+  pendingAppends.delete(sourceId);
+  return queued;
+}
+
+async function tabSwitcherOp(w: ShellWindow, p: { op?: unknown; tabId?: unknown; index?: unknown }) {
+  if (p.op === "open") tabSwitcher.open(w);
+  else if (p.op === "pick") tabSwitcher.pick(w, String(p.tabId));
+  else if (p.op === "select") tabSwitcher.select(w, Number(p.index));
+  else if (p.op === "close-tab") await tabSwitcher.closeTab(w, String(p.tabId));
+  else tabSwitcher.cancel(w);
+}
+
+function openHome(w: ShellWindow) {
+  const existing =
+    allTabs(w.state).find((t) => views.get(t.viewId)?.content?.section === "home")?.viewId ??
+    [...views.values()].find((v) => v.content?.section === "home" && shellOfView(v.id))?.id;
+  if (existing) focus(existing); else home(w);
+}
+
+async function openRecordFile(w: ShellWindow, workspaceId: string | undefined, recordId: string) {
+  const item: any = await registry.invoke("workspace_record", { id: recordId }, workspaceId);
+  if (!item?.properties?.path) throw Error("No file is linked to this item");
+  if (isDocumentPath(String(item.properties.path)) && officeHost.available()) openDocument(w, { path: String(item.properties.path), workspaceId });
+  else await openInDefaultApp(String(item.properties.path));
+}
 const uiHosts = new WeakMap<ShellWindow, UiWindowHost>();
 /** Catalogue actions use an explicit shell; legacy menus keep their existing focus paths. */
 function uiHost(w: ShellWindow): UiWindowHost {
@@ -684,9 +838,20 @@ function uiHost(w: ShellWindow): UiWindowHost {
       const view = views.get(viewId);
       if (!view || view.kind !== "pdf" || shellOfView(viewId) !== w) throw Error("The PDF is no longer in this window");
       const { kind: _, ...target } = anchor;
-      view.pendingFocus = target;
-      view.view?.webContents.send("reader-focus", target);
+      queueReaderFocus(view, target);
     },
+    show: viewId => { focus(viewId); layout(w); },
+    switchWorkspace: async (workspaceId, newWindow) => { await switchWorkspace(w, workspaceId, newWindow); layout(w); },
+    quickCapture: () => quickCapture(),
+    tabSwitcher: (op, tabId, index) => tabSwitcherOp(w, { op, tabId, index }),
+    openHome: () => { openHome(w); layout(w); },
+    openRecordFile: async (workspaceId, recordId) => { await openRecordFile(w, workspaceId, recordId); layout(w); },
+    takeNoteAppends: sourceId => takeNoteAppends(sourceId),
+    paneState: state => contentState(w, state),
+    paneSaved: (viewId, recordId) => contentSaved(w, { viewId, recordId }),
+    searchPreview: preview => previewResult(w, preview),
+    readerFocus: target => readerFocus(target),
+    runCommand: (viewId, commandId) => runViewCommand(w, viewId, commandId),
   };
   uiHosts.set(w, host);
   return host;
@@ -4121,11 +4286,7 @@ else
         if (!view || shellOfView(viewId) !== owner || view.kind === "web") return [];
         return rendererCommands.get(view.view?.webContents.id ?? -1) ?? [];
       });
-      ipcMain.handle("key:run-view-command", (event, viewId, id) => {
-        const owner = shell(event.sender.id), view = views.get(viewId);
-        if (!view || shellOfView(viewId) !== owner || view.kind === "web" || !rendererCommands.get(view.view?.webContents.id ?? -1)?.some(spec => spec.id === id)) return;
-        view.view?.webContents.send("registered-command", id);
-      });
+      ipcMain.handle("key:run-view-command", (event, viewId, id) => runViewCommand(shell(event.sender.id), viewId, id));
       // A shell's own numeric window id: its ui.* catalogue calls name it explicitly.
       ipcMain.on("key:action-window-id", (event) => {
         event.returnValue = shellBySender(event.sender.id)?.window.id ?? 0;
@@ -4805,49 +4966,7 @@ else
             closeOverlay(w, p.id);
             return;
           case "preview-result": {
-            const source = views.get(p.sourceViewId);
-            if (!source?.content || !p.hit?.id || !p.hit?.documentHash)
-              throw Error("Invalid search preview");
-            const hitWorkspace =
-              p.hit.workspaceId ?? p.source?.workspaceId ?? source.workspaceId;
-            if (!hitWorkspace) throw Error("Choose a workspace");
-            const all = (Array.isArray(p.results) ? p.results : []).map(
-              (h: any) => ({
-                id: h.id,
-                documentHash: h.documentHash,
-                documentTitle: h.documentTitle,
-                workspaceId: h.workspaceId ?? hitWorkspace,
-                page: h.page,
-              }),
-            );
-            const selected = all.findIndex(
-              (h: SearchResultRef) =>
-                h.id === p.hit.id && h.workspaceId === hitWorkspace,
-            );
-            const start = selected >= 1000 ? selected - 500 : 0;
-            const hits: SearchResultRef[] = all.slice(start, start + 1000);
-            let index = hits.findIndex(
-              (h) => h.id === p.hit.id && h.workspaceId === hitWorkspace,
-            );
-            if (index < 0) {
-              hits.unshift({ ...p.hit, workspaceId: hitWorkspace });
-              index = 0;
-            }
-            const previous = searchPreviews.get(source.id);
-            if (previous) ++previous.sequence;
-            const session: SearchPreviewSession = {
-              sourceViewId: source.id,
-              previewViewId: previous?.previewViewId,
-              hits,
-              index,
-              query: String(p.query || ""),
-              busy: false,
-              sequence: 0,
-              dismissed: false,
-              beside: p.beside === true,
-            };
-            searchPreviews.set(source.id, session);
-            await showSearchPreview(session, index);
+            await previewResult(w, p);
             return snapshot(w);
           }
           case "preview-step": {
@@ -4873,13 +4992,9 @@ else
           case "quick-capture":
             quickCapture();
             return snapshot(w);
-          case "open-home": {
-            const existing =
-              allTabs(w.state).find((t) => views.get(t.viewId)?.content?.section === "home")?.viewId ??
-              [...views.values()].find((v) => v.content?.section === "home" && shellOfView(v.id))?.id;
-            if (existing) focus(existing); else home(w);
+          case "open-home":
+            openHome(w);
             break;
-          }
           // A document in the DOCX editor: a file, or (without a path) a new one.
           case "open-document":
             await withPlacement(p, async () =>
@@ -5104,60 +5219,11 @@ else
             setContentTitle(w, p.viewId, p.title);
             return snapshot(w);
           case "content-saved": {
-            const view = views.get(p.viewId);
-            if (view?.content?.section !== "record")
-              throw Error("Not a record view");
-            const saved = await registry.invoke<any>(
-              "workspace_record",
-              { id: p.recordId },
-              view.workspaceId,
-            );
-            if (!saved) throw Error("Saved item is missing");
-            view.content.record = saved;
-            view.contentKey = JSON.stringify([
-              "record",
-              view.workspaceId,
-              saved.id,
-            ]);
-            view.title = saved.title;
-            view.dirty = false;
-            tabsChanged(w);
+            await contentSaved(w, p);
             return snapshot(w);
           }
           case "content-state": {
-            const record = views.get(p.viewId);
-            // A document's editor: its id in the DOCX host, whether it has unsaved changes,
-            // and (while untitled) its title.
-            if (record?.content?.section === "document") {
-              const docId = Number.isSafeInteger(p.docId) ? Number(p.docId) : record.content.docId;
-              const title = !record.content.path && typeof p.title === "string" && p.title ? p.title.slice(0, 200) : record.title;
-              const changed = record.dirty !== Boolean(p.dirty) || record.title !== title;
-              const opened = docId !== undefined && docId !== record.content.docId;
-              Object.assign(record, { dirty: Boolean(p.dirty), title });
-              record.content.docId = docId;
-              // Its editor shows the document a command made: the tab's from now on.
-              if (docId !== undefined && docId === record.content.hostDoc) delete record.content.hostDoc;
-              if (changed) tabsChanged(w);
-              if (opened) void documents.opened(record).catch(() => undefined);
-              return snapshot(w);
-            }
-            if (record?.kind !== "home" || record.content?.section !== "record")
-              return snapshot(w);
-            const changed =
-              record.title !== p.title || record.dirty !== Boolean(p.dirty);
-            record.title = String(p.title || "Untitled");
-            record.dirty = Boolean(p.dirty);
-            if (p.recordId && record.content.record) {
-              record.content.record.id = p.recordId;
-              record.content.record.title = record.title;
-            }
-            if (p.recordId)
-              record.contentKey = JSON.stringify([
-                "record",
-                record.workspaceId,
-                p.recordId,
-              ]);
-            if (changed) tabsChanged(w);
+            contentState(w, p);
             return snapshot(w);
           }
           case "open-url": {
@@ -5258,23 +5324,11 @@ else
             ).popup({ window: w.window, x: Math.round(p.x), y: Math.round(p.y) });
             return snapshot(w);
           }
-          case "take-note-appends": {
-            const queued = pendingAppends.get(String(p.sourceId)) ?? [];
-            pendingAppends.delete(String(p.sourceId));
-            return queued;
-          }
+          case "take-note-appends":
+            return takeNoteAppends(String(p.sourceId));
           // "Show in PDF" on a highlight or quote: no search session, just go there.
           case "reader-focus": {
-            const v = views.get(`pdf:${p.workspaceId}:${p.documentHash}`);
-            if (v?.kind !== "pdf") throw Error("The PDF is not open");
-            const target = {
-              page: typeof p.page === "number" ? p.page : undefined,
-              top: typeof p.top === "number" && Number.isFinite(p.top) ? p.top : undefined,
-              annotationId: p.annotationId ? String(p.annotationId) : undefined,
-              text: typeof p.text === "string" && p.text.trim() ? p.text.slice(0, 4000) : undefined,
-            };
-            v.pendingFocus = target;
-            v.view?.webContents.send("reader-focus", target);
+            readerFocus(p);
             return snapshot(w);
           }
           case "open-source-page":
@@ -5345,15 +5399,11 @@ else
             break;
           // The tab switcher's overlay: "Show all tabs", a row clicked or hovered, a close button, the backdrop.
           case "tab-switcher":
-            if (p.op === "open") tabSwitcher.open(w);
-            else if (p.op === "pick") tabSwitcher.pick(w, String(p.tabId));
-            else if (p.op === "select") tabSwitcher.select(w, Number(p.index));
-            else if (p.op === "close-tab") await tabSwitcher.closeTab(w, String(p.tabId));
-            else tabSwitcher.cancel(w);
+            await tabSwitcherOp(w, p);
             return snapshot(w);
           case "focus":
-            focus(p.viewId);
-            break;
+            uiHost(w).show(p.viewId);
+            return snapshot(w);
           case "close":
             await closeTab(w, p.tabId);
             break;
@@ -5387,13 +5437,9 @@ else
           }
           // A workspace record that stands for a file (a document saved by an earlier
           // version's Office editors) opens in the file's default app.
-          case "open-record-file": {
-            const item: any = await registry.invoke("workspace_record", { id: p.recordId }, p.workspaceId);
-            if (!item?.properties?.path) throw Error("No file is linked to this item");
-            if (isDocumentPath(String(item.properties.path)) && officeHost.available()) openDocument(w, { path: String(item.properties.path), workspaceId: p.workspaceId });
-            else await openInDefaultApp(String(item.properties.path));
+          case "open-record-file":
+            await openRecordFile(w, p.workspaceId, p.recordId);
             break;
-          }
           case "link-folder": {
             const result = await dialog.showOpenDialog(w.window, {
               properties: ["openDirectory"],

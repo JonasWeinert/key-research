@@ -4,6 +4,7 @@ import { UiActions, type UiWindowHost } from "./actions-ui";
 import { uiWindowSnapshot } from "./actions-shell";
 import { validateUiAction } from "../shared/actions-ui";
 import { activeWorkspaceTab, allTabs, MAX_GROUPS, newTabGroup, tabsState, type WorkspaceTabsState } from "../shared/tab-model";
+import { uiVerbStubs } from "./actions-ui-stubs";
 
 function fixture() {
   const calls: string[] = [];
@@ -12,7 +13,7 @@ function fixture() {
   const launcher = vi.fn(() => "launcher");
   const layout = tabLayoutActions<typeof first>({ layout: () => calls.push("layout"), focusShown: () => calls.push("focus"), changed: () => calls.push("changed"), home: () => calls.push("home"), launcher });
   const hosts = [first, second].map((window, index): UiWindowHost => ({
-    snapshot: () => uiWindowSnapshot(index + 1, {
+    ...uiVerbStubs(), snapshot: () => uiWindowSnapshot(index + 1, {
       workspaceId: `w${index}`, groups: window.state.groups.map(g => ({ id: g.id, tabIds: g.tabs.map(t => t.id), activeTabId: g.activeTabId })),
       tabs: window.state.groups.flatMap(g => g.tabs.map(t => ({ id: t.id, groupId: g.id, title: t.id, pinned: t.pinned, views: [{ id: t.viewId, title: t.id }] }))),
       activeTabId: activeWorkspaceTab(window.state)?.id ?? null,

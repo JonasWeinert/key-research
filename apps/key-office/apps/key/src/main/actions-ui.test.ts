@@ -4,13 +4,14 @@ import { ActionCatalogueService } from "./actions";
 import { ActionRunError } from "../shared/actions";
 import type { UiWindow } from "../shared/actions-ui";
 import { activateWorkspaceTab, allTabs, closeWorkspaceTab, findTab, tabsState } from "../shared/tab-model";
+import { uiVerbStubs } from "./actions-ui-stubs";
 
 function windowHost(windowId: number) {
   let state = tabsState([{ id: `tab-${windowId}`, viewId: `view-${windowId}` }, { id: `hidden-${windowId}`, viewId: `hidden-view-${windowId}` }]);
   state = activateWorkspaceTab(state, `tab-${windowId}`);
   const snapshot = (): UiWindow => ({ windowId, workspaceId: `workspace-${windowId}`, focused: windowId === 1, groups: state.groups.map(group => ({ groupId: group.id, tabIds: group.tabs.map(tab => tab.id), activeTabId: group.activeTabId })), tabs: allTabs(state).map(tab => ({ tabId: tab.id, groupId: findTab(state, tab.id)!.group.id, title: tab.id, views: [{ viewId: tab.viewId, kind: windowId === 2 ? "pdf" : "note", title: tab.id, workspaceId: `workspace-${windowId}` }, ...(tab.id === "tab-1" ? [{ viewId: "panel-1", kind: "source", title: "Details", workspaceId: "workspace-1" }] : [])] })), activeTabId: allTabs(state).find(tab => tab.id === state.groups[0].activeTabId)?.id ?? null, activeViewId: `view-${windowId}` });
   const host: UiWindowHost = {
-    snapshot, open: vi.fn(async () => ({ tabId: "new-tab", viewId: "new-view" })),
+    ...uiVerbStubs(), snapshot, open: vi.fn(async () => ({ tabId: "new-tab", viewId: "new-view" })),
     activate: vi.fn(tabId => { state = activateWorkspaceTab(state, tabId); }),
     close: vi.fn(async tabId => { state = closeWorkspaceTab(state, tabId); return true; }),
     move: vi.fn(), split: vi.fn(), splitRight: vi.fn(), reorder: vi.fn(), pin: vi.fn(),

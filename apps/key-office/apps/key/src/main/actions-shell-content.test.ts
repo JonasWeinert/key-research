@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { UiActions, type UiWindowHost } from "./actions-ui";
 import type { UiWindow } from "../shared/actions-ui";
+import { uiVerbStubs } from "./actions-ui-stubs";
 
 function fixture() {
   const events: unknown[][] = [];
@@ -10,7 +11,7 @@ function fixture() {
   ], activeTabId: "shown", activeViewId: "pdf" };
   const record = (name: string) => vi.fn((...args: unknown[]) => { events.push([name, ...args]); });
   const host: UiWindowHost = {
-    snapshot: () => snapshot, open: vi.fn(), activate: vi.fn(), close: vi.fn(), move: vi.fn(), split: vi.fn(), splitRight: vi.fn(), reorder: vi.fn(), pin: vi.fn(), groupFocus: vi.fn(), groupResize: vi.fn(), groupEqualize: vi.fn(), history: vi.fn(), focus: vi.fn(), revealPdf: vi.fn(),
+    ...uiVerbStubs(), snapshot: () => snapshot, open: vi.fn(), activate: vi.fn(), close: vi.fn(), move: vi.fn(), split: vi.fn(), splitRight: vi.fn(), reorder: vi.fn(), pin: vi.fn(), groupFocus: vi.fn(), groupResize: vi.fn(), groupEqualize: vi.fn(), history: vi.fn(), focus: vi.fn(), revealPdf: vi.fn(),
     openContent: vi.fn(async (...args: unknown[]) => { events.push(["openContent", ...args]); }), openSource: vi.fn(async (source: unknown) => { events.push(["openSource", source]); }),
     setTitle: record("setTitle"), sidebarWidth: record("sidebarWidth"), inspectorWidth: record("inspectorWidth"), focusWindow: record("focusWindow"),
     overlay: vi.fn(async (id: string, open: boolean) => { events.push(["overlay", id, open]); return open ? { frames: [{ id: "pdf", image: "data:," }] } : undefined; }),
