@@ -6,7 +6,9 @@ const bytes = (s: string) => new TextEncoder().encode(s);
 export function canonical(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
   if (value && typeof value === "object") return `{${Object.entries(value).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([k,v]) => `${JSON.stringify(k)}:${canonical(v)}`).join(",")}}`;
-  return JSON.stringify(value);
+  const encoded = JSON.stringify(value);
+  if (encoded === undefined) throw Error("Citation metadata must be JSON");
+  return encoded;
 }
 const encode = (s: string) => encodeURIComponent(s).replace(/[!'()*]/g, c => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
 export function origin(host: string): string {
@@ -35,7 +37,20 @@ export function parse(host: string, href: string): CitationLink {
   // Reject noncanonical base64 encodings, like Rust's strict decoder.
   if (btoa(raw).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/g,"") !== m) throw Error("Invalid metadata encoding");
   const l = { publicId: decodeURIComponent(u.pathname.slice(3)), keyId: get("k"), workspaceId: get("w"), metadata: JSON.parse(new TextDecoder("utf-8", {fatal:true}).decode(Uint8Array.from(raw,c=>c.charCodeAt(0)))) };
-  valid(l); return l;
+  valid(l); citationItems(l,href); return l;
+}
+export function citationItems(l:CitationLink,href:string):Metadata[] {
+  const groups = new URL(href).searchParams.getAll('cite');
+  if (!groups.length) return [{id:l.keyId}];
+  if (groups.length !== 1) throw Error('Citation needs at most one cite parameter');
+  const list:unknown = JSON.parse(groups[0]);
+  if (!Array.isArray(list) || !list.length || list.length > 64 || list[0]?.id !== l.keyId) throw Error('Citation group does not match its source');
+  for (const item of list) {
+    if (!item || typeof item.id !== 'string' || !item.id || bytes(item.id).length > 512) throw Error('Invalid citation source');
+    for (const key of ['locator','label','prefix','suffix']) if (item[key] != null && typeof item[key] !== 'string') throw Error('Invalid citation locator');
+    for (const key of ['suppressAuthor','authorOnly','narrative']) if (item[key] != null && typeof item[key] !== 'boolean') throw Error('Invalid citation flag');
+  }
+  return list;
 }
 export function deepLink(host: string, l: CitationLink): string { return build(host,l).replace(`${origin(host)}/r/`,"key://cite/"); }
 const shorten = (s: string, n: number) => { let out = ""; for (const c of s) { if (bytes(out+c).length > n) break; out += c; } return out; };

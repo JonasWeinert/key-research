@@ -22,8 +22,14 @@ pub struct CitationLink {
 
 pub fn origin(value: &str) -> Result<String, String> {
     let u = Url::parse(value).map_err(|_| "Invalid citation host")?;
-    if u.scheme() != "https" || u.host_str().is_none() || !u.username().is_empty() || u.password().is_some()
-        || u.path() != "/" || u.query().is_some() || u.fragment().is_some() {
+    if u.scheme() != "https"
+        || u.host_str().is_none()
+        || !u.username().is_empty()
+        || u.password().is_some()
+        || u.path() != "/"
+        || u.query().is_some()
+        || u.fragment().is_some()
+    {
         return Err("Citation host must be an HTTPS origin".into());
     }
     Ok(u.origin().ascii_serialization())
@@ -41,7 +47,10 @@ fn decode(s: &str) -> Result<String, String> {
             let h = s.get(i + 1..i + 3).ok_or("Invalid escape")?;
             bytes.push(u8::from_str_radix(h, 16).map_err(|_| "Invalid escape")?);
             i += 3;
-        } else { bytes.push(s.as_bytes()[i]); i += 1; }
+        } else {
+            bytes.push(s.as_bytes()[i]);
+            i += 1;
+        }
     }
     String::from_utf8(bytes).map_err(|_| "Invalid UTF-8".into())
 }
@@ -50,7 +59,10 @@ fn valid(link: &CitationLink) -> Result<(), String> {
     if link.key_id.is_empty() || link.workspace_id.is_empty() || link.key_id.len() > 512 || link.workspace_id.len() > 512 {
         return Err("Citation needs bounded source and workspace ids".into());
     }
-    if link.public_id.len() > 2048 || !(link.public_id == "-" || ["doi:", "isbn:", "arxiv:", "pmid:", "pmcid:", "url:"].iter().any(|p| link.public_id.starts_with(p) && link.public_id.len() > p.len())) {
+    if link.public_id.len() > 2048
+        || !(link.public_id == "-"
+            || ["doi:", "isbn:", "arxiv:", "pmid:", "pmcid:", "url:"].iter().any(|p| link.public_id.starts_with(p) && link.public_id.len() > p.len()))
+    {
         return Err("Invalid public identifier".into());
     }
     if !link.metadata.is_object() || serde_json::to_vec(&link.metadata).map_err(|e| e.to_string())?.len() > MAX_METADATA_BYTES {
@@ -67,7 +79,9 @@ pub fn build(host: &str, link: &CitationLink) -> Result<String, String> {
 
 /// Accept only the configured origin. Does not interpret links on arbitrary websites as Key.
 pub fn parse(host: &str, href: &str) -> Result<CitationLink, String> {
-    if href.len() > 16000 { return Err("Citation URL too long".into()); }
+    if href.len() > 16000 {
+        return Err("Citation URL too long".into());
+    }
     let u = Url::parse(href).map_err(|_| "Invalid citation URL")?;
     if u.origin().ascii_serialization() != origin(host)? || !u.username().is_empty() || u.password().is_some() {
         return Err("Wrong citation origin".into());
@@ -76,15 +90,54 @@ pub fn parse(host: &str, href: &str) -> Result<CitationLink, String> {
     let params: Vec<_> = u.query_pairs().collect();
     let get = |name: &str| -> Result<String, String> {
         let values: Vec<_> = params.iter().filter(|(k, _)| k == name).collect();
-        if values.len() != 1 { return Err(format!("Citation needs one {name} parameter")); }
+        if values.len() != 1 {
+            return Err(format!("Citation needs one {name} parameter"));
+        }
         Ok(values[0].1.to_string())
     };
     let m = get("m")?;
-    if m.len() > MAX_METADATA_BYTES * 4 / 3 || !m.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_') { return Err("Invalid metadata encoding".into()); }
-    let metadata = serde_json::from_slice(&URL_SAFE_NO_PAD.decode(m).map_err(|_| "Invalid metadata encoding")?).map_err(|_| "Invalid metadata JSON")?;
+    if m.len() > MAX_METADATA_BYTES * 4 / 3 || !m.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_') {
+        return Err("Invalid metadata encoding".into());
+    }
+    let metadata =
+        serde_json::from_slice(&URL_SAFE_NO_PAD.decode(m).map_err(|_| "Invalid metadata encoding")?).map_err(|_| "Invalid metadata JSON")?;
     let link = CitationLink { public_id, key_id: get("k")?, workspace_id: get("w")?, metadata };
     valid(&link)?;
+    citation_items(&link, href)?;
     Ok(link)
+}
+
+/// The optional citation group is part of the wire envelope, never a different source.
+pub fn citation_items(link: &CitationLink, href: &str) -> Result<Value, String> {
+    let url = Url::parse(href).map_err(|_| "Invalid citation URL")?;
+    let groups: Vec<_> = url.query_pairs().filter(|(k, _)| k == "cite").collect();
+    if groups.is_empty() {
+        return Ok(serde_json::json!([{"id":link.key_id}]));
+    }
+    if groups.len() != 1 {
+        return Err("Citation needs at most one cite parameter".into());
+    }
+    let items: Value = serde_json::from_str(&groups[0].1).map_err(|_| "Invalid citation group")?;
+    let list = items.as_array().filter(|a| !a.is_empty() && a.len() <= 64).ok_or("Invalid citation group")?;
+    if list[0]["id"].as_str() != Some(&link.key_id) {
+        return Err("Citation group does not match its source".into());
+    }
+    for item in list {
+        if !item["id"].as_str().is_some_and(|s| !s.is_empty() && s.len() <= 512) {
+            return Err("Invalid citation source".into());
+        }
+        for key in ["locator", "label", "prefix", "suffix"] {
+            if !item[key].is_null() && !item[key].is_string() {
+                return Err("Invalid citation locator".into());
+            }
+        }
+        for key in ["suppressAuthor", "authorOnly", "narrative"] {
+            if !item[key].is_null() && !item[key].is_boolean() {
+                return Err("Invalid citation flag".into());
+            }
+        }
+    }
+    Ok(items)
 }
 
 pub fn deep_link(link: &CitationLink) -> Result<String, String> {
@@ -99,32 +152,49 @@ pub fn compact_metadata(csl: &Value) -> Value {
     use serde_json::{Map, json};
     let shorten = |s: &str, limit: usize| -> String {
         let mut end = s.len().min(limit);
-        while !s.is_char_boundary(end) { end -= 1; }
+        while !s.is_char_boundary(end) {
+            end -= 1;
+        }
         s[..end].to_string()
     };
     let mut out = Map::new();
-    for (key, limit) in [("type", 60), ("title", 480), ("container-title", 200), ("volume", 32), ("issue", 32), ("page", 64), ("publisher", 160), ("URL", 300)] {
+    for (key, limit) in
+        [("type", 60), ("title", 480), ("container-title", 200), ("volume", 32), ("issue", 32), ("page", 64), ("publisher", 160), ("URL", 300)]
+    {
         if let Some(s) = csl[key].as_str().map(str::trim).filter(|s| !s.is_empty()) {
-            if key == "URL" && (!safe_web_url(s) || s.len() > limit) { continue; }
+            if key == "URL" && (!safe_web_url(s) || s.len() > limit) {
+                continue;
+            }
             out.insert(key.into(), json!(shorten(s, limit)));
         }
     }
     if let Some(names) = csl["author"].as_array() {
-        let names: Vec<Value> = names.iter().take(6).filter_map(|name| {
-            let mut out = Map::new();
-            for (key, limit) in [("family", 80), ("given", 60)] {
-                let value = name[key].as_str().or_else(|| if key == "family" { name["literal"].as_str() } else { None });
-                if let Some(s) = value.map(str::trim).filter(|s| !s.is_empty()) { out.insert(key.into(), json!(shorten(s, limit))); }
-            }
-            (!out.is_empty()).then_some(Value::Object(out))
-        }).collect();
-        if !names.is_empty() { out.insert("author".into(), json!(names)); }
+        let names: Vec<Value> = names
+            .iter()
+            .take(6)
+            .filter_map(|name| {
+                let mut out = Map::new();
+                for (key, limit) in [("family", 80), ("given", 60)] {
+                    let value = name[key].as_str().or_else(|| if key == "family" { name["literal"].as_str() } else { None });
+                    if let Some(s) = value.map(str::trim).filter(|s| !s.is_empty()) {
+                        out.insert(key.into(), json!(shorten(s, limit)));
+                    }
+                }
+                (!out.is_empty()).then_some(Value::Object(out))
+            })
+            .collect();
+        if !names.is_empty() {
+            out.insert("author".into(), json!(names));
+        }
     }
     if let Some(year) = csl["issued"]["date-parts"][0][0].as_i64().filter(|y| (-9999..=9999).contains(y) && *y != 0) {
         out.insert("issued".into(), json!({"date-parts": [[year]]}));
     }
     while serde_json::to_vec(&out).expect("JSON").len() > MAX_METADATA_BYTES {
-        if let Some(names) = out.get_mut("author").and_then(Value::as_array_mut).filter(|a| a.len() > 1) { names.pop(); continue; }
+        if let Some(names) = out.get_mut("author").and_then(Value::as_array_mut).filter(|a| a.len() > 1) {
+            names.pop();
+            continue;
+        }
         let key = out.iter().filter_map(|(k, v)| v.as_str().map(|s| (k.clone(), s.len()))).max_by_key(|(_, n)| *n).map(|(k, _)| k);
         let Some(key) = key else { break };
         let s = out[&key].as_str().expect("string");
@@ -142,8 +212,12 @@ pub fn public_id(csl: &Value) -> String {
             return format!("{prefix}:{s}");
         }
     }
-    if let Some(s) = csl["number"].as_str().and_then(|s| s.strip_prefix("arXiv:")) { return format!("arxiv:{s}"); }
-    if let Some(s) = csl["URL"].as_str().filter(|s| s.len() <= 1800 && safe_web_url(s)) { return format!("url:{s}"); }
+    if let Some(s) = csl["number"].as_str().and_then(|s| s.strip_prefix("arXiv:")) {
+        return format!("arxiv:{s}");
+    }
+    if let Some(s) = csl["URL"].as_str().filter(|s| s.len() <= 1800 && safe_web_url(s)) {
+        return format!("url:{s}");
+    }
     "-".into()
 }
 
@@ -154,7 +228,10 @@ pub fn citation_href(host: &str, workspace: &str, csl: &Value, items: &Value) ->
     let id = list[0]["id"].as_str().filter(|s| !s.is_empty()).ok_or("Citation needs a source")?;
     let link = CitationLink { public_id: public_id(csl), key_id: id.into(), workspace_id: workspace.into(), metadata: compact_metadata(csl) };
     let href = format!("{}&cite={}", build(host, &link)?, encode(&serde_json::to_string(items).map_err(|e| e.to_string())?));
-    if href.len() > 16000 { return Err("Citation URL too long".into()); }
+    if href.len() > 16000 {
+        return Err("Citation URL too long".into());
+    }
+    citation_items(&link, &href)?;
     Ok(href)
 }
 
@@ -169,8 +246,10 @@ pub fn parse_deep_link(href: &str) -> Result<CitationLink, String> {
     if u.scheme() != "key" || u.host_str() != Some("cite") || !u.username().is_empty() || u.password().is_some() || u.port().is_some() {
         return Err("Invalid citation deep link".into());
     }
-    let mut public = format!("{}/r/{}?{}", default_origin(), u.path().trim_start_matches('/'), u.query().unwrap_or(""));
-    if !u.query_pairs().any(|(k,_)| k == "m") { public.push_str("&m=e30"); }
+    let mut public = format!("{}/r/{}?{}", default_origin(), u.path().strip_prefix('/').unwrap_or(u.path()), u.query().unwrap_or(""));
+    if !u.query_pairs().any(|(k, _)| k == "m") {
+        public.push_str("&m=e30");
+    }
     parse(&default_origin(), &public)
 }
 
@@ -182,16 +261,53 @@ pub fn resolve(link: &CitationLink, workspace: &str, has_source: impl FnOnce(&st
     let mut csl = compact_metadata(&link.metadata);
     // Reuse the source move's CSL importer, adding only validated public fields.
     if let Some((kind, id)) = link.public_id.split_once(':') {
-        let key = match kind { "doi" => Some("DOI"), "isbn" => Some("ISBN"), "pmid" => Some("PMID"), "pmcid" => Some("PMCID"), _ => None };
-        if let Some(key) = key { csl[key] = json!(id); }
-        if kind == "arxiv" { csl["number"] = json!(format!("arXiv:{id}")); }
-        if kind == "url" && safe_web_url(id) { csl["URL"] = json!(id); }
+        let key = match kind {
+            "doi" => Some("DOI"),
+            "isbn" => Some("ISBN"),
+            "pmid" => Some("PMID"),
+            "pmcid" => Some("PMCID"),
+            _ => None,
+        };
+        if let Some(key) = key {
+            csl[key] = json!(id);
+        }
+        if kind == "arxiv" {
+            csl["number"] = json!(format!("arXiv:{id}"));
+        }
+        if kind == "url" && safe_web_url(id) {
+            csl["URL"] = json!(id);
+        }
     }
     let can_add = csl["title"].as_str().is_some_and(|s| !s.is_empty()) || link.public_id != "-";
-    let title = csl["title"].as_str().filter(|s| !s.is_empty()).unwrap_or(if link.public_id == "-" { "Untitled reference" } else { &link.public_id }).to_string();
+    let title = csl["title"]
+        .as_str()
+        .filter(|s| !s.is_empty())
+        .unwrap_or(if link.public_id == "-" { "Untitled reference" } else { &link.public_id })
+        .to_string();
     let mut candidate = json!({"csl":csl,"title":title});
-    if let Some(id) = link.public_id.strip_prefix("arxiv:") { candidate["arxivId"] = json!(id); }
-    Ok(json!({"sourceId":source_id,"sourceWorkspaceId":link.workspace_id,"publicId":link.public_id,"title":title,"candidate":candidate,"canAdd":can_add}))
+    if let Some(id) = link.public_id.strip_prefix("arxiv:") {
+        candidate["arxivId"] = json!(id);
+    }
+    Ok(
+        json!({"sourceId":source_id,"sourceWorkspaceId":link.workspace_id,"publicId":link.public_id,"title":title,"candidate":candidate,"canAdd":can_add}),
+    )
+}
+
+/// Preserve the source position when a citation comes back from its public page.
+pub fn citation_anchor(href: &str) -> Option<String> {
+    let u = Url::parse(href).ok()?;
+    if let Some(fragment) = u.fragment().filter(|s| !s.is_empty() && s.len() <= 2048) {
+        return decode(fragment).ok();
+    }
+    let group = u.query_pairs().find(|(k, _)| k == "cite")?.1;
+    let items: Value = serde_json::from_str(&group).ok()?;
+    let item = items.as_array()?.first()?;
+    if item["label"].as_str().is_some_and(|s| s != "page") {
+        return None;
+    }
+    let digits: String = item["locator"].as_str()?.trim().chars().take_while(char::is_ascii_digit).collect();
+    let page = digits.parse::<u32>().ok()?.checked_sub(1)?;
+    Some(format!("page:{page}"))
 }
 
 fn safe_web_url(s: &str) -> bool {
@@ -210,9 +326,11 @@ mod tests {
         assert!(m.get("abstract").is_none());
         assert_eq!(m["issued"], json!({"date-parts":[[2026]]}));
         assert_eq!(public_id(&csl), "doi:10.1000/x");
-        for (field, expected) in [("ISBN","isbn:123"),("arxivId","arxiv:2401.12345"),("PMID","pmid:12"),("PMCID","pmcid:PMC1"),("URL","url:https://example.org")] {
+        for (field, expected) in
+            [("ISBN", "isbn:123"), ("arxivId", "arxiv:2401.12345"), ("PMID", "pmid:12"), ("PMCID", "pmcid:PMC1"), ("URL", "url:https://example.org")]
+        {
             let v = json!({field:expected.split_once(':').unwrap().1});
-            assert_eq!(public_id(&v),expected);
+            assert_eq!(public_id(&v), expected);
         }
         assert_eq!(public_id(&json!({"URL":"javascript:alert(1)"})), "-");
     }
@@ -221,31 +339,42 @@ mod tests {
         use serde_json::json;
         let host = configured_origin(&json!({"citationHost":"https://citations.example"})).unwrap();
         let items = json!([{"id":"s1","locator":"12"},{"id":"s2","prefix":"see"}]);
-        let href = citation_href(&host,"workspace",&json!({"DOI":"10.1000/x","title":"Hello","abstract":"private"}),&items).unwrap();
-        let parsed = parse(&host,&href).unwrap();
-        assert_eq!(parsed.public_id,"doi:10.1000/x");
+        let href = citation_href(&host, "workspace", &json!({"DOI":"10.1000/x","title":"Hello","abstract":"private"}), &items).unwrap();
+        let parsed = parse(&host, &href).unwrap();
+        assert_eq!(parsed.public_id, "doi:10.1000/x");
         assert_eq!(parsed.metadata, json!({"title":"Hello"}));
         let u = Url::parse(&href).unwrap();
-        assert_eq!(u.query_pairs().find(|(k,_)| k == "cite").unwrap().1, serde_json::to_string(&items).unwrap());
-        assert!(citation_href(&host,"workspace",&json!({}),&json!([])).is_err());
+        assert_eq!(u.query_pairs().find(|(k, _)| k == "cite").unwrap().1, serde_json::to_string(&items).unwrap());
+        assert!(citation_href(&host, "workspace", &json!({}), &json!([])).is_err());
         assert!(configured_origin(&json!({"citationHost":"javascript:x"})).is_err());
+        assert!(parse(&host, &(href.clone() + "&cite=%5B%5D")).is_err());
+        assert!(parse(&host, &href.replace("?k=s1", "?k=wrong")).is_err());
+        assert!(compact_metadata(&json!({"URL":"https://example.org/".to_string()+&"x".repeat(400)})).get("URL").is_none());
     }
     #[test]
     fn citation_deep_links() {
         use serde_json::json;
         let link = parse_deep_link("key://cite/doi%3A10.1000%2Fx?k=s1&w=original").unwrap();
-        assert_eq!(link.metadata,json!({}));
-        let local = resolve(&link,"original",|id| Ok(id == "s1")).unwrap();
-        assert_eq!(local["sourceId"],"s1");
-        let missing = resolve(&link,"original",|_| Ok(false)).unwrap();
-        assert_eq!(missing["candidate"]["csl"]["DOI"],"10.1000/x");
-        let other = resolve(&link,"another",|_| panic!("must not look up another workspace's opaque id")).unwrap();
-        assert!(other["sourceId"].is_null()); assert_eq!(other["canAdd"],true);
-        for bad in ["https://cite/s?k=a&w=b", "key://source/a", "key://cite/doi%ZZ?k=a&w=b", "key://cite/-?k=a&w=b&w=c"] { assert!(parse_deep_link(bad).is_err(),"{bad}"); }
+        assert_eq!(link.metadata, json!({}));
+        let local = resolve(&link, "original", |id| Ok(id == "s1")).unwrap();
+        assert_eq!(local["sourceId"], "s1");
+        let missing = resolve(&link, "original", |_| Ok(false)).unwrap();
+        assert_eq!(missing["candidate"]["csl"]["DOI"], "10.1000/x");
+        let other = resolve(&link, "another", |_| panic!("must not look up another workspace's opaque id")).unwrap();
+        assert!(other["sourceId"].is_null());
+        assert_eq!(other["canAdd"], true);
+        for bad in ["https://cite/s?k=a&w=b", "key://source/a", "key://cite/doi%ZZ?k=a&w=b", "key://cite/-?k=a&w=b&w=c"] {
+            assert!(parse_deep_link(bad).is_err(), "{bad}");
+        }
         let blank = parse_deep_link("key://cite/-?k=a&w=b").unwrap();
-        assert_eq!(resolve(&blank,"b",|_| Ok(false)).unwrap()["canAdd"],false);
-        let hostile = CitationLink {metadata:json!({"title":"Work","URL":"file:///private","abstract":"secret"}),..link};
-        let out = resolve(&hostile,"another",|_| Ok(false)).unwrap();
+        assert_eq!(resolve(&blank, "b", |_| Ok(false)).unwrap()["canAdd"], false);
+        assert_eq!(citation_anchor("key://cite/-?k=a&w=b#highlight%3Ah1").as_deref(), Some("highlight:h1"));
+        assert_eq!(
+            citation_anchor("key://cite/-?k=a&w=b&cite=%5B%7B%22id%22%3A%22a%22%2C%22locator%22%3A%2212-14%22%7D%5D").as_deref(),
+            Some("page:11")
+        );
+        let hostile = CitationLink { metadata: json!({"title":"Work","URL":"file:///private","abstract":"secret"}), ..link };
+        let out = resolve(&hostile, "another", |_| Ok(false)).unwrap();
         assert!(out["candidate"]["csl"].get("URL").is_none());
         assert!(out["candidate"]["csl"].get("abstract").is_none());
     }

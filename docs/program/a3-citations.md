@@ -21,15 +21,18 @@ tracker, font, or framework is required. Missing works use the existing source_i
 ## Owned paths and integration boundaries
 
 New modules in `crates/key-cite`, `sites/cite`, and citation-specific renderer/main files.
-Small changes to `crates/key-desktop-host/src/cite_commands.rs`, note citation handling,
+Small changes to `crates/key-desktop-host/src/cite_commands.rs` and `priority.rs`,
+`crates/key-biblio/src/md_export.rs`, note citation handling,
 office-kit citation model, Rust office-kit citation recognition, Office actions and deep-link
-routing. Existing Markdown/HTML exports should preserve the new hrefs. No migrations.
+routing and citation-host settings persistence. Static renderer specimens live alongside
+the citation components and in `apps/key-office/scripts/`. Existing Markdown/HTML exports
+preserve the new hrefs. No migrations.
 A4 consumes `sites/cite/shared/links.ts`; it owns its extension integration. A5 owns command
 registration; this stream adds no independent shortcut or menu command.
 
 ## Dependencies and licences
 
-Reuse serde/serde_json (MIT OR Apache-2.0), url (MIT OR Apache-2.0), base64 0.22
+Reuse serde/serde_json (MIT OR Apache-2.0), url (MIT OR Apache-2.0), base64 0.22 / 0.23
 (MIT OR Apache-2.0), existing TypeScript/esbuild (Apache-2.0 / MIT), Vitest (MIT), and
 Playwright (Apache-2.0). No new package installation, vendored code or CSL processor on
 the public page. The page labels its simple reference as a reference, not a full CSL style.
@@ -65,9 +68,18 @@ profile environment. Check free disk before work and stop below 25 GB.
   they now accept a validated public `href`. Key’s user-facing cite/refresh actions and
   providers supply public links from Rust, including embedded CSL for document-only works.
 
+- The Markdown exporter's explicit Pandoc option remains available. Simple public citation
+  groups become Pandoc groups when requested; source anchors and complex affixes/author modes retain the public
+  hyperlink so no citation information is dropped.
+- The full Electron renderer build and broad app typecheck are blocked by missing
+  `pdfjs-dist` / Tauri dependencies in the sibling PDF reader graph. Main and preload bundles
+  build, the static citation and sheet builds pass, and the broad typecheck has no diagnostics
+  in this stream's changed files. No unrelated dependency installation or source changes.
+
 ## Checklist
 
-- [x] 0 Plan written — test: inspected program rules, source paths, clean git status and 106 GB free.
+- [x] 0 Plan written
+  Test: inspected program rules, source paths, clean git status and 106 GB free.
 - [x] 1 Build and parse the Rust wire format and shared fixtures — test: links::tests::wire_fixtures.
 - [x] 2 Bound CSL metadata and choose public identifiers — test: links::tests::metadata_budget_and_identifiers.
 - [x] 3 Supply the outside-Key TypeScript port — test: shared/links.test.ts against the same JSON fixtures.
@@ -79,10 +91,43 @@ profile environment. Check free disk before work and stop below 25 GB.
 - [x] 9 Use host links in notes, copy-link and Markdown/HTML paths — test: note citation integration/export tests.
 - [x] 10 Carry public links in Office citations — test: Office action/provider and Rust recognition tests.
 - [x] 11 Route citation deep links to their workspace or offer add — test: deep-link routing with mocked host/source move.
-- [ ] 12 Inspect site specimens and record integration handoff — test: headless light/dark/mobile/no-JS screenshots inspected, focused regression checks.
+- [x] 12 Inspect site specimens and record integration handoff — test: headless site light/dark/mobile/no-JS and add-source sheet screenshots inspected; 95 focused Vitest, 21 Rust and eight site tests pass.
 
 ## Progress
 
 2026-11-30: Inspected the starting worktree, program decisions, editor citation model,
 source move and export paths. No unfinished changes were present. Plan committed before
 implementation. No windows or servers opened.
+
+
+2026-11-30, completed this run: items 0–12 implemented, tested and committed separately.
+The Rust wire format, bounded CSL subset, identifier selection, citation groups, deep-link
+resolution and source anchors are shared with the outside-Key TypeScript port through
+fixtures. The host returns public hrefs with rendered citations and through `store_cite_links`;
+`store_cite_resolve` prepares an existing source or an add offer without writing. Both new
+commands are interactive in the scheduling table. Notes obtain the link before insertion;
+stale async edits are dropped. Office links remain citation objects through updates and
+conversion. Copy Link, Markdown/HTML and intentional Pandoc exports retain their semantics.
+
+Observed validation: 71 tests in 15 app suites, 24 tests in two office-kit suites, four Rust
+link tests, one host scheduling test, eight Markdown-export tests, eight actual Office
+citation-source tests using Office's serde/base64 versions, and eight site tests passed.
+The Rust desktop host passes `cargo check --offline`; the static site passes strict TypeScript.
+The Office lock gained only URL parsing's four generated package entries and the kit's URL
+dependency; these match the passing harness. Theme-token and diff-whitespace checks pass.
+
+Built and personally inspected `/tmp/a3-cite-{light,dark}.png`, mobile variants and
+`/tmp/a3-cite-no-js.png`, plus `/tmp/a3-citation-offer-{light,dark}.png` and mobile variants.
+Socketless headless Chrome checks cover untrusted text/URLs, malformed payloads, the real CSP,
+keyboard navigation, one app-open iframe, clipboard success/fallback (mocked, no clipboard
+write), mobile overflow and no-JavaScript registry guidance. Screenshots cannot establish
+installed-app activation/protocol prompts, native sheet integration, screen-reader speech,
+real Office engine save/reopen, registry availability or Cloudflare production routing.
+
+Handoff: A4 can consume `sites/cite/shared/links.ts` and its config/fixtures, or call
+`store_cite_links`. Claude must set the actual account's workers.dev origin before sharing
+links, review and deploy the static assets with `sites/cite/wrangler.jsonc`, and verify the
+full Office workspace once the engine submodules are present. Resolve the sibling PDF reader
+installation before the full renderer build/typecheck. These environment/review checks are
+not represented as passed. Nothing was deployed; no app window, user browser profile or local
+server was opened. Cargo target/profile variables were preserved. Final disk check: 93 GB free.

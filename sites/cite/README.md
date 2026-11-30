@@ -55,6 +55,32 @@ already does. Tests in `shared/links.test.ts` and Rust consume `shared/fixtures.
 Canonical metadata JSON sorts keys recursively, encodes UTF-8 in unpadded base64url and
 fits in 1536 bytes. Keep the fixture tests together when updating the contract.
 
+`store_cite_render` also returns `hrefs` alongside its formatted citations when given a
+`workspaceId`. `store_cite_resolve {workspaceId,url}` resolves a `key://cite/…` link in the
+selected library and answers `{sourceId,anchor,sourceWorkspaceId,publicId,title,candidate,
+canAdd}`. A null `sourceId` is an offer, not an automatic import. The renderer passes that
+candidate to the existing `source_ingest` move only after Add to library.
+
+For focused Rust checks without the absent Office engine submodules:
+
+```sh
+cargo test -p key-cite links::tests --lib
+cargo test -p key-cite --test link_priority citation_links_bypass_background_work
+cargo test -p key-biblio md_export::tests --lib
+cargo test --manifest-path sites/cite/office-link-tests/Cargo.toml --offline
+```
+
+The add-source sheet has its own static specimen:
+
+```sh
+cd apps/key-office/apps/key
+../../node_modules/.bin/vite build --config citation-specimen.vite.config.ts --outDir /tmp/a3-citation-offer-dist --emptyOutDir
+cd ../..
+node scripts/citation-specimen.cjs
+```
+
+No socket or Electron window is used.
+
 `key://cite/…` includes k/w/m so a missing source can be offered to the library using the
 existing source move, without pretending that an opaque ID is globally accessible.
 

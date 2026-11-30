@@ -231,9 +231,11 @@ function citedPageAnchor(href: string): string | undefined {
 export function itemFromHref(href: string | null | undefined): ItemLink | null {
   const publicId = publicCitationSource(href);
   if (publicId) {
-    const fragment = new URL(href!).hash.slice(1);
-    const anchor = fragment ? decodeURIComponent(fragment) : citedPageAnchor(href!);
-    return { kind: "source", id: publicId, ...(anchor ? { anchor } : {}) };
+    try {
+      const fragment = new URL(href!).hash.slice(1);
+      const anchor = fragment ? decodeURIComponent(fragment) : citedPageAnchor(href!);
+      return { kind: "source", id: publicId, ...(anchor ? { anchor } : {}) };
+    } catch { return null; }
   }
   if (!href || !href.startsWith(ITEM_HREF_PREFIX)) return null;
   // `?page=3` from older notes; `?cite=…` on citations (see citations.ts).

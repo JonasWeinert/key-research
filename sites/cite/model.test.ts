@@ -14,3 +14,9 @@ test('untrusted fields and malformed input never become script links',()=> {
   assert.throws(()=>pageModel('https://cite.example/r/nope?k=a&w=b&m=e30'));
   for (const id of ['isbn:123','arxiv:2401.12345','pmid:123','pmcid:PMC123']) assert.ok(registry(id)?.url.startsWith('https://'));
 });
+
+test('opening Key preserves citation locators and source anchors',()=> {
+  const href=build('https://cite.example',{publicId:'-',keyId:'a',workspaceId:'b',metadata:{}})+'&cite='+encodeURIComponent(JSON.stringify([{id:'a',locator:'12'}]))+'#highlight%3Ah1';
+  const app=new URL(pageModel(href).appUrl);
+  assert.deepEqual(JSON.parse(app.searchParams.get('cite')!),[{id:'a',locator:'12'}]);assert.equal(app.hash,'#highlight%3Ah1');
+});

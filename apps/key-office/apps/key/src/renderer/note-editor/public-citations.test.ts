@@ -12,4 +12,7 @@ test('public hyperlinks remain note citation objects with groups and locators',(
   expect(noteCitations(doc)).toMatchObject([{id:'s1',explicit:true,items:[{id:'s1',locator:'12'},{id:'s2',prefix:'see'}]}]);
   expect(itemFromHref('https://example.org/?cite=[]')).toBeNull(); expect(publicCitationSource(href+'&k=other')).toBeNull();
   expect(publicCitationSource(href.replace('https:','http:'))).toBeNull();
+  expect(itemFromHref(href+'#%FF')).toBeNull();
+  expect(publicCitationSource(href.replace('s1','different'))).toBeNull();
+  expect(publicCitationSource('https://cite.example/r/-?k=a&w=b&m=e30&cite=broken')).toBeNull();
 });

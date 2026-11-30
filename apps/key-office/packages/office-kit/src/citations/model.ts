@@ -89,6 +89,11 @@ export function publicCitationSource(href: string | null | undefined): string | 
     if (!/^[A-Za-z0-9_-]{1,2048}$/.test(u.searchParams.get("m")!)) return null;
     const publicId = decodeURIComponent(u.pathname.slice(3));
     if (!(publicId === "-" || /^(doi|isbn|arxiv|pmid|pmcid|url):.+$/s.test(publicId))) return null;
+    const cited = citeParamItems(href);
+    if (u.searchParams.getAll("cite").length > 1 || (u.searchParams.has("cite") && !cited) || (cited && cited[0].id !== u.searchParams.get("k"))) return null;
+    if (cited && (cited.length > 64 || cited.some(item =>
+      (["locator", "label", "prefix", "suffix"] as const).some(key => item[key] != null && typeof item[key] !== "string") ||
+      (["suppressAuthor", "authorOnly", "narrative"] as const).some(key => item[key] != null && typeof item[key] !== "boolean")))) return null;
     return u.searchParams.get("k");
   } catch { return null; }
 }
