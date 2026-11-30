@@ -10,7 +10,7 @@ mod store_tests {
         }
         db.execute_batch("DROP TABLE db_bound_subject_fts; DROP TABLE db_bound_subject_titles; DROP INDEX db_rows_bound_subject;").unwrap();
         db.execute_batch("DROP TRIGGER db_rows_parent_insert; DROP TRIGGER db_rows_parent_update; DROP TRIGGER db_rows_database_update;
-            DROP INDEX db_rows_siblings; ALTER TABLE db_rows DROP COLUMN parent_id;").unwrap();
+            DROP INDEX db_rows_parent_fk; DROP INDEX db_rows_siblings; ALTER TABLE db_rows DROP COLUMN parent_id;").unwrap();
         db.execute_batch("DROP TRIGGER db_row_search_insert; DROP TRIGGER db_row_search_update;
             DROP TRIGGER db_row_search_delete; DROP TRIGGER db_row_search_cells_insert;
             DROP TRIGGER db_row_search_cells_delete; DROP TABLE db_row_search_fts;
@@ -506,6 +506,17 @@ mod store_tests {
             crate::graph::prune_orphans(&db).unwrap();
         }
         assert!(store.person("p").unwrap().is_none());
+    }
+
+    #[test]
+    fn subtree_delete_uses_parent_foreign_key_index() {
+        let root = tempfile::tempdir().unwrap();
+        let store = Store::open(root.path()).unwrap();
+        let db = store.db().unwrap();
+        let mut statement = db.prepare("EXPLAIN QUERY PLAN DELETE FROM db_rows WHERE id=?1").unwrap();
+        let plan = statement.query_map(["parent"], |row| row.get::<_, String>(3)).unwrap()
+            .collect::<std::result::Result<Vec<_>, _>>().unwrap();
+        assert!(plan.iter().any(|step| step.contains("db_rows_parent_fk")), "{plan:?}");
     }
 
     #[test]

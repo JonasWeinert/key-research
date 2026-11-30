@@ -385,6 +385,14 @@ what you touched until the last phase.
 
 ## Progress and deviations
 
+- Phase 6c.7's 20,000-child, six-level host test found a quadratic subtree query. A
+  parent-key foreign-key index and indexed recursive traversal reduced debug deletion
+  from 47.0 s to 1.21 s; undo took 2.32 s and indent 12.0 ms. The first, collapsed and
+  expanded windows took 335, 302 and 297 ms; a window serialized to 6.32 MB because
+  every child ref and label is included. The functional test, parent-index query-plan
+  test and two migration upgrade tests passed. 6c.7 remains blocked on a bounded
+  sub-item projection or paging contract and the release-host build restriction.
+
 - Phase 6c.6 adds a shared compact progress bar and count for percent-checked rollups
   and nested board/list completion; without a completion column, child counts remain
   counts only. Twenty focused cell, list and board tests, Electron typecheck and the

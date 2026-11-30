@@ -181,8 +181,9 @@ fn read_row_in(db: &rusqlite::Connection, database_id: &str, id: &str) -> Result
 fn subtree_ids(db: &rusqlite::Connection, database_id: &str, id: &str) -> Result<Vec<String>> {
     let mut statement = db.prepare("WITH RECURSIVE subtree(id, depth) AS (
         SELECT id, 0 FROM db_rows WHERE database_id=?1 AND id=?2
-        UNION ALL SELECT child.id, subtree.depth+1 FROM db_rows child
-          JOIN subtree ON child.parent_id=subtree.id WHERE child.database_id=?1
+        UNION ALL SELECT child.id, subtree.depth+1 FROM subtree
+          CROSS JOIN db_rows child INDEXED BY db_rows_siblings
+          ON child.database_id=?1 AND child.parent_id=subtree.id
       ) SELECT id FROM subtree ORDER BY depth DESC, id").map_err(e)?;
     let ids = statement.query_map(params![database_id, id], |row| row.get(0)).map_err(e)?
         .collect::<std::result::Result<Vec<_>, _>>().map_err(e)?;

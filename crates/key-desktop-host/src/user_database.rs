@@ -1607,6 +1607,7 @@ pub fn resolve(
 
 #[cfg(test)]
 mod tests {
+    include!("database_fanout_test.rs");
     use super::*;
     use serde_json::json;
 

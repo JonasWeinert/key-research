@@ -346,6 +346,12 @@ interface was built against a mocked host; this phase makes it true against the 
 - [ ] 6c.7 The plan flags high-fan-out sub-item windows for review. Test a parent with
       20,000 direct children and a 6-level chain: window, collapse, expand, indent, delete
       and undo stay within the plan's budgets, or fix what does not.
+      BLOCKED: The window contract currently includes all `$subitems` references and
+      resolved labels even for a collapsed parent. The measured 200-row response is
+      6.32 MB and takes about 300 ms in debug; a bounded response requires a contract
+      for projecting or paging those references. Release host measurements are also
+      prohibited by this run's build constraint. Deletion's quadratic traversal is
+      fixed and the diagnostic test covers the remaining operations.
 - [ ] 6c.8 Visual fixes from the reviewer's look at the layout screenshots. Re-shoot and
       look again after fixing.
       (a) Nested list ("Tasks"): the property columns of a sub-item are shifted right by
