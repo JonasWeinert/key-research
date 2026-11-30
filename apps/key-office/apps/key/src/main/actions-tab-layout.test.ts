@@ -17,7 +17,7 @@ function fixture() {
       tabs: window.state.groups.flatMap(g => g.tabs.map(t => ({ id: t.id, groupId: g.id, title: t.id, pinned: t.pinned, views: [{ id: t.viewId, title: t.id }] }))),
       activeTabId: activeWorkspaceTab(window.state)?.id ?? null,
     }),
-    open: vi.fn(), activate: vi.fn(), close: vi.fn(), groupFocus: vi.fn(), groupResize: vi.fn(), groupEqualize: vi.fn(), focus: vi.fn(), revealPdf: vi.fn(),
+    open: vi.fn(), activate: vi.fn(), close: vi.fn(), groupFocus: vi.fn(), groupResize: vi.fn(), groupEqualize: vi.fn(), history: vi.fn(), focus: vi.fn(), revealPdf: vi.fn(),
     move: (tab, group, index) => layout.move(window, tab, group, index), split: (tab, group, side) => layout.split(window, tab, group, side),
     splitRight: tab => layout.splitRight(window, tab), reorder: (tab, index) => layout.reorder(window, tab, index), pin: (tab, pinned) => layout.pin(window, tab, pinned),
   }));

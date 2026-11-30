@@ -15,6 +15,7 @@ export interface UiWindowHost {
   groupFocus(groupId: string, keyboard?: boolean): void;
   groupResize(sizes: number[], done: boolean): void;
   groupEqualize(): void;
+  history(viewId: string, step: -1 | 1): void;
   focus(viewId: string): void;
   revealPdf(viewId: string, anchor: Extract<UiRevealAnchor, { kind: "pdf" }>): void;
 }
@@ -91,6 +92,7 @@ export class UiActions {
         if (name === "ui.pane.focus") { window.focus(viewId); return window.snapshot(); }
         // An action may not operate on a tab that is mounted but hidden. Activate explicitly.
         if (!state.groups.some(group => group.activeTabId === tab.tabId)) return unavailable(name, "The specified view is hidden; activate its tab first");
+        if (name === "ui.pane.history") { window.history(viewId, (p as UiActionParams["ui.pane.history"]).step); return window.snapshot(); }
         if (name === "ui.reveal") {
           const { anchor } = p as UiActionParams["ui.reveal"];
           const view = tab.views.find(view => view.viewId === viewId)!;

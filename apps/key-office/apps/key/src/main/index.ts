@@ -50,6 +50,7 @@ import { commandNotifications } from "./actions-events";
 import { registerActionIpc } from "./actions-ipc";
 import { RendererActionRouter, registerRendererActionReplies, rendererActionTarget } from "./actions-routing";
 import { UiActions, type UiWindowHost } from "./actions-ui";
+import { paneHistoryEntry as paneEntry, stepPaneHistory } from "./actions-pane-history";
 import { groupLayoutActions } from "./actions-group-layout";
 import { tabLayoutActions } from "./actions-tab-layout";
 import { requireUiOpenTarget, uiWindowSnapshot } from "./actions-shell";
@@ -618,6 +619,7 @@ function uiHost(w: ShellWindow): UiWindowHost {
     groupFocus: (groupId, keyboard) => shellGroupLayout.focus(w, groupId, keyboard),
     groupResize: (sizes, done) => shellGroupLayout.resize(w, sizes, done),
     groupEqualize: () => shellGroupLayout.equalize(w),
+    history: (viewId, step) => stepHistory(w, viewId, step),
     focus: viewId => { focus(viewId); focusShown(w); },
     revealPdf: (viewId, anchor) => {
       const view = views.get(viewId);
@@ -1662,7 +1664,6 @@ async function withPlacement(p: any, open: () => Promise<unknown>) {
     placement = undefined;
   }
 }
-const paneEntry = (v: OwnedView): PaneEntry => ({ title: v.title, contentKey: v.contentKey, content: v.content });
 /** Follows a link inside a DOM pane: it shows `record`'s content and remembers what it showed. */
 function navigateInPlace(w: ShellWindow, pane: OwnedView, record: OwnedView) {
   views.delete(record.id);
@@ -1674,22 +1675,11 @@ function navigateInPlace(w: ShellWindow, pane: OwnedView, record: OwnedView) {
 }
 /** Back (-1) or forward (1) in a pane's history; an entry open elsewhere is focused there. */
 function stepHistory(w: ShellWindow, viewId: string, step: number) {
-  const pane = views.get(viewId);
-  if (pane?.kind === "web") {
-    const history = pane.view?.webContents.navigationHistory;
-    if (step < 0 ? history?.canGoBack() : history?.canGoForward()) step < 0 ? history!.goBack() : history!.goForward();
-    return;
-  }
-  if (!pane || pane.dirty) return;
-  const from = step < 0 ? pane.back : pane.forward;
-  const entry = from?.pop();
-  if (!entry) return;
-  const elsewhere = [...views.values()].find((v) => v !== pane && v.contentKey === entry.contentKey);
-  if (elsewhere && shellOfView(elsewhere.id)) return focus(elsewhere.id);
-  (step < 0 ? (pane.forward ??= []) : (pane.back ??= [])).push(paneEntry(pane));
-  Object.assign(pane, entry, { dirty: false, nav: (pane.nav ?? 0) + 1 });
-  syncDatabaseResidency();
-  tabsChanged(w);
+  stepPaneHistory<OwnedView["content"], OwnedView>(views.get(viewId), step, {
+    views: () => views.values(), open: view => Boolean(shellOfView(view.id)), focus,
+    webHistory: view => view.view?.webContents.navigationHistory,
+    syncResidency: syncDatabaseResidency, changed: () => tabsChanged(w),
+  });
 }
 /** Opens `record` as a new tab: in the focused group of `w` by default, in `options.groupId`
  * when given, or beside / in place of a view while a `placement` is pending. This is how

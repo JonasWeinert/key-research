@@ -475,9 +475,11 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   Test: actions-group-layout explicit group sets, stale-order rejection, normalization,
   preview/final persistence ordering, keyboard focus, same legacy effects; typecheck/build.
   Passed: all 48 focused cases across seven files, full workspace typecheck and bundle.
-- [ ] 12aq Add typed pane history through the existing DOM/web navigation paths.
+- [x] 12aq Add typed pane history through the existing DOM/web navigation paths.
   Test: actions-pane-history dirty/no-entry guards, exact back/forward entries, elsewhere
   ownership/focus, web navigation, effect ordering and explicit views; typecheck/build.
+  Passed: all 56 focused cases across eight files, the eight history cases again after
+  correcting a mock signature, full workspace typecheck and Electron bundle.
 - [ ] 12 Migrate remaining shell/library/notes commands and controls to catalogue calls.
   Test: focus/remap/selection/note suites, undo/indexing tests and pixel diff (3b, 11).
 - [ ] 13 Migrate files/terminal/media/import/citation controls, adding their Rust specs.
