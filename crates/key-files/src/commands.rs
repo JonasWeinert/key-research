@@ -28,6 +28,9 @@ struct ReadArgs {
 fn default_limit() -> usize { 65536 }
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct TableArgs { id: String, delimiter: String }
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct SaveArgs { id: String, text: String, encoding: Encoding, expected: Revision }
 
 /// The resolver is supplied by the workspace, never by untrusted request arguments.
@@ -39,6 +42,12 @@ pub fn dispatch(command: &str, args: &Value, resolve: impl Fn(&str) -> Result<(P
                 let (root, relative) = resolve(&a.id)?;
                 serde_json::to_value(windows::read(&confined(&root, &relative)?, a.offset, a.limit, a.expected.as_ref())?).map_err(|e| e.to_string())
             }
+            "file_table_read" => {
+                let a: TableArgs = serde_json::from_value(args.clone()).map_err(|e| e.to_string())?;
+                let delimiter = match a.delimiter.as_str() { "csv" => b',', "tsv" => b'\t', _ => return Err("Unknown table delimiter".into()) };
+                let (root, relative) = resolve(&a.id)?;
+                serde_json::to_value(crate::delimited::read(&confined(&root, &relative)?, delimiter)?).map_err(|e| e.to_string())
+            }
             "file_text_save" => {
                 let a: SaveArgs = serde_json::from_value(args.clone()).map_err(|e| e.to_string())?;
                 let (root, relative) = resolve(&a.id)?;
@@ -47,7 +56,7 @@ pub fn dispatch(command: &str, args: &Value, resolve: impl Fn(&str) -> Result<(P
             _ => unreachable!(),
         }
     };
-    matches!(command, "file_text_read" | "file_text_save").then(run)
+    matches!(command, "file_text_read" | "file_text_save" | "file_table_read").then(run)
 }
 
 #[cfg(test)]
