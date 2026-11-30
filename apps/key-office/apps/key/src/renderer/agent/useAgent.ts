@@ -33,7 +33,10 @@ export function setDefaultAccess(access: Access) {
 
 export const agentApi = (): AgentApi | undefined => (window as unknown as { keyAgent?: AgentApi }).keyAgent;
 
-export function useAgent(api: AgentApi, context: AgentViewContext) {
+const lastThreadKey = (workspaceId: string) => `key.agent.thread.${workspaceId}`;
+
+/** `remember`: reopen the workspace's last thread (the sidebar, which comes and goes). */
+export function useAgent(api: AgentApi, context: AgentViewContext, options: { remember?: boolean } = {}) {
   const [providers, setProviders] = useState<ProviderStatus[] | null>(null);
   const [threads, setThreads] = useState<ThreadSummary[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
@@ -65,6 +68,22 @@ export function useAgent(api: AgentApi, context: AgentViewContext) {
     setConversation(fold(thread.entries, thread.running));
     setSelected(id);
   }, [api]);
+
+  const remember = options.remember ?? false;
+  const workspaceId = context.workspaceId;
+  useEffect(() => {
+    if (!remember) return;
+    let stored: string | null = null;
+    try { stored = localStorage.getItem(lastThreadKey(workspaceId)); } catch { /* private mode */ }
+    if (stored) void open(stored).catch(() => undefined);
+  }, [remember, workspaceId, open]);
+  useEffect(() => {
+    if (!remember) return;
+    try {
+      if (selected) localStorage.setItem(lastThreadKey(workspaceId), selected);
+      else localStorage.removeItem(lastThreadKey(workspaceId));
+    } catch { /* private mode */ }
+  }, [remember, workspaceId, selected]);
 
   // The agent follows the window: a new view or selection is a new context revision.
   const contextKey = JSON.stringify(context);

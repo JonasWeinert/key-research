@@ -55,3 +55,21 @@ export function usePanels(location: PanelLocation, when: WhenContext) {
     close: (id: string) => set(id, false),
   };
 }
+
+/** Draws the open panels at the agent-sidebar edge, right to left from `right` points. */
+export function EdgePanels({ state, right, cx }: { state: ReturnType<typeof usePanels>; right: number; cx: Omit<PanelContext, "close"> }) {
+  let offset = right;
+  return (
+    <>
+      {state.shown.map((panel) => {
+        const style = { right: offset, width: panel.native.width };
+        offset += panel.native.width;
+        return (
+          <div key={panel.data.id} className="kx-edge-panel" aria-label={panel.data.title} style={style}>
+            {panel.native.render({ ...cx, close: () => state.close(panel.data.id) })}
+          </div>
+        );
+      })}
+    </>
+  );
+}

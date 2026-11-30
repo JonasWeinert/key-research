@@ -191,3 +191,8 @@
 
 /* The shell's agent sidebar: fixed beside the inspector, under the tab strip. */
 .kx-agent-dock { height: 100%; }
+/* The agent window has a hidden-inset title bar: headers drag the window and the thread list's
+   header leaves room for the traffic lights. */
+.kx-agent-window .kx-agent-header { -webkit-app-region: drag; }
+.kx-agent-window .kx-agent-header :is(button, [role="tab"], select, input) { -webkit-app-region: no-drag; }
+.kx-agent-window .kx-agent-threads > .kx-agent-header { padding-left: 80px; }

@@ -8,7 +8,7 @@ import { agentApi, useAgent, type AgentApi, type AgentViewContext } from "./useA
 export const AGENT_SIDEBAR_WIDTH = 360;
 
 export function AgentSidebar({ api, context, onClose }: { api: AgentApi; context: AgentViewContext; onClose: () => void }) {
-  const agent = useAgent(api, context);
+  const agent = useAgent(api, context, { remember: true });
   return (
     <div className="kx-agent-dock" style={{ width: AGENT_SIDEBAR_WIDTH }}>
       <AgentPanel agent={agent} onClose={onClose} onOpenWindow={() => void api.openWindow(context.workspaceId, agent.selected)} />

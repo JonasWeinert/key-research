@@ -28,7 +28,7 @@ import { hasExternalDrop, hasItemDrag, importDrop, inboxCollection, readItemDrag
 import { describeCount, endToast, sendToCanvas, sendToNote, setShellContext, stayingToast, toast } from "./item-actions";
 import { ItemLayer, onShowInInspector, selectItems, useSelectedItems } from "./item-ui";
 import Inspector from "./Inspector";
-import { usePanels } from "./contributions/panels";
+import { EdgePanels, usePanels } from "./contributions/panels";
 import { contributedMenu, entryBinding, entryLabel, runEntry, type PaletteContext } from "./contributions/menus";
 import CommandCenter from "./CommandCenter";
 import type { DraggedItem } from "./note-editor";
@@ -1327,18 +1327,14 @@ export default function App() {
         </div>
       </div>
       </div>
-      {workspaceId && edgePanels.shown.map((panel, index) => (
-        <div key={panel.data.id} className="kx-edge-panel" aria-label={panel.data.title}
-          style={{ right: (inspectorOpen ? INSPECTOR_WIDTH : 0) + edgePanels.shown.slice(0, index).reduce((sum, p) => sum + p.native.width, 0), width: panel.native.width }}>
-          {panel.native.render({
-            workspaceId,
-            content: activeView?.content as { section?: string; path?: string } | undefined,
-            documentViewId,
-            selection: selected.map((item) => item.id).filter((id): id is string => typeof id === "string"),
-            close: () => edgePanels.close(panel.data.id),
-          })}
-        </div>
-      ))}
+      {workspaceId && (
+        <EdgePanels state={edgePanels} right={inspectorOpen ? INSPECTOR_WIDTH : 0} cx={{
+          workspaceId,
+          content: activeView?.content as { section?: string; path?: string } | undefined,
+          documentViewId,
+          selection: selected.map((item) => item.id).filter((id): id is string => typeof id === "string"),
+        }} />
+      )}
       {inspectorOpen && (
         <div style={{ "--kx-inspector-width": `${INSPECTOR_WIDTH}px` } as React.CSSProperties}>
           <Inspector invoke={invoke} workspaceId={workspaceId} items={selected} onClose={() => setInspectorOpen(false)} documentViewId={documentViewId} />

@@ -1,12 +1,24 @@
-// Static specimen of the agent sidebar and window over a mocked window.keyAgent.
+// Static specimen of the agent in Key's shell, over a mocked window.keyAgent. The sidebar is
+// drawn the way App draws it (the shell's CSS, the `panels` point, EdgePanels beside the
+// inspector) and the window through ContributedPage, as index.html#view/agent opens it.
 // ?view=window|panel &state=setup|approval|long|running|error &theme=light|dark
-import { useEffect } from "react";
+import type { CSSProperties } from "react";
 import { createRoot } from "react-dom/client";
+import { List, ListRow } from "@key/design-system";
+import "../chrome-tokens.css";
+import "@key/design-system/styles.css";
+import "../design-shell.css";
 import "../native.css";
-import "./agent.css";
-import { AgentPanel, AgentWindow } from "./AgentViews";
+import "../chrome.css";
+import "../shell.css";
+import "../inspector.css";
+import "../mac-shell.css";
+import "../menu.css";
+import { EdgePanels, usePanels } from "../contributions/panels";
+import { ContributedPage } from "../contributions/views";
+import { Icon } from "../icons";
 import type { Entry, ProviderStatus, ThreadSummary } from "./model";
-import { useAgent, type AgentApi } from "./useAgent";
+import type { AgentApi } from "./useAgent";
 
 const params = new URLSearchParams(location.search);
 const view = params.get("view") ?? "window";
@@ -72,18 +84,50 @@ const api: AgentApi = {
   onEvent: () => () => {},
 };
 (window as unknown as { keyAgent: AgentApi }).keyAgent = api;
-const context = { workspaceId: "w", view: "document", documentKind: "docx", activeResourceId: "doc-1", selection: null };
+// The panel is open on the workspace's last thread; the window opens on the hash's thread.
+try {
+  localStorage.setItem("key.panel.agent.open", "true");
+  if (state !== "setup") localStorage.setItem("key.agent.thread.w", "t1"); else localStorage.removeItem("key.agent.thread.w");
+} catch { /* private mode */ }
+if (state !== "setup") history.replaceState(null, "", `${location.search}#view/agent/w/t1`);
+else history.replaceState(null, "", `${location.search}#view/agent/w/`);
 
-function Specimen() {
-  const agent = useAgent(api, context);
-  useEffect(() => { if (state !== "setup") void agent.open("t1"); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  return view === "panel" ? (
-    <div style={{ display: "flex", height: "100vh", background: "var(--kx-bg-sunken)" }}>
-      <div style={{ flex: 1 }} />
-      <div style={{ width: 360, height: "100%" }}><AgentPanel agent={agent} onClose={() => {}} onOpenWindow={() => {}} /></div>
+const sources = [
+  ["Attention Is All You Need", "Vaswani et al. · 2017"],
+  ["Deep Residual Learning for Image Recognition", "He et al. · 2016"],
+  ["Survey weighting and the calculation of sampling variance", "Smith · 2019"],
+  ["Multiple imputation of missing survey responses", "Lee and Park · 2021"],
+  ["Sleep-dependent memory consolidation", "Walker and Stickgold · 2004"],
+  ["The replication crisis in psychology", "Open Science Collaboration · 2015"],
+];
+
+/** The shell around the panel: Key's sidebar, a library tab and the agent edge panel. */
+function Shell() {
+  const edge = usePanels("agentSidebar", { view: "sources" });
+  return (
+    <div className="key-shell" data-sidebar="open" style={{ "--kx-sidebar-width": "232px", height: "100vh" } as CSSProperties}>
+      <aside className="key-sidebar key-ui-root">
+        <div className="kx-sidebar-titlebar" />
+        <div className="kx-sidebar-scroll">
+          <nav className="kx-nav" aria-label="Main">
+            {([["search", "Search"], ["books", "Library"], ["inbox", "Inbox"], ["note", "Notes"], ["database", "Databases"]] as const).map(([icon, label], i) => (
+              <button key={label} className="kx-nav-item" aria-current={i === 1 ? "page" : undefined}><Icon name={icon} /><span>{label}</span></button>
+            ))}
+          </nav>
+        </div>
+      </aside>
+      <div className="key-shell-body key-ui-root" style={{ right: edge.width }}>
+        <div style={{ position: "absolute", inset: `40px ${edge.width}px 0 var(--kx-sidebar-width)`, background: "var(--kx-bg)", overflow: "hidden" }}>
+          <List separators aria-label="Sources">
+            {sources.map(([title, detail], i) => <ListRow key={title} selected={i === 2} detail={detail} leading={<Icon name="doc" />}>{title}</ListRow>)}
+          </List>
+        </div>
+      </div>
+      <EdgePanels state={edge} right={0} cx={{ workspaceId: "w", content: { section: "sources" }, selection: ["s3"] }} />
     </div>
-  ) : (
-    <div style={{ height: "100vh" }}><AgentWindow agent={agent} /></div>
   );
 }
-createRoot(document.getElementById("root")!).render(<Specimen />);
+
+// The plugin registers its panel and view once window.keyAgent exists.
+void import("../plugins/agent").then(() =>
+  createRoot(document.getElementById("root")!).render(view === "panel" ? <Shell /> : <div style={{ height: "100vh" }}><ContributedPage hash={location.hash} /></div>));
