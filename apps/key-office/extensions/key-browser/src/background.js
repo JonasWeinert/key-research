@@ -93,15 +93,35 @@ async function clipTab(tabId, intent = {}) {
 async function contentRequest(message, sender) {
   if (message.action === "state") {
     const { settings } = await api.storage.local.get("settings");
-    return { settings: KeyBrowser.settings(settings) };
+    const { overleafBibliographies = {} } = await api.storage.local.get("overleafBibliographies");
+    return { settings: KeyBrowser.settings(settings), bibliography: overleafBibliographies[KeyBrowser.overleafProject(sender.url)] };
   }
-  if (message.action !== "editor" || !["save", "insert", "cancel"].includes(message.operation)) throw Error("Unknown content action");
+  if (message.action !== "editor" || !["save", "insert", "bibliography", "cancel"].includes(message.operation)) throw Error("Unknown content action");
   if (!api.scripting) throw Error("Advanced editor insertion currently needs Chromium");
   const target = { tabId: sender.tab.id, frameIds: [sender.frameId ?? 0] };
-  if (message.operation === "save") await api.scripting.executeScript({ target, world: "MAIN", files: ["citation-links.js", "model.js", "editor.js", "adapters.js"] });
-  const [answer] = await api.scripting.executeScript({ target, world: "MAIN", func: (operation, args) => globalThis.KeyBrowser.adapterOperation(operation, args), args: [message.operation, message.args ?? {}] });
-  if (!answer?.result) throw Error("The page editor did not answer");
-  return answer.result;
+  if (message.operation === "save") await api.scripting.executeScript({ target, world: "MAIN", files: ["citation-links.js", "model.js", "editor.js", "overleaf.js", "adapters.js"] });
+  const execute = async (operation, args) => {
+    const [answer] = await api.scripting.executeScript({ target, world: "MAIN", func: (operation, args) => globalThis.KeyBrowser.adapterOperation(operation, args), args: [operation, args ?? {}] });
+    if (!answer?.result) throw Error("The page editor did not answer");
+    return answer.result;
+  };
+  let answer = await execute(message.operation, message.args);
+  if (answer.pendingBibliography) {
+    try {
+      const response = await key("/bibtex", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ existing: answer.existing, incoming: answer.incoming, workspaceId: message.args?.citation?.workspace?.id }) });
+      const result = await response.json(); if (!response.ok || typeof result.text !== "string") throw Error(result.error || "Key could not update the bibliography");
+      answer = await execute("bibliography", { handle: message.args.handle, text: result.text });
+    } catch (error) { answer = await execute("bibliography", { handle: message.args.handle, error: error.message }); }
+  }
+  if (message.operation === "insert" && message.args?.settings?.bibliography) {
+    const project = KeyBrowser.overleafProject(sender.url);
+    if (project && typeof message.args.settings.bibliography === "string" && message.args.settings.bibliography.length <= 512) {
+      const { overleafBibliographies = {} } = await api.storage.local.get("overleafBibliographies");
+      const entries = Object.entries(overleafBibliographies).filter(([key]) => key !== project).slice(-99);
+      await api.storage.local.set({ overleafBibliographies: Object.fromEntries([...entries, [project, message.args.settings.bibliography]]) });
+    }
+  }
+  return answer;
 }
 async function uiRequest(message) {
   if (["search", "cite"].includes(message.keyUi)) {

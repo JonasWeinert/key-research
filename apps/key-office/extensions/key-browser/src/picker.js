@@ -7,6 +7,14 @@
   const send = async message => { const result = await api.runtime.sendMessage(message); if (result?.ok === false) throw Error(result.error); return result; };
   const close = extra => parent.postMessage({ keyPicker: true, nonce, ...extra }, "*");
   $("cancel").onclick = () => close({ cancelled: true });
+  const service = parameters.get("service"), bibChoice = $("bibliography");
+  if (service === "overleaf") {
+    $("bib-choice").hidden = false;
+    let files; try { files = JSON.parse(parameters.get("files") || "[]"); } catch { files = []; }
+    for (const name of (Array.isArray(files) ? files : []).filter(name => typeof name === "string" && name.length <= 512 && /\.bib$/i.test(name)).slice(0, 100)) { const option = document.createElement("option"); option.value = name; option.textContent = name; bibChoice.append(option); }
+    if (!bibChoice.options.length) { const option = document.createElement("option"); option.value = ""; option.textContent = "No .bib file · copy BibTeX instead"; bibChoice.append(option); }
+    if ([...bibChoice.options].some(option => option.value === parameters.get("bibliography"))) bibChoice.value = parameters.get("bibliography");
+  }
   let items = [], chosen = new Map(), index = 0, revision = 0, workspaceId, settings;
   function draw() {
     $("results").replaceChildren();
@@ -38,7 +46,7 @@
   async function insert() {
     if (!chosen.size) return;
     $("insert").disabled = true;
-    try { const citation = await send({ keyUi: "cite", ids: [...chosen.keys()], workspaceId }); citation.href = K.citationHref(citation); close({ citation, settings }); }
+    try { const citation = await send({ keyUi: "cite", ids: [...chosen.keys()], workspaceId }); citation.href = K.citationHref(citation); close({ citation, settings: service === "overleaf" ? { ...settings, plainFormat: "latex", bibliography: bibChoice.value } : settings }); }
     catch (error) { $("status").textContent = error.message; $("insert").disabled = false; }
   }
   $("insert").onclick = insert;

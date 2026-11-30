@@ -9,6 +9,7 @@ pub use key_store::priority::Class;
 
 /// The user's own edits and the reads behind a click or keystroke.
 const INTERACTIVE: &[&str] = &[
+    "store_biblio_upsert",
     "file_text_save", "file_terminal_input", "file_terminal_resize", "file_terminal_close",
     "store_database_cell_refs", "store_database_create", "store_database_open", "store_database_row", "store_database_resolve", "store_database_rank_between", "store_database_operators", "store_database_formula_check", "store_database_formula_preview", "store_database_rollup_fields",
     "store_database_apply", "store_database_delete", "store_database_residency", "store_database_row_ids",

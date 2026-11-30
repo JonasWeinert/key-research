@@ -105,6 +105,12 @@ mod tests {
         assert!(unavailable["plan"].is_null());
         assert!(unavailable["error"].as_str().unwrap().contains("unavailable"));
         assert!(unavailable["environments"].is_array());
+        let existing_bib = files.path().join("existing.bib");
+        let incoming_bib = files.path().join("incoming.bib");
+        std::fs::write(&existing_bib, "% unsaved\n@article{x,title={Old}}").unwrap();
+        std::fs::write(&incoming_bib, "@article{x,title={New}}").unwrap();
+        let updated = call("store_biblio_upsert", json!({"existingPath":existing_bib,"incomingPath":incoming_bib}), &[]);
+        assert_eq!(updated["text"], "% unsaved\n@article{x,title={New}}");
         let read = call("file_text_read", json!({"id":file.id}), &[]);
         assert_eq!(read["text"], "original");
         let text = "large file text\n".repeat(80000);

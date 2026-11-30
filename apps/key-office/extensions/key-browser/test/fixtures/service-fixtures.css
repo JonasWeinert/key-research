@@ -1,0 +1,5 @@
+body { margin: 0; padding: 48px; background: var(--kx-bg-sunken); color: var(--kx-text); font: 14px/1.6 var(--kx-font); }
+.file-tree { display: inline-flex; vertical-align: top; flex-direction: column; width: 180px; background: var(--kx-bg); border: 1px solid var(--kx-line-strong); border-radius: 8px; padding: 12px; margin-right: 20px; }
+.file-tree button { background: transparent; border: 0; border-radius: 5px; width: 100%; text-align: left; padding: 8px; font: inherit; color: var(--kx-text); }
+.file-tree [aria-selected="true"] button { background: var(--kx-accent-soft); color: var(--kx-accent-text); }
+#editor { display: inline-block; width: 720px; height: 500px; background: var(--kx-bg); border: 1px solid var(--kx-line-strong); border-radius: 8px; overflow: hidden; }

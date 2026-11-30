@@ -70,3 +70,12 @@ describe("extension routes", () => {
     expect(() => clipInput({ ...input, html: "é".repeat(5 * 1024 * 1024) })).toThrow();
   });
 });
+
+it("authenticates and validates the narrow bibliography-upsert route", async () => {
+  const service = { ...api(), bibliography: vi.fn(async () => ({ text: "patched" })) };
+  const payload = { existing: "unsaved bibliography", incoming: "@article{doe,title={Evidence}}", workspaceId: "w" };
+  expect((await route("/bibtex", payload, { authorization: "Bearer wrong" }, service)).status).toBe(401);
+  const result = await route("/bibtex", payload, {}, service); expect(result.status).toBe(200); expect(JSON.parse(result.content)).toEqual({ text: "patched" });
+  expect(service.bibliography).toHaveBeenCalledWith(payload.existing, payload.incoming, "w");
+  expect((await route("/bibtex", { ...payload, incoming: 42 }, {}, service)).status).toBe(400);
+});

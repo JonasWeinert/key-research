@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 const require = createRequire(import.meta.url), { JSDOM } = require("jsdom");
 const K = require("../src/model.js"); require("../src/editor.js"); require("../src/adapters.js");
-for (const [fixture, url] of [["overleaf", "https://www.overleaf.com/project/fixture"], ["google-docs", "https://docs.google.com/document/d/fixture/edit"]]) {
+for (const [fixture, url] of [["google-docs", "https://docs.google.com/document/d/fixture/edit"]]) {
   test(`${fixture}: refuse unvalidated service edits, preserving document and bibliography`, () => {
     const dom = new JSDOM(readFileSync(new URL(`fixtures/${fixture}.html`, import.meta.url)), { url });
     const before = dom.window.document.documentElement.outerHTML;

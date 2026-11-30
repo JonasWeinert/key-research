@@ -6,7 +6,7 @@
     const active = doc.activeElement;
     const cm = active?.closest(".cm-editor");
     const content = cm?.querySelector(".cm-content");
-    const cm6 = content?.cmView?.view ?? content?.cmView?.rootView?.view;
+    const cm6 = K.cm6View(content);
     if (cm6?.state?.doc && typeof cm6.dispatch === "function") return { kind: "cm6", view: cm6, dom: cm };
     const cm5 = active?.closest(".CodeMirror")?.CodeMirror;
     if (cm5?.getDoc && cm5.hasFocus()) return { kind: "cm5", view: cm5, dom: cm5.getWrapperElement() };
@@ -22,6 +22,8 @@
     if (blocked) throw Error(blocked);
     if (action === "save") {
       const found = find(doc), v = found.view;
+      const overleaf = K.overleafProject(doc.location?.href) ? K.overleafInfo(doc) : undefined;
+      if (overleaf && found.kind !== "cm6") throw Error("Overleaf citation insertion needs its CM6 editor");
       let state, prefix = "";
       if (found.kind === "cm6") {
         const { from, to } = v.state.selection.main;
@@ -38,11 +40,15 @@
       }
       const handle = root.crypto.randomUUID();
       while (saved.size >= 8) saved.delete(saved.keys().next().value);
-      saved.set(handle, { ...found, state });
-      return { handle, prefix: prefix.slice(-250), kind: found.kind };
+      saved.set(handle, { ...found, state, overleaf });
+      return { handle, prefix: prefix.slice(-250), kind: found.kind, ...(overleaf ? { overleaf: { files: overleaf.files } } : {}) };
     }
     const record = saved.get(args.handle);
     if (!record) throw Error("Choose the citation again; the editor selection expired");
+    if (record.overleaf && action === "insert") {
+      return K.overleafPrepare(record, args, doc).then(result => { if (!result.pendingBibliography) saved.delete(args.handle); return result; }, error => { saved.delete(args.handle); throw error; });
+    }
+    if (record.overleaf && action === "bibliography") { saved.delete(args.handle); return K.overleafFinish(record, args, doc); }
     saved.delete(args.handle);
     if (action === "cancel") return true;
     if (action !== "insert") throw Error("Unknown editor action");

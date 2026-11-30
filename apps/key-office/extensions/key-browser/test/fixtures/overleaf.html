@@ -1,1 +1,8 @@
-<!doctype html><title>Overleaf-like project fixture (unsupported project API)</title><nav data-project-id="fixture">main.tex · references.bib</nav><div class="cm-editor"><div class="cm-content" contenteditable="true">Before \cite{existing} after</div></div><script type="application/json" id="fixture-bib">@article{existing,title={An unsaved reference}}</script>
+<!doctype html><html><head><title>Overleaf-like project fixture</title><link rel="stylesheet" href="overleaf-fixture.css"></head><body>
+<nav class="file-tree" role="tree" aria-label="Project files">
+<div role="treeitem" data-file-name="main.tex" aria-selected="true"><button>main.tex</button></div>
+<div role="treeitem" data-file-name="references.bib" aria-selected="false"><button>references.bib</button></div>
+<div role="treeitem" data-file-name="extra.bib" aria-selected="false"><button>extra.bib</button></div>
+</nav><main id="editor"></main>
+<script type="application/json" id="fixture-documents">{"main.tex":"Before \\cite{existing} after\n% unsaved source","references.bib":"% unsaved bibliography\n@article{existing,title={An unsaved reference}}\n@article{doe2024,title={Outdated}}","extra.bib":"% another bibliography\n"}</script>
+<script type="module" src="overleaf-fixture.js"></script></body></html>

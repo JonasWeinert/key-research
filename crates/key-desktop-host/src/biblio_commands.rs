@@ -55,6 +55,16 @@ fn input(args: &Json) -> Result<(String, Option<String>, Option<PathBuf>), Strin
 pub fn dispatch(library: &Library, command: &str, args: &Json, root: &Path) -> Option<Result<Output, String>> {
     let store = &library.store;
     let result = match command {
+        "store_biblio_upsert" => (|| {
+            let read = |key: &str, max: u64| -> Result<String, String> {
+                let path: PathBuf = arg(args, key)?;
+                if std::fs::metadata(&path).map_err(|e| e.to_string())?.len() > max { return Err("Bibliography is too large for an inline update".into()); }
+                std::fs::read_to_string(path).map_err(|e| e.to_string())
+            };
+            let existing = read("existingPath", 6 * 1024 * 1024)?;
+            let incoming = read("incomingPath", 1024 * 1024)?;
+            json_output(json!({"text":key_biblio::bibtex_upsert::upsert(&existing, &incoming)?}))
+        })(),
         // What a file or pasted text holds, before importing it.
         "store_biblio_preview" => (|| {
             let (text, name, path) = input(args)?;

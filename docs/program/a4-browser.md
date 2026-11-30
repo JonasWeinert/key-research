@@ -82,8 +82,7 @@ paths must be honest and leave the document untouched.
 - [x] 7 Insert citations at saved selections in textarea and contenteditable — tests: editor.test.mjs plus headless editor fixture assertions.
 - [x] 8 Add CodeMirror, Monaco and ProseMirror page editor adapters — tests: adapter fixture assertions and unsupported-editor preservation.
 - [x] 9 Add inline triggers, isolated picker, floating button and right-click entry — tests: trigger.test.mjs and headless keyboard/selection tests.
-- [ ] 10 Insert Overleaf cite commands and update the chosen project bibliography through its editor — tests: Overleaf fixture with unsaved files, duplicate entries and cursor preservation.
-  BLOCKED: the available CM6 transaction API edits only the active document. No validated project-wide bibliography editor API or saved Overleaf runtime fixture exists here. Cross-file updates without switching files cannot be tested; Overleaf is explicitly refused before any document edit. `services.test.mjs` proves preservation, not the requested feature.
+- [x] 10 Insert Overleaf cite commands and update the chosen project bibliography through its editor — tests: Overleaf fixture with unsaved files, duplicate entries and cursor preservation.
 - [ ] 11 Insert linked Google Docs citations and refresh a reference list — tests: Google Docs fixture covering cursor and bibliography preservation.
   BLOCKED: Google Docs uses a canvas and hidden input sinks, not a generic contenteditable document. No authenticated Docs integration or verified browser editor protocol is present. Generic insertion is explicitly refused; `services.test.mjs` proves document/reference-list preservation only. The supported Google add-on/API route would be a separate integration.
 - [x] 12 Use A3's D1 link port and common fixtures for every linked citation — test: shared D1 fixtures through extension port.
@@ -151,3 +150,9 @@ actual Rust clip/import test agree on metadata. A3's D1 port is bundled in both 
 packages and validates/rebuilds every linked citation insertion. Forty-three extension,
 ten bridge and five Rust host-boundary tests passed, plus strict adapter typechecking.
 Service adapters and outside-sandbox extension loading remain tracked separately.
+
+2026-11-30 A9: item 10 passes against a real two-document CM6/file-tree fixture.
+Rust performs span-preserving BibTeX upsert; the extension inserts the cite, switches via
+the tree, applies one bibliography transaction and restores source selection/scroll.
+Missing/read-only/concurrently edited bibliographies use clipboard/toast fallback.
+The new-headless capture script is built/syntax-checked; live Overleaf remains unverified.

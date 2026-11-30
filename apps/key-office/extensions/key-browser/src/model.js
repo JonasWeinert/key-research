@@ -2,6 +2,7 @@
 (function (root) {
   const K = root.KeyBrowser ??= {};
   const links = root.KeyCitationLinks ?? (typeof module !== "undefined" ? require("./citation-links.ts") : null);
+  K.cm6View = content => content?.cmTile?.root?.view ?? content?.cmView?.view ?? content?.cmView?.rootView?.view;
   K.citationHref = citation => { if (!links) throw Error("The citation link module is unavailable; reload the page"); return links.citationHref(citation); };
   K.pageCapabilities = function (tab = {}) {
     let url;
@@ -12,9 +13,9 @@
       canClip: !!web, kind: pdf ? "pdf" : "page",
       detail: web ? (pdf ? "Save this PDF to your library" : "Save this page to your library") : "Open a web page to save it to Key" };
   };
+  K.overleafProject = function (url) { try { const u = new URL(url); return (u.hostname === "overleaf.com" || u.hostname.endsWith(".overleaf.com")) && /^\/project\/[^/]+/.test(u.pathname) ? u.origin + u.pathname.match(/^\/project\/[^/]+/)[0] : ""; } catch { return ""; } };
   K.unsupportedService = function (url) {
     let u; try { u = new URL(url); } catch { return ""; }
-    if ((u.hostname === "overleaf.com" || u.hostname.endsWith(".overleaf.com")) && u.pathname.startsWith("/project/")) return "Overleaf citation insertion needs the project bibliography integration. This document was left unchanged.";
     if (u.hostname === "docs.google.com" && u.pathname.startsWith("/document/")) return "Google Docs citation insertion needs a validated Docs integration. This document was left unchanged.";
     return "";
   };

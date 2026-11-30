@@ -8,6 +8,7 @@ export interface ExtensionApi {
   pdf?(path: string, url: string, workspaceId?: string): Promise<{ id: string; title: string }>;
   clip(clip: Clip): Promise<{ id: string; title: string }>;
   search(query: string, workspaceId?: string): Promise<unknown>;
+  bibliography?(existing: string, incoming: string, workspaceId?: string): Promise<{ text: string }>;
   cite(ids: string[], workspaceId?: string): Promise<unknown>;
 }
 function text(value: unknown, max: number, label: string): string {
@@ -42,4 +43,9 @@ export function citeInput(raw: unknown) {
   const v = raw as Record<string, unknown> | null;
   if (!Array.isArray(v?.ids) || !v.ids.length || v.ids.length > 100) throw Error("Choose 1 to 100 sources");
   return { ids: [...new Set(v.ids.map(id => text(id, 200, "source ID")))], workspaceId: v?.workspaceId === undefined ? undefined : text(v.workspaceId, 200, "workspace") };
+}
+
+export function bibliographyInput(raw: unknown) {
+  const v = raw as Record<string, unknown> | null;
+  return { existing: text(v?.existing, 6 * 1024 * 1024, "bibliography"), incoming: text(v?.incoming, 1024 * 1024, "BibTeX entries"), workspaceId: v?.workspaceId === undefined ? undefined : text(v.workspaceId, 200, "workspace") };
 }

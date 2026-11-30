@@ -78,7 +78,7 @@ Preserve supplied Cargo target/profile variables and stop if free space drops be
 - [x] 5 Extension metadata and links (A4 items 5 and 12): the extension's clipping calls
       the one Rust extractor through the bridge; every linked citation it inserts uses
       the D1 TypeScript port and passes the shared D1 fixtures.
-- [ ] 6 Overleaf (A4 item 10). Decision: insert the cite command at the cursor through
+- [x] 6 Overleaf (A4 item 10). Decision: insert the cite command at the cursor through
       the active CM6 view. For the bibliography, use Overleaf's own editor in the page:
       remember the user's position, open the chosen .bib file through Overleaf's file
       tree, append (or replace, by key) the BibTeX entry through that file's CM6 view in
@@ -222,3 +222,31 @@ Item 5 follow-up: source inspection caught an undefined picker-local K alias int
 with D1 validation. Fixed it and added a jsdom test that loads the actual picker HTML/
 scripts, selects a source and clicks Insert; the posted citation is D1 validated. That
 DOM submission test passed (1/1), covering the wiring missing from the earlier port tests.
+
+### Item 6 — Overleaf transactions and bibliography update
+
+Overleaf CM6 insertion now uses the active view, a project-scoped remembered .bib choice
+in the picker, Overleaf's file tree and that file's own CM6 transaction, then reopens the
+source and restores its post-insert selection and scroll. Missing/read-only/stale BibTeX
+files preserve their unsaved text and return the entry for clipboard fallback with a toast
+(and a manual copy field if clipboard permission is unavailable). Added clipboardWrite
+permission solely for that explicit fallback. No reload, background file write or service
+sign-in is used.
+
+BibTeX upsert is a reusable Rust key-biblio function using the existing entry-span parser;
+it replaces by key, removes duplicate matching entries, appends missing ones and preserves
+unrelated text/comments/macros. Malformed input is refused. The authenticated /bibtex
+bridge transports only bounded text via temporary host files, never page-selected paths.
+A real installed CM6 fixture exposed the changed view handle (cmTile.root.view); detection
+now supports it and the older cmView shape. Selection instances stay in the page rather
+than incorrectly passing serialized JSON back to CM6.
+
+Observed passes: 49 extension tests; two Rust upsert tests; 12 socket-free bridge tests;
+real host dispatch (including bibliography update) and priority tests; app typecheck and
+full production build; static two-document CM6 fixture build and new-headless screenshot
+runner syntax. The fixture proves source/bibliography transaction counts, undo, unsaved text,
+caret/scroll restoration, readonly/missing/concurrent-edit fallbacks, remembered choice and
+actual page-side clipboard/toast routing. Logs: /tmp/a9-overleaf-*.log. The screenshot
+runner is test/overleaf-headless.mjs; capture/inspection and live signed-in Overleaf DOM
+compatibility remain outside-sandbox checks. File-tree selectors deliberately refuse
+ambiguous/unavailable editors rather than overwrite their text.

@@ -11,7 +11,8 @@
     "storage",
     "alarms",
     "<all_urls>",
-    "contextMenus"
+    "contextMenus",
+    "clipboardWrite"
   ],
   "background": {
     "scripts": [

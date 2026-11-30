@@ -56,3 +56,16 @@ it("passes the extension academic fixture unchanged to the single Rust clip comm
   const api = browserExtensionApi({ invoke: invoke as any, workspace, changed() {} });
   expect(await api.clip({ ...clip, html })).toEqual({ id: "academic", title: "A scholarly article" });
 });
+
+it("hands bibliography text to Rust through temporary files and cleans up", async () => {
+  const paths: string[] = [];
+  const invoke = vi.fn(async (command: string, args: Record<string, unknown>, workspaceId: string) => {
+    expect(command).toBe("store_biblio_upsert"); expect(workspaceId).toBe("w");
+    paths.push(String(args.existingPath), String(args.incomingPath));
+    expect(await readFile(paths[0], "utf8")).toBe("unsaved"); expect(await readFile(paths[1], "utf8")).toBe("new entries");
+    return { text: "patched" };
+  });
+  const service = browserExtensionApi({ invoke: invoke as any, workspace, changed() {} });
+  expect(await service.bibliography!("unsaved", "new entries", "w")).toEqual({ text: "patched" });
+  for (const path of paths) await expect(access(path)).rejects.toThrow();
+});

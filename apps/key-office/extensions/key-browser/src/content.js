@@ -15,7 +15,7 @@
     if (saved?.handle) void send({ action: "editor", operation: "cancel", args: { handle: saved.handle } }).catch(() => {});
     if (restoreFocus) target?.focus(); saved = undefined;
   }
-  function notice(message) {
+  function notice(message, copyText) {
     overlay?.remove();
     overlay = document.createElement("div"); overlay.dataset.keyBrowser = "notice"; overlay.dataset.theme = settings.theme;
     overlay.style.cssText = "position:fixed;right:20px;bottom:20px;z-index:2147483647;max-width:360px";
@@ -25,7 +25,9 @@
     const card = document.createElement("div"); card.style.cssText = "background:var(--kx-bg);color:var(--kx-text);border:1px solid var(--kx-line);border-radius:10px;padding:14px;font:13px/1.45 system-ui";
     const text = document.createElement("p"); text.textContent = message; text.role = "status";
     const dismiss = document.createElement("button"); dismiss.textContent = "Close"; dismiss.onclick = close;
-    card.append(text, dismiss); root.append(sheet, css, card); document.documentElement.append(overlay);
+    card.append(text);
+    if (copyText) { const entry = document.createElement("textarea"); entry.value = copyText; entry.readOnly = true; entry.setAttribute("aria-label", "BibTeX to copy"); const copy = document.createElement("button"); copy.textContent = "Copy BibTeX"; copy.onclick = () => void navigator.clipboard.writeText(copyText).then(() => { text.textContent = "BibTeX copied"; }, () => { entry.focus(); entry.select(); text.textContent = "Press Copy to copy the selected BibTeX"; }); card.append(entry, copy); }
+    card.append(dismiss); root.append(sheet, css, card); document.documentElement.append(overlay);
   }
   async function open(auto = false) {
     clearTimeout(inputTimer);
@@ -41,7 +43,9 @@
       if (auto && !trigger) { saved = undefined; return; }
       const nonce = crypto.randomUUID();
       overlay = document.createElement("iframe"); overlay.dataset.keyBrowser = "picker"; overlay.title = "Cite from Key";
-      overlay.src = api.runtime.getURL(`picker.html#${new URLSearchParams({ nonce, query: trigger?.query ?? "" })}`);
+      const parameters = new URLSearchParams({ nonce, query: trigger?.query ?? "" });
+      if (saved.overleaf) { const state = await send({ action: "state" }); parameters.set("service", "overleaf"); parameters.set("files", JSON.stringify(saved.overleaf.files)); if (state.bibliography) parameters.set("bibliography", state.bibliography); }
+      overlay.src = api.runtime.getURL(`picker.html#${parameters}`);
       overlay.style.cssText = "position:fixed;width:440px;max-width:calc(100vw - 24px);height:360px;max-height:calc(100vh - 24px);border:1px solid transparent;border-radius:12px;z-index:2147483647;background:transparent";
       const rect = target.getBoundingClientRect();
       overlay.style.left = `${Math.max(12, Math.min(rect.left, innerWidth - 452))}px`;
@@ -53,9 +57,14 @@
         if (event.data.cancelled) return close();
         try {
           const s = { ...event.data.settings, ...(trigger?.command ? { plainFormat: "latex", citeCommand: trigger.command } : {}) };
-          if (saved.handle) await send({ action: "editor", operation: "insert", args: { handle: saved.handle, citation: event.data.citation, settings: s, removePrefix: trigger?.remove ?? 0, consumeBrace: !!trigger?.command } });
+          let outcome;
+          if (saved.handle) outcome = await send({ action: "editor", operation: "insert", args: { handle: saved.handle, citation: event.data.citation, settings: s, removePrefix: trigger?.remove ?? 0, consumeBrace: !!trigger?.command } });
           else K.insertCitation(K.removeTrigger(saved, trigger?.remove ?? 0, !!trigger?.command), event.data.citation, s);
           saved = undefined; close();
+          if (outcome?.clipboardText) {
+            try { await navigator.clipboard.writeText(outcome.clipboardText); notice(`${outcome.notice}. BibTeX copied to the clipboard.`); }
+            catch { notice(`${outcome.notice}. Copy the BibTeX below.`, outcome.clipboardText); }
+          } else if (outcome?.notice) notice(outcome.notice);
         } catch (error) { notice(error.message); }
       };
       removePickerListener = () => removeEventListener("message", receive);

@@ -7,6 +7,7 @@
 pub mod autoexport;
 pub mod bibsync;
 pub mod bibtex;
+pub mod bibtex_upsert;
 pub mod csl;
 pub mod csv;
 pub mod endnote;

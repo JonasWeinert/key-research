@@ -68,6 +68,14 @@ export function browserExtensionApi(o: {
       const byId = new Map(page.items.map(s => [s.id, s]));
       return { workspace: w, items: ids.map(id => byId.get(id)).filter(Boolean) };
     },
+    async bibliography(existing, incoming, workspaceId) {
+      const workspace = o.workspace(workspaceId), directory = await mkdtemp(join(tmpdir(), "key-browser-bib-"));
+      try {
+        const existingPath = join(directory, "existing.bib"), incomingPath = join(directory, "incoming.bib");
+        await Promise.all([writeFile(existingPath, existing, "utf8"), writeFile(incomingPath, incoming, "utf8")]);
+        return await o.invoke<{ text: string }>("store_biblio_upsert", { existingPath, incomingPath }, workspace.id);
+      } finally { await rm(directory, { recursive: true, force: true }); }
+    },
     async cite(ids, workspaceId) {
       const w = o.workspace(workspaceId);
       const citations = [{ items: ids.map(id => ({ id })) }];
