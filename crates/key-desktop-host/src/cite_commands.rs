@@ -86,11 +86,47 @@ pub fn dispatch(library: &Library, command: &str, args: &Json) -> Option<Result<
                     items.push(item);
                 }
             }
+            let hrefs = if let Some(workspace) = args["workspaceId"].as_str() {
+                let host = key_cite::links::configured_origin(&super::workspace_settings::app_file())?;
+                citations.iter().map(|citation| {
+                    let first = citation.items.first().ok_or("A citation needs a source")?;
+                    let empty = json!({});
+                    let csl = items.iter().find(|v| v["id"].as_str() == Some(&first.id)).unwrap_or(&empty);
+                    key_cite::links::citation_href(&host, workspace, csl, &serde_json::to_value(&citation.items).map_err(|e| e.to_string())?)
+                }).collect::<Result<Vec<_>, String>>()?
+            } else { Vec::new() };
             let request = RenderRequest { citations, bibliography, uncited: ids };
             let out = key_cite::render(&style, locale.as_deref(), &items, &request)?;
             let mut value = serde_json::to_value(out).map_err(|e| e.to_string())?;
+            value["hrefs"] = json!(hrefs);
             value["style"] = serde_json::to_value(styles().summary(&style_id)).map_err(|e| e.to_string())?;
             json_output(value)
+        })(),
+        "store_cite_resolve" => (|| {
+            let workspace: String = arg(args, "workspaceId")?;
+            let href: String = arg(args, "url")?;
+            let link = key_cite::links::parse_deep_link(&href)?;
+            let mut resolved = key_cite::links::resolve(&link, &workspace, |id| library.store.source(id).map(|s| s.is_some_and(|s| s.trashed_at.is_none())))?;
+            resolved["anchor"] = json!(key_cite::links::citation_anchor(&href));
+            json_output(resolved)
+        })(),
+        // Public links, built once in Rust for notes, Office, copy and the browser bridge.
+        "store_cite_links" => (|| {
+            let workspace: String = arg(args, "workspaceId")?;
+            let citations: Vec<CitationInput> = arg(args, "citations")?;
+            if citations.len() > 5000 { return Err("Too many citations in one request".into()); }
+            let host = key_cite::links::configured_origin(&super::workspace_settings::app_file())?;
+            let embedded: Vec<Json> = arg::<Option<Vec<Json>>>(args, "cslItems")?.unwrap_or_default();
+            let mut links = Vec::with_capacity(citations.len());
+            for citation in citations {
+                let first = citation.items.first().ok_or("A citation needs a source")?;
+                let csl = match library.store.source(&first.id)? {
+                    Some(source) => csl_json::from_source(&source),
+                    None => embedded.iter().find(|v| v["id"].as_str() == Some(&first.id)).cloned().unwrap_or_else(|| json!({})),
+                };
+                links.push(key_cite::links::citation_href(&host, &workspace, &csl, &serde_json::to_value(citation.items).map_err(|e| e.to_string())?)?);
+            }
+            json_output(links)
         })(),
         // CSL-JSON for sources (export, the Word add-in): { ids } -> [item].
         "store_cite_items" => arg::<Vec<String>>(args, "ids").and_then(|ids| json_output(csl_items(library, &ids)?)),

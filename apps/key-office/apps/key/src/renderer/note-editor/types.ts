@@ -1,3 +1,4 @@
+import { publicCitationSource } from "@key/office-kit/citations/model";
 import type { ReactNode, Ref } from "react";
 import type { CitationsApi } from "@key/office-kit/citations/surface";
 import type { CitedWork, WorkCardHandle, WorkCardRequest } from "@key/office-kit/host/integration";
@@ -106,6 +107,7 @@ export interface NoteCiteRequest extends NoteCiteStyle {
 }
 export interface NoteCiteResult {
   citations: string[];
+  hrefs?: string[];
   bibliography?: { entries: { id: string; html: string; text: string }[]; hangingIndent: boolean };
   /** The style used, for the Bibliography block's header. */
   style?: { id: string; title: string; shortTitle?: string; class?: string };
@@ -227,6 +229,14 @@ function citedPageAnchor(href: string): string | undefined {
 }
 
 export function itemFromHref(href: string | null | undefined): ItemLink | null {
+  const publicId = publicCitationSource(href);
+  if (publicId) {
+    try {
+      const fragment = new URL(href!).hash.slice(1);
+      const anchor = fragment ? decodeURIComponent(fragment) : citedPageAnchor(href!);
+      return { kind: "source", id: publicId, ...(anchor ? { anchor } : {}) };
+    } catch { return null; }
+  }
   if (!href || !href.startsWith(ITEM_HREF_PREFIX)) return null;
   // `?page=3` from older notes; `?cite=…` on citations (see citations.ts).
   const match = /^([a-z]+)\/([^?#]+)(?:\?(?:page=(\d+)|[^#]*))?(?:#(.+))?$/.exec(href.slice(ITEM_HREF_PREFIX.length));

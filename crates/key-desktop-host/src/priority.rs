@@ -19,7 +19,7 @@ const INTERACTIVE: &[&str] = &[
     "store_search", "store_suggest", "store_find", "store_parse_query", "store_filter_fields", "store_facets", "store_tag_index", "store_collections", "store_notes",
     "store_note", "store_canvas", "store_canvases", "store_links", "store_link_targets", "store_highlight_uses", "store_set_reading_status",
     "store_reading_event", "store_enrich", "store_media_save", "store_merge_sources", "store_merge_exact", "store_mark_distinct", "store_journal",
-    "store_citation_key_set", "store_citation_key_pin", "store_biblio_copy", "store_cite_render", "store_cite_items", "store_retraction_dismiss",
+    "store_citation_key_set", "store_citation_key_pin", "store_biblio_copy", "store_cite_render", "store_cite_items", "store_cite_links", "store_cite_resolve", "store_retraction_dismiss",
     "store_rename_property_option", "store_property_options", "store_page_chunk", "store_link_related", "store_index_control", "library_annotations",
     "library_apply_annotations", "library_save_annotations", "library_import_annotations", "library_source_info", "library_source_range",
     "library_set_labels", "library_update_metadata", "library_set_property", "library_set_removed", "library_retag", "begin_pdfjs_companion_managed",

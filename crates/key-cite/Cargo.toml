@@ -13,3 +13,5 @@ citationberg = { version = "0.7", features = ["json"] }
 key-store = { path = "../key-store" }
 serde.workspace = true
 serde_json.workspace = true
+base64 = "0.22.1"
+url.workspace = true

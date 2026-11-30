@@ -1,3 +1,4 @@
+import { citationHrefs } from "../public-citations";
 // What Key gives the DOCX editor (@key/docx-ui's HostIntegration). Citations are the notes'
 // own pieces, so citing in a document is citing in a note: Key's citation finder and `@` search,
 // the same `key://source/<id>?cite=…` links, key-cite rendering every citation of the document
@@ -10,7 +11,7 @@ import { bridge, shortCreators, type Invoke } from "../library-api";
 import { onLibraryChanged } from "../library-nav";
 import { describeWorks } from "../cite-finder/library";
 import { addWorks, importEmbedded, isDocumentWork, matchWorks } from "./works";
-import { CITATION_STYLE_EVENT, citeHref, citeItemsOf } from "../note-editor/citations";
+import { CITATION_STYLE_EVENT, citeItemsOf } from "../note-editor/citations";
 import { itemFromHref, type NoteCheckIssue } from "../note-editor/types";
 import { noteSources } from "../note-sources";
 import { citationsPaneFor } from "./references";
@@ -180,12 +181,12 @@ export function citationProvider(context: Pick<IntegrationContext, "invoke" | "w
         ...(options.items?.length ? { cslItems: options.items } : {}),
       });
       return {
-        citations: out.citations.map((c) => ({ text: c.text, html: c.html })),
+        citations: out.citations.map((c,i) => ({ text: c.text, html: c.html, ...(out.hrefs?.[i] ? { href: out.hrefs[i] } : {}) })),
         bibliography: out.bibliography && { entries: out.bibliography.entries.map((e) => ({ id: e.id, html: e.html, text: e.text })), hangingIndent: out.bibliography.hangingIndent },
         missing: out.missing,
       };
     },
-    href: (items) => citeHref(items),
+    href: async (items, cslItems) => (await citationHrefs(invoke, workspaceId, [items], cslItems))[0],
     parse: citedItems,
     // The document keeps its own works' CSL-JSON already.
     cslJson: async (ids) => {

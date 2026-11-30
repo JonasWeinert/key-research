@@ -153,7 +153,10 @@ Notes on some:
   citation its `origin`; `citations.useKeyFormat` turns it off.
 - Citations: `items` are Key's `CiteItem`s (`{id, locator?, label?, prefix?, suffix?,
   suppressAuthor?, authorOnly?, narrative?}`); the address is made as the editors and notes make it
-  (`key_office_kit::cite::cite_href`, the same bytes as office-kit's `citeHref`). `citations.list`
+  (the public hyperlink is built by `key_cite::links`; the low-level fallback is
+  `key_office_kit::cite::cite_href`, matching office-kit's `citeHref`). Insert/update/convert accept an optional
+  public `href`, validated against `items`; Key's library-backed actions provide it. Old
+  source links remain readable. `citations.list`
   lists other managers' citations too (`foreign: true`, `kind` zotero, mendeley, endnote, citavi,
   word, other with `manager`; `embedded`: the works they carry) and says whether the document has
   Key's bibliography (`hasBibliography`). The texts are Key's: `citations.cite` and

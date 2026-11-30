@@ -1,0 +1,50 @@
+[
+  {
+    "origin": "https://cite.example",
+    "link": {
+      "publicId": "doi:10.1000/x",
+      "keyId": "source 1",
+      "workspaceId": "workspace/α",
+      "metadata": {
+        "title": "A reference",
+        "type": "article-journal"
+      }
+    },
+    "href": "https://cite.example/r/doi%3A10.1000%2Fx?k=source%201&w=workspace%2F%CE%B1&m=eyJ0aXRsZSI6IkEgcmVmZXJlbmNlIiwidHlwZSI6ImFydGljbGUtam91cm5hbCJ9"
+  },
+  {
+    "origin": "https://cite.example",
+    "link": {
+      "publicId": "url:https://example.org/a?q=x&b=2",
+      "keyId": "opaque+id",
+      "workspaceId": "w",
+      "metadata": {}
+    },
+    "href": "https://cite.example/r/url%3Ahttps%3A%2F%2Fexample.org%2Fa%3Fq%3Dx%26b%3D2?k=opaque%2Bid&w=w&m=e30"
+  },
+  {
+    "origin": "https://cite.example",
+    "link": {
+      "publicId": "-",
+      "keyId": "a",
+      "workspaceId": "b",
+      "metadata": {
+        "author": [
+          {
+            "family": "李",
+            "given": "明"
+          }
+        ],
+        "issued": {
+          "date-parts": [
+            [
+              2026
+            ]
+          ]
+        },
+        "title": "Unicode 🧪"
+      }
+    },
+    "href": "https://cite.example/r/-?k=a&w=b&m=eyJhdXRob3IiOlt7ImZhbWlseSI6IuadjiIsImdpdmVuIjoi5piOIn1dLCJpc3N1ZWQiOnsiZGF0ZS1wYXJ0cyI6W1syMDI2XV19LCJ0aXRsZSI6IlVuaWNvZGUg8J-nqiJ9"
+  }
+]

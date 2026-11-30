@@ -339,3 +339,37 @@ describe("citation model", () => {
     expect(parseCiteHref("key://source/xyz?page=2")).toEqual([{ id: "xyz", locator: "3" }]);
   });
 });
+
+describe('public citation hyperlinks',()=> {
+  const publicHref = (items:{id:string}[]) => 'https://cite.example/r/-?k='+encodeURIComponent(items[0].id)+'&w=ws&m=e30&cite='+encodeURIComponent(JSON.stringify(items));
+  it('awaits host links for insertion, edits and conversion without losing citation groups',async()=> {
+    const doc = new FakeDoc();
+    const provider = {...devCitationProvider(),href:async (items:{id:string}[])=>publicHref(items)};
+    const s = new CitationSession(doc,provider);
+    await s.open();
+    try {
+      const items = [{id:'vaswani2017',locator:'12'},{id:'kaplan2020',prefix:'see'}];
+      const id = await s.insert(items);
+      expect(doc.cites[0].href).toBe(publicHref(items));
+      await s.edit(id!,[{id:'vaswani2017',locator:'20'}]);
+      expect(parseCiteHref(doc.cites[0].href)).toEqual([{id:'vaswani2017',locator:'20'}]);
+      const foreign = doc.add('zotero',{text:'(old)'});
+      await s.convertResolved([{id:foreign.id,items}]);
+      expect(doc.cites.find(c=>c.id === foreign.id)?.href).toBe(publicHref(items));
+    } finally {s.dispose();}
+  });
+  it('drops a pending insertion when the document changes while the host builds its link',async()=> {
+    const doc = new FakeDoc(); let finish!:(href:string)=>void;
+    const s = new CitationSession(doc,{...devCitationProvider(),href:()=>new Promise<string>(r=>finish=r)});
+    await s.open();
+    const pending = s.insert([{id:'vaswani2017'}]);
+    doc.rev++; finish(publicHref([{id:'vaswani2017'}]));
+    expect(await pending).toBeNull(); expect(doc.cites).toHaveLength(0); s.dispose();
+  });
+  it('upgrades a public hyperlink even when citation text is unchanged',async()=> {
+    const doc = new FakeDoc(); const c = doc.key([{id:'vaswani2017'}]); c.text='[1]';
+    const href = publicHref([{id:'vaswani2017'}]);
+    const s = new CitationSession(doc,{...devCitationProvider(),format:async()=>({citations:[{text:'[1]',html:'[1]',href}]})});
+    await s.open(); expect(doc.cites[0].href).toBe(href); s.dispose();
+  });
+});

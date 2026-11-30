@@ -406,6 +406,8 @@ export interface AppSettings {
   /** The CSL style id and locale citations use (the host reads them from the settings file). */
   citationStyle?: string;
   citationLocale?: string;
+  /** HTTPS origin for public citation links; empty follows the shared default. */
+  citationHost?: string;
   /** What Key shows when it opens (app-level): the workspaces window, last time's windows, or the last workspace. */
   openAtLaunch?: "workspaces" | "restore" | "last";
   /** Which sources open in reading mode (the view last used for each kind; off by default). */

@@ -1,3 +1,4 @@
+import { citationHostSetting } from "./citation-deep-links";
 // App-wide preferences (appearance, whether onboarding is done) and the facts the
 // Settings page shows about this install. Workspace and AI settings live elsewhere.
 import { app, nativeTheme } from 'electron'
@@ -43,6 +44,8 @@ export interface AppSettings {
   /** The CSL style (bundled or installed id) and locale citations and bibliographies use. */
   citationStyle: string
   citationLocale: string
+  /** Empty follows the shared citation-site configuration. */
+  citationHost?: string
   /** What Key shows when it opens: the workspaces window, last time's windows, or the last workspace. */
   openAtLaunch: OpenAtLaunch
   /** Which sources open in reading mode: the view last used for each kind (off by default). */
@@ -85,7 +88,7 @@ export interface WebProviderSetting {
   /** A self-hosted engine's address (SearXNG). */
   baseUrl?: string
 }
-const DEFAULTS: AppSettings = { webEngines: { order: [], fallback: 'next', scholarly: false }, theme: 'system', onboarded: false, layoutModel: true, modelsAutoDownload: true, modelsOwnSourcesOnly: false, zoteroSync: false, openalex: true, openalexMailto: '', openalexApiKey: '', webProviders: {}, addFromSource: 'ask', citationStyle: 'apa', citationLocale: 'en-US', findPdfOnAdd: false, openAtLaunch: 'workspaces', signInNotice: true, signInBrowser: 'default', tips: { seen: [], off: false }, readingMode: { pdf: false, web: false }, spelling: DEFAULT_SPELLING, access: DEFAULT_ACCESS }
+const DEFAULTS: AppSettings = { webEngines: { order: [], fallback: 'next', scholarly: false }, theme: 'system', onboarded: false, layoutModel: true, modelsAutoDownload: true, modelsOwnSourcesOnly: false, zoteroSync: false, openalex: true, openalexMailto: '', openalexApiKey: '', webProviders: {}, addFromSource: 'ask', citationStyle: 'apa', citationLocale: 'en-US', citationHost: '', findPdfOnAdd: false, openAtLaunch: 'workspaces', signInNotice: true, signInBrowser: 'default', tips: { seen: [], off: false }, readingMode: { pdf: false, web: false }, spelling: DEFAULT_SPELLING, access: DEFAULT_ACCESS }
 
 export class AppSettingsStore {
   private value: AppSettings = { ...DEFAULTS }
@@ -129,6 +132,7 @@ function sanitize(input: AppSettings): AppSettings {
     webProviders: webProviders(input.webProviders),
     addFromSource: (['ask', 'origin', 'library'] as const).includes(input.addFromSource) ? input.addFromSource : 'ask',
     findPdfOnAdd: input.findPdfOnAdd === true,
+    citationHost: citationHostSetting(input.citationHost),
     citationStyle: typeof input.citationStyle === 'string' && /^[A-Za-z0-9._-]{1,200}$/.test(input.citationStyle) ? input.citationStyle : 'apa',
     openAtLaunch: (['workspaces', 'restore', 'last'] as const).includes(input.openAtLaunch) ? input.openAtLaunch : 'workspaces',
     signInNotice: input.signInNotice !== false,

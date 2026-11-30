@@ -8,7 +8,7 @@ import type { EditorController } from "../state/editor";
 
 export interface CitationFormatResult {
   /** One per citation, in the order asked. */
-  citations: { text: string; html: string }[];
+  citations: { text: string; html: string; href?: string }[];
   bibliography?: { entries: { id: string; html: string; text: string }[]; hangingIndent: boolean };
   /** Ids neither the library nor `options.items` could format (the citations keep their text). */
   missing?: string[];
@@ -99,7 +99,7 @@ export interface CitationProvider {
    *  library (a document from a colleague); library works win over them. */
   format(citations: { items: CiteItemRef[]; noteIndex: number }[], options: { style?: string; locale?: string; bibliography: boolean; items?: unknown[] }): Promise<CitationFormatResult>;
   /** The link address Key uses for these works (same as in notes). */
-  href(items: CiteItemRef[]): string;
+  href(items: CiteItemRef[], cslItems?: unknown[]): string | Promise<string>;
   /** Parses a Key citation address back into works. */
   parse(href: string): CiteItemRef[] | null;
   /** CSL-JSON for these works (stored in the document so it can be re-formatted elsewhere). */

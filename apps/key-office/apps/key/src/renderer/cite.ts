@@ -37,6 +37,8 @@ export interface StyleSummary {
 }
 export interface Rendered {
   citations: Formatted[];
+  /** Public hyperlinks, one per citation, built by Rust. */
+  hrefs?: string[];
   bibliography?: Formatted & { entries: (Formatted & { id: string })[]; hangingIndent: boolean };
   noteStyle: boolean;
   missing: string[];
@@ -56,7 +58,7 @@ export interface RenderRequest {
 }
 
 export const renderCitations = (invoke: Invoke, workspaceId: string, request: RenderRequest) =>
-  invoke<Rendered>("store_cite_render", { ...request }, workspaceId);
+  invoke<Rendered>("store_cite_render", { ...request, workspaceId }, workspaceId);
 
 /** One in-text citation: "(Narang et al., 2021, p. 4)". `page` is 0-based like the reader's. */
 export async function inTextCitation(invoke: Invoke, workspaceId: string, id: string, options: { page?: number; narrative?: boolean } = {}) {

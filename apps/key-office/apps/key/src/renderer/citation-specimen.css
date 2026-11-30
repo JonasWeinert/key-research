@@ -1,0 +1,3 @@
+body { margin:0; font-family:var(--kx-font); background:var(--kx-bg-sunken); color:var(--kx-text); }
+.key-citation-specimen { display:flex; min-height:100vh; align-items:center; justify-content:center; padding:24px; }
+.key-citation-specimen-frame { background:var(--kx-bg-raised); border:1px solid var(--kx-line); border-radius:12px; box-shadow:var(--kx-shadow-pop); overflow:hidden; }

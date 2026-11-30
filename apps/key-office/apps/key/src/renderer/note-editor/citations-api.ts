@@ -341,7 +341,7 @@ function createApi(editor: Editor): CitationsApi {
     linkToLibrary: async () => 0,
     citeAgain: async (key) => {
       if (editor.isDestroyed || !editor.isEditable) return;
-      placeCitation(editor, caret(), [{ id: key }]);
+      await placeCitation(editor, caret(), [{ id: key }]);
     },
     replaceWork: async (key) => {
       const runtime = getRuntime(editor);

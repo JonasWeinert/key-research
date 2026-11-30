@@ -271,10 +271,11 @@ export class CitationSession {
         return;
       }
     }
-    const updates: { id: string; text: string }[] = [];
+    const updates: { id: string; text: string; href?: string }[] = [];
     key.forEach((c, i) => {
       const text = out.citations[i]?.text?.trim();
-      if (text && !sameText(text, c.text)) updates.push({ id: c.id, text });
+      const href = out.citations[i]?.href;
+      if (text && (!sameText(text, c.text) || (href && href !== c.href))) updates.push({ id: c.id, text, ...(href ? { href } : {}) });
     });
     const bibliography = out.bibliography ? { entries: out.bibliography.entries, hangingIndent: out.bibliography.hangingIndent } : undefined;
     const written = fingerprint([renderKey, out.citations.map((c) => c.text), bibliography ?? null]);
@@ -289,7 +290,7 @@ export class CitationSession {
       failed: undefined,
       bibliography,
       missing: out.missing ?? [],
-      citations: key.map((c, i) => (updates.some((u) => u.id === c.id) ? { ...c, text: out.citations[i].text.trim() } : c)),
+      citations: key.map((c, i) => (updates.some((u) => u.id === c.id) ? { ...c, text: out.citations[i].text.trim(), ...(out.citations[i].href ? { href: out.citations[i].href } : {}) } : c)),
       foreign,
       order,
     });
@@ -369,7 +370,10 @@ export class CitationSession {
   async insert(items: CiteItemRef[]): Promise<string | null> {
     if (!items.length) return null;
     const note: NotePlacement = this.styleClass() === "note" ? 1 : 0;
-    const id = await this.target.insert(this.provider.href(items), PLACEHOLDER, note);
+    const rev = this.target.revision();
+    const href = await this.provider.href(items, this.data.items);
+    if (this.disposed || this.target.revision() !== rev) return null;
+    const id = await this.target.insert(href, PLACEHOLDER, note);
     this.mergeNext();
     this.schedule(true, 30);
     return id;
@@ -386,7 +390,9 @@ export class CitationSession {
     const drop = changes.filter((c) => !c.items.length);
     let merge = !!options.merge;
     if (keep.length) {
-      const updates = keep.map(({ id, items }) => ({ id, text: this.current.citations.find((c) => c.id === id)?.text || PLACEHOLDER, href: this.provider.href(items) }));
+      const rev = this.target.revision();
+      const updates = await Promise.all(keep.map(async ({ id, items }) => ({ id, text: this.current.citations.find((c) => c.id === id)?.text || PLACEHOLDER, href: await this.provider.href(items, this.data.items) })));
+      if (this.disposed || this.target.revision() !== rev) { this.schedule(true, 30); return; }
       await this.target.apply(updates, undefined, { merge });
       merge = true;
       // What the bubble and the pane show until the next listing.
@@ -476,10 +482,10 @@ export class CitationSession {
    *  document-only `doc:` ids, whose CSL-JSON `docItems` the document then carries). */
   async convertResolved(conversions: { id: string; items: CiteItemRef[] }[], docItems: unknown[] = []): Promise<{ converted: number; kept: number }> {
     if (docItems.length) await this.addDocItems(docItems);
-    const writes = conversions.filter((c) => c.items.length).map((c) => {
+    const writes = await Promise.all(conversions.filter((c) => c.items.length).map(async (c) => {
       const text = this.current.foreign.find((f) => f.id === c.id)?.text;
-      return { id: c.id, href: this.provider.href(c.items), text: text || PLACEHOLDER };
-    });
+      return { id: c.id, href: await this.provider.href(c.items, this.data.items), text: text || PLACEHOLDER };
+    }));
     let skipped: string[] = [];
     if (writes.length) {
       skipped = (await this.target.convert(writes)) ?? [];
@@ -502,19 +508,19 @@ export class CitationSession {
     });
     const keyIds: (string | null)[] = flat.length && this.provider.importEmbedded ? await this.provider.importEmbedded(flat) : flat.map(() => null);
     const conversions: { id: string; href: string; text: string }[] = [];
-    chosen.forEach((c, n) => {
+    for (const [n,c] of chosen.entries()) {
       const embedded = c.embedded ?? [];
-      if (!embedded.length) return;
+      if (!embedded.length) continue;
       const items: CiteItemRef[] = [];
       for (let j = 0; j < embedded.length; j++) {
         const id = keyIds[offsets[n] + j];
-        if (!id) return;
+        if (!id) { items.length = 0; break; }
         // Locators, prefixes and suffixes the other manager kept, on the imported work.
         const { id: _foreign, ...rest } = c.items?.[j] ?? ({} as CiteItemRef);
         items.push({ ...rest, id });
       }
-      conversions.push({ id: c.id, href: this.provider.href(items), text: c.text || PLACEHOLDER });
-    });
+      if (items.length) conversions.push({ id: c.id, href: await this.provider.href(items, this.data.items), text: c.text || PLACEHOLDER });
+    }
     if (conversions.length) {
       await this.target.convert(conversions);
       await this.refresh(true);

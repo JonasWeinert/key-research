@@ -872,6 +872,33 @@ impl Citer<'_> {
         }
         self.pages[source].get(highlight).copied()
     }
+    /// Preserve public hyperlinks unless the user requested Pandoc and the whole group can
+    /// be represented losslessly. Complex author/affix modes keep their original hyperlink.
+    fn public_cite(&mut self, link: &key_cite::links::CitationLink, href: &str) -> Option<String> {
+        // A Key highlight/section anchor cannot be represented by a Pandoc source key.
+        if href.contains('#') { return None; }
+        let items = key_cite::links::citation_items(link, href).ok()?;
+        let mut parts = Vec::new();
+        for item in items.as_array()? {
+            if ["prefix", "suffix"]
+                .iter()
+                .any(|k| item[k].as_str().is_some_and(|s| !s.is_empty()))
+                || ["suppressAuthor", "authorOnly", "narrative"]
+                    .iter()
+                    .any(|k| item[k].as_bool() == Some(true))
+                || item["label"].as_str().is_some_and(|s| s != "page")
+            {
+                return None;
+            }
+            let one = self.cite(
+                item["id"].as_str()?,
+                item["locator"].as_str().map(String::from),
+            )?;
+            parts.push(one[1..one.len() - 1].to_string());
+        }
+        Some(format!("[{}]", parts.join("; ")))
+    }
+
     /// `[@key, p. 3]`, or None when the source has no key.
     fn cite(&mut self, id: &str, page: Option<String>) -> Option<String> {
         let (key, _) = self.source(id)?;
@@ -1024,7 +1051,7 @@ fn note_markdown(body: &str, citer: &mut Citer, pandoc: bool) -> String {
 fn links(line: &str, citer: &mut Citer, pandoc: bool) -> String {
     let mut out = String::with_capacity(line.len());
     let mut rest = line;
-    while let Some(at) = rest.find("](key://") {
+    while let Some(at) = rest.find("](") {
         let Some(open) = rest[..at].rfind('[') else {
             out.push_str(&rest[..at + 2]);
             rest = &rest[at + 2..];
@@ -1033,6 +1060,22 @@ fn links(line: &str, citer: &mut Citer, pandoc: bool) -> String {
         let Some(close) = rest[at + 2..].find(')') else { break };
         let label = &rest[open + 1..at];
         let href = &rest[at + 2..at + 2 + close];
+        if !href.starts_with("key://") {
+            let public = href
+                .split_once("/r/")
+                .and_then(|(host, _)| key_cite::links::parse(host, href).ok());
+            let converted = if pandoc {
+                public
+                    .as_ref()
+                    .and_then(|link| citer.public_cite(link, href))
+            } else {
+                None
+            };
+            out.push_str(&rest[..open]);
+            out.push_str(converted.as_deref().unwrap_or(&rest[open..at + 3 + close]));
+            rest = &rest[at + 3 + close..];
+            continue;
+        }
         let target = href.trim_start_matches("key://");
         let (path, anchor) = target.split_once('#').map(|(p, a)| (p, Some(decode(a)))).unwrap_or((target, None));
         let (kind, id) = path.split_once('/').unwrap_or((path, ""));
@@ -1224,6 +1267,34 @@ mod tests {
         run(&store);
         assert_eq!(std::fs::read_to_string(vault.join("smith2021.md")).unwrap(), "Someone else's note");
         assert!(vault.join("smith2021 2.md").exists());
+    }
+
+    #[test]
+    fn public_citations_export_as_links_or_pandoc_by_choice() {
+        let (_dir, store, id, _vault) = setup();
+        let items = json!([{"id":id,"locator":"4"},{"id":id,"locator":"9"}]);
+        let href = key_cite::links::citation_href(
+            "https://cite.example",
+            "workspace",
+            &json!({"title":"Growth"}),
+            &items,
+        )
+        .unwrap();
+        let body =
+            format!("Read [(Smith, 2021)]({href}) and [an external link](https://example.org).\n");
+        let mut citer = Citer {
+            store: &store,
+            sources: HashMap::new(),
+            pages: HashMap::new(),
+            note_titles: HashMap::new(),
+        };
+        assert_eq!(note_markdown(&body, &mut citer, false), body);
+        let anchored = format!("Read [a highlight]({href}#highlight%3Ah1).\n");
+        assert_eq!(note_markdown(&anchored, &mut citer, true), anchored);
+        assert_eq!(
+            note_markdown(&body, &mut citer, true),
+            "Read [@smith2021, p. 4; @smith2021, p. 9] and [an external link](https://example.org).\n"
+        );
     }
 
     #[test]

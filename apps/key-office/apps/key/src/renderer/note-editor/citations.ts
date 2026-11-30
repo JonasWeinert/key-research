@@ -1,7 +1,7 @@
-// Citations in a note follow the citation style. A citation is a link to a source whose text
-// is the rendered citation: `[(Doe, 2020, p. 4)](key://source/<id>?cite=<items>)`, where the
-// `cite` parameter keeps the cited works with their locators, prefixes, suffixes and whether
-// the author is left out (older notes have no parameter; their page anchor is the locator).
+// Citations remain source objects whose hyperlink is the public citation page (D1).
+// Rust formats their text and builds the href; `cite` preserves the complete citation group,
+// locators, prefixes and author modes. Older key://source links remain readable, including
+// links without a cite parameter, whose page anchor supplies the locator.
 // All of a note's citations and its Bibliography block are rendered in one call to the
 // engine, so numbering, ibid and disambiguation hold across the note, and again whenever the
 // citations, the order or the style change. The reference checker runs after each render.
@@ -181,8 +181,10 @@ export async function refreshCitations(editor: Editor) {
     for (let i = now.length - 1; i >= 0; i--) {
       const link = now[i];
       const text = out.citations[i]?.trim();
-      if (!text || text === link.text || (!link.explicit && !looksLikeCitation(text))) continue;
-      const marks = editor.state.doc.nodeAt(link.from)?.marks ?? [];
+      const href = out.hrefs?.[i] || link.href;
+      if (!text || (text === link.text && href === link.href) || (!link.explicit && !looksLikeCitation(text))) continue;
+      const marks = (editor.state.doc.nodeAt(link.from)?.marks ?? []).filter(m => m.type.name !== "link");
+      marks.push(schema.marks.link.create({ href }));
       tr.replaceWith(link.from, link.to, schema.text(text, marks));
       changed = true;
     }
@@ -206,9 +208,22 @@ export async function checkCitations(editor: Editor) {
 // ── Editing ───────────────────────────────────────────────────────────────────
 
 /** Puts a citation of `items` at `range` (the picker's trigger, or the citation edited). */
-export function placeCitation(editor: Editor, range: { from: number; to: number }, items: NoteCiteItem[], text?: string) {
-  const href = citeHref(items);
-  const label = text?.trim() || "(…)";
+export async function placeCitation(editor: Editor, range: { from: number; to: number }, items: NoteCiteItem[], text?: string): Promise<boolean> {
+  let href = citeHref(items);
+  let label = text?.trim() || "(…)";
+  const runtime = getRuntime(editor);
+  if (runtime?.renderNote) {
+    const doc = editor.state.doc, selection = editor.state.selection;
+    try {
+      const out = await runtime.renderNote({ ...runtime.citationStyle(), citations: [{items}], ids: items.map(i=>i.id), bibliography: false });
+      if (editor.isDestroyed || editor.state.doc !== doc || !selection.eq(editor.state.selection)) return false;
+      href = out.hrefs?.[0] || href;
+      label = text?.trim() || out.citations[0]?.trim() || label;
+    } catch {
+      if (!editor.isDestroyed) publish(editor, {failed: true});
+      return false;
+    }
+  }
   const replacing = !!citationAt(editor.state.doc, range.from) && range.to > range.from;
   editor
     .chain()
@@ -216,6 +231,7 @@ export function placeCitation(editor: Editor, range: { from: number; to: number 
     .insertContentAt(range, [{ type: "text", text: label, marks: [{ type: "link", attrs: { href } }] }, ...(replacing ? [] : [{ type: "text", text: " " }])])
     .run();
   scheduleRefresh(editor, 30);
+  return true;
 }
 
 export function removeCitation(editor: Editor, range: { from: number; to: number }) {

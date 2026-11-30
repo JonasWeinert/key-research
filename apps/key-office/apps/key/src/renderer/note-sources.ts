@@ -112,7 +112,7 @@ export function noteSources(invoke: Invoke, workspaceId: string) {
         style: request.style,
         locale: request.locale,
       });
-      return { citations: out.citations.map((c) => c.text), bibliography: out.bibliography && { entries: out.bibliography.entries, hangingIndent: out.bibliography.hangingIndent }, style: out.style };
+      return { citations: out.citations.map((c) => c.text), hrefs: out.hrefs, bibliography: out.bibliography && { entries: out.bibliography.entries, hangingIndent: out.bibliography.hangingIndent }, style: out.style };
     },
     checkCitations: async (request: { citations: NoteCiteRequest["citations"]; bibliographyIds?: string[]; style?: string; locale?: string }) =>
       (await invoke<{ issues: NoteCheckIssue[] }>("store_cite_check", request, workspaceId)).issues,

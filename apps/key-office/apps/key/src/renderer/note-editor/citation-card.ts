@@ -28,7 +28,7 @@ const hoverOf = (editor: Editor) => {
   return h;
 };
 
-const citationAnchor = (target: EventTarget | null) => (target as HTMLElement | null)?.closest?.("a[href^='key://source/']") as HTMLAnchorElement | null;
+const citationAnchor = (target: EventTarget | null) => (target as HTMLElement | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
 
 /** The citation an anchor in the note is: its id and range, if it is one. */
 function citationOf(editor: Editor, view: EditorView, anchor: HTMLElement) {
