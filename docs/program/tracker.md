@@ -1,0 +1,102 @@
+# Program tracker
+
+The one list of everything open, deferred, unverified or decided across the program, kept
+by the lead. Agents add lines under the right heading when they defer or find something,
+and mark what they close, with the commit.
+
+Status keys:
+- **open**: not started.
+- **active**: being worked now, with the branch.
+- **done**: with the commit.
+- **parked**: deliberately later.
+- **verify**: built, but needs a check that headless tests can't do.
+
+## Now (2026-11-30, evening)
+
+| Item | Status | Where |
+|---|---|---|
+| Kernel program (see `kernel.md`): plugin system for real, with existing features moved onto it | active | `wave/kernel-*` |
+| CLI and MCP bugs from the live test: dotted MCP tool names rejected by Claude clients; MCP default workspace; hybrid search misses new sources; `key open` not-found code; "null" after a confirmed delete | active | `wave/b3-fixes` |
+| Agent UI and UX polish: resizable sidebar, no overlaps, model picker, chat, streaming, tool rows, approvals, composer, threads, panes | active | `wave/agent-ux` |
+| Push main to origin (everything since af2b1831; held until the user tested) | open | main |
+
+## Verify with the user (signed in, real Chrome or real app)
+
+| Item | Status |
+|---|---|
+| Overleaf insert and `.bib` upsert through the side panel itself (the page-level flow is verified live) | verify |
+| Google Docs: synthetic paste, export-read, bibliography insert/replace; optional OAuth path | verify |
+| Notion, Gmail, Word for the web insertion (or the clipboard fallback) | verify |
+| Full-text PDF capture through real publisher sessions and institutional sign-in | verify |
+| YouTube auto-caption-only transcripts (empty headless; the CC fallback is unproven) | verify |
+| Floating pill on real pages; reading-list toggle | verify |
+| CLI pairing sheet look and focus; Keychain prompt after a binary update | verify |
+| Agent with real Codex and Claude Code CLIs, end to end with Key tools (after the MCP name fix) | verify |
+| Vim layer on real keyboards and non-US layouts | verify |
+
+## Known bugs and gaps (not yet assigned)
+
+- `key bib export` for read-only clients falls back to the copy action (bibtex, biblatex, ris and csl-json only).
+- `key add` with an ISBN probably fails the lookup; the ids it reports for URLs and files come from guessed result shapes.
+- Library data: duplicate sources (for example Sato & Takasaki 2019 three times); malformed issue fields ("Volume 6, 2014"). A dedupe and cleanup pass, in-app.
+- Search filter syntax in the extension's Cite (plain text only).
+- The floating pill's settings are not mirrored in Key's Library access settings.
+- Title-only search results (links, records) show type icons, not favicons.
+- The favicon store is never swept (icons are small).
+- Database: "add all that match" into a single relation cell is not built. Undo of cell links and mirrored two-way writes is untested separately.
+- The db-ux link picker's tab row clips its last tab at 1280px.
+- Vim: `cw` plus typing is two undo steps; `j`/`k` move by paragraph; Office reaches at most 5,000 paragraphs either side; no block caret in Office.
+- Review screening: AI suggestions and full-text bytes still on legacy calls (they need main-side actions).
+- The PDF and web reader tooltips hard-code shortcuts (⇧⌘ order differs from the formatter).
+- Save card: no columns for news section, software/dataset version or chapter editors (needs store fields).
+- The Springer book page yields "SpringerLink" as its container.
+- The extension's "Add" for a missing citation opens Cite with the key rather than importing from the document's `.bib`. A bot-check page can't save from the DOI in the URL.
+- 12 GPUI-era crates sit outside ownership coverage (to retire with Q3).
+- `tree_performance_50000_rows` RSS budget is tight under parallel load (passes alone).
+- `host.test.ts` (agent) needs `key-agent-host` built first; the test should build or skip clearly.
+
+## Structural UI (after B1 item 18)
+
+The 11 TSX items in `docs/design/ui-audit.md`:
+- adopt the List, ListRow, SectionHeader, Toolbar and FieldRow primitives;
+- the palette's "Nothing matches" appearing under the full list;
+- the inspector notes preview's heading running into the body;
+- Settings' initial focus;
+- Tags chip and date column alignment;
+- add sheet drop-zone sizing;
+- split `canvas.css`;
+- new specimens for the uncovered surfaces.
+
+Plus:
+- a sidebar contribution point;
+- Home, the library list and record pages built through contribution points, not inline in WorkspaceContent;
+- a style check run across all files, not only changed ones (730 violations, 469 of them in database files before db-ux).
+
+## Decisions on record
+
+- **Plugin architecture:** see memory `plugin-architecture-decisions` and `docs/architecture/plugins.md` §13.
+  - Sandboxed third-party plugins: WASM in any language, a JS worker for UI, webviews.
+  - UI is declared but flexible. Themes are tokens, named slots and local or bundled fonts.
+  - Sealed: secrets, scheduler, plugin manager, store integrity, sync conflicts, signing and updates, audit, undo/history, file dialogs and drag-out.
+  - Plugin data is JSON. Scheduling is dynamic, on demand, with resident slots granted.
+  - Native OS interfaces are kernel services in Rust; features using them are plugins.
+- **Licences:**
+  - No GPL/AGPL code; ckeditor5 is a test-only devDependency, never shipped.
+  - No Anthropic SDK bundled: agents use the user's installed `codex`/`claude` CLIs.
+  - T3 Code is MIT; trademark rules followed; the key-agent fork is public at JonasWeinert/key-agent (branch `key` default, `main` mirrors upstream).
+- **Citation site:** static Cloudflare Worker at `key-cite.jonas-weinert.workers.dev`, assets only, no worker invocations.
+- **Visual gates:** baseline is the recapture of b8300ae2 (native select widths changed with the OS); channel noise floor 12.
+- **API/MCP:**
+  - Callers with grants; destructive actions ask; sealed dialogs and drag-out ask over REST too.
+  - Opening links has its own permission.
+  - Old action names are hidden aliases for at least six months.
+  - Agent sessions get their working folder as their only file grant and are listed in Settings › Local API.
+
+## Parked
+
+- The plugin directory: public submissions, review and signing (manifest fields are designed for it).
+- Fonts beyond local and bundled files; remote assets in themes (never).
+- GitHub fork stripping of upstream apps (keep the full upstream; vendor only audited files).
+- Zotero two-way sync plugin, EndNote, .bib and the reference-manager plan (memory `reference-manager-sync-plan`).
+- Citation portability plan (memory `citation-portability-plan`).
+- Phone passkey (memory `phone-passkey-set-aside`).
