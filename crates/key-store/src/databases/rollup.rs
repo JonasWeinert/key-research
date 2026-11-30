@@ -53,6 +53,33 @@ pub fn aggregate_rollup(function: &str, values: &[Json]) -> Result<Json, String>
     }
 }
 
+// Resolve each distinct target once, while retaining occurrences for each aggregate.
+fn collect_rollup_refs(
+    rows: &[super::SnapshotRow],
+    relation: &str,
+) -> super::Result<(Vec<crate::ItemRef>, Vec<Vec<usize>>)> {
+    let mut refs = Vec::new();
+    let mut ref_indices = std::collections::HashMap::new();
+    let mut row_indices = Vec::with_capacity(rows.len());
+    for row in rows {
+        let mut indices = Vec::new();
+        if let Some(items) = row.cells.get(relation).and_then(Json::as_array) {
+            for item in items {
+                let item =
+                    serde_json::from_value::<crate::ItemRef>(item.clone()).map_err(super::e)?;
+                let index = *ref_indices.entry(item.clone()).or_insert_with(|| {
+                    let index = refs.len();
+                    refs.push(item);
+                    index
+                });
+                indices.push(index);
+            }
+        }
+        row_indices.push(indices);
+    }
+    Ok((refs, row_indices))
+}
+
 /// Resolved input to a rollup. Keep the whole snapshot row so callers can evaluate
 /// calculated fields and timestamps against its target database's schema.
 pub enum RollupTarget {
@@ -80,25 +107,12 @@ impl super::Store {
                 .and_then(Json::as_str)
                 .ok_or("Rollup needs a function")?;
             let field = column.config.get("field").and_then(Json::as_str);
-            let mut refs = Vec::new();
-            let mut ranges = Vec::with_capacity(rows.len());
-            for row in rows.iter() {
-                let start = refs.len();
-                if let Some(items) = row.cells.get(relation).and_then(Json::as_array) {
-                    for item in items {
-                        refs.push(
-                            serde_json::from_value::<crate::ItemRef>(item.clone())
-                                .map_err(super::e)?,
-                        );
-                    }
-                }
-                ranges.push(start..refs.len());
-            }
+            let (refs, row_indices) = collect_rollup_refs(rows, relation)?;
             let values = self.database_rollup_target_values(&refs, field)?;
-            for (row, range) in rows.iter_mut().zip(ranges) {
-                let present = values[range]
-                    .iter()
-                    .filter_map(Clone::clone)
+            for (row, indices) in rows.iter_mut().zip(row_indices) {
+                let present = indices
+                    .into_iter()
+                    .filter_map(|index| values[index].clone())
                     .collect::<Vec<_>>();
                 row.cells
                     .insert(column.id.clone(), aggregate_rollup(function, &present)?);
@@ -588,12 +602,21 @@ mod tests {
                 json!([{"kind":"source","id":a}, {"kind":"source","id":"missing"}, {"kind":"source","id":b}]),
             ),
             row("two", json!([])),
+            row(
+                "repeated",
+                json!([{ "kind":"source", "id":a }, { "kind":"source", "id":a }]),
+            ),
         ];
+        let (refs, indices) = collect_rollup_refs(&rows, "refs").unwrap();
+        assert_eq!(refs.len(), 3);
+        assert_eq!(indices, vec![vec![0, 1, 2], vec![], vec![0, 0]]);
         store.hydrate_database_rollups(&schema, &mut rows).unwrap();
         assert_eq!(rows[0].cells["count"], json!(2));
         assert_eq!(rows[0].cells["average"], json!(2022.0));
         assert_eq!(rows[1].cells["count"], json!(0));
         assert_eq!(rows[1].cells["average"], Json::Null);
+        assert_eq!(rows[2].cells["count"], json!(2));
+        assert_eq!(rows[2].cells["average"], json!(2020.0));
     }
 
     #[test]

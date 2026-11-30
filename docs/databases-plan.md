@@ -377,6 +377,14 @@ what you touched until the last phase.
 
 ## Progress and deviations
 
+- This run deduplicated relation targets within each rollup hydration batch, while
+  retaining repeated references in each row's aggregate. The test checks both the
+  distinct target projection and aggregate multiplicity; all seven focused rollup
+  tests passed in debug. Phase 6.3 remains open: rollups are not yet registered or
+  connected to host windows and view evaluation, generation invalidation and
+  end-to-end tests remain, and `$subitems` depends on later sub-item work. No phase
+  6 checklist item was completed; the remaining phase 6 items are unchanged.
+
 - This run added batched rollup hydration and target-field projection for source
   fields and database-row cells, including row formulas, source-bound lookup fields,
   and timestamps. Missing targets are excluded from aggregates. Seven focused
