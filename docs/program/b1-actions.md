@@ -152,10 +152,14 @@ tests and explicit reviewer integration checks for those.
   ancestry and disk space; validate checklist structure.
 - [x] 1 Commit reproducible action inventory with owner paths and invocation counts.
   Test: `node --test scripts/action-inventory.test.mjs` and regenerate/compare.
-- [ ] 2 Add baseline manifests and fail-closed PNG diff for existing/database surfaces.
+- [x] 2 Add baseline manifests and fail-closed PNG diff for existing/database surfaces.
   Test: `node --test scripts/specimen-diff.test.mjs` and static build-only suite.
 - [ ] 3 Add missing main-view specimens and capture/inspect all fresh baselines before
   UI edits. Test: headless capture/self-diff, no missing surfaces, inspect both themes.
+  BLOCKED: Fresh headless Chrome capture/inspection is unavailable in this sandbox by
+  the B1 brief. Existing static specimens build; the eight main-view builders and their
+  real captured outcomes remain required. The baseline command deliberately refuses to
+  certify this incomplete suite. Continue independent backend work; no existing UI edits.
 - [ ] 4 Add versioned Rust spec/error contract and TS mirror with shared fixtures.
   Test: portable `contract` Cargo tests and TS contract fixture test, full typecheck.
 - [ ] 5 Add typed source get/summary/selection read functions wrapping existing commands.
