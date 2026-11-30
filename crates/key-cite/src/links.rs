@@ -94,9 +94,76 @@ pub fn deep_link(link: &CitationLink) -> Result<String, String> {
     Ok(href.replacen(&format!("{}/r/", default_origin()), "key://cite/", 1))
 }
 
+/// Only the public CSL subset. Byte limits preserve Unicode, never split a UTF-8 character.
+pub fn compact_metadata(csl: &Value) -> Value {
+    use serde_json::{Map, json};
+    let shorten = |s: &str, limit: usize| -> String {
+        let mut end = s.len().min(limit);
+        while !s.is_char_boundary(end) { end -= 1; }
+        s[..end].to_string()
+    };
+    let mut out = Map::new();
+    for (key, limit) in [("type", 60), ("title", 480), ("container-title", 200), ("volume", 32), ("issue", 32), ("page", 64), ("publisher", 160), ("URL", 300)] {
+        if let Some(s) = csl[key].as_str().map(str::trim).filter(|s| !s.is_empty()) {
+            out.insert(key.into(), json!(shorten(s, limit)));
+        }
+    }
+    if let Some(names) = csl["author"].as_array() {
+        let names: Vec<Value> = names.iter().take(6).filter_map(|name| {
+            let mut out = Map::new();
+            for (key, limit) in [("family", 80), ("given", 60)] {
+                let value = name[key].as_str().or_else(|| if key == "family" { name["literal"].as_str() } else { None });
+                if let Some(s) = value.map(str::trim).filter(|s| !s.is_empty()) { out.insert(key.into(), json!(shorten(s, limit))); }
+            }
+            (!out.is_empty()).then_some(Value::Object(out))
+        }).collect();
+        if !names.is_empty() { out.insert("author".into(), json!(names)); }
+    }
+    if let Some(year) = csl["issued"]["date-parts"][0][0].as_i64().filter(|y| (-9999..=9999).contains(y) && *y != 0) {
+        out.insert("issued".into(), json!({"date-parts": [[year]]}));
+    }
+    while serde_json::to_vec(&out).expect("JSON").len() > MAX_METADATA_BYTES {
+        if let Some(names) = out.get_mut("author").and_then(Value::as_array_mut).filter(|a| a.len() > 1) { names.pop(); continue; }
+        let key = out.iter().filter_map(|(k, v)| v.as_str().map(|s| (k.clone(), s.len()))).max_by_key(|(_, n)| *n).map(|(k, _)| k);
+        let Some(key) = key else { break };
+        let s = out[&key].as_str().expect("string");
+        let value = shorten(s, s.len() / 2);
+        out.insert(key, json!(value));
+    }
+    Value::Object(out)
+}
+
+/// Identifier preference is stable; identifiers never come from opaque Key IDs.
+pub fn public_id(csl: &Value) -> String {
+    for (key, prefix) in [("DOI", "doi"), ("ISBN", "isbn"), ("arxivId", "arxiv"), ("PMID", "pmid"), ("PMCID", "pmcid")] {
+        if let Some(s) = csl[key].as_str().map(str::trim).filter(|s| !s.is_empty() && s.len() <= 1800) {
+            let s = if prefix == "doi" { s.strip_prefix("https://doi.org/").or_else(|| s.strip_prefix("doi:")).unwrap_or(s) } else { s };
+            return format!("{prefix}:{s}");
+        }
+    }
+    if let Some(s) = csl["number"].as_str().and_then(|s| s.strip_prefix("arXiv:")) { return format!("arxiv:{s}"); }
+    if let Some(s) = csl["URL"].as_str().filter(|s| s.len() <= 1800 && Url::parse(s).is_ok_and(|u| matches!(u.scheme(), "http" | "https") && u.host_str().is_some())) { return format!("url:{s}"); }
+    "-".into()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn metadata_budget_and_identifiers() {
+        use serde_json::json;
+        let csl = json!({"DOI":"10.1000/x", "ISBN":"123", "arxivId":"2401.12345", "PMID":"12", "URL":"https://example.org", "title":"🧪".repeat(1000), "container-title":"x".repeat(400), "publisher":"y".repeat(400), "abstract":"private", "author": vec![json!({"family":"李".repeat(100),"given":"明".repeat(100) }); 100], "issued":{"date-parts":[[2026,11,30]]}});
+        let m = compact_metadata(&csl);
+        assert!(serde_json::to_vec(&m).unwrap().len() <= MAX_METADATA_BYTES);
+        assert!(m.get("abstract").is_none());
+        assert_eq!(m["issued"], json!({"date-parts":[[2026]]}));
+        assert_eq!(public_id(&csl), "doi:10.1000/x");
+        for (field, expected) in [("ISBN","isbn:123"),("arxivId","arxiv:2401.12345"),("PMID","pmid:12"),("PMCID","pmcid:PMC1"),("URL","url:https://example.org")] {
+            let v = json!({field:expected.split_once(':').unwrap().1});
+            assert_eq!(public_id(&v),expected);
+        }
+        assert_eq!(public_id(&json!({"URL":"javascript:alert(1)"})), "-");
+    }
     #[test]
     fn wire_fixtures() {
         let fixtures: Value = serde_json::from_str(include_str!("../../../sites/cite/shared/fixtures.json")).unwrap();
