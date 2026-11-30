@@ -188,6 +188,7 @@ first-row retries; row-anchor picker and backlink labels; bound calendar titles;
 operator names; and date-range filter inputs. The permanent documentation and command
 contract check complete phase 7.5. The normal Git index in this worktree can be stale because commits used a
 temporary index; inspect staged work before resetting it to HEAD outside the sandbox.
+The Electron production build was repeated successfully after the review fixes.
 
 **Open: phase 6c.7, high-fan-out relation paging.** A parent with 20,000 direct children
 and a six-level chain exposed a 6.32 MB window because every `$subitems` ref and label is
