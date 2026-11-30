@@ -279,7 +279,6 @@ pub const DESTRUCTIVE: &[&str] = &[
     "library.autoExport.remove",
     "library.cite.removeStyle",
     "library.bibFile.unlink",
-    "library.canvas.delete",
     "library.review.delete",
     "library.review.batchRemove",
     "library.review.recordsRemove",

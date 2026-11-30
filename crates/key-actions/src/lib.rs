@@ -6,8 +6,7 @@ pub use register::{
     resolve_alias,
 };
 pub mod analysis;
-// Item 15: canvases, source details and reviews.
-pub mod canvases;
+// Item 15: source details and reviews (canvases are org.key.canvas's, plugins/org.key.canvas).
 pub mod reviews;
 pub mod source_details;
 pub mod inbox;

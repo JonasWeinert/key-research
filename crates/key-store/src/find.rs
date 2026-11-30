@@ -560,7 +560,7 @@ mod tests {
         store.create_database("two", &schema).unwrap();
         let source = store.insert_source(serde_json::from_value(json!({"kind":"reference", "title":"Orchid source"})).unwrap()).unwrap();
         let note = store.save_note(None, None, "", "```\n# Canary note\nrest", None).unwrap();
-        let canvas = store.save_canvas(None, Some("Maple canvas"), None).unwrap();
+        let canvas = store.save_canvas(None, Some("Maple canvas"), None, |_, _| Vec::new()).unwrap();
         for (db, id, kind, subject) in [("one","source-a","source",source.id.as_str()), ("two","source-b","source",source.id.as_str()), ("one","note","note",note.id.as_str()), ("one","canvas","canvas",canvas.id.as_str())] {
             store.save_database_row(db, Some(id), "A", Some(&crate::ItemRef::new(kind, subject, None)), json!({"title":"Hidden stale title"}).as_object().unwrap(), "").unwrap();
         }
@@ -580,7 +580,7 @@ mod tests {
         assert!(store.find_database_rows_by_subject_title("heron", 10).unwrap().is_empty());
         store.undo().unwrap();
         assert_eq!(store.find_database_rows_by_subject_title("heron", 10).unwrap().len(), 1);
-        store.save_canvas(Some(&canvas.id), Some("Cedar canvas"), None).unwrap();
+        store.save_canvas(Some(&canvas.id), Some("Cedar canvas"), None, |_, _| Vec::new()).unwrap();
         assert!(store.find_database_rows_by_subject_title("maple", 10).unwrap().is_empty());
         assert_eq!(store.find_database_rows_by_subject_title("cedar", 10).unwrap().len(), 1);
         {

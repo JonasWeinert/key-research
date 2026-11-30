@@ -94,7 +94,7 @@ const METADATA_WRITES: &[&str] = &["store_update", "store_edit", "store_apply_me
 const NOTE_WRITES: &[&str] = &["store_note_save", "store_note_meta", "store_note_delete"];
 /// Backlinks are rewritten by these saves, and titles they show change with renames.
 const LINK_WRITES: &[&str] = &[
-    "store_note_save", "store_note_delete", "store_canvas_save", "store_canvas_delete", "store_update", "store_edit", "store_delete", "store_undo", "store_redo",
+    "store_note_save", "store_note_delete", "store_canvas_save", "store_canvas_create", "store_canvas_delete", "store_update", "store_edit", "store_delete", "store_undo", "store_redo",
     "store_merge_sources", "store_merge_exact", "library_apply_annotations", "library_save_annotations",
 ];
 const ANNOTATION_WRITES: &[&str] = &["library_apply_annotations", "library_save_annotations", "library_import_annotations"];

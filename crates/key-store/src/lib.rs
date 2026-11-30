@@ -65,7 +65,7 @@ pub mod item_view;
 pub use item_view::{ItemFact, cell_text};
 pub use relations::{MapLink, MapNode, RelationMap, TagPage};
 pub use linked::{LinkedDir, LinkedEntries, LinkedFile, LinkedFolder, MAX_PDF_BYTES, MAX_TEXT_BYTES, SyncReport, file_kind};
-pub use links::{Canvas, CanvasSummary, HighlightUse, ItemLinks, ItemRef, Link, LinkEnd, LinkInput, LinkTarget, canvas_links, note_title};
+pub use links::{Canvas, CanvasSummary, HighlightUse, ItemLinks, ItemRef, Link, LinkEnd, LinkInput, LinkTarget, note_title};
 pub use journal::{BatchEdit, JournalEntry, JournalState, Operation};
 pub use retractions::{Notice, notice_for};
 pub use tag_ops::{SourceTags, TagOperation, TagProperty, TagReplace, TagResult, TagSnapshot};
