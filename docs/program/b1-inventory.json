@@ -5201,6 +5201,13 @@
       "dynamic": false
     },
     {
+      "path": "apps/key-office/apps/key/src/renderer/DatabaseSpecimen.tsx",
+      "line": 33,
+      "method": "invoke",
+      "name": "store_find",
+      "dynamic": false
+    },
+    {
       "path": "apps/key-office/apps/key/src/renderer/DuplicatesView.tsx",
       "line": 44,
       "method": "libraryAction",
@@ -10485,7 +10492,7 @@
     "hostDispatchArms": 513,
     "uniqueHostCommands": 485,
     "officeDefinitions": 36,
-    "invocationSites": 954,
+    "invocationSites": 955,
     "dynamicInvocations": 76,
     "registrationSites": 149,
     "dynamicRegistrations": 21
