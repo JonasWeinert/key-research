@@ -49,6 +49,8 @@ export class ApiHttpHandler {
         const workspaces = (await this.deps.session.workspaces()).filter((w) => current.grant.workspaceIds === null || current.grant.workspaceIds.includes(w.id));
         return json(response, 200, { client: current, workspaces, app: { version: this.deps.version ?? null } });
       }
+      // An MCP client whose grant covers exactly one workspace may leave the query out.
+      if (url.pathname === "/mcp" && url.search === "" && client.grant.workspaceIds?.length === 1) url.searchParams.set("workspaceId", client.grant.workspaceIds[0]);
       if ([...url.searchParams.keys()].some(key => key !== "workspaceId") || url.searchParams.getAll("workspaceId").length !== 1) return rejectRequest(400, "invalid_request", "Supply only one workspaceId query parameter");
       const workspaceId = url.searchParams.get("workspaceId")!;
       if (url.pathname === "/v1/actions") {

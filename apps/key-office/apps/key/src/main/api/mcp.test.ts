@@ -41,6 +41,14 @@ describe("official SDK streamable HTTP", () => {
       expect(f.desktop).toHaveBeenCalledWith("actions_run", expect.objectContaining({ params: expect.objectContaining({ workspaceId: "w1" }) }), "w1");
     } finally { await client.close(); }
   });
+  it("serves a one-workspace grant without a workspaceId query", async () => {
+    const f = setup({ workspaceIds: ["w1"] }); const res = new MemoryResponse();
+    await f.handler.handle(request(JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list", params: {} }), { authorization: `Bearer ${f.token}`, "content-type": "application/json", accept: "application/json, text/event-stream" }, "/mcp", "POST"), res.response, 47616);
+    expect(res.statusCode).toBe(200); expect((res.body as { result: { tools: unknown[] } }).result.tools.length).toBeGreaterThan(0);
+    const wide = setup(), refused = new MemoryResponse();
+    await wide.handler.handle(request("{}", { authorization: `Bearer ${wide.token}`, "content-type": "application/json" }, "/mcp", "POST"), refused.response, 47616);
+    expect(refused.statusCode).toBe(400);
+  });
   it("enforces scopes, fresh bearer auth and strict Origin on the MCP endpoint", async () => {
     const f = setup({ readOnly: true, preapprovedDestructive: false }); const { client } = await sdkHttpClient(f.handler, f.token);
     try { expect(await client.callTool({ name: "ui.tab.close", arguments: { windowId: 1, tabId: "t1" } })).toMatchObject({ isError: true, structuredContent: { error: { code: "scope_denied" } } }); expect(f.close).not.toHaveBeenCalled(); }

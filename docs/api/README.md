@@ -143,7 +143,7 @@ mapping is one-to-one; a catalogue test keeps it so. `tools/call` also accepts t
 action id for older clients, but `tools/list` never lists it.
 
 Every MCP connection serves one workspace (`?workspaceId=`, or the workspace `key mcp` was
-given). An action's `workspaceId` parameter is optional over MCP: when a call leaves it out,
+given; a client whose grant covers exactly one workspace may leave the query out). An action's `workspaceId` parameter is optional over MCP: when a call leaves it out,
 Key fills in that workspace, as the `key` command line does. A `workspaceId` that names
 another workspace is refused.
 
