@@ -128,3 +128,20 @@ it("provides contract-shaped formula and rollup fixtures", async () => {
   const source = await invoke<{ fields: { id: string; of: string }[] }>("store_database_rollup_fields", { databaseId: "specimen", relation: "relation" });
   expect(source.fields).toContainEqual(expect.objectContaining({ id: "title", of: "source" }));
 });
+
+
+it("groups relation rows by the first anchored reference and windows within that group", async () => {
+  const invoke = createDatabaseSpecimen();
+  const ref = { kind: "record", id: "project", anchor: "row:child" };
+  await invoke("store_database_apply", { ops: [
+    { type: "setCell", rowId: "row-0", columnId: "relation", value: [ref, { kind: "record", id: "other" }] },
+    { type: "setCell", rowId: "row-1", columnId: "relation", value: [ref] },
+    { type: "setCell", rowId: "row-2", columnId: "relation", value: [] },
+  ] });
+  const result = await invoke<{ total: number; groups: { key: string; value: unknown; count: number; offset: number }[]; rows: { id: string }[]; resolvedRefs: unknown[] }>("store_database_window", { view: { group: "relation" }, group: "record:project#row:child", offset: 1, limit: 1 });
+  expect(result.groups[0]).toEqual({ key: "record:project#row:child", value: ref, count: 2, offset: 0 });
+  expect(result.groups.find(group => group.key === "")?.value).toBeNull();
+  expect(result.total).toBe(2);
+  expect(result.rows.map(row => row.id)).toEqual(["row-1"]);
+  expect(result.resolvedRefs).toContainEqual(expect.objectContaining(ref));
+});

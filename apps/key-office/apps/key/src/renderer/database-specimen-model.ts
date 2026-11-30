@@ -2,6 +2,7 @@ import type {
   DatabaseColumn,
   DatabaseFilter,
   DatabaseRow,
+  DatabaseRef,
   DatabaseViewSpec,
   ResolvedDatabaseRef,
 } from "./database-client";
@@ -135,6 +136,14 @@ export function createDatabaseSpecimen(): Invoke {
     if (filter.op === "onOrBefore") return compareDate(date.start, filter.value) <= 0;
     return false;
   };
+  const relationValue = (row: DatabaseRow): DatabaseRef | null => {
+    const value = row.cells.relation;
+    return Array.isArray(value) && value.length ? value[0] as DatabaseRef : null;
+  };
+  const relationKey = (row: DatabaseRow): string => {
+    const value = relationValue(row);
+    return value ? `${value.kind}:${value.id}${value.anchor ? `#${value.anchor}` : ""}` : "";
+  };
   const filtered = (view: DatabaseViewSpec) => {
     let result = rows.filter((row) =>
       (!view.filter || matches(row, view.filter)) &&
@@ -145,6 +154,10 @@ export function createDatabaseSpecimen(): Invoke {
         options.findIndex((option) => option.id === a.cells.status) -
         options.findIndex((option) => option.id === b.cells.status)
       );
+    }
+    if (view.group === "relation") {
+      const order = [...new Set(result.map(relationKey))];
+      result = [...result].sort((a, b) => order.indexOf(relationKey(a)) - order.indexOf(relationKey(b)));
     }
     if (view.nested && !view.filter) {
       const ordered: typeof result = [];
@@ -192,8 +205,14 @@ export function createDatabaseSpecimen(): Invoke {
           offset += count;
           return [group];
         })
-        : [];
-      const ordered = typeof args.group === "string" && view.group === "status" ? visible.filter(row => String(row.cells.status ?? "") === args.group) : visible;
+        : view.group === "relation" ? [...new Set(visible.map(relationKey))].map(key => {
+          const members = visible.filter(row => relationKey(row) === key);
+          const group = { key, value: relationValue(members[0]), count: members.length, offset };
+          offset += members.length;
+          return group;
+        }) : [];
+      const ordered = typeof args.group === "string" && view.group === "status" ? visible.filter(row => String(row.cells.status ?? "") === args.group)
+        : typeof args.group === "string" && view.group === "relation" ? visible.filter(row => relationKey(row) === args.group) : visible;
       return {
         revision,
         total: ordered.length,
@@ -204,7 +223,10 @@ export function createDatabaseSpecimen(): Invoke {
           const children = rows.filter(item => parents.get(item.id) === row.id);
           return { ...row, parentId: parents.get(row.id) ?? null, depth, childCount: children.length, childDone: doneColumn ? children.filter(item => item.cells[doneColumn!] === true).length : 0, context: false };
         }),
-        resolvedRefs: refs,
+        resolvedRefs: view.group === "relation" ? [...refs, ...groups.flatMap(group => {
+          const ref = group.value as DatabaseRef | null;
+          return ref && !refs.some(item => item.kind === ref.kind && item.id === ref.id && (item.anchor ?? null) === (ref.anchor ?? null)) ? [{ ...ref, title: ref.id, exists: true }] : [];
+        })] : refs,
       } as T;
     }
     if (command === "store_database_row_position") {
