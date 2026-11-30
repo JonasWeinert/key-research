@@ -19,4 +19,6 @@ export const shellSpecimens = {
   "shell-home": shell("home"),
   "shell-library": shell("sources"),
   "shell-search": shell("search"),
+  // The Inbox with what two feeds brought and a work saved by the user (org.key.feeds' gate).
+  "shell-inbox": shell("inbox"),
 } satisfies Record<string, ShellSpecimen>;
