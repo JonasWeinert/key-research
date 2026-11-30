@@ -385,6 +385,13 @@ what you touched until the last phase.
 
 ## Progress and deviations
 
+- The built-in parent and subitem relations now sort by resolved row titles and can be
+  used for grouping, including group-local windows. Row-anchor labels for bound rows
+  resolve their subject titles in batches and update after a library change. Focused
+  sorting, grouping, bound-subject rename, parent-filter, nested-window, rollup, preview
+  and dispatch tests passed. Phase 6.10 remains open for the interface progress cell and
+  its dependency on computed rollup targets in 6.3.
+
 - Phase 6.19c's host work is complete. Rollup-field discovery returns the target
   database's columns or the source lookup catalog and defined custom properties; the
   source-property ID distinction is documented under Contract changes. Focused tests

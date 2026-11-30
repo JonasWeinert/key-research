@@ -706,6 +706,7 @@ impl Lifecycle {
         id: &str,
         token: u64,
         generation: u64,
+        include_tree: bool,
     ) -> Result<Option<Vec<ItemRef>>, String> {
         let mut offset = 0;
         let mut refs = std::collections::HashSet::new();
@@ -729,7 +730,7 @@ impl Lifecycle {
                 return Ok(None);
             };
             let length = entry.snapshot.len();
-            refs.extend(entry.snapshot.refs_range(offset, SNAPSHOT_CHUNK));
+            refs.extend(entry.snapshot.refs_range(offset, SNAPSHOT_CHUNK, include_tree));
             drop(cache);
             offset = offset.saturating_add(SNAPSHOT_CHUNK);
             if offset >= length {
@@ -791,7 +792,8 @@ impl Lifecycle {
             if needs_titles && !entry.resolved_ready && !entry.snapshot.has_cached_view(view)? {
                 let token = entry.token;
                 drop(cache);
-                let Some(refs) = self.refs_in_steps(id, token, generation)? else {
+                let include_tree = view.sorts.iter().any(|sort| matches!(sort.column.as_str(), "$parent" | "$subitems"));
+                let Some(refs) = self.refs_in_steps(id, token, generation, include_tree)? else {
                     cache = self
                         .0
                         .cache
@@ -1520,7 +1522,26 @@ pub fn resolve(
             title: record.title,
         })
         .collect::<Vec<_>>();
-    store.resolve_item_refs_with_records(refs, &records)
+    let mut ends = store.resolve_item_refs_with_records(refs, &records)?;
+    let row_ids: Vec<_> = ends.iter().filter(|end| end.kind == "record" && end.exists)
+        .filter_map(|end| end.anchor.as_deref()?.strip_prefix("row:").map(str::to_owned))
+        .collect();
+    if !row_ids.is_empty() {
+        let subjects = store.database_row_search_subjects(&row_ids)?;
+        let refs: Vec<_> = subjects.values().cloned().collect();
+        let resolved: HashMap<_, _> = resolve(store, library, &refs)?.into_iter()
+            .map(|end| ((end.kind.clone(), end.id.clone()), end)).collect();
+        for end in &mut ends {
+            let subject = end.anchor.as_deref().and_then(|anchor| anchor.strip_prefix("row:"))
+                .and_then(|id| subjects.get(id));
+            if let Some(subject) = subject {
+                if let Some(target) = resolved.get(&(subject.kind.clone(), subject.id.clone())).filter(|target| target.exists) {
+                    end.anchor_label = Some(target.title.clone());
+                }
+            }
+        }
+    }
+    Ok(ends)
 }
 
 #[cfg(test)]
@@ -1706,6 +1727,75 @@ mod tests {
         assert!(store.find_with_database_rows(&other, &[], &rows, None).unwrap().titles.is_empty());
         library.delete_table_record(&table.id).unwrap();
         assert!(find_rows(&store, &library, "spar", 10).unwrap().is_empty());
+    }
+
+    #[test]
+    fn builtin_parent_sort_and_row_labels_follow_bound_subject_renames() {
+        use key_store::databases::{DatabaseOp, ViewSort};
+        let root = tempfile::tempdir().unwrap();
+        let store = Store::open(root.path()).unwrap();
+        let library = key_library::Library::open(root.path()).unwrap();
+        let lifecycle = Lifecycle::default();
+        let table = lifecycle.create(&store, &library, "Tree").unwrap();
+        let source = store.insert_source(serde_json::from_value(json!({"kind":"reference", "title":"Alpha"})).unwrap()).unwrap();
+        let revision = store.database(&table.id).unwrap().unwrap().revision;
+        let ops: Vec<DatabaseOp> = serde_json::from_value(json!([
+            {"type":"addRow","rowId":"bound","rank":"A","subject":{"kind":"source","id":source.id}},
+            {"type":"addRow","rowId":"ordinary","rank":"B","cells":{"title":"Middle"}},
+            {"type":"addRow","rowId":"child-bound","rank":"C","parentId":"bound"},
+            {"type":"addRow","rowId":"child-ordinary","rank":"D","parentId":"ordinary"}
+        ])).unwrap();
+        lifecycle.apply(&store, &library, &table.id, revision, &ops).unwrap();
+        let item = ItemRef::new("record", &table.id, Some("row:bound"));
+        assert_eq!(resolve(&store, &library, &[item.clone()]).unwrap()[0].anchor_label.as_deref(), Some("Alpha"));
+        let view = ViewSpec { sorts:vec![ViewSort { column:"$parent".into(), descending:false }], ..Default::default() };
+        let first = lifecycle.window(&store, &library, &table.id, &view, 0, 2).unwrap();
+        assert_eq!(first.rows.iter().map(|row| row.id.as_str()).collect::<Vec<_>>(), ["child-bound", "child-ordinary"]);
+        store.update_source(&source.id, json!({"title":"Zulu"}).as_object().unwrap()).unwrap();
+        crate::events::library_changed();
+        assert_eq!(resolve(&store, &library, &[item]).unwrap()[0].anchor_label.as_deref(), Some("Zulu"));
+        let next = lifecycle.window(&store, &library, &table.id, &view, 0, 2).unwrap();
+        assert_eq!(next.rows.iter().map(|row| row.id.as_str()).collect::<Vec<_>>(), ["child-ordinary", "child-bound"]);
+    }
+
+    #[test]
+    fn builtin_tree_relations_sort_by_resolved_row_titles() {
+        use key_store::databases::{DatabaseOp, ViewSort};
+        let root = tempfile::tempdir().unwrap();
+        let store = Store::open(root.path()).unwrap();
+        let library = key_library::Library::open(root.path()).unwrap();
+        let lifecycle = Lifecycle::default();
+        let table = lifecycle.create(&store, &library, "Tree").unwrap();
+        let revision = store.database(&table.id).unwrap().unwrap().revision;
+        let ops: Vec<DatabaseOp> = serde_json::from_value(json!([
+            {"type":"addRow","rowId":"root-z","rank":"A","cells":{"title":"Zulu"}},
+            {"type":"addRow","rowId":"root-a","rank":"B","cells":{"title":"Alpha"}},
+            {"type":"addRow","rowId":"child-z","rank":"C","parentId":"root-z","cells":{"title":"Beta"}},
+            {"type":"addRow","rowId":"child-a","rank":"D","parentId":"root-a","cells":{"title":"Zebra"}}
+        ])).unwrap();
+        lifecycle.apply(&store, &library, &table.id, revision, &ops).unwrap();
+        let sort = |column: &str| ViewSpec { sorts:vec![ViewSort { column:column.into(), descending:false }], ..Default::default() };
+        let parent = lifecycle.window(&store, &library, &table.id, &sort("$parent"), 0, 4).unwrap();
+        assert_eq!(parent.rows.iter().map(|row| row.id.as_str()).collect::<Vec<_>>(), ["child-a", "child-z", "root-z", "root-a"]);
+        let descending = ViewSpec { sorts:vec![ViewSort { column:"$parent".into(), descending:true }], ..Default::default() };
+        let parent = lifecycle.window(&store, &library, &table.id, &descending, 0, 4).unwrap();
+        assert_eq!(parent.rows.iter().map(|row| row.id.as_str()).collect::<Vec<_>>(), ["child-z", "child-a", "root-z", "root-a"]);
+        let children = lifecycle.window(&store, &library, &table.id, &sort("$subitems"), 0, 4).unwrap();
+        assert_eq!(children.rows.iter().map(|row| row.id.as_str()).collect::<Vec<_>>(), ["root-z", "root-a", "child-z", "child-a"]);
+        let parent_group = ViewSpec { group:Some("$parent".into()), ..Default::default() };
+        let key = format!("record:{}#row:root-a", table.id);
+        let group = lifecycle.group_window(&store, &library, &table.id, &parent_group, &key, 0, 2).unwrap();
+        assert_eq!(group.total, 1);
+        assert_eq!(group.rows[0].id, "child-a");
+        let child_group = ViewSpec { group:Some("$subitems".into()), ..Default::default() };
+        let key = format!("record:{}#row:child-z", table.id);
+        let group = lifecycle.group_window(&store, &library, &table.id, &child_group, &key, 0, 2).unwrap();
+        assert_eq!(group.total, 1);
+        assert_eq!(group.rows[0].id, "root-z");
+        let revision = store.database(&table.id).unwrap().unwrap().revision;
+        lifecycle.apply(&store, &library, &table.id, revision, &[DatabaseOp::SetCell { row_id:"root-z".into(), column_id:"title".into(), value:json!("Aardvark") }]).unwrap();
+        let parent = lifecycle.window(&store, &library, &table.id, &sort("$parent"), 0, 4).unwrap();
+        assert_eq!(parent.rows.iter().take(2).map(|row| row.id.as_str()).collect::<Vec<_>>(), ["child-z", "child-a"]);
     }
 
     #[test]

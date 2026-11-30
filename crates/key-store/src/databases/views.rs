@@ -447,6 +447,18 @@ fn projected_value<'a>(
     }
     row.value(index, column)
 }
+
+fn grouped_value<'a>(row: &'a CompactRow, index: usize, column: &'a Column, formulas: Option<&'a RowFormulaCache>, subitems: &'a HashMap<&str, Json>, database_id: &str) -> std::borrow::Cow<'a, Json> {
+    if column.id == "$parent" {
+        return std::borrow::Cow::Owned(Json::Array(row.parent_id.as_deref().map(|parent| {
+            serde_json::json!({"kind":"record", "id":database_id, "anchor":format!("row:{parent}")})
+        }).into_iter().collect()));
+    }
+    if column.id == "$subitems" {
+        return std::borrow::Cow::Borrowed(subitems.get(row.id.as_str()).unwrap_or(&Json::Null));
+    }
+    projected_value(row, index, column, formulas)
+}
 pub(super) fn snapshot_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<SnapshotRow> {
     let kind: Option<String> = r.get(2)?;
     let id: Option<String> = r.get(3)?;
@@ -827,13 +839,14 @@ impl TableSnapshot {
     /// Relation titles are required for searching or sorting relation columns.
     pub fn view_uses_relation_titles(&self, spec: &ViewSpec) -> bool {
         let columns = &self.database.schema.columns;
-        columns.iter().any(|column| column.kind == "relation")
+        spec.sorts.iter().any(|sort| matches!(sort.column.as_str(), "$parent" | "$subitems"))
+            || (columns.iter().any(|column| column.kind == "relation")
             && (!spec.search.trim().is_empty()
                 || spec.sorts.iter().any(|sort| {
                     columns
                         .iter()
                         .any(|column| column.kind == "relation" && column.id == sort.column)
-                }))
+                })))
     }
     /// Whether this view needs lookup values across the full row set to evaluate it.
     pub fn view_uses_lookups(&self, spec: &ViewSpec) -> bool {
@@ -1112,10 +1125,10 @@ impl TableSnapshot {
     }
     /// Distinct refs needed to search relation titles throughout this snapshot.
     pub fn refs(&self) -> Vec<ItemRef> {
-        self.refs_range(0, self.rows.len())
+        self.refs_range(0, self.rows.len(), false)
     }
     /// Reference identities in a bounded range of snapshot rows.
-    pub fn refs_range(&self, offset: usize, limit: usize) -> Vec<ItemRef> {
+    pub fn refs_range(&self, offset: usize, limit: usize, include_tree: bool) -> Vec<ItemRef> {
         let columns = self
             .database
             .schema
@@ -1127,6 +1140,10 @@ impl TableSnapshot {
         let mut refs = HashSet::new();
         for row in self.rows.iter().skip(offset).take(limit) {
             refs.extend(row.subject.iter().cloned());
+            if include_tree && row.parent_id.is_some() {
+                refs.insert(ItemRef::new("record", &self.database.id, Some(&format!("row:{}", row.id))));
+                refs.insert(ItemRef::new("record", &self.database.id, Some(&format!("row:{}", row.parent_id.as_deref().unwrap()))));
+            }
             for (index, column) in &columns {
                 if let Some(values) = row.value(*index, column).as_array() {
                     refs.extend(
@@ -1338,19 +1355,25 @@ impl TableSnapshot {
             .sorts
             .iter()
             .map(|s| {
+                if matches!(s.column.as_str(), "$parent" | "$subitems") {
+                    return Ok((s, None));
+                }
                 let c = self.column(&s.column)?;
-                Ok((
+                Ok((s, Some((
                     self.column_index(&s.column)?,
                     c,
                     self.effective_type(c, &types),
-                    s.descending,
-                ))
+                ))))
             })
             .collect::<Result<Vec<_>>>()?;
+        let parent_column = Column { id:"$parent".into(), name:"Parent".into(), kind:"relation".into(), config:Json::Null };
+        let subitems_column = Column { id:"$subitems".into(), name:"Sub-items".into(), kind:"relation".into(), config:Json::Null };
         let group = spec
             .group
             .as_ref()
             .map(|id| -> Result<_> {
+                if id == "$parent" { return Ok((usize::MAX, &parent_column, column_type("relation").unwrap())); }
+                if id == "$subitems" { return Ok((usize::MAX, &subitems_column, column_type("relation").unwrap())); }
                 let c = self.column(id)?;
                 Ok((self.column_index(id)?, c, self.effective_type(c, &types)))
             })
@@ -1365,7 +1388,9 @@ impl TableSnapshot {
             .map(|(i, c)| (i, c, self.effective_type(c, &types)))
             .collect::<Vec<_>>();
         let mut subitems = HashMap::new();
-        if spec.filter.as_ref().is_some_and(uses_subitems) {
+        if spec.filter.as_ref().is_some_and(uses_subitems)
+            || spec.sorts.iter().any(|sort| sort.column == "$subitems")
+            || spec.group.as_deref() == Some("$subitems") {
             for row in self.rows.iter() {
                 if let Some(parent) = row.parent_id.as_deref() {
                     let value = subitems.entry(parent).or_insert_with(|| Json::Array(Vec::new()));
@@ -1393,21 +1418,32 @@ impl TableSnapshot {
             .filter(|(i, _)| spec.nested || matches[*i])
             .map(|(i, row)| {
                 let group_key = group.map(|(i, c, t)| group_sort(c, t,
-                    &projected_value(row, i, c, self.formulas.as_ref()),
+                    &grouped_value(row, i, c, self.formulas.as_ref(), &subitems, &self.database.id),
                     c.kind == "date" || types.get(&c.id) == Some(&"date"), offset));
                 let keys = sorts
                     .iter()
-                    .map(|(i, c, t, _)| {
-                        let value = projected_value(row, *i, c, self.formulas.as_ref());
-                        if c.kind == "relation"
-                            && value.as_array().is_some_and(|items| !items.is_empty())
-                        {
-                            SortKey::Text(
-                                t.search_text(&value, &c.config, &self.resolved)
-                                    .to_lowercase(),
-                            )
+                    .map(|(sort, stored)| {
+                        if let Some((i, c, t)) = stored {
+                            let value = projected_value(row, *i, c, self.formulas.as_ref());
+                            if c.kind == "relation" && value.as_array().is_some_and(|items| !items.is_empty()) {
+                                SortKey::Text(t.search_text(&value, &c.config, &self.resolved).to_lowercase())
+                            } else {
+                                t.sort_key(&value, &c.config)
+                            }
                         } else {
-                            t.sort_key(&value, &c.config)
+                            let refs: Vec<ItemRef> = if sort.column == "$parent" {
+                                row.parent_id.as_deref().map(|parent| ItemRef::new("record", &self.database.id, Some(&format!("row:{parent}")))).into_iter().collect()
+                            } else {
+                                subitems.get(row.id.as_str()).and_then(Json::as_array).into_iter().flatten()
+                                    .filter_map(|item| serde_json::from_value(item.clone()).ok()).collect()
+                            };
+                            if refs.is_empty() { SortKey::Null } else {
+                                let text = refs.iter().map(|item| {
+                                    self.resolved.get(item).map(|end| format!("{} {}", end.title, end.anchor_label.as_deref().unwrap_or("")))
+                                        .unwrap_or_else(|| item.anchor.clone().unwrap_or_else(|| item.id.clone()))
+                                }).collect::<Vec<_>>().join(" ").to_lowercase();
+                                SortKey::Text(text)
+                            }
                         }
                     })
                     .collect::<Vec<_>>();
@@ -1422,12 +1458,12 @@ impl TableSnapshot {
                         return order;
                     }
                 }
-                for (i, (_, _, _, descending)) in sorts.iter().enumerate() {
+                for (i, (sort, _)) in sorts.iter().enumerate() {
                     let x = &a.2[i];
                     let y = &b.2[i];
                     let order = x.compare(y);
                     if order != Ordering::Equal {
-                        return if *descending
+                        return if sort.descending
                             && !matches!(x, SortKey::Null)
                             && !matches!(y, SortKey::Null)
                         {
@@ -1462,7 +1498,7 @@ impl TableSnapshot {
                     let mut end = start + 1;
                     while end < tree.len() && tree[end].depth != 0 { end += 1; }
                     let row = &self.rows[tree[start].position];
-                    let key = group_sort(col, ty, &projected_value(row, column_index, col, self.formulas.as_ref()),
+                    let key = group_sort(col, ty, &grouped_value(row, column_index, col, self.formulas.as_ref(), &subitems, &self.database.id),
                         col.kind == "date" || types.get(&col.id) == Some(&"date"), offset);
                     sections.push((start, end, key));
                     start = end;
@@ -1474,7 +1510,7 @@ impl TableSnapshot {
                         groups.last_mut().unwrap().count += end - start;
                     } else {
                         let row = &self.rows[tree[*start].position];
-                        let (_, value, key) = group_projection(col, ty, &projected_value(row, column_index, col, self.formulas.as_ref()),
+                        let (_, value, key) = group_projection(col, ty, &grouped_value(row, column_index, col, self.formulas.as_ref(), &subitems, &self.database.id),
                             col.kind == "date" || types.get(&col.id) == Some(&"date"), offset);
                         groups.push(ViewGroup {
                             key, value,
@@ -1509,7 +1545,7 @@ impl TableSnapshot {
                     groups.last_mut().unwrap().count += 1;
                 } else {
                     let (_, value, group_key) = group_projection(col, ty,
-                        &projected_value(&self.rows[*i], column_index, col, self.formulas.as_ref()),
+                        &grouped_value(&self.rows[*i], column_index, col, self.formulas.as_ref(), &subitems, &self.database.id),
                         col.kind == "date" || types.get(&col.id) == Some(&"date"), offset);
                     groups.push(ViewGroup {
                         key: group_key,
