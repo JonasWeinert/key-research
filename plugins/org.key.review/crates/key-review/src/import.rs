@@ -1,5 +1,5 @@
 // Records in: files (RIS, BibTeX, EndNote XML and tagged, PubMed MEDLINE/.nbib, MODS, CSV/TSV,
-// CSL-JSON, all through key-biblio), library sources, and database search results; then de-duplication against
+// CSL-JSON, read by key-biblio through the host), library sources, and database search results; then de-duplication against
 // what the review already has with the library's duplicate matcher (key_store::duplicates).
 use crate::events::uuid7;
 use crate::model::RecordMeta;
@@ -76,42 +76,88 @@ pub fn from_source(source: &Source) -> RecordMeta {
     meta
 }
 
+/// What a records-file reader answers: the format it detected (none when it cannot tell),
+/// whether it is PubMed's MEDLINE, the records as library sources and its warnings. At run
+/// time the host's `bibtex.records` seam (key-biblio) reads files; the review never links a
+/// reader itself.
+#[derive(Debug, Default, serde::Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct ReadFile {
+    pub format: Option<String>,
+    pub medline: bool,
+    pub records: Vec<SourceInput>,
+    pub warnings: Vec<String>,
+}
+
+/// Reads a records file (RIS, BibTeX, EndNote, MEDLINE, MODS, CSV, CSL-JSON).
+pub trait Formats {
+    fn read(&self, content: &str, file_name: Option<&str>) -> Result<ReadFile, String>;
+}
+
 /// Detects the format and reads the records.
-pub fn parse_file(content: &str, file_name: Option<&str>) -> Result<ParsedFile, String> {
-    let format = key_biblio::detect(content, file_name).ok_or("Key cannot tell this file's format. Use RIS, BibTeX, EndNote XML, PubMed (.nbib) or CSV.")?;
-    if format == key_biblio::Format::Medline {
-        let records = parse_medline(content);
+pub fn parse_file(content: &str, file_name: Option<&str>, formats: &dyn Formats) -> Result<ParsedFile, String> {
+    let read = formats.read(content, file_name)?;
+    let format = read.format.ok_or("Key cannot tell this file's format. Use RIS, BibTeX, EndNote XML, PubMed (.nbib) or CSV.")?;
+    if read.medline {
+        let records = medline_records(&read.records);
         if records.is_empty() {
             return Err("No PubMed records found in this file".into());
         }
-        return Ok(ParsedFile { format: format.label().into(), records, warnings: Vec::new() });
+        return Ok(ParsedFile { format, records, warnings: Vec::new() });
     }
-    let parsed = key_biblio::parse(content, format, &|_, _| {})?;
-    let records: Vec<RecordMeta> = parsed.records.iter().map(|r| from_input(&r.source)).collect();
+    let records: Vec<RecordMeta> = read.records.iter().map(from_input).collect();
     if records.is_empty() {
-        return Err(format!("No records found in this {} file", format.label()));
+        return Err(format!("No records found in this {format} file"));
     }
-    Ok(ParsedFile { format: format.label().into(), records, warnings: parsed.warnings.iter().map(|w| format!("Line {}: {}", w.line, w.message)).collect() })
+    Ok(ParsedFile { format, records, warnings: read.warnings })
 }
 
 /// PubMed's MEDLINE format (.nbib), read by key-biblio; the publication types (which
 /// screening rules look at) are kept as a list.
-pub fn parse_medline(content: &str) -> Vec<RecordMeta> {
-    let (records, _) = key_biblio::medline::parse(content.trim_start_matches('\u{feff}'), &|_, _| {});
-    records
+pub fn medline_records(sources: &[SourceInput]) -> Vec<RecordMeta> {
+    sources
         .iter()
-        .map(|record| {
-            let mut meta = from_input(&record.source);
+        .map(|source| {
+            let mut meta = from_input(source);
             // The name review records from PubMed have always carried (screening rules match it).
             if meta.item_type == "article" {
                 meta.item_type = "journalArticle".into();
             }
-            if let Some(types) = record.source.properties.get("medline.PT").and_then(Json::as_str) {
+            if let Some(types) = source.properties.get("medline.PT").and_then(Json::as_str) {
                 meta.extra.insert("publicationTypes".into(), Json::from(types.split("; ").collect::<Vec<_>>()));
             }
             meta
         })
         .collect()
+}
+
+/// The tests' reader: key-biblio itself, as the host's seam reads files.
+#[cfg(test)]
+pub(crate) struct Biblio;
+#[cfg(test)]
+impl Formats for Biblio {
+    fn read(&self, content: &str, file_name: Option<&str>) -> Result<ReadFile, String> {
+        let Some(format) = key_biblio::detect(content, file_name) else { return Ok(ReadFile::default()) };
+        if format == key_biblio::Format::Medline {
+            let (records, _) = key_biblio::medline::parse(content.trim_start_matches('\u{feff}'), &|_, _| {});
+            return Ok(ReadFile { format: Some(format.label().into()), medline: true, records: records.into_iter().map(|r| r.source).collect(), warnings: Vec::new() });
+        }
+        let parsed = key_biblio::parse(content, format, &|_, _| {})?;
+        Ok(ReadFile {
+            format: Some(format.label().into()),
+            medline: false,
+            records: parsed.records.into_iter().map(|r| r.source).collect(),
+            warnings: parsed.warnings.iter().map(|w| format!("Line {}: {}", w.line, w.message)).collect(),
+        })
+    }
+}
+#[cfg(test)]
+pub(crate) fn parse_test(content: &str, file_name: Option<&str>) -> Result<ParsedFile, String> {
+    parse_file(content, file_name, &Biblio)
+}
+#[cfg(test)]
+pub(crate) fn parse_medline(content: &str) -> Vec<RecordMeta> {
+    medline_records(&Biblio.read(content, Some("pubmed.nbib")).map(|r| r.records).unwrap_or_default())
 }
 
 /// The duplicate matcher's view of a record.
@@ -182,18 +228,18 @@ mod tests {
         assert_eq!(r[0].year, Some(2019));
         assert_eq!(r[0].journal, "Journal of Examples");
         assert_eq!(r[1].year, Some(2001));
-        assert!(parse_file(NBIB, Some("pubmed.nbib")).unwrap().format.contains("PubMed"));
+        assert!(parse_test(NBIB, Some("pubmed.nbib")).unwrap().format.contains("PubMed"));
     }
 
     #[test]
     fn reads_ris_and_bibtex_through_biblio() {
         let ris = "TY  - JOUR\nTI  - Tea and sleep\nAU  - Doe, Jane\nPY  - 2015\nDO  - 10.1000/tea\nAB  - Short.\nER  - \n";
-        let p = parse_file(ris, Some("export.ris")).unwrap();
+        let p = parse_test(ris, Some("export.ris")).unwrap();
         assert_eq!(p.records[0].title, "Tea and sleep");
         assert_eq!(p.records[0].year, Some(2015));
         assert_eq!(p.records[0].doi, "10.1000/tea");
         let bib = "@article{doe2015, title={Tea and sleep}, author={Doe, Jane}, year={2015}}";
-        assert_eq!(parse_file(bib, Some("x.bib")).unwrap().records.len(), 1);
+        assert_eq!(parse_test(bib, Some("x.bib")).unwrap().records.len(), 1);
     }
 
     #[test]

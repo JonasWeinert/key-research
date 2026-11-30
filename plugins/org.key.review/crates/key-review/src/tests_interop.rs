@@ -38,7 +38,7 @@ pub(crate) fn bcg_review() -> (Reviews, String, String, Vec<String>) {
     });
     reviews.save_protocol(&id, p, "", &owner, false, &NoLibrary).unwrap();
     let ris: String = BCG.iter().enumerate().map(|(i, (.., name))| format!("TY  - JOUR\nTI  - Invented vaccine trial number {i}\nAU  - {name}, A.\nPY  - {}\nDO  - 10.9999/bcg.{i}\nER  - \n", 1940 + i * 3)).collect();
-    let parsed = crate::import::parse_file(&ris, Some("t.ris")).unwrap();
+    let parsed = crate::import::parse_test(&ris, Some("t.ris")).unwrap();
     let batch = Batch { kind: "file".into(), group: "databases".into(), name: "Example".into(), file_name: "t.ris".into(), ..Default::default() };
     reviews.import(&id, batch, parsed.records, &owner, &NoLibrary).unwrap();
     let mut records: Vec<(String, String)> = reviews.read(&id, |s, conn| Ok(crate::store::all_metas(conn, &id)?.into_iter().filter(|m| s.record(&m.id).is_some_and(|r| s.active(r))).map(|m| (m.id.clone(), m.title.clone())).collect())).unwrap();

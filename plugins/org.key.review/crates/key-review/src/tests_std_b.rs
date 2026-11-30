@@ -27,7 +27,7 @@ fn setup() -> (Reviews, String, String) {
     p.rules.ft.reviewers = 1;
     p.criteria = crate::templates::suggested_criteria(&p.question);
     reviews.save_protocol(&id, p, "", &owner, false, &NoLibrary).unwrap();
-    let parsed = crate::import::parse_file(RIS, Some("search.ris")).unwrap();
+    let parsed = crate::import::parse_test(RIS, Some("search.ris")).unwrap();
     let batch = Batch { kind: "file".into(), group: "databases".into(), name: "Example database".into(), searched_at: "2026-01-10".into(), ..Default::default() };
     reviews.import(&id, batch, parsed.records, &owner, &NoLibrary).unwrap();
     (reviews, id, owner)

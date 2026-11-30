@@ -67,6 +67,19 @@ pub struct ActionContribution {
     pub result: Value,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub when: Option<When>,
+    /// Where a compiled-in package's action runs: its Rust in the workspace's desktop host (the
+    /// default), or its main-process part (`main/plugin.ts`) for work only the app can do, such
+    /// as asking the AI service.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target: Option<ActionTarget>,
+}
+
+/// Where a package's action runs (see [`ActionContribution::target`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum ActionTarget {
+    Desktop,
+    Main,
 }
 
 /// Where a menu entry appears. Ids are stable API; the shell owns their placement.

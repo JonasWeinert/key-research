@@ -1,32 +1,68 @@
-use key_actions::{ErrorCode, desktop_catalogue, desktop_routes, prepare, reviews::action_name};
+// The review's typed actions: the manifest's specs (contributes.actions) and the host command
+// each runs (key_plugin::register! in src/lib.rs), checked as the desktop host checks them.
+use key_plugin::{PrepareError, Prepared};
 use serde_json::{Value, json};
+use std::collections::BTreeMap;
 
-fn reviews() -> Vec<key_actions::Spec> {
-    desktop_catalogue().actions.into_iter().filter(|spec| spec.name.starts_with("library.review.")).collect()
+/// The desktop host's review actions (the manifest's, less the ones main runs).
+fn reviews() -> Vec<Value> {
+    key_review::plugin().specs()
+}
+
+fn prepare(name: &str, params: Value) -> Option<Result<Prepared, PrepareError>> {
+    key_plugin::prepare(&[key_review::plugin()], name, params)
+}
+
+fn routes() -> BTreeMap<&'static str, &'static str> {
+    key_review::plugin().actions.iter().copied().collect()
+}
+
+/// `review_fulltext_to_library` → `library.review.fulltextToLibrary`.
+fn action_name(command: &str) -> String {
+    let mut out = String::from("library.review.");
+    let mut upper = false;
+    for c in command.strip_prefix("review_").unwrap_or(command).chars() {
+        if c == '_' {
+            upper = true;
+        } else if upper {
+            out.extend(c.to_uppercase());
+            upper = false;
+        } else {
+            out.push(c);
+        }
+    }
+    out
 }
 
 #[test]
 fn review_actions_are_named_after_their_host_commands() {
     assert_eq!(action_name("review_fulltext_to_library"), "library.review.fulltextToLibrary");
     assert_eq!(action_name("review_get"), "library.review.get");
-    let routes = desktop_routes();
+    let routes = routes();
     let specs = reviews();
     assert_eq!(specs.len(), 145);
+    assert_eq!(routes.len(), 145);
     for spec in &specs {
-        let command = routes[&spec.name];
-        assert_eq!(action_name(command), spec.name);
+        let name = spec["name"].as_str().unwrap();
+        let command = routes[name];
+        assert_eq!(action_name(command), name);
         assert!(command.starts_with("review_"), "{command}");
-        assert_eq!(spec.params["additionalProperties"], false);
+        assert_eq!(spec["params"]["additionalProperties"], false);
+        assert_eq!(spec["target"], "desktop");
     }
-    // Main asks the AI service between two host calls; the bytes are a binary reply.
+    // Main's part runs these: it asks the AI service between two host calls, and reads the
+    // file a full text is.
+    let manifest: Value = serde_json::from_str(key_review::plugin().manifest).unwrap();
+    let main: Vec<&str> = manifest["contributes"]["actions"].as_array().unwrap().iter().filter(|a| a["target"] == "main").map(|a| a["name"].as_str().unwrap()).collect();
+    assert_eq!(main, ["library.review.aiSuggest", "library.review.aiExtract", "library.review.fulltextBytes"]);
     for kept in ["review_ai_suggest", "review_ai_extract", "review_fulltext_bytes"] {
-        assert!(!routes.contains_key(&action_name(kept)), "{kept}");
+        assert!(!routes.contains_key(action_name(kept).as_str()), "{kept}");
     }
     // Only the workspace-wide calls work without naming a review.
     let unscoped: Vec<&str> = specs
         .iter()
-        .filter(|spec| !spec.params["required"].as_array().unwrap().contains(&json!("reviewId")))
-        .map(|spec| spec.name.as_str())
+        .filter(|spec| !spec["params"]["required"].as_array().unwrap().contains(&json!("reviewId")))
+        .map(|spec| spec["name"].as_str().unwrap())
         .collect();
     assert_eq!(unscoped, ["library.review.list", "library.review.create", "library.review.importReview", "library.review.lookup", "library.review.linksForSource", "library.review.linkSuggestionsForSource"]);
 }
@@ -50,7 +86,7 @@ fn review_actions_pass_exact_json_through_including_null_and_omission() {
     ] {
         let mut params = args.clone();
         params["workspaceId"] = json!("one");
-        let call = prepare(name, params).unwrap();
+        let call = prepare(name, params).unwrap().unwrap();
         assert_eq!((call.workspace_id.as_str(), call.command, &call.args), ("one", command, &args), "{name}");
     }
 }
@@ -68,10 +104,11 @@ fn review_actions_reject_open_envelopes_wrong_types_and_missing_reviews() {
     ] {
         let mut params = params;
         params["workspaceId"] = json!("one");
-        assert_eq!(prepare(name, params).unwrap_err().code, ErrorCode::InvalidParams, "{name}");
+        assert!(matches!(prepare(name, params), Some(Err(PrepareError::Invalid(_)))), "{name}");
     }
-    assert_eq!(prepare("library.review.list", json!({"workspaceId":"all"})).unwrap_err().code, ErrorCode::InvalidParams);
-    assert_eq!(prepare("library.review.aiSuggest", json!({"workspaceId":"one"})).unwrap_err().code, ErrorCode::UnknownAction);
+    assert!(matches!(prepare("library.review.list", json!({"workspaceId":"all"})), Some(Err(PrepareError::Invalid(_)))));
+    // Main's actions are not the host's to prepare.
+    assert!(prepare("library.review.aiSuggest", json!({"workspaceId":"one"})).is_none());
 }
 
 #[test]
@@ -86,13 +123,14 @@ fn every_review_schema_example_prepares_its_own_command() {
             _ => json!({"any":true}),
         }
     }
-    let routes = desktop_routes();
+    let routes = routes();
     for spec in reviews() {
+        let name = spec["name"].as_str().unwrap();
         let mut params = json!({});
-        for key in spec.params["required"].as_array().unwrap().iter().filter_map(Value::as_str) {
-            params[key] = if key == "workspaceId" { json!("one") } else { example(&spec.params["properties"][key]) };
+        for key in spec["params"]["required"].as_array().unwrap().iter().filter_map(Value::as_str) {
+            params[key] = if key == "workspaceId" { json!("one") } else { example(&spec["params"]["properties"][key]) };
         }
-        let call = prepare(&spec.name, params).unwrap_or_else(|e| panic!("{}: {e:?}", spec.name));
-        assert_eq!(call.command, routes[&spec.name]);
+        let call = prepare(name, params).unwrap().unwrap_or_else(|e| panic!("{name}: {e:?}"));
+        assert_eq!(call.command, routes[name]);
     }
 }

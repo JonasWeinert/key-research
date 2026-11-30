@@ -9,6 +9,7 @@ description = "Key research PDF reader desktop application"
 [dependencies]
 # BEGIN plugin packages (apps/key-office/tools/plugin-packages.mjs writes this block)
 key-feeds = { path = "../../plugins/org.key.feeds/crates/key-feeds" }
+key-review = { path = "../../plugins/org.key.review/crates/key-review" }
 # END plugin packages
 key-actions = { path = "../key-actions" }
 key-plugin = { path = "../key-plugin" }
@@ -45,7 +46,6 @@ key-models = { path = "../key-models" }
 key-index = { path = "../key-index" }
 key-zotero = { path = "../key-zotero" }
 key-endnote = { path = "../key-endnote" }
-key-review = { path = "../key-review" }
 key-reference = { path = "../../extensions/key-reference" }
 opendataloader-pdf = { path = "../opendataloader-pdf-rs", default-features = false, features = ["onnx"] }
 [dev-dependencies]

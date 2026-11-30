@@ -1,7 +1,7 @@
 // Linked records against a real library store (no PDF engine: `LinkLibrary` on a plain store,
 // files attached the way the host attaches them). Invented works and bytes.
 use super::*;
-use key_review::model::Batch;
+use crate::model::Batch;
 use key_store::{Creator, SourceInput, Store};
 
 struct TestLibrary {
@@ -16,7 +16,7 @@ impl LinkLibrary for TestLibrary {
     /// As the host: the file copied in by its hash, the one the source had kept beside it.
     fn attach_keeping(&self, id: &str, path: &Path, _root: &Path) -> Result<key_store::Source, String> {
         let before = self.store.source(id)?.ok_or("Source not found")?;
-        let hash = key_index::file_hash(path)?;
+        let hash = file_hash(path)?;
         let stored = self.dir.join(format!("{hash}.pdf"));
         if !stored.is_file() {
             std::fs::copy(path, &stored).map_err(|e| e.to_string())?;
@@ -62,8 +62,8 @@ fn world() -> World {
     let store = Store::open(&root).unwrap();
     let reviews = Reviews::in_memory().unwrap();
     let (review, owner) = reviews.create("Movement", "Ana", None).unwrap();
-    let parsed = import::parse_file(RIS, Some("search.ris")).unwrap();
-    reviews.import(&review, Batch { kind: "file".into(), group: "databases".into(), name: "Example database".into(), ..Default::default() }, parsed.records, &owner, &key_review::NoLibrary).unwrap();
+    let parsed = import::parse_test(RIS, Some("search.ris")).unwrap();
+    reviews.import(&review, Batch { kind: "file".into(), group: "databases".into(), name: "Example database".into(), ..Default::default() }, parsed.records, &owner, &crate::NoLibrary).unwrap();
     let records = reviews.read(&review, |s, _| Ok(s.records.iter().map(|r| r.id.clone()).collect())).unwrap();
     World { _dir: dir, root, library: TestLibrary { store, dir: files }, reviews, review, owner, records }
 }
@@ -84,11 +84,11 @@ fn library_source(w: &World) -> String {
 fn review_file(w: &World, record: &str, bytes: &[u8]) -> String {
     let tmp = w.root.join("upload.pdf");
     std::fs::write(&tmp, bytes).unwrap();
-    let hash = key_index::file_hash(&tmp).unwrap();
+    let hash = file_hash(&tmp).unwrap();
     let dir = files_dir(&w.root, &w.review);
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::copy(&tmp, dir.join(format!("{hash}.pdf"))).unwrap();
-    let file = key_review::derive::FileRef { hash: hash.clone(), name: "walk.pdf".into(), mime: "application/pdf".into(), size: bytes.len() as u64, origin: "upload".into() };
+    let file = crate::derive::FileRef { hash: hash.clone(), name: "walk.pdf".into(), mime: "application/pdf".into(), size: bytes.len() as u64, origin: "upload".into() };
     w.reviews.attach_file(&w.review, record, file, &w.owner).unwrap();
     hash
 }

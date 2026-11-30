@@ -1,36 +1,42 @@
-// Systematic reviews (`review_*`, crates/key-review): the workspace's reviews live in their own
+// Systematic reviews (`review_*`): the workspace's reviews live in their own
 // SQLite file beside the library. Records come from files, the library (sources, a collection,
 // a filter) and database search runs (through the `db_*` commands, never their internals).
 // The library answers the rules' questions about linked sources (custom properties, files) and
 // gets a source when a record needs its full text.
-use super::databases::Databases;
-use super::library_store::Library;
-use super::web_search::{self, StoreLibrary};
-use crate::ipc::{Output, arg, json_output};
-use key_review::derive::Share;
-use key_review::export::AnalysisRequest;
-use key_review::model::{Batch, Choice, Member, Protocol, RecordMeta, Stage};
-use key_review::views::ListQuery;
-use key_review::{Reviews, import};
+use super::{Library, arg, file_hash};
+use crate::derive::Share;
+use crate::export::AnalysisRequest;
+use crate::model::{Batch, Choice, Member, Protocol, RecordMeta, Stage};
+use crate::views::ListQuery;
+use crate::{Reviews, import};
 use key_store::{ListQuery as SourceQuery, SourceInput};
 use serde_json::{Map, Value as Json, json};
 use std::path::Path;
-use std::sync::{Arc, OnceLock};
+use std::collections::HashMap;
+use std::path::PathBuf;
+use std::sync::{Mutex, OnceLock};
 
-#[path = "review_commands/library_links.rs"]
+#[path = "library_links.rs"]
 mod library_links;
-#[path = "review_commands/library_sync.rs"]
+#[path = "library_sync.rs"]
 mod library_sync;
 
-static REVIEWS: OnceLock<Result<Reviews, String>> = OnceLock::new();
+/// Each workspace's reviews file, opened once (a host serves one workspace; tests run several).
+static REVIEWS: OnceLock<Mutex<HashMap<PathBuf, &'static Reviews>>> = OnceLock::new();
 
 fn reviews(root: &Path) -> Result<&'static Reviews, String> {
-    REVIEWS.get_or_init(|| Reviews::open(root)).as_ref().map_err(Clone::clone)
+    let mut open = REVIEWS.get_or_init(Default::default).lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(reviews) = open.get(root) {
+        return Ok(reviews);
+    }
+    let reviews: &'static Reviews = Box::leak(Box::new(Reviews::open(root)?));
+    open.insert(root.to_path_buf(), reviews);
+    Ok(reviews)
 }
 
 /// The library's view for the rules: custom properties and whether a source has a file.
 struct Lookup<'a>(&'a Library);
-impl key_review::Library for Lookup<'_> {
+impl crate::Library for Lookup<'_> {
     fn properties(&self, source_id: &str) -> Map<String, Json> {
         self.0.store.source(source_id).ok().flatten().map(|s| s.properties).unwrap_or_default()
     }
@@ -91,7 +97,7 @@ fn attach_full_text(root: &Path, library: &Library, reviews: &Reviews, review: &
     if !path.is_file() {
         return Err(format!("{} is not a file", path.display()));
     }
-    let hash = key_index::file_hash(path)?;
+    let hash = file_hash(path)?;
     // The same file again: nothing to add.
     let same = reviews.read(review, |s, _| Ok(s.record(record).and_then(|r| r.fulltext.file.as_ref()).is_some_and(|f| f.hash == hash)))?;
     if same {
@@ -119,7 +125,7 @@ fn attach_full_text(root: &Path, library: &Library, reviews: &Reviews, review: &
             std::fs::copy(path, &stored).map_err(|e| format!("Could not keep the file: {e}"))?;
         }
         let size = std::fs::metadata(&stored).map(|m| m.len()).unwrap_or(0);
-        let file = key_review::derive::FileRef { hash: hash.clone(), name, mime: mime_of(&ext).into(), size, origin: origin.into() };
+        let file = crate::derive::FileRef { hash: hash.clone(), name, mime: mime_of(&ext).into(), size, origin: origin.into() };
         reviews.attach_file(review, record, file.clone(), actor)?;
         json!({ "file": file, "hash": hash, "conflict": conflict })
     };
@@ -155,14 +161,14 @@ fn origin(args: &Json) -> &'static str {
 
 /// The library's ⌘Z / ⇧⌘Z: the journal steps, and a link change it carries is undone or
 /// redone on the review's side too (library_sync.rs).
-pub fn library_undo(root: &Path, library: &Library, undo: bool) -> Result<Output, String> {
+pub fn library_undo(root: &Path, library: &Library, undo: bool) -> Result<Json, String> {
     let entry = match reviews(root) {
         Ok(r) => library_sync::library_step(library, root, r, undo)?,
         Err(_) => if undo { library.store.undo()? } else { library.store.redo()? },
     };
     library.indexer.wake();
     library.hygiene.wake();
-    json_output(json!({ "entry": entry, "state": library.store.journal_state(1)? }))
+    Ok(json!({ "entry": entry, "state": library.store.journal_state(1)? }))
 }
 
 fn stage(args: &Json) -> Result<Stage, String> {
@@ -189,7 +195,7 @@ fn from_db_row(row: &Json) -> RecordMeta {
         }
     }
     RecordMeta {
-        id: key_review::events::uuid7(),
+        id: crate::events::uuid7(),
         title: s("title"),
         abstract_text: s("abstract"),
         authors,
@@ -217,20 +223,15 @@ fn batch_from(args: &Json, kind: &str) -> Result<Batch, String> {
     Ok(batch)
 }
 
-fn call_db(databases: &Arc<Databases>, web: &web_search::WebSearch, library: &StoreLibrary, command: &str, args: Json) -> Result<Json, String> {
-    match databases.dispatch(web, library, command, &args) {
-        Some(Ok(Output::Json(v))) => Ok(v),
-        Some(Ok(_)) => Err("Unexpected answer from database search".into()),
-        Some(Err(e)) => Err(e),
-        None => Err(format!("Database search has no {command}")),
-    }
+fn call_db(library: &Library, command: &str, args: Json) -> Result<Json, String> {
+    library.databases(command, args)
 }
 
 /// What PRISMA counts each connector's records as (database | register | repository | other),
 /// by the connector's id and its name.
-fn connector_kinds(databases: &Arc<Databases>, web: &web_search::WebSearch, library: &StoreLibrary) -> std::collections::HashMap<String, String> {
+fn connector_kinds(library: &Library) -> std::collections::HashMap<String, String> {
     let mut out = std::collections::HashMap::new();
-    if let Ok(Json::Array(list)) = call_db(databases, web, library, "db_connectors", json!({})) {
+    if let Ok(Json::Array(list)) = call_db(library, "db_connectors", json!({})) {
         for c in list {
             let kind = c.get("prisma").and_then(Json::as_str).unwrap_or("database").to_string();
             for key in ["id", "name"] {
@@ -245,9 +246,9 @@ fn connector_kinds(databases: &Arc<Databases>, web: &web_search::WebSearch, libr
 
 /// A database search run's records and its PRISMA identification numbers.
 /// `keys` (the run's work keys) keeps only those works, every version of each.
-fn database_run(databases: &Arc<Databases>, web: &web_search::WebSearch, library: &StoreLibrary, run: &str, keys: &[String]) -> Result<(Batch, Vec<RecordMeta>), String> {
+fn database_run(library: &Library, run: &str, keys: &[String]) -> Result<(Batch, Vec<RecordMeta>), String> {
     let wanted = |row: &&Json| keys.is_empty() || row.get("key").and_then(Json::as_str).is_some_and(|k| keys.iter().any(|w| w == k));
-    let report = call_db(databases, web, library, "db_run", json!({ "runId": run }))?;
+    let report = call_db(library, "db_run", json!({ "runId": run }))?;
     let mut batch = Batch { kind: "database".into(), group: "databases".into(), db_run_id: run.into(), ..Default::default() };
     batch.name = report.get("label").and_then(Json::as_str).filter(|l| !l.trim().is_empty()).unwrap_or("Database search").to_string();
     batch.searched_at = report.get("startedAt").and_then(Json::as_i64).map(|ms| ms.to_string()).unwrap_or_default();
@@ -264,7 +265,7 @@ fn database_run(databases: &Arc<Databases>, web: &web_search::WebSearch, library
         }
         batch.strategy = lines.join("\n");
     }
-    if let Ok(strategy) = call_db(databases, web, library, "db_strategy", json!({ "runId": run, "format": "text" })) {
+    if let Ok(strategy) = call_db(library, "db_strategy", json!({ "runId": run, "format": "text" })) {
         if let Some(t) = strategy.get("content").and_then(Json::as_str).filter(|t| !t.trim().is_empty()) {
             batch.strategy = t.to_string();
         }
@@ -274,7 +275,7 @@ fn database_run(databases: &Arc<Databases>, web: &web_search::WebSearch, library
     let mut records = Vec::new();
     let mut offset = 0;
     let live = loop {
-        match call_db(databases, web, library, "db_results", json!({ "runId": run, "dedupe": false, "offset": offset, "limit": 2000 })) {
+        match call_db(library, "db_results", json!({ "runId": run, "dedupe": false, "offset": offset, "limit": 2000 })) {
             Ok(page) => {
                 let rows = page.get("rows").or_else(|| page.get("records")).and_then(Json::as_array).cloned().unwrap_or_default();
                 records.extend(rows.iter().filter(wanted).map(from_db_row));
@@ -299,7 +300,7 @@ fn database_run(databases: &Arc<Databases>, web: &web_search::WebSearch, library
     }
     // Registers (ClinicalTrials.gov, WHO ICTRP …) searched in the same run go to PRISMA's
     // register box, not the databases'.
-    let kinds = connector_kinds(databases, web, library);
+    let kinds = connector_kinds(library);
     batch.per_source_kind = batch.per_source.keys().filter_map(|n| kinds.get(n).map(|k| (n.clone(), k.clone()))).collect();
     if batch.per_source.is_empty() && !records.is_empty() {
         // No per-database counts: a run that searched only registers is a register import.
@@ -319,15 +320,14 @@ fn database_run(databases: &Arc<Databases>, web: &web_search::WebSearch, library
 // std-A: each database search run's own strategy log (queries as sent, dates, Key's
 // reconstruction), for the PRISMA-S report; runs whose log is gone are left out (the report
 // then uses the strategy stored with the import).
-fn run_strategies(reviews: &Reviews, review: &str, databases: &Arc<Databases>, web: &web_search::WebSearch, library: &Library, root: &Path) -> std::collections::HashMap<String, Json> {
+fn run_strategies(reviews: &Reviews, review: &str, library: &Library) -> std::collections::HashMap<String, Json> {
     let runs: Vec<String> = reviews.read(review, |s, _| Ok(s.batches.iter().filter(|b| !b.db_run_id.is_empty()).map(|b| b.db_run_id.clone()).collect())).unwrap_or_default();
-    let store_library = StoreLibrary { library, root };
     let mut out = std::collections::HashMap::new();
     for run in runs {
         if out.contains_key(&run) {
             continue;
         }
-        if let Ok(v) = call_db(databases, web, &store_library, "db_strategy", json!({ "runId": run, "format": "json" })) {
+        if let Ok(v) = call_db(library, "db_strategy", json!({ "runId": run, "format": "json" })) {
             if let Some(parsed) = v.get("content").and_then(Json::as_str).and_then(|c| serde_json::from_str::<Json>(c).ok()) {
                 out.insert(run, parsed);
             }
@@ -338,11 +338,10 @@ fn run_strategies(reviews: &Reviews, review: &str, databases: &Arc<Databases>, w
 
 /// Search runs imported before databases and registers were told apart: classified once from
 /// the connectors' kinds (an event in the review's log).
-fn classify_runs(reviews: &Reviews, review: &str, databases: &Arc<Databases>, web: &web_search::WebSearch, library: &Library, root: &Path) {
+fn classify_runs(reviews: &Reviews, review: &str, library: &Library) {
     let pending = reviews.read(review, |s, _| Ok(s.batches.iter().any(|b| !b.db_run_id.is_empty() && !b.per_source.is_empty() && b.per_source_kind.is_empty()))).unwrap_or(false);
     if pending {
-        let store_library = StoreLibrary { library, root };
-        let _ = reviews.classify_batches(review, &connector_kinds(databases, web, &store_library));
+        let _ = reviews.classify_batches(review, &connector_kinds(library));
     }
 }
 
@@ -469,19 +468,11 @@ fn study_passages(library: &Library, meta: &RecordMeta, source: Option<&str>) ->
     out
 }
 
-pub fn dispatch(root: &Path, library: &Library, databases: &Arc<Databases>, web: &web_search::WebSearch, command: &str, args: &Json) -> Option<Result<Output, String>> {
+pub fn dispatch(root: &Path, library: &Library, command: &str, args: &Json) -> Option<Result<Json, String>> {
     let reviews = match reviews(root) {
         Ok(r) => r,
         Err(e) => return Some(Err(format!("Reviews are not available: {e}"))),
     };
-    // The file itself, for the reader inside the review.
-    if command == "review_fulltext_bytes" {
-        return Some((|| {
-            let id = arg::<String>(args, "reviewId")?;
-            let (path, _) = full_text_path(root, library, reviews, &id, text(args, "recordId"))?;
-            std::fs::read(&path).map(Output::Binary).map_err(|e| format!("Could not read the full text: {e}"))
-        })());
-    }
     let lookup = Lookup(library);
     let review = || arg::<String>(args, "reviewId").or_else(|_| arg::<String>(args, "id"));
     let actor = || -> Result<String, String> { arg::<String>(args, "actor").map_err(|_| "Choose who is screening".to_string()) };
@@ -490,7 +481,7 @@ pub fn dispatch(root: &Path, library: &Library, databases: &Arc<Databases>, web:
             "review_list" => json!(reviews.list_reviews()?),
             "review_create" => {
                 let protocol: Option<Protocol> = match args.get("template").and_then(Json::as_str) {
-                    Some(t) if !t.trim().is_empty() => Some(key_review::export::read_template(t)?),
+                    Some(t) if !t.trim().is_empty() => Some(crate::export::read_template(t)?),
                     _ => None,
                 };
                 let (id, owner) = reviews.create(text(args, "name"), text(args, "ownerName"), protocol)?;
@@ -498,7 +489,7 @@ pub fn dispatch(root: &Path, library: &Library, databases: &Arc<Databases>, web:
             }
             "review_get" => {
                 let id = review()?;
-                classify_runs(reviews, &id, databases, web, library, root);
+                classify_runs(reviews, &id, library);
                 reviews.summary(&id, text(args, "viewer"))?
             }
             // Cheap: whether anything changed since the screen last read (another window, a merge).
@@ -521,18 +512,18 @@ pub fn dispatch(root: &Path, library: &Library, databases: &Arc<Databases>, web:
             }
             "review_protocol_impact" => json!(reviews.protocol_impact(&review()?, &arg::<Protocol>(args, "protocol")?, &lookup)?),
             "review_protocol_save" => json!(reviews.save_protocol(&review()?, arg::<Protocol>(args, "protocol")?, text(args, "note"), &actor()?, args.get("rescreen").and_then(Json::as_bool).unwrap_or(false), &lookup)?),
-            "review_template_read" => json!(key_review::export::read_template(text(args, "text"))?),
-            "review_form_templates" => json!(key_review::templates::form_templates()),
+            "review_template_read" => json!(crate::export::read_template(text(args, "text"))?),
+            "review_form_templates" => json!(crate::templates::form_templates()),
             // Criteria to start from for a question (one per part of its framework, and the usual others).
             "review_criteria_suggestions" => {
-                let question: key_review::model::Question = arg(args, "question")?;
+                let question: crate::model::Question = arg(args, "question")?;
                 json!({
-                    "criteria": key_review::templates::suggested_criteria(&question),
-                    "elements": key_review::model::elements_of(&question.framework).iter().map(|id| json!({ "id": id, "label": key_review::model::ELEMENTS.iter().find(|(e, _)| e == id).map(|(_, l)| *l).unwrap_or("Other") })).collect::<Vec<_>>(),
+                    "criteria": crate::templates::suggested_criteria(&question),
+                    "elements": crate::model::elements_of(&question.framework).iter().map(|id| json!({ "id": id, "label": crate::model::ELEMENTS.iter().find(|(e, _)| e == id).map(|(_, l)| *l).unwrap_or("Other") })).collect::<Vec<_>>(),
                 })
             }
             "review_import_file" => {
-                let parsed = import::parse_file(text(args, "text"), Some(text(args, "fileName")).filter(|f| !f.is_empty()))?;
+                let parsed = import::parse_file(text(args, "text"), Some(text(args, "fileName")).filter(|f| !f.is_empty()), library)?;
                 let mut batch = batch_from(args, "file")?;
                 if batch.file_name.is_empty() {
                     batch.file_name = text(args, "fileName").into();
@@ -544,7 +535,7 @@ pub fn dispatch(root: &Path, library: &Library, databases: &Arc<Databases>, web:
                 json!({ "report": report, "format": parsed.format, "warnings": parsed.warnings.iter().take(20).collect::<Vec<_>>() })
             }
             "review_preview_file" => {
-                let parsed = import::parse_file(text(args, "text"), Some(text(args, "fileName")).filter(|f| !f.is_empty()))?;
+                let parsed = import::parse_file(text(args, "text"), Some(text(args, "fileName")).filter(|f| !f.is_empty()), library)?;
                 json!({ "format": parsed.format, "count": parsed.records.len(), "sample": parsed.records.iter().take(3).map(|r| json!({ "title": r.title, "byline": r.byline() })).collect::<Vec<_>>(), "warnings": parsed.warnings.len() })
             }
             "review_import_library" => {
@@ -570,12 +561,10 @@ pub fn dispatch(root: &Path, library: &Library, databases: &Arc<Databases>, web:
                 json!({ "report": reviews.import(&review()?, batch, records, &actor()?, &lookup)? })
             }
             "review_db_runs" => {
-                let store_library = StoreLibrary { library, root };
-                call_db(databases, web, &store_library, "db_runs", json!({ "limit": args.get("limit").and_then(Json::as_u64).unwrap_or(20) }))?
+                call_db(library, "db_runs", json!({ "limit": args.get("limit").and_then(Json::as_u64).unwrap_or(20) }))?
             }
             "review_import_db_run" => {
-                let store_library = StoreLibrary { library, root };
-                let (mut batch, records) = database_run(databases, web, &store_library, &arg::<String>(args, "runId")?, &strings(args, "keys"))?;
+                let (mut batch, records) = database_run(library, &arg::<String>(args, "runId")?, &strings(args, "keys"))?;
                 if let Some(name) = args.pointer("/batch/name").and_then(Json::as_str).filter(|n| !n.trim().is_empty()) {
                     batch.name = name.into();
                 }
@@ -599,7 +588,7 @@ pub fn dispatch(root: &Path, library: &Library, databases: &Arc<Databases>, web:
             }
             "review_import_records" => {
                 let records: Vec<RecordMeta> = arg::<Vec<RecordMeta>>(args, "records")?.into_iter().map(|mut r| {
-                    r.id = key_review::events::uuid7();
+                    r.id = crate::events::uuid7();
                     r
                 }).collect();
                 json!({ "report": reviews.import(&review()?, batch_from(args, "other")?, records, &actor()?, &lookup)? })
@@ -637,11 +626,15 @@ pub fn dispatch(root: &Path, library: &Library, databases: &Arc<Databases>, web:
                 } else {
                     None
                 };
-                match id.map(|id| web_search::identifiers::resolve(web, &id)).transpose()?.flatten() {
-                    Some((w, _)) => json!({
-                        "source": if w.provider.is_empty() { "Crossref".to_string() } else { w.provider.clone() },
-                        "title": w.title, "abstractText": w.abstract_, "authors": w.authors, "year": w.year, "journal": w.venue, "doi": w.doi, "pmid": w.ids.pmid,
-                    }),
+                match id.map(|id| library.resolve(id.kind, &id.value)).transpose()?.filter(|w| !w.is_null()) {
+                    Some(w) => {
+                        let provider = w["provider"].as_str().unwrap_or("");
+                        json!({
+                            "source": if provider.is_empty() { "Crossref" } else { provider },
+                            "title": w["title"].as_str().unwrap_or(""), "abstractText": w["abstract"], "authors": w.get("authors").cloned().unwrap_or(json!([])),
+                            "year": w["year"], "journal": w["venue"], "doi": w["doi"], "pmid": w["ids"]["pmid"],
+                        })
+                    }
                     None => Json::Null,
                 }
             }
@@ -733,7 +726,7 @@ pub fn dispatch(root: &Path, library: &Library, databases: &Arc<Databases>, web:
             "review_agreement" => reviews.agreement(&review()?, stage(args)?, args.get("pilotId").and_then(Json::as_str))?,
             "review_prisma" => {
                 let id = review()?;
-                classify_runs(reviews, &id, databases, web, library, root);
+                classify_runs(reviews, &id, library);
                 json!(reviews.prisma(&id)?)
             }
             "review_studies" => reviews.studies(&review()?, text(args, "viewer"))?,
@@ -762,36 +755,36 @@ pub fn dispatch(root: &Path, library: &Library, databases: &Arc<Databases>, web:
             // The form builder's live preview: which fields sample answers show, each rule in
             // words, and whether the form's logic holds (no circles, no unknown fields).
             "review_form_preview" => {
-                let form: key_review::model::Form = arg(args, "form")?;
-                let answers: key_review::logic::Answers = args.get("answers").and_then(Json::as_object).map(|o| o.iter().map(|(k, v)| (k.clone(), v.clone())).collect()).unwrap_or_default();
+                let form: crate::model::Form = arg(args, "form")?;
+                let answers: crate::logic::Answers = args.get("answers").and_then(Json::as_object).map(|o| o.iter().map(|(k, v)| (k.clone(), v.clone())).collect()).unwrap_or_default();
                 let label = |id: &str| form.fields().find(|f| f.id == id).map(|f| f.label.clone()).unwrap_or_else(|| id.to_string());
                 let mut rules = Map::new();
                 for s in &form.sections {
                     if let Some(w) = &s.show_when {
-                        rules.insert(format!("section:{}", s.id), json!(key_review::logic::describe(w, &label)));
+                        rules.insert(format!("section:{}", s.id), json!(crate::logic::describe(w, &label)));
                     }
                     for f in &s.fields {
                         if let Some(w) = &f.show_when {
-                            rules.insert(f.id.clone(), json!(key_review::logic::describe(w, &label)));
+                            rules.insert(f.id.clone(), json!(crate::logic::describe(w, &label)));
                         }
                         for c in &f.columns {
                             if let Some(w) = &c.show_when {
                                 let col_label = |id: &str| f.columns.iter().find(|x| x.id == id).map(|x| x.label.clone()).unwrap_or_else(|| label(id));
-                                rules.insert(format!("{}/{}", f.id, c.id), json!(key_review::logic::describe(w, &col_label)));
+                                rules.insert(format!("{}/{}", f.id, c.id), json!(crate::logic::describe(w, &col_label)));
                             }
                         }
                     }
                 }
                 json!({
-                    "visible": key_review::logic::visible_fields(&form, &answers),
+                    "visible": crate::logic::visible_fields(&form, &answers),
                     "shownWhen": rules,
-                    "error": key_review::logic::validate_form(&form).err(),
+                    "error": crate::logic::validate_form(&form).err(),
                 })
             }
             // A selection in the reader read as numbers ("12.3 (4.5)", "n = 120", "45%", CI).
-            "review_parse_selection" => key_review::logic::parse_selection(text(args, "text")),
+            "review_parse_selection" => crate::logic::parse_selection(text(args, "text")),
             // Where a selection can go in a study's forms (the reader's extraction menu).
-            "review_selection_targets" => key_review::selection::targets(&serde_json::from_value(args.clone()).map_err(|e| e.to_string())?),
+            "review_selection_targets" => crate::selection::targets(&serde_json::from_value(args.clone()).map_err(|e| e.to_string())?),
             // Records: removed and restored by hand, corrected, grouped into studies.
             "review_records_remove" => {
                 reviews.remove_records(&review()?, &strings(args, "recordIds"), args.get("removed").and_then(Json::as_bool).unwrap_or(true), text(args, "reason"), &actor()?)?;
@@ -816,7 +809,7 @@ pub fn dispatch(root: &Path, library: &Library, databases: &Arc<Databases>, web:
             }
             // Full texts.
             "review_fulltexts" => reviews.fulltext_status(&review()?)?,
-            "review_fulltext_match" => json!(reviews.match_dropped(&review()?, &arg::<Vec<key_review::records::DroppedFile>>(args, "files")?)?),
+            "review_fulltext_match" => json!(reviews.match_dropped(&review()?, &arg::<Vec<crate::records::DroppedFile>>(args, "files")?)?),
             // Links with the library (library_links.rs): refreshed, a conflict decided, a source's reviews.
             "review_links_refresh" => {
                 let id = review()?;
@@ -828,8 +821,8 @@ pub fn dispatch(root: &Path, library: &Library, databases: &Arc<Databases>, web:
             "review_fulltext_reconcile" => library_sync::reconcile(library, root, reviews, &review()?, text(args, "recordId"), text(args, "choice"), &actor()?)?,
             "review_links_for_source" => library_links::links_for_source(library, reviews, text(args, "sourceId"))?,
             // A PDF caught in the review's browser for one record: is it that record's work?
-            "review_fulltext_check" => reviews.check_dropped(&review()?, text(args, "recordId"), &arg::<key_review::records::DroppedFile>(args, "file")?)?,
-            "review_fulltext_csv_read" => json!(reviews.read_csv(&review()?, text(args, "text"), &arg::<Vec<key_review::records::DroppedFile>>(args, "files")?)?),
+            "review_fulltext_check" => reviews.check_dropped(&review()?, text(args, "recordId"), &arg::<crate::records::DroppedFile>(args, "file")?)?,
+            "review_fulltext_csv_read" => json!(reviews.read_csv(&review()?, text(args, "text"), &arg::<Vec<crate::records::DroppedFile>>(args, "files")?)?),
             "review_fulltext_attach" => {
                 let path = std::path::PathBuf::from(arg::<String>(args, "path")?);
                 attach_full_text(root, library, reviews, &review()?, text(args, "recordId"), &path, text(args, "name"), text(args, "origin"), args.get("ownedTemp").and_then(Json::as_bool).unwrap_or(false), &actor()?)?
@@ -849,7 +842,7 @@ pub fn dispatch(root: &Path, library: &Library, databases: &Arc<Databases>, web:
                 let id = review()?;
                 let (path, mime) = full_text_path(root, library, reviews, &id, text(args, "recordId"))?;
                 // The file's hash: an open reader follows a shared file replaced on either side.
-                let hash = key_index::file_hash(&path).ok();
+                let hash = file_hash(&path).ok();
                 json!({ "path": path, "mime": mime, "exists": path.is_file(), "hash": hash })
             }
             // "Also add to library": the review's file becomes a library source too.
@@ -876,10 +869,10 @@ pub fn dispatch(root: &Path, library: &Library, databases: &Arc<Databases>, web:
                 let offset = args.get("offset").and_then(Json::as_u64).unwrap_or(0) as usize;
                 let limit = args.get("limit").and_then(Json::as_u64).unwrap_or(100).min(500) as usize;
                 reviews.read(&id, |state, conn| {
-                    let (events, total) = key_review::store::events_page(conn, &id, offset, limit, None)?;
+                    let (events, total) = crate::store::events_page(conn, &id, offset, limit, None)?;
                     let rows: Vec<Json> = events
                         .iter()
-                        .map(|e| json!({ "id": e.id, "at": e.at, "actor": e.actor, "actorName": state.member_name(&e.actor), "kind": e.kind, "recordId": e.record_id, "version": state.versions.iter().find(|v| v.id == e.version).map(|v| v.number), "what": key_review::export::describe(state, e) }))
+                        .map(|e| json!({ "id": e.id, "at": e.at, "actor": e.actor, "actorName": state.member_name(&e.actor), "kind": e.kind, "recordId": e.record_id, "version": state.versions.iter().find(|v| v.id == e.version).map(|v| v.number), "what": crate::export::describe(state, e) }))
                         .collect();
                     Ok(json!({ "events": rows, "total": total }))
                 })?
@@ -889,7 +882,7 @@ pub fn dispatch(root: &Path, library: &Library, databases: &Arc<Databases>, web:
                 let record = text(args, "recordId").to_string();
                 let stage = stage(args)?;
                 let meta = reviews.metas(&id, std::slice::from_ref(&record))?.remove(&record).ok_or("This record no longer exists")?;
-                reviews.read(&id, |state, _| Ok(key_review::ai::screening_request(&state.protocol, stage, &meta)))?
+                reviews.read(&id, |state, _| Ok(crate::ai::screening_request(&state.protocol, stage, &meta)))?
             }
             "review_ai_extract_request" => {
                 let id = review()?;
@@ -900,7 +893,7 @@ pub fn dispatch(root: &Path, library: &Library, databases: &Arc<Databases>, web:
                 let form_id = text(args, "formId").to_string();
                 reviews.read(&id, |state, _| {
                     let form = state.protocol.forms.iter().find(|f| f.id == form_id).ok_or("This form no longer exists")?;
-                    Ok(json!({ "request": key_review::ai::extraction_request(form, &meta, &passages), "passages": passages.len() }))
+                    Ok(json!({ "request": crate::ai::extraction_request(form, &meta, &passages), "passages": passages.len() }))
                 })?
             }
             "review_ai_extract_answer" => {
@@ -912,32 +905,32 @@ pub fn dispatch(root: &Path, library: &Library, databases: &Arc<Databases>, web:
                 let form_id = text(args, "formId").to_string();
                 let suggested = reviews.read(&id, |state, _| {
                     let form = state.protocol.forms.iter().find(|f| f.id == form_id).ok_or("This form no longer exists")?;
-                    key_review::ai::parse_extraction(text(args, "content"), form, &passages)
+                    crate::ai::parse_extraction(text(args, "content"), form, &passages)
                 })?;
                 // std-B: logged with the call (provider, model as reported, prompt version and hash).
-                let call: key_review::ai_audit::CallInfo = args.get("call").cloned().and_then(|c| serde_json::from_value(c).ok()).unwrap_or_else(|| key_review::ai_audit::CallInfo { model: text(args, "model").into(), ..Default::default() });
-                let request = reviews.read(&id, |state, _| Ok(state.protocol.forms.iter().find(|f| f.id == form_id).map(|form| key_review::ai::extraction_request(form, &meta, &passages)).unwrap_or(Json::Null)))?;
+                let call: crate::ai_audit::CallInfo = args.get("call").cloned().and_then(|c| serde_json::from_value(c).ok()).unwrap_or_else(|| crate::ai_audit::CallInfo { model: text(args, "model").into(), ..Default::default() });
+                let request = reviews.read(&id, |state, _| Ok(state.protocol.forms.iter().find(|f| f.id == form_id).map(|form| crate::ai::extraction_request(form, &meta, &passages)).unwrap_or(Json::Null)))?;
                 let labels: Vec<String> = passages.iter().map(|(l, _)| l.clone()).collect();
                 json!({ "suggested": reviews.ai_log_extraction(&id, &record, &form_id, &suggested, &request, &call, &labels)? })
             }
             "review_ai_answer" => {
-                let suggestion = key_review::ai::parse_answer(text(args, "content"), text(args, "model"))?;
+                let suggestion = crate::ai::parse_answer(text(args, "content"), text(args, "model"))?;
                 // std-B: logged with the call (provider, model as reported, prompt version and hash).
                 let id = review()?;
                 let record = text(args, "recordId").to_string();
                 let stage = stage(args)?;
-                let call: key_review::ai_audit::CallInfo = args.get("call").cloned().and_then(|c| serde_json::from_value(c).ok()).unwrap_or_else(|| key_review::ai_audit::CallInfo { model: text(args, "model").into(), ..Default::default() });
+                let call: crate::ai_audit::CallInfo = args.get("call").cloned().and_then(|c| serde_json::from_value(c).ok()).unwrap_or_else(|| crate::ai_audit::CallInfo { model: text(args, "model").into(), ..Default::default() });
                 let meta = reviews.metas(&id, std::slice::from_ref(&record))?.remove(&record).ok_or("This record no longer exists")?;
-                let request = reviews.read(&id, |state, _| Ok(key_review::ai::screening_request(&state.protocol, stage, &meta)))?;
+                let request = reviews.read(&id, |state, _| Ok(crate::ai::screening_request(&state.protocol, stage, &meta)))?;
                 reviews.ai_log_screening(&id, &record, stage, suggestion.clone(), &request, &call)?;
                 suggestion
             }
             // std-B: citation searching, AI use and audit, conduct checks, extraction pilots, contacts.
-            c if super::review_std_b::handles(c) => super::review_std_b::dispatch(reviews, library, &lookup, c, args)?,
+            c if super::std_b::handles(c) => super::std_b::dispatch(reviews, library, &lookup, c, args)?,
             // std-A: reporting — PRISMA checklists, protocol document and registration, PRISMA-S report.
             "review_checklist" => {
                 let id = review()?;
-                reviews.checklist(&id, &run_strategies(reviews, &id, databases, web, library, root))?
+                reviews.checklist(&id, &run_strategies(reviews, &id, library))?
             }
             "review_checklist_note" => {
                 reviews.checklist_note(&review()?, text(args, "list"), text(args, "item"), text(args, "location"), text(args, "text"), &actor()?)?;
@@ -945,7 +938,7 @@ pub fn dispatch(root: &Path, library: &Library, databases: &Arc<Databases>, web:
             }
             "review_protocol_doc" => reviews.protocol_doc(&review()?)?,
             "review_protocol_register" => {
-                reviews.register_protocol(&review()?, &arg::<key_review::reporting::Registration>(args, "registration")?, &actor()?)?;
+                reviews.register_protocol(&review()?, &arg::<crate::reporting::Registration>(args, "registration")?, &actor()?)?;
                 json!(true)
             }
             "review_protocol_unregister" => {
@@ -954,7 +947,7 @@ pub fn dispatch(root: &Path, library: &Library, databases: &Arc<Databases>, web:
             }
             "review_search_report" => {
                 let id = review()?;
-                reviews.search_report(&id, &run_strategies(reviews, &id, databases, web, library, root))?
+                reviews.search_report(&id, &run_strategies(reviews, &id, library))?
             }
             "review_search_source" => {
                 reviews.set_source_detail(&review()?, args.get("detail").cloned().unwrap_or(Json::Null), &actor()?)?;
@@ -964,31 +957,31 @@ pub fn dispatch(root: &Path, library: &Library, databases: &Arc<Databases>, web:
             "review_search_prior" => json!(reviews.set_prior_work(&review()?, args.get("entry").cloned().unwrap_or(Json::Null), &actor()?)?),
             "review_report_export" => {
                 let id = review()?;
-                let strategies = run_strategies(reviews, &id, databases, web, library, root);
-                let (filename, content, mime) = reviews.read(&id, |state, _| key_review::reporting_hooks::export_with(state, text(args, "kind"), &strategies))?;
+                let strategies = run_strategies(reviews, &id, library);
+                let (filename, content, mime) = reviews.read(&id, |state, _| crate::reporting_hooks::export_with(state, text(args, "kind"), &strategies))?;
                 json!({ "filename": filename, "content": content, "mime": mime })
             }
-            // std-C: risk of bias and certainty of evidence (key_review::certainty).
-            c if c.starts_with("review_rob_") || c.starts_with("review_grade_") => key_review::certainty::command(reviews, &review()?, c, args)?,
+            // std-C: risk of bias and certainty of evidence (crate::certainty).
+            c if c.starts_with("review_rob_") || c.starts_with("review_grade_") => crate::certainty::command(reviews, &review()?, c, args)?,
             // end std-C
             // std-D: advanced synthesis, conversions and exports others can import.
             "review_moderators" => json!(reviews.moderators(&review()?)?),
-            "review_synthesis" => reviews.synthesis(&review()?, &arg::<key_review::synthesis::SynthesisRequest>(args, "request")?)?,
-            "review_convert" => json!(key_review::conversions::convert(&arg::<key_review::conversions::ConvertRequest>(args, "request")?)?),
-            "review_conversion_kinds" => json!(key_review::conversions::catalogue().into_iter().map(|(kind, title, inputs)| json!({ "kind": kind, "title": title, "inputs": inputs })).collect::<Vec<_>>()),
+            "review_synthesis" => reviews.synthesis(&review()?, &arg::<crate::synthesis::SynthesisRequest>(args, "request")?)?,
+            "review_convert" => json!(crate::conversions::convert(&arg::<crate::conversions::ConvertRequest>(args, "request")?)?),
+            "review_conversion_kinds" => json!(crate::conversions::catalogue().into_iter().map(|(kind, title, inputs)| json!({ "kind": kind, "title": title, "inputs": inputs })).collect::<Vec<_>>()),
             "review_export_r" => {
                 let id = review()?;
-                let spec = arg::<key_review::interop::AnalysisSpec>(args, "spec")?;
+                let spec = arg::<crate::interop::AnalysisSpec>(args, "spec")?;
                 let files = reviews.export_r_zip(&id, &spec)?;
-                json!({ "filename": files.0, "content": key_review::interop::base64(&files.1), "encoding": "base64", "mime": "application/zip" })
+                json!({ "filename": files.0, "content": crate::interop::base64(&files.1), "encoding": "base64", "mime": "application/zip" })
             }
             "review_revman_export" => {
                 let id = review()?;
                 let files = reviews.revman_files(&id)?;
                 let problems = reviews.revman_check(&id)?;
-                let name = reviews.read(&id, |s, _| Ok(key_review::interop::slug(&s.info.name)))?;
-                let zip = key_review::interop::zip_files(&format!("{name}-revman"), &files)?;
-                json!({ "filename": format!("{name}-revman.zip"), "content": key_review::interop::base64(&zip), "encoding": "base64", "mime": "application/zip", "problems": problems })
+                let name = reviews.read(&id, |s, _| Ok(crate::interop::slug(&s.info.name)))?;
+                let zip = crate::interop::zip_files(&format!("{name}-revman"), &files)?;
+                json!({ "filename": format!("{name}-revman.zip"), "content": crate::interop::base64(&zip), "encoding": "base64", "mime": "application/zip", "problems": problems })
             }
             "review_revman_check" => json!(reviews.revman_check(&review()?)?),
             "review_studies_export" => {
@@ -998,12 +991,12 @@ pub fn dispatch(root: &Path, library: &Library, databases: &Arc<Databases>, web:
             }
             "review_bundle" => {
                 let plots = args.get("plots").cloned().map(serde_json::from_value::<std::collections::BTreeMap<String, String>>).transpose().map_err(|e| e.to_string())?.unwrap_or_default();
-                let current = args.get("current").filter(|c| !c.is_null()).cloned().map(serde_json::from_value::<key_review::interop::AnalysisSpec>).transpose().map_err(|e| e.to_string())?;
-                let (name, bytes) = { let id = review()?; let strategies = run_strategies(reviews, &id, databases, web, library, root); reviews.bundle(&id, text(args, "viewer"), &plots, current.as_ref(), args.get("anonymise").and_then(Json::as_bool).unwrap_or(false), &strategies)? };
-                json!({ "filename": name, "content": key_review::interop::base64(&bytes), "encoding": "base64", "mime": "application/zip" })
+                let current = args.get("current").filter(|c| !c.is_null()).cloned().map(serde_json::from_value::<crate::interop::AnalysisSpec>).transpose().map_err(|e| e.to_string())?;
+                let (name, bytes) = { let id = review()?; let strategies = run_strategies(reviews, &id, library); reviews.bundle(&id, text(args, "viewer"), &plots, current.as_ref(), args.get("anonymise").and_then(Json::as_bool).unwrap_or(false), &strategies)? };
+                json!({ "filename": name, "content": crate::interop::base64(&bytes), "encoding": "base64", "mime": "application/zip" })
             }
-            "review_migrate_preview" => json!(key_review::migrate::preview(text(args, "text"))?),
-            "review_migrate" => json!(reviews.migrate(&review()?, text(args, "text"), &arg::<key_review::migrate::Mapping>(args, "mapping")?, &actor()?, &lookup)?),
+            "review_migrate_preview" => json!(crate::migrate::preview(text(args, "text"))?),
+            "review_migrate" => json!(reviews.migrate(&review()?, text(args, "text"), &arg::<crate::migrate::Mapping>(args, "mapping")?, &actor()?, &lookup)?),
             // std-D end.
             // Linked records and the library (review_commands/library_sync.rs): details compared
             // and reconciled, possible matches, undoable link changes, review-only highlights.
@@ -1034,5 +1027,5 @@ pub fn dispatch(root: &Path, library: &Library, databases: &Arc<Databases>, web:
             _ => return Err(format!("Unknown Key command: {command}")),
         })
     })();
-    Some(result.and_then(json_output))
+    Some(result)
 }

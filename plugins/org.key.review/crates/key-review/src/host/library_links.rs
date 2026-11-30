@@ -7,7 +7,7 @@
 // are linked when the library has their work exactly (DOI, PMID … or the duplicate matcher's
 // exact match), and a trashed source leaves its records as they are, file and all.
 use super::*;
-use key_review::derive::Status;
+use crate::derive::Status;
 
 /// What linking needs of the library: its store, a file attached keeping the one it had (as
 /// another full text), and its indexer woken. The host's `Library`; tests use a plain store.

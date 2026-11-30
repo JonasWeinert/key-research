@@ -29,7 +29,7 @@ fn protocol(r: &Reviews, id: &str) -> Protocol {
 }
 
 fn import(r: &Reviews, id: &str, a: &str, batch: Batch) -> crate::ops::ImportReport {
-    let parsed = crate::import::parse_file(RIS, Some("x.ris")).unwrap();
+    let parsed = crate::import::parse_test(RIS, Some("x.ris")).unwrap();
     r.import(id, batch, parsed.records, a, &NoLibrary).unwrap()
 }
 

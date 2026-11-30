@@ -3,11 +3,10 @@
 // cache so a second look costs nothing) as a background job with progress and cancel; the AI
 // use panel and its audit; the Conduct panel and the retraction check of included studies;
 // extraction pilots and the contact-with-authors log.
-use super::library_store::Library;
-use super::openalex;
-use key_review::Reviews;
-use key_review::chasing::{self, ChaseResult, Direction, Graph, GraphWork, Progress};
-use key_review::model::{RecordMeta, Stage};
+use super::{Library, OpenAlex};
+use crate::Reviews;
+use crate::chasing::{self, ChaseResult, Direction, Graph, GraphWork, Progress};
+use crate::model::{RecordMeta, Stage};
 use serde_json::{Value as Json, json};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -21,17 +20,16 @@ const CACHE_FOR: Duration = Duration::from_secs(24 * 60 * 60);
 
 static CACHE: Mutex<Option<HashMap<String, (Instant, Json)>>> = Mutex::new(None);
 
-fn cached_get(path: &str, query: &[(&str, &str)], options: &openalex::Options) -> Result<Json, String> {
+fn cached_get(path: &str, query: &[(&str, &str)], openalex: &OpenAlex) -> Result<Json, String> {
     let key = format!("{path}?{}", query.iter().map(|(k, v)| format!("{k}={v}")).collect::<Vec<_>>().join("&"));
     if let Some((at, v)) = CACHE.lock().unwrap_or_else(|e| e.into_inner()).get_or_insert_with(HashMap::new).get(&key) {
         if at.elapsed() < CACHE_FOR {
             return Ok(v.clone());
         }
     }
-    let value = match openalex::get(path, query, options) {
-        Ok(v) => v,
-        Err(openalex::Fail::NotFound) => json!({ "results": [] }),
-        Err(fail) => return Err(fail.message()),
+    let value = match openalex.get(path, query)? {
+        Some(v) => v,
+        None => json!({ "results": [] }),
     };
     let mut cache = CACHE.lock().unwrap_or_else(|e| e.into_inner());
     let map = cache.get_or_insert_with(HashMap::new);
@@ -76,13 +74,13 @@ fn work_of(v: &Json) -> GraphWork {
 
 struct OpenAlexGraph {
     store: key_store::Store,
-    options: openalex::Options,
+    openalex: OpenAlex,
 }
 
 impl OpenAlexGraph {
     fn list(&self, filter: &str, per_page: usize) -> Result<Vec<GraphWork>, String> {
         let per = per_page.to_string();
-        let page = cached_get("works", &[("filter", filter), ("per-page", &per), ("select", FIELDS)], &self.options)?;
+        let page = cached_get("works", &[("filter", filter), ("per-page", &per), ("select", FIELDS)], &self.openalex)?;
         Ok(page["results"].as_array().into_iter().flatten().map(work_of).collect())
     }
 }
@@ -104,7 +102,7 @@ impl Graph for OpenAlexGraph {
         let mut cursor = "*".to_string();
         let mut out = Vec::new();
         while out.len() < limit {
-            let page = cached_get("works", &[("filter", &filter), ("per-page", "200"), ("cursor", &cursor), ("select", FIELDS)], &self.options)?;
+            let page = cached_get("works", &[("filter", &filter), ("per-page", "200"), ("cursor", &cursor), ("select", FIELDS)], &self.openalex)?;
             let rows: Vec<GraphWork> = page["results"].as_array().into_iter().flatten().map(work_of).collect();
             let empty = rows.is_empty();
             out.extend(rows);
@@ -155,6 +153,16 @@ struct Job {
 
 static JOBS: Mutex<Option<HashMap<String, Job>>> = Mutex::new(None);
 
+/// Whether a citation chase is still running (the host does not suspend while one is).
+pub(super) fn chasing() -> bool {
+    jobs(|j| j.values().any(|job| job.state == "running"))
+}
+
+/// The plugin was turned off: running chases stop.
+pub(super) fn cancel_all() {
+    jobs(|j| j.values().for_each(|job| job.cancel.store(true, Ordering::Relaxed)));
+}
+
 fn jobs<R>(f: impl FnOnce(&mut HashMap<String, Job>) -> R) -> R {
     let mut guard = JOBS.lock().unwrap_or_else(|e| e.into_inner());
     f(guard.get_or_insert_with(HashMap::new))
@@ -166,20 +174,20 @@ fn start_chase(reviews: &'static Reviews, library: &Library, review: &str, seeds
     }
     let metas = reviews.metas(review, &seeds)?;
     let seed_metas: Vec<RecordMeta> = seeds.iter().filter_map(|id| metas.get(id).cloned()).collect();
-    let id = key_review::events::short_id("chase");
+    let id = crate::events::short_id("chase");
     let cancel = Arc::new(AtomicBool::new(false));
     jobs(|j| {
         j.retain(|_, job| job.started.elapsed() < Duration::from_secs(6 * 3600));
         j.insert(id.clone(), Job { review: review.into(), state: "running", progress: None, result: None, error: None, cancel: cancel.clone(), started: Instant::now() })
     });
     let store = library.store.clone();
-    let options = library.openalex.options();
+    let openalex = library.openalex.clone();
     let job = id.clone();
     std::thread::Builder::new()
         .name("key-review-chase".into())
         .spawn(move || {
             key_store::priority::set_thread_class(key_store::priority::Class::Background);
-            let graph = OpenAlexGraph { store, options };
+            let graph = OpenAlexGraph { store, openalex };
             let answer = chasing::chase(&seed_metas, direction, &graph, &mut |p| {
                 key_store::priority::yield_if_needed();
                 jobs(|j| {
@@ -239,11 +247,10 @@ fn check_retractions(reviews: &Reviews, library: &Library, review: &str, actor: 
     if targets.is_empty() && missing == 0 {
         return Err("No study is included yet".into());
     }
-    let options = library.openalex.options();
     let mut flags: HashMap<String, bool> = HashMap::new();
     for chunk in targets.chunks(50) {
         let filter = format!("doi:{}", chunk.iter().map(|(_, d)| d.as_str()).collect::<Vec<_>>().join("|"));
-        let page = openalex::get("works", &[("filter", &filter), ("select", "id,doi,is_retracted"), ("per-page", "50")], &options).map_err(|f| f.message())?;
+        let page = library.openalex.get("works", &[("filter", &filter), ("select", "id,doi,is_retracted"), ("per-page", "50")])?.ok_or("OpenAlex has no record of this work")?;
         for w in page["results"].as_array().into_iter().flatten() {
             if let (Some(doi), Some(r)) = (w["doi"].as_str(), w["is_retracted"].as_bool()) {
                 flags.insert(key_store::normalize::doi_or_text(doi).to_ascii_lowercase(), r);
@@ -252,7 +259,7 @@ fn check_retractions(reviews: &Reviews, library: &Library, review: &str, actor: 
     }
     let mut flagged = Vec::new();
     for (record, doi) in &targets {
-        let notice = super::hygiene::crossref_notice(doi, &options.mailto).ok().flatten();
+        let notice = library.openalex.crossref_notice(doi).ok().flatten();
         let retracted = flags.get(&doi.to_ascii_lowercase()).copied().unwrap_or(false);
         if retracted || notice.is_some() {
             let kind = notice.as_ref().map(|n| n.kind.clone()).unwrap_or_else(|| "retraction".into());
@@ -275,7 +282,7 @@ pub fn handles(command: &str) -> bool {
     ["review_chase_", "review_ai_use", "review_ai_audit_", "review_conduct", "review_xpilot", "review_contact"].iter().any(|p| command.starts_with(p))
 }
 
-pub fn dispatch(reviews: &'static Reviews, library: &Library, lookup: &dyn key_review::Library, command: &str, args: &Json) -> Result<Json, String> {
+pub fn dispatch(reviews: &'static Reviews, library: &Library, lookup: &dyn crate::Library, command: &str, args: &Json) -> Result<Json, String> {
     let review = || args.get("reviewId").and_then(Json::as_str).map(str::to_string).ok_or_else(|| "Missing reviewId".to_string());
     let actor = || args.get("actor").and_then(Json::as_str).filter(|a| !a.is_empty()).map(str::to_string).ok_or_else(|| "Choose who is working".to_string());
     Ok(match command {
@@ -302,7 +309,7 @@ pub fn dispatch(reviews: &'static Reviews, library: &Library, lookup: &dyn key_r
             reviews.ai_audit_close(&review()?, text(args, "auditId"), &actor()?)?;
             json!(true)
         }
-        "review_conduct" => reviews.conduct(&review()?, key_review::events::now_ms())?,
+        "review_conduct" => reviews.conduct(&review()?, crate::events::now_ms())?,
         "review_conduct_dismiss" => {
             reviews.conduct_dismiss(&review()?, text(args, "check"), text(args, "reason"), args.get("dismissed").and_then(Json::as_bool).unwrap_or(true), &actor()?)?;
             json!(true)
@@ -316,7 +323,7 @@ pub fn dispatch(reviews: &'static Reviews, library: &Library, lookup: &dyn key_r
         }
         "review_contacts" => reviews.contacts(&review()?, args.get("recordId").and_then(Json::as_str).filter(|s| !s.is_empty()))?,
         "review_contact_save" => {
-            let contact: key_review::xpilot::Contact = serde_json::from_value(args.get("contact").cloned().unwrap_or(Json::Null)).map_err(|e| format!("Invalid contact: {e}"))?;
+            let contact: crate::xpilot::Contact = serde_json::from_value(args.get("contact").cloned().unwrap_or(Json::Null)).map_err(|e| format!("Invalid contact: {e}"))?;
             json!(reviews.contact_save(&review()?, contact, &actor()?)?)
         }
         other => return Err(format!("Unknown Key command: {other}")),

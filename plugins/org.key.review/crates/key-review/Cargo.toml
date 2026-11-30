@@ -1,0 +1,31 @@
+[package]
+name = "key-review"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "org.key.review: systematic reviews for Key: an append-only event log, screening rules, PRISMA counts, extraction and meta-analysis"
+publish = false
+
+# A plugin package's crate (docs/architecture/plugin-packages.md); hosts link it through
+# their generated registration list.
+[workspace]
+
+[dependencies]
+key-plugin = { path = "../../../../crates/key-plugin" }
+key-store = { path = "../../../../crates/key-store" }
+rusqlite = { version = "0.40.2", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+regex = "1"
+# std-B: prompt template and request hashes (AI audit); full-text file hashes
+sha2 = "0.10"
+# std-D: zip exports (RevMan files, R scripts, replication bundle)
+zip = { version = "8.0.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+
+[dev-dependencies]
+tempfile = "3"
+# Tests read records files with the real parsers; at run time the host's `bibtex.records`
+# seam reads them (src/import.rs).
+key-biblio = { path = "../../../../crates/key-biblio" }
+# The disable test runs the real kernel over the real manifests (tests/lifecycle.rs).
+key-kernel = { path = "../../../../crates/key-kernel" }

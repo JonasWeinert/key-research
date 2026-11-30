@@ -1,4 +1,4 @@
-// The library's side of linked review records (key_review::library_sync plans the review's):
+// The library's side of linked review records (crate::library_sync plans the review's):
 // a record's details compared with its source's; "take from …" choices run on both sides; link,
 // unlink, confirmed and rejected matches, shared and replaced files and reconcile choices as
 // operations that undo and redo as one — from the review through its log (compensating events),
@@ -9,7 +9,7 @@
 // which linked records changed in the library since a view last asked (the change log).
 use super::library_links::{self, LinkLibrary, keep_both, kept_both, live_source};
 use super::*;
-use key_review::library_sync::{self as sync, LinkOp, Plan};
+use crate::library_sync::{self as sync, LinkOp, Plan};
 use std::collections::{HashMap, VecDeque};
 use std::sync::Mutex;
 
@@ -49,7 +49,7 @@ pub fn pending_counts(library: &dyn LinkLibrary, reviews: &Reviews, review: &str
     Ok(out)
 }
 
-fn review_file_path(root: &Path, review: &str, f: &key_review::derive::FileRef) -> std::path::PathBuf {
+fn review_file_path(root: &Path, review: &str, f: &crate::derive::FileRef) -> std::path::PathBuf {
     files_dir(root, review).join(format!("{}.{}", f.hash, extension(&f.name, &f.mime)))
 }
 
@@ -257,7 +257,7 @@ pub fn unlink(library: &dyn LinkLibrary, root: &Path, reviews: &Reviews, review:
                 }
                 let size = std::fs::metadata(&stored).map(|m| m.len()).unwrap_or(0);
                 let name = path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
-                copy = Some(json!(key_review::derive::FileRef { hash: hash.into(), name, mime: mime_of(&ext).into(), size, origin: "library".into() }));
+                copy = Some(json!(crate::derive::FileRef { hash: hash.into(), name, mime: mime_of(&ext).into(), size, origin: "library".into() }));
             }
         }
     }

@@ -4667,21 +4667,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "key-review"
-version = "0.1.0"
-dependencies = [
- "key-biblio",
- "key-store",
- "regex",
- "rusqlite",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "tempfile",
- "zip",
-]
-
-[[package]]
 name = "key-safe-http"
 version = "0.1.0"
 dependencies = [

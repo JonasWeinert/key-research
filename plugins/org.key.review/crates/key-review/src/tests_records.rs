@@ -25,7 +25,7 @@ fn setup() -> (Reviews, String, String) {
     p.rules.ft.reviewers = 1;
     p.criteria = crate::templates::suggested_criteria(&p.question);
     reviews.save_protocol(&id, p, "", &owner, false, &NoLibrary).unwrap();
-    let parsed = crate::import::parse_file(RIS, Some("search.ris")).unwrap();
+    let parsed = crate::import::parse_test(RIS, Some("search.ris")).unwrap();
     let batch = Batch { kind: "file".into(), group: "databases".into(), name: "Example database".into(), file_name: "search.ris".into(), ..Default::default() };
     reviews.import(&id, batch, parsed.records, &owner, &NoLibrary).unwrap();
     (reviews, id, owner)
@@ -429,7 +429,7 @@ fn several_reports_of_one_study_count_once() {
 fn registers_in_a_search_run_are_counted_as_registers() {
     let reviews = Reviews::in_memory().unwrap();
     let (id, owner) = reviews.create("Runs", "Ana", None).unwrap();
-    let parsed = crate::import::parse_file(RIS, Some("run.ris")).unwrap();
+    let parsed = crate::import::parse_test(RIS, Some("run.ris")).unwrap();
     let mut per_source = std::collections::BTreeMap::new();
     per_source.insert("PubMed".to_string(), 3);
     per_source.insert("ClinicalTrials.gov".to_string(), 2);

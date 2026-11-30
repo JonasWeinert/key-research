@@ -36,7 +36,7 @@ fn ids(reviews: &Reviews, id: &str) -> Vec<String> {
 }
 
 fn import_ris(reviews: &Reviews, id: &str, owner: &str) -> crate::ops::ImportReport {
-    let parsed = crate::import::parse_file(RIS, Some("search.ris")).unwrap();
+    let parsed = crate::import::parse_test(RIS, Some("search.ris")).unwrap();
     let batch = Batch { kind: "file".into(), group: "databases".into(), name: "Example database".into(), file_name: "search.ris".into(), strategy: "walking OR cycling".into(), ..Default::default() };
     reviews.import(id, batch, parsed.records, owner, &NoLibrary).unwrap()
 }
@@ -131,7 +131,7 @@ fn versions_linked_rules_and_prisma() {
     reviews.decide(&id, &[records[2].clone()], Stage::Ta, Choice::Exclude, vec![], "", "", vec![], &b).unwrap();
 
     // Records identified by other methods, one duplicate of the first database.
-    let other = crate::import::parse_file("TY  - JOUR\nTI  - Yoga for back pain: a randomised trial\nAU  - Moreau, Eli\nPY  - 2018\nDO  - 10.9999/yoga.5\nER  - \nTY  - JOUR\nTI  - Dancing and balance\nAU  - Ito, Fay\nPY  - 2020\nER  - \n", None).unwrap();
+    let other = crate::import::parse_test("TY  - JOUR\nTI  - Yoga for back pain: a randomised trial\nAU  - Moreau, Eli\nPY  - 2018\nDO  - 10.9999/yoga.5\nER  - \nTY  - JOUR\nTI  - Dancing and balance\nAU  - Ito, Fay\nPY  - 2020\nER  - \n", None).unwrap();
     reviews.import(&id, Batch { kind: "other".into(), group: "other".into(), name: "Citation searching".into(), ..Default::default() }, other.records, &a, &NoLibrary).unwrap();
 
     // An automatic rule: records before 1990 are excluded by "rules", counted as automation.
@@ -145,7 +145,7 @@ fn versions_linked_rules_and_prisma() {
     });
     // The 1987 survey is decided already, so the rule does not touch it; a new old record gets it.
     reviews.save_protocol(&id, p, "Automatic exclusion before 1990", &a, false, &NoLibrary).unwrap();
-    let old = crate::import::parse_file("TY  - JOUR\nTI  - Exercise in 1970s factories\nAU  - Berg, Gus\nPY  - 1975\nER  - \n", None).unwrap();
+    let old = crate::import::parse_test("TY  - JOUR\nTI  - Exercise in 1970s factories\nAU  - Berg, Gus\nPY  - 1975\nER  - \n", None).unwrap();
     let report = reviews.import(&id, Batch { kind: "file".into(), group: "databases".into(), name: "Second database".into(), ..Default::default() }, old.records, &a, &NoLibrary).unwrap();
     assert_eq!(report.auto_excluded, 1);
 
@@ -356,7 +356,7 @@ fn perf_twenty_thousand_records() {
 fn a_stricter_rule_applies_from_then_on() {
     let reviews = Reviews::in_memory().unwrap();
     let (id, a) = reviews.create("Solo then dual", "Ana", None).unwrap();
-    let parsed = crate::import::parse_file(RIS, None).unwrap();
+    let parsed = crate::import::parse_test(RIS, None).unwrap();
     reviews.import(&id, Batch { kind: "file".into(), group: "databases".into(), name: "Db".into(), ..Default::default() }, parsed.records, &a, &NoLibrary).unwrap();
     let records = ids(&reviews, &id);
     reviews.decide(&id, &[records[0].clone()], Stage::Ta, Choice::Include, vec![], "", "", vec![], &a).unwrap();

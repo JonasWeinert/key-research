@@ -14,7 +14,7 @@ TY  - JOUR\nTI  - Stretching at work: a cluster trial\nAU  - Okafor, Ben\nPY  - 
 fn setup() -> (Reviews, String, String, Vec<String>) {
     let reviews = Reviews::in_memory().unwrap();
     let (id, owner) = reviews.create("Movement and health", "Ana", None).unwrap();
-    let parsed = crate::import::parse_file(RIS, Some("search.ris")).unwrap();
+    let parsed = crate::import::parse_test(RIS, Some("search.ris")).unwrap();
     let batch = Batch { kind: "file".into(), group: "databases".into(), name: "Example database".into(), ..Default::default() };
     reviews.import(&id, batch, parsed.records, &owner, &NoLibrary).unwrap();
     let ids = reviews.read(&id, |s, _| Ok(s.records.iter().map(|r| r.id.clone()).collect())).unwrap();
