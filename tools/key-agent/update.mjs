@@ -10,8 +10,8 @@ function safePath(path) {
   if (typeof path !== "string" || !path || isAbsolute(path) || path.includes("\\") || path.split("/").some((p) => !p || p === "." || p === ".." || p === ".git")) throw new Error(`Unsafe extraction path: ${path}`);
   return path;
 }
-function run(command, args, cwd) {
-  const result = spawnSync(command, args, { cwd, encoding: "utf8", timeout: 30_000, maxBuffer: 32 * 1024 * 1024, env: { ...process.env, GIT_DIR: undefined, GIT_INDEX_FILE: undefined, GIT_WORK_TREE: undefined } });
+function run(command, args, cwd, extraEnv = {}) {
+  const result = spawnSync(command, args, { cwd, encoding: "utf8", timeout: 30_000, maxBuffer: 32 * 1024 * 1024, env: { ...process.env, GIT_DIR: undefined, GIT_INDEX_FILE: undefined, GIT_WORK_TREE: undefined, ...extraEnv } });
   if (result.error || result.status !== 0) throw new Error(`${command} ${args.join(" ")}: ${result.error?.message ?? result.stderr}`);
   return result.stdout;
 }
@@ -56,9 +56,12 @@ function build(root, source, record, commit, checkHashes) {
       mkdirSync(dirname(destination), { recursive: true });
       writeFileSync(destination, content);
     }
+    // Inside Key's checkout, git apply would resolve paths against Key's root and
+    // silently skip every file outside the staging directory. Stop discovery here.
+    const isolated = { GIT_CEILING_DIRECTORIES: dirname(work) };
     for (const patch of patchSeries(root, record)) {
-      run("git", ["apply", "--check", patch], work);
-      run("git", ["apply", patch], work);
+      run("git", ["apply", "--check", patch], work, isolated);
+      run("git", ["apply", patch], work, isolated);
     }
     // Force a complete file/symlink walk before installation.
     files(work);
