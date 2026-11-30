@@ -13,12 +13,17 @@ use std::path::PathBuf;
 pub const KEYCHAIN_SERVICE: &str = "org.key.cli";
 
 fn home() -> PathBuf {
-    std::env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("/"))
+    std::env::var_os("HOME")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("/"))
 }
 
 /// The profile names a separate token and config (several Key installs, or a test Key).
 pub fn profile() -> String {
-    std::env::var("KEY_CLI_PROFILE").ok().filter(|p| !p.trim().is_empty()).unwrap_or_else(|| "default".into())
+    std::env::var("KEY_CLI_PROFILE")
+        .ok()
+        .filter(|p| !p.trim().is_empty())
+        .unwrap_or_else(|| "default".into())
 }
 
 pub fn config_dir() -> PathBuf {
@@ -28,7 +33,10 @@ pub fn config_dir() -> PathBuf {
     if cfg!(target_os = "macos") {
         home().join("Library/Application Support/org.key.cli")
     } else {
-        std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from).unwrap_or_else(|| home().join(".config")).join("key")
+        std::env::var_os("XDG_CONFIG_HOME")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| home().join(".config"))
+            .join("key")
     }
 }
 
@@ -40,7 +48,10 @@ pub fn key_user_data() -> PathBuf {
     if cfg!(target_os = "macos") {
         home().join("Library/Application Support/Key")
     } else {
-        std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from).unwrap_or_else(|| home().join(".config")).join("Key")
+        std::env::var_os("XDG_CONFIG_HOME")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| home().join(".config"))
+            .join("Key")
     }
 }
 
@@ -62,8 +73,12 @@ fn text(map: &Map<String, Value>, key: &str) -> Option<String> {
 
 impl Config {
     pub fn load() -> Config {
-        let Ok(raw) = fs::read_to_string(config_file()) else { return Config::default() };
-        let Ok(Value::Object(map)) = serde_json::from_str::<Value>(&raw) else { return Config::default() };
+        let Ok(raw) = fs::read_to_string(config_file()) else {
+            return Config::default();
+        };
+        let Ok(Value::Object(map)) = serde_json::from_str::<Value>(&raw) else {
+            return Config::default();
+        };
         Config {
             client_id: text(&map, "clientId"),
             client_name: text(&map, "clientName"),
@@ -79,7 +94,10 @@ impl Config {
             "workspaceId": self.workspace_id,
             "workspaceName": self.workspace_name,
         });
-        write_private(&config_file(), serde_json::to_string_pretty(&value).unwrap().as_bytes())
+        write_private(
+            &config_file(),
+            serde_json::to_string_pretty(&value).unwrap().as_bytes(),
+        )
     }
     pub fn forget() -> Result<()> {
         match fs::remove_file(config_file()) {
@@ -95,7 +113,12 @@ fn write_private(path: &PathBuf, bytes: &[u8]) -> Result<()> {
         fs::create_dir_all(parent)?;
     }
     let temp = path.with_extension(format!("tmp{}", std::process::id()));
-    let mut file = fs::OpenOptions::new().write(true).create(true).truncate(true).mode(0o600).open(&temp)?;
+    let mut file = fs::OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(true)
+        .mode(0o600)
+        .open(&temp)?;
     file.write_all(bytes)?;
     file.sync_all()?;
     fs::rename(&temp, path)?;
@@ -121,11 +144,19 @@ impl TokenSource {
 }
 
 pub fn valid_token(token: &str) -> bool {
-    token.len() == 47 && token.starts_with("key_") && token[4..].bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+    token.len() == 47
+        && token.starts_with("key_")
+        && token[4..]
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
 }
 
 fn token_file() -> Option<PathBuf> {
-    std::env::var_os("KEY_CLI_TOKEN_FILE").map(PathBuf::from).or_else(|| (!cfg!(target_os = "macos")).then(|| config_dir().join(format!("{}.token", profile()))))
+    std::env::var_os("KEY_CLI_TOKEN_FILE")
+        .map(PathBuf::from)
+        .or_else(|| {
+            (!cfg!(target_os = "macos")).then(|| config_dir().join(format!("{}.token", profile())))
+        })
 }
 
 pub fn load_token() -> Result<Option<(String, TokenSource)>> {
@@ -134,14 +165,24 @@ pub fn load_token() -> Result<Option<(String, TokenSource)>> {
     {
         let token = token.trim().to_string();
         if !valid_token(&token) {
-            return Err(CliError::new(crate::error::Class::Unauthorized, "invalid_token", "KEY_API_TOKEN isn't a Key API token (key_ followed by 43 characters)"));
+            return Err(CliError::new(
+                crate::error::Class::Unauthorized,
+                "invalid_token",
+                "KEY_API_TOKEN isn't a Key API token (key_ followed by 43 characters)",
+            ));
         }
         return Ok(Some((token, TokenSource::Environment)));
     }
     if let Some(file) = token_file() {
-        return Ok(fs::read_to_string(file).ok().map(|t| t.trim().to_string()).filter(|t| valid_token(t)).map(|t| (t, TokenSource::File)));
+        return Ok(fs::read_to_string(file)
+            .ok()
+            .map(|t| t.trim().to_string())
+            .filter(|t| valid_token(t))
+            .map(|t| (t, TokenSource::File)));
     }
-    Ok(keychain::get(&profile())?.filter(|t| valid_token(t)).map(|t| (t, TokenSource::Keychain)))
+    Ok(keychain::get(&profile())?
+        .filter(|t| valid_token(t))
+        .map(|t| (t, TokenSource::Keychain)))
 }
 
 pub fn save_token(token: &str) -> Result<TokenSource> {
@@ -169,7 +210,9 @@ pub fn delete_token() -> Result<bool> {
 mod keychain {
     use super::KEYCHAIN_SERVICE;
     use crate::error::{CliError, Result};
-    use security_framework::passwords::{delete_generic_password, get_generic_password, set_generic_password};
+    use security_framework::passwords::{
+        delete_generic_password, get_generic_password, set_generic_password,
+    };
 
     // errSecItemNotFound
     const NOT_FOUND: i32 = -25300;
@@ -178,17 +221,23 @@ mod keychain {
         match get_generic_password(KEYCHAIN_SERVICE, account) {
             Ok(bytes) => Ok(String::from_utf8(bytes).ok()),
             Err(error) if error.code() == NOT_FOUND => Ok(None),
-            Err(error) => Err(CliError::failure(format!("Couldn't read the token from the Keychain: {error}"))),
+            Err(error) => Err(CliError::failure(format!(
+                "Couldn't read the token from the Keychain: {error}"
+            ))),
         }
     }
     pub fn set(account: &str, token: &str) -> Result<()> {
-        set_generic_password(KEYCHAIN_SERVICE, account, token.as_bytes()).map_err(|error| CliError::failure(format!("Couldn't save the token in the Keychain: {error}")))
+        set_generic_password(KEYCHAIN_SERVICE, account, token.as_bytes()).map_err(|error| {
+            CliError::failure(format!("Couldn't save the token in the Keychain: {error}"))
+        })
     }
     pub fn delete(account: &str) -> Result<bool> {
         match delete_generic_password(KEYCHAIN_SERVICE, account) {
             Ok(()) => Ok(true),
             Err(error) if error.code() == NOT_FOUND => Ok(false),
-            Err(error) => Err(CliError::failure(format!("Couldn't remove the token from the Keychain: {error}"))),
+            Err(error) => Err(CliError::failure(format!(
+                "Couldn't remove the token from the Keychain: {error}"
+            ))),
         }
     }
 }

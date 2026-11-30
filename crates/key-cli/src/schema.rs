@@ -16,8 +16,12 @@ pub struct Issue {
 fn resolve<'a>(schema: &'a Value, root: &'a Value) -> &'a Value {
     let mut current = schema;
     for _ in 0..16 {
-        let Some(reference) = current.get("$ref").and_then(Value::as_str) else { return current };
-        let Some(pointer) = reference.strip_prefix('#') else { return current };
+        let Some(reference) = current.get("$ref").and_then(Value::as_str) else {
+            return current;
+        };
+        let Some(pointer) = reference.strip_prefix('#') else {
+            return current;
+        };
         match root.pointer(pointer) {
             Some(target) => current = target,
             None => return current,
@@ -38,7 +42,11 @@ fn type_of(value: &Value) -> &'static str {
     match value {
         Value::Null => "null",
         Value::Bool(_) => "boolean",
-        Value::Number(n) if n.is_i64() || n.is_u64() || n.as_f64().is_some_and(|f| f.fract() == 0.0) => "integer",
+        Value::Number(n)
+            if n.is_i64() || n.is_u64() || n.as_f64().is_some_and(|f| f.fract() == 0.0) =>
+        {
+            "integer"
+        }
         Value::Number(_) => "number",
         Value::String(_) => "string",
         Value::Array(_) => "array",
@@ -53,7 +61,11 @@ fn type_matches(expected: &str, value: &Value) -> bool {
 
 fn describe_value(value: &Value) -> String {
     let text = value.to_string();
-    if text.chars().count() > 40 { format!("{}…", text.chars().take(40).collect::<String>()) } else { text }
+    if text.chars().count() > 40 {
+        format!("{}…", text.chars().take(40).collect::<String>())
+    } else {
+        text
+    }
 }
 
 /// Validates `value` against `schema`; an empty list means it passes.
@@ -64,7 +76,14 @@ pub fn validate(schema: &Value, value: &Value) -> Vec<Issue> {
 }
 
 fn push(issues: &mut Vec<Issue>, path: &str, message: String) {
-    issues.push(Issue { path: if path.is_empty() { "/".into() } else { path.to_string() }, message });
+    issues.push(Issue {
+        path: if path.is_empty() {
+            "/".into()
+        } else {
+            path.to_string()
+        },
+        message,
+    });
 }
 
 fn check(schema: &Value, value: &Value, root: &Value, path: &str, issues: &mut Vec<Issue>) {
@@ -78,34 +97,63 @@ fn check(schema: &Value, value: &Value, root: &Value, path: &str, issues: &mut V
     }
     let allowed = types(schema);
     if !allowed.is_empty() && !allowed.iter().any(|t| type_matches(t, value)) {
-        push(issues, path, format!("should be {}, not {}", allowed.join(" or "), type_of(value)));
+        push(
+            issues,
+            path,
+            format!("should be {}, not {}", allowed.join(" or "), type_of(value)),
+        );
         return;
     }
     if let Some(expected) = schema.get("const")
         && expected != value
     {
-        push(issues, path, format!("should be {}", describe_value(expected)));
+        push(
+            issues,
+            path,
+            format!("should be {}", describe_value(expected)),
+        );
     }
     if let Some(Value::Array(options)) = schema.get("enum")
         && !options.contains(value)
     {
         let list: Vec<String> = options.iter().map(describe_value).collect();
-        push(issues, path, format!("should be one of {}", list.join(", ")));
+        push(
+            issues,
+            path,
+            format!("should be one of {}", list.join(", ")),
+        );
     }
     if let Some(not) = schema.get("not")
         && validate_inner(not, value, root)
     {
-        push(issues, path, format!("{} is not allowed here", describe_value(value)));
+        push(
+            issues,
+            path,
+            format!("{} is not allowed here", describe_value(value)),
+        );
     }
     for keyword in ["oneOf", "anyOf"] {
         if let Some(Value::Array(branches)) = schema.get(keyword) {
-            let passing = branches.iter().filter(|branch| validate_inner(branch, value, root)).count();
+            let passing = branches
+                .iter()
+                .filter(|branch| validate_inner(branch, value, root))
+                .count();
             if passing == 0 || (keyword == "oneOf" && passing > 1) {
                 // Report the closest branch: the one with a matching const/enum discriminator.
-                let closest = branches.iter().map(|b| resolve(b, root)).find(|b| discriminator_matches(b, value, root));
+                let closest = branches
+                    .iter()
+                    .map(|b| resolve(b, root))
+                    .find(|b| discriminator_matches(b, value, root));
                 match closest {
                     Some(branch) => check(branch, value, root, path, issues),
-                    None => push(issues, path, format!("doesn't match any allowed shape{}", shapes_hint(branches, root))),
+                    None => push(
+                        issues,
+                        path,
+                        format!(
+                            "doesn't match any allowed shape{}",
+                            shapes_hint(branches, root)
+                        ),
+                    ),
                 }
             }
         }
@@ -121,7 +169,14 @@ fn check(schema: &Value, value: &Value, root: &Value, path: &str, issues: &mut V
             if let Some(min) = schema.get("minItems").and_then(Value::as_u64)
                 && (items.len() as u64) < min
             {
-                push(issues, path, format!("needs at least {min} item{}", if min == 1 { "" } else { "s" }));
+                push(
+                    issues,
+                    path,
+                    format!(
+                        "needs at least {min} item{}",
+                        if min == 1 { "" } else { "s" }
+                    ),
+                );
             }
             if let Some(max) = schema.get("maxItems").and_then(Value::as_u64)
                 && items.len() as u64 > max
@@ -130,7 +185,9 @@ fn check(schema: &Value, value: &Value, root: &Value, path: &str, issues: &mut V
             }
             let prefix = schema.get("prefixItems").and_then(Value::as_array);
             for (index, item) in items.iter().enumerate() {
-                let item_schema = prefix.and_then(|p| p.get(index)).or_else(|| schema.get("items"));
+                let item_schema = prefix
+                    .and_then(|p| p.get(index))
+                    .or_else(|| schema.get("items"));
                 if let Some(item_schema) = item_schema {
                     check(item_schema, item, root, &format!("{path}/{index}"), issues);
                 }
@@ -152,7 +209,15 @@ fn check(schema: &Value, value: &Value, root: &Value, path: &str, issues: &mut V
                 && let Ok(regex) = Regex::new(pattern)
                 && !regex.is_match(text)
             {
-                push(issues, path, if pattern == "\\S" { "can't be blank".into() } else { format!("should match {pattern}") });
+                push(
+                    issues,
+                    path,
+                    if pattern == "\\S" {
+                        "can't be blank".into()
+                    } else {
+                        format!("should match {pattern}")
+                    },
+                );
             }
         }
         Value::Number(number) => {
@@ -173,11 +238,22 @@ fn check(schema: &Value, value: &Value, root: &Value, path: &str, issues: &mut V
 }
 
 fn discriminator_matches(branch: &Value, value: &Value, root: &Value) -> bool {
-    let (Some(props), Some(map)) = (branch.get("properties").and_then(Value::as_object), value.as_object()) else { return false };
+    let (Some(props), Some(map)) = (
+        branch.get("properties").and_then(Value::as_object),
+        value.as_object(),
+    ) else {
+        return false;
+    };
     props.iter().any(|(key, prop)| {
         let prop = resolve(prop, root);
-        let Some(actual) = map.get(key) else { return false };
-        prop.get("const") == Some(actual) || prop.get("enum").and_then(Value::as_array).is_some_and(|e| e.len() <= 8 && e.contains(actual))
+        let Some(actual) = map.get(key) else {
+            return false;
+        };
+        prop.get("const") == Some(actual)
+            || prop
+                .get("enum")
+                .and_then(Value::as_array)
+                .is_some_and(|e| e.len() <= 8 && e.contains(actual))
     })
 }
 
@@ -188,14 +264,25 @@ fn shapes_hint(branches: &[Value], root: &Value) -> String {
             let props = resolve(b, root).get("properties")?.as_object()?;
             props.iter().find_map(|(key, prop)| {
                 let prop = resolve(prop, root);
-                prop.get("const").map(|c| format!("{key}={}", describe_value(c))).or_else(|| {
-                    let e = prop.get("enum")?.as_array()?;
-                    (e.len() <= 8).then(|| format!("{key}={}", e.iter().map(describe_value).collect::<Vec<_>>().join("|")))
-                })
+                prop.get("const")
+                    .map(|c| format!("{key}={}", describe_value(c)))
+                    .or_else(|| {
+                        let e = prop.get("enum")?.as_array()?;
+                        (e.len() <= 8).then(|| {
+                            format!(
+                                "{key}={}",
+                                e.iter().map(describe_value).collect::<Vec<_>>().join("|")
+                            )
+                        })
+                    })
             })
         })
         .collect();
-    if tags.is_empty() { String::new() } else { format!(" ({})", tags.join("; ")) }
+    if tags.is_empty() {
+        String::new()
+    } else {
+        format!(" ({})", tags.join("; "))
+    }
 }
 
 fn validate_inner(schema: &Value, value: &Value, root: &Value) -> bool {
@@ -204,7 +291,13 @@ fn validate_inner(schema: &Value, value: &Value, root: &Value) -> bool {
     issues.is_empty()
 }
 
-fn check_object(schema: &Value, map: &Map<String, Value>, root: &Value, path: &str, issues: &mut Vec<Issue>) {
+fn check_object(
+    schema: &Value,
+    map: &Map<String, Value>,
+    root: &Value,
+    path: &str,
+    issues: &mut Vec<Issue>,
+) {
     let props = schema.get("properties").and_then(Value::as_object);
     if let Some(Value::Array(required)) = schema.get("required") {
         for key in required.iter().filter_map(Value::as_str) {
@@ -219,9 +312,17 @@ fn check_object(schema: &Value, map: &Map<String, Value>, root: &Value, path: &s
             Some(prop) => check(prop, item, root, &child, issues),
             None => match schema.get("additionalProperties") {
                 Some(Value::Bool(false)) => {
-                    let known: Vec<&str> = props.map(|p| p.keys().map(String::as_str).collect()).unwrap_or_default();
-                    let suggestion = closest(key, &known).map(|s| format!("; did you mean `{s}`?")).unwrap_or_default();
-                    push(issues, &child, format!("isn't a parameter of this action{suggestion}"));
+                    let known: Vec<&str> = props
+                        .map(|p| p.keys().map(String::as_str).collect())
+                        .unwrap_or_default();
+                    let suggestion = closest(key, &known)
+                        .map(|s| format!("; did you mean `{s}`?"))
+                        .unwrap_or_default();
+                    push(
+                        issues,
+                        &child,
+                        format!("isn't a parameter of this action{suggestion}"),
+                    );
                 }
                 Some(extra @ Value::Object(_)) => check(extra, item, root, &child, issues),
                 _ => {}
@@ -249,7 +350,9 @@ fn distance(a: &str, b: &str) -> usize {
         row[0] = i + 1;
         for (j, cb) in b.iter().enumerate() {
             let current = row[j + 1];
-            row[j + 1] = (row[j + 1] + 1).min(row[j] + 1).min(previous + usize::from(ca != *cb));
+            row[j + 1] = (row[j + 1] + 1)
+                .min(row[j] + 1)
+                .min(previous + usize::from(ca != *cb));
             previous = current;
         }
     }
@@ -258,15 +361,30 @@ fn distance(a: &str, b: &str) -> usize {
 
 /// Turns issues into one validation error.
 pub fn into_error(action: &str, issues: Vec<Issue>) -> CliError {
-    let lines: Vec<String> = issues.iter().map(|i| format!("{} {}", display_path(&i.path), i.message)).collect();
-    let details = json!(issues.iter().map(|i| json!({"path": i.path, "message": i.message})).collect::<Vec<_>>());
-    CliError::validation(format!("Parameters for {action} don't match its schema:\n  {}", lines.join("\n  ")))
-        .hint(format!("`key describe {action}` shows the parameters."))
-        .details(details)
+    let lines: Vec<String> = issues
+        .iter()
+        .map(|i| format!("{} {}", display_path(&i.path), i.message))
+        .collect();
+    let details = json!(
+        issues
+            .iter()
+            .map(|i| json!({"path": i.path, "message": i.message}))
+            .collect::<Vec<_>>()
+    );
+    CliError::validation(format!(
+        "Parameters for {action} don't match its schema:\n  {}",
+        lines.join("\n  ")
+    ))
+    .hint(format!("`key describe {action}` shows the parameters."))
+    .details(details)
 }
 
 fn display_path(path: &str) -> String {
-    if path == "/" { "the parameters".into() } else { format!("`{}`", path.trim_start_matches('/').replace('/', ".")) }
+    if path == "/" {
+        "the parameters".into()
+    } else {
+        format!("`{}`", path.trim_start_matches('/').replace('/', "."))
+    }
 }
 
 /// A short type label for a schema: `string`, `integer?`, `string[]`, `object`, `"a"|"b"`.
@@ -276,7 +394,16 @@ pub fn type_label(schema: &Value, root: &Value) -> String {
         return c.to_string();
     }
     if let Some(Value::Array(options)) = schema.get("enum") {
-        let labels: Vec<String> = options.iter().map(|o| if o.is_null() { "null".into() } else { o.to_string() }).collect();
+        let labels: Vec<String> = options
+            .iter()
+            .map(|o| {
+                if o.is_null() {
+                    "null".into()
+                } else {
+                    o.to_string()
+                }
+            })
+            .collect();
         return labels.join("|");
     }
     if let Some(Value::Array(branches)) = schema.get("oneOf").or_else(|| schema.get("anyOf")) {
@@ -293,7 +420,14 @@ pub fn type_label(schema: &Value, root: &Value) -> String {
     let nullable = kinds.contains(&"null") && kinds.len() > 1;
     kinds.retain(|k| *k != "null");
     let base = match kinds.as_slice() {
-        ["array"] => format!("{}[]", schema.get("items").map(|i| type_label(i, root)).filter(|l| !l.contains(' ')).unwrap_or_else(|| "any".into())),
+        ["array"] => format!(
+            "{}[]",
+            schema
+                .get("items")
+                .map(|i| type_label(i, root))
+                .filter(|l| !l.contains(' '))
+                .unwrap_or_else(|| "any".into())
+        ),
         [] => "any".into(),
         list => list.join("|"),
     };
@@ -310,18 +444,36 @@ pub fn example(schema: &Value, root: &Value, name: &str, depth: usize) -> Value 
         return c.clone();
     }
     if let Some(Value::Array(options)) = schema.get("enum") {
-        return options.iter().find(|o| !o.is_null()).cloned().unwrap_or(Value::Null);
+        return options
+            .iter()
+            .find(|o| !o.is_null())
+            .cloned()
+            .unwrap_or(Value::Null);
     }
     if let Some(Value::Array(branches)) = schema.get("oneOf").or_else(|| schema.get("anyOf")) {
-        let first = branches.iter().find(|b| !types(resolve(b, root)).contains(&"null") || types(resolve(b, root)).len() > 1);
-        return first.map(|b| example(b, root, name, depth + 1)).unwrap_or(Value::Null);
+        let first = branches.iter().find(|b| {
+            !types(resolve(b, root)).contains(&"null") || types(resolve(b, root)).len() > 1
+        });
+        return first
+            .map(|b| example(b, root, name, depth + 1))
+            .unwrap_or(Value::Null);
     }
     let kinds = types(schema);
-    let kind = kinds.iter().find(|k| **k != "null").copied().unwrap_or(if kinds.is_empty() && schema.get("properties").is_some() { "object" } else { "null" });
+    let kind = kinds.iter().find(|k| **k != "null").copied().unwrap_or(
+        if kinds.is_empty() && schema.get("properties").is_some() {
+            "object"
+        } else {
+            "null"
+        },
+    );
     match kind {
         "object" => {
             let mut out = Map::new();
-            let required: Vec<&str> = schema.get("required").and_then(Value::as_array).map(|r| r.iter().filter_map(Value::as_str).collect()).unwrap_or_default();
+            let required: Vec<&str> = schema
+                .get("required")
+                .and_then(Value::as_array)
+                .map(|r| r.iter().filter_map(Value::as_str).collect())
+                .unwrap_or_default();
             if let Some(props) = schema.get("properties").and_then(Value::as_object) {
                 for (key, prop) in props {
                     if required.contains(&key.as_str()) {
@@ -336,7 +488,13 @@ pub fn example(schema: &Value, root: &Value, name: &str, depth: usize) -> Value 
             None => json!([]),
         },
         "string" => json!(string_example(name)),
-        "integer" => json!(schema.get("minimum").and_then(Value::as_i64).filter(|m| *m > 0).unwrap_or(if name.ends_with("Id") { 1 } else { 10 })),
+        "integer" => json!(
+            schema
+                .get("minimum")
+                .and_then(Value::as_i64)
+                .filter(|m| *m > 0)
+                .unwrap_or(if name.ends_with("Id") { 1 } else { 10 })
+        ),
         "number" => json!(1.0),
         "boolean" => json!(true),
         _ => Value::Null,
@@ -363,10 +521,18 @@ fn string_example(name: &str) -> String {
 pub fn property<'a>(schema: &'a Value, root: &'a Value, path: &[&str]) -> Option<&'a Value> {
     let mut current = resolve(schema, root);
     for segment in path {
-        let next = current.get("properties").and_then(|p| p.get(*segment)).or_else(|| {
-            // A segment inside a oneOf: take the first branch that has it.
-            current.get("oneOf").or_else(|| current.get("anyOf")).and_then(Value::as_array)?.iter().find_map(|b| resolve(b, root).get("properties")?.get(*segment))
-        })?;
+        let next = current
+            .get("properties")
+            .and_then(|p| p.get(*segment))
+            .or_else(|| {
+                // A segment inside a oneOf: take the first branch that has it.
+                current
+                    .get("oneOf")
+                    .or_else(|| current.get("anyOf"))
+                    .and_then(Value::as_array)?
+                    .iter()
+                    .find_map(|b| resolve(b, root).get("properties")?.get(*segment))
+            })?;
         current = resolve(next, root);
     }
     Some(current)
@@ -375,7 +541,11 @@ pub fn property<'a>(schema: &'a Value, root: &'a Value, path: &[&str]) -> Option
 /// Converts a command-line value to JSON, guided by the parameter's schema:
 /// numbers and booleans are parsed, arrays split on commas (or take JSON), objects take JSON,
 /// `null` is null where allowed, and strings stay as typed.
-pub fn coerce(schema: Option<&Value>, root: &Value, raw: &str) -> std::result::Result<Value, String> {
+pub fn coerce(
+    schema: Option<&Value>,
+    root: &Value,
+    raw: &str,
+) -> std::result::Result<Value, String> {
     let Some(schema) = schema.map(|s| resolve(s, root)) else {
         return Ok(serde_json::from_str(raw).unwrap_or_else(|_| Value::String(raw.to_string())));
     };
@@ -385,7 +555,10 @@ pub fn coerce(schema: Option<&Value>, root: &Value, raw: &str) -> std::result::R
             kinds = options.iter().map(type_of).collect();
         } else if let Some(c) = schema.get("const") {
             kinds = vec![type_of(c)];
-        } else if schema.get("oneOf").is_some() || schema.get("anyOf").is_some() || schema.get("properties").is_some() {
+        } else if schema.get("oneOf").is_some()
+            || schema.get("anyOf").is_some()
+            || schema.get("properties").is_some()
+        {
             kinds = vec!["object"];
         }
     }
@@ -403,10 +576,14 @@ pub fn coerce(schema: Option<&Value>, root: &Value, raw: &str) -> std::result::R
             _ => {}
         }
     }
-    if wants("integer") && let Ok(n) = raw.parse::<i64>() {
+    if wants("integer")
+        && let Ok(n) = raw.parse::<i64>()
+    {
         return Ok(json!(n));
     }
-    if wants("number") && let Ok(n) = raw.parse::<f64>() {
+    if wants("number")
+        && let Ok(n) = raw.parse::<f64>()
+    {
         return Ok(json!(n));
     }
     if (wants("object") || wants("array")) && (raw.starts_with('{') || raw.starts_with('[')) {
@@ -414,8 +591,16 @@ pub fn coerce(schema: Option<&Value>, root: &Value, raw: &str) -> std::result::R
     }
     if wants("array") {
         let items = schema.get("items");
-        let parts: Vec<&str> = if raw.is_empty() { Vec::new() } else { raw.split(',').map(str::trim).collect() };
-        return parts.into_iter().map(|part| coerce(items, root, part)).collect::<std::result::Result<Vec<_>, _>>().map(Value::Array);
+        let parts: Vec<&str> = if raw.is_empty() {
+            Vec::new()
+        } else {
+            raw.split(',').map(str::trim).collect()
+        };
+        return parts
+            .into_iter()
+            .map(|part| coerce(items, root, part))
+            .collect::<std::result::Result<Vec<_>, _>>()
+            .map(Value::Array);
     }
     if wants("string") {
         return Ok(Value::String(raw.to_string()));
@@ -433,7 +618,9 @@ pub fn params_from_args(schema: &Value, args: &[String]) -> Result<Map<String, V
     while index < args.len() {
         let arg = &args[index];
         let Some(name) = arg.strip_prefix("--") else {
-            return Err(CliError::usage(format!("Unexpected `{arg}`: give parameters as --name value")));
+            return Err(CliError::usage(format!(
+                "Unexpected `{arg}`: give parameters as --name value"
+            )));
         };
         let (name, inline) = match name.split_once('=') {
             Some((n, v)) => (n.to_string(), Some(v.to_string())),
@@ -444,27 +631,45 @@ pub fn params_from_args(schema: &Value, args: &[String]) -> Result<Map<String, V
         let is_bool = prop.is_some_and(|p| types(p).contains(&"boolean"));
         let (path, raw): (Vec<&str>, String) = match inline {
             Some(value) => (path, value),
-            None if is_bool && args.get(index + 1).is_none_or(|next| next.starts_with("--")) => (path, "true".into()),
+            None if is_bool
+                && args
+                    .get(index + 1)
+                    .is_none_or(|next| next.starts_with("--")) =>
+            {
+                (path, "true".into())
+            }
             None if prop.is_none()
                 && name.starts_with("no-")
-                && property(schema, schema, &[&name[3..]]).is_some_and(|p| types(p).contains(&"boolean")) =>
+                && property(schema, schema, &[&name[3..]])
+                    .is_some_and(|p| types(p).contains(&"boolean")) =>
             {
                 (vec![&name[3..]], "false".into())
             }
             None => {
                 index += 1;
-                let value = args.get(index).ok_or_else(|| CliError::usage(format!("--{name} needs a value")))?;
+                let value = args
+                    .get(index)
+                    .ok_or_else(|| CliError::usage(format!("--{name} needs a value")))?;
                 (path, value.clone())
             }
         };
         if prop.is_none() && property(schema, schema, &path).is_none() {
-            let known: Vec<&str> = schema.get("properties").and_then(Value::as_object).map(|p| p.keys().map(String::as_str).collect()).unwrap_or_default();
-            let suggestion = closest(path[0], &known).map(|s| format!(" Did you mean --{s}?")).unwrap_or_default();
+            let known: Vec<&str> = schema
+                .get("properties")
+                .and_then(Value::as_object)
+                .map(|p| p.keys().map(String::as_str).collect())
+                .unwrap_or_default();
+            let suggestion = closest(path[0], &known)
+                .map(|s| format!(" Did you mean --{s}?"))
+                .unwrap_or_default();
             if schema.get("additionalProperties") == Some(&Value::Bool(false)) && path.len() == 1 {
-                return Err(CliError::validation(format!("--{name} isn't a parameter of this action.{suggestion}")));
+                return Err(CliError::validation(format!(
+                    "--{name} isn't a parameter of this action.{suggestion}"
+                )));
             }
         }
-        let value = coerce(property(schema, schema, &path), schema, &raw).map_err(|message| CliError::validation(format!("--{name} {message}")))?;
+        let value = coerce(property(schema, schema, &path), schema, &raw)
+            .map_err(|message| CliError::validation(format!("--{name} {message}")))?;
         insert(&mut out, &path, value, &name)?;
         index += 1;
     }
@@ -482,8 +687,15 @@ fn insert(map: &mut Map<String, Value>, path: &[&str], value: Value, name: &str)
         }
         return Ok(());
     }
-    let entry = map.entry(path[0].to_string()).or_insert_with(|| Value::Object(Map::new()));
-    let Value::Object(child) = entry else { return Err(CliError::usage(format!("--{name} conflicts with --{}", path[0]))) };
+    let entry = map
+        .entry(path[0].to_string())
+        .or_insert_with(|| Value::Object(Map::new()));
+    let Value::Object(child) = entry else {
+        return Err(CliError::usage(format!(
+            "--{name} conflicts with --{}",
+            path[0]
+        )));
+    };
     insert(child, &path[1..], value, name)
 }
 
@@ -521,22 +733,57 @@ mod tests {
     #[test]
     fn reports_paths_and_suggestions() {
         let schema = search_schema();
-        let issues = validate(&schema, &json!({"workspaceId": "all", "limt": 5, "filters": [{"field": 3, "value": "x"}]}));
-        let messages: Vec<String> = issues.iter().map(|i| format!("{} {}", i.path, i.message)).collect();
-        assert!(messages.contains(&"/text is required".to_string()), "{messages:?}");
-        assert!(messages.contains(&"/workspaceId \"all\" is not allowed here".to_string()), "{messages:?}");
-        assert!(messages.contains(&"/limt isn't a parameter of this action; did you mean `limit`?".to_string()), "{messages:?}");
-        assert!(messages.contains(&"/filters/0/field should be string, not integer".to_string()), "{messages:?}");
+        let issues = validate(
+            &schema,
+            &json!({"workspaceId": "all", "limt": 5, "filters": [{"field": 3, "value": "x"}]}),
+        );
+        let messages: Vec<String> = issues
+            .iter()
+            .map(|i| format!("{} {}", i.path, i.message))
+            .collect();
+        assert!(
+            messages.contains(&"/text is required".to_string()),
+            "{messages:?}"
+        );
+        assert!(
+            messages.contains(&"/workspaceId \"all\" is not allowed here".to_string()),
+            "{messages:?}"
+        );
+        assert!(
+            messages.contains(
+                &"/limt isn't a parameter of this action; did you mean `limit`?".to_string()
+            ),
+            "{messages:?}"
+        );
+        assert!(
+            messages.contains(&"/filters/0/field should be string, not integer".to_string()),
+            "{messages:?}"
+        );
     }
 
     #[test]
     fn checks_one_of_by_discriminator() {
         let schema = search_schema();
-        let issues = validate(&schema, &json!({"workspaceId": "w", "text": "x", "target": {"section": "source"}}));
-        assert_eq!(issues, vec![Issue { path: "/target/sourceId".into(), message: "is required".into() }]);
-        let issues = validate(&schema, &json!({"workspaceId": "w", "text": "x", "target": {"section": "nowhere"}}));
+        let issues = validate(
+            &schema,
+            &json!({"workspaceId": "w", "text": "x", "target": {"section": "source"}}),
+        );
+        assert_eq!(
+            issues,
+            vec![Issue {
+                path: "/target/sourceId".into(),
+                message: "is required".into()
+            }]
+        );
+        let issues = validate(
+            &schema,
+            &json!({"workspaceId": "w", "text": "x", "target": {"section": "nowhere"}}),
+        );
         assert_eq!(issues.len(), 1);
-        assert!(issues[0].message.contains("section=\"sources\"|\"inbox\""), "{issues:?}");
+        assert!(
+            issues[0].message.contains("section=\"sources\"|\"inbox\""),
+            "{issues:?}"
+        );
     }
 
     #[test]
@@ -556,7 +803,10 @@ mod tests {
         assert_eq!(coerce(prop("limit"), root, "20"), Ok(json!(20)));
         assert_eq!(coerce(prop("limit"), root, "null"), Ok(Value::Null));
         assert!(coerce(prop("limit"), root, "lots").is_err());
-        assert_eq!(coerce(prop("ids"), root, "a, b,c"), Ok(json!(["a", "b", "c"])));
+        assert_eq!(
+            coerce(prop("ids"), root, "a, b,c"),
+            Ok(json!(["a", "b", "c"]))
+        );
         assert_eq!(coerce(prop("ids"), root, "[\"a\"]"), Ok(json!(["a"])));
         assert_eq!(coerce(prop("tagExact"), root, "yes"), Ok(json!(true)));
         assert_eq!(coerce(prop("text"), root, "42"), Ok(json!("42")));
@@ -567,29 +817,66 @@ mod tests {
     #[test]
     fn parses_flag_lists() {
         let schema = search_schema();
-        let args: Vec<String> = ["--text", "sleep", "--limit=5", "--tagExact", "--target.section", "source", "--target.sourceId", "s1", "--ids", "a", "--ids", "b,c"]
-            .iter()
-            .map(|s| s.to_string())
-            .collect();
+        let args: Vec<String> = [
+            "--text",
+            "sleep",
+            "--limit=5",
+            "--tagExact",
+            "--target.section",
+            "source",
+            "--target.sourceId",
+            "s1",
+            "--ids",
+            "a",
+            "--ids",
+            "b,c",
+        ]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
         let params = params_from_args(&schema, &args).unwrap();
         assert_eq!(
             Value::Object(params),
             json!({"text": "sleep", "limit": 5, "tagExact": true, "target": {"section": "source", "sourceId": "s1"}, "ids": ["a", "b", "c"]})
         );
         let args = vec!["--no-tagExact".to_string()];
-        assert_eq!(Value::Object(params_from_args(&schema, &args).unwrap()), json!({"tagExact": false}));
+        assert_eq!(
+            Value::Object(params_from_args(&schema, &args).unwrap()),
+            json!({"tagExact": false})
+        );
         let err = params_from_args(&schema, &["--limt".into(), "3".into()]).unwrap_err();
         assert_eq!(err.class, crate::error::Class::Validation);
-        assert!(err.message.contains("Did you mean --limit?"), "{}", err.message);
-        assert_eq!(params_from_args(&schema, &["--text".into()]).unwrap_err().class, crate::error::Class::Usage);
+        assert!(
+            err.message.contains("Did you mean --limit?"),
+            "{}",
+            err.message
+        );
+        assert_eq!(
+            params_from_args(&schema, &["--text".into()])
+                .unwrap_err()
+                .class,
+            crate::error::Class::Usage
+        );
     }
 
     #[test]
     fn writes_examples_and_labels() {
         let schema = search_schema();
-        assert_eq!(example(&schema, &schema, "", 0), json!({"workspaceId": "<workspace>", "text": "sleep and memory"}));
-        assert_eq!(type_label(property(&schema, &schema, &["limit"]).unwrap(), &schema), "integer?");
-        assert_eq!(type_label(property(&schema, &schema, &["ids"]).unwrap(), &schema), "string[]?");
-        assert_eq!(type_label(property(&schema, &schema, &["filters"]).unwrap(), &schema), "object[]");
+        assert_eq!(
+            example(&schema, &schema, "", 0),
+            json!({"workspaceId": "<workspace>", "text": "sleep and memory"})
+        );
+        assert_eq!(
+            type_label(property(&schema, &schema, &["limit"]).unwrap(), &schema),
+            "integer?"
+        );
+        assert_eq!(
+            type_label(property(&schema, &schema, &["ids"]).unwrap(), &schema),
+            "string[]?"
+        );
+        assert_eq!(
+            type_label(property(&schema, &schema, &["filters"]).unwrap(), &schema),
+            "object[]"
+        );
     }
 }

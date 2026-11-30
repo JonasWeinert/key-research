@@ -46,7 +46,10 @@ pub fn actions(ctx: &mut Ctx, args: Actions) -> Result<()> {
     } else {
         ctx.out.table(&["ACTION", "ACCESS", "TITLE"], &rows);
         if ctx.out.tty {
-            ctx.out.note(ctx.out.paint(Style::Dim, &format!("{} actions. `key describe <action>` shows one.", rows.len())));
+            ctx.out.note(ctx.out.paint(
+                Style::Dim,
+                &format!("{} actions. `key describe <action>` shows one.", rows.len()),
+            ));
         }
     }
     Ok(())
@@ -92,7 +95,11 @@ fn example_params(spec: &Spec) -> Value {
 
 /// A shell word, quoted only when it needs it.
 fn shell_quote(text: &str) -> String {
-    if !text.is_empty() && text.chars().all(|c| c.is_ascii_alphanumeric() || "-_./:@,".contains(c)) {
+    if !text.is_empty()
+        && text
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || "-_./:@,".contains(c))
+    {
         text.to_string()
     } else {
         format!("'{}'", text.replace('\'', "'\\''"))
@@ -105,9 +112,26 @@ pub fn example_command(spec: &Spec) -> String {
     let mut flags = Vec::new();
     fn walk(prefix: &str, value: &Value, flags: &mut Vec<String>) -> bool {
         match value {
-            Value::Object(map) => map.iter().all(|(k, v)| walk(&if prefix.is_empty() { k.clone() } else { format!("{prefix}.{k}") }, v, flags)),
+            Value::Object(map) => map.iter().all(|(k, v)| {
+                walk(
+                    &if prefix.is_empty() {
+                        k.clone()
+                    } else {
+                        format!("{prefix}.{k}")
+                    },
+                    v,
+                    flags,
+                )
+            }),
             Value::Array(items) if items.iter().all(|i| i.is_string() || i.is_number()) => {
-                let joined: Vec<String> = items.iter().map(|i| i.as_str().map(str::to_string).unwrap_or_else(|| i.to_string())).collect();
+                let joined: Vec<String> = items
+                    .iter()
+                    .map(|i| {
+                        i.as_str()
+                            .map(str::to_string)
+                            .unwrap_or_else(|| i.to_string())
+                    })
+                    .collect();
                 flags.push(format!("--{prefix} {}", shell_quote(&joined.join(","))));
                 true
             }
@@ -123,9 +147,15 @@ pub fn example_command(spec: &Spec) -> String {
         }
     }
     if walk("", &example, &mut flags) {
-        format!("key run {} {}", spec.name, flags.join(" ")).trim_end().to_string()
+        format!("key run {} {}", spec.name, flags.join(" "))
+            .trim_end()
+            .to_string()
     } else {
-        format!("key run {} --json {}", spec.name, shell_quote(&example.to_string()))
+        format!(
+            "key run {} --json {}",
+            spec.name,
+            shell_quote(&example.to_string())
+        )
     }
 }
 
@@ -136,7 +166,12 @@ pub fn describe_text(out: &Output, spec: &Spec) -> String {
         "write" => out.paint(Style::Yellow, "write"),
         other => out.paint(Style::Red, other),
     };
-    text.push_str(&format!("{}  {}  {}\n", out.paint(Style::Bold, &spec.name), access, out.paint(Style::Dim, &spec.target)));
+    text.push_str(&format!(
+        "{}  {}  {}\n",
+        out.paint(Style::Bold, &spec.name),
+        access,
+        out.paint(Style::Dim, &spec.target)
+    ));
     if !spec.title.is_empty() {
         text.push_str(&format!("{}\n", spec.title));
     }
@@ -147,7 +182,11 @@ pub fn describe_text(out: &Output, spec: &Spec) -> String {
         text.push_str("\nDestructive: Key asks before it runs, unless this client may run destructive actions without asking.\n");
     }
     let root = &spec.params;
-    let required: Vec<&str> = root.get("required").and_then(Value::as_array).map(|r| r.iter().filter_map(Value::as_str).collect()).unwrap_or_default();
+    let required: Vec<&str> = root
+        .get("required")
+        .and_then(Value::as_array)
+        .map(|r| r.iter().filter_map(Value::as_str).collect())
+        .unwrap_or_default();
     let props = root.get("properties").and_then(Value::as_object);
     text.push_str(&format!("\n{}\n", out.paint(Style::Bold, "Parameters")));
     match props {
@@ -162,11 +201,25 @@ pub fn describe_text(out: &Output, spec: &Spec) -> String {
                     } else {
                         String::new()
                     };
-                    let description = prop.get("description").and_then(Value::as_str).filter(|_| name != "workspaceId").unwrap_or_default();
-                    vec![name.clone(), schema::type_label(prop, root), note, description.to_string()]
+                    let description = prop
+                        .get("description")
+                        .and_then(Value::as_str)
+                        .filter(|_| name != "workspaceId")
+                        .unwrap_or_default();
+                    vec![
+                        name.clone(),
+                        schema::type_label(prop, root),
+                        note,
+                        description.to_string(),
+                    ]
                 })
                 .collect();
-            let table = Output { tty: true, color: false, ..out.clone() }.render_table(&["NAME", "TYPE", "", "DESCRIPTION"], &rows);
+            let table = Output {
+                tty: true,
+                color: false,
+                ..out.clone()
+            }
+            .render_table(&["NAME", "TYPE", "", "DESCRIPTION"], &rows);
             for line in table.lines().skip(1) {
                 text.push_str(&format!("  {line}\n"));
             }
@@ -174,8 +227,20 @@ pub fn describe_text(out: &Output, spec: &Spec) -> String {
         _ => text.push_str("  none\n"),
     }
     let result = schema::type_label(&spec.result, &spec.result);
-    text.push_str(&format!("\n{}\n  {}\n", out.paint(Style::Bold, "Result"), if spec.result.is_null() { "any".into() } else { result }));
-    text.push_str(&format!("\n{}\n  {}\n", out.paint(Style::Bold, "Example"), example_command(spec)));
+    text.push_str(&format!(
+        "\n{}\n  {}\n",
+        out.paint(Style::Bold, "Result"),
+        if spec.result.is_null() {
+            "any".into()
+        } else {
+            result
+        }
+    ));
+    text.push_str(&format!(
+        "\n{}\n  {}\n",
+        out.paint(Style::Bold, "Example"),
+        example_command(spec)
+    ));
     text
 }
 
@@ -197,15 +262,23 @@ pub fn split_run_args(args: &[String]) -> RunArgs {
         let arg = args[index].as_str();
         match arg {
             "-" => parsed.stdin = true,
-            "--json" | "--params" if args.get(index + 1).is_some_and(|next| next.trim_start().starts_with('{')) => {
+            "--json" | "--params"
+                if args
+                    .get(index + 1)
+                    .is_some_and(|next| next.trim_start().starts_with('{')) =>
+            {
                 index += 1;
                 parsed.json_params = Some(args[index].clone());
             }
             "--json" => parsed.output_json = true,
             "-q" | "--quiet" => parsed.quiet = true,
             "-y" | "--yes" => parsed.yes = true,
-            _ if arg.starts_with("--params=") => parsed.json_params = Some(arg["--params=".len()..].to_string()),
-            _ if arg.starts_with("--json=") => parsed.json_params = Some(arg["--json=".len()..].to_string()),
+            _ if arg.starts_with("--params=") => {
+                parsed.json_params = Some(arg["--params=".len()..].to_string())
+            }
+            _ if arg.starts_with("--json=") => {
+                parsed.json_params = Some(arg["--json=".len()..].to_string())
+            }
             _ => parsed.flags.push(arg.to_string()),
         }
         index += 1;
@@ -213,7 +286,11 @@ pub fn split_run_args(args: &[String]) -> RunArgs {
     parsed
 }
 
-pub fn build_params(spec: &Spec, run: &RunArgs, stdin: impl FnOnce() -> Result<String>) -> Result<Map<String, Value>> {
+pub fn build_params(
+    spec: &Spec,
+    run: &RunArgs,
+    stdin: impl FnOnce() -> Result<String>,
+) -> Result<Map<String, Value>> {
     let mut params = Map::new();
     let base = match (&run.json_params, run.stdin) {
         (Some(text), _) => Some(text.clone()),
@@ -224,7 +301,11 @@ pub fn build_params(spec: &Spec, run: &RunArgs, stdin: impl FnOnce() -> Result<S
         match serde_json::from_str::<Value>(&text) {
             Ok(Value::Object(map)) => params = map,
             Ok(_) => return Err(CliError::validation("Parameters must be a JSON object")),
-            Err(error) => return Err(CliError::validation(format!("Parameters aren't valid JSON: {error}"))),
+            Err(error) => {
+                return Err(CliError::validation(format!(
+                    "Parameters aren't valid JSON: {error}"
+                )));
+            }
         }
     }
     for (key, value) in schema::params_from_args(&spec.params, &run.flags)? {
@@ -237,7 +318,13 @@ pub fn run(ctx: &mut Ctx, args: Run) -> Result<()> {
     let mut run = split_run_args(&args.args);
     // `key run x --json '{…}'`: clap takes `--json` as the output flag when it comes first, and
     // the object lands in the arguments. An object right there means parameters.
-    if ctx.global.json && run.json_params.is_none() && args.args.first().is_some_and(|a| a.trim_start().starts_with('{')) {
+    if ctx.global.json
+        && run.json_params.is_none()
+        && args
+            .args
+            .first()
+            .is_some_and(|a| a.trim_start().starts_with('{'))
+    {
         run.json_params = Some(run.flags.remove(0));
         ctx.global.json = false;
         let tty = ctx.out.tty;
@@ -249,7 +336,11 @@ pub fn run(ctx: &mut Ctx, args: Run) -> Result<()> {
         ctx.global.quiet |= run.quiet;
         ctx.global.yes |= run.yes;
         let tty = ctx.out.tty;
-        ctx.out = Output::new(ctx.global.json, ctx.global.quiet && !ctx.global.json, ctx.global.no_color);
+        ctx.out = Output::new(
+            ctx.global.json,
+            ctx.global.quiet && !ctx.global.json,
+            ctx.global.no_color,
+        );
         ctx.out.tty = tty;
     }
     let spec = ctx.spec(&args.action)?;
@@ -288,8 +379,21 @@ mod tests {
     #[test]
     fn splits_run_arguments() {
         let run = split_run_args(&strings(&["--name", "Thesis", "--json", "-y"]));
-        assert_eq!(run, RunArgs { flags: strings(&["--name", "Thesis"]), output_json: true, yes: true, ..RunArgs::default() });
-        let run = split_run_args(&strings(&["--json", "{\"name\":\"A\"}", "--parentId", "null"]));
+        assert_eq!(
+            run,
+            RunArgs {
+                flags: strings(&["--name", "Thesis"]),
+                output_json: true,
+                yes: true,
+                ..RunArgs::default()
+            }
+        );
+        let run = split_run_args(&strings(&[
+            "--json",
+            "{\"name\":\"A\"}",
+            "--parentId",
+            "null",
+        ]));
         assert_eq!(run.json_params.as_deref(), Some("{\"name\":\"A\"}"));
         assert!(!run.output_json);
         assert!(split_run_args(&strings(&["-"])).stdin);
@@ -297,11 +401,20 @@ mod tests {
 
     #[test]
     fn builds_params_from_json_and_flags() {
-        let run = split_run_args(&strings(&["--json", "{\"name\":\"A\"}", "--parentId", "null"]));
+        let run = split_run_args(&strings(&[
+            "--json",
+            "{\"name\":\"A\"}",
+            "--parentId",
+            "null",
+        ]));
         let params = build_params(&spec(), &run, || unreachable!()).unwrap();
-        assert_eq!(Value::Object(params), json!({"name": "A", "parentId": null}));
+        assert_eq!(
+            Value::Object(params),
+            json!({"name": "A", "parentId": null})
+        );
         let run = split_run_args(&strings(&["-"]));
-        let params = build_params(&spec(), &run, || Ok("{\"name\":\"From stdin\"}".into())).unwrap();
+        let params =
+            build_params(&spec(), &run, || Ok("{\"name\":\"From stdin\"}".into())).unwrap();
         assert_eq!(Value::Object(params), json!({"name": "From stdin"}));
         let run = split_run_args(&strings(&["-"]));
         assert!(build_params(&spec(), &run, || Ok("[1]".into())).is_err());
@@ -310,9 +423,18 @@ mod tests {
     #[test]
     fn describes_with_an_example() {
         let text = describe_text(&Output::plain(Mode::Human), &spec());
-        assert!(text.contains("library.collection.create  write  desktop"), "{text}");
-        assert!(text.contains("key run library.collection.create --name 'Reading list'"), "{text}");
-        assert_eq!(describe_json(&spec())["example"], json!({"name": "Reading list"}));
+        assert!(
+            text.contains("library.collection.create  write  desktop"),
+            "{text}"
+        );
+        assert!(
+            text.contains("key run library.collection.create --name 'Reading list'"),
+            "{text}"
+        );
+        assert_eq!(
+            describe_json(&spec())["example"],
+            json!({"name": "Reading list"})
+        );
     }
 
     #[test]

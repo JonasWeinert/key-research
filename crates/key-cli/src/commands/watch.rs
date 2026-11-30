@@ -28,12 +28,22 @@ impl SseParser {
         if line.is_empty() {
             let event = std::mem::take(&mut self.current);
             let had = std::mem::take(&mut self.has_data);
-            return had.then(|| Event { event: if event.event.is_empty() { "message".into() } else { event.event }, ..event });
+            return had.then(|| Event {
+                event: if event.event.is_empty() {
+                    "message".into()
+                } else {
+                    event.event
+                },
+                ..event
+            });
         }
         if line.starts_with(':') {
             return None;
         }
-        let (field, value) = line.split_once(':').map(|(f, v)| (f, v.strip_prefix(' ').unwrap_or(v))).unwrap_or((line, ""));
+        let (field, value) = line
+            .split_once(':')
+            .map(|(f, v)| (f, v.strip_prefix(' ').unwrap_or(v)))
+            .unwrap_or((line, ""));
         match field {
             "id" => self.current.id = Some(value.to_string()),
             "event" => self.current.event = value.to_string(),
@@ -71,7 +81,10 @@ pub fn watch(ctx: &mut Ctx, args: Watch) -> Result<()> {
         let stream = match ctx.client()?.events(&workspace, last.as_deref()) {
             Ok(stream) => stream,
             Err(error) if error.code == "replay_unavailable" => {
-                ctx.out.note(ctx.out.paint(Style::Yellow, "Missed events while away; showing new ones from now."));
+                ctx.out.note(ctx.out.paint(
+                    Style::Yellow,
+                    "Missed events while away; showing new ones from now.",
+                ));
                 last = None;
                 continue;
             }
@@ -84,7 +97,10 @@ pub fn watch(ctx: &mut Ctx, args: Watch) -> Result<()> {
         };
         failures = 0;
         if !announced {
-            ctx.out.note(ctx.out.paint(Style::Dim, "Watching for changes; Ctrl-C stops."));
+            ctx.out.note(
+                ctx.out
+                    .paint(Style::Dim, "Watching for changes; Ctrl-C stops."),
+            );
             announced = true;
         }
         let mut parser = SseParser::default();
@@ -96,13 +112,18 @@ pub fn watch(ctx: &mut Ctx, args: Watch) -> Result<()> {
                 Ok(0) | Err(_) => break,
                 Ok(_) => {}
             }
-            let Some(event) = parser.line(&line) else { continue };
+            let Some(event) = parser.line(&line) else {
+                continue;
+            };
             if event.id.is_some() {
                 last = event.id.clone();
             }
             let data: Value = serde_json::from_str(&event.data).unwrap_or(Value::Null);
             if let Some(filter) = &args.filter {
-                let name = data["name"].as_str().or(data["action"].as_str()).unwrap_or_default();
+                let name = data["name"]
+                    .as_str()
+                    .or(data["action"].as_str())
+                    .unwrap_or_default();
                 if !name.contains(filter.as_str()) {
                     continue;
                 }
@@ -112,16 +133,40 @@ pub fn watch(ctx: &mut Ctx, args: Watch) -> Result<()> {
                 Mode::Quiet => {}
                 Mode::Human => {
                     let (label, detail) = match event.event.as_str() {
-                        "change" => (ctx.out.paint(Style::Cyan, "change"), data["name"].as_str().unwrap_or_default().to_string()),
+                        "change" => (
+                            ctx.out.paint(Style::Cyan, "change"),
+                            data["name"].as_str().unwrap_or_default().to_string(),
+                        ),
                         "action-result" => {
                             let ok = data["reply"]["ok"].as_bool().unwrap_or(false);
-                            let status = if ok { ctx.out.paint(Style::Green, "ok") } else { ctx.out.paint(Style::Red, data["reply"]["error"]["code"].as_str().unwrap_or("failed")) };
-                            (ctx.out.paint(Style::Yellow, "result"), format!("{}  {status}", data["action"].as_str().unwrap_or_default()))
+                            let status = if ok {
+                                ctx.out.paint(Style::Green, "ok")
+                            } else {
+                                ctx.out.paint(
+                                    Style::Red,
+                                    data["reply"]["error"]["code"].as_str().unwrap_or("failed"),
+                                )
+                            };
+                            (
+                                ctx.out.paint(Style::Yellow, "result"),
+                                format!(
+                                    "{}  {status}",
+                                    data["action"].as_str().unwrap_or_default()
+                                ),
+                            )
                         }
                         other => (other.to_string(), event.data.clone()),
                     };
-                    let omitted = if data["omitted"] == json!(true) { ctx.out.paint(Style::Dim, "  (too large to send; query current state)") } else { String::new() };
-                    println!("{}  {label:<6}  {detail}{omitted}", ctx.out.paint(Style::Dim, &clock()));
+                    let omitted = if data["omitted"] == json!(true) {
+                        ctx.out
+                            .paint(Style::Dim, "  (too large to send; query current state)")
+                    } else {
+                        String::new()
+                    };
+                    println!(
+                        "{}  {label:<6}  {detail}{omitted}",
+                        ctx.out.paint(Style::Dim, &clock())
+                    );
                 }
             }
             use std::io::Write;
@@ -130,7 +175,12 @@ pub fn watch(ctx: &mut Ctx, args: Watch) -> Result<()> {
         // The stream ended (Key quit, or the API restarted): reconnect from the last id.
         std::thread::sleep(Duration::from_millis(500));
         if crate::connection::info(&ctx.client()?.endpoint).is_err() {
-            return Err(CliError::new(Class::NotRunning, "disconnected", "Key closed the event stream").hint("Key quit or turned off its local API."));
+            return Err(CliError::new(
+                Class::NotRunning,
+                "disconnected",
+                "Key closed the event stream",
+            )
+            .hint("Key quit or turned off its local API."));
         }
     }
 }
@@ -143,10 +193,23 @@ mod tests {
     fn parses_server_sent_events() {
         let mut parser = SseParser::default();
         let wire = ": connected\n\nid: 7\nevent: change\ndata: {\"workspaceId\":\"w1\",\"name\":\"library.sources\"}\n\nid: 8\nevent: action-result\ndata: {\"a\":\ndata: 1}\n\n";
-        let events: Vec<Event> = wire.split_inclusive('\n').filter_map(|l| parser.line(l)).collect();
+        let events: Vec<Event> = wire
+            .split_inclusive('\n')
+            .filter_map(|l| parser.line(l))
+            .collect();
         assert_eq!(events.len(), 2);
-        assert_eq!(events[0], Event { id: Some("7".into()), event: "change".into(), data: "{\"workspaceId\":\"w1\",\"name\":\"library.sources\"}".into() });
+        assert_eq!(
+            events[0],
+            Event {
+                id: Some("7".into()),
+                event: "change".into(),
+                data: "{\"workspaceId\":\"w1\",\"name\":\"library.sources\"}".into()
+            }
+        );
         assert_eq!(events[1].data, "{\"a\":\n1}");
-        assert_eq!(event_json(&events[0]), json!({"id": "7", "event": "change", "data": {"workspaceId": "w1", "name": "library.sources"}}));
+        assert_eq!(
+            event_json(&events[0]),
+            json!({"id": "7", "event": "change", "data": {"workspaceId": "w1", "name": "library.sources"}})
+        );
     }
 }

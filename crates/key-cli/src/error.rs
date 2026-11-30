@@ -83,7 +83,13 @@ pub type Result<T> = std::result::Result<T, CliError>;
 
 impl CliError {
     pub fn new(class: Class, code: impl Into<String>, message: impl Into<String>) -> Self {
-        CliError { class, code: code.into(), message: message.into(), hint: None, details: None }
+        CliError {
+            class,
+            code: code.into(),
+            message: message.into(),
+            hint: None,
+            details: None,
+        }
     }
     pub fn hint(mut self, hint: impl Into<String>) -> Self {
         self.hint = Some(hint.into());
@@ -144,7 +150,9 @@ pub fn from_api(status: u16, code: &str, message: &str) -> CliError {
     let class = match (status, code) {
         (_, "invalid_params") => Class::Validation,
         (_, "unknown_action") => Class::NotFound,
-        (_, "target_unavailable") | (_, "replay_unavailable") | (_, "pairing_pending") => Class::Conflict,
+        (_, "target_unavailable") | (_, "replay_unavailable") | (_, "pairing_pending") => {
+            Class::Conflict
+        }
         (_, "execution_failed") => Class::Failure,
         (401, _) | (_, "unauthorized") => Class::Unauthorized,
         (403, _) => Class::Forbidden,
@@ -155,10 +163,17 @@ pub fn from_api(status: u16, code: &str, message: &str) -> CliError {
     };
     let mut error = CliError::new(class, code, message);
     error.hint = match (class, code) {
-        (Class::Unauthorized, _) => Some("Run `key login` to pair this command line with Key again.".into()),
+        (Class::Unauthorized, _) => {
+            Some("Run `key login` to pair this command line with Key again.".into())
+        }
         (_, "confirmation_required") => Some("Key asked, and the action was not allowed.".into()),
-        (_, "scope_denied") => Some("Change this client's grants in Key Settings → Local API, or run `key login` again.".into()),
-        (_, "unknown_action") => Some("`key actions` lists the actions this client may use.".into()),
+        (_, "scope_denied") => Some(
+            "Change this client's grants in Key Settings → Local API, or run `key login` again."
+                .into(),
+        ),
+        (_, "unknown_action") => {
+            Some("`key actions` lists the actions this client may use.".into())
+        }
         _ => None,
     };
     error
@@ -180,15 +195,33 @@ mod tests {
 
     #[test]
     fn api_errors_map_to_classes() {
-        assert_eq!(from_api(400, "invalid_params", "x").class, Class::Validation);
+        assert_eq!(
+            from_api(400, "invalid_params", "x").class,
+            Class::Validation
+        );
         assert_eq!(from_api(404, "unknown_action", "x").class, Class::NotFound);
-        assert_eq!(from_api(409, "target_unavailable", "x").class, Class::Conflict);
+        assert_eq!(
+            from_api(409, "target_unavailable", "x").class,
+            Class::Conflict
+        );
         assert_eq!(from_api(422, "execution_failed", "x").class, Class::Failure);
-        assert_eq!(from_api(401, "unauthorized", "x").class, Class::Unauthorized);
+        assert_eq!(
+            from_api(401, "unauthorized", "x").class,
+            Class::Unauthorized
+        );
         assert_eq!(from_api(403, "scope_denied", "x").class, Class::Forbidden);
-        assert_eq!(from_api(403, "confirmation_required", "x").class, Class::Forbidden);
-        assert_eq!(from_api(409, "replay_unavailable", "x").class, Class::Conflict);
-        assert_eq!(from_api(413, "body_too_large", "x").class, Class::Validation);
+        assert_eq!(
+            from_api(403, "confirmation_required", "x").class,
+            Class::Forbidden
+        );
+        assert_eq!(
+            from_api(409, "replay_unavailable", "x").class,
+            Class::Conflict
+        );
+        assert_eq!(
+            from_api(413, "body_too_large", "x").class,
+            Class::Validation
+        );
         assert_eq!(from_api(500, "internal_error", "x").class, Class::Failure);
     }
 

@@ -101,7 +101,9 @@ pub enum Command {
         action: String,
     },
     /// Run any action: key run <action> --param value … | --json '{…}' | - (stdin)
-    #[command(after_help = "Parameters: --name value, --name=value, --flag, --no-flag, dotted names for nested objects (--target.section source), commas or repeats for lists. workspaceId is filled in.\nExamples:\n  key run library.source.get --id 9f1c…\n  key run library.collection.create --json '{\"name\":\"Thesis\"}'\n  echo '{\"text\":\"sleep\"}' | key run library.source.search -")]
+    #[command(
+        after_help = "Parameters: --name value, --name=value, --flag, --no-flag, dotted names for nested objects (--target.section source), commas or repeats for lists. workspaceId is filled in.\nExamples:\n  key run library.source.get --id 9f1c…\n  key run library.collection.create --json '{\"name\":\"Thesis\"}'\n  echo '{\"text\":\"sleep\"}' | key run library.source.search -"
+    )]
     Run(Run),
     /// Print a shell completion script (zsh, bash or fish)
     Completion {
@@ -419,7 +421,11 @@ pub struct Run {
     /// Action name
     pub action: String,
     /// Parameters: --name value …, --json '{…}', or - to read JSON from stdin
-    #[arg(trailing_var_arg = true, allow_hyphen_values = true, value_name = "PARAMS")]
+    #[arg(
+        trailing_var_arg = true,
+        allow_hyphen_values = true,
+        value_name = "PARAMS"
+    )]
     pub args: Vec<String>,
 }
 

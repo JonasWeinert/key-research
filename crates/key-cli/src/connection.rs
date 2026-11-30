@@ -45,16 +45,24 @@ fn read_json(path: PathBuf) -> Option<Value> {
 
 /// Accepts `http://127.0.0.1:PORT[/path]`, `127.0.0.1:PORT`, `localhost:PORT` or a bare port.
 pub fn parse_url(value: &str) -> Result<SocketAddr> {
-    let bad = || CliError::usage(format!("`{value}` isn't a local API address; use http://127.0.0.1:<port>"));
+    let bad = || {
+        CliError::usage(format!(
+            "`{value}` isn't a local API address; use http://127.0.0.1:<port>"
+        ))
+    };
     let rest = value.trim().strip_prefix("http://").unwrap_or(value.trim());
     let authority = rest.split('/').next().unwrap_or_default();
     let (host, port) = match authority.rsplit_once(':') {
         Some((host, port)) => (host, port),
-        None if authority.bytes().all(|b| b.is_ascii_digit()) && !authority.is_empty() => ("127.0.0.1", authority),
+        None if authority.bytes().all(|b| b.is_ascii_digit()) && !authority.is_empty() => {
+            ("127.0.0.1", authority)
+        }
         None => return Err(bad()),
     };
     if host != "127.0.0.1" && host != "localhost" {
-        return Err(CliError::usage(format!("Key's local API listens on 127.0.0.1 only, not `{host}`")));
+        return Err(CliError::usage(format!(
+            "Key's local API listens on 127.0.0.1 only, not `{host}`"
+        )));
     }
     let port: u16 = port.parse().map_err(|_| bad())?;
     if port == 0 {
@@ -64,35 +72,64 @@ pub fn parse_url(value: &str) -> Result<SocketAddr> {
 }
 
 fn pid_alive(pid: i64) -> bool {
-    pid > 0 && pid < i32::MAX as i64 && (unsafe { libc::kill(pid as i32, 0) } == 0 || std::io::Error::last_os_error().raw_os_error() == Some(libc::EPERM))
+    pid > 0
+        && pid < i32::MAX as i64
+        && (unsafe { libc::kill(pid as i32, 0) } == 0
+            || std::io::Error::last_os_error().raw_os_error() == Some(libc::EPERM))
 }
 
 pub fn discover(flag: Option<&str>) -> Result<Endpoint> {
     if let Some(url) = flag {
-        return Ok(Endpoint { addr: parse_url(url)?, source: "--url" });
+        return Ok(Endpoint {
+            addr: parse_url(url)?,
+            source: "--url",
+        });
     }
     if let Ok(url) = std::env::var("KEY_API_URL")
         && !url.trim().is_empty()
     {
-        return Ok(Endpoint { addr: parse_url(&url)?, source: "KEY_API_URL" });
+        return Ok(Endpoint {
+            addr: parse_url(&url)?,
+            source: "KEY_API_URL",
+        });
     }
     if let Some(file) = read_json(api_dir().join("connection.json"))
-        && let Some(port) = file.get("port").and_then(Value::as_u64).and_then(|p| u16::try_from(p).ok())
-        && file.get("pid").and_then(Value::as_i64).is_none_or(pid_alive)
+        && let Some(port) = file
+            .get("port")
+            .and_then(Value::as_u64)
+            .and_then(|p| u16::try_from(p).ok())
+        && file
+            .get("pid")
+            .and_then(Value::as_i64)
+            .is_none_or(pid_alive)
     {
-        return Ok(Endpoint { addr: SocketAddr::from((Ipv4Addr::LOCALHOST, port)), source: "connection file" });
+        return Ok(Endpoint {
+            addr: SocketAddr::from((Ipv4Addr::LOCALHOST, port)),
+            source: "connection file",
+        });
     }
     if let Some(settings) = read_json(api_dir().join("settings.json"))
-        && let Some(port) = settings.get("port").and_then(Value::as_u64).and_then(|p| u16::try_from(p).ok())
+        && let Some(port) = settings
+            .get("port")
+            .and_then(Value::as_u64)
+            .and_then(|p| u16::try_from(p).ok())
     {
-        return Ok(Endpoint { addr: SocketAddr::from((Ipv4Addr::LOCALHOST, port)), source: "settings" });
+        return Ok(Endpoint {
+            addr: SocketAddr::from((Ipv4Addr::LOCALHOST, port)),
+            source: "settings",
+        });
     }
-    Ok(Endpoint { addr: SocketAddr::from((Ipv4Addr::LOCALHOST, DEFAULT_PORT)), source: "default" })
+    Ok(Endpoint {
+        addr: SocketAddr::from((Ipv4Addr::LOCALHOST, DEFAULT_PORT)),
+        source: "default",
+    })
 }
 
 /// Whether Key's settings say the local API is off (None when there are no settings).
 fn api_enabled_in_settings() -> Option<bool> {
-    read_json(api_dir().join("settings.json"))?.get("enabled")?.as_bool()
+    read_json(api_dir().join("settings.json"))?
+        .get("enabled")?
+        .as_bool()
 }
 
 fn app_process_running() -> bool {
@@ -107,18 +144,33 @@ fn app_process_running() -> bool {
 /// The error for "nothing answers": explains whether Key is closed or its API is off.
 pub fn not_running(endpoint: &Endpoint) -> CliError {
     if endpoint.source == "--url" || endpoint.source == "KEY_API_URL" {
-        return CliError::new(Class::NotRunning, "not_running", format!("Key isn't running at {}", endpoint.url()))
-            .hint(format!("Check that Key is open with its local API on, and the address ({}).", endpoint.source));
+        return CliError::new(
+            Class::NotRunning,
+            "not_running",
+            format!("Key isn't running at {}", endpoint.url()),
+        )
+        .hint(format!(
+            "Check that Key is open with its local API on, and the address ({}).",
+            endpoint.source
+        ));
     }
     let running = app_process_running();
     let enabled = api_enabled_in_settings();
     if running && enabled != Some(true) {
-        return CliError::new(Class::NotRunning, "api_off", "Key is running, but its local API is off")
-            .hint("Turn it on in Key Settings → Local API → Allow local connections.");
+        return CliError::new(
+            Class::NotRunning,
+            "api_off",
+            "Key is running, but its local API is off",
+        )
+        .hint("Turn it on in Key Settings → Local API → Allow local connections.");
     }
     if running {
-        return CliError::new(Class::NotRunning, "unreachable", format!("Key is running, but nothing answers on {}", endpoint.url()))
-            .hint("Check the port in Key Settings → Local API, or pass --url.");
+        return CliError::new(
+            Class::NotRunning,
+            "unreachable",
+            format!("Key is running, but nothing answers on {}", endpoint.url()),
+        )
+        .hint("Check the port in Key Settings → Local API, or pass --url.");
     }
     let mut error = CliError::new(Class::NotRunning, "not_running", "Key isn't running");
     error.hint = Some(if enabled == Some(false) {
@@ -131,21 +183,48 @@ pub fn not_running(endpoint: &Endpoint) -> CliError {
 
 /// `GET /v1/info`: unauthenticated, says the app's name, version and API level.
 pub fn info(endpoint: &Endpoint) -> Result<AppInfo> {
-    let response = http::send(endpoint.addr, &Request { read_timeout: Some(Duration::from_secs(5)), ..Request::new("GET", "/v1/info") })
-        .map_err(|_| not_running(endpoint))?;
+    let response = http::send(
+        endpoint.addr,
+        &Request {
+            read_timeout: Some(Duration::from_secs(5)),
+            ..Request::new("GET", "/v1/info")
+        },
+    )
+    .map_err(|_| not_running(endpoint))?;
     if response.status == 404 {
         // A Key from before the info endpoint: running, version unknown.
-        return Ok(AppInfo { name: "Key".into(), ..AppInfo::default() });
+        return Ok(AppInfo {
+            name: "Key".into(),
+            ..AppInfo::default()
+        });
     }
     let value: Value = serde_json::from_slice(&response.body).unwrap_or(Value::Null);
     if response.status != 200 {
-        return Err(CliError::new(Class::NotRunning, "unexpected_server", format!("{} answered HTTP {} to /v1/info", endpoint.url(), response.status)));
+        return Err(CliError::new(
+            Class::NotRunning,
+            "unexpected_server",
+            format!(
+                "{} answered HTTP {} to /v1/info",
+                endpoint.url(),
+                response.status
+            ),
+        ));
     }
     Ok(AppInfo {
-        name: value.get("name").and_then(Value::as_str).unwrap_or("Key").to_string(),
-        version: value.get("version").and_then(Value::as_str).map(str::to_string),
+        name: value
+            .get("name")
+            .and_then(Value::as_str)
+            .unwrap_or("Key")
+            .to_string(),
+        version: value
+            .get("version")
+            .and_then(Value::as_str)
+            .map(str::to_string),
         api: value.get("api").and_then(Value::as_u64),
-        pairing: value.get("pairing").and_then(Value::as_bool).unwrap_or(false),
+        pairing: value
+            .get("pairing")
+            .and_then(Value::as_bool)
+            .unwrap_or(false),
     })
 }
 
@@ -162,10 +241,17 @@ pub fn launch(flag: Option<&str>, quiet: bool) -> Result<(Endpoint, AppInfo)> {
         Some(path) => open.arg("-a").arg(path),
         None => open.args(["-b", BUNDLE_ID]),
     };
-    let status = open.stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).status();
+    let status = open
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .status();
     if !status.is_ok_and(|s| s.success()) {
-        return Err(CliError::new(Class::NotRunning, "launch_failed", "Couldn't find Key to open")
-            .hint("Install Key in /Applications, or set KEY_APP_PATH to Key.app."));
+        return Err(CliError::new(
+            Class::NotRunning,
+            "launch_failed",
+            "Couldn't find Key to open",
+        )
+        .hint("Install Key in /Applications, or set KEY_APP_PATH to Key.app."));
     }
     if !quiet {
         eprintln!("Opening Key…");
@@ -177,7 +263,12 @@ pub fn launch(flag: Option<&str>, quiet: bool) -> Result<(Endpoint, AppInfo)> {
         match info(&endpoint) {
             Ok(info) => return Ok((endpoint, info)),
             Err(error) if Instant::now() >= deadline => return Err(error),
-            Err(error) if error.code == "api_off" && Instant::now() + Duration::from_secs(35) > deadline => return Err(error),
+            Err(error)
+                if error.code == "api_off"
+                    && Instant::now() + Duration::from_secs(35) > deadline =>
+            {
+                return Err(error);
+            }
             Err(_) => std::thread::sleep(Duration::from_millis(400)),
         }
     }
@@ -189,7 +280,10 @@ mod tests {
 
     #[test]
     fn parses_local_urls() {
-        assert_eq!(parse_url("http://127.0.0.1:47616/mcp").unwrap().port(), 47616);
+        assert_eq!(
+            parse_url("http://127.0.0.1:47616/mcp").unwrap().port(),
+            47616
+        );
         assert_eq!(parse_url("127.0.0.1:5000").unwrap().port(), 5000);
         assert_eq!(parse_url("localhost:5001").unwrap().port(), 5001);
         assert_eq!(parse_url("47620").unwrap().port(), 47620);

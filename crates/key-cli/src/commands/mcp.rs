@@ -13,19 +13,27 @@ use std::sync::{Arc, Mutex};
 
 pub fn mcp(ctx: &mut Ctx, args: Mcp) -> Result<()> {
     if args.print_config {
-        let exe = std::env::current_exe().map(|p| p.to_string_lossy().to_string()).unwrap_or_else(|_| "key".into());
+        let exe = std::env::current_exe()
+            .map(|p| p.to_string_lossy().to_string())
+            .unwrap_or_else(|_| "key".into());
         let mut server = json!({"command": exe, "args": ["mcp"]});
         if let Some(workspace) = &ctx.global.workspace {
             server["args"] = json!(["mcp", "--workspace", workspace]);
         }
-        println!("{}", serde_json::to_string_pretty(&json!({"mcpServers": {"key": server}})).unwrap());
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&json!({"mcpServers": {"key": server}})).unwrap()
+        );
         return Ok(());
     }
     let workspace = ctx.workspace()?;
     ctx.client()?;
     let client = Arc::new(ctx_client_clone(ctx)?);
     let stdout = Arc::new(Mutex::new(std::io::stdout()));
-    eprintln!("key mcp: serving workspace {workspace} from {}", client.endpoint.url());
+    eprintln!(
+        "key mcp: serving workspace {workspace} from {}",
+        client.endpoint.url()
+    );
     let stdin = std::io::stdin();
     let mut handles = Vec::new();
     for line in stdin.lock().lines() {
@@ -36,7 +44,9 @@ pub fn mcp(ctx: &mut Ctx, args: Mcp) -> Result<()> {
         let (client, stdout, workspace) = (client.clone(), stdout.clone(), workspace.clone());
         // Each message is its own HTTP request, so a tool waiting for approval in Key doesn't
         // hold up pings or other calls.
-        handles.push(std::thread::spawn(move || relay(&client, &workspace, &line, &stdout)));
+        handles.push(std::thread::spawn(move || {
+            relay(&client, &workspace, &line, &stdout)
+        }));
         handles.retain(|h| !h.is_finished());
     }
     for handle in handles {
@@ -47,7 +57,12 @@ pub fn mcp(ctx: &mut Ctx, args: Mcp) -> Result<()> {
 
 fn ctx_client_clone(ctx: &mut Ctx) -> Result<Client> {
     let client = ctx.client()?;
-    Ok(Client { endpoint: client.endpoint.clone(), info: client.info.clone(), token: client.token.clone(), token_source: client.token_source })
+    Ok(Client {
+        endpoint: client.endpoint.clone(),
+        info: client.info.clone(),
+        token: client.token.clone(),
+        token_source: client.token_source,
+    })
 }
 
 fn write_line(stdout: &Mutex<std::io::Stdout>, text: &str) {
@@ -59,7 +74,9 @@ fn write_line(stdout: &Mutex<std::io::Stdout>, text: &str) {
 /// A JSON-RPC error for a request that never reached Key (or that Key refused at the door).
 pub fn rpc_error(message: &Value, text: &str) -> Option<String> {
     let id = message.get("id")?;
-    Some(json!({"jsonrpc": "2.0", "id": id, "error": {"code": -32000, "message": text}}).to_string())
+    Some(
+        json!({"jsonrpc": "2.0", "id": id, "error": {"code": -32000, "message": text}}).to_string(),
+    )
 }
 
 fn relay(client: &Client, workspace: &str, line: &str, stdout: &Mutex<std::io::Stdout>) {
@@ -80,7 +97,8 @@ fn relay(client: &Client, workspace: &str, line: &str, stdout: &Mutex<std::io::S
         }
     };
     let status = response.status;
-    let event_stream = http::header(&response.headers, "content-type").is_some_and(|t| t.starts_with("text/event-stream"));
+    let event_stream = http::header(&response.headers, "content-type")
+        .is_some_and(|t| t.starts_with("text/event-stream"));
     let mut body = response.body;
     if event_stream {
         let mut parser = super::watch::SseParser::default();
@@ -107,7 +125,12 @@ fn relay(client: &Client, workspace: &str, line: &str, stdout: &Mutex<std::io::S
     let parsed: Value = serde_json::from_str(&text).unwrap_or(Value::Null);
     if parsed.get("jsonrpc").is_some() || parsed.is_array() {
         write_line(stdout, &serde_json::to_string(&parsed).unwrap());
-    } else if let Some(reply) = rpc_error(&message, parsed["error"]["message"].as_str().unwrap_or(&format!("Key answered HTTP {status}"))) {
+    } else if let Some(reply) = rpc_error(
+        &message,
+        parsed["error"]["message"]
+            .as_str()
+            .unwrap_or(&format!("Key answered HTTP {status}")),
+    ) {
         write_line(stdout, &reply);
     }
 }
@@ -118,7 +141,20 @@ mod tests {
 
     #[test]
     fn errors_only_for_requests() {
-        assert_eq!(rpc_error(&json!({"jsonrpc": "2.0", "id": 3, "method": "tools/list"}), "Key isn't running").unwrap(), r#"{"jsonrpc":"2.0","id":3,"error":{"code":-32000,"message":"Key isn't running"}}"#);
-        assert_eq!(rpc_error(&json!({"jsonrpc": "2.0", "method": "notifications/initialized"}), "x"), None);
+        assert_eq!(
+            rpc_error(
+                &json!({"jsonrpc": "2.0", "id": 3, "method": "tools/list"}),
+                "Key isn't running"
+            )
+            .unwrap(),
+            r#"{"jsonrpc":"2.0","id":3,"error":{"code":-32000,"message":"Key isn't running"}}"#
+        );
+        assert_eq!(
+            rpc_error(
+                &json!({"jsonrpc": "2.0", "method": "notifications/initialized"}),
+                "x"
+            ),
+            None
+        );
     }
 }

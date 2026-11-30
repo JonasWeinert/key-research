@@ -36,12 +36,23 @@ pub struct Ctx {
 impl Ctx {
     pub fn new(global: Global) -> Ctx {
         let out = Output::new(global.json, global.quiet, global.no_color);
-        Ctx { global, out, client: None, session: None, workspace: None, catalogue: None }
+        Ctx {
+            global,
+            out,
+            client: None,
+            session: None,
+            workspace: None,
+            catalogue: None,
+        }
     }
 
     pub fn client(&mut self) -> Result<&Client> {
         if self.client.is_none() {
-            self.client = Some(Client::connect(self.global.url.as_deref(), self.global.launch, !self.out.human())?);
+            self.client = Some(Client::connect(
+                self.global.url.as_deref(),
+                self.global.launch,
+                !self.out.human(),
+            )?);
         }
         Ok(self.client.as_ref().unwrap())
     }
@@ -60,7 +71,11 @@ impl Ctx {
         if let Some(id) = &self.workspace {
             return Ok(id.clone());
         }
-        let wanted = self.global.workspace.clone().or_else(|| std::env::var("KEY_WORKSPACE").ok().filter(|w| !w.trim().is_empty()));
+        let wanted = self.global.workspace.clone().or_else(|| {
+            std::env::var("KEY_WORKSPACE")
+                .ok()
+                .filter(|w| !w.trim().is_empty())
+        });
         let id = match wanted {
             Some(wanted) => {
                 let session = self.session()?;
@@ -72,7 +87,14 @@ impl Ctx {
                     let session = self.session()?;
                     match session.workspaces.as_slice() {
                         [only] => only.id.clone(),
-                        [] => return Err(CliError::new(Class::Forbidden, "no_workspace", "This client may use no workspace").hint("Change its grants in Key Settings → Local API.")),
+                        [] => {
+                            return Err(CliError::new(
+                                Class::Forbidden,
+                                "no_workspace",
+                                "This client may use no workspace",
+                            )
+                            .hint("Change its grants in Key Settings → Local API."));
+                        }
                         list => {
                             let names: Vec<String> = list.iter().map(|w| w.name.clone()).collect();
                             return Err(CliError::usage(format!("Choose a workspace: {}", names.join(", "))).hint("Pass --workspace <name>, or set a default with `key workspaces use <name>`."));
@@ -100,7 +122,10 @@ impl Ctx {
             return Ok(spec.clone());
         }
         let names: Vec<&str> = catalogue.iter().map(|s| s.name.as_str()).collect();
-        let mut error = CliError::not_found("unknown_action", format!("No action `{name}` for this client"));
+        let mut error = CliError::not_found(
+            "unknown_action",
+            format!("No action `{name}` for this client"),
+        );
         error.hint = Some(match schema::closest(name, &names) {
             Some(near) => format!("Did you mean `{near}`? `key actions` lists them all."),
             None => "`key actions` lists the actions this client may run.".into(),
@@ -116,7 +141,8 @@ impl Ctx {
             _ => Map::new(),
         };
         params.insert("workspaceId".into(), Value::String(workspace.clone()));
-        self.client()?.call(&workspace, name, &Value::Object(params))
+        self.client()?
+            .call(&workspace, name, &Value::Object(params))
     }
 
     /// Calls an action whose schema has no workspaceId (ui.context and the like).
@@ -137,9 +163,14 @@ impl Ctx {
             Some(id) => id.to_string(),
             None => self.workspace()?,
         };
-        let asks_in_key = spec.always_asks() || (spec.destructive && !self.session()?.preapproved_destructive());
+        let asks_in_key =
+            spec.always_asks() || (spec.destructive && !self.session()?.preapproved_destructive());
         if asks_in_key {
-            self.out.note(format!("{} Allow “{}” in Key to continue…", self.out.paint(Style::Yellow, "!"), spec.title));
+            self.out.note(format!(
+                "{} Allow “{}” in Key to continue…",
+                self.out.paint(Style::Yellow, "!"),
+                spec.title
+            ));
         }
         self.client()?.call(&workspace, &spec.name, &params)
     }
@@ -163,9 +194,21 @@ impl Ctx {
             return Ok(());
         }
         if !std::io::stderr().is_terminal() || !self.out.human() {
-            return Err(CliError::new(Class::Forbidden, "confirmation_required", format!("{} is destructive; pass --yes to run it without a terminal", spec.name)));
+            return Err(CliError::new(
+                Class::Forbidden,
+                "confirmation_required",
+                format!(
+                    "{} is destructive; pass --yes to run it without a terminal",
+                    spec.name
+                ),
+            ));
         }
-        if ask_yes_no(&format!("{} {} ({}). Continue?", self.out.paint(Style::Yellow, "!"), spec.title, spec.name)) {
+        if ask_yes_no(&format!(
+            "{} {} ({}). Continue?",
+            self.out.paint(Style::Yellow, "!"),
+            spec.title,
+            spec.name
+        )) {
             Ok(())
         } else {
             Err(CliError::new(Class::Forbidden, "declined", "Not run"))
@@ -177,18 +220,28 @@ pub fn find_workspace<'a>(session: &'a Session, wanted: &str) -> Result<&'a api:
     if let Some(found) = session.workspaces.iter().find(|w| w.id == wanted) {
         return Ok(found);
     }
-    let matches: Vec<&api::Workspace> = session.workspaces.iter().filter(|w| w.name.eq_ignore_ascii_case(wanted)).collect();
+    let matches: Vec<&api::Workspace> = session
+        .workspaces
+        .iter()
+        .filter(|w| w.name.eq_ignore_ascii_case(wanted))
+        .collect();
     match matches.as_slice() {
         [one] => Ok(one),
         [] => {
             let names: Vec<&str> = session.workspaces.iter().map(|w| w.name.as_str()).collect();
-            Err(CliError::not_found("unknown_workspace", format!("No workspace `{wanted}` for this client")).hint(if names.is_empty() {
+            Err(CliError::not_found(
+                "unknown_workspace",
+                format!("No workspace `{wanted}` for this client"),
+            )
+            .hint(if names.is_empty() {
                 "This client may use no workspace.".to_string()
             } else {
                 format!("Workspaces: {}", names.join(", "))
             }))
         }
-        _ => Err(CliError::usage(format!("Several workspaces are called `{wanted}`; use its id (`key workspaces`)"))),
+        _ => Err(CliError::usage(format!(
+            "Several workspaces are called `{wanted}`; use its id (`key workspaces`)"
+        ))),
     }
 }
 
@@ -197,7 +250,9 @@ pub fn ask_yes_no(question: &str) -> bool {
     use std::io::BufRead;
     eprint!("{question} [y/N] ");
     let _ = std::io::stderr().flush();
-    let Ok(tty) = std::fs::File::open("/dev/tty") else { return false };
+    let Ok(tty) = std::fs::File::open("/dev/tty") else {
+        return false;
+    };
     let mut line = String::new();
     let _ = std::io::BufReader::new(tty).read_line(&mut line);
     matches!(line.trim().to_ascii_lowercase().as_str(), "y" | "yes")
@@ -220,7 +275,13 @@ pub fn report(out: &Output, error: &CliError) {
         return;
     }
     let color = out.color || (std::io::stderr().is_terminal() && !out.global_no_color());
-    let paint = |code: &str, text: &str| if color { format!("\x1b[{code}m{text}\x1b[0m") } else { text.to_string() };
+    let paint = |code: &str, text: &str| {
+        if color {
+            format!("\x1b[{code}m{text}\x1b[0m")
+        } else {
+            text.to_string()
+        }
+    };
     eprintln!("{} {}", paint("1;31", "error:"), error.message);
     if let Some(hint) = &error.hint {
         eprintln!("{} {}", paint("2", "hint:"), hint);
@@ -240,14 +301,30 @@ pub fn main_with(args: Vec<String>) -> u8 {
         Ok(parsed) => parsed,
         Err(error) => {
             use clap::error::ErrorKind;
-            if matches!(error.kind(), ErrorKind::DisplayHelp | ErrorKind::DisplayVersion | ErrorKind::DisplayHelpOnMissingArgumentOrSubcommand) {
+            if matches!(
+                error.kind(),
+                ErrorKind::DisplayHelp
+                    | ErrorKind::DisplayVersion
+                    | ErrorKind::DisplayHelpOnMissingArgumentOrSubcommand
+            ) {
                 let _ = error.print();
-                return if error.kind() == ErrorKind::DisplayHelpOnMissingArgumentOrSubcommand { 2 } else { 0 };
+                return if error.kind() == ErrorKind::DisplayHelpOnMissingArgumentOrSubcommand {
+                    2
+                } else {
+                    0
+                };
             }
             if wants_json {
                 let message = error.kind().to_string();
                 let detail = error.to_string();
-                let cli_error = CliError::usage(detail.lines().next().unwrap_or(&message).trim_start_matches("error: ").to_string());
+                let cli_error = CliError::usage(
+                    detail
+                        .lines()
+                        .next()
+                        .unwrap_or(&message)
+                        .trim_start_matches("error: ")
+                        .to_string(),
+                );
                 println!("{}", output::json_text(&cli_error.to_json(), false));
             } else {
                 let _ = error.print();

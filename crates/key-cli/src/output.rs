@@ -25,7 +25,9 @@ fn terminal_width() -> usize {
         return columns;
     }
     let mut size: libc::winsize = unsafe { std::mem::zeroed() };
-    if unsafe { libc::ioctl(libc::STDOUT_FILENO, libc::TIOCGWINSZ, &mut size) } == 0 && size.ws_col > 0 {
+    if unsafe { libc::ioctl(libc::STDOUT_FILENO, libc::TIOCGWINSZ, &mut size) } == 0
+        && size.ws_col > 0
+    {
         return size.ws_col as usize;
     }
     100
@@ -44,13 +46,32 @@ pub enum Style {
 impl Output {
     pub fn new(json: bool, quiet: bool, no_color: bool) -> Output {
         let tty = std::io::stdout().is_terminal();
-        let color = tty && !no_color && std::env::var_os("NO_COLOR").is_none() && std::env::var("TERM").map_or(true, |t| t != "dumb");
-        let mode = if json { Mode::Json } else if quiet { Mode::Quiet } else { Mode::Human };
-        Output { mode, tty, color, width: if tty { terminal_width() } else { usize::MAX } }
+        let color = tty
+            && !no_color
+            && std::env::var_os("NO_COLOR").is_none()
+            && std::env::var("TERM").map_or(true, |t| t != "dumb");
+        let mode = if json {
+            Mode::Json
+        } else if quiet {
+            Mode::Quiet
+        } else {
+            Mode::Human
+        };
+        Output {
+            mode,
+            tty,
+            color,
+            width: if tty { terminal_width() } else { usize::MAX },
+        }
     }
     /// Plain, predictable output (tests and pipes).
     pub fn plain(mode: Mode) -> Output {
-        Output { mode, tty: false, color: false, width: usize::MAX }
+        Output {
+            mode,
+            tty: false,
+            color: false,
+            width: usize::MAX,
+        }
     }
     pub fn human(&self) -> bool {
         self.mode == Mode::Human
@@ -104,7 +125,12 @@ impl Output {
         let mut out = String::new();
         if !self.tty {
             for row in rows {
-                out.push_str(&row.iter().map(|c| strip_ansi(c).replace(['\t', '\n'], " ")).collect::<Vec<_>>().join("\t"));
+                out.push_str(
+                    &row.iter()
+                        .map(|c| strip_ansi(c).replace(['\t', '\n'], " "))
+                        .collect::<Vec<_>>()
+                        .join("\t"),
+                );
                 out.push('\n');
             }
             return out;
@@ -120,13 +146,22 @@ impl Output {
         let gap = 2;
         let total = |w: &[usize]| w.iter().sum::<usize>() + gap * (columns.saturating_sub(1));
         while total(&widths) > self.width {
-            let (index, widest) = widths.iter().copied().enumerate().max_by_key(|(_, w)| *w).unwrap();
+            let (index, widest) = widths
+                .iter()
+                .copied()
+                .enumerate()
+                .max_by_key(|(_, w)| *w)
+                .unwrap();
             if widest <= 6 {
                 break;
             }
             widths[index] = widest - 1;
         }
-        let header: Vec<String> = headers.iter().enumerate().map(|(i, h)| pad(&truncate(h, widths[i]), widths[i])).collect();
+        let header: Vec<String> = headers
+            .iter()
+            .enumerate()
+            .map(|(i, h)| pad(&truncate(h, widths[i]), widths[i]))
+            .collect();
         out.push_str(&self.paint(Style::Dim, header.join(&" ".repeat(gap)).trim_end()));
         out.push('\n');
         for row in rows {
@@ -135,7 +170,11 @@ impl Output {
                     let cell = truncate(row.get(i).map(String::as_str).unwrap_or(""), widths[i]);
                     let padded = pad(&cell, widths[i]);
                     // Ids are for copying, not reading: dim them.
-                    if i == 0 && headers[0] == "ID" { self.paint(Style::Dim, &padded) } else { padded }
+                    if i == 0 && headers[0] == "ID" {
+                        self.paint(Style::Dim, &padded)
+                    } else {
+                        padded
+                    }
                 })
                 .collect();
             out.push_str(cells.join(&" ".repeat(gap)).trim_end());
@@ -146,7 +185,11 @@ impl Output {
 }
 
 pub fn json_text(value: &Value, pretty: bool) -> String {
-    if pretty { serde_json::to_string_pretty(value).unwrap() } else { serde_json::to_string(value).unwrap() }
+    if pretty {
+        serde_json::to_string_pretty(value).unwrap()
+    } else {
+        serde_json::to_string(value).unwrap()
+    }
 }
 
 /// Text without ANSI colour codes.
@@ -168,7 +211,11 @@ pub fn strip_ansi(text: &str) -> String {
 }
 
 fn width(text: &str) -> usize {
-    if text.contains('\x1b') { strip_ansi(text).chars().count() } else { text.chars().count() }
+    if text.contains('\x1b') {
+        strip_ansi(text).chars().count()
+    } else {
+        text.chars().count()
+    }
 }
 
 pub fn truncate(text: &str, max: usize) -> String {
@@ -184,7 +231,11 @@ pub fn truncate(text: &str, max: usize) -> String {
 
 fn pad(text: &str, to: usize) -> String {
     let w = width(text);
-    if w >= to { text.to_string() } else { format!("{text}{}", " ".repeat(to - w)) }
+    if w >= to {
+        text.to_string()
+    } else {
+        format!("{text}{}", " ".repeat(to - w))
+    }
 }
 
 /// Shows any JSON value readably for people: strings as they are, the rest pretty-printed.
@@ -201,18 +252,32 @@ mod tests {
     use super::*;
 
     fn tty(width: usize) -> Output {
-        Output { mode: Mode::Human, tty: true, color: false, width }
+        Output {
+            mode: Mode::Human,
+            tty: true,
+            color: false,
+            width,
+        }
     }
 
     #[test]
     fn tables_align_on_a_terminal() {
-        let rows = vec![vec!["s1".into(), "2019".into(), "Sleep and memory".into()], vec!["s22".into(), "".into(), "Dreams".into()]];
-        assert_eq!(tty(80).render_table(&["ID", "YEAR", "TITLE"], &rows), "ID   YEAR  TITLE\ns1   2019  Sleep and memory\ns22        Dreams\n");
+        let rows = vec![
+            vec!["s1".into(), "2019".into(), "Sleep and memory".into()],
+            vec!["s22".into(), "".into(), "Dreams".into()],
+        ];
+        assert_eq!(
+            tty(80).render_table(&["ID", "YEAR", "TITLE"], &rows),
+            "ID   YEAR  TITLE\ns1   2019  Sleep and memory\ns22        Dreams\n"
+        );
     }
 
     #[test]
     fn tables_truncate_to_width() {
-        let rows = vec![vec!["s1".into(), "A very long title that will not fit in the space".into()]];
+        let rows = vec![vec![
+            "s1".into(),
+            "A very long title that will not fit in the space".into(),
+        ]];
         let text = tty(24).render_table(&["ID", "TITLE"], &rows);
         assert!(text.lines().all(|l| l.chars().count() <= 24), "{text}");
         assert!(text.contains('…'));
@@ -221,14 +286,20 @@ mod tests {
     #[test]
     fn tables_are_tab_separated_when_piped() {
         let rows = vec![vec!["s1".into(), "Tab\there".into()]];
-        assert_eq!(Output::plain(Mode::Human).render_table(&["ID", "TITLE"], &rows), "s1\tTab here\n");
+        assert_eq!(
+            Output::plain(Mode::Human).render_table(&["ID", "TITLE"], &rows),
+            "s1\tTab here\n"
+        );
     }
 
     #[test]
     fn coloured_cells_align() {
         let mut out = tty(80);
         out.color = true;
-        let rows = vec![vec!["a".into(), out.paint(Style::Red, "write")], vec!["bb".into(), "read".into()]];
+        let rows = vec![
+            vec!["a".into(), out.paint(Style::Red, "write")],
+            vec!["bb".into(), "read".into()],
+        ];
         let text = strip_ansi(&out.render_table(&["NAME", "ACCESS"], &rows));
         assert_eq!(text, "NAME  ACCESS\na     write\nbb    read\n");
     }
