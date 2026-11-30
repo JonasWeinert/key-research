@@ -93,7 +93,7 @@ export default function AppearanceSettings({ api = (window as unknown as { key?:
   const active = list?.active ?? null;
   return (
     <>
-      <Group title="Appearance" intro="settings.general.appearance">
+      <Group title="Light and dark" intro="settings.general.appearance">
         <div className="kx-settings-row kx-settings-row-wide">
           <ThemePicker value={mode} onChange={setAppearance} />
         </div>
@@ -103,7 +103,7 @@ export default function AppearanceSettings({ api = (window as unknown as { key?:
           <div className="kx-appearance-themes" role="radiogroup" aria-label="Theme">
             <ThemeTile title="Key" detail="Built in" preview={KEY_PREVIEW} selected={active === null} onChoose={() => choose({ theme: null })} />
             {themes.map((t) => (
-              <ThemeTile key={t.id} title={t.title} detail={t.fonts.length ? `${t.pluginName} · ${t.fonts.join(", ")}` : t.pluginName} preview={t.preview} selected={active === t.id} problem={t.problem} onChoose={() => choose({ theme: t.id })} />
+              <ThemeTile key={t.id} title={t.title} detail={t.fonts.length ? `Set in ${t.fonts.join(", ")}` : t.appearances.length > 1 ? "Light and dark" : t.appearances[0] === "dark" ? "Dark only" : "Light only"} preview={t.preview} selected={active === t.id} problem={t.problem} onChoose={() => choose({ theme: t.id })} />
             ))}
           </div>
         </div>

@@ -21,6 +21,18 @@
   --kx-header-h: 48px;
 }
 
+/* Surfaces with fixed heights follow the density's tokens (only while one is chosen, so the
+   regular density draws exactly as before). Virtualised lists keep their measured rows. */
+:root[data-kx-density] .kx-nav-item {
+  height: var(--kx-row-h);
+}
+:root[data-kx-density] .kx-button-primary {
+  height: var(--kx-control-h);
+}
+:root[data-kx-density] .kx-tabs {
+  height: var(--kx-header-h);
+}
+
 /* ── Fonts: reading mode's serif follows the theme's serif face ── */
 :root[data-kx-fonts~="serif"] {
   --kx-reading-serif: var(--kx-font-serif);
