@@ -5,6 +5,8 @@ mod native_process;
 mod scholarly_resolver;
 #[path = "library_store.rs"]
 mod library_store;
+#[path = "file_terminal.rs"]
+mod file_terminal;
 #[path = "file_commands.rs"]
 mod file_commands;
 #[path = "linked_folders.rs"]
@@ -3375,6 +3377,9 @@ impl Host {
             return Some(result);
         }
         if let Some(result) = tokio::task::block_in_place(|| web_reflow_commands::dispatch(&self.library, command, args)) {
+            return Some(result);
+        }
+        if let Some(result) = tokio::task::block_in_place(|| file_commands::dispatch(&self.library, command, args)) {
             return Some(result);
         }
         // The source move (source_move.rs) is the library's too.

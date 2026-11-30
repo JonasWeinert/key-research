@@ -31,7 +31,7 @@ use a stream-local D2-compatible registration shim until A5 is merged.
 
 - `crates/key-files/**` (including its independent manifest and lockfile).
 - New `crates/key-desktop-host/src/file_*.rs`; small additions in `backend.rs`,
-  `linked_folders.rs` and its Cargo manifest/lockfile.
+  `linked_folders.rs`, `library_store.rs` and its Cargo manifest/lockfile.
 - New renderer `files/**`, file specimen/config/scripts; small additions in
   `LinkedFileView.tsx`, `linked-files.ts` and `WorkspaceContent.tsx` if required.
 - New main `file-open-in.*`; additive IPC/preload registration and bridge types.
@@ -43,7 +43,7 @@ use a stream-local D2-compatible registration shim until A5 is merged.
 Existing serde/serde_json (MIT OR Apache-2.0), sha2 (MIT OR Apache-2.0), tempfile
 (MIT OR Apache-2.0) provide protocol types, revisions and atomic replacement.
 CodeMirror 6 packages and language-data (MIT), @xterm/xterm and addon-fit (MIT),
-portable-pty (MIT) provide substantial editor and terminal functionality. Installed CodeMirror packages and @lezer/highlight declare MIT; versions are pinned in the npm lockfile. Use the existing
+portable-pty 0.9.0 (MIT, verified in its installed Cargo manifest) provide substantial editor and terminal functionality. Installed CodeMirror packages and @lezer/highlight declare MIT; versions are pinned in the npm lockfile. Use the existing
 Rust csv crate (MIT OR Unlicense) for quoted CSV/TSV rather than inventing a parser.
 No vendoring or native Node module. Verify installed package licences before integration.
 
@@ -78,8 +78,9 @@ Dependency fetch failures are recorded per affected item; no substitute editor/P
 - [x] 6 Integrate detected text and lazy paging in linked file tabs — test: file controller tests for stale loads, save queues, external reload and conflicts.
 - [x] 7 Offer bounded CSV/TSV table views alongside source text — test: Rust delimited tests for quotes/newlines and limits; renderer table tests.
 - [x] 8 Discover Open-in applications and remember choices by type — test: mocked discovery/launch tests, no installed application launched.
-- [ ] 9 Implement workspace-scoped Rust PTY lifecycle — test: headless shell input/output, resize, exit, close and session isolation tests.
+- [x] 9 Implement workspace-scoped Rust PTY lifecycle — test: headless shell input/output, resize, exit, close and session isolation tests.
 - [ ] 10 Add themed xterm pane and folder terminal entry points — test: mocked terminal lifecycle tests and static headless specimen interaction.
+  BLOCKED: @xterm/xterm and @xterm/addon-fit are absent from node_modules and the npm cache; registry lookup fails ENOTFOUND. The cached @xterm/headless is a parser without a browser renderer and cannot supply this pane. No terminal UI substitute is shipped.
 - [ ] 11 Detect cached project interpreters and environment candidates — test: Rust environment fixture tests for venv, uv, Poetry, Pipenv, pyenv, conda/mamba, renv and package.json.
 - [ ] 12 Build run argv and persist per-folder environment choices — test: Rust run tests for filenames with shell metacharacters, unavailable tools and stored choices; renderer run/exit tests.
 - [ ] 13 Register file and terminal commands using the D2 shim — test: registration tests for contexts/enabled/run and existing shortcut preservation.

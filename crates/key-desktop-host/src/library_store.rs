@@ -16,6 +16,7 @@ use std::{
 
 pub struct Library {
     pub store: Store,
+    pub file_terminals: key_files::terminal::Terminals,
     pub indexer: Indexer,
     pub references: super::reference_worker::ReferenceWorker,
     pub openalex: super::openalex::OpenAlex,
@@ -177,7 +178,7 @@ impl Library {
         super::formula_worker::start(store.clone());
         let idle = indexer.clone();
         let hygiene = super::hygiene::Hygiene::start(store.clone(), openalex.clone(), move || !idle.is_paused() && !idle.is_busy());
-        Ok(Self { store, indexer, references, openalex, hygiene, zotero: Default::default(), zotero_progress: Default::default() })
+        Ok(Self { store, file_terminals: Default::default(), indexer, references, openalex, hygiene, zotero: Default::default(), zotero_progress: Default::default() })
     }
 
     fn zotero_run(&self, options: &key_zotero::ImportOptions, mode: key_zotero::Mode) -> Result<key_zotero::ImportReport, String> {

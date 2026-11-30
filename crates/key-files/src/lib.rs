@@ -4,3 +4,4 @@ pub mod windows;
 pub mod save;
 pub mod commands;
 pub mod delimited;
+pub mod terminal;
