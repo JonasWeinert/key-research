@@ -11,9 +11,9 @@ it("uses configured select order and keeps empty options and host counts", () =>
 });
 
 it("uses group-relative host windows to rank before a card and detects stale targets", async () => {
-  const rows = [{ id: "first", rank: "A" }, { id: "moving", rank: "C" }, { id: "target", rank: "E" }];
+  const rows = [{ id: "first", rank: "A" }, { id: "moving", rank: "C" }, { id: "target", rank: "E" }].map(row => ({ subject: null, cells: {}, revision: 1, createdAt: 0, updatedAt: 0, parentId: null, depth: 0, childCount: 0, childDone: 0, context: false, ...row }));
   const invoke = vi.fn(async (command: string, args: Record<string, unknown> = {}) => {
-    if (command === "store_database_window") return { rows: rows.slice(Number(args.offset), Number(args.offset) + Number(args.limit)) };
+    if (command === "store_database_window") return { revision: 1, total: rows.length, groups: [{ key: "ready", value: "ready", count: rows.length, offset: 0 }], resolvedRefs: [], rows: rows.slice(Number(args.offset), Number(args.offset) + Number(args.limit)) };
     if (command === "store_database_rank_between") return "B";
     throw Error(command);
   });

@@ -507,3 +507,4 @@
 .key-db-layout-picker { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .key-db-layout-picker button { display: flex; align-items: center; gap: 8px; }
 .key-db-layout-picker button[aria-pressed="true"] { outline: 2px solid var(--kx-accent); }
+.key-db-layout-pages { display: flex; align-items: center; gap: 8px; padding: 4px 12px; color: var(--kx-text-2); }

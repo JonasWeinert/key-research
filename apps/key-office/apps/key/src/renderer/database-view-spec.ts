@@ -3,7 +3,7 @@ import type { DatabaseViewState } from "./database-view-model";
 
 export function viewSpec(view: Record<string, unknown> | undefined, search: string): DatabaseViewSpec {
   const sorts = Array.isArray(view?.sorts) ? view.sorts.filter((entry): entry is { column: string; descending?: boolean } => !!entry && typeof entry === "object" && typeof entry.column === "string") : [];
-  return { filter: (view?.filter ?? null) as DatabaseFilter | null, sorts, group: typeof view?.group === "string" ? view.group : null, search,
+  return { filter: (view?.filter ?? null) as DatabaseFilter | null, sorts, group: typeof view?.group === "string" ? view.group : null, search, utcOffsetMinutes: -new Date().getTimezoneOffset(),
     ...(view?.nested === true ? { nested: true, collapsedRows: Array.isArray(view.collapsedRows) ? view.collapsedRows.filter((id): id is string => typeof id === "string") : [] } : {}),
   };
 }

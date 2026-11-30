@@ -69,7 +69,7 @@ Rules for this half:
 - [x] 6.21 `npm run typecheck`, the vitest files touched, `npm run check:theme-colors`,
       and "Progress" below updated with what was built and what is visually unverified.
 
-- [ ] 6.20b Apply docs/databases-contract-2.md throughout what is already built: the
+- [x] 6.20b Apply docs/databases-contract-2.md throughout what is already built: the
       `doneColumn` and `childDone` fields, relation group values, the rollup field list
       command, formula blocks and preview in `FormulaBuilder`'s database mode, absent
       formula result types, and local-time range bounds with `utcOffsetMinutes`.
@@ -81,6 +81,8 @@ Rules for this half:
 - For a calendar or timeline move to a local time that does not exist during a daylight-saving transition, specify whether to reject it or normalize it. The unconnected model currently uses JavaScript's local-time normalization; ambiguous local times use the earlier occurrence.
 
 ## Progress
+
+- 6.20b: Completed the round-two audit: saved view requests carry the local UTC offset, relation and hierarchy window fakes include the contract fields, and the specimen returns target-database rollup fields for its own database. The previously built completion, formula and rollup paths were rechecked. Calendar and timeline now replace bounded pages instead of accumulating them, and switching to a custom layout clears the old table viewport. Twenty-one focused vitest files passed (63 tests), followed by six focused files (34 tests) after the final fixture adjustments; Electron typecheck passed. Real-host behavior and daylight-saving gaps/folds remain unverified.
 
 - 6.19: The headless specimen now covers all six layouts, a nested list, a multi-day span and an undated row. Captured and inspected each layout in light and dark; the headless run also checks nested disclosure and timeline title/bar scrolling. Four focused vitest files passed (15 tests), alongside the new model tests recorded above. Screenshots cannot verify real-host behavior, native chrome, drag and keyboard operation, accessibility, other window sizes, or open sheets and menus.
 

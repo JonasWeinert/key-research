@@ -15,7 +15,7 @@ vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
 it("uses host depth and disclosure state, and reserves Tab for row indentation outside editing", async () => {
   const calls: { command: string; args?: Record<string, unknown> }[] = [];
   let view: Record<string, unknown> = { id: "v", name: "Tasks", layout: "table", nested: true, collapsedRows: [] };
-  const rows = [0, 1].map(i => ({ id: `r${i}`, rank: `${i}`, subject: null, cells: { title: `Row ${i}` }, revision: 1, createdAt: 0, updatedAt: 0, parentId: i ? "r0" : null, depth: i, childCount: i ? 0 : 1, context: false }));
+  const rows = [0, 1].map(i => ({ id: `r${i}`, rank: `${i}`, subject: null, cells: { title: `Row ${i}` }, revision: 1, createdAt: 0, updatedAt: 0, parentId: i ? "r0" : null, depth: i, childCount: i ? 0 : 1, childDone: 0, context: false }));
   const invoke: Invoke = async <T,>(command: string, args?: Record<string, unknown>) => {
     calls.push({ command, args });
     if (command === "store_database_operators") return { title: ["is"] } as T;

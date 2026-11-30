@@ -14,7 +14,7 @@ it("opens a selected database row in its peek", async () => {
   const invoke: Invoke = async <T,>(command: string) => {
     if (command === "store_database_operators") return { title: ["is"] } as T;
     if (command === "store_database_open") return { revision: 1, rowCount: 1, schema: { titleColumn: "title", columns: [{ id: "title", name: "Title", type: "title", config: {} }], views: [{ id: "all", name: "All", columns: [] }] } } as T;
-    if (command === "store_database_window") return { revision: 1, rows: [{ id: "r", rank: "A", subject: null, cells: { title: "Row" }, revision: 1, createdAt: 0, updatedAt: 0 }], total: 1, groups: [], resolvedRefs: [] } as T;
+    if (command === "store_database_window") return { revision: 1, rows: [{ id: "r", rank: "A", subject: null, cells: { title: "Row" }, revision: 1, createdAt: 0, updatedAt: 0, parentId: null, depth: 0, childCount: 0, childDone: 0, context: false }], total: 1, groups: [], resolvedRefs: [] } as T;
     throw Error(command);
   };
   const on = () => () => {};
@@ -35,7 +35,7 @@ it("navigates using current host view positions beyond the loaded window", async
       windows.push(args!);
       const offset = args!.offset as number;
       const rows = offset === 200 && args!.limit === 1 ? [{ id: "next", rank: "B", cells: { title: "Next" } }] : Array.from({ length: 200 }, (_, i) => ({ id: offset + i === 0 ? "first" : `r${offset + i}`, rank: "A", cells: { title: "Row" } }));
-      return { revision: 1, rows, total: 500, groups: [], resolvedRefs: [] } as T;
+      return { revision: 1, rows: rows.map(row => ({ subject: null, revision: 1, createdAt: 0, updatedAt: 0, parentId: null, depth: 0, childCount: 0, childDone: 0, context: false, ...row })), total: 500, groups: [], resolvedRefs: [] } as T;
     }
     throw Error(command);
   };

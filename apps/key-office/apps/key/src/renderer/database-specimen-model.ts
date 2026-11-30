@@ -219,7 +219,9 @@ export function createDatabaseSpecimen(): Invoke {
     }
     if (command === "store_database_rollup_fields") {
       const relation = String(args.relation);
-      const fieldColumns = relation === "$subitems" ? columns.map(({ id, name, type }) => ({ id, name, type, of: "database" })) : [{ id: "title", name: "Title", type: "text", of: "source" }];
+      const relatedColumn = columns.find(column => column.id === relation && column.type === "relation");
+      const target = (relatedColumn?.config as { targetDatabase?: unknown } | undefined)?.targetDatabase;
+      const fieldColumns = relation === "$subitems" || target === "specimen" ? columns.map(({ id, name, type }) => ({ id, name, type, of: "database" })) : typeof target === "string" ? [] : [{ id: "title", name: "Title", type: "text", of: "source" }];
       return { fields: fieldColumns } as T;
     }
     if (command === "store_database_open") {

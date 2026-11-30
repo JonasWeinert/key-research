@@ -19,7 +19,7 @@ export function DatabaseTimeline({ client, invoke, workspaceId, spec, startColum
   const [axisStart, setAxisStart] = useState(() => dayNumber(localToday())! - Math.floor(DAYS / 2));
   const [viewport, setViewport] = useState({ left: Math.floor(DAYS / 2) * widths[zoom], width: 800 });
   const [result, setResult] = useState<{ rows: DatabaseWindowRow[]; total: number; refs: import("./database-client").ResolvedDatabaseRef[] }>({ rows: [], total: 0, refs: [] });
-  const [limit, setLimit] = useState(PAGE), [generation, setGeneration] = useState(0);
+  const [offset, setOffset] = useState(0), [generation, setGeneration] = useState(0);
   const scroll = useRef<HTMLDivElement>(null);
   const gesture = useRef<{ row: DatabaseWindowRow; action: "move" | "start" | "end"; source: string } | null>(null);
   const width = widths[zoom], first = Math.max(0, Math.floor(viewport.left / width)), last = Math.min(DAYS - 1, Math.ceil((viewport.left + viewport.width) / width));
@@ -34,24 +34,18 @@ export function DatabaseTimeline({ client, invoke, workspaceId, spec, startColum
     update(); const observer = new ResizeObserver(update); observer.observe(element); return () => observer.disconnect();
   }, [width, axisStart, valid]);
   useEffect(() => { const refresh = () => setGeneration(n => n + 1); const offDb = on("database-changed", value => { const event = value as { databaseId?: string; workspaceId?: string }; if (event?.databaseId === client.databaseId && event.workspaceId === workspaceId) refresh(); }); const offLibrary = on("library-changed", refresh); return () => { offDb(); offLibrary(); }; }, [on, client, workspaceId]);
-  useEffect(() => { setLimit(PAGE); }, [specKey, range.start, range.end, startColumn, endColumn]);
+  useEffect(() => { setOffset(0); }, [specKey, range.start, range.end, startColumn, endColumn]);
   useEffect(() => {
     if (!valid) return;
     let active = true;
     void (async () => {
       const view = timelineViewSpec(JSON.parse(specKey), startColumn, endColumn, range);
-      const rows: DatabaseWindowRow[] = [], refs: import("./database-client").ResolvedDatabaseRef[] = [];
-      let total = 0, revision: number | undefined;
-      for (let offset = 0; offset < limit; offset += PAGE) {
-        const page = await commands.window(client.databaseId, view, offset, PAGE, focused ? "foreground" : "visible");
-        if (revision !== undefined && revision !== page.revision) throw Error("The timeline changed while loading");
-        revision = page.revision; total = page.total; rows.push(...page.rows); refs.push(...page.resolvedRefs);
-        if (!page.rows.length || rows.length >= total) break;
-      }
-      if (active) setResult({ rows, total, refs });
+      const page = await commands.window(client.databaseId, view, offset, PAGE, focused ? "foreground" : "visible");
+      if (active && offset > 0 && offset >= page.total) { setOffset(page.total ? Math.floor((page.total - 1) / PAGE) * PAGE : 0); return; }
+      if (active) setResult({ rows: page.rows, total: page.total, refs: page.resolvedRefs });
     })().catch(() => { if (active) onError(); });
     return () => { active = false; };
-  }, [commands, client, valid, specKey, startColumn, endColumn, range.start, range.end, focused, generation, client.revision, limit]);
+  }, [commands, client, valid, specKey, startColumn, endColumn, range.start, range.end, focused, generation, client.revision, offset]);
   if (!valid) return <div className="key-db-layout-empty"><p>Choose a date column to use this timeline.</p><button type="button" onClick={onConfigure}>Choose date column</button> <button type="button" onClick={onCreateDate}>Create date column</button></div>;
   const axisRange = { start: dateString(axisStart), end: dateString(axisStart + DAYS - 1) };
   const title = columns.find(column => column.id === client.schema?.titleColumn)!;
@@ -72,6 +66,6 @@ export function DatabaseTimeline({ client, invoke, workspaceId, spec, startColum
             {!bar.clippedEnd && <button type="button" aria-label={`Resize end of ${displayCell(title, row, result.refs)}`} onPointerDown={event => begin(event, row, "end")} />}
           </div>; })}
         </div>
-      </div></div>{result.rows.length < result.total && <button type="button" onClick={() => setLimit(n => n + PAGE)}>Load more timeline rows</button>}
+      </div></div>{(offset > 0 || offset + PAGE < result.total) && <div className="key-db-layout-pages"><span>Rows {offset + 1}–{Math.min(offset + PAGE, result.total)} of {result.total}</span><button type="button" disabled={!offset} onClick={() => setOffset(n => Math.max(0, n - PAGE))}>Previous</button><button type="button" disabled={offset + PAGE >= result.total} onClick={() => setOffset(n => n + PAGE)}>Next</button></div>}
   </section>;
 }

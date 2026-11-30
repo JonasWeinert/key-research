@@ -173,6 +173,9 @@ it("provides contract-shaped formula and rollup fixtures", async () => {
   expect(fields.fields).toContainEqual(expect.objectContaining({ id: "title", of: "database" }));
   const source = await invoke<{ fields: { id: string; of: string }[] }>("store_database_rollup_fields", { databaseId: "specimen", relation: "relation" });
   expect(source.fields).toContainEqual(expect.objectContaining({ id: "title", of: "source" }));
+  await invoke("store_database_apply", { ops: [{ type: "addColumn", column: { id: "self", name: "Tasks", type: "relation", config: { targetDatabase: "specimen" } } }] });
+  const target = await invoke<{ fields: { id: string; of: string }[] }>("store_database_rollup_fields", { databaseId: "specimen", relation: "self" });
+  expect(target.fields).toContainEqual(expect.objectContaining({ id: "title", of: "database" }));
 });
 
 

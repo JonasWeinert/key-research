@@ -23,7 +23,7 @@ it("creates, renames, duplicates and deletes views and sends view controls to th
     calls.push({ command, args });
     if (command === "store_database_operators") return { title: ["is", "contains"], text: ["is", "contains"] } as T;
     if (command === "store_database_open") return { revision, rowCount: 1, schema: { columns: [{ id: "title", name: "Title", type: "title", config: {} }, { id: "text", name: "Text", type: "text", config: {} }], titleColumn: "title", views } } as T;
-    if (command === "store_database_window") return { revision, rows: [{ id: "r", rank: "A", subject: null, parentId: null, depth: 0, childCount: 0, context: false, cells: { title: "Row", text: "Text" }, revision: 1, createdAt: 0, updatedAt: 0 }], groups: [], total: 1, resolvedRefs: [] } as T;
+    if (command === "store_database_window") return { revision, rows: [{ id: "r", rank: "A", subject: null, cells: { title: "Row", text: "Text" }, revision: 1, createdAt: 0, updatedAt: 0, parentId: null, depth: 0, childCount: 0, childDone: 0, context: false }], groups: [], total: 1, resolvedRefs: [] } as T;
     if (command === "store_database_apply") {
       for (const operation of args!.ops as { type: string; view?: Record<string, unknown>; viewId?: string }[]) {
         if (operation.type === "addView") views = [...views, operation.view!];

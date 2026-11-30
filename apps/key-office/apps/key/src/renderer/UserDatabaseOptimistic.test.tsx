@@ -14,7 +14,7 @@ const host = document.createElement("div"); document.body.appendChild(host); con
 afterEach(async () => { await act(async () => root.render(null)); });
 
 it("shows a deletion and a second addition immediately, then rolls back the failed deletion", async () => {
-  const rows = ["r0", "r1"].map((id, index) => ({ id, rank: index ? "C" : "A", subject: null, cells: { title: `Row ${index}` }, revision: 1, createdAt: 0, updatedAt: 0 }));
+  const rows = ["r0", "r1"].map((id, index) => ({ id, rank: index ? "C" : "A", subject: null, cells: { title: `Row ${index}` }, revision: 1, createdAt: 0, updatedAt: 0, parentId: null, depth: 0, childCount: 0, childDone: 0, context: false }));
   let rejectDelete!: (error: Error) => void;
   let resolveAdd!: (value: unknown) => void;
   const deletion = new Promise((_, reject) => { rejectDelete = reject; });
@@ -47,7 +47,7 @@ it("shows a deletion and a second addition immediately, then rolls back the fail
 });
 
 it("requires a fresh selection after an external reorder instead of deleting the wrong row", async () => {
-  let rows = ["r0", "r1"].map((id, index) => ({ id, rank: String(index), subject: null, cells: { title: `Row ${index}` }, revision: 1, createdAt: 0, updatedAt: 0 }));
+  let rows = ["r0", "r1"].map((id, index) => ({ id, rank: String(index), subject: null, cells: { title: `Row ${index}` }, revision: 1, createdAt: 0, updatedAt: 0, parentId: null, depth: 0, childCount: 0, childDone: 0, context: false }));
   const listeners = new Map<string, (value: unknown) => void>();
   const writes: unknown[] = [];
   const invoke: Invoke = async <T,>(command: string, args?: Record<string, unknown>) => {

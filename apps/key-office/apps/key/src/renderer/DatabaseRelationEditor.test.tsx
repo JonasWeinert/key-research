@@ -37,7 +37,7 @@ describe("relation cell picker", () => {
       if (command === "store_database_open") return { revision: 1, rowCount: 1, schema: { titleColumn: "title", columns: [], views: [] } } as T;
       if (command === "store_database_window") {
         expect(args?.databaseId).toBe("target");
-        return { revision: 1, rows: [{ id: "row", cells: { title: "A row" } }], total: 1, groups: [], resolvedRefs: [] } as T;
+        return { revision: 1, rows: [{ id: "row", rank: "A", subject: null, cells: { title: "A row" }, revision: 1, createdAt: 0, updatedAt: 0, parentId: null, depth: 0, childCount: 0, childDone: 0, context: false }], total: 1, groups: [], resolvedRefs: [] } as T;
       }
       throw new Error(command);
     };
