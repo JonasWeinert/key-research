@@ -37,9 +37,7 @@ Rules for this half:
       a column reorders (manual rank) when the view is unsorted; "+" at the foot of a
       column adds a row with that value; columns can be hidden and collapsed. Sub-items
       show as a progress line on the parent's card when nested.
-  BLOCKED: The window supplies child counts but no completed-child count, so the requested
-  progress line cannot be populated without a configured rollup or an additional host result.
-  Relation group values also need a specified reference shape to support dropping safely.
+  Unblocked: the contract questions are answered in docs/databases-contract-2.md.
 - [x] 6.14 List layout: one compact line per row (title, then chosen properties as quiet
       trailing text and pills), sub-items nested with disclosure triangles, the same
       selection, context menu, keyboard and "New" row as the table.
@@ -49,25 +47,21 @@ Rules for this half:
       (spanning days when the date has an end), "+" on a day adds a row with that date,
       dragging a row to another day changes the date, rows without a date listed in a
       "No date" tray. Only the visible range is requested.
-  BLOCKED: Correct placement and host range bounds for offset-bearing date-times require
-  the civil-day/time-zone decision requested below. The calendar UI remains unbuilt.
+  Unblocked: the contract questions are answered in docs/databases-contract-2.md.
 - [ ] 6.17 Timeline layout: rows as bars from start to end date on a scrolling time axis
       with day / week / month / quarter zoom, a title column at the left (nested when the
       view is nested), drag a bar to move it and its ends to resize, today marked. Only
       the visible range is requested.
-  BLOCKED: Correct placement and host range bounds for offset-bearing date-times require
-  the same civil-day/time-zone decision. The timeline UI remains unbuilt.
+  Unblocked: the contract questions are answered in docs/databases-contract-2.md.
 - [ ] 6.18 Layout picker: adding a view offers the six layouts with icons; a view's menu
       has Layout and the layout's options; switching layout keeps the view's filter, sorts
       and name. Each layout handles its empty state and a missing required column (a
       calendar with no date column offers to choose or create one).
-  BLOCKED: Board, calendar and timeline are not implemented, so their choices, options and
-  required-column empty states cannot yet be offered as working layouts.
+  Unblocked: the contract questions are answered in docs/databases-contract-2.md.
 - [ ] 6.19 Extend the headless specimen with one view per layout and a nested task list;
       shoot each in light and dark, look at them, fix what is wrong, and list what the
       screenshots cannot show. vitest for every new `*-model.ts`.
-  BLOCKED: The board, calendar and timeline views are not implemented; the complete
-  six-layout specimen and its visual inspection depend on those views.
+  Unblocked: the contract questions are answered in docs/databases-contract-2.md.
 - [x] 6.21 `npm run typecheck`, the vitest files touched, `npm run check:theme-colors`,
       and "Progress" below updated with what was built and what is visually unverified.
 
