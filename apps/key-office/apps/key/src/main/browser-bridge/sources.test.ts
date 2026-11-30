@@ -48,7 +48,7 @@ describe("browser source plumbing", () => {
     expect(await api.search("Doe", "w")).toEqual({ workspace: expect.anything(), items: [{ id: "s", title: "s" }, { id: "t", title: "t", match: { via: "text", context: "…the <b>Doe</b> effect…" } }, { id: "u", title: "u" }] });
     expect(action).toHaveBeenCalledWith("library.find", { workspaceId: "w", text: "Doe", kinds: ["source"], limit: 30 });
     expect(action).toHaveBeenCalledWith("library.source.list", { workspaceId: "w", ids: ["s", "t", "u"], limit: 3, offset: 0, scope: "all" });
-    expect((await api.search(" ", "w")).items).toEqual([{ id: "n", title: "n" }]);
+    expect(((await api.search(" ", "w")) as { items: unknown[] }).items).toEqual([{ id: "n", title: "n" }]);
     expect(await api.cite(["s"], "w")).toMatchObject({ text: "(Doe, 2024)", href: expect.stringContaining("/r/"), keys: ["doe2024"] });
     expect(invoke).toHaveBeenCalledWith("store_cite_links", { citations: [{ items: [{ id: "s" }] }], workspaceId: "w" }, "w");
   });

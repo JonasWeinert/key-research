@@ -51,6 +51,51 @@ synthetic events and its internal canvas caret state are unverified; an unacknow
 is reported. Use the floating button/context command for this service; generic inline
 trigger replacement inside Docs' canvas is not claimed.
 
+## Full text, transcripts and the reading list
+
+Saving an academic item (article, preprint, conference paper, chapter, book, report, thesis)
+with **Capture full text** on (default, remembered per site) saves its details first; Key keeps
+the page aside (`set_html_hint`). The worker then opens the PDF address, or the article, in a
+background tab in the collapsed "Key" group, through the browser's own session, and posts the
+PDF with progress (`/clip-pdf?…&fullText=1` → `library.web.attachFullText`). When no PDF
+comes (none on the page, refused, a check or sign-in, a non-PDF answer, a timeout, the tab
+closed) the kept page becomes the full text (`/full-text`): the article alone when the page
+holds the whole article, else the whole page (Rust, `web_import.rs`). The source records
+`properties.fullTextCapture` `{kind, mode, url, via, reason, capturedAt}`. "Attach full text"
+on a source already in the library runs the same job. Jobs live in the worker's session
+storage, outlive the panel and show again when it reopens on that tab.
+
+Saving a video with **Save transcript** on reads its captions in the page (the `readCaptions`
+page capability, `captions-page.js`, shipped code in the MAIN world): YouTube caption tracks
+(json3 from the page, else the player's own caption request, else the transcript panel's
+lines), Vimeo's player config text tracks, TED's transcript data and `<track>` files. A track
+written by a person in the reader's language, English or the video's language wins over a
+generated one. Rust parses WebVTT, SRT, YouTube json3/srv3/XML, TED and transcript segments
+(`captions.rs`) and keeps the track's language, label, generated flag, provider and page
+(`library.media.attachTranscript`). A video with no captions says so and gets nothing.
+
+**Library | Reading list** chooses where a save goes (remembered per site; the default is in
+options). The reading list is the library's *To read*: the bridge saves the source, then sets
+its reading status to unread (`library.reading.set`).
+
+## Floating button
+
+A pill at the right edge of pages Key can help with: *Add to library*, *Read PDF* (saves
+first if needed, then opens the source in Key) or *In your library — Open* on articles;
+*Add with transcript* on videos; the full-text state while a capture runs. Key's mark opens
+the panel; drag it (or Alt+↑/↓) to move the pill, remembered per site. It folds to the mark
+after four seconds and on scroll, never takes focus, and its menu has *Add to reading list*,
+*Hide on this site* (adds the site to the block list) and *Hide for 1 day*. Editors keep their
+own quote button instead. Options: a global switch, kinds (academic articles, preprints,
+books, videos, news, editors; news off by default) and allow and block lists of sites.
+
+What leaves the page: the pill reads the page's address and its metadata tags in the
+extension (`pill-detect.js`) and sends nothing for that. Only when the tags leave the kind
+open, or to know whether an article is already in the library, and only for kinds the person
+turned on, does the worker send the page's HTML to Key on this computer (`/preview`, once per
+address per browser session). Video pages are recognised by their address alone. Nothing
+goes anywhere but Key on this Mac.
+
 ## Bridge, privacy and development
 
 Pairing tokens stay in trusted extension contexts. Content helpers and picker frames never
