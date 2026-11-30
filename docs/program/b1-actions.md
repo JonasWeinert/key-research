@@ -500,10 +500,16 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   Test: database action/keyboard/paging/undo suites and database pixel diff (3b, 11).
 - [ ] 15 Migrate canvas/review/source-details/metadata actions and commands.
   Test: area action/keyboard behaviour tests and light/dark pixel diff (3b, 11).
-- [ ] 16 Add notes rich-text Vim adapter through explicit engine operations.
+- [x] 16 Add notes rich-text Vim adapter through explicit engine operations.
   Test: movement/operators, IME, single undo, selection and pixel diff (3b, 12).
-- [ ] 17 Add Office Vim adapters through its existing queued input path.
+  Passed: vim/core.test.ts (20), vim/prosemirror.test.ts (8: undo, marks, blocks, visual,
+  insert/dot-repeat, IME, cursor, registry), note-editor/commands/office suites (117), typecheck,
+  theme check, specimen diff (see Progress).
+- [x] 17 Add Office Vim adapters through its existing queued input path.
   Test: DOCX/PPTX key/patch ordering, clipboard/IME/undo and pixel diff (3b, 11).
+  Passed: vim/office.test.ts (9: DOCX/PPTX ordering behind a barrier, lines/paste/open/undo,
+  HTML clipboard, IME), office-kit input-queue tests (5), key-office docx `--test vim` (3) and
+  pptx `--test vim` (1) plus both lib unit tests, specimen diff (see Progress).
 - [ ] 18 Consolidate proven duplicate controls into shared components; derive shortcut
   labels from effective bindings. Test: interaction suites and zero-pixel diff (3b).
 - [ ] 19 Reconcile complete action/command/component coverage and document B2/B3 contracts.
