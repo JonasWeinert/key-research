@@ -2102,4 +2102,40 @@ mod tests {
             assert_eq!(people, json!(keep));
         });
     }
+    #[test]
+    fn actions_documents_keep_semantic_pages_key_store_properties_and_legacy_failures() {
+        with_workspace_action_host(false, |_, legacy, reply| {
+            let run = |action: &str, params: Value| {
+                let result = reply(action, params);
+                assert_eq!(result["ok"], true, "{action}: {result}");
+                result["result"].clone()
+            };
+            for params in [json!({}), json!({"projectId":null,"offset":0,"limit":200,"removed":false,"statuses":null}), json!({"removed":true,"documentHashes":["missing"]})] {
+                let page = run("library.documents.page", params.clone());
+                assert_eq!(page, legacy("semantic_library_page", params));
+                assert!(page["documents"].is_array() && page["nextOffset"].is_null());
+            }
+            // A hash naming a key-store source sets the property as a source edit.
+            let id = |title: &str| run("library.source.create", json!({"source":{"kind":"reference","title":title,"indexStatus":"metadata"}}))["id"].as_str().unwrap().to_string();
+            let (typed, old) = (id("Typed"), id("Legacy"));
+            for value in [json!(false), json!("Reading"), json!(3)] {
+                assert_eq!(run("library.source.setProperty", json!({"hash":typed,"name":"Status","value":value})), Value::Null);
+                assert_eq!(legacy("library_set_property", json!({"hash":old,"name":"Status","value":value})), Value::Null);
+                let read = |id: &str| run("library.source.get", json!({"id":id}))["properties"]["Status"].clone();
+                assert_eq!(read(&typed), value);
+                assert_eq!(read(&typed), read(&old));
+            }
+            // Hashes no document has fail exactly as the legacy commands do, changing nothing.
+            for (action, command, params) in [
+                ("library.source.setRemoved", "library_set_removed", json!({"hash":"missing","removed":true})),
+                ("library.source.setLabels", "library_set_labels", json!({"hash":"missing","tags":["x"],"collections":[]})),
+                ("library.source.updateMetadata", "library_update_metadata", json!({"hash":"missing","title":"T","year":null,"authors":[]})),
+            ] {
+                let typed = reply(action, params.clone());
+                assert_eq!(typed["ok"], false, "{action}");
+                let legacy_error = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| legacy(command, params.clone())));
+                assert!(legacy_error.is_err(), "{command} unexpectedly succeeded");
+            }
+        });
+    }
 }

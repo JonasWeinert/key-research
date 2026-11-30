@@ -120,6 +120,7 @@ fn definitions() -> Vec<Definition> {
     definitions.extend(crate::settings::definitions());
     definitions.extend(crate::property_fill::definitions());
     definitions.extend(crate::entities::definitions());
+    definitions.extend(crate::documents::definitions());
     definitions
 }
 pub fn desktop_catalogue() -> Catalogue {

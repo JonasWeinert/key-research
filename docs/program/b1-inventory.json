@@ -5891,70 +5891,70 @@
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/LibraryHome.tsx",
-      "line": 278,
+      "line": 274,
+      "method": "libraryAction",
+      "name": null,
+      "dynamic": true
+    },
+    {
+      "path": "apps/key-office/apps/key/src/renderer/LibraryHome.tsx",
+      "line": 284,
       "method": "libraryAction",
       "name": "library.properties.list",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/LibraryHome.tsx",
-      "line": 284,
+      "line": 290,
       "method": "invoke",
       "name": "library_metadata_details",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/LibraryHome.tsx",
-      "line": 324,
-      "method": "invoke",
-      "name": "semantic_library_page",
-      "dynamic": false
-    },
-    {
-      "path": "apps/key-office/apps/key/src/renderer/LibraryHome.tsx",
-      "line": 387,
+      "line": 389,
       "method": "libraryAction",
       "name": "library.projects.list",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/LibraryHome.tsx",
-      "line": 390,
+      "line": 392,
       "method": "libraryAction",
       "name": "library.records.get",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/LibraryHome.tsx",
-      "line": 448,
+      "line": 450,
       "method": "action",
       "name": null,
       "dynamic": true
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/LibraryHome.tsx",
-      "line": 650,
+      "line": 649,
       "method": "libraryAction",
       "name": "library.properties.rename",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/LibraryHome.tsx",
-      "line": 654,
+      "line": 653,
       "method": "libraryAction",
       "name": "library.properties.list",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/LibraryHome.tsx",
-      "line": 657,
+      "line": 656,
       "method": "libraryAction",
       "name": "library.properties.save",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/LibraryHome.tsx",
-      "line": 665,
+      "line": 663,
       "method": "libraryAction",
       "name": "library.properties.list",
       "dynamic": false
@@ -7396,14 +7396,14 @@
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/actions-library.ts",
-      "line": 171,
+      "line": 178,
       "method": "action",
       "name": null,
       "dynamic": true
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/actions-library.ts",
-      "line": 176,
+      "line": 183,
       "method": "libraryAction",
       "name": null,
       "dynamic": true
@@ -10520,70 +10520,70 @@
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/commands/KeyboardSpecimen.tsx",
-      "line": 32,
+      "line": 33,
       "kind": "selection",
       "id": "search",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/commands/KeyboardSpecimen.tsx",
-      "line": 33,
+      "line": 34,
       "kind": "selection",
       "id": "palette",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/commands/KeyboardSpecimen.tsx",
-      "line": 34,
+      "line": 35,
       "kind": "selection",
       "id": "new-note",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/commands/KeyboardSpecimen.tsx",
-      "line": 35,
+      "line": 36,
       "kind": "selection",
       "id": "new-canvas",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/commands/KeyboardSpecimen.tsx",
-      "line": 36,
+      "line": 37,
       "kind": "selection",
       "id": "library",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/commands/KeyboardSpecimen.tsx",
-      "line": 37,
+      "line": 38,
       "kind": "selection",
       "id": "inspector",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/commands/KeyboardSpecimen.tsx",
-      "line": 38,
+      "line": 39,
       "kind": "selection",
       "id": "sidebar",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/commands/KeyboardSpecimen.tsx",
-      "line": 39,
+      "line": 40,
       "kind": "selection",
       "id": "settings",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/commands/KeyboardSpecimen.tsx",
-      "line": 40,
+      "line": 41,
       "kind": "selection",
       "id": "shortcuts",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/commands/KeyboardSpecimen.tsx",
-      "line": 41,
+      "line": 42,
       "kind": "selection",
       "id": "split",
       "dynamic": false
@@ -11175,7 +11175,7 @@
     "uniqueHostCommands": 481,
     "officeDefinitions": 36,
     "invocationSites": 1058,
-    "dynamicInvocations": 84,
+    "dynamicInvocations": 85,
     "registrationSites": 147,
     "dynamicRegistrations": 19
   }

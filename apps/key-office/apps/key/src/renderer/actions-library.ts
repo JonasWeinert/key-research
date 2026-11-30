@@ -65,6 +65,13 @@ export interface LibraryActionContract {
   "library.relations.map": [{ kind: string; id: string; limit?: number | null }, import("./library-api").RelationMapData | null];
   "library.relations.centers": [{ text: string }, import("./library-api").MapNode[]];
   "library.highlights.list": [{ hash: string }, import("./item-actions").Highlight[]];
+  "library.documents.page": [{ filter?: Record<string, unknown> | null; projectId?: string | null; removed?: boolean | null; sort?: string | null; statuses?: string[] | null; documentHashes?: string[] | null; limit?: number | null; offset?: number | null }, { documents: unknown[]; total: number; counts: Record<string, number>; nextOffset: number | null }];
+  "library.documents.processing": [{ hash: string; action: string }, unknown];
+  "library.source.purge": [{ hash: string }, unknown];
+  "library.source.setRemoved": [{ hash: string; removed: boolean }, null];
+  "library.source.setLabels": [{ hash: string; tags: string[]; collections: string[] }, null];
+  "library.source.updateMetadata": [{ hash: string; title: string; year: number | null; authors: string[] }, null];
+  "library.source.setProperty": [{ hash: string; name: string; value: unknown }, null];
   "library.links.highlightUses": [{ sourceId: string; highlightId: string }, import("./highlight-usage").HighlightUse[]];
   "library.fill.recipes": [Empty, Recipe[]];
   "library.fill.starters": [Empty, Recipe[]];
