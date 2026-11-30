@@ -51,9 +51,9 @@ export async function componentFiles(root = repo) {
   return all.map((f) => slash(relative(root, f))).filter((f) => /\.(tsx?|mts)$/.test(f) && !/\.test\.|\.d\.ts$|\/__tests__\//.test(f)).sort();
 }
 
-/** The GPUI reader experiment's crates: outside the app (plugins.md §1, last row; M9 reuses
- *  key-extension-wasm and -package, which join a manifest then). */
-export const OUTSIDE_THE_APP = ['key-editor-core', 'key-editor-gpui', 'key-extension-api', 'key-extension-gpui', 'key-extension-host', 'key-extension-package', 'key-extension-wasm', 'key-pdf-extension-api', 'key-pdf-gpui', 'key-ui-core', 'key-ui-gpui', 'key-workspace-core'];
+/** Crates outside the app. The GPUI reader experiment and its crates were retired in K8 (Q3);
+ *  key-extension-wasm and -package joined the kernel's manifest with key-plugin-host. */
+export const OUTSIDE_THE_APP = [];
 
 /** Workspace crates: every crates/<name>/Cargo.toml, less the experiment's. */
 export async function crateNames(root = repo) {
