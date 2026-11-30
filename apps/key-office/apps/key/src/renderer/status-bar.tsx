@@ -5,8 +5,7 @@ import { libraryAction } from "./actions-library";
 // focused view's items, from native views over IPC or from DOM views via useStatusItems.
 // A document tab's editor puts its own items in too (useStatusSlot): the document's after the
 // workspace and Zotero, the view's (view buttons, zoom) at the right end.
-import { openWorkspaceSettings } from "./settings-catalog";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useDismiss } from "@key-reader/ui/dismiss";
 import "./status-bar.css";
@@ -15,11 +14,9 @@ import { ActivityPanel, activityLabel, isActive, olderSources, ProgressRing, ref
 import type { Invoke, LibraryStatus, ZoteroSyncStatus } from "./library-api";
 import { ago } from "./zotero-sheet-model";
 import { modelsWorkItem } from "./models-ui";
-import { useAutoExportStatus } from "./BiblioSheets";
-import { useMarkdownExportStatus } from "./markdown-export";
-import { inboxStatusItem, openInbox, useFeedCounts } from "./feeds-ui";
-import { useFillStatus } from "./fill-status";
-import FillSheet from "./FillSheet";
+import { statusItems, statusWhenContext, type ContributedStatus } from "./contributions/status";
+import { useContributionPoint } from "./contributions/registry";
+import { accepts } from "./contributions/when";
 import { VimModeIndicator } from "./vim/VimModeIndicator";
 import { overflowingStatusItems, sanitizeStatusItems, STATUS_BAR_HEIGHT, type StatusItem } from "../shared/status-items";
 
@@ -266,7 +263,14 @@ export function zoteroItem(sync: ZoteroSyncStatus | undefined, syncing: boolean,
   }
 }
 
-export function StatusBar({
+type StatusBarProps = Parameters<typeof StatusBarBody>[0];
+/** The bar, drawn again from scratch when a plugin's items come or go (their hooks change). */
+export function StatusBar(props: StatusBarProps) {
+  const revision = useContributionPoint(statusItems);
+  return <StatusBarBody key={revision} {...props} />;
+}
+
+function StatusBarBody({
   invoke,
   workspaceId,
   workspaceName,
@@ -328,12 +332,12 @@ export function StatusBar({
   const notice = notices.at(-1);
 
   const work = workItem(status);
-  const autoExport = useAutoExportStatus(invoke, workspaceId);
-  const markdownExport = useMarkdownExportStatus(invoke, workspaceId);
-  // Nothing unless new items came in (feeds-ui.tsx).
-  const inbox = inboxStatusItem(useFeedCounts(invoke, workspaceId));
-  const fill = useFillStatus(invoke, workspaceId);
-  const [fillRun, setFillRun] = useState<string>();
+  // Plugins' items (exports, the Inbox, fills): every hook runs, then their when-conditions pick.
+  const statusCx = { invoke, workspaceId };
+  const contributed = statusItems
+    .all()
+    .map((entry) => ({ entry, shown: entry.native.use(statusCx) }))
+    .filter((c): c is { entry: typeof c.entry; shown: ContributedStatus } => !!c.shown && accepts(c.entry.data.when, statusWhenContext(statusCx)));
   const pauseIndexing = (paused: boolean) => { if (workspaceId) void libraryAction("search.index.control", { workspaceId, action: paused ? "pause" : "resume" }).catch(() => {}); };
   const continueOnBattery = () => void invoke("store_power_continue", {}, workspaceId).catch(() => {});
 
@@ -365,10 +369,7 @@ export function StatusBar({
   const left: StatusItem[] = [
     ...fixed,
     ...(work ? [work] : []),
-    ...(autoExport ? [autoExport] : []),
-    ...(markdownExport ? [markdownExport] : []),
-    ...(inbox ? [inbox] : []),
-    ...(fill.item ? [fill.item] : []),
+    ...contributed.flatMap((c) => (c.shown.item ? [c.shown.item] : [])),
   ];
   const bar = useRef<HTMLElement>(null);
   const widths = useRef(new Map<string, number>());
@@ -456,14 +457,8 @@ export function StatusBar({
       onClick={(anchor) =>
         item.id === "zotero"
           ? onOpenZotero()
-          : item.id === "autoexport"
-            ? openWorkspaceSettings("citations", workspaceId)
-          : item.id === "md-export"
-            ? openWorkspaceSettings("markdown", workspaceId)
-          : item.id === "inbox"
-            ? openInbox(workspaceId)
-          : item.id === "fill"
-            ? setFillRun(fill.runId)
+          : contributed.some((c) => c.shown.item?.id === item.id)
+            ? contributed.find((c) => c.shown.item?.id === item.id)!.shown.onClick?.(anchor)
           : item.id === "workspace"
             ? onOpenWorkspace()
             : workPanel
@@ -514,7 +509,7 @@ export function StatusBar({
           {popoverContent}
         </StatusPopover>
       )}
-      {fillRun && workspaceId && <FillSheet invoke={invoke} workspaceId={workspaceId} targets={[]} runId={fillRun} onClose={() => setFillRun(undefined)} onSaved={() => {}} />}
+      {contributed.map((c) => c.shown.extra && <Fragment key={c.entry.data.id}>{c.shown.extra}</Fragment>)}
     </footer>
   );
 }

@@ -3,6 +3,9 @@ import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import WorkspaceContent, { type RecordItem } from "./WorkspaceContent";
+// Record pages are the databases and library plugins' views.
+import "./plugins/databases";
+import "./plugins/library";
 import type { Invoke } from "./library-api";
 import { legacyShellVerb } from "./test-action-host";
 // Exercise the parent's revision-rebase callback; the real property editor has its own suite.

@@ -35,10 +35,19 @@ function NotesEditor() {
   return <div className="b1-specimen-note"><NoteEditor value={body} onChange={setBody} searchSources={async () => specimenSources.map(sourceRef)} resolveSource={async id => specimenSources.find(source => source.id === id) && sourceRef(specimenSources.find(source => source.id === id)!)} onOpenSource={noop} /></div>;
 }
 function Canvas({ host }: Props) { return <CanvasPage invoke={host.invoke} workspaceId={specimenWorkspace} canvasId="specimen-canvas" viewId="specimen-canvas-view" />; }
-function AppSettings({ host }: Props) {
+function AppSettings({ host, initial = "general" }: Props & { initial?: SettingsSection }) {
   const [settings, setSettings] = useState<SettingsValue>({ ...specimenSettings, theme: document.documentElement.dataset.theme === "dark" ? "dark" : "light" });
-  const [section, setSection] = useState<SettingsSection>("general");
+  const [section, setSection] = useState<SettingsSection>(initial);
   return <><Settings section={section} onSection={setSection} invoke={host.invoke} workspaceId={specimenWorkspace} workspaces={[{ id: specimenWorkspace, name: "Research", root: "/fixture/Research" }]} settings={settings} info={specimenInfo} onSettings={patch => setSettings(previous => ({ ...previous, ...patch }))} onClose={noop} onShowWelcome={noop} onOpenLibrary={noop} onWorkspacesChanged={noop} /><GlobalDrawerHost /></>;
+}
+/** Settings › Plugins, and one plugin's page (the page Settings › Plugins reopens). */
+function SettingsPlugins({ host }: Props) {
+  sessionStorage.removeItem("key.settings.plugins.selected");
+  return <AppSettings host={host} initial="plugins" />;
+}
+function SettingsPlugin({ host }: Props) {
+  sessionStorage.setItem("key.settings.plugins.selected", "org.key.cli");
+  return <AppSettings host={host} initial="plugins" />;
 }
 function AppSheet({ host }: Props) {
   return <><AddSheet invoke={host.invoke} workspaceId={specimenWorkspace} collectionId="reading" collectionName="Reading" onClose={noop} onAdded={noop} onChanged={noop} onBlank={noop} /><GlobalDrawerHost /></>;
@@ -59,6 +68,8 @@ export const actionSpecimenBuilders = {
   "app-settings": AppSettings,
   "app-sheet": AppSheet,
   "app-menu": AppMenu,
+  "settings-plugins": SettingsPlugins,
+  "settings-plugin": SettingsPlugin,
 } satisfies Record<keyof typeof cases, ComponentType<Props>>;
 export type ActionSpecimenSurface = keyof typeof actionSpecimenBuilders;
 

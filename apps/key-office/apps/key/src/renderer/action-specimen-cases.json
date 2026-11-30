@@ -6,5 +6,7 @@
   "canvas": { "selector": ".kx-canvas-world", "text": "Research question" },
   "app-settings": { "selector": ".kx-settings", "text": "Appearance" },
   "app-sheet": { "selector": "aside[role=dialog][aria-label=\"Add to library\"]", "text": "Add to library" },
-  "app-menu": { "selector": "[role=menu]", "text": "Copy reference" }
+  "app-menu": { "selector": "[role=menu]", "text": "Copy reference" },
+  "settings-plugins": { "selector": ".kx-settings", "text": "Command Line" },
+  "settings-plugin": { "selector": ".kx-settings", "text": "Adds to Key" }
 }

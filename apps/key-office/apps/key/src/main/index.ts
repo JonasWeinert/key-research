@@ -3856,7 +3856,12 @@ else
         secretsBackend: secretsChoice.backend,
         onDown: (error) => notify("error", "Key's kernel stopped. Actions are paused until it restarts.", error.message),
         onUp: () => notify("info", "Key's kernel restarted. Actions run again."),
-        onEvent: (name, result) => { if (name === "plugin.stateChanged") void appPlugins.stateChanged(result as { id: string; state: string }); },
+        onEvent: (name, result) => {
+          if (name !== "plugin.stateChanged") return;
+          void appPlugins.stateChanged(result as { id: string; state: string });
+          // Every window's shell shows or hides the plugin's contributions and actions.
+          emit("plugin-state-changed", result);
+        },
       });
       useKernel(kernelClient);
       if (!kernelClient.available()) notify("error", "Key's kernel is not built, so no action can run.", "Run npm run build:backend.");

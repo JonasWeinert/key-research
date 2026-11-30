@@ -9,9 +9,9 @@ test('the Wave A capture contract includes every requested surface in both theme
   for (const surface of surfaces) assert.deepEqual(shots.filter(shot => shot.surface === surface).map(shot => shot.theme), ['light', 'dark']);
   assert.ok(shots.every(shot => shot.path.startsWith('/tmp/key-specimens/')));
 });
-test('all eight B1 builders are captured by shots and baselines in light and dark', () => {
+test('all eight B1 builders and the shell windows are captured by shots and baselines in light and dark', () => {
   const { cases } = createRequire(import.meta.url)('./action-specimen.cjs');
-  assert.equal(mainSurfaces.length, 8);
+  assert.equal(mainSurfaces.length, 13);
   assert.deepEqual(mainSurfaces, Object.keys(cases));
   const shots = expectedShots('/tmp/current'), baselines = baselineShots('/tmp/baseline');
   for (const surface of mainSurfaces) {
@@ -19,13 +19,14 @@ test('all eight B1 builders are captured by shots and baselines in light and dar
     assert.deepEqual(shots.filter(shot => shot.surface === surface).map(shot => shot.theme), ['light', 'dark']);
     assert.deepEqual(baselines.filter(shot => shot.surface === surface).map(shot => shot.theme), ['light', 'dark']);
   }
-  // 110 before A10 replaced its ten picker captures with seven panel ones (six fewer shots).
-  assert.equal(new Set(baselines.map(shot => shot.path)).size, 104);
+  // 110 before A10 replaced its ten picker captures with seven panel ones (six fewer shots);
+  // 104 before K4 added three whole shell windows and Settings › Plugins with a plugin's page (ten more).
+  assert.equal(new Set(baselines.map(shot => shot.path)).size, 114);
 });
 test('supplemental control captures include shell tabs without changing the certified surface set', () => {
   const { cases } = createRequire(import.meta.url)('./action-controls-specimen.cjs');
   assert.deepEqual(Object.keys(cases).sort(), ['fill-gallery', 'fill-review', 'record-page', 'shell-tabs', 'workspace-general', 'workspace-indexing']);
   assert.ok(Object.values(cases).every(([selector, text]) => selector && text));
   assert.deepEqual(cases['shell-tabs'], ['[data-group-strip]', 'Research questions']);
-  assert.equal(baselineShots("/tmp/baseline").length, 104);
+  assert.equal(baselineShots("/tmp/baseline").length, 114);
 });

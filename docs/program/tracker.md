@@ -32,8 +32,8 @@ Done: `crates/key-kernel` and `key-kernel-host` (docs/architecture/kernel-api.md
 | `os.services` (Services menu) not built | open |
 | Per-workspace data grants for plugins (Q13): plugin callers see every workspace | open (K7/K9) |
 | `action.run` interceptors are listed by the kernel (`actions.owner` → `interceptors`) but not called yet; hooks dispatch is K6 | open (K6) |
-| Settings › Plugins: main answers `key:kernel-status`, `key:kernel-plugins`, `key:kernel-plugin-set`; the preload bridge and the page are K4's. Main's app plugins start and stop with `plugin.stateChanged` | open (K4) |
-| The renderer's catalogue (`key:actions`) still lists a disabled plugin's actions (calls are refused); filter discovery through `actions.visible` for the UI too | open |
+| Settings › Plugins: main answers `key:kernel-status`, `key:kernel-plugins`, `key:kernel-plugin-set`; the preload bridge and the page are K4's. Main's app plugins start and stop with `plugin.stateChanged` | done (wave/k4-ui: preload bridge, the page, live contributions, `plugin-state-changed` to every window) |
+| The renderer's catalogue (`key:actions`) still lists a disabled plugin's actions (calls are refused); filter discovery through `actions.visible` for the UI too | done (wave/k4-ui: `ActionCatalogueService.listFor`) |
 | Plugin runtime executor: `KernelGate.useRuntime` takes K5's worker pool; WASM (K8) next | open (K5, K8) |
 | The Keychain path of `kernel.secrets` is untested headless (tests use the local backend); verify a signed build asks at most once, after the migration from Electron's safeStorage | verify |
 | The packaged app ships `key-kernel-host` and `plugins/*.json` (package.json extraResources); a `dist:mac` run has not been done | verify |
@@ -51,7 +51,7 @@ Done: `crates/key-scheduler` (ledger, shares, preemption, idle borrowing on the 
 | Network bytes are not booked (needs the `net` service, K1); tokens only for fill runs, not the AI assistant or agent | open |
 | Per-instance memory and the unload and job callbacks act only for sandboxed runtimes (K5, K8); compiled-in plugins are measured | open (K5, K8) |
 | Feed polling keeps its own tick, gated by the ledger; it becomes a declared scheduled job when feeds is a package. Jobs' `when` conditions are not evaluated (K6) | open |
-| Uninstall in the monitor is disabled for built-in plugins and not wired for installed ones (K7). The page sits in Key Settings as "Plugin activity"; K4 nests it under Settings › Plugins. A resident grant uses the default budget (no budget editor yet) | open (K4, K7) |
+| Uninstall in the monitor is disabled for built-in plugins and not wired for installed ones (K7). The page sits in Key Settings as "Plugin activity"; K4 nests it under Settings › Plugins. A resident grant uses the default budget (no budget editor yet) | K4 part done (wave/k4-ui: Activity is a tab of Settings › Plugins); open (K7) |
 
 ## Verify with the user (signed in, real Chrome or real app)
 
@@ -116,21 +116,23 @@ Reading Time example and the developer loader, all on K1's gate and ledger. Open
 | Phase 3: sideloading, the install sheet and grants UI, the directory, signing | parked |
 
 ## Structural UI (after B1 item 18)
+## Structural UI (K4, `wave/k4-ui`)
 
-The 11 TSX items in `docs/design/ui-audit.md`:
-- adopt the List, ListRow, SectionHeader, Toolbar and FieldRow primitives;
-- the palette's "Nothing matches" appearing under the full list;
-- the inspector notes preview's heading running into the body;
-- Settings' initial focus;
-- Tags chip and date column alignment;
-- add sheet drop-zone sizing;
-- split `canvas.css`;
-- new specimens for the uncovered surfaces.
+Done:
+- Points: sidebar (sections and items with when-conditions, `contributions/sidebar.tsx`), status bar items (`contributions/status.tsx`); views can share a section (`accepts`) and draw without a workspace.
+- Every tab content type, Home, the library list and record pages are views contributed from `renderer/plugins/*.tsx`; WorkspaceContent imports no area; the sidebar's collections, Inbox, Reviews and Workspace list and the status bar's export, Inbox and fill items are contributions.
+- Settings › Plugins (list, page per plugin, app plugin switches through the kernel, Activity tab, per-plugin section slot for K2's uninstall sheet). The renderer's `key:actions` lists only what the kernel shows.
+- Audit items 2–7 and 10 (palette empty text and footer, inspector notes preview and page label, Settings focus, Tags chip and fixed trailing columns, drop zone, `canvas.css` split and tokenised chrome). Whole-window shell specimens (sidebar, tab strip, status bar, Home, library, search) and Settings › Plugins specimens.
+- `check:ui-standards --all` is clean outside the database files (content stylesheets marked `ui-standards: content`, specimen hosts skipped).
 
-Plus:
-- a sidebar contribution point;
-- Home, the library list and record pages built through contribution points, not inline in WorkspaceContent;
-- a style check run across all files, not only changed ones (730 violations, 469 of them in database files before db-ux).
+Open:
+- App still imports areas for its sheets and hosts (BiblioSheets, ReaderPanel, WebReaderPanel, BrowserBar, Zotero sheet, TagManagerHost, ReviewSheetsHost, AddFromSource, model progress, palette rows such as tags/databases/reviews): needs an `overlays`/hosts point and palette rows as menu contributions. The status bar's Zotero item and work item are still the shell's.
+- Audit item 1, adopting `List`/`ListRow`/`SectionHeader`/`Toolbar`/`FieldRow` across views (library rows, inspector sections, "Linked from", tag manager, launcher, settings rows, files and terminal toolbars).
+- Audit items 8 (file view: inline banner, one 28px toolbar height) and 9 (media annotation chip as a tag pill).
+- Audit item 11, remaining specimens: tag manager, review screens, onboarding, launcher, hover and selected rows, 900px width.
+- Core plugins have no switch yet (Settings › Plugins shows them as always on); K7 decides when they can be switched off. (K7)
+- Database stylesheets: 469 `check:ui-standards --all` violations remain (db-ux). (db-ux)
+- The browser extension's specimen (`extensions/key-browser/test/specimen.mjs`) times out waiting for "Connected to Key" at b3edcf02, so `specimen:baselines` cannot complete.
 
 ## Decisions on record
 

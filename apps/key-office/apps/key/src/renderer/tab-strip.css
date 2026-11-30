@@ -198,7 +198,7 @@ html[data-full-screen] .key-shell .kx-tabs[data-first] .kx-tabs-inset {
 }
 .kx-tabs-all svg {
   width: 17px;
-  height: 17px;
+  height: 18px;
 }
 
 /* Dragging: resting tabs slide to open the slot; the dragged one follows the pointer, lifted. */

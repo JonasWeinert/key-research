@@ -97,6 +97,19 @@ export class ActionCatalogueService {
     const [desktop, office, main] = await Promise.all([this.desktop(workspaceId), this.office(), this.hosts.main?.list(workspaceId)]);
     return mergeCatalogues(desktop, office, this.hosts.ui?.list(), main);
   }
+  /** The catalogue as a caller may see it: the kernel leaves out actions of switched-off
+   *  plugins and those the caller is not allowed (`actions.visible`). A kernel that is down
+   *  shows nothing, as it would run nothing. */
+  async listFor(caller: Caller, workspaceId: string): Promise<ActionCatalogue> {
+    const catalogue = await this.list(workspaceId);
+    let visible: Set<string>;
+    try {
+      visible = new Set((await this.kernel().visible(caller, catalogue.actions.map((spec) => ({ name: spec.name, mutates: spec.mutates, destructive: DESTRUCTIVE_ACTIONS.has(spec.name) })))).map((a) => a.name));
+    } catch {
+      return { ...catalogue, actions: [] };
+    }
+    return { ...catalogue, actions: catalogue.actions.filter((spec) => visible.has(spec.name)) };
+  }
   /** Metadata for one intent, retaining the same reserved-owner independence as run(). */
   async describe(name: string, workspaceId: string): Promise<ActionSpec | undefined> {
     actionWorkspace("actions.describe", workspaceId);

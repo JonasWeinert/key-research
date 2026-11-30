@@ -16,6 +16,10 @@ contextBridge.exposeInMainWorld("key", {
     // A call made right after a click or key press is the user's: the host serves it first.
     ipcRenderer.invoke("key:invoke", command, args, workspaceId, navigator.userActivation?.isActive ? { ...(options as object | undefined), gesture: true } : options),
   workspaces: () => ipcRenderer.invoke("key:workspaces"),
+  // The kernel's plugin lifecycle (main/kernel/ipc.ts), for Settings › Plugins.
+  kernelStatus: () => ipcRenderer.invoke("key:kernel-status"),
+  kernelPlugins: () => ipcRenderer.invoke("key:kernel-plugins"),
+  setKernelPlugin: (id: string, on: boolean) => ipcRenderer.invoke("key:kernel-plugin-set", id, on),
   addWorkspace: () => ipcRenderer.invoke("key:add-workspace"),
   // The workspaces window (main/launcher.ts); "show" works from any window.
   launcher: (action: string, payload?: unknown) => ipcRenderer.invoke("key:launcher", action, payload),
@@ -156,6 +160,7 @@ contextBridge.exposeInMainWorld("key", {
     if (
       ![
         "keyboard-settings-changed",
+        "plugin-state-changed",
         "tabs-changed",
         "global-overlay-frames",
         "zotero-syncing",
