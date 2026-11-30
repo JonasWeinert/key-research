@@ -1,0 +1,24 @@
+{
+  "repository": "https://github.com/pingdotgg/t3code",
+  "commit": "452355aa87990bd78d99dcedb2d61d1a75128fa5",
+  "path": "vendor/key-agent",
+  "patches": "vendor/patches/key-agent",
+  "files": [
+    {
+      "path": "LICENSE",
+      "sha256": "935d8f2af0c703f9c39517ee57cc4930b19d02d533be930b63f0e82f93614b43"
+    },
+    {
+      "path": "packages/provider-core/src/server/selectionTransition.ts",
+      "sha256": "814e141d0fe5d60b4feff3e9c9d04cc0d660dac7382602f7bdb546dcffce78ae"
+    },
+    {
+      "path": "packages/provider-core/src/server/pathExpansion.ts",
+      "sha256": "c7da06dac84d8127733d0d26246072b58b2eab499897e891699c70a874abd2d2"
+    },
+    {
+      "path": "packages/provider-core/src/server/processGroup.ts",
+      "sha256": "3b4e33cd93ac877658cfc6b02582e649372a391d0da8523e44d76cecf1936793"
+    }
+  ]
+}

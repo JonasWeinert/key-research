@@ -207,7 +207,7 @@ profile environment unchanged; debug builds only. Recheck disk before large buil
 
 - [x] 0 Plan written — test: inspect pinned source and host patterns; validate plan
   sections, pinned commit and checklist count with the item-0 Python check.
-- [ ] 1 Extract a reproducible upstream kernel and localize its contracts/imports;
+- [x] 1 Extract a reproducible upstream kernel and localize its contracts/imports;
   test: `node --test tools/key-agent/kernel.test.mjs` executes real transition,
   environment-path and process-group behavior without Effect or UI dependencies.
 - [ ] 2 Add version/checksum records and safe upstream check/update/verify commands;
