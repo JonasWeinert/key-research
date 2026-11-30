@@ -326,7 +326,7 @@ signed-in service checks are recorded separately, never called passing tests.
 ## Checklist
 
 - [x] 0 Plan written. Test: `node --test apps/key-office/extensions/key-browser/test/a10-plan.test.mjs` validates scope, verification sections and ordered checklist.
-- [ ] 1 Inventory the real corpus and add a reproducible headless refresh command with explicit capture outcomes. Test: `node --test apps/key-office/extensions/key-browser/test/corpus.test.mjs` checks all inventory records, missing files and refresh arguments.
+- [x] 1 Inventory the real corpus and add a reproducible headless refresh command with explicit capture outcomes. Test: `node --test apps/key-office/extensions/key-browser/test/corpus.test.mjs` checks all inventory records, missing files and refresh arguments.
 - [ ] 2 Route toolbar, shortcut, context-menu and content gestures to per-tab native panels before asynchronous work. Test: `node --test apps/key-office/extensions/key-browser/test/panel-routing.test.mjs` checks gesture ordering, Firefox, failures and navigation isolation; extension build checks both manifests.
 - [ ] 3 Build the token-based three-view panel shell with connection, skeleton, empty, error and check states. Test: `node --test apps/key-office/extensions/key-browser/test/panel.test.mjs` plus `test/panel-specimen.mjs` screenshots inspected at both widths/themes.
 - [ ] 4 Read every corpus page and commit trimmed fixtures plus independent expected metadata, including failed captures. Test: corpus fixture integrity tests and an audit report mapping each expectation to page evidence.
