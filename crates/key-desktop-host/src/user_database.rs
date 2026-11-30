@@ -1662,6 +1662,21 @@ mod tests {
         let next = lifecycle.window(&store, &library, &table.id, &view, 1, 1).unwrap();
         assert_eq!(next.total, 2);
         assert_eq!(next.rows[0].id, "inside");
+        let seconds = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs() as i64;
+        let day = (seconds + 3600).div_euclid(86_400);
+        let revision = store.database(&table.id).unwrap().unwrap().revision;
+        let today = key_store::formula::Value::Date(day).to_json();
+        let tomorrow = key_store::formula::Value::Date(day + 1).to_json();
+        let ops: Vec<DatabaseOp> = serde_json::from_value(json!([
+            {"type":"addRow","rowId":"today","rank":"D","cells":{"date":today}},
+            {"type":"addRow","rowId":"tomorrow","rank":"E","cells":{"date":tomorrow}}
+        ])).unwrap();
+        lifecycle.apply(&store, &library, &table.id, revision, &ops).unwrap();
+        let relative = ViewSpec { filter: Some(ViewFilter::Condition { column:"date".into(), op:"relative".into(), value:json!("today") }),
+            utc_offset_minutes:Some(60), ..Default::default() };
+        let window = lifecycle.window(&store, &library, &table.id, &relative, 0, 10).unwrap();
+        assert!(window.rows.iter().any(|row| row.id == "today"));
+        assert!(!window.rows.iter().any(|row| row.id == "tomorrow"));
     }
 
     #[test]

@@ -2979,7 +2979,7 @@ mod tests {
         let operators = call("store_database_operators", serde_json::json!({"types":["number","checkbox","date"]}));
         assert!(operators["number"].as_array().unwrap().contains(&serde_json::json!("greater")));
         assert!(!operators["checkbox"].as_array().unwrap().contains(&serde_json::json!("greater")));
-        for op in ["onOrAfter", "onOrBefore", "between"] {
+        for op in ["onOrAfter", "onOrBefore", "between", "relative"] {
             assert!(operators["date"].as_array().unwrap().contains(&serde_json::json!(op)));
         }
         let id = created["id"].as_str().unwrap();

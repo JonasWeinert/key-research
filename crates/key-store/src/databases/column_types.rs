@@ -114,7 +114,7 @@ fn basic_key(v: &Json) -> SortKey {
 const BASIC: &[&str] = &["is", "isNot", "empty", "notEmpty"];
 const TEXT_OPS: &[&str] = &["is", "isNot", "empty", "notEmpty", "contains"];
 const ORDERED: &[&str] = &["is", "isNot", "empty", "notEmpty", "greater", "less"];
-const DATE_OPS: &[&str] = &["is", "isNot", "empty", "notEmpty", "greater", "less", "onOrAfter", "onOrBefore", "between"];
+const DATE_OPS: &[&str] = &["is", "isNot", "empty", "notEmpty", "greater", "less", "onOrAfter", "onOrBefore", "between", "relative"];
 fn string_conversion(v: &Json) -> Option<Json> {
     if v.is_string() || v.is_null() {
         Some(v.clone())
@@ -301,6 +301,34 @@ fn date_start(v: &Json) -> Option<f64> {
             .or_else(|| v.get("start").and_then(Json::as_str))?,
     )
 }
+// Invert the civil-day numbering used by the date column's parser.
+pub(super) fn civil_date(day: i64) -> String {
+    let era = day.div_euclid(146_097);
+    let doe = day - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let mut year = yoe + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let date = doy - (153 * mp + 2) / 5 + 1;
+    let month = mp + if mp < 10 { 3 } else { -9 };
+    if month <= 2 { year += 1; }
+    format!("{year:04}-{month:02}-{date:02}")
+}
+
+pub(super) fn unix_seconds() -> i64 {
+    match std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH) {
+        Ok(duration) => duration.as_secs() as i64,
+        Err(error) => {
+            let duration = error.duration();
+            -(duration.as_secs() as i64) - i64::from(duration.subsec_nanos() != 0)
+        }
+    }
+}
+
+pub(super) fn local_day_at(seconds: i64, offset: i32) -> i64 {
+    (seconds + offset as i64 * 60).div_euclid(86_400) + 719_468
+}
+
 #[derive(Clone, Copy)]
 struct DateBound {
     instant: f64,
@@ -314,6 +342,47 @@ pub(super) struct DateRange {
     offset_minutes: i32,
 }
 impl DateRange {
+    fn relative_kind(text: &str) -> Option<(&str, i64)> {
+        match text {
+            "today" | "thisWeek" | "thisMonth" => Some((text, 0)),
+            _ => {
+                let (kind, count) = text.split_once(':')?;
+                if !matches!(kind, "nextDays" | "pastDays") { return None; }
+                let count = count.parse::<i64>().ok().filter(|n| *n > 0)?;
+                Some((kind, count))
+            }
+        }
+    }
+    pub(super) fn relative_at(text: &str, offset: i32, seconds: i64) -> Option<Self> {
+        let (kind, count) = Self::relative_kind(text)?;
+        let today = local_day_at(seconds, offset);
+        let (first, last) = match kind {
+            "today" => (today, today),
+            "thisWeek" => {
+                let first = today - (today - 719_468 + 3).rem_euclid(7);
+                (first, first + 6)
+            }
+            "thisMonth" => {
+                let date = civil_date(today);
+                let year: i64 = date.get(..4)?.parse().ok()?;
+                let month: usize = date.get(5..7)?.parse().ok()?;
+                let day: i64 = date.get(8..10)?.parse().ok()?;
+                let leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
+                let days = [31, if leap { 29 } else { 28 }, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+                let first = today - day + 1;
+                (first, first + days[month - 1] - 1)
+            }
+            "nextDays" => (today, today.checked_add(count - 1)?),
+            "pastDays" => (today.checked_sub(count - 1)?, today),
+            _ => return None,
+        };
+        let offset_seconds = offset as f64 * 60.0;
+        Some(Self {
+            lower: Some(DateBound { instant: first as f64 * 86_400.0 - offset_seconds, civil_day: first, exclusive: false }),
+            upper: Some(DateBound { instant: last.checked_add(1)? as f64 * 86_400.0 - offset_seconds, civil_day: last, exclusive: true }),
+            offset_minutes: offset,
+        })
+    }
     fn bound(text: &str, offset: i32, upper: bool) -> Option<DateBound> {
         let parsed = date_number(text)?;
         let civil = date_number(text.get(..10)?)?;
@@ -325,6 +394,7 @@ impl DateRange {
         })
     }
     pub(super) fn new(op: &str, value: &Json, offset_minutes: i32) -> Option<Self> {
+        if op == "relative" { return Self::relative_at(value.as_str()?, offset_minutes, unix_seconds()); }
         let (lower, upper) = match op {
             "onOrAfter" => (Some(Self::bound(value.as_str()?, offset_minutes, false)?), None),
             "onOrBefore" => (None, Some(Self::bound(value.as_str()?, offset_minutes, true)?)),
@@ -356,7 +426,7 @@ struct Date;
 impl ColumnType for Date {
     fn matches(&self, value: &Json, op: &str, expected: &Json, config: &Json) -> bool {
         match op {
-            "onOrAfter" | "onOrBefore" | "between" => DateRange::new(op, expected, 0)
+            "onOrAfter" | "onOrBefore" | "between" | "relative" => DateRange::new(op, expected, 0)
                 .is_some_and(|range| range.matches(value)),
             "is" => self.compare(value, expected, config) == Ordering::Equal,
             "isNot" => self.compare(value, expected, config) != Ordering::Equal,
@@ -375,6 +445,7 @@ impl ColumnType for Date {
                 let end = value.get("end").and_then(Json::as_str).and_then(date_number);
                 start.is_some() && end.is_some()
             }
+            "relative" => value.as_str().and_then(DateRange::relative_kind).is_some(),
             "empty" | "notEmpty" => true,
             _ => self.valid(value, config),
         }

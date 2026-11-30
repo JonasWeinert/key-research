@@ -327,6 +327,10 @@ title and the database's name as the detail.
 Contract changes:
 
 - Formula checks reject list-valued and statically ambiguous results; the existing evaluator supports both, but the contract only admits scalar result types. Existing formulas with an unknown type omit `resultType` until corrected.
+- Relative-range boundary clarification: `nextDays:N` and `pastDays:N` require a positive
+  integer N and include today as
+  one of the N days; `thisWeek` covers Monday through Sunday and `thisMonth` covers the
+  full calendar month. The original contract did not specify these endpoints.
 
 ## Phases
 
@@ -376,6 +380,13 @@ what you touched until the last phase.
   you changed from the plan and why, and anything the reviewer should look at.
 
 ## Progress and deviations
+
+- Relative date filters now cover today, the full local week or month, and the next or
+  past N local days. Their cached view indexes include the local day and are rebuilt at
+  local midnight. Store tests exercised offsets, midnight cache keys, week/month and leap
+  boundaries; host window and command-dispatch tests also passed. This completes the date
+  filter portion mentioned as open in the preceding notes. Phase 6.12 still needs its
+  remaining layout-window verification; the other round-two host requirements remain open.
 
 - Date columns now support `onOrAfter`, `onOrBefore` and inclusive `between` filters
   in ordinary and range-backed windows. Date-time cells compare as instants; date-only

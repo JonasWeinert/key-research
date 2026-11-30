@@ -1172,6 +1172,54 @@ mod view_tests {
         }
     }
     #[test]
+    fn relative_date_filters_follow_local_days_and_refresh_cache_keys() {
+        use super::super::column_types::{DateRange, civil_date, local_day_at, unix_seconds};
+        use super::super::views::view_cache_key_at;
+        let seconds = crate::formula::days_from_civil(2026, 11, 30) * 86_400 + 1800;
+        let today = DateRange::relative_at("today", 60, seconds).unwrap();
+        assert!(today.matches(&json!("2026-11-30")));
+        assert!(today.matches(&json!("2026-11-29T23:00:00Z")));
+        assert!(!today.matches(&json!("2026-11-30T23:00:00Z")));
+        let previous_local_day = DateRange::relative_at("today", -60, seconds).unwrap();
+        assert!(previous_local_day.matches(&json!("2026-11-29")));
+        assert!(!previous_local_day.matches(&json!("2026-11-30")));
+        let week = DateRange::relative_at("thisWeek", 60, seconds).unwrap();
+        assert!(week.matches(&json!("2026-12-06")));
+        assert!(!week.matches(&json!("2026-11-29")));
+        let month = DateRange::relative_at("thisMonth", 60, seconds).unwrap();
+        assert!(month.matches(&json!("2026-11-01")));
+        assert!(!month.matches(&json!("2026-12-01")));
+        let leap = crate::formula::days_from_civil(2024, 2, 29) * 86_400 + 43_200;
+        let february = DateRange::relative_at("thisMonth", 0, leap).unwrap();
+        assert!(february.matches(&json!("2024-02-29")));
+        assert!(!february.matches(&json!("2024-03-01")));
+        let next = DateRange::relative_at("nextDays:3", 60, seconds).unwrap();
+        assert!(next.matches(&json!("2026-12-02")));
+        assert!(!next.matches(&json!("2026-12-03")));
+        let past = DateRange::relative_at("pastDays:3", 60, seconds).unwrap();
+        assert!(past.matches(&json!("2026-11-28")));
+        assert!(!past.matches(&json!("2026-11-27")));
+        assert!(DateRange::relative_at("nextDays:0", 60, seconds).is_none());
+        assert!(DateRange::relative_at("pastDays:-1", 60, seconds).is_none());
+        assert!(DateRange::relative_at("pastDays:10001", 60, seconds).is_some());
+        let spec = ViewSpec { filter: Some(ViewFilter::Condition { column:"date".into(), op:"relative".into(), value:json!("today") }), utc_offset_minutes:Some(60), ..Default::default() };
+        let midnight_utc = crate::formula::days_from_civil(2026, 11, 30) * 86_400;
+        assert_ne!(view_cache_key_at(&spec, midnight_utc - 3601).unwrap(), view_cache_key_at(&spec, midnight_utc - 3600).unwrap());
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path()).unwrap();
+        let mut schema = schema();
+        schema.columns.push(Column { id:"date".into(), name:"Date".into(), kind:"date".into(), config:json!({}) });
+        store.create_database("relative", &schema).unwrap();
+        let day = local_day_at(unix_seconds(), 60);
+        for (id, rank, date) in [("today", "A", civil_date(day)), ("tomorrow", "B", civil_date(day + 1))] {
+            store.save_database_row("relative", Some(id), rank, None, json!({"date":date}).as_object().unwrap(), "").unwrap();
+        }
+        let mut snapshot = store.database_snapshot("relative").unwrap();
+        let page = snapshot.window(&spec, 0, 10).unwrap();
+        assert_eq!(page.rows.iter().map(|r| r.id.as_str()).collect::<Vec<_>>(), ["today"]);
+    }
+
+    #[test]
     fn date_range_filters_compare_instants_and_civil_dates_with_offsets() {
         let dir = tempfile::tempdir().unwrap();
         let store = Store::open(dir.path()).unwrap();

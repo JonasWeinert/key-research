@@ -318,6 +318,26 @@ pub struct ViewSpec {
     #[serde(default)]
     pub utc_offset_minutes: Option<i32>,
 }
+
+pub(super) fn view_cache_key_at(spec: &ViewSpec, seconds: i64) -> Result<String> {
+    fn relative(filter: &ViewFilter) -> bool {
+        match filter {
+            ViewFilter::All { filters } | ViewFilter::Any { filters } => filters.iter().any(relative),
+            ViewFilter::Not { filter } => relative(filter),
+            ViewFilter::Condition { op, .. } => op == "relative",
+        }
+    }
+    let mut key = serde_json::to_string(spec).map_err(e)?;
+    if spec.filter.as_ref().is_some_and(relative) {
+        let day = super::column_types::local_day_at(seconds, spec.utc_offset_minutes.unwrap_or(0));
+        key.push_str(&format!("|day:{day}"));
+    }
+    Ok(key)
+}
+
+fn view_cache_key(spec: &ViewSpec) -> Result<String> {
+    view_cache_key_at(spec, super::column_types::unix_seconds())
+}
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub struct ViewGroup {
     pub key: String,
@@ -342,20 +362,6 @@ struct ViewIndex {
     groups: Vec<ViewGroup>,
     resolved_dependent: bool,
     formula_dependent: bool,
-}
-
-// Invert the civil-day numbering used by the date column's parser.
-fn civil_date(day: i64) -> String {
-    let era = day.div_euclid(146_097);
-    let doe = day - era * 146_097;
-    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
-    let mut year = yoe + era * 400;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let date = doy - (153 * mp + 2) / 5 + 1;
-    let month = mp + if mp < 10 { 3 } else { -9 };
-    if month <= 2 { year += 1; }
-    format!("{year:04}-{month:02}-{date:02}")
 }
 
 fn date_group_day(value: &Json, offset: i32) -> Option<i64> {
@@ -390,7 +396,7 @@ pub(super) fn group_projection(column: &Column, ty: &dyn ColumnType, value: &Jso
     }
     if date_type {
         if let Some(day) = date_group_day(value, offset) {
-            let key = civil_date(day);
+            let key = super::column_types::civil_date(day);
             return (SortKey::Number(day as f64), Json::String(key.clone()), key);
         }
         return (SortKey::Null, Json::Null, String::new());
@@ -1168,7 +1174,7 @@ impl TableSnapshot {
         self.resolved_heap_bytes = 0;
     }
     pub fn has_cached_view(&self, spec: &ViewSpec) -> Result<bool> {
-        let key = serde_json::to_string(spec).map_err(e)?;
+        let key = view_cache_key(spec)?;
         Ok(self.cache.iter().any(|(candidate, _)| candidate == &key))
     }
     /// Position in a previously evaluated view; the outer option is absent if it was evicted.
@@ -1177,7 +1183,7 @@ impl TableSnapshot {
         spec: &ViewSpec,
         row_id: &str,
     ) -> Result<Option<Option<usize>>> {
-        let key = serde_json::to_string(spec).map_err(e)?;
+        let key = view_cache_key(spec)?;
         Ok(self
             .cache
             .iter()
@@ -1196,7 +1202,7 @@ impl TableSnapshot {
         offset: usize,
         limit: usize,
     ) -> Result<Option<Vec<String>>> {
-        let key = serde_json::to_string(spec).map_err(e)?;
+        let key = view_cache_key(spec)?;
         Ok(self
             .cache
             .iter()
@@ -1282,7 +1288,7 @@ impl TableSnapshot {
                 {
                     return Err("Invalid filter".into());
                 }
-                if matches!(op.as_str(), "onOrAfter" | "onOrBefore" | "between") {
+                if matches!(op.as_str(), "onOrAfter" | "onOrBefore" | "between" | "relative") {
                     let range = super::column_types::DateRange::new(op, value, offset).ok_or("Invalid date range")?;
                     return Ok(CompiledFilter::DateRange(self.column_index(column)?, col, range));
                 }
@@ -1528,7 +1534,7 @@ impl TableSnapshot {
         self.window_raw(spec, offset, limit)
     }
     fn window_raw(&mut self, spec: &ViewSpec, offset: usize, limit: usize) -> Result<ViewWindow> {
-        let key = serde_json::to_string(spec).map_err(e)?;
+        let key = view_cache_key(spec)?;
         if let Some(pos) = self.cache.iter().position(|(k, _)| k == &key) {
             let entry = self.cache.remove(pos).unwrap();
             self.cache.push_front(entry);
