@@ -8,6 +8,8 @@ import { installActionSpecimenHost } from "./action-specimen-builders";
 import type { Source } from "./library-api";
 import type { IconRef } from "./source-icon";
 import "./chrome-tokens.css";
+import "@key/design-system/styles.css";
+import "./design-shell.css";
 import "./native.css";
 import "./chrome.css";
 import "./shell.css";

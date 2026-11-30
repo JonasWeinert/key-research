@@ -27,8 +27,10 @@ const record = {
 };
 // The in-memory host serves the typed database actions the page calls; shell chrome
 // (overlays, titles) draws no native views here. Non-database actions the controls use:
-// the library list's count for a filtered bulk add.
+// search everywhere and the library list's count for a filtered bulk add.
 const fallback = async <T,>(name: string, params: Record<string, unknown>): Promise<T> => {
+  // Search everywhere: the specimen library answers its existing command.
+  if (name === "library.find") { const { workspaceId, ...args } = params; return invoke<T>("store_find", args, String(workspaceId)); }
   if (name === "library.source.list") return { items: [], total: (params.filters as unknown[] | undefined)?.length ? 2 : 4, counts: {}, groups: [] } as T;
   throw Error(`No specimen route for ${name}`);
 };
