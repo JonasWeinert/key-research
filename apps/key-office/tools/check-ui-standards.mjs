@@ -1,0 +1,165 @@
+// Fails when an added or changed line of the shell's renderer CSS breaks the layout rules in
+// docs/design/ui-standards.md:
+//   spacing   padding, margin and gap in px sit on the 4px grid (2px and 6px half-steps and
+//             sub-2px hairline nudges allowed);
+//   type      font sizes use a --kx-font-size-* token, never raw px;
+//   radius    border radii use a --kx-radius-* token (0, % and inherit allowed);
+//   height    control and row heights between 16px and 48px sit on the 4px grid (2px allowed
+//             off-grid only for hairline-adjusted heights like 22px);
+//   rows      a hovered or selected list/table row is a full-bleed band, never a rounded box
+//             (menus, popovers, palettes and sidebar source lists are exempt).
+// Only the diff is checked, so old lines never fail. A line or rule containing
+// `ui-standards: allow` (with a reason) is skipped.
+//
+//   node tools/check-ui-standards.mjs [--base <ref>]   (default base: main)
+//   node tools/check-ui-standards.mjs --all            (report every line, not only the diff)
+import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+export const SCOPE = /^apps\/key-office\/apps\/key\/src\/renderer\/.+\.css$/;
+const ALLOW = /ui-standards:\s*allow/;
+const DEFINITION = /^\s*--[\w-]+\s*:/;
+const COMMENT = /^\s*(\/\*|\*)/;
+const SPACING = /(?<![-\w])(padding(?:-[a-z-]+)?|margin(?:-[a-z-]+)?|gap|row-gap|column-gap)\s*:\s*([^;{}]+)/g;
+const FONT_SIZE = /(?<![-\w])font-size\s*:\s*[^;{}]*?\b\d+(?:\.\d+)?px/;
+const FONT_SHORTHAND = /(?<![-\w])font\s*:\s*(?:[a-z0-9-]+\s+)*\d+(?:\.\d+)?px[\s/]/;
+const RADIUS = /(?<![-\w])border(?:-[a-z]+)?-radius\s*:\s*([^;{}]+)/;
+const HEIGHT = /(?<![-\w])(?:min-|max-)?height\s*:\s*(\d+(?:\.\d+)?)px/;
+const PX = /(-?\d+(?:\.\d+)?)px\b/g;
+
+export const onSpacingScale = (n) => Math.abs(n) < 2 || [2, 4, 6].includes(Math.abs(n)) || Math.abs(n) % 4 === 0;
+
+/** Problems on one CSS line (empty when it follows the rules). */
+export function lineProblems(line) {
+  if (DEFINITION.test(line) || COMMENT.test(line) || ALLOW.test(line)) return [];
+  // A token with a raw fallback (`var(--kx-x, 12px)`) is a token.
+  let body = line;
+  while (/var\([^()]*\)/.test(body)) body = body.replace(/var\([^()]*\)/g, "TOKEN");
+  const problems = [];
+  for (const [, property, value] of body.matchAll(SPACING)) {
+    for (const [, n] of value.matchAll(PX)) if (!onSpacingScale(Number(n))) problems.push(`off-scale ${property} ${n}px (use the 4px grid or a --kx-space-* token)`);
+  }
+  if (FONT_SIZE.test(body) || FONT_SHORTHAND.test(body)) problems.push("raw font size (use a --kx-font-size-* token)");
+  const radius = RADIUS.exec(body);
+  if (radius && /\d+(?:\.\d+)?px/.test(radius[1])) problems.push("raw border radius (use a --kx-radius-* token)");
+  const height = HEIGHT.exec(body);
+  if (height) {
+    const n = Number(height[1]);
+    if (n >= 16 && n <= 48 && n % 2 !== 0) problems.push(`off-grid height ${n}px (use --kx-control-h*/--kx-row-h* or the 4px grid)`);
+  }
+  return problems;
+}
+
+// Row-like classes: the last class of the selector's last compound names a row or an item.
+const ROW_CLASS = /^(?:[\w-]+-)?(?:row|item|entry|hit|result|record)$/;
+// Contexts where macOS itself draws an inset, rounded selection.
+const EXEMPT = /menu|palette|popover|popup|spot|switcher|suggest|sidebar|nav|source-list|tab|picker|chip|completion|dropdown|listbox|tree-more|toc|contents/;
+const STATE = /:hover|:focus-visible|:focus-within|\[aria-selected|\[aria-current|\[data-selected|\[data-active|\.is-selected|\.selected|\.active/;
+
+/** Parse rules with their line ranges; comments are blanked so lines keep their numbers. */
+export function parseRules(source) {
+  const text = source.replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, (ch) => (ALLOW.test(c) ? ch : " ")));
+  const rules = [];
+  const re = /([^{}]+)\{([^{}]*)\}/g;
+  let match;
+  while ((match = re.exec(text))) {
+    const startOffset = match.index + match[1].length - match[1].trimStart().length;
+    const start = text.slice(0, startOffset).split("\n").length;
+    const end = start + match[0].trimStart().split("\n").length - 1;
+    rules.push({ selectors: match[1].trim().split(",").map((s) => s.trim()), body: match[2], start, end });
+  }
+  return rules;
+}
+
+const lastCompound = (selector) => selector.split(/\s+|>|\+|~/).filter(Boolean).at(-1) ?? "";
+const rowClassOf = (compound) => (compound.match(/\.([\w-]+)/g) ?? []).map((c) => c.slice(1)).find((c) => ROW_CLASS.test(c));
+const roundedRadius = (body) => {
+  const radius = RADIUS.exec(body);
+  return radius && !/^\s*(0|0px|inherit|initial|unset)\s*$/.test(radius[1]) && !/50%/.test(radius[1]) ? radius[1].trim() : null;
+};
+
+/** Rows whose hover/selection band is rounded: [{ line, message }]. `changed` limits it to rules touching those lines. */
+export function roundedRowProblems(source, changed = null) {
+  const rules = parseRules(source);
+  const base = new Map();
+  for (const rule of rules) for (const selector of rule.selectors) {
+    const compound = lastCompound(selector);
+    const row = rowClassOf(compound);
+    if (row && !STATE.test(compound) && !compound.includes("::") && !base.get(row)?.allowed) {
+      const radius = roundedRadius(rule.body);
+      if (radius !== null || /border(?:-[a-z]+)?-radius/.test(rule.body)) base.set(row, { radius, rule, allowed: ALLOW.test(rule.body) });
+    }
+  }
+  const touches = (rule) => !changed || [...changed].some((line) => line >= rule.start && line <= rule.end);
+  const problems = [];
+  for (const rule of rules) {
+    if (!/background(?:-color)?\s*:/.test(rule.body) || ALLOW.test(rule.body)) continue;
+    for (const selector of rule.selectors) {
+      const compound = lastCompound(selector);
+      const row = rowClassOf(compound);
+      if (!row || !STATE.test(compound) || EXEMPT.test(selector)) continue;
+      const own = roundedRadius(rule.body);
+      const inherited = base.get(row);
+      const radius = own ?? inherited?.radius;
+      if (!radius || inherited?.allowed) continue;
+      if (!touches(rule) && !(inherited && touches(inherited.rule))) continue;
+      problems.push({ line: rule.start, message: `rounded row highlight on .${row} (radius ${radius}); rows highlight as a full-bleed band` });
+      break;
+    }
+  }
+  return problems;
+}
+
+function git(...args) {
+  const result = spawnSync("git", args, { encoding: "utf8" });
+  if (result.status !== 0) {
+    process.stderr.write(result.stderr);
+    process.exit(result.status ?? 1);
+  }
+  return result.stdout;
+}
+
+function main() {
+  const all = process.argv.includes("--all");
+  const at = process.argv.indexOf("--base");
+  const base = at > 0 ? process.argv[at + 1] : process.env.UI_STANDARDS_BASE_REF || "main";
+  const root = git("rev-parse", "--show-toplevel").trim();
+  const changed = new Map();
+  if (all) {
+    for (const file of git("-C", root, "ls-files", "*.css").split("\n").filter((f) => SCOPE.test(f))) changed.set(file, null);
+  } else {
+    const diff = git("-C", root, "diff", "--unified=0", "--no-color", git("-C", root, "merge-base", base, "HEAD").trim(), "--", "*.css");
+    let file = null;
+    let line = 0;
+    for (const text of diff.split("\n")) {
+      if (text.startsWith("+++ ")) file = text.startsWith("+++ b/") && SCOPE.test(text.slice(6)) ? text.slice(6) : null;
+      else if (text.startsWith("@@")) line = Number(/\+(\d+)/.exec(text)?.[1] ?? 0);
+      else if (text.startsWith("+") && file) {
+        if (!changed.has(file)) changed.set(file, new Set());
+        changed.get(file).add(line);
+        line++;
+      }
+    }
+  }
+  const problems = [];
+  for (const [file, lines] of changed) {
+    let source;
+    try { source = readFileSync(resolve(root, file), "utf8"); } catch { continue; }
+    const text = source.split("\n");
+    text.forEach((body, index) => {
+      if (lines && !lines.has(index + 1)) return;
+      for (const problem of lineProblems(body)) problems.push(`${file}:${index + 1}: ${problem}: ${body.trim()}`);
+    });
+    for (const { line, message } of roundedRowProblems(source, lines)) problems.push(`${file}:${line}: ${message}`);
+  }
+  if (problems.length) {
+    console.error(`UI standards (docs/design/ui-standards.md) broken in renderer CSS:\n${problems.map((p) => `  ${p}`).join("\n")}`);
+    process.exitCode = 1;
+    return;
+  }
+  console.log(`UI standards: ${all ? "all" : "changed"} renderer CSS follows the spacing, type, radius, height and row rules.`);
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();
