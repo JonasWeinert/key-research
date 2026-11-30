@@ -1,6 +1,7 @@
-//! Bibliography files: import (with preview, progress and undo), export, quick copy, citation
-//! keys and automatic exports. Each action names its workspace, sources and files explicitly;
-//! key-biblio and key-store keep parsing, matching, journaling, key patterns and writes.
+//! Bibliography files: import (with preview, progress and undo), export, quick copy and citation
+//! keys. Each action names its workspace, sources and files explicitly; key-biblio and key-store
+//! keep parsing, matching, journaling, key patterns and writes. Automatic exports are
+//! org.key.bibtex's (plugins/org.key.bibtex/manifest.json).
 use crate::desktop::{Definition, input};
 use crate::files::def;
 use serde_json::{Value, json};
@@ -21,10 +22,6 @@ input!(KeyRegenerate, key_regenerate, "store_citation_key_regenerate", { ids: Ve
 input!(PatternGet, pattern_get, "store_citation_key_pattern", {});
 input!(PatternSet, pattern_set, "store_citation_key_pattern", { pattern: String, regenerate: Option<bool>, });
 input!(PatternPreview, pattern_preview, "store_citation_key_preview", { pattern: String, });
-input!(Targets, targets, "store_autoexport_targets", {});
-input!(TargetSave, target_save, "store_autoexport_save", { target: Value, });
-input!(TargetRemove, target_remove, "store_autoexport_remove", { id: String, });
-input!(TargetRun, target_run, "store_autoexport_run", { id: Option<String>, });
 
 pub(crate) fn definitions() -> Vec<Definition> {
     let s = json!({"type":"string"});
@@ -36,7 +33,6 @@ pub(crate) fn definitions() -> Vec<Definition> {
     let input = json!({"path":opt_s,"text":opt_s,"fileName":opt_s,"format":opt_s});
     let mut import_params = input.clone();
     import_params["options"] = opt_object.clone();
-    let targets_result = json!({"type":"array","items":object});
     vec![
         def("library.bibliography.preview", "Preview a bibliography import", "Read a bibliography file (path) or pasted text (with an optional file name hinting its format, or an explicit format) and show what importing it would add, update or skip. Nothing is stored.", false, input, &[], object.clone(), "store_biblio_preview", preview),
         def("library.bibliography.import", "Import a bibliography", "Import a bibliography file (path) or pasted text with options (duplicates, collection, attachments). Journaled as one import that can be undone; progress is readable while it runs.", true, import_params, &[], object.clone(), "store_biblio_import", import),
@@ -54,9 +50,5 @@ pub(crate) fn definitions() -> Vec<Definition> {
         def("library.citationKey.pattern", "Read the citation key pattern", "The workspace's citation key pattern and the default one.", false, json!({}), &[], object.clone(), "store_citation_key_pattern", pattern_get),
         def("library.citationKey.setPattern", "Set the citation key pattern", "Save the workspace's citation key pattern and, with regenerate, make unpinned keys again. Returns the pattern, how many keys changed and the default.", true, json!({"pattern":s,"regenerate":opt_b}), &["pattern"], object.clone(), "store_citation_key_pattern", pattern_set),
         def("library.citationKey.preview", "Preview a key pattern", "Example keys an explicit pattern makes for the library's sources.", false, json!({"pattern":s}), &["pattern"], json!({}), "store_citation_key_preview", pattern_preview),
-        def("library.autoExport.targets", "List automatic exports", "List the files kept exported automatically, with their state.", false, json!({}), &[], targets_result.clone(), "store_autoexport_targets", targets),
-        def("library.autoExport.save", "Keep a file exported", "Add or change a file kept exported automatically (its path, format, scope and options).", true, json!({"target":object}), &["target"], json!({}), "store_autoexport_save", target_save),
-        def("library.autoExport.remove", "Stop exporting a file", "Stop keeping an explicit file exported. The file stays.", true, json!({"id":s}), &["id"], json!({"type":"boolean"}), "store_autoexport_remove", target_remove),
-        def("library.autoExport.run", "Export now", "Write an explicit automatic export (or all) now, and list them all.", true, json!({"id":opt_s}), &[], targets_result, "store_autoexport_run", target_run),
     ]
 }

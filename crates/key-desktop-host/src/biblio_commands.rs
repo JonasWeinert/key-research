@@ -1,14 +1,13 @@
-// Bibliographic import and export (key-biblio), citation keys and auto-export targets.
-// A background thread watches the library: when it has changed and then stayed still for
-// a moment, sources without a citation key get one and auto-export files are rewritten.
-#[path = "bib_sync_commands.rs"]
-mod bib_sync_commands;
+// Bibliographic import and export (key-biblio) and citation keys. A background thread
+// watches the library: when it has changed and then stayed still for a moment, sources
+// without a citation key get one. Linked .bib files and automatic exports are
+// org.key.bibtex's (plugins/org.key.bibtex), which runs its own watcher for the exports.
 
 use super::{json_output, library_store::Library};
 use crate::ipc::{Output, arg};
 use key_biblio::export::{ExportOptions, Scope};
 use key_biblio::import::{ImportOptions, Progress};
-use key_biblio::{Format, autoexport, export, import};
+use key_biblio::{Format, export, import};
 use key_store::Store;
 use serde_json::{Value as Json, json};
 use std::path::{Path, PathBuf};
@@ -105,7 +104,7 @@ pub fn dispatch(library: &Library, command: &str, args: &Json, root: &Path) -> O
             let (text, count) = export::export(store, &scope, format, &options)?;
             match arg::<Option<PathBuf>>(args, "path")? {
                 Some(path) => {
-                    autoexport::write_atomic(&path, &text)?;
+                    export::write_atomic(&path, &text)?;
                     json_output(json!({ "count": count, "path": path }))
                 }
                 None => json_output(json!({ "count": count, "text": text })),
@@ -137,19 +136,12 @@ pub fn dispatch(library: &Library, command: &str, args: &Json, root: &Path) -> O
             json_output(json!({ "pattern": store.citation_key_pattern()?, "default": key_store::citation_keys::DEFAULT_PATTERN }))
         })(),
         "store_citation_key_preview" => arg::<String>(args, "pattern").and_then(|p| json_output(store.preview_citation_key_pattern(&p)?)),
-        "store_autoexport_targets" => autoexport::targets(store).and_then(json_output),
-        "store_autoexport_save" => arg::<autoexport::Target>(args, "target").and_then(|t| json_output(autoexport::upsert(store, t)?)),
-        "store_autoexport_remove" => arg::<String>(args, "id").and_then(|id| {
-            autoexport::remove(store, &id)?;
-            json_output(true)
-        }),
-        "store_autoexport_run" => arg::<Option<String>>(args, "id").and_then(|id| json_output(autoexport::run(store, id.as_deref())?)),
-        _ => return bib_sync_commands::dispatch(library, command, args, root),
+        _ => return None,
     };
     Some(result)
 }
 
-/// Watches the library: keys for new sources, then the auto-export files.
+/// Watches the library: keys for new sources.
 pub fn start_watcher(store: Store) {
     let _ = std::thread::Builder::new().name("key-biblio-watch".into()).spawn(move || {
         key_store::priority::set_thread_class(key_store::priority::Class::Background);
@@ -171,9 +163,6 @@ pub fn start_watcher(store: Store) {
             }
             changed_at = None;
             let _ = store.ensure_citation_keys();
-            if autoexport::targets(&store).is_ok_and(|t| !t.is_empty()) {
-                let _ = autoexport::run(&store, None);
-            }
             // What the run itself changed (keys) is not a new change.
             if let Ok(after) = store.library_fingerprint() {
                 seen = after;

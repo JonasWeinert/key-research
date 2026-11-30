@@ -552,7 +552,7 @@ fn write_checked(path: &Path, text: &str, seen: Option<(u64, std::time::SystemTi
     if stamp(path) != seen {
         return Err("The file changed while Key was writing it; it is tried again next time".into());
     }
-    crate::autoexport::write_atomic(path, text)
+    crate::export::write_atomic(path, text)
 }
 
 struct Doc<'a> {
@@ -658,7 +658,7 @@ fn sync_doc(doc: &Doc, render: &dyn Fn(&HashMap<String, String>) -> String, live
         Merge::Conflict { reason, fresh } => {
             let stem = path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| doc.title.to_string());
             let copy = path.with_file_name(format!("{stem}.conflict.md"));
-            crate::autoexport::write_atomic(&copy, &fresh)?;
+            crate::export::write_atomic(&copy, &fresh)?;
             let mut kept = known.clone().unwrap_or_default();
             kept.path = path.clone();
             kept.conflict = Some(copy.clone());

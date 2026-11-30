@@ -1,0 +1,341 @@
+{
+  "manifestVersion": 1,
+  "id": "org.key.bibtex",
+  "name": "BibTeX files",
+  "version": "0.1.0",
+  "publisher": {
+    "id": "org.key",
+    "name": "Key"
+  },
+  "description": "Two-way .bib files and automatic exports.",
+  "license": "LicenseRef-Key",
+  "layer": "app",
+  "keyApi": "^0.1",
+  "runtime": {
+    "kind": "rust",
+    "crate": "key-bibsync"
+  },
+  "contributes": {
+    "actions": [
+      {
+        "name": "library.autoExport.targets",
+        "title": "List automatic exports",
+        "description": "List the files kept exported automatically, with their state.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "items": {
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      {
+        "name": "library.autoExport.save",
+        "title": "Keep a file exported",
+        "description": "Add or change a file kept exported automatically (its path, format, scope and options).",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "target": {
+              "type": "object"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "target"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "library.autoExport.remove",
+        "title": "Stop exporting a file",
+        "description": "Stop keeping an explicit file exported. The file stays.",
+        "mutates": true,
+        "destructive": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "id"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "boolean"
+        }
+      },
+      {
+        "name": "library.autoExport.run",
+        "title": "Export now",
+        "description": "Write an explicit automatic export (or all) now, and list them all.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "items": {
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      {
+        "name": "library.bibFile.list",
+        "title": "List linked .bib files",
+        "description": "The .bib files kept in sync with the library, with their state.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "library.bibFile.link",
+        "title": "Link a .bib file",
+        "description": "Keep an explicit .bib file in sync with the library, into an optional collection, with options; imports it now.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "collectionId": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "options": {
+              "type": [
+                "object",
+                "null"
+              ]
+            },
+            "path": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "path"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "library.bibFile.update",
+        "title": "Change a linked .bib file",
+        "description": "Change an explicit linked .bib file's collection (null: none; omitted: unchanged), options or pause.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "collectionId": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "id": {
+              "type": "string"
+            },
+            "options": {
+              "type": [
+                "object",
+                "null"
+              ]
+            },
+            "paused": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "id"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "library.bibFile.unlink",
+        "title": "Unlink a .bib file",
+        "description": "Stop keeping an explicit .bib file in sync. The file and what it brought stay.",
+        "mutates": true,
+        "destructive": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "id"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "library.bibFile.sync",
+        "title": "Sync linked .bib files",
+        "description": "Read the changes of an explicit linked .bib file (or all; force: even when they seem unchanged).",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "force": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object"
+        }
+      }
+    ]
+  },
+  "owns": {
+    "actions": [
+      "library.citationKey.*",
+      "library.autoExport.*",
+      "library.bibFile.*"
+    ],
+    "paths": [
+      "apps/key-office/apps/key/src/renderer/citation-keys.tsx"
+    ],
+    "crates": [
+      "key-bibsync"
+    ]
+  }
+}

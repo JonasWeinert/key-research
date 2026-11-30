@@ -2,12 +2,11 @@
 // `.bib` in an Overleaf-synced or git folder) whenever it changes. A file is rewritten
 // only when its text would change, atomically (a temporary file in the same folder,
 // then a rename), and entries keep a stable order so diffs stay small.
-use crate::export::{self, ExportOptions, Scope};
-use crate::Format;
+use key_biblio::export::{self, ExportOptions, Scope};
+use key_biblio::Format;
 use key_store::Store;
 use serde::{Deserialize, Serialize};
-use std::io::Write;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 const META: &str = "biblio.autoExport";
 
@@ -73,25 +72,7 @@ pub fn remove(store: &Store, id: &str) -> Result<(), String> {
     save(store, &all)
 }
 
-/// Writes `text` to `path` through a temporary file in the same folder.
-pub fn write_atomic(path: &Path, text: &str) -> Result<(), String> {
-    let folder = path.parent().ok_or("The file has no folder")?;
-    if !folder.is_dir() {
-        return Err(format!("The folder {} does not exist", folder.display()));
-    }
-    let name = path.file_name().ok_or("No file name")?.to_string_lossy().to_string();
-    let temporary = folder.join(format!(".{name}.key-{}.tmp", std::process::id()));
-    let result = (|| {
-        let mut file = std::fs::File::create(&temporary)?;
-        file.write_all(text.as_bytes())?;
-        file.sync_all()?;
-        std::fs::rename(&temporary, path)
-    })();
-    if result.is_err() {
-        let _ = std::fs::remove_file(&temporary);
-    }
-    result.map_err(|e| e.to_string())
-}
+pub use key_biblio::export::write_atomic;
 
 /// Exports every target (or one) whose file would change. Returns the targets with their status.
 pub fn run(store: &Store, only: Option<&str>) -> Result<Vec<Target>, String> {

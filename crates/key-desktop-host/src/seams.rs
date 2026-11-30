@@ -7,6 +7,12 @@
 //   parseWork <an OpenAlex work> → the work in web search's result shape, or null
 //   filters <WebFilters> → OpenAlex `filter` values
 //   fields → the work fields web search asks for
+//
+// `library.import`: the library's way in for what reference managers bring (org.key.zotero,
+// org.key.endnote, org.key.bibtex):
+//   attachFile {id, path} → the source with the file linked (a download is copied into the
+//     workspace) and queued for indexing
+//   imported → null; sources were added or changed: indexing and OpenAlex lookups start
 use super::web_search::{WebSearch, filters::WebFilters, openalex};
 use key_plugin::{Service, ServiceError};
 use key_safe_http::CancellationToken;
@@ -34,5 +40,22 @@ pub fn openalex(web: Arc<WebSearch>) -> Service {
         }
         "fields" => Ok(json!(openalex::FIELDS)),
         other => Err(ServiceError::from(format!("web.openalex has no method {other}"))),
+    })
+}
+
+pub fn library_import(store: key_store::Store, root: std::path::PathBuf, indexer: key_index::Indexer, lookups: super::openalex::OpenAlex) -> Service {
+    Arc::new(move |method: &str, args: &Json| match method {
+        "attachFile" => {
+            let id = args["id"].as_str().ok_or_else(|| ServiceError::from("Name a source".to_string()))?;
+            let path = args["path"].as_str().ok_or_else(|| ServiceError::from("Name a file".to_string()))?;
+            let source = super::library_store::attach_file(&store, id, std::path::Path::new(path), &root)?;
+            serde_json::to_value(source).map_err(|e| ServiceError::from(e.to_string()))
+        }
+        "imported" => {
+            indexer.wake();
+            lookups.wake();
+            Ok(Json::Null)
+        }
+        other => Err(ServiceError::from(format!("library.import has no method {other}"))),
     })
 }

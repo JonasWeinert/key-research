@@ -5,11 +5,11 @@
 // in Key goes to the file, one changed in both stays as each side has it and is reported.
 // The file is changed in place: only the values Key changes are rewritten, everything else
 // stays byte for byte. See BIB_SYNC.md.
-use crate::bibtex::{self, EntrySpan, RawEntry};
-use crate::export::{self, ExportItem, ExportOptions, Scope};
-use crate::import::{self, DuplicatePolicy, ImportOptions, MatchKind};
-use crate::latex::{self, Encoding};
-use crate::{Format, Parsed, Record, fields, names};
+use key_biblio::bibtex::{self, EntrySpan, RawEntry};
+use key_biblio::export::{self, ExportItem, ExportOptions, Scope};
+use key_biblio::import::{self, DuplicatePolicy, ImportOptions, MatchKind};
+use key_biblio::latex::{self, Encoding};
+use key_biblio::{Format, Parsed, Record, fields, names};
 use key_store::citation_keys::unique_key;
 use key_store::{Creator, Source, Store};
 use rusqlite::{Connection, OptionalExtension, params};

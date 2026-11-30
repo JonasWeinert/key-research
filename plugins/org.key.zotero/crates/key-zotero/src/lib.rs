@@ -3,6 +3,7 @@
 // attachments in place, converts notes to Markdown and mirrors collections.
 pub mod html;
 mod http;
+pub mod package;
 pub mod plugin;
 mod snapshot;
 mod state;
@@ -17,11 +18,32 @@ use std::{
     path::{Path, PathBuf},
 };
 
+pub use package::Zotero;
 pub use snapshot::Stamp;
 pub use sync::Mode;
 
 pub type Result<T> = std::result::Result<T, String>;
 pub const ORIGIN: &str = "zotero";
+
+key_plugin::register! {
+    id: "org.key.zotero",
+    manifest: "../../../manifest.json",
+    commands: ["store_zotero_", "store_import_zotero"],
+    start: Zotero::start,
+    actions: {
+        "library.zotero.preview" => "store_zotero_preview",
+        "library.zotero.items" => "store_zotero_items",
+        "library.zotero.import" => "store_import_zotero",
+        "library.zotero.location" => "store_zotero_location",
+        "library.zotero.status" => "store_zotero_status",
+        "library.zotero.progress" => "store_zotero_progress",
+        "library.zotero.sync" => "store_zotero_sync",
+        "library.zotero.probe" => "store_zotero_plugin_probe",
+        "library.zotero.configure" => "store_zotero_plugin_configure",
+        "library.zotero.pluginSync" => "store_zotero_plugin_sync",
+        "library.zotero.pluginStatus" => "store_zotero_plugin_status",
+    },
+}
 
 fn yes() -> bool {
     true

@@ -31,8 +31,6 @@ mod core_commands;
 mod biblio_commands;
 #[path = "export_commands.rs"]
 mod export_commands;
-#[path = "endnote_commands.rs"]
-mod endnote_commands;
 #[path = "openalex.rs"]
 mod openalex;
 #[path = "hygiene.rs"]
@@ -3204,7 +3202,9 @@ impl Host {
         let user_databases = user_database::Lifecycle::default();
         user_databases.schedule_sweep(library.store.clone(), search.library().clone())?;
         let web: Arc<web_search::WebSearch> = Arc::default();
-        let packages = key_plugin::Host::new(library.store.clone()).provide("web.openalex", seams::openalex(web.clone()));
+        let packages = key_plugin::Host::new(library.store.clone())
+            .provide("web.openalex", seams::openalex(web.clone()))
+            .provide("library.import", seams::library_import(library.store.clone(), root.clone(), library.indexer.clone(), library.openalex.clone()));
         let plugins = key_plugin::Plugins::new(plugins::first_party(), packages);
         let root_for_databases = root.clone();
         let host = Self {

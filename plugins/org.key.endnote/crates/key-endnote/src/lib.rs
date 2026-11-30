@@ -5,6 +5,7 @@
 // same pass again whenever the file has changed. FORMAT.md describes the file, SYNC.md the
 // merge.
 mod library;
+pub mod package;
 mod state;
 mod sync;
 
@@ -17,10 +18,27 @@ use std::{
 };
 
 pub use library::{Found, Stamp, libraries};
+pub use package::EndNote;
 pub use sync::Mode;
 
 pub type Result<T> = std::result::Result<T, String>;
 pub const ORIGIN: &str = "endnote";
+
+key_plugin::register! {
+    id: "org.key.endnote",
+    manifest: "../../../manifest.json",
+    commands: ["store_endnote_"],
+    start: EndNote::start,
+    actions: {
+        "library.endnote.libraries" => "store_endnote_libraries",
+        "library.endnote.preview" => "store_endnote_preview",
+        "library.endnote.import" => "store_endnote_import",
+        "library.endnote.configure" => "store_endnote_configure",
+        "library.endnote.status" => "store_endnote_status",
+        "library.endnote.progress" => "store_endnote_progress",
+        "library.endnote.sync" => "store_endnote_sync",
+    },
+}
 /// The sync state's file name inside a workspace's `.key` folder.
 pub const STATE_FILE: &str = state::FILE;
 

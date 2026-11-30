@@ -17,7 +17,7 @@ mod database_tests;
 // Item 13: files, terminal, media, import and citations.
 #[cfg(test)]
 #[path = "actions/files_tests.rs"]
-mod files_tests;
+pub(crate) mod files_tests;
 // K2: plugin data, run as a stamped plugin caller.
 #[cfg(test)]
 #[path = "actions/plugin_data_tests.rs"]
@@ -171,7 +171,7 @@ pub fn finish_with_dispatch(
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     fn envelope(action: &str, params: Value) -> Envelope {
         Envelope {
@@ -277,7 +277,7 @@ mod tests {
         let run = |action: &str, mut params: Value| {
             params["workspaceId"] = json!("one");
             let mut request = envelope(action, params);
-            let name = normalize(&mut request, &[], &key_plugin::Plugins::none()).unwrap();
+            let name = normalize(&mut request, &[], host.plugins()).unwrap();
             let result = runtime.block_on(host.dispatch(
                 &request.command,
                 &request.args,
@@ -385,7 +385,8 @@ mod tests {
 
     // Project folders must live in a real initialized workspace, with its library in .key.
     // The run closure returns the public reply so tests can inspect execution failures too.
-    pub(super) fn with_workspace_action_host(
+    // Typed actions resolve as in a running host, the plugin packages' included.
+    pub(crate) fn with_workspace_action_host(
         initialized: bool,
         test: impl FnOnce(
             &std::path::Path,
@@ -420,7 +421,7 @@ mod tests {
         let reply = |action: &str, mut params: Value| {
             params["workspaceId"] = json!("one");
             let mut request = envelope(action, params);
-            let name = normalize(&mut request, &[], &key_plugin::Plugins::none()).unwrap();
+            let name = normalize(&mut request, &[], host.plugins()).unwrap();
             let result = runtime.block_on(host.dispatch(
                 &request.command,
                 &request.args,
