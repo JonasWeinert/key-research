@@ -4,21 +4,21 @@ import { GlobalDrawer } from "./GlobalDrawer";
 import { toast } from "./item-actions";
 import type { DatabaseColumn } from "./database-client";
 
-type Layout = "table" | "list" | "gallery" | "board";
+type Layout = "table" | "list" | "gallery" | "board" | "calendar";
 
 /** Edit only supported layouts; retain the rest of the saved view and other layout options. */
 export function DatabaseLayoutSheet({ view, columns, titleColumn, onSave, onClose }: {
   view: Record<string, unknown>; columns: DatabaseColumn[]; titleColumn: string;
   onSave: (view: Record<string, unknown>) => Promise<void>; onClose: () => void;
 }) {
-  const initial = view.layout === "list" || view.layout === "gallery" || view.layout === "board" ? view.layout : "table";
+  const initial = view.layout === "list" || view.layout === "gallery" || view.layout === "board" || view.layout === "calendar" ? view.layout : "table";
   const [layout, setLayout] = useState<Layout>(initial);
   const [options, setOptions] = useState<Record<string, unknown>>(
     view.options && typeof view.options === "object" && !Array.isArray(view.options) ? view.options as Record<string, unknown> : {},
   );
   const current = options[layout] && typeof options[layout] === "object" && !Array.isArray(options[layout]) ? options[layout] as Record<string, unknown> : {};
   const properties = Array.isArray(current.properties) ? current.properties.filter((id): id is string => typeof id === "string") : [];
-  const update = (patch: Record<string, unknown>) => setOptions(previous => ({ ...previous, [layout]: { ...(layout === "gallery" ? { properties: [], size: "medium" } : layout === "board" ? { groupColumn: "", hiddenGroups: [], collapsedGroups: [], properties: [] } : { properties: [] }), ...current, ...patch } }));
+  const update = (patch: Record<string, unknown>) => setOptions(previous => ({ ...previous, [layout]: { ...(layout === "gallery" ? { properties: [], size: "medium" } : layout === "board" ? { groupColumn: "", hiddenGroups: [], collapsedGroups: [], properties: [] } : layout === "calendar" ? { dateColumn: "", mode: "month" } : { properties: [] }), ...current, ...patch } }));
   return <GlobalDrawer presentation="sheet" label="View layout" onClose={onClose}>
     <form className="key-db-column-sheet" onSubmit={event => {
       event.preventDefault();
@@ -27,10 +27,11 @@ export function DatabaseLayoutSheet({ view, columns, titleColumn, onSave, onClos
     }}>
       <h2>View layout</h2>
       <label>Layout<Select aria-label="Layout" value={layout} onChange={event => setLayout(event.target.value as Layout)}>
-        <option value="table">Table</option><option value="board">Board</option><option value="list">List</option><option value="gallery">Gallery</option>
+        <option value="table">Table</option><option value="board">Board</option><option value="list">List</option><option value="gallery">Gallery</option><option value="calendar">Calendar</option>
       </Select></label>
       {layout === "board" && <label>Group column<Select aria-label="Group column" value={typeof current.groupColumn === "string" ? current.groupColumn : ""} onChange={event => update({ groupColumn: event.target.value })}><option value="">Choose a column</option>{columns.filter(column => ["select", "checkbox", "relation"].includes(column.type)).map(column => <option key={column.id} value={column.id}>{column.name}</option>)}</Select></label>}
-      {layout !== "table" && <fieldset><legend>Properties</legend>{columns.filter(column => column.id !== titleColumn).map(column =>
+      {layout === "calendar" && <label>Date column<Select aria-label="Date column" value={typeof current.dateColumn === "string" ? current.dateColumn : ""} onChange={event => update({ dateColumn: event.target.value })}><option value="">Choose a column</option>{columns.filter(column => column.type === "date").map(column => <option key={column.id} value={column.id}>{column.name}</option>)}</Select></label>}
+      {layout !== "table" && layout !== "calendar" && <fieldset><legend>Properties</legend>{columns.filter(column => column.id !== titleColumn).map(column =>
         <label key={column.id}><Input type="checkbox" checked={properties.includes(column.id)} onChange={event => update({ properties: event.target.checked ? [...properties, column.id] : properties.filter(id => id !== column.id) })} />{column.name}</label>,
       )}</fieldset>}
       {layout === "gallery" && <label>Card size<Select aria-label="Card size" value={current.size === "small" || current.size === "large" ? current.size : "medium"} onChange={event => update({ size: event.target.value })}>

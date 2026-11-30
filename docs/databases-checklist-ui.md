@@ -47,7 +47,7 @@ Rules for this half:
       selection, context menu, keyboard and "New" row as the table.
 - [x] 6.15 Gallery layout: a responsive grid of cards with the title and chosen
       properties, three card sizes, virtualized by row of cards.
-- [ ] 6.16 Calendar layout: month and week, rows placed by the view's date column
+- [x] 6.16 Calendar layout: month and week, rows placed by the view's date column
       (spanning days when the date has an end), "+" on a day adds a row with that date,
       dragging a row to another day changes the date, rows without a date listed in a
       "No date" tray. Only the visible range is requested.
@@ -81,6 +81,8 @@ Rules for this half:
 - For a calendar or timeline move to a local time that does not exist during a daylight-saving transition, specify whether to reject it or normalize it. The unconnected model currently uses JavaScript's local-time normalization; ambiguous local times use the earlier occurrence.
 
 ## Progress
+
+- 6.16: Connected the month/week calendar to host-filtered visible-range and undated windows, date moves, day-specific row creation, and the saved mode and date column. The specimen includes a calendar; additional matching rows can be loaded in pages. Six focused vitest files passed (12 tests), including host-shaped page interaction tests, and Electron typecheck passed. The calendar remains visually unverified and has not been tested with the real host.
 
 - 6.13: Connected board views to host-supplied groups and independently bounded group windows, with card moves, manual reordering, group-specific row creation, saved hidden/collapsed groups and properties, and nested completion counts. The specimen includes a board. Six focused vitest files passed (20 tests); Electron typecheck and the theme-colour check passed. The board has not yet been visually inspected, and real-host behavior remains unverified.
 
