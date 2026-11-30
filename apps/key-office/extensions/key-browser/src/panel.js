@@ -61,7 +61,7 @@
       if (s.view === 'save' && (s.phase === 'check' || CHECK_STATES.includes(s.preview?.pageState))) return checkState();
       if (s.view === 'document' && K.createDocumentView) return K.createDocumentView({ doc, state: s, send, cite: query => void changeView('cite', query ? { citeDraft: { ...(s.citeDraft ?? {}), query } } : {}), changed: patch => { state = { ...state, ...patch }; } });
       if (s.view === 'cite' && K.createCiteView) return K.createCiteView({ doc, state: s, send, notice, changed: citeDraft => { state = { ...state, citeDraft }; } });
-      if (s.view === 'save' && s.preview && K.createSaveView) return K.createSaveView({ doc, state: s, send, reload: loadPage, cite: () => void changeView('cite'), changed: saveChanged });
+      if (s.view === 'save' && (s.preview || s.saved) && K.createSaveView) return K.createSaveView({ doc, state: s, send, reload: loadPage, cite: () => void changeView('cite'), changed: saveChanged });
       return loadingView();
     }
     function checkState() {
@@ -74,11 +74,13 @@
       const doi = state.preview?.candidate?.doi;
       return stateView({ icon: 'lock', tone: 'attention', title, detail: doi ? `${detail} Its DOI, ${doi}, was found in the address.` : detail, actions });
     }
-    function saveChanged(draft, saved) {
-      state = { ...state, draft, ...(saved ? { saved } : {}) };
+    function saveChanged(draft, saved, error) {
+      // A save that failed after its progress showed goes back to the card with the error.
+      if (saved === null) state = { ...state, draft, saved: undefined, capture: undefined, saveError: error };
+      else state = { ...state, draft, ...(saved ? { saved, capture: saved.pending ? undefined : state.capture && state.capture.id === saved.capture?.id ? state.capture : saved.capture ?? state.capture, saveError: undefined } : {}) };
       clearTimeout(draftTimer); const tab = state.tab;
       draftTimer = setTimeout(() => { void send({ keyUi: 'panelDraft', tabId: tab.id, url: tab.url, draft }).catch(() => {}); }, 200);
-      if (saved) render();
+      if (saved !== undefined) render();
     }
     function render(next = state) {
       state = next;
@@ -99,8 +101,11 @@
         const same = state.tab?.id === context.tab?.id && state.tab?.url === context.tab?.url;
         const kept = same ? state : {};
         const citeDraft = same && context.editor?.trigger && context.editor.query !== state.editor?.query ? { ...(state.citeDraft ?? {}), query: context.editor.query } : kept.citeDraft;
-        render({ ...kept, ...connected, ...context, citeDraft, draft: same ? state.draft ?? context.draft : context.draft, phase: same && state.phase === 'check' ? 'check' : 'ready', view: VIEWS.includes(context.view) ? context.view : 'save' });
-        if (state.view === 'save' && state.connected && !state.preview && web()) await loadPage();
+        // A capture still known for this page (the panel was closed while it ran) shows again.
+        const capture = context.captures?.[0];
+        const fromCapture = !same && capture ? { saved: { id: capture.sourceId, title: capture.title, ...(capture.source === 'updated' ? { updated: true } : {}) }, capture } : {};
+        render({ ...kept, ...connected, ...context, ...fromCapture, citeDraft, draft: same ? state.draft ?? context.draft : context.draft, phase: same && state.phase === 'check' ? 'check' : 'ready', view: VIEWS.includes(context.view) ? context.view : 'save' });
+        if (state.view === 'save' && state.connected && !state.preview && !state.saved && web()) await loadPage();
       } catch (error) { if (!disposed && request === sequence) render({ ...state, phase: 'error', error: error.message }); }
     }
     async function loadPage(workspaceId, draft = state.draft) {
@@ -123,7 +128,7 @@
     async function changeView(view, patch = {}) {
       if (!VIEWS.includes(view)) return;
       render({ ...state, ...patch, view, phase: state.phase === 'check' && view !== 'save' ? 'ready' : state.phase });
-      if (view === 'save' && state.connected && !state.preview && web()) void loadPage();
+      if (view === 'save' && state.connected && !state.preview && !state.saved && web()) void loadPage();
       if (state.tab?.id !== undefined) {
         try { await send({ keyUi: 'panelView', tabId: state.tab.id, view }); } catch (error) { notice(error.message, 'error'); }
       }
@@ -147,6 +152,14 @@
     $('#settings').append(ui.icon('settings'));
     $('#settings').onclick = () => void api.runtime.openOptionsPage?.();
     const onMessage = message => {
+      if (message?.keyCapture && message.keyCapture.tabId === state.tab?.id) {
+        const capture = message.keyCapture;
+        if (state.capture?.id && state.capture.id !== capture.id && !state.saved?.pending) return;
+        state = { ...state, capture };
+        const view = $('#view').firstElementChild;
+        if (view?.captureChanged) view.captureChanged(capture); else if (state.view === 'save' && state.saved) render();
+        return;
+      }
       if (typeof message?.keyDocumentEvent === 'string' && message.tabId === state.tab?.id) { $('#view').firstElementChild?.documentEvent?.(message); return; }
       if (Number.isInteger(message?.keyPanelChanged) && message.keyPanelChanged === state.tab?.id) void refresh(); else if (Number.isInteger(message?.keyPanelChanged) && !state.tab) void refresh(); };
     const onTab = () => { render({ view: state.view, phase: 'loading', paired: state.paired, connected: state.connected, settings: state.settings }); void refresh(); };

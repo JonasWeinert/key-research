@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 import { JSDOM } from 'jsdom';
 const require = createRequire(import.meta.url);
 const K = require('../src/save-model.js');
-for (const file of ['panel-icons.js', 'panel-kit.js', 'panel-save.js']) require(`../src/${file}`);
+for (const file of ['panel-icons.js', 'panel-kit.js', 'capture-jobs.js', 'panel-capture.js', 'panel-save.js']) require(`../src/${file}`);
 const base = () => ({ tab: { id: 1, url: 'https://publisher.test/article' }, workspace: { id: 'w', name: 'Research' }, preview: { candidate: { itemType: 'journalArticle', title: 'Work', authors: ['Jane Doe'], containerTitle: 'Journal', date: '2024', abstract: 'What the article found.' }, pageState: 'page', matches: [], hints: [{ url: 'https://publisher.test/article.pdf', mediaType: 'application/pdf' }] }, targets: { workspaces: [{ id: 'w', name: 'Research' }], collections: [{ id: 'c', name: 'Papers', parentId: null }, { id: 'd', name: 'Methods', parentId: 'c' }], preferences: { recent: [{ workspaceId: 'w', collectionId: 'd' }] } } });
 const tick = () => new Promise(setImmediate);
 function fixture(state = base(), send = async () => ({ id: 's', title: 'Saved work' })) {
@@ -14,7 +14,7 @@ function fixture(state = base(), send = async () => ({ id: 's', title: 'Saved wo
   const key = (target, init) => target.dispatchEvent(new dom.window.KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init }));
   return { dom, form, changes, calls, key, close() { dom.window.close(); } };
 }
-test('Save submits explicit edits, a chosen collection, tags, a note and the PDF choice', async () => {
+test('Save submits explicit edits, a chosen collection, tags, a note and the full-text choice', async () => {
   const f = fixture();
   try {
     const input = f.form.elements; input.title.value = 'Edited title'; input.title.dispatchEvent(new f.dom.window.Event('input'));
@@ -25,10 +25,16 @@ test('Save submits explicit edits, a chosen collection, tags, a note and the PDF
     assert.match(f.form.querySelector('[type=submit]').textContent, /Save to Papers/);
     const tags = f.form.querySelector('[aria-label="Tags"]'); for (const t of ['AI', 'papers']) { tags.value = t; f.key(tags, { key: 'Enter' }); }
     input.note.value = 'Read methods'; input.note.dispatchEvent(new f.dom.window.Event('input'));
-    assert.equal(input.savePdf.checked, true); input.savePdf.checked = false; input.savePdf.dispatchEvent(new f.dom.window.Event('change')); input.savePdf.checked = true; input.savePdf.dispatchEvent(new f.dom.window.Event('change'));
+    assert.equal(input.savePdf, undefined, 'one full-text control, not two');
+    assert.match(f.form.querySelector('.capture-switches').textContent, /Capture full text.*from publisher\.test, else this page/);
+    assert.equal(input.fullText.checked, true); input.fullText.checked = false; input.fullText.dispatchEvent(new f.dom.window.Event('change')); input.fullText.checked = true; input.fullText.dispatchEvent(new f.dom.window.Event('change'));
+    assert.deepEqual(f.calls.filter(c => c.keyUi === 'rememberCapture').map(c => c.choice), [{ fullText: false }, { fullText: true }]); f.calls.length = 0;
     f.key(f.form, { key: 'Enter', metaKey: true }); await tick();
     assert.equal(f.calls[0].keyUi, 'save');
-    assert.deepEqual(f.calls[0].draft, { patch: { title: 'Edited title' }, tags: ['AI', 'papers'], note: 'Read methods', savePdf: true, collectionId: 'c' });
+    assert.deepEqual(f.calls[0].draft, { patch: { title: 'Edited title' }, tags: ['AI', 'papers'], note: 'Read methods', savePdf: true, fullText: true, collectionId: 'c' });
+    assert.equal(f.calls[0].itemType, 'journalArticle');
+    // The progress lines show before Key answers, the source first.
+    assert.equal(f.changes.find(c => c.saved?.pending).saved.fullText, true);
     assert.equal(f.calls[0].pdfUrl, 'https://publisher.test/article.pdf'); assert.equal(f.changes.at(-1).saved.id, 's');
     assert.deepEqual(f.calls[1], { keyUi: 'rememberTarget', tabId: 1, target: { workspaceId: 'w', collectionId: 'c' } });
   } finally { f.close(); }
@@ -65,7 +71,8 @@ test('a possible duplicate does not update unless asked', async () => {
   } finally { f.close(); }
 });
 test('refused saves keep edits and unlock Retry without adding another source', async () => {
-  const f = fixture(base(), async () => { throw Error('Key is offline.'); });
+  const state = base(); state.captureChoice = { fullText: false };
+  const f = fixture(state, async () => { throw Error('Key is offline.'); });
   try {
     f.form.elements.title.value = 'Kept title'; f.form.elements.title.dispatchEvent(new f.dom.window.Event('input'));
     f.form.dispatchEvent(new f.dom.window.Event('submit', { cancelable: true })); await tick();

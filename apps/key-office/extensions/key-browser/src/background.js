@@ -14,7 +14,7 @@
 // While a tab waits for the person, a small card on the page says what Key needs there
 // (`guide`): it covers nothing they have to reach and can be hidden.
 // State lives in session storage: Chromium stops the worker between events.
-if (typeof importScripts === "function") importScripts("registry.js", "model.js", "commands.js", "panel-routing.js", "panel-protocol.js", "save-model.js", "pdf-bytes.js", "docs-oauth.js");
+if (typeof importScripts === "function") importScripts("registry.js", "model.js", "commands.js", "panel-routing.js", "panel-protocol.js", "save-model.js", "pdf-bytes.js", "docs-oauth.js", "capture-jobs.js");
 const api = globalThis.browser ?? globalThis.chrome;
 const FIREFOX = typeof api.webRequest.filterResponseData === "function";
 const NAME = FIREFOX ? "firefox" : "chrome";
@@ -33,7 +33,9 @@ async function key(path, init = {}) {
   if (!secret) throw Error("not paired");
   return fetch(`${KEY}${path}`, { cache: "no-store", ...init, headers: { ...(init.headers ?? {}), authorization: `Bearer ${secret}` } });
 }
-const report = (id, status, detail = "") => key(`/status/${id}`, { method: "POST", body: JSON.stringify({ status, detail }) }).catch(() => undefined);
+// A job of Key's own is told to Key; a full-text job the extension started after a save (its id
+// is "local:<capture>") moves that capture along instead.
+const report = (id, status, detail = "") => String(id).startsWith("local:") ? localStatus(String(id).slice(6), status, detail) : key(`/status/${id}`, { method: "POST", body: JSON.stringify({ status, detail }) }).catch(() => undefined);
 
 api.runtime.onMessage.addListener((message, sender, respond) => {
   if (message?.keyContent === true) {
@@ -186,12 +188,24 @@ async function uiRequest(message) {
     const expected = new URL(message.url); expected.hash = "";
     if (pageUrl.href !== expected.href) throw Error("The page changed. Read it again before saving.");
     const draft = KeyBrowser.saveDraft(message.draft), pdfPage = KeyBrowser.pageCapabilities(tab).kind === "pdf";
+    const itemType = typeof message.itemType === "string" ? message.itemType.slice(0, 60) : "";
+    const academic = !pdfPage && KeyBrowser.isAcademicType(itemType);
+    // Only an academic item's draft asks Key to keep the page aside for its full text.
+    if (!academic) delete draft.fullText;
     const capture = pdfPage ? { kind: "pdf", url: tab.url, pageUrl: tab.url, title: tab.title || "PDF", html: "" } : await captureTab(tab.id, message.intent ?? {});
     if (!capture) throw Error("Could not read this page. Reload it, then retry.");
     if (pdfPage) { const imported = await clipTab(tab.id, { workspaceId: message.workspaceId }); draft.updateId = imported.id; }
     const response = await key("/save", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...capture, workspaceId: message.workspaceId, draft }) });
     const result = await response.json(); if (!response.ok) throw Error(result.error || "Key could not save this page");
-    if (draft.savePdf && !pdfPage && message.pdfUrl) {
+    const video = KeyBrowser.isVideoType(itemType) || result.source?.kind === "video";
+    const fullText = academic && draft.fullText === true, transcript = video && draft.transcript !== false && message.intent?.kind !== "link";
+    if (fullText || transcript) {
+      const job = await createCapture({ tabId: tab.id, url: tab.url, sourceId: result.id, workspaceId: message.workspaceId, title: result.title || capture.title, source: draft.updateId ? "updated" : "saved",
+        ...(fullText ? { fullText: { state: "waiting" } } : {}), ...(transcript ? { transcript: { state: "waiting" } } : {}) });
+      result.capture = job;
+      if (fullText) void startFullText(job.id, { pdfUrl: message.pdfUrl, doi: message.doi });
+      if (transcript) void startTranscript(job.id);
+    } else if (draft.savePdf && !pdfPage && message.pdfUrl && draft.fullText === undefined) {
       try {
         const fetched = await fetch(message.pdfUrl, { credentials: "include" });
         const blob = await KeyBrowser.readPdf(fetched);
@@ -232,6 +246,32 @@ async function uiRequest(message) {
     if (!response.ok) throw Error(preview.error ?? "Key could not read this page. Retry after it finishes loading.");
     return preview;
   }
+  if (message.keyUi === "captures") {
+    const tab = await api.tabs.get(message.tabId);
+    return { captures: await capturesFor(tab) };
+  }
+  if (message.keyUi === "captureRetry") {
+    const capture = (await captures())[String(message.id)];
+    if (!capture) throw Error("This capture has ended. Save the page again.");
+    if (message.part === "transcript") void startTranscript(capture.id);
+    else void startFullText(capture.id, { pdfUrl: capture.fullText?.pdfUrl, doi: typeof message.doi === "string" ? message.doi.slice(0, 200) : undefined });
+    return { ok: true };
+  }
+  if (message.keyUi === "attachFullText") {
+    // "Attach full text" on a source already in the library: the same job as after a save.
+    const tab = await api.tabs.get(message.tabId), pageUrl = new URL(tab.url), expected = new URL(message.url); pageUrl.hash = ""; expected.hash = "";
+    if (pageUrl.href !== expected.href) throw Error("The page changed. Read it again before attaching.");
+    if (typeof message.sourceId !== "string" || !message.sourceId || message.sourceId.length > 200) throw Error("Choose a library source");
+    const capture = await createCapture({ tabId: tab.id, url: tab.url, sourceId: message.sourceId, workspaceId: message.workspaceId, title: String(message.title ?? tab.title ?? "").slice(0, 300), source: "existing", fullText: { state: "waiting" } });
+    void startFullText(capture.id, { pdfUrl: typeof message.pdfUrl === "string" ? message.pdfUrl : undefined, doi: typeof message.doi === "string" ? message.doi.slice(0, 200) : undefined });
+    return { capture };
+  }
+  if (message.keyUi === "rememberCapture") {
+    const tab = await api.tabs.get(message.tabId), site = new URL(tab.url).origin;
+    const { capturePreferences } = await api.storage.local.get("capturePreferences");
+    await api.storage.local.set({ capturePreferences: KeyBrowser.rememberCapture(capturePreferences, site, message.choice) });
+    return { ok: true };
+  }
   if (message.keyUi === "panelView") {
     if (!["document", "cite", "save"].includes(message.view) || !Number.isInteger(message.tabId)) throw Error("Choose a panel view and tab");
     return panel.remember(await api.tabs.get(message.tabId), message.view);
@@ -240,7 +280,11 @@ async function uiRequest(message) {
     const tab = Number.isInteger(message.tabId) ? await api.tabs.get(message.tabId) : (await api.tabs.query({ active: true, currentWindow: true }))[0];
     if (!tab) throw Error("Choose a browser tab");
     const { documentSettings = {} } = await api.storage.local.get("documentSettings");
-    return { ...await panel.state(tab.id), documentSettings: KeyBrowser.documentSettings(documentSettings[KeyBrowser.documentKey(tab.url)]), tab: { id: tab.id, url: tab.url, title: tab.title, favIconUrl: tab.favIconUrl } };
+    const { capturePreferences } = await api.storage.local.get("capturePreferences"), { settings } = await api.storage.local.get("settings");
+    let site = ""; try { site = new URL(tab.url).origin; } catch {}
+    const defaults = KeyBrowser.settings(settings);
+    return { ...await panel.state(tab.id), documentSettings: KeyBrowser.documentSettings(documentSettings[KeyBrowser.documentKey(tab.url)]), tab: { id: tab.id, url: tab.url, title: tab.title, favIconUrl: tab.favIconUrl },
+      captures: await capturesFor(tab), captureChoice: KeyBrowser.captureChoice(KeyBrowser.capturePreferences(capturePreferences), site, { fullText: defaults.fullText, transcript: defaults.transcript, readingList: defaults.saveTo === "readingList" }) };
   }
   if (["search", "cite"].includes(message.keyUi)) {
     const payload = message.keyUi === "search" ? { query: message.query, workspaceId: message.workspaceId } : { ids: message.ids, workspaceId: message.workspaceId, ...(message.items ? { items: message.items } : {}), ...(message.style ? { style: message.style } : {}), ...(message.locale ? { locale: message.locale } : {}) };
@@ -344,13 +388,14 @@ async function poll() {
   polling = false;
 }
 api.alarms.create("key-poll", { periodInMinutes: 0.5 });
-api.alarms.onAlarm.addListener(() => void poll());
+api.alarms.onAlarm.addListener(() => { void poll(); void expireCaptures(); });
 api.runtime.onStartup.addListener(() => void poll());
 api.runtime.onInstalled.addListener(() => void poll());
 void poll();
 
 // ── The PDF ──
 async function hand(tabId, job, url, blob) {
+  if (job.local) return handLocal(tabId, job, url, blob);
   try {
     const head = new TextDecoder("latin1").decode(await blob.slice(0, 5).arrayBuffer());
     if (head !== "%PDF-") throw Error(`not a PDF (${blob.size} bytes)`);
@@ -367,6 +412,17 @@ async function refetch(tabId, job, url) {
   if (job.delivering) return;
   await update(tabId, { delivering: true });
   await report(job.id, "fetching", new URL(url).hostname);
+  if (job.local) {
+    // A capture shows its download as it goes.
+    let last = 0;
+    const progress = (bytes, total) => { if (Date.now() - last < 250) return; last = Date.now(); void patchCapture(job.local, c => { c.fullText = { ...c.fullText, state: "downloading", bytes, ...(total ? { total } : {}) }; }); };
+    try {
+      const blob = await KeyBrowser.readPdf(await fetch(url, { credentials: "include" }), undefined, progress);
+      return handLocal(tabId, job, url, blob);
+    } catch (error) {
+      return finish(tabId, /not a PDF/.test(error.message) ? "not-pdf" : "failed", String(error.message ?? error));
+    }
+  }
   const blob = await fetch(url, { credentials: "include" }).then((r) => r.blob()).catch(() => new Blob([]));
   await hand(tabId, job, url, blob);
 }
@@ -492,6 +548,8 @@ async function guide(tabId, job, what) {
 }
 /** Key is told that the tab needs the person, and the page says what for. */
 async function needsYou(tabId, job, what, host) {
+  // A capture after a save does not wait: it saves the page instead, and the person can retry.
+  if (job.local) return finish(tabId, what === "check" ? "check" : what === "sign-in" ? "sign-in" : "no-pdf", host);
   await guide(tabId, job, what).catch(() => undefined);
   return report(job.id, "needs-you", `${what}|${host}`);
 }
@@ -538,7 +596,7 @@ api.tabs.onUpdated.addListener((tabId, change, tab) => {
     if (seen?.signIn) return needsYou(tabId, job, "sign-in", host);
     if (job.refused) return finish(tabId, "refused", `${job.refused}|${job.refusedBy ?? host}`);
     // The article's page (not what the PDF's own address answered with instead of a PDF).
-    if (!job.direct) await sendPage(tabId, job, tab.url ?? "").catch(() => undefined);
+    if (!job.direct && !job.local) await sendPage(tabId, job, tab.url ?? "").catch(() => undefined);
     if (seen?.pdf && job.followed < 2) {
       await update(tabId, { followed: job.followed + 1 });
       await report(job.id, "page", host);
@@ -594,3 +652,166 @@ async function restoreContentScripts() {
   await api.storage.session.set({ contentReady: true });
 }
 void restoreContentScripts().catch(() => undefined);
+
+// ── Full text and transcripts after a save ──
+// A capture is one saved source's follow-up work, kept in session storage so it outlives the
+// panel: its full text (the PDF through a background tab in the "Key" group, else the page) and
+// its transcript (the video's captions, read in the page). The panel shows it while it runs and
+// when it is opened again on that tab.
+const FULL_TEXT_MS = 90_000;
+const captures = async () => (await api.storage.session.get("captures")).captures ?? {};
+let captureWrites = Promise.resolve();
+/** Changes one capture (in order with every other change) and tells the panel. */
+function patchCapture(id, change) {
+  const run = async () => {
+    const all = await captures();
+    if (!all[id]) return undefined;
+    change(all[id]);
+    const record = KeyBrowser.captureRecord(all[id]);
+    all[id] = record;
+    await api.storage.session.set({ captures: all });
+    void api.runtime.sendMessage?.({ keyCapture: record })?.catch?.(() => {});
+    return record;
+  };
+  captureWrites = captureWrites.then(run, run);
+  return captureWrites;
+}
+async function createCapture(fields) {
+  const id = `c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+  const run = async () => {
+    const all = await captures();
+    // Keep the 30 most recent.
+    const kept = Object.values(all).sort((a, b) => b.startedAt - a.startedAt).slice(0, 29);
+    const record = KeyBrowser.captureRecord({ ...fields, id, startedAt: Date.now() });
+    await api.storage.session.set({ captures: Object.fromEntries([...kept, record].map(c => [c.id, c])) });
+    void api.runtime.sendMessage?.({ keyCapture: record })?.catch?.(() => {});
+    return record;
+  };
+  captureWrites = captureWrites.then(run, run);
+  return captureWrites;
+}
+const sameDocument = (a, b) => { try { const x = new URL(a), y = new URL(b); x.hash = ""; y.hash = ""; return x.href === y.href; } catch { return false; } };
+async function capturesFor(tab) {
+  return Object.values(await captures()).filter(c => c.tabId === tab.id && sameDocument(c.url, tab.url)).sort((a, b) => b.startedAt - a.startedAt);
+}
+const hostOf = url => { try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return ""; } };
+
+async function startFullText(id, { pdfUrl, doi } = {}) {
+  const capture = (await captures())[id];
+  if (!capture) return;
+  const pdf = typeof pdfUrl === "string" && /^https:\/\//.test(pdfUrl) ? pdfUrl : undefined;
+  const start = pdf ?? capture.url;
+  await patchCapture(id, c => { c.fullText = { state: "looking", host: hostOf(start), ...(pdf ? { pdfUrl: pdf } : {}) }; });
+  if (!/^https:\/\//.test(start)) return fullTextFallback(id, "no-pdf");
+  try {
+    const target = (await api.windows.getAll({ windowTypes: ["normal"] })).find(w => !w.incognito)?.id;
+    const tab = target === undefined ? (await api.windows.create(FIREFOX ? { url: start } : { url: start, focused: false })).tabs[0] : await api.tabs.create({ url: start, active: false, windowId: target });
+    const all = await jobs();
+    // Straight to the PDF's own address when the page named one, else the article's page.
+    all[tab.id] = { id: `local:${id}`, local: id, url: start, followed: 0, started: Date.now(), deadline: Date.now() + FULL_TEXT_MS, stay: false, pdf, direct: !!pdf, title: capture.title, doi: typeof doi === "string" ? doi : "" };
+    await save(all);
+    await keyGroup(tab.windowId, tab.id).catch(() => undefined);
+    // (A test's process need not wait for it.)
+    setTimeout(() => void expireCaptures(), FULL_TEXT_MS + 1000)?.unref?.();
+  } catch (error) {
+    await fullTextFallback(id, "failed", String(error.message ?? error));
+  }
+}
+/** Full-text jobs past their time end, their pages saved instead. */
+async function expireCaptures() {
+  const all = await jobs();
+  for (const [tabId, job] of Object.entries(all)) if (job.local && !job.child && job.deadline && job.deadline < Date.now() && !job.delivering) await finish(Number(tabId), "timeout", "");
+}
+async function localStatus(id, status, detail) {
+  if (status === "opened" || status === "page") return patchCapture(id, c => { c.fullText = { ...c.fullText, state: "looking", ...(detail ? { host: detail.replace(/^www\./, "") } : {}) }; });
+  if (status === "fetching") return patchCapture(id, c => { c.fullText = { ...c.fullText, state: "downloading", host: detail.replace(/^www\./, "") }; });
+  if (["no-pdf", "refused", "check", "sign-in", "not-pdf", "timeout", "closed", "failed"].includes(status)) return fullTextFallback(id, status, detail);
+}
+async function handLocal(tabId, job, url, blob) {
+  try {
+    const head = new TextDecoder("latin1").decode(await blob.slice(0, 5).arrayBuffer());
+    if (head !== "%PDF-") return finish(tabId, "not-pdf", `${blob.size} bytes`);
+    const capture = (await captures())[job.local];
+    if (!capture) return finish(tabId, "", "");
+    await patchCapture(job.local, c => { c.fullText = { ...c.fullText, state: "saving", bytes: blob.size, total: blob.size }; });
+    const params = new URLSearchParams({ url, sourceId: capture.sourceId, fullText: "1", ...(capture.workspaceId ? { workspaceId: capture.workspaceId } : {}) });
+    const sent = await key(`/clip-pdf?${params}`, { method: "POST", headers: { "content-type": "application/pdf" }, body: blob });
+    const answer = await sent.json().catch(() => ({}));
+    if (!sent.ok) throw Error(answer.error || `Key answered ${sent.status}`);
+    // Done: the tab goes, and nothing more is reported for this job.
+    const all = await jobs();
+    for (const id of Object.keys(all).filter(id => all[id].id === job.id)) { delete all[id]; await api.tabs.remove(Number(id)).catch(() => undefined); }
+    await save(all);
+    await patchCapture(job.local, c => { c.fullText = { state: "pdf", host: hostOf(url), bytes: blob.size }; });
+  } catch (error) {
+    await finish(tabId, "failed", String(error.message ?? error));
+  }
+}
+/** No PDF: the page becomes the full text (Key kept it when the source was saved; else it is read
+ * again from the tab when the tab is still on it). */
+async function fullTextFallback(id, reason, detail = "") {
+  const capture = (await captures())[id];
+  if (!capture || ["pdf", "page"].includes(capture.fullText?.state)) return;
+  await patchCapture(id, c => { c.fullText = { ...c.fullText, state: "saving", reason }; });
+  const send = async html => {
+    const response = await key("/full-text", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ sourceId: capture.sourceId, workspaceId: capture.workspaceId || undefined, url: capture.url, reason, ...(html ? { html } : {}) }) });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) throw Error(result.error || "Key could not save the page");
+    return result;
+  };
+  try {
+    let result;
+    try { result = await send(); } catch (error) {
+      const tab = await api.tabs.get(capture.tabId).catch(() => undefined);
+      if (!tab || !sameDocument(tab.url, capture.url)) throw error;
+      const page = await captureTab(tab.id, {});
+      if (!page?.html) throw error;
+      result = await send(page.html);
+    }
+    await patchCapture(id, c => { c.fullText = { state: "page", reason, mode: result.mode === "article" ? "article" : "page", ...(c.fullText?.pdfUrl ? { pdfUrl: c.fullText.pdfUrl } : {}) }; });
+  } catch (error) {
+    await patchCapture(id, c => { c.fullText = { state: "failed", reason, detail: String(error.message ?? error).slice(0, 300), ...(c.fullText?.pdfUrl ? { pdfUrl: c.fullText.pdfUrl } : {}) }; });
+  }
+}
+
+/** The page's captions (captions-page.js, the `readCaptions` capability), in the page's own world. */
+async function readCaptions(tabId) {
+  if (api.scripting) {
+    await api.scripting.executeScript({ target: { tabId }, world: "MAIN", files: ["captions-page.js"] });
+    // The reader's languages are the page's own (navigator.languages there).
+    const [answer] = await api.scripting.executeScript({ target: { tabId }, world: "MAIN", func: () => globalThis.keyReadCaptions(document, { languages: [...(navigator.languages ?? [])].slice(0, 8) }) });
+    return answer?.result;
+  }
+  await api.tabs.executeScript(tabId, { file: "captions-page.js" });
+  return (await api.tabs.executeScript(tabId, { code: "keyReadCaptions(document, { languages: [...(navigator.languages || [])].slice(0, 8) })" }))[0];
+}
+async function startTranscript(id) {
+  const capture = (await captures())[id];
+  if (!capture) return;
+  await patchCapture(id, c => { c.transcript = { state: "looking" }; });
+  try {
+    const tab = await api.tabs.get(capture.tabId).catch(() => undefined);
+    if (!tab || !sameDocument(tab.url, capture.url)) throw Error("The video’s page was left. Open it again, then retry.");
+    const found = await readCaptions(tab.id);
+    if (!found || found.error) throw Error(found?.error || "The page did not answer. Reload it, then retry.");
+    if (found.none) return void await patchCapture(id, c => { c.transcript = { state: "none", provider: found.provider }; });
+    let payload = found.payload;
+    if (!payload && found.track) {
+      if (!/^https?:\/\//.test(found.track.url)) throw Error("The caption file has no web address");
+      const response = await fetch(found.track.url, { credentials: "omit" });
+      if (!response.ok) throw Error(`The caption file answered ${response.status}`);
+      const text = await response.text();
+      if (text.length > 4 * 1024 * 1024) throw Error("The captions are larger than 4 MB");
+      payload = { ...found.track, text };
+    }
+    if (!payload?.text) throw Error("The captions were empty");
+    const track = { language: payload.language || undefined, label: payload.label || undefined, autoGenerated: payload.autoGenerated === true, provider: found.provider };
+    await patchCapture(id, c => { c.transcript = { state: "saving", ...track }; });
+    const response = await key("/transcript", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ sourceId: capture.sourceId, workspaceId: capture.workspaceId || undefined, text: payload.text, format: payload.format, provider: found.provider, ...(track.language ? { language: track.language } : {}), ...(track.label ? { label: track.label } : {}), autoGenerated: track.autoGenerated, url: capture.url, via: payload.via === "panel" ? "panel" : "track" }) });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) throw Error(result.error || "Key could not save the transcript");
+    await patchCapture(id, c => { c.transcript = { state: "saved", ...track, cues: result.cues }; });
+  } catch (error) {
+    await patchCapture(id, c => { c.transcript = { ...c.transcript, state: "failed", detail: String(error.message ?? error).slice(0, 300) }; });
+  }
+}

@@ -42,7 +42,22 @@
 
     if (state.saved) {
       const saved = state.saved, where = collectionName(state.draft?.collectionId) ?? state.workspace.name;
-      const box = ui.state({ icon: 'checkCircle', tone: 'success', title: saved.updated ? `Updated in ${where}` : `Saved to ${where}`, detail: saved.title,
+      const capture = state.capture ?? saved.capture;
+      // While the source saves, and while its full text or transcript follows, the lines say how far each is.
+      if (saved.pending || capture) {
+        const box = el('section', 'saved-progress'); box.setAttribute('aria-labelledby', 'saved-title');
+        const head = el('div', 'saved-head'), tile = el('div', `state-icon ${saved.pending ? '' : 'success'}`.trim()); tile.append(icon(saved.pending ? 'save' : 'checkCircle', 20));
+        const words = el('div', 'saved-words'), h = el('h1', '', saved.pending ? (saved.readingList ? 'Adding to your reading list…' : `Saving to ${where}…`) : saved.updated || capture?.source === 'updated' ? `Updated in ${where}` : capture?.source === 'existing' ? 'Attaching full text' : saved.readingList ? 'Added to your reading list' : `Saved to ${where}`); h.id = 'saved-title';
+        words.append(h, el('p', 'state-detail', saved.title || capture?.title)); head.append(tile, words); box.append(head);
+        const lines = K.createCaptureLines({ doc, send, sourceHref, saved, capture, notice: state.notice });
+        box.append(lines);
+        const actions = el('div', 'actions'); const id = saved.id ?? capture?.sourceId;
+        if (id) actions.append(link('Open in Key', sourceHref(id), { kind: 'primary', icon: 'open' }), button('Cite', { icon: 'quote', onClick: cite }));
+        if (id) box.append(actions);
+        box.captureChanged = next => lines.update({ capture: next });
+        return box;
+      }
+      const box = ui.state({ icon: 'checkCircle', tone: 'success', title: saved.updated ? `Updated in ${where}` : saved.readingList ? 'Added to your reading list' : `Saved to ${where}`, detail: saved.title,
         actions: [link('Open in Key', sourceHref(saved.id), { kind: 'primary', icon: 'open' }), button('Cite', { icon: 'quote', onClick: cite })] });
       if (saved.pdfError) { const warn = el('p', 'inline-note attention'); warn.append(icon('alert'), el('span', '', `The page was saved without its PDF. ${saved.pdfError}`)); box.querySelector('.actions').before(warn); }
       else if (saved.pdfSaved) { const ok = el('p', 'inline-note'); ok.append(icon('pdf'), el('span', '', 'PDF attached')); box.querySelector('.actions').before(ok); }
@@ -50,12 +65,14 @@
     }
 
     const preview = state.preview, candidate = preview.candidate ?? {}, draft = K.saveDraft(state.draft);
+    let typeChanged = () => {};
     const form = el('form', 'save-form'); form.noValidate = true; form.setAttribute('aria-label', 'Source to save');
     const errorBox = el('p', 'form-error'); errorBox.setAttribute('role', 'alert');
     const persist = () => { try { changed(K.saveDraft(draft)); } catch (error) { errorBox.textContent = error.message; } };
     const value = key => draft.patch[key] ?? candidate[key] ?? '';
     const setValue = (key, v) => { if (v === (candidate[key] ?? '')) delete draft.patch[key]; else draft.patch[key] = v; persist(); };
 
+    const pdfUrl = preview.hints?.find(h => h.mediaType === 'application/pdf')?.url;
     // Matches: one certain match turns Save into Update; a possible match offers it.
     const hit = preview.matches?.find(m => m.certain), possible = !hit && preview.matches?.find(m => !m.certain);
     if (hit && draft.updateId === undefined) draft.updateId = hit.sourceId;
@@ -71,6 +88,18 @@
       } });
       update.setAttribute('aria-pressed', String(updating())); update.title = 'Update the library source with this page instead of saving a copy';
       const actions = el('div', 'match-actions'); actions.append(link('Open', sourceHref(match.sourceId), { kind: 'quiet small' }), update);
+      // A source already in the library can still get this page's full text, the same way a save does.
+      if (hit && K.isAcademicType(value('itemType'))) {
+        const attach = button('Attach full text', { kind: 'quiet small', icon: 'fullText', onClick: async () => {
+          attach.disabled = true;
+          try {
+            const answer = await send({ keyUi: 'attachFullText', tabId: state.tab.id, url: state.tab.url, workspaceId: state.workspace.id, sourceId: match.sourceId, title: match.title ?? value('title'), ...(pdfUrl ? { pdfUrl } : {}), ...(value('doi') ? { doi: value('doi') } : {}) });
+            changed(K.saveDraft(draft), { id: match.sourceId, title: match.title ?? value('title'), capture: answer.capture, attached: true });
+          } catch (error) { errorBox.textContent = error.message; attach.disabled = false; }
+        } });
+        attach.title = 'Find the PDF through this browser, else keep this page, as the source’s full text';
+        actions.append(attach);
+      }
       const glyph = el('span', 'match-icon'); glyph.append(icon(hit ? 'checkCircle' : 'library'));
       banner.append(glyph, text, actions); form.append(banner);
     }
@@ -82,10 +111,9 @@
     const types = K.itemTypes.map(([v, label]) => [v, label]);
     if (!types.some(t => t[0] === chosenType)) types.push([chosenType, typeLabel(chosenType) ?? chosenType]);
     const type = chipSelect({ label: 'Item type', icon: K.typeIcon(chosenType), options: types, value: chosenType, className: 'type-chip', onChange: v => {
-      draft.patch.itemType = v; type.querySelector('svg').replaceWith(icon(K.typeIcon(v))); drawFields(v); persist();
+      draft.patch.itemType = v; type.querySelector('svg').replaceWith(icon(K.typeIcon(v))); drawFields(v); typeChanged(v); persist();
     } });
     head.append(type);
-    const pdfUrl = preview.hints?.find(h => h.mediaType === 'application/pdf')?.url;
     if (!pdfUrl) draft.savePdf = false;
     if (pdfUrl) { const badge = el('span', 'badge'); badge.append(icon('pdf', 12), el('span', '', 'PDF')); badge.title = 'A PDF was found for this page'; head.append(badge); }
     card.append(head);
@@ -162,6 +190,18 @@
     // Destination.
     const destination = el('section', 'save-to'); destination.setAttribute('aria-labelledby', 'save-to-title');
     const heading = el('h2', 'section-title', 'Save to'); heading.id = 'save-to-title'; destination.append(heading);
+    // Library or reading list: the reading list is the library's "To read", so a collection still applies.
+    const choiceNow = state.captureChoice ?? {};
+    if (draft.readingList === undefined && choiceNow.readingList) draft.readingList = true;
+    const where = el('div', 'segmented save-mode'); where.setAttribute('role', 'radiogroup'); where.setAttribute('aria-label', 'Save to');
+    for (const [key, label] of [[false, 'Library'], [true, 'Reading list']]) {
+      const option = el('button', 'segment', label); option.type = 'button'; option.setAttribute('role', 'radio'); option.dataset.readingList = String(key);
+      option.addEventListener('click', () => { if (key) draft.readingList = true; else delete draft.readingList; drawMode(); labelSubmit(); persist(); void send({ keyUi: 'rememberCapture', tabId: state.tab.id, choice: { readingList: key } }).catch(() => {}); });
+      where.append(option);
+    }
+    where.addEventListener('keydown', e => { if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return; e.preventDefault(); const next = where.querySelector(`[data-reading-list="${String(!draft.readingList)}"]`); next.click(); next.focus(); });
+    const drawMode = () => { for (const o of where.children) { const on = o.dataset.readingList === String(!!draft.readingList); o.setAttribute('aria-checked', String(on)); o.tabIndex = on ? 0 : -1; } };
+    drawMode(); const headRow = el('div', 'save-to-head'); heading.replaceWith(headRow); headRow.append(heading, where);
     const picker = el('div', 'collection-picker');
     const current = el('button', 'collection-current'); current.type = 'button'; current.setAttribute('aria-expanded', 'false'); current.setAttribute('aria-controls', 'collection-list');
     const drawCurrent = () => {
@@ -206,13 +246,27 @@
     const note = el('textarea', 'note-input'); note.name = 'note'; note.rows = 1; note.value = draft.note; note.placeholder = 'Add a note'; note.maxLength = 10000; note.setAttribute('aria-label', 'Note');
     note.addEventListener('input', () => { draft.note = note.value; persist(); });
     const noteRow = el('div', 'stack-row'); noteRow.append(icon('note'), autosize(note)); destination.append(noteRow);
-    if (pdfUrl) {
-      const toggle = el('label', 'switch-row'); const text = el('span', 'switch-text'); text.append(el('span', '', 'Save PDF'));
-      let host = ''; try { host = new URL(pdfUrl).hostname.replace(/^www\./, ''); } catch {}
-      text.append(el('span', 'switch-detail', `Downloaded through this browser${host ? ` from ${host}` : ''}`));
-      const checkbox = el('input', 'switch'); checkbox.type = 'checkbox'; checkbox.name = 'savePdf'; checkbox.setAttribute('role', 'switch'); checkbox.checked = draft.savePdf; checkbox.addEventListener('change', () => { draft.savePdf = checkbox.checked; persist(); });
-      const glyph = icon('pdf'); toggle.append(glyph, text, checkbox); destination.append(toggle);
+    // Full text for academic items, a transcript for videos: each a switch, remembered per site.
+    const choice = state.captureChoice ?? { fullText: true, transcript: true };
+    const captureSwitch = (key, label, detail, glyph) => {
+      const toggle = el('label', 'switch-row'); const words = el('span', 'switch-text'); words.append(el('span', '', label), el('span', 'switch-detail', detail));
+      const checkbox = el('input', 'switch'); checkbox.type = 'checkbox'; checkbox.name = key; checkbox.setAttribute('role', 'switch');
+      checkbox.checked = draft[key] ?? choice[key] ?? true; draft[key] = checkbox.checked;
+      checkbox.addEventListener('change', () => { draft[key] = checkbox.checked; persist(); void send({ keyUi: 'rememberCapture', tabId: state.tab.id, choice: { [key]: checkbox.checked } }).catch(() => {}); });
+      toggle.append(icon(glyph), words, checkbox); return toggle;
+    };
+    const captureRows = el('div', 'capture-switches'); destination.append(captureRows);
+    function drawSwitches(type) {
+      captureRows.replaceChildren();
+      if (K.isAcademicType(type)) {
+        let host = ''; try { host = new URL(pdfUrl ?? state.tab.url).hostname.replace(/^www\./, ''); } catch {}
+        captureRows.append(captureSwitch('fullText', 'Capture full text', pdfUrl ? `The PDF through this browser${host ? ` from ${host}` : ''}, else this page` : 'The PDF through this browser, else this page', 'fullText'));
+      } else delete draft.fullText;
+      if (K.isVideoType(type)) captureRows.append(captureSwitch('transcript', 'Save transcript', 'Captions from this page, with their language', 'transcript'));
+      else delete draft.transcript;
     }
+    drawSwitches(chosenType);
+    typeChanged = drawSwitches;
     form.append(destination, errorBox);
 
     const footer = el('div', 'action-bar');
@@ -220,18 +274,26 @@
     function labelSubmit() {
       const name = collectionName(draft.collectionId) ?? state.workspace.name;
       submit.querySelector('.btn-label')?.remove();
-      submit.prepend(el('span', 'btn-label', draft.updateId ? 'Update in Key' : `Save to ${name}`));
+      submit.prepend(el('span', 'btn-label', draft.updateId ? 'Update in Key' : draft.readingList ? 'Add to reading list' : `Save to ${name}`));
     }
     labelSubmit(); footer.append(submit); form.append(footer);
+    if (state.saveError) errorBox.textContent = state.saveError;
     async function save() {
       if (submit.disabled) return;
       if (!(draft.patch.title ?? candidate.title ?? '').trim()) { errorBox.textContent = 'Add a title before saving.'; title.focus(); return; }
       submit.disabled = true; submit.querySelector('.btn-label').textContent = draft.updateId ? 'Updating…' : 'Saving…'; errorBox.textContent = '';
+      const itemType = value('itemType'), sent = K.saveDraft(draft);
+      const follows = { fullText: K.isAcademicType(itemType) && sent.fullText === true, transcript: K.isVideoType(itemType) && sent.transcript !== false };
+      // With a full text or transcript to follow, the progress lines show at once, the source first.
+      if (follows.fullText || follows.transcript) changed(sent, { pending: true, title: value('title'), ...follows, ...(draft.updateId ? { updated: true } : {}), ...(sent.readingList ? { readingList: true } : {}) });
       try {
-        const result = await send({ keyUi: 'save', tabId: state.tab.id, url: state.tab.url, workspaceId: state.workspace.id, intent: state.intent, draft: K.saveDraft(draft), ...(pdfUrl && draft.savePdf ? { pdfUrl } : {}) });
+        const result = await send({ keyUi: 'save', tabId: state.tab.id, url: state.tab.url, workspaceId: state.workspace.id, intent: state.intent, draft: sent, itemType, ...(value('doi') ? { doi: value('doi') } : {}), ...(pdfUrl ? { pdfUrl } : {}) });
         await send({ keyUi: 'rememberTarget', tabId: state.tab.id, target: { workspaceId: state.workspace.id, ...(draft.collectionId ? { collectionId: draft.collectionId } : {}) } }).catch(() => {});
-        changed(K.saveDraft(draft), { ...result, ...(draft.updateId ? { updated: true } : {}) });
-      } catch (error) { errorBox.textContent = `${error.message} Your edits are kept.`; submit.disabled = false; labelSubmit(); }
+        changed(sent, { ...result, ...(draft.updateId ? { updated: true } : {}) });
+      } catch (error) {
+        if (follows.fullText || follows.transcript) { changed(sent, null, `${error.message} Your edits are kept.`); return; }
+        errorBox.textContent = `${error.message} Your edits are kept.`; submit.disabled = false; labelSubmit();
+      }
     }
     form.addEventListener('submit', event => { event.preventDefault(); void save(); });
     form.addEventListener('keydown', event => { if (event.key === 'Enter' && (event.metaKey || event.ctrlKey) && !event.isComposing) { event.preventDefault(); void save(); } });

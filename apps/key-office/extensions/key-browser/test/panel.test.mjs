@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const K = require('../src/panel.js');
-for (const file of ['save-model.js', 'panel-protocol.js', 'panel-icons.js', 'panel-kit.js', 'panel-save.js', 'panel-cite.js', 'panel-document.js']) require(`../src/${file}`);
+for (const file of ['save-model.js', 'panel-protocol.js', 'panel-icons.js', 'panel-kit.js', 'capture-jobs.js', 'panel-capture.js', 'panel-save.js', 'panel-cite.js', 'panel-document.js']) require(`../src/${file}`);
 const html = readFileSync(new URL('../src/panel.html', import.meta.url), 'utf8');
 const base = { paired: true, connected: true, view: 'save', phase: 'ready', settings: { theme: 'light' }, tab: { id: 1, title: 'Highly accurate protein structure prediction with AlphaFold', url: 'https://www.nature.com/articles/example', favIconUrl: 'https://www.nature.com/favicon.ico' }, workspace: { id: 'w', name: 'Research' }, targets: { workspaces: [{ id: 'w', name: 'Research' }, { id: 'v', name: 'Teaching' }] } };
 const tick = () => new Promise(setImmediate);
@@ -95,7 +95,7 @@ test('theme styling only uses Key tokens and has focus, reduced motion and stron
   assert.doesNotMatch(css, /#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(|oklch\(/i);
   assert.match(css, /:focus-visible/); assert.match(css, /prefers-reduced-motion/); assert.match(css, /min-width: 320px/);
   assert.match(css, /:root\[data-theme="dark"\] \.tabs button\[aria-selected="true"\] \{ background: color-mix/);
-  assert.doesNotMatch(html, /footer|Your library, where you work/); assert.doesNotMatch(html, /⚙/);
+  assert.doesNotMatch(html, /panel-header|class="brand"|Your library, where you work/); assert.match(html, /<footer class="panel-footer">[\s\S]*id="connection"[\s\S]*id="settings"/); assert.doesNotMatch(html, /⚙/);
 });
 test('Save reads the page as soon as it opens: skeleton first, then the editable card, then Saved', async () => {
   const requests = []; let release;

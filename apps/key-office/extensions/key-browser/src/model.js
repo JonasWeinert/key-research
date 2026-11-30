@@ -20,6 +20,9 @@
       plainFormat: ["latex", "markdown", "pandoc"].includes(value?.plainFormat) ? value.plainFormat : "markdown",
       citeCommand: ["cite", "citep", "citet", "parencite", "textcite", "autocite"].includes(value?.citeCommand) ? value.citeCommand : "cite",
       floatingButton: value?.floatingButton !== false,
+      fullText: value?.fullText !== false,
+      transcript: value?.transcript !== false,
+      saveTo: value?.saveTo === "readingList" ? "readingList" : "library",
       docsClientId: typeof value?.docsClientId === "string" && /^[\w-]{6,120}\.apps\.googleusercontent\.com$/.test(value.docsClientId.trim()) ? value.docsClientId.trim() : "" };
   };
   K.recentClips = function (clips) {

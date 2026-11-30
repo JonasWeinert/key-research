@@ -11,6 +11,7 @@
     const list=(value,max)=>{if(!Array.isArray(value)||value.length>max||value.some(v=>typeof v!=='string'||v.length>500))throw Error('Invalid draft list');return [...new Set(value.map(v=>v.trim()).filter(Boolean))];};
     if(typeof (raw.note??'')!=='string'||(raw.note??'').length>10000)throw Error('Invalid draft note');
     return {patch,...(raw.authors===undefined?{}:{authors:list(raw.authors,200)}),tags:list(raw.tags??[],100),note:raw.note??'',savePdf:raw.savePdf!==false,
+      ...(typeof raw.fullText==='boolean'?{fullText:raw.fullText}:{}),...(typeof raw.transcript==='boolean'?{transcript:raw.transcript}:{}),...(raw.readingList===true?{readingList:true}:{}),
       ...(typeof raw.collectionId==='string'&&raw.collectionId.length<=200?{collectionId:raw.collectionId}:{}),...(typeof raw.updateId==='string'&&raw.updateId.length<=200?{updateId:raw.updateId}:{})};
   };
   K.creatorNames=candidate=>candidate.authors?.length?candidate.authors:(candidate.creators??[]).map(c=>{const n=c.creator??c;return n.literal||[n.given,n.family].filter(Boolean).join(' ');}).filter(Boolean);
