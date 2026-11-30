@@ -1,0 +1,81 @@
+import { PassThrough } from "node:stream";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import { startProxy } from "../../../../../packages/key-mcp/index.mjs";
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { ActionCatalogueService, type ActionHosts } from "../actions";
+import { WorkspaceActions } from "../actions-workspace";
+import { OfficeActions } from "../office-actions";
+import { uiActionSpecs } from "../../shared/actions-ui";
+import type { ActionCatalogue } from "../../shared/actions";
+import { ExternalActions } from "./dispatch";
+import { OfficeScope } from "./office-scope";
+import { ApiMcp } from "./mcp";
+import { ApiHttpHandler } from "./http";
+import { fixture, grant } from "./testing";
+import { request, MemoryResponse } from "./http-testing";
+import { inProcessApiFetch, sdkHttpClient } from "./mcp-testing";
+import { toolResult } from "./tools";
+let fixtureDirectory: string | undefined;
+afterEach(async () => { if (fixtureDirectory) await rm(fixtureDirectory, { recursive: true, force: true }); });
+const root = new URL("../../../../../../../", import.meta.url);
+const catalogue: ActionCatalogue = JSON.parse(readFileSync(new URL("docs/api/catalogue.json", root), "utf8"));
+function minimum(schema: any): unknown {
+  if (schema.enum) return schema.enum[0]; if (schema.const !== undefined) return schema.const;
+  if (schema.oneOf || schema.anyOf) return minimum((schema.oneOf ?? schema.anyOf)[0]);
+  const type = Array.isArray(schema.type) ? schema.type.find((t: string) => t !== "null") : schema.type;
+  if (type === "object") return Object.fromEntries((schema.required ?? []).map((key: string) => [key, minimum(schema.properties?.[key] ?? {})]));
+  if (type === "array") return Array.from({ length: schema.minItems ?? 0 }, () => minimum(schema.items ?? {}));
+  if (type === "integer" || type === "number") return schema.minimum ?? 1; if (type === "boolean") return false; return "fixture";
+}
+describe("exhaustive REST / SDK MCP catalogue contract", () => {
+  it("rejects a closed input for every exported action with identical Rust/Office/UI errors", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "key-api-contract-files-")), path = join(dir, "input.docx"); fixtureDirectory = dir; await writeFile(path, "No engine may open this fixture");
+    const cases = new Map(catalogue.actions.map(spec => [spec.name, { $b2_unknown: true, ...minimum(spec.params) as object, ...(spec.params.properties && Object.hasOwn(spec.params.properties as object, "workspaceId") ? { workspaceId: "w1" } : {}), ...(Object.hasOwn((spec.params.properties ?? {}) as object, "path") && (spec.params.required as string[] | undefined)?.includes("path") ? { path } : {}) }]));
+    const rustNames = catalogue.actions.filter(spec => spec.target !== "renderer" && !spec.name.startsWith("ui.") && !["citations.cite", "citations.refresh"].includes(spec.name));
+    const rust = JSON.parse(execFileSync(process.execPath, [fileURLToPath(new URL("apps/key-office/scripts/api-contract-fixture.mjs", root))], { input: JSON.stringify(rustNames.map(spec => ({ name: spec.name, target: spec.target, params: cases.get(spec.name) }))), encoding: "utf8", maxBuffer: 4 * 1024 * 1024 }));
+    const desktop: ActionCatalogue = { version: 1, actions: catalogue.actions.filter(spec => spec.target === "desktop") }, main: ActionCatalogue = { version: 1, actions: catalogue.actions.filter(spec => spec.name.startsWith("workspace.")) };
+    const mutate = vi.fn(() => { throw Error("Closed input attempted a mutation"); });
+    const transport = async (command: string, args: any): Promise<any> => {
+      if (command === "actions_list") return desktop; if (command === "actions_main_list") return main;
+      if (!["actions_run", "actions_main_prepare"].includes(command)) return mutate();
+      expect(args.params).toEqual(cases.get(args.action)); return { ok: false, error: rust[args.action] };
+    };
+    const office = new OfficeActions({ office: async (command, args) => {
+      if (command === "actions.list") return { result: { actions: catalogue.actions.filter(spec => spec.target === "office" && !["citations.cite", "citations.refresh"].includes(spec.name)) } };
+      expect(command).toBe("actions.run"); expect(args.params).toEqual(cases.get(args.action as string)); throw Error(rust[args.action as string]);
+    }, library: mutate });
+    const windows = fixture();
+    const service = new ActionCatalogueService({ desktop: transport as ActionHosts["desktop"], office,
+      main: new WorkspaceActions({ registry: { invoke: transport, rename: mutate, setAppearance: mutate }, refreshWorkspaces: mutate, launcherChanged: mutate }),
+      ui: { list: uiActionSpecs, run: (name, params) => windows.service.run(name, params) },
+    });
+    const client = { id: "client", name: "Contract", createdAt: "", grant: grant({ fileRoots: ["/"] }) };
+    const actions = new ExternalActions({ catalogue: service, credentials: { current: async () => client }, office: new OfficeScope({ ownerOf: () => "w1", info: async () => ({ path: null }) }) });
+    const mcp = new ApiMcp(actions), token = `key_${"a".repeat(43)}`;
+    const handler = new ApiHttpHandler({ credentials: { authenticate: async value => value === token ? client : undefined }, actions, mcp: (id, w, req, res) => mcp.handle(id, w, req, res) });
+    const { client: sdk } = await sdkHttpClient(handler, token);
+    const input = new PassThrough(), output = new PassThrough();
+    const proxy = await startProxy({ environment: { KEY_API_TOKEN: token, KEY_WORKSPACE_ID: "w1" }, input, output, fetch: inProcessApiFetch(handler) });
+    const stdio = new Client({ name: "stdio-contract", version: "1" });
+    await stdio.connect(new StdioServerTransport(output, input));
+    try {
+      expect((await stdio.listTools()).tools.map(tool => tool.name)).toEqual(catalogue.actions.map(spec => spec.name));
+      expect((await sdk.listTools()).tools.map(tool => tool.name)).toEqual(catalogue.actions.map(spec => spec.name));
+      for (const spec of catalogue.actions) {
+        const params = cases.get(spec.name)!, res = new MemoryResponse();
+        await handler.handle(request(JSON.stringify(params), { authorization: `Bearer ${token}`, "content-type": "application/json" }, `/v1/actions/${spec.name}?workspaceId=w1`, "POST"), res.response, 47616);
+        const reply = res.body as any; expect(reply.ok, spec.name).toBe(false); expect(reply.error?.message, spec.name).toContain("$b2_unknown");
+        expect(await sdk.callTool({ name: spec.name, arguments: params }), spec.name).toEqual(toolResult(reply));
+        expect(await stdio.callTool({ name: spec.name, arguments: params }), spec.name).toEqual(toolResult(reply));
+      }
+      expect(mutate).not.toHaveBeenCalled(); expect(windows.activate).not.toHaveBeenCalled(); expect(windows.close).not.toHaveBeenCalled();
+    } finally { await stdio.close(); await proxy.close(); input.destroy(); output.destroy(); await sdk.close(); await rm(dir, { recursive: true, force: true }); }
+  }, 120_000);
+});

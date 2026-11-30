@@ -198,7 +198,7 @@ Use focused typechecking/builds and preserve supplied Cargo target/profile varia
   Test: `main/api/mcp.test.ts` using SDK clients and in-memory HTTP streams.
 - [x] 11 Add the `key-mcp` stdio launcher connecting to the running app.
   Test: `packages/key-mcp` launcher tests (SDK stdio, token handling, shutdown and errors).
-- [ ] 12 Prove every live catalogue action reachable through REST and SDK MCP identically.
+- [x] 12 Prove every live catalogue action reachable through REST and SDK MCP identically.
   Test: `main/api/contracts.test.ts` (all names, unknown/closed params, scope/routing parity).
 - [x] 13 Generate API/MCP reference and B3 connection instructions deterministically.
   Test: `scripts/api-reference.test.mjs` and generation drift check.
