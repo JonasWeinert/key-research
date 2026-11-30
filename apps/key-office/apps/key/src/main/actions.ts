@@ -187,6 +187,10 @@ export class ActionCatalogueService {
         if (!this.hosts.runtime) return fail(name, "target_unavailable", "The plugin's runtime is not running");
         return await this.hosts.runtime.run(decision.owner, name, params) as T;
       }
+      // The scheduler's ledger is the kernel's (crates/key-kernel/src/ledger.rs): its actions run
+      // there, not in a workspace host. A database's residency still runs in its host, which
+      // reports it to the kernel.
+      if (decision.owner === "org.key.kernel" && name.startsWith("scheduler.") && name !== "scheduler.residency.set") return await this.kernel().scheduler.action<T>(name, params);
       if (name.startsWith("workspace.") && decision.route !== "desktop") return fail(name, "unknown_action", "No such workspace action");
       // Desktop edits must not start or depend on the Office engines for discovery.
       if (decision.route === "desktop") return await this.runDesktop<T>(name, params, options, caller);

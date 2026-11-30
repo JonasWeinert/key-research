@@ -1,8 +1,12 @@
-// The kernel scheduler's ledger in this host (crates/key-scheduler) until key-kernel-host (K1)
-// takes it over: every command is booked to the plugin that owns it (its catalogue action's
-// manifest owner, else the layer map's command families below), background loops take their
-// slots from it, a shown database holds org.key.databases, and the `scheduler.*` actions read
-// and steer it. The Mac's idle, power, thermal and memory signals come from key-scheduler.
+// This host's side of the kernel scheduler (crates/key-scheduler). Every command is booked to
+// the plugin that owns it (its catalogue action's manifest owner, else the layer map's command
+// families below), background loops take slots, and a shown database holds org.key.databases.
+//
+// Under Key the kernel's ledger (key-kernel-host, crates/key-kernel/src/ledger.rs) is the only
+// authority: main attaches this host with `scheduler_remote` (in its prelude), and from then on
+// background slots are requested from and returned to the kernel and usage is reported to it,
+// over this host's own channel (events to main, `scheduler_remote` requests back). The local
+// ledger below only serves a host run on its own (tests, tools), and the owner lookup.
 use crate::ipc::{Output, arg, json_output};
 use key_scheduler::{Class, Kind, Limits, Policy, ResidentBudget, Residency, Trigger, live::Live, signals};
 use serde_json::Value as Json;
@@ -114,6 +118,80 @@ pub fn plugin_for_command(command: &str) -> Option<&'static str> {
     FAMILIES.iter().find(|(prefix, _)| command.starts_with(prefix)).map(|(_, plugin)| *plugin)
 }
 
+/// The kernel's ledger, when main attached this host to it.
+#[derive(Default)]
+struct RemoteState {
+    attached: bool,
+    next_ticket: u64,
+    granted: std::collections::BTreeSet<u64>,
+    held: std::collections::BTreeSet<String>,
+    background_limit: usize,
+}
+struct Remote {
+    state: std::sync::Mutex<RemoteState>,
+    changed: std::sync::Condvar,
+}
+fn remote() -> &'static Remote {
+    static REMOTE: OnceLock<Remote> = OnceLock::new();
+    REMOTE.get_or_init(|| Remote { state: Default::default(), changed: Default::default() })
+}
+fn remote_state() -> std::sync::MutexGuard<'static, RemoteState> {
+    remote().state.lock().unwrap_or_else(|e| e.into_inner())
+}
+/// Whether the kernel holds the ledger for this host.
+pub fn attached() -> bool {
+    remote_state().attached
+}
+fn report(entry: Json) {
+    crate::events::emit("scheduler.report", serde_json::json!({"reports": [entry]}));
+}
+/// How long a permit waits for the kernel before the work runs anyway: a kernel that is down
+/// must not stall a host's loops (they hold rather than wait where it matters).
+const PERMIT_PATIENCE: std::time::Duration = std::time::Duration::from_secs(120);
+
+/// `scheduler_remote`: main attaches the host, hands it granted permits, and tells it what is held.
+fn remote_command(args: &Json) -> Result<Output, String> {
+    let mut state = remote_state();
+    if let Some(attach) = args.get("attach").and_then(Json::as_bool) {
+        state.attached = attach;
+    }
+    for ticket in args.get("granted").and_then(Json::as_array).into_iter().flatten().filter_map(Json::as_u64) {
+        state.granted.insert(ticket);
+    }
+    if let Some(held) = args.get("held").and_then(Json::as_array) {
+        state.held = held.iter().filter_map(Json::as_str).map(String::from).collect();
+    }
+    if let Some(limit) = args.get("backgroundLimit").and_then(Json::as_u64) {
+        state.background_limit = limit as usize;
+    }
+    let attached = state.attached;
+    drop(state);
+    remote().changed.notify_all();
+    json_output(serde_json::json!({"attached": attached}))
+}
+
+/// A background slot from the kernel: requested by event, granted by `scheduler_remote`.
+fn remote_background<T>(plugin: &str, f: impl FnOnce() -> T) -> T {
+    let ticket = {
+        let mut state = remote_state();
+        state.next_ticket += 1;
+        state.next_ticket
+    };
+    let asked = crate::events::emit("scheduler.permit.request", serde_json::json!({"ticket": ticket, "plugin": plugin, "class": "background", "kind": "work"}));
+    if asked {
+        let deadline = std::time::Instant::now() + PERMIT_PATIENCE;
+        let mut state = remote_state();
+        while state.attached && !state.granted.contains(&ticket) && std::time::Instant::now() < deadline {
+            state = remote().changed.wait_timeout(state, std::time::Duration::from_millis(500)).unwrap_or_else(|e| e.into_inner()).0;
+        }
+        state.granted.remove(&ticket);
+    }
+    let meter = key_scheduler::live::Meter::start();
+    let result = f();
+    crate::events::emit("scheduler.permit.finish", serde_json::json!({"ticket": ticket, "usage": meter.usage(), "ok": true}));
+    result
+}
+
 /// The plugin a request is booked to: its catalogue action's owner, else its command family.
 pub fn plugin_for(command: &str, action: Option<&str>) -> Option<String> {
     if let Some(owner) = action.and_then(|a| live().with(|s, _| s.owner_of(a).map(String::from))) {
@@ -125,6 +203,9 @@ pub fn plugin_for(command: &str, action: Option<&str>) -> Option<String> {
 /// Books a finished command (what the user or a view asked for) to its plugin.
 pub fn book(command: &str, action: Option<&str>, usage: key_scheduler::Usage, ok: bool) {
     if let Some(plugin) = plugin_for(command, action) {
+        if attached() {
+            return report(serde_json::json!({"kind": "call", "plugin": plugin, "action": action.unwrap_or(command), "usage": usage, "ok": ok}));
+        }
         let trigger = Trigger::Action(action.unwrap_or(command).to_string());
         live().with(|s, now| s.record_call(&plugin, trigger, usage, ok, now)).ok();
     }
@@ -134,6 +215,9 @@ pub fn book(command: &str, action: Option<&str>, usage: key_scheduler::Usage, ok
 /// paused the plugin, while better work fills the background slots, or under critical memory
 /// or thermal pressure; idle borrowing gives it more company.
 pub fn background<T>(plugin: &str, f: impl FnOnce() -> T) -> T {
+    if attached() {
+        return remote_background(plugin, f);
+    }
     let permit = live().permit(plugin, Class::Background, Kind::Work);
     let result = f();
     drop(permit);
@@ -143,6 +227,12 @@ pub fn background<T>(plugin: &str, f: impl FnOnce() -> T) -> T {
 /// Whether a plugin's background work is held now: paused by the user, or no background
 /// slot under critical pressure. For loops that hold rather than wait (the indexer).
 pub fn holds(plugin: &str) -> bool {
+    {
+        let state = remote_state();
+        if state.attached {
+            return state.held.contains(plugin) || state.background_limit == 0;
+        }
+    }
     live().with(|s, _| s.held(plugin, Class::Background) || s.class_limit(Class::Background) == 0)
 }
 
@@ -153,12 +243,22 @@ pub fn database_residency(database: &str, state: &str) {
         "warm" => Residency::Warm,
         _ => Residency::PutAway,
     };
+    if attached() {
+        let state = match residency {
+            Residency::Shown => "shown",
+            Residency::Warm => "warm",
+            Residency::PutAway => "putAway",
+        };
+        return report(serde_json::json!({"kind": "residency", "plugin": "org.key.databases", "target": database, "state": state}));
+    }
     live().with(|s, now| s.set_residency("org.key.databases", database, residency, now)).ok();
 }
 
 /// Tokens an AI call used, booked to the plugin that made it.
 pub fn tokens(plugin: &str, tokens: u64) {
-    if tokens > 0 {
+    if tokens > 0 && attached() {
+        report(serde_json::json!({"kind": "usage", "plugin": plugin, "usage": key_scheduler::Usage { tokens, ..Default::default() }}));
+    } else if tokens > 0 {
         live().with(|s, now| s.record(plugin, key_scheduler::Usage { tokens, ..Default::default() }, now)).ok();
     }
 }
@@ -174,6 +274,13 @@ pub fn dispatch(command: &str, args: &Json) -> Option<Result<Output, String>> {
         live().with(|s, now| f(s, now, &plugin)).map_err(|e| e.to_string())?;
         activity()
     };
+    if command == "scheduler_remote" {
+        return Some(remote_command(args));
+    }
+    // Attached, the kernel's ledger answers the scheduler actions (main routes them there).
+    if attached() && command.starts_with("scheduler_") {
+        return Some(Err("Key's kernel holds the scheduler's ledger".into()));
+    }
     let result = match command {
         "scheduler_activity" => activity(),
         "scheduler_pause" => run(&|s, _, p| s.pause(p)),
@@ -227,8 +334,69 @@ mod tests {
         }
     }
 
+    /// Attaching is process-wide: tests that read the local ledger do not run meanwhile.
+    static ATTACH: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+    #[derive(Clone, Default)]
+    struct Sink(std::sync::Arc<std::sync::Mutex<Vec<u8>>>);
+    impl std::io::Write for Sink {
+        fn write(&mut self, b: &[u8]) -> std::io::Result<usize> {
+            self.0.lock().unwrap().extend_from_slice(b);
+            Ok(b.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+    fn frames(sink: &Sink) -> Vec<Json> {
+        let bytes = sink.0.lock().unwrap().clone();
+        let mut out = Vec::new();
+        let mut at = 0;
+        while at + 4 <= bytes.len() {
+            let n = u32::from_le_bytes(bytes[at..at + 4].try_into().unwrap()) as usize;
+            out.push(serde_json::from_slice(&bytes[at + 4..at + 4 + n]).unwrap());
+            at += 4 + n;
+        }
+        out
+    }
+
+    #[test]
+    fn attached_the_host_takes_permits_from_the_kernel_and_reports_to_it() {
+        let _guard = ATTACH.lock().unwrap_or_else(|e| e.into_inner());
+        let sink = Sink::default();
+        crate::events::start(std::sync::Arc::new(std::sync::Mutex::new(sink.clone())));
+        call("scheduler_remote", serde_json::json!({"attach": true, "held": ["org.key.search"], "backgroundLimit": 1}));
+        assert!(holds("org.key.search") && !holds("org.key.feeds"), "what the kernel holds");
+        assert!(dispatch("scheduler_activity", &serde_json::json!({})).unwrap().is_err(), "the kernel answers the monitor");
+        let worker = std::thread::spawn(|| background("org.key.feeds", || 42));
+        let request = (0..100)
+            .find_map(|_| {
+                std::thread::sleep(std::time::Duration::from_millis(20));
+                frames(&sink).into_iter().find(|f| f["event"] == "scheduler.permit.request")
+            })
+            .expect("the host asks the kernel");
+        assert_eq!(request["result"]["plugin"], "org.key.feeds");
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        assert!(!worker.is_finished(), "it waits for the kernel's grant");
+        call("scheduler_remote", serde_json::json!({"granted": [request["result"]["ticket"]]}));
+        assert_eq!(worker.join().unwrap(), 42);
+        book("feeds_refresh", None, key_scheduler::Usage { cpu_ms: 3, ..Default::default() }, true);
+        tokens("org.key.fill", 5);
+        database_residency("remote-db", "shown");
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        let events: Vec<Json> = frames(&sink);
+        let finish = events.iter().find(|f| f["event"] == "scheduler.permit.finish").expect("the slot goes back");
+        assert_eq!(finish["result"]["ticket"], request["result"]["ticket"]);
+        let reports: Vec<&Json> = events.iter().filter(|f| f["event"] == "scheduler.report").map(|f| &f["result"]["reports"][0]).collect();
+        assert!(reports.iter().any(|r| r["kind"] == "call" && r["plugin"] == "org.key.feeds" && r["usage"]["cpuMs"] == 3));
+        assert!(reports.iter().any(|r| r["kind"] == "usage" && r["plugin"] == "org.key.fill" && r["usage"]["tokens"] == 5));
+        assert!(reports.iter().any(|r| r["kind"] == "residency" && r["target"] == "remote-db" && r["state"] == "shown"));
+        call("scheduler_remote", serde_json::json!({"attach": false}));
+    }
+
     #[test]
     fn the_actions_read_and_steer_the_ledger() {
+        let _guard = ATTACH.lock().unwrap_or_else(|e| e.into_inner());
         book("feeds_refresh", None, key_scheduler::Usage { cpu_ms: 12, wall_ms: 20, ..Default::default() }, true);
         tokens("org.key.fill", 900);
         // The ledger is the process's: other tests show their databases too.

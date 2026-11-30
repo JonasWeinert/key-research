@@ -62,6 +62,7 @@ import { tabLayoutActions } from "./actions-tab-layout";
 import { requireUiOpenTarget, uiWindowSnapshot } from "./actions-shell";
 import { OfficeHost, WORD_EXTENSIONS, PRESENTATION_EXTENSIONS, isDocumentPath, isPresentationPath, officeKind, type OfficeKind } from "./office-host";
 import { registerSchedulerActivity } from "./scheduler-activity";
+import { SchedulerBridge } from "./scheduler-bridge";
 import { coldViewers, databaseResidencies, databaseResidencyAction, DatabaseResidencyController } from "./viewer-residency";
 import { databaseRowReveal } from "./database-row-reveal";
 import { DocumentFiles, READ_ONLY_DOCUMENT, type AutosaveResult } from "./document-files";
@@ -315,6 +316,8 @@ function focusedShell(): ShellWindow {
   );
 }
 let registry: Registry;
+/** The hosts' channel to the kernel's ledger (main/scheduler-bridge.ts). */
+let schedulerBridge: SchedulerBridge | undefined;
 let pluginData: PluginDataLifecycle;
 const databaseResidency = new DatabaseResidencyController(databaseResidencyAction((name, params) => actionCatalogue.run(name, params)));
 function syncDatabaseResidency() {
@@ -3865,6 +3868,7 @@ else
         onDown: (error) => notify("error", "Key's kernel stopped. Actions are paused until it restarts.", error.message),
         onUp: () => notify("info", "Key's kernel restarted. Actions run again."),
         onEvent: (name, result) => {
+          if (schedulerBridge?.kernelEvent(name, result)) return;
           if (name !== "plugin.stateChanged") return;
           void appPlugins.stateChanged(result as { id: string; state: string });
           // Every window's shell shows or hides the plugin's contributions and actions.
@@ -3873,6 +3877,13 @@ else
         },
       });
       useKernel(kernelClient);
+      // Workspace hosts take background slots from the kernel's ledger and report to it.
+      schedulerBridge = new SchedulerBridge({
+        kernel,
+        toHost: (workspaceId, args) => registry.invoke("scheduler_remote", args, workspaceId),
+        running: () => registry?.running() ?? [],
+      });
+      if (kernelClient.available()) await schedulerBridge.start();
       // Plugin data: declarations ahead of everything in each host, and the ledger's due jobs.
       pluginData = new PluginDataLifecycle({ kernel, actions: () => actionCatalogue, running: () => registry?.running() ?? [] });
       if (kernelClient.available()) pluginData.start();
@@ -3914,9 +3925,10 @@ else
           (app.isPackaged
             ? join(process.resourcesPath, "backend/libpdfium.dylib")
             : join(root, "vendor/pdfium/lib/libpdfium.dylib")),
-        prelude: () => [...hostKeyRequests(), feedsEnvironmentRequest(), powerStateRequest(), ...pluginData.preludeRequests()],
+        prelude: () => [...(schedulerBridge && kernelClient?.available() ? [schedulerBridge.prelude()] : []), ...hostKeyRequests(), feedsEnvironmentRequest(), powerStateRequest(), ...pluginData.preludeRequests()],
         // Background lookups filled sources in: open views refresh (the host throttles it).
         onHostEvent: (workspaceId, name, result) => {
+          if (schedulerBridge?.hostEvent(workspaceId, name, result)) return;
           if (!["database-changed", "library-changed"].includes(name)) appPlugins.workspaceChanged(workspaceId, name);
           if (name === "database-changed" && result && typeof result === "object") {
             const payload = result as { databaseId?: unknown; revision?: unknown };
@@ -4486,11 +4498,8 @@ else
         rendererCommands.set(event.sender.id, menuCommands(metadata));
         if (readerOwner) emitTo(readerOwner, "view-commands-changed", { viewId: record.id });
       });
-      // Settings › Plugins › Activity: every running host's scheduler ledger (main/scheduler-activity.ts).
-      registerSchedulerActivity(ipcMain, (sender) => shell(sender), {
-        running: async () => (await registry.list()).map((w) => w.id).filter((id) => registry.isRunning(id)),
-        run: (name, params) => actionCatalogue.run(name, params),
-      });
+      // Settings › Plugins › Activity: the kernel's ledger, the only one (main/scheduler-activity.ts).
+      registerSchedulerActivity(ipcMain, (sender) => shell(sender), { run: (name, params) => actionCatalogue.run(name, params) });
       ipcMain.handle("key:app-settings", async (event) => {
         // A workspace window, or the workspaces window (its first-use tips read the settings).
         if (!launcher?.owns(event.sender) && bound(event.sender.id)?.kind !== "pdf") shell(event.sender.id);

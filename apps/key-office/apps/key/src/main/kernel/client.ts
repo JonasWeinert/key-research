@@ -23,7 +23,8 @@ export interface KernelClientOptions {
   /** Where kernel.secrets keeps its file; secrets commands fail without it. */
   secretsDir?: string;
   secretsBackend?: "local" | "keychain";
-  /** "fake": the kernel records native OS calls instead of making them (tests, test mode). */
+  /** "fake": the kernel records native OS calls instead of making them, and its ledger reads
+   *  no Mac signals (a user at the keyboard on power): tests and test mode. */
   osPlatform?: "fake";
   onEvent?(name: string, result?: unknown): void;
   /** The kernel stopped: nothing runs until it is back. */
@@ -68,7 +69,7 @@ export class KernelClient {
     if (this.options.secretsDir) args.push("--secrets-dir", this.options.secretsDir, "--secrets-backend", this.options.secretsBackend ?? "local");
     const host: RustHost = new RustHost({
       executable: this.options.executable, args, label: "Key's kernel",
-      ...(this.options.osPlatform === "fake" ? { env: { KEY_KERNEL_OS: "fake" } } : {}),
+      ...(this.options.osPlatform === "fake" ? { env: { KEY_KERNEL_OS: "fake", KEY_SCHEDULER_SIGNALS: "off" } } : {}),
       prelude: () => this.prelude(),
       onEvent: (name, result) => {
         try { this.options.onEvent?.(name, result); } catch {}
@@ -186,6 +187,18 @@ export class KernelClient {
     clear: () => this.invoke<void>("secrets.clear"),
     unlock: () => this.invoke<SecretsStatus>("secrets.unlock"),
     import: async (secrets: Record<string, { value: string; updatedAt?: number }>) => (await this.invoke<{ imported: number }>("secrets.import", { secrets })).imported,
+  };
+  /** The one scheduler ledger (crates/key-kernel/src/ledger.rs). */
+  readonly scheduler = {
+    /** A `scheduler.*` action (activity, pause, resume, unload, limits, resident slots). */
+    action: <T = unknown>(name: string, params: Record<string, unknown>) => this.invoke<T>("scheduler.action", { name, params }),
+    request: (host: string, ticket: number, plugin: string, kind?: { class?: string; kind?: string }) =>
+      this.invoke<{ task: number | null; granted: boolean }>("scheduler.permit.request", { host, ticket, plugin, ...kind }),
+    finish: (task: number, usage: unknown, ok: boolean) => this.invoke<void>("scheduler.permit.finish", { task, usage, ok }),
+    release: (host: string) => this.invoke<void>("scheduler.permits.release", { host }),
+    report: (reports: unknown[]) => this.invoke<{ booked: number }>("scheduler.report", { reports }),
+    held: () => this.invoke<{ held: string[]; backgroundLimit: number }>("scheduler.held"),
+    tick: () => this.invoke<{ unload: string[]; waiting: number }>("scheduler.tick"),
   };
   /** Per-workspace grants for plugins (Q13). `workspaceId` undefined: All workspaces. */
   readonly workspaceGrants = {

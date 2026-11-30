@@ -1,16 +1,18 @@
-// The activity monitor's transport (Settings › Plugins › Activity). The scheduler's ledger
-// lives in each running workspace host (crates/key-scheduler) until key-kernel-host takes it
-// over; this asks every running host through the typed `scheduler.*` catalogue actions and
-// never starts one. A pause, a limit or a resident grant applies to the plugin in every host.
+// The activity monitor's transport (Settings › Plugins › Activity). The kernel's ledger
+// (key-kernel-host, crates/key-kernel/src/ledger.rs) is the only one: workspace hosts take their
+// background slots from it and report their usage to it (main/scheduler-bridge.ts), so the
+// monitor reads it alone, through the typed `scheduler.*` catalogue actions main routes to the
+// kernel. A pause, a limit or a resident grant applies to the plugin everywhere.
 import type { IpcMain } from "electron";
 import type { SchedulerActivity, SchedulerControl, SchedulerHostActivity } from "../shared/scheduler";
 
 export interface SchedulerActivityDeps {
-  /** Workspaces whose host runs now. */
-  running(): Promise<string[]>;
   /** The catalogue's action runner (the same path every caller takes). */
   run(name: string, params: Record<string, unknown>): Promise<unknown>;
 }
+
+/** The ledger's one answer, labelled as the kernel's. */
+export const KERNEL_LEDGER = "kernel";
 
 const CONTROLS: Record<SchedulerControl["kind"], string> = {
   pause: "scheduler.plugin.pause",
@@ -20,21 +22,17 @@ const CONTROLS: Record<SchedulerControl["kind"], string> = {
   resident: "scheduler.resident.set",
 };
 
-/** Every running host's activity, in workspace order. */
+/** The kernel's activity. */
 export async function listActivity(deps: SchedulerActivityDeps): Promise<SchedulerHostActivity[]> {
-  const ids = await deps.running();
-  const answers = await Promise.all(ids.map((workspaceId) => deps.run("scheduler.activity.list", { workspaceId }).then((activity) => ({ workspaceId, activity: activity as SchedulerActivity }), () => undefined)));
-  return answers.filter((a): a is SchedulerHostActivity => !!a);
+  return [{ workspaceId: KERNEL_LEDGER, activity: (await deps.run("scheduler.activity.list", {})) as SchedulerActivity }];
 }
 
-/** One control, applied in every running host; answers the new activity. */
+/** One control, applied in the kernel's ledger; answers the new activity. */
 export async function control(deps: SchedulerActivityDeps, request: SchedulerControl): Promise<SchedulerHostActivity[]> {
   const name = CONTROLS[request.kind];
   if (!name || typeof request.plugin !== "string") throw Error("Unknown scheduler control");
   const { kind: _kind, ...params } = request;
-  const ids = await deps.running();
-  // A refusal (a limit below the defaults, a slot never asked for) is the same in every host.
-  await Promise.all(ids.map((workspaceId) => deps.run(name, { ...params, workspaceId })));
+  await deps.run(name, params);
   return listActivity(deps);
 }
 
