@@ -24,8 +24,8 @@ The main-process `AgentHost` wrapper uses the existing RustHost transport. It is
 opt-in and not registered in the app. Pass catalogue discovery from trusted main
 code with `catalogue.set`, or as a restart prelude; this transient cache is absent
 after a crash. Session grants are fixed at creation. Moving across workspaces
-requires a different session. The optional `contexts` and `requiresSelection`
-discovery fields are provisional until B2 reconciliation.
+requires a different session. B1/B2 `target` and scope `contexts` are supported and tested against captured
+fixtures; an optional `requiresSelection` relevance flag is also accepted.
 
 The catalogue is the sole source of action metadata and schemas. Tool visibility
 intersects a session grant and current context. An approval snapshots a concrete

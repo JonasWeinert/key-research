@@ -32,9 +32,18 @@ the fork the way `vendor/README.md` requires for vendored code:
 - our changes as a patch series, or a fork branch, that can be rebased;
 - an update script that fetches upstream, reapplies our patches and reports conflicts.
 
-The lead will create the GitHub fork repository when the user approves. Until then, work
-locally: for example `vendor/key-agent` as a plain directory with a recorded base commit and
-patches. Say in the Plan which layout you chose and why.
+The GitHub fork exists: https://github.com/JonasWeinert/key-agent (public, as GitHub
+requires for forks).
+- Its `main` branch mirrors upstream.
+- Key's changes go on its `key` branch, which is the default. The `key` branch already has a
+  README notice that the fork is unofficial.
+- The upstream clone in `target/t3code-upstream` has the remote `fork` and the `key` branch
+  locally.
+- Your sandbox cannot push. Prepare the fork's changes as commits on a local `key` branch,
+  or as a patch series in this repo. The lead pushes them.
+- Choose how Key consumes the fork: a git submodule at `vendor/key-agent` pointing at the
+  fork's `key` branch, like `vendor/key-docx`, is the likely fit. Say in the Plan which you
+  chose and why.
 
 ## What to build
 
@@ -137,14 +146,16 @@ Session data lives only beneath the explicit Key data directory; persist before
 acknowledging a mutation, use opaque validated IDs, private permissions and atomic
 replacement. Recovered active work/approvals must never silently resume or approve.
 
-Tool selection is a pure Rust function against the office discovery shape
-`{version, actions:[{name,title,description,kinds,mutates,params,result}]}` with an
-explicit optional context constraint extension. Preserve the actual schema and
-mutation metadata. A missing workspace, unsupported context, unknown action or
+Tool selection is a pure Rust function against the Office discovery shape and
+B1/B2's federated extension (`target`, scope `contexts`). Inspected the live B2
+branch and captured an unmodified subset of its fixtures with commit provenance.
+Recognize `workspace`, `window`, `document` and explicit view scopes; only Office
+kinds are compared to the active document kind. A `library` kind is workspace
+metadata, not a document kind. Preserve the actual schemas and mutation metadata.
+Optional `requiresSelection` is Key relevance metadata, not a new B1 requirement. A missing workspace, unsupported context, unknown action or
 missing required selection denies exposure. Do not infer capabilities from titles.
 Context controls relevance, not authority: a session's allowed actions and workspace
-must also match, and dispatch must recheck after a view/selection change. Discovery
-is provisional until B1/B2's final shape is available; no second action catalogue.
+must also match, and dispatch must recheck after a view/selection change. Live wiring waits for B2 reconciliation; no second action catalogue.
 Approvals bind a concrete action and arguments to the session/context revision and
 are one-shot. Switching context revokes pending approvals. B2 supplies actual MCP
 discovery and dispatch; this branch must not invent socket endpoints.
@@ -192,6 +203,11 @@ profile environment unchanged; debug builds only. Recheck disk before large buil
 
 ### Deviations
 
+- B2's current branch already has a federated schema and an external dispatcher;
+  neither is in this branch's baseline. The initial Office-only selector was
+  expanded and retested against actual B2 fixtures before integration. B2's scopes
+  are broader than view names. Full live wiring still requires B2 reconciliation
+  and a provider runtime; it must keep B2's authority/schema/resource checks.
 - The shared README says C begins after B2; the stream-specific brief and this run
   explicitly authorize work in parallel with B2. Implement independent boundaries
   now; leave live MCP integration blocked until B2 is available.

@@ -7,12 +7,13 @@ export type AgentContext = {
   documentKind: string | null;
   activeResourceId: string | null;
   selection: { resourceIds: string[]; text: string | null } | null;
+  windowId?: number;
 };
 export type AgentGrant = { workspaceId: string; actions: string[]; allowMutations: boolean };
 export type AgentActionSpec = {
   name: string; title: string; description: string; kinds: string[]; mutates: boolean;
   params: Record<string, unknown>; result: Record<string, unknown>;
-  contexts?: AgentView[]; requiresSelection?: boolean;
+  contexts?: string[]; target?: "desktop" | "office" | "main" | "renderer"; requiresSelection?: boolean;
 };
 export type AgentDiscovery = { version: number; actions: AgentActionSpec[] };
 export type AgentSession = {

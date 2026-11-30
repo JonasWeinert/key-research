@@ -314,6 +314,7 @@ mod tests {
             document_kind: None,
             active_resource_id: None,
             selection: None,
+            window_id: None,
         }
     }
     pub fn grant() -> Grant {

@@ -38,6 +38,8 @@ pub struct Context {
     pub document_kind: Option<String>,
     pub active_resource_id: Option<String>,
     pub selection: Option<Selection>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub window_id: Option<u64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -48,7 +50,16 @@ pub struct Grant {
     pub allow_mutations: bool,
 }
 
-/// Office action discovery, with explicit optional relevance constraints for B2.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Target {
+    Desktop,
+    Office,
+    Main,
+    Renderer,
+}
+
+/// B1/B2 action discovery, also accepting the original unfederated Office shape.
 /// No action names, schema descriptions or categories are used as heuristics.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -61,9 +72,14 @@ pub struct ActionSpec {
     pub params: Value,
     pub result: Value,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub contexts: Option<Vec<View>>,
-    #[serde(default)]
+    pub contexts: Option<Vec<String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target: Option<Target>,
+    #[serde(default, skip_serializing_if = "is_false")]
     pub requires_selection: bool,
+}
+fn is_false(value: &bool) -> bool {
+    !value
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -134,22 +150,55 @@ pub fn select_tools(
             if !grant.actions.contains(&action.name) || (action.mutates && !grant.allow_mutations) {
                 return false;
             }
-            // Without explicit context metadata only the established office kind mapping
-            // is known. An unclassified action is hidden, even if the grant names it.
-            let relevant = match &action.contexts {
-                Some(views) => views.contains(&context.view),
-                None => context.view == View::Document && !action.kinds.is_empty(),
+            // B2 contexts describe scope as well as specific views. A workspace
+            // action can be relevant across the app; a window action needs a
+            // concrete window. Unknown scope names grant no visibility.
+            let view = match context.view {
+                View::Home => "home",
+                View::Library => "library",
+                View::Database => "database",
+                View::Source => "source",
+                View::Note => "note",
+                View::Document => "document",
+                View::Files => "files",
+                View::Terminal => "terminal",
+                View::Agent => "agent",
             };
-            let kind_matches = action.kinds.is_empty()
-                || (context.view == View::Document
-                    && context
-                        .active_resource_id
-                        .as_ref()
-                        .is_some_and(|id| !id.trim().is_empty())
-                    && context
-                        .document_kind
-                        .as_ref()
-                        .is_some_and(|kind| action.kinds.contains(kind)));
+            let relevant = match &action.contexts {
+                Some(scopes) => scopes.iter().any(|scope| match scope.as_str() {
+                    "workspace" => true, // workspace identity was checked above
+                    "window" => context
+                        .window_id
+                        .is_some_and(|id| id > 0 && id <= crate::protocol::MAX_SAFE_ID),
+                    "selection" => context.selection.as_ref().is_some_and(|s| !s.is_empty()),
+                    scope => scope == view,
+                }),
+                None => {
+                    context.view == View::Document
+                        && !action.kinds.is_empty()
+                        && action
+                            .kinds
+                            .iter()
+                            .all(|kind| matches!(kind.as_str(), "docx" | "pptx"))
+                }
+            };
+            let document_matches = context.view == View::Document
+                && context
+                    .active_resource_id
+                    .as_ref()
+                    .is_some_and(|id| !id.trim().is_empty())
+                && context
+                    .document_kind
+                    .as_ref()
+                    .is_some_and(|kind| action.kinds.contains(kind));
+            let kind_matches = match action.target {
+                Some(Target::Office) => document_matches,
+                Some(Target::Desktop | Target::Main) => {
+                    action.kinds.is_empty() || action.kinds.iter().all(|kind| kind == "library")
+                }
+                Some(Target::Renderer) => action.kinds.is_empty(),
+                None => action.kinds.is_empty() || document_matches,
+            };
             relevant
                 && kind_matches
                 && (!action.requires_selection
@@ -182,6 +231,7 @@ mod tests {
             document_kind: Some("docx".into()),
             active_resource_id: Some("doc-7".into()),
             selection: None,
+            window_id: None,
         }
     }
     fn grant(discovery: &Discovery) -> Grant {
@@ -301,5 +351,37 @@ mod tests {
         discovery.actions[0].params = json!({"type":"string"});
         assert!(discovery.validate().is_err());
         assert!(serde_json::from_value::<View>(json!("unknown")).is_err());
+    }
+    #[test]
+    fn tools_consume_actual_b2_scope_contexts_targets_and_library_kinds() {
+        let value: Value =
+            serde_json::from_str(include_str!("../tests/fixtures/b2-discovery.json")).unwrap();
+        let discovery: Discovery = serde_json::from_value(value.clone()).unwrap();
+        assert_eq!(serde_json::to_value(&discovery).unwrap(), value);
+        let grant = grant(&discovery);
+        let mut ctx = context(View::Library);
+        let names = |ctx: &Context| {
+            select_tools(&discovery, ctx, &grant)
+                .unwrap()
+                .into_iter()
+                .map(|tool| tool.name)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            names(&ctx),
+            [
+                "library.source.get",
+                "library.source.selection",
+                "workspace.info"
+            ]
+        );
+        ctx.window_id = Some(3);
+        assert_eq!(names(&ctx).last().unwrap(), "ui.tab.open");
+        ctx.window_id = Some(0);
+        assert_eq!(names(&ctx).len(), 3);
+        ctx.view = View::Document;
+        assert_eq!(names(&ctx).len(), 3);
+        ctx.workspace_id = Some("other".into());
+        assert!(names(&ctx).is_empty());
     }
 }

@@ -183,6 +183,7 @@ mod tests {
             document_kind: Some("docx".into()),
             active_resource_id: Some("doc-1".into()),
             selection: None,
+            window_id: None,
         }
     }
     fn discovery() -> Discovery {
