@@ -223,6 +223,8 @@ eagerly in the specimen gives zero changed pixels).
 
 ## Known bugs and gaps (not yet assigned)
 
+- Decisions (lead, canvas and Inbox): accept the canvas specimen's lazy-load baseline. Plugins need to declare keybindings in their manifest (contract addition), so ⌘⌥C moves to the canvas package. Main's tab restore must go through typed actions; when a plugin is off, its tabs restore as a "turned off" placeholder. Move the stray search-details test out of canvas. The library purges the Inbox itself (a library job), not only feeds. The library seam as key-store methods is fine while key-store is shared. Bug to fix: unfollowing a feed removes items the user saved then dismissed.
+
 - Decision (lead, feeds): the Inbox belongs to the library (clips, alerts and feeds all deliver into it). Feeds owns only subscriptions and fetching, and delivers through a library seam; the Inbox sidebar row moves to the library. The renderer's raw `feeds_*` host calls must become typed actions decided by the kernel. The first poll waiting for the scheduler (1–2 minutes) is accepted.
 
 - Decision (lead): the own-data `plugin.data.*` actions stay out of the public API/MCP catalogue; only plugins use them. `hosts` contribution shape goes into key-plugin-api and the manifest schema (with K8's declarative contributions).
