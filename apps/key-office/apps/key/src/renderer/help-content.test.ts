@@ -12,7 +12,10 @@ const files = (dir: string): string[] =>
     if (statSync(path).isDirectory()) return files(path);
     return /\.(tsx?|ts)$/.test(name) && !/\.test\./.test(name) && name !== "help-content.ts" ? [path] : [];
   });
-const sources = files(root).map((path) => ({ path, text: readFileSync(path, "utf8") }));
+// The shell's renderer and the plugin packages' ui/ (plugins/<id>/ui).
+const packagesDir = join(root, "../../../../../../plugins");
+const packageUi = readdirSync(packagesDir).filter((name) => name.startsWith("org.key.")).map((name) => join(packagesDir, name, "ui")).filter((dir) => { try { return statSync(dir).isDirectory(); } catch { return false; } });
+const sources = [root, ...packageUi].flatMap(files).map((path) => ({ path, text: readFileSync(path, "utf8") }));
 const ID = /"([a-z][a-z0-9-]*\.[a-z0-9.-]+)"/g;
 
 /** A JSX opening tag's attributes: up to its closing `>`, skipping braces and strings. */

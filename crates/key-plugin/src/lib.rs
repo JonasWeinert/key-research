@@ -201,21 +201,33 @@ impl Plugins {
     /// are refused here too (the kernel refuses them first).
     pub fn prepare(&self, name: &str, params: Json) -> Option<Result<Prepared, PrepareError>> {
         let entry = self.entries.iter().find(|e| e.plugin.actions.iter().any(|(a, _)| *a == name))?;
-        let command = entry.plugin.actions.iter().find(|(a, _)| *a == name).map(|(_, c)| *c)?;
-        let spec = entry.specs.iter().find(|s| s["name"] == name)?;
-        Some((|| {
-            if !self.is_enabled(entry.plugin.id) {
-                return Err(PrepareError::Invalid(turned_off(&entry.specs, entry.plugin.manifest)));
-            }
-            check(&spec["params"], &params, "params").map_err(PrepareError::Invalid)?;
-            let Json::Object(mut args) = params else { return Err(PrepareError::Invalid("Parameters must be an object".into())) };
-            let workspace_id = match args.remove("workspaceId") {
-                Some(Json::String(id)) if !id.trim().is_empty() && id != "all" => id,
-                _ => return Err(PrepareError::Invalid("workspaceId must name one workspace".into())),
-            };
-            Ok(Prepared { workspace_id, command, args: Json::Object(args) })
-        })())
+        if !self.is_enabled(entry.plugin.id) {
+            return Some(Err(PrepareError::Invalid(turned_off(&entry.specs, entry.plugin.manifest))));
+        }
+        prepare_with(&entry.plugin, &entry.specs, name, params)
     }
+}
+
+/// A package's typed action as its host command, checked against its manifest's schema, with no
+/// host or lifecycle (the API contract fixture's closed-input check); `None` when no package
+/// declares it.
+pub fn prepare(plugins: &[NativePlugin], name: &str, params: Json) -> Option<Result<Prepared, PrepareError>> {
+    let plugin = plugins.iter().find(|p| p.actions.iter().any(|(a, _)| *a == name))?;
+    prepare_with(plugin, &plugin.specs(), name, params)
+}
+
+fn prepare_with(plugin: &NativePlugin, specs: &[Json], name: &str, params: Json) -> Option<Result<Prepared, PrepareError>> {
+    let command = plugin.actions.iter().find(|(a, _)| *a == name).map(|(_, c)| *c)?;
+    let spec = specs.iter().find(|s| s["name"] == name)?;
+    Some((|| {
+        check(&spec["params"], &params, "params").map_err(PrepareError::Invalid)?;
+        let Json::Object(mut args) = params else { return Err(PrepareError::Invalid("Parameters must be an object".into())) };
+        let workspace_id = match args.remove("workspaceId") {
+            Some(Json::String(id)) if !id.trim().is_empty() && id != "all" => id,
+            _ => return Err(PrepareError::Invalid("workspaceId must name one workspace".into())),
+        };
+        Ok(Prepared { workspace_id, command, args: Json::Object(args) })
+    })())
 }
 
 fn turned_off(_specs: &[Json], manifest: &str) -> String {
