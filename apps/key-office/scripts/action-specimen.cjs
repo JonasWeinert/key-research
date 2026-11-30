@@ -1,7 +1,7 @@
 // Explicit headless capture; import is inert. All requests are fulfilled from disk.
 const assert = require('node:assert/strict');
 const { launchBrowser, serveStatic, shot, blockAppActivation } = require('./specimen-harness.cjs');
-const cases = require('../apps/key/src/renderer/action-specimen-cases.json');
+const cases = { ...require('../apps/key/src/renderer/action-specimen-cases.json'), ...require('../apps/key/src/renderer/shell-specimen-cases.json') };
 
 async function main() {
   const browser = await launchBrowser();
