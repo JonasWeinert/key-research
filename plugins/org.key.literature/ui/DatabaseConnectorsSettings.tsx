@@ -1,9 +1,10 @@
-// Settings → Services & API keys → Database connectors: which connectors the database search
+// Settings → Services & API keys → Database connectors (drawn by Settings from the
+// `org.key.literature.settings` seam): which connectors the database search
 // uses (built in, or a downloaded update), whether that update is signed, and a manual check.
 // Signing is postponed: an unsigned update is accepted and said to be unsigned here.
 import { useCallback, useEffect, useState } from "react";
-import type { Invoke } from "./library-api";
-import { Group, Row } from "./Settings";
+import { Group, Row } from "../../../apps/key-office/apps/key/src/renderer/Settings";
+import { literatureAction } from "./actions";
 
 interface ConnectorsStatus {
   sequence: number;
@@ -21,23 +22,23 @@ interface ConnectorsStatus {
 
 const day = (ms?: number | null) => (ms ? new Date(ms).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "");
 
-export default function DatabaseConnectorsSettings({ invoke, workspaceId }: { invoke: Invoke; workspaceId?: string }) {
+export default function DatabaseConnectorsSettings({ workspaceId }: { workspaceId?: string }) {
   const [status, setStatus] = useState<ConnectorsStatus>();
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string>();
   const load = useCallback(() => {
     if (!workspaceId) return;
-    void invoke<ConnectorsStatus>("db_connectors_status", {}, workspaceId)
+    void literatureAction<ConnectorsStatus>("literature.connector.status", workspaceId)
       .then(setStatus)
       .catch(() => setStatus(undefined));
-  }, [invoke, workspaceId]);
+  }, [workspaceId]);
   useEffect(load, [load]);
   if (!status) return null;
   const check = async () => {
     setBusy(true);
     setNote(undefined);
     try {
-      const r = await invoke<{ state: string; changed: string[]; error?: string }>("db_connectors_check", { force: true }, workspaceId);
+      const r = await literatureAction<{ state: string; changed: string[]; error?: string }>("literature.connector.check", workspaceId!, { force: true });
       setNote(
         r.state === "updated"
           ? `Updated ${r.changed.length} connector${r.changed.length === 1 ? "" : "s"}.`

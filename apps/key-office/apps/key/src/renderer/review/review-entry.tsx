@@ -84,6 +84,11 @@ async function actorFor(api: ReturnType<typeof reviewApi>, reviewId: string, act
 /** Database search's "Send to review…": a menu of the workspace's reviews and "New review…";
  * sends the chosen works of a run (every version of each, so the review de-duplicates them) or,
  * with no keys, all of the run's results, and opens the review. */
+/** `org.key.review.searchRuns`: "Send to review" for a database search run's results. */
+export interface ReviewSearchRuns {
+  SendRunToReview: typeof SendRunToReview;
+}
+
 export function SendRunToReview({ invoke, workspaceId, runId, keys, label }: { invoke: Invoke; workspaceId: string; runId: string; keys?: string[]; label: string }) {
   const [anchor, setAnchor] = useState<DOMRect>();
   const [reviews, setReviews] = useState<Awaited<ReturnType<typeof listReviews>>>();

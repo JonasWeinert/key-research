@@ -6,8 +6,8 @@
 import { useEffect, useRef, useState } from "react";
 import { cleanQuery, queryKey, readQuery } from "./db-query";
 import type { DbQuery, DbSearchApi, TextProblem } from "./db-search-api";
-import { Explain } from "./explain";
-import { Icon } from "./icons";
+import { Explain } from "../../../apps/key-office/apps/key/src/renderer/explain";
+import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
 
 export function QueryText({ api, query, onChange }: { api?: DbSearchApi; query: DbQuery; onChange: (q: DbQuery) => void }) {
   const [text, setText] = useState<string>();

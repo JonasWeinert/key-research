@@ -7,21 +7,30 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { DOC_TYPES, inboxStates, saveToInbox, type DbConnector, type DbRecord, type DbSearchApi, type LibraryState, type Progress, type RunPage } from "./db-search-api";
-import { countText, plural } from "./db-ui";
-import { Explain } from "./explain";
-import { findPdfs } from "./find-pdf";
-import { GlobalDrawer } from "./GlobalDrawer";
-import { Icon } from "./icons";
-import { toast } from "./item-actions";
-import type { Collection, Invoke, Source } from "./library-api";
-import { libraryChanged } from "./library-nav";
+import { countText, plural } from "../../../apps/key-office/apps/key/src/renderer/db-ui";
+import { Explain } from "../../../apps/key-office/apps/key/src/renderer/explain";
+import type { PdfFinder } from "../../../apps/key-office/apps/key/src/renderer/find-pdf";
+import { GlobalDrawer } from "../../../apps/key-office/apps/key/src/renderer/GlobalDrawer";
+import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
+import { toast } from "../../../apps/key-office/apps/key/src/renderer/item-actions";
+import type { Collection, Invoke, Source } from "../../../apps/key-office/apps/key/src/renderer/library-api";
+import { libraryChanged } from "../../../apps/key-office/apps/key/src/renderer/library-nav";
 // Sample runs live only in this window, not on the host, so they cannot go to a review.
-import { SendRunToReview } from "./review/review-entry";
-import { SourceListItem, type ListWork } from "./source-list";
-import { openWebLink } from "./web-search";
+import { seam, useSeam } from "../../../apps/key-office/apps/key/src/renderer/contributions/seams";
+import type { ReviewSearchRuns } from "../../../apps/key-office/apps/key/src/renderer/review/review-entry";
+import type { LibraryWorks, ListWork } from "../../../apps/key-office/apps/key/src/renderer/source-list";
+import { openWebLink } from "./db-links";
 
 const POLL = 400;
 const PAGE = 500;
+
+// The library's row for a work (org.key.library.works) and finding PDFs (org.key.pdf.find),
+// lent by their plugins.
+function SourceListItem(props: Parameters<LibraryWorks["SourceListItem"]>[0]) {
+  const Item = useSeam<LibraryWorks>("org.key.library.works")?.SourceListItem;
+  return Item ? <Item {...props} /> : null;
+}
+const findPdfs: PdfFinder["findPdfs"] = (...args) => seam<PdfFinder>("org.key.pdf.find")?.findPdfs(...args) ?? Promise.resolve(undefined as never);
 
 export type ResultSort = "relevance" | "year-desc" | "year-asc" | "title" | "databases";
 export interface ResultFilter {
@@ -182,6 +191,8 @@ export interface DbResultsProps {
 export function DbResults({ api, invoke, workspaceId, runId, connectors, label, queryText, onPage, onReport }: DbResultsProps) {
   const [dedupe, setDedupe] = useState(true);
   const { page, records, error, refresh } = useRun(api, runId, dedupe);
+  // "Send to review" (org.key.review), while it is on.
+  const SendRunToReview = useSeam<ReviewSearchRuns>("org.key.review.searchRuns")?.SendRunToReview;
   useEffect(() => onPage?.(page), [page, onPage]);
   const [sort, setSort] = useState<ResultSort>("relevance");
   const [filter, setFilter] = useState<ResultFilter>(NO_FILTER);
@@ -320,7 +331,7 @@ export function DbResults({ api, invoke, workspaceId, runId, connectors, label, 
               <button type="button" className="kx-page-action" disabled={busy === "inbox"} onClick={() => void addToInbox(chosen())}>
                 <Icon name="inbox" size={12} /> {busy === "inbox" ? "Adding…" : "Add to Inbox"}
               </button>
-              {!api.isMock && <SendRunToReview invoke={invoke} workspaceId={workspaceId} runId={runId} keys={[...selected]} label={label} />}
+              {!api.isMock && SendRunToReview && <SendRunToReview invoke={invoke} workspaceId={workspaceId} runId={runId} keys={[...selected]} label={label} />}
               <button type="button" className="kx-page-action" onClick={() => setSelected(new Set())}>
                 Clear
               </button>
@@ -345,7 +356,7 @@ export function DbResults({ api, invoke, workspaceId, runId, connectors, label, 
             </>
           )}
           <span className="kx-spacer" />
-          {!api.isMock && !selected.size && page && page.state !== "running" && records.length > 0 && <SendRunToReview invoke={invoke} workspaceId={workspaceId} runId={runId} label={label} />}
+          {!api.isMock && SendRunToReview && !selected.size && page && page.state !== "running" && records.length > 0 && <SendRunToReview invoke={invoke} workspaceId={workspaceId} runId={runId} label={label} />}
           {onReport && page && page.state !== "running" && (
             <button type="button" className="kx-page-action" onClick={onReport}>
               <Icon name="list" size={12} /> Report…

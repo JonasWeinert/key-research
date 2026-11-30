@@ -37,6 +37,9 @@
     "actions": [
       "literature.*"
     ],
+    "commands": [
+      "databases"
+    ],
     "crates": [
       "key-connectors"
     ]

@@ -2,9 +2,8 @@
 // The source move from the renderer's call sites: what each sends to `source_ingest` (the
 // whole record: abstract, link, PDF address, identifiers, date, keywords), and the answers.
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { addWorkToLibrary, candidateFromWork, cleanCandidate, moveSource } from "./source-move";
+import { addWorkToLibrary, candidateFromWork, moveSource } from "./source-move";
 import { workCandidate } from "./add-from-source";
-import { recordCandidate, type DbRecord } from "./db-search-api";
 import { onLibraryChanged } from "./library-nav";
 import { actionHost, FOLDER_ROUTES } from "./test-action-host";
 
@@ -61,11 +60,8 @@ describe("the source move", () => {
     expect(workCandidate({ title: "T", candidate: { pages: "1-9", work: { title: "T" } } })).toMatchObject({ pages: "1-9", work: { title: "T" } });
   });
 
-  it("keeps what a database record knows beyond a search result", () => {
-    const record = { key: "k", provider: "econbiz", providerId: "1", title: "Paper", authors: ["A B"], date: "2020-05", publisher: "P", language: "de", keywords: ["x"], foundBy: ["econbiz"], provenance: [], duplicates: 0, ids: {} } as unknown as DbRecord;
-    const c = cleanCandidate(recordCandidate(record));
-    expect(c).toMatchObject({ date: "2020-05", publisher: "P", language: "de", keywords: ["x"], work: { title: "Paper", provider: "econbiz" } });
-    expect((c.work as Record<string, unknown>).foundBy).toBeUndefined();
+  it("keeps a search result's work without its listing fields", () => {
+    // A database record's own fields: plugins/org.key.literature/tests/db-search-api.test.ts.
     expect(candidateFromWork({ key: "x", inLibrary: "s", title: "T" })).toEqual({ work: { title: "T" } });
   });
 });

@@ -14,7 +14,8 @@ function legacy(q: DbQuery): { concepts: Concept[]; exclude: QTerm[]; filters: Q
   const exclude = clean.expr.items.filter((n) => n.not).flatMap(termsOf);
   return { concepts: concepts.filter((c) => c.terms.length), exclude, filters: clean.filters };
 }
-import type { Invoke } from "./library-api";
+import type { Invoke } from "../../../apps/key-office/apps/key/src/renderer/library-api";
+import { literatureAction } from "./actions";
 
 const ALL: TermField[] = ["all", "title", "title_abstract", "abstract", "keywords", "subject", "fulltext", "author", "journal", "affiliation", "identifier"];
 const BASIC: TermField[] = ["all", "title", "title_abstract", "abstract", "author"];
@@ -568,8 +569,8 @@ export function mockDbSearchApi(invoke: Invoke, workspaceId: string): DbSearchAp
     },
     parse: async (text) => parseBoolean(text),
     // Reading the text syntax is the host's even with sample data (no network involved).
-    parseText: (text) => invoke("db_query_parse", { text, defaultField: "title_abstract" }, workspaceId),
-    formatTree: (tree) => invoke<{ text: string }>("db_query_format", { tree, defaultField: "title_abstract" }, workspaceId).then((r) => r.text),
+    parseText: (text) => literatureAction("literature.query.parse", workspaceId, { text, defaultField: "title_abstract" }),
+    formatTree: (tree) => literatureAction<{ text: string }>("literature.query.format", workspaceId, { tree, defaultField: "title_abstract" }).then((r) => r.text),
     strategy: async (from, format) => {
       const run = "runId" in from ? runs.get(from.runId) : undefined;
       const query = run ? run.query : "query" in from ? from.query : undefined;

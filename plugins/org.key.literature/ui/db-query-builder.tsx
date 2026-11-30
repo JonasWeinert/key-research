@@ -10,9 +10,9 @@
 import { Fragment, useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent, type MouseEvent as ReactMouseEvent } from "react";
 import { addConcept, addTerms, canUngroup, findNode, group as newGroup, joinerAt, looksBoolean, makeTerm, moveNode, removeNode, setFilters, setGroupField, setJoiner, splitTerms, termLabel, terms as termsOf, ungroup, updateNode, wrapNodes, type Joiner } from "./db-query";
 import { DOC_TYPES, FIELD_LABEL, LANGUAGES, TERM_FIELDS, type DbConnector, type DbQuery, type QGroup, type QNode, type QTerm, type TermField, type TermSuggestion } from "./db-search-api";
-import { ChoiceMenu, countText, Popover } from "./db-ui";
-import { Explain } from "./explain";
-import { Icon } from "./icons";
+import { ChoiceMenu, countText, Popover } from "../../../apps/key-office/apps/key/src/renderer/db-ui";
+import { Explain } from "../../../apps/key-office/apps/key/src/renderer/explain";
+import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
 
 const DRAG_TYPE = "application/x-key-db-node";
 const FIELD_SHORT: Record<TermField, string> = { all: "Any", title: "Ti", title_abstract: "Ti/Ab", abstract: "Ab", keywords: "Kw", subject: "MeSH", fulltext: "Full", author: "Au", journal: "Jnl", affiliation: "Affil", identifier: "Id", year: "Year", type: "Type", language: "Lang" };

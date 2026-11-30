@@ -5,7 +5,8 @@ import { contributeView } from "../contributions/views";
 import { contributeSidebarSection } from "../contributions/sidebar";
 import { contributeMenu, PALETTE_LEAD, type PaletteContext } from "../contributions/menus";
 import { contributeHost } from "../contributions/hosts";
-import { newReview, openReviewFile, ReviewSheetsHost, ReviewsRow } from "../review/review-entry";
+import { newReview, openReviewFile, ReviewSheetsHost, ReviewsRow, SendRunToReview, type ReviewSearchRuns } from "../review/review-entry";
+import { provideSeam } from "../contributions/seams";
 import type { ContentSpec } from "../WorkspaceContent";
 
 const OWNER = "org.key.review";
@@ -26,3 +27,5 @@ contributeMenu<PaletteContext>(OWNER, { menu: "palette", action: "review-open", 
   keywords: "systematic review import merge",
   run: ({ workspaceId, invoke }) => workspaceId && invoke && openReviewFile(invoke, workspaceId),
 });
+// Database search's results offer "Send to review" (org.key.literature draws it from here).
+provideSeam<ReviewSearchRuns>(OWNER, "org.key.review.searchRuns", { SendRunToReview });

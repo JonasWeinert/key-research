@@ -5,11 +5,11 @@
 // copied as text or Markdown, or saved as .md, .json (re-importable) or .csv.
 import { useEffect, useState } from "react";
 import type { DbQuery, DbSearchApi, ReportFile } from "./db-search-api";
-import { downloadText } from "./db-ui";
-import { Explain } from "./explain";
-import { GlobalDrawer } from "./GlobalDrawer";
-import { Icon } from "./icons";
-import { toast } from "./item-actions";
+import { downloadText } from "../../../apps/key-office/apps/key/src/renderer/db-ui";
+import { Explain } from "../../../apps/key-office/apps/key/src/renderer/explain";
+import { GlobalDrawer } from "../../../apps/key-office/apps/key/src/renderer/GlobalDrawer";
+import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
+import { toast } from "../../../apps/key-office/apps/key/src/renderer/item-actions";
 
 export type StrategySource = { runId: string; label?: string } | { query: DbQuery; connectors: string[]; overrides?: Record<string, string>; label?: string };
 

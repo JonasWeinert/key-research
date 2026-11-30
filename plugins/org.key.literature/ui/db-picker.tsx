@@ -3,10 +3,10 @@
 // Economics, your own). The workspace remembers its default choice.
 import { useMemo, useState } from "react";
 import { CATEGORY_LABEL, CATEGORY_ORDER, type DbConnector } from "./db-search-api";
-import { GlobalDrawer } from "./GlobalDrawer";
-import { Explain } from "./explain";
-import { Icon } from "./icons";
-import { openKeySettings } from "./settings-catalog";
+import { GlobalDrawer } from "../../../apps/key-office/apps/key/src/renderer/GlobalDrawer";
+import { Explain } from "../../../apps/key-office/apps/key/src/renderer/explain";
+import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
+import { openKeySettings } from "../../../apps/key-office/apps/key/src/renderer/settings-catalog";
 
 export interface DatabaseSet {
   id: string;

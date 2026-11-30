@@ -16,7 +16,8 @@ import { useLibraryStatus } from "./index-activity";
 import WebSearchSettings from "./WebSearchSettings";
 import BrowserSettings from "./BrowserSettings";
 import ServiceKeys from "./ServiceKeys";
-import DatabaseConnectorsSettings from "./DatabaseConnectorsSettings";
+import { useSeam } from "./contributions/seams";
+import type { LiteratureSettings } from "../../../../../../plugins/org.key.literature/ui/api";
 import AiSetup from "./AiSetup";
 import CitationSettings from "./CitationSettings";
 import SpellingSettings from "./SpellingSettings";
@@ -221,6 +222,8 @@ export default function Settings({
   onWorkspacesChanged: () => void;
 }) {
   const host = workspaceId ?? workspaces[0]?.id;
+  // The database connectors' group (org.key.literature), while it is on.
+  const literature = useSeam<LiteratureSettings>("org.key.literature.settings");
   return (
     <SettingsFrame
       label="Key Settings"
@@ -260,7 +263,7 @@ export default function Settings({
       {section === "services" && (
         <>
           <ServiceKeys invoke={invoke} />
-          <DatabaseConnectorsSettings invoke={invoke} workspaceId={host} />
+          {literature && <literature.ConnectorsGroup workspaceId={host} />}
         </>
       )}
       {section === "ai" && <AiSetup invoke={invoke} />}

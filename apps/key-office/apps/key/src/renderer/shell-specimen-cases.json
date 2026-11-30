@@ -63,6 +63,11 @@
   },
   "shell-db-search": {
     "selector": "[data-content-view=\"v1\"]",
-    "text": "PubMed"
+    "text": "PubMed",
+    "steps": [
+      {
+        "waitText": "Search 2 databases"
+      }
+    ]
   }
 }

@@ -1,10 +1,10 @@
 // Ways into database search: the "Databases" pill beside "Web" (the search tab, the popup
 // search), the "Search databases…" command, and openDatabaseSearch, which opens (or brings
 // forward) the workspace's Database search tab with the typed words as a first concept.
-import { shellUi } from "./actions-shell";
+import { shellUi } from "../../../apps/key-office/apps/key/src/renderer/actions-shell";
 import type { MouseEvent } from "react";
-import { bridge } from "./library-api";
-import { Icon } from "./icons";
+import { bridge } from "../../../apps/key-office/apps/key/src/renderer/library-api";
+import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
 
 const pending = new Map<string, string>();
 const listeners = new Set<(workspaceId: string) => void>();

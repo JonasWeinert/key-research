@@ -4,13 +4,16 @@
 // query and shows what the host answers; translating, searching, de-duplicating and reporting
 // are the host's.
 //
-// `dbSearchApi(invoke, workspaceId)` answers the host's implementation, or the sample one in
+// `dbSearchApi(invoke, workspaceId)` answers the host's implementation (the plugin's typed
+// `literature.*` actions, ui/actions.ts), or the sample one in
 // db-search-mock.ts when the build's host has no database engine yet or KEY_DB_SEARCH_MOCK=1
 // (smokes). `isMock` tells the page to say it shows sample data.
-import type { Invoke } from "./library-api";
-import { libraryAction } from "./actions-library";
-import { moveSource, type SourceCandidate } from "./source-move";
-import { inboxCollection } from "./item-links";
+import type { Invoke } from "../../../apps/key-office/apps/key/src/renderer/library-api";
+import { libraryAction } from "../../../apps/key-office/apps/key/src/renderer/actions-library";
+import { literatureAction } from "./actions";
+import type { SourceCandidate, SourceMover } from "../../../apps/key-office/apps/key/src/renderer/source-move";
+import type { LibraryWorks } from "../../../apps/key-office/apps/key/src/renderer/source-list";
+import { seam } from "../../../apps/key-office/apps/key/src/renderer/contributions/seams";
 
 // ── The neutral query ────────────────────────────────────────────────────────────────
 
@@ -383,34 +386,33 @@ export interface DbSearchApi {
 
 // ── The host's implementation ────────────────────────────────────────────────────────
 
-function hostApi(invoke: Invoke, workspaceId: string): DbSearchApi {
-  const call = <T>(command: string, args: Record<string, unknown> = {}) => invoke<T>(command, args, workspaceId);
+function hostApi(workspaceId: string): DbSearchApi {
   return {
     isMock: false,
-    connectors: () => call("db_connectors"),
-    translate: (query, connectors, overrides) => call("db_translate", { query, connectors, overrides }),
-    estimate: (query, connectors, requestId) => call("db_estimate", { query, connectors, perConcept: true, requestId }),
-    cancelEstimate: (requestId) => call<void>("db_estimate_cancel", { requestId }).catch(() => {}),
-    start: ({ label, ...request }) => call("db_search_start", { ...request, label }),
-    results: (runId, options) => call("db_results", { runId, ...options }),
-    cancel: (runId) => call("db_search_cancel", { runId }),
-    more: (runId) => call("db_search_more", { runId }),
-    record: (runId, key) => call("db_record", { runId, key }),
-    addToLibrary: (runId, keys, { collectionId, tag }) => call("db_add_to_library", { runId, keys, collectionId, tag }),
-    parse: (text, dialect) => call("db_parse", { text, dialect }),
+    connectors: () => literatureAction("literature.connector.list", workspaceId),
+    translate: (query, connectors, overrides) => literatureAction("literature.translation.list", workspaceId, { query, connectors, overrides }),
+    estimate: (query, connectors, requestId) => literatureAction("literature.estimate.get", workspaceId, { query, connectors, perConcept: true, requestId }),
+    cancelEstimate: (requestId) => literatureAction<void>("literature.estimate.cancel", workspaceId, { requestId }).catch(() => {}),
+    start: ({ label, ...request }) => literatureAction("literature.search.start", workspaceId, { ...request, label }),
+    results: (runId, options) => literatureAction("literature.result.list", workspaceId, { runId, ...options }),
+    cancel: (runId) => literatureAction("literature.search.cancel", workspaceId, { runId }),
+    more: (runId) => literatureAction("literature.search.resume", workspaceId, { runId }),
+    record: (runId, key) => literatureAction("literature.record.get", workspaceId, { runId, key }),
+    addToLibrary: (runId, keys, { collectionId, tag }) => literatureAction("literature.result.add", workspaceId, { runId, keys, collectionId, tag }),
+    parse: (text, dialect) => literatureAction("literature.query.import", workspaceId, { text, dialect }),
     // Untagged words are the builder's usual field, title and abstract.
-    parseText: (text) => call("db_query_parse", { text, defaultField: "title_abstract" }),
-    formatTree: (tree) => call<{ text: string }>("db_query_format", { tree, defaultField: "title_abstract" }).then((r) => r.text),
-    strategy: (from, format) => call("db_strategy", { ...from, format }),
-    suggest: (text, connectors) => call<TermSuggestion[]>("db_suggest_terms", { text, connectors }).catch(() => []),
-    saved: () => call("db_saved_list"),
-    save: (search) => call("db_saved_save", search),
-    removeSaved: (id) => call("db_saved_delete", { id }),
-    runSaved: (id) => call("db_saved_run", { id }),
-    runs: (limit) => call("db_runs", { limit }),
-    report: (runId, format) => call("db_report", { runId, format }),
-    reportProblem: (connector, error) => call("db_report_problem", { connector, error }),
-    checkUpdates: () => call("db_connectors_check", { force: true }),
+    parseText: (text) => literatureAction("literature.query.parse", workspaceId, { text, defaultField: "title_abstract" }),
+    formatTree: (tree) => literatureAction<{ text: string }>("literature.query.format", workspaceId, { tree, defaultField: "title_abstract" }).then((r) => r.text),
+    strategy: (from, format) => literatureAction("literature.strategy.get", workspaceId, { ...from, format }),
+    suggest: (text, connectors) => literatureAction<TermSuggestion[]>("literature.term.suggest", workspaceId, { text, connectors }).catch(() => []),
+    saved: () => literatureAction("literature.saved.list", workspaceId),
+    save: (search) => literatureAction("literature.saved.save", workspaceId, search),
+    removeSaved: (id) => literatureAction("literature.saved.delete", workspaceId, { id }),
+    runSaved: (id) => literatureAction("literature.saved.run", workspaceId, { id }),
+    runs: (limit) => literatureAction("literature.run.list", workspaceId, { limit }),
+    report: (runId, format) => literatureAction("literature.report.get", workspaceId, { runId, format }),
+    reportProblem: (connector, error) => literatureAction("literature.problem.report", workspaceId, { connector, error }),
+    checkUpdates: () => literatureAction("literature.connector.check", workspaceId, { force: true }),
   };
 }
 
@@ -421,8 +423,8 @@ const apis = new Map<string, Promise<DbSearchApi>>();
 export function dbSearchApi(invoke: Invoke, workspaceId: string): Promise<DbSearchApi> {
   let api = apis.get(workspaceId);
   if (!api) {
-    api = (mockWanted() ? Promise.resolve(false) : invoke("db_connectors", {}, workspaceId).then(() => true, () => false)).then(async (has) =>
-      has ? hostApi(invoke, workspaceId) : (await import("./db-search-mock")).mockDbSearchApi(invoke, workspaceId),
+    api = (mockWanted() ? Promise.resolve(false) : literatureAction("literature.connector.list", workspaceId).then(() => true, () => false)).then(async (has) =>
+      has ? hostApi(workspaceId) : (await import("./db-search-mock")).mockDbSearchApi(invoke, workspaceId),
     );
     apis.set(workspaceId, api);
   }
@@ -448,6 +450,17 @@ export function recordCandidate(r: DbRecord): SourceCandidate {
 
 /** Saves records to the Inbox through the source move, each with where it came from: the
  *  whole record is kept with the Inbox item, and a work the library has is filled in instead. */
+// The source move (org.key.files.sourceMove) and the Inbox collection (org.key.library.works),
+// lent by their plugins.
+const moveSource: SourceMover["moveSource"] = (...args) => {
+  const files = seam<SourceMover>("org.key.files.sourceMove");
+  return files ? files.moveSource(...args) : Promise.reject(Error("Saving works needs the Files plugin, which is turned off"));
+};
+const inboxCollection: LibraryWorks["inboxCollection"] = (...args) => {
+  const library = seam<LibraryWorks>("org.key.library.works");
+  return library ? library.inboxCollection(...args) : Promise.reject(Error("The library is not available"));
+};
+
 export async function saveToInbox(invoke: Invoke, workspaceId: string, records: DbRecord[], label: string, query?: string) {
   let saved = 0;
   let existed = 0;

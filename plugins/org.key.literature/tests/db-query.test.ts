@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { addConcept, addTerms, cleanQuery, describeQuery, emptyQuery, exportQuery, findNode, importQuery, joinerAt, looksBoolean, makeTerm, moveNode, readQuery, removeNode, setFilters, setGroupField, setJoiner, splitTerms, TEMPLATES, terms, ungroup, updateNode, wrapNodes } from "./db-query";
-import { parseBoolean } from "./db-search-mock";
-import type { DbQuery, QGroup, QNode } from "./db-search-api";
+import { addConcept, addTerms, cleanQuery, describeQuery, emptyQuery, exportQuery, findNode, importQuery, joinerAt, looksBoolean, makeTerm, moveNode, readQuery, removeNode, setFilters, setGroupField, setJoiner, splitTerms, TEMPLATES, terms, ungroup, updateNode, wrapNodes } from "../ui/db-query";
+import { parseBoolean } from "../ui/db-search-mock";
+import type { DbQuery, QGroup, QNode } from "../ui/db-search-api";
 
 const groups = (q: DbQuery) => q.expr.items.filter((n): n is QGroup => n.type === "group");
 const texts = (q: DbQuery) => q.expr.items.map((n) => terms(n).map((t) => t.text));

@@ -2,17 +2,17 @@
 // each database gave and how many duplicates were removed. The record a PRISMA flow diagram
 // and a methods section need, exported as Markdown, CSV (the works, from the host) or JSON,
 // copied, or put into a new note.
-import { shellUi } from "./actions-shell";
+import { shellUi } from "../../../apps/key-office/apps/key/src/renderer/actions-shell";
 import { useEffect, useState } from "react";
 import { describeQuery } from "./db-query";
 import type { DbConnector, DbQuery, DbSearchApi, RunPage } from "./db-search-api";
-import { CopyButton, countText, downloadText } from "./db-ui";
-import { Explain } from "./explain";
-import { GlobalDrawer } from "./GlobalDrawer";
-import { Icon } from "./icons";
-import { toast } from "./item-actions";
-import { bridge, type Invoke, type Note } from "./library-api";
-import { notesChanged } from "./note-events";
+import { CopyButton, countText, downloadText } from "../../../apps/key-office/apps/key/src/renderer/db-ui";
+import { Explain } from "../../../apps/key-office/apps/key/src/renderer/explain";
+import { GlobalDrawer } from "../../../apps/key-office/apps/key/src/renderer/GlobalDrawer";
+import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
+import { toast } from "../../../apps/key-office/apps/key/src/renderer/item-actions";
+import { bridge, type Invoke, type Note } from "../../../apps/key-office/apps/key/src/renderer/library-api";
+import { notesChanged } from "./db-links";
 
 const cell = (s: string) => s.replace(/\|/g, "\\|").replace(/\n/g, " ");
 

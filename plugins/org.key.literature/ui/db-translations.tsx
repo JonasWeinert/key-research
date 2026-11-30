@@ -7,10 +7,10 @@
 import { useEffect, useRef, useState } from "react";
 import { cleanQuery, isEmptyQuery, newId, queryKey, topParts } from "./db-query";
 import type { DbConnector, DbQuery, DbSearchApi, Estimate, Strategy, Translation } from "./db-search-api";
-import { CopyButton, countText, plural } from "./db-ui";
-import { Explain } from "./explain";
-import { Icon } from "./icons";
-import { openWebLink } from "./web-search";
+import { CopyButton, countText, plural } from "../../../apps/key-office/apps/key/src/renderer/db-ui";
+import { Explain } from "../../../apps/key-office/apps/key/src/renderer/explain";
+import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
+import { openWebLink } from "./db-links";
 
 export interface QueryPreview {
   translations: Record<string, Translation>;
