@@ -381,6 +381,14 @@ what you touched until the last phase.
 
 ## Progress and deviations
 
+- Phase 6.19c now stores an optional `doneColumn`, automatically selects a newly
+  created checkbox when none is set, validates the explicit apply operation, and clears
+  the selection when its column is deleted or changes type. Host windows return
+  `childDone` from an indexed batch over direct children, regardless of the view filter.
+  Store, host and command-dispatch tests passed for selection, invalid values, edits,
+  reparenting-related counts, type changes and clearing. Rollup-field discovery and
+  formula preview remain open.
+
 - Phase 6.19c's formula check now returns the existing formula analyzer's `blocks`
   tree, including for parsed expressions rejected for a cycle or unsupported result
   type; parse failures return null. A store comparison with the source formula analyzer
@@ -681,11 +689,11 @@ The implemented host commands and JSON shapes are:
   is `true` and `documentHash` may be `null`.
 - `store_database_open`: `{databaseId: string}` → `{schema, revision, rowCount}`.
   The default schema is created if a marked workspace record has no schema. `schema` is
-  `{columns: [{id, name, type, config, resultType?}], titleColumn, views}`; column ids, names and
+  `{columns: [{id, name, type, config, resultType?}], titleColumn, doneColumn?, views}`; column ids, names and
   types are strings, config and view entries are JSON values.
 - `store_database_window`: `{databaseId: string, view: ViewSpec, offset: usize, limit: usize, group?: string}`
   → `{revision, rows, groups, total, resolvedRefs}`. Each row is
-  `{id, parentId, depth, childCount, context, rank, subject, cells, revision, createdAt, updatedAt}` and omits body; `subject`
+  `{id, parentId, depth, childCount, childDone, context, rank, subject, cells, revision, createdAt, updatedAt}` and omits body; `subject`
   is an `ItemRef` or `null`, `cells` is a JSON object, and each group is
   `{key, value, count, offset}`. When `group` is supplied, offset and total are relative
   to that group. `ViewSpec` is `{filter?: ViewFilter | null,
@@ -706,7 +714,7 @@ The implemented host commands and JSON shapes are:
   `entry` is a journal entry or `null`. Each op has a `type` and these fields:
   `setCell {rowId, columnId, value}`, `addRow {rowId?, rank, subject?, cells?, body?}`,
   `deleteRow {rowId}`, `moveRow {rowId, rank}`, `setParent {rowId, parentId, after?}`,
-  `indent {rowId}`, `outdent {rowId}`, `setBody {rowId, body}`,
+  `indent {rowId}`, `outdent {rowId}`, `setBody {rowId, body}`, `setDoneColumn {columnId: string | null}`,
   `addColumn {column, index?}`, `updateColumn {column}`, `deleteColumn {columnId}`,
   `reorderColumns {columnIds: string[]}`, `addView {view}`, `updateView {view}`, or
   `deleteView {viewId}`. String ids and rank are required unless marked optional;

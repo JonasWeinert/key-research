@@ -129,6 +129,9 @@ pub enum DatabaseOp {
         row_id: String,
         body: String,
     },
+    SetDoneColumn {
+        column_id: Option<String>,
+    },
     AddColumn {
         column: Column,
         #[serde(default)]
@@ -582,16 +585,25 @@ impl Store {
                     DatabaseOp::AddColumn { column, index } => {
                         if schema.columns.iter().any(|col| col.id == column.id) { return Err("Duplicate database column".into()); }
                         schema.columns.insert(index.unwrap_or(schema.columns.len()).min(schema.columns.len()), column.clone());
+                        if column.kind == "checkbox" && schema.done_column.is_none() { schema.done_column = Some(column.id.clone()); }
                         save_schema_in(db, database_id, &schema)?;
                     }
                     DatabaseOp::UpdateColumn { column } => {
                         let index = schema.columns.iter().position(|col| col.id == column.id).ok_or("Unknown database column")?;
+                        let was_checkbox = schema.columns[index].kind == "checkbox";
+                        if column.kind != "checkbox" && schema.done_column.as_deref() == Some(&column.id) { schema.done_column = None; }
+                        if column.kind == "checkbox" && !was_checkbox && schema.done_column.is_none() { schema.done_column = Some(column.id.clone()); }
                         schema.columns[index] = column.clone();
                         save_schema_in(db, database_id, &schema)?;
                     }
                     DatabaseOp::DeleteColumn { column_id } => {
                         let index = schema.columns.iter().position(|col| col.id == *column_id).ok_or("Unknown database column")?;
+                        if schema.done_column.as_deref() == Some(column_id) { schema.done_column = None; }
                         schema.columns.remove(index); save_schema_in(db, database_id, &schema)?;
+                    }
+                    DatabaseOp::SetDoneColumn { column_id } => {
+                        schema.done_column = column_id.clone();
+                        save_schema_in(db, database_id, &schema)?;
                     }
                     DatabaseOp::ReorderColumns { column_ids } => {
                         if column_ids.len() != schema.columns.len() || column_ids.iter().collect::<HashSet<_>>().len() != column_ids.len() { return Err("Invalid column order".into()); }

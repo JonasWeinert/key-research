@@ -2903,7 +2903,7 @@ mod tests {
             Column { id:"title".into(), name:"Title".into(), kind:"title".into(), config:serde_json::json!({}) },
             Column { id:"a".into(), name:"First".into(), kind:"relation".into(), config:serde_json::json!({}) },
             Column { id:"b".into(), name:"Second".into(), kind:"relation".into(), config:serde_json::json!({}) },
-        ], title_column:"title".into(), views:vec![] };
+        ], title_column:"title".into(), done_column: None, views:vec![] };
         store.create_database(&record.id, &schema).unwrap();
         let sources = (0..3000).map(|i| serde_json::from_value(serde_json::json!({"kind":"web", "title":format!("Source {i}"), "indexStatus":"done"})).unwrap()).collect();
         let ids = store.insert_sources(sources).unwrap();
@@ -3039,9 +3039,18 @@ mod tests {
         assert!(invalid["blocks"].is_null());
         let child = call("store_database_apply", serde_json::json!({"databaseId":id, "baseRevision":added["revision"], "ops":[{"type":"addRow", "rowId":"child", "rank":"B", "parentId":row.id}]}));
         assert_eq!(child["rows"][0]["parentId"], row.id);
+        let done = call("store_database_apply", serde_json::json!({"databaseId":id, "baseRevision":child["revision"], "ops":[
+            {"type":"addColumn", "column":{"id":"done", "name":"Done", "type":"checkbox", "config":{}}},
+            {"type":"setCell", "rowId":"child", "columnId":"done", "value":true}
+        ]}));
+        assert_eq!(call("store_database_open", serde_json::json!({"databaseId":id}))["schema"]["doneColumn"], "done");
         let with_child = call("store_database_window", serde_json::json!({"databaseId":id,"view":{},"offset":0,"limit":10}));
         assert!(with_child["rows"].as_array().unwrap().iter().any(|item| item["id"] == "child" && item["parentId"] == row.id));
-        let outdent = call("store_database_apply", serde_json::json!({"databaseId":id, "baseRevision":child["revision"], "ops":[{"type":"outdent", "rowId":"child"}]}));
+        assert!(with_child["rows"].as_array().unwrap().iter().any(|item| item["id"] == row.id && item["childDone"] == 1));
+        let cleared = call("store_database_apply", serde_json::json!({"databaseId":id, "baseRevision":done["revision"], "ops":[{"type":"setDoneColumn", "columnId":null}]}));
+        let without_done = call("store_database_window", serde_json::json!({"databaseId":id,"view":{},"offset":0,"limit":10}));
+        assert!(without_done["rows"].as_array().unwrap().iter().any(|item| item["id"] == row.id && item["childDone"] == 0));
+        let outdent = call("store_database_apply", serde_json::json!({"databaseId":id, "baseRevision":cleared["revision"], "ops":[{"type":"outdent", "rowId":"child"}]}));
         assert!(outdent["rows"][0]["parentId"].is_null());
         assert_eq!(call("store_database_resolve", serde_json::json!({"refs":[]})), serde_json::json!([]));
         assert!(call("store_database_residency", serde_json::json!({"databaseId":id, "state":"putAway"})).is_null());

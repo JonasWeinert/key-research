@@ -177,6 +177,7 @@ fn default_schema() -> Schema {
             config: serde_json::json!({}),
         }],
         title_column: "title".into(),
+        done_column: None,
         views: vec![
             serde_json::json!({"id":"all","name":"All","layout":"table","filter":null,"sorts":[],"group":null,"columns":[{"id":"title","width":240,"hidden":false,"pinned":false}]}),
         ],
@@ -811,7 +812,7 @@ impl Lifecycle {
                     window.total = total;
                 }
                 hydrate_lookups(store, library, &schema, &mut window.rows)?;
-                store.hydrate_database_tree_relations(&mut window.rows)?;
+                store.hydrate_database_tree_relations(&schema, &mut window.rows)?;
                 let refs = window.refs(&schema);
                 window.resolved_refs = resolve(store, library, &refs)?;
                 if crate::events::generation() != generation {
@@ -871,7 +872,7 @@ impl Lifecycle {
                 let mut window = raw?;
                 drop(cache);
                 hydrate_lookups(store, library, &schema, &mut window.rows)?;
-                store.hydrate_database_tree_relations(&mut window.rows)?;
+                store.hydrate_database_tree_relations(&schema, &mut window.rows)?;
                 let refs = window.refs(&schema);
                 window.resolved_refs = resolve(store, library, &refs)?;
                 if crate::events::generation() != generation {
@@ -896,7 +897,7 @@ impl Lifecycle {
                 window.total = total;
             }
             hydrate_lookups(store, library, &schema, &mut window.rows)?;
-            store.hydrate_database_tree_relations(&mut window.rows)?;
+            store.hydrate_database_tree_relations(&schema, &mut window.rows)?;
             let refs = window.refs(&schema);
             window.resolved_refs = resolve(store, library, &refs)?;
             if crate::events::generation() != generation {
@@ -1147,6 +1148,7 @@ impl Lifecycle {
             id: row.id.clone(),
             parent_id: row.parent_id.clone(),
             child_count: 0,
+            child_done: 0,
             depth: 0,
             context: false,
             rank: row.rank.clone(),
@@ -1633,6 +1635,48 @@ mod tests {
         assert!(store.find_with_database_rows(&other, &[], &rows, None).unwrap().titles.is_empty());
         library.delete_table_record(&table.id).unwrap();
         assert!(find_rows(&store, &library, "spar", 10).unwrap().is_empty());
+    }
+
+    #[test]
+    fn child_done_counts_direct_children_and_tracks_done_column() {
+        use key_store::databases::{DatabaseOp, ViewFilter};
+        let root = tempfile::tempdir().unwrap();
+        let store = Store::open(root.path()).unwrap();
+        let library = key_library::Library::open(root.path()).unwrap();
+        let lifecycle = Lifecycle::default();
+        let table = lifecycle.create(&store, &library, "Tasks").unwrap();
+        let revision = store.database(&table.id).unwrap().unwrap().revision;
+        let ops: Vec<DatabaseOp> = serde_json::from_value(json!([
+            {"type":"addColumn","column":{"id":"done-a","name":"Done A","type":"checkbox","config":{}}},
+            {"type":"addColumn","column":{"id":"done-b","name":"Done B","type":"checkbox","config":{}}},
+            {"type":"addRow","rowId":"parent","rank":"A"},
+            {"type":"addRow","rowId":"child-a","rank":"B","parentId":"parent","cells":{"done-a":true,"done-b":false}},
+            {"type":"addRow","rowId":"child-b","rank":"C","parentId":"parent","cells":{"done-a":false,"done-b":true}},
+            {"type":"addRow","rowId":"grandchild","rank":"D","parentId":"child-a","cells":{"done-a":true,"done-b":true}}
+        ])).unwrap();
+        lifecycle.apply(&store, &library, &table.id, revision, &ops).unwrap();
+        assert_eq!(store.database(&table.id).unwrap().unwrap().schema.done_column.as_deref(), Some("done-a"));
+        let roots = ViewSpec { filter:Some(ViewFilter::Condition { column:"$parent".into(), op:"empty".into(), value:json!(null) }), ..Default::default() };
+        let window = lifecycle.window(&store, &library, &table.id, &roots, 0, 1).unwrap();
+        assert_eq!((window.rows[0].child_count, window.rows[0].child_done), (2, 1));
+        assert_eq!(serde_json::to_value(&window.rows[0]).unwrap()["childDone"], 1);
+        let revision = store.database(&table.id).unwrap().unwrap().revision;
+        lifecycle.apply(&store, &library, &table.id, revision, &[DatabaseOp::SetDoneColumn { column_id:Some("done-b".into()) }]).unwrap();
+        let revision = store.database(&table.id).unwrap().unwrap().revision;
+        lifecycle.apply(&store, &library, &table.id, revision, &[DatabaseOp::SetCell { row_id:"child-a".into(), column_id:"done-b".into(), value:json!(true) }]).unwrap();
+        let window = lifecycle.window(&store, &library, &table.id, &roots, 0, 1).unwrap();
+        assert_eq!((window.rows[0].child_count, window.rows[0].child_done), (2, 2));
+        let revision = store.database(&table.id).unwrap().unwrap().revision;
+        lifecycle.apply(&store, &library, &table.id, revision, &[DatabaseOp::SetParent { row_id:"child-a".into(), parent_id:None, after:None }]).unwrap();
+        let all = lifecycle.window(&store, &library, &table.id, &roots, 0, 10).unwrap();
+        let parent = all.rows.iter().find(|row| row.id == "parent").unwrap();
+        let child = all.rows.iter().find(|row| row.id == "child-a").unwrap();
+        assert_eq!((parent.child_count, parent.child_done), (1, 1));
+        assert_eq!((child.child_count, child.child_done), (1, 1));
+        let revision = store.database(&table.id).unwrap().unwrap().revision;
+        lifecycle.apply(&store, &library, &table.id, revision, &[DatabaseOp::SetDoneColumn { column_id:None }]).unwrap();
+        let window = lifecycle.window(&store, &library, &table.id, &roots, 0, 10).unwrap();
+        assert!(window.rows.iter().all(|row| row.child_done == 0));
     }
 
     #[test]

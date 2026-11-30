@@ -89,11 +89,16 @@ pub enum RollupTarget {
 
 impl super::Store {
     /// Populate the two read-only tree relations for a batch of window rows.
-    pub fn hydrate_database_tree_relations(&self, rows: &mut [super::SnapshotRow]) -> super::Result<()> {
+    pub fn hydrate_database_tree_relations(&self, schema: &super::Schema, rows: &mut [super::SnapshotRow]) -> super::Result<()> {
         let (parents, parent_indices) = self.database_parent_rollup_refs(rows)?;
         let (children, child_indices) = self.database_subitem_rollup_refs(rows)?;
+        let done = match &schema.done_column {
+            Some(column) => self.database_child_done_counts(rows, column)?,
+            None => Default::default(),
+        };
         for ((row, parent), child) in rows.iter_mut().zip(parent_indices).zip(child_indices) {
             row.child_count = child.len();
+            row.child_done = done.get(&row.id).copied().unwrap_or(0);
             let values = |refs: &[crate::ItemRef], indices: Vec<usize>| -> super::Result<Json> {
                 indices.into_iter().map(|i| serde_json::to_value(&refs[i]).map_err(super::e))
                     .collect::<super::Result<Vec<_>>>().map(Json::Array)
@@ -102,6 +107,24 @@ impl super::Store {
             row.cells.insert("$subitems".into(), values(&children, child)?);
         }
         Ok(())
+    }
+
+    fn database_child_done_counts(&self, rows: &[super::SnapshotRow], column: &str) -> super::Result<std::collections::HashMap<String, usize>> {
+        if rows.is_empty() { return Ok(Default::default()); }
+        let ids: Vec<_> = rows.iter().map(|row| &row.id).collect();
+        let db = self.read()?;
+        let mut statement = db.prepare(
+            "SELECT child.parent_id, count(*) FROM (SELECT DISTINCT value FROM json_each(?1)) wanted \
+             CROSS JOIN db_rows parent ON parent.id=wanted.value \
+             CROSS JOIN db_rows child INDEXED BY db_rows_siblings \
+               ON child.database_id=parent.database_id AND child.parent_id=parent.id \
+             WHERE EXISTS (SELECT 1 FROM json_each(child.cells) cell WHERE cell.key=?2 AND cell.type='true') \
+             GROUP BY child.parent_id"
+        ).map_err(super::e)?;
+        let encoded = serde_json::to_string(&ids).map_err(super::e)?;
+        statement.query_map(rusqlite::params![encoded, column], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)? as usize))
+        }).map_err(super::e)?.collect::<std::result::Result<_, _>>().map_err(super::e)
     }
 
     /// Fill rollup values for a batch of rows. One target projection is made per
@@ -452,6 +475,7 @@ impl super::Store {
                 id: id.clone(),
                 parent_id: None,
                 child_count: 0,
+                child_done: 0,
                 depth: 0,
                 context: false,
                 rank: String::new(),
@@ -565,6 +589,7 @@ mod tests {
                 config: json!({}),
             }],
             title_column: "title".into(),
+            done_column: None,
             views: vec![],
         };
         store.create_database("a", &schema).unwrap();
@@ -606,6 +631,7 @@ mod tests {
                 config: json!({}),
             }],
             title_column: "title".into(),
+            done_column: None,
             views: vec![],
         };
         store.create_database("db", &schema).unwrap();
@@ -658,6 +684,7 @@ mod tests {
         let store = super::super::Store::open(dir.path()).unwrap();
         let schema = super::super::Schema {
             title_column: "title".into(),
+            done_column: None,
             views: vec![],
             columns: vec![
                 super::super::Column {
@@ -803,6 +830,7 @@ mod tests {
             id: id.into(),
             parent_id: None,
             child_count: 0,
+            child_done: 0,
             depth: 0,
             context: false,
             rank: "A".into(),
@@ -846,7 +874,7 @@ mod tests {
                 super::super::Column { id: "count".into(), name: "Parents".into(), kind: "rollup".into(), config: json!({"relation":"$parent", "field":null, "fn":"count"}) },
                 super::super::Column { id: "total".into(), name: "Parent score".into(), kind: "rollup".into(), config: json!({"relation":"$parent", "field":"score", "fn":"sum"}) },
             ],
-            title_column: "title".into(), views: vec![],
+            title_column: "title".into(), done_column: None, views: vec![],
         };
         store.create_database("db", &schema).unwrap();
         let revision = store.database("db").unwrap().unwrap().revision;
@@ -865,7 +893,7 @@ mod tests {
         assert_eq!(indices[0], Vec::<usize>::new());
         assert_eq!(indices[1], indices[2]);
         assert_eq!(indices[1], indices[4]);
-        store.hydrate_database_tree_relations(&mut rows).unwrap();
+        store.hydrate_database_tree_relations(&schema, &mut rows).unwrap();
         assert_eq!(rows[0].cells["$parent"], json!([]));
         assert_eq!(rows[0].cells["$subitems"], json!([
             {"kind":"record","id":"db","anchor":"row:child1"},
@@ -893,7 +921,7 @@ mod tests {
         let store = super::super::Store::open(dir.path()).unwrap();
         let mut schema = super::super::Schema {
             columns: vec![super::super::Column { id: "title".into(), name: "Title".into(), kind: "title".into(), config: json!({}) }],
-            title_column: "title".into(), views: vec![],
+            title_column: "title".into(), done_column: None, views: vec![],
         };
         schema.columns.push(super::super::Column { id: "done".into(), name: "Done".into(), kind: "checkbox".into(), config: json!({}) });
         for (id, field, function) in [("count", Json::Null, "count"), ("progress", json!("done"), "percentChecked")] {
@@ -912,11 +940,11 @@ mod tests {
         let (mut snapshot, _) = store.database_snapshot_start("db", 2).unwrap();
         let mut rows = snapshot.window(&super::super::ViewSpec::default(), 0, 2).unwrap().rows;
         rows.push(rows[0].clone());
-        store.hydrate_database_tree_relations(&mut rows).unwrap();
+        store.hydrate_database_tree_relations(&schema, &mut rows).unwrap();
         assert_eq!(rows[0].child_count, 2);
         assert_eq!(rows[1].child_count, 0);
         assert_eq!(rows[2].child_count, 2);
-        store.hydrate_database_tree_relations(&mut []).unwrap();
+        store.hydrate_database_tree_relations(&schema, &mut []).unwrap();
         store.hydrate_database_rollups(&schema, &mut rows).unwrap();
         assert_eq!(rows[0].cells["count"], json!(2));
         assert_eq!(rows[0].cells["progress"], json!({"done":1,"total":2}));

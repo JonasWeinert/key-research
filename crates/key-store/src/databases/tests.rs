@@ -27,6 +27,7 @@ mod store_tests {
                 },
             ],
             title_column: "title".into(),
+            done_column: None,
             views: vec![],
         }
     }
@@ -1168,9 +1169,49 @@ mod view_tests {
                 },
             ],
             title_column: "title".into(),
+            done_column: None,
             views: vec![],
         }
     }
+    #[test]
+    fn done_column_is_selected_validated_and_cleared_with_schema_changes() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path()).unwrap();
+        let mut schema = schema();
+        schema.columns.retain(|column| column.kind != "checkbox");
+        store.create_database("done", &schema).unwrap();
+        let checkbox = |id: &str| Column { id:id.into(), name:id.into(), kind:"checkbox".into(), config:json!({}) };
+        let revision = store.database("done").unwrap().unwrap().revision;
+        store.apply_database_ops("done", revision, &[
+            DatabaseOp::AddColumn { column:checkbox("first"), index:None },
+            DatabaseOp::AddColumn { column:checkbox("second"), index:None },
+        ]).unwrap();
+        let saved = store.database("done").unwrap().unwrap();
+        assert_eq!(saved.schema.done_column.as_deref(), Some("first"));
+        let op = DatabaseOp::SetDoneColumn { column_id:Some("second".into()) };
+        store.apply_database_ops("done", saved.revision, &[op]).unwrap();
+        let saved = store.database("done").unwrap().unwrap();
+        assert_eq!(saved.schema.done_column.as_deref(), Some("second"));
+        assert!(store.apply_database_ops("done", saved.revision, &[DatabaseOp::SetDoneColumn { column_id:Some("n".into()) }]).is_err());
+        assert_eq!(store.database("done").unwrap().unwrap().schema.done_column.as_deref(), Some("second"));
+        let mut changed = checkbox("second");
+        changed.kind = "text".into();
+        store.apply_database_ops("done", saved.revision, &[DatabaseOp::UpdateColumn { column:changed.clone() }]).unwrap();
+        let saved = store.database("done").unwrap().unwrap();
+        assert_eq!(saved.schema.done_column, None);
+        changed.kind = "checkbox".into();
+        store.apply_database_ops("done", saved.revision, &[DatabaseOp::UpdateColumn { column:changed }]).unwrap();
+        let saved = store.database("done").unwrap().unwrap();
+        assert_eq!(saved.schema.done_column.as_deref(), Some("second"));
+        store.apply_database_ops("done", saved.revision, &[DatabaseOp::DeleteColumn { column_id:"second".into() }]).unwrap();
+        let saved = store.database("done").unwrap().unwrap();
+        assert_eq!(saved.schema.done_column, None);
+        store.apply_database_ops("done", saved.revision, &[DatabaseOp::SetDoneColumn { column_id:Some("first".into()) }]).unwrap();
+        let saved = store.database("done").unwrap().unwrap();
+        store.apply_database_ops("done", saved.revision, &[DatabaseOp::SetDoneColumn { column_id:None }]).unwrap();
+        assert_eq!(store.database("done").unwrap().unwrap().schema.done_column, None);
+    }
+
     #[test]
     fn relative_date_filters_follow_local_days_and_refresh_cache_keys() {
         use super::super::column_types::{DateRange, civil_date, local_day_at, unix_seconds};
@@ -2218,6 +2259,7 @@ fn empty_sorts_last_and_cache_is_bounded() {
             },
         ],
         title_column: "t".into(),
+        done_column: None,
         views: vec![],
     };
     store.create_database("db", &schema).unwrap();
@@ -2293,6 +2335,7 @@ fn relations_bound_lookups_backlinks_and_undo() {
             },
         ],
         title_column: "t".into(),
+        done_column: None,
         views: vec![],
     };
     store.create_database("db", &schema).unwrap();
@@ -2444,6 +2487,7 @@ fn missing_relation_and_note_deletion_are_resolved() {
             },
         ],
         title_column: "t".into(),
+        done_column: None,
         views: vec![],
     };
     store.create_database("db", &schema).unwrap();
@@ -2528,6 +2572,7 @@ fn option_order_drives_grouping_and_descending_sort() {
             },
         ],
         title_column: "t".into(),
+        done_column: None,
         views: vec![],
     };
     store.create_database("db", &schema).unwrap();
@@ -2604,6 +2649,7 @@ fn deleting_a_database_drops_owned_links_and_breaks_incoming_row_links() {
             },
         ],
         title_column: "t".into(),
+        done_column: None,
         views: vec![],
     };
     store.create_database("db", &schema).unwrap();
@@ -2671,6 +2717,7 @@ fn bound_topic_lookup_reads_subject_fields() {
             },
         ],
         title_column: "t".into(),
+        done_column: None,
         views: vec![],
     };
     store.create_database("db", &schema).unwrap();

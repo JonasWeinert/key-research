@@ -485,7 +485,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let store = Store::open(dir.path()).unwrap();
         let mut schema = Schema {
-            title_column: "title".into(), views: vec![],
+            title_column: "title".into(), done_column: None, views: vec![],
             columns: vec![
                 Column { id: "title".into(), name: "Title".into(), kind: "title".into(), config: json!({}) },
                 Column { id: "text".into(), name: "Text".into(), kind: "text".into(), config: json!({}) },

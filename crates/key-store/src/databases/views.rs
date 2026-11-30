@@ -9,6 +9,8 @@ pub struct SnapshotRow {
     #[serde(default)]
     pub child_count: usize,
     #[serde(default)]
+    pub child_done: usize,
+    #[serde(default)]
     pub depth: usize,
     #[serde(default)]
     pub context: bool,
@@ -264,6 +266,7 @@ impl CompactRow {
             id: self.id.clone(),
             parent_id: self.parent_id.as_ref().map(ToString::to_string),
             child_count: 0,
+            child_done: 0,
             depth: 0,
             context: false,
             rank: self.rank.clone(),
@@ -455,6 +458,7 @@ pub(super) fn snapshot_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<SnapshotRo
         id: r.get(0)?,
         parent_id: r.get(8)?,
         child_count: 0,
+        child_done: 0,
         depth: 0,
         context: false,
         rank: r.get(1)?,
@@ -1774,6 +1778,7 @@ impl TableSnapshot {
             id,
             parent_id: None,
             child_count: 0,
+            child_done: 0,
             depth: 0,
             context: false,
             rank: rank.into(),
@@ -1988,6 +1993,7 @@ mod compact_tests {
                 },
             ],
             title_column: "title".into(),
+            done_column: None,
             views: vec![],
         };
         store.create_database("db", &schema).unwrap();
@@ -2049,6 +2055,7 @@ mod compact_tests {
                 },
             ],
             title_column: "title".into(),
+            done_column: None,
             views: vec![],
         };
         store.create_database("db", &schema).unwrap();
@@ -2093,6 +2100,7 @@ mod compact_tests {
                 config: json!({}),
             }],
             title_column: "title".into(),
+            done_column: None,
             views: vec![],
         };
         store.create_database("db", &schema).unwrap();
@@ -2148,6 +2156,7 @@ mod compact_tests {
                 config: json!({}),
             }],
             title_column: "title".into(),
+            done_column: None,
             views: vec![],
         };
         store.create_database("db", &schema).unwrap();
@@ -2208,9 +2217,10 @@ mod compact_tests {
                 },
             ],
             title_column: "title".into(),
+            done_column: None,
             views: vec![],
         };
-        let row = SnapshotRow { id: "row".into(), parent_id: None, child_count: 0, depth: 0, context: false, rank: "A".into(), subject: None,
+        let row = SnapshotRow { id: "row".into(), parent_id: None, child_count: 0, child_done: 0, depth: 0, context: false, rank: "A".into(), subject: None,
             cells: json!({"title":"Name", "single":"b", "multi":["b","removed","a"], "created": 7, "$types":{"old": 4}, "deleted":"kept"}).as_object().unwrap().clone(),
             revision: 1, created_at: 42, updated_at: 50 };
         let mut extra_keys = ExtraKeys::new();

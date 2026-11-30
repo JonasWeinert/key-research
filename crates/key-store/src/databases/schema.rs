@@ -14,6 +14,8 @@ pub struct Column {
 pub struct Schema {
     pub columns: Vec<Column>,
     pub title_column: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub done_column: Option<String>,
     #[serde(default)]
     pub views: Vec<Json>,
 }
@@ -61,6 +63,9 @@ impl Schema {
             .any(|c| c.id == self.title_column && c.kind == "title")
         {
             return Err("A database needs a title column".into());
+        }
+        if self.done_column.as_ref().is_some_and(|id| !self.columns.iter().any(|column| column.id == *id && column.kind == "checkbox")) {
+            return Err("Done column must be a checkbox".into());
         }
         Ok(())
     }
