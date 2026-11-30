@@ -1446,6 +1446,38 @@ mod tests {
     }
 
     #[test]
+    fn parent_filter_windows_follow_parent_edits() {
+        use key_store::databases::{DatabaseOp, ViewFilter};
+        let root = tempfile::tempdir().unwrap();
+        let store = Store::open(root.path()).unwrap();
+        let library = key_library::Library::open(root.path()).unwrap();
+        let lifecycle = Lifecycle::default();
+        let table = lifecycle.create(&store, &library, "Tree").unwrap();
+        let revision = store.database(&table.id).unwrap().unwrap().revision;
+        let ops: Vec<DatabaseOp> = serde_json::from_value(json!([
+            {"type":"addRow","rowId":"parent","rank":"A"},
+            {"type":"addRow","rowId":"child","rank":"B","parentId":"parent"},
+            {"type":"addRow","rowId":"other","rank":"C"}
+        ])).unwrap();
+        store.apply_database_ops(&table.id, revision, &ops).unwrap();
+        let view = ViewSpec {
+            filter: Some(ViewFilter::Condition {
+                column: "$parent".into(), op: "is".into(), value: json!("parent"),
+            }),
+            ..Default::default()
+        };
+        let first = lifecycle.window(&store, &library, &table.id, &view, 0, 1).unwrap();
+        assert_eq!(first.total, 1);
+        assert_eq!(first.rows[0].id, "child");
+        let revision = store.database(&table.id).unwrap().unwrap().revision;
+        lifecycle.apply(&store, &library, &table.id, revision, &[DatabaseOp::SetParent {
+            row_id: "child".into(), parent_id: None, after: None,
+        }]).unwrap();
+        let next = lifecycle.window(&store, &library, &table.id, &view, 0, 1).unwrap();
+        assert_eq!(next.total, 0);
+    }
+
+    #[test]
     fn database_find_resolves_row_details_and_honors_record_filters() {
         let root = tempfile::tempdir().unwrap();
         let store = Store::open(root.path()).unwrap();
