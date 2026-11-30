@@ -84,7 +84,7 @@ work (105 GB available); preserve cargo environment and use no release build.
   Test: `commands/hints.test.ts` covers delay, release, blur and eligible targets; specimen checks geometry.
 - [x] 9 Build registry-backed native menu descriptors with effective accelerators.
   Test: `main/command-menu.test.ts` checks platform/remap metadata and existing routing preservation.
-- [ ] 10 Add optional Vim normal-mode sequences and registry colon commands.
+- [x] 10 Add optional Vim normal-mode sequences and registry colon commands.
   Test: `commands/vim.test.ts` checks j/k, gg/G, search, Escape, counts, operator guards and colon lookup.
 - [ ] 11 Wire keyboard/Vim adapters for lists, tables, trees and readers with visible focus.
   Test: `commands/navigation.test.ts` checks focus/selection boundaries and edit protection; specimen tests real focus.
