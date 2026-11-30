@@ -189,9 +189,79 @@ thing (`LibraryHome.tsx`, `LibraryTable.tsx`, `motion/table`, `PropertyEditor.ts
       alignment, spacing, truncation, contrast, focus rings. Repeat until it looks like the
       library table's sibling. If it cannot be done without a visible window or a new
       dependency, add a BLOCKED line saying exactly why.
-- [ ] 5b.16 `npm run typecheck`, the full `npm test -w @key/electron`,
+- [x] 5b.16 `npm run typecheck`, the full `npm test -w @key/electron`,
       `npm run check:theme-colors`, and the plan's "Progress and deviations" updated with
       what is still visually unverified.
-      BLOCKED: the full Electron test run fails because `src/main/ai/client.test.ts` cannot
-      bind its loopback server in this sandbox (`listen EPERM` on 127.0.0.1). Workspace
-      typecheck and the theme check passed; the other 118 test files (567 tests) passed.
+      Verified outside the sandbox by the reviewer: 119 files, 576 tests pass.
+
+## Phase 6: formulas, rollups, find
+
+- [ ] 6.0 Visual fixes from the reviewer's look at `/tmp/database-specimen-*.png`. Re-shoot
+      the specimen headlessly after each and look again.
+      (a) Header column dividers sit about 8 px right of the body's cell dividers; header
+      and body must share one column grid.
+      (b) The view tabs and the toolbar are indented further than the title and the rows;
+      one left edge for title, tabs, toolbar, chips and table.
+      (c) A large "Save" button floats at the top of the page. Databases save every edit;
+      show no Save button for them (keep it for legacy saved-view records if they need it).
+      (d) "Add from library…" is a big button on a row of its own. Move it into the "New"
+      row's menu and the toolbar's overflow; remove the row.
+      (e) Created and Updated show `10/12/2026, 1:00:00 …` cut off. Show a short date, with
+      the time only when today, and the full timestamp in a tooltip; never seconds.
+      (f) The "+" add-column header cell is drawn as a boxed button; make it a quiet icon
+      cell like the other header cells. The filter chip's remove "×" is a separate box
+      beside the chip; make it part of the chip.
+      (g) Check the title cell shows its open affordance on hover and the row its drag
+      handle (shoot a hover state).
+- [ ] 6.1 Decision: database formulas are evaluated in the snapshot, not persisted. A
+      formula column's value for a row is computed from that row's cells (and, for bound
+      rows, the subject's fields) with the existing evaluator and function catalog
+      (`formula.rs`, `formula_catalog.rs`, `formula_scope.rs`) through a row scope beside
+      the source scope; do not write a second evaluator or a second function list. Values
+      are computed lazily for the rows a window or a view evaluation needs, cached per row
+      revision, and counted toward the snapshot budget. Column-to-column dependencies are
+      ordered and cycles reported as an error value on the column, never a hang. Formulas
+      using today are refreshed when the day changes. Record this decision in the plan.
+      If the evaluator cannot take a second scope without a large rewrite, add a BLOCKED
+      line under this item with what is in the way and skip 6.2 to 6.4.
+- [ ] 6.2 `formula` column type in the registry: typed result (text, number, date,
+      boolean) drives compare, sort key, filter operators and group; read-only cells;
+      errors shown per cell. Tests for dependencies, cycles, type changes, bound-row fields.
+- [ ] 6.3 `rollup` column type: over a relation column, count, count of non-empty, and
+      sum / average / min / max / earliest / latest of a field of the targets (a column of
+      the target database, or a lookup field of a source), resolved in batch for the rows
+      needed. Invalidated by the host generation counter. Tests.
+- [ ] 6.4 Renderer: Formula and Rollup in the column type picker; the formula editor
+      reuses `FormulaBuilder.tsx` with the database's columns as its fields; rollup has a
+      small popover (relation, field, function). vitest for the model parts.
+- [ ] 6.5 Rows in global find (`find.rs`) and the `[[` picker: a row is found by its title
+      and text cells, shown with its database's name, and opens the database at the row.
+      Keep it indexed (FTS maintained on row write in the same transaction), not scanned.
+- [ ] 6.6 Re-measure 50,000 rows × 12 columns plus two formula columns and one rollup:
+      load, sort on a formula column, filter on a formula column, first window, RSS after
+      load and at peak, debug and release. Targets: sort on a formula column under 60 ms
+      in release once values are cached, first window unaffected by formulas outside it.
+- [ ] 6.7 "Progress and deviations" updated.
+
+## Phase 7: finish
+
+The sandbox cannot bind loopback sockets, so tests that start a local server fail in it.
+When a full suite fails only for that reason, note the failing files; the reviewer reruns
+them outside the sandbox.
+
+- [ ] 7.1 Full `cargo test -p key-store`, `cargo test -p key-library` and
+      `cargo test --manifest-path crates/key-desktop-host/Cargo.toml`. Fix what fails,
+      including failures this work did not cause.
+- [ ] 7.2 Full `npm test` and `npm run typecheck` in `apps/key-office`, the theme-colour
+      check, and `npm run build -w @key/electron` (a build, not a launch).
+- [ ] 7.3 Compiler warnings introduced by this work are gone; dead code, leftover debug
+      output and unused exports from earlier phases are removed.
+- [ ] 7.4 Read the whole diff against `main` once as a reviewer would. Look for: anything
+      that sorts, filters or searches rows in TypeScript; any query per cell or per row in
+      a window path; any place a snapshot or resolved data can be retained after its
+      database is put away; error paths that leave the optimistic client out of step.
+      Fix what you find and list it.
+- [ ] 7.5 Write `docs/databases.md`: what was built, the data model, the commands, how to
+      add a column type, memory and scheduling behaviour with the measured numbers, and
+      what is visually unverified. Delete `docs/databases-plan.md` and
+      `docs/databases-checklist.md` only after their content that still matters is in it.
