@@ -1,5 +1,6 @@
 //! Shared, offline web metadata extraction. Input HTML is data, never executable code.
 mod json_ld;
+mod discovery;
 
 use crate::{html_dom::{Dom, ROOT}, ingest::Candidate, Result};
 use serde::Serialize;
@@ -65,6 +66,7 @@ fn clean(value: &str) -> String { value.split_whitespace().collect::<Vec<_>>().j
 /// Lower rank wins; ties keep document order. Bibliographic metadata outranks social cards.
 pub fn extract(html: &str, url: &str) -> Result<Extracted> {
     if html.len() > MAX_HTML_BYTES { return Err("Web page HTML exceeds 8 MiB".into()); }
+    let page = discovery::page_url(url)?;
     let dom = Dom::parse(html);
     let mut b = Builder::default();
     b.put("itemType", "webpage", 100);
@@ -120,17 +122,42 @@ pub fn extract(html: &str, url: &str) -> Result<Extracted> {
         }
     }
     json_ld::extract(&dom, &mut b);
+    let hints = discovery::extract(&dom, &page, &mut b);
     if let Some((_, Value::String(date))) = b.fields.get("date") {
         if let Some(year) = date.get(..4).and_then(|y| y.parse::<u16>().ok()).filter(|y| (1000..=2999).contains(y)) {
             b.put("year", json!(year), 50);
         }
     }
-    Ok(Extracted { candidate: b.finish(), ..Default::default() })
+    let mut candidate = b.finish();
+    candidate.attachments = discovery::attachments(&hints);
+    Ok(Extracted { candidate, hints, ..Default::default() })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn discovery() {
+        let html = r#"<base href='/journal/'>
+          <span class='Z3988' title='ctx_ver=Z39.88-2004&amp;rft.atitle=COinS+Article&amp;rft.jtitle=Journal&amp;rft.aulast=Doe&amp;rft.aufirst=Jane&amp;rft_id=info%3Adoi%2F10.1234%2Fxyz&amp;rft.date=2021-03-01'></span>
+          <link rel='CANONICAL' href='../article/1'><link rel=alternate type=application/pdf href='1.pdf'>
+          <meta name=citation_pdf_url content='1.pdf'>
+          <link rel=unapi-server href='/unapi'><abbr class=unapi-id title='work:1'></abbr>
+          <link rel=alternate href='javascript:alert(1)'><link rel=alternate href='file:///tmp/x'>
+          <link rel=alternate href='https://user:pass@evil.org/x'>"#;
+        let result = extract(html, "https://example.org/original").unwrap();
+        assert_eq!(result.candidate.fields["title"], "COinS Article");
+        assert_eq!(result.candidate.fields["doi"], "10.1234/xyz");
+        assert_eq!(result.candidate.fields["url"], "https://example.org/article/1");
+        assert_eq!(result.candidate.authors, ["Doe, Jane"]);
+        assert_eq!(result.candidate.fields["year"], 2021);
+        assert_eq!(result.hints.len(), 3);
+        assert_eq!(result.hints[2].kind, "unapi-server");
+        assert_eq!(result.candidate.attachments[0].url.as_deref(), Some("https://example.org/journal/1.pdf"));
+        assert_eq!(result.candidate.properties["unapiIds"][0], "work:1");
+        assert!(extract("", "file:///tmp/test").is_err());
+        assert!(extract("", "https://user:secret@example.org").is_err());
+    }
     #[test]
     fn json_ld() {
         let html = r#"<meta name=citation_title content='Explicit title'>
