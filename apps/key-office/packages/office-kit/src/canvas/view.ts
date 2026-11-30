@@ -179,6 +179,7 @@ export class CanvasView {
     );
     this.queue = new InputQueue((patch, op) => this.applyFromInput(patch, op));
     this.sink = new InputSink(this, editor);
+    this.unsubs.push(editor.registerInput(this.sink.el, (op) => this.send(op)));
 
     this.unsubs.push(editor.subscribe(() => this.stateChanged()));
     this.unsubs.push(editor.onPatch((p) => this.patched(p)));

@@ -7,6 +7,7 @@ import { createContext, useContext, useSyncExternalStore } from "react";
 import type { EngineClient } from "../engine/client";
 import type { CommandInfo, CommandState, DocId, FormatState, Hover, Modifiers, PageRect, PageSize, Patch, SelectionGeometry, UiRequest, ViewState } from "../engine/protocol";
 import type { HostIntegration, ProofingHost } from "../host/integration";
+import type { Op } from "../canvas/input-queue";
 
 /** Dialogs a host with its own proofing setup (`HostIntegration.proofing`) replaces with its settings. */
 export const HOST_PROOFING_DIALOGS: Record<string, Parameters<ProofingHost["openSettings"]>[0]> = {
@@ -218,6 +219,7 @@ export class EditorController {
   private keyHandlers = new Set<(event: KeyboardEvent) => boolean>();
   private textListeners = new Set<(text: string) => void>();
   private pointerHandlers = new Set<(event: DocumentPointerEvent) => boolean | void>();
+  private inputs = new Map<Element, (op: Op<unknown>) => void>();
 
   constructor(
     readonly client: EngineClient,
@@ -298,6 +300,21 @@ export class EditorController {
   onKey(handler: (event: KeyboardEvent) => boolean): () => void {
     this.keyHandlers.add(handler);
     return () => this.keyHandlers.delete(handler);
+  }
+  /** A view registers the element it takes keyboard input in and its ordered input queue. */
+  registerInput(el: Element, send: (op: Op<unknown>) => void): () => void {
+    this.inputs.set(el, send);
+    return () => {
+      if (this.inputs.get(el) === send) this.inputs.delete(el);
+    };
+  }
+  /** Sends `op` through the queue of the view whose input element is `el` (Key's Vim layer, in
+   *  order with the keys typed there); false when no view takes input there. */
+  sendInput<R>(el: Element, op: Op<R>): boolean {
+    const send = this.inputs.get(el);
+    if (!send) return false;
+    send(op as Op<unknown>);
+    return true;
   }
   /** The canvas calls this on keydown first; true = consumed (preventDefault, don't send to the host). */
   handleKey(event: KeyboardEvent): boolean {

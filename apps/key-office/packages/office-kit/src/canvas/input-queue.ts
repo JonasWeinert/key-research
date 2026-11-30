@@ -1,7 +1,8 @@
 // Input to the host without blocking typing: every op is sent at once (pipelined; the host
 // handles one document's requests in order), patches are applied in the order the ops were sent,
 // pointer moves are coalesced (one in flight, the latest waiting replaces older ones), and hover
-// moves waiting in line are dropped when a key or text arrives.
+// moves waiting in line are dropped when a key or text arrives. A barrier op (Key's Vim layer:
+// it reads the text, then edits it) is the only one in flight: what comes after it waits.
 import type { Patch } from "../engine/protocol";
 
 export interface Op<R = unknown> {
@@ -9,8 +10,10 @@ export interface Op<R = unknown> {
   /** A move without buttons (hover only): may be dropped. */
   hover?: boolean;
   send: () => Promise<R>;
-  /** The patch to apply from the answer. */
-  patchOf?: (result: R) => Patch | undefined;
+  /** The patch (or patches, in order) to apply from the answer. */
+  patchOf?: (result: R) => Patch | Patch[] | undefined;
+  /** Its `send` makes several requests in turn: the ops after it wait until it is answered. */
+  barrier?: boolean;
   /** Called (in order) after the answer's patch was applied. */
   then?: (result: R) => void;
   /** Called (in order) when the call failed. */
@@ -58,6 +61,9 @@ export class InputQueue {
     while (this.unsent.length) {
       const op = this.unsent[0];
       if (op.kind === "move" && this.movesInFlight > 0) break;
+      // The host answers a document's requests in order, so a barrier goes out at once; only
+      // what comes after it waits (its own requests must reach the host first).
+      if (this.sent.some((w) => w.op.barrier && !w.result)) break;
       this.unsent.shift();
       const w: Waiting = { op };
       this.sent.push(w);
@@ -78,7 +84,7 @@ export class InputQueue {
       if (this.closed) continue;
       if (r.ok) {
         const patch = done.op.patchOf?.(r.value);
-        if (patch) this.apply(patch, done.op);
+        for (const p of Array.isArray(patch) ? patch : patch ? [patch] : []) this.apply(p, done.op);
         done.op.then?.(r.value);
       } else {
         if (done.op.failed) done.op.failed(r.error);
