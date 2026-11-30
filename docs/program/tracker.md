@@ -177,6 +177,48 @@ vs `target/lit-after3` in the p-literature worktree. Layer baseline 450 → 414 
 | Action names outside the verb list: `literature.search.resume` (fetch more), `literature.term.suggest`, `literature.problem.report`, `literature.query.parse/import` | decide |
 | Bare `@tanstack/react-virtual` from a package needed tsconfig `paths` and Vite `dedupe` entries | open (convention) |
 
+## Phase 2b plugin packages: org.key.fill (wave/p-fill)
+
+Done: AI property fill is the package `plugins/org.key.fill`. Rust: `crates/key-fill` holds the
+engine (recipes, validation, estimates, runs, review, undo, automatic candidates: key-store's
+`fill.rs`) and the cells (provenance, out-of-date and edited marks, history: `fill_cells.rs`),
+its host commands (`store_fill_*`, was the host's `fill_commands.rs`) registered with
+`key_plugin::register!`, and 26 typed `fill.*` actions in the manifest (recipe, estimate, run,
+autoCandidates, sync, marks, sourceCells, cell, againIds) with the schemas they had in
+key-actions. Its tables (`fill_recipes`, `fill_runs`, `fill_items`, `fill_cells`) are made by the
+crate's `ensure_schema` the first time fill runs in a workspace (existing data kept as it is) and
+stay while it is off. key-store gained `plugin_store` (additive): the writer and readers, a
+journaled edit, writing a source's fields with its choices and search row, a source row, and
+formulas. A property renamed in the library is noted by a trigger fill creates
+(`fill_renames`) and followed by fill's cells, recipes and runs before fill next reads them, so
+key-store no longer calls fill on a rename (also while fill is off). Through the host's new
+seams fill wakes the indexer (`library.indexer`) and books its runs' tokens on the kernel's
+ledger (`scheduler.usage`). UI: FillSheet, the cells' marks and popover, and the status item
+are in `ui/`; the library, a source's page and details, the list's property cells, the property
+sheets and the entry tools draw them from the seam `org.key.fill.ui` (nothing while fill is off);
+fill draws formula values from databases' new seam `org.key.databases.formula`. Tests:
+`key-fill` 14 unit (moved from key-store), 9 action tests (moved from key-actions, now against
+the manifest), 2 lifecycle (kernel refuses `fill.*` including the driver's actions; host stops
+and refuses, data kept, a rename made while off is followed, restored on enable); host 253 (its
+fill action tests now normalize through the host's own packages); `tests/views.test.tsx`
+(moved, 9) and `tests/disable.test.tsx` (3: status item and seam hidden and restored, a source's
+properties without marks or fill calls while off). key-actions' catalogue fixture regenerated;
+its alias and destructive checks read the packages' manifests. Pixels: zero changed on all 50
+action, shell and action-controls shots (library list, source inspector, shell library views,
+`b1-fill-gallery`, `b1-fill-review`, …) against the baseline at 534196e8
+(`target/key-baselines-fill-534196e8` vs `target/key-after-fill-1`, after merging literature). Layer
+baseline 414 → 403 (11 fill violations removed, none added).
+
+| Item | Status |
+|---|---|
+| The fill driver (`fill.driver.*`, main's `ai/service.ts`: provider calls, pause/resume, restart resume) stays in main with its five actions in key-actions (`main_fill.rs`, target main). Manifest actions are desktop-only (`key_plugin` specs, `declare_native`), so a package cannot yet declare main-target actions; moving the driver to `main/plugin.ts` also needs an AI seam (`complete`, the endpoint) from main's AI service, which is not a main plugin | decide (main-target package actions) |
+| Automatic recipes still run on the driver's 45 s timer in main. A manifest job must run one of the plugin's own manifest actions, which are desktop-only, and automatic runs need the driver; it becomes the `auto` job once package actions can target main | open (with the row above) |
+| `fill.property.*` (the legacy per-property primitives: agent recipe get/save, context, guarded apply, copy known) stay in key-actions and the library's compat commands (`workspace_*`), with the key-library fallback; the kernel still refuses them while fill is off (`owns.actions: fill.*`) | open |
+| key-store's journal still lists `fill_cells` among its journaled row tables (`journal.rs` ROW_TABLES), so undo of a review covers its cells | open |
+| The host's class tables still name `store_fill_*` (`priority.rs`, `scheduler_host.rs`) | open |
+| A property renamed before fill first runs in a workspace after this update (no trigger yet) is not followed by its cells | accept (edge) |
+| Fill's review and cells show formula values only while databases is on (its `org.key.databases.formula` seam) | accept |
+
 ## Verify with the user (signed in, real Chrome or real app)
 
 | Item | Status |

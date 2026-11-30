@@ -202,3 +202,15 @@ main half that re-sends `db_options` on enable. It reaches the library through t
 `org.key.literature.search` and the host's `Plugins`. A package's bare npm imports other than
 React need the app's tsconfig `paths` and Vite `dedupe` (`@tanstack/react-virtual`); vitest
 compiles package JSX with the automatic runtime (`esbuild.jsx`).
+
+## 11. org.key.fill
+
+Moved: the engine and cells (`crates/key-fill`, from key-store), 26 `fill.*` actions, the
+status item, the fill sheet and the cells' marks (`ui/`, the seam `org.key.fill.ui`). A package
+whose tables live in the workspace database and whose edits change sources uses key-store's
+`plugin_store` (writer, readers, journaled edits, source writes, formulas) and makes its tables
+on first use; a library event it must follow while off is recorded by a trigger it owns
+(`fill_renames`). A consumer that wraps children in a provider's component uses
+`useSeam(…)?.X ?? Passthrough`. Stayed: the driver and its `fill.driver.*` actions in main and
+`fill.property.*` (see the tracker): packages cannot declare main-target actions yet.
+

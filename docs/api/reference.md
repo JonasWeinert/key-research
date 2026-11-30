@@ -84,32 +84,6 @@ An MCP tool is named after its action with each `.` replaced by `_` (`library.so
 | `library.source.graph` | `library_source_graph` | desktop | read | Read an explicit source's stored people, topics, references, funding and citation graph, retaining the existing enrichment focus hint. |
 | `metadata.enrich` | `metadata_enrich` | desktop | write | Request OpenAlex enrichment for ordered explicit source ids and wake the existing worker; the result counts queued source updates, including repeated ids. |
 | `metadata.metrics.get` | `metadata_metrics_get` | desktop | write | Read an explicit source and its cached metrics, letting the existing worker refresh stale metrics when allowed. force defaults to false; source kind is explicit in this adapter. |
-| `fill.recipe.list` | `fill_recipe_list` | desktop | read | Read saved recipes in the existing update order. |
-| `fill.recipe.starters` | `fill_recipe_starters` | desktop | read | Read Key's built-in fill recipe gallery without saving it. |
-| `fill.recipe.save` | `fill_recipe_save` | desktop | write | Validate and save an explicit recipe, retaining automatic-fill dates and cell invalidation in the store. |
-| `fill.recipe.delete` | `fill_recipe_delete` | desktop | write | Delete an explicit saved recipe; existing run snapshots and answers remain. |
-| `fill.recipe.export` | `fill_recipe_export` | desktop | read | Validate a recipe and return shareable JSON text without ids or automatic-fill dates. |
-| `fill.recipe.import` | `fill_recipe_import` | desktop | read | Validate shared recipe text, assigning a fresh id and disabling automatic filling; does not save it. |
-| `fill.recipe.validate` | `fill_recipe_validate` | desktop | read | Return the store's validated recipe and defaults without saving it. |
-| `fill.estimate` | `fill_estimate` | desktop | write | Estimate eligible sources and tokens with existing scope rules: nonempty ids, else all, else collection, else empty. again may synchronise cell provenance; no provider is called. |
-| `fill.run.create` | `fill_run_create` | desktop | write | Create a stored run snapshot with explicit scope, sample and provider metadata. Does not start a provider or main's driver. |
-| `fill.run.next` | `fill_run_next` | desktop | write | Process rules locally or claim the next AI requests and their evidence. max defaults to 4; does not contact a provider. |
-| `fill.run.answer` | `fill_run_answer` | desktop | write | Validate a provider answer or record its error for an explicit run/source, retaining token accounting and automatic review rules. |
-| `fill.run.status` | `fill_run_status` | desktop | write | Set a stored run to running, paused or cancelled using existing guards. Does not start or abort main's provider driver. |
-| `fill.run.list` | `fill_run_list` | desktop | read | List nonsample runs, newest first, with limit defaulting to 20. |
-| `fill.run.get` | `fill_run_get` | desktop | read | Read the stored run and ordered proposals with explicit paging; passages are omitted unless requested. |
-| `fill.run.passages` | `fill_run_passages` | desktop | read | Read the stored evidence passages for an explicit run and source. |
-| `fill.run.review` | `fill_run_review` | desktop | write | Accept, edit or reject explicit proposals, or accept all, through the existing journaled transaction and changed-since guards. Edit values are arbitrary JSON. |
-| `fill.run.undo` | `fill_run_undo` | desktop | write | Undo the run's journaled reviews and reopen accepted proposals for review. |
-| `fill.run.delete` | `fill_run_delete` | desktop | write | Delete an explicit run and its proposal records through the existing handler. |
-| `fill.autoCandidates` | `fill_autoCandidates` | desktop | write | Synchronise cell provenance and read eligible recipes and ids with existing daily limits. settleMs defaults to 20000 and is clamped at zero; no run or provider is started. |
-| `fill.sync` | `fill_sync` | desktop | write | Update edited and out-of-date cell provenance using existing input and recipe hashes. |
-| `fill.marks` | `fill_marks` | desktop | write | Synchronise provenance and read edited/out-of-date cell marks and saved recipes with stale counts. |
-| `fill.sourceCells` | `fill_sourceCells` | desktop | write | Synchronise provenance and read fill marks for an explicit source. |
-| `fill.cell.get` | `fill_cell_get` | desktop | write | Synchronise provenance and read an explicit cell's answer, current/user values, evidence and history; null when absent. |
-| `fill.cell.useAnswer` | `fill_cell_useAnswer` | desktop | write | Restore the cell's stored answer and clear its user edit in one journaled transaction. |
-| `fill.cell.keep` | `fill_cell_keep` | desktop | write | Keep the current value and clear its out-of-date mark through the existing journaled handler. |
-| `fill.againIds` | `fill_againIds` | desktop | write | Synchronise provenance and read stale cells for an explicit recipe and optional source scope; includeEdited defaults to false. |
 | `link.get` | `link_get` | desktop | read | Read an explicit item's outgoing links and backlinks through the full host path, including database-row enrichment and existing own-source-note exclusions. |
 | `link.targets` | `link_targets` | desktop | read | Read shared picker targets, including workspace pages and indexed database rows. text defaults to empty, kinds to all and limit to 8; unknown kind strings retain existing filtering semantics. |
 | `link.highlightUses` | `link_highlightUses` | desktop | read | Read notes and canvases using an explicit source highlight through the existing link and quote matching rules, including the source's own notes. |
@@ -504,6 +478,32 @@ An MCP tool is named after its action with each `.` replaced by `_` (`library.so
 | `feeds.retention.set` | `feeds_retention_set` | desktop | write | Set the days unread, read and dismissed Inbox items are kept (0 keeps them). |
 | `feeds.purge` | `feeds_purge` | desktop | write | Remove Inbox items older than the retention allows now; returns how many went. |
 | `feeds.poll` | `feeds_poll` | desktop | write | Check every subscription whose time has come, one at a time, and remove items past their retention. Run by the scheduler. |
+| `fill.recipe.list` | `fill_recipe_list` | desktop | read | Read saved recipes in the existing update order. |
+| `fill.recipe.starters` | `fill_recipe_starters` | desktop | read | Read Key's built-in fill recipe gallery without saving it. |
+| `fill.recipe.save` | `fill_recipe_save` | desktop | write | Validate and save an explicit recipe, retaining automatic-fill dates and cell invalidation in the store. |
+| `fill.recipe.delete` | `fill_recipe_delete` | desktop | write | Delete an explicit saved recipe; existing run snapshots and answers remain. |
+| `fill.recipe.export` | `fill_recipe_export` | desktop | read | Validate a recipe and return shareable JSON text without ids or automatic-fill dates. |
+| `fill.recipe.import` | `fill_recipe_import` | desktop | read | Validate shared recipe text, assigning a fresh id and disabling automatic filling; does not save it. |
+| `fill.recipe.validate` | `fill_recipe_validate` | desktop | read | Return the store's validated recipe and defaults without saving it. |
+| `fill.estimate` | `fill_estimate` | desktop | write | Estimate eligible sources and tokens with existing scope rules: nonempty ids, else all, else collection, else empty. again may synchronise cell provenance; no provider is called. |
+| `fill.run.create` | `fill_run_create` | desktop | write | Create a stored run snapshot with explicit scope, sample and provider metadata. Does not start a provider or main's driver. |
+| `fill.run.next` | `fill_run_next` | desktop | write | Process rules locally or claim the next AI requests and their evidence. max defaults to 4; does not contact a provider. |
+| `fill.run.answer` | `fill_run_answer` | desktop | write | Validate a provider answer or record its error for an explicit run/source, retaining token accounting and automatic review rules. |
+| `fill.run.status` | `fill_run_status` | desktop | write | Set a stored run to running, paused or cancelled using existing guards. Does not start or abort main's provider driver. |
+| `fill.run.list` | `fill_run_list` | desktop | read | List nonsample runs, newest first, with limit defaulting to 20. |
+| `fill.run.get` | `fill_run_get` | desktop | read | Read the stored run and ordered proposals with explicit paging; passages are omitted unless requested. |
+| `fill.run.passages` | `fill_run_passages` | desktop | read | Read the stored evidence passages for an explicit run and source. |
+| `fill.run.review` | `fill_run_review` | desktop | write | Accept, edit or reject explicit proposals, or accept all, through the existing journaled transaction and changed-since guards. Edit values are arbitrary JSON. |
+| `fill.run.undo` | `fill_run_undo` | desktop | write | Undo the run's journaled reviews and reopen accepted proposals for review. |
+| `fill.run.delete` | `fill_run_delete` | desktop | write | Delete an explicit run and its proposal records through the existing handler. |
+| `fill.autoCandidates` | `fill_autoCandidates` | desktop | write | Synchronise cell provenance and read eligible recipes and ids with existing daily limits. settleMs defaults to 20000 and is clamped at zero; no run or provider is started. |
+| `fill.sync` | `fill_sync` | desktop | write | Update edited and out-of-date cell provenance using existing input and recipe hashes. |
+| `fill.marks` | `fill_marks` | desktop | write | Synchronise provenance and read edited/out-of-date cell marks and saved recipes with stale counts. |
+| `fill.sourceCells` | `fill_sourceCells` | desktop | write | Synchronise provenance and read fill marks for an explicit source. |
+| `fill.cell.get` | `fill_cell_get` | desktop | write | Synchronise provenance and read an explicit cell's answer, current/user values, evidence and history; null when absent. |
+| `fill.cell.useAnswer` | `fill_cell_useAnswer` | desktop | write | Restore the cell's stored answer and clear its user edit in one journaled transaction. |
+| `fill.cell.keep` | `fill_cell_keep` | desktop | write | Keep the current value and clear its out-of-date mark through the existing journaled handler. |
+| `fill.againIds` | `fill_againIds` | desktop | write | Synchronise provenance and read stale cells for an explicit recipe and optional source scope; includeEdited defaults to false. |
 | `literature.options.set` | `literature_options_set` | desktop | write | Hand the workspace's database search the keys it may use (by service id), the polite-pool address, the update address and the folder downloaded connector updates are kept in. Sent by the app when a host starts and when a key changes. |
 | `literature.connector.list` | `literature_connector_list` | desktop | read | Every connector database search can use: name, category, coverage, the fields and filters it supports, the keys it needs and whether they are set, and its health. |
 | `literature.connector.status` | `literature_connector_status` | desktop | read | Which connectors are in use (the ones built into Key or a downloaded update), whether that update is signed, and when updates were last checked. |
