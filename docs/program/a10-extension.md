@@ -239,12 +239,122 @@ additive. Do not change Key's app UI outside what the bridge needs.
 
 ## Plan
 
-(Item 0 writes this: what exists, what to build, the design, dependencies with licences,
-the headless test approach, and "Deviations".)
+### Investigation and design
+
+The checkout starts at `061d1f02`, clean. A4 has a popup/options UI, an isolated
+in-page picker, a polling PDF worker, authenticated `/info`, `/search`, `/cite`,
+`/clip`, `/clip-pdf`, and `/bibtex` bridge endpoints. MAIN-world adapters already
+use CM6 transactions and Docs' text-event iframe, but their service fixtures do
+not prove acceptance by a signed-in service. Clipping imports immediately, with
+no editable preview or collection target. `web_meta` already handles a subset of
+Highwire/DC/JSON-LD/COinS, with ranked fields; it misclassifies news/blogs/books
+and lacks several vocabularies and fallback heuristics. Keep and extend those
+Rust functions rather than adding a second extractor in JavaScript.
+
+Use one trusted extension panel (`panel.html`) for Document, Cite and Save. A
+small panel controller owns per-tab context, explicit user intent and saved
+editor handles; navigation invalidates handles, while same-document navigation
+retains panel state. Opening is synchronous at gesture entry, before storage,
+network or editor work. Toolbar, command and context-menu entry use the native
+panel API; content-script gestures request it immediately. If a browser refuses
+an inline-trigger open, show a small explicit Open Key button. Firefox uses its
+native sidebar API and clearly reports unsupported MAIN-world operations.
+
+The panel only renders drafts and sends typed intents. Rust owns extraction,
+identifier detection, matching, registry enrichment, field precedence, citation
+formatting and BibTeX updates. Extend the existing authenticated bridge with
+bounded preview, targets, styles and document-format requests; do not expose an
+arbitrary host dispatcher. Save edits are an explicit patch applied through
+existing ingestion/field-origin rules. PDF bytes continue through the browser's
+session and existing bounded upload path. Never send pairing secrets to a page.
+
+Rework adapters around saved ranges and honest capability results. Retain editor
+transactions wherever an actual editor API is available. Detect unsupported or
+stale editors and copy the citation with a clear notice; a dispatched event is
+not evidence that a remote editor accepted a change. Docs export parsing uses
+D1 links; replacing an existing bibliography without OAuth guides selection and
+paste, and API refresh is opt-in with a user-supplied OAuth client ID.
+
+### Scope and dependencies with licences
+
+Edits stay in `apps/key-office/extensions/key-browser`,
+`apps/key-office/apps/key/src/main/browser-bridge`,
+`crates/key-store/src/web_meta`, resolver files if needed, and this plan. Shared
+backend/preload registration is additive only when a narrow existing command
+cannot be reused. No Key renderer redesign, deployment, packaging or user Chrome
+profile changes. New helpers and fixtures belong under these directories.
+
+No new runtime dependency is selected initially. Existing esbuild and jsdom are
+MIT, CodeMirror 6 is MIT, Playwright is Apache-2.0. Review permissive prior art
+before implementing each relevant part: Obsidian Web Clipper, Defuddle,
+`dom_smoothie`, html-metadata, metascraper, Citation.js, GhostText and
+text-field-edit (MIT); Readability, trafilatura, htmldate and Harper
+(Apache-2.0). Prefer specification-based original Rust rules. Any copied/ported
+implementation must record its exact revision, licence, notice, patches and
+update path in an extension-local vendor record; no GPL/AGPL sources.
+
+### Headless verification
+
+Node's test runner covers panel routing, worker authority boundaries, async
+races, saved selections, DOM rendering and clipboard fallbacks. Socket-free
+bridge tests check exact host calls and input bounds. Focused `cargo test -p
+key-store web_meta` checks extraction; corpus expectations are written after
+reading the real page metadata/bylines, independently of extractor results.
+Commit only trimmed metadata/identifier fixtures, never full publisher bodies.
+The corpus refresh tool always uses a disposable headless browser and records
+failed captures honestly. Browser integration uses the real built extension,
+real CM6 and Docs iframe/export structures with routed requests (no local server
+where possible). Never start Electron or a headed browser. Keep existing Cargo
+target/profile environment variables and debug builds.
+
+Panel specimens cover 360/480px, light/dark, every connection/loading/empty/error/
+check/save/cite/document state. Inspect generated PNGs personally before marking
+visual work complete. Socket restrictions, Chromium startup restrictions and
+signed-in service checks are recorded separately, never called passing tests.
+
+### Deviations
+
+- The seeded brief requests 15–30 checklist entries; the run instructions cap
+  them at 25. Use 25 entries including item 0.
+- A dispatch of a synthetic Docs paste cannot establish that Docs changed its
+  canvas model. Automated fixtures prove routing and payload only; a signed-in
+  acceptance/undo check remains a required external verification.
+- The corpus includes failed captures, 404s and section pages. Expectations must
+  describe those observed pages, not invent the intended article's metadata.
+- No third-party implementation is vendored at the planning stage.
 
 ## Checklist
 
-- [ ] 0 Investigate, write the Plan above and replace this item with 15 to 30 concrete items
-  below, each naming its test, then tick this line and go straight on to item 1.
+- [x] 0 Plan written. Test: `node --test apps/key-office/extensions/key-browser/test/a10-plan.test.mjs` validates scope, verification sections and ordered checklist.
+- [ ] 1 Inventory the real corpus and add a reproducible headless refresh command with explicit capture outcomes. Test: `node --test apps/key-office/extensions/key-browser/test/corpus.test.mjs` checks all inventory records, missing files and refresh arguments.
+- [ ] 2 Route toolbar, shortcut, context-menu and content gestures to per-tab native panels before asynchronous work. Test: `node --test apps/key-office/extensions/key-browser/test/panel-routing.test.mjs` checks gesture ordering, Firefox, failures and navigation isolation; extension build checks both manifests.
+- [ ] 3 Build the token-based three-view panel shell with connection, skeleton, empty, error and check states. Test: `node --test apps/key-office/extensions/key-browser/test/panel.test.mjs` plus `test/panel-specimen.mjs` screenshots inspected at both widths/themes.
+- [ ] 4 Read every corpus page and commit trimmed fixtures plus independent expected metadata, including failed captures. Test: corpus fixture integrity tests and an audit report mapping each expectation to page evidence.
+- [ ] 5 Expand Highwire, DC/DCTERMS, PRISM, BE Press, eprints, COinS and identifier extraction. Test: `cargo test -p key-store web_meta::tests` plus vocabulary and identifier regressions.
+- [ ] 6 Add ranked schema.org JSON-LD/microdata types, OpenGraph media and software/video platform facts. Test: focused Rust structured-metadata fixtures and corpus type/creator expectations.
+- [ ] 7 Add news bylines/dates, abstract precedence, boilerplate rejection, readable fallbacks and check/paywall detection. Test: focused Rust heuristics and complete offline corpus expectations.
+- [ ] 8 Add bounded preview, match and registry enrichment through the existing Rust ingestion rules. Test: socket-free bridge preview tests and focused Rust resolver merge tests.
+- [ ] 9 Add workspace/collection targets, per-site recent destinations and edited Save drafts, tags/notes and PDF selection. Test: bridge validation/target tests and panel draft persistence tests.
+- [ ] 10 Complete Save preview, duplicate Open/Update and saved Open/Cite states with safe PDF upload. Test: panel Save interaction tests and bounded PDF regression tests.
+- [ ] 11 Support style/locale search and grouped citation options with Rust formatting. Test: narrow bridge cite/style input tests and exact formatting host-call tests.
+- [ ] 12 Build keyboard-searchable Cite results, multi-select, per-item options and Mod+Enter insertion. Test: panel Cite DOM tests including stale async search and insert errors.
+- [ ] 13 Replace the large in-page picker with a minimal gesture-safe trigger/button and saved-cursor messaging. Test: content IME/typing/undo/shortcut and cross-frame routing tests.
+- [ ] 14 Verify Overleaf insertion, cite-key scan/reveal and bibliography upsert against real CM6. Test: real-CM6 headless transactions, undo, missing/read-only/concurrent .bib tests.
+- [ ] 15 Read Docs export HTML and paste linked citations/bibliographies through its real iframe structure. Test: Docs export/parser fixtures and headless MIME/selection/failure tests; record signed-in limits.
+- [ ] 16 Add opt-in Docs OAuth/API bibliography refresh and guided replacement without OAuth. Test: OAuth state/token scope and mocked Docs API range/refresh/failure tests.
+- [ ] 17 Preserve native undo in text fields/contenteditable and integrate available rich-editor transactions. Test: headless text field, ProseMirror/Tiptap, Lexical, Slate, Quill, CKEditor and Draft adapter checks.
+- [ ] 18 Integrate CM5/CM6/Monaco/Ace APIs and honest Notion/Word/Gmail detection with clipboard fallback. Test: adapter capability, stale-selection, refused-edit and clipboard failure tests.
+- [ ] 19 Build Document citation groups in order, missing-item resolution, reveal and per-document settings. Test: document model/parser and panel Document interaction tests.
+- [ ] 20 Refresh document citations and show bibliography change counts through typed requests. Test: style-change/update/bibliography ordering and partial-failure tests.
+- [ ] 21 Run the real extension against every corpus fixture and verify the Save panel's output. Test: `test/corpus-headless.mjs` with routed fixtures and actual Rust extraction responses.
+- [ ] 22 Complete light/dark 360/480 specimen matrix for all final panel states and inspect each image. Test: `test/panel-specimen.mjs` manifest, overflow/focus checks and recorded visual inspection.
+- [ ] 23 Record permissive prior-art decisions, notices and update paths; verify both extension packages. Test: vendor/build integrity tests and focused extension regression suite.
+- [ ] 24 Document verified behavior, remaining signed-in checks, OAuth setup and development reload path. Test: documentation link/command checks, final focused tests and clean git status.
 
 ## Progress
+
+2026-11-30: Initial investigation found a clean seeded worktree, 119 GB free,
+existing A4 adapters/bridge/extractor and the full local corpus. Plan replaces the
+placeholder; no runtime behavior changed yet. No test has been claimed from a
+previous stream's record. Prior-art/API reading began with Chrome sidePanel,
+Obsidian Web Clipper, text-field-edit, Harper and html-metadata upstream pages.
