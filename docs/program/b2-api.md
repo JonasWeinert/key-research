@@ -157,7 +157,7 @@ Use focused typechecking/builds and preserve supplied Cargo target/profile varia
   required design sections and 10–25 concrete tested checklist entries.
 - [x] 1 Add per-client bearer credentials with atomic hashed storage and revocation.
   Test: `main/api/credentials.test.ts` (reload, corruption, concurrent writes, permissions).
-- [ ] 2 Add strict loopback request gates and bounded JSON parsing.
+- [x] 2 Add strict loopback request gates and bounded JSON parsing.
   Test: `main/api/request.test.ts` (Host, Origin, peer, auth syntax, body limits).
 - [ ] 3 Authorize shared catalogue calls with read-only, action, workspace and window limits.
   Test: `main/api/dispatch.test.ts` (real B1 service, forbidden calls, live ownership).
