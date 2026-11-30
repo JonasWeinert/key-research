@@ -8,7 +8,7 @@ import { spawnSync } from "node:child_process";
 
 const at = process.argv.indexOf("--base");
 const base = at > 0 ? process.argv[at + 1] : process.env.THEME_BASE_REF || "main";
-const SCOPE = /^apps\/key-office\/apps\/key\/src\/renderer\/.+\.css$/;
+const SCOPE = /^(apps\/key-office\/apps\/key\/src\/renderer|plugins\/org\.key\.[^/]+\/ui)\/.+\.css$/; // the shell's and the plugin packages' (plugins/<id>/ui)
 const RAW = /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|oklch|oklab|lab|lch)\(/i;
 const DEFINITION = /^\s*--[\w-]+\s*:/;
 const COMMENT = /^\s*(\/\*|\*)/;
