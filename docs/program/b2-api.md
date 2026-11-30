@@ -196,7 +196,7 @@ Use focused typechecking/builds and preserve supplied Cargo target/profile varia
   Test: `main/api/tools.test.ts` (all fixtures, uniqueness, annotations, exact schemas).
 - [x] 10 Install the official MIT MCP SDK and serve authenticated streamable HTTP.
   Test: `main/api/mcp.test.ts` using SDK clients and in-memory HTTP streams.
-- [ ] 11 Add the `key-mcp` stdio launcher connecting to the running app.
+- [x] 11 Add the `key-mcp` stdio launcher connecting to the running app.
   Test: `packages/key-mcp` launcher tests (SDK stdio, token handling, shutdown and errors).
 - [ ] 12 Prove every live catalogue action reachable through REST and SDK MCP identically.
   Test: `main/api/contracts.test.ts` (all names, unknown/closed params, scope/routing parity).

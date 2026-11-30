@@ -80,16 +80,32 @@ per client and 64 overall. Untagged legacy notifications are not exposed across 
 Tool definitions are generated from every catalogue entry, including UI actions, with exact
 input schemas. Results use `structuredContent: {result:<original value>}` because MCP requires
 an object even for scalar, array or null action results. Its output schema describes that
-wrapper; text content contains the original result JSON. Action failures preserve the error
+wrapper and an exclusive error branch; text content contains the original result JSON. Action failures preserve the error
 in structured content and text, with `isError:true`. Read-only/destructive hints use the
 catalogue's write facts, with the two conservative Office corrections above.
 
-**The official SDK is not installed in this worktree:** registry DNS is unavailable and no
-SDK is cached. `/mcp` and the `key-mcp` stdio launcher are not operational yet. Generated tool
-definitions and in-process adapters do not prove transport conformance. Items 10–12 in the
-[B2 plan](../program/b2-api.md) record this blocker. Do not configure an MCP client until those
-items pass. The planned endpoint is authenticated streamable HTTP on this same server;
-the stdio launcher will connect to the running app, rather than start another app or host.
+`POST /mcp?workspaceId=<id>` serves authenticated stateless streamable HTTP using the
+official MIT TypeScript SDK 1.32.2. Send the same bearer header as REST; SDK clients negotiate
+their protocol version. Standalone GET SSE and DELETE sessions are not supported (405);
+use `/v1/events` for scoped change events. Each request is authenticated independently.
+
+The stdio launcher is `apps/key-office/packages/key-mcp/bin/key-mcp.mjs`, also installed as
+`apps/key-office/node_modules/.bin/key-mcp`. It requires Node 22 and connects to the running
+app over that HTTP endpoint. Configure these environment variables in the MCP client:
+
+```text
+KEY_API_URL=http://127.0.0.1:47616/mcp
+KEY_WORKSPACE_ID=<workspace-id>
+KEY_API_TOKEN=<token-created-in-Key-Settings>
+```
+
+Launch with `node /absolute/path/to/packages/key-mcp/bin/key-mcp.mjs`. No command-line
+arguments or new app/engine process are needed. Stdout carries only SDK protocol messages;
+diagnostics are sanitized on stderr. Ending stdin or sending SIGINT/SIGTERM closes both
+transports. The proxy forwards the running app's tool list, annotations, results and errors.
+
+The inspected new dependency licences and exact versions are in
+[sdk-dependencies.json](sdk-dependencies.json). Packaging regenerates third-party notices.
 
 ## Generated reference and checks
 
