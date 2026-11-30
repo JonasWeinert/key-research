@@ -1,0 +1,25 @@
+import { describe, expect, it } from "vitest";
+import { EditorSelection, EditorState } from "@codemirror/state";
+import { syntaxTree, foldable, indentUnit } from "@codemirror/language";
+import { editorExtensions, indentationFor, lineSeparatorFor } from "./editor-config";
+
+describe("connected file editor", () => {
+  it("parses TypeScript and supplies folding, multiple cursors and file indentation", () => {
+    const state = EditorState.create({ doc: 'function run() {\n  return "value";\n}\n', extensions: editorExtensions("script.ts", "", true, false) });
+    expect(syntaxTree(state).toString()).toContain("FunctionDeclaration");
+    expect(foldable(state, 0, state.doc.line(1).to)).not.toBeNull();
+    const next = state.update({ selection: EditorSelection.create([EditorSelection.cursor(0), EditorSelection.cursor(17)]) }).state;
+    expect(next.selection.ranges).toHaveLength(2);
+    expect(state.facet(indentUnit)).toBe("  ");
+    expect(indentationFor("analysis.py")).toBe("    ");
+    expect(indentationFor("Makefile")).toBe("\t");
+  });
+  it("keeps CRLF and read-only configuration", () => {
+    const text = "first\r\nsecond\r\n";
+    const state = EditorState.create({ doc: text, extensions: editorExtensions("log", text, false, true) });
+    expect(state.doc.toString()).toBe("first\nsecond\n");
+    expect(state.sliceDoc()).toBe(text);
+    expect(state.facet(EditorState.readOnly)).toBe(true);
+    expect(lineSeparatorFor(text)).toBe("\r\n");
+  });
+});

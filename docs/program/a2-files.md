@@ -42,8 +42,8 @@ use a stream-local D2-compatible registration shim until A5 is merged.
 
 Existing serde/serde_json (MIT OR Apache-2.0), sha2 (MIT OR Apache-2.0), tempfile
 (MIT OR Apache-2.0) provide protocol types, revisions and atomic replacement.
-Planned CodeMirror 6 packages and language-data (MIT), @xterm/xterm and addon-fit (MIT),
-portable-pty (MIT) provide substantial editor and terminal functionality. Use the existing
+CodeMirror 6 packages and language-data (MIT), @xterm/xterm and addon-fit (MIT),
+portable-pty (MIT) provide substantial editor and terminal functionality. Installed CodeMirror packages and @lezer/highlight declare MIT; versions are pinned in the npm lockfile. Use the existing
 Rust csv crate (MIT OR Unlicense) for quoted CSV/TSV rather than inventing a parser.
 No vendoring or native Node module. Verify installed package licences before integration.
 
@@ -74,6 +74,7 @@ Dependency fetch failures are recorded per affected item; no substitute editor/P
 - [x] 3 Save complete text atomically with disk conflict protection — test: `save` Rust tests for same-size external edits, permissions, BOM/newlines and partial-save refusal.
 - [x] 4 Expose file operations through workspace-scoped host commands — test: file dispatch tests for unknown IDs, escaped paths and read/save round trips.
 - [ ] 5 Add CodeMirror editing, language modes and themed controls — test: focused editor Vitest/headless editing tests for find/replace, folding, multicursor, indentation and wrap.
+  BLOCKED: The offline cache contains CodeMirror core and JS/TS/HTML/CSS modes only. Python, R, Julia, Markdown, YAML, TOML, SQL, TeX and other language packages are unavailable and npm registry DNS fails. Core editing is implemented; two focused configuration tests pass. Find/replace and interaction verification continue in item 14. This item stays open until the remaining language modes and their tests are available.
 - [ ] 6 Integrate detected text and lazy paging in linked file tabs — test: file controller tests for stale loads, save queues, external reload and conflicts.
 - [ ] 7 Offer bounded CSV/TSV table views alongside source text — test: Rust delimited tests for quotes/newlines and limits; renderer table tests.
 - [ ] 8 Discover Open-in applications and remember choices by type — test: mocked discovery/launch tests, no installed application launched.
