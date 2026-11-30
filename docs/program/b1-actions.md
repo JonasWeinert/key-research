@@ -173,6 +173,10 @@ tests and explicit reviewer integration checks for those.
   mutation because its first call resumes persisted runs. Completed 12u/v/x and 12af–ah
   and 12ai/aj are grouped with their separate test/commit evidence retained, keeping
   25 entries. Item 12am isolates the actual workspace settings control migration.
+  Item 12an isolates WorkspaceContent's project/record calls and property revision rebase;
+  completed 12y–ah are grouped, with all separate tests/commits retained. App's shell
+  callbacks, LibraryHome and other area adapters remain in their existing checklist areas.
+  The supplemental control capture is separate from the immutable 110-image baseline.
 
 - `streams.md` has A0–A5 only, no uppercase B1 section. This existing B1 brief is the scope.
 - The brief explicitly says headless Chrome cannot launch in this sandbox. Capture and
@@ -368,7 +372,7 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   full typecheck/theme/build and reviewer pixel diff. Reviewer verified at 7b31874e:
   all 110 images match, zero changed pixels at channel tolerance 12. Main's provider
   driver remains part of item 12; these migrations call supported desktop actions only.
-- [x] 12y–ae Add typed workspace project, record, analysis, settings and legacy property-fill contracts.
+- [x] 12y–ah Add typed workspace data/property-fill contracts and main identity actions.
   Test: library_projects closed/exact-JSON/workspace/schema/routes; real-host initialized
   folder/name/order/idempotent membership/foreign-key failure parity; full typecheck.
   Passed: all 49 portable tests, all 17 real-host action tests, 22 main/contract cases
@@ -409,7 +413,7 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   Passed: all 64 portable tests, all six real-host property-fill tests, 21 main/contract
   cases and full workspace typecheck. A final Electron typecheck includes the notification
   table additions. No control or stylesheet changed.
-- [x] 12af–ah Add main workspace identity discovery/preparation, rename and appearance.
+  Items 12af–ah added main workspace identity discovery/preparation, rename and appearance.
   Completed separately in e826daff, 1837bd48 and 9ded0d83; detailed evidence remains
   in run 10. Tests: main_workspace closed/exact JSON/ownership/fixtures; real-host
   nullability/validation/persistence/history; real Registry isolation/serialization/cache/
@@ -443,6 +447,15 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   regressions, 32 host action/priority tests, full workspace typecheck, theme check,
   Electron bundle and both static specimen builds passed. Four supplemental real-control
   specimens have passing headless fixture tests; their eight light/dark PNGs await capture.
+- [ ] 12an Migrate WorkspaceContent's project/record data calls and property revision rebase.
+  Test: before/after actions-record-views new/save/in-flight/rejected/revision/membership/
+  debounced paging/inactive reads; existing table autosave database-routing tests with
+  legacy calls rejected; supplemental record-page specimen; typecheck/theme/build/diff.
+  AWAITING DIFF: all five page/parent-callback tests passed before/after migration;
+  eight page/table regression tests and 49 focused final renderer/specimen/property/view
+  tests passed. Full workspace typecheck, theme check, Electron bundle and both static
+  specimen builds passed. The fifth supplemental specimen uses the real record page;
+  all five fixture cases pass. Capture remains separate from those build/test results.
 - [ ] 12 Migrate remaining shell/library/notes commands and controls to catalogue calls.
   Test: focus/remap/selection/note suites, undo/indexing tests and pixel diff (3b, 11).
 - [ ] 13 Migrate files/terminal/media/import/citation controls, adding their Rust specs.

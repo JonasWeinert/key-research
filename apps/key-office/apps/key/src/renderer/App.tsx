@@ -74,7 +74,7 @@ interface Project {
 interface RecordItem {
   id: string;
   kind: string;
-  documentHash?: string;
+  documentHash?: string | null;
   title: string;
   body: string;
   properties: Record<string, unknown>;

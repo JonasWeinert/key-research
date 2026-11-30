@@ -18,6 +18,7 @@ import LibraryHome, {
 } from "./LibraryHome";
 import "./shell.css";
 import ReferenceLibrary from "./ReferenceLibrary";
+import { libraryAction } from "./actions-library";
 
 // Pages that load with their first tab (the note editor, canvas and entity pages are large).
 const NotePage = lazyComponent(() => import("./NotePage").then((m) => m.default));
@@ -46,7 +47,7 @@ interface Project {
 export interface RecordItem {
   id: string;
   kind: string;
-  documentHash?: string;
+  documentHash?: string | null;
   title: string;
   body: string;
   properties: Record<string, unknown>;
@@ -128,15 +129,15 @@ function WorkspaceRecordTable({
     setLoading(true);
     setError("");
     try {
-      const page = await api().invoke<RecordItem[]>(
-        "workspace_records",
+      const page = await libraryAction(
+        "library.records.list",
         {
+          workspaceId,
           projectId: projectId || null,
           query: view.query || null,
           limit: 100,
           offset: start,
         },
-        workspaceId,
       );
       if (seq !== generation.current) return;
       setRows((previous) => (start ? [...previous, ...page] : page));
@@ -338,7 +339,7 @@ export default function WorkspaceContent({
   useEffect(() => {
     if (!visible || !workspaceId || section !== "record") return;
     let cancelled = false;
-    void invoke<Project[]>("workspace_projects", {}, workspaceId)
+    void libraryAction("library.projects.list", { workspaceId })
       .then((p) => {
         if (!cancelled) setProjects(p);
       })
@@ -392,9 +393,10 @@ export default function WorkspaceContent({
       )
         throw new Error("Properties must be a JSON object.");
       if (record.kind === "database" && !isTableDatabase(record)) properties.view = databaseView;
-      const saved = await invoke<RecordItem>(
-        "workspace_save_record",
+      const saved = await libraryAction(
+        "library.records.save",
         {
+          workspaceId,
           id: record.id || null,
           kind: record.kind,
           title,
@@ -402,13 +404,11 @@ export default function WorkspaceContent({
           properties,
           expectedRevision: record.id ? record.revision : null,
         },
-        workspaceId,
       );
       if (projectId && !record.id)
-        await invoke(
-          "workspace_set_project_membership",
-          { projectId, recordId: saved.id, present: true },
-          workspaceId,
+        await libraryAction(
+          "library.projects.membership",
+          { workspaceId, projectId, recordId: saved.id, present: true },
         );
       await api().tabAction("content-saved", { viewId, recordId: saved.id });
       setRecord(saved);
@@ -445,19 +445,12 @@ export default function WorkspaceContent({
     }
     setBusy(true);
     try {
-      const result = await invoke<{
-        attribute?: {
-          type?: string;
-          options?: string[];
-          formula?: string;
-        } | null;
-      }>("workspace_rename_attribute", { name, newName }, workspaceId);
+      const result = await libraryAction("library.properties.rename", { workspaceId, name, newName });
       // Rebase only the revision caused by this rename, never unrelated concurrent edits.
       if (record.id) {
-        const fresh = await invoke<RecordItem>(
-          "workspace_record",
-          { id: record.id },
-          workspaceId,
+        const fresh = await libraryAction(
+          "library.records.get",
+          { workspaceId, id: record.id },
         );
         const affected =
           Object.prototype.hasOwnProperty.call(record.properties, name) ||
@@ -728,7 +721,7 @@ export default function WorkspaceContent({
               : message ||
                 (record.id ? `Revision ${record.revision}` : "New page")}
           </div>
-          {record.id && projects.length > 0 && (
+          {record.id && workspaceId && projects.length > 0 && (
             <details className="key-record-projects">
               <summary>Project membership</summary>
               {projects.map((p) => (
@@ -737,14 +730,14 @@ export default function WorkspaceContent({
                   <Button
                     onClick={() =>
                       void task(async () => {
-                        await invoke(
-                          "workspace_set_project_membership",
+                        await libraryAction(
+                          "library.projects.membership",
                           {
+                            workspaceId,
                             projectId: p.id,
                             recordId: record.id,
                             present: true,
                           },
-                          workspaceId,
                         );
                         setMessage(`Added to ${p.name}`);
                         setRefreshKey((k) => k + 1);
@@ -756,14 +749,14 @@ export default function WorkspaceContent({
                   <Button
                     onClick={() =>
                       void task(async () => {
-                        await invoke(
-                          "workspace_set_project_membership",
+                        await libraryAction(
+                          "library.projects.membership",
                           {
+                            workspaceId,
                             projectId: p.id,
                             recordId: record.id,
                             present: false,
                           },
-                          workspaceId,
                         );
                         setMessage(`Removed from ${p.name}`);
                         setRefreshKey((k) => k + 1);

@@ -3,15 +3,18 @@ import { createActionSpecimenHost, specimenWorkspace } from "./action-specimen-m
 import type { Recipe, RunSummary } from "./FillSheet";
 import type { WorkspaceSettingsState } from "./workspace-settings-api";
 import type { Invoke } from "./library-api";
+import type { RecordItem } from "./WorkspaceContent";
 
 export const controlRecipe: Recipe = { id: "control-recipe", name: "Study type", description: "A local rule", property: "Study type", shape: "text", options: [], method: "rule", task: "custom", instruction: "", inputs: [], sections: [], rule: { kind: "formula", formula: '"Review"', pattern: "", input: "abstract" }, auto: false, refill: false, onChange: "mark", dailyTokens: 250000 };
 export const controlRun: RunSummary = { id: "control-run", recipe: controlRecipe, status: "running", sample: false, total: 3, done: 1, tokensIn: 0, tokensOut: 0, counts: { proposed: 1 }, undoable: true };
 export const controlWorkspace = { id: specimenWorkspace, name: "Research", root: "/fixture/Research", icon: "🔬", color: "#64748b" };
+export const controlRecord: RecordItem = { id: "control-page", kind: "page", title: "Research questions", body: "Compare the evidence before drawing a conclusion.", properties: { Flag: false }, revision: 4 };
 export function createActionControlsHost() {
   const base = createActionSpecimenHost();
   const state: WorkspaceSettingsState = { own: { citationStyle: null, citationLocale: null, lookups: null, findPdfOnAdd: null, addFromSource: null }, app: { citationStyle: "apa", citationLocale: "en-US", lookups: true }, effective: { citationStyle: "apa", citationLocale: "en-US", lookups: true, findPdfOnAdd: true, addFromSource: "ask", battery: "low" } };
   const replies: Record<string, unknown> = {
     store_workspace_settings: state, store_analysis_options: { layoutModel: true, outdated: 2 }, store_merge_suggestions: [],
+    workspace_projects: [],
     store_fill_recipes: [controlRecipe], store_fill_starters: [], store_fill_marks: { cells: {}, recipes: [] },
     ai_status: { configured: false }, fill_active: [controlRun],
     store_fill_run: { run: controlRun, items: [{ sourceId: "specimen-source", title: "Memory, sleep and learning", status: "proposed", value: "Review", current: null, evidence: [], passages: [] }] },
@@ -21,7 +24,7 @@ export function createActionControlsHost() {
     base.calls.push({ command, args, workspaceId: ws });
     return structuredClone(replies[command]) as T;
   };
-  const routes: Record<string, string> = { "library.settings.get": "store_workspace_settings", "library.analysis.options": "store_analysis_options", "library.fill.recipes": "store_fill_recipes", "library.fill.starters": "store_fill_starters", "library.fill.run.get": "store_fill_run", "workspace.fill.active": "fill_active" };
+  const routes: Record<string, string> = { "library.projects.list": "workspace_projects", "library.settings.get": "store_workspace_settings", "library.analysis.options": "store_analysis_options", "library.fill.recipes": "store_fill_recipes", "library.fill.starters": "store_fill_starters", "library.fill.run.get": "store_fill_run", "workspace.fill.active": "fill_active" };
   base.key.invoke = dispatch;
   const original = base.key.action;
   base.key.action = <T,>(name: string, params: Record<string, unknown>): Promise<T> => {
@@ -32,5 +35,8 @@ export function createActionControlsHost() {
     const { workspaceId, ...args } = params;
     return dispatch<T>(command, args, workspaceId as string);
   };
-  return { ...base, invoke: dispatch };
+  return { ...base, invoke: dispatch, key: { ...base.key, workspaces: async () => [controlWorkspace], tabAction: async (name: string, payload?: Record<string, unknown>) => {
+    if (name === "content-state" || name === "content-saved") return null;
+    return base.key.tabAction(name);
+  } } };
 }

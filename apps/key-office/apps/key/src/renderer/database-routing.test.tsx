@@ -6,6 +6,24 @@ import WorkspaceContent from "./WorkspaceContent";
 
 vi.mock("./UserDatabasePage", () => ({ default: () => <p>Table database route</p> }));
 
+
+function installRecordActions() {
+  const key = (window as unknown as { key: { invoke: (command: string, args: Record<string, unknown>, workspaceId?: string) => Promise<unknown>; action?: unknown } }).key;
+  const dispatch = key.invoke;
+  const routes: Record<string, string> = { "library.projects.list": "workspace_projects", "library.records.save": "workspace_save_record" };
+  key.action = async (name: string, params: Record<string, unknown>) => {
+    if (name === "library.properties.list") return [];
+    if (!routes[name]) throw Error(`Unexpected record action ${name}`);
+    const { workspaceId, ...args } = params;
+    expect(workspaceId).toBe("workspace");
+    return dispatch(routes[name], args, workspaceId as string);
+  };
+  key.invoke = (command, args, workspaceId) => {
+    if (Object.values(routes).includes(command)) throw Error(`Legacy record call ${command}`);
+    return dispatch(command, args, workspaceId);
+  };
+}
+
 const tabs = { tabs: [], activeTabId: "", activeViewId: "view" };
 const record = (properties: Record<string, unknown>) => ({ id: "db", kind: "database", title: "Example", body: "", revision: 1, properties });
 
@@ -43,6 +61,7 @@ it("saves a table record's title and icon through the shared record header", asy
       throw new Error(command);
     },
   };
+  installRecordActions();
   const element = document.createElement("div");
   document.body.appendChild(element);
   const root = createRoot(element);
@@ -84,6 +103,7 @@ it("saves edits made while an earlier table header save is in flight", async () 
       throw new Error(command);
     },
   };
+  installRecordActions();
   const element = document.createElement("div"); document.body.appendChild(element);
   const root = createRoot(element);
   await act(async () => { root.render(<WorkspaceContent viewId="view" spec={{ section: "record", workspaceId: "workspace", record: original }} visible tabs={tabs} />); });
