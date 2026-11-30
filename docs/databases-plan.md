@@ -381,6 +381,12 @@ what you touched until the last phase.
 
 ## Progress and deviations
 
+- Phase 6.12's host work is complete. A headless host test saved and reopened all six
+  layout configurations and exercised bounded table, list, gallery, board, calendar and
+  timeline requests, including board subgroup filtering and a timeline overlap query.
+  The individual group, relative-date, absolute-date and dispatch tests recorded below
+  also passed. The renderer remains the concurrent interface agent's responsibility.
+
 - Relative date filters now cover today, the full local week or month, and the next or
   past N local days. Their cached view indexes include the local day and are rebuilt at
   local midnight. Store tests exercised offsets, midnight cache keys, week/month and leap

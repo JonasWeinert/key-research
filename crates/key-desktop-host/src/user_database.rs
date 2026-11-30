@@ -1636,6 +1636,66 @@ mod tests {
     }
 
     #[test]
+    fn layout_views_round_trip_and_request_bounded_windows() {
+        use key_store::databases::{DatabaseOp, ViewFilter, ViewSort};
+        let root = tempfile::tempdir().unwrap();
+        let store = Store::open(root.path()).unwrap();
+        let library = key_library::Library::open(root.path()).unwrap();
+        let lifecycle = Lifecycle::default();
+        let table = lifecycle.create(&store, &library, "Layouts").unwrap();
+        let mut schema = default_schema();
+        schema.columns.extend([
+            Column { id:"status".into(), name:"Status".into(), kind:"select".into(), config:json!({"options":[{"id":"red","name":"Red"},{"id":"blue","name":"Blue"}]}) },
+            Column { id:"start".into(), name:"Start".into(), kind:"date".into(), config:json!({}) },
+            Column { id:"end".into(), name:"End".into(), kind:"date".into(), config:json!({}) },
+        ]);
+        store.save_database_schema(&table.id, &schema).unwrap();
+        let views = vec![
+            json!({"id":"table", "name":"Table", "layout":"table"}),
+            json!({"id":"board", "name":"Board", "layout":"board", "options":{"board":{"groupColumn":"status", "subGroupColumn":"end", "hiddenGroups":[], "collapsedGroups":[], "properties":["title"]}}}),
+            json!({"id":"list", "name":"List", "layout":"list", "options":{"list":{"properties":["title"]}}}),
+            json!({"id":"gallery", "name":"Gallery", "layout":"gallery", "options":{"gallery":{"properties":["title"], "size":"medium"}}}),
+            json!({"id":"calendar", "name":"Calendar", "layout":"calendar", "options":{"calendar":{"dateColumn":"start", "mode":"week"}}}),
+            json!({"id":"timeline", "name":"Timeline", "layout":"timeline", "options":{"timeline":{"startColumn":"start", "endColumn":"end", "zoom":"month", "properties":["title"]}}}),
+        ];
+        let revision = store.database(&table.id).unwrap().unwrap().revision;
+        let mut ops = views.iter().cloned().map(|view| DatabaseOp::AddView { view }).collect::<Vec<_>>();
+        ops.extend(serde_json::from_value::<Vec<DatabaseOp>>(json!([
+            {"type":"addRow","rowId":"a","rank":"A","cells":{"title":"Alpha","status":"red","start":"2026-11-29","end":"2026-12-01"}},
+            {"type":"addRow","rowId":"b","rank":"B","cells":{"title":"Beta","status":"blue","start":"2026-12-02","end":"2026-12-05"}},
+            {"type":"addRow","rowId":"c","rank":"C","cells":{"title":"Gamma","status":"red","start":"2026-12-07","end":"2026-12-10"}},
+            {"type":"addRow","rowId":"d","rank":"D","cells":{"title":"Delta"}}
+        ])).unwrap());
+        lifecycle.apply(&store, &library, &table.id, revision, &ops).unwrap();
+        let saved = store.database(&table.id).unwrap().unwrap().schema.views;
+        for view in &views { assert!(saved.contains(view)); }
+        let plain = ViewSpec::default();
+        let table_page = lifecycle.window(&store, &library, &table.id, &plain, 1, 1).unwrap();
+        assert_eq!((table_page.total, table_page.rows[0].id.as_str()), (4, "b"));
+        let list_page = lifecycle.window(&store, &library, &table.id, &plain, 2, 1).unwrap();
+        assert_eq!((list_page.total, list_page.rows[0].id.as_str()), (4, "c"));
+        let gallery = ViewSpec { sorts:vec![ViewSort { column:"title".into(), descending:true }], ..Default::default() };
+        let gallery_page = lifecycle.window(&store, &library, &table.id, &gallery, 0, 1).unwrap();
+        assert_eq!((gallery_page.total, gallery_page.rows[0].id.as_str()), (4, "c"));
+        let board = ViewSpec { group:Some("status".into()), ..Default::default() };
+        let board_page = lifecycle.group_window(&store, &library, &table.id, &board, "red", 1, 1).unwrap();
+        assert_eq!((board_page.total, board_page.rows[0].id.as_str()), (2, "c"));
+        let condition = |column: &str, op: &str, value| ViewFilter::Condition { column:column.into(), op:op.into(), value };
+        let subgroup = ViewSpec { group:Some("status".into()), filter:Some(condition("end", "onOrAfter", json!("2026-12-05"))), ..Default::default() };
+        let subgroup_page = lifecycle.group_window(&store, &library, &table.id, &subgroup, "red", 0, 1).unwrap();
+        assert_eq!((subgroup_page.total, subgroup_page.rows[0].id.as_str()), (1, "c"));
+        let calendar = ViewSpec { filter:Some(condition("start", "between", json!({"start":"2026-12-01", "end":"2026-12-03"}))), ..Default::default() };
+        let calendar_page = lifecycle.window(&store, &library, &table.id, &calendar, 0, 1).unwrap();
+        assert_eq!((calendar_page.total, calendar_page.rows[0].id.as_str()), (1, "b"));
+        let timeline = ViewSpec { filter:Some(ViewFilter::All { filters:vec![
+            condition("start", "onOrBefore", json!("2026-12-03")),
+            condition("end", "onOrAfter", json!("2026-12-01")),
+        ] }), ..Default::default() };
+        let timeline_page = lifecycle.window(&store, &library, &table.id, &timeline, 1, 1).unwrap();
+        assert_eq!((timeline_page.total, timeline_page.rows[0].id.as_str()), (2, "b"));
+    }
+
+    #[test]
     fn date_range_windows_use_requested_local_day_bounds() {
         use key_store::databases::{DatabaseOp, ViewFilter};
         let root = tempfile::tempdir().unwrap();

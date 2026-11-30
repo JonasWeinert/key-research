@@ -281,7 +281,7 @@ only for `cargo test --release -p key-store` performance tests.
       BLOCKED: The progress-bar cell requires interface changes under `apps/`, which this
       worktree is not authorized to make. Built-in sorting and computed rollup targets
       also remain to be implemented and tested on the host.
-- [ ] 6.12 View layouts, model and host. A view's `layout` is one of table, board, list,
+- [x] 6.12 View layouts, model and host. A view's `layout` is one of table, board, list,
       gallery, calendar, timeline, each with its own saved options (board: group column
       and optional sub-group; gallery and list: which properties show on a card or row,
       card size; calendar: date column; timeline: start and end date columns, zoom). All
