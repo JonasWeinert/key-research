@@ -8,7 +8,7 @@ export const repo = fileURLToPath(new URL('../../../', import.meta.url));
 const slash = value => value.replaceAll('\\', '/');
 const position = (source, node) => source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
 const literal = node => node && (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) ? node.text : null;
-const methods = new Set(['invoke', 'officeAction', 'runViewCommand', 'tabAction']);
+const methods = new Set(['invoke', 'officeAction', 'runViewCommand', 'tabAction', 'action', 'libraryAction']);
 
 export function inspectTypeScript(text, path) {
   const source = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true, path.endsWith('tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
@@ -49,7 +49,7 @@ async function files(directory) {
 export async function inventory(root = repo) {
   const roots = ['crates/key-desktop-host/src', 'crates/key-office/actions/src', 'apps/key-office/apps/key/src'];
   const all = (await Promise.all(roots.map(path => files(resolve(root, path))))).flat().sort();
-  const output = { version: 1, limitations: ['Static literal inventory, not a completeness claim.', 'Dynamic action names and computed command IDs require manual review.', 'Rust dispatch arms can repeat across modules; owner paths are retained.', 'Invocation counts are call sites, not runtime calls.'], hostDispatch: [], officeDefinitions: [], calls: [], registrations: [] };
+  const output = { version: 1, limitations: ['Static literal inventory, not a completeness claim.', 'Dynamic action names and computed command IDs require manual review.', 'Rust dispatch arms can repeat across modules; owner paths are retained.', 'Invocation counts are call sites, not runtime calls.', 'Action-named callbacks can be local UI adapters; inspect the recorded owner path.'], hostDispatch: [], officeDefinitions: [], calls: [], registrations: [] };
   for (const file of all) {
     if (!/\.(rs|tsx?)$/.test(file) || /(?:\.test\.|specimen|\/__tests__\/)/.test(file)) continue;
     const path = slash(relative(root, file)), text = await readFile(file, 'utf8');

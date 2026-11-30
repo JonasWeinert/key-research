@@ -8,10 +8,12 @@ test('TypeScript inventory separates static and dynamic call sites without match
 bridge().invoke<Source>('store_source', { id });
 invoke(command, {});
 bridge().officeAction('document.info', { doc });
+bridge().action('ui.context', {});
+libraryAction('library.note.save', { workspaceId: 'one', body: '' });
 registerCommand({id: 'source.open', title: 'Open', category: 'Library', run: () => {}});
 registerSelectionAction({id: prefix + '.send', label: 'Send', run: () => {}});
 `, 'fixture.ts');
-  assert.deepEqual(calls.map(x => [x.method, x.name, x.dynamic, x.line]), [['invoke', 'store_source', false, 3], ['invoke', null, true, 4], ['officeAction', 'document.info', false, 5]]);
+  assert.deepEqual(calls.map(x => [x.method, x.name, x.dynamic, x.line]), [['invoke', 'store_source', false, 3], ['invoke', null, true, 4], ['officeAction', 'document.info', false, 5], ['action', 'ui.context', false, 6], ['libraryAction', 'library.note.save', false, 7]]);
   assert.deepEqual(registrations.map(x => [x.kind, x.id, x.dynamic]), [['command', 'source.open', false], ['selection', null, true]]);
 });
 test('Rust inventory retains alternates/owners and excludes cfg test bodies', () => {
@@ -25,6 +27,7 @@ test('real inventory identifies known owner paths and exposes unresolved dynamic
   assert.ok(result.hostDispatch.some(x => x.name === 'store_update' && x.path.endsWith('/library_store.rs')));
   assert.ok(result.officeDefinitions.some(x => x.name === 'document.info'));
   assert.ok(result.calls.some(x => x.method === 'officeAction' && x.name === 'document.info'));
+  assert.ok(result.calls.some(x => x.method === 'libraryAction' && x.name === 'library.note.save' && x.path.endsWith('/NotePage.tsx')));
   assert.ok(result.calls.some(x => x.dynamic));
   assert.ok(result.counts.uniqueHostCommands > 100);
   assert.ok(result.counts.invocationSites > 100);
