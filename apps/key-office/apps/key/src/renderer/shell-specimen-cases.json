@@ -1,5 +1,5 @@
 {
   "shell-home": { "selector": "[data-content-view=\"v1\"]", "text": "Good afternoon" },
   "shell-library": { "selector": "[data-content-view=\"v1\"]", "text": "Memory, sleep and learning" },
-  "shell-search": { "selector": "[data-content-view=\"v1\"]", "text": "Search sources, notes" }
+  "shell-search": { "selector": "[data-content-view=\"v1\"]", "text": "Click the sidebar to filter" }
 }
