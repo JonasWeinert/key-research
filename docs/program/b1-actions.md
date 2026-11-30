@@ -178,7 +178,7 @@ tests and explicit reviewer integration checks for those.
   table supplies the route map; TypeScript never maintains a second action/command map.
 - [x] 9 Federate desktop and Office catalogues in main with explicit workspace routing.
   Test: `src/main/actions.test.ts`, Office regression suite and full workspace typecheck.
-- [ ] 10 Add bounded routing to named renderer windows with lifecycle cleanup.
+- [x] 10 Add bounded routing to named renderer windows with lifecycle cleanup.
   Test: `src/main/actions-routing.test.ts` for concurrency, closure, timeout, stale replies
   and explicit targets; full typecheck.
 - [ ] 11 Implement real `ui.context`, tab/pane/selection/reveal actions with explicit IDs.
