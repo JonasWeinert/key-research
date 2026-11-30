@@ -177,7 +177,7 @@ Use focused typechecking/builds and preserve supplied Cargo target/profile varia
   Test: `main/api/approval.test.ts` and `main/api/office-scope.test.ts`.
 - [x] 7 Add opt-in loopback listener lifecycle, configurable port and bounded shutdown.
   Test: `main/api/server.test.ts`; write opt-in `server.socket.test.ts` for the reviewer.
-- [ ] 8 Add guarded Settings IPC and create/revoke/configure controls.
+- [x] 8 Add guarded Settings IPC and create/revoke/configure controls.
   Test: `main/api/settings.test.ts` and `renderer/LocalApiSettings.test.tsx`.
 - [ ] 9 Generate all MCP tool definitions and result/error adapters from the catalogue.
   Test: `main/api/tools.test.ts` (all fixtures, uniqueness, annotations, exact schemas).

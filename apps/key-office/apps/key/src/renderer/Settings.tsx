@@ -1,3 +1,4 @@
+import LocalApiSettings from "./LocalApiSettings";
 import KeyboardSettings from "./commands/KeyboardSettings";
 // Key Settings: a window-sized sheet with a sidebar of sections in groups, like macOS System
 // Settings, with a search over the sections. Everything here applies to Key on this Mac;
@@ -231,6 +232,7 @@ export default function Settings({
       elsewhere={{ label: "Workspace Settings", sections: WORKSPACE_SECTIONS, open: (id) => openWorkspaceSettings(id as never) }}
       onClose={onClose}
     >
+      {section === "local-api" && <LocalApiSettings workspaces={workspaces} />}
       {section === "keyboard" && <KeyboardSettings keyboard={settings.keyboard} onChange={(keyboard) => onSettings({ keyboard })} />}
       {section === "general" && <General settings={settings} onSettings={onSettings} onShowWelcome={onShowWelcome} onClose={onClose} />}
       {section === "workspaces" && <Workspaces invoke={invoke} workspaces={workspaces} onOpenLibrary={onOpenLibrary} onChanged={onWorkspacesChanged} />}

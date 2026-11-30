@@ -443,6 +443,7 @@ export interface WorkspaceSummary {
 }
 
 export interface Bridge extends Partial<RendererActionBridge> {
+  localApi?: import("../shared/local-api").LocalApiSettingsBridge;
   keyboardRecording?(recording: boolean): void;
   viewCommands?(viewId: string): Promise<import("./commands/registry").CommandMetadata[]>;
   runViewCommand?(viewId: string, id: string): Promise<unknown>;

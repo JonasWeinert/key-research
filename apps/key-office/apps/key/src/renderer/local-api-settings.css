@@ -1,0 +1,18 @@
+.kx-local-api fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.kx-local-api input:not([type="checkbox"]), .kx-local-api textarea {
+  box-sizing: border-box;
+  max-width: 100%;
+  width: 230px;
+  border: 1px solid var(--kx-line-strong);
+  border-radius: 5px;
+  background: var(--kx-bg-raised);
+  color: var(--kx-text);
+  padding: 5px 7px;
+  font: inherit;
+}
+.kx-local-api textarea { resize: vertical; }
+.kx-local-api input[type="number"] { width: 90px; }
+.kx-local-api-token { padding: 12px; display: grid; gap: 8px; }
+.kx-local-api-token label { display: grid; gap: 8px; }
+.kx-local-api-token textarea { width: 100%; font-family: var(--kx-font-mono, monospace); }
+.kx-local-api-token button { justify-self: end; }
