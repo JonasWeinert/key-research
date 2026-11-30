@@ -436,6 +436,7 @@ export interface WorkspaceSummary {
 }
 
 export interface Bridge {
+  syncCommands?(metadata: unknown): void;
   appSettings(): Promise<{ settings: AppSettings; info: AppInfo }>;
   setAppSettings(patch: Partial<AppSettings>): Promise<AppSettings>;
   workspaces(): Promise<WorkspaceSummary[]>;

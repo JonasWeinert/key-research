@@ -1,3 +1,4 @@
+import { menuCommands, projectCommandMenus, type MenuCommand } from "./command-menu";
 import { recordShare, testMode, testWindowOptions } from "./test-mode";
 import { routeDatabaseHistory } from "./database-edit-menu";
 import { startupMark } from "./startup-marks";
@@ -3187,6 +3188,7 @@ function stepTab(delta: number) {
   const at = group.tabs.findIndex((t) => t.id === group.activeTabId);
   selectTab((at + delta + group.tabs.length) % group.tabs.length);
 }
+const rendererCommands = new Map<number, MenuCommand[]>();
 function refreshMenu() {
   baseMenu();
 }
@@ -3222,14 +3224,14 @@ function baseMenu() {
     click: onActiveTab(run),
   });
   Menu.setApplicationMenu(
-    Menu.buildFromTemplate([
+    Menu.buildFromTemplate(projectCommandMenus([
       {
         label: "Key",
         submenu: [
           { role: "about" },
           { type: "separator" },
-          { label: "Key Settings…", accelerator: "CmdOrCtrl+,", click: () => emitTo(focusedShell(), "open-settings") },
-          { label: "Workspace Settings…", accelerator: "CmdOrCtrl+Alt+,", click: () => emitTo(focusedShell(), "open-workspace-settings") },
+          { id: "command:settings", label: "Key Settings…", accelerator: "CmdOrCtrl+,", click: () => emitTo(focusedShell(), "open-settings") },
+          { id: "command:workspace-settings", label: "Workspace Settings…", accelerator: "CmdOrCtrl+Alt+,", click: () => emitTo(focusedShell(), "open-workspace-settings") },
           { type: "separator" },
           { role: "services" },
           { type: "separator" },
@@ -3249,7 +3251,7 @@ function baseMenu() {
           { label: "Switch Workspace…", accelerator: "CmdOrCtrl+Shift+O", click: () => emitTo(focusedShell(), "open-workspace-switcher") },
           { label: "Switch to Workspace", submenu: workspaceItems(false) },
           { label: "Open Workspace in New Window", submenu: workspaceItems(true) },
-          { label: "Workspace Settings…", click: () => emitTo(focusedShell(), "open-workspace-settings") },
+          { id: "command:workspace-settings", label: "Workspace Settings…", click: () => emitTo(focusedShell(), "open-workspace-settings") },
           ...(launcher
             ? [
                 { label: "New Workspace…", click: () => launcher?.request("new") },
@@ -3389,7 +3391,7 @@ function baseMenu() {
         label: "View",
         submenu: [
           // Editor groups side by side, like VS Code's.
-          pane("Split Right", "CmdOrCtrl+\\", (w, tabId) => splitRight(w, tabId)),
+          { ...pane("Split Right", "CmdOrCtrl+\\", (w, tabId) => splitRight(w, tabId)), id: "command:split" },
           {
             label: "Focus Group",
             submenu: (
@@ -3424,7 +3426,7 @@ function baseMenu() {
           { label: "Show Previous Tab", accelerator: "CmdOrCtrl+Shift+[", click: () => stepTab(-1) },
           { label: "Show Next Tab", accelerator: "CmdOrCtrl+Shift+]", click: () => stepTab(1) },
           // Ctrl-Tab itself is read from key events (main/tab-switcher.ts); the menu only shows it.
-          { label: "Show All Tabs", accelerator: "Ctrl+Tab", registerAccelerator: false, click: () => focusedShell() && tabSwitcher.open(focusedShell()) },
+          { id: "command:all-tabs", label: "Show All Tabs", accelerator: "Ctrl+Tab", registerAccelerator: false, click: () => focusedShell() && tabSwitcher.open(focusedShell()) },
           pane("Pin Tab", undefined, (w, tabId) => pinTab(w, tabId, !findTab(w.state, tabId)?.tab.pinned)),
           {
             label: "Go to Tab",
@@ -3457,24 +3459,24 @@ function baseMenu() {
       {
         label: "Go",
         submenu: [
-          { label: "Open Quickly…", accelerator: "CmdOrCtrl+P", click: () => emitTo(focusedShell(), "command", "quick-open") },
-          { label: "Commands…", accelerator: "CmdOrCtrl+K", click: () => emitTo(focusedShell(), "command", "palette") },
-          { label: "Search Everything…", accelerator: "CmdOrCtrl+Shift+F", click: () => emitTo(focusedShell(), "command", "search") },
+          { id: "command:quick-open", label: "Open Quickly…", accelerator: "CmdOrCtrl+P", click: () => emitTo(focusedShell(), "command", "quick-open") },
+          { id: "command:palette", label: "Commands…", accelerator: "CmdOrCtrl+K", click: () => emitTo(focusedShell(), "command", "palette") },
+          { id: "command:search", label: "Search Everything…", accelerator: "CmdOrCtrl+Shift+F", click: () => emitTo(focusedShell(), "command", "search") },
           { type: "separator" },
-          { label: "Copy Link", accelerator: "CmdOrCtrl+L", click: () => emitTo(focusedShell(), "command", "copy-link") },
-          { label: "Copy Reference", accelerator: "CmdOrCtrl+Shift+C", click: () => emitTo(focusedShell(), "command", "copy-citation") },
-          { label: "Copy In-Text Citation", accelerator: "CmdOrCtrl+Shift+A", click: () => emitTo(focusedShell(), "command", "copy-in-text") },
-          { label: "Send To…", accelerator: "CmdOrCtrl+Shift+S", click: () => emitTo(focusedShell(), "command", "send-to") },
+          { id: "command:copy-link", label: "Copy Link", accelerator: "CmdOrCtrl+L", click: () => emitTo(focusedShell(), "command", "copy-link") },
+          { id: "command:copy-citation", label: "Copy Reference", accelerator: "CmdOrCtrl+Shift+C", click: () => emitTo(focusedShell(), "command", "copy-citation") },
+          { id: "command:copy-in-text", label: "Copy In-Text Citation", accelerator: "CmdOrCtrl+Shift+A", click: () => emitTo(focusedShell(), "command", "copy-in-text") },
+          { id: "command:send-to", label: "Send To…", accelerator: "CmdOrCtrl+Shift+S", click: () => emitTo(focusedShell(), "command", "send-to") },
           { type: "separator" },
-          { label: "Show Inspector", accelerator: "CmdOrCtrl+Shift+I", click: () => emitTo(focusedShell(), "toggle-inspector") },
-          { label: "All Highlights", accelerator: "CmdOrCtrl+Shift+H", click: () => emitTo(focusedShell(), "command", "highlights") },
+          { id: "command:inspector", label: "Show Inspector", accelerator: "CmdOrCtrl+Shift+I", click: () => emitTo(focusedShell(), "toggle-inspector") },
+          { id: "command:highlights", label: "All Highlights", accelerator: "CmdOrCtrl+Shift+H", click: () => emitTo(focusedShell(), "command", "highlights") },
           { label: "Reopen Closed Tab", accelerator: "CmdOrCtrl+Shift+T", click: () => void reopenClosed(focusedShell()) },
           { type: "separator" },
-          { label: "Keyboard Shortcuts", accelerator: "CmdOrCtrl+/", click: () => emitTo(focusedShell(), "command", "shortcuts") },
+          { id: "command:shortcuts", label: "Keyboard Shortcuts", accelerator: "CmdOrCtrl+/", click: () => emitTo(focusedShell(), "command", "shortcuts") },
         ],
       },
       launcher ? launcher.windowMenu() : { role: "windowMenu" },
-    ]),
+    ], rendererCommands.get(focusedShell()?.window.webContents.id) ?? [], appSettings?.get().keyboard?.keymap ?? {}, process.platform === "darwin" ? "mac" : process.platform === "win32" ? "windows" : "linux", id => emitTo(focusedShell(), "command", id))),
   );
 }
 startupMark("main-evaluated");
@@ -4048,6 +4050,12 @@ else
             throw Error(`Unknown spelling action ${action}`);
         }
       });
+      ipcMain.on("key:commands", (event, metadata) => {
+        const owner = liveShells().find(w => w.window.webContents.id === event.sender.id);
+        if (!owner) return;
+        rendererCommands.set(event.sender.id, menuCommands(metadata));
+        if (owner === focusedShell()) refreshMenu();
+      });
       ipcMain.handle("key:app-settings", async (event) => {
         // A workspace window, or the workspaces window (its first-use tips read the settings).
         if (!launcher?.owns(event.sender)) shell(event.sender.id);
@@ -4066,6 +4074,9 @@ else
         }
         if (patch?.webProviders) for (const entry of Object.values(patch.webProviders as Record<string, { apiKey?: string }>)) delete entry.apiKey;
         const next = await appSettings.update(patch ?? {});
+        if (JSON.stringify(before.keyboard) !== JSON.stringify(next.keyboard)) {
+          emit("keyboard-settings-changed", next.keyboard); refreshMenu();
+        }
         // Every view shows the same tips (explain.tsx keeps a copy).
         if (JSON.stringify(before.tips) !== JSON.stringify(next.tips)) emit("tips-changed", next.tips);
         if (!before.zoteroSync && next.zoteroSync) void syncZotero(true);

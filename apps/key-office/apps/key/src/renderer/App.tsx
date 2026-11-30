@@ -356,6 +356,9 @@ export default function App() {
     return () => window.removeEventListener("key:open-settings-section", open);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  useEffect(() => api().on("keyboard-settings-changed", (keyboard) => {
+    setPrefs(current => current && { ...current, settings: { ...current.settings, keyboard: keyboard as AppSettings["keyboard"] } });
+  }), []);
   // An explainer's link opened the in-app browser: either settings window steps aside.
   useEffect(() => {
     const close = () => {

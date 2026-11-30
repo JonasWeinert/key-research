@@ -82,7 +82,7 @@ work (105 GB available); preserve cargo environment and use no release build.
   Test: `commands/KeyboardSettings.test.tsx` checks rendered states and model validation; specimen later exercises interactions.
 - [x] 8 Add Cmd-hold hints anchored to visible registered actions without layout shifts.
   Test: `commands/hints.test.ts` covers delay, release, blur and eligible targets; specimen checks geometry.
-- [ ] 9 Build registry-backed native menu descriptors with effective accelerators.
+- [x] 9 Build registry-backed native menu descriptors with effective accelerators.
   Test: `main/command-menu.test.ts` checks platform/remap metadata and existing routing preservation.
 - [ ] 10 Add optional Vim normal-mode sequences and registry colon commands.
   Test: `commands/vim.test.ts` checks j/k, gg/G, search, Escape, counts, operator guards and colon lookup.

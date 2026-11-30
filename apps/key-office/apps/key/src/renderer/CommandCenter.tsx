@@ -45,6 +45,10 @@ export default function CommandCenter({
     platform: currentPlatform(), keymap: () => keyboard?.keymap ?? {}, context,
     onError: error => toast(String(error)),
   }), [keyboard, workspaceId]);
+  useEffect(() => {
+    const send = () => bridge().syncCommands?.(commandRegistry.metadata());
+    send(); return commandRegistry.subscribe(send);
+  }, []);
   useEffect(() => onSendTo((items) => setOpen({ mode: "send", items })), []);
   // A highlight sent from a PDF reader.
   useEffect(() => bridge().on("send-items", (items) => setOpen({ mode: "send", items: items as DraggedItem[] })), []);
