@@ -502,6 +502,14 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   Test: focus/remap/selection/note suites, undo/indexing tests and pixel diff (3b, 11).
 - [ ] 13 Migrate files/terminal/media/import/citation controls, adding their Rust specs.
   Test: focused area suites, action side-effect tests and pixel diff (3b, 11).
+- [x] 13a Connected files, runs and terminals: 11 typed actions (`library.file.text.read/save`,
+  `library.file.table.read`, `library.file.run(.plan)`, `library.file.environments`,
+  `library.terminal.open/input/resize/poll/close`); ConnectedTextFile, DelimitedTable, RunControl,
+  TerminalPane and their controllers call them. Large parameters travel in the host's binary frame
+  (`actions::binary_params`, main `fileRequest`), as legacy large saves did. Tests: key-actions
+  library_files; host files_tests (revision fences, CSV, run plans, real PTY, binary params);
+  connected-text-file/TerminalPane before (B1_LEGACY=1) and after; files suite 46 cases;
+  file-transport; typecheck. Gate: /tmp/b1f-shots-1 at 441c6303, 110 images, zero changed.
 - [ ] 14 Migrate database apply/schema/cell/view controls and remaining commands.
   Test: database action/keyboard/paging/undo suites and database pixel diff (3b, 11).
 - [ ] 15 Migrate canvas/review/source-details/metadata actions and commands.
