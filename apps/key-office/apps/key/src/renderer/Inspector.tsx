@@ -1,3 +1,4 @@
+import { libraryAction } from "./actions-library";
 // The inspector: a panel at the window's right edge that follows whatever is selected
 // (a library row, a canvas card, the focused note) and shows it in place — its preview,
 // details, a source's notes and highlights, and what links to it — without opening it.
@@ -24,7 +25,7 @@ function SourceExtras({ invoke, workspaceId, sourceId, sourceTitle }: { invoke: 
   useEffect(() => {
     let current = true;
     const load = () => {
-      void invoke<Note[]>("store_notes", { sourceId }, workspaceId).then((n) => current && setNotes(n)).catch(() => {});
+      void libraryAction("library.note.list", { sourceId, workspaceId }).then((n) => current && setNotes(n)).catch(() => {});
       void invoke<Highlight[]>("library_annotations", { hash: sourceId }, workspaceId).then((h) => current && setHighlights(h)).catch(() => {});
     };
     load();

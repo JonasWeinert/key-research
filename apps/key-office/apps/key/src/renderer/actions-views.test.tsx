@@ -4,6 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import ReferenceLibrary from "./ReferenceLibrary";
 import NotePage from "./NotePage";
+import CollectionTree from "./CollectionTree";
 import { loadNoteEditor } from "./note-editor";
 import { createActionSpecimenHost, specimenNote, specimenSources, specimenWorkspace } from "./action-specimen-model";
 import { setShellContext } from "./item-actions";
@@ -59,7 +60,8 @@ function host() {
     if (command === "store_note") return { ...specimenNote, sourceId: null, body: "# Methods\n\nCompare the methods before drawing a conclusion.\n\nA second paragraph." } as T;
     return fixture.invoke<T>(command, args, workspaceId);
   };
-  (window as unknown as { key: unknown }).key = { ...fixture.key, invoke };
+  fixture.key.invoke = invoke;
+  (window as unknown as { key: unknown }).key = fixture.key;
   setShellContext({ invoke, workspaceId: specimenWorkspace });
   localStorage.setItem("key.tips", JSON.stringify({ off: true, seen: [] }));
   return { ...fixture, invoke };
@@ -140,6 +142,81 @@ describe("catalogue to real renderer view integration", () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(1500); });
     expect(container.querySelector(".ProseMirror")!.textContent).toBe(original);
     expect(fixture.calls.some(call => call.command === "store_note_save")).toBe(false);
+    expect(fixture.unexpected).toEqual([]);
+  });
+});
+
+function inputValue(input: HTMLInputElement | HTMLTextAreaElement, value: string) {
+  const prototype = input instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+  Object.getOwnPropertyDescriptor(prototype, "value")!.set!.call(input, value);
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+}
+describe("migrated catalogue controls on real views", () => {
+  it("keeps first-page replacement hints outside list/facet schemas and manual star edits explicit", async () => {
+    const { fixture } = await library();
+    const query = fixture.actionCalls.find(call => call.name === "library.source.list")!;
+    expect(query.params).toMatchObject({ workspaceId: specimenWorkspace, offset: 0, limit: 300, descending: true });
+    expect(query.params).not.toHaveProperty("$supersede");
+    expect(query.options?.supersede).toMatch(/^list:.*:list$/);
+    expect(fixture.actionCalls.find(call => call.name === "library.facets")?.options?.supersede).toMatch(/^list:.*:facets$/);
+    const original = fixture.invoke;
+    fixture.key.invoke = async <T,>(command: string, args?: Record<string, unknown>, workspaceId?: string) => {
+      if (command === "store_update") return { ...specimenSources[0], ...(args?.patch as object) } as T;
+      return original<T>(command, args, workspaceId);
+    };
+    await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Unstar"]')!.click());
+    expect(fixture.actionCalls.filter(call => call.name === "library.source.update")).toMatchObject([{ name: "library.source.update", params: { workspaceId: specimenWorkspace, id: specimenSources[0].id, patch: { starred: false }, byHand: true } }]);
+    expect(container.querySelector<HTMLButtonElement>('[aria-label="Star"]')).not.toBeNull();
+    expect(fixture.unexpected).toEqual([]);
+  });
+  it("keeps note saves serialized with the newest title and unchanged body through the catalogue", async () => {
+    const fixture = host(), first: { resolve?: (result: unknown) => void } = {};
+    const writes: Record<string, unknown>[] = [];
+    const original = fixture.invoke;
+    fixture.key.invoke = async <T,>(command: string, args?: Record<string, unknown>, workspaceId?: string) => {
+      if (command === "store_note_save") {
+        writes.push(structuredClone(args!));
+        if (writes.length === 1) return await new Promise<unknown>(resolve => { first.resolve = resolve; }) as T;
+        return { ...specimenNote, ...args } as T;
+      }
+      return original<T>(command, args, workspaceId);
+    };
+    await act(async () => root.render(<NotePage invoke={fixture.key.invoke} workspaceId={specimenWorkspace} noteId={specimenNote.id} viewId="note-view" />));
+    await act(async () => { await vi.advanceTimersByTimeAsync(500); });
+    const input = container.querySelector<HTMLInputElement>('[aria-label="Note title"]')!;
+    await act(async () => { inputValue(input, "First edit"); await vi.advanceTimersByTimeAsync(350); });
+    expect(writes).toHaveLength(1);
+    await act(async () => { inputValue(input, "Newest edit"); await vi.advanceTimersByTimeAsync(350); });
+    expect(writes).toHaveLength(1);
+    await act(async () => { first.resolve!({ ...specimenNote, ...writes[0] }); });
+    expect(writes.map(write => write.title)).toEqual(["First edit", "Newest edit"]);
+    expect(writes[0].body).toBe(writes[1].body);
+    expect(writes[0].body).toContain("Compare the methods");
+    expect(fixture.actionCalls.filter(call => call.name === "library.note.save").every(call => call.params.workspaceId === specimenWorkspace)).toBe(true);
+    expect(fixture.unexpected).toEqual([]);
+  });
+  it("keeps collection keyboard rename and delete cancellation on the explicit workspace", async () => {
+    const fixture = host(), original = fixture.invoke;
+    fixture.key.invoke = async <T,>(command: string, args?: Record<string, unknown>, workspaceId?: string) => {
+      if (command === "store_collection_update") return true as T;
+      if (command === "store_collection_delete") return null as T;
+      return original<T>(command, args, workspaceId);
+    };
+    localStorage.setItem(`key.sidebar.library:${specimenWorkspace}`, "open");
+    await act(async () => root.render(<CollectionTree invoke={fixture.key.invoke} workspaceId={specimenWorkspace} sourcesCurrent onShowSources={() => {}} onOpenLibrary={() => {}} budget={1000} />));
+    const row = () => container.querySelector<HTMLButtonElement>(".kx-library-collections .kx-tree-label")!;
+    await act(async () => row().dispatchEvent(new KeyboardEvent("keydown", { key: "F2", bubbles: true })));
+    const input = container.querySelector<HTMLInputElement>('[aria-label="Rename Reading"]')!;
+    await act(async () => inputValue(input, "Methods"));
+    await act(async () => input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })));
+    expect(fixture.actionCalls.find(call => call.name === "library.collection.update")?.params).toEqual({ workspaceId: specimenWorkspace, id: "reading", name: "Methods" });
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    await act(async () => row().dispatchEvent(new KeyboardEvent("keydown", { key: "Backspace", metaKey: true, bubbles: true })));
+    expect(fixture.actionCalls.some(call => call.name === "library.collection.delete")).toBe(false);
+    confirm.mockReturnValue(true);
+    await act(async () => row().dispatchEvent(new KeyboardEvent("keydown", { key: "Backspace", metaKey: true, bubbles: true })));
+    expect(fixture.actionCalls.find(call => call.name === "library.collection.delete")?.params).toEqual({ workspaceId: specimenWorkspace, id: "reading" });
+    confirm.mockRestore();
     expect(fixture.unexpected).toEqual([]);
   });
 });

@@ -1,3 +1,4 @@
+import { libraryAction } from "./actions-library";
 // A source as one document, like a Notion page: its title and authors, a compact grid of
 // bibliographic fields and the user's own properties, the abstract, then the note itself,
 // followed by the PDF's highlights (each quotable into the note) and any further notes.
@@ -129,7 +130,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
 
   const loadSource = useCallback(
     () =>
-      invoke<Source | null>("store_source", { id: sourceId }, workspaceId)
+      libraryAction("library.source.get", { id: sourceId, workspaceId })
         .then((s) => (s ? setSource(s) : setError("This source no longer exists.")))
         .catch((e) => setError(String(e))),
     [invoke, workspaceId, sourceId],
@@ -140,7 +141,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
   }, [live.indexStatus, source?.indexStatus]); // eslint-disable-line react-hooks/exhaustive-deps
   const loadNotes = useCallback(
     () =>
-      invoke<Note[]>("store_notes", { sourceId }, workspaceId)
+      libraryAction("library.note.list", { sourceId, workspaceId })
         .then((list) => {
           pageId.current ??= list[0]?.id;
           const ours = !!list[0] && (pending.current > 0 || list[0].body === lastSent.current);
@@ -198,8 +199,8 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
       })
       .catch(() => {});
     void loadHighlights();
-    void invoke<Collection[]>("store_collections", {}, workspaceId).then(setCollections).catch(() => {});
-    void invoke<{ tags: Facet[] }>("store_facets", {}, workspaceId).then((f) => setTagSuggestions(f.tags)).catch(() => {});
+    void libraryAction("library.collection.list", { workspaceId }).then(setCollections).catch(() => {});
+    void libraryAction("library.facets", { workspaceId }).then((f) => setTagSuggestions(f.tags)).catch(() => {});
   }, [invoke, workspaceId, sourceId, loadSource, loadGraph, loadHighlights]);
   // While OpenAlex is being asked, the page follows the lookup.
   const looking = source?.enrichStatus === "requested" || source?.enrichStatus === "pending";
@@ -238,7 +239,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
   const save = async (patch: Record<string, unknown>) => {
     setError("");
     try {
-      const next = await invoke<Source>("store_update", { id: sourceId, patch, byHand: true }, workspaceId);
+      const next = await libraryAction("library.source.update", { id: sourceId, patch, byHand: true, workspaceId });
       setSource(next);
       side?.onChanged(next);
       libraryChanged();
@@ -253,7 +254,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
     const run = queue.current
       .then(async () => {
         lastSent.current = pageBody.current;
-        const saved = await invoke<Note>("store_note_save", { id: pageId.current ?? null, sourceId, title: "", body: pageBody.current }, workspaceId);
+        const saved = await libraryAction("library.note.save", { id: pageId.current ?? null, sourceId, title: "", body: pageBody.current, workspaceId });
         if (!pageId.current) {
           pageId.current = saved.id;
           setNotes((list) => (list.length ? list : [saved]));
@@ -313,12 +314,12 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
   const openNote = (note: Note) =>
     void bridge().tabAction("open-content", { section: "note", workspaceId, noteId: note.id, title: note.title });
   const newNote = async () => {
-    const saved = await invoke<Note>("store_note_save", { id: null, sourceId, title: "", body: "" }, workspaceId);
+    const saved = await libraryAction("library.note.save", { id: null, sourceId, title: "", body: "", workspaceId });
     setNotes((list) => [...list, saved]);
   };
   const deleteNote = async (note: Note) => {
     if (note.body.trim() && !window.confirm("Delete this note?")) return;
-    await invoke("store_note_delete", { id: note.id }, workspaceId);
+    await libraryAction("library.note.delete", { id: note.id, workspaceId });
     setNotes((list) => list.filter((n) => n.id !== note.id));
   };
   // Find PDF (find-pdf.ts): the host's open-access chain, else the publisher's page in the
@@ -468,7 +469,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
 
   const status = indexLabel(source);
   const progress = side?.progress ?? live.index;
-  const reindex = () => void invoke("store_index_control", { action: "reindex", ids: [sourceId] }, workspaceId).then(() => void loadSource());
+  const reindex = () => void libraryAction("library.index.control", { action: "reindex", ids: [sourceId], workspaceId }).then(() => void loadSource());
   /** The file card opens the file in its reader: the PDF (beside this page, or its tab when docked
    *  beside it already), the saved web page, or any other file in its own app. */
   const openFile = !source.filePath ? undefined : isPdf ? (docked ? openReaderTab : openReader) : isSavedPage ? () => readPage() : () => void openFileInKey(source.filePath!, workspaceId);
@@ -517,7 +518,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
                   <button
                     aria-label={`Remove from ${names.get(id) ?? "collection"}`}
                     onClick={() =>
-                      void invoke("store_membership", { collectionId: id, ids: [sourceId], present: false }, workspaceId).then(() => {
+                      void libraryAction("library.collection.membership", { collectionId: id, ids: [sourceId], present: false, workspaceId }).then(() => {
                         void loadSource();
                         libraryChanged();
                       })
@@ -533,7 +534,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
                 value=""
                 onChange={(e) =>
                   e.target.value &&
-                  void invoke("store_membership", { collectionId: e.target.value, ids: [sourceId], present: true }, workspaceId).then(() => {
+                  void libraryAction("library.collection.membership", { collectionId: e.target.value, ids: [sourceId], present: true, workspaceId }).then(() => {
                     void loadSource();
                     libraryChanged();
                   })
@@ -999,7 +1000,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
                   compact
                   autoFocus={!note.body && note === notes[notes.length - 1]}
                   value={note.body}
-                  onChange={(body) => void invoke("store_note_save", { id: note.id, sourceId, title: note.title, body }, workspaceId)}
+                  onChange={(body) => void libraryAction("library.note.save", { id: note.id, sourceId, title: note.title, body, workspaceId })}
                   searchSources={sources.searchSources}
                   resolveSource={sources.resolveSource}
                   citationFinder={sources.citationFinder}

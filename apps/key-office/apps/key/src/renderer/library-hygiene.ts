@@ -3,6 +3,7 @@
 // redo, batch edits, duplicates and merging, metadata updates and retraction notices.
 import { useEffect, useState } from "react";
 import type { Invoke, Source } from "./library-api";
+import { libraryAction } from "./actions-library";
 
 export interface JournalEntry {
   seq: number;
@@ -109,7 +110,7 @@ export const NOTICE_LABEL: Record<string, string> = {
 
 /** Undo or redo the latest library operation; answers the toast text ("Undo: Tag 14 sources"). */
 export async function stepJournal(invoke: Invoke, workspaceId: string, undo: boolean): Promise<string | undefined> {
-  const result = await invoke<{ entry: JournalEntry | null }>(undo ? "store_undo" : "store_redo", {}, workspaceId);
+  const result = await libraryAction(undo ? "library.history.undo" : "library.history.redo", { workspaceId });
   if (!result.entry) return undo ? "Nothing to undo" : "Nothing to redo";
   return `${undo ? "Undo" : "Redo"}: ${result.entry.label}`;
 }

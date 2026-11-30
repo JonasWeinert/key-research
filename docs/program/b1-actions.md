@@ -165,8 +165,10 @@ tests and explicit reviewer integration checks for those.
   too, avoiding coupling their large dependency graphs.
 - Item 12 adds three nonvisual prerequisites: transport scheduling parity, portable
   list/search/create contracts and portable history/UI/indexing contracts. Existing
-  completed 11a–c entries are grouped above to keep the checklist within 25 items; their
-  original commits and evidence remain recorded in Progress. No UI completion is inferred.
+  completed 2–3 and 11a–c entries are grouped above to keep the checklist within 25 items; their
+  original commits and evidence remain recorded in Progress. Item 12d isolates the
+  supported data-call migration; remaining shell UI, selection panels, source inspector
+  and hygiene operations stay in 12. No whole-area completion is inferred.
 - Item 11 is split into contract (11a), main ownership/routing (11b), renderer transport
   (11c), then real-view integration (11). The first three change no view or control and
   have independent headless tests. Item 11 and all later UI items still require the
@@ -178,16 +180,12 @@ tests and explicit reviewer integration checks for those.
   ancestry and disk space; validate checklist structure.
 - [x] 1 Commit reproducible action inventory with owner paths and invocation counts.
   Test: `node --test scripts/action-inventory.test.mjs` and regenerate/compare.
-- [x] 2 Add baseline manifests and fail-closed PNG diff for existing/database surfaces.
-  Test: `node --test scripts/specimen-diff.test.mjs` and static build-only suite.
-- [x] 3 Add the missing main-view specimens (the eight builders: static builds with a mocked
-  host, light and dark) and wire them into `specimen:shots`/`specimen:baselines`. Test: they
-  build headlessly (no capture needed in the sandbox):
-  `npm run specimen:baselines -w @key/electron -- --build-only`, the 18 cases in
-  `src/renderer/action-specimen.test.tsx`, the seven Node surface/harness/diff cases,
-  full workspace typecheck and theme-color check all pass.
-  ANSWERED (reviewer): writing and building specimens needs no Chrome. Write them now. The
-  reviewer captures outside the sandbox, inspects both themes and ticks 3b.
+- [x] 2–3 Add baseline manifests, fail-closed PNG diff and eight real main-view specimens
+  (library, inspector, PDF, notes, canvas, settings, sheet and menu), with mocked host
+  builds wired into shots/baselines. Completed separately in the original items 2 and 3.
+  Tests: `scripts/specimen-diff.test.mjs`, the surface/harness tests, 18 cases in
+  `src/renderer/action-specimen.test.tsx`, `specimen:baselines -- --build-only`, full
+  workspace typecheck and theme-color check. Reviewer capture remains separate in 3b.
 - [x] 3b Reviewer only: capture and inspect the fresh baselines. Agents do not tick this.
   Done 2026-11-30: 110 images at b8300ae2, inspected in both themes; two independent
   captures match with zero changed pixels (after pinning text rendering, hiding carets, the
@@ -236,7 +234,15 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   Test: portable `library_queries`/catalogue/route tests and real temporary-store host parity.
 - [x] 12c Add Rust history, persisted UI and indexing actions for shell/library controls.
   Test: portable `library_control` tests, real host undo/redo/indexing tests and route tests.
-- [ ] 12 Migrate shell/library/notes commands and controls to catalogue calls.
+- [ ] 12d Migrate supported source/query/collection/note/history/index data calls in App,
+  WorkspaceSection, ReferenceLibrary, CollectionTree, NoteLibrary, NotePage, SourcePage,
+  Inspector and the journal helper to typed catalogue calls, preserving queues/events.
+  Test: `src/renderer/actions-views.test.tsx` (real query hints, manual edits, queued note
+  writes, collection keyboard actions/cancellation), selection/command/note regressions,
+  existing real-view specimens, full typecheck/build/theme check and reviewer pixel diff.
+  AWAITING DIFF: implementation and named tests pass in this run; the reviewer must capture
+  these commits against target/key-baselines. The preceding prompt covers earlier commits.
+- [ ] 12 Migrate remaining shell/library/notes commands and controls to catalogue calls.
   Test: focus/remap/selection/note suites, undo/indexing tests and pixel diff (3b, 11).
 - [ ] 13 Migrate files/terminal/media/import/citation controls, adding their Rust specs.
   Test: focused area suites, action side-effect tests and pixel diff (3b, 11).

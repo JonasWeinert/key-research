@@ -2,6 +2,7 @@
 import type { AppInfo, AppSettings, Invoke, Note, Source } from "./library-api";
 import type { CanvasDoc } from "./canvas/model";
 import type { Highlight } from "./item-actions";
+import type { ActionTransportOptions } from "../shared/actions";
 
 export const specimenWorkspace = "b1-specimen";
 export const specimenTime = Date.UTC(2026, 10, 30, 12);
@@ -40,6 +41,7 @@ export function specimenPdf(): Uint8Array {
 
 export function createActionSpecimenHost() {
   const sources = structuredClone(specimenSources), note = structuredClone(specimenNote);
+  const actionCalls: { name: string; params: Record<string, unknown>; options?: ActionTransportOptions }[] = [];
   const calls: { command: string; args?: Record<string, unknown>; workspaceId?: string }[] = [];
   const unexpected: string[] = [];
   const pdf = specimenPdf();
@@ -65,7 +67,7 @@ export function createActionSpecimenHost() {
       case "find_pdf_page": result = null; break;
       case "store_filter_fields": case "store_suggest": case "store_versions": case "store_full_texts": result = []; break;
       case "library_annotations": result = args?.hash === sources[0].id ? specimenHighlights : []; break;
-      case "store_index_priority": result = null; break;
+      case "store_index_priority": result = true; break;
       case "store_notes": result = args?.sourceId === sources[0].id ? [note] : []; break;
       case "store_note": result = args?.id === note.id ? note : null; break;
       case "store_links": result = { outgoing: [], backlinks: [] }; break;
@@ -84,6 +86,26 @@ export function createActionSpecimenHost() {
   };
   const key = {
     invoke,
+    action: async <T,>(name: string, params: Record<string, unknown>, options?: ActionTransportOptions): Promise<T> => {
+      actionCalls.push(structuredClone({ name, params, options }));
+      // Fixture adapter only. Production routes and schemas come from the Rust catalogue.
+      const commands: Record<string, string> = {
+        "library.source.get": "store_source", "library.source.list": "store_sources", "library.facets": "store_facets",
+        "library.source.search": "store_search", "library.source.create": "store_create", "library.source.update": "store_update",
+        "library.source.trash": "store_trash", "library.source.delete": "store_delete", "library.index.prioritize": "store_index_priority",
+        "library.index.control": "store_index_control", "library.collection.list": "store_collections",
+        "library.collection.create": "store_collection_create", "library.collection.update": "store_collection_update",
+        "library.collection.delete": "store_collection_delete", "library.collection.reorder": "store_collection_reorder",
+        "library.collection.membership": "store_membership", "library.note.get": "store_note", "library.note.list": "store_notes",
+        "library.note.save": "store_note_save", "library.note.metadata": "store_note_meta", "library.note.delete": "store_note_delete",
+        "library.ui.get": "store_ui_get", "library.ui.set": "store_ui_set", "library.history.undo": "store_undo", "library.history.redo": "store_redo",
+      };
+      if (!commands[name] || params.workspaceId !== specimenWorkspace) {
+        unexpected.push(`action:${name}`); throw Error(`Unmocked specimen action: ${name}`);
+      }
+      const { workspaceId, ...args } = params;
+      return key.invoke<T>(commands[name], args, workspaceId as string);
+    },
     on: (event: string, callback: (payload: unknown) => void) => {
       const set = listeners.get(event) ?? new Set(); listeners.set(event, set); set.add(callback);
       return () => { set.delete(callback); };
@@ -99,5 +121,5 @@ export function createActionSpecimenHost() {
       unexpected.push(`tabAction:${action}`); throw Error(`Unmocked specimen tab action: ${action}`);
     },
   };
-  return { invoke, key, calls, unexpected };
+  return { invoke, key, calls, actionCalls, unexpected };
 }

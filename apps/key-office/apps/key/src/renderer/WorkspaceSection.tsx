@@ -1,3 +1,4 @@
+import { libraryAction } from "./actions-library";
 import { useNavigation } from "./commands/useNavigation";
 import { sendNavigationKey } from "./commands/navigation";
 import LinkedFolders from "./LinkedFolders";
@@ -178,7 +179,7 @@ export default function WorkspaceSection({
   // The arrangement, from the store; another window's change arrives as a window event.
   const load = useCallback(() => {
     if (!workspaceId) return setLayout(emptyLayout());
-    void invoke<unknown>("store_ui_get", { key: LAYOUT_KEY }, workspaceId)
+    void libraryAction("library.ui.get", { key: LAYOUT_KEY, workspaceId })
       .then((value) => setLayout(parseLayout(value)))
       .catch(() => setLayout(emptyLayout()));
   }, [invoke, workspaceId]);
@@ -190,7 +191,7 @@ export default function WorkspaceSection({
   const save = (next: SidebarLayout, undo?: SidebarLayout, message?: string) => {
     if (next === layout || !workspaceId) return;
     setLayout(next);
-    void invoke("store_ui_set", { key: LAYOUT_KEY, value: next }, workspaceId).catch((e) => toast(String(e)));
+    void libraryAction("library.ui.set", { key: LAYOUT_KEY, value: next, workspaceId }).catch((e) => toast(String(e)));
     if (message && undo) toast(message, () => save(undo));
   };
 
@@ -446,8 +447,9 @@ export default function WorkspaceSection({
     const entry = byKey.get(key);
     if (!entry) return;
     if (entry.kind === "note") {
-      const note = await invoke<Note>("store_note", { id: entry.id }, workspaceId);
-      await invoke("store_note_save", { id: entry.id, sourceId: note.sourceId ?? null, title: next, body: note.body }, workspaceId);
+      const note = await libraryAction("library.note.get", { id: entry.id, workspaceId });
+      if (!note) throw Error("This note no longer exists.");
+      await libraryAction("library.note.save", { id: entry.id, sourceId: note.sourceId ?? null, title: next, body: note.body, workspaceId });
       notesChanged();
     } else if (entry.kind === "canvas") {
       await invoke("store_canvas_save", { id: entry.id, title: next }, workspaceId);
@@ -492,14 +494,14 @@ export default function WorkspaceSection({
       if (saved) snapshots.push(saved);
       await invoke("store_canvas_delete", { id: c.id }, workspaceId);
     }
-    for (const n of notes) await invoke("store_note_delete", { id: n.id }, workspaceId);
+    for (const n of notes) await libraryAction("library.note.delete", { id: n.id, workspaceId });
     if (notes.length) notesChanged();
     if (canvases.length) window.dispatchEvent(new Event("key:canvases-changed"));
     const gone = [...notes, ...canvases];
     if (gone.length)
       toast(gone.length === 1 ? `Deleted “${gone[0].title}”` : `Deleted ${gone.length} items`, async () => {
         // Deleting a note is a step of the library's journal; a canvas is saved again as it was.
-        for (let i = 0; i < notes.length; i++) await invoke("store_undo", {}, workspaceId);
+        for (let i = 0; i < notes.length; i++) await libraryAction("library.history.undo", { workspaceId });
         for (const c of snapshots) await invoke("store_canvas_save", { id: c.id, title: c.title, doc: c.doc }, workspaceId);
         notesChanged();
         window.dispatchEvent(new Event("key:canvases-changed"));
@@ -520,8 +522,9 @@ export default function WorkspaceSection({
       const folder = into ?? parentOf(shown, key) ?? ROOT;
       const after = into ? undefined : key;
       if (entry?.kind === "note") {
-        const note = await invoke<Note>("store_note", { id: entry.id }, workspaceId);
-        const copy = await invoke<Note>("store_note_save", { id: null, sourceId: null, title: `${entry.title} copy`, body: note.body }, workspaceId);
+        const note = await libraryAction("library.note.get", { id: entry.id, workspaceId });
+        if (!note) throw Error("This note no longer exists.");
+        const copy = await libraryAction("library.note.save", { id: null, sourceId: null, title: `${entry.title} copy`, body: note.body, workspaceId });
         fileInto(folder, [`note:${copy.id}`], after);
         made++;
       } else if (entry?.kind === "canvas") {

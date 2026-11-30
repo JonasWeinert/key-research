@@ -1,3 +1,4 @@
+import { libraryAction } from "./actions-library";
 import { Button, Input } from "@key/design-system";
 import { Icon, type IconName } from "./icons";
 import { ModelProgressPill, useModelProgress } from "./model-progress";
@@ -471,7 +472,7 @@ export default function App() {
   const [notes, setNotes] = useState<Note[]>([]);
   useEffect(() => {
     if (!workspaceId) return setNotes([]);
-    const load = () => void invoke<Note[]>("store_notes", {}, workspaceId).then(setNotes).catch(() => setNotes([]));
+    const load = () => void libraryAction("library.note.list", { workspaceId }).then(setNotes).catch(() => setNotes([]));
     load();
     window.addEventListener("key:notes-changed", load);
     return () => window.removeEventListener("key:notes-changed", load);
@@ -481,7 +482,7 @@ export default function App() {
   const newNote = async () => {
     setCreateMenu(false);
     if (!workspaceId) throw Error("Choose a workspace to create a note.");
-    const note = await invoke<Note>("store_note_save", { id: null, sourceId: null, title: "", body: "" }, workspaceId);
+    const note = await libraryAction("library.note.save", { id: null, sourceId: null, title: "", body: "", workspaceId });
     notesChanged();
     openNote(note);
     return note;
