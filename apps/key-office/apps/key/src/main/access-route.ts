@@ -101,6 +101,8 @@ export class AccessRoute {
       .routes({ url: landing, ...(institution ? { institution: { entityId: institution.entityId, name: institution.name, domain: institution.domain } } : {}), pace: settings.pace }, workspaceId)
       .catch((): AccessRoutes => ({ routes: [{ kind: "direct", url: landing, label: "The page as it is" }], pace: { min: settings.pace.default[0], max: settings.pace.default[1] } }));
     const target = found.target ?? landing;
+    // The article asked for, when it was asked for by its DOI.
+    const doi = /^https?:\/\/(?:dx\.)?doi\.org\/(10\.[^?#]+)/i.exec(landing)?.[1];
     const publisher = found.platform?.id ?? (hostOf(target) || "unknown");
     const resting = this.pacer.restingBecause(publisher);
     if (resting) return { status: "skipped", reason: "resting", detail: resting, browser: browser?.name, publisher };
@@ -140,6 +142,7 @@ export class AccessRoute {
         // points to none.
         pdf: found.pdf,
         title: options.title,
+        doi,
         stay: !!options.interactive,
         waitForPersonMs: options.interactive ? WAIT_FOR_ONE : WAIT_IN_A_RUN,
         timeoutMs: 90_000,

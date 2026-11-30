@@ -573,27 +573,35 @@ function Toasts() {
     <div className="kx-toasts" role="status" aria-live="polite">
       {toasts.map((t) => (
         <div key={t.id} className="kx-toast">
-          <span>{t.message}</span>
-          {t.undo && (
-            <button
-              onClick={() => {
-                t.undo!();
-                setToasts((list) => list.filter((x) => x.id !== t.id));
-              }}
-            >
-              Undo
-            </button>
+          <p className="kx-toast-text">{t.message}</p>
+          {(t.undo || t.action) && (
+            <div className="kx-toast-actions">
+              {t.action && (
+                <button
+                  onClick={() => {
+                    t.action!.run();
+                    if (!t.stay) setToasts((list) => list.filter((x) => x.id !== t.id));
+                  }}
+                >
+                  {t.action.label}
+                </button>
+              )}
+              {t.undo && (
+                <button
+                  onClick={() => {
+                    t.undo!();
+                    setToasts((list) => list.filter((x) => x.id !== t.id));
+                  }}
+                >
+                  Undo
+                </button>
+              )}
+            </div>
           )}
-          {t.action && (
-            <button
-              onClick={() => {
-                t.action!.run();
-                if (!t.stay) setToasts((list) => list.filter((x) => x.id !== t.id));
-              }}
-            >
-              {t.action.label}
-            </button>
-          )}
+          {/* Hidden here only: a notice that waits for something comes back if it is said again. */}
+          <button className="kx-toast-close" aria-label="Dismiss" title="Dismiss" onClick={() => setToasts((list) => list.filter((x) => x.id !== t.id))}>
+            <Icon name="close" size={9} />
+          </button>
         </div>
       ))}
     </div>

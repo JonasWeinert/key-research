@@ -1,12 +1,26 @@
-// The PDF an article page points to, by what pages commonly say about themselves: the
-// scholarly meta tag (citation_pdf_url, the Highwire / Google Scholar convention), an alternate
-// link of type PDF, or a link that plainly is the article's PDF. Publisher-specific rules are
-// deliberately absent. `candidates` is pure (tested); `keyFindPdf` reads a document.
+// The PDF an article page points to, by what pages say about themselves in ordinary markup:
+// the scholarly meta tag (citation_pdf_url, the Highwire / Google Scholar convention), a
+// refresh that sends the page on to a PDF, an alternate link of type PDF, a PDF the page
+// shows inside itself (object, embed, frame), an address kept in a data attribute of a PDF
+// control, or a link that plainly is the article's PDF. A page that names another article
+// (citation_doi) than the one asked for gives nothing. Nothing here is written for one
+// publisher. `candidates` is pure (tested); `keyFindPdf` reads a document.
 (function (root) {
-  /** Ranked PDF addresses from what a page holds. `page`: { url, metas: [{name, content}],
-   * links: [{rel, type, href}], anchors: [{href, text, download}] }. */
+  const bareDoi = (value) => String(value ?? "").trim().replace(/^(https?:\/\/(dx\.)?doi\.org\/|doi:\s*)/i, "").toLowerCase();
+  const pdfish = (href) => {
+    const path = String(href).split(/[?#]/)[0].toLowerCase();
+    return /\.pdf$/.test(path) || /\/e?pdf(ft|direct|plus)?(\/|$)/.test(path) || /getpdf|article-pdf/.test(path);
+  };
+
+  /** Ranked PDF addresses from what a page holds. `page`: { url, doi (the article asked for),
+   * metas: [{name, content, httpEquiv}], links: [{rel, type, href}], anchors: [{href, text,
+   * download}], embeds: [{type, src}], data: [{value, text}] }. */
   function candidates(page) {
     const found = new Map();
+    // The page says which article it is, and it is another one: none of its PDFs is ours.
+    const wanted = bareDoi(page.doi);
+    const named = (page.metas ?? []).filter((m) => /^citation_doi$/i.test(m.name ?? "") && m.content).map((m) => bareDoi(m.content));
+    if (wanted && named.length && !named.includes(wanted)) return [];
     const add = (href, score) => {
       let url;
       try {
@@ -21,6 +35,24 @@
       if ((found.get(key) ?? 0) < score) found.set(key, score);
     };
     for (const meta of page.metas ?? []) if (/^citation_pdf_url$/i.test(meta.name ?? "") && meta.content) add(meta.content, 100);
+    // A stop on the way to the file: the page sends the browser on by itself.
+    for (const meta of page.metas ?? []) {
+      if (!/^refresh$/i.test(meta.httpEquiv ?? "")) continue;
+      const target = /^\s*\d*\s*[;,]\s*(?:url\s*=\s*)?["']?([^"']+)["']?\s*$/i.exec(meta.content ?? "")?.[1];
+      if (target && pdfish(target)) add(target, 95);
+    }
+    // The PDF shown inside the page.
+    for (const embed of page.embeds ?? []) {
+      if (!embed.src) continue;
+      if (/application\/pdf/i.test(embed.type ?? "")) add(embed.src, 85);
+      else if (pdfish(embed.src)) add(embed.src, 65);
+    }
+    // A control that keeps the PDF's address beside itself instead of in its link.
+    for (const item of page.data ?? []) {
+      const text = (item.text ?? "").replace(/\s+/g, " ").trim().toLowerCase();
+      if (!item.value || /suppl|supporting|citation/.test(`${item.value} ${text}`.toLowerCase())) continue;
+      if (pdfish(item.value) && /\bpdf\b/.test(text) && text.length < 60) add(item.value, 60);
+    }
     for (const link of page.links ?? []) if (/\balternate\b/i.test(link.rel ?? "") && /application\/pdf/i.test(link.type ?? "") && link.href) add(link.href, 90);
     for (const anchor of page.anchors ?? []) {
       const href = anchor.href ?? "";
@@ -28,7 +60,7 @@
       const text = (anchor.text ?? "").replace(/\s+/g, " ").trim().toLowerCase();
       const path = href.split(/[?#]/)[0].toLowerCase();
       const saysPdf = /\bpdf\b/.test(text) && text.length < 60;
-      const isPdf = /\.pdf$/.test(path) || /\/pdf(ft)?(\/|$)/.test(path);
+      const isPdf = pdfish(path);
       // Not the supplement, the citation export or another article's file.
       if (/suppl|supporting|citation|permissions|\bepub\b/.test(text) || /suppl|\/toc\//.test(path)) continue;
       if (isPdf && saysPdf) add(href, 70);
@@ -41,11 +73,16 @@
 
   /** What the page in front of us is: its best PDF address, and whether it is asking the
    * person for something (a sign-in, a check) first. */
-  function keyFindPdf(doc) {
+  function keyFindPdf(doc, doi) {
     const all = (selector) => Array.from(doc.querySelectorAll(selector));
     const page = {
       url: doc.location.href,
-      metas: all("meta[name]").map((m) => ({ name: m.getAttribute("name"), content: m.getAttribute("content") })),
+      doi,
+      metas: all("meta[name], meta[http-equiv]").map((m) => ({ name: m.getAttribute("name"), content: m.getAttribute("content"), httpEquiv: m.getAttribute("http-equiv") })),
+      embeds: all("object[data], embed[src], iframe[src]").map((e) => ({ type: e.getAttribute("type"), src: e.getAttribute("data") ?? e.getAttribute("src") })),
+      data: all("[data-article-url], [data-pdf-url], [data-pdf], [data-href], [data-url]")
+        .slice(0, 400)
+        .map((e) => ({ value: e.getAttribute("data-article-url") ?? e.getAttribute("data-pdf-url") ?? e.getAttribute("data-pdf") ?? e.getAttribute("data-href") ?? e.getAttribute("data-url"), text: e.textContent })),
       links: all("link[rel][href]").map((l) => ({ rel: l.getAttribute("rel"), type: l.getAttribute("type"), href: l.getAttribute("href") })),
       anchors: all("a[href]").slice(0, 4000).map((a) => ({ href: a.getAttribute("href"), text: a.textContent, download: a.hasAttribute("download") })),
     };

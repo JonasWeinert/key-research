@@ -30,7 +30,21 @@ const DOI_PATH_HOSTS: &[&str] = &[
     "www.worldscientific.com",
     "epubs.siam.org",
     "www.cell.com",
+    "journals.aom.org",
+    "arc.aiaa.org",
+    "www.icevirtuallibrary.com",
+    "www.neurology.org",
+    "ajph.aphapublications.org",
+    "www.atsjournals.org",
+    "www.ajronline.org",
+    "pubs.rsna.org",
+    "www.healthaffairs.org",
 ];
+
+/// ScienceDirect's own "View PDF" address for an article id; the site sends it on to the file.
+fn sciencedirect_pdf(pii: &str) -> String {
+    format!("https://www.sciencedirect.com/science/article/pii/{pii}/pdfft?isDTMRedir=true&download=true")
+}
 
 /// The DOI in a `/doi/…` path: what follows the last segment that is not part of it.
 fn doi_in_path(path: &str) -> Option<&str> {
@@ -87,11 +101,38 @@ pub fn direct_pdf(page: &str) -> Option<String> {
             let doi = doi.strip_suffix(&["full"]).or_else(|| doi.strip_suffix(&["abstract"])).unwrap_or(doi);
             (doi.len() == 2 && doi[0].starts_with("10.")).then(|| format!("{origin}/{}/{}/pdf", parts[..=at].join("/"), doi.join("/")))
         }
-        "www.sciencedirect.com" => match parts.as_slice() {
+        "www.sciencedirect.com" | "sciencedirect.com" => match parts.as_slice() {
             ["science", "article", kind @ ("pii" | "abs"), rest @ ..] => {
                 let pii = if *kind == "abs" { rest.get(1).copied() } else { rest.first().copied() }?;
-                Some(format!("{origin}/science/article/pii/{pii}/pdfft?isDTMRedir=true&download=true"))
+                Some(sciencedirect_pdf(pii))
             }
+            _ => None,
+        },
+        // Where an Elsevier DOI points first: the article by its id, before ScienceDirect's page.
+        "linkinghub.elsevier.com" => match parts.as_slice() {
+            ["retrieve", "pii", pii] => Some(sciencedirect_pdf(pii)),
+            _ => None,
+        },
+        "ieeexplore.ieee.org" => {
+            let number = match parts.as_slice() {
+                ["document", number] | ["abstract", "document", number] => Some(number.to_string()),
+                _ => url.query_pairs().find(|(k, _)| k == "arnumber").map(|(_, v)| v.into_owned()),
+            }?;
+            (!number.is_empty() && number.chars().all(|c| c.is_ascii_digit())).then(|| format!("{origin}/stampPDF/getPDF.jsp?tp=&arnumber={number}&ref="))
+        }
+        "muse.jhu.edu" => match parts.as_slice() {
+            ["article" | "pub", number] if number.chars().all(|c| c.is_ascii_digit()) => Some(format!("{origin}/article/{number}/pdf")),
+            _ => None,
+        },
+        "pubs.rsc.org" => {
+            let lower = path.to_ascii_lowercase();
+            let at = lower.find("/articlelanding/")?;
+            Some(format!("{origin}{}/articlepdf/{}", &path[..at], &path[at + "/articlelanding/".len()..]))
+        }
+        "www.degruyterbrill.com" | "www.degruyter.com" => (parts.first() == Some(&"document") && parts.get(1) == Some(&"doi"))
+            .then(|| format!("{origin}{}/pdf", path.trim_end_matches('/').trim_end_matches("/html"))),
+        host if host.ends_with(".biomedcentral.com") => match parts.as_slice() {
+            ["articles", doi @ ..] if doi.len() == 2 && doi[0].starts_with("10.") => Some(format!("{origin}/counter/pdf/{}.pdf", doi.join("/"))),
             _ => None,
         },
         "www.jstor.org" => match parts.as_slice() {
@@ -150,6 +191,14 @@ mod tests {
             ("https://www.nber.org/papers/w27000", "https://www.nber.org/system/files/working_papers/w27000/w27000.pdf"),
             ("https://openreview.net/forum?id=abc123", "https://openreview.net/pdf?id=abc123"),
             ("https://aclanthology.org/N19-1423/", "https://aclanthology.org/N19-1423.pdf"),
+            ("https://linkinghub.elsevier.com/retrieve/pii/0304405X93900235", "https://www.sciencedirect.com/science/article/pii/0304405X93900235/pdfft?isDTMRedir=true&download=true"),
+            ("https://ieeexplore.ieee.org/document/8578166", "https://ieeexplore.ieee.org/stampPDF/getPDF.jsp?tp=&arnumber=8578166&ref="),
+            ("https://ieeexplore.ieee.org/abstract/document/8578166", "https://ieeexplore.ieee.org/stampPDF/getPDF.jsp?tp=&arnumber=8578166&ref="),
+            ("https://muse.jhu.edu/article/712345", "https://muse.jhu.edu/article/712345/pdf"),
+            ("https://pubs.rsc.org/en/content/articlelanding/2020/sc/d0sc01234a", "https://pubs.rsc.org/en/content/articlepdf/2020/sc/d0sc01234a"),
+            ("https://www.degruyterbrill.com/document/doi/10.1515/ger-2020-0012/html", "https://www.degruyterbrill.com/document/doi/10.1515/ger-2020-0012/pdf"),
+            ("https://bmcpublichealth.biomedcentral.com/articles/10.1186/s12889-020-08912-4", "https://bmcpublichealth.biomedcentral.com/counter/pdf/10.1186/s12889-020-08912-4.pdf"),
+            ("https://journals.aom.org/doi/abs/10.5465/amj.2018.0123", "https://journals.aom.org/doi/pdf/10.5465/amj.2018.0123?download=true"),
         ] {
             assert_eq!(direct_pdf(page).as_deref(), Some(pdf), "{page}");
         }
@@ -167,6 +216,11 @@ mod tests {
             "https://link.springer.com/content/pdf/10.1007/s10887-020-09183-6.pdf",
             "https://www.mdpi.com/journal/sustainability",
             "https://www.jstor.org/stable/pdf/2937954.pdf",
+            "https://linkinghub.elsevier.com/retrieve/articleSelectSinglePerm?Redirect=x",
+            "https://ieeexplore.ieee.org/document/not-a-number",
+            "https://muse.jhu.edu/book/1234",
+            "https://www.degruyterbrill.com/journal/key/ger/html",
+            "https://www.biomedcentral.com/about",
             "ftp://arxiv.org/abs/1706.03762",
             "not an address",
         ] {

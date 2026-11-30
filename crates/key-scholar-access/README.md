@@ -25,8 +25,7 @@ code, and the `translators`, `selectors` and `pdf` fields of its publisher recor
 dropped when the data was copied.
 
 `pdf.rs` (the address of an article's PDF built from the address of its page) is Key's own:
-each rule is a publisher's public address scheme, written from the publishers' sites and not
-from that project's PDF discovery, which adapts Zotero's translators under the AGPL.
+each rule is a publisher's public address scheme, the link behind its own "Download PDF".
 
 ## Data
 

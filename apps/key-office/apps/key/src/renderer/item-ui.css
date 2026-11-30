@@ -226,47 +226,80 @@
 }
 
 /* Toasts */
+/* Notices: cards stacked in the window's bottom right corner, above the status bar. The text
+   sits on its own lines and what can be done about it below, so a long notice never squeezes
+   its button. */
 .kx-toasts {
   position: fixed;
   z-index: 80;
-  left: 50%;
-  bottom: 70px;
-  transform: translateX(-50%);
+  right: 16px;
+  bottom: 40px;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 6px;
+  align-items: flex-end;
+  gap: 8px;
   pointer-events: none;
 }
 .kx-toast {
-  display: flex;
-  width: max-content;
-  max-width: min(560px, 80vw);
-  align-items: center;
-  gap: 12px;
-  padding: 7px 8px 7px 14px;
-  border-radius: 10px;
-  background: var(--kx-text);
-  color: var(--kx-bg);
+  position: relative;
+  box-sizing: border-box;
+  width: 320px;
+  max-width: calc(100vw - 32px);
+  padding: 11px 30px 11px 14px;
+  border: 0.5px solid var(--kx-line-strong);
+  border-radius: 12px;
+  background: var(--kx-bg-raised);
+  color: var(--kx-text);
   box-shadow: var(--kx-shadow-pop);
   font-size: 13px;
+  line-height: 1.4;
   pointer-events: auto;
   animation: kx-pop 160ms var(--kx-ease);
 }
-.kx-toast:not(:has(button)) {
-  padding-right: 14px;
+.kx-toast-text {
+  margin: 0;
+  overflow-wrap: anywhere;
 }
-.kx-toast button {
-  padding: 3px 9px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--kx-accent-soft);
+.kx-toast-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 9px;
+}
+.kx-toast-actions button {
+  padding: 3px 10px;
+  border: 0.5px solid var(--kx-line-strong);
+  border-radius: 7px;
+  background: var(--kx-fill);
+  color: inherit;
   font: inherit;
-  font-weight: 600;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
 }
-.kx-toast button:hover {
+.kx-toast-actions button:hover {
   background: var(--kx-fill-2);
+}
+.kx-toast-close {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--kx-text-3);
+}
+.kx-toast-close:hover {
+  background: var(--kx-fill-2);
+  color: var(--kx-text);
+}
+.kx-toast button:focus-visible {
+  outline: 2px solid var(--kx-accent);
+  outline-offset: 1px;
 }
 
 /* Items embedded in notes */

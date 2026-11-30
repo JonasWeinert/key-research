@@ -83,7 +83,7 @@ async function begin(job) {
   if (job.kind !== "pdf" || !job.id || !/^https:\/\//.test(job.url ?? "")) return;
   const target = (await api.windows.getAll({ windowTypes: ["normal"] })).find((w) => !w.incognito)?.id;
   const tab = target === undefined ? (await api.windows.create(FIREFOX ? { url: job.url } : { url: job.url, focused: false })).tabs[0] : await api.tabs.create({ url: job.url, active: false, windowId: target });
-  all[tab.id] = { id: job.id, url: job.url, followed: 0, started: Date.now(), stay: job.stay === true, pdf: typeof job.pdf === "string" && /^https:\/\//.test(job.pdf) ? job.pdf : undefined, title: typeof job.title === "string" ? job.title.slice(0, 200) : "" };
+  all[tab.id] = { id: job.id, url: job.url, followed: 0, started: Date.now(), stay: job.stay === true, pdf: typeof job.pdf === "string" && /^https:\/\//.test(job.pdf) ? job.pdf : undefined, title: typeof job.title === "string" ? job.title.slice(0, 200) : "", doi: typeof job.doi === "string" ? job.doi.slice(0, 200) : "" };
   await save(all);
   await keyGroup(tab.windowId, tab.id).catch(() => undefined);
   await report(job.id, "opened");
@@ -264,14 +264,14 @@ async function needsYou(tabId, job, what, host) {
 }
 
 /** What the page in the tab is (find-pdf.js, run in the page's isolated world). */
-async function look(tabId) {
+async function look(tabId, doi) {
   if (api.scripting) {
     await api.scripting.executeScript({ target: { tabId }, files: ["find-pdf.js"] });
-    const [answer] = await api.scripting.executeScript({ target: { tabId }, func: () => globalThis.keyFindPdf(document) });
+    const [answer] = await api.scripting.executeScript({ target: { tabId }, func: (doi) => globalThis.keyFindPdf(document, doi), args: [doi ?? ""] });
     return answer?.result;
   }
   await api.tabs.executeScript(tabId, { file: "find-pdf.js" });
-  const [answer] = await api.tabs.executeScript(tabId, { code: "keyFindPdf(document)" });
+  const [answer] = await api.tabs.executeScript(tabId, { code: `keyFindPdf(document, ${JSON.stringify(doi ?? "")})` });
   return answer;
 }
 
@@ -288,7 +288,7 @@ api.tabs.onUpdated.addListener((tabId, change, tab) => {
         return "";
       }
     })();
-    let seen = await look(tabId).catch(() => undefined);
+    let seen = await look(tabId, job.doi).catch(() => undefined);
     // A page that shows no PDF yet is often a stop on the way, whoever the publisher: a DOI's
     // hop, a "redirecting" page that sends the tab on to the file by itself, or a page that
     // adds its PDF link once its scripts ran. It gets a moment before anything is decided
@@ -298,7 +298,7 @@ api.tabs.onUpdated.addListener((tabId, change, tab) => {
       job = (await jobs())[tabId];
       const now = await api.tabs.get(tabId).catch(() => undefined);
       if (!job || job.delivering || !now || now.status !== "complete" || now.url !== tab.url) return;
-      seen = await look(tabId).catch(() => undefined);
+      seen = await look(tabId, job.doi).catch(() => undefined);
     }
     // A check or a sign-in is the person's to answer, in the tab; what follows it is watched.
     if (seen?.check) return needsYou(tabId, job, "check", host);

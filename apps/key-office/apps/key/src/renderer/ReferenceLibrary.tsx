@@ -951,9 +951,13 @@ export default function ReferenceLibrary({
         )}
 
         {toast && (
-          <div className="kx-toast" role="status">
-            <span>{toast.text}</span>
-            {toast.undo && <button onClick={() => { toast.undo?.(); setToast(undefined); }}>Undo</button>}
+          <div className="kx-toast kx-library-toast" role="status">
+            <p className="kx-toast-text">{toast.text}</p>
+            {toast.undo && (
+              <div className="kx-toast-actions">
+                <button onClick={() => { toast.undo?.(); setToast(undefined); }}>Undo</button>
+              </div>
+            )}
           </div>
         )}
         {dropping && (
