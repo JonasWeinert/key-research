@@ -2,8 +2,8 @@
 //
 // A job from Key is an article's address. It opens in a background tab inside a collapsed "Key"
 // tab group. A PDF answer is handed to Key and the tab closed. An article page is searched for
-// its PDF (find-pdf.js) and the tab sent on to it, twice at most (a page that answers in the
-// PDF's place gets a moment to send the tab on by itself first); a page that points to none
+// its PDF (find-pdf.js) and the tab sent on to it, twice at most; a page that shows none gets
+// a moment to move on or finish by itself, whoever the publisher; one that still points to none
 // is sent on, once, to the PDF's own address when Key knows it (`job.pdf`, on the site the tab
 // is on). The article's page goes to Key as it stands (its HTML), so that Key can keep it as
 // the source's page when no PDF comes. A page that asks the person
@@ -19,6 +19,8 @@ const FIREFOX = typeof api.webRequest.filterResponseData === "function";
 const NAME = FIREFOX ? "firefox" : "chrome";
 const KEY = "http://127.0.0.1:47615";
 const VERSION = api.runtime.getManifest().version;
+/** How long a page that shows no PDF is left to move on, or to finish, by itself. */
+const SETTLE_MS = 4000;
 
 // ── Key, and the token that pairs this browser with it ──
 const token = async () => (await api.storage.local.get("token")).token;
@@ -279,15 +281,6 @@ api.tabs.onUpdated.addListener((tabId, change, tab) => {
   void (async () => {
     let job = (await jobs())[tabId];
     if (!job || job.delivering) return;
-    // A page where a PDF's address was asked for is often a stop on the way (ScienceDirect's
-    // "redirecting" page sends the tab on to the file by itself): it is given a moment to
-    // do that before anything is decided about it.
-    if (job.followed > 0 || job.direct) {
-      await new Promise((resolve) => setTimeout(resolve, 4000));
-      job = (await jobs())[tabId];
-      const now = await api.tabs.get(tabId).catch(() => undefined);
-      if (!job || job.delivering || !now || now.status !== "complete" || now.url !== tab.url) return;
-    }
     const host = (() => {
       try {
         return new URL(tab.url ?? "").hostname;
@@ -295,7 +288,18 @@ api.tabs.onUpdated.addListener((tabId, change, tab) => {
         return "";
       }
     })();
-    const seen = await look(tabId).catch(() => undefined);
+    let seen = await look(tabId).catch(() => undefined);
+    // A page that shows no PDF yet is often a stop on the way, whoever the publisher: a DOI's
+    // hop, a "redirecting" page that sends the tab on to the file by itself, or a page that
+    // adds its PDF link once its scripts ran. It gets a moment before anything is decided
+    // about it, and is read again if the tab is still on it.
+    if (!seen?.pdf && !seen?.check && !seen?.signIn) {
+      await new Promise((resolve) => setTimeout(resolve, SETTLE_MS));
+      job = (await jobs())[tabId];
+      const now = await api.tabs.get(tabId).catch(() => undefined);
+      if (!job || job.delivering || !now || now.status !== "complete" || now.url !== tab.url) return;
+      seen = await look(tabId).catch(() => undefined);
+    }
     // A check or a sign-in is the person's to answer, in the tab; what follows it is watched.
     if (seen?.check) return needsYou(tabId, job, "check", host);
     if (seen?.signIn) return needsYou(tabId, job, "sign-in", host);
