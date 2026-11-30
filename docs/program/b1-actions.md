@@ -1871,3 +1871,23 @@ Still open: **12al, 12am, 12an, 12–19**.
 - The b1-lib12 worktree is not removed: it holds an uncommitted one-line change to
   ZoteroSyncSettings.tsx (`"zoteroPlugin" in bridge()`), so its status is not clean.
 
+
+2026-11-30, items 18 and 19 (Claude, b1-actions):
+
+- Brought in `crates/key-plugin-api` and `docs/architecture` from wave/plugin-arch (06686e8a). Changes
+  to the crate are additive: `Manifest.owns` (`Ownership`), the `kernel`/`shell` layers with their
+  validation, regenerated schema and TS shapes (`check.mjs`: 62 shapes match), shared when
+  fixtures and first-party manifest tests. One fix: `When::eval` compared `2` with `2.0` as
+  different numbers (`selection.count == 2` was false); numbers now compare by value.
+- Items 18 and 19 ticked above. Gates ran from a scratch worktree at each commit
+  (scratchpad `gate.sh`, inside the capture lock) so this one stayed editable: /tmp/b1m-shots-20,
+  /tmp/b1p-shots-21 … 27, each 110 images matching target/key-baselines-recapture with zero changed
+  pixels; the known pdf-toolbar-dark corner did not appear. Inspected source-inspector-light,
+  app-menu-dark (the item menu now drawn from contributions) and app-settings-dark at 27.
+- Final checks at 2f0dbcde: full Electron vitest 256 files / 1,249 tests (`--maxWorkers=2`), workspace
+  `npm run typecheck`, theme check, `npm run build -w @key/electron`, host action tests (48),
+  `cargo test` in key-plugin-api (all), inventory regenerated and `--check` clean, ownership and
+  layer checks clean.
+- Fixed the three legacy-mode failures: actions-biblio-views, actions-export-views and
+  actions-folders-views passed the pre-migration `invoke` argument when B1_LEGACY was set; the
+  helpers no longer take it. All nine cases pass with and without B1_LEGACY.
