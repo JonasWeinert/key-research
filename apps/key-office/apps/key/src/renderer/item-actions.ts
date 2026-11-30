@@ -460,6 +460,9 @@ export interface Toast {
   undo?: () => void;
   /** A button other than Undo ("Organise…"); the toast then stays a while longer. */
   action?: { label: string; run: () => void };
+  /** A notice that stays until `endToast(stay)`: something is waiting for the person. A new
+   * one with the same name takes the old one's place, and its button does not close it. */
+  stay?: string;
 }
 const toastListeners = new Set<(toast: Toast) => void>();
 let toastId = 0;
@@ -467,6 +470,19 @@ let toastId = 0;
 export function toast(message: string, undo?: () => void, action?: Toast["action"]) {
   const next = { id: ++toastId, message, undo, action };
   toastListeners.forEach((listener) => listener(next));
+}
+/** A notice that stays until `endToast(name)`, with one button (see `Toast.stay`). */
+export function stayingToast(name: string, message: string, action?: Toast["action"]) {
+  const next = { id: ++toastId, message, action, stay: name };
+  toastListeners.forEach((listener) => listener(next));
+}
+const endListeners = new Set<(name: string) => void>();
+export function endToast(name: string) {
+  endListeners.forEach((listener) => listener(name));
+}
+export function onToastEnd(listener: (name: string) => void) {
+  endListeners.add(listener);
+  return () => void endListeners.delete(listener);
 }
 export function onToast(listener: (toast: Toast) => void) {
   toastListeners.add(listener);

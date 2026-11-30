@@ -1,6 +1,9 @@
 // Bibliographic import and export (key-biblio), citation keys and auto-export targets.
 // A background thread watches the library: when it has changed and then stayed still for
 // a moment, sources without a citation key get one and auto-export files are rewritten.
+#[path = "bib_sync_commands.rs"]
+mod bib_sync_commands;
+
 use super::{json_output, library_store::Library};
 use crate::ipc::{Output, arg};
 use key_biblio::export::{ExportOptions, Scope};
@@ -128,7 +131,7 @@ pub fn dispatch(library: &Library, command: &str, args: &Json, root: &Path) -> O
             json_output(true)
         }),
         "store_autoexport_run" => arg::<Option<String>>(args, "id").and_then(|id| json_output(autoexport::run(store, id.as_deref())?)),
-        _ => return None,
+        _ => return bib_sync_commands::dispatch(library, command, args, root),
     };
     Some(result)
 }

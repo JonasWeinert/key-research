@@ -165,56 +165,6 @@ export const HELP = {
     { privacy: "Only what you type in the search field is sent, and only when you search the web." },
   ),
   "settings.web.browser": hint("Key’s built-in browser keeps its own cookies and sign-ins, separate from Safari or Chrome."),
-  "settings.web.access": explain(
-    "What is library access?",
-    [
-      "Universities and many employers pay for journals. Off campus, you reach them through a library proxy: a sign-in page run by your library (often EZproxy or OpenAthens) that opens the article as if you were on campus.",
-      "Key remembers your library’s proxy and uses it only where you need it. On your library’s network an article loads directly; elsewhere it opens “via proxy”, and you sign in once with your library account.",
-      "Sources you save keep the publisher’s normal address, so links work for anyone.",
-    ],
-    { privacy: "Your sign-in goes only to your library. Key never sees or stores your password." },
-  ),
-  "settings.web.recognise": explain(
-    "Recognising proxies",
-    [
-      "When a page you open looks like a library proxy sign-in (an EZproxy or OpenAthens address), Key offers to remember it, so later articles on that site open through it.",
-      "Nothing is remembered without you saying so.",
-    ],
-    { example: "www-nature-com.ezproxy.uni.edu or go.openathens.net/redirector/uni.edu" },
-  ),
-  "settings.web.proxy-add": explain(
-    "Adding your library’s proxy",
-    [
-      "Your library’s website usually explains off-campus access and shows a link that starts with its proxy address.",
-    ],
-    {
-      steps: [
-        "Search your library’s site for “off-campus access”, “EZproxy” or “OpenAthens”.",
-        "Copy the start of a proxied link, for example https://ezproxy.uni.edu/login?url=",
-        "Paste it here and pick the kind. Add the sites it covers, or let Key learn them as you browse.",
-      ],
-      example: "https://ezproxy.uni.edu/login?url=",
-    },
-  ),
-
-  "settings.web.proxy-mode": explain(
-    "When Key uses your proxy",
-    [
-      "Automatic: on campus, or on your university’s VPN, journals already let you in, so pages load directly. Elsewhere they go through your proxy. Key finds out by trying: a page that loads with its full text marks the network as direct; a page that asks you to sign in reopens through the proxy, and the network is remembered as needing it.",
-      "Always sends every site of the proxy through it. Never loads pages directly and offers the proxy when a page asks you to sign in.",
-      "The bar above the page says what happened, with one click to do the other thing. That choice is kept for the site on that network.",
-    ],
-    { privacy: "Networks are told apart by a scrambled code made from the router and DNS settings, kept on this Mac only. No location, no Wi-Fi name, nothing sent." },
-  ),
-  "settings.web.networks": explain(
-    "Networks Key has learned",
-    [
-      "Each network where you opened a proxy’s sites, and whether they loaded directly there or needed the proxy. A network is named by its domain when it has one, otherwise by when Key first saw it.",
-      "Forget clears what was learned, so Key tries again there. Always proxy here and Never proxy here fix the choice for that network. A wrong guess also corrects itself the next time a page loads.",
-    ],
-  ),
-  "settings.web.auto-reload": hint("When a page that loaded directly asks you to sign in, it reopens through your proxy at once."),
-  "settings.web.campus-domains": hint("Pages load directly when your network’s domain or this Mac’s name contains one of these, as on campus."),
   "browser.proxy.direct": hint("Loaded directly: this network seems to have your library’s access. Use proxy if the page asks you to sign in."),
   "browser.proxy.signin": hint("Loaded directly, this page asked you to sign in, so Key opened it through your library’s proxy."),
   "browser.proxy.network": hint("On this network, this site needs your library’s proxy, so Key opened it through the proxy."),
@@ -587,13 +537,22 @@ export const HELP = {
   ),
 
   // ── Settings: Zotero ─────────────────────────────────────────────────────────────────
-  "settings.zotero.intro": hint("Bring your Zotero library into Key once, or keep following it. Key never changes your Zotero library."),
+  "settings.zotero.intro": hint("Bring your Zotero library into Key once, or keep following it. Key changes nothing in Zotero unless you turn on sending changes back."),
   "zotero.import-vs-sync": explain(
     "Import or keep in sync?",
     [
       "Import copies what is in Zotero today into Key, once. Afterwards the two are separate: what you change in Zotero does not reach Key until you import again.",
       "Keep in sync follows Zotero from then on: items you add, edit, move or delete in Zotero follow into Key while both apps are open. It needs a small plugin, Key Sync, that Key installs into Zotero for you.",
-      "Either way, Key only reads from Zotero. Where both apps changed the same item, Key keeps its own version and lists the conflict.",
+      "Either way, Key only reads from Zotero unless you turn on Send changes back to Zotero. Where both apps changed the same item, Key keeps its own version and lists the conflict.",
+    ],
+  ),
+  "zotero.write-back": explain(
+    "Sending changes back to Zotero",
+    [
+      "With this on, the sync works both ways for items that came from Zotero: when you edit a field, the authors, the tags or the collections of such an item in Key, the Key Sync plugin writes the change into your Zotero library.",
+      "What to send is your choice. Only what I edit by hand sends the fields and authors you typed yourself, with tags and collections. Everything that changes in Key also sends what Key updates on its own, such as a DOI or abstract it looked up.",
+      "Only edits made after you turn it on are sent. What you changed in Key before stays as it is on both sides.",
+      "Where both apps changed the same value, nothing is overwritten: each keeps its own and the item is listed under the sync’s conflicts. A value Zotero has no field for on that kind of item stays in Key only. Notes, files, annotations, new items and deletions are not sent to Zotero.",
     ],
   ),
   "model.sources": explain(
@@ -740,7 +699,7 @@ export const HELP = {
   "import.formats": explain(
     "Import formats",
     [
-      "BibTeX or BibLaTeX (.bib): the LaTeX format, from Google Scholar, Overleaf or JabRef. RIS (.ris): from EndNote, Mendeley, Web of Science and most publishers. CSL-JSON: from Zotero and Pandoc. EndNote XML from EndNote. CSV or TSV: a spreadsheet with a column per field.",
+      "BibTeX or BibLaTeX (.bib): the LaTeX format, from Google Scholar, Overleaf or JabRef. RIS (.ris): from EndNote, Mendeley, Web of Science and most publishers. CSL-JSON: from Zotero and Pandoc. EndNote XML and EndNote tagged (.enw) from EndNote. PubMed (.nbib) and MODS XML from library catalogues. CSV or TSV: a spreadsheet with a column per field.",
       "Key reads the references and adds them as sources. Attached files come along when the file names them and they are on this Mac. Fields Key has no place for are kept as properties.",
     ],
   ),
@@ -754,7 +713,7 @@ export const HELP = {
   "export.formats": explain(
     "Export formats",
     [
-      "BibTeX and BibLaTeX for LaTeX and Overleaf. RIS for EndNote, Mendeley and most reference managers. CSL-JSON for Zotero and Pandoc. CSV for a spreadsheet.",
+      "BibTeX and BibLaTeX for LaTeX and Overleaf. RIS for EndNote, Mendeley and most reference managers. EndNote XML and EndNote tagged (.enw) for EndNote. CSL-JSON for Zotero and Pandoc. CSV for a spreadsheet.",
       "Keep exported rewrites the file whenever your library changes, so a LaTeX or Pandoc project always has the latest references. For a formatted reference list, use Copy bibliography instead.",
     ],
   ),

@@ -120,7 +120,7 @@ export default function MetadataUpdateSheet({
             <section key={p.id} className="kx-metadata-source">
               <h3>
                 {p.title || "Untitled"}
-                <small>{p.via === "ingest" ? "Added again" : p.via === "crossref" ? "Crossref" : "OpenAlex"}</small>
+                <small>{p.via === "ingest" ? "Added again" : p.via === "crossref" ? "Crossref" : p.via === "semantic-scholar" ? "Semantic Scholar" : "OpenAlex"}</small>
               </h3>
               {p.published && (
                 <div className="kx-metadata-published">

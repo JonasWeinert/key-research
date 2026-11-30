@@ -1152,7 +1152,7 @@ function NoFullText(props: StageProps & { view: RecordView; reload: () => void }
   // opens in the browser here, which keeps watching until the PDF comes or it is closed.
   const find = () =>
     run(async () => {
-      const result = await invoke<{ status: string; path?: string; url?: string }>("web_find_pdf_for", { doi: view.meta.doi || undefined, title: view.meta.title || undefined, url: view.meta.url || undefined }, workspaceId);
+      const result = await invoke<{ status: string; path?: string; url?: string }>("web_find_pdf_for", { doi: view.meta.doi || undefined, title: view.meta.title || undefined, url: view.meta.url || undefined, through: "one" }, workspaceId);
       if (result.status === "downloaded" && result.path) {
         const done = await api.attach(view.meta.id, result.path, `${(view.meta.title || "Full text").slice(0, 80)}.pdf`, "find", viewer, true);
         void import("./review-library-link").then((m) => m.afterAttach(done, view.meta.id));

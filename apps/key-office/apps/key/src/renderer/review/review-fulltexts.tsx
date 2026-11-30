@@ -100,7 +100,7 @@ export function FullTexts(props: StageProps & { onOpen: (id: string) => void }) 
       const r = need[i];
       try {
         // Find PDF without making a library source (Key's browser chain); a temp file we own.
-        const res = await props.invoke<{ status: string; path?: string; url?: string }>("web_find_pdf_for", { doi: r.doi ?? undefined, title: r.title ?? undefined }, props.workspaceId);
+        const res = await props.invoke<{ status: string; path?: string; url?: string }>("web_find_pdf_for", { doi: r.doi ?? undefined, title: r.title ?? undefined, through: "many" }, props.workspaceId);
         if (res.status === "downloaded" && res.path) {
           await api.attach(r.id, res.path, `${(r.title ?? "full text").slice(0, 60)}.pdf`, "find", viewer, true);
           found++;

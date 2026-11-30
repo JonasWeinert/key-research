@@ -8,8 +8,13 @@ window.KeySyncPrefs = {
     const status = doc.getElementById("key-sync-status");
     if (!plugin || !token || token.dataset.ready) return;
     token.dataset.ready = "1";
+    const allowWrite = doc.getElementById("key-sync-allow-write");
+    if (allowWrite) {
+      allowWrite.addEventListener("command", () => plugin.setAllowsWrite(allowWrite.checked));
+    }
     const show = () => {
       token.value = plugin.token();
+      if (allowWrite) allowWrite.checked = plugin.allowsWrite();
       const s = plugin.status();
       const seen = s.lastClientAt ? `Key last checked ${new Date(s.lastClientAt).toLocaleString()}.` : "Key has not connected yet.";
       status.textContent = `${seen} ${s.size.toLocaleString()} changes kept (latest ${s.seq.toLocaleString()}). Listening on 127.0.0.1:${s.port}.`;

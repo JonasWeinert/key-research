@@ -81,7 +81,12 @@ export function ZoteroSettings({
       ? `${sync.options.collectionKeys.length.toLocaleString()} collections`
       : "the whole library";
   return (
-    <Group title="Zotero" help="zotero.import-vs-sync" intro="settings.zotero.intro" footer="Key only reads from Zotero. Where both changed an item, Key’s version stays and is listed here.">
+    <Group title="Zotero" help="zotero.import-vs-sync" intro="settings.zotero.intro" footer={
+        sync?.options?.writeBack
+          ? "Changes you make in Key to items from Zotero are sent back. Where both changed the same value, each app keeps its own and it is listed here."
+          : "Key only reads from Zotero. Where both changed an item, Key’s version stays and is listed here."
+      }
+    >
       <Row
         label="Import from Zotero"
         detail={
@@ -127,6 +132,61 @@ export function ZoteroSettings({
           </button>
         )}
       </Row>
+      {configured && (
+        <Row
+          label="Send changes back to Zotero"
+          help="zotero.write-back"
+          detail={
+            !sync!.options?.writeBack
+              ? "Off: Key only reads from Zotero."
+              : sync!.writeBack === "plugin"
+                ? "Waiting for Zotero: update the Key Sync plugin there (Change… offers it), or allow changes in Zotero → Settings → Key Sync."
+                : sync!.writeBack === "read-only"
+                  ? "Zotero does not let this library be changed."
+                  : sync!.pushPending
+                    ? "On. Some changes are still waiting to be sent."
+                    : "On, for items both apps have, from the moment you turned this on."
+          }
+        >
+          <input
+            type="checkbox"
+            className="kx-switch"
+            aria-label="Send changes back to Zotero"
+            disabled={busy}
+            checked={!!sync!.options?.writeBack}
+            onChange={(e) => {
+              const on = e.target.checked;
+              if (on && !window.confirm("Send changes you make in Key back to Zotero?\n\nFrom now on, what you edit by hand in Key on items that came from Zotero (fields, authors, tags and collections) is written into your Zotero library. Notes, files, new items and deletions are not sent. You can choose below to also send what Key updates on its own.")) return;
+              void act(() => configure({ writeBack: on }).then(() => bridge().zoteroPlugin?.("wake")));
+            }}
+          />
+        </Row>
+      )}
+      {configured && sync!.options?.writeBack && (
+        <Row
+          label="What to send"
+          help="zotero.write-back"
+          detail={
+            sync!.options?.writeBackAll
+              ? "Also metadata Key looks up or fills in on its own, such as a missing DOI or abstract."
+              : "Tags, collections, and the fields and authors you typed yourself."
+          }
+        >
+          <select
+            className="kx-settings-select"
+            aria-label="What to send to Zotero"
+            disabled={busy}
+            value={sync!.options?.writeBackAll ? "all" : "hand"}
+            onChange={(e) => {
+              const all = e.target.value === "all";
+              void act(() => configure({ writeBackAll: all }).then(() => bridge().zoteroPlugin?.("wake")));
+            }}
+          >
+            <option value="hand">Only what I edit by hand</option>
+            <option value="all">Everything that changes in Key</option>
+          </select>
+        </Row>
+      )}
       {configured && (
         <Row label="Stop syncing" detail="What came from Zotero stays in Key.">
           <button

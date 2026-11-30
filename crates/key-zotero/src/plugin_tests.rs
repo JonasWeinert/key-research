@@ -14,6 +14,10 @@ struct Fake {
     records: BTreeMap<String, Json>,
     journal: Vec<(i64, String, String, String)>,
     calls: Vec<String>,
+    /// The plugin writes (a newer one, with writing allowed in Zotero).
+    writes: bool,
+    /// The next write finds the item changed since Key read it.
+    stale_once: bool,
 }
 
 struct Plugin(RefCell<Fake>);
@@ -103,8 +107,43 @@ impl Transport for Plugin {
         let query = |name: &str| path.split(['?', '&']).find_map(|p| p.strip_prefix(&format!("{name}="))).unwrap_or("").to_string();
         let f = self.0.borrow();
         let answer = match path.split('?').next().unwrap() {
-            "handshake" => json!({"paired": true, "version": "1.0.0", "zotero": "7.0", "epoch": f.epoch, "seq": f.seq, "defaultLibraryID": 1,
-                "libraries": [{"libraryID": 1, "name": "My Library", "type": "user"}]}),
+            "handshake" => json!({"paired": true, "version": "1.0.0", "zotero": "7.0", "epoch": f.epoch, "seq": f.seq, "defaultLibraryID": 1, "write": f.writes,
+                "libraries": [{"libraryID": 1, "name": "My Library", "type": "user", "editable": true}]}),
+            "write" => {
+                drop(f);
+                let write = &body.unwrap()["items"][0];
+                let key = write["key"].as_str().unwrap().to_string();
+                let Some(mut record) = self.0.borrow().records.get(&key).cloned() else {
+                    return Ok(json!({"results": [{"key": key, "ok": false, "error": "missing"}], "items": []}));
+                };
+                if std::mem::take(&mut self.0.borrow_mut().stale_once) || write["stamp"] != record["stamp"] {
+                    return Ok(json!({"results": [{"key": key, "ok": false, "error": "stale"}], "items": []}));
+                }
+                let strings = |v: &Json| -> Vec<String> { v.as_array().into_iter().flatten().filter_map(|s| s.as_str().map(String::from)).collect() };
+                let mut skipped = vec![];
+                for field in write["fields"].as_array().unwrap() {
+                    // A book has no DOI field.
+                    let name = field["names"][0].as_str().unwrap();
+                    if name == "DOI" && record["itemType"] == "book" {
+                        skipped.push(field["id"].clone());
+                    } else if field["value"] == "" {
+                        record["fields"].as_object_mut().unwrap().remove(name);
+                    } else {
+                        record["fields"][name] = field["value"].clone();
+                    }
+                }
+                if write["creators"].is_array() {
+                    record["creators"] = write["creators"].clone();
+                }
+                for (list, add, remove) in [("tags", "addTags", "removeTags"), ("collections", "addCollections", "removeCollections")] {
+                    let mut now = strings(&record[list]);
+                    now.retain(|v| !strings(&write[remove]).contains(v));
+                    now.extend(strings(&write[add]));
+                    record[list] = json!(now);
+                }
+                self.put(record);
+                return Ok(json!({"results": [{"key": key, "ok": true, "skipped": skipped}], "items": [self.0.borrow().records[&key]]}));
+            }
             "changes" => {
                 let since: i64 = query("since").parse().unwrap_or(0);
                 let resync = since < f.floor || since > f.seq || query("epoch") != f.epoch;
@@ -485,4 +524,176 @@ fn workspaces_with_the_same_or_nested_scopes_each_get_their_own_items() {
         assert!(!sync_with(&a, &plugin, false, false, &|_| {}).unwrap().ran, "{case}: A quiet");
         assert!(!sync_with(&b, &plugin, false, false, &|_| {}).unwrap().ran, "{case}: B quiet");
     }
+}
+
+// ── Writing back ────────────────────────────────────────
+
+fn writing() -> (Plugin, tempfile::TempDir, Store) {
+    let plugin = Plugin::new();
+    plugin.0.borrow_mut().writes = true;
+    let (dir, store) = setup(ImportOptions::default());
+    sync(&store, &plugin);
+    (plugin, dir, store)
+}
+
+fn turn_on(store: &Store) {
+    configure(store, Configure { write_back: Some(true), write_back_all: Some(true), ..Default::default() }).unwrap();
+    // Choosing the scope again does not turn it off.
+    let status = configure(store, Configure { options: Some(ImportOptions::default()), ..Default::default() }).unwrap();
+    assert!(status.options.unwrap().write_back);
+}
+
+fn patch(store: &Store, key: &str, patch: Json) {
+    let id = store.origin_index(ORIGIN).unwrap()[key].0.clone();
+    store.update_source(&id, patch.as_object().unwrap()).unwrap();
+}
+
+fn zotero(plugin: &Plugin, key: &str) -> Json {
+    plugin.0.borrow().records[key].clone()
+}
+
+#[test]
+fn only_changes_made_after_turning_it_on_go_back() {
+    let (plugin, _dir, store) = writing();
+    // Edited in Key while Key only read from Zotero.
+    patch(&store, "ITEM1", json!({"title": "An older edit"}));
+    turn_on(&store);
+    let report = sync(&store, &plugin);
+    assert_eq!(report.pushed, 0);
+    assert_eq!(zotero(&plugin, "ITEM1")["fields"]["title"], "Health versus income");
+    assert_eq!(status(&store).unwrap().write_back.as_deref(), Some("on"));
+
+    // Nothing changed on either side: one request, no merge.
+    plugin.calls();
+    assert!(!sync_with(&store, &plugin, false, false, &|_| {}).unwrap().ran);
+    assert_eq!(plugin.calls(), vec!["GET handshake", "GET changes"]);
+
+    // An edit made now is sent, and the older one with it stays Key's alone.
+    patch(&store, "ITEM1", json!({"volume": "12", "containerTitle": "Soc Sci Med"}));
+    let report = sync(&store, &plugin);
+    assert_eq!((report.pushed, report.push_failed, report.conflict_count), (1, 0, 0));
+    let record = zotero(&plugin, "ITEM1");
+    assert_eq!(record["fields"]["volume"], "12");
+    assert_eq!(record["fields"]["publicationTitle"], "Soc Sci Med");
+    assert_eq!(record["fields"]["title"], "Health versus income");
+    assert_eq!(source(&store, "ITEM1").unwrap().title(), "An older edit");
+
+    // Zotero journals the write; Key reads it back and finds nothing to do.
+    let report = sync(&store, &plugin);
+    assert_eq!((report.pushed, report.updated), (0, 0));
+    assert_eq!(source(&store, "ITEM1").unwrap().fields["volume"], "12");
+    assert!(!sync_with(&store, &plugin, false, false, &|_| {}).unwrap().ran);
+}
+
+#[test]
+fn creators_tags_and_filing_go_back() {
+    let (plugin, _dir, store) = writing();
+    turn_on(&store);
+    sync(&store, &plugin);
+    let article = source(&store, "ITEM1").unwrap();
+    let mut creators = article.creators.clone();
+    creators.push(key_store::Creator { family: Some("Rossi".into()), given: Some("Anna".into()), role: "author".into(), ..Default::default() });
+    patch(&store, "ITEM1", json!({"creators": creators, "tags": ["methods"]}));
+    let collections = store.collections().unwrap();
+    let id = |name: &str| collections.iter().find(|c| c.name == name).unwrap().id.clone();
+    store.set_membership(&id("Chapter"), std::slice::from_ref(&article.id), false).unwrap();
+    store.set_membership(&id("Other"), std::slice::from_ref(&article.id), true).unwrap();
+
+    let report = sync(&store, &plugin);
+    assert_eq!(report.pushed, 1);
+    let record = zotero(&plugin, "ITEM1");
+    assert_eq!(record["tags"], json!(["methods"]));
+    assert_eq!(record["collections"], json!(["COLL3"]));
+    assert_eq!(record["creators"].as_array().unwrap().len(), 3);
+    // Creators Zotero had go back as they were; the new one in Zotero's shape.
+    assert_eq!(record["creators"][1], json!({"creatorType": "editor", "name": "WHO"}));
+    assert_eq!(record["creators"][2], json!({"creatorType": "author", "firstName": "Anna", "lastName": "Rossi"}));
+    // Read back, both sides agree.
+    assert_eq!(sync(&store, &plugin).pushed, 0);
+    let article = source(&store, "ITEM1").unwrap();
+    assert_eq!(article.tags, vec!["methods"]);
+    assert_eq!(article.collections, vec![id("Other")]);
+}
+
+#[test]
+fn a_field_zotero_lacks_is_filled_or_reported() {
+    let (plugin, _dir, store) = writing();
+    turn_on(&store);
+    sync(&store, &plugin);
+    // Neither item had a DOI or a year in Zotero.
+    patch(&store, "ITEM3", json!({"doi": "10.1/report", "year": 2021}));
+    patch(&store, "ITEM2", json!({"doi": "10.1/book"}));
+    let report = sync(&store, &plugin);
+    assert_eq!(report.pushed, 2);
+    assert_eq!(zotero(&plugin, "ITEM3")["fields"]["DOI"], "10.1/report");
+    assert_eq!(zotero(&plugin, "ITEM3")["fields"]["date"], "2021");
+    // The book type has no DOI field: said once, not sent again.
+    assert!(zotero(&plugin, "ITEM2")["fields"].get("DOI").is_none());
+    assert!(report.conflicts.iter().any(|c| c.title == "A Book" && c.what == "doi"), "{:?}", report.conflicts);
+    let report = sync(&store, &plugin);
+    assert_eq!((report.pushed, report.conflict_count), (0, 0));
+    assert_eq!(source(&store, "ITEM2").unwrap().fields["doi"], "10.1/book");
+}
+
+#[test]
+fn a_change_on_both_sides_keeps_each_and_a_stale_write_is_sent_again() {
+    let (plugin, _dir, store) = writing();
+    turn_on(&store);
+    sync(&store, &plugin);
+    // Both changed the title: Key keeps its own, Zotero keeps its own, and it is listed.
+    patch(&store, "ITEM2", json!({"title": "Key’s title"}));
+    plugin.edit("ITEM2", |r| r["fields"]["title"] = json!("Zotero’s title"));
+    let report = sync(&store, &plugin);
+    assert_eq!((report.pushed, report.conflict_count), (0, 1));
+    assert_eq!(zotero(&plugin, "ITEM2")["fields"]["title"], "Zotero’s title");
+    assert_eq!(source(&store, "ITEM2").unwrap().title(), "Key’s title");
+
+    // Zotero changed the item between Key's read and its write: nothing is written, and
+    // the next sync sends it.
+    patch(&store, "ITEM3", json!({"title": "A better report title"}));
+    plugin.0.borrow_mut().stale_once = true;
+    let report = sync(&store, &plugin);
+    assert_eq!((report.pushed, report.push_failed), (0, 1));
+    assert_eq!(zotero(&plugin, "ITEM3")["fields"]["title"], "Report");
+    assert!(status(&store).unwrap().push_pending);
+    let report = sync(&store, &plugin);
+    assert_eq!((report.pushed, report.push_failed), (1, 0));
+    assert_eq!(zotero(&plugin, "ITEM3")["fields"]["title"], "A better report title");
+    assert!(!status(&store).unwrap().push_pending);
+}
+
+#[test]
+fn an_older_plugin_is_only_read_from() {
+    let plugin = Plugin::new();
+    let (_dir, store) = setup(ImportOptions::default());
+    sync(&store, &plugin);
+    turn_on(&store);
+    sync_with(&store, &plugin, true, false, &|_| {}).unwrap();
+    patch(&store, "ITEM1", json!({"title": "Changed in Key"}));
+    sync_with(&store, &plugin, true, false, &|_| {}).unwrap();
+    assert_eq!(zotero(&plugin, "ITEM1")["fields"]["title"], "Health versus income");
+    assert_eq!(status(&store).unwrap().write_back.as_deref(), Some("plugin"));
+    assert!(!plugin.calls().contains(&"POST write".to_string()));
+}
+
+#[test]
+fn by_default_only_edits_made_by_hand_go_back() {
+    let (plugin, _dir, store) = writing();
+    configure(&store, Configure { write_back: Some(true), ..Default::default() }).unwrap();
+    sync(&store, &plugin);
+    let id = store.origin_index(ORIGIN).unwrap()["ITEM3"].0.clone();
+    // Key filled the abstract in itself; the user typed the title.
+    patch(&store, "ITEM3", json!({"abstract": "Looked up."}));
+    let typed = key_store::BatchEdit { patch: json!({"title": "Typed by hand"}).as_object().cloned().unwrap(), by_hand: true, ..Default::default() };
+    store.edit_sources(std::slice::from_ref(&id), &typed, None).unwrap();
+    assert_eq!(sync(&store, &plugin).pushed, 1);
+    let record = zotero(&plugin, "ITEM3");
+    assert_eq!(record["fields"]["title"], "Typed by hand");
+    assert!(record["fields"].get("abstractNote").is_none());
+
+    // Asked to send everything, a later change Key makes on its own goes too.
+    configure(&store, Configure { write_back_all: Some(true), ..Default::default() }).unwrap();
+    patch(&store, "ITEM3", json!({"abstract": "Looked up again."}));
+    assert_eq!(sync(&store, &plugin).pushed, 1);
+    assert_eq!(zotero(&plugin, "ITEM3")["fields"]["abstractNote"], "Looked up again.");
 }

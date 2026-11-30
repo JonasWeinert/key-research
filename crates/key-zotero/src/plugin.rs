@@ -8,13 +8,15 @@ use crate::{
     http::{self, HttpError},
     snapshot::{self, Snapshot, Stamp, ZAnnotation, ZAttachment, ZCollection, ZItem, ZNote},
     state::State,
-    sync::{self, Mode},
+    sync::{self, Mode, Push, Pushed, Pusher},
 };
 use key_store::Store;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value as Json, json};
 use std::{
+    cell::{Cell, RefCell},
     collections::{BTreeMap, BTreeSet, HashMap, HashSet},
+    hash::{Hash, Hasher},
     path::{Path, PathBuf},
     sync::Mutex,
     time::{Duration, Instant},
@@ -119,6 +121,7 @@ pub struct Library {
     pub name: String,
     #[serde(rename = "type")]
     pub kind: String,
+    pub editable: Option<bool>,
 }
 
 /// How Key talks to the plugin; the tests use an in-memory one.
@@ -195,6 +198,8 @@ pub struct Config {
     pub library_id: Option<i64>,
     pub options: ImportOptions,
     pub created_at: i64,
+    /// When sending changes back to Zotero was turned on (see `Pusher::since`).
+    pub write_since: Option<i64>,
 }
 
 /// What the settings show about the sync.
@@ -222,6 +227,13 @@ pub struct Status {
     pub seq: i64,
     /// The scope the mirror was filled for; another scope fetches again.
     pub scope: Option<Json>,
+    /// Sending changes back: "on", "plugin" (the plugin in Zotero is too old for it) or
+    /// "read-only" (Zotero does not let this library be changed).
+    pub write_back: Option<String>,
+    /// Key's synced sources as of the last run, to notice a change made in Key.
+    pub key_stamp: Option<String>,
+    /// Changes Zotero could not take last time; the next sync sends them again.
+    pub push_pending: bool,
 }
 
 fn config(state: &State) -> Option<Config> {
@@ -268,6 +280,10 @@ pub struct Configure {
     #[serde(rename = "libraryID")]
     pub library_id: Option<i64>,
     pub paused: Option<bool>,
+    /// Also send changes made in Key to Zotero (see `ImportOptions::write_back`).
+    pub write_back: Option<bool>,
+    /// Send what Key changed on its own too, not only edits made by hand.
+    pub write_back_all: Option<bool>,
     /// Stops syncing. What came from Zotero stays in Key.
     pub remove: bool,
     /// Other workspaces (folders) whose saved pairing code this one may take: Zotero has
@@ -297,7 +313,20 @@ pub fn configure(store: &Store, args: Configure) -> Result<Status> {
         options.data_dir = None;
         options.collections = None;
         options.unlink_outside_scope = true;
+        // Choosing another scope leaves writing back as it was.
+        options.write_back = config.options.write_back;
+        options.write_back_all = config.options.write_back_all;
         config.options = options;
+    }
+    if let Some(write_back) = args.write_back {
+        // Only what changes in Key from now on goes back.
+        if write_back && !config.options.write_back {
+            config.write_since = Some(key_store::now_ms());
+        }
+        config.options.write_back = write_back;
+    }
+    if let Some(all) = args.write_back_all {
+        config.options.write_back_all = all;
     }
     if let Some(token) = args.token.map(|t| t.trim().to_string()).filter(|t| !t.is_empty()) {
         config.token = Some(token);
@@ -786,7 +815,20 @@ pub fn sync_with(store: &Store, t: &dyn Transport, force: bool, reconcile: bool,
             }
         }
     }
-    if !full && changes.is_empty() && !force && !reconcile {
+    // Sending changes back needs a plugin that writes and a library Zotero lets it change.
+    let write_back = match config.options.write_back {
+        false => None,
+        true if hello["write"] != Json::Bool(true) => Some("plugin"),
+        true if libraries.iter().any(|l| l.library_id == library && l.editable == Some(false)) => Some("read-only"),
+        true => Some("on"),
+    };
+    let writes = write_back == Some("on");
+    let key_changed = writes && (status.push_pending || status.key_stamp != Some(key_stamp(store)?));
+    if status.write_back.as_deref() != write_back {
+        status.write_back = write_back.map(String::from);
+        save_status(&state, &status)?;
+    }
+    if !full && changes.is_empty() && !force && !reconcile && !key_changed {
         return Ok(Outcome { connection: Some(Connection::Ok), ..Default::default() });
     }
 
@@ -838,9 +880,19 @@ pub fn sync_with(store: &Store, t: &dyn Transport, force: bool, reconcile: bool,
     let snapshot = mirror.snapshot(Path::new("Zotero"));
     let mut options = config.options.clone();
     options.unlink_outside_scope = true;
-    let report = sync::run_snapshot(store, &options, Mode::Sync, &snapshot, progress)?;
+    let pusher = PluginPusher { t, library, mirror: &mirror, since: config.write_since.unwrap_or(config.created_at), fresh: RefCell::new(Vec::new()), down: Cell::new(false) };
+    let report = sync::run_snapshot(store, &options, Mode::Sync, &snapshot, writes.then_some(&pusher as &dyn Pusher), progress)?;
+    // Zotero's own answer for what it took, so the next run compares against that.
+    let fresh = pusher.fresh.into_inner();
+    if !fresh.is_empty() {
+        mirror.upsert(fresh);
+        mirror.save(&mut state)?;
+    }
     let mut status = status_of(&state);
-    let changed = report.added + report.updated + report.trashed + report.restored + report.notes + report.notes_updated + report.notes_deleted + report.collections + report.unlinked;
+    status.key_stamp = if writes { Some(key_stamp(store)?) } else { None };
+    status.push_pending = report.push_failed > 0;
+    let changed =
+        report.added + report.updated + report.trashed + report.restored + report.notes + report.notes_updated + report.notes_deleted + report.collections + report.unlinked + report.pushed;
     if changed > 0 || status.synced_at.is_none() {
         status.synced_at = Some(key_store::now_ms());
     }
@@ -850,6 +902,67 @@ pub fn sync_with(store: &Store, t: &dyn Transport, force: bool, reconcile: bool,
     status.report = Some(report.clone());
     save_status(&state, &status)?;
     Ok(Outcome { ran: true, connection: Some(Connection::Ok), message: None, report: Some(report), next_ms: None })
+}
+
+/// Sends one item's changes to the plugin's `write` endpoint.
+struct PluginPusher<'a> {
+    t: &'a dyn Transport,
+    library: i64,
+    mirror: &'a Mirror,
+    since: i64,
+    /// The items as Zotero has them after writing.
+    fresh: RefCell<Vec<Record>>,
+    /// Zotero stopped answering: the rest of this run's changes wait for the next.
+    down: Cell<bool>,
+}
+
+impl Pusher for PluginPusher<'_> {
+    fn since(&self) -> i64 {
+        self.since
+    }
+
+    fn push(&self, push: &Push) -> Pushed {
+        if self.down.get() {
+            return Pushed::Retry;
+        }
+        let Some(record) = self.mirror.items.get(&push.key) else { return Pushed::Retry };
+        let body = json!({"libraryID": self.library, "items": [crate::write::op(record, push)]});
+        let answer = match self.t.call("POST", "write", Some(&body)) {
+            Ok(answer) => answer,
+            Err(_) => {
+                self.down.set(true);
+                return Pushed::Retry;
+            }
+        };
+        let result = &answer["results"][0];
+        if result["ok"] != Json::Bool(true) {
+            return match result["error"].as_str().unwrap_or("") {
+                // Changed in Zotero since Key last read it: the next run merges that first.
+                "stale" => Pushed::Retry,
+                "read-only" => Pushed::Rejected("this Zotero library cannot be changed.".into()),
+                "trashed" => Pushed::Rejected("the item is in Zotero’s trash.".into()),
+                "missing" => Pushed::Rejected("the item is no longer in Zotero.".into()),
+                other => Pushed::Rejected(if other.is_empty() { "Zotero gave no reason.".into() } else { other.to_string() }),
+            };
+        }
+        if let Ok(records) = serde_json::from_value::<Vec<Record>>(answer["items"].clone()) {
+            self.fresh.borrow_mut().extend(records);
+        }
+        let skipped = result["skipped"].as_array().into_iter().flatten().filter_map(|s| s.as_str().map(String::from)).collect();
+        Pushed::Done { skipped }
+    }
+}
+
+/// Changes whenever a source that came from Zotero is edited or refiled in Key.
+fn key_stamp(store: &Store) -> Result<String> {
+    let mut sources: Vec<(String, i64)> = store.origin_index(crate::ORIGIN)?.into_values().collect();
+    sources.sort();
+    let mut filed: Vec<(String, Vec<String>)> = store.origin_collections(crate::ORIGIN)?.into_iter().collect();
+    filed.sort();
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    sources.hash(&mut hasher);
+    filed.hash(&mut hasher);
+    Ok(format!("{:016x}", hasher.finish()))
 }
 
 fn fetch_collections(t: &dyn Transport, library: i64) -> std::result::Result<Vec<PCollection>, Failure> {

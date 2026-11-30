@@ -182,6 +182,13 @@ const DERIVED_FIELDS: &[&str] = &[
     "venueId", "publisherId", "enrichStatus", "enrichError", "enrichedAt", "metricsAt", "retractionKind", "retractionNotice", "retractionDate", "editedFields",
     "retractionCheckedAt", "retractionFlaggedAt", "retractionDismissed",
 ];
+/// A source that can only be looked up by its title: no identifier, a title long enough to
+/// search for, and at least one creator to hold a match against.
+const TITLE_LOOKUP: &str = "trashed_at IS NULL AND coalesce(nullif(doi, ''), nullif(pmid, ''), nullif(openalex_id, '')) IS NULL
+     AND length(trim(coalesce(title, ''))) >= 12 AND coalesce(creators, '[]') NOT IN ('[]', '')";
+const QUEUE_TITLE_LOOKUP: &str = "UPDATE sources SET enrich_status = 'pending' WHERE id = ? AND enrich_status IS NULL AND trashed_at IS NULL
+     AND coalesce(nullif(doi, ''), nullif(pmid, ''), nullif(openalex_id, '')) IS NULL
+     AND length(trim(coalesce(title, ''))) >= 12 AND coalesce(creators, '[]') NOT IN ('[]', '')";
 /// Identifiers a source can be looked up by; a new one queues the lookup.
 const LOOKUP_FIELDS: &[&str] = &["doi", "pmid", "openalexId"];
 
@@ -550,7 +557,8 @@ impl Store {
         register_vector_extension();
         let root = dir.as_ref().to_path_buf();
         std::fs::create_dir_all(&root).map_err(e)?;
-        let conn = Connection::open(root.join("key.db")).map_err(e)?;
+        // SQLite's own message names no file: say which one could not be opened.
+        let conn = Connection::open(root.join("key.db")).map_err(|error| format!("{error}: {}", root.join("key.db").display()))?;
         conn.execute_batch(
             "PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;",
         )
@@ -582,11 +590,17 @@ impl Store {
         ingest::ensure_schema(&conn)?;
         formula::register(&conn)?;
         formula_values::ensure_schema(&conn)?;
+        // Once: sources the library already has with a title and authors but no identifier
+        // join the lookups, behind everything else.
+        if conn.query_row("SELECT 1 FROM meta WHERE key = 'titleLookupBackfill'", [], |_| Ok(())).optional().map_err(e)?.is_none() {
+            conn.execute(&format!("UPDATE sources SET enrich_status = 'backfill' WHERE enrich_status IS NULL AND {TITLE_LOOKUP}"), []).map_err(e)?;
+            conn.execute("INSERT OR REPLACE INTO meta(key, value) VALUES ('titleLookupBackfill', '1')", []).map_err(e)?;
+        }
         // The change log only serves the duplicate index (duplicates.rs), which rebuilds when it lags further.
         conn.execute("DELETE FROM source_key_changes WHERE seq <= (SELECT max(seq) FROM source_key_changes) - 20000", []).map_err(e)?;
         let readers = (0..READERS)
             .map(|_| {
-                let reader = Connection::open(root.join("key.db")).map_err(e)?;
+                let reader = Connection::open(root.join("key.db")).map_err(|error| format!("{error}: {}", root.join("key.db").display()))?;
                 formula::register(&reader)?;
                 duplicates::register(&reader)?;
                 find::register_database_subject_titles(&reader)?;
@@ -1246,6 +1260,25 @@ impl Store {
             .map_err(e)
     }
 
+    /// The collections each source from `origin` is filed in (filing does not touch a
+    /// source's last change, so an importer that writes back reads it here).
+    pub fn origin_collections(&self, origin: &str) -> Result<HashMap<String, Vec<String>>> {
+        let db = self.read()?;
+        let mut statement = db
+            .prepare(
+                "SELECT sc.source_id, sc.collection_id FROM source_collections sc JOIN sources s ON s.id = sc.source_id
+                 WHERE s.origin = ? ORDER BY sc.source_id, sc.collection_id",
+            )
+            .map_err(e)?;
+        let mut filed: HashMap<String, Vec<String>> = HashMap::new();
+        let rows = statement.query_map([origin], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))).map_err(e)?;
+        for row in rows {
+            let (source, collection) = row.map_err(e)?;
+            filed.entry(source).or_default().push(collection);
+        }
+        Ok(filed)
+    }
+
     pub fn annotations(&self, source_id: &str) -> Result<Vec<Json>> {
         let db = self.db()?;
         let mut statement = db
@@ -1805,6 +1838,12 @@ fn sync_graph(db: &Connection, id: &str, patch: Option<&Map<String, Json>>) -> R
             [id],
         )
         .map_err(e)?;
+    }
+    // No identifier, but a title and an author to go by: looked up by title (OpenAlex, then
+    // Crossref, then Semantic Scholar), which must agree on the year or an author.
+    if patch.is_none() || has("title") || has("creators") {
+        // Prepared once: this runs for every source of a bulk import.
+        db.prepare_cached(QUEUE_TITLE_LOOKUP).map_err(e)?.execute([id]).map_err(e)?;
     }
     if LOOKUP_FIELDS.iter().any(|f| has(f)) {
         graph::relink_citations(db, id)?;

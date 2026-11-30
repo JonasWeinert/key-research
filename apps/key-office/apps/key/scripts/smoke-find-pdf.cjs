@@ -228,10 +228,15 @@ const BULK_PAGE = `<!doctype html><html><head><title>Bulk publisher page</title>
     assert.ok(log.some((l) => l.startsWith("/v2/10.5555/unpaywall-b?email=smoke%40example.org")), "Unpaywall asked with the contact email");
     report.unpaywall = true;
 
-    // 3. Nothing open: the publisher's page opens in the browser; its PDF attaches to the source.
+    // 3. Nothing open: no tab opens by itself. The card offers the publisher's page; opened
+    // from there, its PDF attaches to the source.
     await openSource(c.id);
     const cCard = page.locator(".kx-find-pdf").last();
     await cCard.getByRole("button", { name: "Find PDF" }).click();
+    const openPage = cCard.getByRole("button", { name: "Open page" });
+    await openPage.waitFor({ timeout: 60000 });
+    assert.ok(!app.windows().some((p) => p.url() === "http://journal.example/landing-c"), "no tab was opened for the publisher's page by itself");
+    await openPage.click();
     const landing = await until(async () => app.windows().find((p) => p.url() === "http://journal.example/landing-c"), "the landing page in the browser");
     await landing.waitForSelector("#pdf");
     // The banner's nudge: click the page's own PDF link, which Key points at on the page.
@@ -288,6 +293,7 @@ const BULK_PAGE = `<!doctype html><html><head><title>Bulk publisher page</title>
     const f = await create({ title: "Glaciers and alpine farming", url: "http://journal.example/landing-f" });
     await openSource(f.id);
     await page.locator(".kx-find-pdf").last().getByRole("button", { name: "Find PDF" }).click();
+    await page.locator(".kx-find-pdf").last().getByRole("button", { name: "Open page" }).click({ timeout: 60000 });
     const fBanner = page.locator(".kx-find-pdf-banner", { hasText: "Glaciers" });
     await fBanner.getByRole("button", { name: "Sign in" }).waitFor();
     assert.match(await fBanner.textContent(), /Look for a PDF or Download button on this page/);
@@ -380,22 +386,40 @@ const BULK_PAGE = `<!doctype html><html><head><title>Bulk publisher page</title>
     await page.getByRole("tab", { name: /^Sources/ }).first().click();
     report.bulk = true;
 
-    // 5. Add by identifier: many at once, each with its outcome.
+    // 5. Add by identifier (the Add sheet's token field): many pasted at once, each a token of
+    // its kind and then a row with its outcome; text that is no identifier stays in the field.
     await call("store_create", { source: { kind: "reference", itemType: "article", title: "Mine already", doi: "10.1234/mine" } });
     await page.locator(".key-content-pane:not([hidden]) summary[aria-label='More ways to add']").click();
     await page.getByRole("button", { name: /^Add by identifier/ }).click();
-    const sheet = page.locator(".kx-identifier-sheet");
+    const sheet = page.locator(".kx-add-sheet");
     await sheet.waitFor();
-    await sheet.getByRole("textbox", { name: "Identifiers" }).fill("10.18653/v1/N19-1423\nISBN 0-262-03384-4, arXiv:1706.03762\nPMID 33599681\n10.1234/mine\n10.9999/nothing\nhello world");
-    await sheet.locator(".kx-identifier-meta [role=status]", { hasText: "2 DOIs" }).waitFor().catch(() => {});
+    const idField = sheet.getByRole("textbox", { name: "Identifiers" });
+    await idField.waitFor();
+    // Pasted, as a person would (the field reads a paste as a whole list).
+    await idField.evaluate((el, text) => {
+      const data = new DataTransfer();
+      data.setData("text", text);
+      el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+    }, "10.18653/v1/N19-1423\nISBN 0-262-03384-4, arXiv:1706.03762\nPMID 33599681\n10.1234/mine\n10.9999/nothing\nhello world");
+    const tokens = sheet.locator(".kx-add-token");
+    await until(async () => (await tokens.count()) === 6, "the pasted identifiers became tokens");
+    assert.deepEqual(await tokens.evaluateAll((list) => list.map((t) => t.dataset.kind)), ["doi", "isbn", "arxiv", "pmid", "doi", "doi"]);
+    // Not an identifier: it stays in the field, editable and flagged, and is not looked up.
+    assert.equal(await idField.inputValue(), "hello world");
+    assert.equal(await idField.getAttribute("aria-invalid"), "true");
+    await sheet.locator(".kx-add-ids-field[data-flagged]").waitFor();
+    assert.match(await sheet.locator("#kx-add-ids-status").textContent(), /^Not recognised/);
     await shot(page, "identifier-pasted-light");
     await sheet.getByRole("button", { name: /^Add \d+$/ }).click();
-    const results = sheet.locator(".kx-identifier-results li");
+    const results = sheet.locator(".kx-add-ids-results li");
     await results.first().waitFor({ timeout: 60000 });
+    await until(async () => (await results.count()) === 6 && (await sheet.locator('.kx-add-ids-results li[data-status="looking"]').count()) === 0, "every identifier looked up", 60000);
     const statuses = await results.evaluateAll((rows) => rows.map((r) => r.dataset.status));
-    assert.deepEqual(statuses, ["added", "added", "added", "added", "exists", "notFound", "invalid"], JSON.stringify(await results.allInnerTexts()));
-    // The DOI and the ISBN are counted once though written differently.
-    assert.equal(await sheet.locator(".kx-identifier-tally").textContent(), "4 added · 1 already in library · 2 not added");
+    assert.deepEqual(statuses, ["added", "added", "added", "added", "exists", "notFound"], JSON.stringify(await results.allInnerTexts()));
+    // The tokens carry the same outcome.
+    assert.deepEqual(await tokens.evaluateAll((list) => list.map((t) => t.dataset.state)), statuses);
+    await until(async () => (await sheet.locator(".kx-identifier-tally").textContent()) === "4 added · 1 already in library · 1 not added", "the tally settled");
+    assert.equal(await idField.inputValue(), "hello world");
     await shot(page, "identifier-results-light");
     await page.emulateMedia({ colorScheme: "dark" });
     await wait(300);
@@ -409,10 +433,13 @@ const BULK_PAGE = `<!doctype html><html><head><title>Bulk publisher page</title>
     assert.ok(all.find((s) => s.pmid === "33599681"));
     const bertSource = all.find((s) => (s.doi ?? "").includes("n19-1423"));
     await until(() => hasFile(bertSource.id), "Find PDF ran for the added DOI");
-    await sheet.getByRole("button", { name: "Done" }).click();
+    await sheet.getByRole("button", { name: "Done", exact: true }).click();
+    await sheet.waitFor({ state: "detached" });
     report.identifiers = statuses;
+    report.unrecognised = "hello world";
 
-    // 6. A DOI pasted into the library search offers to add it.
+    // 6. A DOI pasted into the library search offers to add it: the Add sheet opens with it
+    // as a token, ready for Return.
     const search = page.getByRole("combobox").first();
     await search.click();
     await search.fill("https://doi.org/10.5555/pasted-doi");
@@ -421,11 +448,14 @@ const BULK_PAGE = `<!doctype html><html><head><title>Bulk publisher page</title>
     assert.match(await offer.textContent(), /Add DOI 10\.5555\/pasted-doi to library/);
     await shot(page, "search-add-identifier-light");
     await offer.click();
-    await page.locator(".kx-identifier-sheet textarea").waitFor();
-    assert.equal(await page.locator(".kx-identifier-sheet textarea").inputValue(), "10.5555/pasted-doi");
+    const prefilled = page.locator('.kx-add-sheet .kx-add-token[data-kind="doi"][data-state="ready"] .kx-token-value');
+    await prefilled.waitFor();
+    assert.equal(await prefilled.textContent(), "10.5555/pasted-doi");
+    assert.equal(await page.locator(".kx-add-sheet .kx-add-token").count(), 1);
+    assert.equal(await page.locator(".kx-add-sheet").getByRole("textbox", { name: "Identifiers" }).inputValue(), "");
     report.searchOffer = true;
-    await page.locator(".kx-identifier-sheet").getByRole("button", { name: "Cancel" }).click();
-    await page.locator(".kx-identifier-sheet").waitFor({ state: "detached" });
+    await page.locator(".kx-add-sheet").getByRole("button", { name: "Done", exact: true }).click();
+    await page.locator(".kx-add-sheet").waitFor({ state: "detached" });
 
     // 7. Workspace Settings: the automatic Find PDF switch (off by default, per workspace).
     const [workspace] = await page.evaluate(() => window.key.workspaces());

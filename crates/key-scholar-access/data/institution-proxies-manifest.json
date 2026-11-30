@@ -1,0 +1,7 @@
+{
+  "schema_version": 1,
+  "source_csv_sha256": "aa11ee9930c7f2a3f96a69775bdd4a0fe52f64fd9e7fb608437b98880d091939",
+  "registry_sha256": "f84ad72f21b08e9c48c2b1baa98444d434925fdc20a1c279d9af1418adba3284",
+  "mappings": 340,
+  "policy": "matched, eligible, current proxy; HTTPS reusable target-query template; no dynamic parameters"
+}

@@ -6,7 +6,7 @@
 //   Workspace Settings (⌥⌘,)   — one workspace, stored in that workspace's own library.
 import type { IconName } from "./icons";
 
-export type SettingsSection = "general" | "workspaces" | "citations" | "spelling" | "search" | "privacy" | "web" | "services" | "ai" | "about";
+export type SettingsSection = "general" | "workspaces" | "citations" | "spelling" | "search" | "privacy" | "web" | "access" | "services" | "ai" | "about";
 export type WorkspaceSettingsSection = "workspace" | "zotero" | "indexing" | "citations" | "markdown" | "files" | "feeds";
 
 export interface SectionInfo<Id extends string = string> {
@@ -28,7 +28,8 @@ export const APP_GROUPS: SectionInfo<SettingsSection>[][] = [
   ],
   [
     { id: "privacy", label: "Privacy & network", icon: "lock", keywords: "privacy network leaves mac openalex crossref automatic lookups metadata default contact email" },
-    { id: "web", label: "Web & browser", icon: "globe", keywords: "web search providers semantic scholar crossref browsing data cookies library access proxy ezproxy openathens" },
+    { id: "web", label: "Web & browser", icon: "globe", keywords: "web search providers semantic scholar crossref browsing data cookies sign-in passkey" },
+    { id: "access", label: "Library access", icon: "institution", keywords: "institution university library access proxy ezproxy openathens full text browser extension chrome firefox edge connect find pdf publisher elsevier pause interval" },
     { id: "services", label: "Services & API keys", icon: "key", keywords: "api key keychain serpapi openalex google scholar usage integrations" },
     { id: "ai", label: "AI assistant", icon: "sparkle", keywords: "provider openai ollama lm studio endpoint model" },
   ],

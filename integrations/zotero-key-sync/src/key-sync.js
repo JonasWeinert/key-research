@@ -1,6 +1,8 @@
 /* Key Sync inside Zotero: records every change to items, collections, tags, notes,
  * attachments and annotations in a durable journal, and answers Key on Zotero's local
- * connector server (127.0.0.1:23119) under /key-sync/. Read-only towards the library.
+ * connector server (127.0.0.1:23119) under /key-sync/. It changes the library only when Key
+ * sends a write (fields, creators, tags and filing of existing items), which the user turns
+ * on in Key and can switch off here (Settings → Key Sync).
  */
 /* global Zotero, Services, IOUtils, PathUtils, KeySyncCore */
 /* exported KeySync */
@@ -16,6 +18,16 @@ var KeySync = {
   started: false,
 
   TOKEN_PREF: "extensions.key-sync.token",
+  WRITE_PREF: "extensions.key-sync.allowWrite",
+
+  /** Whether Key may change this library (the switch in Settings → Key Sync). */
+  allowsWrite() {
+    return Zotero.Prefs.get(this.WRITE_PREF, true) !== false;
+  },
+
+  setAllowsWrite(allowed) {
+    Zotero.Prefs.set(this.WRITE_PREF, !!allowed, true);
+  },
 
   log(message) {
     Zotero.debug("Key Sync: " + message);
@@ -219,7 +231,7 @@ var KeySync = {
     return top;
   },
 
-  // ── Library adapter (read-only) ──────────────────────
+  // ── Library adapter ──────────────────────────────────
 
   adapter: {
     async libraries() {
@@ -290,6 +302,89 @@ var KeySync = {
     async versions(libraryID) {
       return (await KeySync.topLevelRows(libraryID)).map((r) => ({ key: r.key, version: r.version, stamp: r.stamp, deleted: !!r.deleted }));
     },
+
+    canWrite() {
+      return KeySync.allowsWrite();
+    },
+
+    /** Applies Key's changes, one item at a time; each answer says how it went. */
+    async write(libraryID, writes) {
+      const library = Zotero.Libraries.get(libraryID);
+      const results = [];
+      const written = [];
+      for (const write of writes) {
+        try {
+          const result = await KeySync.writeItem(library, libraryID, write);
+          results.push({ key: write.key, ...result });
+          if (result.ok) written.push(write.key);
+        } catch (e) {
+          KeySync.log("Write failed for " + write.key + ": " + e);
+          results.push({ key: write.key, ok: false, error: String((e && e.message) || e) });
+        }
+      }
+      const { records } = written.length ? await this.records(libraryID, written) : { records: [] };
+      return { results, items: records };
+    },
+  },
+
+  /** One item's write. Nothing is saved unless Zotero still has the item as Key last read
+   *  it (`stamp`): a change made here meanwhile is merged by Key first. */
+  async writeItem(library, libraryID, write) {
+    if (!library || !library.editable) return { ok: false, error: "read-only" };
+    const item = await Zotero.Items.getByLibraryAndKeyAsync(libraryID, write.key);
+    if (!item) return { ok: false, error: "missing" };
+    if (item.deleted) return { ok: false, error: "trashed" };
+    if (!item.isRegularItem()) return { ok: false, error: "unsupported" };
+    await this.load([item]);
+    if (write.stamp !== null) {
+      const stamp = (await this.stamps(libraryID, [item.id])).get(item.id) || "";
+      if (stamp !== write.stamp) return { ok: false, error: "stale" };
+    }
+    const skipped = [];
+    for (const field of write.fields) {
+      const name = this.fieldFor(item, field.names);
+      if (name) item.setField(name, field.value);
+      else skipped.push(field.id);
+    }
+    if (write.creators) item.setCreators(write.creators.map((c) => this.creatorFor(item, c)));
+    // Type 0: a tag the user gave, not one a translator added.
+    for (const tag of write.addTags) item.addTag(tag, 0);
+    for (const tag of write.removeTags) item.removeTag(tag);
+    for (const key of write.addCollections) {
+      const collection = Zotero.Collections.getByLibraryAndKey(libraryID, key);
+      if (collection && !collection.deleted) item.addToCollection(collection.id);
+    }
+    for (const key of write.removeCollections) {
+      const collection = Zotero.Collections.getByLibraryAndKey(libraryID, key);
+      if (collection) item.removeFromCollection(collection.id);
+    }
+    await item.saveTx();
+    return { ok: true, skipped };
+  },
+
+  /** The first of these fields this item's type has, also through a base field
+   *  (publicationTitle is bookTitle on a chapter). */
+  fieldFor(item, names) {
+    for (const name of names) {
+      const id = Zotero.ItemFields.getID(name);
+      if (!id) continue;
+      if (Zotero.ItemFields.isValidForType(id, item.itemTypeID)) return name;
+      let mapped = false;
+      try {
+        mapped = Zotero.ItemFields.getFieldIDFromTypeAndBase(item.itemTypeID, id);
+      } catch (e) {
+        mapped = false;
+      }
+      if (mapped) return Zotero.ItemFields.getName(mapped);
+    }
+    return null;
+  },
+
+  /** A creator with a role this item's type allows (else the type's main one). */
+  creatorFor(item, creator) {
+    let typeID = Zotero.CreatorTypes.getID(creator.creatorType);
+    if (!typeID || !Zotero.CreatorTypes.isValidForItemType(typeID, item.itemTypeID)) typeID = Zotero.CreatorTypes.getPrimaryIDForType(item.itemTypeID);
+    return { ...creator, creatorType: Zotero.CreatorTypes.getName(typeID) };
   },
 
   /** Top-level items of a library (not notes, files or annotations inside an item), each
@@ -433,6 +528,7 @@ var KeySync = {
       seq: j ? j.seq : 0,
       size: j ? j.entries.size : 0,
       lastClientAt: j ? j.lastClientAt : 0,
+      allowsWrite: this.allowsWrite(),
     };
   },
 

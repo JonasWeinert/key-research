@@ -2,6 +2,8 @@
 
 Planning baseline: 13 September 2026. No resolver implementation yet.
 
+> **Update, 29 November 2026.** The routing half of this plan is in Key as `crates/key-scholar-access` (institution search, institutional sign-in addresses, library proxies, pace). The publisher PDF discovery informed by Zotero translators is deliberately not: see [institutional-access.md](institutional-access.md).
+
 ## Objective and scope
 
 Build `key-scholar-access`, a standalone Rust crate that takes a DOI (or an already-known article/PDF URL), discovers candidate full-text locations, and constructs institution-specific access links. Export the same engine to browser WASM. A minimal React test app renders its results; a thin native CLI exercises the same public API.

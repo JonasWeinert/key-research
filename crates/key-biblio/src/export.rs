@@ -3,7 +3,7 @@
 // library did. Quick copy formats (BibTeX, RIS, pandoc `[@key]`, LaTeX `\cite{key}`)
 // go through the same writers.
 use crate::latex::Encoding;
-use crate::{Format, bibtex, csl, csv, ris};
+use crate::{Format, bibtex, csl, csv, endnote, enw, ris};
 use key_store::{ListQuery, Source, Store};
 use serde::{Deserialize, Serialize};
 use serde_json::Value as Json;
@@ -116,13 +116,21 @@ pub fn write_items(items: &[ExportItem], format: Format, options: &ExportOptions
             }
             out
         }
-        Format::EndnoteXml => String::new(),
+        Format::EndnoteXml => {
+            let mut out = endnote::header().to_string();
+            for (index, item) in items.iter().enumerate() {
+                out.push_str(&endnote::write_record(item, index + 1, options));
+            }
+            out + endnote::footer()
+        }
+        Format::EndnoteTagged => items.iter().map(|i| enw::write_entry(i, options)).collect::<Vec<_>>().join("\n"),
+        Format::Medline | Format::Mods => String::new(),
     }
 }
 
 pub fn export(store: &Store, scope: &Scope, format: Format, options: &ExportOptions) -> Result<(String, usize), String> {
-    if format == Format::EndnoteXml {
-        return Err("EndNote XML can be imported but not exported".into());
+    if !format.can_export() {
+        return Err(format.export_refusal());
     }
     store.ensure_citation_keys()?;
     let sources = sources(store, scope)?;
@@ -141,6 +149,9 @@ pub fn quick_copy(store: &Store, ids: &[String], format: &str) -> Result<String,
         "keys" => keys.join(", "),
         other => {
             let format: Format = serde_json::from_value(Json::from(other)).map_err(|_| format!("Unknown format “{other}”"))?;
+            if !format.can_export() {
+                return Err(format.export_refusal());
+            }
             // Quick copy keeps the order the items were picked in.
             let items: Vec<ExportItem> = sources.iter().map(|s| ExportItem { source: s, notes: vec![], key: key_of(s) }).collect();
             write_items(&items, format, &ExportOptions { abstracts: false, ..Default::default() })

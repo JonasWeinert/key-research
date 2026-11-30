@@ -1212,31 +1212,13 @@
 }
 
 /* Overlays */
-.kx-toast {
+/* The library's own notice (an edit that can be undone): the same card as the window's
+   notices (item-ui.css), in the library's corner. */
+.kx-library-toast {
   position: absolute;
-  left: 50%;
+  right: 16px;
   bottom: 44px;
   z-index: 30;
-  translate: -50% 0;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 8px 8px 8px 14px;
-  border-radius: 10px;
-  background: var(--kx-text);
-  color: var(--kx-bg);
-  font-size: 12.5px;
-  box-shadow: var(--kx-shadow-pop);
-  animation: kx-rise 220ms var(--kx-spring);
-}
-.kx-toast button {
-  height: 24px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: 6px;
-  background: color-mix(in srgb, var(--kx-bg) 18%, transparent);
-  color: inherit;
-  font: 600 12px var(--kx-font);
 }
 .kx-library .kx-bulk-bar {
   bottom: 44px;

@@ -4,6 +4,7 @@
 // host the user's keys and Settings over its IPC channel (`web_options`, see services/setup.ts).
 import type { AppSettings } from "../app-settings";
 import type { WebResult } from "../../shared/web-search";
+import { browserRouteMessage, type AccessRoute, type BrowserRouteResult } from "../access-route";
 
 type Invoke = (command: string, args: Record<string, unknown>, workspaceId: string, options?: { binary?: Uint8Array }) => Promise<any>;
 
@@ -24,6 +25,17 @@ export class WebSearch {
       emit: (event: string, value?: unknown) => void;
       /** The library to ask when the caller named none (web search needs no particular one). */
       anyWorkspace: () => string | undefined;
+      /** Fetching through the person's browser, once it is set up (main/access-route.ts). */
+      accessRoute?: () => AccessRoute | undefined;
+      /** Makes the PDF at `path` a library source's file (the library keeps its own copy). */
+      attachPdf?(workspaceId: string, sourceId: string, path: string, title: string): Promise<void>;
+      /** No PDF came through the person's browser: the article's page as it showed there
+       * (`page.path`, HTML in a folder of its own, removed here) becomes the source's page.
+       * Answers whether it did. */
+      keepPage?(workspaceId: string, sourceId: string, page: { path: string; url: string }, title: string): Promise<boolean>;
+      /** Whether the browser of that name saves PDFs to disk instead of showing them: what Key
+       * fetched through it is then in the person's Downloads folder too, and they are told. */
+      savesPdfs?(browser: string): Promise<boolean>;
     },
   ) {}
 
@@ -35,12 +47,62 @@ export class WebSearch {
     const target = workspaceId || this.deps.anyWorkspace();
     if (!target) throw Error("Choose a workspace");
     // A merge carries every page so far: as JSON in the binary frame, which has room.
+    if (command === "web_find_pdf") return this.findPdf(args ?? {}, target);
+    if (command === "web_find_pdf_for") return this.findPdfFor(args ?? {}, target);
     const result =
       command === "web_merge" ? await this.deps.invoke(command, {}, target, { binary: new TextEncoder().encode(JSON.stringify(args ?? {})) }) : await this.deps.invoke(command, args ?? {}, target);
     if (command === "web_add_to_library" && result && !result.existed) this.deps.emit("library-changed");
-    if (command === "web_find_pdf" && result?.status === "attached") this.deps.emit("library-changed");
     if (command === "web_add_identifiers" && Array.isArray(result) && result.some((r) => r?.status === "added")) this.deps.emit("library-changed");
     return result;
+  }
+
+  /** After the host's open-access chain answered "the PDF is behind the publisher's page"
+   * (`status: "browser"`): Key's own browser off screen, then the person's own browser where one
+   * with the Key extension is connected (their library sign-in). Find PDF for a library source and for bare
+   * metadata (a review's record) both end here. `through`: "one" when the person asked for
+   * this article and is there to sign in, else a run over many. */
+  private async throughBrowser(result: { status?: string; url?: unknown }, workspaceId: string, through: unknown, title: unknown) {
+    const route = this.deps.accessRoute?.();
+    // Also with no browser connected: Key's own browser tries first either way, and the answer
+    // then says that none is connected (the extension is offered).
+    if (result?.status !== "browser" || typeof result.url !== "string" || !route) return undefined;
+    return route.fetch(workspaceId, result.url, { interactive: through === "one", title: typeof title === "string" ? title : "" }).catch(() => undefined);
+  }
+  /** What the browser route left to say about a PDF it did not bring. */
+  private static notFetched(fetched: Exclude<BrowserRouteResult, { status: "fetched" }>) {
+    return { reason: fetched.reason, browser: fetched.browser, message: browserRouteMessage(fetched) };
+  }
+
+  /** Find PDF for a library source: attached by the host, or fetched through the browser and
+   * attached here. What is left opens in Key's browser as before. */
+  private async findPdf(args: { id?: string; title?: string; through?: "one" | "many" }, workspaceId: string) {
+    const { title, through, ...rest } = args;
+    let result = await this.deps.invoke("web_find_pdf", rest, workspaceId);
+    const fetched = typeof rest.id === "string" && this.deps.attachPdf ? await this.throughBrowser(result, workspaceId, through, title) : undefined;
+    if (fetched?.status === "fetched") {
+      await this.deps.attachPdf!(workspaceId, rest.id!, fetched.path, typeof title === "string" ? title : "");
+      const alsoSaved = await this.deps.savesPdfs?.(fetched.browser).catch(() => false);
+      result = { ...result, status: "attached", via: "browser", browser: fetched.browser, ...(alsoSaved ? { alsoInDownloads: true } : {}) };
+    } else if (fetched) {
+      // The page the browser showed is saved with the source; said only when it was.
+      const page = "page" in fetched ? fetched.page : undefined;
+      const saved = page && typeof rest.id === "string" && this.deps.keepPage ? await this.deps.keepPage(workspaceId, rest.id, page, typeof title === "string" ? title : "").catch(() => false) : false;
+      result = { ...result, ...(saved ? { savedPage: true } : {}), browserRoute: WebSearch.notFetched(saved ? fetched : { ...fetched, page: undefined }) };
+      if (saved) this.deps.emit("library-changed");
+    }
+    if (result?.status === "attached") this.deps.emit("library-changed");
+    return result;
+  }
+
+  /** Find PDF for bare metadata (a review's record): downloaded by the host, or fetched through
+   * the browser, either way a file in a temporary folder of its own that the caller takes. */
+  private async findPdfFor(args: { through?: "one" | "many" } & Record<string, unknown>, workspaceId: string) {
+    const { through, ...rest } = args;
+    const result = await this.deps.invoke("web_find_pdf_for", rest, workspaceId);
+    const fetched = await this.throughBrowser(result, workspaceId, through, rest.title);
+    if (fetched?.status === "fetched") return { ...result, status: "downloaded", path: fetched.path, mime: "application/pdf", via: "browser", browser: fetched.browser, url: fetched.from || result.url };
+    // A review's record keeps no page here: the review's own browser saves one when asked.
+    return fetched ? { ...result, browserRoute: WebSearch.notFetched({ ...fetched, page: undefined }) } : result;
   }
 
   /** Adds a work (looked up by its DOI first, when it has one) as the search page does. */

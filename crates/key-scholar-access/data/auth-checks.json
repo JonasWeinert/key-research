@@ -1,0 +1,534 @@
+[
+  {
+    "platform": "tandf",
+    "idp": "https://lse.ac.uk/idp",
+    "date": "2026-09-13",
+    "outcome": "pdf-opened",
+    "detail": "Real Chrome: Requested 15-page PDF rendered in Chrome Scholar Reader; existing session may apply."
+  },
+  {
+    "platform": "tandf",
+    "idp": "https://idp.uni-tuebingen.de/shibboleth",
+    "date": "2026-09-13",
+    "outcome": "sp-login-initiation",
+    "detail": "Real Chrome: T\u00fcbingen login explicitly names Taylor & Francis Online."
+  },
+  {
+    "platform": "wiley",
+    "idp": "https://lse.ac.uk/idp",
+    "date": "2026-09-13",
+    "outcome": "pdf-opened",
+    "detail": "Real Chrome: Requested 10-page PDF rendered; redirect retained branded Wiley subdomain."
+  },
+  {
+    "platform": "wiley",
+    "idp": "https://idp.uni-tuebingen.de/shibboleth",
+    "date": "2026-09-13",
+    "outcome": "sp-login-initiation",
+    "detail": "Real Chrome: Wiley route reached T\u00fcbingen SAML POST login, service label Atypon SP."
+  },
+  {
+    "platform": "elsevier",
+    "idp": "https://lse.ac.uk/idp",
+    "date": "2026-09-13",
+    "outcome": "sp-login-initiation",
+    "detail": "Browser executed the automatic SAML form and reached LSE Microsoft sign-in / T\u00fcbingen service login."
+  },
+  {
+    "platform": "elsevier",
+    "idp": "https://idp.uni-tuebingen.de/shibboleth",
+    "date": "2026-09-13",
+    "outcome": "sp-login-initiation",
+    "detail": "Browser executed the automatic SAML form and reached LSE Microsoft sign-in / T\u00fcbingen service login."
+  },
+  {
+    "platform": "springer",
+    "idp": "https://lse.ac.uk/idp",
+    "date": "2026-09-13",
+    "outcome": "sp-login-initiation",
+    "detail": "Publisher sent a SAML redirect or POST form to the selected institution."
+  },
+  {
+    "platform": "springer",
+    "idp": "https://idp.uni-tuebingen.de/shibboleth",
+    "date": "2026-09-13",
+    "outcome": "sp-login-initiation",
+    "detail": "Publisher sent a SAML redirect or POST form to the selected institution."
+  },
+  {
+    "platform": "nature",
+    "idp": "https://lse.ac.uk/idp",
+    "date": "2026-09-13",
+    "outcome": "sp-login-initiation",
+    "detail": "Publisher sent a SAML redirect or POST form to the selected institution."
+  },
+  {
+    "platform": "nature",
+    "idp": "https://idp.uni-tuebingen.de/shibboleth",
+    "date": "2026-09-13",
+    "outcome": "sp-login-initiation",
+    "detail": "Publisher sent a SAML redirect or POST form to the selected institution."
+  },
+  {
+    "platform": "sage",
+    "idp": "https://lse.ac.uk/idp",
+    "date": "2026-09-13",
+    "outcome": "publisher-return-observed",
+    "detail": "Real Chrome: Observed LSE SAML POST then exact article URL. Screenshot publisher header says access via London School of Economics & Political Sciences; article body still loading, no PDF tested."
+  },
+  {
+    "platform": "sage",
+    "idp": "https://idp.uni-tuebingen.de/shibboleth",
+    "date": "2026-09-13",
+    "outcome": "sp-login-initiation",
+    "detail": "Real Chrome: T\u00fcbingen SAML POST login, service Atypon SP."
+  },
+  {
+    "platform": "oup",
+    "idp": "https://lse.ac.uk/idp",
+    "date": "2026-09-13",
+    "outcome": "sp-login-initiation",
+    "detail": "Publisher sent a SAML redirect or POST form to the selected institution."
+  },
+  {
+    "platform": "oup",
+    "idp": "https://idp.uni-tuebingen.de/shibboleth",
+    "date": "2026-09-13",
+    "outcome": "sp-login-initiation",
+    "detail": "Publisher sent a SAML redirect or POST form to the selected institution."
+  },
+  {
+    "platform": "cambridge",
+    "idp": "https://lse.ac.uk/idp",
+    "date": "2026-09-13",
+    "outcome": "sp-login-initiation",
+    "detail": "Publisher sent a SAML redirect or POST form to the selected institution."
+  },
+  {
+    "platform": "cambridge",
+    "idp": "https://idp.uni-tuebingen.de/shibboleth",
+    "date": "2026-09-13",
+    "outcome": "sp-login-initiation",
+    "detail": "Publisher sent a SAML redirect or POST form to the selected institution."
+  },
+  {
+    "platform": "ieee",
+    "idp": "https://lse.ac.uk/idp",
+    "date": "2026-09-13",
+    "outcome": "sp-login-initiation",
+    "detail": "Publisher sent a SAML redirect or POST form to the selected institution."
+  },
+  {
+    "platform": "ieee",
+    "idp": "https://idp.uni-tuebingen.de/shibboleth",
+    "date": "2026-09-13",
+    "outcome": "institution-not-routed",
+    "detail": "Real Chrome: Real Chrome still stops on Institution Sign In Help; institution may not be enabled."
+  },
+  {
+    "platform": "ovid",
+    "idp": "https://lse.ac.uk/idp",
+    "date": "2026-09-13",
+    "outcome": "login-only-initiation",
+    "detail": "Seven redirects reach the selected IdP. Database-list login only; no PDF return target."
+  },
+  {
+    "platform": "ovid",
+    "idp": "https://idp.uni-tuebingen.de/shibboleth",
+    "date": "2026-09-13",
+    "outcome": "login-only-initiation",
+    "detail": "Seven redirects reach the selected IdP. Database-list login only; no PDF return target."
+  },
+  {
+    "platform": "wk-library",
+    "idp": "https://lse.ac.uk/idp",
+    "date": "2026-09-13",
+    "outcome": "publisher-return-observed",
+    "detail": "Real Chrome: Observed LSE SAML Redirect then Health Library homepage. Page still offers Log In; entitlement not established."
+  },
+  {
+    "platform": "wk-library",
+    "idp": "https://idp.uni-tuebingen.de/shibboleth",
+    "date": "2026-09-13",
+    "outcome": "sp-login-initiation",
+    "detail": "Real Chrome: T\u00fcbingen login names Silverchair Production: Wolters Kluwer Health Library."
+  },
+  {
+    "platform": "degruyter",
+    "idp": "https://lse.ac.uk/idp",
+    "date": "2026-09-13",
+    "outcome": "sp-login-initiation",
+    "detail": "Publisher sent a SAML redirect or POST form to the selected institution."
+  },
+  {
+    "platform": "degruyter",
+    "idp": "https://idp.uni-tuebingen.de/shibboleth",
+    "date": "2026-09-13",
+    "outcome": "sp-login-initiation",
+    "detail": "Publisher sent a SAML redirect or POST form to the selected institution."
+  },
+  {
+    "platform": "brill",
+    "idp": "https://lse.ac.uk/idp",
+    "date": "2026-09-13",
+    "outcome": "publisher-error",
+    "detail": "Real Chrome: IdP fallback reached OpenAthens 500 Authentication failure at Brill SAML receiver."
+  },
+  {
+    "platform": "brill",
+    "idp": "https://idp.uni-tuebingen.de/shibboleth",
+    "date": "2026-09-13",
+    "outcome": "idp-login-only",
+    "detail": "IdP-initiated WUGEN route: LSE Microsoft sign-in observed in browser; T\u00fcbingen login names the expected service. Publisher acceptance and target return are untested."
+  },
+  {
+    "platform": "acs",
+    "idp": "https://lse.ac.uk/idp",
+    "date": "2026-09-13",
+    "outcome": "publisher-return-observed",
+    "detail": "Real Chrome: SAML POST receiver returned to requested paper on current ACS Silverchair article-abstract URL; access-through-institution still offered, PDF entitlement not established."
+  },
+  {
+    "platform": "acs",
+    "idp": "https://idp.uni-tuebingen.de/shibboleth",
+    "date": "2026-09-13",
+    "outcome": "idp-login-only",
+    "detail": "IdP-initiated WUGEN route: LSE Microsoft sign-in observed in browser; T\u00fcbingen login names the expected service. Publisher acceptance and target return are untested."
+  },
+  {
+    "platform": "rsc",
+    "idp": "https://lse.ac.uk/idp",
+    "date": "2026-09-13",
+    "outcome": "sp-login-initiation",
+    "detail": "Publisher sent a SAML redirect or POST form to the selected institution."
+  },
+  {
+    "platform": "rsc",
+    "idp": "https://idp.uni-tuebingen.de/shibboleth",
+    "date": "2026-09-13",
+    "outcome": "sp-login-initiation",
+    "detail": "Publisher sent a SAML redirect or POST form to the selected institution."
+  },
+  {
+    "platform": "emerald",
+    "idp": "https://lse.ac.uk/idp",
+    "date": "2026-09-13",
+    "outcome": "pdf-opened",
+    "detail": "Real Chrome: Returned to matching article after LSE route; clicked observed PDF action, 8-page PDF rendered. Article shows open-access icon, so subscription entitlement not demonstrated."
+  },
+  {
+    "platform": "emerald",
+    "idp": "https://idp.uni-tuebingen.de/shibboleth",
+    "date": "2026-09-13",
+    "outcome": "sp-login-initiation",
+    "detail": "Real Chrome: T\u00fcbingen login names Emerald Insight."
+  },
+  {
+    "platform": "jstor",
+    "idp": "https://lse.ac.uk/idp",
+    "date": "2026-09-13",
+    "outcome": "sp-login-initiation",
+    "detail": "Publisher sent a SAML redirect or POST form to the selected institution."
+  },
+  {
+    "platform": "jstor",
+    "idp": "https://idp.uni-tuebingen.de/shibboleth",
+    "date": "2026-09-13",
+    "outcome": "sp-login-initiation",
+    "detail": "Publisher sent a SAML redirect or POST form to the selected institution."
+  },
+  {
+    "platform": "acm",
+    "idp": "https://lse.ac.uk/idp",
+    "date": "2026-09-13",
+    "outcome": "institution-not-routed",
+    "detail": "Real Chrome: ACM error: organization https://lse.ac.uk/idp has not been recognized; institution picker offered."
+  },
+  {
+    "platform": "acm",
+    "idp": "https://idp.uni-tuebingen.de/shibboleth",
+    "date": "2026-09-13",
+    "outcome": "institution-not-routed",
+    "detail": "Real Chrome: ACM error: organization https://idp.uni-tuebingen.de/shibboleth has not been recognized."
+  },
+  {
+    "platform": "apa",
+    "idp": "https://lse.ac.uk/idp",
+    "date": "2026-09-13",
+    "outcome": "publisher-error",
+    "detail": "Real Chrome: APA still returns Oops publisher error in real Chrome."
+  },
+  {
+    "platform": "apa",
+    "idp": "https://idp.uni-tuebingen.de/shibboleth",
+    "date": "2026-09-13",
+    "outcome": "sp-login-initiation",
+    "detail": "Publisher sent a SAML redirect or POST form to the selected institution."
+  },
+  {
+    "platform": "muse",
+    "idp": "https://lse.ac.uk/idp",
+    "date": "2026-09-13",
+    "outcome": "interactive-challenge",
+    "detail": "Real Chrome: Returned from LSE to requested article path behind Friendly Captcha I am human checkbox; confirmation requested."
+  },
+  {
+    "platform": "muse",
+    "idp": "https://idp.uni-tuebingen.de/shibboleth",
+    "date": "2026-09-13",
+    "outcome": "idp-login-only",
+    "detail": "IdP-initiated WUGEN route: LSE Microsoft sign-in observed in browser; T\u00fcbingen login names the expected service. Publisher acceptance and target return are untested."
+  },
+  {
+    "platform": "aip",
+    "idp": "https://lse.ac.uk/idp",
+    "date": "2026-09-13",
+    "outcome": "pdf-opened",
+    "detail": "Real Chrome: After user-authorized CAPTCHA, returned to requested OA article; clicked observed PDF and verified 19-page PDF rendered via Silverchair. Does not prove subscription entitlement."
+  },
+  {
+    "platform": "aip",
+    "idp": "https://idp.uni-tuebingen.de/shibboleth",
+    "date": "2026-09-13",
+    "outcome": "idp-login-only",
+    "detail": "IdP-initiated WUGEN route: LSE Microsoft sign-in observed in browser; T\u00fcbingen login names the expected service. Publisher acceptance and target return are untested."
+  },
+  {
+    "platform": "annual",
+    "idp": "https://lse.ac.uk/idp",
+    "date": "2026-09-13",
+    "outcome": "sp-login-initiation",
+    "detail": "Browser executed the automatic SAML form and reached LSE Microsoft sign-in / T\u00fcbingen service login."
+  },
+  {
+    "platform": "annual",
+    "idp": "https://idp.uni-tuebingen.de/shibboleth",
+    "date": "2026-09-13",
+    "outcome": "sp-login-initiation",
+    "detail": "Publisher sent a SAML redirect or POST form to the selected institution."
+  },
+  {
+    "platform": "asce",
+    "idp": "https://lse.ac.uk/idp",
+    "date": "2026-09-13",
+    "outcome": "institution-not-routed",
+    "detail": "Real Chrome: ASCE error: organization https://lse.ac.uk/idp has not been recognized."
+  },
+  {
+    "platform": "asce",
+    "idp": "https://idp.uni-tuebingen.de/shibboleth",
+    "date": "2026-09-13",
+    "outcome": "institution-not-routed",
+    "detail": "Real Chrome: ASCE error: organization https://idp.uni-tuebingen.de/shibboleth has not been recognized."
+  },
+  {
+    "platform": "siam",
+    "idp": "https://lse.ac.uk/idp",
+    "date": "2026-09-13",
+    "outcome": "institution-not-routed",
+    "detail": "Real Chrome: SIAM says LSE entity ID has not been recognized; institution discovery offered."
+  },
+  {
+    "platform": "siam",
+    "idp": "https://idp.uni-tuebingen.de/shibboleth",
+    "date": "2026-09-13",
+    "outcome": "sp-login-initiation",
+    "detail": "Real Chrome: SIAM reaches T\u00fcbingen SAML POST login, service Atypon SP."
+  },
+  {
+    "platform": "royal-society",
+    "idp": "https://lse.ac.uk/idp",
+    "date": "2026-09-13",
+    "outcome": "publisher-return-observed",
+    "detail": "Real Chrome: First attempt hit LSE Stale Request. Fresh publisher start reached LSE then returned to Royal Society homepage; entitlement not established."
+  },
+  {
+    "platform": "royal-society",
+    "idp": "https://idp.uni-tuebingen.de/shibboleth",
+    "date": "2026-09-13",
+    "outcome": "sp-login-initiation",
+    "detail": "Real Chrome: T\u00fcbingen login names Silverchair Production: The Royal Society."
+  },
+  {
+    "platform": "mit",
+    "idp": "https://lse.ac.uk/idp",
+    "date": "2026-09-13",
+    "outcome": "publisher-return-observed",
+    "detail": "Real Chrome: MIT homepage returned after SAML POST and displays LONDON SCHOOL OF ECONOMICS institutional badge. No paper fixture or PDF tested."
+  },
+  {
+    "platform": "mit",
+    "idp": "https://idp.uni-tuebingen.de/shibboleth",
+    "date": "2026-09-13",
+    "outcome": "idp-login-only",
+    "detail": "IdP-initiated WUGEN route: LSE Microsoft sign-in observed in browser; T\u00fcbingen login names the expected service. Publisher acceptance and target return are untested."
+  },
+  {
+    "platform": "iop",
+    "idp": "https://lse.ac.uk/idp",
+    "date": "2026-09-13",
+    "outcome": "sp-login-initiation",
+    "detail": "Publisher sent a SAML redirect or POST form to the selected institution."
+  },
+  {
+    "platform": "iop",
+    "idp": "https://idp.uni-tuebingen.de/shibboleth",
+    "date": "2026-09-13",
+    "outcome": "sp-login-initiation",
+    "detail": "Publisher sent a SAML redirect or POST form to the selected institution."
+  },
+  {
+    "platform": "hein",
+    "idp": "https://lse.ac.uk/idp",
+    "date": "2026-09-13",
+    "outcome": "publisher-error",
+    "detail": "Real Chrome: First attempt LSE Stale Request; fresh retry reached OpenAthens 500 Authentication failure at wshein SAML receiver."
+  },
+  {
+    "platform": "hein",
+    "idp": "https://idp.uni-tuebingen.de/shibboleth",
+    "date": "2026-09-13",
+    "outcome": "idp-login-only",
+    "detail": "IdP-initiated WUGEN route: LSE Microsoft sign-in observed in browser; T\u00fcbingen login names the expected service. Publisher acceptance and target return are untested."
+  },
+  {
+    "platform": "proquest",
+    "idp": "https://lse.ac.uk/idp",
+    "date": "2026-09-13",
+    "outcome": "publisher-error",
+    "detail": "Real Chrome: IdP fallback also fails: ProQuest SAML2 POST receiver reports Blocked unacceptable redirect location for the article fixture."
+  },
+  {
+    "platform": "proquest",
+    "idp": "https://idp.uni-tuebingen.de/shibboleth",
+    "date": "2026-09-13",
+    "outcome": "idp-login-only",
+    "detail": "IdP-initiated WUGEN route: LSE Microsoft sign-in observed in browser; T\u00fcbingen login names the expected service. Publisher acceptance and target return are untested."
+  },
+  {
+    "platform": "ebook-central",
+    "idp": "https://lse.ac.uk/idp",
+    "date": "2026-09-13",
+    "outcome": "resource-access-denied",
+    "detail": "Real Chrome: Returned to the historical Syracuse-scoped fixture, which says current-country access is not allowed. This is not an LSE-scoped resource and does not establish LSE availability."
+  },
+  {
+    "platform": "ebook-central",
+    "idp": "https://idp.uni-tuebingen.de/shibboleth",
+    "date": "2026-09-13",
+    "outcome": "idp-login-only",
+    "detail": "IdP-initiated WUGEN route: LSE Microsoft sign-in observed in browser; T\u00fcbingen login names the expected service. Publisher acceptance and target return are untested."
+  },
+  {
+    "platform": "ebsco",
+    "idp": "https://lse.ac.uk/idp",
+    "date": "2026-09-13",
+    "outcome": "sp-login-initiation",
+    "detail": "Publisher sent a SAML redirect or POST form to the selected institution."
+  },
+  {
+    "platform": "ebsco",
+    "idp": "https://idp.uni-tuebingen.de/shibboleth",
+    "date": "2026-09-13",
+    "outcome": "sp-login-initiation",
+    "detail": "Publisher sent a SAML redirect or POST form to the selected institution."
+  },
+  {
+    "platform": "scopus",
+    "idp": "https://lse.ac.uk/idp",
+    "date": "2026-09-13",
+    "outcome": "sp-login-initiation",
+    "detail": "Browser executed the automatic SAML form and reached LSE Microsoft sign-in / T\u00fcbingen service login."
+  },
+  {
+    "platform": "scopus",
+    "idp": "https://idp.uni-tuebingen.de/shibboleth",
+    "date": "2026-09-13",
+    "outcome": "sp-login-initiation",
+    "detail": "Browser executed the automatic SAML form and reached LSE Microsoft sign-in / T\u00fcbingen service login."
+  },
+  {
+    "platform": "scival",
+    "idp": "https://lse.ac.uk/idp",
+    "date": "2026-09-13",
+    "outcome": "sp-login-initiation",
+    "detail": "Browser executed the automatic SAML form and reached LSE Microsoft sign-in / T\u00fcbingen service login."
+  },
+  {
+    "platform": "scival",
+    "idp": "https://idp.uni-tuebingen.de/shibboleth",
+    "date": "2026-09-13",
+    "outcome": "sp-login-initiation",
+    "detail": "Browser executed the automatic SAML form and reached LSE Microsoft sign-in / T\u00fcbingen service login."
+  },
+  {
+    "platform": "reaxys",
+    "idp": "https://lse.ac.uk/idp",
+    "date": "2026-09-13",
+    "outcome": "login-only-initiation",
+    "detail": "Official /services/oauth/shibboleth-sso return endpoint tested in browser for both institutions. Resource deep-link return is not established."
+  },
+  {
+    "platform": "reaxys",
+    "idp": "https://idp.uni-tuebingen.de/shibboleth",
+    "date": "2026-09-13",
+    "outcome": "login-only-initiation",
+    "detail": "Official /services/oauth/shibboleth-sso return endpoint tested in browser for both institutions. Resource deep-link return is not established."
+  },
+  {
+    "platform": "wos",
+    "idp": "https://lse.ac.uk/idp",
+    "date": "2026-09-13",
+    "outcome": "publisher-error",
+    "detail": "Real Chrome: Web of Science returned Institutional Sign In error, SHIBBOLETH_ERROR 50147; organization access may be unavailable."
+  },
+  {
+    "platform": "wos",
+    "idp": "https://idp.uni-tuebingen.de/shibboleth",
+    "date": "2026-09-13",
+    "outcome": "idp-login-only",
+    "detail": "IdP-initiated WUGEN route: LSE Microsoft sign-in observed in browser; T\u00fcbingen login names the expected service. Publisher acceptance and target return are untested."
+  },
+  {
+    "platform": "boa",
+    "idp": "https://lse.ac.uk/idp",
+    "date": "2026-09-13",
+    "outcome": "sp-login-initiation",
+    "detail": "Publisher sent a SAML redirect or POST form to the selected institution."
+  },
+  {
+    "platform": "boa",
+    "idp": "https://idp.uni-tuebingen.de/shibboleth",
+    "date": "2026-09-13",
+    "outcome": "institution-not-routed",
+    "detail": "Real Chrome: Real Chrome returns to LibLynx Where Are You From picker instead of T\u00fcbingen."
+  },
+  {
+    "platform": "westlaw",
+    "idp": "https://lse.ac.uk/idp",
+    "date": "2026-09-13",
+    "outcome": "sp-login-initiation",
+    "detail": "Publisher sent a SAML redirect or POST form to the selected institution."
+  },
+  {
+    "platform": "westlaw",
+    "idp": "https://idp.uni-tuebingen.de/shibboleth",
+    "date": "2026-09-13",
+    "outcome": "institution-not-routed",
+    "detail": "Real Chrome: Real Chrome still returns OnePass institution picker, with no T\u00fcbingen redirect."
+  },
+  {
+    "platform": "nejm",
+    "idp": "https://lse.ac.uk/idp",
+    "date": "2026-09-13",
+    "outcome": "terms-required",
+    "detail": "Real Chrome: HTTPS publisher ssostart with relative return target avoids invalid RelayState and reaches NEJM authenticateSharedSP Terms and Conditions acceptance. Did not accept."
+  },
+  {
+    "platform": "nejm",
+    "idp": "https://idp.uni-tuebingen.de/shibboleth",
+    "date": "2026-09-13",
+    "outcome": "sp-login-initiation",
+    "detail": "Real Chrome: HTTPS publisher-start route reaches T\u00fcbingen login naming New England Journal of Medicine."
+  }
+]

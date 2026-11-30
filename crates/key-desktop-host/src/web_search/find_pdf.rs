@@ -62,9 +62,13 @@ impl WebSearch {
     /// The places to try for this source, best first, and the page to open when none works.
     pub fn pdf_candidates(&self, source: &Json, email: Option<&str>) -> (Vec<Candidate>, Option<String>) {
         let mut out: Vec<Candidate> = Vec::new();
+        // An open copy known only by its page: the PDF's own address goes first where the
+        // site's addresses give it (key-scholar-access `direct_pdf`), then the page as given.
         let mut push = |url: String, via: &'static str| {
-            if web_url(&url) && !out.iter().any(|c| c.url == url) {
-                out.push(Candidate { url, via });
+            for url in key_scholar_access::direct_pdf(&url).into_iter().chain([url]) {
+                if web_url(&url) && !out.iter().any(|c| c.url == url) {
+                    out.push(Candidate { url, via });
+                }
             }
         };
         let doi = bare_doi(field(source, "doi")).filter(|d| d.starts_with("10."));
@@ -80,6 +84,12 @@ impl WebSearch {
                     push(url, "openalex");
                 }
                 landing = work.landing_url.clone().filter(|u| !u.ends_with(".pdf"));
+                // An open-access work whose record has no PDF link: its page may give one.
+                if work.pdf_url.is_none() && work.open_access == Some(true) {
+                    if let Some(pdf) = landing.as_deref().and_then(key_scholar_access::direct_pdf) {
+                        push(pdf, "openalex");
+                    }
+                }
             }
         }
         if let (Some(doi), Some(email)) = (doi.as_deref(), email.filter(|e| e.contains('@'))) {

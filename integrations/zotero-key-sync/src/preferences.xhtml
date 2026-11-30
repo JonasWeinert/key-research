@@ -1,7 +1,8 @@
 <vbox id="key-sync-prefs" onload="KeySyncPrefs.init(window)">
   <groupbox>
     <label><html:h2>Key</html:h2></label>
-    <html:p>Key keeps the collections or papers you choose in step with this library while both apps are open, and catches up on changes made while Key was closed. Key only reads from Zotero.</html:p>
+    <html:p>Key keeps the collections or papers you choose in step with this library while both apps are open, and catches up on changes made while Key was closed. Key reads from Zotero; it changes items here only if you turn on “Send changes back to Zotero” in Key.</html:p>
+    <checkbox id="key-sync-allow-write" label="Let Key change items in this library"/>
   </groupbox>
   <groupbox>
     <label><html:h2>Pairing code</html:h2></label>

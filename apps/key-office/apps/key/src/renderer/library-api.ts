@@ -411,6 +411,8 @@ export interface AppSettings {
   signInNotice?: boolean;
   /** The browser passkey sign-ins are finished in. */
   signInBrowser?: "default" | "chrome" | "edge" | "brave" | "arc" | "vivaldi" | "chromium" | "firefox" | "safari";
+  /** Institutional access: the institution, and the browser route for PDFs and its pace. */
+  access?: import("../shared/access").AccessSetting;
 }
 export interface AppInfo {
   version: string;
@@ -459,6 +461,10 @@ export interface Bridge {
   zoteroPlugin(action?: "wake" | "status" | "install" | "restart" | "open"): Promise<{ file: string | null; install?: ZoteroInstall; error?: string } | null>;
   /** A file chosen in an open or save panel, or null. */
   choosePath(request: { mode: "open" | "save" | "folder"; title?: string; defaultPath?: string; extensions?: string[]; filterName?: string; allowFolders?: boolean }): Promise<string | null>;
+  /** Whether a source's PDF is being looked for because the reader asked to open it. */
+  findPdfState?(workspaceId: string, sourceId: string): Promise<{ busy: boolean }>;
+  /** Several files (and folders, when allowed) at once; empty when cancelled. */
+  choosePaths?(request: { title?: string; allowFolders?: boolean }): Promise<string[]>;
   openPath(path: string): Promise<void>;
   revealPath(path: string): Promise<void>;
   writeClipboard?(data: { text: string; html?: string; rtf?: string }): Promise<void>;
@@ -480,6 +486,10 @@ export interface ZoteroOptions {
   notes: boolean;
   annotations: boolean;
   mirrorCollections: boolean;
+  /** A sync also sends changes made in Key to Zotero (set through `writeBack` of the configure command). */
+  writeBack?: boolean;
+  /** With `writeBack`: also what Key changed on its own, not only edits made by hand (`writeBackAll` of the configure command). */
+  writeBackAll?: boolean;
 }
 export interface ZoteroCounts {
   items: number;
@@ -516,6 +526,9 @@ export interface ZoteroReport {
   linkedFiles: number;
   missingFiles: number;
   skipped: number;
+  /** Items whose changes made in Key were written to Zotero. */
+  pushed?: number;
+  pushFailed?: number;
   unlinked?: number;
   conflictCount: number;
   conflicts: ZoteroConflict[];
@@ -568,6 +581,10 @@ export interface ZoteroSyncStatus {
   options?: ZoteroOptions | null;
   items: number;
   report?: ZoteroReport | null;
+  /** Sending changes back: "on", "plugin" (Zotero's plugin cannot write yet) or "read-only". */
+  writeBack?: "on" | "plugin" | "read-only" | null;
+  /** Changes Zotero could not take last time; the next sync sends them again. */
+  pushPending?: boolean;
 }
 export interface ZoteroSyncOutcome {
   ran: boolean;

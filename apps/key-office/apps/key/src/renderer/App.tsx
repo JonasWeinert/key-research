@@ -21,7 +21,7 @@ import { dismissAll, useDismiss, within } from "@key-reader/ui/dismiss";
 import { ROW_PX } from "./sidebar-budget";
 import WorkspaceSection, { type WorkspaceEntry } from "./WorkspaceSection";
 import { hasExternalDrop, hasItemDrag, importDrop, inboxCollection, readItemDrag, setItemDrag } from "./item-links";
-import { describeCount, sendToCanvas, sendToNote, setShellContext, toast } from "./item-actions";
+import { describeCount, endToast, sendToCanvas, sendToNote, setShellContext, stayingToast, toast } from "./item-actions";
 import { ItemLayer, onShowInInspector, selectItems, useSelectedItems } from "./item-ui";
 import Inspector from "./Inspector";
 import CommandCenter from "./CommandCenter";
@@ -626,14 +626,30 @@ export default function App() {
   })();
   // The browser's quiet notes: a finished download, a PDF that could not be opened.
   useEffect(() => api().on("browser-notice", (value) => toast(String((value as { message?: string })?.message ?? ""))), []);
+  // A PDF fetched through the person's browser waits for them there (a sign-in, a check, a
+  // click through to the PDF): said here until it is over, with the way to that tab.
+  useEffect(
+    () =>
+      api().on("access-needs-you", (value) => {
+        const need = value as { jobId: string; over?: boolean; what?: "sign-in" | "check" | "page"; host?: string; title?: string; browser?: { name: string } };
+        const name = `access:${need.jobId}`;
+        if (need.over) return endToast(name);
+        const browser = need.browser?.name ?? "your browser";
+        const article = need.title ? `“${need.title.length > 60 ? `${need.title.slice(0, 58)}…` : need.title}”` : "this article";
+        const what = need.what === "check" ? `${need.host || "The site"} wants to check that you are human` : need.what === "page" ? `${need.host || "The page"} does not show the PDF by itself: open it there` : `Sign in${need.host ? ` at ${need.host}` : ""}`;
+        stayingToast(name, `${what} in ${browser} to get ${article}.`, { label: `Show in ${browser}`, run: () => void (window as unknown as { key: { access?(action: string, payload?: unknown): Promise<unknown> } }).key.access?.("show", need.jobId) });
+      }),
+    [],
+  );
   useEffect(() => api().on("toggle-inspector", () => setInspectorOpen((open) => !open)), []);
   const switchWorkspace = (id: string, newWindow = false) =>
     task(() => api().tabAction("switch-workspace", { workspaceId: id, newWindow }));
   const [switcherRequest, setSwitcherRequest] = useState(0);
   // The Zotero sheet, from the status bar or the library's Add menu, over any tab.
-  const [zoteroSheet, setZoteroSheet] = useState(false);
+  const [zoteroSheet, setZoteroSheet] = useState<boolean | "import" | "sync">(false);
   useEffect(() => {
-    const open = () => setZoteroSheet(true);
+    // The Add sheet opens it on a mode's second step (`detail.mode`); otherwise at the start.
+    const open = (e: Event) => setZoteroSheet((e as CustomEvent<{ mode?: "import" | "sync" } | undefined>).detail?.mode ?? true);
     window.addEventListener("key:open-zotero", open);
     return () => window.removeEventListener("key:open-zotero", open);
   }, []);
@@ -1438,6 +1454,7 @@ export default function App() {
           workspaceId={workspaceId}
           // The window's own workspace: another one syncing already is not this one's setup.
           target={workspaceId ?? undefined}
+          initialMode={zoteroSheet === true ? undefined : zoteroSheet}
           onClose={() => setZoteroSheet(false)}
           onDone={(workspace, report, mode) => {
             toast(mode === "sync" ? `“${workspace.name}” is now in sync with Zotero` : `Imported ${report.items.toLocaleString()} items from Zotero into “${workspace.name}”`);

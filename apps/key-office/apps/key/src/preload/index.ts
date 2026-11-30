@@ -33,6 +33,7 @@ contextBridge.exposeInMainWorld("key", {
   importPaths: (workspaceId: string, paths: string[], collectionId?: string) =>
     ipcRenderer.invoke("key:import-paths", workspaceId, paths, collectionId),
   choosePath: (request: unknown) => ipcRenderer.invoke("key:choose-path", request),
+  choosePaths: (request: unknown) => ipcRenderer.invoke("key:choose-paths", request),
   openPath: (path: string) => ipcRenderer.invoke("key:open-path", path),
   revealPath: (path: string) => ipcRenderer.invoke("key:reveal-path", path),
   writeClipboard: (data: { text: string; html?: string; rtf?: string }) => ipcRenderer.invoke("key:write-clipboard", data),
@@ -54,6 +55,8 @@ contextBridge.exposeInMainWorld("key", {
   readerAnalysis: () => ipcRenderer.invoke("key:reader-analysis"),
   readerReanalyze: () => ipcRenderer.invoke("key:reader-reanalyze"),
   readerOpenSource: (sourceId: string) => ipcRenderer.invoke("key:reader-open-source", sourceId),
+  readerReadSource: (sourceId: string) => ipcRenderer.invoke("key:reader-read-source", sourceId),
+  findPdfState: (workspaceId: string, sourceId: string) => ipcRenderer.invoke("key:find-pdf-state", workspaceId, sourceId),
   readerOpenItem: (item: unknown) => ipcRenderer.invoke("key:reader-open-item", item),
   readerResult: (direction: number) =>
     ipcRenderer.invoke("key:reader-result", direction),
@@ -72,6 +75,7 @@ contextBridge.exposeInMainWorld("key", {
   addFromSource: (request: { origin: { workspaceId: string; sourceId?: string | null }; work: Record<string, unknown> }) => ipcRenderer.invoke("key:add-from-source", request),
   addFromSourceDone: (requestId: string, result: unknown) => ipcRenderer.invoke("key:add-from-source-done", requestId, result),
   proxies: (action: string, payload?: unknown) => ipcRenderer.invoke("key:proxies", action, payload),
+  access: (action: string, payload?: unknown) => ipcRenderer.invoke("key:access", action, payload),
   readerState: (state: unknown) => ipcRenderer.send("key:reader-state", state),
   // The status bar (shared/status-items.ts): a native view's own items, and their clicks.
   setStatusItems: (items: unknown) => ipcRenderer.send("key:status-items", items),
@@ -139,6 +143,8 @@ contextBridge.exposeInMainWorld("key", {
         "status-items",
         "app-notice",
         "proxies-changed",
+        "access-changed",
+        "access-needs-you", "find-pdf-state",
         "embedded-browser",
         "add-from-source",
         "full-screen",

@@ -8,6 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import { browserSession } from "./profile";
+import { capturePage } from "./snapshot";
 import { isPdfFile } from "./temp-pdfs";
 import { citationPdfUrl, looksLikePdf, navigable, pdfTitle, safeFileName, systemUrl, uniqueName, webUrl } from "./urls";
 
@@ -140,6 +141,29 @@ export class BrowserService {
       await contents.loadURL(web);
       await wait(settleMs);
       return work(contents);
+    });
+  }
+
+  /** A page another browser handed over as HTML (the person's own, where they are signed in),
+   * saved like any page Key loads itself: shown off screen without its scripts (their tags and
+   * handlers are taken out, and the policy refuses what is left), so that only its markup is
+   * read; its stylesheets and images are fetched by Key and put inside. */
+  async snapshotOf(html: string, url: string, { timeoutMs = 45_000 } = {}) {
+    const web = webUrl(url);
+    if (!web) throw Error("Use an HTTP or HTTPS URL");
+    const inert = html
+      .replace(/<script\b[\s\S]*?<\/script\s*>/gi, "")
+      .replace(/<(iframe|object|embed)\b[\s\S]*?<\/\1\s*>/gi, "")
+      .replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "");
+    const head = `<meta http-equiv="Content-Security-Policy" content="script-src 'none'; frame-src 'none'; object-src 'none'"><base href="${web.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`)}">`;
+    const page = /<head[^>]*>/i.test(inert) ? inert.replace(/<head[^>]*>/i, (m) => m + head) : head + inert;
+    // Shown from a data address, which has a length limit.
+    const address = `data:text/html;charset=utf-8;base64,${Buffer.from(page, "utf8").toString("base64")}`;
+    if (address.length > 2_000_000) throw Error("The page is too large to keep");
+    return withPage(timeoutMs, async (contents) => {
+      await contents.loadURL(address, { baseURLForDataURL: web });
+      await wait(600);
+      return capturePage(contents, { url: web });
     });
   }
 

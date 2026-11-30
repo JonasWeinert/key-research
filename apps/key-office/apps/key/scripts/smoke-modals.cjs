@@ -90,7 +90,7 @@ const MARGIN = 20;
         let r = await settled(`Settings at ${tag}`);
         result.modals[`settings-${tag}`] = r;
         if (!dark) {
-          for (const section of ["Workspaces", "Citations", "Search & indexing", "Privacy & network", "Services & API keys", "AI assistant", "About Key", "General", "Web & browser"]) {
+          for (const section of ["Workspaces", "Citations", "Search & indexing", "Privacy & network", "Services & API keys", "AI assistant", "About Key", "General", "Web & browser", "Library access"]) {
             await modal().getByRole("navigation", { name: "Key Settings sections" }).getByRole("button", { name: section, exact: true }).click();
             await page.waitForTimeout(400);
             const a = await settled(`Settings (${section}) at ${tag}`);
@@ -98,24 +98,6 @@ const MARGIN = 20;
             const b = await rect();
             assert.ok(Math.abs(a.height - b.height) < 1, `Settings (${section}) changed size while shown: ${a.height} → ${b.height}`);
             result.modals[`settings-${section}-${tag}`] = Math.round(b.height);
-          }
-          // The proxy sheet inside Settings stays inside Settings and the window.
-          const add = modal().getByRole("button", { name: "Add proxy…", exact: true });
-          await add.waitFor();
-          {
-            await add.scrollIntoViewIfNeeded();
-            await add.click();
-            const sheet = page.locator(".kx-proxy-sheet");
-            await sheet.waitFor();
-            await page.waitForTimeout(300);
-            const inner = await sheet.evaluate((el) => {
-              const r = el.getBoundingClientRect();
-              return { y: r.y, bottom: r.bottom, x: r.x, right: r.right, vw: innerWidth, vh: innerHeight };
-            });
-            assert.ok(inner.y >= 0 && inner.bottom <= inner.vh - MARGIN + 0.5 && inner.x >= MARGIN - 0.5 && inner.right <= inner.vw - MARGIN + 0.5, `The proxy sheet leaves the window at ${tag}: ${JSON.stringify(inner)}`);
-            await shot(`proxy-${tag}`);
-            await sheet.getByRole("button", { name: "Cancel", exact: true }).click();
-            await sheet.waitFor({ state: "detached" });
           }
         }
         await shot(`settings-${tag}-${mode}`);

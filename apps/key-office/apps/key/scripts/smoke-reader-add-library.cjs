@@ -169,6 +169,20 @@ const { tmpdir } = require("node:os");
     if (!work) throw Error(`The added work is not in the library: ${title} ${JSON.stringify(added)}`);
     if (!work.collections.includes(opened.collectionId)) throw Error("The added work is not in the reading source's collection");
     result.card = { title, collections: work.collections };
+    // Added to be read: its page opens in a Key tab (by its DOI, or its link), where Key says
+    // it is finding the PDF; the work has no file yet.
+    const addedSource = await shell.evaluate(({ w, id }) => window.key.invoke("store_source", { id }, w), { w: opened.workspaceId, id: work.id });
+    const landing = addedSource.doi ? `doi.org/${addedSource.doi}`.toLowerCase() : (addedSource.url || "").toLowerCase();
+    if (landing) {
+      let pageTab;
+      for (let i = 0; i < 60 && !pageTab; i++) {
+        const state = await shell.evaluate(() => window.key.tabs());
+        pageTab = state.tabs.flatMap((t) => t.views).find((v) => v.kind === "web" && (v.web?.url || "").toLowerCase().includes(landing.replace(/^https?:\/\//, "")));
+        if (!pageTab) await pdf.waitForTimeout(250);
+      }
+      if (!pageTab) throw Error(`Adding from the reader did not open the work's page (${landing})`);
+      result.readTab = pageTab.web.url;
+    }
 
     // 2. The expanded card says In library too; In library opens the source page.
     const details = pdf.locator(".pdfjs-cite-card [aria-label='Show details']");

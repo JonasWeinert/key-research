@@ -8,6 +8,8 @@ description = "Bibliographic import and export for the Key library: BibTeX, BibL
 [dependencies]
 key-store = { path = "../key-store" }
 key-cite = { path = "../key-cite" }
+rusqlite = { version = "0.40.2", features = ["bundled"] }
+sha2.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 unicode-normalization = "0.1.25"

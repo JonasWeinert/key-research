@@ -1,7 +1,14 @@
 # Key Sync for Zotero
 
 A Zotero plugin that keeps Key in step with a Zotero library, instead of a one-time import.
-It targets Zotero 7, 8 and 9 (tested on Zotero 9.0.6) and only reads from Zotero.
+It targets Zotero 7, 8 and 9 (reading tested on Zotero 9.0.6). It reads from Zotero, and from
+1.1.0 also writes the changes Key sends when the user turns on **Send changes back to Zotero**
+in Key: fields, creators, tags and collection filing of existing items. **Let Key change items
+in this library** in Zotero → Settings → Key Sync switches that off on Zotero's side. The write
+path uses Zotero's item API (`setField`, `setCreators`, `addTag`, `removeTag`,
+`addToCollection`, `removeFromCollection`, `Zotero.ItemFields.getFieldIDFromTypeAndBase`),
+read against Zotero's source on its main branch. It is covered by the protocol tests and
+Key's in-memory plugin, not yet by a run inside Zotero.
 
 ## Install
 
@@ -52,6 +59,7 @@ All bodies are JSON. Send `Authorization: Bearer <pairing code>`.
 | `POST items` `{libraryID, keys}` | Those items (a child key returns its top-level item); `missing` lists keys that no longer exist. |
 | `GET changes?since=&epoch=&libraryID=` | `{epoch, seq, floor, more, resyncRequired, changes: [{seq, kind, op, key, libraryID}]}`. `kind` is `item`, `collection`, `library` (refetch it all) or `ping`; `op` is `upsert` or `delete`. `resyncRequired` when the journal cannot answer (another epoch, dropped entries, or a lost save). |
 | `GET versions?libraryID=` | Every top-level item's key, version, modification date and whether it is in the trash, for a full reconcile. |
+| `POST write` `{libraryID, items: [write]}` | Changes existing items (at most 100 per request). A write is `{key, stamp, fields: [{id, names, value}], creators?, addTags, removeTags, addCollections, removeCollections}`: each field goes to the first of `names` the item's type has (an empty `value` clears it), `creators` replaces the list. Nothing is saved unless the item's stamp still equals `stamp`. Answers `{results: [{key, ok, error, skipped}], items}`: `error` is `stale`, `missing`, `trashed`, `read-only` or `unsupported`; `skipped` lists the `id`s of fields the type lacks; `items` are the written items as they are now. 403 when writing is switched off; the handshake's `write` says so beforehand. |
 | `POST ping` | Asks Key to sync at its next check. |
 
 An item record has `key, itemType, dateAdded, dateModified, deleted, fields, creators, tags,

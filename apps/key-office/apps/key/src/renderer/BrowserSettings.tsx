@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { Group, Row } from "./Settings";
-import LibraryAccess from "./LibraryAccess";
 import type { AppSettings } from "./library-api";
 import { hintText } from "./help-content";
 
@@ -147,7 +146,6 @@ export default function BrowserSettings({ settings, onSettings }: { settings?: A
       </Row>
     </Group>
     {settings && onSettings && <SignInSettings settings={settings} onSettings={onSettings} />}
-    <LibraryAccess />
     </>
   );
 }

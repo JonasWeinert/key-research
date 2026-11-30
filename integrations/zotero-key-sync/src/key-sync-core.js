@@ -13,6 +13,8 @@ var KeySyncCore = (() => {
   const CHANGES_PAGE = 2000;
   const ITEMS_PAGE = 100;
   const ITEMS_PAGE_MAX = 500;
+  /** Items changed by one write request. */
+  const WRITE_MAX = 100;
 
   const randomId = (bytes = 16) => {
     const a = new Uint8Array(bytes);
@@ -130,6 +132,31 @@ var KeySyncCore = (() => {
     return { type: "all" };
   };
 
+  /** One item's write as the adapter gets it: only strings and lists of strings. */
+  const normalizeWrite = (op) => {
+    const strings = (v) => (Array.isArray(v) ? v.filter((s) => typeof s === "string" && s) : []);
+    const text = (v) => (typeof v === "string" ? v : "");
+    const write = {
+      key: text(op && op.key),
+      stamp: op && typeof op.stamp === "string" ? op.stamp : null,
+      fields: (Array.isArray(op && op.fields) ? op.fields : [])
+        .filter((f) => f && typeof f === "object")
+        .map((f) => ({ id: text(f.id), names: strings(f.names), value: f.value === null || f.value === undefined ? "" : String(f.value) })),
+      creators: null,
+      addTags: strings(op && op.addTags),
+      removeTags: strings(op && op.removeTags),
+      addCollections: strings(op && op.addCollections),
+      removeCollections: strings(op && op.removeCollections),
+    };
+    if (Array.isArray(op && op.creators)) {
+      write.creators = op.creators
+        .filter((c) => c && typeof c === "object")
+        .map((c) => (typeof c.name === "string" && c.name ? { creatorType: text(c.creatorType), name: c.name } : { creatorType: text(c.creatorType), firstName: text(c.firstName), lastName: text(c.lastName) }))
+        .filter((c) => c.name || c.lastName || c.firstName);
+    }
+    return write;
+  };
+
   /**
    * The /key-sync endpoints over a library adapter:
    *   libraries() → [{libraryID, name, type, editable}]
@@ -138,15 +165,18 @@ var KeySyncCore = (() => {
    *   scopeKeys(libraryID, scope) → top-level item keys, in a stable order
    *   records(libraryID, keys) → {records, missing}; child keys resolve to their top-level item
    *   versions(libraryID) → [{key, version, dateModified, deleted}] for top-level items
+   *   write(libraryID, writes) → {results: [{key, ok, error, skipped}], items: records}; optional,
+   *     an adapter without it is read-only. canWrite() → false switches it off.
    */
   function createAPI({ journal, adapter, token, version, zoteroVersion, onChange }) {
     const libraryOf = (value) => {
       const n = Number(value);
       return Number.isSafeInteger(n) && n > 0 ? n : adapter.defaultLibraryID();
     };
+    const canWrite = () => typeof adapter.write === "function" && (typeof adapter.canWrite !== "function" || !!adapter.canWrite());
     const routes = {
       async handshake(req, authorized) {
-        const base = { name: "key-sync", protocol: PROTOCOL, version, zotero: zoteroVersion(), paired: authorized };
+        const base = { name: "key-sync", protocol: PROTOCOL, version, zotero: zoteroVersion(), paired: authorized, write: canWrite() };
         if (!authorized) return json(200, base);
         return json(200, {
           ...base,
@@ -190,13 +220,23 @@ var KeySyncCore = (() => {
         const next = offset + limit < all.length ? offset + limit : null;
         return json(200, { libraryID, seq, epoch: journal.epoch, items: records, missing, total: all.length, next });
       },
+      /** Changes items as Key asks: fields, creators, tags and filing of items Zotero has. */
+      async write(req) {
+        if (!canWrite()) return json(403, { error: "read-only" });
+        const body = req.data && typeof req.data === "object" ? req.data : {};
+        const libraryID = libraryOf(body.libraryID ?? param(req.searchParams, "libraryID"));
+        const writes = (Array.isArray(body.items) ? body.items : []).slice(0, WRITE_MAX).map(normalizeWrite).filter((w) => w.key);
+        const { results, items } = await adapter.write(libraryID, writes);
+        onChange && onChange();
+        return json(200, { libraryID, seq: journal.seq, epoch: journal.epoch, results, items });
+      },
       async ping() {
         journal.record("ping", "upsert", null, "");
         onChange && onChange();
         return json(200, { seq: journal.seq });
       },
     };
-    const methods = { handshake: ["GET"], collections: ["GET"], changes: ["GET"], versions: ["GET"], items: ["POST"], ping: ["POST"] };
+    const methods = { handshake: ["GET"], collections: ["GET"], changes: ["GET"], versions: ["GET"], items: ["POST"], write: ["POST"], ping: ["POST"] };
 
     return {
       routes: Object.keys(routes),
@@ -222,6 +262,6 @@ var KeySyncCore = (() => {
   /** Maps Zotero's annotation type names onto the numbers its database uses. */
   const ANNOTATION_TYPES = { highlight: 1, note: 2, image: 3, ink: 4, underline: 5, text: 6 };
 
-  return { PROTOCOL, Journal, createAPI, normalizeScope, randomId, ANNOTATION_TYPES, CHANGES_PAGE };
+  return { PROTOCOL, Journal, createAPI, normalizeScope, normalizeWrite, randomId, ANNOTATION_TYPES, CHANGES_PAGE };
 })();
 if (typeof module !== "undefined") module.exports = KeySyncCore;

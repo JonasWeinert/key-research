@@ -1,5 +1,5 @@
-// Records in: files (RIS, BibTeX, EndNote XML, CSV/TSV, CSL-JSON through key-biblio; PubMed
-// MEDLINE/.nbib here), library sources, and database search results; then de-duplication against
+// Records in: files (RIS, BibTeX, EndNote XML and tagged, PubMed MEDLINE/.nbib, MODS, CSV/TSV,
+// CSL-JSON, all through key-biblio), library sources, and database search results; then de-duplication against
 // what the review already has with the library's duplicate matcher (key_store::duplicates).
 use crate::events::uuid7;
 use crate::model::RecordMeta;
@@ -78,16 +78,14 @@ pub fn from_source(source: &Source) -> RecordMeta {
 
 /// Detects the format and reads the records.
 pub fn parse_file(content: &str, file_name: Option<&str>) -> Result<ParsedFile, String> {
-    let lower = file_name.unwrap_or("").to_ascii_lowercase();
-    let head = content.trim_start_matches('\u{feff}').trim_start();
-    if lower.ends_with(".nbib") || lower.ends_with(".medline") || head.starts_with("PMID-") || head.starts_with("PMID -") {
+    let format = key_biblio::detect(content, file_name).ok_or("Key cannot tell this file's format. Use RIS, BibTeX, EndNote XML, PubMed (.nbib) or CSV.")?;
+    if format == key_biblio::Format::Medline {
         let records = parse_medline(content);
         if records.is_empty() {
             return Err("No PubMed records found in this file".into());
         }
-        return Ok(ParsedFile { format: "PubMed (MEDLINE)".into(), records, warnings: Vec::new() });
+        return Ok(ParsedFile { format: format.label().into(), records, warnings: Vec::new() });
     }
-    let format = key_biblio::detect(content, file_name).ok_or("Key cannot tell this file's format. Use RIS, BibTeX, EndNote XML, PubMed (.nbib) or CSV.")?;
     let parsed = key_biblio::parse(content, format, &|_, _| {})?;
     let records: Vec<RecordMeta> = parsed.records.iter().map(|r| from_input(&r.source)).collect();
     if records.is_empty() {
@@ -96,85 +94,24 @@ pub fn parse_file(content: &str, file_name: Option<&str>) -> Result<ParsedFile, 
     Ok(ParsedFile { format: format.label().into(), records, warnings: parsed.warnings.iter().map(|w| format!("Line {}: {}", w.line, w.message)).collect() })
 }
 
-/// PubMed's MEDLINE format (.nbib, "Send to: Citation manager"): "TAG - value" lines, values
-/// continued on lines indented by six spaces, records separated by blank lines.
+/// PubMed's MEDLINE format (.nbib), read by key-biblio; the publication types (which
+/// screening rules look at) are kept as a list.
 pub fn parse_medline(content: &str) -> Vec<RecordMeta> {
-    let mut out = Vec::new();
-    let mut fields: Vec<(String, String)> = Vec::new();
-    let flush = |fields: &mut Vec<(String, String)>, out: &mut Vec<RecordMeta>| {
-        if fields.is_empty() {
-            return;
-        }
-        let get = |tag: &str| fields.iter().find(|(t, _)| t == tag).map(|(_, v)| v.clone()).unwrap_or_default();
-        let all = |tag: &str| fields.iter().filter(|(t, _)| t == tag).map(|(_, v)| v.clone()).collect::<Vec<_>>();
-        let mut authors = all("FAU");
-        if authors.is_empty() {
-            authors = all("AU");
-        }
-        let doi = fields
-            .iter()
-            .filter(|(t, _)| t == "LID" || t == "AID")
-            .find_map(|(_, v)| v.strip_suffix("[doi]").map(|d| d.trim().to_string()))
-            .unwrap_or_default();
-        let date = get("DP");
-        let year = date.split_whitespace().next().and_then(|y| y.get(..4)?.parse().ok());
-        let types = all("PT");
-        let item_type = if types.iter().any(|t| t.eq_ignore_ascii_case("Journal Article") || t.contains("Trial") || t.contains("Review")) { "journalArticle" } else { "document" };
-        let mut extra = Map::new();
-        if !types.is_empty() {
-            extra.insert("publicationTypes".into(), Json::from(types.clone()));
-        }
-        let pmc = get("PMC");
-        if !pmc.is_empty() {
-            extra.insert("pmcid".into(), Json::from(pmc));
-        }
-        let mut keywords = all("MH");
-        keywords.extend(all("OT"));
-        let pmid = get("PMID");
-        out.push(RecordMeta {
-            id: uuid7(),
-            title: get("TI"),
-            abstract_text: get("AB"),
-            authors,
-            year,
-            journal: if get("JT").is_empty() { get("TA") } else { get("JT") },
-            volume: get("VI"),
-            issue: get("IP"),
-            pages: get("PG"),
-            url: if pmid.is_empty() { String::new() } else { format!("https://pubmed.ncbi.nlm.nih.gov/{pmid}/") },
-            doi,
-            pmid,
-            item_type: item_type.into(),
-            language: get("LA"),
-            keywords,
-            source_id: None,
-            extra,
-        });
-        fields.clear();
-    };
-    for line in content.trim_start_matches('\u{feff}').lines() {
-        if line.trim().is_empty() {
-            flush(&mut fields, &mut out);
-            continue;
-        }
-        if line.starts_with("      ") {
-            if let Some((_, v)) = fields.last_mut() {
-                v.push(' ');
-                v.push_str(line.trim());
+    let (records, _) = key_biblio::medline::parse(content.trim_start_matches('\u{feff}'), &|_, _| {});
+    records
+        .iter()
+        .map(|record| {
+            let mut meta = from_input(&record.source);
+            // The name review records from PubMed have always carried (screening rules match it).
+            if meta.item_type == "article" {
+                meta.item_type = "journalArticle".into();
             }
-            continue;
-        }
-        if line.len() >= 5 && line.as_bytes().get(4) == Some(&b'-') {
-            let tag = line[..4].trim().to_string();
-            let value = line[5..].trim().to_string();
-            if tag == "PMID" && !fields.is_empty() {
-                flush(&mut fields, &mut out);
+            if let Some(types) = record.source.properties.get("medline.PT").and_then(Json::as_str) {
+                meta.extra.insert("publicationTypes".into(), Json::from(types.split("; ").collect::<Vec<_>>()));
             }
-            fields.push((tag, value));
-        }
-    }
-    flush(&mut fields, &mut out);
-    out
+            meta
+        })
+        .collect()
 }
 
 /// The duplicate matcher's view of a record.

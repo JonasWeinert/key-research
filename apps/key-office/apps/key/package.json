@@ -8,7 +8,7 @@
   "main": "out/main/index.js",
   "scripts": {
     "dev": "electron-vite dev",
-    "build": "electron-vite build",
+    "build": "node ../../extensions/key-browser/build.mjs && electron-vite build",
     "start": "electron .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
@@ -75,6 +75,10 @@
       {
         "from": "../../../key/src-tauri/target/release/key-office-host",
         "to": "backend/key-office-host"
+      },
+      {
+        "from": "../../extensions/key-browser/dist",
+        "to": "browser-extension"
       },
       {
         "from": "../../../key/src-tauri/target/release/llama",

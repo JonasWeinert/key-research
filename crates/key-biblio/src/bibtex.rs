@@ -22,9 +22,33 @@ pub struct RawEntry {
 }
 
 impl RawEntry {
-    fn get(&self, name: &str) -> Option<&str> {
+    pub fn get(&self, name: &str) -> Option<&str> {
         self.fields.iter().find(|(n, _)| n == name).map(|(_, v)| v.as_str())
     }
+}
+
+/// Where an entry sits in the file's text (byte offsets), so a file that belongs to another
+/// app can be changed in place: only the bytes of the values Key changes are rewritten.
+#[derive(Clone, Debug)]
+pub struct EntrySpan {
+    /// The `@`.
+    pub start: usize,
+    /// Just past the closing `}` or `)`.
+    pub end: usize,
+    /// The closing delimiter.
+    pub close: usize,
+    pub key: (usize, usize),
+    /// As in the `RawEntry` (a repeated field has no span: it is never touched).
+    pub fields: Vec<FieldSpan>,
+}
+
+#[derive(Clone, Debug)]
+pub struct FieldSpan {
+    /// Lower-cased, as in `RawEntry::fields`.
+    pub name: String,
+    pub name_span: (usize, usize),
+    /// The whole value as written: delimiters, macros and `#` parts.
+    pub value: (usize, usize),
 }
 
 pub fn looks_like(text: &str) -> bool {
@@ -46,6 +70,8 @@ struct Lexer<'a> {
     at: usize,
     line: usize,
     line_at: usize,
+    /// Where the last part of the value just read ended (before any space after it).
+    value_end: usize,
 }
 
 impl<'a> Lexer<'a> {
@@ -152,6 +178,7 @@ impl<'a> Lexer<'a> {
                 }
                 None => return Err("Unexpected end of file".into()),
             }
+            self.value_end = self.at;
             self.skip_ws();
             if self.peek() == Some(b'#') {
                 self.at += 1;
@@ -177,9 +204,16 @@ fn month_macros() -> HashMap<String, String> {
 
 /// Entries, `@string`s and JabRef groups of a file.
 pub fn parse_raw(text: &str, progress: &dyn Fn(usize, usize)) -> (Vec<RawEntry>, Vec<Warning>, HashMap<String, Vec<String>>) {
-    let mut lexer = Lexer { text, bytes: text.as_bytes(), at: 0, line: 1, line_at: 0 };
+    let (entries, _, warnings, groups) = parse_spans(text, progress);
+    (entries, warnings, groups)
+}
+
+/// `parse_raw` with each entry's place in the text (one span per entry, in the same order).
+pub fn parse_spans(text: &str, progress: &dyn Fn(usize, usize)) -> (Vec<RawEntry>, Vec<EntrySpan>, Vec<Warning>, HashMap<String, Vec<String>>) {
+    let mut lexer = Lexer { text, bytes: text.as_bytes(), at: 0, line: 1, line_at: 0, value_end: 0 };
     let mut macros = month_macros();
     let mut entries = Vec::new();
+    let mut spans = Vec::new();
     let mut warnings = Vec::new();
     let mut groups = HashMap::new();
     let total = text.len();
@@ -216,7 +250,7 @@ pub fn parse_raw(text: &str, progress: &dyn Fn(usize, usize)) -> (Vec<RawEntry>,
             continue;
         }
         lexer.at += 1;
-        let result: Result<Option<RawEntry>, String> = (|| {
+        let result: Result<Option<(RawEntry, EntrySpan)>, String> = (|| {
             if kind == "string" {
                 lexer.skip_ws();
                 let name = lexer.ident().to_ascii_lowercase();
@@ -239,7 +273,9 @@ pub fn parse_raw(text: &str, progress: &dyn Fn(usize, usize)) -> (Vec<RawEntry>,
                 lexer.at += 1;
             }
             let key = text[key_start..lexer.at].trim().to_string();
+            let key_end = key_start + text[key_start..lexer.at].trim_end().len();
             let mut entry = RawEntry { line, kind: kind.clone(), key, fields: Vec::new() };
+            let mut span = EntrySpan { start: entry_start - 1, end: 0, close: 0, key: (key_start, key_end), fields: Vec::new() };
             loop {
                 lexer.skip_ws();
                 match lexer.peek() {
@@ -248,13 +284,17 @@ pub fn parse_raw(text: &str, progress: &dyn Fn(usize, usize)) -> (Vec<RawEntry>,
                         continue;
                     }
                     Some(b) if b == close => {
+                        span.close = lexer.at;
                         lexer.at += 1;
-                        return Ok(Some(entry));
+                        span.end = lexer.at;
+                        return Ok(Some((entry, span)));
                     }
                     None => return Err("Unexpected end of file inside the entry".into()),
                     _ => {}
                 }
+                let name_start = lexer.at;
                 let name = lexer.ident().to_ascii_lowercase();
+                let name_span = (name_start, lexer.at);
                 if name.starts_with('@') {
                     return Err("a “}” is missing, so the next entry starts inside this one".into());
                 }
@@ -266,15 +306,21 @@ pub fn parse_raw(text: &str, progress: &dyn Fn(usize, usize)) -> (Vec<RawEntry>,
                     return Err(format!("Expected “=” after “{name}”"));
                 }
                 lexer.at += 1;
+                lexer.skip_ws();
+                let value_start = lexer.at;
                 let value = lexer.value(&macros)?;
                 if entry.fields.iter().any(|(n, _)| *n == name) {
                     continue;
                 }
+                span.fields.push(FieldSpan { name: name.clone(), name_span, value: (value_start, lexer.value_end) });
                 entry.fields.push((name, value));
             }
         })();
         match result {
-            Ok(Some(entry)) => entries.push(entry),
+            Ok(Some((entry, span))) => {
+                entries.push(entry);
+                spans.push(span);
+            }
             Ok(None) => {}
             Err(message) => {
                 let key: String = text[entry_start..].chars().skip_while(|c| *c != '{' && *c != '(').skip(1).take_while(|c| *c != ',' && *c != '\n').take(60).collect();
@@ -287,7 +333,7 @@ pub fn parse_raw(text: &str, progress: &dyn Fn(usize, usize)) -> (Vec<RawEntry>,
         }
     }
     progress(total, total);
-    (entries, warnings, groups)
+    (entries, spans, warnings, groups)
 }
 
 /// JabRef keeps its group tree in `@comment{jabref-meta: grouping: 0 AllEntriesGroup:; 1 StaticGroup:Name\;0\;…;}`.
@@ -613,7 +659,7 @@ fn names_field(creators: &[&Creator], etal: bool, encode: &dyn Fn(&str) -> Strin
 }
 
 /// Braces in a value must balance; if escaping left them unbalanced, drop them.
-fn balanced(value: String) -> String {
+pub(crate) fn balanced(value: String) -> String {
     let mut depth = 0i32;
     let mut escaped = false;
     for c in value.chars() {
@@ -637,6 +683,30 @@ fn balanced(value: String) -> String {
 
 /// One entry. `biblatex` picks BibLaTeX's types and field names.
 pub fn write_entry(item: &ExportItem, biblatex: bool, options: &ExportOptions) -> String {
+    let (kind, out) = entry_fields(item, biblatex, options);
+    let mut entry = format!("@{kind}{{{},\n", item.key);
+    for (name, value) in &out {
+        entry.push_str(&format!("  {name} = {},\n", value_text(value)));
+    }
+    if entry.ends_with(",\n") {
+        entry.truncate(entry.len() - 2);
+        entry.push('\n');
+    }
+    entry.push_str("}\n");
+    entry
+}
+
+/// A value from `entry_fields` as it is written after `name = `: braced, or a bare month macro.
+pub fn value_text(value: &str) -> String {
+    match value.strip_prefix('\u{0}') {
+        Some(month) => month.to_string(),
+        None => format!("{{{value}}}"),
+    }
+}
+
+/// The entry type and the fields of an entry, in the order they are written. A value that
+/// starts with `\u{0}` is a month macro.
+pub fn entry_fields(item: &ExportItem, biblatex: bool, options: &ExportOptions) -> (String, Vec<(String, String)>) {
     let source = item.source;
     let f = &source.fields;
     let text = |name: &str| fields::text(f, name).map(str::to_string);
@@ -743,19 +813,5 @@ pub fn write_entry(item: &ExportItem, biblatex: bool, options: &ExportOptions) -
         let value = if VERBATIM.contains(&field) { verbatim(value) } else { enc(value) };
         push(field, Some(value));
     }
-    let mut entry = format!("@{kind}{{{},\n", item.key);
-    for (name, value) in &out {
-        // Month macros go unbraced.
-        if let Some(month) = value.strip_prefix('\u{0}') {
-            entry.push_str(&format!("  {name} = {month},\n"));
-        } else {
-            entry.push_str(&format!("  {name} = {{{value}}},\n"));
-        }
-    }
-    if entry.ends_with(",\n") {
-        entry.truncate(entry.len() - 2);
-        entry.push('\n');
-    }
-    entry.push_str("}\n");
-    entry
+    (kind, out)
 }

@@ -807,6 +807,61 @@ fn fetch_semantic_scholar(
     Ok(metadata)
 }
 
+/// The work Semantic Scholar matches to a title, as the reader's reference lookup asks for it
+/// (the same endpoint, pacing and retries), for a caller that judges the match itself: the
+/// library's lookup of a source that has a title and authors but no identifier.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct SemanticScholarMatch {
+    pub title: String,
+    pub year: Option<i64>,
+    /// The authors' last names.
+    pub surnames: Vec<String>,
+    pub doi: Option<String>,
+    pub arxiv_id: Option<String>,
+}
+
+/// Nothing (`Ok(None)`) when Semantic Scholar has no work by that title.
+pub fn semantic_scholar_title_match(title: &str) -> Result<Option<SemanticScholarMatch>, String> {
+    const NOT_FOUND: &str = "Semantic Scholar found no reliable title match";
+    let query = normalize_space(title);
+    if query.split_whitespace().count() < 2 {
+        return Ok(None);
+    }
+    let mut url = Url::parse("https://api.semanticscholar.org/graph/v1/paper/search/match")
+        .expect("the Semantic Scholar endpoint is a valid URL");
+    url.query_pairs_mut()
+        .append_pair("query", &query)
+        .append_pair("fields", "title,authors,year,externalIds");
+    let body = match fetch_semantic_scholar_json(&url, ReferenceTaskPriority::Low, NOT_FOUND, &CancellationToken::active()) {
+        Ok(body) => body,
+        Err(error) if error == NOT_FOUND => return Ok(None),
+        Err(error) => return Err(error),
+    };
+    let value: Value = serde_json::from_slice(&body).map_err(|error| format!("Semantic Scholar returned invalid metadata: {error}"))?;
+    Ok(semantic_scholar_match_of(&value))
+}
+
+/// The first work of a `paper/search/match` answer (`{"data": [paper]}`).
+pub fn semantic_scholar_match_of(value: &Value) -> Option<SemanticScholarMatch> {
+    let paper = value.get("data").and_then(Value::as_array).and_then(|data| data.first()).unwrap_or(value);
+    let title = paper.get("title").and_then(Value::as_str).map(normalize_space).filter(|t| !t.is_empty())?;
+    let id = |name: &str| paper.get("externalIds").and_then(|ids| ids.get(name)).and_then(Value::as_str).map(|v| v.trim().to_string()).filter(|v| !v.is_empty());
+    Some(SemanticScholarMatch {
+        title,
+        year: paper.get("year").and_then(Value::as_i64),
+        surnames: paper
+            .get("authors")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(|author| author.get("name").and_then(Value::as_str))
+            .filter_map(|name| name.split_whitespace().last().map(String::from))
+            .collect(),
+        doi: id("DOI"),
+        arxiv_id: id("ArXiv"),
+    })
+}
+
 fn parse_crossref(value: &Value) -> Option<ScholarlyMetadata> {
     let title = value
         .get("title")

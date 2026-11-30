@@ -1,0 +1,92 @@
+import { describe, expect, it, vi } from "vitest";
+import { WebSearch } from "./index";
+import type { AccessRoute, BrowserRouteResult } from "../access-route";
+
+/** A web search service over a host that answers `host`, with a browser route that answers `fetched`. */
+function setup(host: Record<string, unknown>, fetched: BrowserRouteResult | undefined, available = true) {
+  const invoke = vi.fn(async (_command: string, _args: Record<string, unknown>) => host);
+  const fetch = vi.fn(async (_workspace: string, _landing: string, _options: { interactive?: boolean; title?: string }) => fetched!);
+  const attachPdf = vi.fn(async () => undefined);
+  const emit = vi.fn();
+  const search = new WebSearch({ invoke, emit, anyWorkspace: () => "w", accessRoute: () => ({ available: () => available, fetch }) as unknown as AccessRoute, attachPdf });
+  return { search, invoke, fetch, attachPdf, emit };
+}
+const got: BrowserRouteResult = { status: "fetched", path: "/tmp/job/Article.pdf", from: "https://cdn.example/a.pdf", browser: "Google Chrome", route: "Library proxy · LSE", publisher: "elsevier" };
+const behindPage = { status: "browser", url: "https://doi.org/10.1016/x", tried: [] };
+
+describe("Find PDF through the browser", () => {
+  it("attaches the fetched PDF to a library source, and says which browser", async () => {
+    const { search, invoke, fetch, attachPdf, emit } = setup(behindPage, got);
+    expect(await search.handle("web_find_pdf", { id: "s1", title: "A paper", through: "one" }, "w")).toMatchObject({ status: "attached", via: "browser", browser: "Google Chrome" });
+    // The host is asked as before: the route's own arguments stay here.
+    expect(invoke).toHaveBeenCalledWith("web_find_pdf", { id: "s1" }, "w");
+    expect(fetch).toHaveBeenCalledWith("w", "https://doi.org/10.1016/x", { interactive: true, title: "A paper" });
+    expect(attachPdf).toHaveBeenCalledWith("w", "s1", "/tmp/job/Article.pdf", "A paper");
+    expect(emit).toHaveBeenCalledWith("library-changed");
+  });
+
+  it("hands a review's record the same file, as the host's own download would be", async () => {
+    const { search, invoke, fetch, attachPdf } = setup(behindPage, got);
+    expect(await search.handle("web_find_pdf_for", { doi: "10.1016/x", title: "A paper", through: "many" }, "w")).toMatchObject({ status: "downloaded", path: "/tmp/job/Article.pdf", mime: "application/pdf", via: "browser", url: "https://cdn.example/a.pdf" });
+    expect(invoke).toHaveBeenCalledWith("web_find_pdf_for", { doi: "10.1016/x", title: "A paper" }, "w");
+    expect(fetch).toHaveBeenCalledWith("w", "https://doi.org/10.1016/x", { interactive: false, title: "A paper" });
+    expect(attachPdf).not.toHaveBeenCalled();
+  });
+
+  it("leaves the host's answer alone when it found the PDF itself, or found nothing to open", async () => {
+    for (const command of ["web_find_pdf", "web_find_pdf_for"])
+      for (const answer of [{ status: "attached", via: "openalex" }, { status: "downloaded", path: "/tmp/x.pdf" }, { status: "notFound" }, { status: "hasFile" }]) {
+        const { search, fetch } = setup(answer, got);
+        expect(await search.handle(command, { id: "s1" }, "w")).toEqual(answer);
+        expect(fetch).not.toHaveBeenCalled();
+      }
+  });
+
+  it("asks the route also when no browser is connected, and passes on that none is", async () => {
+    // Key's own browser tries first either way; "not-connected" is what offers the extension.
+    const none: BrowserRouteResult = { status: "skipped", reason: "not-connected", detail: "No browser is connected" };
+    for (const command of ["web_find_pdf", "web_find_pdf_for"]) {
+      const { search, fetch } = setup(behindPage, none, false);
+      expect(await search.handle(command, { id: "s1" }, "w")).toMatchObject({ status: "browser", url: "https://doi.org/10.1016/x", browserRoute: { reason: "not-connected" } });
+      expect(fetch).toHaveBeenCalledTimes(1);
+    }
+    // What Key's own browser brought is attached like any other.
+    const own: BrowserRouteResult = { status: "fetched", path: "/tmp/direct/Article.pdf", from: "https://publisher.example/a", browser: "Key’s own browser", route: "The page as it is" };
+    const { search, attachPdf } = setup(behindPage, own, false);
+    expect(await search.handle("web_find_pdf", { id: "s1", title: "A paper" }, "w")).toMatchObject({ status: "attached", via: "browser", browser: "Key’s own browser" });
+    expect(attachPdf).toHaveBeenCalledWith("w", "s1", "/tmp/direct/Article.pdf", "A paper");
+  });
+
+  it("keeps the publisher's page as the way on, with why the browser brought nothing", async () => {
+    const failed: BrowserRouteResult = { status: "failed", reason: "needs-you", detail: "", browser: "Firefox", host: "login.lse.example" };
+    for (const command of ["web_find_pdf", "web_find_pdf_for"]) {
+      const { search, attachPdf } = setup(behindPage, failed);
+      expect(await search.handle(command, { id: "s1" }, "w")).toMatchObject({ status: "browser", url: "https://doi.org/10.1016/x", browserRoute: { reason: "needs-you", browser: "Firefox", message: "Firefox was asked to sign in at login.lse.example and nobody did. Sign in there, then find the PDF again." } });
+      expect(attachPdf).not.toHaveBeenCalled();
+    }
+  });
+
+  it("saves the page the browser showed with the source when no PDF came, and says so", async () => {
+    const page = { path: "/tmp/job/Page.html", url: "https://publisher.example/article/1" };
+    const failed: BrowserRouteResult = { status: "failed", reason: "no-pdf", detail: "", browser: "Google Chrome", page };
+    const invoke = vi.fn(async () => behindPage);
+    const emit = vi.fn();
+    const keepPage = vi.fn(async () => true);
+    const fetch = vi.fn(async () => failed);
+    const search = new WebSearch({ invoke, emit, anyWorkspace: () => "w", accessRoute: () => ({ available: () => true, fetch }) as unknown as AccessRoute, attachPdf: vi.fn(), keepPage });
+    const result = (await search.handle("web_find_pdf", { id: "s1", title: "A paper", through: "many" }, "w")) as { savedPage?: boolean; browserRoute: { message: string } };
+    expect(keepPage).toHaveBeenCalledWith("w", "s1", page, "A paper");
+    expect(result.savedPage).toBe(true);
+    expect(result.browserRoute.message).toMatch(/Key saved the page/);
+    expect(emit).toHaveBeenCalledWith("library-changed");
+    // The page could not be kept: nothing is claimed.
+    keepPage.mockResolvedValueOnce(false);
+    const plain = (await search.handle("web_find_pdf", { id: "s1", title: "A paper" }, "w")) as { savedPage?: boolean; browserRoute: { message: string } };
+    expect(plain.savedPage).toBeUndefined();
+    expect(plain.browserRoute.message).not.toMatch(/saved the page/);
+    // A review's record keeps no page.
+    const record = (await search.handle("web_find_pdf_for", { doi: "10.1/x", title: "A paper" }, "w")) as { browserRoute: { message: string } };
+    expect(record.browserRoute.message).not.toMatch(/saved the page/);
+    expect(keepPage).toHaveBeenCalledTimes(2);
+  });
+});

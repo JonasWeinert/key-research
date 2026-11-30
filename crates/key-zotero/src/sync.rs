@@ -23,13 +23,77 @@ pub enum Mode {
 const FILE_FIELDS: [&str; 3] = ["f:filePath", "f:mime", "f:fileSize"];
 const MAX_REPORTED_CONFLICTS: usize = 200;
 
+/// What changed in Key alone on one synced item since the last run, for Zotero to take.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct Push {
+    /// The Zotero item.
+    pub key: String,
+    /// The sync's names ("f:title", "p:Call number") with Key's values.
+    pub values: Vec<(String, Json)>,
+    /// The whole list, when it changed.
+    pub creators: Option<Vec<key_store::Creator>>,
+    pub add_tags: Vec<String>,
+    pub remove_tags: Vec<String>,
+    /// Zotero collection keys.
+    pub add_collections: Vec<String>,
+    pub remove_collections: Vec<String>,
+}
+
+impl Push {
+    fn is_empty(&self) -> bool {
+        self.values.is_empty() && self.creators.is_none() && self.add_tags.is_empty() && self.remove_tags.is_empty() && self.add_collections.is_empty() && self.remove_collections.is_empty()
+    }
+
+    /// The names of the sync's view this push covers.
+    fn names(&self) -> Vec<String> {
+        let mut names: Vec<String> = self.values.iter().map(|(name, _)| name.clone()).collect();
+        if self.creators.is_some() {
+            names.push("creators".into());
+        }
+        if !self.add_tags.is_empty() || !self.remove_tags.is_empty() {
+            names.push("tags".into());
+        }
+        if !self.add_collections.is_empty() || !self.remove_collections.is_empty() {
+            names.push("collections".into());
+        }
+        names
+    }
+}
+
+/// How Zotero took a push.
+pub(crate) enum Pushed {
+    /// Saved; `skipped` names values Zotero has no place for on this item.
+    Done { skipped: Vec<String> },
+    /// Not now (Zotero stopped answering, or the item changed there meanwhile): the next
+    /// run tries again.
+    Retry,
+    /// Zotero will not take it (a read-only library, an item in its trash).
+    Rejected(String),
+}
+
+/// Writes to Zotero; only a sync through the plugin has one.
+pub(crate) trait Pusher {
+    /// When writing back was turned on. Only a base written since then is trusted to tell
+    /// a change made in Key: what was edited before stays as it is on both sides.
+    fn since(&self) -> i64;
+    fn push(&self, push: &Push) -> Pushed;
+}
+
+/// What became of an item's push: the names Zotero now has Key's value for, and those
+/// still to send.
+#[derive(Default)]
+struct Sent {
+    applied: Vec<String>,
+    pending: Vec<String>,
+}
+
 pub fn run(store: &Store, options: &ImportOptions, mode: Mode, progress: &dyn Fn(Progress)) -> Result<ImportReport> {
     let data_dir = options.data_dir.clone().or_else(crate::default_data_dir).ok_or("No Zotero library found. Choose its data folder (it contains zotero.sqlite).")?;
     progress(Progress::new("reading", 0, 0));
     let snapshot = Snapshot::load(&data_dir)?;
     let mut saved = options.clone();
     saved.data_dir = Some(data_dir);
-    let report = run_snapshot(store, &saved, mode, &snapshot, progress)?;
+    let report = run_snapshot(store, &saved, mode, &snapshot, None, progress)?;
     let state = State::open(store.root())?;
     state.set_meta("options", &serde_json::to_string(&saved).map_err(|e| e.to_string())?)?;
     state.set_meta("stamp", &serde_json::to_string(&snapshot.stamp).map_err(|e| e.to_string())?)?;
@@ -40,7 +104,8 @@ pub fn run(store: &Store, options: &ImportOptions, mode: Mode, progress: &dyn Fn
 }
 
 /// One pass over a library read either from zotero.sqlite or from the Key Sync plugin.
-pub(crate) fn run_snapshot(store: &Store, options: &ImportOptions, mode: Mode, snapshot: &Snapshot, progress: &dyn Fn(Progress)) -> Result<ImportReport> {
+/// With a `pusher`, values changed in Key alone are written to Zotero as well.
+pub(crate) fn run_snapshot(store: &Store, options: &ImportOptions, mode: Mode, snapshot: &Snapshot, pusher: Option<&dyn Pusher>, progress: &dyn Fn(Progress)) -> Result<ImportReport> {
     let data_dir = snapshot.data_dir.clone();
     let mut state = State::open(store.root())?;
     let mut run = Run {
@@ -53,6 +118,7 @@ pub(crate) fn run_snapshot(store: &Store, options: &ImportOptions, mode: Mode, s
         collection_keys: HashMap::new(),
         source_of: HashMap::new(),
         fill_only: false,
+        pusher: pusher.filter(|_| mode == Mode::Sync),
         item_changes: HashMap::new(),
         note_changes: HashMap::new(),
         collection_changes: HashMap::new(),
@@ -139,6 +205,8 @@ struct Run<'a> {
     source_of: HashMap<i64, String>,
     /// While merging an item into a source the workspace had before: fill gaps only.
     fill_only: bool,
+    /// Sends what changed in Key alone to Zotero.
+    pusher: Option<&'a dyn Pusher>,
     item_changes: HashMap<String, Option<Tracked>>,
     note_changes: HashMap<String, Option<Tracked>>,
     collection_changes: HashMap<String, Option<Tracked>>,
@@ -309,6 +377,10 @@ impl Run<'_> {
             .filter_map(|a| Some(ZItem { id: a.id, key: snapshot.key_of.get(&a.id)?.clone(), type_name: "document".into(), added: snapshot.added_of.get(&a.id).cloned().unwrap_or_default() }))
             .collect();
         let files = self.files();
+        // For writing back: when each source last changed in Key, and where it is filed.
+        let changed_at: HashMap<&str, i64> = index.values().map(|(id, at)| (id.as_str(), *at)).collect();
+        let filed = if self.pusher.is_some() { self.store.origin_collections(ORIGIN)? } else { HashMap::new() };
+        let since = self.pusher.map(|p| p.since());
         let unlink = self.options.unlink_outside_scope;
         let is_unlinked = |t: &Tracked| t.base.get("unlinked").and_then(Json::as_bool) == Some(true);
         let candidates: Vec<&ZItem> = snapshot
@@ -376,8 +448,17 @@ impl Run<'_> {
                 continue;
             };
             let restore = known.is_some_and(|t| t.trashed_by_sync);
-            // Unchanged in Zotero since the last run: nothing to do.
-            if !restore && !known.is_some_and(is_unlinked) && base.is_some_and(|b| b["z"] == Json::Object(z.clone())) {
+            // Unchanged in Zotero since the last run, and (when changes go back) in Key:
+            // nothing to do.
+            let quiet_in_key = self.pusher.is_none()
+                || base.is_some_and(|b| {
+                    let mut keys: Vec<&str> = filed.get(&id).into_iter().flatten().filter_map(|c| self.collection_keys.get(c).map(String::as_str)).collect();
+                    keys.sort_unstable();
+                    let mut before: Vec<&str> = b["k"]["collections"].as_array().into_iter().flatten().filter_map(Json::as_str).collect();
+                    before.sort_unstable();
+                    b["w"].as_i64() == since && b["u"].as_i64().is_some_and(|at| changed_at.get(id.as_str()) == Some(&at)) && keys == before
+                });
+            if !restore && quiet_in_key && !known.is_some_and(is_unlinked) && base.is_some_and(|b| b["z"] == Json::Object(z.clone())) {
                 self.report.unchanged += 1;
                 self.source_of.insert(item.id, id);
                 continue;
@@ -389,17 +470,28 @@ impl Run<'_> {
             };
             let legacy_edited = base.is_none() && legacy_time.is_some_and(|t| current.updated_at != t);
             self.fill_only = fill_only;
-            let updated = self.merge(&current, &z, base, legacy_edited);
+            let merged = self.merge(&item.key, &current, &z, base, legacy_edited);
             self.fill_only = false;
-            let updated = updated?;
+            let (updated, sent) = merged?;
             if restore && updated.trashed_at.is_some() {
                 self.store.trash(std::slice::from_ref(&id), false)?;
                 self.report.restored += 1;
             }
             self.count_file(&input);
-            let k = view_of_source(&updated, &z, base, &self.collection_keys);
+            let mut k = view_of_source(&updated, &z, base, &self.collection_keys);
+            // What Zotero took is now its value too; what could not be sent keeps its old
+            // base, so the next run still sees it as changed in Key.
+            for name in &sent.applied {
+                if let Some(value) = k.get(name) {
+                    z.insert(name.clone(), value.clone());
+                }
+            }
+            for name in &sent.pending {
+                k.insert(name.clone(), base.and_then(|b| b["k"].get(name)).cloned().unwrap_or(Json::Null));
+            }
+            let seen_at = if sent.pending.is_empty() { json!(updated.updated_at) } else { Json::Null };
             self.source_of.insert(item.id, id.clone());
-            self.item_changes.insert(item.key.clone(), Some(Tracked { id: Some(id), base: json!({"z": z, "k": k}), trashed_by_sync: false }));
+            self.item_changes.insert(item.key.clone(), Some(Tracked { id: Some(id), base: json!({"z": z, "k": k, "u": seen_at, "w": since}), trashed_by_sync: false }));
         }
         progress(Progress::new("items", total, total));
         if !new.is_empty() {
@@ -412,7 +504,7 @@ impl Run<'_> {
                 let current = self.store.source(&id)?.ok_or("Imported source is missing")?;
                 let k = view_of_source(&current, &z, None, &self.collection_keys);
                 self.source_of.insert(item.id, id.clone());
-                self.item_changes.insert(item.key.clone(), Some(Tracked { id: Some(id), base: json!({"z": z, "k": k}), trashed_by_sync: false }));
+                self.item_changes.insert(item.key.clone(), Some(Tracked { id: Some(id), base: json!({"z": z, "k": k, "u": current.updated_at, "w": since}), trashed_by_sync: false }));
             }
         }
         self.report.items = self.report.added + self.report.updated + self.report.unchanged;
@@ -536,20 +628,47 @@ impl Run<'_> {
         Ok(None)
     }
 
-    /// Applies Zotero's changes to a source, keeping Key's own edits.
-    fn merge(&mut self, current: &Source, z: &Map<String, Json>, base: Option<&Json>, legacy_edited: bool) -> Result<Source> {
+    /// Applies Zotero's changes to a source, keeping Key's own edits; with a pusher, sends
+    /// those edits to Zotero.
+    fn merge(&mut self, item_key: &str, current: &Source, z: &Map<String, Json>, base: Option<&Json>, legacy_edited: bool) -> Result<(Source, Sent)> {
         let k = view_of_source(current, z, base, &self.collection_keys);
         let bz = base.and_then(|b| b.get("z")).and_then(Json::as_object);
         let bk = base.and_then(|b| b.get("k")).and_then(Json::as_object);
         let mut patch = Map::new();
         let mut properties = Map::new();
-        let names: std::collections::BTreeSet<&String> = z.keys().chain(bz.into_iter().flat_map(|b| b.keys())).collect();
+        // Only a value with a base on both sides can be told apart as changed in Key alone.
+        let written_since = self.pusher.is_some_and(|p| base.is_some_and(|b| b["w"].as_i64() == Some(p.since())));
+        let pushing = written_since && !self.fill_only && bz.is_some() && bk.is_some() && current.trashed_at.is_none();
+        let mut push = Push { key: item_key.to_string(), ..Default::default() };
+        // Unless everything goes back, a field does only once the user edited it by hand
+        // (Key keeps that list, and its own writers leave such a field alone). Tags, filing
+        // and properties are the user's own in any case.
+        let by_hand: HashSet<&str> = current.fields.get("editedFields").and_then(Json::as_array).into_iter().flatten().filter_map(Json::as_str).collect();
+        let wanted = |name: &str| {
+            self.options.write_back_all
+                || match name.strip_prefix("f:") {
+                    // The year is typed as such or as part of the date.
+                    Some("year") => by_hand.contains("year") || by_hand.contains("date"),
+                    Some(field) => by_hand.contains(field),
+                    None => name.starts_with("p:") || by_hand.contains(name),
+                }
+        };
+        let tracked: Vec<String> = if pushing { crate::write::tracked().collect() } else { Vec::new() };
+        let names: std::collections::BTreeSet<&String> = z.keys().chain(bz.into_iter().flat_map(|b| b.keys())).chain(&tracked).collect();
         let title = current.title().to_string();
         for name in names {
             let zv = z.get(name).unwrap_or(&Json::Null);
             let kv = k.get(name).unwrap_or(&Json::Null);
             if name == "tags" || name == "collections" {
                 let merged = merge_sets(bz.and_then(|b| b.get(name)), zv, kv);
+                if pushing {
+                    let (add, remove) = set_changes(bk.and_then(|b| b.get(name)), &merged, zv);
+                    if name == "tags" {
+                        (push.add_tags, push.remove_tags) = (add, remove);
+                    } else {
+                        (push.add_collections, push.remove_collections) = (add, remove);
+                    }
+                }
                 if !same(&merged, kv) {
                     if name == "tags" {
                         patch.insert("tags".into(), merged);
@@ -558,6 +677,19 @@ impl Run<'_> {
                     }
                 }
                 continue;
+            }
+            // Changed in Key alone since the last run: Zotero gets Key's value. A value the
+            // base never held (an older base) has no history to tell.
+            if let (true, Some(bz), Some(before)) = (pushing, bz, bk.and_then(|b| b.get(name))) {
+                let zotero_changed = !same(bz.get(name).unwrap_or(&Json::Null), zv);
+                if zotero_changed {
+                } else if name == "creators" {
+                    if wanted(name) && !same_creators(before, kv) && !same_creators(zv, kv) {
+                        push.creators = Some(current.creators.clone());
+                    }
+                } else if crate::write::pushable(name) && wanted(name) && !same(before, kv) && !same(zv, kv) {
+                    push.values.push((name.clone(), kv.clone()));
+                }
             }
             // Did Zotero change it since the last run, and did Key?
             let decision = match (bz, bk) {
@@ -599,12 +731,37 @@ impl Run<'_> {
         if !properties.is_empty() {
             patch.insert("properties".into(), Json::Object(properties));
         }
-        if patch.is_empty() {
+        let updated = if patch.is_empty() {
             self.report.unchanged += 1;
-            return Ok(self.store.source(&current.id)?.unwrap_or_else(|| current.clone()));
+            self.store.source(&current.id)?.unwrap_or_else(|| current.clone())
+        } else {
+            self.report.updated += 1;
+            self.store.update_source(&current.id, &patch)?
+        };
+        // Zotero keeps the year in the date: a new date carries it.
+        if push.values.iter().any(|(name, _)| name == "f:date") {
+            push.values.retain(|(name, _)| name != "f:year");
         }
-        self.report.updated += 1;
-        self.store.update_source(&current.id, &patch)
+        let mut sent = Sent::default();
+        if let (false, Some(pusher)) = (push.is_empty(), self.pusher) {
+            let names = push.names();
+            match pusher.push(&push) {
+                Pushed::Done { skipped } => {
+                    self.report.pushed += 1;
+                    for name in &skipped {
+                        let label = name.trim_start_matches("f:").trim_start_matches("p:");
+                        self.conflict(&title, label, "Changed in Key; Zotero has no such field for this kind of item, so it keeps its own.".into());
+                    }
+                    sent.applied = names.into_iter().filter(|n| !skipped.contains(n)).collect();
+                }
+                Pushed::Retry => {
+                    self.report.push_failed += 1;
+                    sent.pending = names;
+                }
+                Pushed::Rejected(why) => self.conflict(&title, "Zotero", format!("Changed in Key, but Zotero did not take it: {why}")),
+            }
+        }
+        Ok((updated, sent))
     }
 
     fn apply_membership(&mut self, id: &str, current: &Json, merged: &Json) -> Result<()> {
@@ -832,6 +989,31 @@ fn merge_sets(base: Option<&Json>, zotero: &Json, key: &Json) -> Json {
     Json::from(merged)
 }
 
+/// What Key added to and took from a set since the base, as far as Zotero does not have
+/// it yet: `merged` is Key's set after Zotero's own changes were applied.
+fn set_changes(base: Option<&Json>, merged: &Json, zotero: &Json) -> (Vec<String>, Vec<String>) {
+    let Some(base) = base else { return (Vec::new(), Vec::new()) };
+    let list = |v: &Json| -> Vec<String> { v.as_array().into_iter().flatten().filter_map(|s| s.as_str().map(String::from)).collect() };
+    let (base, merged, zotero) = (list(base), list(merged), list(zotero));
+    let has = |set: &[String], value: &String| set.iter().any(|s| s.to_lowercase() == value.to_lowercase());
+    let add = merged.iter().filter(|m| !has(&zotero, m) && !has(&base, m)).cloned().collect();
+    // In Zotero's own spelling.
+    let remove = zotero.iter().filter(|z| has(&base, z) && !has(&merged, z)).cloned().collect();
+    (add, remove)
+}
+
+/// Creators compared by name and role (Key adds the person each one is when it reads them).
+fn same_creators(a: &Json, b: &Json) -> bool {
+    let plain = |v: &Json| -> Vec<Vec<String>> {
+        v.as_array()
+            .into_iter()
+            .flatten()
+            .map(|c| ["family", "given", "literal", "role"].iter().map(|part| c[*part].as_str().unwrap_or("").trim().to_string()).collect())
+            .collect()
+    };
+    plain(a) == plain(b)
+}
+
 /// Equal as stored values: missing, null and empty text are the same; numbers by value.
 fn same(a: &Json, b: &Json) -> bool {
     let empty = |v: &Json| v.is_null() || v.as_str().is_some_and(|s| s.trim().is_empty()) || v.as_array().is_some_and(Vec::is_empty);
@@ -889,7 +1071,9 @@ fn view_of_input(input: &SourceInput, collections: &[String]) -> Map<String, Jso
 /// The same values as Key has them now, for the names Zotero gives (or gave).
 fn view_of_source(source: &Source, z: &Map<String, Json>, base: Option<&Json>, collection_keys: &HashMap<String, String>) -> Map<String, Json> {
     let mut view = Map::new();
-    let names = z.keys().chain(base.and_then(|b| b.get("z")).and_then(Json::as_object).into_iter().flat_map(|b| b.keys()));
+    // Also the values a change in Key is sent back for, which Zotero may not have yet.
+    let tracked: Vec<String> = crate::write::tracked().collect();
+    let names = z.keys().chain(base.and_then(|b| b.get("z")).and_then(Json::as_object).into_iter().flat_map(|b| b.keys())).chain(&tracked);
     for name in names {
         let value = match name.as_str() {
             "kind" => Json::from(source.kind.clone()),

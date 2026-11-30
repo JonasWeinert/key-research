@@ -17,6 +17,8 @@ mod core_commands;
 mod biblio_commands;
 #[path = "export_commands.rs"]
 mod export_commands;
+#[path = "endnote_commands.rs"]
+mod endnote_commands;
 #[path = "openalex.rs"]
 mod openalex;
 #[path = "hygiene.rs"]

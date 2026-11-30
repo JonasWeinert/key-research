@@ -68,6 +68,8 @@ interface ReaderBridge {
   readerAnalysis?(): Promise<AnalysisReport | null>;
   readerReanalyze?(): Promise<void>;
   readerOpenSource?(sourceId: string): Promise<void>;
+  /** A work just added from the reader: opens its page and finds its PDF meanwhile. */
+  readerReadSource?(sourceId: string): Promise<void>;
   readerOpenItem?(item: { kind: string; id: string; title?: string; reveal?: string }): Promise<void>;
   readerResult?(direction: number): Promise<void>;
   /** The shared collection chooser in the window's shell (renderer/add-from-source.tsx). */
@@ -252,7 +254,12 @@ export default function PdfReader() {
       // Asks which collections, beside this PDF's by default (Workspace Settings › General).
       addFrom:
         workspaceId && bridge().addFromSource
-          ? async (work) => bridge().addFromSource!({ origin: { workspaceId, sourceId: await sourceId().catch(() => null) }, work: { ...work } })
+          ? async (work) => {
+              const added = await bridge().addFromSource!({ origin: { workspaceId, sourceId: await sourceId().catch(() => null) }, work: { ...work } });
+              // Added to be read: its page opens, and Key finds the PDF meanwhile.
+              if (added?.id) void bridge().readerReadSource?.(added.id);
+              return added;
+            }
           : undefined,
       origin: async () => ({ sourceId: await sourceId(), kind: "reader" }),
     });

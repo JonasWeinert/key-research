@@ -22,7 +22,7 @@ pub struct Tracked {
 
 impl State {
     pub fn open(root: &Path) -> Result<State> {
-        let db = Connection::open(root.join("zotero-sync.sqlite")).map_err(|e| e.to_string())?;
+        let db = Connection::open(root.join("zotero-sync.sqlite")).map_err(|e| format!("{e}: {}", root.join("zotero-sync.sqlite").display()))?;
         db.execute_batch(
             "PRAGMA journal_mode = WAL;
              CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT NOT NULL);

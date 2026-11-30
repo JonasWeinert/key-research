@@ -41,7 +41,6 @@ import { indexLabel } from "./SourceInspector";
 import { FilterLink, FilterLinks, sourceFilter, withFilter } from "./filter-links";
 import {
   AgentFillSheet,
-  IdentifierSheet,
   PropertySheet,
   TagManagerSheet,
   formulaValue,
@@ -56,6 +55,7 @@ import MetadataUpdateSheet from "./MetadataUpdateSheet";
 import { retractionOf, stepJournal, useHygiene } from "./library-hygiene";
 import "./reference-library.css";
 import { isBibliographyPath, openBibExport, openBibImport } from "./BiblioSheets";
+import { AddSheet } from "./AddSheet";
 import { readablePaths } from "./file-names";
 import { EmptyState as Guide } from "./explain";
 import { FillCellsProvider } from "./fill-cells";
@@ -156,8 +156,8 @@ export default function ReferenceLibrary({
     [workspaceId],
   );
   const [tagManager, setTagManager] = useState(false);
-  /** Add by identifier is open (with this text prefilled). */
-  const [identifier, setIdentifier] = useState<string | false>(false);
+  /** The Add sheet is open (with these identifiers prefilled). */
+  const [adding, setAdding] = useState<string | false>(false);
   // Library hygiene: "Update metadata…" and the merge review for a selection.
   const [metadataIds, setMetadataIds] = useState<string[]>();
   const [mergeIds, setMergeIds] = useState<string[]>();
@@ -720,6 +720,14 @@ export default function ReferenceLibrary({
           ? "Retracted"
           : collectionName ?? (scope === "starred" ? "Starred" : scope === "unfiled" ? "Unfiled" : scope === "attention" ? "Needs attention" : scope === "toread" ? "To read" : scope === "recent" ? "Recently read" : "All sources");
 
+  /** An empty reference to fill in by hand, shown in the details panel. */
+  const newBlank = async () => {
+    const source = await invoke<Source>("store_create", { source: { kind: "reference", itemType: "article", title: "", collections: collectionId ? [collectionId] : [] } }, workspaceId);
+    await load(0);
+    setFocusId(source.id);
+    setInspector(source);
+  };
+
   return (
     <FilterLinks.Provider value={addFilter}>
     <FillCellsProvider invoke={invoke} workspaceId={workspaceId} version={items}>
@@ -774,7 +782,7 @@ export default function ReferenceLibrary({
               onText={setText}
               filters={filters}
               onFilters={setFilters}
-              onAddIdentifier={(id) => setIdentifier(id.value)}
+              onAddIdentifier={(id) => setAdding(id.value)}
               busy={search?.busy}
               inputRef={searchInput}
               onSubmit={() => {
@@ -793,6 +801,7 @@ export default function ReferenceLibrary({
               }}
             />
             <AddMenu
+              onAdd={() => setAdding("")}
               onFiles={() =>
                 void bridge()
                   .addFiles(workspaceId, collectionId)
@@ -804,15 +813,8 @@ export default function ReferenceLibrary({
                   })
                   .catch((e) => setError(String(e)))
               }
-              onBlank={async () => {
-                const source = await invoke<Source>("store_create", { source: { kind: "reference", itemType: "article", title: "", collections: collectionId ? [collectionId] : [] } }, workspaceId);
-                await load(0);
-                setFocusId(source.id);
-                setInspector(source);
-              }}
-              onIdentifier={() => setIdentifier("")}
+              onBlank={() => void newBlank()}
               onZotero={() => window.dispatchEvent(new CustomEvent("key:open-zotero"))}
-              onImport={() => openBibImport({ workspaceId, collectionId })}
               onExport={() => openBibExport({ workspaceId, collectionId, ids: selected.size ? [...selected] : undefined })}
             />
           </div>
@@ -949,9 +951,13 @@ export default function ReferenceLibrary({
         )}
 
         {toast && (
-          <div className="kx-toast" role="status">
-            <span>{toast.text}</span>
-            {toast.undo && <button onClick={() => { toast.undo?.(); setToast(undefined); }}>Undo</button>}
+          <div className="kx-toast kx-library-toast" role="status">
+            <p className="kx-toast-text">{toast.text}</p>
+            {toast.undo && (
+              <div className="kx-toast-actions">
+                <button onClick={() => { toast.undo?.(); setToast(undefined); }}>Undo</button>
+              </div>
+            )}
           </div>
         )}
         {dropping && (
@@ -1096,19 +1102,22 @@ export default function ReferenceLibrary({
           }}
         />
       )}
-      {identifier !== false && (
-        <IdentifierSheet
-          initialText={identifier}
+      {adding !== false && (
+        <AddSheet
+          initialText={adding}
           invoke={invoke}
           workspaceId={workspaceId}
           collectionId={collectionId}
-          onClose={() => setIdentifier(false)}
+          collectionName={collectionName}
+          onClose={() => setAdding(false)}
           onAdded={(source) => {
             void load(0);
             setFocusId(source.id);
             setInspector(source);
             libraryChanged();
           }}
+          onChanged={() => void load(0)}
+          onBlank={() => void newBlank()}
         />
       )}
     </section>
@@ -1507,24 +1516,24 @@ const NoteHitRow = memo(function NoteHitRow({ note, pattern, handlers }: { note:
   );
 });
 
+/** Add opens the Add sheet (identifiers, reference managers, files). The menu beside it keeps
+ *  the shortcuts that need no sheet, and Export. */
 function AddMenu({
+  onAdd,
   onFiles,
   onBlank,
-  onIdentifier,
   onZotero,
-  onImport,
   onExport,
 }: {
+  onAdd: () => void;
   onFiles: () => void;
   onBlank: () => void;
-  onIdentifier: () => void;
   onZotero: () => void;
-  onImport: () => void;
   onExport: () => void;
 }) {
   return (
     <div className="kx-add">
-      <button className="kx-button-primary" onClick={onFiles}>
+      <button className="kx-button-primary" aria-haspopup="dialog" onClick={onAdd}>
         <Icon name="plus" size={14} />
         Add
       </button>
@@ -1533,21 +1542,18 @@ function AddMenu({
           <Icon name="chevronDown" size={12} />
         </summary>
         <div className="kx-menu-popover" onClick={(e) => (e.currentTarget.parentElement as HTMLDetailsElement).removeAttribute("open")}>
+          <button onClick={onAdd}>
+            <Icon name="plus" size={13} /> Add by identifier, from an app or a file…
+          </button>
+          <hr />
           <button onClick={onFiles}>
             <Icon name="upload" size={13} /> Add files…
-          </button>
-          <button onClick={onIdentifier}>
-            <Icon name="search" size={13} /> Add by identifier (DOI, ISBN, PMID, arXiv)…
           </button>
           <button onClick={onBlank}>
             <Icon name="quote" size={13} /> New reference…
           </button>
-          <hr />
           <button onClick={onZotero}>
             <Icon name="books" size={13} /> Import from Zotero…
-          </button>
-          <button onClick={onImport}>
-            <Icon name="download" size={13} /> Import BibTeX, RIS, CSL-JSON…
           </button>
           <hr />
           <button onClick={onExport}>

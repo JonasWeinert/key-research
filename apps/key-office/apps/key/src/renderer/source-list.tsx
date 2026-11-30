@@ -23,8 +23,10 @@ export type ListWork = Pick<WorkReference, "title" | "byline" | "year" | "contai
   abstract?: string | null;
   url?: string | null;
   authors?: string[] | null;
+  /** Its title is being fetched: the row shows a placeholder line instead of "Untitled work". */
+  pending?: boolean;
 };
-type About = { abstract?: string | null; doi?: string | null; oaUrl?: string | null; source?: Source | null };
+type About = { abstract?: string | null; doi?: string | null; title?: string | null; oaUrl?: string | null; source?: Source | null };
 
 export function SourceListItem({
   work,
@@ -88,7 +90,7 @@ export function SourceListItem({
   const id = source?.id ?? work?.matchedSourceId ?? (match?.certain ? match.sourceId : undefined);
   const possible = !id && match && !match.certain ? match.sourceId : undefined;
   const inLibrary = !!id;
-  const title = source ? source.title || "Untitled" : work?.title || work?.text || work?.doi || "Untitled work";
+  const known = source ? source.title || "Untitled" : work?.title || work?.text;
   const container = source ? source.containerShort || source.containerTitle : work?.container;
   const detail = source
     ? [shortCreators(source.creators), source.year, container, source.retracted === 1 ? "Retracted" : ""].filter(Boolean).join(" · ")
@@ -106,6 +108,9 @@ export function SourceListItem({
   const looked: About | undefined = source ? { abstract: source.abstract, doi: source.doi, oaUrl: source.oaUrl, source } : lookup.status === "ready" ? lookup.value : undefined;
   const about: About | undefined = looked && !looked.abstract && work?.abstract ? { ...looked, abstract: work.abstract } : looked;
   const status = source ? "ready" : lookup.status;
+  // A cited work OpenAlex has not described yet takes its title from the lookup made on opening.
+  const title = known || about?.title || work?.doi || "Untitled work";
+  const awaiting = !known && !about?.title && !!work?.pending;
   const record = about?.source ?? undefined;
   const [adding, setAdding] = useState(false);
   const [added, setAdded] = useState<Source>();
@@ -166,7 +171,13 @@ export function SourceListItem({
           </span>
         )}
         <span className="kx-work-text">
-          <span className="kx-work-title">{title}</span>
+          {awaiting ? (
+            <span className="kx-work-title kx-skeleton" role="status" aria-label="Loading the title">
+              <span className="kx-skeleton-line kx-work-title-skeleton" />
+            </span>
+          ) : (
+            <span className="kx-work-title">{title}</span>
+          )}
           {detail && <small>{detail}</small>}
         </span>
         {aside}

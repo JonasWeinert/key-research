@@ -16,6 +16,7 @@ import {
   nativeImage,
   globalShortcut,
   nativeTheme,
+  Notification,
   type MenuItemConstructorOptions,
 } from "electron";
 import { existsSync } from "node:fs";
@@ -35,6 +36,8 @@ import { WebSearch } from "./web-search";
 import { publicSettings, type KeyedServices } from "./services";
 import { hostKeyRequests, onWebProvidersChanged, pushHostKeys, startKeyedServices } from "./services/setup";
 import { startZoteroPluginSync } from "./zotero-sync";
+import { startEndnoteSync } from "./endnote-sync";
+import { startBibSync } from "./bib-sync";
 import { registerAddFromSource } from "./add-from-source";
 import { Registry, type WorkspaceInfo } from "./workspaces";
 import { OfficeActions } from "./office-actions";
@@ -46,7 +49,7 @@ import { OpenFileQueue, addFilesToWorkspace, clipboardFilePaths, duplicateFiles,
 import { printPdf } from "./document-print";
 import { ShareCopies, shareFileName, showShareSheet } from "./share";
 import { Launcher, launcherEnabled, moveFolder } from "./launcher";
-import { fatal, installErrorHandlers, notify, serveNotices } from "./app-notices";
+import { fatal, installErrorHandlers, notify, serveNotices, isTestRun } from "./app-notices";
 import { serveStatusItems } from "./status-items";
 import { STATUS_BAR_HEIGHT } from "../shared/status-items";
 import { registerMediaScheme, routeEmbeddedMedia, serveNoteMedia } from "./note-media";
@@ -56,6 +59,11 @@ import { browserSession, clearBrowsingData } from "./browser/profile";
 import { createWebTab, type WebTabState } from "./browser/tab";
 import { SignInService, signInDiagnostics, type SignInOp } from "./browser/sign-in";
 import { properUrlOf, ProxyService, withLibraryAccess, type ProxyOp } from "./browser/proxy-service";
+import { proxyForHost, toProxy } from "./browser/proxies";
+import { AccessRoute } from "./access-route";
+import { BrowserBridge, type PersonNeeded } from "./browser-bridge/bridge";
+import { activateBrowser, bridgeBrowser, installedBridgeBrowsers, openInBrowser } from "./browser-bridge/browsers";
+import { PDF_SETTING_ADDRESS, downloadsPdfs } from "./browser-bridge/pdf-setting";
 import { simulateNetwork } from "./browser/network";
 import { importProxies } from "./browser/proxy-import";
 import { WebSources } from "./web-sources";
@@ -900,6 +908,12 @@ function findPdfFailed(pdfFor: { workspaceId: string; sourceId: string }, error:
 async function findPdfOp(w: ShellWindow, record: OwnedView, op: string, url?: string, at?: { x: number; y: number }) {
   const contents = record.view?.webContents;
   const pdfFor = record.pdfFor;
+  // A tab that only says Key is finding a PDF (an article read from the reader, in no library).
+  if (!pdfFor && record.findPdf && op === "dismiss") {
+    record.findPdf = undefined;
+    findPdfChanged(record);
+    return void layout(w);
+  }
   if (!pdfFor || !record.findPdf || !contents) throw Error("This tab is not looking for a PDF");
   // A review's browser: saving the page and giving up are the review's (its record, not a source).
   if (record.embedded && (op === "save" || op === "unavailable" || op === "source")) return void emitTo(w, "embedded-browser", { ...embeddedState(record), request: op });
@@ -1114,6 +1128,7 @@ function openLink(url: unknown, w: ShellWindow | undefined = focusedShell(), opt
     w.state = activateWorkspaceTab(w.state, previous);
     layout(w);
   }
+  return record;
 }
 /** Where the browser keeps what it downloads for the reader, and the hidden library that analyses it. */
 const browserCache = () => join(app.getPath("userData"), "browser-cache");
@@ -1127,6 +1142,128 @@ let tempPdfs: TempPdfs;
 let webSources: WebSources;
 let browserService: BrowserService;
 let proxyService: ProxyService | undefined;
+const hostOfUrl = (url: string) => {
+  try {
+    return new URL(url).hostname.toLowerCase();
+  } catch {
+    return "";
+  }
+};
+// PDFs through the person's own browser (browser-bridge, access-route).
+let browserBridge: BrowserBridge | undefined;
+let accessRoute: AccessRoute | undefined;
+/** A fetch waits for the person in their browser: the system's notification says so (they may
+ * be in another app, or in that browser), and a click brings the waiting tab forward. Key's
+ * own notice stays in its windows until it is over (renderer: App.tsx). */
+const accessNotifications = new Map<string, Notification>();
+function accessNotification(need: (PersonNeeded & { title: string }) | { jobId: string; over: true }) {
+  if ("over" in need) {
+    accessNotifications.get(need.jobId)?.close();
+    accessNotifications.delete(need.jobId);
+    return;
+  }
+  if (testMode || !Notification.isSupported()) return;
+  const article = need.title ? `“${need.title.length > 60 ? `${need.title.slice(0, 58)}…` : need.title}”` : "an article";
+  const what = need.what === "check" ? `${need.host || "The site"} wants to check that you are human` : need.what === "page" ? `${need.host || "The page"} does not show the PDF by itself` : `Sign in${need.host ? ` at ${need.host}` : ""}`;
+  const notification = new Notification({ title: `${need.browser.name} needs you to get a PDF`, body: `${what} to get ${article}. Click to go to the tab.` });
+  notification.on("click", () => {
+    const browser = browserBridge?.show(need.jobId);
+    const app = browser && bridgeBrowser(browser.id);
+    if (app) void activateBrowser(app);
+  });
+  accessNotifications.get(need.jobId)?.close();
+  accessNotifications.set(need.jobId, notification);
+  notification.show();
+}
+/** The banner's "finding" line is over for these tabs (the PDF came some other way, or none did). */
+function fetchingOver(tabs: OwnedView[]) {
+  for (const tab of tabs)
+    if (tab.findPdf?.fetching) {
+      // A tab that had nothing else to say (no source of its own) loses its banner.
+      tab.findPdf = tab.pdfFor ? { ...tab.findPdf, fetching: false } : undefined;
+      findPdfChanged(tab);
+      const shell = shellOfView(tab.id);
+      if (shell) layout(shell);
+    }
+}
+/** A source read from the reader (just added there, or opened): its page opens in a Key tab
+ * to read meanwhile, saying that the PDF is being found; Find PDF runs in the background (open
+ * access, Key's own browser, then the person's), and the tab gives way to the PDF's reader
+ * when it comes. Without one the tab stays on the page, where a PDF opened is the source's. */
+async function readSource(w: ShellWindow | undefined, workspaceId: string, source: any) {
+  const title = String(source.title || "").slice(0, 200);
+  const doi = String(source.doi || "").replace(/^https?:\/\/(dx\.)?doi\.org\//i, "");
+  const landing = webUrl(doi ? `https://doi.org/${doi}` : source.url);
+  if (!w || !landing || !webSearchService) return;
+  const pdfFor = { workspaceId, sourceId: String(source.id), title };
+  const tab = openLink(landing, w, { pdfFor });
+  if (tab?.findPdf) {
+    tab.findPdf = { ...tab.findPdf, fetching: true };
+    findPdfChanged(tab);
+  }
+  const result: any = await webSearchService.handle("web_find_pdf", { id: source.id, title, through: "one" }, workspaceId).catch(() => undefined);
+  const tabs = findPdfTabs(pdfFor);
+  const now: any = await registry.invoke("store_source", { id: source.id }, workspaceId).catch(() => undefined);
+  if ((result?.status === "attached" || result?.status === "hasFile") && now?.fileHash && now.kind !== "web") {
+    // The tab the person is on becomes the reader; one they left says the PDF is saved.
+    const front = tabs.find((t) => {
+      const shell = shellOfView(t.id);
+      return shell && activeViewId(shell) === t.id;
+    });
+    for (const t of tabs) if (t !== front) t.findPdf = { ...t.findPdf!, fetching: false };
+    findPdfStage(pdfFor, "attached");
+    if (front) {
+      const home = shellOfView(front.id)!;
+      await openSourcePage(home, { workspaceId, sourceId: source.id, title, read: true, pdf: { documentHash: now.fileHash, documentId: now.fileHash, title, workspaceId } });
+      await closeView(home, front.id);
+    }
+    return;
+  }
+  fetchingOver(tabs);
+}
+/** An article opened from a reader by its DOI, in no library: its page opens in a Key tab that
+ * says the PDF is being found; when it comes the tab becomes the PDF's reader (kept like any
+ * PDF from the web, with Add to library there). */
+function readArticle(w: ShellWindow | undefined, workspaceId: string, doi: string) {
+  const tab = openLink(`https://doi.org/${doi}`, w);
+  if (!tab || !webSearchService) return;
+  tab.findPdf = { title: "", stage: "looking", links: [], wall: false, abstractOnly: false, snapshot: false, fetching: true };
+  findPdfChanged(tab);
+  const home = shellOfView(tab.id);
+  if (home) layout(home);
+  void webSearchService
+    .handle("web_find_pdf_for", { doi, title: "", through: "one" }, workspaceId)
+    .then(async (result: any) => {
+      const still = views.get(tab.id);
+      const contents = still?.view?.webContents;
+      if (result?.status === "downloaded" && typeof result.path === "string" && contents && !contents.isDestroyed()) {
+        still.findPdf = undefined;
+        return openDownloadedPdf(contents, { path: result.path, url: String(result.url || `https://doi.org/${doi}`), filename: basename(result.path) }, true);
+      }
+      if (still) fetchingOver([still]);
+    })
+    .catch(() => {
+      const still = views.get(tab.id);
+      if (still) fetchingOver([still]);
+    });
+}
+/** Sources whose PDF is being looked for because the reader asked to open them (workspace:source). */
+const readerFinds = new Set<string>();
+/** No PDF came through the person's browser and the publisher's page was saved with the
+ * source: the system says so, and a click brings Key forward, where the page is open for
+ * them to choose the PDF themselves. */
+function pageSavedNotification(title: string) {
+  if (testMode || !Notification.isSupported()) return;
+  const article = title ? `“${title.length > 60 ? `${title.slice(0, 58)}…` : title}”` : "an article";
+  const notification = new Notification({ title: "No PDF found, page saved", body: `Key saved the publisher’s page of ${article}. If you can see the PDF there, open it yourself. Click to go to Key.` });
+  notification.on("click", () => {
+    const window = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows().find((w) => !w.isDestroyed() && w.isVisible());
+    if (window?.isMinimized()) window.restore();
+    window?.show();
+    window?.focus();
+  });
+  notification.show();
+}
 let signInService: SignInService | undefined;
 let webSearchService: WebSearch | undefined;
 let keyedServices: KeyedServices | undefined;
@@ -1353,7 +1490,10 @@ function attach(record: OwnedView, w: ShellWindow) {
   // Links a reader or an editor opens come back as browser tabs (a browser tab handles its own).
   if (record.kind !== "web")
     view.webContents.setWindowOpenHandler(({ url }) => {
-      openLink(url, shellOfView(record.id));
+      // An article opened from a reader by its DOI: its page, and its PDF fetched meanwhile.
+      const doi = record.kind === "pdf" ? /^https?:\/\/(?:dx\.)?doi\.org\/(10\.[^?#\s]+)/i.exec(url)?.[1] : undefined;
+      if (doi && record.workspaceId && !record.temp) readArticle(shellOfView(record.id), record.workspaceId, decodeURIComponent(doi));
+      else openLink(url, shellOfView(record.id));
       return { action: "deny" };
     });
 }
@@ -3517,8 +3657,55 @@ else
         started: (contents) => findPdfSaving(contents),
         file: (_contents, path, ok) => emit("browser-notice", { message: ok ? `Downloaded “${basename(path)}” to Downloads` : `The download of “${basename(path)}” did not finish`, path: ok ? path : undefined }),
       });
-      proxyService = await new ProxyService(join(app.getPath("userData"), "library-proxies.json")).load();
+      // Library proxies (the person's own, from Zotero and its browser connector): kept and
+      // imported for the addresses Find PDF opens in the person's browser (access-route.ts).
+      // Key's own browser does not go through them any more: it is used where a page or PDF
+      // opens as it is (on campus, open access). Hence the store without its routing.
+      proxyService = await new ProxyService(join(app.getPath("userData"), "library-proxies.json"), false).load();
       proxyService.onChange(() => emit("proxies-changed"));
+      // Zotero's proxies are looked for by themselves, shortly after the start (read only).
+      if (!isTestRun()) setTimeout(() => void importLibraryProxies({ follow: true }).catch(() => undefined), 8000);
+      // Institutional access: PDFs fetched through the person's own browser (the Key
+      // extension), routed by the library host. Not in test runs: they must not listen on
+      // the extension's fixed local address.
+      if (!isTestRun()) {
+        browserBridge = await new BrowserBridge({
+          file: join(app.getPath("userData"), "browser-bridge.json"),
+          incoming: join(browserCache(), "from-browser"),
+          // The extension's folder for that kind of browser, shown in Finder (until it is in the stores).
+          revealExtension: (kind) => {
+            const folder = app.isPackaged ? join(process.resourcesPath, "browser-extension", kind) : join(resolve(app.getAppPath(), "../.."), "extensions/key-browser/dist", kind);
+            if (!existsSync(join(folder, "manifest.json"))) return false;
+            systemShell.showItemInFolder(join(folder, "manifest.json"));
+            return true;
+          },
+        }).start();
+        browserBridge.onChange(() => emit("access-changed"));
+        app.on("will-quit", () => browserBridge?.stop());
+      }
+      const bridge = browserBridge;
+      if (bridge)
+        accessRoute = new AccessRoute({
+          bridge,
+          settings: () => appSettings.get().access,
+          routes: (args, workspaceId) => registry.invoke("web_access_routes", args, workspaceId),
+          // Said in every window of Key, until it is over (renderer: App.tsx).
+          needsYou: (need) => {
+            emit("access-needs-you", need);
+            accessNotification(need);
+          },
+          // The person's own library proxy (from Zotero) for the site, when they have one.
+          savedProxy: (url) => {
+            const proxy = proxyService && proxyForHost(proxyService.data.proxies, hostOfUrl(url));
+            const through = proxy && toProxy(proxy, url);
+            return through ? { url: through, name: proxy.name } : undefined;
+          },
+          // Key's own browser, off screen: the PDF where the page gives it as it is.
+          direct: async (url) => {
+            const file = await browserService.downloadPdf(url, { timeoutMs: 25_000 }).catch(() => undefined);
+            return file?.path;
+          },
+        });
       // Passkey sign-ins in browser tabs (browser/sign-in.ts).
       signInService = new SignInService(() => ({ notice: appSettings.get().signInNotice, browser: appSettings.get().signInBrowser }));
       signInService.install(join(__dirname, "../preload"));
@@ -3567,6 +3754,45 @@ else
         invoke: (c, a, w, o) => registry.invoke(c, a, w, o),
         emit,
         anyWorkspace: () => focusedShell()?.workspaceId,
+        accessRoute: () => accessRoute,
+        savesPdfs: async (name) => {
+          const browser = installedBridgeBrowsers().find((b) => b.name === name);
+          return !!browser && (await downloadsPdfs(browser)) === true;
+        },
+        keepPage: async (workspaceId, sourceId, page, title) => {
+          try {
+            if (!findPdfPages || !browserService) return false;
+            const html = await readFile(page.path, "utf8");
+            const pdfFor = { workspaceId, sourceId, title };
+            const snapshot = await browserService.snapshotOf(html, page.url);
+            const landing: any = await registry.invoke("web_landing_page", { html, url: page.url }, workspaceId).catch(() => undefined);
+            await findPdfPages.keep(pdfFor, snapshot, landing);
+            await findPdfPages.saveAsFullText(pdfFor);
+            pageSavedNotification(title);
+            return true;
+          } catch (error) {
+            console.warn("Key: the page from the browser could not be kept", error);
+            return false;
+          } finally {
+            await rm(dirname(page.path), { recursive: true, force: true }).catch(() => undefined);
+          }
+        },
+        attachPdf: async (workspaceId, sourceId, path, title) => {
+          // The person got the PDF themselves meanwhile (on the page open in a Key tab): one is enough.
+          const has: any = await registry.invoke("store_source", { id: sourceId }, workspaceId).catch(() => undefined);
+          if (has?.filePath && has.kind !== "web") return void (await rm(dirname(path), { recursive: true, force: true }).catch(() => undefined));
+          // Under the source's title, from a folder of its own: the library keeps its own copy.
+          const directory = await mkdtemp(join(tmpdir(), "key-browser-pdf-"));
+          try {
+            const named = join(directory, `${safeFileName(title || "Article").replace(/\.pdf$/i, "").slice(0, 120) || "Article"}.pdf`);
+            await copyFile(path, named);
+            await registry.invoke("store_attach_file", { id: sourceId, path: named, keepPrevious: true }, workspaceId);
+          } finally {
+            await rm(directory, { recursive: true, force: true });
+            // The fetched file had a folder of its own.
+            await rm(dirname(path), { recursive: true, force: true });
+          }
+        },
       }));
       routeEmbeddedMedia();
       ai = new AiService({
@@ -3823,7 +4049,8 @@ else
         }
       });
       ipcMain.handle("key:app-settings", async (event) => {
-        shell(event.sender.id);
+        // A workspace window, or the workspaces window (its first-use tips read the settings).
+        if (!launcher?.owns(event.sender)) shell(event.sender.id);
         const settings = publicSettings(appSettings.get());
         // Automated checks run on fresh profiles; onboarding would cover what they test.
         if (process.env.KEY_SKIP_ONBOARDING) settings.onboarded = true;
@@ -3959,6 +4186,12 @@ else
         const result = await dialog.showOpenDialog(w.window, { title: request.title, defaultPath: request.defaultPath, filters, properties: request.allowFolders ? ["openFile", "openDirectory"] : ["openFile"] });
         return result.canceled ? null : result.filePaths[0] ?? null;
       });
+      // Several files (and folders) at once, for the Add sheet, which sorts them itself.
+      ipcMain.handle("key:choose-paths", async (event, request: { title?: string; allowFolders?: boolean }) => {
+        const w = shell(event.sender.id);
+        const result = await dialog.showOpenDialog(w.window, { title: request?.title, properties: request?.allowFolders ? ["openFile", "openDirectory", "multiSelections"] : ["openFile", "multiSelections"] });
+        return result.canceled ? [] : result.filePaths;
+      });
       ipcMain.handle("key:add-files", async (event, workspaceId, collectionId) => {
         const w = shell(event.sender.id);
         const result = await dialog.showOpenDialog(w.window, {
@@ -4031,6 +4264,45 @@ else
         shell(event.sender.id);
         return importZotero(options);
       });
+      // Institutional access (Settings › Library access): the institution lookup, the browsers
+      // with the Key extension, and connecting one.
+      ipcMain.handle("key:access", async (event, action, payload) => {
+        const w = shell(event.sender.id);
+        const workspaceId = w.workspaceId;
+        if (action === "status") {
+          const status = browserBridge?.status() ?? { listening: false, browsers: [] };
+          const installed = installedBridgeBrowsers();
+          // A browser set to download PDFs also saves what Key fetches through it: said in Settings.
+          const browsers = await Promise.all(
+            status.browsers.map(async (b) => {
+              const known = bridgeBrowser(b.id);
+              const downloads = known ? await downloadsPdfs(known).catch(() => undefined) : undefined;
+              return downloads ? { ...b, downloadsPdfs: true, pdfSetting: PDF_SETTING_ADDRESS[known!.kind] } : b;
+            }),
+          );
+          return { ...status, browsers, available: !!accessRoute?.available(), installed: installed.map((b) => ({ id: b.id, name: b.name })), settings: appSettings.get().access };
+        }
+        if (action === "institutions") return registry.invoke("web_access_institutions", { query: String(payload ?? "").slice(0, 200) }, workspaceId);
+        if (action === "platforms") return registry.invoke("web_access_platforms", {}, workspaceId);
+        if (action === "pair") {
+          const browser = bridgeBrowser(String(payload ?? ""));
+          if (!browser) throw Error("Unknown browser");
+          if (!browserBridge?.status().listening) throw Error("Key could not open its local address for the extension. Is another copy of Key running?");
+          // Key's own page in that browser: it walks through installing the extension and connects.
+          await openInBrowser(browser, browserBridge.beginPairing(browser));
+          return {};
+        }
+        if (action === "show") {
+          // The tab that waits for the person, in front, in its browser.
+          const browser = browserBridge?.show(String(payload ?? ""));
+          const app = browser && bridgeBrowser(browser.id);
+          if (app) await activateBrowser(app);
+          return { shown: !!browser };
+        }
+        if (action === "unpair") return browserBridge?.unpair(String(payload ?? ""));
+        if (action === "retry") return void accessRoute?.forget();
+        throw Error("Unknown access action");
+      });
       // Library proxies for the in-app browser (Settings › Library access).
       ipcMain.handle("key:proxies", async (event, action, payload) => {
         shell(event.sender.id);
@@ -4058,6 +4330,16 @@ else
         changed: () => emit("library-changed"),
         syncing: (running) => emit("zotero-syncing", running),
         check: (sender) => void shell(sender),
+      });
+      startEndnoteSync({
+        invoke: (command, args, workspaceId) => registry.invoke(command, args as Record<string, unknown>, workspaceId),
+        workspaces: () => registry.known(),
+        changed: () => emit("library-changed"),
+      });
+      startBibSync({
+        invoke: (command, args, workspaceId) => registry.invoke(command, args as Record<string, unknown>, workspaceId),
+        workspaces: () => registry.known(),
+        changed: () => emit("library-changed"),
       });
       registerAddFromSource({
         shellFor: (sender) => {
@@ -4229,7 +4511,59 @@ else
         const v = bound(event.sender.id);
         if (v?.kind !== "pdf" || !v.workspaceId) throw Error("Not a PDF reader");
         if (v.temp) throw Error("Add this PDF to your library first");
-        await openSourcePage(shellOfView(v.id) ?? focusedShell(), { workspaceId: v.workspaceId, sourceId: String(sourceId) });
+        const w = shellOfView(v.id) ?? focusedShell();
+        const workspaceId = v.workspaceId;
+        const source: any = await registry.invoke("store_source", { id: String(sourceId) }, workspaceId).catch(() => null);
+        const findable = !!source && (!source.filePath || source.kind === "web") && !!(source.doi || source.url || source.arxivId || source.pmcid || source.oaUrl);
+        if (!findable || !webSearchService) return void (await openSourcePage(w, { workspaceId, sourceId: String(sourceId) }));
+        // Opened from the reader to be read, and it has no PDF yet: its page opens in a tab at
+        // once and says that the PDF is being looked for (and what is needed of the person,
+        // through the usual notices). With the PDF the tab becomes its reader; when the whole
+        // way brings none, the publisher's page opens in Key's browser in its place, where a
+        // PDF the person opens is attached to the source. This is the one place that page
+        // opens by itself.
+        const title = String(source.title || "").slice(0, 200);
+        const pageKey = JSON.stringify(["source", workspaceId, null, source.id]);
+        const hadPage = [...views.values()].some((view) => view.contentKey === pageKey);
+        const findKey = `${workspaceId}:${source.id}`;
+        readerFinds.add(findKey);
+        await openSourcePage(w, { workspaceId, sourceId: source.id, title });
+        emit("find-pdf-state", { workspaceId, sourceId: source.id, busy: true });
+        void (async () => {
+          const result: any = await webSearchService!.handle("web_find_pdf", { id: source.id, title, through: "one" }, workspaceId).catch(() => undefined);
+          const now: any = await registry.invoke("store_source", { id: source.id }, workspaceId).catch(() => source);
+          // Only while the person is still on the tab that waits: after they moved on, nothing
+          // opens over what they are doing, and the page says what came of it.
+          const page = [...views.values()].find((view) => view.contentKey === pageKey);
+          const home = page && shellOfView(page.id);
+          const waiting = !!home && activeViewId(home) === page.id;
+          const landing = waiting && result?.status === "browser" ? webUrl(result.url) : undefined;
+          readerFinds.delete(findKey);
+          emit("find-pdf-state", { workspaceId, sourceId: source.id, busy: false, result, opened: !!landing });
+          if (waiting && (result?.status === "attached" || result?.status === "hasFile") && now?.fileHash && now.kind !== "web")
+            return openSourcePage(home, { workspaceId, sourceId: source.id, title, read: true, pdf: { documentHash: now.fileHash, documentId: now.fileHash, title, workspaceId } });
+          if (!landing || !home || !page) return;
+          openLink(landing, home, { pdfFor: { workspaceId, sourceId: source.id, title } });
+          // The tab opened for the wait gives way to the publisher's page.
+          if (!hadPage) await closeView(home, page.id);
+        })().catch((error) => {
+          readerFinds.delete(findKey);
+          emit("find-pdf-state", { workspaceId, sourceId: source.id, busy: false });
+          emitTo(w, "browser-notice", { message: couldNot("find the PDF", error) });
+        });
+      });
+      // A work just added from the reader: its page opens to read, and its PDF is found meanwhile.
+      ipcMain.handle("key:reader-read-source", async (event, sourceId: string) => {
+        const v = bound(event.sender.id);
+        if (v?.kind !== "pdf" || !v.workspaceId || v.temp) return;
+        const source: any = await registry.invoke("store_source", { id: String(sourceId) }, v.workspaceId).catch(() => null);
+        if (!source || (source.filePath && source.kind !== "web")) return;
+        void readSource(shellOfView(v.id) ?? focusedShell(), v.workspaceId, source).catch((error) => console.warn("Key: reading a work from the reader", error));
+      });
+      // Whether a source's PDF is being looked for on the reader's behalf (its page asks when it opens).
+      ipcMain.handle("key:find-pdf-state", (event, workspaceId: string, sourceId: string) => {
+        shell(event.sender.id);
+        return { busy: readerFinds.has(`${workspaceId}:${sourceId}`) };
       });
       // A highlight's "Used in" row: the note (at the quote) or canvas that uses it.
       ipcMain.handle("key:reader-open-item", async (event, item: { kind?: string; id?: string; title?: string; reveal?: string; recordId?: string; stage?: string; page?: number; quote?: string; markId?: string }) => {

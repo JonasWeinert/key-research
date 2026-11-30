@@ -19,7 +19,7 @@ popover) and `src/main/share.ts` (the macOS share sheet and the temporary copies
 | Inbox selection, Inspector, web results, search popup | Copy reference/citation/BibTeX buttons | Unchanged: in-place shortcuts on items that aren't library tabs |
 | Source page, linked file view, linked folders | Show/Reveal in Finder buttons | Unchanged. Share's More section has Show in Finder too |
 | Reader selection toolbars (PDF, web page, reading mode) | Copy, Cite (quote with its source) | Unchanged: these act on a text selection, not the content |
-| Export references sheet (`BiblioSheets.tsx`) | BibTeX, BibLaTeX, RIS, CSL-JSON, CSV, TSV, EndNote XML, Keep exported | Share › Export as › References… opens it |
+| Export references sheet (`BiblioSheets.tsx`) | BibTeX, BibLaTeX, RIS, EndNote XML, EndNote (.enw), CSL-JSON, CSV, TSV, Keep exported | Share › Export as › References… opens it |
 | Export highlights sheet (`markdown-export.tsx`) | Markdown for a selection or collection | Share › Export as › Highlights… opens it |
 | Feeds (OPML), database search strategy/report, review exports (review file, CSV, PRISMA, plots, bundle) | Their own Export buttons | Unchanged: these belong to their tools and are not content a tab shares |
 | macOS share sheet | Not used anywhere | Share › Send a copy (Electron `ShareMenu`) |
