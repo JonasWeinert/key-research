@@ -13,6 +13,7 @@ function windowHost(windowId: number) {
     snapshot, open: vi.fn(async () => ({ tabId: "new-tab", viewId: "new-view" })),
     activate: vi.fn(tabId => { state = activateWorkspaceTab(state, tabId); }),
     close: vi.fn(async tabId => { state = closeWorkspaceTab(state, tabId); return true; }),
+    move: vi.fn(), split: vi.fn(), splitRight: vi.fn(), reorder: vi.fn(), pin: vi.fn(),
     focus: vi.fn(), revealPdf: vi.fn(),
   };
   return host;

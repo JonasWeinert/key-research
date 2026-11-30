@@ -9,7 +9,7 @@ interface ShellView {
 interface ShellSnapshot {
   workspaceId: string;
   groups: { id: string; tabIds: string[]; activeTabId: string | null }[];
-  tabs: { id: string; groupId: string; title: string; views: ShellView[]; panel?: ShellView }[];
+  tabs: { id: string; groupId: string; title: string; pinned?: boolean; views: ShellView[]; panel?: ShellView }[];
   activeTabId: string | null;
   activeViewId?: string;
 }
@@ -17,7 +17,7 @@ export function uiWindowSnapshot(windowId: number, state: ShellSnapshot, focused
   return {
     windowId, workspaceId: state.workspaceId, focused,
     groups: state.groups.map(group => ({ groupId: group.id, tabIds: [...group.tabIds], activeTabId: group.activeTabId })),
-    tabs: state.tabs.map(tab => ({ tabId: tab.id, groupId: tab.groupId, title: tab.title, views: [...tab.views, ...(tab.panel ? [tab.panel] : [])].map(view => {
+    tabs: state.tabs.map(tab => ({ tabId: tab.id, groupId: tab.groupId, title: tab.title, pinned: Boolean(tab.pinned), views: [...tab.views, ...(tab.panel ? [tab.panel] : [])].map(view => {
       const content = view.content;
       const itemId = content?.noteId ?? content?.sourceId ?? content?.canvasId ?? content?.fileId ?? content?.entityId ?? content?.record?.id;
       const itemKind = content?.sourceId ? "source" : content?.fileId ? "file" : content?.section;

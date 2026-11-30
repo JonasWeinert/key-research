@@ -7,6 +7,11 @@ export interface UiWindowHost {
   open(groupId: string, workspaceId: string, content: UiOpenContent): Promise<{ tabId: string; viewId: string }>;
   activate(tabId: string): void;
   close(tabId: string): Promise<boolean>;
+  move(tabId: string, groupId: string, index?: number): void;
+  split(tabId: string, groupId: string, side: "left" | "right"): void;
+  splitRight(tabId: string): void;
+  reorder(tabId: string, index: number): void;
+  pin(tabId: string, pinned: boolean): void;
   focus(viewId: string): void;
   revealPdf(viewId: string, anchor: Extract<UiRevealAnchor, { kind: "pdf" }>): void;
 }
@@ -48,6 +53,21 @@ export class UiActions {
         if (!state.tabs.some(tab => tab.tabId === tabId)) return unavailable(name, "The specified tab does not belong to this window");
         if (name === "ui.tab.close") return { closed: await window.close(tabId) };
         window.activate(tabId); return window.snapshot();
+      }
+      case "ui.tab.move":
+      case "ui.tab.split":
+      case "ui.tab.splitRight":
+      case "ui.tab.reorder":
+      case "ui.tab.pin": {
+        const input = p as UiActionParams["ui.tab.move"];
+        if (!state.tabs.some(tab => tab.tabId === input.tabId)) return unavailable(name, "The specified tab does not belong to this window");
+        if ((name === "ui.tab.move" || name === "ui.tab.split") && !state.groups.some(group => group.groupId === input.groupId)) return unavailable(name, "The specified group does not belong to this window");
+        if (name === "ui.tab.move") window.move(input.tabId, input.groupId, input.index);
+        else if (name === "ui.tab.split") window.split(input.tabId, input.groupId, (p as UiActionParams["ui.tab.split"]).side);
+        else if (name === "ui.tab.splitRight") window.splitRight(input.tabId);
+        else if (name === "ui.tab.reorder") window.reorder(input.tabId, (p as UiActionParams["ui.tab.reorder"]).index);
+        else window.pin(input.tabId, (p as UiActionParams["ui.tab.pin"]).pinned);
+        return window.snapshot();
       }
       default: {
         const viewId = (p as UiActionParams["ui.pane.focus"]).viewId;

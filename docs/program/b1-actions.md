@@ -166,6 +166,14 @@ tests and explicit reviewer integration checks for those.
 
 ## Deviations
 
+- Run 12 isolates the remaining shell action contracts from item 12: tab arrangement
+  (12ao), group focus/layout (12ap), and pane history (12aq). These are UI plumbing in
+  Electron, using the existing shared tab model and shell effects; store/document policy
+  remains in Rust. No renderer control or command is migrated by these items. The completed
+  12ai–ak entries are grouped with 12y–ah, preserving their tests and commits, to retain
+  25 checklist entries. Failed reviewer pixels remain under 12al–an; pending diff does
+  not block later work. No baseline, tolerance or capture flag is changed.
+
 - Run 11 separates main fill start/control/active discovery (12ai–ak) and the actual
   control migration (12al) from item 12. Rust prepares fixed driver intents in the
   existing workspace namespace; the existing main AI service retains credentials,
@@ -371,7 +379,7 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   full typecheck/theme/build and reviewer pixel diff. Reviewer verified at 7b31874e:
   all 110 images match, zero changed pixels at channel tolerance 12. Main's provider
   driver remains part of item 12; these migrations call supported desktop actions only.
-- [x] 12y–ah Add typed workspace data/property-fill contracts and main identity actions.
+- [x] 12y–ak Add typed workspace data/property-fill, identity and main fill actions.
   Test: library_projects closed/exact-JSON/workspace/schema/routes; real-host initialized
   folder/name/order/idempotent membership/foreign-key failure parity; full typecheck.
   Passed: all 49 portable tests, all 17 real-host action tests, 22 main/contract cases
@@ -418,17 +426,17 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   nullability/validation/persistence/history; real Registry isolation/serialization/cache/
   native-hook ordering/failures; shell-only IPC authorization; full typecheck and bundle.
   Passed: all 68 portable tests, four host main-action tests and 25 focused Vitest cases.
-- [x] 12ai Add typed main fill start through the existing provider driver.
+  Item 12ai adds typed main fill start through the existing provider driver.
   Completed in 2d0c70b6. Test: main_fill closed nested recipe/scope/schema/fixture/
   ownership; actions-fill legacy/typed rule and injected-provider traces, tokens/events,
   rejected-create and unavailable-provider parity; full typecheck and Electron bundle.
   Passed: all 69 portable Rust tests, 28 focused main cases, typecheck and bundle.
-- [x] 12aj Add typed main fill pause/resume/cancel with abort and persistence ordering.
+  Item 12aj adds typed main fill pause/resume/cancel with abort and persistence ordering.
   Completed in 8159a0cd. Test: main_fill exact/closed/schema inputs; actions-fill
   in-flight abort-before-status ordering, workspace isolation, duplicate resume, rejected
   writes and progress parity. Six portable main contracts, five host main-action tests,
   31 main Vitest cases and full workspace typecheck passed.
-- [x] 12ak Add typed main active-fill discovery retaining restart/automatic-fill effects.
+  Item 12ak adds typed main active-fill discovery retaining restart/automatic-fill effects.
   Test: main_fill closed/mutates/ownership; actions-fill restart filtering, one-time
   resumption, configured-provider failures and automatic candidates; full typecheck.
   Passed: seven portable main contract tests, five host main-action tests, 34 focused
@@ -458,6 +466,17 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   tests passed. Full workspace typecheck, theme check, Electron bundle and both static
   specimen builds passed. The fifth supplemental specimen uses the real record page;
   all five fixture cases pass. Capture remains separate from those build/test results.
+- [x] 12ao Add typed main tab move/drag-split/Split Right/reorder/pin actions.
+  Test: actions-tab-layout real shared model and shell effect ordering, pin boundaries,
+  lone-tab launcher and drag distinctions, six-group replacement/cap, explicit ownership,
+  malformed inputs; main/shared/UI integration suites, full typecheck and Electron build.
+  Passed: 43 focused cases across six files, full workspace typecheck and Electron bundle.
+- [ ] 12ap Add typed main group focus/resize/equalize actions and discoverable layout.
+  Test: actions-group-layout explicit group sets, stale-order rejection, normalization,
+  preview/final persistence ordering, keyboard focus, same legacy effects; typecheck/build.
+- [ ] 12aq Add typed pane history through the existing DOM/web navigation paths.
+  Test: actions-pane-history dirty/no-entry guards, exact back/forward entries, elsewhere
+  ownership/focus, web navigation, effect ordering and explicit views; typecheck/build.
 - [ ] 12 Migrate remaining shell/library/notes commands and controls to catalogue calls.
   Test: focus/remap/selection/note suites, undo/indexing tests and pixel diff (3b, 11).
 - [ ] 13 Migrate files/terminal/media/import/citation controls, adding their Rust specs.

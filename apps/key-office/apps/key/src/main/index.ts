@@ -50,6 +50,7 @@ import { commandNotifications } from "./actions-events";
 import { registerActionIpc } from "./actions-ipc";
 import { RendererActionRouter, registerRendererActionReplies, rendererActionTarget } from "./actions-routing";
 import { UiActions, type UiWindowHost } from "./actions-ui";
+import { tabLayoutActions } from "./actions-tab-layout";
 import { requireUiOpenTarget, uiWindowSnapshot } from "./actions-shell";
 import { OfficeHost, WORD_EXTENSIONS, PRESENTATION_EXTENSIONS, isDocumentPath, isPresentationPath, officeKind, type OfficeKind } from "./office-host";
 import { coldViewers, databaseResidencies, DatabaseResidencyController } from "./viewer-residency";
@@ -113,8 +114,6 @@ import {
   neighbourGroup,
   newTabGroup,
   normalizeTabs,
-  pinWorkspaceTab,
-  reorderWorkspaceTab,
   replaceWorkspaceView,
   setGroupSizes,
   shownTabs,
@@ -611,6 +610,11 @@ function uiHost(w: ShellWindow): UiWindowHost {
     },
     activate: tabId => { w.state = activateWorkspaceTab(w.state, tabId); layout(w); focusShown(w); },
     close: tabId => closeTab(w, tabId),
+    move: (tabId, groupId, index) => shellTabLayout.move(w, tabId, groupId, index),
+    split: (tabId, groupId, side) => shellTabLayout.split(w, tabId, groupId, side),
+    splitRight: tabId => splitRight(w, tabId),
+    reorder: (tabId, index) => shellTabLayout.reorder(w, tabId, index),
+    pin: (tabId, pinned) => pinTab(w, tabId, pinned),
     focus: viewId => { focus(viewId); focusShown(w); },
     revealPdf: (viewId, anchor) => {
       const view = views.get(viewId);
@@ -693,18 +697,12 @@ function home(w: ShellWindow = focusedShell(), groupId?: string) {
 }
 /** Split Right: the tab moves into a new group to the right of its own. A group's only tab
  * stays, and the new group opens on a Home launcher instead (what it opens takes its place). */
+const shellTabLayout = tabLayoutActions<ShellWindow>({
+  layout, focusShown, changed: tabsChanged, home,
+  launcher: () => { const record = homeView(); record.launcher = true; return record.id; },
+});
 function splitRight(w: ShellWindow, tabId = activeWorkspaceTab(w.state)?.id) {
-  const found = tabId ? findTab(w.state, tabId) : undefined;
-  if (!found) return home(w);
-  if (w.state.groups.length >= MAX_GROUPS) return;
-  if (found.group.tabs.length > 1) w.state = splitWorkspaceTab(w.state, found.tab.id, found.group.id, "right");
-  else {
-    const record = homeView();
-    record.launcher = true;
-    w.state = addGroupWithTab(w.state, singleWorkspaceTab(record.id), found.group.id, "right");
-  }
-  layout(w);
-  focusShown(w);
+  shellTabLayout.splitRight(w, tabId);
 }
 /** Moves the focused tab into the group on `side`; past the last group, into a new one. */
 function moveToGroup(w: ShellWindow, side: GroupSide) {
@@ -1751,8 +1749,7 @@ async function closeTabs(w: ShellWindow, ids: string[]) {
   for (const id of ids) if (!(await closeTab(w, id))) return;
 }
 function pinTab(w: ShellWindow, tabId: string, pinned: boolean) {
-  w.state = pinWorkspaceTab(w.state, tabId, pinned);
-  tabsChanged(w);
+  shellTabLayout.pin(w, tabId, pinned);
 }
 // An emptied extra window closes; the last window keeps a Home tab.
 function afterClose(w: ShellWindow) {
@@ -5159,10 +5156,9 @@ else
           case "drop-tab": {
             const tabId = String(p.tabId),
               groupId = String(p.groupId);
-            if (p.kind === "move") w.state = moveWorkspaceTab(w.state, tabId, groupId, Number.isFinite(Number(p.index)) ? Number(p.index) : undefined);
-            else if (p.kind === "split" && (p.side === "left" || p.side === "right")) w.state = splitWorkspaceTab(w.state, tabId, groupId, p.side);
-            layout(w);
-            focusShown(w);
+            if (p.kind === "move") shellTabLayout.move(w, tabId, groupId, Number.isFinite(Number(p.index)) ? Number(p.index) : undefined);
+            else if (p.kind === "split" && (p.side === "left" || p.side === "right")) shellTabLayout.split(w, tabId, groupId, p.side);
+            else { layout(w); focusShown(w); }
             return snapshot(w);
           }
           case "split-right":
@@ -5215,8 +5211,7 @@ else
             break;
           }
           case "reorder":
-            w.state = reorderWorkspaceTab(w.state, p.tabId, Number(p.index));
-            tabsChanged(w);
+            shellTabLayout.reorder(w, p.tabId, Number(p.index));
             return snapshot(w);
           // A press on the tab strip: the dismiss relay already closes other views' menus.
           case "chrome-pressed":
