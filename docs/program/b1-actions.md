@@ -168,7 +168,7 @@ tests and explicit reviewer integration checks for those.
   Test: portable mutation tests for false/null/omitted values and closed input envelopes.
 - [x] 7 Add typed note list/get/save/metadata/delete functions, preserving stored bodies.
   Test: portable note tests for null source IDs, create/update, metadata and invalid bodies.
-- [ ] 8 Expose host list/run through existing dispatch and scheduling.
+- [x] 8 Expose host list/run through existing dispatch and scheduling.
   Test: focused host action tests with temporary stores, legacy/result/error parity,
   portable catalogue tests and host compile.
 - [ ] 9 Federate desktop and Office catalogues in main with explicit workspace routing.

@@ -2348,6 +2348,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "key-actions"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "key-biblio"
 version = "0.1.0"
 dependencies = [
@@ -2397,6 +2405,7 @@ dependencies = [
  "anyhow",
  "citationberg",
  "http",
+ "key-actions",
  "key-biblio",
  "key-cite",
  "key-connectors",
