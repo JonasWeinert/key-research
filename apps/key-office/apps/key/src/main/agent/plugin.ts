@@ -4,49 +4,17 @@
 import { app, BrowserWindow, shell, type IpcMainInvokeEvent } from "electron";
 import { join, resolve } from "node:path";
 import type { MainPlugin, MainPluginContext } from "../app-plugins";
-import { API_SESSIONS_SEAM, type ApiActions, type ApiSessions } from "../../shared/api-sessions";
+import { API_SESSIONS_SEAM, type ApiSessions } from "../../shared/api-sessions";
 import { AgentHost } from "./host";
 import { AgentRuntime, runtimeScript } from "./runtime";
-import { AgentService, type AgentCreate, type AgentToolsOpener } from "./service";
-import { AgentToolGate } from "./tools";
-import type { AgentApproval, AgentContext } from "./protocol";
+import { AgentService, type AgentCreate } from "./service";
+import { toolsOpener } from "./session-tools";
+import type { AgentContext } from "./protocol";
 
 const text = (value: unknown, name: string) => {
   if (typeof value !== "string" || !value) throw new Error(`${name} is required`);
   return value;
 };
-const details = (value: Record<string, unknown>) => {
-  const json = JSON.stringify(value, (key, v) => (/password|token|secret|authorization/i.test(key) ? "[redacted]" : v), 2);
-  return json.length > 2000 ? `${json.slice(0, 2000)}\n…` : json;
-};
-/** What the approval card says about one of Key's actions. */
-export const approvalCard = (approval: Pick<AgentApproval, "spec" | "arguments">) => ({
-  title: approval.spec.title,
-  detail: [approval.spec.destructive ? "This can’t be undone." : null, approval.spec.name, Object.keys(approval.arguments).length ? details(approval.arguments) : null].filter(Boolean).join("\n"),
-});
-
-/** Key's tools for one session: a B2 caller limited to the session's workspace, narrowed by
- *  the gate to the current view, with every write asked on the thread's approval card. */
-export function toolsOpener(sessions: () => ApiSessions | undefined, core: AgentHost, service: AgentService): AgentToolsOpener {
-  return async (threadId, workspaceId, title) => {
-    const seam = sessions();
-    if (!seam) return null;
-    await core.invoke("grant.set", { sessionId: threadId, grant: { workspaceId, actions: ["*"], allowMutations: true } });
-    let gate: AgentToolGate | undefined;
-    return seam.open({
-      name: `Agent: ${title}`,
-      workspaceId,
-      // The gate passes B2's own specs and replies through, filtered: B2's shapes, typed structurally here.
-      wrap: (actions, clientId) => (gate = new AgentToolGate(actions, core, (id) => (id === clientId ? threadId : null), (approval, signal) =>
-        service.requestApproval(threadId, approvalCard(approval), signal).then((allow) => (allow ? "allowOnce" : "deny")))) as unknown as ApiActions,
-      // B2's question before a destructive call: answered by the card for the call the gate
-      // is running, otherwise asked on the card.
-      confirm: async (spec, params, signal) =>
-        gate?.confirmed(spec, params) || service.requestApproval(threadId, approvalCard({ spec, arguments: params }), signal),
-    });
-  };
-}
-
 let agentWindow: BrowserWindow | undefined;
 
 const plugin: MainPlugin = {

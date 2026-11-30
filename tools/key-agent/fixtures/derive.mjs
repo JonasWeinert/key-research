@@ -236,6 +236,39 @@ function acpReconnect() {
   return [{ ...start, scenario: "reconnect", metadata: { ...start.metadata, composed: "second segment reuses the recorded frames with session/load" } }, ...rest, ...second, { type: "runtime_exit", status: "success" }];
 }
 
+// Key's own tools, called by the provider through the MCP endpoint Key passes in
+// session.start: one read, a write the user approves, the same write declined, a
+// destructive write (one card answers both the gate and B2), a tool the current view
+// hides, and a call into another workspace. Composed onto the recorded simple turns;
+// the peer makes these calls over real loopback HTTP while the turn is running.
+export const KEY_TOOL_CALLS = [
+  { type: "mcp_call", label: "list", method: "tools/list", expect: { tools: ["library.source.get", "library.source.update", "library.source.delete"], hidden: ["office.document.outline"] } },
+  { type: "mcp_call", label: "read", method: "tools/call", name: "library.source.get", arguments: { workspaceId: "w", id: "s1" }, expect: { isError: false, contains: "Attention Is All You Need" } },
+  { type: "mcp_call", label: "write approved", method: "tools/call", name: "library.source.update", arguments: { workspaceId: "w", ids: ["s1"], edit: { patch: { title: "Approved" } } }, expect: { isError: false, contains: "updated" } },
+  { type: "mcp_call", label: "write declined", method: "tools/call", name: "library.source.update", arguments: { workspaceId: "w", ids: ["s1"], edit: { patch: { title: "Declined" } } }, expect: { isError: true, contains: "declined" } },
+  { type: "mcp_call", label: "destructive approved", method: "tools/call", name: "library.source.delete", arguments: { workspaceId: "w", ids: ["s2"] }, expect: { isError: false, contains: "deleted" } },
+  { type: "mcp_call", label: "hidden", method: "tools/call", name: "office.document.outline", arguments: { doc: 1 }, expect: { isError: true, contains: "not available in the current view" } },
+  { type: "mcp_call", label: "other workspace", method: "tools/call", workspace: "other", name: "library.source.get", arguments: { workspaceId: "other", id: "s1" }, expect: { isError: true, contains: "outside this agent session" } },
+];
+
+/** A recorded simple turn with Key's MCP endpoint expected at start and KEY_TOOL_CALLS
+ *  made before the turn completes. */
+function keyTools(entries, provider) {
+  const [start, ...rest] = entries;
+  const out = [{ ...start, scenario: "key_tools", metadata: { ...start.metadata, composed: "Key's MCP tool calls inserted into the recorded simple turn" } }];
+  const finishing = { codex: (e) => e.frame?.method === "turn/completed", claude: (e) => e.frame?.type === "result", acp: (e) => e.label === "prompt.completed" }[provider];
+  let inserted = false;
+  for (const entry of rest) {
+    if (!inserted && entry.type === "emit_inbound" && finishing(entry)) { out.push(...KEY_TOOL_CALLS); inserted = true; }
+    if (provider === "codex" && entry.frame?.method === "thread/start" && entry.type === "expect_outbound") out.push({ ...entry, frame: { ...entry.frame, params: { ...entry.frame.params, config: "<mcp>" } } });
+    else if (provider === "claude" && entry.type === "expect_args") out.push({ ...entry, mcpConfig: true });
+    else if (provider === "acp" && entry.frame?.method === "session/new") out.push({ ...entry, frame: { ...entry.frame, params: { ...entry.frame.params, mcpServers: "<mcp>" } } });
+    else out.push(entry);
+  }
+  if (!inserted) throw new Error(`No turn end in the ${provider} simple fixture`);
+  return out;
+}
+
 const write = (name, entries) => {
   const file = join(HERE, name);
   mkdirSync(dirname(file), { recursive: true });
@@ -253,4 +286,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     write(`acp/${scenario}.ndjson`, acp(`${scenario}/registry_transcript.ndjson`));
   }
   write("acp/reconnect.ndjson", acpReconnect());
+  write("codex/key_tools.ndjson", keyTools(codex("simple/codex_transcript.ndjson"), "codex"));
+  write("claude/key_tools.ndjson", keyTools(claude("simple/claude_transcript.ndjson"), "claude"));
+  write("acp/key_tools.ndjson", keyTools(acp("simple/registry_transcript.ndjson"), "acp"));
 }

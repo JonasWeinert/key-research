@@ -4,9 +4,13 @@
 // runtime wrote, `emit_inbound` writes a recorded line. `<id:name>` binds a value
 // on first sight and must match afterwards; `<any>` matches anything;
 // `<workspace>` is this process's working directory. A transcript with several
-// `runtime_exit` segments serves one segment per start.
+// `runtime_exit` segments serves one segment per start. `<mcp>` captures the MCP
+// endpoint Key passed (Codex config, ACP mcpServers); `expect_args` with `mcpConfig`
+// reads it from Claude's private `--mcp-config` file. `mcp_call` then calls that
+// endpoint over loopback HTTP as the agent would, and checks the answer; each answer
+// is appended to `<transcript>.mcp` for the test.
 //   replay-peer.mjs --transcript <file> [agent args...]
-import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { createInterface } from "node:readline";
 
 const argv = process.argv.slice(2);
@@ -39,8 +43,44 @@ function fail(message) {
   process.exit(3);
 }
 
+let mcp = null;
+function captureMcp(actual, path) {
+  const servers = Array.isArray(actual)
+    ? actual.map((server) => ({ name: server.name, url: server.url, headers: Object.fromEntries((server.headers ?? []).map((h) => [h.name, h.value])) }))
+    : Object.entries(actual?.mcpServers ?? actual ?? {}).map(([name, server]) => ({ name: name.replace(/^mcp_servers\./, ""), url: server.url, headers: server.http_headers ?? server.headers ?? {} }));
+  const key = servers.find((server) => server.name === "key");
+  if (!key || !/^http:\/\/127\.0\.0\.1:\d+\/mcp\?/.test(key.url) || !/^Bearer key_/.test(key.headers.Authorization ?? "")) fail(`${path}: no Key MCP endpoint in ${JSON.stringify(actual)}`);
+  mcp = key;
+}
+
+let rpc = 0;
+async function mcpCall(entry) {
+  if (!mcp) fail(`${entry.label}: no MCP endpoint was given`);
+  const url = new URL(mcp.url);
+  if (entry.workspace) url.searchParams.set("workspaceId", entry.workspace);
+  const params = entry.method === "tools/call" ? { name: entry.name, arguments: entry.arguments } : {};
+  const response = await fetch(url, {
+    method: "POST",
+    headers: { ...mcp.headers, "Content-Type": "application/json", Accept: "application/json, text/event-stream" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: ++rpc, method: entry.method, params }),
+  });
+  const body = await response.json();
+  appendFileSync(`${file}.mcp`, `${JSON.stringify({ label: entry.label, status: response.status, body })}\n`);
+  const result = body.result;
+  if (!result) fail(`${entry.label}: ${JSON.stringify(body)}`);
+  const { tools, hidden, isError, contains } = entry.expect;
+  if (tools || hidden) {
+    const names = result.tools.map((tool) => tool.name);
+    for (const name of tools ?? []) if (!names.includes(name)) fail(`${entry.label}: ${name} missing from ${names}`);
+    for (const name of hidden ?? []) if (names.includes(name)) fail(`${entry.label}: ${name} should be hidden`);
+  }
+  if (isError !== undefined && Boolean(result.isError) !== isError) fail(`${entry.label}: isError ${result.isError} in ${JSON.stringify(result)}`);
+  if (contains && !JSON.stringify(result).includes(contains)) fail(`${entry.label}: "${contains}" not in ${JSON.stringify(result)}`);
+}
+
 function match(pattern, actual, path) {
   if (pattern === "<any>") return;
+  if (pattern === "<mcp>") return captureMcp(actual, path);
   if (pattern === "<workspace>") {
     if (actual !== workspace) fail(`${path}: expected the workspace, got ${JSON.stringify(actual)}`);
     return;
@@ -87,6 +127,13 @@ function checkArgs(entry) {
   }
   for (const token of entry.present ?? []) if (!args.includes(token)) fail(`missing argument ${token}`);
   for (const token of entry.absent ?? []) if (args.includes(token)) fail(`unexpected argument ${token}`);
+  if (entry.mcpConfig) {
+    const at = args.indexOf("--mcp-config");
+    if (at < 0) fail("missing --mcp-config");
+    if (args.some((arg) => arg.includes("Bearer"))) fail("a bearer token is in the arguments");
+    if ((statSync(args[at + 1]).mode & 0o077) !== 0) fail("the MCP config file is readable by others");
+    captureMcp(JSON.parse(readFileSync(args[at + 1], "utf8")), "--mcp-config");
+  }
 }
 
 const lines = [];
@@ -109,6 +156,7 @@ const next = () => (lines.length ? Promise.resolve(lines.shift()) : closed ? Pro
 
 for (const entry of script) {
   if (entry.type === "expect_args") checkArgs(entry);
+  else if (entry.type === "mcp_call") await mcpCall(entry);
   else if (entry.type === "emit_inbound") process.stdout.write(`${JSON.stringify(fill(entry.frame))}\n`);
   else if (entry.type === "expect_outbound") {
     const line = await next();
