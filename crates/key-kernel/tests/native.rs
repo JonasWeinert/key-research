@@ -64,7 +64,14 @@ fn open_and_save_panels_are_built_by_the_kernel_and_their_results_audited() {
     let Instruction::SavePanel { default_path, properties, .. } = &p.instruction else { panic!() };
     assert_eq!(default_path.as_deref(), Some("Report.docx"));
     assert_eq!(properties, &["createDirectory", "showOverwriteConfirmation"]);
+    let Instruction::SavePanel { filters, .. } = &p.instruction else { panic!() };
+    assert_eq!(filters.as_ref().unwrap().len(), 2);
     assert_eq!(n.finish(&mut k, p.ticket, json!({"path": null})).unwrap(), json!({"path": null}));
+
+    let only = json!({"kinds": [{"name": "Word", "extensions": ["docx"]}], "allFiles": false});
+    let d = approve(&mut k, "os.dialog.save", only.clone());
+    let Instruction::SavePanel { filters, .. } = n.prepare(&mut k, d, only).unwrap().instruction else { panic!() };
+    assert_eq!(filters.unwrap().len(), 1, "no All files when the caller says so");
 
     let bad = json!({"defaultPath": "../../etc"});
     let d = approve(&mut k, "os.dialog.open", bad.clone());

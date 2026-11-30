@@ -2,8 +2,9 @@
 // crashed renderers and child processes, and `dialog.showErrorBox` all become quiet notices
 // in the shell's status bar, and lines in userData/logs/key.log (and the console).
 // Under smoke and test runs (KEY_SKIP_ONBOARDING=1, KEY_TEST_MODE=1 or KEY_TEST=1) no native modal dialog can
-// block either: message boxes resolve to their cancel (or default) button, open/save panels
-// to "canceled", and each is logged. Smokes that stub `dialog.*` themselves still win.
+// block either: message boxes resolve to their cancel (or default) button and each is logged.
+// Open and save panels are native OS services: the kernel decides them and main's presenter
+// (main/native-services.ts) answers "canceled" there. Smokes that stub `dialog.*` still win.
 import { app, dialog, ipcMain, type WebContents } from "electron";
 import { appendFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
@@ -144,23 +145,6 @@ function guardDialogs() {
     }
     return showMessageBoxSync(...args);
   }) as typeof dialog.showMessageBoxSync;
-  if (!test) return;
-  dialog.showOpenDialog = (async () => {
-    logLine("dialog", "auto-canceled an open panel");
-    return { canceled: true, filePaths: [] };
-  }) as typeof dialog.showOpenDialog;
-  dialog.showOpenDialogSync = (() => {
-    logLine("dialog", "auto-canceled an open panel");
-    return undefined;
-  }) as typeof dialog.showOpenDialogSync;
-  dialog.showSaveDialog = (async () => {
-    logLine("dialog", "auto-canceled a save panel");
-    return { canceled: true, filePath: "" };
-  }) as typeof dialog.showSaveDialog;
-  dialog.showSaveDialogSync = (() => {
-    logLine("dialog", "auto-canceled a save panel");
-    return "";
-  }) as typeof dialog.showSaveDialogSync;
 }
 
 /** Shell windows get notices as they happen and can ask for the recent ones on load. */

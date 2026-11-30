@@ -75,3 +75,19 @@ export interface SecretInfo { name: string; hint: string; updatedAt: number }
 
 /** The code every call fails with while the kernel is down: nothing runs without it. */
 export const KERNEL_UNAVAILABLE = "kernel_unavailable";
+
+/** Native OS services (plugins.md §2.11): what the kernel tells main's presenter to draw for an
+ *  approved `os.*` decision. Field names are Electron's, so the presenter passes them through. */
+export type OsFilter = { name: string; extensions: string[] };
+type PanelBase = { title?: string; message?: string; defaultPath?: string; buttonLabel?: string; filters?: OsFilter[] };
+export type OsOpenPanel = PanelBase & { kind: "openPanel"; properties: ("openFile" | "openDirectory" | "multiSelections" | "createDirectory")[] };
+export type OsSavePanel = PanelBase & { kind: "savePanel"; properties: ("createDirectory" | "showOverwriteConfirmation")[] };
+export type OsShareItem = { filePaths: string[] } | { urls: string[] } | { texts: string[] };
+export type OsShare = { kind: "share"; item: OsShareItem; x?: number; y?: number };
+export type OsDrag = { kind: "drag"; files: string[] };
+export type OsNotification = { kind: "notification"; id: string; title: string; subtitle?: string; body?: string; silent: boolean };
+export type OsWithdraw = { kind: "withdraw"; id: string };
+export type OsInstruction = OsOpenPanel | OsSavePanel | OsShare | OsDrag | OsNotification | OsWithdraw;
+export interface OsPrepared { ticket: number; instruction: OsInstruction }
+/** `os.mail.compose`: the kernel hands it to the person's mail app. */
+export interface OsMail { to?: string[]; subject?: string; body?: string; attachments?: string[] }

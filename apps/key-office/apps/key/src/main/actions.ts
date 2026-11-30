@@ -34,7 +34,7 @@ export interface ActionHosts {
   completed?(dispatch: ActionDispatch, workspaceId: string, result: unknown): void | Promise<void>;
   desktop<T>(command: string, args: Record<string, unknown>, workspaceId: string, options?: Pick<ActionTransportOptions, "gesture" | "priority">): Promise<T>;
   office: Pick<OfficeActions, "list" | "run">;
-  ui?: { list(): ActionSpec[]; run(name: string, params: Record<string, unknown>): Promise<unknown> };
+  ui?: { list(): ActionSpec[]; run(name: string, params: Record<string, unknown>, decision?: number): Promise<unknown> };
   main?: { handles(name: string): boolean; list(workspaceId: string): Promise<ActionSpec[]>; run(name: string, params: Record<string, unknown>, options?: ActionTransportOptions): Promise<unknown> };
   /** A plugin's own runtime (K5 workers, K8 WASM) for `<pluginId>.*` actions. */
   runtime?: { run(pluginId: string, name: string, params: Record<string, unknown>): Promise<unknown> };
@@ -164,7 +164,7 @@ export class ActionCatalogueService {
       // Native OS services (os.*) are presented by main over an explicit window, as UI actions are.
       if (decision.route === "ui") {
         if (!this.hosts.ui) return fail(name, "unknown_action", "No such UI action");
-        return await this.hosts.ui.run(name, params) as T;
+        return await this.hosts.ui.run(name, params, decision.id || undefined) as T;
       }
       if (decision.route === "main" && this.hosts.main?.handles(name)) return await this.hosts.main.run(name, params, options) as T;
       if (decision.route === "plugin" && decision.owner) {

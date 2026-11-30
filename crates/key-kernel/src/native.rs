@@ -154,6 +154,9 @@ pub struct FileKind {
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct OpenRequest {
+    /// Whether All files follows the kinds (the default).
+    #[serde(default)]
+    pub all_files: Option<bool>,
     #[serde(default)]
     pub title: Option<String>,
     #[serde(default)]
@@ -175,6 +178,9 @@ pub struct OpenRequest {
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SaveRequest {
+    /// Whether All files follows the kinds (the default).
+    #[serde(default)]
+    pub all_files: Option<bool>,
     #[serde(default)]
     pub title: Option<String>,
     #[serde(default)]
@@ -322,6 +328,8 @@ struct Ticket {
     copies: Option<PathBuf>,
     /// For notifications: the id main posted it under.
     notification: Option<String>,
+    /// For shares: the files the sheet offered (the caller's result).
+    files: Vec<String>,
 }
 
 #[derive(Clone, Debug, Serialize, PartialEq)]
@@ -397,8 +405,8 @@ fn extensions(kind: &FileKind) -> Vec<String> {
         .collect()
 }
 
-/// Filters for a request's kinds: theirs, then All files.
-fn filters(kinds: &[FileKind]) -> Option<Vec<Filter>> {
+/// Filters for a request's kinds: theirs, then All files unless `all` is false.
+fn filters(kinds: &[FileKind], all: Option<bool>) -> Option<Vec<Filter>> {
     let mut out: Vec<Filter> = kinds
         .iter()
         .take(16)
@@ -408,7 +416,9 @@ fn filters(kinds: &[FileKind]) -> Option<Vec<Filter>> {
     if out.is_empty() {
         return None;
     }
-    out.push(Filter { name: "All files".into(), extensions: vec!["*".into()] });
+    if all != Some(false) {
+        out.push(Filter { name: "All files".into(), extensions: vec!["*".into()] });
+    }
     Some(out)
 }
 
@@ -443,7 +453,7 @@ pub fn open_panel(r: OpenRequest) -> Result<Instruction, String> {
         message: clip(r.message, 400),
         default_path: default_path(r.default_path, false)?,
         button_label: clip(r.button_label, 40),
-        filters: if only { None } else { filters(&r.kinds) },
+        filters: if only { None } else { filters(&r.kinds, r.all_files) },
         properties,
     })
 }
@@ -454,7 +464,7 @@ pub fn save_panel(r: SaveRequest) -> Result<Instruction, String> {
         message: clip(r.message, 400),
         default_path: default_path(r.default_path, true)?,
         button_label: clip(r.button_label, 40),
-        filters: filters(&r.kinds),
+        filters: filters(&r.kinds, r.all_files),
         properties: vec!["createDirectory", "showOverwriteConfirmation"],
     })
 }
@@ -574,11 +584,9 @@ impl Native {
     pub fn prepare(&mut self, kernel: &mut Kernel, decision: u64, request: Value) -> Result<Prepared, String> {
         const PRESENTED: &[&str] = &["os.dialog.open", "os.dialog.save", "os.share.show", "os.drag.start", "os.notification.post", "os.notification.withdraw"];
         let (caller, action, workspace) = self.take(kernel, decision, PRESENTED)?;
-        let parse = |v: Value| -> Result<_, String> { Ok(v) };
         let mut copies = self.copies.remove(&decision);
         let mut notification = None;
         let built: Result<Instruction, String> = (|| {
-            let request = parse(request)?;
             match action.as_str() {
                 "os.dialog.open" => open_panel(serde_json::from_value(request).map_err(|e| format!("Invalid open panel: {e}"))?),
                 "os.dialog.save" => save_panel(serde_json::from_value(request).map_err(|e| format!("Invalid save panel: {e}"))?),
@@ -655,12 +663,16 @@ impl Native {
             self.posted.remove(id);
         }
         kernel.audit.append("os", &caller, &action, workspace.as_deref(), "presented", None);
-        let ticket = self.ticket(Ticket { caller, action, workspace, copies, notification });
+        let files = match &instruction {
+            Instruction::Share { item: ShareItem::FilePaths(f), .. } => f.clone(),
+            _ => Vec::new(),
+        };
+        let ticket = self.ticket(Ticket { caller, action, workspace, copies, notification, files });
         Ok(Prepared { ticket, instruction })
     }
 
     /// The presenter's result for a ticket, validated and audited (never the paths themselves).
-    /// Dialogs answer `{paths}` / `{path}`; a share `{shared}`; a notification `{clicked}`.
+    /// Dialogs answer `{paths}` / `{path}`; a share `{shared, filePaths}`; a notification `{clicked}`.
     pub fn finish(&mut self, kernel: &mut Kernel, ticket: u64, result: Value) -> Result<Value, String> {
         let t = self.tickets.remove(&ticket).ok_or_else(|| format!("No open ticket {ticket}"))?;
         let path_ok = |p: &str| p.starts_with('/') && !p.contains('\0') && p.len() <= 4096;
@@ -682,7 +694,7 @@ impl Native {
                     self.releases.retain(|(d, _)| d != dir);
                     self.releases.push((dir.clone(), crate::now_ms() + SHARE_COPY_TTL_MS));
                 }
-                (json!({"shared": shown}), if shown { "closed" } else { "unavailable" }, None)
+                (json!({"shared": shown, "filePaths": t.files}), if shown { "closed" } else { "unavailable" }, None)
             }
             "os.notification.post" => {
                 let clicked = result.get("clicked").and_then(Value::as_bool).unwrap_or(false);

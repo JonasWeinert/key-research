@@ -9,7 +9,7 @@ import { RustHost, type HostRequest } from "../rust-bridge";
 import type { ApiGrant } from "../../shared/local-api";
 import {
   KERNEL_UNAVAILABLE, type AuditEntry, type Caller, type KernelCall, type KernelDecision, type KernelEffect,
-  type PluginInfo, type SecretInfo, type SecretsStatus, type SpecFacts, type Verdict, type WindowFacts,
+  type OsMail, type OsPrepared, type PluginInfo, type SecretInfo, type SecretsStatus, type SpecFacts, type Verdict, type WindowFacts,
 } from "../../shared/kernel";
 
 export interface KernelClientOptions {
@@ -21,6 +21,8 @@ export interface KernelClientOptions {
   /** Where kernel.secrets keeps its file; secrets commands fail without it. */
   secretsDir?: string;
   secretsBackend?: "local" | "keychain";
+  /** "fake": the kernel records native OS calls instead of making them (tests, test mode). */
+  osPlatform?: "fake";
   onEvent?(name: string, result?: unknown): void;
   /** The kernel stopped: nothing runs until it is back. */
   onDown?(error: Error): void;
@@ -61,6 +63,7 @@ export class KernelClient {
     if (this.options.secretsDir) args.push("--secrets-dir", this.options.secretsDir, "--secrets-backend", this.options.secretsBackend ?? "local");
     const host: RustHost = new RustHost({
       executable: this.options.executable, args, label: "Key's kernel",
+      ...(this.options.osPlatform === "fake" ? { env: { KEY_KERNEL_OS: "fake" } } : {}),
       prelude: () => this.prelude(),
       onEvent: (name, result) => {
         try { this.options.onEvent?.(name, result); } catch {}
@@ -177,6 +180,16 @@ export class KernelClient {
     reveal: (path: string, caller?: Caller) => this.invoke<void>("os.file.reveal", { path, ...(caller ? { caller } : {}) }),
     openWith: (path: string, app: string, caller?: Caller) => this.invoke<void>("os.file.openWith", { path, app, ...(caller ? { caller } : {}) }),
     apps: async (path: string) => (await this.invoke<{ apps: { id: string; title: string }[] }>("os.file.apps", { path })).apps,
+    /** An approved decision's presenter instruction (window-bound services). */
+    prepare: (decision: number, request: object) => this.invoke<OsPrepared>("os.prepare", { decision, request }),
+    /** The presenter's result; the kernel validates and audits it and answers the caller's result. */
+    finish: <T = Record<string, unknown>>(ticket: number, result: object) => this.invoke<T>("os.finish", { ticket, result }),
+    /** Where to write a copy made only to share (the kernel removes it after the sheet). */
+    copyPath: async (decision: number, name: string, extension: string) => (await this.invoke<{ path: string }>("os.share.copyPath", { decision, name, extension })).path,
+    mail: (decision: number, request: OsMail) => this.invoke<{ composed: boolean }>("os.mail.compose", { decision, request: request as Record<string, unknown> }),
+    service: (decision: number, request: { service: string; text: string }) => this.invoke<{ text: string | null }>("os.services.invoke", { decision, request }),
+    /** What the fake platform recorded (KEY_KERNEL_OS=fake). */
+    fakeCalls: async () => (await this.invoke<{ calls: Record<string, unknown>[] }>("os.fake.calls")).calls,
   };
 
   /** Stops the process for a crash test or quit; the supervisor restarts it unless `final`. */
