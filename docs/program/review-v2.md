@@ -1,7 +1,7 @@
 # Review v2: systematic reviews and meta-analysis on Key's databases
 
-Status: design (phase 1) and engine (phase 2, `wave/review-v2`). The UI pass follows the F
-design tokens and UX batch B. There were no reviews to migrate: the old `reviews.sqlite3`
+Status: design (phase 1) and engine (phase 2, `wave/review-v2`), both done. The UI pass follows
+the F design tokens and UX batch B. §9 records what was built and how it is tested. There were no reviews to migrate: the old `reviews.sqlite3`
 event log, its 145 `library.review.*` actions and its engine modules are removed.
 
 ## 0. In one paragraph
@@ -101,8 +101,9 @@ All four are in `key-store` (`crates/key-store/src/databases/`), usable by any d
 |---|---|---|
 | Per-person, blinded cells | none | column type `personCell`: the value is `{personId: value}`; config `{options, blind, required, revealTo}`. Op `setPersonCell {rowId, columnId, person, value}` writes one person's entry and leaves the others. `ViewSpec.viewer` masks other people's entries in blind columns (`{"$hidden": n}`) unless the viewer is in `revealTo`; `mask_person_cells` does the same for single-row reads. |
 | Conflict detection | none | `personCell` operators `conflict` (at least `required` entries that differ), `agree` (at least `required`, all equal), `pending` (fewer than `required`), `mine` (the viewer has an entry); `person_cell_state(value, required)` answers `empty/pending/agree/conflict` for any caller. The state sorts. |
-| Audit trail of decisions | journal only (undo; no actor, pruned) | migration `023_database_cell_history.sql`: `db_cell_history(database_id, row_id, column_id, person, actor, before, after, at)`, written inside the same transaction for columns whose config has `audit: true`; `apply_database_ops_by(…, actor)` names the actor; `database_cell_history(db, row?, column?)` reads it. Undo of an audited write is itself recorded. |
-| Paging at 10k+ rows | windows over chunked snapshots (`database_snapshot_start/next`, `window`) | verified with a 12k-row test (filter, sort and window under a second in debug) and a bulk `addRow` import of 12k rows in one apply. Nothing else was needed. |
+| Audit trail of decisions | journal only (undo; no actor, pruned) | migration `023_database_cell_history.sql`: `db_cell_history(database_id, row_id, column_id, person, actor, before, after, at)`, written inside the same transaction for columns whose config has `audit: true`; `apply_database_ops_by(…, actor)` names the actor; `database_cell_history(db, row?, column?)` reads it. The library's undo restores a cell from its journal and is not a second history entry. |
+| Paging at 10k+ rows | windows over chunked snapshots (`database_snapshot_start/next`, `window`) | verified with a 12k-row test: a bulk `addRow` import in one apply, then a viewer's filtered, sorted window and its last page (bounds generous for a loaded debug build). Nothing else was needed. |
+| Binding a row to an item later | rows got a subject only when added | op `setSubject {rowId, subject}` (unique per database, like `addRow`'s): an included record becomes its library source's row. |
 
 Not added (not needed by reviews, or a later step): per-row permissions (Key is single-user per
 workspace; blinding is a view of who sees which entry, not access control), and a `when`
@@ -116,8 +117,9 @@ use the library's detector (`key_store::duplicates`): `WorkIndex` against the re
 the review (a hit is added with `stage = duplicate` and `duplicateOf`, so PRISMA counts duplicates
 removed and the user can undo a wrong fold), and `Store::find_duplicates_for` against the library
 (a hit binds the row's subject to the library source, so nothing is imported twice).
-`review.records.addFromLibrary {reviewId, filters}` uses the database's own `addMatching` seam
-(`database_add_matching`) and records the addition as a search of kind `library`. The search
+`review.records.addFromLibrary {reviewId, sourceIds}` adds library sources as rows bound to them
+and records the addition as a search of kind `library`; adding by filter through the database's
+`addMatching` is the UI pass's (it picks the filter, then passes the ids). The search
 itself (strategy, connector, date, count) is appended to the spec's `searches`, which feeds the
 PRISMA-S style methods snippet. Later: a database search run can target a review directly
 (the literature plugin's "Send to review" seam becomes a call to `review.search.import`).
@@ -190,7 +192,7 @@ licence change is a one-line package edit.
 
 | Tool | Algorithm shipped |
 |---|---|
-| RoB 2 | the official per-domain algorithms (D1–D5, effect of assignment) and the overall rule (any High, or Some concerns in several domains that substantially lower confidence → High; Key suggests High at ≥3 Some concerns and says why) |
+| RoB 2 | the official per-domain algorithms (D1–D5, effect of assignment) and the overall rule (any High → High; all Low → Low; otherwise Some concerns). With Some concerns in two or more domains Key says the guidance lets the reviewer judge High when together they substantially lower confidence; it does not invent a threshold |
 | ROBINS-I, ROBINS-E | worst-domain overall; domain judgements guided, not computed |
 | QUADAS-2 | per domain: all signalling answers Yes → Low; any No → High suggested; any Unclear and no No → Unclear (the guidance's rule of thumb); applicability is a separate judgement |
 | AMSTAR 2 | official overall confidence from critical flaws and non-critical weaknesses |
@@ -206,7 +208,7 @@ suggestion) requires a reason and is kept in the audit trail.
 Verbatim text must be exactly the official text, so it is never typed in from memory. Each
 permitted tool's wording lives in `rob-tools/wording/<id>.json` (item id → official text) with
 `rob-tools/wording/VERSIONS.md` (source URL, document version, retrieval date, file hash) and an
-update script, `scripts/review-rob-wording.mjs`, that reads the official documents (the RoB 2
+update script, `plugins/org.key.review/scripts/rob-wording.mjs`, that reads the official documents (the RoB 2
 and ROBINS templates from riskofbias.info, AMSTAR 2's item table from the BMJ paper, CASP's
 checklists) from a folder the user downloaded them to and writes the wording files. The engine,
 reports and UI work with `wording: null` (labels), and switch to the verbatim text as soon as
@@ -287,13 +289,15 @@ Analysis/<review>/
 ### 3.4 Process seam
 
 There is no kernel process service plugins can use (file_run/file_terminal are PTYs for the
-user's terminal). The host gains a seam `process.run` (`start {argv, cwd, env, network,
-writable}` → id; `poll {id}` → output since the last poll, exit code; `cancel {id}`), confined to
-the workspace (cwd under it), with a minimal environment, and on macOS run under `sandbox-exec`
-with a profile that allows writes only to the project folder and the platform temp folder and
-denies the network unless the run is an install the user confirmed. Runs hold a scheduler
-permit (class `background`) so they share the ledger with other work. In the crate a `Process`
-trait has the seam implementation and a direct one for tests.
+user's terminal). The crate's `Process` trait (`start {argv, cwd, env, network, writable, log}` →
+id; `poll {id}` → output since the last poll, exit code; `cancel {id}`) has one implementation,
+`LocalProcess`: a minimal environment (PATH, HOME, LANG, TMPDIR, USER), the project folder as
+the working folder, and on macOS `sandbox-exec` with a profile that allows writes only to the
+project and the temp folders and denies outbound network unless the run is an install the user
+confirmed. renv and uv are pointed at project-local caches (`r/.Renviron`, `UV_CACHE_DIR`) so
+the sandbox needs nothing else. When K1 grows a process service, `Process` gets a seam
+implementation and runs take a scheduler permit; until then runs are not on the ledger
+(tracked).
 
 ## 4. Outputs into documents
 
@@ -301,13 +305,13 @@ trait has the seam implementation and a direct one for tests.
 
 | Output | Action | Formats |
 |---|---|---|
-| PRISMA 2020 flow diagram | `review.output.prisma` | SVG (default), PNG, LaTeX figure (`\includegraphics`), LaTeX TikZ (with `\usepackage{tikz}` and `\usetikzlibrary{positioning,arrows.meta,calc}`), DOCX-ready (image) |
-| Study characteristics table | `review.output.studyTable {columns}` | HTML, DOCX (HTML paste into the editor), LaTeX (`booktabs` tabular), Markdown; custom columns from extraction, RoB and records databases |
-| RoB summary (stacked bars) and traffic-light plot | `review.output.rob {tool, kind}` | SVG, PNG |
-| Full-text retrieval coverage | `review.output.coverage` | table and SVG bar |
-| Forest and funnel plots | `review.output.forest/funnel {analysisId}` | SVG, PNG |
-| Summary of findings | `review.output.sof` | HTML, DOCX, LaTeX |
-| Methods and results snippets | `review.output.snippet {section}` | text with citation tokens; HTML; LaTeX |
+| PRISMA 2020 flow diagram | `prisma` (`latex: "tikz"` for TikZ) | SVG (default), PNG, LaTeX figure (`\includegraphics`), LaTeX TikZ (with `\usepackage{tikz}` and `\usetikzlibrary{positioning,arrows.meta,calc}`), DOCX-ready (image) |
+| Study characteristics table | `studyTable {columns: [{source: records \| extraction:<id> \| rob:<tool>, column, label}]}` | HTML, DOCX (HTML paste into the editor), LaTeX (`booktabs` tabular), Markdown; custom columns from extraction, RoB and records databases |
+| RoB summary, traffic-light plot, report | `rob {toolId, as: traffic \| summary \| report}` | SVG, PNG |
+| Full-text retrieval coverage | `coverage {as: figure \| table}` | table and SVG bar |
+| Forest and funnel plots | `forest`, `funnel {analysisId, runner}` | SVG, PNG |
+| Summary of findings | `sof {ratings: [[analysisId, rating]…]}` | HTML, DOCX, LaTeX |
+| Methods and results snippets | `snippet {section}` | text with citation tokens; HTML; LaTeX |
 
 Every figure takes `format: "svg" | "png"` with SVG the default where the target accepts SVG
 (Key's DOCX editor stores SVG with a PNG fallback; notes and HTML editors take SVG; Google Docs
@@ -326,8 +330,9 @@ citation tokens (`[@key]`), so the document's citation engine formats them.
 
 ### 4.3 Insertion and refresh
 
-`review.output.insert {reviewId, output, target}` returns an insertion payload and, for Key's
-own targets, performs it:
+`review.output.insert {reviewId, output, target}` returns an insertion payload and records where
+it was placed (`spec.outputs`); the editor places it (a Rust plugin cannot call the office
+engine or the add-on, so placing is the UI pass's, on the payload):
 
 - **Key DOCX editor**: `office.engine.command` `input.paste` with HTML (tables, snippets) or the
   image (figures), wrapped in a bookmark `_KeyReview_<outputId>`; refresh finds the bookmark and
@@ -351,16 +356,17 @@ them like any other action). Mutating actions declare `mutates`, deletions `dest
 | Group | Actions |
 |---|---|
 | Reviews | `review.list`, `review.create`, `review.get`, `review.update`, `review.delete` |
-| Records | `review.search.import`, `review.records.add`, `review.records.addFromLibrary`, `review.decide`, `review.resolve`, `review.conflicts`, `review.history`, `review.prisma` |
-| Extraction | `review.extraction.create`, `review.extraction.mapping`, `review.extraction.include` |
-| Risk of bias | `review.rob.tools`, `review.rob.tool`, `review.rob.setup`, `review.rob.answer`, `review.rob.judge`, `review.rob.report` |
-| Analysis | `review.runtime.detect`, `review.runtime.prepare`, `review.analysis.export`, `review.analysis.run`, `review.analysis.poll`, `review.analysis.result`, `review.grade` |
-| Outputs | `review.output.prisma`, `.studyTable`, `.rob`, `.coverage`, `.forest`, `.funnel`, `.sof`, `.snippet`, `.insert`, `.refresh` |
+| Records | `review.search.import`, `review.records.add`, `review.records.addFromLibrary`, `review.records.retrieval`, `review.decide`, `review.resolve`, `review.conflicts`, `review.history`, `review.prisma` |
+| Extraction | `review.extraction.create`, `review.extraction.include` (the effect mapping is part of `review.analysis.save`) |
+| Risk of bias | `review.rob.tools`, `review.rob.tool`, `review.rob.setup`, `review.rob.answer`, `review.rob.judge`, `review.rob.assessments`, `review.rob.report` |
+| Analysis | `review.analysis.save`, `.input`, `.export`, `.run`, `.poll`, `.cancel`, `.result`, `review.runtime.detect`, `review.runtime.prepare`, `review.grade` |
+| Outputs | `review.output.render {output: {kind: prisma, studyTable, coverage, rob, forest, funnel, sof, snippet, …options}, target}`, `.insert`, `.refresh {document}`, `.snippet {section}` |
 
-Events (K6 facts published by the kernel from the host commands' notices, `facts.rs`):
-`org.key.review.decided {reviewId, rowId, stage, person}`, `org.key.review.conflict`,
-`org.key.review.resolved`, `org.key.review.robJudged`, `org.key.review.analysisFinished`, plus the
-general `database.changed` for every write.
+Events (K6 facts the kernel derives from the host commands' notices, `facts.rs`):
+`org.key.review.decided {reviewId, rowId, person, phase, decision, state, stage}`,
+`org.key.review.conflict`, `org.key.review.resolved`, `org.key.review.judged {toolId, domain,
+level}`, plus `review.changed` and the general `database.changed` for every write. An
+`analysisFinished` fact needs a job-completion notice from the host (tracked).
 
 ## 6. UI plan (built after F tokens and UX batch B, from shared kit components)
 
@@ -402,3 +408,17 @@ the protocol document generator are not rebuilt in phase 2 (tracked).
 3. QUADAS-3 (2026) supersedes QUADAS-2; its licence is not stated: ask Bristol, or labels only.
 4. Python engine: statsmodels (BSD, DL and iterated τ²; no REML) by default, PyMARE (MIT, REML)
    as the alternative.
+
+## 9. Built in phase 2 (engine, no new UI)
+
+| Part | Where | Tests |
+|---|---|---|
+| Person cells, blind views, conflict ops, audit trail, `setSubject`, 12k-row paging | `crates/key-store/src/databases/person_cells.rs`, `store.rs`, `views.rs`, migration 023 | key-store `databases::person_cells` (3), `databases::person_tests` (4) |
+| `library.databases` seam | `crates/key-desktop-host/src/seams.rs`, `user_database.rs` (`apply_by`) | `plugins/org.key.review/tests/host.rs` (the review over the real host) |
+| Review spec (K2 plugin data), records, PRISMA, extraction | `crates/key-review/src/{spec,records,prisma,extraction,dbs}.rs` | `src/tests.rs` end to end (search → blind screening → conflict → PRISMA → extraction → analysis → RoB 2 → outputs → refresh) |
+| RoB packages, algorithms, databases, reports | `rob-tools/*.json`, `src/rob/` | `rob::tests` (3), `rob::algorithms::tests` (2: every RoB 2 domain path, overall rules for RoB 2, ROBINS-I, AMSTAR 2, QUADAS-2, NOS), `rob::report::tests` |
+| Key engine and the result shape | `src/analysis/{mod,key}.rs` over `meta.rs` | `analysis::key::tests`: dat.bcg REML, DL, FE, Egger, prediction interval against metafor 5.2.1 to 1e-4 (values re-checked against the local R), plus the kept `meta` tests |
+| R and Python runners | `templates/analysis.{R,py}`, `src/analysis/{process,project,runtime,r,python}.rs` | `tests::r_runner_matches_key_on_dat_bcg` (renv project hydrated offline from the user's library, sandboxed run, metafor matches Key to 1e-4), `tests::python_runner_matches_key_on_dat_bcg` (uv venv reusing the user's statsmodels offline; REML, DL, FE match to 1e-4); both skip with a printed reason when R or Python is missing. `process` tests: the sandbox denies writes outside the project, cancel |
+| GRADE | `src/analysis/grade.rs` | `analysis::grade::tests` (levels, suggestions, SoF row) |
+| Figures (SVG, PNG), PRISMA SVG/TikZ/LaTeX, tables, snippets, insertion | `src/outputs/` | `outputs::*::tests`; `tests::prisma_tikz_compiles` (pdflatex); `tests::specimens` (ignored: writes every figure for a visual check) |
+| Actions, facts, disable | `manifest.json` (37 `review.*` actions), `crates/key-kernel/src/facts.rs` | `tests/lifecycle.rs` (kernel and host), `tests/disable.test.tsx`, `tests/review-v2.test.ts` (every action has a client method with its closed envelope), key-kernel `events.rs` |

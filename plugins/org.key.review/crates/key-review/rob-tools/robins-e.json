@@ -102,7 +102,7 @@
       "symbol": "!"
     }
   ],
-  "itemsPending": "The signalling questions arrive with the vendored official template (rob-tools/wording, scripts/review-rob-wording.mjs); until then each domain is judged directly.",
+  "itemsPending": "The signalling questions arrive with the vendored official template (rob-tools/wording, plugins/org.key.review/scripts/rob-wording.mjs); until then each domain is judged directly.",
   "domains": [
     {
       "id": "d1",

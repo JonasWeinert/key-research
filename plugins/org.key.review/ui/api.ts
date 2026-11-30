@@ -14,3 +14,7 @@ export interface ReviewSource {
 export interface ReviewSend {
   SendRunToReview: ComponentType<{ invoke: Invoke; workspaceId: string; runId: string; keys?: string[]; label: string }>;
 }
+
+/** Review v2's typed calls (org.key.review.v2): other plugins reach the review through this seam. */
+export type { ReviewV2 } from "./review-v2";
+export type ReviewV2Seam = { client(workspaceId: string): import("./review-v2").ReviewV2 };

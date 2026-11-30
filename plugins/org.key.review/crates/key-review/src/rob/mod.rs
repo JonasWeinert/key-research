@@ -138,7 +138,7 @@ const PACKAGES: &[&str] = &[
 ];
 
 /// Official wording files, by tool id (item id → text), vendored by
-/// scripts/review-rob-wording.mjs where the licence allows.
+/// plugins/org.key.review/scripts/rob-wording.mjs where the licence allows.
 const WORDING: &[(&str, &str)] = &[];
 
 fn wording(tool: &str) -> Option<BTreeMap<String, String>> {
