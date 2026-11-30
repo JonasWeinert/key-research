@@ -74,7 +74,7 @@ work (105 GB available); preserve cargo environment and use no release build.
   Test: `commands/keymap.test.ts` covers remap/disable/reset, invalid JSON, unknown ids and conflicts.
 - [x] 4 Dispatch shortcuts with editable, modal, IME, repeat and ambiguity guards.
   Test: `commands/dispatcher.test.ts` proves a single guarded execution and no stolen typing.
-- [ ] 5 Persist keyboard preferences through the existing app settings store.
+- [x] 5 Persist keyboard preferences through the existing app settings store.
   Test: `shared/keyboard-settings.test.ts` and `main/keyboard-settings.test.ts` prove sanitization and disk round trips.
 - [ ] 6 Register shell and selection commands and feed the command palette from the registry.
   Test: `commands/catalog.test.ts` proves existing shortcut identities, guards and execution; palette render test proves current remaps.

@@ -379,6 +379,7 @@ export interface LibraryStatus {
 
 export type Theme = "system" | "light" | "dark";
 export interface AppSettings {
+  keyboard?: import("../shared/keyboard-settings").KeyboardSettings;
   theme: Theme;
   onboarded: boolean;
   layoutModel: boolean;
