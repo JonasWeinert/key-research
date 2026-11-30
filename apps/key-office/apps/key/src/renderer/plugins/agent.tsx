@@ -5,7 +5,7 @@ import { contributeMenu, type PaletteContext } from "../contributions/menus";
 import { contributePanel, type PanelContext } from "../contributions/panels";
 import { contributeView } from "../contributions/views";
 import { contributeSettingsPage } from "../settings-catalog";
-import { AGENT_SIDEBAR_WIDTH, AgentSidebar, AgentWindowPage } from "../agent/AgentSurfaces";
+import { AGENT_SIDEBAR_MAX, AGENT_SIDEBAR_MIN, AGENT_SIDEBAR_WIDTH, AgentSidebar, AgentWindowPage } from "../agent/AgentSurfaces";
 import { AgentSettings } from "../agent/AgentSettings";
 import { agentApi, type AgentViewContext } from "../agent/useAgent";
 
@@ -39,6 +39,8 @@ export function agentContext(cx: Pick<PanelContext, "workspaceId" | "content" | 
 
 contributePanel(OWNER, { id: "agent", title: "Agent", icon: "sparkle", location: "agentSidebar", ui: { kind: "native", component: "AgentSidebar" } }, {
   width: AGENT_SIDEBAR_WIDTH,
+  minWidth: AGENT_SIDEBAR_MIN,
+  maxWidth: AGENT_SIDEBAR_MAX,
   available: () => Boolean(agentApi()),
   render: (cx) => <AgentSidebar api={agentApi()!} context={agentContext(cx)} onClose={cx.close} />,
 });
