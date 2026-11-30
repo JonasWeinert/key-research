@@ -1,0 +1,217 @@
+{
+  "note": "Prior-art decisions for the A10 browser extension and the Rust code behind it (docs/program/a10-extension.md §5). 'read' means studied for approach only: no code, data or text was copied. A 'ported' or 'vendored' entry must carry revision, notice, patches and update; none exists today. PRIOR-ART.md explains each decision.",
+  "recorded": "2026-11-30",
+  "projects": [
+    {
+      "name": "Obsidian Web Clipper",
+      "url": "https://github.com/obsidianmd/obsidian-clipper",
+      "licence": "MIT",
+      "area": "clipping",
+      "decision": "read",
+      "used_for": "Upstream pages read when planning (Progress, 2026-11-30): side panel as the single surface. The panel (panel*.js) is original code; a10-panel confirms nothing was copied."
+    },
+    {
+      "name": "Defuddle",
+      "url": "https://github.com/kepano/defuddle",
+      "licence": "MIT",
+      "area": "clipping",
+      "decision": "not used",
+      "used_for": "No code, data or word lists taken. The Rust rules in key-store web_meta are original, written from the real-page corpus and the vocabularies' own specifications."
+    },
+    {
+      "name": "Mozilla Readability",
+      "url": "https://github.com/mozilla/readability",
+      "licence": "Apache-2.0",
+      "area": "clipping",
+      "decision": "not used",
+      "used_for": "No code, data or word lists taken. The Rust rules in key-store web_meta are original, written from the real-page corpus and the vocabularies' own specifications."
+    },
+    {
+      "name": "dom_smoothie",
+      "url": "https://github.com/niklak/dom_smoothie",
+      "licence": "MIT",
+      "area": "clipping",
+      "decision": "not used",
+      "used_for": "Evaluated as a Rust dependency; the existing key-store html_dom parser and web_meta heuristics cover the corpus, so no new dependency was taken."
+    },
+    {
+      "name": "wikimedia/html-metadata",
+      "url": "https://github.com/wikimedia/html-metadata",
+      "licence": "MIT",
+      "area": "clipping",
+      "decision": "read",
+      "used_for": "Upstream pages read when planning, as a checklist of vocabularies. Implemented from the vocabularies' specifications in web_meta; nothing copied."
+    },
+    {
+      "name": "metascraper",
+      "url": "https://github.com/microlinkhq/metascraper",
+      "licence": "MIT",
+      "area": "clipping",
+      "decision": "not used",
+      "used_for": "No code, data or word lists taken. The Rust rules in key-store web_meta are original, written from the real-page corpus and the vocabularies' own specifications."
+    },
+    {
+      "name": "trafilatura",
+      "url": "https://github.com/adbar/trafilatura",
+      "licence": "Apache-2.0",
+      "area": "clipping",
+      "decision": "not used",
+      "used_for": "No code, data or word lists taken. The Rust rules in key-store web_meta are original, written from the real-page corpus and the vocabularies' own specifications."
+    },
+    {
+      "name": "htmldate",
+      "url": "https://github.com/adbar/htmldate",
+      "licence": "Apache-2.0",
+      "area": "clipping",
+      "decision": "not used",
+      "used_for": "No code, data or word lists taken. The Rust rules in key-store web_meta are original, written from the real-page corpus and the vocabularies' own specifications."
+    },
+    {
+      "name": "Citation.js",
+      "url": "https://github.com/citation-js/citation-js",
+      "licence": "MIT",
+      "area": "clipping",
+      "decision": "not used",
+      "used_for": "Citation formatting is Key's own (key-cite, CSL via hayagriva); nothing needed from it."
+    },
+    {
+      "name": "GhostText",
+      "url": "https://github.com/fregante/GhostText",
+      "licence": "MIT",
+      "area": "insertion",
+      "decision": "read",
+      "used_for": "How MAIN-world adapters reach CodeMirror, Monaco, Ace and contenteditable. Adapters (adapters.js, editor.js) are original code against the editors' public APIs (a10-insert)."
+    },
+    {
+      "name": "text-field-edit",
+      "url": "https://github.com/fregante/text-field-edit",
+      "licence": "MIT",
+      "area": "insertion",
+      "decision": "read",
+      "used_for": "execCommand('insertText') to keep native undo in text fields. Re-implemented from the DOM API, not copied (a10-insert)."
+    },
+    {
+      "name": "Harper browser extension",
+      "url": "https://github.com/Automattic/harper",
+      "licence": "Apache-2.0",
+      "area": "insertion",
+      "decision": "read",
+      "used_for": "How it writes into Google Docs and rich editors. Docs paste path is original (a10-insert)."
+    },
+    {
+      "name": "favicon conventions (HTML Living Standard link types, Web App Manifest)",
+      "url": "https://html.spec.whatwg.org/multipage/links.html#rel-icon",
+      "licence": "CC-BY-4.0 (specification text, not code)",
+      "area": "favicons",
+      "decision": "read",
+      "used_for": "Icon candidates and ranking in key-store icons.rs and capture.js iconCandidates, written from the specifications."
+    }
+  ],
+  "forbidden": [
+    {
+      "name": "Zotero (code, translators, Google Docs integration)",
+      "licence": "AGPL-3.0"
+    },
+    {
+      "name": "JabRef browser extension",
+      "licence": "AGPL-3.0"
+    },
+    {
+      "name": "Overleaf",
+      "licence": "AGPL-3.0"
+    },
+    {
+      "name": "Omnivore",
+      "licence": "AGPL-3.0"
+    },
+    {
+      "name": "anything else under GPL or AGPL",
+      "licence": "GPL/AGPL"
+    }
+  ],
+  "dependencies": [
+    {
+      "name": "resvg / usvg",
+      "version": "0.45.1",
+      "licence": "Apache-2.0 OR MIT",
+      "crate": "key-favicons",
+      "kind": "cargo",
+      "note": "Rasterises SVG favicons; default features off (no text, system fonts or raster images)."
+    },
+    {
+      "name": "tiny-skia",
+      "version": "0.11.4",
+      "licence": "BSD-3-Clause",
+      "crate": "key-favicons",
+      "kind": "cargo (through resvg)"
+    },
+    {
+      "name": "image",
+      "version": "0.25.10",
+      "licence": "MIT OR Apache-2.0",
+      "crate": "key-favicons",
+      "kind": "cargo",
+      "note": "PNG, ICO, GIF, JPEG, WebP and BMP decoding under explicit limits."
+    },
+    {
+      "name": "base64",
+      "version": "0.22.1",
+      "licence": "MIT OR Apache-2.0",
+      "crate": "key-favicons",
+      "kind": "cargo"
+    }
+  ],
+  "test_only": {
+    "note": "Reported by a10-insert: real editors installed as devDependencies under test/editors for headless adapter tests. Never copied into dist/ (checked by prior-art.test.mjs).",
+    "packages": [
+      {
+        "name": "lexical, @lexical/*",
+        "version": "0.53.0",
+        "licence": "MIT"
+      },
+      {
+        "name": "slate / slate-react / slate-history",
+        "version": "0.147.4 / 0.147.6 / 0.144.0",
+        "licence": "MIT"
+      },
+      {
+        "name": "quill",
+        "version": "2.0.3",
+        "licence": "BSD-3-Clause"
+      },
+      {
+        "name": "draft-js",
+        "version": "0.11.7",
+        "licence": "MIT"
+      },
+      {
+        "name": "monaco-editor",
+        "version": "0.52.2",
+        "licence": "MIT"
+      },
+      {
+        "name": "ace-builds",
+        "version": "1.45.2",
+        "licence": "BSD-3-Clause"
+      },
+      {
+        "name": "codemirror",
+        "version": "5.65.21",
+        "licence": "MIT"
+      },
+      {
+        "name": "react / react-dom",
+        "version": "18.3.1",
+        "licence": "MIT"
+      },
+      {
+        "name": "ckeditor5",
+        "version": "49.1.0",
+        "licence": "GPL-2.0-or-later",
+        "decision": "Resolved by the lead (2026-11-30, relayed by a10-insert): allowed only as a test-only devDependency (test/editors/package.json, loaded with licenseKey 'GPL' in test/editors/pages/ckeditor.mjs). Never bundled, copied from or shipped; guarded by test/test-only-deps.test.mjs on wave/a10-insert (commit 937eeceb)."
+      }
+    ]
+  },
+  "ported": [],
+  "vendored": []
+}

@@ -5,6 +5,8 @@ mod native_process;
 mod scholarly_resolver;
 #[path = "media_fetch.rs"]
 mod media_fetch;
+#[path = "site_icons.rs"]
+mod site_icons;
 #[path = "media_commands.rs"]
 mod media_commands;
 #[path = "browser_preview.rs"]

@@ -382,12 +382,33 @@ signed-in service checks are recorded separately, never called passing tests.
   Insertion goes through `src/panel-protocol.js` (worker `keyUi: "page"` → content
   `{ keyPanel: op }`); a10-insert implements the content side. Tests: `panel-cite.test.mjs` (8),
   `panel-insert.test.mjs` (6), `panel-protocol.test.mjs` (3) pass.
-- [ ] 13 Replace the large in-page picker with a minimal gesture-safe trigger/button and saved-cursor messaging. Test: content IME/typing/undo/shortcut and cross-frame routing tests.
-- [ ] 14 Verify Overleaf insertion, cite-key scan/reveal and bibliography upsert against real CM6. Test: real-CM6 headless transactions, undo, missing/read-only/concurrent .bib tests.
-- [ ] 15 Read Docs export HTML and paste linked citations/bibliographies through its real iframe structure. Test: Docs export/parser fixtures and headless MIME/selection/failure tests; record signed-in limits.
-- [ ] 16 Add opt-in Docs OAuth/API bibliography refresh and guided replacement without OAuth. Test: OAuth state/token scope and mocked Docs API range/refresh/failure tests.
-- [ ] 17 Preserve native undo in text fields/contenteditable and integrate available rich-editor transactions. Test: headless text field, ProseMirror/Tiptap, Lexical, Slate, Quill, CKEditor and Draft adapter checks.
-- [ ] 18 Integrate CM5/CM6/Monaco/Ace APIs and honest Notion/Word/Gmail detection with clipboard fallback. Test: adapter capability, stale-selection, refused-edit and clipboard failure tests.
+- [x] 13 Replace the large in-page picker with a minimal gesture-safe trigger/button and saved-cursor messaging. Test: content IME/typing/undo/shortcut and cross-frame routing tests.
+  Done (a10-insert): picker removed; a 24px quote button sits in the editor's corner (outside single-line fields), never takes focus or selection, hides while typing, and asks for the panel synchronously in its click. Passed: `test/extension-insert.test.mjs` (real extension in headless Chromium: button keeps focus in Tiptap, Lexical, Slate, CKEditor 5, Quill, Draft.js; IME composition of `@key/` through CDP opens nothing until committed and leaves the text intact; typing, undo and Mod+B unchanged; a typed trigger opens the panel once), `content-panel.test.mjs`, `panel-insert.test.mjs`. Shots reviewed: `trigger-hover-{light,dark}`, `notice-fallback-{light,dark}`.
+- [x] 14 Verify Overleaf insertion, cite-key scan/reveal and bibliography upsert against real CM6. Test: real-CM6 headless transactions, undo, missing/read-only/concurrent .bib tests.
+  Done (a10-insert) against an Overleaf replica (`test/editors/pages/overleaf.mjs`): real CM6 6.43 reached through `.cm-content` → `cmTile.root.view` (older `cmView.view` kept), Overleaf's file-tree DOM (`li[role=treeitem][aria-label][aria-selected]` › `.entity` › `button.item-name-button`), a swapped-state EditorView with load delay and a second unrelated CM6 view. Passed: `extension-insert.test.mjs` Overleaf test (cite at cursor as `input.paste`, one undo, .bib upserted as a minimal change through Rust's `/bibtex` merge and the .tex restored, scan of `\citep[p.~4]{…}` keys and the .bib's keys, reveal selects the command, bibliography-only upsert, read-only and missing .bib keep every text and copy BibTeX), `overleaf.test.mjs`, `document-api.test.mjs`. `UNSTABLE_editor:extensions` is not used: its payload shape could not be checked without Overleaf's (AGPL) source or a sign-in.
+  SIGNED-IN CHECK (lead, user's Chrome, overleaf.com project with main.tex and references.bib):
+  1. Open main.tex, click in a paragraph, press ⌘⇧K: the side panel opens on Cite. Insert one source: `\cite{key}` appears at the cursor; ⌘Z removes only it.
+  2. With references.bib chosen in the panel: the editor briefly opens references.bib, adds the entry, returns to main.tex at the same cursor and scroll. Check the .bib diff in History shows only the new entry.
+  3. Type `\citep{` in main.tex: the panel opens with the query; inserting replaces the typed command (closing brace kept once).
+  4. Document view: lists every `\cite…` in main.tex in order; clicking one selects it in the editor. After step 2 the .bib keys are shown.
+  5. Make references.bib read-only (or test on a view-only share): insertion keeps the citation, copies the BibTeX and says why.
+  6. Check DevTools console for errors from Key; check that the quote button sits at the editor's bottom-right and does not cover Overleaf controls.
+- [x] 15 Read Docs export HTML and paste linked citations/bibliographies through its real iframe structure. Test: Docs export/parser fixtures and headless MIME/selection/failure tests; record signed-in limits.
+  Done (a10-insert) against a Docs replica (`test/editors/pages/docs.mjs`: canvas page, `iframe.docs-texteventtarget-iframe` with its contenteditable `role=textbox`, Docs-owned cursor/selection, paste handler, export with `google.com/url?q=` wrapping, class-styled spans, title and h-ids). Citations and reference lists are a synthetic `paste` (text/html + text/plain) on that textbox; the paste is then confirmed by re-reading `/document/d/<id>/export?format=html` (page fetch, worker fetch as fallback) and the panel gets `keyDocumentEvent: confirmed|unconfirmed`. Reference lists lead with an empty paragraph so the heading stays a heading. Passed: `extension-insert.test.mjs` Docs test (focused iframe target, linked HTML payload, confirmation event, list insert found by the next scan, guided replace, reveal guidance) in light and dark, `google-docs.test.mjs`, `document-api.test.mjs` (export parser: unwrapped D1 links, merged runs, list detection; worker fetch limited to the sender's own export). Shots reviewed: `docs-trigger-{light,dark}`, `docs-pasted-{light,dark}`. Docs cannot be scripted to move its cursor, so reveal answers with a ⌘F hint and the citation text.
+  SIGNED-IN CHECK (lead, user's Chrome, a Google Doc you own):
+  1. Click in a paragraph, press ⌘⇧K (or the quote button at the page's bottom-right), insert one source: a blue linked citation appears at the cursor within a second; the panel then shows it confirmed. ⌘Z removes it in one step.
+  2. Hover the link: its target is the Key citation page (`…/r/…?k=…&w=…&m=…`).
+  3. Document view lists the citation (and older ones) in order. If the list is empty, open DevTools › Network and check `export?format=html`: note its status and whether it redirected to another host.
+  4. Put the cursor on an empty line at the end, Insert bibliography: a "References" heading (Heading 2) with one paragraph per entry. If the heading merged into the previous line, report it.
+  5. Replace: choose Replace, select the old list from its heading to its last entry, choose Replace selection: the new list replaces it.
+  6. Typing, ⌘B and ⌘Z in Docs behave normally with the extension on; inline triggers are not expected in Docs (canvas).
+- [x] 16 Add opt-in Docs OAuth/API bibliography refresh and guided replacement without OAuth. Test: OAuth state/token scope and mocked Docs API range/refresh/failure tests.
+  Done (a10-insert): `src/docs-oauth.js` (worker): off unless the user enters an OAuth client ID in options (shown with this extension's redirect URI); `launchWebAuthFlow`, scope `documents` only, state checked, token kept in session storage and dropped on 401 (one re-authorization), writes carry `requiredRevisionId`. It replaces the last reference-list heading's entries in place and refreshes linked citations (runs linking to the old address get new text and link). Without OAuth: insert at the cursor works; Replace is guided (select the old list, then Replace selection pastes over Docs' own selection); citation refresh says it needs the API. Passed: `document-api.test.mjs` (auth URL, redirect state/scope/host checks, range and request maths incl. body end, 401 retry, revision conflict, refresh run grouping, not-configured answer), `panel-insert.test.mjs`. Manifest gains `identity`.
+  SIGNED-IN CHECK: create a Google Cloud OAuth "Web application" client with the redirect URI shown in options and the Docs API enabled, enter its ID, then in a Doc with a Key reference list choose Replace: Google's consent window opens once; the list is replaced in place with links on "↗"; Refresh after a style change rewrites the linked citations.
+- [x] 17 Preserve native undo in text fields/contenteditable and integrate available rich-editor transactions. Test: headless text field, ProseMirror/Tiptap, Lexical, Slate, Quill, CKEditor and Draft adapter checks.
+  Done (a10-insert): real libraries installed test-only in `test/editors` (lexical 0.53, slate 0.147 + slate-react + slate-history, quill 2.0.3, ckeditor5 49.1 with licenseKey 'GPL', draft-js 0.11.7 on React 18, Tiptap 3 and ProseMirror from the workspace). API paths: Tiptap/ProseMirror transaction with a link mark and `closeHistory`, CKEditor 5 `model.change` with `linkHref`. Editor-handled input elsewhere: paste with text/html, then `beforeinput` insertFromPaste (Slate in Chrome), then `execCommand` for plain contenteditable only; every insertion is verified against the editor's text. Passed: `real-editors.test.mjs` (each editor: insert at the saved range, link where the editor supports links, one undo restores the text exactly; triggers in Tiptap, Lexical, Quill; reference lists in Tiptap, Lexical, CKEditor 5, Quill; stale/read-only refusals; page shortcuts after insertion; scan/reveal/refresh) and `extension-insert.test.mjs` through the real worker.
+- [x] 18 Integrate CM5/CM6/Monaco/Ace APIs and honest Notion/Word/Gmail detection with clipboard fallback. Test: adapter capability, stale-selection, refused-edit and clipboard failure tests.
+  Done (a10-insert): CM6 transaction (`input.paste`), CM5 `replaceRange` between `changeGeneration(true)` calls, Monaco `executeEdits` between undo stops (needs the page's `monaco` global; without it Key refuses and copies), Ace `session.replace` in its own undo group. Notion, Word for the web and Gmail are detected by host and named in notices; they use the editor-handled input path and are only reported as inserted when their text shows the citation. Refusals copy the citation (or show it with Copy when the clipboard is blocked) and say why. Passed: `real-editors.test.mjs` (CM6, CM5, Monaco, Ace round trips with one undo; stale CM6 cursor refused without change; Monaco without a global refused), `extension-insert.test.mjs` (code editors through the worker, refused Monaco copies with a notice), `document-api.test.mjs` (Notion/Word/Gmail/Quill/plain detection, unsupported elements refused). Notion, Word for the web and Gmail are not testable here: signed-in checks are to insert once in each and confirm the text appears, else that the copy notice appears.
 - [x] 19 Build Document citation groups in order, missing-item resolution, reveal and per-document settings. Test: document model/parser and panel Document interaction tests.
   Done (Claude, a10-panel): `panel-document.js` scans through the contract, resolves every item
   via the new bridge `/document` (Rust `store_citation_key_sources` for cite keys, `store_sources`,
@@ -421,10 +442,17 @@ signed-in service checks are recorded separately, never called passing tests.
   loading, Docs, Overleaf, settings, insert bibliography, partial refresh, guided replace, empty,
   no editor. Every state reviewed by Claude as 4-up contact sheets (`sheet-*.png`,
   `review-*.png`) and fixed until clean.
-- [ ] 23 Record permissive prior-art decisions, notices and update paths; verify both extension packages. Test: vendor/build integrity tests and focused extension regression suite.
+- [x] 23 Record permissive prior-art decisions, notices and update paths; verify both extension packages. Test: vendor/build integrity tests and focused extension regression suite.
+  Done (a10-icons): `extensions/key-browser/prior-art.json` + `PRIOR-ART.md`. Nothing is ported or vendored
+  (a10-insert and a10-panel confirm original code), so no notices ship; the record states the
+  `vendor/README.md` path for any later port. Passed: `node --test extensions/key-browser/test/prior-art.test.mjs`
+  (decisions, copyleft refusal, licence-header scan, both packages built to a temp dir: MV3 Chrome, MV2
+  Firefox) and the full extension suite (102 pass). ckeditor5 49.1.0 (GPL-2.0-or-later) in a10-insert's
+  `test/editors`: the lead allowed it as a test-only devDependency, never bundled, copied or shipped;
+  recorded in `prior-art.json`, guarded by a10-insert's `test/test-only-deps.test.mjs`.
 - [ ] 24 Document verified behavior, remaining signed-in checks, OAuth setup and development reload path. Test: documentation link/command checks, final focused tests and clean git status.
 
-- [ ] 25 Favicons, part 1 (user request 2026-11-30): capture and store. When a page is saved,
+- [x] 25 Favicons, part 1 (user request 2026-11-30): capture and store. When a page is saved,
   the extension collects the page's icon candidates: `link rel=icon`, `shortcut icon` and
   `apple-touch-icon` with their sizes, `mask-icon`, the web manifest's icons and the
   `/favicon.ico` fallback. Key (Rust, with the safe fetcher) picks the best one at 64px or
@@ -435,13 +463,29 @@ signed-in service checks are recorded separately, never called passing tests.
   as SVG. Each source records its icon hash.
   Test: Rust tests for candidate ranking, normalisation, dedup (two sites, one icon → one
   file), bounds and refusing hostile SVG/ICO; corpus pages yield the expected icon choice.
-- [ ] 26 Favicons, part 2: publisher and journal icons. For academic sources whose page is
+  Done (a10-icons): new crate `crates/key-favicons` (resvg with default features off, image with limits;
+  sha256 of the 128 px PNG; `<KEY_ICON_DIR>/<hh>/<hash>.png` and `-64.png`), key-store `icons.rs`
+  (`CREATE TABLE IF NOT EXISTS` icons/source_icons/icon_owners at open; ranking; fetch orchestration),
+  host `site_icons.rs` (safe fetcher, ≤5 hosts, 1 MiB icons, 64 KiB manifests, time budgets). Store is
+  app-wide (`userData/icons`, set by main): favicons are re-derivable, so workspaces stay portable
+  (a moved workspace falls back to type icons and refills on refresh). Extension: `capture.js`
+  `iconCandidates` → capture field `icons`; preview response field **`siteIcon`** `{hash, tone, host,
+  dataUrl}`. Passed: `cargo test -p key-favicons` (7), `cargo test -p key-store icons::` (9, incl. the
+  59-page `test/corpus/icons.json` expectations and the full `target/page-corpus` pages),
+  host `site_icons`/`browser_preview`/`media_commands`, `capture.test.mjs`, bridge vitest.
+- [x] 26 Favicons, part 2: publisher and journal icons. For academic sources whose page is
   the publisher's site, the same icon is also attached to the publisher and to the
   container (journal, proceedings, book series) by host. Later sources from that host or
   journal reuse it without fetching, and existing sources with a known publisher host get
   it on the next metadata refresh. Test: Rust tests for the host→publisher/journal mapping,
   reuse without a fetch, and DOI-landing redirects (doi.org → publisher host).
-- [ ] 27 Favicons, part 3: show them in the app. The source's icon is its icon everywhere
+  Done (a10-icons): sites by host (no `www.`, never doi.org); journals by `issn:` and `title:`; publishers by
+  name; only for academic items on a non-aggregator host (PMC, JSTOR, Google, Wikipedia… excluded);
+  a journal/publisher keeps its first icon. "Update metadata" (`hygiene::refresh_one`) backfills from
+  known site/journal/publisher icons, else follows the DOI to the landing host. Passed:
+  `a_site_icon_is_fetched_once_and_reused_by_later_sources_and_its_journal`,
+  `aggregators_never_give_a_journal_their_icon`, `a_doi_lands_on_the_publisher_host_whose_icon_the_source_takes`.
+- [x] 27 Favicons, part 3: show them in the app. The source's icon is its icon everywhere
   Key shows a source:
   - library list and table rows;
   - tabs;
@@ -459,11 +503,30 @@ signed-in service checks are recorded separately, never called passing tests.
   subtle tile behind dark-on-transparent icons). Add specimen shots of the library table
   with journal icons and of the inspector; Claude captures and reviews them (AWAITING
   CAPTURE).
+  Done (a10-icons): `renderer/source-icon.tsx` (`SourceIcon`, `SiteIcon`, `ContainerIcon`, `ContainerCell`,
+  `venueIcon`, `iconUrl`) + `source-icon.css`; tokens `--kx-icon-tile-dark-glyph`/`-light-glyph` in all
+  three blocks. One-line hooks: library table title + journal column, library list and search hits,
+  linked-works list, source page badge + Journal/Publisher fields, tabs (`content-title` `icon` →
+  `view.icon`), global search results, cite picker; served by `key-media://icons/` (immutable cache).
+  The panel's Save view uses `siteIcon.dataUrl` (a10-panel). Passed: `source-icon.test.tsx` (4) and the
+  full app vitest (198 files, 932 tests). Specimens captured headlessly and reviewed by a10-icons:
+  `node scripts/icon-specimen.cjs` → `/tmp/key-icon-shots/icons-{library-table,library-list,inspector}-{light,dark}.png`.
 
 ## Progress
+
+2026-11-30 (a10-insert, items 13–18): insertion rebuilt on real editors. Real-library
+headless suites pass (`real-editors.test.mjs` 21 tests, `extension-insert.test.mjs` 6
+tests with the built extension). Without OAuth, Google Docs supports: linked citation and
+reference-list insertion at the cursor, reading citations and the list from the export,
+confirmation through the export, and guided Replace. In-place list updates and citation
+refresh need the opt-in Docs API. Content side of the panel contract: `src/document-api.js`.
 
 2026-11-30: Initial investigation found a clean seeded worktree, 119 GB free,
 existing A4 adapters/bridge/extractor and the full local corpus. Plan replaces the
 placeholder; no runtime behavior changed yet. No test has been claimed from a
 previous stream's record. Prior-art/API reading began with Chrome sidePanel,
 Obsidian Web Clipper, text-field-edit, Harper and html-metadata upstream pages.
+
+2026-11-30 (a10-icons): items 23 and 25–27 done; see their notes. The icon specimens are
+outside `specimen-shots.mjs` (own script, own /tmp directory) so B1's specimen manifest is
+untouched.

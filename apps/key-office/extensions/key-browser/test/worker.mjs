@@ -25,6 +25,7 @@ export function worker({ token, fetch = async () => ({ status: 204 }), setup } =
   vm.runInContext(readFileSync(new URL("../src/save-model.js", import.meta.url), "utf8"), context);
   vm.runInContext(readFileSync(new URL("../src/panel-routing.js", import.meta.url), "utf8"), context);
   vm.runInContext(readFileSync(new URL("../src/panel-protocol.js", import.meta.url), "utf8"), context);
+  vm.runInContext(readFileSync(new URL("../src/docs-oauth.js", import.meta.url), "utf8"), context);
   vm.runInContext(readFileSync(new URL("../src/background.js", import.meta.url), "utf8"), context);
   return { context, events, local, session, chrome, get reloads() { return reloads; } };
 }

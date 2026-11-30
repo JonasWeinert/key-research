@@ -26,40 +26,47 @@
     const label = citation.text.replace(/[\\\[\]]/g, "\\$&");
     return `[${label}](${u.href.replace(/[()]/g, c => c === "(" ? "%28" : "%29")})`;
   };
-  K.insertCitation = function (saved, citation, settings = {}) {
+  // Text fields and a plain contenteditable, in any world. text-field-edit's approach (MIT,
+  // no code copied): focus, restore the selection, then execCommand so the browser records a
+  // single native undo step; setRangeText when execCommand is unavailable (Firefox fields).
+  K.insertInto = function (saved, { text, html }) {
     const { editor } = saved;
     const doc = editor.ownerDocument;
     if (!editor.isConnected || ("value" in editor ? editor.value : editor.textContent) !== saved.value) throw Error("The editor changed while choosing a citation. Choose again.");
-    if (typeof citation.text !== "string" || !citation.text) throw Error("Key returned an empty citation");
-    const text = saved.plain ? K.citationText(citation, settings) : citation.text;
     editor.focus();
     if ("start" in saved) {
       editor.setSelectionRange(saved.start, saved.end);
       const expected = saved.value.slice(0, saved.start) + text + saved.value.slice(saved.end);
-      // Native insertText preserves browser undo; setRangeText covers editors without it.
       if (typeof doc.execCommand === "function") doc.execCommand("insertText", false, text);
-      if (editor.value !== expected) editor.setRangeText(text, saved.start, saved.end, "end");
-    } else {
-      const selection = doc.getSelection();
-      selection.removeAllRanges(); selection.addRange(saved.range);
-      let node;
-      if (saved.plain) node = doc.createTextNode(text);
-      else {
-        const u = new URL(K.citationHref(citation));
-        if (u.protocol !== "https:") throw Error("Key returned an invalid citation link");
-        node = doc.createElement("a"); node.href = u.href; node.textContent = text;
-        node.dataset.keyCitation = JSON.stringify(citation.ids ?? []);
+      if (editor.value !== expected) {
+        editor.setRangeText(text, saved.start, saved.end, "end");
+        editor.dispatchEvent(new doc.defaultView.InputEvent("input", { bubbles: true, inputType: "insertReplacementText", data: text }));
       }
-      if (typeof doc.execCommand === "function") {
-        const holder = doc.createElement("div"); holder.append(node.cloneNode(true));
-        if (!doc.execCommand("insertHTML", false, holder.innerHTML)) throw Error("This editor refused the citation");
-      } else {
-        saved.range.deleteContents(); saved.range.insertNode(node); saved.range.setStartAfter(node); saved.range.collapse(true);
-        selection.removeAllRanges(); selection.addRange(saved.range);
-      }
+      if (editor.value !== expected) throw Error("This field refused the citation");
+      return true;
     }
-    editor.dispatchEvent(new doc.defaultView.InputEvent("input", { bubbles: true, inputType: "insertText", data: text }));
+    const selection = doc.getSelection();
+    selection.removeAllRanges(); selection.addRange(saved.range);
+    const before = editor.textContent;
+    let ok = typeof doc.execCommand === "function" && (saved.plain || !html ? doc.execCommand("insertText", false, text) : doc.execCommand("insertHTML", false, html));
+    if (!ok && editor.textContent === before) {
+      // No editing command (some embedded browsers): insert into the plain DOM and announce it.
+      const holder = doc.createElement("template"); holder.innerHTML = saved.plain || !html ? "" : html;
+      const node = saved.plain || !html ? doc.createTextNode(text) : holder.content;
+      saved.range.deleteContents(); saved.range.insertNode(node); selection.collapseToEnd?.();
+      editor.dispatchEvent(new doc.defaultView.InputEvent("input", { bubbles: true, inputType: "insertText", data: text }));
+      ok = true;
+    }
+    if (!ok || editor.textContent === before || !editor.textContent.replace(/\u00a0/g, " ").includes(text.replace(/\u00a0/g, " ").split("\n")[0])) throw Error("This editor refused the citation");
     return true;
+  };
+  K.insertCitation = function (saved, citation, settings = {}) {
+    if (typeof citation?.text !== "string" || !citation.text) throw Error("Key returned an empty citation");
+    if (saved.plain) return K.insertInto(saved, { text: K.citationText(citation, settings) });
+    const u = new URL(K.citationHref(citation));
+    if (u.protocol !== "https:") throw Error("Key returned an invalid citation link");
+    const a = saved.editor.ownerDocument.createElement("a"); a.href = u.href; a.textContent = citation.text;
+    return K.insertInto(saved, { text: citation.text, html: a.outerHTML });
   };
   if (typeof module !== "undefined") module.exports = K;
 })(globalThis);

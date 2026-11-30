@@ -12,7 +12,8 @@
     "alarms",
     "<all_urls>",
     "contextMenus",
-    "clipboardWrite"
+    "clipboardWrite",
+    "identity"
   ],
   "background": {
     "scripts": [
@@ -50,6 +51,8 @@
         "editor.js",
         "google-docs.js",
         "trigger.js",
+        "google-docs-read.js",
+        "document-api.js",
         "content.js"
       ],
       "run_at": "document_idle",
@@ -70,9 +73,6 @@
     "open_in_tab": true
   },
   "web_accessible_resources": [
-    "picker.html",
-    "picker.js",
-    "picker.css",
     "model.js",
     "tokens.css",
     "shadow-tokens.css",

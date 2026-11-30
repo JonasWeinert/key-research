@@ -69,6 +69,14 @@ describe("extension routes", () => {
     for (const url of ["file:///private/data", "javascript:alert(1)", "https://user:pass@publisher.test/"]) expect(() => clipInput({ ...input, url })).toThrow();
     expect(() => clipInput({ ...input, html: "é".repeat(5 * 1024 * 1024) })).toThrow();
   });
+  it("passes bounded page icon candidates through and refuses anything else", () => {
+    const input = { kind: "page", url: "https://publisher.test/", pageUrl: "https://publisher.test/", title: "Paper", html: "" };
+    const icons = [{ url: "https://publisher.test/icon.svg", rel: "icon", type: "image/svg+xml", extra: 1 }, { url: "data:image/png;base64,iVBORw0KGgo=", rel: "browser" }];
+    expect(clipInput({ ...input, icons }).icons).toEqual([{ url: "https://publisher.test/icon.svg", rel: "icon", type: "image/svg+xml" }, { url: "data:image/png;base64,iVBORw0KGgo=", rel: "browser" }]);
+    expect(clipInput(input)).not.toHaveProperty("icons");
+    for (const bad of [[{ url: "file:///etc/passwd", rel: "icon" }], [{ url: "data:text/html,<script>", rel: "icon" }], [{ url: "https://a.test/s.css", rel: "stylesheet" }], Array(33).fill({ url: "https://a.test/i.png", rel: "icon" }), "icons"])
+      expect(() => clipInput({ ...input, icons: bad })).toThrow();
+  });
 });
 
 it("authenticates and validates the narrow bibliography-upsert route", async () => {

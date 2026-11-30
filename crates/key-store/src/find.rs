@@ -89,6 +89,9 @@ pub struct Found {
     pub snippet: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub source_kind: Option<String>,
+    /// A source's site icon (`{hash, tone}`), shown instead of its kind's icon.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub site_icon: Option<serde_json::Value>,
     /// Authors and year of a source ("Smith et al. · 2020"), so author matches show.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub byline: Option<String>,
@@ -213,6 +216,7 @@ fn source_found(source: &Source) -> Found {
         title: if source.title().is_empty() { "Untitled".into() } else { source.title().into() },
         detail: Some(source.kind.clone()),
         source_kind: Some(source.kind.clone()),
+        site_icon: source.fields.get("siteIcon").cloned(),
         group: "titles".into(),
         byline: byline(source),
         ..Default::default()
@@ -252,6 +256,7 @@ fn group_more(result: SearchResult, filtered: bool) -> More {
             id: hit.source_id.clone(),
             title: title.clone(),
             source_kind: source.map(|s| s.kind.clone()),
+            site_icon: source.and_then(|s| s.fields.get("siteIcon").cloned()),
             detail: source.map(|s| s.kind.clone()),
             byline: source.and_then(byline),
             document_hash: Some(hit.document_hash.clone()).filter(|h| !h.is_empty()),

@@ -5,7 +5,7 @@ import { worker } from "./worker.mjs";
 const K = createRequire(import.meta.url)("../src/model.js");
 const send = (w, message) => new Promise(resolve => w.events.get("message")(message, { id: "key-test", url: "chrome-extension://key-test/options.html" }, resolve));
 test("settings validate all values and drop unexpected fields", () => {
-  assert.deepEqual(K.settings({ theme: "bad", plainFormat: "html", citeCommand: "evil}\\input{x}", token: "secret" }), { theme: "system", plainFormat: "markdown", citeCommand: "cite", floatingButton: true });
+  assert.deepEqual(K.settings({ theme: "bad", plainFormat: "html", citeCommand: "evil}\\input{x}", token: "secret" }), { theme: "system", plainFormat: "markdown", citeCommand: "cite", floatingButton: true, docsClientId: "" });
   assert.equal(K.settings({ theme: "dark", floatingButton: false }).floatingButton, false);
 });
 test("recent clips are bounded and cannot retain captured HTML or credentials", () => {

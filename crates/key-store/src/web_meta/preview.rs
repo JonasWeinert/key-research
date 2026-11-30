@@ -10,6 +10,9 @@ pub struct Preview {
     pub extracted: Extracted,
     pub matches: Vec<MatchHit>,
     pub enrichment: Value,
+    /// The site's icon (`{hash, tone, host, dataUrl}`), filled in by the host, which fetches.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub site_icon: Option<Value>,
 }
 /// The resolver is host-owned; this function never fetches or writes library data.
 pub fn preview(
@@ -61,6 +64,7 @@ pub fn preview(
         extracted,
         matches,
         enrichment,
+        site_icon: None,
     })
 }
 #[cfg(test)]

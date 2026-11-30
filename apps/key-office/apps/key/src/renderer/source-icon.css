@@ -1,0 +1,66 @@
+/* Site icons (source-icon.tsx): sources, journals, publishers, tabs and links. */
+.kx-site-icon {
+  display: block;
+  flex: none;
+  box-sizing: border-box;
+  border-radius: 3px;
+  object-fit: contain;
+}
+/* A glyph that would vanish on this theme's background gets a quiet tile. The tokens are
+   transparent in the theme where the glyph already reads. */
+.kx-site-icon[data-tone="dark"],
+img[src^="key-media://icons/"][src$="#dark"] {
+  padding: 1px;
+  border-radius: 4px;
+  background: var(--kx-icon-tile-dark-glyph);
+}
+.kx-site-icon[data-tone="light"],
+img[src^="key-media://icons/"][src$="#light"] {
+  padding: 1px;
+  border-radius: 4px;
+  background: var(--kx-icon-tile-light-glyph);
+}
+/* A type badge showing a site icon: the same page-shaped tile, neutral instead of tinted,
+   so the logo keeps its own colours. */
+.kx-row-kind[data-site-icon],
+.kx-source-item-kind[data-site-icon] {
+  --tone: var(--kx-text-2);
+  background: var(--kx-bg-raised);
+  box-shadow: inset 0 0 0 0.5px var(--kx-line-strong);
+}
+.kx-source-item-kind[data-site-icon] {
+  display: inline-grid;
+  place-items: center;
+  border-radius: 3px;
+}
+/* Journal / container cells and fields: the icon before the name. */
+.kx-venue-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+}
+.kx-venue-cell > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* The icon sits inside the value's cell, before the text, whatever the row's columns. */
+.kx-field-row[data-icon] > .kx-venue-icon {
+  z-index: 1;
+  grid-row: 1;
+  grid-column: 2;
+  justify-self: start;
+  margin-left: 6px;
+  pointer-events: none;
+}
+.kx-field-row[data-icon] > input {
+  grid-row: 1;
+  grid-column: 2;
+  padding-left: 26px;
+}
+.kx-kind-badge-icon {
+  display: inline-grid;
+  place-items: center;
+}

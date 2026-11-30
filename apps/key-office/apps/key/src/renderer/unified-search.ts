@@ -23,6 +23,8 @@ export interface Found extends DraggedItem {
   snippet?: string;
   /** A source's kind (pdf, web …), for the icon. */
   sourceKind?: string;
+  /** A source's site icon (source-icon.tsx), shown instead of its kind's icon. */
+  siteIcon?: { hash: string; tone?: string };
   /** Authors and year of a source, for the result row. */
   byline?: string;
   /** A matching passage of a document: its id (to open the reader there) and the document. */

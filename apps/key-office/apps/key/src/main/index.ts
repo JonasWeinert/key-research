@@ -196,6 +196,8 @@ type OwnedView = {
   searchPreviewOwner?: string;
   sharedSearchNavigation?: boolean;
   dirty?: boolean;
+  /** A source page's site icon (`key-media://icons/…`), shown in its tab. */
+  icon?: string;
   workspaceId?: string;
   source?: any;
   searchTarget?: any;
@@ -535,7 +537,7 @@ function viewSummary(id: string) {
     back: v?.back?.map((e) => e.title).slice(-3),
     forward: v?.forward?.at(-1)?.title,
     nav: v?.nav,
-    favicon: v?.web?.favicon,
+    favicon: v?.web?.favicon ?? v?.icon,
     web: v?.web && {
       // A page that came through a library proxy is shown by its own address.
       host: hostLabel(properUrlOf(v.web.url)),
@@ -3546,6 +3548,8 @@ else
       // (`key-office-host --extract`, key-index).
       process.env.KEY_OFFICE_HOST_EXECUTABLE ??= app.isPackaged ? join(process.resourcesPath, "backend/key-office-host") : join(root, "apps/key/src-tauri/target/debug/key-office-host");
       process.env.KEY_CITATION_STYLES_DIR = join(app.getPath("userData"), "citation-styles");
+      // Site icons, shared by every workspace and stored once per icon (key-favicons).
+      process.env.KEY_ICON_DIR ??= join(app.getPath("userData"), "icons");
       // The shipped CSL styles and locales (CC BY-SA data files, read by the host on demand).
       process.env.KEY_CITATION_DATA_DIR ??= app.isPackaged ? join(process.resourcesPath, "citation") : join(root, "data/citation");
       // The DOCX editor's bundled Language packs (spelling and hyphenation beyond English; separate
@@ -5093,6 +5097,8 @@ else
             const view = views.get(p.viewId);
             if (!["note", "source", "webpage", "canvas", ...ENTITY_SECTIONS].includes(view?.content?.section ?? "")) throw Error("Not a note, source or canvas page");
             view!.title = String(p.title || (view!.content!.section === "note" ? "Untitled note" : view!.content!.section === "canvas" ? "Untitled canvas" : "Untitled")).slice(0, 200);
+            // A source's site icon, from the shared icon store only.
+            if (p.icon === undefined || /^key-media:\/\/icons\/[0-9a-f]{64}(-64)?\.png(#(dark|light))?$/.test(String(p.icon))) view!.icon = p.icon as string | undefined;
             tabsChanged(w);
             return snapshot(w);
           }

@@ -180,6 +180,8 @@ fn refresh_one(store: &Store, options: &openalex::Options, id: &str) -> RefreshP
         _ => return failed("", "Source not found".into()),
     };
     let title = source.title().to_string();
+    // Sources whose site, journal or publisher has an icon take it now.
+    super::site_icons::backfill(store, id);
     let edited = store.edited_fields(id).unwrap_or_default();
     let arxiv_doi = source.field("arxivId").and_then(key_store::duplicates::normalize_arxiv).map(|a| format!("10.48550/arxiv.{a}"));
     let job = EnrichJob {

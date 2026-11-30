@@ -73,7 +73,7 @@ it("hands bibliography text to Rust through temporary files and cleans up", asyn
 it("keeps preview HTML out of host frames and cleans temporary evidence after success or failure", async () => {
   let path = "";
   const invoke = vi.fn(async (command: string, args: Record<string, unknown>, w: string) => {
-    expect(command).toBe("web_clip_preview"); expect(w).toBe("w"); expect(args.html).toBeUndefined(); expect(args.enrich).toBe(false);
+    expect(command).toBe("web_clip_preview"); expect(w).toBe("w"); expect(args.html).toBeUndefined(); expect(args.enrich).toBe(false); expect(args.icons).toEqual(clip.icons ?? []);
     path = String(args.htmlPath); expect(await readFile(path, "utf8")).toBe(clip.html);
     return { candidate: { title: "Rust title" }, matches: [] };
   });

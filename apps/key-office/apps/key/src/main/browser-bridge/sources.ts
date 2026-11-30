@@ -23,7 +23,7 @@ export function browserExtensionApi(o: {
       const workspace = o.workspace(clip.workspaceId), dir = await mkdtemp(join(tmpdir(), "key-browser-save-"));
       try {
         const htmlPath = join(dir, "Captured.html"); await writeFile(htmlPath, clip.html, "utf8");
-        const result = await o.invoke<{ id: string; source?: Source }>("web_clip_save", { htmlPath, url: clip.url, kind: clip.kind, draft: clip.draft }, workspace.id);
+        const result = await o.invoke<{ id: string; source?: Source }>("web_clip_save", { htmlPath, url: clip.url, kind: clip.kind, draft: clip.draft, icons: clip.icons ?? [] }, workspace.id);
         if (!result.id) throw Error("Key did not return a saved source");
         const source = result.source ?? await o.invoke<Source>("store_source", { id: result.id }, workspace.id);
         await selection(source, clip, workspace.id);
@@ -40,7 +40,7 @@ export function browserExtensionApi(o: {
       try {
         const htmlPath = join(dir, "Captured.html");
         await writeFile(htmlPath, clip.html, "utf8");
-        const preview = await o.invoke<Record<string, unknown>>("web_clip_preview", { htmlPath, url: clip.url, kind: clip.kind, title: clip.title, enrich: clip.enrich }, workspace.id);
+        const preview = await o.invoke<Record<string, unknown>>("web_clip_preview", { htmlPath, url: clip.url, kind: clip.kind, title: clip.title, enrich: clip.enrich, icons: clip.icons ?? [] }, workspace.id);
         return { ...preview, workspace };
       } finally { await rm(dir, { recursive: true, force: true }); }
     },
