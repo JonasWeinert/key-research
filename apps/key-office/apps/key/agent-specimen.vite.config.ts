@@ -6,7 +6,7 @@ import { resolve } from "node:path";
 export default defineConfig({
   root: resolve(__dirname, "src/renderer"), base: "./", plugins: [react()],
   resolve: {
-    dedupe: ["react", "react-dom", "pdfjs-dist", "@tanstack/react-virtual"],
+    dedupe: ["react", "react-dom", "pdfjs-dist", "@tanstack/react-virtual", "@key/design-system"],
     alias: {
       "@key-reader": resolve(__dirname, "../../../key/src"),
       "@key/docx-ui": resolve(__dirname, "../../packages/docx-ui/src"),
