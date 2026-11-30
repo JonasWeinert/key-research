@@ -70,7 +70,7 @@ work (105 GB available); preserve cargo environment and use no release build.
   Test: `commands/registry.test.ts` covers duplicate ids, disposal, enabled/when and subscriptions.
 - [x] 2 Parse, normalize, display and match portable platform bindings.
   Test: `commands/keys.test.ts` covers macOS/Windows/Linux, punctuation, modifier exactness and invalid bindings.
-- [ ] 3 Validate JSON keymaps and report overlapping-context conflicts.
+- [x] 3 Validate JSON keymaps and report overlapping-context conflicts.
   Test: `commands/keymap.test.ts` covers remap/disable/reset, invalid JSON, unknown ids and conflicts.
 - [ ] 4 Dispatch shortcuts with editable, modal, IME, repeat and ambiguity guards.
   Test: `commands/dispatcher.test.ts` proves a single guarded execution and no stolen typing.
