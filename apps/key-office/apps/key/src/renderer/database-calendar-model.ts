@@ -38,6 +38,16 @@ export function calendarViewSpec(view: DatabaseViewSpec, column: string, range: 
   return { ...view, filter: view.filter ? { kind: "all", filters: [view.filter, condition] } : condition };
 }
 
+/** Days occupied by one host-returned value, clipped to the displayed range. */
+export function calendarDays(value: unknown, range: { start: string; end: string }): string[] {
+  const parts = dateParts(value);
+  const start = dayNumber(parts.start), end = parts.end ? dayNumber(parts.end) : start;
+  const visibleStart = dayNumber(range.start), visibleEnd = dayNumber(range.end);
+  if (start === undefined || end === undefined || visibleStart === undefined || visibleEnd === undefined || end < start || visibleEnd < visibleStart) return [];
+  const first = Math.max(start, visibleStart), last = Math.min(end, visibleEnd);
+  return Array.from({ length: Math.max(0, last - first + 1) }, (_, index) => dayString(first + index));
+}
+
 /** Move both endpoints by civil days, preserving their time and offset suffixes. */
 export function moveCalendarDate(value: unknown, destination: string): unknown {
   const { start, end } = dateParts(value);

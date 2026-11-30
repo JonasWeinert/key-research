@@ -65,6 +65,7 @@ Rules for this half:
 
 ## Contract requests
 
+- Specify the calendar and timeline time zone for offset-bearing date-times and how visible civil-day bounds map to the host's offset-aware range comparisons. The unconnected calendar model currently uses the date prefix for placement and preserves the original offset when moving values.
 - For board sub-item progress, expose completed and total direct-child counts without requiring users to add a rollup column; meanwhile no progress line is rendered.
 - Specify the relation group's `value` shape, including how anchors are retained, so a card drop can write an exact relation reference. The board model currently assumes the value is an ItemRef or an array of ItemRefs; it is not yet wired into the UI.
 
@@ -75,7 +76,7 @@ Rules for this half:
 
 ## Progress
 
-- 6.16 started: Added and tested civil-day calculations for Monday-first month and week ranges, host `between`/`empty` view filters, and moving date values while retaining time and offset suffixes. The calendar UI, paged host requests, day placement and gestures are still open; no calendar is displayed yet. The focused model test passed (3 tests).
+- 6.16 started: Added and tested civil-day calculations for Monday-first month and week ranges, host `between`/`empty` view filters, clipping a date span to displayed days, and moving date values while retaining time and offset suffixes. The calendar UI, paged host requests and gestures are still open; no calendar is displayed yet. The focused model test passed (4 tests). Offset-aware host comparisons need the time-zone decision requested above.
 - 6.15: Saved gallery views use the shared grid virtualizer, configured properties and small, medium or large card dimensions. A focused test verifies row-of-cards windowing over 50,000 rows; three vitest files passed (13 tests), and the theme-colour check passed. Gallery option controls remain in 6.18; its appearance and interactions have not yet been visually inspected.
 - 6.14: Saved list views use the shared range virtualizer, host ordering and hierarchy, with title and configured properties, disclosure controls, row selection and menus, the existing cell keyboard handling, and the New row control. Group headers and collapsed ranges also use the host windows. Three focused vitest files passed (12 tests); the theme-colour check passed. Property configuration controls remain part of 6.18, and the list has not yet been visually inspected.
 - 6.4: Added Formula and Rollup column creation and editing, database formula checking,
