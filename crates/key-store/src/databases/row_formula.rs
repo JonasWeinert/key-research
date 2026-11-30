@@ -80,6 +80,92 @@ impl RowFormulaPlan {
             })
             .collect()
     }
+    /// Check a proposed expression using the same parser and type inference as evaluation.
+    pub fn check(schema: &Schema, expression: &str, column_id: Option<&str>) -> Json {
+        let mut draft = schema.clone();
+        if let Some(id) = column_id {
+            if let Some(column) = draft.columns.iter_mut().find(|c| c.id == id) {
+                column.kind = "formula".into();
+                column.config = serde_json::json!({"formula": expression});
+            }
+        }
+        let types = Self::result_types(&draft);
+        let mut known: Vec<(String, &'static str, &'static str)> = Vec::new();
+        let mut fields = Vec::new();
+        for column in &draft.columns {
+            let ty = match column.kind.as_str() {
+                "number" => "number",
+                "date" | "createdAt" | "updatedAt" => "date",
+                "checkbox" => "boolean",
+                "title" | "text" | "url" | "select" => "text",
+                "formula" => types.get(&column.id).copied().unwrap_or("any"),
+                _ => "any",
+            };
+            known.push((column.name.clone(), "property", ty));
+            known.push((column.id.clone(), "property", ty));
+            fields.push(serde_json::json!({"id":column.id,"name":column.name,"type":ty}));
+        }
+        for field in crate::formula_catalog::FIELDS {
+            known.push((field.label.into(), "field", field.ty));
+            known.push((field.id.into(), "field", field.ty));
+            if !draft
+                .columns
+                .iter()
+                .any(|c| c.id == field.id || normalize(&c.name) == normalize(field.label))
+            {
+                fields.push(serde_json::json!({"id":field.id,"name":field.label,"type":field.ty}));
+            }
+        }
+        let analysis =
+            crate::formula::analyze(expression, &crate::formula::Names { known: &known });
+        if let Some(error) = analysis.error {
+            return serde_json::json!({"ok":false,"error":{"message":error.message,"from":error.start,"to":error.end},"fields":fields});
+        }
+        if let Some(id) = column_id {
+            fn reaches(
+                schema: &Schema,
+                current: &str,
+                target: &str,
+                seen: &mut std::collections::HashSet<String>,
+            ) -> bool {
+                if !seen.insert(current.to_owned()) {
+                    return false;
+                }
+                let Some(column) = schema
+                    .columns
+                    .iter()
+                    .find(|c| c.id == current && c.kind == "formula")
+                else {
+                    return false;
+                };
+                let expression = column
+                    .config
+                    .get("formula")
+                    .and_then(Json::as_str)
+                    .unwrap_or("");
+                for name in crate::formula::references(expression) {
+                    if let Some(next) = schema
+                        .columns
+                        .iter()
+                        .find(|c| c.id == name || normalize(&c.name) == normalize(&name))
+                    {
+                        if next.id == target || reaches(schema, &next.id, target, seen) {
+                            return true;
+                        }
+                    }
+                }
+                false
+            }
+            if reaches(&draft, id, id, &mut Default::default()) {
+                return serde_json::json!({"ok":false,"error":{"message":"Formula refers back to itself","from":0,"to":expression.chars().count()},"fields":fields});
+            }
+        }
+        let ty = analysis.result_type;
+        if !matches!(ty, "text" | "number" | "date" | "boolean") {
+            return serde_json::json!({"ok":false,"error":{"message":"Formula must have a scalar result type","from":0,"to":expression.chars().count()},"fields":fields});
+        }
+        serde_json::json!({"ok":true,"resultType":ty,"fields":fields})
+    }
     /// Convert a scalar subject field into the evaluator's value representation.
     pub fn subject_value(value: &Json) -> std::result::Result<Value, String> {
         from_json(value)
@@ -303,7 +389,12 @@ impl RowFormulaCache {
         if !valid {
             let scope = self.plan.scope(row, subject);
             let values = (0..self.plan.columns.len())
-                .map(|i| crate::formula_scope::json_result(scope.formula(i)))
+                .map(|i| match scope.formula(i) {
+                    Ok(Value::List(_)) => {
+                        serde_json::json!({"error": "Formula must return a scalar value"})
+                    }
+                    result => crate::formula_scope::json_result(result),
+                })
                 .collect();
             let cached = CachedRow {
                 revision: row.revision,
@@ -507,6 +598,66 @@ mod tests {
         assert_eq!(RowFormulaPlan::result_types(&schema)["subject"], "number");
         schema.columns[1].kind = "date".into();
         assert_eq!(RowFormulaPlan::result_types(&schema)["second"], "date");
+    }
+
+    #[test]
+    fn check_reports_types_and_parse_errors() {
+        let schema = Schema {
+            title_column: "title".into(),
+            views: vec![],
+            columns: vec![
+                column("title", "Title", "title", json!({})),
+                column("score", "Score", "number", json!({})),
+            ],
+        };
+        let checked = RowFormulaPlan::check(&schema, "{Score} * 2", None);
+        assert_eq!(checked["resultType"], "number");
+        assert_eq!(checked["fields"][1]["id"], "score");
+        let invalid = RowFormulaPlan::check(&schema, "1 +", None);
+        assert_eq!(invalid["ok"], false);
+        assert!(invalid["error"]["from"].is_number());
+        assert_eq!(
+            RowFormulaPlan::check(&schema, "list(1, 2)", None)["ok"],
+            false
+        );
+        let mut cyclic = schema.clone();
+        cyclic
+            .columns
+            .push(column("a", "A", "formula", json!({"formula":"{B} + 1"})));
+        cyclic
+            .columns
+            .push(column("b", "B", "formula", json!({"formula":"1"})));
+        let cycle = RowFormulaPlan::check(&cyclic, "{A} + 1", Some("b"));
+        assert_eq!(cycle["ok"], false);
+        assert!(
+            cycle["error"]["message"]
+                .as_str()
+                .unwrap()
+                .contains("itself")
+        );
+    }
+
+    #[test]
+    fn list_results_are_reported_as_cell_errors() {
+        let schema = Schema {
+            title_column: "title".into(),
+            views: vec![],
+            columns: vec![
+                column("title", "Title", "title", json!({})),
+                column("f", "List", "formula", json!({"formula":"list(1, 2)"})),
+            ],
+        };
+        let row = SnapshotRow {
+            id: "r".into(),
+            rank: "a".into(),
+            subject: None,
+            cells: Map::new(),
+            revision: 1,
+            created_at: 0,
+            updated_at: 0,
+        };
+        let mut cache = RowFormulaCache::new(RowFormulaPlan::new(&schema));
+        assert!(cache.values(&row, &HashMap::new(), 1, 1)[0]["error"].is_string());
     }
 
     #[test]

@@ -326,7 +326,7 @@ title and the database's name as the detail.
 
 Contract changes:
 
-(none yet)
+- Formula checks reject list-valued and statically ambiguous results; the existing evaluator supports both, but the contract only admits scalar result types. Existing formulas with an unknown type omit `resultType` until corrected.
 
 ## Phases
 
@@ -391,13 +391,13 @@ what you touched until the last phase.
   for and invalidated by revision, generation and day; deleting a snapshot row releases its
   cached results. Five focused store tests and two host formula-window tests passed in debug.
   Typed formula behavior and the formula-check command remain open under phase 6.2.
-- Phase 6.2 remains open. Formula view filters, sorts, grouping and search now select the
-  inferred scalar column behavior, with errors treated as empty for view indexing while
-  retained in returned cells. Numeric and date filter tests and all seven focused row-formula
-  tests passed in debug. The inference helper follows database formula dependencies and
-  recognizes source catalog fields. Schema responses and the formula-check command are not
-  yet connected; ambiguous or list-valued evaluator results still need a contract decision.
-  Rollups, find, sub-items and layout work remain open.
+- Phase 6.2 is complete: inferred scalar types drive formula view behavior and are
+  projected into open schemas. The formula-check command uses the shared parser and
+  detects dependency cycles; unsupported list results appear as cell errors. Nine focused
+  row-formula tests and the host dispatch shape test passed in debug. The shared evaluator
+  also admits ambiguous expressions: their open-schema result type is omitted and the
+  checker rejects them, as recorded under Contract changes. Rollups, find, sub-items,
+  layout work and the phase 6 performance measurement remain open.
 - Phase 5b replaced the database scaffolding with the shared record header, view tabs,
   design-system controls and notices, compact toolbar/filter chips, in-place column and cell
   editors, direct row actions, standard journal undo, and empty states. User databases are
@@ -499,7 +499,7 @@ The implemented host commands and JSON shapes are:
   is `true` and `documentHash` may be `null`.
 - `store_database_open`: `{databaseId: string}` → `{schema, revision, rowCount}`.
   The default schema is created if a marked workspace record has no schema. `schema` is
-  `{columns: [{id, name, type, config}], titleColumn, views}`; column ids, names and
+  `{columns: [{id, name, type, config, resultType?}], titleColumn, views}`; column ids, names and
   types are strings, config and view entries are JSON values.
 - `store_database_window`: `{databaseId: string, view: ViewSpec, offset: usize, limit: usize}`
   → `{revision, rows, groups, total, resolvedRefs}`. Each row is
@@ -537,6 +537,7 @@ The implemented host commands and JSON shapes are:
   → `null`. Putting it away drops the snapshot and cancels an in-flight initial load.
 - `store_database_rank_between`: `{left: string | null, right: string | null}` → a
   fractional rank string strictly between the supplied bounds. Either bound may be null.
+- `store_database_formula_check`: `{databaseId, formula, columnId?}` → `{ok, resultType?, error?: {message, from, to}, fields: [{id, name, type}]}`.
 - `store_database_operators`: `{types: string[]}` → an object mapping each requested
   column type to its supported filter operator strings.
 - `store_database_delete`: `{databaseId: string}` → boolean indicating whether a marked

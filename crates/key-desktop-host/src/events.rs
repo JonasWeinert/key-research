@@ -32,6 +32,7 @@ fn read_only(command: &str) -> bool {
             | "store_database_residency"
             | "store_database_rank_between"
             | "store_database_operators"
+            | "store_database_formula_check"
             | "store_source"
             | "store_sources"
             | "store_search"

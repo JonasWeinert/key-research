@@ -235,7 +235,7 @@ only for `cargo test --release -p key-store` performance tests.
       using today are refreshed when the day changes. Record this decision in the plan.
       If the evaluator cannot take a second scope without a large rewrite, add a BLOCKED
       line under this item with what is in the way and skip 6.2 to 6.4.
-- [ ] 6.2 `formula` column type in the registry: typed result (text, number, date,
+- [x] 6.2 `formula` column type in the registry: typed result (text, number, date,
       boolean) drives compare, sort key, filter operators and group; read-only cells;
       errors shown per cell. Tests for dependencies, cycles, type changes, bound-row fields.
 - [ ] 6.3 `rollup` column type: over a relation column, count, count of non-empty, and

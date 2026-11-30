@@ -2984,6 +2984,9 @@ mod tests {
         assert_eq!(created["properties"]["table"], true);
         for key in ["documentHash", "body", "revision", "updatedAt"] { assert!(created.get(key).is_some(), "missing {key}"); }
         let row = host.library.store.save_database_row(id, None, "A", None, serde_json::json!({"title":"Row"}).as_object().unwrap(), "Body").unwrap();
+        let check = call("store_database_formula_check", serde_json::json!({"databaseId":id, "formula":"1 + 2", "columnId":null}));
+        assert_eq!(check["resultType"], "number");
+        assert_eq!(check["fields"][0]["id"], "title");
         let opened = call("store_database_open", serde_json::json!({"databaseId":id}));
         assert_eq!(opened["rowCount"], 1);
         assert!(opened["schema"].is_object() && opened["revision"].is_i64());
@@ -3011,6 +3014,13 @@ mod tests {
         assert_eq!(detailed["databaseId"], id);
         assert_eq!(detailed["body"], "Body");
         assert!(call("store_database_row", serde_json::json!({"databaseId":id, "rowId":"missing"})).is_null());
+        let added = call("store_database_apply", serde_json::json!({"databaseId":id, "baseRevision":applied["revision"], "ops":[{"type":"addColumn", "column":{"id":"f", "name":"Total", "type":"formula", "config":{"formula":"1 + 2"}}}]}));
+        let typed = call("store_database_open", serde_json::json!({"databaseId":id}));
+        assert_eq!(typed["schema"]["columns"][1]["resultType"], "number");
+        assert_eq!(typed["revision"], added["revision"]);
+        let invalid = call("store_database_formula_check", serde_json::json!({"databaseId":id, "formula":"1 +", "columnId":"f"}));
+        assert_eq!(invalid["ok"], false);
+        assert!(invalid["error"]["from"].is_number());
         assert_eq!(call("store_database_resolve", serde_json::json!({"refs":[]})), serde_json::json!([]));
         assert!(call("store_database_residency", serde_json::json!({"databaseId":id, "state":"putAway"})).is_null());
         assert_eq!(call("store_database_delete", serde_json::json!({"databaseId":id})), true);
@@ -3150,11 +3160,18 @@ impl Host {
     }
     /// Workspace-library commands and reader commands for sources that live in key-store.
     async fn library_dispatch(&self, command: &str, args: &serde_json::Value) -> Option<Result<Output, String>> {
-        if matches!(command, "store_database_create" | "store_database_open" | "store_database_delete" | "store_database_row" | "store_database_row_position" | "store_database_row_ids" | "store_database_window" | "store_database_residency" | "store_database_apply" | "store_database_rank_between" | "store_database_operators") {
+        if matches!(command, "store_database_create" | "store_database_open" | "store_database_delete" | "store_database_row" | "store_database_row_position" | "store_database_row_ids" | "store_database_window" | "store_database_residency" | "store_database_apply" | "store_database_rank_between" | "store_database_operators" | "store_database_formula_check") {
             return Some(tokio::task::block_in_place(|| {
                 let store = &self.library.store;
                 let library = self.search.library();
                 match command {
+                    "store_database_formula_check" => {
+                        let id: String = arg(args, "databaseId")?;
+                        let formula: String = arg(args, "formula")?;
+                        let column_id: Option<String> = arg(args, "columnId")?;
+                        let schema = self.user_databases.open(store, library, &id)?.schema;
+                        json_output(key_store::databases::RowFormulaPlan::check(&schema, &formula, column_id.as_deref()))
+                    }
                     "store_database_operators" => {
                         let types: Vec<String> = arg(args, "types")?;
                         let mut result = serde_json::Map::new();
@@ -3171,7 +3188,17 @@ impl Host {
                     }
                     "store_database_create" => json_output(self.user_databases.create(store, library, &arg::<String>(args, "title")?)?),
                     "store_database_open" => {
-                        json_output(self.user_databases.open(store, library, &arg::<String>(args, "databaseId")?)?)
+                        let opened = self.user_databases.open(store, library, &arg::<String>(args, "databaseId")?)?;
+                        let types = key_store::databases::RowFormulaPlan::result_types(&opened.schema);
+                        let mut result = serde_json::to_value(opened).map_err(|e| e.to_string())?;
+                        for column in result["schema"]["columns"].as_array_mut().unwrap() {
+                            if let Some(ty) = column["id"].as_str().and_then(|id| types.get(id)) {
+                                if matches!(*ty, "text" | "number" | "date" | "boolean") {
+                                    column["resultType"] = serde_json::json!(ty);
+                                }
+                            }
+                        }
+                        json_output(result)
                     }
                     "store_database_row_position" => {
                         let id: String = arg(args, "databaseId")?;
