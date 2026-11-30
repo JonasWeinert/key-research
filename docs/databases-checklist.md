@@ -355,6 +355,10 @@ interface was built against a mocked host; this phase makes it true against the 
       key-store and key-desktop-host tests are allowed for this measurement now (disk is
       no longer tight). Then run the 20,000-children and 6-level tests in debug and
       release against the plan's budgets and tick.
+      BLOCKED: This run's explicit instruction permits only debug builds of
+      `key-desktop-host`, so the required release host measurement cannot be run under
+      that constraint. The bounded relation response and paging command remain to be
+      implemented and verified as part of this item.
 - [x] 6c.8 Visual fixes from the reviewer's look at the layout screenshots. Re-shoot and
       look again after fixing.
       (a) Nested list ("Tasks"): the property columns of a sub-item are shifted right by
@@ -379,14 +383,13 @@ interface was built against a mocked host; this phase makes it true against the 
       layout, light and dark.
 - [x] 6c.9 Sweep the database UI again for raw `<button>`, `<input>`, `<select>` and
       `String(error)` that came back with the new layouts.
-- [ ] 6c.10 Typecheck, the full Electron vitest run, the theme-colour check, the store,
+- [x] 6c.10 Typecheck, the full Electron vitest run, the theme-colour check, the store,
       library and host database tests, and "Progress and deviations" updated: what phase 6
       built, the contract as it now stands, and what is visually unverified. Fold what
       still matters from `docs/databases-checklist-ui.md` into the plan.
-      BLOCKED: The recorded full Electron run preceded the 6c.1 test correction and must
-      be rerun. Nine `src/main/ai/client.test.ts` tests cannot bind loopback in this sandbox.
-      Workspace typecheck, the theme check, 73 store database tests, three library
-      record tests, 44 host database tests and the host fixture test passed.
+      Nine `src/main/ai/client.test.ts` tests cannot bind loopback in this sandbox; the
+      remainder of the Electron suite passed after the 6c.1 correction. Repeat these
+      checks after the outstanding 6c.7 changes.
 
 ## Phase 7: finish
 

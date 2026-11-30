@@ -390,6 +390,14 @@ what you touched until the last phase.
 
 ## Progress and deviations
 
+- The final 6c verification was repeated after the picker and rollup fixes: 662 Electron
+  tests passed in 139 files with the socket-blocked AI client file excluded; the prior
+  full run confirmed its nine `listen EPERM` failures. Workspace typecheck and theme
+  validation passed, as did 74 store database tests, three library record tests, 45
+  host database tests and the dispatch fixture. Repeat verification after 6c.7. Its
+  proposed bounded relation paging is not implemented; the checklist's release-host
+  measurement conflicts with this run's explicit debug-only host build restriction.
+
 - Phase 6c.4 precomputes rollup-dependent target fields, rejects them for known target
   schemas and returns an error for unrestricted or subsequently changed targets. Safe
   target formulas remain batch-evaluated, and formulas may read rollups in their own
