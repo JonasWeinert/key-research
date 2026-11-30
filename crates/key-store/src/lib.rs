@@ -107,6 +107,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("migrations/016_database_link_columns.sql"),
     include_str!("migrations/017_database_row_search.sql"),
     include_str!("migrations/018_database_row_parents.sql"),
+    include_str!("migrations/019_database_bound_title_search.sql"),
 ];
 /// The migration after which existing sources are linked to the new people and venue tables.
 const GRAPH_MIGRATION: usize = 10;
@@ -554,6 +555,7 @@ impl Store {
         )
         .map_err(e)?;
         duplicates::register(&conn)?;
+        find::register_database_subject_titles(&conn)?;
         let version = conn
             .query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))
             .map_err(e)? as usize;
@@ -586,6 +588,7 @@ impl Store {
                 let reader = Connection::open(root.join("key.db")).map_err(e)?;
                 formula::register(&reader)?;
                 duplicates::register(&reader)?;
+                find::register_database_subject_titles(&reader)?;
                 cancel::install(&reader);
                 reader.execute_batch("PRAGMA query_only=1; PRAGMA busy_timeout=5000;").map_err(e)?;
                 Ok(reader)

@@ -9,6 +9,24 @@ use crate::{Filter, ListQuery, Result, SearchQuery, SearchResult, Source, Store}
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap, HashSet};
 
+/// The migration's title index uses the same display-title rules as link resolution.
+pub(crate) fn register_database_subject_titles(db: &rusqlite::Connection) -> Result<()> {
+    use rusqlite::functions::FunctionFlags;
+    db.create_scalar_function("key_database_subject_title", 3,
+        FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_DETERMINISTIC | FunctionFlags::SQLITE_INNOCUOUS,
+        |ctx| {
+            let kind: String = ctx.get(0)?;
+            let title: String = ctx.get(1)?;
+            let body: String = ctx.get(2)?;
+            Ok(match kind.as_str() {
+                "note" => crate::links::note_title(&title, &body),
+                "source" if title.trim().is_empty() => "Untitled".into(),
+                "canvas" if title.trim().is_empty() => "Untitled canvas".into(),
+                _ => title.trim().to_string(),
+            })
+        }).map_err(crate::e)
+}
+
 /// The kinds the search tab counts.
 pub const FIND_KINDS: &[&str] = &["source", "note", "record", "canvas", "highlight"];
 
@@ -342,9 +360,65 @@ fn narrow(mut found: FindResult, q: &FindQuery) -> FindResult {
 }
 
 impl Store {
+    /// Search titles of bound store-owned subjects through their shared FTS index.
+    pub fn find_database_rows_by_subject_title(&self, text: &str, limit: usize) -> Result<Vec<Found>> {
+        self.find_database_rows_by_subject_title_page(text, limit, 0)
+    }
+
+    pub fn find_database_rows_by_subject_title_page(&self, text: &str, limit: usize, offset: usize) -> Result<Vec<Found>> {
+        let query = text.split(|c: char| !c.is_alphanumeric()).filter(|word| !word.is_empty())
+            .map(|word| format!("\"{word}\"*")).collect::<Vec<_>>().join(" ");
+        if query.is_empty() { return Ok(Vec::new()); }
+        let db = self.read()?;
+        let mut statement = db.prepare(
+            "SELECT r.database_id,r.id,t.text FROM db_bound_subject_fts f \
+             JOIN db_bound_subject_titles t ON t.rowid=f.rowid \
+             CROSS JOIN db_rows r INDEXED BY db_rows_bound_subject \
+               ON r.subject_kind=t.kind AND r.subject_id=t.id \
+             WHERE db_bound_subject_fts MATCH ?1 \
+             ORDER BY r.updated_at DESC,r.id LIMIT ?2 OFFSET ?3"
+        ).map_err(crate::e)?;
+        let rows = statement.query_map(rusqlite::params![query, limit.clamp(1, 200) as i64, offset.min(i64::MAX as usize) as i64], |row| {
+            let database_id: String = row.get(0)?;
+            let row_id: String = row.get(1)?;
+            let title: String = row.get(2)?;
+            Ok(Found { kind:"record".into(), id:database_id, anchor:Some(format!("row:{row_id}")), title, group:"titles".into(), ..Default::default() })
+        }).map_err(crate::e)?;
+        rows.collect::<std::result::Result<Vec<_>, _>>().map_err(crate::e)
+    }
+
+    /// Join already-matched workspace record titles to bound rows using the subject index.
+    pub fn find_database_rows_for_record_subjects(&self, records: &[PageRecord], limit: usize) -> Result<Vec<Found>> {
+        self.find_database_rows_for_record_subjects_page(records, limit, 0)
+    }
+
+    pub fn find_database_rows_for_record_subjects_page(&self, records: &[PageRecord], limit: usize, offset: usize) -> Result<Vec<Found>> {
+        if records.is_empty() { return Ok(Vec::new()); }
+        let wanted: Vec<_> = records.iter().map(|record| serde_json::json!({"id":record.id, "title":record.title})).collect();
+        let db = self.read()?;
+        let mut statement = db.prepare(
+            "SELECT r.database_id,r.id,json_extract(j.value,'$.title') FROM json_each(?1) j \
+             CROSS JOIN db_rows r INDEXED BY db_rows_bound_subject \
+               ON r.subject_kind='record' AND r.subject_id=json_extract(j.value,'$.id') \
+             ORDER BY r.updated_at DESC,r.id LIMIT ?2 OFFSET ?3"
+        ).map_err(crate::e)?;
+        let encoded = serde_json::to_string(&wanted).map_err(crate::e)?;
+        let rows = statement.query_map(rusqlite::params![encoded, limit.clamp(1, 200) as i64, offset.min(i64::MAX as usize) as i64], |row| {
+            let database_id: String = row.get(0)?;
+            let row_id: String = row.get(1)?;
+            let title: String = row.get(2)?;
+            Ok(Found { kind:"record".into(), id:database_id, anchor:Some(format!("row:{row_id}")), title, group:"titles".into(), ..Default::default() })
+        }).map_err(crate::e)?;
+        rows.collect::<std::result::Result<Vec<_>, _>>().map_err(crate::e)
+    }
+
     /// Find rows from indexed cell text. The current schema determines which indexed
     /// cells are searchable, so dropping a column does not require rewriting rows.
     pub fn find_database_rows(&self, text: &str, limit: usize) -> Result<Vec<Found>> {
+        self.find_database_rows_page(text, limit, 0)
+    }
+
+    pub fn find_database_rows_page(&self, text: &str, limit: usize, offset: usize) -> Result<Vec<Found>> {
         let query = text.split(|c: char| !c.is_alphanumeric())
             .filter(|word| !word.is_empty())
             .map(|word| format!("\"{word}\"*"))
@@ -361,10 +435,11 @@ impl Store {
                SELECT 1 FROM json_each(d.schema, '$.columns') col
                WHERE json_extract(col.value, '$.id')=c.column_id
                  AND json_extract(col.value, '$.type') IN ('title', 'text')
+                 AND (r.subject_id IS NULL OR c.column_id != json_extract(d.schema, '$.titleColumn'))
              )
-             GROUP BY r.id ORDER BY r.updated_at DESC, r.id LIMIT ?2"
+             GROUP BY r.id ORDER BY r.updated_at DESC, r.id LIMIT ?2 OFFSET ?3"
         ).map_err(crate::e)?;
-        let mut rows = statement.query(rusqlite::params![query, limit.clamp(1, 200) as i64]).map_err(crate::e)?;
+        let mut rows = statement.query(rusqlite::params![query, limit.clamp(1, 200) as i64, offset.min(i64::MAX as usize) as i64]).map_err(crate::e)?;
         let mut found = Vec::new();
         while let Some(row) = rows.next().map_err(crate::e)? {
             let database_id: String = row.get(0).map_err(crate::e)?;
@@ -468,6 +543,96 @@ impl Store {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn bound_subject_titles_are_indexed_and_follow_changes() {
+        use crate::databases::{Column, Schema};
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path()).unwrap();
+        let schema = Schema { title_column:"title".into(), done_column:None, views:vec![],
+            columns:vec![Column { id:"title".into(), name:"Title".into(), kind:"title".into(), config:json!({}) }] };
+        store.create_database("one", &schema).unwrap();
+        store.create_database("two", &schema).unwrap();
+        let source = store.insert_source(serde_json::from_value(json!({"kind":"reference", "title":"Orchid source"})).unwrap()).unwrap();
+        let note = store.save_note(None, None, "", "```\n# Canary note\nrest", None).unwrap();
+        let canvas = store.save_canvas(None, Some("Maple canvas"), None).unwrap();
+        for (db, id, kind, subject) in [("one","source-a","source",source.id.as_str()), ("two","source-b","source",source.id.as_str()), ("one","note","note",note.id.as_str()), ("one","canvas","canvas",canvas.id.as_str())] {
+            store.save_database_row(db, Some(id), "A", Some(&crate::ItemRef::new(kind, subject, None)), json!({"title":"Hidden stale title"}).as_object().unwrap(), "").unwrap();
+        }
+        assert!(store.find_database_rows("stale", 10).unwrap().is_empty());
+        assert_eq!(store.find_database_rows_by_subject_title("orch", 10).unwrap().len(), 2);
+        assert_eq!(store.find_database_rows_by_subject_title("canary", 10).unwrap()[0].anchor.as_deref(), Some("row:note"));
+        assert_eq!(store.find_database_rows_by_subject_title("maple", 10).unwrap()[0].anchor.as_deref(), Some("row:canvas"));
+        let count: i64 = store.db().unwrap().query_row("SELECT count(*) FROM db_bound_subject_titles WHERE kind='source' AND id=?1", [&source.id], |r| r.get(0)).unwrap();
+        assert_eq!(count, 1);
+        store.update_source(&source.id, json!({"title":"Willow source"}).as_object().unwrap()).unwrap();
+        assert!(store.find_database_rows_by_subject_title("orch", 10).unwrap().is_empty());
+        assert_eq!(store.find_database_rows_by_subject_title("willow", 10).unwrap().len(), 2);
+        store.save_note(Some(&note.id), None, "", "# Heron note", None).unwrap();
+        assert!(store.find_database_rows_by_subject_title("canary", 10).unwrap().is_empty());
+        assert_eq!(store.find_database_rows_by_subject_title("heron", 10).unwrap().len(), 1);
+        store.delete_note_undoable(&note.id).unwrap();
+        assert!(store.find_database_rows_by_subject_title("heron", 10).unwrap().is_empty());
+        store.undo().unwrap();
+        assert_eq!(store.find_database_rows_by_subject_title("heron", 10).unwrap().len(), 1);
+        store.save_canvas(Some(&canvas.id), Some("Cedar canvas"), None).unwrap();
+        assert!(store.find_database_rows_by_subject_title("maple", 10).unwrap().is_empty());
+        assert_eq!(store.find_database_rows_by_subject_title("cedar", 10).unwrap().len(), 1);
+        {
+            let db = store.db().unwrap();
+            db.execute_batch("INSERT INTO linked_folders(id,path,name,created_at) VALUES('folder','/tmp/folder','Folder',0);
+                INSERT INTO linked_files(id,folder_id,path,name,size,mtime) VALUES('file','folder','paper.pdf','Ibis paper',1,0);
+                INSERT INTO people(id,name,name_key,created_at,updated_at) VALUES('person','Falcon Author','falcon author',0,0);
+                INSERT INTO venues(id,name,name_key) VALUES('venue','Lark Journal','lark journal');
+                INSERT INTO topics(id,name,level) VALUES('topic','Wren Topic','topic');").unwrap();
+        }
+        for (id, kind, subject) in [("file-row","file","file"),("person-row","person","person"),("venue-row","venue","venue"),("topic-row","topic","topic")] {
+            store.save_database_row("one", Some(id), "B", Some(&crate::ItemRef::new(kind, subject, None)), &Default::default(), "").unwrap();
+        }
+        for (query, id) in [("ibis","file-row"),("falcon","person-row"),("lark","venue-row"),("wren","topic-row")] {
+            assert_eq!(store.find_database_rows_by_subject_title(query, 10).unwrap()[0].anchor.as_deref(), Some(format!("row:{id}").as_str()));
+        }
+        store.db().unwrap().execute("UPDATE linked_files SET missing_at=1 WHERE id='file'", []).unwrap();
+        assert!(store.find_database_rows_by_subject_title("ibis", 10).unwrap().is_empty());
+        store.trash(&[source.id.clone()], true).unwrap();
+        assert!(store.find_database_rows_by_subject_title("willow", 10).unwrap().is_empty());
+        store.trash(&[source.id.clone()], false).unwrap();
+        assert_eq!(store.find_database_rows_by_subject_title("willow", 10).unwrap().len(), 2);
+        store.delete_database_row("one", "source-a").unwrap();
+        assert_eq!(store.find_database_rows_by_subject_title("willow", 10).unwrap().len(), 1);
+        store.undo().unwrap();
+        assert_eq!(store.find_database_rows_by_subject_title("willow", 10).unwrap().len(), 2);
+        let db = store.db().unwrap();
+        let mut plan = db.prepare("EXPLAIN QUERY PLAN SELECT r.id FROM db_bound_subject_fts f JOIN db_bound_subject_titles t ON t.rowid=f.rowid CROSS JOIN db_rows r INDEXED BY db_rows_bound_subject ON r.subject_kind=t.kind AND r.subject_id=t.id WHERE db_bound_subject_fts MATCH ?1").unwrap();
+        let steps: Vec<String> = plan.query_map(["willow*"], |r| r.get(3)).unwrap().collect::<std::result::Result<_, _>>().unwrap();
+        assert!(steps.iter().any(|step| step.contains("VIRTUAL TABLE")), "{steps:?}");
+        assert!(steps.iter().any(|step| step.contains("db_rows_bound_subject")), "{steps:?}");
+    }
+
+    #[test]
+    fn bound_subject_title_migration_backfills_existing_rows() {
+        use crate::databases::{Column, Schema};
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path()).unwrap();
+        let schema = Schema { title_column:"title".into(), done_column:None, views:vec![],
+            columns:vec![Column { id:"title".into(), name:"Title".into(), kind:"title".into(), config:json!({}) }] };
+        store.create_database("db", &schema).unwrap();
+        let note = store.save_note(None, None, "", "# Ancient finch", None).unwrap();
+        store.save_database_row("db", Some("row"), "A", Some(&crate::ItemRef::new("note", &note.id, None)), &Default::default(), "").unwrap();
+        {
+            let db = store.db().unwrap();
+            let triggers: Vec<String> = db.prepare("SELECT name FROM sqlite_master WHERE type='trigger' AND name LIKE 'db_bound_%'").unwrap()
+                .query_map([], |row| row.get(0)).unwrap().collect::<std::result::Result<_, _>>().unwrap();
+            for trigger in triggers { db.execute_batch(&format!("DROP TRIGGER \"{}\"", trigger.replace('"', "\"\""))).unwrap(); }
+            db.execute_batch("DROP TABLE db_bound_subject_fts; DROP TABLE db_bound_subject_titles; DROP INDEX db_rows_bound_subject; PRAGMA user_version=18;").unwrap();
+        }
+        drop(store);
+        let store = Store::open(dir.path()).unwrap();
+        let rows = store.find_database_rows_by_subject_title("finch", 10).unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].title, "Ancient finch");
+        assert_eq!(rows[0].anchor.as_deref(), Some("row:row"));
+    }
 
     #[test]
     fn database_row_search_migration_indexes_existing_cells() {

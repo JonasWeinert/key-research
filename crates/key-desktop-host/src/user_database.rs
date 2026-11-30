@@ -1283,35 +1283,96 @@ impl Lifecycle {
     }
 }
 
+// Discard deleted or non-database records before applying the result limit.
+fn append_find_rows(
+    library: &key_library::Library,
+    rows: &mut Vec<key_store::find::Found>,
+    seen: &mut std::collections::HashSet<(String, Option<String>)>,
+    batch: Vec<key_store::find::Found>,
+    limit: usize,
+) -> Result<(), String> {
+    let ids = batch.iter().map(|row| row.id.clone()).collect::<Vec<_>>();
+    let titles = library.records_by_id(&ids)?.into_iter()
+        .filter(|record| record.kind == "database")
+        .map(|record| (record.id, record.title))
+        .collect::<HashMap<_, _>>();
+    for mut row in batch {
+        if let Some(title) = titles.get(&row.id) {
+            if seen.insert((row.id.clone(), row.anchor.clone())) {
+                row.detail = Some(title.clone());
+                rows.push(row);
+                if rows.len() == limit { break; }
+            }
+        }
+    }
+    Ok(())
+}
+
 pub(crate) fn find_rows(
     store: &Store,
     library: &key_library::Library,
     text: &str,
     limit: usize,
 ) -> Result<Vec<key_store::find::Found>, String> {
-    let mut rows = store.find_database_rows(text, limit)?;
-    let ids = rows.iter().map(|row| row.id.clone()).collect::<Vec<_>>();
-    let records = library.records_by_id(&ids)?.into_iter()
-        .filter(|record| record.kind == "database")
-        .map(|record| (record.id, record.title))
-        .collect::<HashMap<_, _>>();
+    let limit = limit.min(200);
+    if limit == 0 { return Ok(Vec::new()); }
+    let mut rows = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+    let mut offset = 0;
+    loop {
+        let batch = store.find_database_rows_by_subject_title_page(text, 200, offset)?;
+        let count = batch.len();
+        append_find_rows(library, &mut rows, &mut seen, batch, limit)?;
+        if rows.len() >= limit || count < 200 { break; }
+        offset = offset.saturating_add(count);
+        if key_store::priority::current() != key_store::priority::Class::Interactive {
+            key_store::priority::yield_if_needed();
+        }
+    }
+    let mut record_offset = 0;
+    while rows.len() < limit && !text.trim().is_empty() {
+        let records = library.record_titles(text, 500, record_offset)?;
+        let count = records.len();
+        let records: Vec<_> = records.into_iter().map(|(id, title)| PageRecord { id, kind:String::new(), title }).collect();
+        let mut row_offset = 0;
+        loop {
+            let batch = store.find_database_rows_for_record_subjects_page(&records, 200, row_offset)?;
+            let row_count = batch.len();
+            append_find_rows(library, &mut rows, &mut seen, batch, limit)?;
+            if rows.len() >= limit || row_count < 200 { break; }
+            row_offset = row_offset.saturating_add(row_count);
+            if key_store::priority::current() != key_store::priority::Class::Interactive {
+                key_store::priority::yield_if_needed();
+            }
+        }
+        if count < 500 { break; }
+        record_offset = record_offset.saturating_add(count);
+        if key_store::priority::current() != key_store::priority::Class::Interactive {
+            key_store::priority::yield_if_needed();
+        }
+    }
+    let mut offset = 0;
+    while rows.len() < limit {
+        let batch = store.find_database_rows_page(text, 200, offset)?;
+        let count = batch.len();
+        append_find_rows(library, &mut rows, &mut seen, batch, limit)?;
+        if rows.len() >= limit || count < 200 { break; }
+        offset = offset.saturating_add(count);
+        if key_store::priority::current() != key_store::priority::Class::Interactive {
+            key_store::priority::yield_if_needed();
+        }
+    }
     let row_ids = rows.iter().filter_map(|row| row.anchor.as_deref()?.strip_prefix("row:").map(str::to_owned)).collect::<Vec<_>>();
     let subjects = store.database_row_search_subjects(&row_ids)?;
     let refs = row_ids.iter().filter_map(|id| subjects.get(id).cloned()).collect::<Vec<_>>();
     let resolved = resolve(store, library, &refs)?.into_iter().map(|end| ((end.kind, end.id), (end.title, end.exists))).collect::<HashMap<_, _>>();
-    rows.retain_mut(|row| {
-        if let Some(title) = records.get(&row.id) {
-            row.detail = Some(title.clone());
-            if let Some(subject) = row.anchor.as_deref().and_then(|anchor| anchor.strip_prefix("row:")).and_then(|id| subjects.get(id)) {
-                if let Some((title, true)) = resolved.get(&(subject.kind.clone(), subject.id.clone())) {
-                    row.title = title.clone();
-                }
+    for row in &mut rows {
+        if let Some(subject) = row.anchor.as_deref().and_then(|anchor| anchor.strip_prefix("row:")).and_then(|id| subjects.get(id)) {
+            if let Some((title, true)) = resolved.get(&(subject.kind.clone(), subject.id.clone())) {
+                row.title = title.clone();
             }
-            true
-        } else {
-            false
         }
-    });
+    }
     Ok(rows)
 }
 
@@ -1693,6 +1754,45 @@ mod tests {
     }
 
     #[test]
+    fn database_find_pages_past_missing_databases_and_duplicate_hits() {
+        let root = tempfile::tempdir().unwrap();
+        let store = Store::open(root.path()).unwrap();
+        let library = key_library::Library::open(root.path()).unwrap();
+        let lifecycle = Lifecycle::default();
+        let table = lifecycle.create(&store, &library, "Visible").unwrap();
+        let mut schema = default_schema();
+        schema.columns.push(Column { id:"text".into(), name:"Text".into(), kind:"text".into(), config:json!({}) });
+        store.save_database_schema(&table.id, &schema).unwrap();
+        store.create_database("missing", &schema).unwrap();
+        let note = store.save_note(None, None, "Juniper", "", None).unwrap();
+        let page = library.save_record(None, "page", "Tamarind", &json!({}), "", None).unwrap();
+        for (id, reference) in [("z-note", ItemRef::new("note", &note.id, None)), ("z-page", ItemRef::new("record", &page.id, None))] {
+            store.save_database_row(&table.id, Some(id), "A", Some(&reference), &Default::default(), "").unwrap();
+        }
+        for i in 0..201 {
+            let ghost_note = store.save_note(None, None, "Juniper ghost", "", None).unwrap();
+            let ghost_page = library.save_record(None, "page", "Tamarind ghost", &json!({}), "", None).unwrap();
+            for (prefix, reference) in [("note", ItemRef::new("note", &ghost_note.id, None)), ("page", ItemRef::new("record", &ghost_page.id, None))] {
+                store.save_database_row("missing", Some(&format!("a-{prefix}-{i:03}")), "A", Some(&reference), &Default::default(), "").unwrap();
+            }
+        }
+        assert_eq!(find_rows(&store, &library, "juniper", 1).unwrap()[0].anchor.as_deref(), Some("row:z-note"));
+        assert_eq!(find_rows(&store, &library, "tamarind", 1).unwrap()[0].anchor.as_deref(), Some("row:z-page"));
+
+        store.save_database_row(&table.id, Some("z-cell-only"), "A", None, json!({"text":"sequoia"}).as_object().unwrap(), "").unwrap();
+        for i in 0..199 {
+            let duplicate = store.save_note(None, None, "Sequoia", "", None).unwrap();
+            store.save_database_row(&table.id, Some(&format!("a-duplicate-{i:03}")), "A", Some(&ItemRef::new("note", &duplicate.id, None)), json!({"text":"sequoia"}).as_object().unwrap(), "").unwrap();
+        }
+        for i in 0..201 {
+            store.save_database_row("missing", Some(&format!("b-missing-{i:03}")), "A", None, json!({"text":"sequoia"}).as_object().unwrap(), "").unwrap();
+        }
+        let results = find_rows(&store, &library, "sequoia", 200).unwrap();
+        assert_eq!(results.len(), 200);
+        assert!(results.iter().any(|row| row.anchor.as_deref() == Some("row:z-cell-only")));
+    }
+
+    #[test]
     fn database_find_resolves_row_details_and_honors_record_filters() {
         let root = tempfile::tempdir().unwrap();
         let store = Store::open(root.path()).unwrap();
@@ -1719,10 +1819,24 @@ mod tests {
         let mut schema = schema;
         schema.columns.push(Column { id: "text".into(), name: "Text".into(), kind: "text".into(), config: json!({}) });
         store.save_database_schema(&table.id, &schema).unwrap();
-        store.save_database_row(&table.id, Some("bound"), "B", Some(&ItemRef::new("note", &note.id, None)), json!({"text":"oak canopy"}).as_object().unwrap(), "").unwrap();
+        store.save_database_row(&table.id, Some("bound"), "B", Some(&ItemRef::new("note", &note.id, None)), json!({"text":"subject oak canopy"}).as_object().unwrap(), "").unwrap();
         let bound = find_rows(&store, &library, "oak", 10).unwrap();
         assert_eq!(bound.len(), 1);
         assert_eq!(bound[0].title, "Subject name");
+        let by_subject = find_rows(&store, &library, "subj", 10).unwrap();
+        assert_eq!(by_subject.len(), 1);
+        assert_eq!(by_subject[0].anchor.as_deref(), Some("row:bound"));
+        assert_eq!(by_subject[0].detail.as_deref(), Some("Birds"));
+        let target = link_targets_with_rows(&store, &library, "subj", &[], 10).unwrap();
+        assert!(target.iter().any(|item| item.item.anchor.as_deref() == Some("row:bound") && item.detail.as_deref() == Some("Birds")));
+        let page = library.save_record(None, "page", "Amber archive", &json!({}), "hidden orchid", None).unwrap();
+        store.save_database_row(&table.id, Some("bound-record"), "C", Some(&ItemRef::new("record", &page.id, None)), &Default::default(), "").unwrap();
+        let record_rows = find_rows(&store, &library, "amb arch", 10).unwrap();
+        assert!(record_rows.iter().any(|row| row.anchor.as_deref() == Some("row:bound-record") && row.title == "Amber archive"));
+        assert!(find_rows(&store, &library, "orchid", 10).unwrap().is_empty());
+        library.save_record(Some(&page.id), "page", "Copper archive", &json!({}), "", Some(page.revision)).unwrap();
+        assert!(find_rows(&store, &library, "amber", 10).unwrap().is_empty());
+        assert!(find_rows(&store, &library, "copp arch", 10).unwrap().iter().any(|row| row.anchor.as_deref() == Some("row:bound-record")));
         let other = key_store::find::FindQuery { kinds: Some(vec!["note".into()]), ..query };
         assert!(store.find_with_database_rows(&other, &[], &rows, None).unwrap().titles.is_empty());
         library.delete_table_record(&table.id).unwrap();

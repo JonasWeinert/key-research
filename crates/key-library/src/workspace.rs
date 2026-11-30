@@ -246,6 +246,22 @@ impl Library {
             .map(|q| format!("\"{}\"", q.replace('"', "\"\"")));
         self.connection()?.prepare("SELECT r.id,r.kind,r.document_hash,r.title,r.properties,r.body,r.revision,r.updated_at FROM workspace_records r WHERE (?1 IS NULL OR EXISTS(SELECT 1 FROM workspace_project_records p WHERE p.record_id=r.id AND p.project_id=?1)) AND (?2 IS NULL OR r.id IN (SELECT id FROM workspace_record_fts WHERE workspace_record_fts MATCH ?2)) AND (r.document_hash IS NULL OR EXISTS(SELECT 1 FROM documents d WHERE d.hash=r.document_hash AND d.deleted_at IS NULL)) ORDER BY r.updated_at DESC,r.id LIMIT ?3 OFFSET ?4").map_err(err)?.query_map(params![project_id,query,limit.clamp(1,500) as i64,offset.min(i64::MAX as usize) as i64],record).map_err(err)?.collect::<std::result::Result<_,_>>().map_err(err)
     }
+    /// Search workspace record titles alone, for rows bound to those records.
+    pub fn record_titles(&self, text: &str, limit: usize, offset: usize) -> Result<Vec<(String, String)>> {
+        let terms = text.split(|c: char| !c.is_alphanumeric()).filter(|word| !word.is_empty())
+            .map(|word| format!("\"{word}\"*")).collect::<Vec<_>>().join(" ");
+        if terms.is_empty() { return Ok(Vec::new()); }
+        let query = format!("title : ({terms})");
+        let connection = self.connection()?;
+        let mut statement = connection.prepare(
+            "SELECT r.id,r.title FROM workspace_records r \
+             WHERE r.id IN (SELECT id FROM workspace_record_fts WHERE workspace_record_fts MATCH ?1) \
+               AND (r.document_hash IS NULL OR EXISTS(SELECT 1 FROM documents d WHERE d.hash=r.document_hash AND d.deleted_at IS NULL)) \
+             ORDER BY r.updated_at DESC,r.id LIMIT ?2 OFFSET ?3"
+        ).map_err(err)?;
+        statement.query_map(params![query, limit.clamp(1,500) as i64, offset.min(i64::MAX as usize) as i64], |row| Ok((row.get(0)?, row.get(1)?)))
+            .map_err(err)?.collect::<std::result::Result<Vec<_>, _>>().map_err(err)
+    }
     pub fn save_record(
         &self,
         id: Option<&str>,
@@ -534,6 +550,21 @@ mod tests {
             1
         );
     }
+    #[test]
+    fn record_titles_search_only_titles_with_prefix_terms() {
+        let (_t, library) = workspace();
+        let record = library.save_record(None, "page", "Scarlet Heron", &serde_json::json!({}), "Hidden orchid", None).unwrap();
+        let other = library.save_record(None, "page", "Blue Jay", &serde_json::json!({"tag":"heron"}), "scarlet", None).unwrap();
+        let matches = library.record_titles("scar her", 10, 0).unwrap();
+        assert_eq!(matches, vec![(record.id.clone(), "Scarlet Heron".into())]);
+        assert!(library.record_titles("orchid", 10, 0).unwrap().is_empty());
+        assert!(library.record_titles("!!!", 10, 0).unwrap().is_empty());
+        let renamed = library.save_record(Some(&record.id), "page", "Golden Heron", &serde_json::json!({}), "", Some(record.revision)).unwrap();
+        assert!(library.record_titles("scar", 10, 0).unwrap().is_empty());
+        assert_eq!(library.record_titles("gold", 10, 0).unwrap()[0].0, renamed.id);
+        assert_eq!(library.record_titles("blue", 10, 0).unwrap()[0].0, other.id);
+    }
+
     #[test]
     fn records_use_revision_fences_and_fts() {
         let (_t, l) = workspace();

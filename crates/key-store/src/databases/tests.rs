@@ -3,6 +3,12 @@ mod store_tests {
     use super::*;
     use serde_json::json;
     fn remove_row_search_migration(db: &rusqlite::Connection) {
+        let triggers = db.prepare("SELECT name FROM sqlite_master WHERE type='trigger' AND name LIKE 'db_bound_%'").unwrap()
+            .query_map([], |row| row.get::<_, String>(0)).unwrap().collect::<std::result::Result<Vec<_>, _>>().unwrap();
+        for trigger in triggers {
+            db.execute_batch(&format!("DROP TRIGGER \"{}\"", trigger.replace('"', "\"\""))).unwrap();
+        }
+        db.execute_batch("DROP TABLE db_bound_subject_fts; DROP TABLE db_bound_subject_titles; DROP INDEX db_rows_bound_subject;").unwrap();
         db.execute_batch("DROP TRIGGER db_rows_parent_insert; DROP TRIGGER db_rows_parent_update; DROP TRIGGER db_rows_database_update;
             DROP INDEX db_rows_siblings; ALTER TABLE db_rows DROP COLUMN parent_id;").unwrap();
         db.execute_batch("DROP TRIGGER db_row_search_insert; DROP TRIGGER db_row_search_update;
@@ -183,7 +189,10 @@ mod store_tests {
         }
         drop(store);
         let store = Store::open(root.path()).unwrap();
-        assert_eq!(store.find_database_rows("Row", 10).unwrap().len(), 1);
+        assert!(store.find_database_rows("Row", 10).unwrap().is_empty());
+        assert_eq!(store.find_database_rows_by_subject_title("Linked", 10).unwrap().len(), 1);
+        let indexed: i64 = store.db().unwrap().query_row("SELECT count(*) FROM db_row_search_fts WHERE db_row_search_fts MATCH 'Row'", [], |row| row.get(0)).unwrap();
+        assert_eq!(indexed, 1);
         {
             let db = store.db().unwrap();
             let legacy: i64 = db

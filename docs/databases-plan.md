@@ -385,6 +385,20 @@ what you touched until the last phase.
 
 ## Progress and deviations
 
+- This run completed 6.9, 6.12 and 6.19c, with the measurements and focused tests in
+  the entries below. It also advanced 6.5: migration 019 backfills and transactionally
+  maintains an FTS index of bound store-subject titles; workspace subject titles use the
+  library title FTS and an indexed subject-to-row lookup. Both searches page past hidden
+  databases and duplicate hits before applying the limit. Focused store migration,
+  rename, trash, restore and undo tests; library title-only tests; and host find, crowded
+  result and dispatch tests passed. The picker still replaces a row's database detail
+  with "Page" under `apps/`, so 6.5 remains open. Phase 6.3 still needs computed rollup
+  targets, transitive formula dependencies and cycle handling; 6.10 still needs the
+  interface progress bar and that rollup work. The window-size concern for high-fan-out
+  subitems below also remains for review. Phase 6.20 stays open until phase 6 is complete.
+  Commits used a temporary index because the sandbox denies the worktree index and HEAD
+  locks, so the normal Git index is stale even though these changes are committed.
+
 - The built-in parent and subitem relations now sort by resolved row titles and can be
   used for grouping, including group-local windows. Row-anchor labels for bound rows
   resolve their subject titles in batches and update after a library change. Focused
