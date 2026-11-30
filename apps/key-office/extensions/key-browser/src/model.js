@@ -10,6 +10,12 @@
       canClip: !!web, kind: pdf ? "pdf" : "page",
       detail: web ? (pdf ? "Save this PDF to your library" : "Save this page to your library") : "Open a web page to save it to Key" };
   };
+  K.unsupportedService = function (url) {
+    let u; try { u = new URL(url); } catch { return ""; }
+    if ((u.hostname === "overleaf.com" || u.hostname.endsWith(".overleaf.com")) && u.pathname.startsWith("/project/")) return "Overleaf citation insertion needs the project bibliography integration. This document was left unchanged.";
+    if (u.hostname === "docs.google.com" && u.pathname.startsWith("/document/")) return "Google Docs citation insertion needs a validated Docs integration. This document was left unchanged.";
+    return "";
+  };
   K.settings = function (value = {}) {
     return { theme: ["light", "dark", "system"].includes(value?.theme) ? value.theme : "system",
       plainFormat: ["latex", "markdown", "pandoc"].includes(value?.plainFormat) ? value.plainFormat : "markdown",

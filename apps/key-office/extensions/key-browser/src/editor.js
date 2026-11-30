@@ -1,7 +1,7 @@
 (function (root) {
   const K = root.KeyBrowser ??= {};
   K.editorFor = function (target) {
-    if (!target?.closest) return null;
+    if (!target?.closest || K.unsupportedService(target.ownerDocument?.location?.href)) return null;
     const field = target.closest('textarea, input[type="text"], input:not([type]), [contenteditable="true"], [contenteditable="plaintext-only"]');
     if (!field || field.disabled || field.readOnly || field.closest('[data-key-browser], .cm-editor, .monaco-editor, .ProseMirror')) return null;
     return field;

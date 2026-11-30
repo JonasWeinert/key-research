@@ -84,8 +84,11 @@ paths must be honest and leave the document untouched.
 - [x] 8 Add CodeMirror, Monaco and ProseMirror page editor adapters — tests: adapter fixture assertions and unsupported-editor preservation.
 - [x] 9 Add inline triggers, isolated picker, floating button and right-click entry — tests: trigger.test.mjs and headless keyboard/selection tests.
 - [ ] 10 Insert Overleaf cite commands and update the chosen project bibliography through its editor — tests: Overleaf fixture with unsaved files, duplicate entries and cursor preservation.
+  BLOCKED: the available CM6 transaction API edits only the active document. No validated project-wide bibliography editor API or saved Overleaf runtime fixture exists here. Cross-file updates without switching files cannot be tested; Overleaf is explicitly refused before any document edit. `services.test.mjs` proves preservation, not the requested feature.
 - [ ] 11 Insert linked Google Docs citations and refresh a reference list — tests: Google Docs fixture covering cursor and bibliography preservation.
+  BLOCKED: Google Docs uses a canvas and hidden input sinks, not a generic contenteditable document. No authenticated Docs integration or verified browser editor protocol is present. Generic insertion is explicitly refused; `services.test.mjs` proves document/reference-list preservation only. The supported Google add-on/API route would be a separate integration.
 - [ ] 12 Use A3's D1 link port and common fixtures for every linked citation — test: shared D1 fixtures through extension port.
+  BLOCKED: A3’s shared port and fixtures live in its sibling worktree and are absent from this branch. Browser citations already request `store_cite_links` in Rust; reconcile A3 and run common-fixture tests before ticking.
 - [ ] 13 Register named extension commands and keyboard shortcuts — tests: commands.test.mjs, manifest parity and command dispatch.
 - [ ] 14 Inspect light/dark popup, options and editor specimens and load extension in new headless Chrome — tests: specimen.mjs, screenshot inspection and disposable-profile extension smoke.
 - [ ] 15 Document reload, packaging, privacy, limitations and reconciliation — tests: full touched extension suite, bridge unit tests and build output inspection.

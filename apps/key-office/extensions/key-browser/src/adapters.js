@@ -18,6 +18,8 @@
     throw Error("This editor does not expose a supported transaction API. Its document was left unchanged.");
   }
   K.adapterOperation = function (action, args = {}, doc = root.document) {
+    const blocked = K.unsupportedService(doc.location?.href);
+    if (blocked) throw Error(blocked);
     if (action === "save") {
       const found = find(doc), v = found.view;
       let state, prefix = "";

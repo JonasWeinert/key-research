@@ -25,7 +25,10 @@
     card.append(text, dismiss); root.append(sheet, css, card); document.documentElement.append(overlay);
   }
   async function open(auto = false) {
-    if (overlay || !eligible(target)) return;
+    if (overlay) return;
+    const blocked = K.unsupportedService(location.href);
+    if (blocked) { if (!auto) notice(blocked); return; }
+    if (!eligible(target)) { if (!auto) notice("Place the cursor in a supported editor first."); return; }
     try {
       if (advanced(target)) saved = await send({ action: "editor", operation: "save" });
       else saved = K.saveEditor(target);

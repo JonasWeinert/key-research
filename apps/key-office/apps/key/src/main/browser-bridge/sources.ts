@@ -11,7 +11,8 @@ export function browserExtensionApi(o: {
 }): ExtensionApi {
   return {
     async info() {
-      const workspace = o.workspace();
+      let workspace;
+      try { workspace = o.workspace(); } catch { return { canClip: false, canCite: false }; }
       const [canClip, canCite] = await Promise.all([
         o.invoke("store_web_meta_extract", { html: "", url: "https://example.invalid/" }, workspace.id).then(() => true, () => false),
         o.invoke("store_cite_links", { citations: [], workspaceId: workspace.id }, workspace.id).then(() => true, () => false),
