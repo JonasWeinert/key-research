@@ -1,8 +1,9 @@
 /** Deterministic in-memory host. No filesystem, IPC, engines, network or native windows. */
 import type { AppInfo, AppSettings, Invoke, Note, Source } from "./library-api";
-import type { CanvasDoc } from "./canvas/model";
+import type { CanvasDoc } from "../../../../../../plugins/org.key.canvas/ui/api";
 import type { Highlight } from "./item-actions";
 import type { ActionTransportOptions } from "../shared/actions";
+import specimenReview from "./shell-review-specimen.json";
 
 export const specimenWorkspace = "b1-specimen";
 export const specimenTime = Date.UTC(2026, 10, 30, 12);
@@ -149,6 +150,8 @@ export function createActionSpecimenHost(options: { sources?: Source[] } = {}) {
 /** A whole shell window (App: sidebar, tab strip, content and status bar) on the same
  *  deterministic data. Its one tab shows `section`; every bridge call it makes is answered
  *  here, and anything else is recorded as unexpected, as for the view specimens. */
+const specimenRetention = { unreadDays: 90, readDays: 30, dismissedDays: 7 };
+const specimenArxiv = [{ code: "cs.LG", name: "Machine learning", url: "https://rss.arxiv.org/rss/cs.LG" }, { code: "q-bio.NC", name: "Neurons and cognition", url: "https://rss.arxiv.org/rss/q-bio.NC" }];
 const specimenSubscriptions = [
   { id: "sub-journal", kind: "venue", title: "Journal of Sleep Research", config: { openalexId: "S1" }, intervalMinutes: 720, paused: false, createdAt: Date.parse("2026-10-01T09:00:00Z"), checkedAt: Date.parse("2026-11-30T10:00:00Z"), nextAt: null, failures: 0, lastError: null, unread: 2, total: 6, lastItemAt: Date.parse("2026-11-29T08:00:00Z"), problem: null },
   { id: "sub-author", kind: "author", title: "Jan Born", config: { openalexId: "A1" }, intervalMinutes: 720, paused: false, createdAt: Date.parse("2026-10-02T09:00:00Z"), checkedAt: Date.parse("2026-11-30T10:00:00Z"), nextAt: null, failures: 0, lastError: null, unread: 1, total: 3, lastItemAt: Date.parse("2026-11-28T08:00:00Z"), problem: null },
@@ -167,12 +170,19 @@ const specimenInbox = {
   total: 3, nextOffset: null, unread: 3, saved: 0,
 };
 
+/** A review in screening (org.key.review's gate): written by key-review from invented records
+ *  (two reviewers, one database file with a duplicate, three decisions), ids and times fixed. */
+const specimenReviewEntry = {
+  id: specimenReview.summary.review.id, name: specimenReview.summary.review.name, createdAt: specimenReview.summary.review.createdAt, updatedAt: specimenReview.summary.review.updatedAt,
+  archived: false, records: 5, included: 0, taDone: 2, taEligible: 5, ftDone: 0, ftEligible: 1,
+};
+
 export function createShellSpecimenHost(section: string, extra: Record<string, unknown> = {}, settings: Partial<AppSettings> = {}) {
   const base = createActionSpecimenHost();
   const { unexpected } = base;
   const workspace = { id: specimenWorkspace, name: "Research", root: "/fixture/Research", color: "#5b7cfa" };
   const content = { section, workspaceId: specimenWorkspace, ...extra };
-  const title = { home: "Home", sources: "Library", search: "Search", inbox: "Inbox" }[section] ?? section;
+  const title = { home: "Home", sources: "Library", search: "Search", inbox: "Inbox", review: specimenReview.summary.review.name }[section] ?? section;
   const tabs = {
     workspaceId: specimenWorkspace, windowId: "specimen-window", actionWindowId: 1, windowCount: 1,
     windows: [{ windowId: "specimen-window", workspaceId: specimenWorkspace }],
@@ -186,7 +196,7 @@ export function createShellSpecimenHost(section: string, extra: Record<string, u
   // What the shell asks for besides the views' own data: lists that are empty in this library.
   const shellActions: Record<string, unknown> = {
     "library.project.list": [], "library.record.list": [], "note.list": [specimenNote], "library.canvas.list": [{ id: "specimen-canvas", title: "Research map", updatedAt: specimenTime }],
-    "library.review.list": [], "library.folder.list": [], "workspace.uiState.get": null, "library.autoExport.targets": [],
+    "library.review.list": section === "review" ? [specimenReviewEntry] : [], "library.folder.list": [], "workspace.uiState.get": null, "library.autoExport.targets": [],
     "library.export.markdown.status": null, "fill.driver.active": [],
     "library.cite.styles": { styles: [{ id: "apa", title: "APA 7th edition" }], locales: [{ code: "en-GB", name: "English (UK)" }], style: "apa", locale: "en-GB" },
     "library.find": { titles: [], text: [], meaning: [], pending: false, semantic: false, counts: {}, all: 0 },
@@ -203,11 +213,17 @@ export function createShellSpecimenHost(section: string, extra: Record<string, u
     // Sheets over the window: native views draw no frames here.
     "ui.overlay.open": { frames: [] },
     "library.tag.suggest": [], "library.property.list": [], "history.list": { undo: null, redo: null, entries: [] },
+    // The Inbox (the library's) and what feeds follows.
+    "library.inbox.counts": { unread: 3, fresh: 0, subscriptions: 2 },
+    "library.inbox.items": specimenInbox,
+    "feeds.subscription.list": specimenSubscriptions,
+    "feeds.retention.get": specimenRetention,
+    "feeds.fromLibrary": [],
+    "feeds.arxivCategories": specimenArxiv,
+    "library.review.get": specimenReview.summary, "library.review.prisma": specimenReview.prisma, "library.review.conduct": specimenReview.conduct, "library.review.aiUse": specimenReview.aiUse, "library.review.queue": specimenReview.queue,
+    "library.review.stamp": { events: specimenReview.summary.events, last: null },
   };
   const shellCommands: Record<string, unknown> = {
-    feeds_counts: { unread: 3, fresh: 0, subscriptions: 2 },
-    feeds_subscriptions: specimenSubscriptions,
-    feeds_items: specimenInbox,
     store_match_identifiers: [],
   };
   const action = base.key.action, invoke = base.key.invoke;
@@ -229,6 +245,7 @@ export function createShellSpecimenHost(section: string, extra: Record<string, u
     notices: async () => [],
     action: async <T,>(name: string, params: Record<string, unknown>, options?: ActionTransportOptions): Promise<T> => {
       if (Object.hasOwn(shellActions, name)) return structuredClone(shellActions[name]) as T;
+      if (name === "library.review.record" && Object.hasOwn(specimenReview.records, String(params.recordId))) return structuredClone(specimenReview.records[String(params.recordId) as keyof typeof specimenReview.records]) as T;
       if (name.startsWith("ui.")) return null as T;
       return action<T>(name, params, options);
     },

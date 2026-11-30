@@ -32,6 +32,7 @@ host ledger's build script (`key-scheduler/build.rs`), the renderer
 |---|---|
 | `runtime` | `{"kind": "rust", "crate": "<crate>"}` when it has Rust; the crate is at `crates/<crate>` |
 | `contributes.actions` | every typed action, with its full `params` and `result` schema. The kernel takes their facts (`mutates`, `destructive`) and routes them to the workspace's desktop host (`Register::declare_native`); the host lists them in its catalogue and checks parameters against them (`key-plugin`); API, MCP, CLI and agent callers see them like any other action. Names are short and namespaced (`feeds.subscribe`), like `fill.*` and `note.*` |
+| `contributes.actions[].target` | `"main"` for an action the package's `main/plugin.ts` runs (work only the app can do, such as asking the AI service); the kernel routes it to main, main checks its closed parameters against the manifest and lists it in its catalogue (§5). Default: the desktop host |
 | `owns.actions` | `["<namespace>.*"]`, so the kernel refuses them by name while the plugin is off |
 | `owns.crates` | the package's crates |
 | `scheduling.jobs` | anything that ran on a timer: `{id, action, everySecs, class}` running one of its own actions. Needs the `background` permission |
@@ -104,8 +105,8 @@ registration entry rather than an import.
   exported from `ui/api.ts` and imported with `import type`, which is no runtime dependency.
   Feeds provides `org.key.feeds.follow` (Follow and "Alert me" buttons on entity pages, web
   results, source pages and collections) and `org.key.feeds.inbox` (the Inbox's feed filters,
-  "why it is here", Check now and Feeds & alerts); it consumes the library's
-  `org.key.library.inbox` (the Inbox changed, was looked at, open it).
+  "why it is here", what is followed, Check now and Feeds & alerts); it consumes the library's
+  `org.key.library.inbox` (the Inbox changed, was looked at, open it, its counts).
 - Import app modules by relative path (`../../../apps/key-office/apps/key/src/renderer/…`);
   bare imports resolve through the app's `tsconfig.json` paths and Vite's `dedupe`. CSS is
   imported by the component that uses it; keep the import order of moved files (it sets the
@@ -120,6 +121,14 @@ A timer that runs plugin work becomes a manifest job: the kernel's ledger wakes 
 (`scheduler.jobs.due`), main runs its action as the plugin (`PluginDataLifecycle.runJobs`) in
 each running workspace, and reports it done (`scheduler.jobs.done`). Never early, later under
 battery or load; a job runs the plugin's own action only.
+
+Actions only main can run are manifest actions with `"target": "main"`: the plugin registers
+their handlers with `context.actions({...})`, main's action host (`MainPlugins.runAction`,
+beside the workspace actions in `index.ts`) checks the closed parameters against the manifest
+and runs them, and `context.invoke(workspaceId, command, args)` runs the plugin's own host
+commands for the steps that belong in Rust. Areas main still owns reach plugins as seams the app
+provides (`MainPlugins.provideHost`): the AI service is `org.key.ai.completion`
+(`AiCompletionSeam` in `main/ai/service.ts`: `ask`, `status`); keys stay in main.
 
 ## 6. Disabling
 
@@ -171,22 +180,116 @@ these rows: feeds' are `crates/key-feeds/tests/lifecycle.rs` (kernel and host) a
 
 Moved: the feed engine, parsing, suggestions, previews, OPML and its fetching
 (`crates/key-feeds`); its 18 typed actions (`feeds.*`); polling as the `poll` job (60 s,
-background class); its host commands; FeedsManager, the follow finder and buttons, the Inbox
-row and count, the new-items status item and the workspace settings page (`ui/`); the
+background class); its host commands; FeedsManager, the follow finder and buttons, the
+new-items status item and the workspace settings page (`ui/`); the
 network and power watcher (`main/plugin.ts`); its tests.
 
 Stayed, on purpose or for a decision:
 
-- **The tables.** `feed_subscriptions`, `feed_items`, `feed_item_subscriptions` and
-  `feed_item_keys` are still created and read by `key-store` (`feeds.rs`): the Inbox's items
-  are the same rows, and the Inbox (page, selection panel, saving a web result to it,
-  `library.inbox.*`) is the library's. Moving them needs the decision in the tracker.
-- **The Inbox's commands** (`inbox_*`, and `feeds_items`, `feeds_set`, `feeds_added`,
-  `feeds_mark_read`, `feeds_counts`, which list and triage its items) moved from feeds'
-  dispatch to the host's `inbox_commands.rs`, so the Inbox works while feeds is off.
-- **The host's scheduling tables** still name `feeds_*` commands for their class and ledger
-  family (`priority.rs`, `scheduler_host.rs`).
+- **The host's scheduling tables** still name feeds' own `feeds_*` commands for their class and
+  ledger family (`priority.rs`, `scheduler_host.rs`).
 - **Timing.** Polling waits for the ledger's job instead of a 60-second thread tick that
   started 20 seconds after the host: the first check after launch comes a minute or two later,
   on battery up to about five. A follow, an import or a changed subscription is still checked
   at once. `KEY_FEEDS_TICK_MS` and `KEY_FEEDS_START_DELAY_MS` are gone.
+
+## 10. org.key.canvas: what moved, what stayed
+
+Moved: the canvas's handlers and what a canvas document links (`crates/key-canvas`:
+`register!` with `store_canvases`, `store_canvas`, `store_canvas_save`, `store_canvas_delete`
+and a new `store_canvas_create`, and `links.rs`, the cards' and connectors' links); its five
+`library.canvas.*` actions, now the manifest's (`library.canvas.delete` destructive); the canvas
+page and cards, its toolbar and `canvas.*` surface commands, `canvas-chrome.css` and
+`canvas-content.css`, the document model, the palette's New canvas, Send to canvas and the
+open-canvas send targets (`ui/`); their tests (`tests/`, `crates/key-canvas/tests/`).
+
+Seams. The package provides `org.key.canvas.items` (`ui/api.ts`: list, create, rename, remove
+with undo, duplicate, send items as cards, describe for previews). The library's Workspace
+section lists canvases and creates, renames, deletes, duplicates and drops onto them through it;
+Home's New canvas tile, Send to's canvases and "New canvas with these", and item previews of a
+canvas use it too, and show nothing of canvases while it is off. The canvas takes the library's
+item dragging, drops and links from `org.key.library.items` and the note editor and its helpers
+from `org.key.notes.editing` (both added, in `renderer/plugins/library.tsx` and `notes.tsx`).
+
+Stayed, on purpose or for a decision:
+
+- **The `canvases` table** is key-store's: links, the link picker, search, smart queries,
+  databases' bound rows and plugin data read canvases' titles, and triggers keep database title
+  search current. `Store::save_canvas` now takes the links to write from its caller (the
+  plugin's `canvas_links`), so key-store no longer reads a canvas document.
+- **`content-colors.ts`** (was `canvas/canvas-colors.ts`): the content and highlight colour
+  tables are the shell's, used by the inspector, highlights and item previews as well.
+- **The `new-canvas` default binding (⌘⌥C)** stays in the shell's `commands/catalog.ts` with
+  every command's default keys; contributions cannot declare keys yet.
+- **Main's tab restore** still asks `store_canvas` whether a saved canvas tab exists; while the
+  plugin is off the host refuses it and the tab is not restored.
+
+### The Inbox is the library's (the follow-up)
+
+The lead's decision: clips, saves and feeds all deliver into the Inbox, so the Inbox belongs to
+the library and feeds owns only subscriptions and fetching.
+
+- **Tables.** The library keeps the Inbox's rows in key-store (`inbox.rs`): `inbox_items`,
+  `inbox_item_keys`, and `inbox_senders` / `inbox_item_senders` (what delivered each item, with
+  the sender's plugin, kind and title, so the Inbox filters and says why an item came while
+  feeds is off). Feeds keeps `feed_subscriptions` (what is followed and its fetch state) through
+  its own `ensure_schema` (`crates/key-feeds/src/subscriptions.rs`, on `Store::plugin_tables`).
+  A workspace from before the split is migrated once on open, in one transaction: the shared
+  tables are renamed to the library's and each subscription becomes a sender; the subscriptions
+  table is feeds' and keeps its name and rows.
+- **The library seam.** Feeds registers each subscription as a sender (`register_inbox_sender`,
+  renamed with it), delivers what it found (`Store::deliver_to_inbox`), reads its senders'
+  counts (`inbox_sender_counts`) and removes a sender with what only it brought
+  (`remove_inbox_sender`). Retention and purging are the Inbox's (`inbox_retention`,
+  `purge_inbox_items`); feeds' settings page and its `poll` job call them.
+- **Commands and actions.** The Inbox's item commands are `inbox_items`, `inbox_set`,
+  `inbox_added`, `inbox_mark_read` and `inbox_counts` (host `inbox_commands.rs`), typed as
+  `library.inbox.items`, `.set`, `.added`, `.markRead` and `.counts` (key-actions `inbox.rs`).
+  Their old `feeds_*` names stay as hidden aliases: answered, classed and booked as the new
+  ones. The renderer makes no raw `feeds_*` call: feeds' UI uses its typed `feeds.*` actions
+  (`ui/actions.ts`), the Inbox page the library's.
+- **UI.** The Inbox's sidebar row and count are the library's (`renderer/plugins/library.tsx`,
+  `useInboxCounts`), so the row stays when feeds is off. Feeds keeps the new-items status item,
+  reading the counts through `org.key.library.inbox` (`counts`), and offers the Inbox
+  `subscriptions` and `checkNow` through `org.key.feeds.inbox`. Feeds' styles (the manager,
+  Follow toggles, its settings glyph) left `inbox.css` for `ui/feeds.css`.
+
+## 11. org.key.review: what moved, what stayed
+
+Moved: `crates/key-review` (the review engine) and its host commands
+(`review_commands.rs`, `review_std_b.rs`, `review_commands/library_{links,sync}.rs` are now
+`src/host/`), registered with `register!` (`commands: ["review_", "library_journal_step"]`);
+its 145 `library.review.*` actions, now the manifest's (removed from key-actions; names,
+schemas and destructive facts unchanged); the review page, screening, extraction, risk of bias,
+certainty, PRISMA, the reader, the sheets on the hosts point, the palette rows and the sidebar
+section (`ui/`); their tests (`tests/`, `crates/key-review/tests/`).
+
+The two paths that stayed legacy are typed main actions now (`target: "main"`, `main/plugin.ts`):
+`library.review.aiSuggest` and `library.review.aiExtract` ask the AI service through the
+`org.key.ai.completion` seam between the host's request and answer steps (`review_ai_request`,
+`review_ai_answer`, `review_ai_extract_request`, `review_ai_extract_answer`), and
+`library.review.fulltextBytes` reads the file `review_fulltext_info` names (the host's binary
+`review_fulltext_bytes` is gone).
+
+Seams. The host lends `library.files` (import a file, attach keeping, wake the indexer or
+hygiene), `metadata.openalex` (the library's OpenAlex requests and Crossref notices),
+`web.identifiers` (DOI and PMID lookups), `literature.runs` (database search runs) and
+`bibtex.records` (records files read by key-biblio); the crate's tests read files with
+key-biblio as a dev-dependency, which the layer lint no longer counts. The library's ⌘Z steps
+the review's side through the host's `library_journal_step` hook (`Plugins::answers`), and is the
+library's own while the review is off. In the renderer the package provides
+`org.key.review.source` (a source page's review links and badges) and `org.key.review.send`
+(a database run's Send to review); it consumes `org.key.literature.search`,
+`org.key.web.browserBar` and `org.key.pdf.reading` (added to those areas' renderer plugins).
+Generic helpers it shared with literature (`downloadText`, `countText`, `Popover`) are the
+shell's `shell-kit.tsx`; its help texts are the shell's help registry (`help-review*.ts`).
+
+Stayed, on purpose or for a decision:
+
+- **The reviews file** (`reviews.sqlite3` beside the library) was always the review's own; it
+  stays where it is and dormant while the plugin is off.
+- **Scheduling tables** in the host (`priority.rs`) and the kernel's facts (`facts.rs`: which
+  `review_*` commands change a review) still name review commands by name.
+- **Main's review browser** (a browser in the review's full-text pane, `index.ts`) and
+  `review_reader_follow` stay in main: they are window and browser glue.
+- **The add-to-review selection action** was already a contribution owned by the review.

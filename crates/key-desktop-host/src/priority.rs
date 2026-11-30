@@ -16,7 +16,7 @@ const INTERACTIVE: &[&str] = &[
     "store_item_view", "store_database_add_choices", "store_database_add_matching", "store_database_auto_add_rules", "store_database_remove_auto_add",
     "store_create", "store_update", "store_edit", "store_trash", "store_delete", "store_bulk_tag", "store_tag_apply", "store_tag_apply_many",
     "store_tag_restore", "store_retag", "store_collection_create", "store_collection_update", "store_collection_reorder", "store_collection_delete",
-    "store_membership", "store_note_save", "store_note_meta", "store_note_delete", "store_canvas_save", "store_canvas_delete", "store_ui_get",
+    "store_membership", "store_note_save", "store_note_meta", "store_note_delete", "store_canvas_save", "store_canvas_create", "store_canvas_delete", "store_ui_get",
     "store_ui_set", "store_undo", "store_redo", "store_add_work", "store_add_published", "store_match_identifiers", "store_source", "store_sources",
     "store_search", "store_suggest", "store_find", "store_parse_query", "store_filter_fields", "store_facets", "store_tag_index", "store_collections", "store_notes",
     "store_note", "store_canvas", "store_canvases", "store_links", "store_link_targets", "store_highlight_uses", "store_set_reading_status",
@@ -28,7 +28,7 @@ const INTERACTIVE: &[&str] = &[
     "resolve_search_target", "native_open_buffer", "native_render", "native_text", "native_search", "native_close", "native_hibernate",
     "workspace_save_entry", "workspace_save_record", "workspace_set_project_membership", "workspace_create_project", "workspace_save_attribute",
     "workspace_rename_attribute", "workspace_delete_attribute", "workspace_apply_property_proposal", "web_add_to_library", "web_library_match", "db_add_to_library", "db_translate", "db_search_start", "db_search_cancel", "db_estimate_cancel", "db_saved_save", "db_saved_delete", "db_parse", "db_query_parse", "db_query_format", "db_strategy", "db_run",
-    "web_read_identifiers", "web_filters", "feeds_mark_read", "feeds_set", "inbox_save", "inbox_state",
+    "web_read_identifiers", "web_filters", "inbox_mark_read", "inbox_set", "inbox_save", "inbox_state",
     // The source move (source_move.rs): "add to library / Inbox" from anywhere, and taking a conflict.
     "source_ingest", "source_conflicts_resolve",
     // The Inbox's selection panel: its overview, Add to library (later batches are sent as
@@ -76,7 +76,7 @@ const BACKGROUND: &[&str] = &[
     "store_zotero_sync", "store_zotero_status", "store_zotero_plugin_status", "store_zotero_plugin_sync", "store_endnote_sync", "store_bib_sync",
     "store_linked_sync", "store_index_priority", "store_linked_priority", "store_enrich_options", "store_duplicates_summary", "store_key_usage",
     "store_import_zotero", "store_biblio_progress", "store_md_export_status", "store_autoexport_run", "store_file_mirror_run", "store_md_export_run",
-    "store_retractions_seen", "web_key_usage", "web_options", "db_options", "feeds_refresh", "feeds_counts", "feeds_environment", "feeds_retention", "feeds_purge",
+    "store_retractions_seen", "web_key_usage", "web_options", "db_options", "feeds_refresh", "inbox_counts", "feeds_environment", "feeds_retention", "feeds_purge",
     "workspace_scan_linked_folder", "pdfjs_companion_list", "host_can_suspend", "store_fill_run_next", "store_fill_run_answer", "store_fill_auto_candidates",
     "store_fill_sync",
     "store_power_state", "store_power_status",
@@ -86,21 +86,24 @@ const BACKGROUND: &[&str] = &[
 const FOREGROUND: &[&str] = &["store_database_window", "store_database_row_position", "store_database_suggestions"];
 
 /// Network or long work: never interactive, and bounded in flight by the bridge.
-const SLOW_PREFIXES: &[&str] = &["web_clip_", "store_source_import_url", "store_web_clip_import", "store_web_meta_", "store_media_import_file", "db_estimate", "db_connectors_check", "store_model_download", "store_model_import", "web_search", "web_lookup", "web_find_pdf", "web_access_", "web_add_identifiers", "web_merge", "feeds_", "store_zotero_", "store_cite_check", "store_biblio_import", "store_biblio_export", "store_md_export_", "store_autoexport_", "store_file_mirror", "store_file_rename_apply", "store_openalex_", "store_refresh_metadata", "store_retraction_check", "store_reanalyze", "store_web_page_find", "store_web_references_detect", "scholarly_", "global_search", "semantic_library", "preprocess_", "begin_pdfjs_companion", "disposable_", "workspace_scan_linked_folder", "library_import_file", "store_import_files", "store_import_zotero", "store_tag_suggestions", "store_tag_plan", "store_duplicates", "store_find_duplicates_for", "store_merge_suggestions", "benchmark_", "web_read_page", "review_import", "review_link_library", "review_db_runs", "store_structure_hint", "web_landing_page", "store_full_text_add", "store_full_text_primary", "store_full_text_capture", "store_media_transcript_attach",
+const SLOW_PREFIXES: &[&str] = &["web_clip_", "store_source_import_url", "store_web_clip_import", "store_web_meta_", "store_media_import_file", "db_estimate", "db_connectors_check", "store_model_download", "store_model_import", "web_search", "web_lookup", "web_find_pdf", "web_access_", "web_add_identifiers", "web_merge", "feeds_", "inbox_items", "inbox_added", "store_zotero_", "store_cite_check", "store_biblio_import", "store_biblio_export", "store_md_export_", "store_autoexport_", "store_file_mirror", "store_file_rename_apply", "store_openalex_", "store_refresh_metadata", "store_retraction_check", "store_reanalyze", "store_web_page_find", "store_web_references_detect", "scholarly_", "global_search", "semantic_library", "preprocess_", "begin_pdfjs_companion", "disposable_", "workspace_scan_linked_folder", "library_import_file", "store_import_files", "store_import_zotero", "store_tag_suggestions", "store_tag_plan", "store_duplicates", "store_find_duplicates_for", "store_merge_suggestions", "benchmark_", "web_read_page", "review_import", "review_link_library", "review_db_runs", "store_structure_hint", "web_landing_page", "store_full_text_add", "store_full_text_primary", "store_full_text_capture", "store_media_transcript_attach",
     // std-B: importing a citation-searching round; the retraction check of included studies.
     "review_chase_import", "review_conduct_retractions",
     // std-D: the replication bundle, the advanced synthesis and moving a review in.
     "review_bundle", "review_synthesis", "review_migrate"];
 
 /// Exceptions to the prefixes: quick despite their family.
-const QUICK: &[&str] = &["feeds_mark_read", "feeds_set", "feeds_counts", "feeds_subscriptions", "feeds_from_library", "feeds_arxiv_categories", "store_zotero_progress", "store_zotero_status", "store_zotero_location", "store_zotero_plugin_status", "begin_pdfjs_companion_managed", "web_search_cancel", "db_estimate_cancel", "store_duplicates_summary", "store_md_export_status", "store_md_export_config", "store_md_export_preview", "store_md_export_restore", "store_file_mirror_config", "store_autoexport_targets"];
+const QUICK: &[&str] = &["feeds_subscriptions", "feeds_from_library", "feeds_arxiv_categories", "store_zotero_progress", "store_zotero_status", "store_zotero_location", "store_zotero_plugin_status", "begin_pdfjs_companion_managed", "web_search_cancel", "db_estimate_cancel", "store_duplicates_summary", "store_md_export_status", "store_md_export_config", "store_md_export_preview", "store_md_export_restore", "store_file_mirror_config", "store_autoexport_targets"];
 
 pub fn is_slow(command: &str) -> bool {
+    let command = crate::backend::inbox_commands::canonical(command);
     !QUICK.contains(&command) && SLOW_PREFIXES.iter().any(|p| command.starts_with(p))
 }
 
 /// The command's own class.
 pub fn class_of(command: &str) -> Class {
+    // The Inbox's old `feeds_*` item commands run as the commands they became.
+    let command = crate::backend::inbox_commands::canonical(command);
     if INTERACTIVE.contains(&command) {
         Class::Interactive
     } else if VISIBLE.contains(&command) {
@@ -200,7 +203,14 @@ mod tests {
         assert_eq!(resolve("db_estimate", Some("interactive")), Class::Foreground);
         assert!(is_slow("db_connectors_check") && !is_slow("db_estimate_cancel") && !is_slow("db_results"));
         assert!(is_slow("web_access_institutions") && is_slow("web_access_routes") && is_slow("web_access_platforms"));
-        assert!(is_slow("web_find_pdf") && !is_slow("feeds_mark_read") && !is_slow("store_source"));
+        assert!(is_slow("web_find_pdf") && !is_slow("inbox_mark_read") && !is_slow("store_source"));
+        // The Inbox's commands kept their classes when they left feeds' names, and the old
+        // names still run as them.
+        assert_eq!((resolve("inbox_set", None), resolve("inbox_counts", None)), (Class::Interactive, Class::Background));
+        assert!(is_slow("inbox_items") && is_slow("inbox_added") && !is_slow("inbox_counts"));
+        for (old, new) in crate::backend::inbox_commands::OLD_NAMES {
+            assert_eq!((resolve(old, None), is_slow(old)), (resolve(new, None), is_slow(new)), "{old}");
+        }
         // Saving a work to the Inbox is a click; finding what to follow asks the network.
         assert_eq!(resolve("inbox_save", None), Class::Interactive);
         assert!(is_slow("feeds_suggest") && is_slow("feeds_preview") && !is_slow("inbox_state"));

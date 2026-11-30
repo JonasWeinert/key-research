@@ -5,7 +5,8 @@
 use key_kernel::policy::{Call, Verdict};
 use key_kernel::{Audit, Caller, Kernel, PluginState, Registry, Route};
 use key_plugin::{Host, Plugins};
-use key_store::{Store, feeds::SubscriptionInput};
+use key_feeds::subscriptions::{SubscriptionInput, Subscriptions};
+use key_store::Store;
 use serde_json::{Value, json};
 use std::path::PathBuf;
 
@@ -50,6 +51,11 @@ fn the_kernel_refuses_feeds_and_drops_its_job_while_it_is_off() {
     assert!(k.scheduler.account("org.key.feeds").is_none(), "no job is woken for it");
     // The rest of the app: the Inbox's own actions and the library still run.
     assert_eq!(decide(&mut k, "library.inbox.state", json!({"workspaceId": "w1", "works": []})).2, "allow");
+    for (action, params) in [("library.inbox.items", json!({"view": "unread"})), ("library.inbox.counts", json!({"since": 1})), ("library.inbox.set", json!({"ids": ["i"], "read": true}))] {
+        let mut params = params;
+        params["workspaceId"] = json!("w1");
+        assert_eq!(decide(&mut k, action, params), (Some(Route::Desktop), Some("org.key.library".into()), "allow".into()), "{action}");
+    }
     assert_eq!(decide(&mut k, "library.summary.get", w.clone()).2, "allow");
 
     k.enable("org.key.feeds").unwrap();
@@ -73,7 +79,9 @@ fn the_host_stops_feeds_refuses_its_commands_and_keeps_its_data() {
     assert_eq!(list(&plugins), Err("Feeds is turned off in Settings › Plugins".into()));
     assert!(plugins.dispatch("feeds_poll", &json!({})).unwrap().is_err());
     assert!(plugins.prepare("feeds.subscribe", json!({"workspaceId": "w1", "kind": "rss"})).unwrap().is_err());
-    assert!(plugins.dispatch("feeds_items", &json!({})).is_none(), "the Inbox's own commands are not the plugin's");
+    for command in ["inbox_items", "inbox_counts", "feeds_items"] {
+        assert!(plugins.dispatch(command, &json!({})).is_none(), "the Inbox's own commands are not the plugin's: {command}");
+    }
     assert_eq!(store.feed_subscriptions().unwrap().len(), 1, "its data stays, dormant");
 
     plugins.set_disabled(&[]);

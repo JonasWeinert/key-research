@@ -9,7 +9,7 @@
 //   tip      a first-use coach mark, shown once                 <FirstUseTip help="…" />
 //   term     a glossary entry (Settings › General › Glossary)
 
-import { REVIEW_HELP } from "./review/review-help";
+import { REVIEW_HELP } from "./help-review";
 
 export interface HelpLink {
   label: string;
@@ -954,7 +954,7 @@ export const HELP = {
     ],
   ),
   "empty.notes-list": empty("No notes yet", "Notes, canvases and pages you write in this workspace are listed here, in folders you arrange.", "Create one with New note, or link a folder of Markdown files with +."),
-  // ── Systematic reviews (review/review-help.ts) ───────────────────────────────────────
+  // ── Systematic reviews (help-review.ts) ───────────────────────────────────────
   ...REVIEW_HELP,
 } satisfies Record<string, HelpEntry>;
 

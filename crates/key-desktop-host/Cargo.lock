@@ -2426,6 +2426,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "key-canvas"
+version = "0.1.0"
+dependencies = [
+ "key-plugin",
+ "key-store",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "key-cite"
 version = "0.1.0"
 dependencies = [
@@ -2464,6 +2474,7 @@ dependencies = [
  "http",
  "key-actions",
  "key-biblio",
+ "key-canvas",
  "key-cite",
  "key-connectors",
  "key-embed",
@@ -2663,7 +2674,7 @@ dependencies = [
 name = "key-review"
 version = "0.1.0"
 dependencies = [
- "key-biblio",
+ "key-plugin",
  "key-store",
  "regex",
  "rusqlite",

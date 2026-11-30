@@ -6,6 +6,8 @@ import { FindPdfBanner } from "../FindPdfBanner";
 import { shellUi } from "../actions-shell";
 import { WEB_BAR_HEIGHT } from "../../shared/browser-layout";
 import type { WebBarState } from "../BrowserBar";
+import { provideSeam } from "../contributions/seams";
+import ReadingMode, { useTypography } from "../ReadingMode";
 
 const OWNER = "org.key.pdf";
 
@@ -23,3 +25,12 @@ contributeHost(OWNER, { id: "find-pdf-banner", slot: "web.chrome", order: 20 }, 
     return state && <FindPdfBanner state={state} style={chromeStyle(rect, WEB_BAR_HEIGHT)} onOp={(op, url, at) => task(() => shellUi.findPdfBanner(viewId, op, url, at))} />;
   },
 });
+
+/** `org.key.pdf.reading`: the Find PDF banner and reading mode, for a full text shown inside
+ *  another view (a review's full-text pane and reader). */
+export interface PdfReading {
+  FindPdfBanner: typeof FindPdfBanner;
+  ReadingMode: typeof ReadingMode;
+  useTypography: typeof useTypography;
+}
+provideSeam<PdfReading>(OWNER, "org.key.pdf.reading", { FindPdfBanner, ReadingMode, useTypography });

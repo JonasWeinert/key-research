@@ -11,6 +11,7 @@ import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ACTION_ALIASES, ActionCatalogueService, type ActionHosts } from "../actions";
 import { WorkspaceActions } from "../actions-workspace";
+import { MainPlugins, PACKAGE_MAIN_ACTIONS } from "../app-plugins";
 import { OfficeActions } from "../office-actions";
 import { uiActionSpecs } from "../../shared/actions-ui";
 import type { ActionCatalogue } from "../../shared/actions";
@@ -39,13 +40,24 @@ function minimum(schema: any): unknown {
   if (type === "array") return Array.from({ length: schema.minItems ?? 0 }, () => minimum(schema.items ?? {}));
   if (type === "integer" || type === "number") return schema.minimum ?? 1; if (type === "boolean") return false; return "fixture";
 }
+/** Main's action host as index.ts builds it: its workspace actions and packages' main-side
+ *  actions (no package's main part runs here; their closed inputs are refused first). */
+function mainHost(workspace: WorkspaceActions): NonNullable<ActionHosts["main"]> {
+  const plugins = new MainPlugins([]);
+  return {
+    handles: (name) => workspace.handles(name) || plugins.handlesAction(name),
+    list: async (workspaceId) => [...await workspace.list(workspaceId), ...plugins.actionSpecs()],
+    run: (name, params, options) => plugins.handlesAction(name) ? plugins.runAction(name, params, options) : workspace.run(name, params, options),
+    packageActions: () => PACKAGE_MAIN_ACTIONS,
+  };
+}
 describe("exhaustive REST / SDK MCP catalogue contract", () => {
   it("rejects a closed input for every exported action with identical Rust/Office/UI errors", async () => {
     const dir = await mkdtemp(join(tmpdir(), "key-api-contract-files-")), path = join(dir, "input.docx"); fixtureDirectory = dir; await writeFile(path, "No engine may open this fixture");
     const cases = new Map(catalogue.actions.map(spec => [spec.name, { $b2_unknown: true, ...minimum(spec.params) as object, ...(spec.params.properties && Object.hasOwn(spec.params.properties as object, "workspaceId") ? { workspaceId: "w1" } : {}), ...(Object.hasOwn((spec.params.properties ?? {}) as object, "path") && (spec.params.required as string[] | undefined)?.includes("path") ? { path } : {}) }]));
     const rustNames = catalogue.actions.filter(spec => spec.target !== "renderer" && !spec.name.startsWith("ui.") && !["office.citation.cite", "office.citation.refresh"].includes(spec.name));
     const rust = JSON.parse(execFileSync(process.execPath, [fileURLToPath(new URL("apps/key-office/scripts/api-contract-fixture.mjs", root))], { input: JSON.stringify(rustNames.map(spec => ({ name: officeHost(spec.name), target: spec.target, params: cases.get(spec.name) }))), encoding: "utf8", maxBuffer: 4 * 1024 * 1024 }));
-    const desktop: ActionCatalogue = { version: 1, actions: catalogue.actions.filter(spec => spec.target === "desktop") }, main: ActionCatalogue = { version: 1, actions: catalogue.actions.filter(spec => spec.target === "main" && !/^(ui|os)\./.test(spec.name)) };
+    const desktop: ActionCatalogue = { version: 1, actions: catalogue.actions.filter(spec => spec.target === "desktop") }, main: ActionCatalogue = { version: 1, actions: catalogue.actions.filter(spec => spec.target === "main" && !/^(ui|os)\./.test(spec.name) && !PACKAGE_MAIN_ACTIONS.has(spec.name)) };
     const mutate = vi.fn(() => { throw Error("Closed input attempted a mutation"); });
     const transport = async (command: string, args: any): Promise<any> => {
       if (command === "actions_list") return desktop; if (command === "actions_main_list") return main;
@@ -58,7 +70,7 @@ describe("exhaustive REST / SDK MCP catalogue contract", () => {
     }, library: mutate });
     const windows = fixture();
     const service = new ActionCatalogueService({ desktop: transport as ActionHosts["desktop"], office,
-      main: new WorkspaceActions({ registry: { invoke: transport, rename: mutate, setAppearance: mutate }, refreshWorkspaces: mutate, launcherChanged: mutate }),
+      main: mainHost(new WorkspaceActions({ registry: { invoke: transport, rename: mutate, setAppearance: mutate }, refreshWorkspaces: mutate, launcherChanged: mutate })),
       ui: { list: uiActionSpecs, run: (name, params) => windows.service.run(name, params) },
     });
     const client = { id: "client", name: "Contract", createdAt: "", grant: grant({ fileRoots: ["/"] }) };

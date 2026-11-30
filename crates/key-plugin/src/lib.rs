@@ -35,13 +35,15 @@ impl NativePlugin {
         self.commands.iter().any(|c| if c.ends_with('_') { command.starts_with(c) } else { command == *c })
     }
 
-    /// The manifest's action specs in the desktop catalogue's shape (key-actions `Spec`).
+    /// The manifest's action specs in the desktop catalogue's shape (key-actions `Spec`). Actions
+    /// the package's main part runs (`"target": "main"`) are main's to list, not the host's.
     pub fn specs(&self) -> Vec<Json> {
         let manifest: Json = serde_json::from_str(self.manifest).unwrap_or(Json::Null);
         manifest["contributes"]["actions"]
             .as_array()
             .into_iter()
             .flatten()
+            .filter(|a| a.get("target").and_then(Json::as_str) != Some("main"))
             .map(|a| {
                 json!({
                     "name": a["name"], "title": a["title"], "description": a["description"], "kinds": ["library"],
@@ -184,6 +186,12 @@ impl Plugins {
             return Some(Err(turned_off(&entry.specs, entry.plugin.manifest)));
         }
         Some(self.instance(entry).and_then(|instance| instance.dispatch(command, args).unwrap_or_else(|| Err(format!("No such command {command}")))))
+    }
+
+    /// Whether a package that is on answers a host command (a hook the host offers packages,
+    /// such as the library's journal step).
+    pub fn answers(&self, command: &str) -> bool {
+        self.entries.iter().any(|e| e.plugin.answers(command) && self.is_enabled(e.plugin.id))
     }
 
     /// Whether a running instance has work in flight.

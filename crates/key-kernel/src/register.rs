@@ -108,10 +108,17 @@ impl Register {
 
     /// A compiled-in plugin's own actions (manifest `contributes.actions`): their facts come
     /// from the manifest and they run in the workspace's desktop host.
+    /// Actions its main part runs (`target: main`) route to main.
     pub(crate) fn declare_native(&mut self, actions: &[key_plugin_api::ActionContribution]) {
         for action in actions {
             self.facts.insert(action.name.clone(), Facts { mutates: action.mutates, destructive: action.destructive });
-            self.native.insert(action.name.clone());
+            if action.target == Some(key_plugin_api::ActionTarget::Main) {
+                if !self.main_names.contains(&action.name) {
+                    self.main_names.push(action.name.clone());
+                }
+            } else {
+                self.native.insert(action.name.clone());
+            }
         }
     }
 

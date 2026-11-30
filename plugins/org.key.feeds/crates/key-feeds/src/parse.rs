@@ -496,7 +496,7 @@ fn escape(text: &str) -> String {
 
 /// Subscriptions as OPML 2.0: feeds as ordinary outlines any reader takes, alerts with Key's
 /// own attributes (other readers skip them).
-pub fn to_opml(subscriptions: &[key_store::feeds::Subscription]) -> String {
+pub fn to_opml(subscriptions: &[crate::subscriptions::Subscription]) -> String {
     let mut out = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<opml version=\"2.0\" xmlns:key=\"https://key.app/opml\">\n  <head>\n    <title>Key feeds and alerts</title>\n  </head>\n  <body>\n");
     for s in subscriptions {
         let title = escape(&s.title);
@@ -581,7 +581,7 @@ mod tests {
         let outlines = opml(text);
         assert_eq!(outlines.len(), 1);
         assert_eq!((outlines[0].kind.as_str(), outlines[0].title.as_str(), outlines[0].config["url"].as_str()), ("rss", "Nature", Some("https://www.nature.com/nature.rss")));
-        let subscription = |kind: &str, title: &str, config: Json| key_store::feeds::Subscription {
+        let subscription = |kind: &str, title: &str, config: Json| crate::subscriptions::Subscription {
             id: "x".into(),
             kind: kind.into(),
             title: title.into(),

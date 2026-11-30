@@ -5,7 +5,7 @@ import SourcePage from "./SourcePage";
 import Inspector from "./Inspector";
 import PdfReader from "./PdfReader";
 import NoteEditor from "./note-editor/NoteEditor";
-import CanvasPage from "./canvas/CanvasPage";
+import { ContributedView } from "./contributions/views";
 import Settings, { type SettingsSection } from "./Settings";
 import { AddSheet } from "./AddSheet";
 import { GlobalDrawerHost } from "./GlobalDrawer";
@@ -34,7 +34,8 @@ function NotesEditor() {
   const [body, setBody] = useState(specimenNote.body);
   return <div className="b1-specimen-note"><NoteEditor value={body} onChange={setBody} searchSources={async () => specimenSources.map(sourceRef)} resolveSource={async id => specimenSources.find(source => source.id === id) && sourceRef(specimenSources.find(source => source.id === id)!)} onOpenSource={noop} /></div>;
 }
-function Canvas({ host }: Props) { return <CanvasPage invoke={host.invoke} workspaceId={specimenWorkspace} canvasId="specimen-canvas" viewId="specimen-canvas-view" />; }
+// The canvas is org.key.canvas's view (loaded with the plugins by shell-specimen's plugin index).
+function Canvas({ host }: Props) { return <ContributedView section="canvas" cx={{ invoke: host.invoke, workspaceId: specimenWorkspace, viewId: "specimen-canvas-view", spec: { canvasId: "specimen-canvas" }, visible: true, active: true, suspended: false, workspaces: [], refreshKey: 0, task: () => {}, onSave: () => {} }} />; }
 function AppSettings({ host, initial = "general" }: Props & { initial?: SettingsSection }) {
   const [settings, setSettings] = useState<SettingsValue>({ ...specimenSettings, theme: document.documentElement.dataset.theme === "dark" ? "dark" : "light" });
   const [section, setSection] = useState<SettingsSection>(initial);
