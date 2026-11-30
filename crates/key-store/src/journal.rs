@@ -234,6 +234,9 @@ const ROW_TABLES: &[(&str, &[&str])] = &[
     ("fill_cells", &["source_id", "property"]),
     ("db_databases", &["id"]),
     ("db_rows", &["id"]),
+    ("plugin_data_plugins", &["plugin_id"]),
+    ("plugin_fields", &["plugin_id", "field", "item_id"]),
+    ("plugin_records", &["plugin_id", "collection", "id"]),
 ];
 
 /// One row of another table before and after an operation (`None`: absent).
