@@ -1,0 +1,134 @@
+/// Key's plugin worlds, 0.1 (docs/architecture/plugins.md §3.2). `key-plugin-host` links a
+/// host interface only when the plugin's manifest grants it: a component that imports `net`
+/// without a `network` grant, or `key:api` without an `actions` grant, fails to instantiate.
+/// Nothing else is linked: no WASI filesystem, sockets, environment or clocks.
+/// Kernel actions are imported from `key:api` (deps/api): `actions.run` (untyped) and one
+/// typed interface per catalogue namespace, generated from the action catalogue.
+package key:plugin@0.1.0;
+
+interface types {
+    /// A JSON document. The kernel validates it against the schema the call names.
+    type json = string;
+
+    record meta-tag {
+        name: string,
+        content: string,
+    }
+
+    record identifier {
+        /// doi, isbn, arxiv, pmid
+        kind: string,
+        value: string,
+    }
+
+    /// What the browser add-on's granted page capabilities returned for one page, or what
+    /// Key read from a saved page's HTML.
+    record page-snapshot {
+        url: string,
+        title: string,
+        /// readMetadata: `<meta name|property>` pairs in document order
+        meta: list<meta-tag>,
+        json-ld: list<string>,
+        /// detectIdentifiers
+        identifiers: list<identifier>,
+        /// readSelection
+        selection: option<string>,
+        /// readDocument: sanitized HTML, scripts and form values removed
+        document: option<string>,
+    }
+
+    record proposal {
+        source: string,
+        confidence: f32,
+        /// Fields as JSON (Key's source field names). A `null` value withdraws a field the
+        /// generic reading proposed; `authors` is a list of names.
+        fields: json,
+    }
+
+    variant extract-error {
+        not-applicable,
+        malformed(string),
+        failed(string),
+    }
+}
+
+
+/// Secrets live behind the sealed kernel.secrets seam. A plugin may ask whether one is set
+/// and name it in a request; it never reads the value.
+interface secrets {
+    has: func(name: string) -> bool;
+}
+
+/// Outbound HTTPS through the kernel's `net` service, to the hosts the `network` grant lists.
+interface net {
+    use key:api/types@0.1.0.{action-error};
+
+    enum method { get, post, put, patch, delete }
+
+    record header {
+        name: string,
+        value: string,
+    }
+
+    /// The kernel inserts the named secret as a query parameter or a header.
+    record secret-placement {
+        name: string,
+        query: option<string>,
+        header: option<string>,
+    }
+
+    record request {
+        method: method,
+        url: string,
+        headers: list<header>,
+        body: option<list<u8>>,
+        secret: option<secret-placement>,
+    }
+
+    record response {
+        status: u16,
+        headers: list<header>,
+        body: list<u8>,
+    }
+
+    /// HTTPS only, to granted hosts; redirects are re-checked.
+    fetch: func(request: request) -> result<response, action-error>;
+}
+
+interface log {
+    enum level { debug, info, warn, error }
+    write: func(level: level, message: string);
+}
+
+interface lifecycle {
+    /// reason: action, event, hook, view, job, resident
+    activate: func(reason: string);
+    deactivate: func();
+}
+
+interface handlers {
+    use key:api/types@0.1.0.{json, action-error};
+    /// One of the plugin's own actions (`<pluginId>.*`), as the kernel approved it.
+    run-action: func(name: string, params: json) -> result<json, action-error>;
+}
+
+interface extract {
+    use types.{page-snapshot, proposal, extract-error};
+    extract: func(page: page-snapshot) -> result<list<proposal>, extract-error>;
+}
+
+world plugin {
+    import key:api/actions@0.1.0;
+    import secrets;
+    import net;
+    import log;
+    export lifecycle;
+    export handlers;
+}
+
+world extractor {
+    import secrets;
+    import net;
+    import log;
+    export extract;
+}

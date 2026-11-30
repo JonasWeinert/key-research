@@ -14,6 +14,7 @@ members = [
     "crates/key-review",
     "crates/key-extension-package",
     "crates/key-extension-wasm",
+    "crates/key-plugin-host",
     "crates/key-pdf-core",
     "crates/key-pdf-runtime",
     "crates/key-pdfium",

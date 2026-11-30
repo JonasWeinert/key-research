@@ -1,0 +1,5020 @@
+// Generated from the action catalogue by key-plugin-api (wit::catalogue_wit). Do not edit:
+// KEY_PLUGIN_BLESS=1 cargo test -p key-plugin-host --test wit rewrites it.
+package key:api@0.1.0;
+
+interface types {
+    /// A JSON document, validated by the kernel against the action's schema.
+    type json = string;
+    enum error-code { unknown-action, invalid-params, target-unavailable, execution-failed, permission-denied, timed-out }
+    record action-error { action: string, code: error-code, message: string }
+}
+
+interface %annotation-highlight {
+    use types.{json, action-error};
+
+    record %list-params {
+        %hash: string,
+        %workspace-id: string,
+    }
+
+    /// List the highlights and notes on the source an explicit source id or file content hash names, in their stored order. A hash no source has falls back to the existing legacy-library annotations.
+    %list: func(params: %list-params) -> result<json, action-error>;
+}
+
+interface %database {
+    use types.{json, action-error};
+
+    record %add-choices-params {
+        %database-id: string,
+        %item: json,
+        %workspace-id: string,
+    }
+
+    /// For an explicit item about to be added to an explicit database: whether it is already there, the count of all items of its kind, and subsets narrowed by its own properties (same journal, author, tag, collection, type, year) as filter tokens with counts.
+    %add-choices: func(params: %add-choices-params) -> result<json, action-error>;
+
+    record %add-matching-params {
+        %database-id: string,
+        %kind: string,
+        %filters: option<json>,
+        %keep-adding: option<string>,
+        %workspace-id: string,
+    }
+
+    /// Add a bound row to an explicit database for every item of kind that matches filters (library filter tokens; sources only) and is not there yet, as one undoable step. keepAdding saves the choice as an auto-add rule with that label, which adds later matches once each.
+    /// Mutates.
+    %add-matching: func(params: %add-matching-params) -> result<json, action-error>;
+
+    record %apply-params {
+        %database-id: string,
+        %base-revision: s64,
+        %ops: json,
+        %workspace-id: string,
+    }
+
+    /// Apply row, cell, schema and view operations to an explicit database at baseRevision as one undoable step. Returns the new revision, changed rows, deleted row ids and the journal entry.
+    /// Mutates.
+    %apply: func(params: %apply-params) -> result<json, action-error>;
+
+    record %auto-add-rules-params {
+        %database-id: string,
+        %workspace-id: string,
+    }
+
+    /// List an explicit database's auto-add rules: id, kind, filters, label and creation time.
+    %auto-add-rules: func(params: %auto-add-rules-params) -> result<json, action-error>;
+
+    record %cell-refs-params {
+        %database-id: string,
+        %row-id: string,
+        %column-id: string,
+        %offset: s64,
+        %limit: s64,
+        %workspace-id: string,
+    }
+
+    /// Read references offset..offset+limit of an explicit row's relation cell, resolved, with the total.
+    %cell-refs: func(params: %cell-refs-params) -> result<json, action-error>;
+
+    record %create-params {
+        %title: string,
+        %workspace-id: string,
+    }
+
+    /// Create an empty table database with the given title (a Title column and one table view) and return its workspace record.
+    /// Mutates.
+    %create: func(params: %create-params) -> result<json, action-error>;
+
+    record %delete-params {
+        %database-id: string,
+        %workspace-id: string,
+    }
+
+    /// Delete an explicit database with its rows and record. Returns whether it existed.
+    /// Mutates.
+    %delete: func(params: %delete-params) -> result<json, action-error>;
+
+    record %open-params {
+        %database-id: string,
+        %workspace-id: string,
+    }
+
+    /// Read an explicit database's schema (columns with formula result types, title and done columns, saved views), revision and row count.
+    %open: func(params: %open-params) -> result<json, action-error>;
+
+    record %operators-params {
+        %types: list<string>,
+        %workspace-id: string,
+    }
+
+    /// List the filter operators each explicit column type supports. Unknown types fail.
+    %operators: func(params: %operators-params) -> result<json, action-error>;
+
+    record %rank-between-params {
+        %left: option<string>,
+        %right: option<string>,
+        %workspace-id: string,
+    }
+
+    /// Compute an ordering key strictly between left and right; null means the start or the end.
+    %rank-between: func(params: %rank-between-params) -> result<json, action-error>;
+
+    record %remove-auto-add-params {
+        %database-id: string,
+        %rule-id: string,
+        %workspace-id: string,
+    }
+
+    /// Remove an explicit auto-add rule from an explicit database. Rows it added stay. Returns whether it existed.
+    /// Mutates.
+    %remove-auto-add: func(params: %remove-auto-add-params) -> result<json, action-error>;
+
+    record %resolve-params {
+        %refs: json,
+        %workspace-id: string,
+    }
+
+    /// Resolve explicit item references (kind, id, optional anchor) to their titles, existence and anchor labels, in order.
+    %resolve: func(params: %resolve-params) -> result<json, action-error>;
+
+    record %rollup-fields-params {
+        %database-id: string,
+        %relation: string,
+        %workspace-id: string,
+    }
+
+    /// List the fields a rollup over an explicit relation column (or $subitems) can read.
+    %rollup-fields: func(params: %rollup-fields-params) -> result<json, action-error>;
+
+    record %row-params {
+        %database-id: string,
+        %row-id: string,
+        %workspace-id: string,
+    }
+
+    /// Read an explicit row with its cells, body and parent, or null when there is none.
+    %row: func(params: %row-params) -> result<json, action-error>;
+
+    record %row-ids-params {
+        %database-id: string,
+        %view: json,
+        %offset: s64,
+        %limit: s64,
+        %workspace-id: string,
+    }
+
+    /// List the ids of rows offset..offset+limit in the view's order, with the database revision.
+    %row-ids: func(params: %row-ids-params) -> result<json, action-error>;
+
+    record %row-position-params {
+        %database-id: string,
+        %row-id: string,
+        %view: json,
+        %workspace-id: string,
+    }
+
+    /// Find an explicit row's zero-based position in the view, or null when the view does not show it.
+    %row-position: func(params: %row-position-params) -> result<json, action-error>;
+
+    record %suggestions-params {
+        %database-id: string,
+        %search: string,
+        %workspace-id: string,
+    }
+
+    /// Read a window of an explicit database's rows whose title matches the search, with its title column.
+    %suggestions: func(params: %suggestions-params) -> result<json, action-error>;
+
+    record %window-params {
+        %database-id: string,
+        %view: json,
+        %offset: s64,
+        %limit: s64,
+        %group: option<string>,
+        %workspace-id: string,
+    }
+
+    /// Read rows offset..offset+limit of a database as the view spec filters, sorts, groups, searches and nests them, with group counts and resolved references. group reads that one group's rows instead.
+    %window: func(params: %window-params) -> result<json, action-error>;
+}
+
+interface %database-formula {
+    use types.{json, action-error};
+
+    record %analyze-params {
+        %formula: string,
+        %name: option<string>,
+        %workspace-id: string,
+    }
+
+    /// Check syntax, references, types, warnings and blocks; an explicit property name additionally checks for reference cycles.
+    %analyze: func(params: %analyze-params) -> result<json, action-error>;
+
+    record %catalog-params {
+        %workspace-id: string,
+    }
+
+    /// Read the formula language reference and this workspace's typed fields and properties.
+    %catalog: func(params: %catalog-params) -> result<json, action-error>;
+
+    record %check-params {
+        %database-id: string,
+        %formula: string,
+        %column-id: option<string>,
+        %workspace-id: string,
+    }
+
+    /// Check a row formula against an explicit database's columns: ok, result type, the error span, referable fields and blocks. columnId excludes that column's own value.
+    %check: func(params: %check-params) -> result<json, action-error>;
+
+    record %evaluate-params {
+        %formula: string,
+        %id: option<string>,
+        %properties: option<json>,
+        %workspace-id: string,
+    }
+
+    /// Evaluate a formula on an explicit source id or explicit property map. The existing evaluator returns value/type/text or a structured formula error without editing the source.
+    %evaluate: func(params: %evaluate-params) -> result<json, action-error>;
+
+    record %format-params {
+        %blocks: json,
+        %workspace-id: string,
+    }
+
+    /// Print explicit block JSON with the existing formula printer, retaining its empty-block defaults and validation. Does not edit a formula or source.
+    %format: func(params: %format-params) -> result<json, action-error>;
+
+    record %parse-answer-params {
+        %content: string,
+        %workspace-id: string,
+    }
+
+    /// Read and validate an explicit model answer with the existing formula parser and workspace checks. Does not contact a model or edit sources.
+    %parse-answer: func(params: %parse-answer-params) -> result<json, action-error>;
+
+    record %preview-params {
+        %formula: string,
+        %ids: option<list<string>>,
+        %limit: option<s64>,
+        %workspace-id: string,
+    }
+
+    /// Evaluate on ordered explicit source ids or the most recently added sources. The existing store clamps the default sample size and retains per-source errors.
+    %preview: func(params: %preview-params) -> result<json, action-error>;
+
+    record %preview-rows-params {
+        %database-id: string,
+        %formula: string,
+        %row-ids: option<list<string>>,
+        %limit: option<s64>,
+        %workspace-id: string,
+    }
+
+    /// Evaluate a row formula on explicit rows (or the first rows) of a database. limit defaults to 5.
+    %preview-rows: func(params: %preview-rows-params) -> result<json, action-error>;
+
+    record %prompt-params {
+        %description: string,
+        %workspace-id: string,
+    }
+
+    /// Build the existing formula drafting prompt with this workspace's language and fields. This only prepares data; it does not contact a model.
+    %prompt: func(params: %prompt-params) -> result<json, action-error>;
+
+    record %status-params {
+        %workspace-id: string,
+    }
+
+    /// Read whether stored formula values are being updated in this workspace.
+    %status: func(params: %status-params) -> result<json, action-error>;
+}
+
+interface %fill {
+    use types.{json, action-error};
+
+    record %again-ids-params {
+        %recipe-id: string,
+        %ids: option<list<string>>,
+        %include-edited: option<bool>,
+        %workspace-id: string,
+    }
+
+    /// Synchronise provenance and read stale cells for an explicit recipe and optional source scope; includeEdited defaults to false.
+    /// Mutates.
+    %again-ids: func(params: %again-ids-params) -> result<json, action-error>;
+
+    record %auto-candidates-params {
+        %limit: option<s64>,
+        %settle-ms: option<s64>,
+        %workspace-id: string,
+    }
+
+    /// Synchronise cell provenance and read eligible recipes and ids with existing daily limits. settleMs defaults to 20000 and is clamped at zero; no run or provider is started.
+    /// Mutates.
+    %auto-candidates: func(params: %auto-candidates-params) -> result<json, action-error>;
+
+    record %estimate-params {
+        %ids: option<list<string>>,
+        %all: option<bool>,
+        %collection-id: option<string>,
+        %again: option<bool>,
+        %recipe: json,
+        %workspace-id: string,
+    }
+
+    /// Estimate eligible sources and tokens with existing scope rules: nonempty ids, else all, else collection, else empty. again may synchronise cell provenance; no provider is called.
+    /// Mutates.
+    %estimate: func(params: %estimate-params) -> result<json, action-error>;
+
+    record %marks-params {
+        %workspace-id: string,
+    }
+
+    /// Synchronise provenance and read edited/out-of-date cell marks and saved recipes with stale counts.
+    /// Mutates.
+    %marks: func(params: %marks-params) -> result<json, action-error>;
+
+    record %source-cells-params {
+        %id: string,
+        %workspace-id: string,
+    }
+
+    /// Synchronise provenance and read fill marks for an explicit source.
+    /// Mutates.
+    %source-cells: func(params: %source-cells-params) -> result<json, action-error>;
+
+    record %sync-params {
+        %workspace-id: string,
+    }
+
+    /// Update edited and out-of-date cell provenance using existing input and recipe hashes.
+    /// Mutates.
+    %sync: func(params: %sync-params) -> result<json, action-error>;
+}
+
+interface %fill-cell {
+    use types.{json, action-error};
+
+    record %get-params {
+        %id: string,
+        %property: string,
+        %workspace-id: string,
+    }
+
+    /// Synchronise provenance and read an explicit cell's answer, current/user values, evidence and history; null when absent.
+    /// Mutates.
+    %get: func(params: %get-params) -> result<json, action-error>;
+
+    record %keep-params {
+        %id: string,
+        %property: string,
+        %workspace-id: string,
+    }
+
+    /// Keep the current value and clear its out-of-date mark through the existing journaled handler.
+    /// Mutates.
+    %keep: func(params: %keep-params) -> result<json, action-error>;
+
+    record %use-answer-params {
+        %id: string,
+        %property: string,
+        %workspace-id: string,
+    }
+
+    /// Restore the cell's stored answer and clear its user edit in one journaled transaction.
+    /// Mutates.
+    %use-answer: func(params: %use-answer-params) -> result<json, action-error>;
+}
+
+interface %fill-driver {
+    use types.{json, action-error};
+
+    record %active-params {
+        %workspace-id: string,
+    }
+
+    /// Return the named workspace's active driver summaries. The first call watches automatic recipes and resumes persisted running runs after restart; discovery can start provider work.
+    /// Mutates.
+    %active: func(params: %active-params) -> result<json, action-error>;
+
+    record %cancel-params {
+        %run-id: string,
+        %workspace-id: string,
+    }
+
+    /// Abort the named run's in-flight provider work before persisting cancelled status through the existing driver.
+    /// Mutates.
+    %cancel: func(params: %cancel-params) -> result<json, action-error>;
+
+    record %pause-params {
+        %run-id: string,
+        %workspace-id: string,
+    }
+
+    /// Abort the named run's in-flight provider work before persisting paused status through the existing driver.
+    /// Mutates.
+    %pause: func(params: %pause-params) -> result<json, action-error>;
+
+    record %resume-params {
+        %run-id: string,
+        %workspace-id: string,
+    }
+
+    /// Persist running status and resume the named run through the existing driver, retaining its duplicate-driver guard.
+    /// Mutates.
+    %resume: func(params: %resume-params) -> result<json, action-error>;
+
+    record %start-params {
+        %ids: option<list<string>>,
+        %all: option<bool>,
+        %collection-id: option<string>,
+        %again: option<bool>,
+        %recipe: json,
+        %sample: option<bool>,
+        %auto: option<bool>,
+        %workspace-id: string,
+    }
+
+    /// Create a run in the named workspace and start main's existing background driver. Uses configured provider/model credentials for AI recipes, or the local rule path for rule recipes; returns the stored summary before completion.
+    /// Mutates.
+    %start: func(params: %start-params) -> result<json, action-error>;
+}
+
+interface %fill-property {
+    use types.{json, action-error};
+
+    record %apply-params {
+        %hash: string,
+        %name: string,
+        %value: json,
+        %expected-value: json,
+        %provenance: json,
+        %workspace-id: string,
+    }
+
+    /// Apply an explicit scalar only while the stored property equals expectedValue, and retain the supplied provenance. Source ids and file hashes keep the existing host compatibility/fallback, select-option synchronization and transaction behavior; no new undo entry is added.
+    /// Mutates.
+    %apply: func(params: %apply-params) -> result<json, action-error>;
+
+    record %context-params {
+        %hash: string,
+        %inputs: list<string>,
+        %workspace-id: string,
+    }
+
+    /// Read explicitly requested stored metadata or leading text for a source id or file hash, retaining the existing legacy-library fallback and per-handler input/text limits. Input names and order reach the original handler unchanged; no extraction or provider is started.
+    %context: func(params: %context-params) -> result<json, action-error>;
+
+    record %copy-known-params {
+        %hashes: list<string>,
+        %name: string,
+        %input: string,
+        %workspace-id: string,
+    }
+
+    /// Copy known title/authors/year/pageCount into empty properties, retaining the existing ordered first-100 source-hash handling, duplicate/missing skips and metadata validation. Existing values are preserved; no provider or inference is run and no new undo behavior is introduced.
+    /// Mutates.
+    %copy-known: func(params: %copy-known-params) -> result<json, action-error>;
+}
+
+interface %fill-property-recipe {
+    use types.{json, action-error};
+
+    record %get-params {
+        %name: string,
+        %workspace-id: string,
+    }
+
+    /// Read the legacy per-property fill configuration by its exact name; a missing configuration returns null. This is separate from the newer fill-run recipes.
+    %get: func(params: %get-params) -> result<json, action-error>;
+
+    record %save-params {
+        %name: string,
+        %config: json,
+        %workspace-id: string,
+    }
+
+    /// Save the legacy per-property fill configuration through the existing prompt/input validation and name normalization. Configuration JSON remains store data, including extension fields; this does not run a provider or start a fill run.
+    /// Mutates.
+    %save: func(params: %save-params) -> result<json, action-error>;
+}
+
+interface %fill-recipe {
+    use types.{json, action-error};
+
+    record %delete-params {
+        %id: string,
+        %workspace-id: string,
+    }
+
+    /// Delete an explicit saved recipe; existing run snapshots and answers remain.
+    /// Mutates.
+    %delete: func(params: %delete-params) -> result<json, action-error>;
+
+    record %export-params {
+        %recipe: json,
+        %workspace-id: string,
+    }
+
+    /// Validate a recipe and return shareable JSON text without ids or automatic-fill dates.
+    %export: func(params: %export-params) -> result<json, action-error>;
+
+    record %import-params {
+        %text: string,
+        %workspace-id: string,
+    }
+
+    /// Validate shared recipe text, assigning a fresh id and disabling automatic filling; does not save it.
+    %import: func(params: %import-params) -> result<json, action-error>;
+
+    record %list-params {
+        %workspace-id: string,
+    }
+
+    /// Read saved recipes in the existing update order.
+    %list: func(params: %list-params) -> result<json, action-error>;
+
+    record %save-params {
+        %recipe: json,
+        %workspace-id: string,
+    }
+
+    /// Validate and save an explicit recipe, retaining automatic-fill dates and cell invalidation in the store.
+    /// Mutates.
+    %save: func(params: %save-params) -> result<json, action-error>;
+
+    record %starters-params {
+        %workspace-id: string,
+    }
+
+    /// Read Key's built-in fill recipe gallery without saving it.
+    %starters: func(params: %starters-params) -> result<json, action-error>;
+
+    record %validate-params {
+        %recipe: json,
+        %workspace-id: string,
+    }
+
+    /// Return the store's validated recipe and defaults without saving it.
+    %validate: func(params: %validate-params) -> result<json, action-error>;
+}
+
+interface %fill-run {
+    use types.{json, action-error};
+
+    record %answer-params {
+        %run-id: string,
+        %source-id: string,
+        %content: option<string>,
+        %error: option<string>,
+        %tokens-in: option<s64>,
+        %tokens-out: option<s64>,
+        %workspace-id: string,
+    }
+
+    /// Validate a provider answer or record its error for an explicit run/source, retaining token accounting and automatic review rules.
+    /// Mutates.
+    %answer: func(params: %answer-params) -> result<json, action-error>;
+
+    record %create-params {
+        %ids: option<list<string>>,
+        %all: option<bool>,
+        %collection-id: option<string>,
+        %again: option<bool>,
+        %recipe: json,
+        %sample: option<bool>,
+        %auto: option<bool>,
+        %provider: option<string>,
+        %model: option<string>,
+        %workspace-id: string,
+    }
+
+    /// Create a stored run snapshot with explicit scope, sample and provider metadata. Does not start a provider or main's driver.
+    /// Mutates.
+    %create: func(params: %create-params) -> result<json, action-error>;
+
+    record %delete-params {
+        %run-id: string,
+        %workspace-id: string,
+    }
+
+    /// Delete an explicit run and its proposal records through the existing handler.
+    /// Mutates.
+    %delete: func(params: %delete-params) -> result<json, action-error>;
+
+    record %get-params {
+        %run-id: string,
+        %offset: option<s64>,
+        %limit: option<s64>,
+        %passages: option<bool>,
+        %workspace-id: string,
+    }
+
+    /// Read the stored run and ordered proposals with explicit paging; passages are omitted unless requested.
+    %get: func(params: %get-params) -> result<json, action-error>;
+
+    record %list-params {
+        %limit: option<s64>,
+        %workspace-id: string,
+    }
+
+    /// List nonsample runs, newest first, with limit defaulting to 20.
+    %list: func(params: %list-params) -> result<json, action-error>;
+
+    record %next-params {
+        %run-id: string,
+        %max: option<s64>,
+        %workspace-id: string,
+    }
+
+    /// Process rules locally or claim the next AI requests and their evidence. max defaults to 4; does not contact a provider.
+    /// Mutates.
+    %next: func(params: %next-params) -> result<json, action-error>;
+
+    record %passages-params {
+        %run-id: string,
+        %source-id: string,
+        %workspace-id: string,
+    }
+
+    /// Read the stored evidence passages for an explicit run and source.
+    %passages: func(params: %passages-params) -> result<json, action-error>;
+
+    record %review-params {
+        %run-id: string,
+        %accept: option<list<string>>,
+        %reject: option<list<string>>,
+        %edits: option<json>,
+        %all: option<bool>,
+        %workspace-id: string,
+    }
+
+    /// Accept, edit or reject explicit proposals, or accept all, through the existing journaled transaction and changed-since guards. Edit values are arbitrary JSON.
+    /// Mutates.
+    %review: func(params: %review-params) -> result<json, action-error>;
+
+    record %status-params {
+        %run-id: string,
+        %status: string,
+        %workspace-id: string,
+    }
+
+    /// Set a stored run to running, paused or cancelled using existing guards. Does not start or abort main's provider driver.
+    /// Mutates.
+    %status: func(params: %status-params) -> result<json, action-error>;
+
+    record %undo-params {
+        %run-id: string,
+        %workspace-id: string,
+    }
+
+    /// Undo the run's journaled reviews and reopen accepted proposals for review.
+    /// Mutates.
+    %undo: func(params: %undo-params) -> result<json, action-error>;
+}
+
+interface %history {
+    use types.{json, action-error};
+
+    record %list-params {
+        %limit: option<s64>,
+        %workspace-id: string,
+    }
+
+    /// Read the existing workspace journal; limit defaults to 20.
+    %list: func(params: %list-params) -> result<json, action-error>;
+
+    record %redo-params {
+        %workspace-id: string,
+    }
+
+    /// Redo the latest undone workspace library edit through the existing journal and linked-review synchronization.
+    /// Mutates.
+    %redo: func(params: %redo-params) -> result<json, action-error>;
+
+    record %undo-params {
+        %workspace-id: string,
+    }
+
+    /// Undo the latest workspace library edit through the existing journal and linked-review synchronization.
+    /// Mutates.
+    %undo: func(params: %undo-params) -> result<json, action-error>;
+}
+
+interface %library {
+    use types.{json, action-error};
+
+    record %find-params {
+        %text: option<string>,
+        %kinds: option<list<string>>,
+        %titles-only: option<bool>,
+        %limit: option<s64>,
+        %filters: option<json>,
+        %item: option<json>,
+        %show: option<list<string>>,
+        %counted: option<bool>,
+        %phase: option<string>,
+        %workspace-id: string,
+    }
+
+    /// Find notes, sources, highlights, canvases and workspace pages for text: titles and details, passages in the text and by meaning, merged without repeats. kinds narrows what is searched, titlesOnly leaves out the text, filters are the library's filter tokens, item searches one item, show and counted give the search tab's kind counts, and phase "titles" answers before the full-text search.
+    %find: func(params: %find-params) -> result<json, action-error>;
+}
+
+interface %library-auto-export {
+    use types.{json, action-error};
+
+    record %remove-params {
+        %id: string,
+        %workspace-id: string,
+    }
+
+    /// Stop keeping an explicit file exported. The file stays.
+    /// Mutates.
+    %remove: func(params: %remove-params) -> result<json, action-error>;
+
+    record %run-params {
+        %id: option<string>,
+        %workspace-id: string,
+    }
+
+    /// Write an explicit automatic export (or all) now, and list them all.
+    /// Mutates.
+    %run: func(params: %run-params) -> result<json, action-error>;
+
+    record %save-params {
+        %target: json,
+        %workspace-id: string,
+    }
+
+    /// Add or change a file kept exported automatically (its path, format, scope and options).
+    /// Mutates.
+    %save: func(params: %save-params) -> result<json, action-error>;
+
+    record %targets-params {
+        %workspace-id: string,
+    }
+
+    /// List the files kept exported automatically, with their state.
+    %targets: func(params: %targets-params) -> result<json, action-error>;
+}
+
+interface %library-bib-file {
+    use types.{json, action-error};
+
+    record %link-params {
+        %path: string,
+        %collection-id: option<string>,
+        %options: option<json>,
+        %workspace-id: string,
+    }
+
+    /// Keep an explicit .bib file in sync with the library, into an optional collection, with options; imports it now.
+    /// Mutates.
+    %link: func(params: %link-params) -> result<json, action-error>;
+
+    record %list-params {
+        %workspace-id: string,
+    }
+
+    /// The .bib files kept in sync with the library, with their state.
+    %list: func(params: %list-params) -> result<json, action-error>;
+
+    record %sync-params {
+        %id: option<string>,
+        %force: option<bool>,
+        %workspace-id: string,
+    }
+
+    /// Read the changes of an explicit linked .bib file (or all; force: even when they seem unchanged).
+    /// Mutates.
+    %sync: func(params: %sync-params) -> result<json, action-error>;
+
+    record %unlink-params {
+        %id: string,
+        %workspace-id: string,
+    }
+
+    /// Stop keeping an explicit .bib file in sync. The file and what it brought stay.
+    /// Mutates.
+    %unlink: func(params: %unlink-params) -> result<json, action-error>;
+
+    record %update-params {
+        %id: string,
+        %collection-id: option<string>,
+        %options: option<json>,
+        %paused: option<bool>,
+        %workspace-id: string,
+    }
+
+    /// Change an explicit linked .bib file's collection (null: none; omitted: unchanged), options or pause.
+    /// Mutates.
+    %update: func(params: %update-params) -> result<json, action-error>;
+}
+
+interface %library-bibliography {
+    use types.{json, action-error};
+
+    record %copy-params {
+        %format: string,
+        %ids: option<list<string>>,
+        %sources: option<json>,
+        %workspace-id: string,
+    }
+
+    /// Explicit library sources (ids), or works outside the library in a source's shape (sources), as text in a quick-copy format (sources wins when both are given): bibtex, biblatex, ris, csl-json, pandoc, latex or keys.
+    %copy: func(params: %copy-params) -> result<json, action-error>;
+
+    record %export-params {
+        %format: string,
+        %scope: option<json>,
+        %options: option<json>,
+        %path: option<string>,
+        %workspace-id: string,
+    }
+
+    /// Export a selection, a collection or the library (scope) in a format (bibtex, biblatex, ris, csl-json …) with options, as text or written to an explicit path.
+    /// Mutates.
+    %export: func(params: %export-params) -> result<json, action-error>;
+
+    record %history-params {
+        %workspace-id: string,
+    }
+
+    /// List the workspace's earlier bibliography imports.
+    %history: func(params: %history-params) -> result<json, action-error>;
+
+    record %import-params {
+        %path: option<string>,
+        %text: option<string>,
+        %file-name: option<string>,
+        %format: option<string>,
+        %options: option<json>,
+        %workspace-id: string,
+    }
+
+    /// Import a bibliography file (path) or pasted text with options (duplicates, collection, attachments). Journaled as one import that can be undone; progress is readable while it runs.
+    /// Mutates.
+    %import: func(params: %import-params) -> result<json, action-error>;
+
+    record %preview-params {
+        %path: option<string>,
+        %text: option<string>,
+        %file-name: option<string>,
+        %format: option<string>,
+        %workspace-id: string,
+    }
+
+    /// Read a bibliography file (path) or pasted text (with an optional file name hinting its format, or an explicit format) and show what importing it would add, update or skip. Nothing is stored.
+    %preview: func(params: %preview-params) -> result<json, action-error>;
+
+    record %progress-params {
+        %workspace-id: string,
+    }
+
+    /// The running bibliography import's stage and counts, or null.
+    %progress: func(params: %progress-params) -> result<json, action-error>;
+
+    record %undo-params {
+        %id: string,
+        %workspace-id: string,
+    }
+
+    /// Take back an explicit earlier bibliography import.
+    /// Mutates.
+    %undo: func(params: %undo-params) -> result<json, action-error>;
+
+    record %upsert-params {
+        %existing-path: string,
+        %incoming-path: string,
+        %workspace-id: string,
+    }
+
+    /// The text of an explicit existing .bib file with the entries of another explicit .bib file added or replaced, everything else kept. Nothing is written.
+    %upsert: func(params: %upsert-params) -> result<json, action-error>;
+}
+
+interface %library-canvas {
+    use types.{json, action-error};
+
+    record %create-params {
+        %title: option<string>,
+        %workspace-id: string,
+    }
+
+    /// Create an empty canvas (version 1, no cards or connectors) with the given title, or none.
+    /// Mutates.
+    %create: func(params: %create-params) -> result<json, action-error>;
+
+    record %delete-params {
+        %id: string,
+        %workspace-id: string,
+    }
+
+    /// Delete an explicit canvas and the links it makes; links to it are kept to mend if it comes back.
+    /// Mutates.
+    %delete: func(params: %delete-params) -> result<json, action-error>;
+
+    record %get-params {
+        %id: string,
+        %workspace-id: string,
+    }
+
+    /// Read an explicit canvas with its title and document; null when there is none.
+    %get: func(params: %get-params) -> result<json, action-error>;
+
+    record %list-params {
+        %workspace-id: string,
+    }
+
+    /// List the workspace's canvases, most recently changed first, without their documents.
+    %list: func(params: %list-params) -> result<json, action-error>;
+
+    record %save-params {
+        %id: option<string>,
+        %title: option<string>,
+        %doc: option<json>,
+        %workspace-id: string,
+    }
+
+    /// Create (no id) or replace a canvas. A title or document left out or null keeps what is stored; a saved document rewrites the links its cards and connectors make.
+    /// Mutates.
+    %save: func(params: %save-params) -> result<json, action-error>;
+}
+
+interface %library-citation-key {
+    use types.{json, action-error};
+
+    record %get-params {
+        %id: string,
+        %workspace-id: string,
+    }
+
+    /// An explicit source's citation key and whether it is pinned.
+    %get: func(params: %get-params) -> result<json, action-error>;
+
+    record %pattern-params {
+        %workspace-id: string,
+    }
+
+    /// The workspace's citation key pattern and the default one.
+    %pattern: func(params: %pattern-params) -> result<json, action-error>;
+
+    record %pin-params {
+        %id: string,
+        %pinned: bool,
+        %workspace-id: string,
+    }
+
+    /// Pin or unpin an explicit source's citation key.
+    /// Mutates.
+    %pin: func(params: %pin-params) -> result<json, action-error>;
+
+    record %preview-params {
+        %pattern: string,
+        %workspace-id: string,
+    }
+
+    /// Example keys an explicit pattern makes for the library's sources.
+    %preview: func(params: %preview-params) -> result<json, action-error>;
+
+    record %regenerate-params {
+        %ids: list<string>,
+        %workspace-id: string,
+    }
+
+    /// Make explicit sources' citation keys again from the pattern.
+    /// Mutates.
+    %regenerate: func(params: %regenerate-params) -> result<json, action-error>;
+
+    record %set-params {
+        %id: string,
+        %key: string,
+        %pinned: option<bool>,
+        %workspace-id: string,
+    }
+
+    /// Give an explicit source a citation key, pinned (default) so the pattern no longer changes it.
+    /// Mutates.
+    %set: func(params: %set-params) -> result<json, action-error>;
+
+    record %set-pattern-params {
+        %pattern: string,
+        %regenerate: option<bool>,
+        %workspace-id: string,
+    }
+
+    /// Save the workspace's citation key pattern and, with regenerate, make unpinned keys again. Returns the pattern, how many keys changed and the default.
+    /// Mutates.
+    %set-pattern: func(params: %set-pattern-params) -> result<json, action-error>;
+
+    record %sources-params {
+        %keys: list<string>,
+        %workspace-id: string,
+    }
+
+    /// The library source holding each explicit citation key (case-insensitive), in the order asked, or null for a key no live source holds; at most 5000 keys.
+    %sources: func(params: %sources-params) -> result<json, action-error>;
+}
+
+interface %library-cite {
+    use types.{json, action-error};
+
+    record %attribution-params {
+        %id: string,
+        %page: option<string>,
+        %label: option<string>,
+        %style: option<string>,
+        %locale: option<string>,
+        %workspace-id: string,
+    }
+
+    /// Where a quotation from an explicit source is from in the chosen style: the source and an optional page (1-based text) or label.
+    %attribution: func(params: %attribution-params) -> result<json, action-error>;
+
+    record %check-params {
+        %style: option<string>,
+        %locale: option<string>,
+        %citations: option<json>,
+        %bibliography-ids: option<list<string>>,
+        %workspace-id: string,
+    }
+
+    /// Check a note's or document's citations (and its reference list, bibliographyIds) in the chosen style: missing details, missing sources and other issues.
+    %check: func(params: %check-params) -> result<json, action-error>;
+
+    record %cited-in-params {
+        %id: string,
+        %workspace-id: string,
+    }
+
+    /// The notes and canvases that cite, quote or mention an explicit source, and how often.
+    %cited-in: func(params: %cited-in-params) -> result<json, action-error>;
+
+    record %install-style-params {
+        %xml: option<string>,
+        %url: option<string>,
+        %workspace-id: string,
+    }
+
+    /// Install a citation style from its CSL file contents (xml) or a style id or styles-repository address (url, fetched); a dependent style's parent comes along.
+    /// Mutates.
+    %install-style: func(params: %install-style-params) -> result<json, action-error>;
+
+    record %items-params {
+        %ids: list<string>,
+        %workspace-id: string,
+    }
+
+    /// Explicit sources as CSL-JSON items.
+    %items: func(params: %items-params) -> result<json, action-error>;
+
+    record %links-params {
+        %citations: json,
+        %csl-items: option<json>,
+        %workspace-id: string,
+    }
+
+    /// The public link of each citation (a list of items) from this workspace; cslItems describe works the library lacks.
+    %links: func(params: %links-params) -> result<json, action-error>;
+
+    record %remove-style-params {
+        %id: string,
+        %workspace-id: string,
+    }
+
+    /// Remove an explicit installed citation style.
+    /// Mutates.
+    %remove-style: func(params: %remove-style-params) -> result<json, action-error>;
+
+    record %render-params {
+        %style: option<string>,
+        %locale: option<string>,
+        %citations: option<json>,
+        %ids: option<list<string>>,
+        %bibliography: option<bool>,
+        %sources: option<json>,
+        %csl-items: option<json>,
+        %links: option<bool>,
+        %workspace-id: string,
+    }
+
+    /// Render citations (each a list of items with locators and options) and a bibliography in a style and locale (default the workspace's, then the app's, then APA). ids alone renders their bibliography; sources and cslItems add works outside the library. links adds each citation's public link (hrefs) for this workspace.
+    %render: func(params: %render-params) -> result<json, action-error>;
+
+    record %resolve-params {
+        %url: string,
+        %workspace-id: string,
+    }
+
+    /// What an explicit public citation link (key://cite/… or its web address) points at from this workspace: the source here, or the work to offer adding, with its anchor.
+    %resolve: func(params: %resolve-params) -> result<json, action-error>;
+
+    record %styles-params {
+        %workspace-id: string,
+    }
+
+    /// The installed citation styles and locales, the styles folder, the style and locale in use and the shipped data's state.
+    %styles: func(params: %styles-params) -> result<json, action-error>;
+}
+
+interface %library-collection {
+    use types.{json, action-error};
+
+    record %create-params {
+        %name: string,
+        %parent-id: option<string>,
+        %workspace-id: string,
+    }
+
+    /// Create an undoable collection under the named parent or workspace root.
+    /// Mutates.
+    %create: func(params: %create-params) -> result<json, action-error>;
+
+    record %delete-params {
+        %id: string,
+        %workspace-id: string,
+    }
+
+    /// Delete the named collection through the existing undoable operation.
+    /// Mutates.
+    %delete: func(params: %delete-params) -> result<json, action-error>;
+
+    record %list-params {
+        %workspace-id: string,
+    }
+
+    /// List the workspace's existing collections in their stored order.
+    %list: func(params: %list-params) -> result<json, action-error>;
+
+    record %reorder-params {
+        %ids: list<string>,
+        %parent-id: option<string>,
+        %workspace-id: string,
+    }
+
+    /// Set sibling collection order with the existing undoable operation.
+    /// Mutates.
+    %reorder: func(params: %reorder-params) -> result<json, action-error>;
+
+    record %set-membership-params {
+        %collection-id: string,
+        %ids: list<string>,
+        %present: option<bool>,
+        %workspace-id: string,
+    }
+
+    /// Change membership for explicit sources; present defaults to true, false removes membership.
+    /// Mutates.
+    %set-membership: func(params: %set-membership-params) -> result<json, action-error>;
+
+    record %update-params {
+        %id: string,
+        %name: option<string>,
+        %parent-id: option<string>,
+        %workspace-id: string,
+    }
+
+    /// Rename or move a collection; omitted parent leaves it alone, null moves it to the root.
+    /// Mutates.
+    %update: func(params: %update-params) -> result<json, action-error>;
+}
+
+interface %library-document {
+    use types.{json, action-error};
+
+    record %delete-params {
+        %hash: string,
+        %workspace-id: string,
+    }
+
+    /// Permanently delete the removed document an explicit hash names, with its stored analysis.
+    /// Mutates.
+    %delete: func(params: %delete-params) -> result<json, action-error>;
+
+    record %file-params {
+        %path: string,
+        %workspace-id: string,
+    }
+
+    /// The linked file at an explicit absolute document path, or null outside every linked folder.
+    %file: func(params: %file-params) -> result<json, action-error>;
+
+    record %list-params {
+        %filter: option<json>,
+        %project-id: option<string>,
+        %removed: option<bool>,
+        %sort: option<string>,
+        %statuses: option<list<string>>,
+        %document-hashes: option<list<string>>,
+        %limit: option<s64>,
+        %offset: option<s64>,
+        %workspace-id: string,
+    }
+
+    /// Read a page of the semantic library's documents with status counts. filter is the existing document filter; projectId, removed, sort, statuses and documentHashes override its fields when given. limit defaults to 100 (1–500), offset to 0; nextOffset is null on the last page.
+    %list: func(params: %list-params) -> result<json, action-error>;
+
+    record %moved-params {
+        %from: string,
+        %to: string,
+        %workspace-id: string,
+    }
+
+    /// Keep a linked document's identity when Key renamed it from one explicit path to another.
+    /// Mutates.
+    %moved: func(params: %moved-params) -> result<json, action-error>;
+
+    record %set-labels-params {
+        %hash: string,
+        %tags: list<string>,
+        %collections: list<string>,
+        %workspace-id: string,
+    }
+
+    /// Replace the tags and collection names of the document an explicit hash names.
+    /// Mutates.
+    %set-labels: func(params: %set-labels-params) -> result<json, action-error>;
+
+    record %set-processing-params {
+        %hash: string,
+        %action: string,
+        %workspace-id: string,
+    }
+
+    /// Control processing of the document an explicit hash names: pause, resume, or anything else to retry. A key-store source maps to the indexer's pause, resume or retry for that source.
+    /// Mutates.
+    %set-processing: func(params: %set-processing-params) -> result<json, action-error>;
+
+    record %set-removed-params {
+        %hash: string,
+        %removed: bool,
+        %workspace-id: string,
+    }
+
+    /// Move the document an explicit hash names to Removed (true) or back to the library (false).
+    /// Mutates.
+    %set-removed: func(params: %set-removed-params) -> result<json, action-error>;
+
+    record %source-params {
+        %path: string,
+        %workspace-id: string,
+    }
+
+    /// The library source whose file is at an explicit absolute path (id, title and whether it is the primary file), or null.
+    %source: func(params: %source-params) -> result<json, action-error>;
+
+    record %update-params {
+        %hash: string,
+        %title: string,
+        %year: option<s64>,
+        %authors: list<string>,
+        %workspace-id: string,
+    }
+
+    /// Replace the title, year (null clears it) and ordered authors of the document an explicit hash names.
+    /// Mutates.
+    %update: func(params: %update-params) -> result<json, action-error>;
+}
+
+interface %library-documents {
+    use types.{json, action-error};
+
+    record %folder-params {
+        %workspace-id: string,
+    }
+
+    /// The workspace's Documents folder for documents made in Key: made, linked (tracked and indexed) and listed the first time.
+    /// Mutates.
+    %folder: func(params: %folder-params) -> result<json, action-error>;
+}
+
+interface %library-duplicate {
+    use types.{json, action-error};
+
+    record %list-params {
+        %with-sources: option<bool>,
+        %workspace-id: string,
+    }
+
+    /// Compare existing sources; withSources defaults to true, including merge candidates and versions.
+    %list: func(params: %list-params) -> result<json, action-error>;
+
+    record %mark-distinct-params {
+        %ids: list<string>,
+        %workspace-id: string,
+    }
+
+    /// Record explicit sources as distinct works using the existing undoable duplicate decision.
+    /// Mutates.
+    %mark-distinct: func(params: %mark-distinct-params) -> result<json, action-error>;
+
+    record %summary-params {
+        %workspace-id: string,
+    }
+
+    /// Read the cached duplicate count and wake its existing background refresh; pending is true before the first count.
+    %summary: func(params: %summary-params) -> result<json, action-error>;
+}
+
+interface %library-endnote {
+    use types.{json, action-error};
+
+    record %configure-params {
+        %path: option<string>,
+        %options: option<json>,
+        %enabled: option<bool>,
+        %remove: option<bool>,
+        %workspace-id: string,
+    }
+
+    /// Change which EndNote library Key follows and how (path, options, enabled) or stop (remove). What is left out stays as it is.
+    /// Mutates.
+    %configure: func(params: %configure-params) -> result<json, action-error>;
+
+    record %import-params {
+        %path: string,
+        %options: option<json>,
+        %workspace-id: string,
+    }
+
+    /// Import an explicit EndNote library with options.
+    /// Mutates.
+    %import: func(params: %import-params) -> result<json, action-error>;
+
+    record %libraries-params {
+        %workspace-id: string,
+    }
+
+    /// The EndNote libraries found on this computer.
+    %libraries: func(params: %libraries-params) -> result<json, action-error>;
+
+    record %preview-params {
+        %path: string,
+        %workspace-id: string,
+    }
+
+    /// What an explicit EndNote library holds. Nothing is stored; the library is only read.
+    %preview: func(params: %preview-params) -> result<json, action-error>;
+
+    record %progress-params {
+        %workspace-id: string,
+    }
+
+    /// The running EndNote import or sync's stage and counts, or null.
+    %progress: func(params: %progress-params) -> result<json, action-error>;
+
+    record %status-params {
+        %workspace-id: string,
+    }
+
+    /// The followed EndNote library, its options and last report.
+    %status: func(params: %status-params) -> result<json, action-error>;
+
+    record %sync-params {
+        %force: option<bool>,
+        %workspace-id: string,
+    }
+
+    /// Read what changed in the followed EndNote library (force: even when it seems unchanged). Skipped while an import runs.
+    /// Mutates.
+    %sync: func(params: %sync-params) -> result<json, action-error>;
+}
+
+interface %library-entries {
+    use types.{json, action-error};
+
+    record %get-params {
+        %id: string,
+        %workspace-id: string,
+    }
+
+    /// Read an explicit workspace source entry.
+    %get: func(params: %get-params) -> result<json, action-error>;
+
+    record %list-params {
+        %project-id: option<string>,
+        %query: option<string>,
+        %limit: option<s64>,
+        %offset: option<s64>,
+        %workspace-id: string,
+    }
+
+    /// List the workspace's source entries, optionally in a project or matching a query, limit (default 50) from offset.
+    %list: func(params: %list-params) -> result<json, action-error>;
+
+    record %save-params {
+        %id: option<string>,
+        %source-type: string,
+        %title: string,
+        %url: option<string>,
+        %content: option<string>,
+        %properties: option<json>,
+        %expected-revision: option<s64>,
+        %project-id: option<string>,
+        %workspace-id: string,
+    }
+
+    /// Create (no id) or update an explicit workspace source entry when its revision is still expectedRevision, optionally in a project.
+    /// Mutates.
+    %save: func(params: %save-params) -> result<json, action-error>;
+}
+
+interface %library-export-markdown {
+    use types.{json, action-error};
+
+    record %config-params {
+        %workspace-id: string,
+    }
+
+    /// Read the workspace's Markdown export settings and their defaults (template, file pattern and front matter fields).
+    %config: func(params: %config-params) -> result<json, action-error>;
+
+    record %configure-params {
+        %config: json,
+        %workspace-id: string,
+    }
+
+    /// Save the workspace's Markdown export settings, then return them with their defaults.
+    /// Mutates.
+    %configure: func(params: %configure-params) -> result<json, action-error>;
+
+    record %preview-params {
+        %config: option<json>,
+        %source-id: option<string>,
+        %workspace-id: string,
+    }
+
+    /// The file the given (or saved) settings write for an explicit source, or a recent one.
+    %preview: func(params: %preview-params) -> result<json, action-error>;
+
+    record %render-params {
+        %ids: option<list<string>>,
+        %collection-id: option<string>,
+        %path: option<string>,
+        %workspace-id: string,
+    }
+
+    /// The highlights of explicit sources or a collection as Markdown text, or written to an explicit path. Fails when there are none.
+    /// Mutates.
+    %render: func(params: %render-params) -> result<json, action-error>;
+
+    record %restore-params {
+        %ids: option<list<string>>,
+        %workspace-id: string,
+    }
+
+    /// Export again the explicit sources (or all) whose files the user deleted from the folder.
+    /// Mutates.
+    %restore: func(params: %restore-params) -> result<json, action-error>;
+
+    record %run-params {
+        %ids: option<list<string>>,
+        %collection-id: option<string>,
+        %changed-only: option<bool>,
+        %force: option<bool>,
+        %notes: option<bool>,
+        %workspace-id: string,
+    }
+
+    /// Write explicit sources (or a collection, or all) to the export folder: only what changed when changedOnly, replacing edited sections when force, notes too when notes. Returns a summary.
+    /// Mutates.
+    %run: func(params: %run-params) -> result<json, action-error>;
+
+    record %status-params {
+        %workspace-id: string,
+    }
+
+    /// What the Markdown export folder holds: counts, edited files, conflicts, removed files and the mirror.
+    %status: func(params: %status-params) -> result<json, action-error>;
+}
+
+interface %library-file {
+    use types.{json, action-error};
+
+    record %at-params {
+        %folder-id: string,
+        %path: string,
+        %workspace-id: string,
+    }
+
+    /// The linked file at an explicit relative path of a linked folder, giving it an id first when its folder is not tracked.
+    /// Mutates.
+    %at: func(params: %at-params) -> result<json, action-error>;
+
+    record %environments-params {
+        %folder-id: string,
+        %dir: option<string>,
+        %refresh: option<bool>,
+        %workspace-id: string,
+    }
+
+    /// List the run environments found for a directory (dir, relative, default the root) of an explicit connected folder. refresh looks again.
+    %environments: func(params: %environments-params) -> result<json, action-error>;
+
+    record %get-params {
+        %id: string,
+        %workspace-id: string,
+    }
+
+    /// Read an explicit linked file's details, or null.
+    %get: func(params: %get-params) -> result<json, action-error>;
+
+    record %open-pdf-params {
+        %id: string,
+        %workspace-id: string,
+    }
+
+    /// Make an explicit linked PDF a library source that points at the file in place, and return that source.
+    /// Mutates.
+    %open-pdf: func(params: %open-pdf-params) -> result<json, action-error>;
+
+    record %prioritize-params {
+        %id: string,
+        %workspace-id: string,
+    }
+
+    /// Index an explicit linked file before others (it was opened).
+    /// Mutates.
+    %prioritize: func(params: %prioritize-params) -> result<json, action-error>;
+
+    record %read-params {
+        %id: string,
+        %workspace-id: string,
+    }
+
+    /// Read an explicit linked text or Markdown file whole: the file and its text.
+    %read: func(params: %read-params) -> result<json, action-error>;
+
+    record %run-params {
+        %id: string,
+        %environment-id: option<string>,
+        %workspace-id: string,
+    }
+
+    /// Run an explicit linked file in the chosen or remembered environment in a new terminal session, remembering the environment. Returns the session and the plan.
+    /// Mutates.
+    %run: func(params: %run-params) -> result<json, action-error>;
+
+    record %write-params {
+        %id: string,
+        %text: string,
+        %expected-mtime: option<s64>,
+        %workspace-id: string,
+    }
+
+    /// Replace an explicit linked file's text when its modification time is still expectedMtime (omitted: unchecked), then index it first.
+    /// Mutates.
+    %write: func(params: %write-params) -> result<json, action-error>;
+}
+
+interface %library-file-run {
+    use types.{json, action-error};
+
+    record %plan-params {
+        %id: string,
+        %refresh: option<bool>,
+        %environment-id: option<string>,
+        %workspace-id: string,
+    }
+
+    /// Read how an explicit linked file would run: whether it is supported, the plan (or the error) in the chosen or remembered environment, the environments for its language and whether they are being refreshed. refresh looks for environments again.
+    %plan: func(params: %plan-params) -> result<json, action-error>;
+}
+
+interface %library-file-table {
+    use types.{json, action-error};
+
+    record %read-params {
+        %id: string,
+        %delimiter: string,
+        %workspace-id: string,
+    }
+
+    /// Read an explicit linked CSV or TSV file as rows (delimiter csv or tsv), with its column count and whether rows were cut off.
+    %read: func(params: %read-params) -> result<json, action-error>;
+}
+
+interface %library-file-text {
+    use types.{json, action-error};
+
+    record %read-params {
+        %id: string,
+        %offset: option<s64>,
+        %limit: option<s64>,
+        %expected: option<json>,
+        %workspace-id: string,
+    }
+
+    /// Read a window of an explicit linked file's text from offset (default 0) with at most limit bytes (default 65536), its encoding, revision and whether it is complete and editable. A later window passes the expected revision and fails when the file changed.
+    %read: func(params: %read-params) -> result<json, action-error>;
+
+    record %save-params {
+        %id: string,
+        %text: string,
+        %encoding: string,
+        %expected: json,
+        %workspace-id: string,
+    }
+
+    /// Atomically replace an explicit linked file's text in its encoding when the disk still has the expected revision, then sync and index it. Returns the new revision; a file changed in another app fails.
+    /// Mutates.
+    %save: func(params: %save-params) -> result<json, action-error>;
+}
+
+interface %library-file-mirror {
+    use types.{json, action-error};
+
+    record %configure-params {
+        %config: json,
+        %workspace-id: string,
+    }
+
+    /// Save the readable file mirror's settings and, when it is on, mirror now. Returns the settings and the last run.
+    /// Mutates.
+    %configure: func(params: %configure-params) -> result<json, action-error>;
+
+    record %get-params {
+        %workspace-id: string,
+    }
+
+    /// Read the readable file mirror's settings and its last run.
+    %get: func(params: %get-params) -> result<json, action-error>;
+
+    record %run-params {
+        %workspace-id: string,
+    }
+
+    /// Mirror the library's files under readable names now, and return what changed.
+    /// Mutates.
+    %run: func(params: %run-params) -> result<json, action-error>;
+}
+
+interface %library-file-names {
+    use types.{json, action-error};
+
+    record %preview-params {
+        %rules: option<json>,
+        %ids: option<list<string>>,
+        %workspace-id: string,
+    }
+
+    /// Show up to six example names the given (or saved) rules make for explicit sources with files, or for recent ones.
+    %preview: func(params: %preview-params) -> result<json, action-error>;
+
+    record %readable-names-params {
+        %ids: list<string>,
+        %workspace-id: string,
+    }
+
+    /// The readable names explicit sources' files would have, by source id.
+    %readable-names: func(params: %readable-names-params) -> result<json, action-error>;
+
+    record %readable-paths-params {
+        %ids: list<string>,
+        %workspace-id: string,
+    }
+
+    /// Paths with readable names for explicit sources' managed files, for dragging them out.
+    /// Mutates.
+    %readable-paths: func(params: %readable-paths-params) -> result<json, action-error>;
+
+    record %rename-apply-params {
+        %renames: json,
+        %workspace-id: string,
+    }
+
+    /// Rename files as planned. Journaled, so it can be undone.
+    /// Mutates.
+    %rename-apply: func(params: %rename-apply-params) -> result<json, action-error>;
+
+    record %rename-plan-params {
+        %ids: option<list<string>>,
+        %rules: option<json>,
+        %folders: option<list<string>>,
+        %workspace-id: string,
+    }
+
+    /// Plan renaming the files of explicit sources (or all) by the given (or saved) rules, including linked folders opted in by id.
+    %rename-plan: func(params: %rename-plan-params) -> result<json, action-error>;
+
+    record %rules-params {
+        %workspace-id: string,
+    }
+
+    /// Read the workspace's rules for naming managed files, and the default rules.
+    %rules: func(params: %rules-params) -> result<json, action-error>;
+
+    record %save-rules-params {
+        %rules: json,
+        %workspace-id: string,
+    }
+
+    /// Save the workspace's rules for naming managed files (template and options), and return them with the default rules.
+    /// Mutates.
+    %save-rules: func(params: %save-rules-params) -> result<json, action-error>;
+}
+
+interface %library-folder {
+    use types.{json, action-error};
+
+    record %entries-params {
+        %folder-id: string,
+        %dir: option<string>,
+        %workspace-id: string,
+    }
+
+    /// List the subfolders and files of a directory (dir, relative, default the root) of an explicit linked folder.
+    %entries: func(params: %entries-params) -> result<json, action-error>;
+
+    record %link-params {
+        %path: string,
+        %workspace-id: string,
+    }
+
+    /// Link an explicit folder path outside the workspace and list its files. The window's watcher follows it.
+    /// Mutates.
+    %link: func(params: %link-params) -> result<json, action-error>;
+
+    record %list-params {
+        %workspace-id: string,
+    }
+
+    /// List the workspace's linked folders: path, name, whether they are tracked, indexed or missing, and their file counts.
+    %list: func(params: %list-params) -> result<json, action-error>;
+
+    record %set-params {
+        %id: string,
+        %tracked: option<bool>,
+        %indexed: option<bool>,
+        %workspace-id: string,
+    }
+
+    /// Turn tracking or indexing of an explicit linked folder on or off (omitted: unchanged). Turning either on lists the folder again; indexing runs in the background.
+    /// Mutates.
+    %set: func(params: %set-params) -> result<json, action-error>;
+
+    record %sync-params {
+        %id: string,
+        %paths: option<list<string>>,
+        %workspace-id: string,
+    }
+
+    /// Read the changes in an explicit linked folder: the relative paths given, or the whole folder. Returns what was added, changed and removed.
+    /// Mutates.
+    %sync: func(params: %sync-params) -> result<json, action-error>;
+
+    record %unlink-params {
+        %id: string,
+        %workspace-id: string,
+    }
+
+    /// Unlink an explicit linked folder. Its files stay on disk.
+    /// Mutates.
+    %unlink: func(params: %unlink-params) -> result<json, action-error>;
+}
+
+interface %library-import {
+    use types.{json, action-error};
+
+    record %files-params {
+        %paths: list<string>,
+        %collection-id: option<string>,
+        %workspace-id: string,
+    }
+
+    /// Add explicit files (PDFs, documents, media) to the library, into an optional collection, and index them.
+    /// Mutates.
+    %files: func(params: %files-params) -> result<json, action-error>;
+}
+
+interface %library-inbox {
+    use types.{json, action-error};
+
+    record %add-params {
+        %ids: list<string>,
+        %collections: option<list<string>>,
+        %workspace-id: string,
+    }
+
+    /// Add explicit Inbox items to the library, in the given collections, skipping works the library has. Returns the added items with their new sources and the skipped ones with why.
+    /// Mutates.
+    %add: func(params: %add-params) -> result<json, action-error>;
+
+    record %add-undo-params {
+        %added: json,
+        %workspace-id: string,
+    }
+
+    /// Take back an add of explicit items (as library.inbox.add answered them): their new sources move to the Trash and the items return to the Inbox. Returns how many sources moved.
+    /// Mutates.
+    %add-undo: func(params: %add-undo-params) -> result<json, action-error>;
+
+    record %overview-params {
+        %ids: list<string>,
+        %workspace-id: string,
+    }
+
+    /// Summarise explicit Inbox items: types, years, authors, journals, the feeds that found them, how many the library has or possibly has, open access, PDF links and retractions.
+    %overview: func(params: %overview-params) -> result<json, action-error>;
+
+    record %save-params {
+        %work: json,
+        %origin: option<json>,
+        %workspace-id: string,
+    }
+
+    /// Keep an explicit work (in the web search result shape) as an Inbox item saved by the user, with where it was found (origin). A work the library has is filled in from it instead. Returns where it is now and whether it existed.
+    /// Mutates.
+    %save: func(params: %save-params) -> result<json, action-error>;
+
+    record %state-params {
+        %works: json,
+        %workspace-id: string,
+    }
+
+    /// Say for each explicit work (in the web search result shape) whether the library has it, the Inbox has it or neither, with the item or source id; answers in the works' order.
+    %state: func(params: %state-params) -> result<json, action-error>;
+
+    record %works-params {
+        %ids: list<string>,
+        %workspace-id: string,
+    }
+
+    /// The works of explicit Inbox items in a library source's shape, for citations and BibTeX.
+    %works: func(params: %works-params) -> result<json, action-error>;
+}
+
+interface %library-item {
+    use types.{json, action-error};
+
+    record %view-params {
+        %item: json,
+        %workspace-id: string,
+    }
+
+    /// Read an explicit item (any kind, or a database row as record with a row: anchor) for the item view: its resolved title, key facts with the items they name resolved, and its own links and backlinks.
+    %view: func(params: %view-params) -> result<json, action-error>;
+}
+
+interface %library-media {
+    use types.{json, action-error};
+
+    record %annotations-params {
+        %id: string,
+        %upserts: json,
+        %deleted: list<string>,
+        %workspace-id: string,
+    }
+
+    /// Add or change (upserts) and remove (deleted ids) annotations of an explicit media source: time spans of a video or regions of an image.
+    /// Mutates.
+    %annotations: func(params: %annotations-params) -> result<json, action-error>;
+
+    record %attach-transcript-params {
+        %id: string,
+        %text: string,
+        %format: json,
+        %provider: json,
+        %language: option<string>,
+        %label: option<string>,
+        %auto-generated: option<bool>,
+        %url: option<string>,
+        %via: option<json>,
+        %workspace-id: string,
+    }
+
+    /// Take caption text read from an explicit video source's page (in format) as its transcript, replacing the one it had, with the track's language, its label, whether the platform generated it, the provider, the page and how it was reached (a caption track or the page's transcript). Answers how many lines were kept.
+    /// Mutates.
+    %attach-transcript: func(params: %attach-transcript-params) -> result<json, action-error>;
+
+    record %get-params {
+        %id: string,
+        %workspace-id: string,
+    }
+
+    /// Read an explicit image or video source with its media state (size, captions, playback) and annotations.
+    %get: func(params: %get-params) -> result<json, action-error>;
+
+    record %import-file-params {
+        %path: string,
+        %title: option<string>,
+        %collection-id: option<string>,
+        %workspace-id: string,
+    }
+
+    /// Add an explicit local image or video file as a source, with an optional title, into an optional collection.
+    /// Mutates.
+    %import-file: func(params: %import-file-params) -> result<json, action-error>;
+
+    record %link-params {
+        %id: string,
+        %anchor: json,
+        %workspace-id: string,
+    }
+
+    /// The key:// link to an explicit anchor (a time or region) of an explicit media source.
+    %link: func(params: %link-params) -> result<json, action-error>;
+
+    record %parse-anchor-params {
+        %fragment: string,
+        %workspace-id: string,
+    }
+
+    /// Read a link fragment (#t=… or #xywh=…) as a time or region anchor.
+    %parse-anchor: func(params: %parse-anchor-params) -> result<json, action-error>;
+
+    record %parse-captions-params {
+        %text: string,
+        %format: option<json>,
+        %workspace-id: string,
+    }
+
+    /// Read caption text as cues: WebVTT, SRT, YouTube timed text (json3, srv3, the older XML), TED transcript data or transcript segments, in format or as its first characters say. Nothing is stored.
+    %parse-captions: func(params: %parse-captions-params) -> result<json, action-error>;
+
+    record %save-params {
+        %id: string,
+        %media: json,
+        %workspace-id: string,
+    }
+
+    /// Replace an explicit media source's state (its size, captions and playback).
+    /// Mutates.
+    %save: func(params: %save-params) -> result<json, action-error>;
+}
+
+interface %library-merge {
+    use types.{json, action-error};
+
+    record %apply-params {
+        %request: json,
+        %workspace-id: string,
+    }
+
+    /// Merge explicit sources into keep through the existing journal, attachment transfer and source-alias path.
+    /// Mutates.
+    %apply: func(params: %apply-params) -> result<json, action-error>;
+
+    record %exact-params {
+        %workspace-id: string,
+    }
+
+    /// Merge the workspace's exact duplicate groups through the existing undoable operation.
+    /// Mutates.
+    %exact: func(params: %exact-params) -> result<json, action-error>;
+
+    record %preview-params {
+        %ids: list<string>,
+        %keep: option<string>,
+        %workspace-id: string,
+    }
+
+    /// Read fields, tags, collections and attachment counts before merging; keep optionally chooses the retained source.
+    %preview: func(params: %preview-params) -> result<json, action-error>;
+}
+
+interface %library-person {
+    use types.{json, action-error};
+
+    record %get-params {
+        %id: string,
+        %workspace-id: string,
+    }
+
+    /// Read the stored page of an explicit person id: its details, related entities and counts, or null when there is none.
+    %get: func(params: %get-params) -> result<json, action-error>;
+
+    record %merge-params {
+        %keep: string,
+        %other: string,
+        %workspace-id: string,
+    }
+
+    /// Fold the explicit other person into keep: its sources, spellings, identifiers keep lacks and links. Returns the kept person.
+    /// Mutates.
+    %merge: func(params: %merge-params) -> result<json, action-error>;
+}
+
+interface %library-person-merge {
+    use types.{json, action-error};
+
+    record %dismiss-params {
+        %person-id: string,
+        %other-id: string,
+        %workspace-id: string,
+    }
+
+    /// Dismiss the merge suggestion between two explicit people, in either order, so it is not suggested again.
+    /// Mutates.
+    %dismiss: func(params: %dismiss-params) -> result<json, action-error>;
+
+    record %suggestions-params {
+        %workspace-id: string,
+    }
+
+    /// List unanswered pairs of people who might be the same, each with the suggested person to keep, the other and the reason, oldest first.
+    %suggestions: func(params: %suggestions-params) -> result<json, action-error>;
+}
+
+interface %library-project {
+    use types.{json, action-error};
+
+    record %create-params {
+        %name: string,
+        %workspace-id: string,
+    }
+
+    /// Create a project and its content folder through the existing workspace validation and transaction. The workspace must already be initialized.
+    /// Mutates.
+    %create: func(params: %create-params) -> result<json, action-error>;
+
+    record %list-params {
+        %workspace-id: string,
+    }
+
+    /// Read projects in the existing name/id order for one explicit workspace.
+    %list: func(params: %list-params) -> result<json, action-error>;
+
+    record %set-membership-params {
+        %project-id: string,
+        %record-id: string,
+        %present: bool,
+        %workspace-id: string,
+    }
+
+    /// Explicitly add or remove one workspace record from one project through the existing idempotent membership operation.
+    /// Mutates.
+    %set-membership: func(params: %set-membership-params) -> result<json, action-error>;
+}
+
+interface %library-project-folders {
+    use types.{json, action-error};
+
+    record %link-params {
+        %project-id: string,
+        %path: string,
+        %workspace-id: string,
+    }
+
+    /// Link an explicit folder path to an explicit project.
+    /// Mutates.
+    %link: func(params: %link-params) -> result<json, action-error>;
+
+    record %list-params {
+        %workspace-id: string,
+    }
+
+    /// List the folders linked to the workspace's projects.
+    %list: func(params: %list-params) -> result<json, action-error>;
+
+    record %scan-params {
+        %id: string,
+        %max-entries: option<s64>,
+        %workspace-id: string,
+    }
+
+    /// Scan an explicit project folder (at most maxEntries, default 10000) and import its PDFs in the background.
+    /// Mutates.
+    %scan: func(params: %scan-params) -> result<json, action-error>;
+}
+
+interface %library-property {
+    use types.{json, action-error};
+
+    record %delete-params {
+        %name: string,
+        %delete-values: option<bool>,
+        %workspace-id: string,
+    }
+
+    /// Delete an explicit property definition; deleteValues defaults to false and retains stored values.
+    /// Mutates.
+    %delete: func(params: %delete-params) -> result<json, action-error>;
+
+    record %list-params {
+        %workspace-id: string,
+    }
+
+    /// Read shared property definitions, including their existing configuration and inferred formula types.
+    %list: func(params: %list-params) -> result<json, action-error>;
+
+    record %options-params {
+        %name: string,
+        %workspace-id: string,
+    }
+
+    /// Read an explicit select property's options in stored order, including source counts.
+    %options: func(params: %options-params) -> result<json, action-error>;
+
+    record %rename-params {
+        %name: string,
+        %new-name: string,
+        %workspace-id: string,
+    }
+
+    /// Rename an explicit property and its stored values, formula references, recipes and provenance through the existing store transaction.
+    /// Mutates.
+    %rename: func(params: %rename-params) -> result<json, action-error>;
+
+    record %save-params {
+        %name: string,
+        %config: json,
+        %workspace-id: string,
+    }
+
+    /// Save an explicit property configuration through the existing validation, select-option and formula synchronization paths.
+    /// Mutates.
+    %save: func(params: %save-params) -> result<json, action-error>;
+
+    record %set-value-params {
+        %hash: string,
+        %name: string,
+        %value: json,
+        %workspace-id: string,
+    }
+
+    /// Set one named workspace property value on the source or document an explicit source id or hash names. A key-store source saves it as a source edit; other values go to the semantic library.
+    /// Mutates.
+    %set-value: func(params: %set-value-params) -> result<json, action-error>;
+}
+
+interface %library-property-option {
+    use types.{json, action-error};
+
+    record %rename-params {
+        %name: string,
+        %from: string,
+        %to: string,
+        %workspace-id: string,
+    }
+
+    /// Rename one explicit select option, updating stored values; renaming to an existing option merges them through the existing transaction.
+    /// Mutates.
+    %rename: func(params: %rename-params) -> result<json, action-error>;
+}
+
+interface %library-reading {
+    use types.{json, action-error};
+
+    record %event-params {
+        %id: string,
+        %kind: option<string>,
+        %page: option<s64>,
+        %page-count: option<s64>,
+        %workspace-id: string,
+    }
+
+    /// Report an explicit reader event through existing automatic/manual status rules. kind defaults to page; open records opening. Pages are zero-based; negative pages are ignored by the store.
+    /// Mutates.
+    %event: func(params: %event-params) -> result<json, action-error>;
+
+    record %get-params {
+        %id: string,
+        %workspace-id: string,
+    }
+
+    /// Read the existing reading state for an explicit source id or reader content hash.
+    %get: func(params: %get-params) -> result<json, action-error>;
+
+    record %set-params {
+        %ids: list<string>,
+        %status: option<string>,
+        %workspace-id: string,
+    }
+
+    /// Set an explicit status on source ids or content hashes as one existing journal edit; omitted or null status restores automatic reading.
+    /// Mutates.
+    %set: func(params: %set-params) -> result<json, action-error>;
+}
+
+interface %library-record {
+    use types.{json, action-error};
+
+    record %get-params {
+        %id: string,
+        %workspace-id: string,
+    }
+
+    /// Read one explicit legacy workspace record including body, properties and revision; a missing record returns null.
+    %get: func(params: %get-params) -> result<json, action-error>;
+
+    record %list-params {
+        %project-id: option<string>,
+        %query: option<string>,
+        %limit: option<s64>,
+        %offset: option<s64>,
+        %workspace-id: string,
+    }
+
+    /// Read visible records through existing project filtering, phrase search, updated-time/id ordering and pagination. Defaults are limit 100 and offset 0; the store clamps limits to 1–500.
+    %list: func(params: %list-params) -> result<json, action-error>;
+
+    record %save-params {
+        %id: option<string>,
+        %kind: string,
+        %title: string,
+        %properties: json,
+        %body: string,
+        %expected-revision: option<s64>,
+        %workspace-id: string,
+    }
+
+    /// Create or save one legacy workspace record through its existing transaction and FTS update. Existing records require their exact expectedRevision; kind, title and size validation remain in key-library.
+    /// Mutates.
+    %save: func(params: %save-params) -> result<json, action-error>;
+}
+
+interface %library-relation {
+    use types.{json, action-error};
+
+    record %centers-params {
+        %text: string,
+        %workspace-id: string,
+    }
+
+    /// Find up to ten people, journals, topics and tags with a word starting with the text, most-used first, as relation map centers. Blank text finds none.
+    %centers: func(params: %centers-params) -> result<json, action-error>;
+
+    record %link-params {
+        %a: string,
+        %b: string,
+        %linked: option<bool>,
+        %workspace-id: string,
+    }
+
+    /// Link two explicit source ids both ways as one journal entry; linked defaults to true, false unlinks them.
+    /// Mutates.
+    %link: func(params: %link-params) -> result<json, action-error>;
+
+    record %list-params {
+        %id: string,
+        %workspace-id: string,
+    }
+
+    /// Read an explicit source's manually linked, citing, cited and version sources through the existing store.
+    %list: func(params: %list-params) -> result<json, action-error>;
+
+    record %map-params {
+        %kind: string,
+        %id: string,
+        %limit: option<s64>,
+        %workspace-id: string,
+    }
+
+    /// Read the relations around an explicit center for the relation map. kind is person, venue, topic (or field), tag, collection or source; a center that does not exist, including one of another kind, is null. limit defaults to 8 and is clamped to 1–40 per relation.
+    %map: func(params: %map-params) -> result<json, action-error>;
+}
+
+interface %library-review {
+    use types.{json, action-error};
+
+    record %agreement-params {
+        %review-id: string,
+        %stage: string,
+        %pilot-id: option<string>,
+        %workspace-id: string,
+    }
+
+    /// Read reviewers' agreement at a stage, optionally within a pilot. The review is named by its explicit reviewId.
+    %agreement: func(params: %agreement-params) -> result<json, action-error>;
+
+    record %ai-audit-close-params {
+        %review-id: string,
+        %audit-id: string,
+        %actor: string,
+        %workspace-id: string,
+    }
+
+    /// Close an AI audit. The review is named by its explicit reviewId.
+    /// Mutates.
+    %ai-audit-close: func(params: %ai-audit-close-params) -> result<json, action-error>;
+
+    record %ai-audit-draw-params {
+        %review-id: string,
+        %task: string,
+        %stage: string,
+        %percent: f64,
+        %minimum: f64,
+        %actor: string,
+        %workspace-id: string,
+    }
+
+    /// Draw a sample of AI-assisted decisions to check by hand. The review is named by its explicit reviewId.
+    /// Mutates.
+    %ai-audit-draw: func(params: %ai-audit-draw-params) -> result<json, action-error>;
+
+    record %ai-use-params {
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// Read the log of AI suggestions and audits. The review is named by its explicit reviewId.
+    %ai-use: func(params: %ai-use-params) -> result<json, action-error>;
+
+    record %analyse-params {
+        %review-id: string,
+        %request: json,
+        %workspace-id: string,
+    }
+
+    /// Pool an outcome's studies with the requested options. The review is named by its explicit reviewId.
+    %analyse: func(params: %analyse-params) -> result<json, action-error>;
+
+    record %analysis-save-params {
+        %review-id: string,
+        %analysis: json,
+        %actor: string,
+        %workspace-id: string,
+    }
+
+    /// Save an analysis specification with the review. The review is named by its explicit reviewId.
+    /// Mutates.
+    %analysis-save: func(params: %analysis-save-params) -> result<json, action-error>;
+
+    record %archive-params {
+        %review-id: string,
+        %archived: bool,
+        %actor: string,
+        %workspace-id: string,
+    }
+
+    /// Archive or restore a review. The review is named by its explicit reviewId.
+    /// Mutates.
+    %archive: func(params: %archive-params) -> result<json, action-error>;
+
+    record %assign-params {
+        %review-id: string,
+        %stage: string,
+        %mode: string,
+        %reviewers: json,
+        %double: f64,
+        %actor: string,
+        %workspace-id: string,
+    }
+
+    /// Assign a stage's records to everyone or split them by share, with a double-screened percentage. The review is named by its explicit reviewId.
+    /// Mutates.
+    %assign: func(params: %assign-params) -> result<json, action-error>;
+
+    record %audit-params {
+        %review-id: string,
+        %offset: f64,
+        %limit: f64,
+        %workspace-id: string,
+    }
+
+    /// Read the review's audit events, a page at a time. The review is named by its explicit reviewId.
+    %audit: func(params: %audit-params) -> result<json, action-error>;
+
+    record %batch-origin-params {
+        %review-id: string,
+        %batch-id: string,
+        %group: string,
+        %name: string,
+        %actor: string,
+        %workspace-id: string,
+    }
+
+    /// Set where a batch came from (group and name). The review is named by its explicit reviewId.
+    /// Mutates.
+    %batch-origin: func(params: %batch-origin-params) -> result<json, action-error>;
+
+    record %batch-remove-params {
+        %review-id: string,
+        %batch-id: string,
+        %actor: string,
+        %workspace-id: string,
+    }
+
+    /// Remove an imported batch's records. The review is named by its explicit reviewId.
+    /// Mutates.
+    %batch-remove: func(params: %batch-remove-params) -> result<json, action-error>;
+
+    record %bundle-params {
+        %review-id: string,
+        %viewer: string,
+        %plots: json,
+        %current: option<json>,
+        %anonymise: bool,
+        %workspace-id: string,
+    }
+
+    /// Export the review with its plots and current analysis, optionally anonymised. The review is named by its explicit reviewId.
+    %bundle: func(params: %bundle-params) -> result<json, action-error>;
+
+    record %chase-cancel-params {
+        %review-id: string,
+        %job-id: string,
+        %workspace-id: string,
+    }
+
+    /// Cancel a citation-chasing job. The review is named by its explicit reviewId.
+    /// Mutates.
+    %chase-cancel: func(params: %chase-cancel-params) -> result<json, action-error>;
+
+    record %chase-import-params {
+        %review-id: string,
+        %job-id: string,
+        %order-by-links: bool,
+        %actor: string,
+        %workspace-id: string,
+    }
+
+    /// Import a finished chasing job's works as a round. The review is named by its explicit reviewId.
+    /// Mutates.
+    %chase-import: func(params: %chase-import-params) -> result<json, action-error>;
+
+    record %chase-start-params {
+        %review-id: string,
+        %seed-ids: list<string>,
+        %direction: string,
+        %workspace-id: string,
+    }
+
+    /// Start chasing citations from seed records, backward, forward or both. The review is named by its explicit reviewId.
+    /// Mutates.
+    %chase-start: func(params: %chase-start-params) -> result<json, action-error>;
+
+    record %chase-status-params {
+        %review-id: string,
+        %job-id: string,
+        %workspace-id: string,
+    }
+
+    /// Read a citation-chasing job's progress. The review is named by its explicit reviewId.
+    %chase-status: func(params: %chase-status-params) -> result<json, action-error>;
+
+    record %chase-view-params {
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// Read citation-chasing rounds and seeds. The review is named by its explicit reviewId.
+    %chase-view: func(params: %chase-view-params) -> result<json, action-error>;
+
+    record %checklist-params {
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// Read the reporting checklists and their notes. The review is named by its explicit reviewId.
+    %checklist: func(params: %checklist-params) -> result<json, action-error>;
+
+    record %checklist-note-params {
+        %review-id: string,
+        %list: string,
+        %item: string,
+        %location: string,
+        %text: string,
+        %actor: string,
+        %workspace-id: string,
+    }
+
+    /// Write where a checklist item is reported. The review is named by its explicit reviewId.
+    /// Mutates.
+    %checklist-note: func(params: %checklist-note-params) -> result<json, action-error>;
+
+    record %complete-form-params {
+        %review-id: string,
+        %record-id: string,
+        %form-id: string,
+        %actor: string,
+        %workspace-id: string,
+    }
+
+    /// Mark a record's form complete. The review is named by its explicit reviewId.
+    /// Mutates.
+    %complete-form: func(params: %complete-form-params) -> result<json, action-error>;
+
+    record %conduct-params {
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// Read the review's conduct checks. The review is named by its explicit reviewId.
+    %conduct: func(params: %conduct-params) -> result<json, action-error>;
+
+    record %conduct-dismiss-params {
+        %review-id: string,
+        %check: string,
+        %reason: string,
+        %dismissed: bool,
+        %actor: string,
+        %workspace-id: string,
+    }
+
+    /// Dismiss (or restore) a conduct check with a reason. The review is named by its explicit reviewId.
+    /// Mutates.
+    %conduct-dismiss: func(params: %conduct-dismiss-params) -> result<json, action-error>;
+
+    record %conduct-retractions-params {
+        %review-id: string,
+        %actor: string,
+        %workspace-id: string,
+    }
+
+    /// Check records' DOIs for retractions and flag them. The review is named by its explicit reviewId.
+    /// Mutates.
+    %conduct-retractions: func(params: %conduct-retractions-params) -> result<json, action-error>;
+
+    record %contact-save-params {
+        %review-id: string,
+        %contact: json,
+        %actor: string,
+        %workspace-id: string,
+    }
+
+    /// Save a contact with a study's authors. The review is named by its explicit reviewId.
+    /// Mutates.
+    %contact-save: func(params: %contact-save-params) -> result<json, action-error>;
+
+    record %contacts-params {
+        %review-id: string,
+        %record-id: option<string>,
+        %workspace-id: string,
+    }
+
+    /// List contacts with study authors, for one record or all. The review is named by its explicit reviewId.
+    %contacts: func(params: %contacts-params) -> result<json, action-error>;
+
+    record %conversion-kinds-params {
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// List the effect-size conversions and their inputs. The review is named by its explicit reviewId.
+    %conversion-kinds: func(params: %conversion-kinds-params) -> result<json, action-error>;
+
+    record %convert-params {
+        %review-id: string,
+        %request: json,
+        %workspace-id: string,
+    }
+
+    /// Convert reported statistics into an effect size. The review is named by its explicit reviewId.
+    %convert: func(params: %convert-params) -> result<json, action-error>;
+
+    record %create-params {
+        %name: string,
+        %owner-name: string,
+        %template: option<string>,
+        %workspace-id: string,
+    }
+
+    /// Create a review owned by the named person, optionally from a protocol template; answers its id and the owner's actor id.
+    /// Mutates.
+    %create: func(params: %create-params) -> result<json, action-error>;
+
+    record %criteria-suggestions-params {
+        %review-id: string,
+        %question: json,
+        %workspace-id: string,
+    }
+
+    /// Suggest criteria for a question, one per element of its framework. The review is named by its explicit reviewId.
+    %criteria-suggestions: func(params: %criteria-suggestions-params) -> result<json, action-error>;
+
+    record %db-runs-params {
+        %review-id: string,
+        %limit: f64,
+        %workspace-id: string,
+    }
+
+    /// List recent database search runs to import from. The review is named by its explicit reviewId.
+    %db-runs: func(params: %db-runs-params) -> result<json, action-error>;
+
+    record %decide-params {
+        %review-id: string,
+        %record-ids: list<string>,
+        %stage: string,
+        %value: string,
+        %reasons: list<string>,
+        %other: string,
+        %note: string,
+        %evidence: json,
+        %actor: string,
+        %workspace-id: string,
+    }
+
+    /// Record a screening decision on records at a stage, with reasons, a note and evidence. The review is named by its explicit reviewId.
+    /// Mutates.
+    %decide: func(params: %decide-params) -> result<json, action-error>;
+
+    record %delete-params {
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// Delete a review. The review is named by its explicit reviewId.
+    /// Mutates.
+    %delete: func(params: %delete-params) -> result<json, action-error>;
+
+    record %duplicates-params {
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// Read the groups of duplicates and how many pairs remain to check. The review is named by its explicit reviewId.
+    %duplicates: func(params: %duplicates-params) -> result<json, action-error>;
+
+    record %enrich-params {
+        %review-id: string,
+        %record-id: string,
+        %fields: json,
+        %from: string,
+        %actor: string,
+        %replace: bool,
+        %workspace-id: string,
+    }
+
+    /// Fill a record's fields from a lookup, optionally replacing what it has. The review is named by its explicit reviewId.
+    /// Mutates.
+    %enrich: func(params: %enrich-params) -> result<json, action-error>;
+
+    record %export-params {
+        %review-id: string,
+        %kind: string,
+        %viewer: string,
+        %workspace-id: string,
+    }
+
+    /// Export a review file of a kind as a viewer sees it. The review is named by its explicit reviewId.
+    %export: func(params: %export-params) -> result<json, action-error>;
+
+    record %export-r-params {
+        %review-id: string,
+        %spec: json,
+        %workspace-id: string,
+    }
+
+    /// Export an analysis as an R project. The review is named by its explicit reviewId.
+    %export-r: func(params: %export-r-params) -> result<json, action-error>;
+
+    record %extract-params {
+        %review-id: string,
+        %record-id: string,
+        %form-id: string,
+        %field-id: string,
+        %value: option<json>,
+        %quote: option<string>,
+        %page: option<f64>,
+        %source-id: option<string>,
+        %source-pos: option<json>,
+        %suggested: option<bool>,
+        %final: option<bool>,
+        %actor: string,
+        %workspace-id: string,
+    }
+
+    /// Record an answer to a form field, with its quote, page and place in the full text. The review is named by its explicit reviewId.
+    /// Mutates.
+    %extract: func(params: %extract-params) -> result<json, action-error>;
+
+    record %extraction-params {
+        %review-id: string,
+        %record-id: string,
+        %viewer: string,
+        %workspace-id: string,
+    }
+
+    /// Read a record's forms and answers as a viewer sees them. The review is named by its explicit reviewId.
+    %extraction: func(params: %extraction-params) -> result<json, action-error>;
+
+    record %fill-missing-params {
+        %review-id: string,
+        %actor: string,
+        %workspace-id: string,
+    }
+
+    /// Fill records' missing details from their duplicates and the library. The review is named by its explicit reviewId.
+    /// Mutates.
+    %fill-missing: func(params: %fill-missing-params) -> result<json, action-error>;
+
+    record %flags-clear-params {
+        %review-id: string,
+        %record-ids: list<string>,
+        %stage: string,
+        %actor: string,
+        %workspace-id: string,
+    }
+
+    /// Clear records' flags at a stage. The review is named by its explicit reviewId.
+    /// Mutates.
+    %flags-clear: func(params: %flags-clear-params) -> result<json, action-error>;
+
+    record %form-preview-params {
+        %review-id: string,
+        %form: json,
+        %answers: json,
+        %workspace-id: string,
+    }
+
+    /// Read which of a form's fields show for answers. The review is named by its explicit reviewId.
+    %form-preview: func(params: %form-preview-params) -> result<json, action-error>;
+
+    record %form-templates-params {
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// List the extraction form templates. The review is named by its explicit reviewId.
+    %form-templates: func(params: %form-templates-params) -> result<json, action-error>;
+
+    record %fulltext-params {
+        %review-id: string,
+        %record-id: string,
+        %status: option<string>,
+        %reason: option<string>,
+        %source-id: option<string>,
+        %actor: string,
+        %workspace-id: string,
+    }
+
+    /// Set a record's full-text status or reason, or link a library source as its full text. The review is named by its explicit reviewId.
+    /// Mutates.
+    %fulltext: func(params: %fulltext-params) -> result<json, action-error>;
+
+    record %fulltext-attach-params {
+        %review-id: string,
+        %record-id: string,
+        %path: string,
+        %name: string,
+        %origin: string,
+        %owned-temp: bool,
+        %actor: string,
+        %workspace-id: string,
+    }
+
+    /// Attach a file as a record's full text (sharing it with a linked source). The review is named by its explicit reviewId.
+    /// Mutates.
+    %fulltext-attach: func(params: %fulltext-attach-params) -> result<json, action-error>;
+
+    record %fulltext-check-params {
+        %review-id: string,
+        %record-id: string,
+        %file: json,
+        %workspace-id: string,
+    }
+
+    /// Check whether a found PDF is the record's work, another record's or unknown. The review is named by its explicit reviewId.
+    %fulltext-check: func(params: %fulltext-check-params) -> result<json, action-error>;
+
+    record %fulltext-csv-read-params {
+        %review-id: string,
+        %text: string,
+        %files: json,
+        %workspace-id: string,
+    }
+
+    /// Read a CSV that names records' full-text files. The review is named by its explicit reviewId.
+    %fulltext-csv-read: func(params: %fulltext-csv-read-params) -> result<json, action-error>;
+
+    record %fulltext-detach-params {
+        %review-id: string,
+        %record-id: string,
+        %actor: string,
+        %workspace-id: string,
+    }
+
+    /// Detach a record's full text. The review is named by its explicit reviewId.
+    /// Mutates.
+    %fulltext-detach: func(params: %fulltext-detach-params) -> result<json, action-error>;
+
+    record %fulltext-info-params {
+        %review-id: string,
+        %record-id: string,
+        %workspace-id: string,
+    }
+
+    /// Read where a record's full text is, its type and whether it exists. The review is named by its explicit reviewId.
+    %fulltext-info: func(params: %fulltext-info-params) -> result<json, action-error>;
+
+    record %fulltext-match-params {
+        %review-id: string,
+        %files: json,
+        %workspace-id: string,
+    }
+
+    /// Propose which records dropped files are the full texts of. The review is named by its explicit reviewId.
+    %fulltext-match: func(params: %fulltext-match-params) -> result<json, action-error>;
+
+    record %fulltext-reconcile-params {
+        %review-id: string,
+        %record-id: string,
+        %choice: string,
+        %actor: string,
+        %workspace-id: string,
+    }
+
+    /// Settle a full text that differs between a record and its linked source by the chosen side. The review is named by its explicit reviewId.
+    /// Mutates.
+    %fulltext-reconcile: func(params: %fulltext-reconcile-params) -> result<json, action-error>;
+
+    record %fulltext-to-library-params {
+        %review-id: string,
+        %record-id: string,
+        %actor: string,
+        %workspace-id: string,
+    }
+
+    /// Add a record's full text to the library as a source linked to it. The review is named by its explicit reviewId.
+    /// Mutates.
+    %fulltext-to-library: func(params: %fulltext-to-library-params) -> result<json, action-error>;
+
+    record %fulltexts-params {
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// List records' full texts with what is still needed. The review is named by its explicit reviewId.
+    %fulltexts: func(params: %fulltexts-params) -> result<json, action-error>;
+
+    record %get-params {
+        %review-id: string,
+        %viewer: string,
+        %workspace-id: string,
+    }
+
+    /// Read a review's summary as a viewer sees it. The review is named by its explicit reviewId.
+    %get: func(params: %get-params) -> result<json, action-error>;
+
+    record %grade-delete-params {
+        %review-id: string,
+        %key: string,
+        %actor: string,
+        %workspace-id: string,
+    }
+
+    /// Delete an outcome's GRADE rating. The review is named by its explicit reviewId.
+    /// Mutates.
+    %grade-delete: func(params: %grade-delete-params) -> result<json, action-error>;
+
+    record %grade-order-params {
+        %review-id: string,
+        %order: list<string>,
+        %actor: string,
+        %workspace-id: string,
+    }
+
+    /// Set the order of outcomes in the summary of findings. The review is named by its explicit reviewId.
+    /// Mutates.
+    %grade-order: func(params: %grade-order-params) -> result<json, action-error>;
+
+    record %grade-outcome-params {
+        %review-id: string,
+        %key: string,
+        %workspace-id: string,
+    }
+
+    /// Read one outcome's GRADE rating and its evidence. The review is named by its explicit reviewId.
+    %grade-outcome: func(params: %grade-outcome-params) -> result<json, action-error>;
+
+    record %grade-overview-params {
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// List outcomes with their GRADE certainty ratings. The review is named by its explicit reviewId.
+    %grade-overview: func(params: %grade-overview-params) -> result<json, action-error>;
+
+    record %grade-preview-params {
+        %review-id: string,
+        %rating: json,
+        %workspace-id: string,
+    }
+
+    /// Read the certainty a GRADE rating would give. The review is named by its explicit reviewId.
+    %grade-preview: func(params: %grade-preview-params) -> result<json, action-error>;
+
+    record %grade-set-params {
+        %review-id: string,
+        %rating: json,
+        %actor: string,
+        %workspace-id: string,
+    }
+
+    /// Save an outcome's GRADE rating. The review is named by its explicit reviewId.
+    /// Mutates.
+    %grade-set: func(params: %grade-set-params) -> result<json, action-error>;
+
+    record %grade-sof-params {
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// Read the summary-of-findings table. The review is named by its explicit reviewId.
+    %grade-sof: func(params: %grade-sof-params) -> result<json, action-error>;
+
+    record %highlights-params {
+        %review-id: string,
+        %record-id: string,
+        %workspace-id: string,
+    }
+
+    /// Read the highlights on a record's full text. The review is named by its explicit reviewId.
+    %highlights: func(params: %highlights-params) -> result<json, action-error>;
+
+    record %highlights-apply-params {
+        %review-id: string,
+        %record-id: string,
+        %upserts: json,
+        %deleted: list<string>,
+        %actor: string,
+        %workspace-id: string,
+    }
+
+    /// Save and delete highlights on a record's full text. The review is named by its explicit reviewId.
+    /// Mutates.
+    %highlights-apply: func(params: %highlights-apply-params) -> result<json, action-error>;
+
+    record %highlights-carry-params {
+        %review-id: string,
+        %record-id: string,
+        %carry: bool,
+        %actor: string,
+        %workspace-id: string,
+    }
+
+    /// Copy a record's highlights to its linked source, or take them back. The review is named by its explicit reviewId.
+    /// Mutates.
+    %highlights-carry: func(params: %highlights-carry-params) -> result<json, action-error>;
+
+    record %import-db-run-params {
+        %review-id: string,
+        %run-id: string,
+        %batch: json,
+        %actor: string,
+        %keys: option<list<string>>,
+        %search-id: option<string>,
+        %only-new: option<bool>,
+        %workspace-id: string,
+    }
+
+    /// Import a database search run's works (all, or the given work keys) as a batch. The review is named by its explicit reviewId.
+    /// Mutates.
+    %import-db-run: func(params: %import-db-run-params) -> result<json, action-error>;
+
+    record %import-file-params {
+        %review-id: string,
+        %text: string,
+        %file-name: string,
+        %batch: json,
+        %actor: string,
+        %workspace-id: string,
+    }
+
+    /// Import a records file's records as a batch. The review is named by its explicit reviewId.
+    /// Mutates.
+    %import-file: func(params: %import-file-params) -> result<json, action-error>;
+
+    record %import-inbox-params {
+        %review-id: string,
+        %ids: list<string>,
+        %batch: json,
+        %actor: string,
+        %workspace-id: string,
+    }
+
+    /// Import Inbox items as a batch. The review is named by its explicit reviewId.
+    /// Mutates.
+    %import-inbox: func(params: %import-inbox-params) -> result<json, action-error>;
+
+    record %import-library-params {
+        %review-id: string,
+        %ids: option<list<string>>,
+        %query: option<json>,
+        %batch: json,
+        %actor: string,
+        %workspace-id: string,
+    }
+
+    /// Import library sources, by ids or a library query, as a batch. The review is named by its explicit reviewId.
+    /// Mutates.
+    %import-library: func(params: %import-library-params) -> result<json, action-error>;
+
+    record %import-records-params {
+        %review-id: string,
+        %records: json,
+        %batch: json,
+        %actor: string,
+        %workspace-id: string,
+    }
+
+    /// Import records given as metadata as a batch. The review is named by its explicit reviewId.
+    /// Mutates.
+    %import-records: func(params: %import-records-params) -> result<json, action-error>;
+
+    record %import-review-params {
+        %text: string,
+        %workspace-id: string,
+    }
+
+    /// Create a review from an exported review file's text.
+    /// Mutates.
+    %import-review: func(params: %import-review-params) -> result<json, action-error>;
+
+    record %labels-params {
+        %review-id: string,
+        %record-ids: list<string>,
+        %add: list<string>,
+        %remove: list<string>,
+        %actor: string,
+        %workspace-id: string,
+    }
+
+    /// Add and remove labels on records. The review is named by its explicit reviewId.
+    /// Mutates.
+    %labels: func(params: %labels-params) -> result<json, action-error>;
+
+    record %link-changes-params {
+        %review-id: string,
+        %since: f64,
+        %workspace-id: string,
+    }
+
+    /// Read which linked records' sources changed since a stamp. The review is named by its explicit reviewId.
+    %link-changes: func(params: %link-changes-params) -> result<json, action-error>;
+
+    record %link-confirm-params {
+        %review-id: string,
+        %record-id: string,
+        %source-id: string,
+        %origin: string,
+        %actor: string,
+        %workspace-id: string,
+    }
+
+    /// Confirm that a record is a library source. The review is named by its explicit reviewId.
+    /// Mutates.
+    %link-confirm: func(params: %link-confirm-params) -> result<json, action-error>;
+
+    record %link-diff-params {
+        %review-id: string,
+        %record-id: string,
+        %workspace-id: string,
+    }
+
+    /// Compare a record's details with its linked source's; null when it is not linked. The review is named by its explicit reviewId.
+    %link-diff: func(params: %link-diff-params) -> result<json, action-error>;
+
+    record %link-library-params {
+        %review-id: string,
+        %record-ids: list<string>,
+        %actor: string,
+        %workspace-id: string,
+    }
+
+    /// Link records to library sources, adding them where needed. The review is named by its explicit reviewId.
+    /// Mutates.
+    %link-library: func(params: %link-library-params) -> result<json, action-error>;
+
+    record %link-pending-params {
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// Count each linked record's differences from its source. The review is named by its explicit reviewId.
+    %link-pending: func(params: %link-pending-params) -> result<json, action-error>;
+
+    record %link-reject-params {
+        %review-id: string,
+        %record-id: string,
+        %source-id: string,
+        %origin: string,
+        %actor: string,
+        %workspace-id: string,
+    }
+
+    /// Reject a suggestion that a record is a library source. The review is named by its explicit reviewId.
+    /// Mutates.
+    %link-reject: func(params: %link-reject-params) -> result<json, action-error>;
+
+    record %link-suggestions-params {
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// List records likely in the library already, to confirm. The review is named by its explicit reviewId.
+    %link-suggestions: func(params: %link-suggestions-params) -> result<json, action-error>;
+
+    record %link-suggestions-for-source-params {
+        %source-id: string,
+        %workspace-id: string,
+    }
+
+    /// List review records that may be an explicit library source, to confirm or reject.
+    %link-suggestions-for-source: func(params: %link-suggestions-for-source-params) -> result<json, action-error>;
+
+    record %link-take-params {
+        %review-id: string,
+        %record-id: string,
+        %fields: json,
+        %origin: string,
+        %actor: string,
+        %workspace-id: string,
+    }
+
+    /// Take chosen fields from a record or its linked source into the other. The review is named by its explicit reviewId.
+    /// Mutates.
+    %link-take: func(params: %link-take-params) -> result<json, action-error>;
+
+    record %link-undo-params {
+        %review-id: string,
+        %actor: string,
+        %redo: bool,
+        %workspace-id: string,
+    }
+
+    /// Undo (or redo) the latest link change. The review is named by its explicit reviewId.
+    /// Mutates.
+    %link-undo: func(params: %link-undo-params) -> result<json, action-error>;
+
+    record %link-unlink-params {
+        %review-id: string,
+        %record-id: string,
+        %origin: string,
+        %actor: string,
+        %workspace-id: string,
+    }
+
+    /// Unlink a record from its library source. The review is named by its explicit reviewId.
+    /// Mutates.
+    %link-unlink: func(params: %link-unlink-params) -> result<json, action-error>;
+
+    record %links-for-source-params {
+        %source-id: string,
+        %workspace-id: string,
+    }
+
+    /// List the review records linked to an explicit library source.
+    %links-for-source: func(params: %links-for-source-params) -> result<json, action-error>;
+
+    record %links-refresh-params {
+        %review-id: string,
+        %actor: string,
+        %workspace-id: string,
+    }
+
+    /// Link records to the library sources that are the same work and report conflicts. The review is named by its explicit reviewId.
+    /// Mutates.
+    %links-refresh: func(params: %links-refresh-params) -> result<json, action-error>;
+
+    record %list-params {
+        %workspace-id: string,
+    }
+
+    /// List the workspace's reviews with their record and screening counts.
+    %list: func(params: %list-params) -> result<json, action-error>;
+
+    record %lookup-params {
+        %doi: string,
+        %pmid: string,
+        %workspace-id: string,
+    }
+
+    /// Look a DOI or PubMed id up for a review record's details; null when nothing is found.
+    %lookup: func(params: %lookup-params) -> result<json, action-error>;
+
+    record %migrate-params {
+        %review-id: string,
+        %text: string,
+        %mapping: json,
+        %actor: string,
+        %workspace-id: string,
+    }
+
+    /// Migrate records and decisions from another tool's export with a field mapping. The review is named by its explicit reviewId.
+    /// Mutates.
+    %migrate: func(params: %migrate-params) -> result<json, action-error>;
+
+    record %migrate-preview-params {
+        %review-id: string,
+        %text: string,
+        %workspace-id: string,
+    }
+
+    /// Read another tool's export before migrating it. The review is named by its explicit reviewId.
+    %migrate-preview: func(params: %migrate-preview-params) -> result<json, action-error>;
+
+    record %moderators-params {
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// List the study characteristics usable as moderators. The review is named by its explicit reviewId.
+    %moderators: func(params: %moderators-params) -> result<json, action-error>;
+
+    record %note-params {
+        %review-id: string,
+        %record-id: string,
+        %text: string,
+        %note-id: option<string>,
+        %actor: string,
+        %workspace-id: string,
+    }
+
+    /// Add a note to a record, or replace one by its id. The review is named by its explicit reviewId.
+    /// Mutates.
+    %note: func(params: %note-params) -> result<json, action-error>;
+
+    record %outcomes-params {
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// List extracted outcomes with their timepoints and study counts. The review is named by its explicit reviewId.
+    %outcomes: func(params: %outcomes-params) -> result<json, action-error>;
+
+    record %pair-resolve-params {
+        %review-id: string,
+        %a: string,
+        %b: string,
+        %choice: string,
+        %keep: option<string>,
+        %actor: string,
+        %workspace-id: string,
+    }
+
+    /// Mark a pair as duplicates (keeping one), distinct, or restore it. The review is named by its explicit reviewId.
+    /// Mutates.
+    %pair-resolve: func(params: %pair-resolve-params) -> result<json, action-error>;
+
+    record %pairs-params {
+        %review-id: string,
+        %offset: f64,
+        %limit: f64,
+        %workspace-id: string,
+    }
+
+    /// List pairs of records that may be duplicates, a page at a time. The review is named by its explicit reviewId.
+    %pairs: func(params: %pairs-params) -> result<json, action-error>;
+
+    record %parse-selection-params {
+        %review-id: string,
+        %text: string,
+        %workspace-id: string,
+    }
+
+    /// Read the numbers, estimates and intervals in a selected passage. The review is named by its explicit reviewId.
+    %parse-selection: func(params: %parse-selection-params) -> result<json, action-error>;
+
+    record %pilot-create-params {
+        %review-id: string,
+        %stage: string,
+        %size: f64,
+        %reviewers: list<string>,
+        %name: string,
+        %actor: string,
+        %workspace-id: string,
+    }
+
+    /// Draw a screening pilot of a size for reviewers at a stage. The review is named by its explicit reviewId.
+    /// Mutates.
+    %pilot-create: func(params: %pilot-create-params) -> result<json, action-error>;
+
+    record %pilot-set-params {
+        %review-id: string,
+        %pilot-id: string,
+        %open: bool,
+        %actor: string,
+        %workspace-id: string,
+    }
+
+    /// Open or close a screening pilot. The review is named by its explicit reviewId.
+    /// Mutates.
+    %pilot-set: func(params: %pilot-set-params) -> result<json, action-error>;
+
+    record %preview-file-params {
+        %review-id: string,
+        %text: string,
+        %file-name: string,
+        %workspace-id: string,
+    }
+
+    /// Read a records file's format, count and first records without importing it. The review is named by its explicit reviewId.
+    %preview-file: func(params: %preview-file-params) -> result<json, action-error>;
+
+    record %prisma-params {
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// Read the PRISMA flow counts. The review is named by its explicit reviewId.
+    %prisma: func(params: %prisma-params) -> result<json, action-error>;
+
+    record %protocol-doc-params {
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// Read the protocol as a document. The review is named by its explicit reviewId.
+    %protocol-doc: func(params: %protocol-doc-params) -> result<json, action-error>;
+
+    record %protocol-impact-params {
+        %review-id: string,
+        %protocol: json,
+        %workspace-id: string,
+    }
+
+    /// Report what saving a protocol would change: a new version and how many decisions it affects. The review is named by its explicit reviewId.
+    %protocol-impact: func(params: %protocol-impact-params) -> result<json, action-error>;
+
+    record %protocol-register-params {
+        %review-id: string,
+        %registration: json,
+        %actor: string,
+        %workspace-id: string,
+    }
+
+    /// Record the protocol's registration. The review is named by its explicit reviewId.
+    /// Mutates.
+    %protocol-register: func(params: %protocol-register-params) -> result<json, action-error>;
+
+    record %protocol-save-params {
+        %review-id: string,
+        %protocol: json,
+        %note: string,
+        %actor: string,
+        %rescreen: bool,
+        %workspace-id: string,
+    }
+
+    /// Save a protocol, as a new version when screening has begun, optionally flagging decisions to screen again. The review is named by its explicit reviewId.
+    /// Mutates.
+    %protocol-save: func(params: %protocol-save-params) -> result<json, action-error>;
+
+    record %protocol-unregister-params {
+        %review-id: string,
+        %actor: string,
+        %workspace-id: string,
+    }
+
+    /// Remove the protocol's registration. The review is named by its explicit reviewId.
+    /// Mutates.
+    %protocol-unregister: func(params: %protocol-unregister-params) -> result<json, action-error>;
+
+    record %queue-params {
+        %review-id: string,
+        %stage: string,
+        %viewer: string,
+        %filter: string,
+        %workspace-id: string,
+    }
+
+    /// List the record ids a viewer has to screen at a stage. The review is named by its explicit reviewId.
+    %queue: func(params: %queue-params) -> result<json, action-error>;
+
+    record %record-params {
+        %review-id: string,
+        %record-id: string,
+        %stage: string,
+        %viewer: string,
+        %workspace-id: string,
+    }
+
+    /// Read one record at a stage as a viewer sees it. The review is named by its explicit reviewId.
+    %record: func(params: %record-params) -> result<json, action-error>;
+
+    record %record-edit-params {
+        %review-id: string,
+        %record-id: string,
+        %fields: json,
+        %actor: string,
+        %workspace-id: string,
+    }
+
+    /// Edit a record's metadata fields. The review is named by its explicit reviewId.
+    /// Mutates.
+    %record-edit: func(params: %record-edit-params) -> result<json, action-error>;
+
+    record %record-origin-params {
+        %review-id: string,
+        %record-ids: list<string>,
+        %group: string,
+        %name: string,
+        %actor: string,
+        %workspace-id: string,
+    }
+
+    /// Set where records came from; an empty group clears it. The review is named by its explicit reviewId.
+    /// Mutates.
+    %record-origin: func(params: %record-origin-params) -> result<json, action-error>;
+
+    record %records-params {
+        %review-id: string,
+        %query: json,
+        %viewer: string,
+        %workspace-id: string,
+    }
+
+    /// List records matching a query as a viewer sees them. The review is named by its explicit reviewId.
+    %records: func(params: %records-params) -> result<json, action-error>;
+
+    record %records-remove-params {
+        %review-id: string,
+        %record-ids: list<string>,
+        %removed: bool,
+        %reason: string,
+        %actor: string,
+        %workspace-id: string,
+    }
+
+    /// Remove records from the review with a reason, or restore them. The review is named by its explicit reviewId.
+    /// Mutates.
+    %records-remove: func(params: %records-remove-params) -> result<json, action-error>;
+
+    record %rename-params {
+        %review-id: string,
+        %name: string,
+        %actor: string,
+        %workspace-id: string,
+    }
+
+    /// Rename a review. The review is named by its explicit reviewId.
+    /// Mutates.
+    %rename: func(params: %rename-params) -> result<json, action-error>;
+
+    record %reopen-params {
+        %review-id: string,
+        %record-id: string,
+        %stage: string,
+        %actor: string,
+        %workspace-id: string,
+    }
+
+    /// Reopen a record's resolved decision at a stage. The review is named by its explicit reviewId.
+    /// Mutates.
+    %reopen: func(params: %reopen-params) -> result<json, action-error>;
+
+    record %report-export-params {
+        %review-id: string,
+        %kind: string,
+        %workspace-id: string,
+    }
+
+    /// Export a reporting document of a kind. The review is named by its explicit reviewId.
+    %report-export: func(params: %report-export-params) -> result<json, action-error>;
+
+    record %resolve-params {
+        %review-id: string,
+        %record-id: string,
+        %stage: string,
+        %value: string,
+        %reasons: list<string>,
+        %other: string,
+        %note: string,
+        %actor: string,
+        %workspace-id: string,
+    }
+
+    /// Resolve reviewers' conflicting decisions on a record at a stage. The review is named by its explicit reviewId.
+    /// Mutates.
+    %resolve: func(params: %resolve-params) -> result<json, action-error>;
+
+    record %retract-params {
+        %review-id: string,
+        %record-id: string,
+        %event-id: string,
+        %actor: string,
+        %workspace-id: string,
+    }
+
+    /// Retract one decision event of a record. The review is named by its explicit reviewId.
+    /// Mutates.
+    %retract: func(params: %retract-params) -> result<json, action-error>;
+
+    record %revman-export-params {
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// Export the review for RevMan, with its problems. The review is named by its explicit reviewId.
+    %revman-export: func(params: %revman-export-params) -> result<json, action-error>;
+
+    record %rob-analyse-params {
+        %review-id: string,
+        %outcome: string,
+        %timepoint: string,
+        %options: json,
+        %subgroups: bool,
+        %mode: string,
+        %workspace-id: string,
+    }
+
+    /// Pool an outcome by risk of bias (subgroups or restriction). The review is named by its explicit reviewId.
+    %rob-analyse: func(params: %rob-analyse-params) -> result<json, action-error>;
+
+    record %rob-answer-params {
+        %review-id: string,
+        %study-id: string,
+        %result: string,
+        %domain: string,
+        %question: option<string>,
+        %value: string,
+        %actor: string,
+        %reason: option<string>,
+        %support: option<string>,
+        %workspace-id: string,
+    }
+
+    /// Answer a domain's signalling question (or the domain) for a study result. The review is named by its explicit reviewId.
+    /// Mutates.
+    %rob-answer: func(params: %rob-answer-params) -> result<json, action-error>;
+
+    record %rob-assessment-params {
+        %review-id: string,
+        %study-id: string,
+        %result: string,
+        %viewer: string,
+        %workspace-id: string,
+    }
+
+    /// Read a study result's risk-of-bias assessment as a viewer sees it. The review is named by its explicit reviewId.
+    %rob-assessment: func(params: %rob-assessment-params) -> result<json, action-error>;
+
+    record %rob-complete-params {
+        %review-id: string,
+        %study-id: string,
+        %result: string,
+        %complete: bool,
+        %actor: string,
+        %workspace-id: string,
+    }
+
+    /// Mark a study result's assessment complete or not. The review is named by its explicit reviewId.
+    /// Mutates.
+    %rob-complete: func(params: %rob-complete-params) -> result<json, action-error>;
+
+    record %rob-evidence-params {
+        %review-id: string,
+        %study-id: string,
+        %result: string,
+        %evidence: json,
+        %removed: bool,
+        %actor: string,
+        %workspace-id: string,
+    }
+
+    /// Save or remove a quote supporting a domain's judgement. The review is named by its explicit reviewId.
+    /// Mutates.
+    %rob-evidence: func(params: %rob-evidence-params) -> result<json, action-error>;
+
+    record %rob-final-params {
+        %review-id: string,
+        %study-id: string,
+        %result: string,
+        %domain: string,
+        %value: string,
+        %note: string,
+        %actor: string,
+        %workspace-id: string,
+    }
+
+    /// Set a domain's consensus judgement with a note. The review is named by its explicit reviewId.
+    /// Mutates.
+    %rob-final: func(params: %rob-final-params) -> result<json, action-error>;
+
+    record %rob-migrate-params {
+        %review-id: string,
+        %actor: string,
+        %workspace-id: string,
+    }
+
+    /// Move earlier risk-of-bias assessments to the current model. The review is named by its explicit reviewId.
+    /// Mutates.
+    %rob-migrate: func(params: %rob-migrate-params) -> result<json, action-error>;
+
+    record %rob-overview-params {
+        %review-id: string,
+        %viewer: string,
+        %workspace-id: string,
+    }
+
+    /// Read every study's risk-of-bias assessments as a viewer sees them. The review is named by its explicit reviewId.
+    %rob-overview: func(params: %rob-overview-params) -> result<json, action-error>;
+
+    record %rob-plots-params {
+        %review-id: string,
+        %tool-id: string,
+        %result: option<string>,
+        %options: option<json>,
+        %workspace-id: string,
+    }
+
+    /// Read the traffic-light and summary plots for a tool and result. The review is named by its explicit reviewId.
+    %rob-plots: func(params: %rob-plots-params) -> result<json, action-error>;
+
+    record %rob-setup-params {
+        %review-id: string,
+        %setup: json,
+        %actor: string,
+        %workspace-id: string,
+    }
+
+    /// Set the risk-of-bias tool, assessors and blinding. The review is named by its explicit reviewId.
+    /// Mutates.
+    %rob-setup: func(params: %rob-setup-params) -> result<json, action-error>;
+
+    record %rob-study-params {
+        %review-id: string,
+        %study-id: string,
+        %plan: json,
+        %actor: string,
+        %workspace-id: string,
+    }
+
+    /// Set a study's risk-of-bias tool and results to assess. The review is named by its explicit reviewId.
+    /// Mutates.
+    %rob-study: func(params: %rob-study-params) -> result<json, action-error>;
+
+    record %rob-tool-delete-params {
+        %review-id: string,
+        %tool-id: string,
+        %actor: string,
+        %workspace-id: string,
+    }
+
+    /// Delete a risk-of-bias tool. The review is named by its explicit reviewId.
+    /// Mutates.
+    %rob-tool-delete: func(params: %rob-tool-delete-params) -> result<json, action-error>;
+
+    record %rob-tool-save-params {
+        %review-id: string,
+        %tool: json,
+        %actor: string,
+        %workspace-id: string,
+    }
+
+    /// Save a risk-of-bias tool. The review is named by its explicit reviewId.
+    /// Mutates.
+    %rob-tool-save: func(params: %rob-tool-save-params) -> result<json, action-error>;
+
+    record %rob-tools-params {
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// List the review's risk-of-bias tools, the shipped ones and a blank one. The review is named by its explicit reviewId.
+    %rob-tools: func(params: %rob-tools-params) -> result<json, action-error>;
+
+    record %search-peer-review-params {
+        %review-id: string,
+        %entry: json,
+        %actor: string,
+        %workspace-id: string,
+    }
+
+    /// Save or delete a search peer-review entry; answers its id. The review is named by its explicit reviewId.
+    /// Mutates.
+    %search-peer-review: func(params: %search-peer-review-params) -> result<json, action-error>;
+
+    record %search-prior-params {
+        %review-id: string,
+        %entry: json,
+        %actor: string,
+        %workspace-id: string,
+    }
+
+    /// Save or delete a prior-work entry; answers its id. The review is named by its explicit reviewId.
+    /// Mutates.
+    %search-prior: func(params: %search-prior-params) -> result<json, action-error>;
+
+    record %search-report-params {
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// Read the search report: sources, peer review and prior work. The review is named by its explicit reviewId.
+    %search-report: func(params: %search-report-params) -> result<json, action-error>;
+
+    record %search-save-params {
+        %review-id: string,
+        %search: json,
+        %actor: string,
+        %workspace-id: string,
+    }
+
+    /// Record a search strategy with the review. The review is named by its explicit reviewId.
+    /// Mutates.
+    %search-save: func(params: %search-save-params) -> result<json, action-error>;
+
+    record %search-source-params {
+        %review-id: string,
+        %detail: json,
+        %actor: string,
+        %workspace-id: string,
+    }
+
+    /// Save a search source's details. The review is named by its explicit reviewId.
+    /// Mutates.
+    %search-source: func(params: %search-source-params) -> result<json, action-error>;
+
+    record %selection-targets-params {
+        %review-id: string,
+        %text: string,
+        %forms: json,
+        %values: json,
+        %focus: option<json>,
+        %workspace-id: string,
+    }
+
+    /// Suggest the form fields a selected passage can fill. The review is named by its explicit reviewId.
+    %selection-targets: func(params: %selection-targets-params) -> result<json, action-error>;
+
+    record %stamp-params {
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// Read how many events a review has and its latest, to tell whether it changed elsewhere. The review is named by its explicit reviewId.
+    %stamp: func(params: %stamp-params) -> result<json, action-error>;
+
+    record %studies-params {
+        %review-id: string,
+        %viewer: string,
+        %workspace-id: string,
+    }
+
+    /// List the included studies as a viewer sees them. The review is named by its explicit reviewId.
+    %studies: func(params: %studies-params) -> result<json, action-error>;
+
+    record %studies-export-params {
+        %review-id: string,
+        %format: string,
+        %which: string,
+        %workspace-id: string,
+    }
+
+    /// Export included, excluded or all studies as RIS, BibTeX or CSV. The review is named by its explicit reviewId.
+    %studies-export: func(params: %studies-export-params) -> result<json, action-error>;
+
+    record %study-link-params {
+        %review-id: string,
+        %record-id: string,
+        %study-of: option<string>,
+        %actor: string,
+        %workspace-id: string,
+    }
+
+    /// Mark a record as a report of another record's study, or unlink it with null. The review is named by its explicit reviewId.
+    /// Mutates.
+    %study-link: func(params: %study-link-params) -> result<json, action-error>;
+
+    record %synthesis-params {
+        %review-id: string,
+        %request: json,
+        %workspace-id: string,
+    }
+
+    /// Run an advanced synthesis (meta-regression, sensitivity) on a request. The review is named by its explicit reviewId.
+    %synthesis: func(params: %synthesis-params) -> result<json, action-error>;
+
+    record %team-save-params {
+        %review-id: string,
+        %members: json,
+        %actor: string,
+        %workspace-id: string,
+    }
+
+    /// Replace a review's team members and roles. The review is named by its explicit reviewId.
+    /// Mutates.
+    %team-save: func(params: %team-save-params) -> result<json, action-error>;
+
+    record %template-read-params {
+        %review-id: string,
+        %text: string,
+        %workspace-id: string,
+    }
+
+    /// Parse a protocol template's text. The review is named by its explicit reviewId.
+    %template-read: func(params: %template-read-params) -> result<json, action-error>;
+
+    record %undo-params {
+        %review-id: string,
+        %actor: string,
+        %workspace-id: string,
+    }
+
+    /// Undo the latest decision or link change made in the review. The review is named by its explicit reviewId.
+    /// Mutates.
+    %undo: func(params: %undo-params) -> result<json, action-error>;
+
+    record %xpilot-close-params {
+        %review-id: string,
+        %pilot-id: string,
+        %piloted: bool,
+        %actor: string,
+        %workspace-id: string,
+    }
+
+    /// Close an extraction pilot, as piloted or not. The review is named by its explicit reviewId.
+    /// Mutates.
+    %xpilot-close: func(params: %xpilot-close-params) -> result<json, action-error>;
+
+    record %xpilot-create-params {
+        %review-id: string,
+        %size: f64,
+        %extractors: list<string>,
+        %form-ids: list<string>,
+        %actor: string,
+        %workspace-id: string,
+    }
+
+    /// Draw an extraction pilot of a size for extractors and forms. The review is named by its explicit reviewId.
+    /// Mutates.
+    %xpilot-create: func(params: %xpilot-create-params) -> result<json, action-error>;
+
+    record %xpilots-params {
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// List extraction pilots and their agreement. The review is named by its explicit reviewId.
+    %xpilots: func(params: %xpilots-params) -> result<json, action-error>;
+}
+
+interface %library-scholarly {
+    use types.{json, action-error};
+
+    record %lookup-params {
+        %resource: string,
+        %workspace-id: string,
+    }
+
+    /// Look up the scholarly metadata of an explicit resource (a DOI, a DOI link or a title) through the workspace's lookup cache; a stale answer shows at once and refreshes in the background.
+    %lookup: func(params: %lookup-params) -> result<json, action-error>;
+}
+
+interface %library-source {
+    use types.{json, action-error};
+
+    record %add-full-text-params {
+        %id: string,
+        %path: string,
+        %primary: option<bool>,
+        %workspace-id: string,
+    }
+
+    /// Keep an explicit file as another full text of an explicit source (its file when it has none, or when primary), and index it.
+    /// Mutates.
+    %add-full-text: func(params: %add-full-text-params) -> result<json, action-error>;
+
+    record %attach-file-params {
+        %id: string,
+        %path: string,
+        %keep-previous: option<bool>,
+        %carry-from: option<string>,
+        %workspace-id: string,
+    }
+
+    /// Make an explicit file an explicit source's file, keeping the previous one as another full text when keepPrevious.
+    /// Mutates.
+    %attach-file: func(params: %attach-file-params) -> result<json, action-error>;
+
+    record %conflict-counts-params {
+        %ids: list<string>,
+        %workspace-id: string,
+    }
+
+    /// Count the open field conflicts of explicit sources.
+    %conflict-counts: func(params: %conflict-counts-params) -> result<json, action-error>;
+
+    record %conflicts-params {
+        %id: string,
+        %workspace-id: string,
+    }
+
+    /// Read the open field conflicts of an explicit source: the library's and the incoming values.
+    %conflicts: func(params: %conflicts-params) -> result<json, action-error>;
+
+    record %create-params {
+        %source: json,
+        %workspace-id: string,
+    }
+
+    /// Create an ordinary source through the existing handler and its indexing and enrichment wakeups. Metadata remains extensible.
+    /// Mutates.
+    %create: func(params: %create-params) -> result<json, action-error>;
+
+    record %delete-params {
+        %ids: list<string>,
+        %workspace-id: string,
+    }
+
+    /// Permanently delete explicit sources through the existing library operation.
+    /// Mutates.
+    %delete: func(params: %delete-params) -> result<json, action-error>;
+
+    record %details-params {
+        %hash: string,
+        %workspace-id: string,
+    }
+
+    /// Read the tags, collection names and properties of the source an explicit file content hash names. A hash no source has falls back to the existing legacy-library details.
+    %details: func(params: %details-params) -> result<json, action-error>;
+
+    record %facets-params {
+        %collection-id: option<string>,
+        %tag: option<string>,
+        %kind: option<string>,
+        %item-type: option<string>,
+        %scope: option<string>,
+        %text: option<string>,
+        %sort: option<string>,
+        %group: option<string>,
+        %year-from: option<s64>,
+        %year-to: option<s64>,
+        %limit: option<s64>,
+        %offset: option<s64>,
+        %tag-exact: option<bool>,
+        %descending: option<bool>,
+        %ids: option<list<string>>,
+        %filters: option<json>,
+        %sorts: option<json>,
+        %workspace-id: string,
+    }
+
+    /// Count existing source facets using the same explicit query as the library.
+    %facets: func(params: %facets-params) -> result<json, action-error>;
+
+    record %get-params {
+        %id: string,
+        %workspace-id: string,
+    }
+
+    /// Read a source by id, following merge aliases; null when absent.
+    %get: func(params: %get-params) -> result<json, action-error>;
+
+    record %graph-params {
+        %id: string,
+        %workspace-id: string,
+    }
+
+    /// Read an explicit source's stored people, topics, references, funding and citation graph, retaining the existing enrichment focus hint.
+    %graph: func(params: %graph-params) -> result<json, action-error>;
+
+    record %import-url-params {
+        %url: string,
+        %title: option<string>,
+        %collection-id: option<string>,
+        %workspace-id: string,
+    }
+
+    /// Add an explicit web page, image or video address (YouTube and Vimeo included) as a source, with an optional title, into an optional collection. Fetches it.
+    /// Mutates.
+    %import-url: func(params: %import-url-params) -> result<json, action-error>;
+
+    record %ingest-params {
+        %candidate: json,
+        %origin: option<json>,
+        %target: option<json>,
+        %match: option<string>,
+        %inbox-work: option<json>,
+        %workspace-id: string,
+    }
+
+    /// Move an explicit work (candidate) into the library, a collection or the Inbox (target), matching an existing source unless match says otherwise, and keep where it came from (origin). Returns where it is now.
+    /// Mutates.
+    %ingest: func(params: %ingest-params) -> result<json, action-error>;
+
+    record %list-params {
+        %collection-id: option<string>,
+        %tag: option<string>,
+        %kind: option<string>,
+        %item-type: option<string>,
+        %scope: option<string>,
+        %text: option<string>,
+        %sort: option<string>,
+        %group: option<string>,
+        %year-from: option<s64>,
+        %year-to: option<s64>,
+        %limit: option<s64>,
+        %offset: option<s64>,
+        %tag-exact: option<bool>,
+        %descending: option<bool>,
+        %ids: option<list<string>>,
+        %filters: option<json>,
+        %sorts: option<json>,
+        %workspace-id: string,
+    }
+
+    /// Read one workspace's paged sources using the existing filters, ordered sorts and grouping.
+    %list: func(params: %list-params) -> result<json, action-error>;
+
+    record %origins-params {
+        %id: string,
+        %workspace-id: string,
+    }
+
+    /// List where an explicit source's details came from.
+    %origins: func(params: %origins-params) -> result<json, action-error>;
+
+    record %resolve-conflicts-params {
+        %id: string,
+        %apply: option<json>,
+        %dismiss: option<list<string>>,
+        %workspace-id: string,
+    }
+
+    /// Take the given values for fields of an explicit source (apply) and set the other open conflicts aside (dismiss). Journaled.
+    /// Mutates.
+    %resolve-conflicts: func(params: %resolve-conflicts-params) -> result<json, action-error>;
+
+    record %search-params {
+        %collection-id: option<string>,
+        %tag: option<string>,
+        %kind: option<string>,
+        %item-type: option<string>,
+        %scope: option<string>,
+        %text: string,
+        %sort: option<string>,
+        %group: option<string>,
+        %year-from: option<s64>,
+        %year-to: option<s64>,
+        %limit: option<s64>,
+        %offset: option<s64>,
+        %tag-exact: option<bool>,
+        %descending: option<bool>,
+        %ids: option<list<string>>,
+        %filters: option<json>,
+        %sorts: option<json>,
+        %mode: option<string>,
+        %passages-per-source: option<s64>,
+        %workspace-id: string,
+    }
+
+    /// Run the existing keyword, semantic or hybrid search with explicit filters and passage limits.
+    %search: func(params: %search-params) -> result<json, action-error>;
+
+    record %selection-params {
+        %ids: list<string>,
+        %workspace-id: string,
+    }
+
+    /// Read counts, shared values and duplicates for explicit source ids.
+    %selection: func(params: %selection-params) -> result<json, action-error>;
+
+    record %tag-params {
+        %ids: list<string>,
+        %add: option<list<string>>,
+        %remove: option<list<string>>,
+        %workspace-id: string,
+    }
+
+    /// Add and remove tags as one existing manual batch edit.
+    /// Mutates.
+    %tag: func(params: %tag-params) -> result<json, action-error>;
+
+    record %trash-params {
+        %ids: list<string>,
+        %trashed: option<bool>,
+        %workspace-id: string,
+    }
+
+    /// Trash explicit sources; trashed defaults to true, false restores them.
+    /// Mutates.
+    %trash: func(params: %trash-params) -> result<json, action-error>;
+
+    record %update-params {
+        %ids: list<string>,
+        %edit: json,
+        %label: option<string>,
+        %workspace-id: string,
+    }
+
+    /// Apply one journaled edit to explicit sources (one or many): a field patch, tags and collections added or removed, formulas; byHand journals manual edits and marks field origins (omitted: manual field-origin tracking is retained). label names the undo step.
+    /// Mutates.
+    %update: func(params: %update-params) -> result<json, action-error>;
+}
+
+interface %library-summary {
+    use types.{json, action-error};
+
+    record %get-params {
+        %workspace-id: string,
+    }
+
+    /// Read the existing source and note counts for one workspace.
+    %get: func(params: %get-params) -> result<json, action-error>;
+}
+
+interface %library-tag {
+    use types.{json, action-error};
+
+    record %apply-params {
+        %operations: json,
+        %label: option<string>,
+        %with-index: option<bool>,
+        %workspace-id: string,
+    }
+
+    /// Apply explicit tag operations as one existing journal entry; withIndex defaults to false, true includes the changed index or tree.
+    /// Mutates.
+    %apply: func(params: %apply-params) -> result<json, action-error>;
+
+    record %get-params {
+        %id: string,
+        %workspace-id: string,
+    }
+
+    /// Read the stored page of an explicit tag name as id: its details, related entities and counts, or null when there is none.
+    %get: func(params: %get-params) -> result<json, action-error>;
+
+    record %list-params {
+        %workspace-id: string,
+    }
+
+    /// Read the workspace's existing tags, per-source memberships and tag tree.
+    %list: func(params: %list-params) -> result<json, action-error>;
+
+    record %plan-params {
+        %plan: json,
+        %workspace-id: string,
+    }
+
+    /// Validate an explicit tag plan against the current index and return its operation, preview and prediction without applying it.
+    %plan: func(params: %plan-params) -> result<json, action-error>;
+
+    record %preview-conversion-params {
+        %tags: list<string>,
+        %workspace-id: string,
+    }
+
+    /// Read the existing suggested property name and values for explicit tags.
+    %preview-conversion: func(params: %preview-conversion-params) -> result<json, action-error>;
+
+    record %suggest-params {
+        %dismissed: option<list<string>>,
+        %max-themes: option<s64>,
+        %workspace-id: string,
+    }
+
+    /// Read the existing Rust analysis and planned changes; omitted or null dismissed uses stored dismissals and maxThemes retains the host default.
+    %suggest: func(params: %suggest-params) -> result<json, action-error>;
+}
+
+interface %library-terminal {
+    use types.{json, action-error};
+
+    record %close-params {
+        %session: s64,
+        %workspace-id: string,
+    }
+
+    /// End an explicit terminal session of this workspace and its process.
+    /// Mutates.
+    %close: func(params: %close-params) -> result<json, action-error>;
+
+    record %input-params {
+        %session: s64,
+        %text: string,
+        %workspace-id: string,
+    }
+
+    /// Send text to an explicit terminal session of this workspace.
+    /// Mutates.
+    %input: func(params: %input-params) -> result<json, action-error>;
+
+    record %open-params {
+        %folder-id: string,
+        %dir: option<string>,
+        %cols: option<s64>,
+        %rows: option<s64>,
+        %workspace-id: string,
+    }
+
+    /// Open the user's shell in a new terminal session in a directory (dir, relative, default the root) of an explicit connected folder, cols × rows (default 80 × 24). Returns the session.
+    /// Mutates.
+    %open: func(params: %open-params) -> result<json, action-error>;
+
+    record %poll-params {
+        %session: s64,
+        %workspace-id: string,
+    }
+
+    /// Take the output an explicit terminal session of this workspace produced since the last poll (bytes), how much was dropped, its exit code and whether it ended. Polling takes the output, so it counts as a change.
+    /// Mutates.
+    %poll: func(params: %poll-params) -> result<json, action-error>;
+
+    record %resize-params {
+        %session: s64,
+        %cols: s64,
+        %rows: s64,
+        %workspace-id: string,
+    }
+
+    /// Resize an explicit terminal session of this workspace to cols × rows.
+    /// Mutates.
+    %resize: func(params: %resize-params) -> result<json, action-error>;
+}
+
+interface %library-topic {
+    use types.{json, action-error};
+
+    record %get-params {
+        %id: string,
+        %workspace-id: string,
+    }
+
+    /// Read the stored page of an explicit topic id: its details, related entities and counts, or null when there is none.
+    %get: func(params: %get-params) -> result<json, action-error>;
+}
+
+interface %library-venue {
+    use types.{json, action-error};
+
+    record %get-params {
+        %id: string,
+        %workspace-id: string,
+    }
+
+    /// Read the stored page of an explicit journal (venue) id: its details, related entities and counts, or null when there is none.
+    %get: func(params: %get-params) -> result<json, action-error>;
+}
+
+interface %library-version {
+    use types.{json, action-error};
+
+    record %link-params {
+        %ids: list<string>,
+        %linked: option<bool>,
+        %workspace-id: string,
+    }
+
+    /// Link explicit sources as versions; linked defaults to true, false removes the relation.
+    /// Mutates.
+    %link: func(params: %link-params) -> result<json, action-error>;
+
+    record %list-params {
+        %id: string,
+        %workspace-id: string,
+    }
+
+    /// Read the existing versions of an explicit source.
+    %list: func(params: %list-params) -> result<json, action-error>;
+}
+
+interface %library-web {
+    use types.{json, action-error};
+
+    record %apply-metadata-params {
+        %url: string,
+        %html: option<string>,
+        %html-path: option<string>,
+        %id: string,
+        %fresh: option<bool>,
+        %workspace-id: string,
+    }
+
+    /// Take the citation details a web page's HTML holds into an explicit source: reconciled with what it has, or as its fresh details when fresh.
+    /// Mutates.
+    %apply-metadata: func(params: %apply-metadata-params) -> result<json, action-error>;
+
+    record %attach-full-text-params {
+        %id: string,
+        %kind: json,
+        %url: string,
+        %path: option<string>,
+        %html-path: option<string>,
+        %reason: option<string>,
+        %workspace-id: string,
+    }
+
+    /// Keep what the browser captured as an explicit source's full text: a PDF (a file at path) or, when no PDF came, the page (its HTML in a file at htmlPath, else the page kept when the source was saved): its article when the page has the whole article, else the whole page. Records which kind it is, where it came from and why no PDF (reason).
+    /// Mutates.
+    %attach-full-text: func(params: %attach-full-text-params) -> result<json, action-error>;
+
+    record %clip-import-params {
+        %url: string,
+        %html: option<string>,
+        %html-path: option<string>,
+        %workspace-id: string,
+    }
+
+    /// Add a web page as a source from its HTML (html, or a file at htmlPath; at most 8 MiB).
+    /// Mutates.
+    %clip-import: func(params: %clip-import-params) -> result<json, action-error>;
+
+    record %metadata-params {
+        %url: string,
+        %html: option<string>,
+        %html-path: option<string>,
+        %workspace-id: string,
+    }
+
+    /// Read the citation details a web page's HTML (html, or a file at htmlPath) holds. Nothing is stored.
+    %metadata: func(params: %metadata-params) -> result<json, action-error>;
+
+    record %preview-params {
+        %url: string,
+        %html-path: option<string>,
+        %kind: option<json>,
+        %title: option<string>,
+        %enrich: option<bool>,
+        %site-icon: option<bool>,
+        %icons: option<json>,
+        %workspace-id: string,
+    }
+
+    /// Read what saving a captured page (its HTML in a file at htmlPath for a page or selection; nothing for a link, image or video) would make: the citation details, the registry match for its identifiers unless enrich is false, the library sources it matches and its site icon. Nothing is stored.
+    %preview: func(params: %preview-params) -> result<json, action-error>;
+
+    record %save-params {
+        %url: string,
+        %html-path: option<string>,
+        %kind: option<json>,
+        %title: option<string>,
+        %enrich: option<bool>,
+        %site-icon: option<bool>,
+        %icons: option<json>,
+        %draft: json,
+        %workspace-id: string,
+    }
+
+    /// Save a captured page (as library.web.preview reads it) as a source with the reviewed draft: metadata edits, authors, tags, a note, a collection, the source it updates and whether its PDF is fetched. Its site icon follows in the background.
+    /// Mutates.
+    %save: func(params: %save-params) -> result<json, action-error>;
+}
+
+interface %library-workspace {
+    use types.{json, action-error};
+
+    record %register-file-params {
+        %path: string,
+        %editor: string,
+        %title: string,
+        %workspace-id: string,
+    }
+
+    /// Register an explicit file the workspace's editor made, with its editor and title.
+    /// Mutates.
+    %register-file: func(params: %register-file-params) -> result<json, action-error>;
+}
+
+interface %library-zotero {
+    use types.{json, action-error};
+
+    record %configure-params {
+        %options: option<json>,
+        %token: option<string>,
+        %port: option<s64>,
+        %library-i-d: option<s64>,
+        %paused: option<bool>,
+        %write-back: option<bool>,
+        %write-back-all: option<bool>,
+        %remove: option<bool>,
+        %token-from: option<list<string>>,
+        %workspace-id: string,
+    }
+
+    /// Change the Key Sync plugin's sync: options, pairing code, port, library, paused, sending changes back (writeBack, writeBackAll) or remove. What is left out stays as it is.
+    /// Mutates.
+    %configure: func(params: %configure-params) -> result<json, action-error>;
+
+    record %import-params {
+        %data-dir: option<string>,
+        %collections: option<list<string>>,
+        %collection-keys: option<list<string>>,
+        %item-keys: option<list<string>>,
+        %unlink-outside-scope: option<bool>,
+        %attachments: option<bool>,
+        %notes: option<bool>,
+        %annotations: option<bool>,
+        %mirror-collections: option<bool>,
+        %write-back: option<bool>,
+        %write-back-all: option<bool>,
+        %workspace-id: string,
+    }
+
+    /// Import from the Zotero database with the chosen options; its progress is readable while it runs.
+    /// Mutates.
+    %import: func(params: %import-params) -> result<json, action-error>;
+
+    record %items-params {
+        %data-dir: option<string>,
+        %collections: option<list<string>>,
+        %collection-keys: option<list<string>>,
+        %item-keys: option<list<string>>,
+        %unlink-outside-scope: option<bool>,
+        %attachments: option<bool>,
+        %notes: option<bool>,
+        %annotations: option<bool>,
+        %mirror-collections: option<bool>,
+        %write-back: option<bool>,
+        %write-back-all: option<bool>,
+        %workspace-id: string,
+    }
+
+    /// Every top-level item in the Zotero database, for choosing papers one by one.
+    %items: func(params: %items-params) -> result<json, action-error>;
+
+    record %location-params {
+        %workspace-id: string,
+    }
+
+    /// Zotero's default data folder on this computer, or null.
+    %location: func(params: %location-params) -> result<json, action-error>;
+
+    record %plugin-status-params {
+        %workspace-id: string,
+    }
+
+    /// The Key Sync plugin's sync: whether it is set up or paused, and its last outcome.
+    %plugin-status: func(params: %plugin-status-params) -> result<json, action-error>;
+
+    record %plugin-sync-params {
+        %force: option<bool>,
+        %schedule: option<bool>,
+        %workspace-id: string,
+    }
+
+    /// One sync through the Key Sync plugin (force: now, whatever the pace). schedule turns a failure into an outcome with the next time to ask.
+    /// Mutates.
+    %plugin-sync: func(params: %plugin-sync-params) -> result<json, action-error>;
+
+    record %preview-params {
+        %data-dir: option<string>,
+        %collections: option<list<string>>,
+        %collection-keys: option<list<string>>,
+        %item-keys: option<list<string>>,
+        %unlink-outside-scope: option<bool>,
+        %attachments: option<bool>,
+        %notes: option<bool>,
+        %annotations: option<bool>,
+        %mirror-collections: option<bool>,
+        %write-back: option<bool>,
+        %write-back-all: option<bool>,
+        %workspace-id: string,
+    }
+
+    /// Read the Zotero database (its default place, or dataDir): collections with counts and what the chosen options (collections, items, attachments, notes, annotations) cover. Nothing is stored.
+    %preview: func(params: %preview-params) -> result<json, action-error>;
+
+    record %probe-params {
+        %port: option<s64>,
+        %token: option<string>,
+        %token-from: option<list<string>>,
+        %workspace-id: string,
+    }
+
+    /// Whether Zotero and its Key Sync plugin answer, on port, with a pairing code (token, or one saved by other workspaces in tokenFrom).
+    %probe: func(params: %probe-params) -> result<json, action-error>;
+
+    record %progress-params {
+        %workspace-id: string,
+    }
+
+    /// The running Zotero import's stage and counts, or null.
+    %progress: func(params: %progress-params) -> result<json, action-error>;
+
+    record %status-params {
+        %workspace-id: string,
+    }
+
+    /// The workspace's last Zotero import or sync, with its options and report.
+    %status: func(params: %status-params) -> result<json, action-error>;
+
+    record %sync-params {
+        %force: option<bool>,
+        %workspace-id: string,
+    }
+
+    /// Import what changed in the Zotero database since the last run (cheap when nothing changed; force reads it all). Skipped while the Key Sync plugin keeps the library.
+    /// Mutates.
+    %sync: func(params: %sync-params) -> result<json, action-error>;
+}
+
+interface %link {
+    use types.{json, action-error};
+
+    record %get-params {
+        %kind: string,
+        %id: string,
+        %workspace-id: string,
+    }
+
+    /// Read an explicit item's outgoing links and backlinks through the full host path, including database-row enrichment and existing own-source-note exclusions.
+    %get: func(params: %get-params) -> result<json, action-error>;
+
+    record %highlight-uses-params {
+        %source-id: string,
+        %highlight-id: string,
+        %workspace-id: string,
+    }
+
+    /// Read notes and canvases using an explicit source highlight through the existing link and quote matching rules, including the source's own notes.
+    %highlight-uses: func(params: %highlight-uses-params) -> result<json, action-error>;
+
+    record %targets-params {
+        %text: option<string>,
+        %kinds: option<list<string>>,
+        %limit: option<s64>,
+        %workspace-id: string,
+    }
+
+    /// Read shared picker targets, including workspace pages and indexed database rows. text defaults to empty, kinds to all and limit to 8; unknown kind strings retain existing filtering semantics.
+    %targets: func(params: %targets-params) -> result<json, action-error>;
+}
+
+interface %metadata {
+    use types.{json, action-error};
+
+    record %apply-params {
+        %items: json,
+        %workspace-id: string,
+    }
+
+    /// Apply only the caller's explicit chosen metadata fields through the existing undoable refresh operation.
+    /// Mutates.
+    %apply: func(params: %apply-params) -> result<json, action-error>;
+
+    record %enrich-params {
+        %ids: list<string>,
+        %workspace-id: string,
+    }
+
+    /// Request OpenAlex enrichment for ordered explicit source ids and wake the existing worker; the result counts queued source updates, including repeated ids.
+    /// Mutates.
+    %enrich: func(params: %enrich-params) -> result<json, action-error>;
+
+    record %preview-params {
+        %ids: list<string>,
+        %workspace-id: string,
+    }
+
+    /// Look up metadata and return per-field proposals without applying them; existing host limits apply (first 100 sources).
+    %preview: func(params: %preview-params) -> result<json, action-error>;
+}
+
+interface %metadata-citations-by-year {
+    use types.{json, action-error};
+
+    record %get-params {
+        %kind: string,
+        %id: string,
+        %workspace-id: string,
+    }
+
+    /// Ask OpenAlex now for an explicit person's, journal's or source's citations by year (and a source's related works). Fails when the entity has no OpenAlex identity yet; nothing is stored.
+    %get: func(params: %get-params) -> result<json, action-error>;
+}
+
+interface %metadata-metrics {
+    use types.{json, action-error};
+
+    record %get-params {
+        %id: string,
+        %force: option<bool>,
+        %workspace-id: string,
+    }
+
+    /// Read an explicit source and its cached metrics, letting the existing worker refresh stale metrics when allowed. force defaults to false; source kind is explicit in this adapter.
+    /// Mutates.
+    %get: func(params: %get-params) -> result<json, action-error>;
+}
+
+interface %metadata-person {
+    use types.{json, action-error};
+
+    record %refresh-params {
+        %id: string,
+        %force: option<bool>,
+        %workspace-id: string,
+    }
+
+    /// Read an explicit person's page with cached OpenAlex counts, letting the existing worker refresh stale counts in the background when automatic lookups are on or force is true. refreshing reports whether it started.
+    /// Mutates.
+    %refresh: func(params: %refresh-params) -> result<json, action-error>;
+}
+
+interface %metadata-published {
+    use types.{json, action-error};
+
+    record %add-params {
+        %id: string,
+        %published: json,
+        %workspace-id: string,
+    }
+
+    /// Add or link the explicit published version through existing metadata, version-link and journal paths.
+    /// Mutates.
+    %add: func(params: %add-params) -> result<json, action-error>;
+}
+
+interface %metadata-retraction {
+    use types.{json, action-error};
+
+    record %check-params {
+        %ids: option<list<string>>,
+        %workspace-id: string,
+    }
+
+    /// Check explicit sources now; omitted or null ids checks the existing due queue (up to 50). An empty list checks none.
+    /// Mutates.
+    %check: func(params: %check-params) -> result<json, action-error>;
+
+    record %dismiss-params {
+        %ids: list<string>,
+        %dismissed: option<bool>,
+        %workspace-id: string,
+    }
+
+    /// Dismiss notices for explicit sources; dismissed defaults to true, false restores them.
+    /// Mutates.
+    %dismiss: func(params: %dismiss-params) -> result<json, action-error>;
+
+    record %list-params {
+        %workspace-id: string,
+    }
+
+    /// Read the workspace's existing flagged, unseen and checked counts and notice items.
+    %list: func(params: %list-params) -> result<json, action-error>;
+
+    record %mark-seen-params {
+        %workspace-id: string,
+    }
+
+    /// Mark the workspace's current notices seen through the existing store operation.
+    /// Mutates.
+    %mark-seen: func(params: %mark-seen-params) -> result<json, action-error>;
+}
+
+interface %metadata-venue {
+    use types.{json, action-error};
+
+    record %refresh-params {
+        %id: string,
+        %force: option<bool>,
+        %workspace-id: string,
+    }
+
+    /// Read an explicit journal's page with cached OpenAlex counts, letting the existing worker refresh stale counts in the background when automatic lookups are on or force is true. refreshing reports whether it started.
+    /// Mutates.
+    %refresh: func(params: %refresh-params) -> result<json, action-error>;
+}
+
+interface %note {
+    use types.{json, action-error};
+
+    record %delete-params {
+        %id: string,
+        %workspace-id: string,
+    }
+
+    /// Delete a note through the existing undoable library operation.
+    /// Mutates.
+    %delete: func(params: %delete-params) -> result<json, action-error>;
+
+    record %get-params {
+        %id: string,
+        %workspace-id: string,
+    }
+
+    /// Read an existing note by id; null when absent.
+    %get: func(params: %get-params) -> result<json, action-error>;
+
+    record %list-params {
+        %source-id: option<string>,
+        %workspace-id: string,
+    }
+
+    /// List notes for a source; omitted or null sourceId lists standalone notes.
+    %list: func(params: %list-params) -> result<json, action-error>;
+
+    record %metadata-params {
+        %id: string,
+        %patch: json,
+        %workspace-id: string,
+    }
+
+    /// Merge fields, properties and appearance through the existing note metadata operation; null removes a key and body text is untouched.
+    /// Mutates.
+    %metadata: func(params: %metadata-params) -> result<json, action-error>;
+
+    record %save-params {
+        %id: option<string>,
+        %source-id: option<string>,
+        %title: option<string>,
+        %body: string,
+        %workspace-id: string,
+    }
+
+    /// Create or update a note through the existing host save and indexing operation; preserve its body exactly.
+    /// Mutates.
+    %save: func(params: %save-params) -> result<json, action-error>;
+}
+
+interface %scheduler-activity {
+    use types.{json, action-error};
+
+    record %list-params {
+        %workspace-id: string,
+    }
+
+    /// The activity monitor's rows for an explicit workspace's host: each plugin's state, CPU over the last minute and hour, memory, network bytes, AI tokens, wake-ups, resident time, calls, limits and why it is over budget; with the Mac's idle, power, thermal and memory signals.
+    %list: func(params: %list-params) -> result<json, action-error>;
+}
+
+interface %scheduler-limits {
+    use types.{json, action-error};
+
+    record %set-params {
+        %plugin: string,
+        %call-ms: s64,
+        %memory-mb: s64,
+        %workspace-id: string,
+    }
+
+    /// Set an explicit plugin's per-call time limit and per-instance memory limit. These are safety limits that stop runaways, not resource caps: they can be raised, or reset to Key's defaults (5000 ms, 32 MB), never set below them. Returns the activity.
+    /// Mutates.
+    %set: func(params: %set-params) -> result<json, action-error>;
+}
+
+interface %scheduler-plugin {
+    use types.{json, action-error};
+
+    record %pause-params {
+        %plugin: string,
+        %workspace-id: string,
+    }
+
+    /// Pause an explicit plugin's background and idle work and its scheduled jobs; running background work yields. What the user asks of the plugin still runs. Returns the activity.
+    /// Mutates.
+    %pause: func(params: %pause-params) -> result<json, action-error>;
+
+    record %resume-params {
+        %plugin: string,
+        %workspace-id: string,
+    }
+
+    /// Resume an explicit plugin's paused background work and jobs. Returns the activity.
+    /// Mutates.
+    %resume: func(params: %resume-params) -> result<json, action-error>;
+
+    record %unload-params {
+        %plugin: string,
+        %workspace-id: string,
+    }
+
+    /// Unload an explicit plugin that has no work queued or running; its state stays in its storage and it loads again when next used. Returns the activity.
+    /// Mutates.
+    %unload: func(params: %unload-params) -> result<json, action-error>;
+}
+
+interface %scheduler-residency {
+    use types.{json, action-error};
+
+    record %set-params {
+        %database-id: string,
+        %state: string,
+        %workspace-id: string,
+    }
+
+    /// Tell the host's resource scheduler whether an explicit database is shown, warm or put away. Stored data does not change.
+    %set: func(params: %set-params) -> result<json, action-error>;
+}
+
+interface %scheduler-resident {
+    use types.{json, action-error};
+
+    record %set-params {
+        %plugin: string,
+        %granted: bool,
+        %budget: option<json>,
+        %workspace-id: string,
+    }
+
+    /// Grant an explicit plugin the resident slot it asked for in its manifest, with its own hourly CPU, memory and wake-up budget, or revoke it. A resident plugin stays loaded and is still paused under memory or thermal pressure. Returns the activity.
+    /// Mutates.
+    %set: func(params: %set-params) -> result<json, action-error>;
+}
+
+interface %search-analysis {
+    use types.{json, action-error};
+
+    record %get-params {
+        %id: string,
+        %workspace-id: string,
+    }
+
+    /// Read one explicit source's existing analysis, bibliography, citations, sections, layout-model state and indexing job without starting analysis.
+    %get: func(params: %get-params) -> result<json, action-error>;
+
+    record %markdown-params {
+        %id: string,
+        %workspace-id: string,
+    }
+
+    /// Read one explicit source's stored Markdown; null when analysis has not stored it.
+    %markdown: func(params: %markdown-params) -> result<json, action-error>;
+
+    record %options-params {
+        %layout-model: option<bool>,
+        %reanalyze-outdated: option<bool>,
+        %workspace-id: string,
+    }
+
+    /// Read the current layout-engine choice and outdated PDF count; explicit layoutModel changes the existing indexer option and reanalyzeOutdated=true queues outdated PDFs through its existing worker. Omitted/null flags retain current behavior.
+    /// Mutates.
+    %options: func(params: %options-params) -> result<json, action-error>;
+
+    record %rerun-params {
+        %id: string,
+        %workspace-id: string,
+    }
+
+    /// Clear the explicit source's existing analysis, references and citations, queue it for indexing and focus its reference worker through the existing handler. The legacy handler also returns true for a missing id.
+    /// Mutates.
+    %rerun: func(params: %rerun-params) -> result<json, action-error>;
+}
+
+interface %search-index {
+    use types.{json, action-error};
+
+    record %control-params {
+        %action: string,
+        %ids: option<list<string>>,
+        %workspace-id: string,
+    }
+
+    /// Pause, resume, retry failed work or queue explicit sources for retry/reindex using the existing indexer.
+    /// Mutates.
+    %control: func(params: %control-params) -> result<json, action-error>;
+
+    record %prioritize-params {
+        %ids: list<string>,
+        %reason: string,
+        %workspace-id: string,
+    }
+
+    /// Report explicit visible, selected or opened source ids through the existing indexer.
+    /// Mutates.
+    %prioritize: func(params: %prioritize-params) -> result<json, action-error>;
+
+    record %status-params {
+        %workspace-id: string,
+    }
+
+    /// Read the workspace's existing model, queue, reference and source indexing activity.
+    %status: func(params: %status-params) -> result<json, action-error>;
+}
+
+interface %workspace {
+    use types.{json, action-error};
+
+    record %get-params {
+        %workspace-id: string,
+    }
+
+    /// Read the named workspace's stored identity; null when it is not initialized. Does not create or focus a window.
+    %get: func(params: %get-params) -> result<json, action-error>;
+
+    record %rename-params {
+        %name: string,
+        %workspace-id: string,
+    }
+
+    /// Rename the named workspace through the existing serialized registry operation, then refresh workspace menus and the launcher. The folder stays in place.
+    /// Mutates.
+    %rename: func(params: %rename-params) -> result<json, action-error>;
+}
+
+interface %workspace-appearance {
+    use types.{json, action-error};
+
+    record %set-params {
+        %icon: string,
+        %color: string,
+        %workspace-id: string,
+    }
+
+    /// Set the named workspace's icon and colour through the existing serialized registry operation and notify the launcher. Existing host validation remains authoritative.
+    /// Mutates.
+    %set: func(params: %set-params) -> result<json, action-error>;
+}
+
+interface %workspace-settings {
+    use types.{json, action-error};
+
+    record %get-params {
+        %workspace-id: string,
+    }
+
+    /// Read own, app and effective workspace settings through the existing handler. This may persist the one-time migration of legacy app defaults, so it is a mutating action.
+    /// Mutates.
+    %get: func(params: %get-params) -> result<json, action-error>;
+
+    record %update-params {
+        %patch: json,
+        %workspace-id: string,
+    }
+
+    /// Apply explicitly named workspace settings with the existing validation, default inheritance, OpenAlex preference and indexing power-policy effects. Omitted fields remain unchanged; existing JSON coercions stay in the host.
+    /// Mutates.
+    %update: func(params: %update-params) -> result<json, action-error>;
+}
+
+interface %workspace-ui-state {
+    use types.{json, action-error};
+
+    record %get-params {
+        %key: string,
+        %workspace-id: string,
+    }
+
+    /// Read a named persisted workspace UI value; missing values return null.
+    %get: func(params: %get-params) -> result<json, action-error>;
+
+    record %set-params {
+        %key: string,
+        %value: json,
+        %workspace-id: string,
+    }
+
+    /// Persist an explicit JSON value for a named workspace UI key.
+    /// Mutates.
+    %set: func(params: %set-params) -> result<json, action-error>;
+}
+
+world catalogue {
+    import %annotation-highlight;
+    import %database;
+    import %database-formula;
+    import %fill;
+    import %fill-cell;
+    import %fill-driver;
+    import %fill-property;
+    import %fill-property-recipe;
+    import %fill-recipe;
+    import %fill-run;
+    import %history;
+    import %library;
+    import %library-auto-export;
+    import %library-bib-file;
+    import %library-bibliography;
+    import %library-canvas;
+    import %library-citation-key;
+    import %library-cite;
+    import %library-collection;
+    import %library-document;
+    import %library-documents;
+    import %library-duplicate;
+    import %library-endnote;
+    import %library-entries;
+    import %library-export-markdown;
+    import %library-file;
+    import %library-file-run;
+    import %library-file-table;
+    import %library-file-text;
+    import %library-file-mirror;
+    import %library-file-names;
+    import %library-folder;
+    import %library-import;
+    import %library-inbox;
+    import %library-item;
+    import %library-media;
+    import %library-merge;
+    import %library-person;
+    import %library-person-merge;
+    import %library-project;
+    import %library-project-folders;
+    import %library-property;
+    import %library-property-option;
+    import %library-reading;
+    import %library-record;
+    import %library-relation;
+    import %library-review;
+    import %library-scholarly;
+    import %library-source;
+    import %library-summary;
+    import %library-tag;
+    import %library-terminal;
+    import %library-topic;
+    import %library-venue;
+    import %library-version;
+    import %library-web;
+    import %library-workspace;
+    import %library-zotero;
+    import %link;
+    import %metadata;
+    import %metadata-citations-by-year;
+    import %metadata-metrics;
+    import %metadata-person;
+    import %metadata-published;
+    import %metadata-retraction;
+    import %metadata-venue;
+    import %note;
+    import %scheduler-activity;
+    import %scheduler-limits;
+    import %scheduler-plugin;
+    import %scheduler-residency;
+    import %scheduler-resident;
+    import %search-analysis;
+    import %search-index;
+    import %workspace;
+    import %workspace-appearance;
+    import %workspace-settings;
+    import %workspace-ui-state;
+}

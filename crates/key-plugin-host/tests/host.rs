@@ -1,0 +1,251 @@
+//! key-plugin-host against a real component (tests/probe, built by
+//! tools/build-wasm-plugins.mjs): limits, no ambient authority, caller stamping, digest
+//! verification, crash isolation and idle unload.
+use base64::Engine as _;
+use key_plugin_host::{Bridge, CallError, Host, Limits, discover, load_package};
+use serde_json::{Value, json};
+use std::path::Path;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+const PROBE: &[u8] = include_bytes!("fixtures/probe.wasm");
+
+#[derive(Default)]
+struct Main {
+    calls: Mutex<Vec<(String, Value)>>,
+    events: Mutex<Vec<(String, Value)>>,
+}
+
+impl Bridge for Main {
+    fn call(&self, plugin_id: &str, request: Value, _timeout: Duration) -> Result<Value, CallError> {
+        self.calls.lock().unwrap().push((plugin_id.to_string(), request.clone()));
+        match request["kind"].as_str() {
+            Some("action") if request["action"] == "library.source.get" => Ok(json!({"id": request["params"]["id"], "title": "Stamped"})),
+            Some("action") => Err(CallError::new("unauthorized", "Not in this plugin's grant")),
+            Some("net") => Ok(json!({"status": 200, "headers": [], "body": base64::engine::general_purpose::STANDARD.encode("fetched")})),
+            _ => Err(CallError::new("invalid_params", "?")),
+        }
+    }
+    fn event(&self, name: &str, payload: Value) {
+        self.events.lock().unwrap().push((name.to_string(), payload));
+    }
+}
+
+fn manifest(id: &str, permissions: Value) -> Value {
+    json!({
+        "manifestVersion": 1, "id": id, "name": "Probe", "version": "0.1.0",
+        "publisher": {"id": "org.example", "name": "Example"}, "description": "A test plugin.",
+        "license": "MIT", "layer": "user", "keyApi": "^0.1",
+        "runtime": {"kind": "wasm", "component": "probe.wasm", "world": "key:plugin/plugin@0.1.0"},
+        "permissions": permissions,
+    })
+}
+
+fn granted() -> Value {
+    json!([
+        {"permission": {"kind": "actions", "patterns": ["library.source.get"]}, "reason": "Reads sources."},
+        {"permission": {"kind": "network", "hosts": ["*.example.org"]}, "reason": "Fetches."},
+    ])
+}
+
+/// Writes a package folder under `root` and pins its digest in `root/digests.json`.
+fn package(root: &Path, id: &str, permissions: Value) {
+    let dir = root.join(id);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("manifest.json"), serde_json::to_vec_pretty(&manifest(id, permissions)).unwrap()).unwrap();
+    std::fs::write(dir.join("probe.wasm"), PROBE).unwrap();
+    let found = digest_of(&dir);
+    let pins_path = root.join("digests.json");
+    let mut pins: serde_json::Map<String, Value> = std::fs::read_to_string(&pins_path).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
+    pins.insert(id.into(), json!(found));
+    std::fs::write(pins_path, serde_json::to_vec(&pins).unwrap()).unwrap();
+}
+
+fn digest_of(dir: &Path) -> String {
+    let loader = key_extension_package::PackageLoader::new(Default::default(), key_extension_package::SignaturePolicy { require_signed_archives: true, allow_unsigned_development_directories: true });
+    loader.load_development_directory(dir, &key_extension_package::DenyAllSignatureVerifier).unwrap().content_sha256().to_hex()
+}
+
+fn host(packages: &[(&str, Value)]) -> (Arc<Host>, Arc<Main>, tempfile::TempDir) {
+    let root = tempfile::tempdir().unwrap();
+    for (id, permissions) in packages {
+        package(root.path(), id, permissions.clone());
+    }
+    let main = Arc::new(Main::default());
+    let host = Arc::new(Host::new(main.clone()).unwrap());
+    let (found, issues) = discover(root.path());
+    assert!(issues.is_empty(), "{issues:?}");
+    for p in found {
+        let id = p.manifest.id.clone();
+        host.add(p);
+        host.set_enabled(&id, true).unwrap();
+    }
+    (host, main, root)
+}
+
+const P: &str = "org.example.probe";
+
+#[test]
+fn actions_run_and_calls_leave_as_the_plugin() {
+    let (host, main, _root) = host(&[(P, granted())]);
+    let r = host.run_action(P, "org.example.probe.echo", &json!({"a": 1})).unwrap();
+    assert_eq!(r["params"], json!({"a": 1}));
+    let r = host.run_action(P, "org.example.probe.call", &json!({"action": "library.source.get", "params": {"id": "s1", "workspaceId": "w"}})).unwrap();
+    assert_eq!(r["ok"]["title"], "Stamped");
+    let calls = main.calls.lock().unwrap().clone();
+    assert_eq!(calls[0].0, P, "stamped with the plugin's id, never one the guest names");
+    assert_eq!(calls[0].1["action"], "library.source.get");
+    // A refusal comes back to the guest as an ordinary error value.
+    let r = host.run_action(P, "org.example.probe.call", &json!({"action": "library.source.delete", "params": {}})).unwrap();
+    assert!(r["error"]["code"].as_str().unwrap().ends_with("PermissionDenied"), "{r}");
+}
+
+#[test]
+fn typed_api_functions_call_their_catalogue_action() {
+    let (host, main, _root) = host(&[(P, granted())]);
+    let r = host.run_action(P, "org.example.probe.typed", &json!({"id": "s9", "workspaceId": "w1"})).unwrap();
+    assert_eq!(r["ok"]["id"], "s9");
+    let calls = main.calls.lock().unwrap().clone();
+    assert_eq!(calls[0].1["action"], "library.source.get");
+    assert_eq!(calls[0].1["params"], json!({"id": "s9", "workspaceId": "w1"}));
+}
+
+#[test]
+fn no_ambient_authority_and_network_only_to_granted_hosts() {
+    // The probe imports `net` and `key:api`: without those grants it cannot even start.
+    let (host, main, _root) = host(&[(P, json!([]))]);
+    let e = host.run_action(P, "org.example.probe.echo", &json!({})).unwrap_err();
+    assert_eq!(e.code, "permission_denied", "{e:?}");
+    assert!(e.message.contains("does not grant"), "{}", e.message);
+    assert!(main.calls.lock().unwrap().is_empty());
+
+    let (host, main, _root) = host_granted();
+    let ok = host.run_action(P, "org.example.probe.fetch", &json!({"url": "https://api.example.org/x"})).unwrap();
+    assert_eq!(ok["body"], "fetched");
+    for url in ["https://evil.test/x", "http://api.example.org/x", "https://example.org.evil.test/"] {
+        let r = host.run_action(P, "org.example.probe.fetch", &json!({"url": url})).unwrap();
+        assert!(r["error"]["code"].as_str().unwrap().ends_with("PermissionDenied"), "{url}: {r}");
+    }
+    let nets = main.calls.lock().unwrap().iter().filter(|(_, r)| r["kind"] == "net").count();
+    assert_eq!(nets, 1, "refused requests never reach main");
+}
+
+fn host_granted() -> (Arc<Host>, Arc<Main>, tempfile::TempDir) {
+    host(&[(P, granted())])
+}
+
+#[test]
+fn a_component_importing_wasi_files_cannot_start() {
+    // A core module that imports a WASI filesystem function, wrapped as a component.
+    let wit = "package test:ambient; interface files { read: func(path: string) -> list<u8>; } world ambient { import files; export key:api/actions@0.1.0; }";
+    let mut resolve = wit_parser::Resolve::default();
+    resolve.push_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("wit")).unwrap();
+    let pkg = resolve.push_str("ambient.wit", wit).unwrap();
+    let world = resolve.select_world(&[pkg], Some("ambient")).unwrap();
+    let mut module = wat::parse_str(
+        r#"(module
+            (import "test:ambient/files" "read" (func (param i32 i32 i32)))
+            (memory (export "memory") 1)
+            (func (export "cabi_realloc") (param i32 i32 i32 i32) (result i32) i32.const 8)
+            (func (export "key:api/actions@0.1.0#run") (param i32 i32 i32 i32) (result i32) i32.const 0))"#,
+    )
+    .unwrap();
+    wit_component::embed_component_metadata(&mut module, &resolve, world, wit_component::StringEncoding::UTF8).unwrap();
+    let component = wit_component::ComponentEncoder::default().module(&module).unwrap().encode().unwrap();
+    let root = tempfile::tempdir().unwrap();
+    package(root.path(), P, granted());
+    std::fs::write(root.path().join(P).join("probe.wasm"), &component).unwrap();
+    let digest = digest_of(&root.path().join(P));
+    let pkg = load_package(&root.path().join(P), Some(&digest)).unwrap();
+    let main = Arc::new(Main::default());
+    let host = Host::new(main).unwrap();
+    host.add(pkg);
+    host.set_enabled(P, true).unwrap();
+    let e = host.run_action(P, "org.example.probe.echo", &json!({})).unwrap_err();
+    assert!(e.message.contains("test:ambient/files") || e.message.contains("files"), "{e:?}");
+}
+
+#[test]
+fn time_and_memory_limits_stop_the_call_not_the_host() {
+    let (host, main, _root) = host_granted();
+    host.set_limits_for_tests(P, Limits { call_ms: 200, memory_mb: 32 });
+    let t = std::time::Instant::now();
+    let e = host.run_action(P, "org.example.probe.loop", &json!({})).unwrap_err();
+    assert_eq!(e.code, "timed_out", "{e:?}");
+    assert!(t.elapsed() < Duration::from_secs(5), "stopped near its limit, not later: {:?}", t.elapsed());
+    let e = host.run_action(P, "org.example.probe.grow", &json!({"mb": 64})).unwrap_err();
+    assert!(e.message.contains("memory limit"), "{e:?}");
+    // The host and a fresh instance carry on.
+    let r = host.run_action(P, "org.example.probe.echo", &json!({})).unwrap();
+    assert_eq!(r["calls"], 1, "a new instance after each crash");
+    let crashed: Vec<_> = main.events.lock().unwrap().iter().filter(|(n, _)| n == "plugin.crashed").map(|(_, p)| p["limit"].clone()).collect();
+    assert_eq!(crashed, vec![json!("time"), json!("memory")]);
+    // Raised limits let the same call through.
+    host.set_limits(P, Limits { call_ms: 5_000, memory_mb: 128 }).unwrap();
+    assert_eq!(host.run_action(P, "org.example.probe.grow", &json!({"mb": 64})).unwrap()["grew"], 64);
+    assert!(host.set_limits(P, Limits { call_ms: 100, memory_mb: 32 }).is_err(), "never below the defaults");
+}
+
+#[test]
+fn crashes_are_isolated_and_repeated_ones_quarantine() {
+    let other = "org.example.other";
+    let (host, main, _root) = host(&[(P, granted()), (other, granted())]);
+    for _ in 0..3 {
+        let e = host.run_action(P, "org.example.probe.trap", &json!({})).unwrap_err();
+        assert_eq!(e.code, "execution_failed");
+    }
+    let e = host.run_action(P, "org.example.probe.echo", &json!({})).unwrap_err();
+    assert_eq!(e.code, "plugin_disabled", "quarantined after three crashes: {e:?}");
+    assert_eq!(host.run_action(other, "org.example.other.echo", &json!({})).unwrap()["calls"], 1, "the neighbour is untouched");
+    assert!(main.events.lock().unwrap().iter().any(|(n, p)| n == "plugin.crashed" && p["quarantined"] == true));
+    // Turning it off and on clears the quarantine.
+    host.set_enabled(P, false).unwrap();
+    host.set_enabled(P, true).unwrap();
+    assert!(host.run_action(P, "org.example.probe.echo", &json!({})).is_ok());
+}
+
+#[test]
+fn instances_start_on_demand_and_unload_when_idle() {
+    let (host, main, _root) = host_granted();
+    assert_eq!(host.status()["plugins"][0]["loaded"], false);
+    host.run_action(P, "org.example.probe.echo", &json!({})).unwrap();
+    assert_eq!(host.run_action(P, "org.example.probe.echo", &json!({})).unwrap()["calls"], 2);
+    assert_eq!(host.status()["plugins"][0]["loaded"], true);
+    assert!(host.unload(P));
+    assert_eq!(host.status()["plugins"][0]["loaded"], false);
+    assert_eq!(host.run_action(P, "org.example.probe.echo", &json!({})).unwrap()["calls"], 1);
+    let usage: Vec<_> = main.events.lock().unwrap().iter().filter(|(n, _)| n == "plugin.usage").map(|(_, p)| p.clone()).collect();
+    assert_eq!(usage.len(), 3);
+    assert!(usage.iter().all(|u| u["pluginId"] == P && u["memoryBytes"].as_u64().unwrap() > 0));
+    // A turned-off plugin is refused and unloaded.
+    host.set_enabled(P, false).unwrap();
+    assert_eq!(host.run_action(P, "org.example.probe.echo", &json!({})).unwrap_err().code, "plugin_disabled");
+}
+
+#[test]
+fn packages_must_match_their_pinned_digest() {
+    let root = tempfile::tempdir().unwrap();
+    package(root.path(), P, granted());
+    let (found, issues) = discover(root.path());
+    assert_eq!(found.len(), 1, "{issues:?}");
+    // One changed byte in the component.
+    let mut tampered = PROBE.to_vec();
+    let last = tampered.len() - 1;
+    tampered[last] ^= 1;
+    std::fs::write(root.path().join(P).join("probe.wasm"), tampered).unwrap();
+    let (found, issues) = discover(root.path());
+    assert!(found.is_empty());
+    assert!(issues[0].contains("does not match its pinned digest"), "{issues:?}");
+    // No pin at all.
+    std::fs::remove_file(root.path().join("digests.json")).unwrap();
+    let (found, issues) = discover(root.path());
+    assert!(found.is_empty() && issues[0].contains("no pinned digest"), "{issues:?}");
+}
+
+#[test]
+fn logs_reach_main_as_the_plugin() {
+    let (host, main, _root) = host_granted();
+    host.run_action(P, "org.example.probe.log", &json!({})).unwrap();
+    let logs: Vec<_> = main.events.lock().unwrap().iter().filter(|(n, _)| n == "plugin.log").map(|(_, p)| p.clone()).collect();
+    assert_eq!(logs, vec![json!({"pluginId": P, "level": "info", "message": "probe says hello"})]);
+}

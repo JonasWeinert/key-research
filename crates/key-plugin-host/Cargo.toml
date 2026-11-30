@@ -1,0 +1,32 @@
+[package]
+name = "key-plugin-host"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "Key's WebAssembly plugin host: runs WASM components under the kernel's grants and safety limits"
+publish = false
+
+[[bin]]
+name = "key-plugin-host"
+path = "src/main.rs"
+
+[dependencies]
+key-actions = { path = "../key-actions" }
+base64 = "0.22"
+key-extension-package = { path = "../key-extension-package" }
+key-extension-wasm = { path = "../key-extension-wasm" }
+key-plugin-api = { path = "../key-plugin-api" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+url = { workspace = true }
+# The same pinned engine as key-extension-wasm; bindgen! names the crate directly.
+wasmtime = { version = "=45.0.1", default-features = false, features = ["anyhow", "component-model", "cranelift", "runtime", "std"] }
+
+[dev-dependencies]
+tempfile = { workspace = true }
+wat = "1.253.0"
+wit-component = "0.254.0"
+wit-parser = "0.254.0"
+
+[lints.rust]
+unsafe_code = "forbid"

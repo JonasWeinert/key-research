@@ -1,0 +1,89 @@
+//! A test plugin that does what each action's name says, including the things the host must
+//! stop: endless loops, unbounded memory, traps, ungranted network.
+wit_bindgen::generate!({
+    inline: "package key:probe; world probe { include key:plugin/plugin@0.1.0; import key:api/%library-source@0.1.0; }",
+    path: "../../wit",
+    world: "key:probe/probe",
+    generate_all,
+});
+
+use exports::key::plugin::{handlers, lifecycle};
+use key::api::types::{ActionError, ErrorCode};
+use serde_json::{Value, json};
+use std::sync::atomic::{AtomicU64, Ordering};
+
+static CALLS: AtomicU64 = AtomicU64::new(0);
+static mut HOARD: Vec<Vec<u8>> = Vec::new();
+
+struct Probe;
+
+fn fail(action: &str, message: impl Into<String>) -> ActionError {
+    ActionError { action: action.into(), code: ErrorCode::ExecutionFailed, message: message.into() }
+}
+
+impl lifecycle::Guest for Probe {
+    fn activate(_reason: String) {}
+    fn deactivate() {}
+}
+
+impl handlers::Guest for Probe {
+    fn run_action(name: String, params: String) -> Result<String, ActionError> {
+        let p: Value = serde_json::from_str(&params).unwrap_or(Value::Null);
+        let verb = name.rsplit('.').next().unwrap_or_default();
+        let calls = CALLS.fetch_add(1, Ordering::Relaxed) + 1;
+        match verb {
+            "echo" => Ok(json!({"params": p, "calls": calls}).to_string()),
+            "loop" => {
+                let mut x: u64 = 1;
+                loop {
+                    x = x.wrapping_mul(6364136223846793005).wrapping_add(1);
+                    if x == 0 {
+                        return Ok(x.to_string());
+                    }
+                }
+            }
+            "grow" => {
+                let mb = p["mb"].as_u64().unwrap_or(64) as usize;
+                for _ in 0..mb {
+                    // SAFETY-free: single-threaded guest, the hoard only grows.
+                    #[allow(static_mut_refs)]
+                    unsafe { HOARD.push(vec![1u8; 1 << 20]) };
+                }
+                Ok(json!({"grew": mb}).to_string())
+            }
+            "trap" => panic!("probe asked to trap"),
+            "call" => {
+                let action = p["action"].as_str().unwrap_or_default();
+                match key::api::actions::run(action, &p["params"].to_string()) {
+                    Ok(r) => Ok(json!({"ok": serde_json::from_str::<Value>(&r).unwrap_or(Value::Null)}).to_string()),
+                    Err(e) => Ok(json!({"error": {"code": format!("{:?}", e.code), "message": e.message}}).to_string()),
+                }
+            }
+            "typed" => {
+                let params = key::api::library_source::GetParams {
+                    id: p["id"].as_str().unwrap_or_default().into(),
+                    workspace_id: p["workspaceId"].as_str().unwrap_or_default().into(),
+                };
+                match key::api::library_source::get(&params) {
+                    Ok(r) => Ok(json!({"ok": serde_json::from_str::<Value>(&r).unwrap_or(Value::Null)}).to_string()),
+                    Err(e) => Ok(json!({"error": {"code": format!("{:?}", e.code), "message": e.message}}).to_string()),
+                }
+            }
+            "fetch" => {
+                use key::plugin::net::{Method, Request};
+                let request = Request { method: Method::Get, url: p["url"].as_str().unwrap_or_default().into(), headers: vec![], body: None, secret: None };
+                match key::plugin::net::fetch(&request) {
+                    Ok(r) => Ok(json!({"status": r.status, "body": String::from_utf8_lossy(&r.body)}).to_string()),
+                    Err(e) => Ok(json!({"error": {"code": format!("{:?}", e.code), "message": e.message}}).to_string()),
+                }
+            }
+            "log" => {
+                key::plugin::log::write(key::plugin::log::Level::Info, "probe says hello");
+                Ok("{}".into())
+            }
+            _ => Err(fail(&name, "unknown probe action")),
+        }
+    }
+}
+
+export!(Probe);

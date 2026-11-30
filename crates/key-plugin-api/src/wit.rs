@@ -106,7 +106,7 @@ pub fn catalogue_wit(catalogue: &Value, package: &str) -> Result<String, String>
     let mut out = String::new();
     let _ = writeln!(out, "package {package};\n");
     out.push_str(
-        "interface types {\n    /// A JSON document, validated by the kernel against the action's schema.\n    type json = string;\n    enum error-code { unknown-action, invalid-params, target-unavailable, execution-failed, permission-denied }\n    record action-error { action: string, code: error-code, message: string }\n}\n",
+        "interface types {\n    /// A JSON document, validated by the kernel against the action's schema.\n    type json = string;\n    enum error-code { unknown-action, invalid-params, target-unavailable, execution-failed, permission-denied, timed-out }\n    record action-error { action: string, code: error-code, message: string }\n}\n",
     );
     for (namespace, actions) in &by_namespace {
         let _ = writeln!(

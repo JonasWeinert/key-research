@@ -9,7 +9,7 @@ use std::{
 };
 
 use wasmtime::{
-    Config, Engine, Store, StoreLimits, StoreLimitsBuilder, Trap,
+    Config, Engine, ResourceLimiter, Store, StoreLimits, StoreLimitsBuilder, Trap,
     component::{Component, Linker},
 };
 
@@ -94,7 +94,7 @@ impl WasmRuntime {
             .build();
         let mut store = Store::new(
             &self.inner.engine,
-            Sandboxed { store_limits, budget: InvocationBudget::new(limits), limits: limits.clone(), host },
+            Sandboxed { store_limits: Metered { inner: store_limits, memory_bytes: 0 }, budget: InvocationBudget::new(limits), limits: limits.clone(), host },
         );
         store.limiter(|state| &mut state.store_limits);
         store
@@ -121,18 +121,56 @@ impl WasmRuntime {
 
 /// A store's data: the sandbox's own limits and budget, and the host's state.
 pub struct Sandboxed<T> {
-    store_limits: StoreLimits,
+    store_limits: Metered,
     pub budget: InvocationBudget,
     pub limits: WasmRuntimeLimits,
     pub host: T,
 }
 
 impl<T> Sandboxed<T> {
-    /// Current linear-memory and table bytes are not exposed by wasmtime's limiter; hosts
-    /// read memory through the instance's exports when they need a figure.
     #[must_use]
     pub fn limits(&self) -> &WasmRuntimeLimits {
         &self.limits
+    }
+
+    /// Linear memory the instance holds now (every memory it grew), for the activity ledger.
+    #[must_use]
+    pub fn memory_bytes(&self) -> usize {
+        self.store_limits.memory_bytes
+    }
+}
+
+/// wasmtime's store limits, counting the memory they allowed.
+struct Metered {
+    inner: StoreLimits,
+    memory_bytes: usize,
+}
+
+impl ResourceLimiter for Metered {
+    fn memory_growing(&mut self, current: usize, desired: usize, maximum: Option<usize>) -> wasmtime::Result<bool> {
+        let allowed = self.inner.memory_growing(current, desired, maximum)?;
+        if allowed {
+            self.memory_bytes = self.memory_bytes.saturating_add(desired.saturating_sub(current));
+        }
+        Ok(allowed)
+    }
+    fn memory_grow_failed(&mut self, error: wasmtime::Error) -> wasmtime::Result<()> {
+        self.inner.memory_grow_failed(error)
+    }
+    fn table_growing(&mut self, current: usize, desired: usize, maximum: Option<usize>) -> wasmtime::Result<bool> {
+        self.inner.table_growing(current, desired, maximum)
+    }
+    fn table_grow_failed(&mut self, error: wasmtime::Error) -> wasmtime::Result<()> {
+        self.inner.table_grow_failed(error)
+    }
+    fn instances(&self) -> usize {
+        self.inner.instances()
+    }
+    fn tables(&self) -> usize {
+        self.inner.tables()
+    }
+    fn memories(&self) -> usize {
+        self.inner.memories()
     }
 }
 
