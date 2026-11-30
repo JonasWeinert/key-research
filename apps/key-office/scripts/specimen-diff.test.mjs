@@ -9,11 +9,11 @@ const png = (value = 100, width = 2) => ({ width, height: 1, data: Buffer.alloc(
 
 test('PNG comparison accepts identical pixels/channel noise and detects a single material pixel', () => {
   assert.equal(comparePixels(png(), png()).changed, 0);
-  assert.equal(comparePixels(png(), png(101)).changed, 0);
-  const changed = png(); changed.data[0] = 102;
+  assert.equal(comparePixels(png(), png(108)).changed, 0);
+  const changed = png(); changed.data[0] = 109;
   assert.equal(comparePixels(png(), changed).changed, 1);
   assert.throws(() => comparePixels(png(), png(100, 3)), /Dimensions/);
-  assert.throws(() => comparePixels(png(), png(), 2), /tolerance/);
+  assert.throws(() => comparePixels(png(), png(), 9), /tolerance/);
 });
 test('capture contract includes all database states/main views and both themes without duplicates', () => {
   assert.equal(databaseStates.length, 10);

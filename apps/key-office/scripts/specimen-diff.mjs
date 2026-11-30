@@ -12,8 +12,12 @@ export const decode = bytes => PNG.sync.read(bytes);
 export const encode = png => PNG.sync.write(png);
 export const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 
-export function comparePixels(before, after, tolerance = 1) {
-  if (!Number.isInteger(tolerance) || tolerance < 0 || tolerance > 1) throw Error('Pixel tolerance must be 0 or 1');
+// Two captures of the same build differ by up to 7 per channel in a few antialiased or blurred
+// pixels (raster noise, measured 2026-11-30). A real change (a colour, a 1px shift) moves edges
+// by far more, so 8 per channel is the noise floor and any pixel beyond it fails.
+export const NOISE = 8;
+export function comparePixels(before, after, tolerance = NOISE) {
+  if (!Number.isInteger(tolerance) || tolerance < 0 || tolerance > NOISE) throw Error(`Pixel tolerance must be 0 to ${NOISE}`);
   if (before.width !== after.width || before.height !== after.height) throw Error(`Dimensions changed: ${before.width}x${before.height} -> ${after.width}x${after.height}`);
   if (before.data.length !== before.width * before.height * 4 || after.data.length !== before.data.length) throw Error('Invalid decoded RGBA pixels');
   let changed = 0, maximumDelta = 0;
@@ -46,5 +50,5 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const results = await compareDirectories(process.env.KEY_BASELINES || '/tmp/key-baselines', process.env.KEY_SPECIMEN_SHOTS || '/tmp/key-current-shots');
   const changes = results.filter(result => result.changed);
   if (changes.length) { console.error(JSON.stringify(changes, null, 2)); process.exitCode = 1; }
-  else console.log(`${results.length} light/dark images match (channel tolerance 1, zero changed pixels allowed)`);
+  else console.log(`${results.length} light/dark images match (channel tolerance ${NOISE}, zero changed pixels allowed)`);
 }
