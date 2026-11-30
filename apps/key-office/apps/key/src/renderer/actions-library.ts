@@ -85,6 +85,11 @@ export interface LibraryActionContract {
   "library.database.rollupFields": [DatabaseId & { relation: string }, { fields: DB["DatabaseRollupField"][] }];
   "library.database.apply": [DatabaseId & { baseRevision: number; ops: DB["DatabaseOp"][] }, DB["DatabaseApply"]];
   "library.database.residency": [DatabaseId & { state: DB["DatabaseResidency"] }, null];
+  "library.database.addChoices": [DatabaseId & { item: DB["DatabaseRef"] }, DB["DatabaseAddChoices"]];
+  "library.database.addMatching": [DatabaseId & { kind: string; filters?: DB["DatabaseFilterToken"][] | null; keepAdding?: string | null }, DB["DatabaseAddResult"]];
+  "library.database.autoAddRules": [DatabaseId, DB["DatabaseAutoAddRule"][]];
+  "library.database.removeAutoAdd": [DatabaseId & { ruleId: string }, boolean];
+  "library.item.view": [{ item: DB["DatabaseRef"] }, DB["ItemView"]];
   "library.links.highlightUses": [{ sourceId: string; highlightId: string }, import("./highlight-usage").HighlightUse[]];
   "library.fill.recipes": [Empty, Recipe[]];
   "library.fill.starters": [Empty, Recipe[]];
