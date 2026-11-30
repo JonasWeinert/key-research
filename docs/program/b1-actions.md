@@ -199,6 +199,9 @@ tests and explicit reviewer integration checks for those.
   adapters call full host dispatch. Existing completed 12a–d, 12e–i and 12j–q entries are
   grouped with their original evidence retained, keeping 25 checklist entries. The failing
   native-select diff remains under investigation; no pending UI entry is certified.
+  Workspace settings (12ab) retains the host's existing reset coercions as explicit JSON
+  values inside closed patch field names. The handler remains the sole policy; setting
+  reads may migrate defaults and correctly advertise mutation. Completed 12y/z are grouped.
 - Item 11 is split into contract (11a), main ownership/routing (11b), renderer transport
   (11c), then real-view integration (11). The first three change no view or control and
   have independent headless tests. Item 11 and all later UI items still require the
@@ -334,12 +337,12 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   adapter calls rejected; 83 focused final cases, full typecheck/theme check, Electron
   bundle and static main-view/web builds passed. Only specimen host adapters changed
   alongside the three data adapters; no CSS, labels or markup changed.
-- [x] 12y Add typed workspace project list/create/membership contracts.
+- [x] 12y/z Add typed workspace project list/create/membership and record contracts.
   Test: library_projects closed/exact-JSON/workspace/schema/routes; real-host initialized
   folder/name/order/idempotent membership/foreign-key failure parity; full typecheck.
   Passed: all 49 portable tests, all 17 real-host action tests, 22 main/contract cases
   and full workspace typecheck. No control or stylesheet changed.
-- [x] 12z Add typed workspace record get/list/save contracts.
+  Item 12z added typed workspace record get/list/save contracts separately in 25874624.
   Test: library_records closed/exact-JSON/default/schema/routes; real-host revision fences,
   failed-save atomicity, kinds, FTS/project/paging parity and unchanged bodies; typecheck.
   Passed: all 52 portable tests and the real-host record test. Full workspace typecheck
@@ -351,6 +354,13 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   typecheck. Source fixtures prove report/Markdown parity, selective bulk queuing, exact
   cleanup of analysis/references/citations and the existing missing-id success behavior.
   No model, PDF extraction, provider or network request ran; no control changed.
+- [x] 12ab Add typed workspace settings read/update contracts.
+  Test: library_settings closed nested names/exact JSON/reset/schema/routes; real-host
+  legacy-default migration, inheritance/coercion, failed-update atomicity and persistence;
+  full typecheck. Both actions declare writes because reads can migrate old defaults.
+  Passed: all 58 portable tests, all 20 real-host action tests, 68 focused TS cases,
+  full workspace typecheck and final Electron test typecheck. Catalogue delivery tests
+  preserve record-save/membership notifications and silence for legacy silent operations.
 - [ ] 12 Migrate remaining shell/library/notes commands and controls to catalogue calls.
   Test: focus/remap/selection/note suites, undo/indexing tests and pixel diff (3b, 11).
 - [ ] 13 Migrate files/terminal/media/import/citation controls, adding their Rust specs.

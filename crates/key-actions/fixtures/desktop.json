@@ -7027,6 +7027,129 @@
         "workspace"
       ],
       "target": "desktop"
+    },
+    {
+      "name": "library.settings.get",
+      "title": "Read workspace settings",
+      "description": "Read own, app and effective workspace settings through the existing handler. This may persist the one-time migration of legacy app defaults, so it is a mutating action.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "properties": {
+          "app": {
+            "type": "object"
+          },
+          "effective": {
+            "type": "object"
+          },
+          "own": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "own",
+          "app",
+          "effective"
+        ],
+        "type": "object"
+      },
+      "contexts": [
+        "workspace"
+      ],
+      "target": "desktop"
+    },
+    {
+      "name": "library.settings.update",
+      "title": "Update workspace settings",
+      "description": "Apply explicitly named workspace settings with the existing validation, default inheritance, OpenAlex preference and indexing power-policy effects. Omitted fields remain unchanged; existing JSON coercions stay in the host.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "patch": {
+            "additionalProperties": false,
+            "properties": {
+              "addFromSource": {
+                "description": "ask, origin or library; empty/non-text JSON retains the existing ask default."
+              },
+              "battery": {
+                "description": "low, battery or never; empty/non-text JSON retains the existing inherited-default coercion."
+              },
+              "citationLocale": {
+                "description": "Locale or null; existing handler trims text and treats other JSON as inherited."
+              },
+              "citationStyle": {
+                "description": "Style id or null; existing handler trims text and treats other JSON as inherited."
+              },
+              "findPdfOnAdd": {
+                "description": "Boolean; null and other JSON retain the existing false coercion."
+              },
+              "lookups": {
+                "description": "Boolean or null; other JSON retains the existing inherited-default coercion."
+              }
+            },
+            "type": "object"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "patch"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "properties": {
+          "app": {
+            "type": "object"
+          },
+          "effective": {
+            "type": "object"
+          },
+          "own": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "own",
+          "app",
+          "effective"
+        ],
+        "type": "object"
+      },
+      "contexts": [
+        "workspace"
+      ],
+      "target": "desktop"
     }
   ]
 }

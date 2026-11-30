@@ -78,3 +78,24 @@ it("keeps out-of-order completions on each request's workspace and normalized sa
     ["note-changed", { workspaceId: "two", noteId: "b", sourceId: undefined }], ["note-changed", { workspaceId: "one", noteId: "a", sourceId: "s" }],
   ]);
 });
+it("retains record and project notifications while workspace and analysis reads stay silent", async () => {
+  for (const [action, command, args, events] of [
+    ["library.records.save", "workspace_save_record", { id: "r", kind: "page", title: "Proof", properties: {}, body: "", expectedRevision: 1 }, ["library-changed"]],
+    ["library.projects.membership", "workspace_set_project_membership", { projectId: "p", recordId: "r", present: false }, ["library-changed"]],
+    ["library.projects.create", "workspace_create_project", { name: "Research" }, []],
+    ["library.projects.list", "workspace_projects", {}, []],
+    ["library.records.get", "workspace_record", { id: "r" }, []],
+    ["library.records.list", "workspace_records", { projectId: "p" }, []],
+    ["library.settings.get", "store_workspace_settings", {}, []],
+    ["library.settings.update", "store_workspace_settings", { patch: { lookups: false } }, []],
+    ["library.source.analysis", "store_analysis", { id: "s" }, []],
+    ["library.source.markdown", "store_markdown", { id: "s" }, []],
+  ] as const) {
+    const transport = vi.fn(async (method: string): Promise<unknown> => method === "actions_list" ? desktop : { ok: true, result: null, dispatch: { command, args } });
+    const fixture = catalogue(transport as ActionHosts["desktop"]);
+    expect(await fixture.service.reply(action, { workspaceId: "two", ...args })).toEqual({ ok: true, result: null });
+    expect(transport).toHaveBeenLastCalledWith("actions_run", { action, params: { workspaceId: "two", ...args } }, "two");
+    expect(fixture.events.map(event => event[0])).toEqual(events);
+    expect(fixture.followed).toEqual([]);
+  }
+});

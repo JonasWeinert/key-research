@@ -702,6 +702,73 @@ mod tests {
     }
 
     #[test]
+    fn actions_settings_keep_legacy_migration_inheritance_resets_and_failed_update_atomicity() {
+        with_workspace_action_host(true, |root, legacy, reply| {
+            let run = |name: &str, args: Value| {
+                let result = reply(name, args);
+                assert_eq!(result["ok"], true, "{result}");
+                result["result"].clone()
+            };
+            let store = key_store::Store::open(root.join(".key")).unwrap();
+            assert!(store.meta("settings.workspace").unwrap().is_none());
+            let initial = run("library.settings.get", json!({}));
+            let migrated = store.meta("settings.workspace").unwrap().unwrap();
+            assert!(initial["own"]["findPdfOnAdd"].is_boolean());
+            assert!(initial["own"]["addFromSource"].is_string());
+            assert_eq!(initial, legacy("store_workspace_settings", json!({})));
+            assert_eq!(store.meta("settings.workspace").unwrap().unwrap(), migrated);
+            let changed = run(
+                "library.settings.update",
+                json!({"patch":{"citationStyle":"  apa  ","citationLocale":" en-GB ","lookups":false,"findPdfOnAdd":true,"addFromSource":"origin","battery":"never"}}),
+            );
+            assert_eq!(changed["own"]["citationStyle"], "apa");
+            assert_eq!(changed["effective"]["citationLocale"], "en-GB");
+            assert_eq!(changed["effective"]["lookups"], false);
+            assert_eq!(changed["effective"]["findPdfOnAdd"], true);
+            assert_eq!(changed["effective"]["addFromSource"], "origin");
+            assert_eq!(changed["effective"]["battery"], "never");
+            for patch in [
+                json!({"citationLocale":"fr-FR"}),
+                json!({}),
+                json!({"citationStyle":null,"citationLocale":null,"lookups":null,"findPdfOnAdd":false,"addFromSource":"library","battery":"low"}),
+                json!({"citationStyle":"","citationLocale":" ","lookups":false,"addFromSource":"","battery":""}),
+                json!({"citationStyle":false,"citationLocale":[],"lookups":"false","findPdfOnAdd":{},"addFromSource":7,"battery":false}),
+            ] {
+                let args = json!({"patch":patch});
+                let result = run("library.settings.update", args.clone());
+                assert_eq!(result, legacy("store_workspace_settings", args));
+                assert_eq!(result, run("library.settings.get", json!({})));
+            }
+            let inherited = run("library.settings.get", json!({}));
+            for field in ["citationStyle", "citationLocale", "lookups"] {
+                assert_eq!(inherited["own"][field], Value::Null);
+                assert_eq!(inherited["effective"][field], inherited["app"][field]);
+            }
+            assert_eq!(inherited["effective"]["findPdfOnAdd"], false);
+            assert_eq!(inherited["effective"]["addFromSource"], "ask");
+            assert_eq!(inherited["effective"]["battery"], "low");
+            let before = store.meta("settings.workspace").unwrap().unwrap();
+            for patch in [
+                json!({"citationStyle":"bad/path"}),
+                json!({"citationLocale":"bad_locale"}),
+                json!({"addFromSource":"elsewhere","lookups":true}),
+                json!({"battery":"invalid","citationStyle":"apa"}),
+            ] {
+                let result = reply("library.settings.update", json!({"patch":patch}));
+                assert_eq!(result["ok"], false);
+                assert_eq!(result["error"]["code"], "execution_failed");
+                assert_eq!(store.meta("settings.workspace").unwrap().unwrap(), before);
+                assert_eq!(run("library.settings.get", json!({})), inherited);
+            }
+            let reopened = key_store::Store::open(root.join(".key")).unwrap();
+            assert_eq!(
+                reopened.meta("settings.workspace").unwrap().unwrap(),
+                before
+            );
+        });
+    }
+
+    #[test]
     fn actions_query_real_sources_facets_and_indexed_notes_with_legacy_parity() {
         with_action_host(|legacy, run| {
             let source = run(
