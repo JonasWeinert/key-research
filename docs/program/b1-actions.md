@@ -542,6 +542,17 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   anchors, links, annotations, web metadata); media-annotations/media-open/MediaImport before
   (B1_LEGACY=1) and after, media-routing; renderer suite; typecheck.
   Gate: /tmp/b1f-shots-4 at 403b56d7, 110 images, zero changed.
+- [x] 13e Bibliography files, citation keys and automatic exports: 19 typed actions
+  (`library.bibliography.preview/import/progress/history/undo/export/copy/upsert`,
+  `library.citationKey.get/set/pin/regenerate/pattern/setPattern/preview`,
+  `library.autoExport.targets/save/remove/run`). The import and export sheets, the source's key
+  row, Workspace Settings › Citations & export, the auto-export status item, Copy BibTeX (source
+  page, selection panel, share menu, Inbox works) and DOCX embedded-work import call them. Fixed a
+  real bug: `store_biblio_progress` answered `{"Ok": …}` (a serialized Result), so a running import
+  showed "undefined…"; it now answers the progress or null. Tests: key-actions library_biblio;
+  host bibliography test (import, copy/export formats, .bib upsert, keys, pattern, auto-export
+  file written, undo); actions-biblio-views before (B1_LEGACY=1) and after; office/integration;
+  renderer suite 761 cases; typecheck. Gate: /tmp/b1f-shots-5 at 878f6a80, 110 images, zero changed.
 - [ ] 14 Migrate database apply/schema/cell/view controls and remaining commands.
   Test: database action/keyboard/paging/undo suites and database pixel diff (3b, 11).
 - [ ] 15 Migrate canvas/review/source-details/metadata actions and commands.
