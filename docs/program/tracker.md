@@ -115,7 +115,6 @@ Reading Time example and the developer loader, all on K1's gate and ledger. Open
 | Re-run `measure.cjs` on an idle machine (the recorded numbers were taken under load 8–15) | verify |
 | Phase 3: sideloading, the install sheet and grants UI, the directory, signing | parked |
 
-## Structural UI (after B1 item 18)
 ## Structural UI (K4, `wave/k4-ui`)
 
 Done:
