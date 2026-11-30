@@ -1,0 +1,461 @@
+{
+  "version": "0.1",
+  "components": {
+    "Stack": {
+      "props": {
+        "direction": {
+          "type": "enum",
+          "values": [
+            "vertical",
+            "horizontal"
+          ]
+        },
+        "gap": {
+          "type": "enum",
+          "values": [
+            "none",
+            "small",
+            "medium",
+            "large"
+          ]
+        },
+        "align": {
+          "type": "enum",
+          "values": [
+            "start",
+            "center",
+            "end",
+            "stretch"
+          ]
+        }
+      },
+      "slots": [],
+      "container": true
+    },
+    "Section": {
+      "props": {
+        "title": {
+          "type": "string"
+        },
+        "footer": {
+          "type": "string"
+        }
+      },
+      "slots": [
+        "accessory"
+      ],
+      "container": true
+    },
+    "Form": {
+      "props": {
+        "onSubmit": {
+          "type": "handler"
+        }
+      },
+      "slots": [],
+      "container": true
+    },
+    "FieldRow": {
+      "props": {
+        "label": {
+          "type": "string"
+        },
+        "explanation": {
+          "type": "string"
+        }
+      },
+      "slots": [
+        "control"
+      ],
+      "container": false
+    },
+    "Toolbar": {
+      "props": {},
+      "slots": [],
+      "container": true
+    },
+    "Divider": {
+      "props": {},
+      "slots": [],
+      "container": false
+    },
+    "Text": {
+      "props": {
+        "text": {
+          "type": "string"
+        },
+        "style": {
+          "type": "enum",
+          "values": [
+            "body",
+            "caption",
+            "headline",
+            "title",
+            "monospaced"
+          ]
+        },
+        "tone": {
+          "type": "enum",
+          "values": [
+            "default",
+            "secondary",
+            "accent",
+            "success",
+            "warning",
+            "danger"
+          ]
+        },
+        "lines": {
+          "type": "number"
+        },
+        "selectable": {
+          "type": "bool"
+        }
+      },
+      "slots": [],
+      "container": false
+    },
+    "Markdown": {
+      "props": {
+        "source": {
+          "type": "string"
+        }
+      },
+      "slots": [],
+      "container": false
+    },
+    "Code": {
+      "props": {
+        "text": {
+          "type": "string"
+        },
+        "language": {
+          "type": "string"
+        }
+      },
+      "slots": [],
+      "container": false
+    },
+    "Icon": {
+      "props": {
+        "name": {
+          "type": "string"
+        },
+        "tone": {
+          "type": "enum",
+          "values": [
+            "default",
+            "secondary",
+            "accent",
+            "success",
+            "warning",
+            "danger"
+          ]
+        }
+      },
+      "slots": [],
+      "container": false
+    },
+    "Image": {
+      "props": {
+        "src": {
+          "type": "string"
+        },
+        "alt": {
+          "type": "string"
+        },
+        "width": {
+          "type": "number"
+        },
+        "height": {
+          "type": "number"
+        }
+      },
+      "slots": [],
+      "container": false
+    },
+    "Badge": {
+      "props": {
+        "text": {
+          "type": "string"
+        },
+        "tone": {
+          "type": "enum",
+          "values": [
+            "neutral",
+            "info",
+            "success",
+            "warning",
+            "danger"
+          ]
+        }
+      },
+      "slots": [],
+      "container": false
+    },
+    "Button": {
+      "props": {
+        "title": {
+          "type": "string"
+        },
+        "icon": {
+          "type": "string"
+        },
+        "variant": {
+          "type": "enum",
+          "values": [
+            "primary",
+            "secondary",
+            "ghost",
+            "danger"
+          ]
+        },
+        "disabled": {
+          "type": "bool"
+        },
+        "onPress": {
+          "type": "handler"
+        },
+        "action": {
+          "type": "action"
+        }
+      },
+      "slots": [],
+      "container": false
+    },
+    "IconButton": {
+      "props": {
+        "icon": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "disabled": {
+          "type": "bool"
+        },
+        "onPress": {
+          "type": "handler"
+        },
+        "action": {
+          "type": "action"
+        }
+      },
+      "slots": [],
+      "container": false
+    },
+    "TextField": {
+      "props": {
+        "value": {
+          "type": "string"
+        },
+        "placeholder": {
+          "type": "string"
+        },
+        "disabled": {
+          "type": "bool"
+        },
+        "onChange": {
+          "type": "handler"
+        },
+        "onSubmit": {
+          "type": "handler"
+        }
+      },
+      "slots": [],
+      "container": false
+    },
+    "SearchField": {
+      "props": {
+        "value": {
+          "type": "string"
+        },
+        "placeholder": {
+          "type": "string"
+        },
+        "onChange": {
+          "type": "handler"
+        },
+        "onSubmit": {
+          "type": "handler"
+        }
+      },
+      "slots": [],
+      "container": false
+    },
+    "TextArea": {
+      "props": {
+        "value": {
+          "type": "string"
+        },
+        "placeholder": {
+          "type": "string"
+        },
+        "rows": {
+          "type": "number"
+        },
+        "onChange": {
+          "type": "handler"
+        }
+      },
+      "slots": [],
+      "container": false
+    },
+    "Checkbox": {
+      "props": {
+        "label": {
+          "type": "string"
+        },
+        "checked": {
+          "type": "bool"
+        },
+        "disabled": {
+          "type": "bool"
+        },
+        "onChange": {
+          "type": "handler"
+        }
+      },
+      "slots": [],
+      "container": false
+    },
+    "Switch": {
+      "props": {
+        "checked": {
+          "type": "bool"
+        },
+        "disabled": {
+          "type": "bool"
+        },
+        "onChange": {
+          "type": "handler"
+        }
+      },
+      "slots": [],
+      "container": false
+    },
+    "Select": {
+      "props": {
+        "value": {
+          "type": "string"
+        },
+        "options": {
+          "type": "options"
+        },
+        "disabled": {
+          "type": "bool"
+        },
+        "onChange": {
+          "type": "handler"
+        }
+      },
+      "slots": [],
+      "container": false
+    },
+    "Segmented": {
+      "props": {
+        "value": {
+          "type": "string"
+        },
+        "options": {
+          "type": "options"
+        },
+        "onChange": {
+          "type": "handler"
+        }
+      },
+      "slots": [],
+      "container": false
+    },
+    "List": {
+      "props": {
+        "selection": {
+          "type": "selection"
+        },
+        "onSelect": {
+          "type": "handler"
+        },
+        "onOpen": {
+          "type": "handler"
+        },
+        "emptyTitle": {
+          "type": "string"
+        }
+      },
+      "slots": [],
+      "container": true
+    },
+    "ListRow": {
+      "props": {
+        "title": {
+          "type": "string"
+        },
+        "subtitle": {
+          "type": "string"
+        },
+        "icon": {
+          "type": "string"
+        },
+        "onPress": {
+          "type": "handler"
+        }
+      },
+      "slots": [
+        "trailing"
+      ],
+      "container": false
+    },
+    "ItemRow": {
+      "props": {
+        "itemId": {
+          "type": "string"
+        },
+        "onPress": {
+          "type": "handler"
+        }
+      },
+      "slots": [
+        "trailing"
+      ],
+      "container": false
+    },
+    "EmptyState": {
+      "props": {
+        "title": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        },
+        "icon": {
+          "type": "string"
+        }
+      },
+      "slots": [
+        "actions"
+      ],
+      "container": false
+    },
+    "Progress": {
+      "props": {
+        "value": {
+          "type": "number"
+        },
+        "label": {
+          "type": "string"
+        }
+      },
+      "slots": [],
+      "container": false
+    },
+    "Spinner": {
+      "props": {
+        "label": {
+          "type": "string"
+        }
+      },
+      "slots": [],
+      "container": false
+    }
+  }
+}

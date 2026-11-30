@@ -24993,6 +24993,1539 @@
         "workspace"
       ],
       "target": "desktop"
+    },
+    {
+      "name": "plugin.data.declare",
+      "title": "Declare plugin data",
+      "description": "Record the plugin's data declaration (its manifest's data section: version, item fields, collections, indexes, queryable fields) and build its JSON-path indexes. The kernel calls it when the plugin is enabled; a dormant plugin's data is reattached. Runs as the calling plugin, which the kernel names; it is never a parameter.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "type": "object"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "data"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "properties": {
+          "bytes": {
+            "type": "integer"
+          },
+          "cacheRecords": {
+            "type": "integer"
+          },
+          "fields": {
+            "type": "integer"
+          },
+          "overQuota": {
+            "type": "boolean"
+          },
+          "plugin": {
+            "type": "string"
+          },
+          "quotaBytes": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "records": {
+            "type": "integer"
+          },
+          "state": {
+            "enum": [
+              "active",
+              "dormant",
+              "deleted"
+            ],
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "plugin",
+          "state",
+          "version",
+          "fields",
+          "records",
+          "cacheRecords",
+          "bytes",
+          "overQuota"
+        ],
+        "type": "object"
+      },
+      "contexts": [
+        "workspace"
+      ],
+      "target": "desktop"
+    },
+    {
+      "name": "plugin.data.field.get",
+      "title": "Read a plugin field",
+      "description": "Read one of the plugin's fields on an item, upgraded to the plugin's current data version; null when unset. Runs as the calling plugin, which the kernel names; it is never a parameter.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "item": {
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "source",
+                  "note",
+                  "canvas",
+                  "file",
+                  "row"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "id"
+            ],
+            "type": "object"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "item",
+          "field"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "anyOf": [
+          {
+            "properties": {
+              "collection": {
+                "type": "string"
+              },
+              "data": {},
+              "id": {
+                "type": "string"
+              },
+              "item": {
+                "type": "object"
+              },
+              "plugin": {
+                "type": "string"
+              },
+              "revision": {
+                "type": "integer"
+              },
+              "scope": {
+                "enum": [
+                  "item",
+                  "plugin",
+                  "cache"
+                ],
+                "type": "string"
+              },
+              "v": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "plugin",
+              "id",
+              "scope",
+              "v",
+              "revision",
+              "data"
+            ],
+            "type": "object"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "contexts": [
+        "workspace"
+      ],
+      "target": "desktop"
+    },
+    {
+      "name": "plugin.data.field.list",
+      "title": "Read an item's plugin fields",
+      "description": "Read all of the plugin's fields on an item. Runs as the calling plugin, which the kernel names; it is never a parameter.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "item": {
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "source",
+                  "note",
+                  "canvas",
+                  "file",
+                  "row"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "id"
+            ],
+            "type": "object"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "item"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "items": {
+          "properties": {
+            "collection": {
+              "type": "string"
+            },
+            "data": {},
+            "id": {
+              "type": "string"
+            },
+            "item": {
+              "type": "object"
+            },
+            "plugin": {
+              "type": "string"
+            },
+            "revision": {
+              "type": "integer"
+            },
+            "scope": {
+              "enum": [
+                "item",
+                "plugin",
+                "cache"
+              ],
+              "type": "string"
+            },
+            "v": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "plugin",
+            "id",
+            "scope",
+            "v",
+            "revision",
+            "data"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      },
+      "contexts": [
+        "workspace"
+      ],
+      "target": "desktop"
+    },
+    {
+      "name": "plugin.data.field.set",
+      "title": "Set a plugin field",
+      "description": "Set one of the plugin's declared fields on an item, checked against its schema. expectedRevision makes it optimistic (0: only when unset). undoable journals it as the user's edit. Returns the new revision. Runs as the calling plugin, which the kernel names; it is never a parameter.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {},
+          "expectedRevision": {
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "field": {
+            "type": "string"
+          },
+          "item": {
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "source",
+                  "note",
+                  "canvas",
+                  "file",
+                  "row"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "id"
+            ],
+            "type": "object"
+          },
+          "undoable": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "item",
+          "field",
+          "data"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "integer"
+      },
+      "contexts": [
+        "workspace"
+      ],
+      "target": "desktop"
+    },
+    {
+      "name": "plugin.data.field.setMany",
+      "title": "Set plugin fields",
+      "description": "Set many fields in one transaction: writes are {item, field, data, expectedRevision?}. Returns the new revisions in order. Runs as the calling plugin, which the kernel names; it is never a parameter.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "undoable": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "writes": {
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "writes"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "items": {
+          "type": "integer"
+        },
+        "type": "array"
+      },
+      "contexts": [
+        "workspace"
+      ],
+      "target": "desktop"
+    },
+    {
+      "name": "plugin.data.field.delete",
+      "title": "Clear a plugin field",
+      "description": "Remove one of the plugin's fields from an item; false when it was not set. Runs as the calling plugin, which the kernel names; it is never a parameter.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "expectedRevision": {
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "field": {
+            "type": "string"
+          },
+          "item": {
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "source",
+                  "note",
+                  "canvas",
+                  "file",
+                  "row"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "id"
+            ],
+            "type": "object"
+          },
+          "undoable": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "item",
+          "field"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "boolean"
+      },
+      "contexts": [
+        "workspace"
+      ],
+      "target": "desktop"
+    },
+    {
+      "name": "plugin.data.record.get",
+      "title": "Read a plugin record",
+      "description": "Read one record of one of the plugin's collections, upgraded; null when absent. Runs as the calling plugin, which the kernel names; it is never a parameter.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "collection": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "collection",
+          "id"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "anyOf": [
+          {
+            "properties": {
+              "collection": {
+                "type": "string"
+              },
+              "data": {},
+              "id": {
+                "type": "string"
+              },
+              "item": {
+                "type": "object"
+              },
+              "plugin": {
+                "type": "string"
+              },
+              "revision": {
+                "type": "integer"
+              },
+              "scope": {
+                "enum": [
+                  "item",
+                  "plugin",
+                  "cache"
+                ],
+                "type": "string"
+              },
+              "v": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "plugin",
+              "id",
+              "scope",
+              "v",
+              "revision",
+              "data"
+            ],
+            "type": "object"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "contexts": [
+        "workspace"
+      ],
+      "target": "desktop"
+    },
+    {
+      "name": "plugin.data.record.put",
+      "title": "Save a plugin record",
+      "description": "Save a record into a declared collection, checked against its schema; the id is made when absent, item is required for item-scope collections. Returns its id and revision. Runs as the calling plugin, which the kernel names; it is never a parameter.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "collection": {
+            "type": "string"
+          },
+          "data": {},
+          "expectedRevision": {
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "item": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "enum": [
+                      "source",
+                      "note",
+                      "canvas",
+                      "file",
+                      "row"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "id"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "undoable": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "collection",
+          "data"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "revision"
+        ],
+        "type": "object"
+      },
+      "contexts": [
+        "workspace"
+      ],
+      "target": "desktop"
+    },
+    {
+      "name": "plugin.data.record.putMany",
+      "title": "Save plugin records",
+      "description": "Save many records in one transaction: writes are {collection, id?, item?, data, expectedRevision?}. Runs as the calling plugin, which the kernel names; it is never a parameter.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "undoable": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "writes": {
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "writes"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "items": {
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "revision": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "id",
+            "revision"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      },
+      "contexts": [
+        "workspace"
+      ],
+      "target": "desktop"
+    },
+    {
+      "name": "plugin.data.record.delete",
+      "title": "Delete a plugin record",
+      "description": "Delete one record; false when it was absent. Runs as the calling plugin, which the kernel names; it is never a parameter.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "collection": {
+            "type": "string"
+          },
+          "expectedRevision": {
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "undoable": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "collection",
+          "id"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "boolean"
+      },
+      "contexts": [
+        "workspace"
+      ],
+      "target": "desktop"
+    },
+    {
+      "name": "plugin.data.record.list",
+      "title": "List plugin records",
+      "description": "A collection's records in id order (only one item's with itemId), paged with cursor. Runs as the calling plugin, which the kernel names; it is never a parameter.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "collection": {
+            "type": "string"
+          },
+          "cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "itemId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "limit": {
+            "maximum": 1000,
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "collection"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "properties": {
+          "cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "records": {
+            "items": {
+              "properties": {
+                "collection": {
+                  "type": "string"
+                },
+                "data": {},
+                "id": {
+                  "type": "string"
+                },
+                "item": {
+                  "type": "object"
+                },
+                "plugin": {
+                  "type": "string"
+                },
+                "revision": {
+                  "type": "integer"
+                },
+                "scope": {
+                  "enum": [
+                    "item",
+                    "plugin",
+                    "cache"
+                  ],
+                  "type": "string"
+                },
+                "v": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "plugin",
+                "id",
+                "scope",
+                "v",
+                "revision",
+                "data"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "records"
+        ],
+        "type": "object"
+      },
+      "contexts": [
+        "workspace"
+      ],
+      "target": "desktop"
+    },
+    {
+      "name": "plugin.data.query",
+      "title": "Query plugin data",
+      "description": "Equality lookup on a declared index: a collection's, or the item fields' when collection is null; one value per indexed path (a prefix is allowed). Paged with cursor. Runs as the calling plugin, which the kernel names; it is never a parameter.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "collection": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "equals": {
+            "minItems": 1,
+            "type": "array"
+          },
+          "index": {
+            "type": "string"
+          },
+          "limit": {
+            "maximum": 1000,
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "index",
+          "equals"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "properties": {
+          "cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "records": {
+            "items": {
+              "properties": {
+                "collection": {
+                  "type": "string"
+                },
+                "data": {},
+                "id": {
+                  "type": "string"
+                },
+                "item": {
+                  "type": "object"
+                },
+                "plugin": {
+                  "type": "string"
+                },
+                "revision": {
+                  "type": "integer"
+                },
+                "scope": {
+                  "enum": [
+                    "item",
+                    "plugin",
+                    "cache"
+                  ],
+                  "type": "string"
+                },
+                "v": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "plugin",
+                "id",
+                "scope",
+                "v",
+                "revision",
+                "data"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "records"
+        ],
+        "type": "object"
+      },
+      "contexts": [
+        "workspace"
+      ],
+      "target": "desktop"
+    },
+    {
+      "name": "plugin.data.cache.clear",
+      "title": "Clear plugin cache",
+      "description": "Drop the plugin's cache records (one collection's, or all); they are rebuildable. Returns how many. Runs as the calling plugin, which the kernel names; it is never a parameter.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "collection": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "integer"
+      },
+      "contexts": [
+        "workspace"
+      ],
+      "target": "desktop"
+    },
+    {
+      "name": "plugin.data.list",
+      "title": "List plugin data",
+      "description": "Every plugin with data in the workspace: state (active, dormant, deleted), data version, counts, size and soft quota.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "items": {
+          "properties": {
+            "bytes": {
+              "type": "integer"
+            },
+            "cacheRecords": {
+              "type": "integer"
+            },
+            "fields": {
+              "type": "integer"
+            },
+            "overQuota": {
+              "type": "boolean"
+            },
+            "plugin": {
+              "type": "string"
+            },
+            "quotaBytes": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "records": {
+              "type": "integer"
+            },
+            "state": {
+              "enum": [
+                "active",
+                "dormant",
+                "deleted"
+              ],
+              "type": "string"
+            },
+            "version": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "plugin",
+            "state",
+            "version",
+            "fields",
+            "records",
+            "cacheRecords",
+            "bytes",
+            "overQuota"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      },
+      "contexts": [
+        "workspace"
+      ],
+      "target": "desktop"
+    },
+    {
+      "name": "plugin.data.uninstall",
+      "title": "Keep or export plugin data",
+      "description": "The uninstall sheet's first two choices for an explicit plugin: keep (default; the data stays dormant, still exported and synced, and is reattached on reinstall) or exportThenDelete (write a JSON file into the library's Plugin data folder, then delete, undoably). Delete alone is plugin.data.delete.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "choice": {
+            "enum": [
+              "keep",
+              "exportThenDelete"
+            ],
+            "type": "string"
+          },
+          "plugin": {
+            "pattern": "^[a-z0-9][a-z0-9-]*(\\.[a-z0-9][a-z0-9-]*)+$",
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "plugin",
+          "choice"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "properties": {
+          "entry": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "path": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "plugin": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "plugin",
+          "state"
+        ],
+        "type": "object"
+      },
+      "contexts": [
+        "workspace"
+      ],
+      "target": "desktop"
+    },
+    {
+      "name": "plugin.data.delete",
+      "title": "Delete plugin data",
+      "description": "Delete an explicit plugin's data in this workspace (the uninstall sheet's Delete). Undoable from history until the journal entry is compacted; then it is gone for good.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "destructive": true,
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "plugin": {
+            "pattern": "^[a-z0-9][a-z0-9-]*(\\.[a-z0-9][a-z0-9-]*)+$",
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "plugin"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "properties": {
+          "entry": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "path": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "plugin": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "plugin",
+          "state"
+        ],
+        "type": "object"
+      },
+      "contexts": [
+        "workspace"
+      ],
+      "target": "desktop"
+    },
+    {
+      "name": "plugin.data.export",
+      "title": "Export plugin data",
+      "description": "Plugin data as a JSON bundle (format key.pluginData): explicit plugins or all, and with itemIds only those items' data. Cache data is never included.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "itemIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "plugins": {
+            "items": {
+              "pattern": "^[a-z0-9][a-z0-9-]*(\\.[a-z0-9][a-z0-9-]*)+$",
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "contexts": [
+        "workspace"
+      ],
+      "target": "desktop"
+    },
+    {
+      "name": "plugin.data.import",
+      "title": "Import plugin data",
+      "description": "Take a key.pluginData bundle in. itemIds maps the bundle's item ids to this library's; data for items not here is skipped, and plugins not installed are kept dormant.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "bundle": {
+            "type": "object"
+          },
+          "itemIds": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "bundle"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "contexts": [
+        "workspace"
+      ],
+      "target": "desktop"
+    },
+    {
+      "name": "plugin.data.columns",
+      "title": "List plugin columns",
+      "description": "The installed plugins' queryable fields: key (a plugin filter's key; plugin:<key> sorts and groups), plugin, field, label, type and options.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "items": {
+          "type": "object"
+        },
+        "type": "array"
+      },
+      "contexts": [
+        "workspace"
+      ],
+      "target": "desktop"
+    },
+    {
+      "name": "plugin.data.columnValues",
+      "title": "Read plugin columns",
+      "description": "For explicit item ids, the values of explicit plugin column keys they have.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "keys": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "ids",
+          "keys"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "contexts": [
+        "workspace"
+      ],
+      "target": "desktop"
+    },
+    {
+      "name": "plugin.data.upgrade.step",
+      "title": "Upgrade plugin data",
+      "description": "The scheduler's idle job: upgrade up to limit records still at an older data version (one plugin's, or all), with the loaded plugins' upgrade functions. Returns upgraded, failed and remaining.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "limit": {
+            "maximum": 1000,
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "plugin": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z0-9][a-z0-9-]*(\\.[a-z0-9][a-z0-9-]*)+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "contexts": [
+        "workspace"
+      ],
+      "target": "desktop"
+    },
+    {
+      "name": "plugin.data.sweep",
+      "title": "Sweep plugin data",
+      "description": "Maintenance: purge deleted plugins' data once their deletion can no longer be undone, and item data whose item is gone. Returns how many rows went.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "integer"
+      },
+      "contexts": [
+        "workspace"
+      ],
+      "target": "desktop"
     }
   ]
 }

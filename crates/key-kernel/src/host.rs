@@ -61,6 +61,18 @@ fn args<T: for<'de> Deserialize<'de>>(value: Value) -> Result<T, String> {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
+struct JobDone {
+    plugin: String,
+    job: String,
+    #[serde(default = "yes")]
+    ok: bool,
+}
+fn yes() -> bool {
+    true
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct Id {
     id: String,
 }
@@ -212,6 +224,17 @@ impl Host {
             "kernel.status" => k.status(),
             "host_priority_table" => json!({"default": "interactive", "classes": {}, "slowPrefixes": [], "quick": []}),
             "plugins.list" => json!({"plugins": k.registry.list(), "issues": k.registry.issues}),
+            // K2: what main declares in each workspace, and the ledger's due jobs for main to run.
+            "plugins.data" => json!({"declarations": k.data_declarations()}),
+            "scheduler.jobs.due" => {
+                let tick = k.tick();
+                json!({"jobs": tick.jobs})
+            }
+            "scheduler.jobs.done" => {
+                let d: JobDone = args(a)?;
+                k.job_done(&d.plugin, &d.job, d.ok)?;
+                json!({})
+            }
             "plugins.enable" => json!({"enabled": k.enable(&args::<Id>(a)?.id)?}),
             "plugins.disable" => json!({"disabled": k.disable(&args::<Id>(a)?.id)?}),
             "plugins.activate" => {

@@ -49,11 +49,15 @@ function SourceExtras({ invoke, workspaceId, sourceId, sourceTitle }: { invoke: 
             Notes <span className="kx-count">{notes.length}</span>
           </h4>
           {notes.map((note) => {
-            const item: DraggedItem = { kind: "note", id: note.id, title: note.title || markdownToPlainText(note.body).split("\n").find(Boolean) || "Note" };
+            const { heading, excerpt } = notePreview(note);
+            const item: DraggedItem = { kind: "note", id: note.id, title: heading || "Note" };
             return (
-              <button key={note.id} className="kx-inspector-row" {...itemAttrs(item)} draggable onDragStart={(e) => setItemDrag(e.dataTransfer, [item])} onClick={(e) => openItemAt(item, e.altKey ? "split" : "tab", item.title)}>
+              <button key={note.id} className="kx-inspector-row kx-inspector-note" {...itemAttrs(item)} draggable onDragStart={(e) => setItemDrag(e.dataTransfer, [item])} onClick={(e) => openItemAt(item, e.altKey ? "split" : "tab", item.title)}>
                 <Icon name="note" size={13} />
-                <span>{markdownToPlainText(note.body).slice(0, 220) || "Empty note"}</span>
+                <span>
+                  {heading && <strong>{heading}</strong>}
+                  {excerpt ? <span>{excerpt}</span> : !heading && "Empty note"}
+                </span>
               </button>
             );
           })}
@@ -190,6 +194,18 @@ contributeInspectorSection("org.key.office", { id: "document-info", title: "Docu
     <DocumentInfo viewId={documentViewId!} />
   </Suspense>
 ));
+/** A note's preview: its title (or its first line, when that is a heading) on a line of its
+ *  own, then the text after it. Block boundaries are kept, so a heading never runs into the body. */
+function notePreview(note: Note): { heading: string; excerpt: string } {
+  const lines = note.body.split("\n").filter((line) => line.trim());
+  const first = lines[0] ?? "";
+  const headed = /^#{1,6}\s/.test(first);
+  const heading = note.title || (headed ? markdownToPlainText(first) : "");
+  // Later headings are structure, not text: the excerpt is the note's prose, clamped by CSS.
+  const rest = (headed ? lines.slice(1) : lines).filter((line) => !/^#{1,6}\s/.test(line));
+  return { heading, excerpt: markdownToPlainText(rest.join("\n\n")).slice(0, 600) };
+}
+
 contributeInspectorSection("org.key.library", { id: "source-extras", title: "Notes and highlights", ui: { kind: "native", component: "SourceExtras" }, order: 30, when: "item.isSource && !item.anchor" }, ({ invoke, workspaceId, info }) => (
   <SourceExtras invoke={invoke} workspaceId={workspaceId} sourceId={info.source!.id} sourceTitle={info.source!.title || "Untitled"} />
 ));

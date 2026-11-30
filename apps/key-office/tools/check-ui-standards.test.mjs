@@ -55,3 +55,11 @@ test("menus, sidebars, allowed rows and non-row controls are exempt", () => {
   const pseudo = ".kx-tree-row {\n  /* ui-standards: allow source list */\n  border-radius: 6px;\n}\n.kx-tree-row::before {\n  border-radius: 2px;\n}\n.kx-tree-row:hover {\n  background: var(--kx-fill);\n}";
   assert.equal(roundedRowProblems(pseudo).length, 0, "pseudo-element radii do not replace the row's own rule");
 });
+
+test("document-content stylesheets and specimen hosts are skipped whole", async () => {
+  const { exemptFile } = await import("./check-ui-standards.mjs");
+  assert.equal(exemptFile("a/canvas-content.css", "/* ui-standards: content (cards are the user's). */\n.x { font-size: 13.5px; }"), true);
+  assert.equal(exemptFile("a/x-specimen.css", ".x { margin: 30px; }"), true);
+  assert.equal(exemptFile("a/chrome.css", "/* chrome */\n.x { font-size: 13.5px; }"), false);
+  assert.equal(exemptFile("a/chrome.css", "/* ui-standards: content */\n.x {}"), false);
+});

@@ -17,6 +17,9 @@ const OFFICE_REGISTER = new Map(Object.entries(ACTION_ALIASES).filter(([, curren
 const OFFICE_HOST = new Map([...OFFICE_REGISTER].map(([host, current]) => [current, host]));
 export const officeRegisterName = (host: string) => OFFICE_REGISTER.get(host) ?? `office.${host}`;
 const officeHostName = (name: string) => OFFICE_HOST.get(name) ?? name.slice("office.".length);
+/** Actions that run as the calling plugin (plugin data's own calls, plugins.md §2.8): the
+ *  desktop host refuses them unless the kernel's caller is that plugin. */
+export const PLUGIN_CALLER_ACTIONS: ReadonlySet<string> = new Set(registerTable.pluginCaller);
 /** Where a current name executes, from the kernel's register (crates/key-kernel, routes.json).
  *  The kernel's decision carries the same route; the catalogue's discovery uses this table. */
 export function actionRoute(name: string): KernelRoute | null {
@@ -97,6 +100,19 @@ export class ActionCatalogueService {
     const [desktop, office, main] = await Promise.all([this.desktop(workspaceId), this.office(), this.hosts.main?.list(workspaceId)]);
     return mergeCatalogues(desktop, office, this.hosts.ui?.list(), main);
   }
+  /** The catalogue as a caller may see it: the kernel leaves out actions of switched-off
+   *  plugins and those the caller is not allowed (`actions.visible`). A kernel that is down
+   *  shows nothing, as it would run nothing. */
+  async listFor(caller: Caller, workspaceId: string): Promise<ActionCatalogue> {
+    const catalogue = await this.list(workspaceId);
+    let visible: Set<string>;
+    try {
+      visible = new Set((await this.kernel().visible(caller, catalogue.actions.map((spec) => ({ name: spec.name, mutates: spec.mutates, destructive: DESTRUCTIVE_ACTIONS.has(spec.name) })))).map((a) => a.name));
+    } catch {
+      return { ...catalogue, actions: [] };
+    }
+    return { ...catalogue, actions: catalogue.actions.filter((spec) => visible.has(spec.name)) };
+  }
   /** Metadata for one intent, retaining the same reserved-owner independence as run(). */
   async describe(name: string, workspaceId: string): Promise<ActionSpec | undefined> {
     actionWorkspace("actions.describe", workspaceId);
@@ -130,11 +146,11 @@ export class ActionCatalogueService {
     }
   }
   /** Runs a call the kernel approved, on the decision's route, and records how it ended. */
-  async execute<T = unknown>(decision: KernelDecision, transport?: ActionTransportOptions): Promise<T> {
+  async execute<T = unknown>(decision: KernelDecision, transport?: ActionTransportOptions, caller?: Caller): Promise<T> {
     if (decision.verdict !== "allow") return fail(decision.action, decision.verdict === "refuse" ? decision.code as ActionErrorCode : "confirmation_required", decision.verdict === "refuse" ? decision.message : "The person using Key has not approved this action");
     let outcome: "ok" | "error" = "error", code: string | undefined;
     try {
-      const result = await this.route<T>(decision, transport);
+      const result = await this.route<T>(decision, transport, caller);
       outcome = "ok";
       return result;
     } catch (error) {
@@ -149,13 +165,13 @@ export class ActionCatalogueService {
     if (typeof name !== "string" || !name) return fail("actions.run", "invalid_params", "Name an action");
     if (!params || typeof params !== "object" || Array.isArray(params)) return fail(name, "invalid_params", "Parameters must be an object");
     transportOptions(name, transport);
-    return this.execute<T>(await this.decide(caller, name, params, extra), transport);
+    return this.execute<T>(await this.decide(caller, name, params, extra), transport, caller);
   }
   /** Main's own call (menus, deep links, residency): decided for `main`. */
   run<T = unknown>(name: string, params: Record<string, unknown>, transport?: ActionTransportOptions): Promise<T> {
     return this.runAs<T>({ kind: "main" }, name, params, transport);
   }
-  private async route<T>(decision: KernelDecision, transport?: ActionTransportOptions): Promise<T> {
+  private async route<T>(decision: KernelDecision, transport?: ActionTransportOptions, caller?: Caller): Promise<T> {
     const name = decision.action;
     const params = decision.params as Record<string, unknown>;
     try {
@@ -173,7 +189,7 @@ export class ActionCatalogueService {
       }
       if (name.startsWith("workspace.") && decision.route !== "desktop") return fail(name, "unknown_action", "No such workspace action");
       // Desktop edits must not start or depend on the Office engines for discovery.
-      if (decision.route === "desktop") return await this.runDesktop<T>(name, params, options);
+      if (decision.route === "desktop") return await this.runDesktop<T>(name, params, options, caller);
       // Office keeps its original schemas/implementation and works without inventing a
       // workspace parameter for engine-only actions (office.document.new, …).
       if (decision.route === "office") {
@@ -193,11 +209,14 @@ export class ActionCatalogueService {
       return fail(name, "execution_failed", error instanceof Error ? error.message : String(error));
     }
   }
-  private async runDesktop<T>(name: string, params: Record<string, unknown>, options?: ActionTransportOptions): Promise<T> {
+  private async runDesktop<T>(name: string, params: Record<string, unknown>, options?: ActionTransportOptions, caller?: Caller): Promise<T> {
     const workspaceId = actionWorkspace(name, params.workspaceId);
     const catalogue = mergeCatalogues(await this.desktop(workspaceId), []);
     if (!catalogue.actions.some(spec => spec.name === name)) return fail(name, "unknown_action", "No such action");
-    const args = { action: name, params, ...(options?.background === undefined ? {} : { $background: options.background }), ...(options?.supersede === undefined ? {} : { $supersede: options.supersede }) };
+    // A plugin's own data calls run as that plugin: the kernel's caller, stamped for the host.
+    const plugin = caller?.kind === "plugin" ? caller.pluginId : undefined;
+    if (PLUGIN_CALLER_ACTIONS.has(name) && !plugin) return fail(name, "invalid_params", "This action runs as a plugin, and no plugin called it");
+    const args = { action: name, params, ...(plugin === undefined ? {} : { $plugin: plugin }), ...(options?.background === undefined ? {} : { $background: options.background }), ...(options?.supersede === undefined ? {} : { $supersede: options.supersede }) };
     const hints = options && { ...(options.gesture === undefined ? {} : { gesture: options.gesture }), ...(options.priority === undefined ? {} : { priority: options.priority }) };
     const reply = await (hints && Object.keys(hints).length ? this.hosts.desktop<ActionReply<T>>("actions_run", args, workspaceId, hints) : this.hosts.desktop<ActionReply<T>>("actions_run", args, workspaceId));
     const result = unwrapActionReply(reply);

@@ -1,3 +1,4 @@
+/* ui-standards: content (reading mode sets the reflowed text in its own reading type). */
 /* Reading mode (ReadingMode.tsx): the PDF as reflowed text over the page view. Colours are the
    reader's theme tokens; highlight colours are the document's own (as on the page). */
 :root {

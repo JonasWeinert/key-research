@@ -15,7 +15,9 @@ import { ActionSpecimen, actionSpecimenBuilders, installActionSpecimenHost, type
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root | undefined, container: HTMLDivElement;
-beforeAll(() => {
+beforeAll(async () => {
+  // Settings › Plugins loads on first open; load it up front so its specimen draws in one pass.
+  await import("./PluginsSettings");
   vi.stubGlobal("ResizeObserver", class {
     constructor(private callback: ResizeObserverCallback) {}
     observe(element: HTMLElement) { this.callback([{ target: element, contentRect: element.getBoundingClientRect(), borderBoxSize: [{ inlineSize: 1000, blockSize: 700 }] } as unknown as ResizeObserverEntry], this as unknown as ResizeObserver); }

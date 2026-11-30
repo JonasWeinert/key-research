@@ -1,3 +1,4 @@
+import { kernel } from "./kernel/client";
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { ACTION_ALIASES, ActionCatalogueService, mergeCatalogues, resolveActionAlias, type ActionHosts } from "./actions";
@@ -43,6 +44,22 @@ describe("main action catalogue", () => {
     await handlers.get("key:action")!({ sender: { id: 7 } }, "library.summary.get", params, { priority: "visible", gesture: true, supersede: "view:list", background: false });
     expect(transport).toHaveBeenLastCalledWith("actions_run", { action: "library.summary.get", params, $supersede: "view:list", $background: false }, "two", { priority: "visible", gesture: true });
     expect(params).toEqual({ workspaceId: "two" });
+  });
+  it("runs a plugin's own data actions only as the kernel's plugin caller, stamped for the host", async () => {
+    const { service, transport } = fixture();
+    const params = { workspaceId: "two", item: { kind: "source", id: "s" }, field: "state" };
+    // Main, the person's windows and a client's transport options cannot run it as a plugin.
+    await expect(service.reply("plugin.data.field.get", params)).resolves.toMatchObject({ ok: false, error: { code: "invalid_params" } });
+    await expect(service.reply("plugin.data.field.get", params, { plugin: "org.key.feeds" } as never)).resolves.toMatchObject({ ok: false, error: { code: "invalid_params" } });
+    expect(transport).not.toHaveBeenCalledWith("actions_run", expect.anything(), "two");
+    await service.runAs({ kind: "plugin", pluginId: "org.key.feeds" }, "plugin.data.field.get", params);
+    expect(transport).toHaveBeenLastCalledWith("actions_run", { action: "plugin.data.field.get", params, $plugin: "org.key.feeds" }, "two");
+    // Another plugin's data needs the pluginData permission, decided by the kernel.
+    await expect(service.runAs({ kind: "plugin", pluginId: "org.key.feeds" }, "plugin.data.delete", { workspaceId: "two", plugin: "org.key.reading" })).rejects.toMatchObject({ failure: { code: "scope_denied" } });
+    // The user's view of plugin data names the plugin as a target and needs no plugin caller.
+    await service.run("plugin.data.list", { workspaceId: "two" });
+    expect(transport).toHaveBeenLastCalledWith("actions_run", { action: "plugin.data.list", params: { workspaceId: "two" } }, "two");
+    expect((await service.list("two")).actions.find(spec => spec.name === "plugin.data.delete")?.destructive).toBe(true);
   });
   it("rejects malformed transport hints without host dispatch", async () => {
     const { service, transport } = fixture();
@@ -164,7 +181,18 @@ describe("main action catalogue", () => {
     const list = handlers.get("key:actions")!, run = handlers.get("key:action")!;
     expect(() => list({ sender: { id: 8 } }, "one")).toThrow(/Unknown/);
     expect(transport).not.toHaveBeenCalled();
-    await list({ sender: { id: 7 } }, "one");
+    const listed = (await list({ sender: { id: 7 } }, "one")) as { actions: { name: string }[] };
+    expect(listed.actions.some((a) => a.name === "library.summary.get")).toBe(true);
+    // A switched-off plugin's actions leave the window's list (the kernel's actions.visible).
+    expect(listed.actions.some((a) => a.name.startsWith("library.canvas."))).toBe(true);
+    await kernel().disable("org.key.canvas");
+    try {
+      const after = (await list({ sender: { id: 7 } }, "one")) as { actions: { name: string }[] };
+      expect(after.actions.filter((a) => a.name.startsWith("library.canvas."))).toEqual([]);
+      expect(after.actions.some((a) => a.name === "library.summary.get")).toBe(true);
+    } finally {
+      await kernel().enable("org.key.canvas");
+    }
     expect(() => run({ sender: { id: 7 } }, "library.summary.get", { workspaceId: "hidden" })).toThrow(/Unknown/);
     expect(await run({ sender: { id: 7 } }, "library.summary.get", { workspaceId: "two" })).toMatchObject({ ok: true });
     expect(authorize).toHaveBeenLastCalledWith(7, "two", "library.summary.get");

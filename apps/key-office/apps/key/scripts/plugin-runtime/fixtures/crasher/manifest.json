@@ -1,0 +1,5 @@
+{
+  "manifestVersion": 1, "id": "com.test.crasher", "name": "Crasher", "version": "1.0.0",
+  "publisher": { "id": "com.test", "name": "Test" }, "description": "Crash-isolation probe.", "license": "MIT",
+  "layer": "user", "keyApi": "^0.1", "runtime": { "kind": "jsWorker", "entry": "main.js" }
+}

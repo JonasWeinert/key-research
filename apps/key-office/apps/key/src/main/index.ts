@@ -29,6 +29,7 @@ import { tmpdir } from "node:os";
 import { AiService } from "./ai/service";
 import { secrets as secretStore } from "./services/setup";
 import { KernelClient, kernel, useKernel } from "./kernel/client";
+import { PluginDataLifecycle } from "./kernel/plugin-data";
 import { registerKernelIpc } from "./kernel/ipc";
 import { preferredBackend } from "./secrets";
 import { AppSettingsStore, appInfo } from "./app-settings";
@@ -47,7 +48,7 @@ import { startBibSync } from "./bib-sync";
 import { registerAddFromSource } from "./add-from-source";
 import { Registry, type WorkspaceInfo } from "./workspaces";
 import { OfficeActions } from "./office-actions";
-import { ActionCatalogueService } from "./actions";
+import { ActionCatalogueService, DESTRUCTIVE_ACTIONS } from "./actions";
 import { MainPlugins } from "./app-plugins";
 import { WorkspaceActions, requireWorkspaceActionOwner } from "./actions-workspace";
 import { commandNotifications } from "./actions-events";
@@ -73,6 +74,12 @@ import { fatal, installErrorHandlers, logLine, notify, serveNotices, isTestRun }
 import { serveStatusItems } from "./status-items";
 import { STATUS_BAR_HEIGHT } from "../shared/status-items";
 import { registerMediaScheme, routeEmbeddedMedia, serveNoteMedia } from "./note-media";
+import { devPluginFolders, loadDevPlugin } from "./plugin-runtime/dev-loader";
+import { fileSettingsStore, startPluginHost } from "./plugin-runtime/ipc";
+import { connectKernel, gateBridge } from "./plugin-runtime/kernel-wiring";
+import { KernelGate } from "./kernel/gate";
+import { POOL_SCHEME_PRIVILEGES } from "./plugin-runtime/sandbox";
+import { WEBVIEW_SCHEME_PRIVILEGES } from "./plugin-runtime/webview";
 import { deliverDeepLinks, listenForDeepLinks } from "./deep-links";
 import { citationTarget } from "./citation-deep-links";
 import { BrowserService, creatingPage } from "./browser/pages";
@@ -308,6 +315,7 @@ function focusedShell(): ShellWindow {
   );
 }
 let registry: Registry;
+let pluginData: PluginDataLifecycle;
 const databaseResidency = new DatabaseResidencyController(databaseResidencyAction((name, params) => actionCatalogue.run(name, params)));
 function syncDatabaseResidency() {
   if (!registry || !actionCatalogue) return;
@@ -530,6 +538,7 @@ function dismissSearchPreview(sourceViewId: string) {
   if (w) layout(w);
 }
 const preload = join(__dirname, "../preload/index.js");
+let pluginHost: ReturnType<typeof startPluginHost> | undefined;
 const renderer = join(__dirname, "../renderer");
 /** The icon kind a view's tab shows. */
 function viewKind(v: OwnedView | undefined) {
@@ -3785,7 +3794,7 @@ function baseMenu() {
 }
 startupMark("main-evaluated");
 app.setName("Key");
-registerMediaScheme();
+registerMediaScheme(POOL_SCHEME_PRIVILEGES, WEBVIEW_SCHEME_PRIVILEGES);
 listenForDeepLinks();
 if (process.env.KEY_USER_DATA)
   app.setPath("userData", process.env.KEY_USER_DATA);
@@ -3847,15 +3856,26 @@ else
         executable: process.env.KEY_KERNEL_EXECUTABLE ?? (app.isPackaged ? join(process.resourcesPath, "backend/key-kernel-host") : join(root, "apps/key/src-tauri/target/debug/key-kernel-host")),
         dataDir: join(app.getPath("userData"), "kernel"),
         plugins: app.isPackaged ? join(process.resourcesPath, "plugins") : join(root, "plugins/first-party"),
+        // Developer mode's plugin packages are declared to the kernel (plugin-runtime/dev-loader.ts).
+        packages: devPluginFolders(),
         secretsDir: join(app.getPath("userData"), "kernel"),
         secretsBackend: secretsChoice.backend,
         // Test mode records native OS calls instead of making them.
         ...(testMode ? { osPlatform: "fake" as const } : {}),
         onDown: (error) => notify("error", "Key's kernel stopped. Actions are paused until it restarts.", error.message),
         onUp: () => notify("info", "Key's kernel restarted. Actions run again."),
-        onEvent: (name, result) => { if (name === "plugin.stateChanged") void appPlugins.stateChanged(result as { id: string; state: string }); },
+        onEvent: (name, result) => {
+          if (name !== "plugin.stateChanged") return;
+          void appPlugins.stateChanged(result as { id: string; state: string });
+          // Every window's shell shows or hides the plugin's contributions and actions.
+          emit("plugin-state-changed", result);
+          void pluginData.stateChanged(result as { id: string; state: string });
+        },
       });
       useKernel(kernelClient);
+      // Plugin data: declarations ahead of everything in each host, and the ledger's due jobs.
+      pluginData = new PluginDataLifecycle({ kernel, actions: () => actionCatalogue, running: () => registry?.running() ?? [] });
+      if (kernelClient.available()) pluginData.start();
       // Native OS services: the kernel decides and builds them; main only draws window-bound ones.
       const presenter = testMode
         ? new RecordingPresenter({
@@ -3894,7 +3914,7 @@ else
           (app.isPackaged
             ? join(process.resourcesPath, "backend/libpdfium.dylib")
             : join(root, "vendor/pdfium/lib/libpdfium.dylib")),
-        prelude: () => [...hostKeyRequests(), feedsEnvironmentRequest(), powerStateRequest()],
+        prelude: () => [...hostKeyRequests(), feedsEnvironmentRequest(), powerStateRequest(), ...pluginData.preludeRequests()],
         // Background lookups filled sources in: open views refresh (the host throttles it).
         onHostEvent: (workspaceId, name, result) => {
           if (!["database-changed", "library-changed"].includes(name)) appPlugins.workspaceChanged(workspaceId, name);
@@ -3994,6 +4014,29 @@ else
         },
       });
       if (testMode) (globalThis as { __keyShows?: () => unknown }).__keyShows = () => slideShows.list();
+      // Third-party JS plugins: off unless the developer flag names packages (plugin-runtime/).
+      const devFolders = devPluginFolders();
+      if (devFolders.length) {
+        const loaded = await Promise.allSettled(devFolders.map((folder) => loadDevPlugin(folder)));
+        for (const failed of loaded) if (failed.status === "rejected") console.error(`[plugins] ${failed.reason instanceof Error ? failed.reason.message : failed.reason}`);
+        const catalogue = actionCatalogue;
+        const ledger = kernelClient;
+        // Every call from a plugin's worker or webview goes through the kernel's decide.
+        const gate = new KernelGate(catalogue);
+        const plugins = loaded.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
+        pluginHost = startPluginHost({
+          preloadDir: dirname(preload),
+          run: (name, params, options) => catalogue.reply(name, params, options),
+          destructive: (name) => DESTRUCTIVE_ACTIONS.has(name),
+          kernel: gateBridge(gate),
+          activated: (id) => void ledger.activate(id).catch(() => undefined),
+          window: (contents) => BrowserWindow.fromWebContents(contents),
+          log: (pluginId, level, message) => console.log(`[plugin ${pluginId}] ${level}: ${message}`),
+          settings: fileSettingsStore(join(app.getPath("userData"), "plugin-settings.json")),
+        }, plugins);
+        connectKernel(pluginHost.runtime, gate, ledger, { enable: plugins.map((p) => p.manifest.id) });
+        if (testMode) (globalThis as { __keyPlugins?: unknown }).__keyPlugins = pluginHost;
+      } else ipcMain.handle("plugin-ui:plugins", () => []);
       ipcMain.on("key:native-edit-history", (event, undo: unknown) => {
         if (undo === true) event.sender.undo();
         else if (undo === false) event.sender.redo();

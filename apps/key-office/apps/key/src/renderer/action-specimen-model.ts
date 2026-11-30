@@ -145,3 +145,60 @@ export function createActionSpecimenHost(options: { sources?: Source[] } = {}) {
   };
   return { invoke, key, calls, actionCalls, unexpected };
 }
+
+/** A whole shell window (App: sidebar, tab strip, content and status bar) on the same
+ *  deterministic data. Its one tab shows `section`; every bridge call it makes is answered
+ *  here, and anything else is recorded as unexpected, as for the view specimens. */
+export function createShellSpecimenHost(section: string, extra: Record<string, unknown> = {}) {
+  const base = createActionSpecimenHost();
+  const { unexpected } = base;
+  const workspace = { id: specimenWorkspace, name: "Research", root: "/fixture/Research", color: "#5b7cfa" };
+  const content = { section, workspaceId: specimenWorkspace, ...extra };
+  const title = { home: "Home", sources: "Library", search: "Search", inbox: "Inbox" }[section] ?? section;
+  const tabs = {
+    workspaceId: specimenWorkspace, windowId: "specimen-window", actionWindowId: 1, windowCount: 1,
+    windows: [{ windowId: "specimen-window", workspaceId: specimenWorkspace }],
+    groups: [{ id: "g1", size: 1, activeTabId: "t1", tabIds: ["t1", "t2"] }], activeGroupId: "g1",
+    tabs: [
+      { id: "t1", groupId: "g1", title, views: [{ id: "v1", title, kind: section === "sources" ? "library" : section, workspaceId: specimenWorkspace, content }] },
+      { id: "t2", groupId: "g1", title: "Reading notes", views: [{ id: "v2", title: "Reading notes", kind: "note", workspaceId: specimenWorkspace, content: { section: "note", workspaceId: specimenWorkspace, noteId: specimenNote.id } }] },
+    ],
+    activeTabId: "t1", activeViewId: "v1",
+  };
+  // What the shell asks for besides the views' own data: lists that are empty in this library.
+  const shellActions: Record<string, unknown> = {
+    "library.project.list": [], "library.record.list": [], "note.list": [specimenNote], "library.canvas.list": [{ id: "specimen-canvas", title: "Research map", updatedAt: specimenTime }],
+    "library.review.list": [], "library.folder.list": [], "workspace.uiState.get": null, "library.autoExport.targets": [],
+    "library.export.markdown.status": null, "fill.driver.active": [],
+    "library.cite.styles": { styles: [{ id: "apa", title: "APA 7th edition" }], locales: [{ code: "en-GB", name: "English (UK)" }], style: "apa", locale: "en-GB" },
+    "library.find": { titles: [], text: [], meaning: [], pending: false, semantic: false, counts: {}, all: 0 },
+  };
+  const shellCommands: Record<string, unknown> = {
+    feeds_counts: { unread: 3, fresh: 0, subscriptions: 2 },
+  };
+  const action = base.key.action, invoke = base.key.invoke;
+  const key = {
+    ...base.key,
+    invoke: async <T,>(command: string, args?: Record<string, unknown>, workspaceId?: string): Promise<T> =>
+      Object.hasOwn(shellCommands, command) ? (structuredClone(shellCommands[command]) as T) : invoke<T>(command, args, workspaceId),
+    onActionRequest: () => () => {},
+    syncCommands: () => {},
+    viewCommands: async () => [],
+    workspaces: async () => [structuredClone(workspace)],
+    tabs: async () => structuredClone(tabs),
+    statusItems: async () => ({}),
+    notices: async () => [],
+    action: async <T,>(name: string, params: Record<string, unknown>, options?: ActionTransportOptions): Promise<T> => {
+      if (Object.hasOwn(shellActions, name)) return structuredClone(shellActions[name]) as T;
+      if (name.startsWith("ui.")) return null as T;
+      return action<T>(name, params, options);
+    },
+  };
+  const shell = new Proxy(key as Record<string, unknown>, {
+    get(target, property) {
+      if (typeof property !== "string" || property in target) return target[property as string];
+      return async () => { unexpected.push(`key:${property}`); return null; };
+    },
+  });
+  return { ...base, key: shell as typeof base.key, tabs };
+}
