@@ -73,8 +73,10 @@ export function timelineDateOps(
   const startDay = localDayNumber(start), endDay = localDayNumber(end), targetDay = dayNumber(destination);
   if (startDay === undefined || endDay === undefined || endDay < startDay || targetDay === undefined || !/^\d{4}-\d\d-\d\d$/.test(destination)) return [];
   if (action === "start" && targetDay > endDay || action === "end" && targetDay < startDay) return [];
+  if (action === "start" && targetDay === startDay || action === "end" && targetDay === endDay) return [];
   const grabbed = sourceDay ?? (action === "end" ? new Date(endDay * 86_400_000).toISOString().slice(0, 10) : new Date(startDay * 86_400_000).toISOString().slice(0, 10));
   if (action === "move") {
+    if (dayNumber(grabbed) === targetDay) return [];
     if (!separate) {
       const value = moveCalendarDate(startValue, destination, grabbed);
       return value === startValue ? [] : [{ type: "setCell", rowId, columnId: startColumn, value }];
@@ -93,7 +95,12 @@ export function timelineDateOps(
   const nextEnd = action === "end" ? moved : end;
   if (typeof nextStart !== "string" || typeof nextEnd !== "string") return [];
   if (nextStart.includes("T") && nextEnd.includes("T") && Date.parse(nextStart) > Date.parse(nextEnd)) return [];
-  if (separate) return [{ type: "setCell", rowId, columnId: action === "start" ? startColumn : endColumn!, value: moved }];
+  if (separate) {
+    const ops: DatabaseOp[] = [{ type: "setCell", rowId, columnId: action === "start" ? startColumn : endColumn!, value: moved }];
+    // Extending the start of a point must retain its old position as the new end.
+    if (action === "start" && !endParts.start) ops.push({ type: "setCell", rowId, columnId: endColumn!, value: start });
+    return ops;
+  }
   const value = { ...(typeof startValue === "object" && startValue !== null ? startValue : {}), start: nextStart, end: nextEnd };
   return [{ type: "setCell", rowId, columnId: startColumn, value }];
 }

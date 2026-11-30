@@ -80,6 +80,8 @@ Rules for this half:
 
 ## Progress
 
+- This run, 6.17 prerequisite: resizing the start of a point with separate date columns now keeps its old position as the end, and same-day gestures avoid writes. The focused timeline model vitest file passed (12 tests). The timeline UI remains open.
+
 - This run, 6.17 prerequisite: added calendar-aligned day, week, month and quarter timeline axis segments with clipped widths. The focused timeline model vitest file passed (12 tests). These segments are not connected to a timeline UI.
 
 - This run, 6.20b prerequisite: grouped table/list rows now identify relation groups by kind, id and anchor, and show the host-resolved title and anchor label. Relation groups sharing an id no longer collapse together; previously saved collapsed relation groups use the old key and will reopen. Four focused vitest files passed (35 tests), and Electron typecheck passed. The board and remaining fixture audit are still open.

@@ -90,6 +90,11 @@ describe("timeline edits", () => {
     expect(timelineDateOps("r", "date", undefined, span, null, "start", "2024-02-29")).toEqual([{ type: "setCell", rowId: "r", columnId: "date", value: { start: "2024-02-29", end: "2024-03-01" } }]);
     expect(timelineDateOps("r", "date", undefined, span, null, "end", "2024-03-02")).toEqual([{ type: "setCell", rowId: "r", columnId: "date", value: { start: "2024-02-28", end: "2024-03-02" } }]);
     expect(timelineDateOps("r", "start", "end", "2024-02-28", null, "end", "2024-03-02")).toEqual([{ type: "setCell", rowId: "r", columnId: "end", value: "2024-03-02" }]);
+    expect(timelineDateOps("r", "start", "end", "2024-02-28", null, "start", "2024-02-26")).toEqual([
+      { type: "setCell", rowId: "r", columnId: "start", value: "2024-02-26" },
+      { type: "setCell", rowId: "r", columnId: "end", value: "2024-02-28" },
+    ]);
+    expect(timelineDateOps("r", "start", "end", "2024-02-28", null, "start", "2024-02-28")).toEqual([]);
     expect(timelineDateOps("r", "date", undefined, span, null, "start", "2024-03-02")).toEqual([]);
     expect(timelineDateOps("r", "date", undefined, span, null, "end", "2024-02-27")).toEqual([]);
     expect(timelineDateOps("r", "date", undefined, span, null, "end", "2024-02-30")).toEqual([]);
