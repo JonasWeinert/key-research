@@ -356,6 +356,9 @@ export default function App() {
     return () => window.removeEventListener("key:open-settings-section", open);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  useEffect(() => api().on("keyboard-settings-changed", (keyboard) => {
+    setPrefs(current => current && { ...current, settings: { ...current.settings, keyboard: keyboard as AppSettings["keyboard"] } });
+  }), []);
   // An explainer's link opened the in-app browser: either settings window steps aside.
   useEffect(() => {
     const close = () => {
@@ -800,6 +803,7 @@ export default function App() {
   const sidebarToggle = (
     <button
       className="key-sidebar-toggle"
+      data-command-id="sidebar"
       aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
       aria-expanded={!sidebarCollapsed}
       title={sidebarCollapsed ? "Show sidebar" : "Hide sidebar"}
@@ -857,6 +861,8 @@ export default function App() {
       <TagManagerHost invoke={invoke} />
       <ReviewSheetsHost invoke={invoke} />
       <CommandCenter
+        viewId={activeView?.id}
+        keyboard={prefs?.settings.keyboard}
         invoke={invoke}
         workspaceId={workspaceId}
         section={section}
@@ -985,7 +991,7 @@ export default function App() {
           </div>
           <div className="kx-sidebar-scroll" ref={sidebarScroll}>
             <nav className="kx-nav" aria-label="Main">
-              <button className="kx-nav-item kx-search-row" disabled={!workspaceId} onClick={() => window.dispatchEvent(new Event("key:search"))}>
+              <button className="kx-nav-item kx-search-row" data-command-id="search" disabled={!workspaceId} onClick={() => window.dispatchEvent(new Event("key:search"))}>
                 <Icon name="search" />
                 <span>Search</span>
                 <kbd>⌘⇧F</kbd>

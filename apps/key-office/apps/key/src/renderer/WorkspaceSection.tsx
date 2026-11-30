@@ -1,3 +1,5 @@
+import { useNavigation } from "./commands/useNavigation";
+import { sendNavigationKey } from "./commands/navigation";
 import LinkedFolders from "./LinkedFolders";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ContextMenu } from "./DatabaseView";
@@ -588,6 +590,18 @@ export default function WorkspaceSection({
     toast(items.length === 1 ? `Copied “${items[0].title}”` : `Copied ${items.length} items`);
   };
 
+  useNavigation(tree$, { perform(intent) {
+    const target = (tree$.current?.contains(document.activeElement) ? document.activeElement : tree$.current) as HTMLElement | null;
+    if (!target) return false;
+    if (intent.type === "move") return sendNavigationKey(target, ({ up: "ArrowUp", down: "ArrowDown", left: "ArrowLeft", right: "ArrowRight" })[intent.direction], { count: intent.count, shiftKey: intent.extend });
+    if (intent.type === "edge") return sendNavigationKey(target, intent.end ? "End" : "Home", { shiftKey: intent.extend });
+    if (intent.type === "open") return sendNavigationKey(target, "Enter", { command: true });
+    if (intent.type === "escape") return sendNavigationKey(target, "Escape");
+    if (intent.type === "operator" && intent.operator === "delete") return sendNavigationKey(target, "Backspace", { command: true });
+    if (intent.type === "search") { window.dispatchEvent(new CustomEvent("key:command", { detail: "search" })); return true; }
+    return false;
+  } });
+
   const onTreeKey = (e: React.KeyboardEvent<HTMLElement>) => {
     if (renaming || (e.target as HTMLElement).closest("input, textarea, [contenteditable='true']")) return;
     const command = treeCommand(e.nativeEvent);
@@ -608,7 +622,7 @@ export default function WorkspaceSection({
     const el = rowEls()[at];
     switch (command.type) {
       case "move":
-        moveTo(rows[Math.max(0, Math.min(rows.length - 1, at + command.delta))], command.extend);
+        moveTo(rows[Math.max(0, Math.min(rows.length - 1, at + command.delta * ((e.nativeEvent as KeyboardEvent & { navigationCount?: number }).navigationCount ?? 1)))], command.extend);
         break;
       case "edge":
         moveTo(command.end ? rows.at(-1) : rows[0], command.extend);

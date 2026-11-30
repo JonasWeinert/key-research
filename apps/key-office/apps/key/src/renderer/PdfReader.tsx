@@ -1,3 +1,13 @@
+import { useCommands } from "./commands/useCommands";
+import { commandRegistry } from "./commands/registry";
+import { installShortcuts } from "./commands/dispatcher";
+import { currentPlatform } from "./commands/keys";
+import ShortcutHints from "./commands/ShortcutHints";
+import { bridge as appBridge } from "./library-api";
+import { useNavigation } from "./commands/useNavigation";
+import { readerNavigation } from "./commands/reader-navigation";
+import { installVim } from "./commands/navigation";
+import { useKeyboardPreferences } from "./commands/useKeyboardPreferences";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import PdfJsBenchmarkApp, {
   type PdfJsViewState,
@@ -123,6 +133,7 @@ function ReadButton({ hash }: { hash: string }) {
 
 export default function PdfReader() {
   const reader = useRef<PdfReaderHandle>(null);
+  const keyboard = useKeyboardPreferences();
   const [document, setDocument] = useState<{ file: File; initial: Ready }>();
   const [error, setError] = useState("");
   const [chrome, setChrome] = useState<PdfReaderChromeState>();
@@ -459,6 +470,30 @@ export default function PdfReader() {
   const surface = useRef<HTMLElement>(null);
   const chromeRef = useRef<HTMLDivElement>(null);
   const chromeHidden = useFloatingChrome(surface, chromeRef, showSearch || !!target || !!reading, !!document);
+  useNavigation(surface, readerNavigation(() => surface.current?.querySelector<HTMLElement>("[data-reading-scroll], .pdfjs-scroll") ?? null, () => {
+    setShowSearch(true); requestAnimationFrame(() => window.document.querySelector<HTMLInputElement>('[aria-label="Find in PDF"]')?.focus());
+  }));
+  useEffect(() => installVim(window.document, () => keyboard.vim, id => appBridge().runShellCommand?.(id)), [keyboard]);
+  useCommands([
+    { id: "pdf.find", title: "Find in PDF", category: "PDF", keys: { mac: ["Mod+f"], windows: ["Mod+f"], linux: ["Mod+f"] }, allowInInput: true, run: () => setShowSearch(true) },
+    { id: "pdf.reading", title: "Reading mode", category: "PDF", keys: { mac: ["Mod+Shift+r"], windows: ["Mod+Shift+r"], linux: ["Mod+Shift+r"] }, enabled: () => inLibrary, run: toggleReading },
+    { id: "pdf.zoom-in", title: "Zoom in", category: "PDF", keys: { mac: ["Mod+Plus", "Mod+="], windows: ["Mod+Plus", "Mod+="], linux: ["Mod+Plus", "Mod+="] }, run: () => reader.current?.zoomIn() },
+    { id: "pdf.zoom-out", title: "Zoom out", category: "PDF", keys: { mac: ["Mod+-"], windows: ["Mod+-"], linux: ["Mod+-"] }, run: () => reader.current?.zoomOut() },
+    { id: "pdf.actual-size", title: "Actual size", category: "PDF", keys: { mac: ["Mod+0"], windows: ["Mod+0"], linux: ["Mod+0"] }, run: () => reader.current?.actualSize() },
+    { id: "pdf.fit", title: "Fit width", category: "PDF", run: () => reader.current?.fitWidth() },
+    { id: "pdf.next-match", title: "Next match", category: "PDF", keys: { mac: ["Mod+g"], windows: ["Mod+g"], linux: ["Mod+g"] }, allowInInput: true, run: () => reading ? readingRef.current?.step(1) : reader.current?.nextSearchResult() },
+    { id: "pdf.previous-match", title: "Previous match", category: "PDF", keys: { mac: ["Mod+Shift+g"], windows: ["Mod+Shift+g"], linux: ["Mod+Shift+g"] }, allowInInput: true, run: () => reading ? readingRef.current?.step(-1) : reader.current?.previousSearchResult() },
+    { id: "pdf.details", title: "Details & notes", category: "PDF", run: () => showPanel("details") },
+    { id: "pdf.references", title: "References", category: "PDF", run: () => showPanel("references") },
+  ].map(spec => ({ ...spec, ownsDefaultKeys: true })));
+  useEffect(() => {
+    const offKeys = installShortcuts(window.document, commandRegistry, { platform: currentPlatform(), keymap: () => keyboard.keymap, context: () => ({}), onError: error => flash(String(error)) });
+    let queued = false;
+    const publish = () => { if (queued) return; queued = true; queueMicrotask(() => { queued = false; appBridge().syncCommands?.(commandRegistry.metadata()); }); };
+    publish(); const offRegistry = commandRegistry.subscribe(publish);
+    const offMenu = bridge().on("registered-command", id => { if (typeof id === "string") void commandRegistry.execute(id).catch(error => flash(String(error))); });
+    return () => { offKeys(); offRegistry(); offMenu(); };
+  }, [keyboard, flash]);
   if (error)
     return (
       <main className="key-ui-root key-pdf-error">
@@ -478,6 +513,7 @@ export default function PdfReader() {
     );
   return (
     <main className="key-ui-root key-pdf-reader">
+      <ShortcutHints keymap={keyboard.keymap} context={() => ({})} />
       {inLibrary && !reading && <FirstUseTip help="tip.reading-mode" anchor='.key-pdf-tool[aria-label="Reading mode"]' delay={4000} />}
       <section className="key-pdf-surface" ref={surface}>
         {/* One floating stack over the top of the page: the controls, Find, a search result. */}
@@ -513,13 +549,13 @@ export default function PdfReader() {
               </span>
             ) : (
             <span className="key-pdf-seg">
-              <button className="key-pdf-tool" aria-label="Zoom out" title="Zoom out (⌘−)" onClick={() => reader.current?.zoomOut()}>
+              <button className="key-pdf-tool" data-command-id="pdf.zoom-out" aria-label="Zoom out" title="Zoom out (⌘−)" onClick={() => reader.current?.zoomOut()}>
                 <Icon name="minus" />
               </button>
               <button className="key-pdf-tool key-pdf-zoom" title="Actual size (⌘0)" onClick={() => reader.current?.actualSize()}>
                 {Math.round((chrome?.zoom ?? 1) * 100)}%
               </button>
-              <button className="key-pdf-tool" aria-label="Zoom in" title="Zoom in (⌘+)" onClick={() => reader.current?.zoomIn()}>
+              <button className="key-pdf-tool" data-command-id="pdf.zoom-in" aria-label="Zoom in" title="Zoom in (⌘+)" onClick={() => reader.current?.zoomIn()}>
                 <Icon name="plus" />
               </button>
               <button className="key-pdf-tool" aria-label="Fit width" title="Fit width" onClick={() => reader.current?.fitWidth()}>
@@ -565,7 +601,7 @@ export default function PdfReader() {
               {docks && (
                 <button
                   className="key-pdf-tool"
-                  aria-label="Details & notes"
+                  data-command-id="pdf.details" aria-label="Details & notes"
                   aria-pressed={panelTab === "details"}
                   title="Show or hide this source’s details and note beside the PDF"
                   onClick={() => showPanel("details")}

@@ -1,8 +1,18 @@
+import { registerRemoteCommands } from "./commands/remote-commands";
+import type { CommandMetadata } from "./commands/registry";
+import { activeEditorKind } from "./commands/editor-commands";
+import { installVim } from "./commands/navigation";
+import ShortcutHints from "./commands/ShortcutHints";
 // Answers the Go menu's commands for the window: Open Quickly, Commands, Copy Link,
 // Copy Citation, Send to… and the shortcut list. Commands act on what is selected
 // (library rows, canvas cards) or else on the focused pane's item.
-import { useEffect, useState } from "react";
-import { GlobalDialog } from "./GlobalDrawer";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { commandRegistry } from "./commands/registry";
+import { commandSpec, paletteCommands } from "./commands/catalog";
+import { currentPlatform } from "./commands/keys";
+import { installShortcuts } from "./commands/dispatcher";
+import type { KeyboardSettings } from "../shared/keyboard-settings";
+import { openKeySettings } from "./settings-catalog";
 import { copyCitation, copyInTextCitation, copyItemLink, describeCount, openItemAt, sendToCanvas, sendToNote, toast, type InsertMode } from "./item-actions";
 import { onSendTo, quickLook, selectedItems, showInInspector } from "./item-ui";
 import { bridge, type Invoke, type Note } from "./library-api";
@@ -12,91 +22,18 @@ import { openSearchTab } from "./global-search";
 import type { DraggedItem } from "./note-editor";
 import { notesChanged } from "./note-events";
 
-type Open = { mode: "open" } | { mode: "search" } | { mode: "commands" } | { mode: "send"; items: DraggedItem[] } | { mode: "shortcuts" };
-
-export const SHORTCUTS: [string, [string, string][]][] = [
-  [
-    "Find and open",
-    [
-      ["⌘P", "Open quickly: any note, source, highlight, canvas or page"],
-      ["⌘⇧F", "Search everything; ⌘↩ opens the search as a tab"],
-      ["⌘K", "Commands for the selection"],
-      ["Space or ⌘Y", "Quick Look at the selected or hovered item (↑↓ move through the list, Space or Esc closes)"],
-      ["↩ / ⌥↩", "Open · open beside the current pane"],
-      ["Click a link", "Follow it in the same pane (⌥ beside, ⌘ new tab)"],
-      ["⌘[ ⌘]", "Back and forward in a pane"],
-      ["⌘⇧T", "Reopen the last closed tab"],
-      ["⌘1 … ⌘9", "Go to a tab"],
-      ["⌃⇥ / ⌃⇧⇥", "Switch tabs, most recent first: hold ⌃, press ⇥ or a number, let go"],
-      ["⇧⌘R", "In a PDF: reading mode, the text reflowed (again for the page view)"],
-    ],
-  ],
-  [
-    "Link and cite",
-    [
-      ["[[", "In a note: link to anything"],
-      ["![[", "In a note: embed a note, highlight, source or canvas"],
-      ["@", "In a note: cite a source, e.g. @smith p. 12"],
-      ["⌘L", "Copy a link to the selection"],
-      ["⌘⇧C", "Copy the reference (bibliography entry)"],
-      ["⌘⇧A", "Copy an in-text citation"],
-      ["⌘⇧S", "Send the selection to a canvas or note"],
-      ["⌥⌘S", "Share: send a copy, export or copy what the tab shows"],
-    ],
-  ],
-  [
-    "Drag and drop",
-    [
-      ["Drop", "Link (in a note) or card (on a canvas)"],
-      ["⌥ Drop", "Embed the item in a note"],
-      ["⌘ Drop", "Cite the item in a note"],
-      ["Hover a tab", "Switches to it while dragging"],
-    ],
-  ],
-  [
-    "Panels",
-    [
-      ["⌘⇧I", "Show or hide the inspector"],
-      ["⌘⇧H", "All highlights"],
-      ["⌘\\", "Split right"],
-      ["⌃⌥Space", "Quick capture from anywhere"],
-    ],
-  ],
-];
-
-function Shortcuts({ onClose }: { onClose: () => void }) {
-  return (
-    <GlobalDialog label="Keyboard shortcuts" onClose={onClose}>
-      <div className="kx-shortcuts">
-        <h2>Keyboard shortcuts</h2>
-        <div className="kx-shortcuts-grid">
-          {SHORTCUTS.map(([group, rows]) => (
-            <section key={group}>
-              <h3>{group}</h3>
-              <dl>
-                {rows.map(([keys, what]) => (
-                  <div key={keys}>
-                    <dt>
-                      <kbd>{keys}</kbd>
-                    </dt>
-                    <dd>{what}</dd>
-                  </div>
-                ))}
-              </dl>
-            </section>
-          ))}
-        </div>
-      </div>
-    </GlobalDialog>
-  );
-}
+type Open = { mode: "open" } | { mode: "search" } | { mode: "commands" } | { mode: "send"; items: DraggedItem[] };
 
 export default function CommandCenter({
   invoke,
   workspaceId,
   commands,
   section,
+  keyboard,
+  viewId,
 }: {
+  viewId?: string;
+  keyboard?: KeyboardSettings;
   invoke: Invoke;
   workspaceId?: string;
   /** The focused pane's section; the library's search starts with sources only. */
@@ -108,11 +45,41 @@ export default function CommandCenter({
   const [mode, setMode] = useState<InsertMode>("link");
   const close = () => setOpen(undefined);
   const current = () => selectedItems();
+  useSyncExternalStore(commandRegistry.subscribe, commandRegistry.snapshot, commandRegistry.snapshot);
+  const context = () => ({ view: viewId, editor: activeEditorKind(), workspace: !!workspaceId, selected: current().length > 0 });
+  useEffect(() => installShortcuts(document, commandRegistry, {
+    platform: currentPlatform(), keymap: () => keyboard?.keymap ?? {}, context,
+    onError: error => toast(String(error)),
+  }), [keyboard, workspaceId, viewId]);
+  useEffect(() => installVim(document, () => keyboard?.vim === true, id => {
+    void commandRegistry.execute(id, context()).catch(error => toast(String(error)));
+  }), [keyboard, workspaceId, viewId]);
+  useEffect(() => {
+    let queued = false, live = true;
+    const send = () => {
+      if (queued) return; queued = true;
+      queueMicrotask(() => { queued = false; if (live) bridge().syncCommands?.(commandRegistry.metadata()); });
+    };
+    send(); const off = commandRegistry.subscribe(send);
+    return () => { live = false; off(); };
+  }, []);
+  const [remoteCommands, setRemoteCommands] = useState<CommandMetadata[]>([]);
+  useEffect(() => {
+    let live = true;
+    setRemoteCommands([]);
+    const load = () => { if (viewId) void bridge().viewCommands?.(viewId).then(specs => { if (live) setRemoteCommands(specs); }).catch(() => {}); };
+    load(); const off = bridge().on("view-commands-changed", value => { if ((value as { viewId?: string })?.viewId === viewId) load(); });
+    return () => { live = false; off(); };
+  }, [viewId]);
+  useEffect(() => {
+    if (!viewId) return;
+    return registerRemoteCommands(commandRegistry, viewId, remoteCommands, (view, id) => bridge().runViewCommand?.(view, id));
+  }, [viewId, remoteCommands]);
   useEffect(() => onSendTo((items) => setOpen({ mode: "send", items })), []);
   // A highlight sent from a PDF reader.
   useEffect(() => bridge().on("send-items", (items) => setOpen({ mode: "send", items: items as DraggedItem[] })), []);
   useEffect(() => {
-    const show = () => setTimeout(() => setOpen({ mode: "shortcuts" }));
+    const show = () => setTimeout(() => openKeySettings("keyboard"));
     window.addEventListener("key:shortcuts", show);
     return () => window.removeEventListener("key:shortcuts", show);
   }, []);
@@ -132,7 +99,7 @@ export default function CommandCenter({
         case "search":
           return setOpen({ mode: "search" });
         case "shortcuts":
-          return setOpen({ mode: "shortcuts" });
+          return openKeySettings("keyboard");
         // From the workspaces window: a workspace opened to import Zotero into.
         case "import-zotero":
           return void window.dispatchEvent(new CustomEvent("key:open-zotero"));
@@ -150,29 +117,38 @@ export default function CommandCenter({
           return items.length ? setOpen({ mode: "send", items }) : toast("Select something to send");
       }
     };
-    // The menu's commands, and the same names sent from inside the window (the sidebar's Search).
-    const local = (e: Event) => run((e as CustomEvent).detail);
-    window.addEventListener("key:command", local);
-    const off = bridge().on("command", run);
-    return () => {
-      window.removeEventListener("key:command", local);
-      off();
+    const base: Command[] = [
+      { id: "quick-open", label: "Open quickly…", icon: "search", run: () => run("quick-open") },
+      { id: "palette", label: "Commands…", icon: "info", run: () => run("palette") },
+      { id: "search", label: "Search everything…", icon: "search", run: () => run("search") },
+      { id: "copy-link", label: "Copy link", icon: "link", run: () => run("copy-link") },
+      { id: "copy-citation", label: "Copy reference", icon: "quote", run: () => run("copy-citation") },
+      { id: "copy-in-text", label: "Copy in-text citation", icon: "quote", run: () => run("copy-in-text") },
+      { id: "send-to", label: "Send to…", icon: "arrowRight", run: () => run("send-to") },
+      { id: "selection.open-beside", label: "Open selection beside", icon: "split", run: () => { const item = current()[0]; if (item) openItemAt(item, "split", item.title); } },
+      { id: "selection.quick-look", label: "Quick Look", icon: "search", run: () => { const item = current()[0]; if (item) quickLook(item); } },
+      { id: "selection.inspect", label: "Show selection in inspector", icon: "panelRight", run: () => showInInspector(current()) },
+    ];
+    const disposers = [...base, ...commands].map(command => commandRegistry.register(commandSpec(command, () => {
+      if (["copy-link", "copy-citation", "copy-in-text", "send-to"].includes(command.id) || command.id.startsWith("selection."))
+        return !!workspaceId && current().length > 0 && (command.id !== "copy-link" || !document.getSelection()?.toString());
+      return !!workspaceId || ["settings", "workspace-settings", "shortcuts", "inspector", "sidebar"].includes(command.id);
+    })));
+    const execute = (name: unknown) => {
+      if (typeof name !== "string") return;
+      // Preserve the non-command startup intent used by the workspace window.
+      if (name === "import-zotero") return run(name);
+      void commandRegistry.execute(name, context()).catch(error => toast(String(error)));
     };
-  }, [invoke, workspaceId]);
-  if (!open || !workspaceId) return null;
-  if (open.mode === "shortcuts") return <Shortcuts onClose={close} />;
-  const selection = current();
-  const forSelection: Command[] = selection.length
-    ? [
-        { id: "sel-open-beside", label: `Open “${selection[0].title}” beside`, icon: "split", shortcut: "⌥↩", run: () => openItemAt(selection[0], "split", selection[0].title) },
-        { id: "sel-look", label: "Quick Look", icon: "search", shortcut: "Space", run: () => quickLook(selection[0]) },
-        { id: "sel-send", label: `Send ${describeCount(selection)} to…`, icon: "arrowRight", shortcut: "⌘⇧S", run: () => setTimeout(() => setOpen({ mode: "send", items: selection })) },
-        { id: "sel-link", label: "Copy link", icon: "link", shortcut: "⌘L", run: () => void copyItemLink(selection.map((item) => ({ item, title: item.title }))) },
-        { id: "sel-cite", label: "Copy reference", icon: "quote", shortcut: "⌘⇧C", run: () => void copyCitation(invoke, workspaceId, selection) },
-        { id: "sel-cite-in-text", label: "Copy in-text citation", icon: "quote", shortcut: "⌘⇧A", run: () => void copyInTextCitation(invoke, workspaceId, selection) },
-        { id: "sel-inspect", label: "Show selection in inspector", icon: "panelRight", run: () => showInInspector(selection) },
-      ]
-    : [];
+    const local = (e: Event) => execute((e as CustomEvent).detail);
+    window.addEventListener("key:command", local);
+    const off = bridge().on("command", execute);
+    return () => {
+      window.removeEventListener("key:command", local); off(); disposers.forEach(dispose => dispose());
+    };
+  }, [invoke, workspaceId, commands, viewId]);
+  if (!open || !workspaceId) return <ShortcutHints keymap={keyboard?.keymap ?? {}} context={context} />;
+  const registered = paletteCommands(commandRegistry, context(), keyboard?.keymap ?? {}, currentPlatform(), error => toast(String(error)));
   if (open.mode === "send") {
     const items = open.items;
     const created = async (kind: "canvas" | "note") => {
@@ -229,7 +205,7 @@ export default function CommandCenter({
         label="Search"
         placeholder={section === "sources" ? "Search sources… (or choose All)" : "Search notes, sources, highlights, canvases and pages…"}
         start={{ kinds: section === "sources" ? ["source"] : [], filters: [] }}
-        commands={[...forSelection, ...commands]}
+        commands={registered}
         onExpand={(state) => openSearchTab(workspaceId, state)}
         onClose={close}
       />
@@ -242,7 +218,7 @@ export default function CommandCenter({
       start={{ kinds: [], filters: [] }}
       onExpand={(state) => openSearchTab(workspaceId, state)}
       placeholder={open.mode === "open" ? "Open a note, source, highlight, canvas or page…" : "Type a command or search…"}
-      commands={[...forSelection, ...commands]}
+      commands={registered}
       commandsFirst={open.mode === "commands"}
       onClose={close}
     />

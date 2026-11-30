@@ -1,0 +1,46 @@
+import type { CommandContext, CommandSpec, CommandRegistry } from "./registry";
+import { displayBinding } from "./keys";
+import { effectiveKeys, type Keymap } from "./keymap";
+import type { Platform } from "./registry";
+import type { Command } from "../Palette";
+const platformKeys = (...keys: string[]) => ({ mac: keys, windows: keys, linux: keys });
+export const COMMAND_DEFAULTS: Record<string, Partial<CommandSpec>> = {
+  "quick-open": { category: "Find", keys: platformKeys("Mod+p"), allowInInput: true },
+  palette: { category: "Find", keys: platformKeys("Mod+k"), allowInInput: true },
+  search: { category: "Find", keys: platformKeys("Mod+Shift+f"), allowInInput: true },
+  "copy-link": { category: "Selection", keys: platformKeys("Mod+l") },
+  "copy-citation": { category: "Selection", keys: platformKeys("Mod+Shift+c") },
+  "copy-in-text": { category: "Selection", keys: platformKeys("Mod+Shift+a") },
+  "send-to": { category: "Selection", keys: platformKeys("Mod+Shift+s") },
+  "selection.inspect": { category: "Selection" },
+  "selection.open-beside": { category: "Selection", keys: platformKeys("Alt+Enter") },
+  "selection.quick-look": { category: "Selection", keys: platformKeys("Space", "Mod+y") },
+  "new-note": { category: "Create", keys: platformKeys("Mod+Alt+n") },
+  "new-canvas": { category: "Create", keys: platformKeys("Mod+Alt+c") },
+  library: { category: "Navigate", keys: platformKeys("Mod+Alt+l") },
+  tags: { category: "Library" }, databases: { category: "Library" },
+  "review-new": { category: "Reviews" }, "review-open": { category: "Reviews" },
+  highlights: { category: "Navigate", keys: platformKeys("Mod+Shift+h") },
+  inspector: { category: "Panels", keys: platformKeys("Mod+Shift+i"), allowInInput: true },
+  sidebar: { category: "Panels", keys: platformKeys("Mod+Alt+b"), allowInInput: true },
+  split: { category: "Panels", keys: platformKeys("Mod+\\"), allowInInput: true },
+  capture: { category: "Create", keys: platformKeys("Ctrl+Alt+Space"), allowInInput: true },
+  settings: { category: "Settings", keys: platformKeys("Mod+,"), allowInInput: true },
+  "workspace-settings": { category: "Settings", keys: platformKeys("Mod+Alt+,"), allowInInput: true },
+  shortcuts: { category: "Settings", keys: platformKeys("Mod+/"), allowInInput: true },
+  "all-tabs": { category: "Navigate", keys: platformKeys("Ctrl+Tab"), allowInInput: true },
+};
+/** Converts existing callbacks into specs; callbacks remain explicit and reusable in wave B. */
+export function commandSpec(command: Command, enabled?: CommandSpec["enabled"]): CommandSpec {
+  return {
+    id: command.id, title: command.label, category: "Workspace", ...COMMAND_DEFAULTS[command.id],
+    icon: command.icon, keywords: command.keywords, enabled, run: command.run,
+  };
+}
+export function paletteCommands(registry: CommandRegistry, context: CommandContext, keymap: Keymap, platform: Platform, onError: (error: unknown) => void = error => console.error(error)): Command[] {
+  return registry.list().filter(spec => registry.available(spec.id, context)).map(spec => ({
+    id: spec.id, label: spec.title, icon: (spec.icon ?? "info") as Command["icon"], keywords: `${spec.category} ${spec.keywords ?? ""}`,
+    shortcut: effectiveKeys(spec, keymap, platform).map(keys => displayBinding(keys, platform)).join(" / "),
+    run: () => { void registry.execute(spec.id, context).catch(onError); },
+  }));
+}

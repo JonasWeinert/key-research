@@ -41,7 +41,10 @@ export function moveSelection(state: ListSelection, order: readonly string[], de
   const next = order[index];
   if (extend) {
     const set = new Set(state.selected.size ? state.selected : state.focus ? [state.focus] : []);
-    set.add(next);
+    // Counts and Home/End cover every intervening row, just as repeated arrows do.
+    const start = Math.max(0, Math.min(at, index));
+    const end = Math.max(at, index);
+    for (const id of order.slice(start, end + 1)) set.add(id);
     return { ...state, selected: set, focus: next };
   }
   return { selected: new Set(), anchor: next, focus: next };

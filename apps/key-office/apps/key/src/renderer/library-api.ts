@@ -382,6 +382,7 @@ export interface LibraryStatus {
 
 export type Theme = "system" | "light" | "dark";
 export interface AppSettings {
+  keyboard?: import("../shared/keyboard-settings").KeyboardSettings;
   theme: Theme;
   onboarded: boolean;
   layoutModel: boolean;
@@ -440,6 +441,11 @@ export interface WorkspaceSummary {
 }
 
 export interface Bridge {
+  keyboardRecording?(recording: boolean): void;
+  viewCommands?(viewId: string): Promise<import("./commands/registry").CommandMetadata[]>;
+  runViewCommand?(viewId: string, id: string): Promise<unknown>;
+  runShellCommand?(id: string): void;
+  syncCommands?(metadata: unknown): void;
   appSettings(): Promise<{ settings: AppSettings; info: AppInfo }>;
   setAppSettings(patch: Partial<AppSettings>): Promise<AppSettings>;
   workspaces(): Promise<WorkspaceSummary[]>;

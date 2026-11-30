@@ -18,6 +18,11 @@ contextBridge.exposeInMainWorld("key", {
   launcher: (action: string, payload?: unknown) => ipcRenderer.invoke("key:launcher", action, payload),
   removeWorkspace: (workspaceId: string) => ipcRenderer.invoke("key:remove-workspace", workspaceId),
   moveWorkspace: (workspaceId: string) => ipcRenderer.invoke("key:move-workspace", workspaceId),
+  keyboardRecording: (recording: boolean) => ipcRenderer.send("key:keyboard-recording", recording),
+  viewCommands: (viewId: string) => ipcRenderer.invoke("key:view-commands", viewId),
+  runViewCommand: (viewId: string, id: string) => ipcRenderer.invoke("key:run-view-command", viewId, id),
+  runShellCommand: (id: string) => ipcRenderer.send("key:run-shell-command", id),
+  syncCommands: (metadata: unknown) => ipcRenderer.send("key:commands", metadata),
   appSettings: () => ipcRenderer.invoke("key:app-settings"),
   setAppSettings: (patch: unknown) => ipcRenderer.invoke("key:set-app-settings", patch),
   // Spelling & AutoCorrect, one setup for every editor (main/spelling.ts).
@@ -112,6 +117,7 @@ contextBridge.exposeInMainWorld("key", {
   on: (event: string, callback: (value: unknown) => void) => {
     if (
       ![
+        "keyboard-settings-changed",
         "tabs-changed",
         "global-overlay-frames",
         "zotero-syncing",
@@ -137,6 +143,8 @@ contextBridge.exposeInMainWorld("key", {
         "focus-pane",
         "open-workspace-switcher",
         "toggle-inspector",
+        "registered-command",
+        "view-commands-changed",
         "command",
         "send-items",
         "browser-notice",

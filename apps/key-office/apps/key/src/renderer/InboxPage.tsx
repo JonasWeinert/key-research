@@ -1,3 +1,4 @@
+import { useNavigation } from "./commands/useNavigation";
 // The Inbox: what the user's feeds and alerts brought in, and works the user saved with Add to
 // Inbox, newest first, in the shared source row. Triage from the keyboard: j/k or the arrows
 // move, a adds to the library (asking where, as every add does, then Find PDF when that is
@@ -398,6 +399,15 @@ export default function InboxPage({ invoke, workspaceId, viewId, active }: { inv
     }
     e.preventDefault();
   };
+
+  useNavigation(list, { perform(intent) {
+    if (intent.type === "move" && ["up", "down"].includes(intent.direction)) { move(intent.direction === "down" ? intent.count : -intent.count, intent.extend, true); return true; }
+    if (intent.type === "edge") { move((intent.end ? order.length - 1 : 0) - order.indexOf(current?.id ?? ""), intent.extend); return true; }
+    if (intent.type === "open") { if (current) open(current); return true; }
+    if (intent.type === "operator" && intent.operator === "delete") { dismiss(targets(current)); return true; }
+    if (intent.type === "search") { window.dispatchEvent(new CustomEvent("key:command", { detail: "search" })); return true; }
+    return false;
+  } });
 
   const chosen = filter.subscriptionId ? subscriptions.find((s) => s.id === filter.subscriptionId) : undefined;
   const filterLabel = chosen ? chosen.title : filter.savedByYou ? "Saved by you" : filter.kind ? `${KIND_LABEL[filter.kind]}s` : "Everything";

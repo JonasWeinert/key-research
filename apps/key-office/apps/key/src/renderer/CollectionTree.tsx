@@ -1,3 +1,5 @@
+import { useNavigation } from "./commands/useNavigation";
+import { boundedIndex } from "./commands/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ROW_PX, rowsThatFit } from "./sidebar-budget";
 import { ContextMenu } from "./DatabaseView";
@@ -309,6 +311,30 @@ export default function CollectionTree({
     );
   };
 
+  const navigationRoot = useRef<HTMLElement>(null);
+  const navigate = (key: string, count = 1) => {
+    const root = navigationRoot.current;
+    if (!root) return false;
+    const rows = [...root.querySelectorAll<HTMLElement>("[role='treeitem']")];
+    const current = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>("[role='treeitem']");
+    const at = current ? rows.indexOf(current) : 0;
+    const focus = (index: number) => rows[index]?.querySelector<HTMLButtonElement>(".kx-tree-label")?.focus();
+    if (key === "ArrowDown" || key === "ArrowUp") focus(boundedIndex(at, key === "ArrowDown" ? count : -count, rows.length));
+    else if (key === "Home" || key === "End") focus(key === "Home" ? 0 : rows.length - 1);
+    else if (key === "ArrowRight" || key === "ArrowLeft") {
+      const expanded = current?.getAttribute("aria-expanded");
+      if ((key === "ArrowRight" && expanded === "false") || (key === "ArrowLeft" && expanded === "true")) current?.querySelector<HTMLButtonElement>(".kx-tree-disclosure")?.click();
+      else if (key === "ArrowRight" && expanded === "true") focus(Math.min(rows.length - 1, at + 1));
+      else if (key === "ArrowLeft") current?.parentElement?.closest<HTMLElement>("[role='treeitem']")?.querySelector<HTMLButtonElement>(".kx-tree-label")?.focus();
+    } else return false;
+    return true;
+  };
+  useNavigation(navigationRoot, { perform(intent) {
+    if (intent.type === "move") return navigate(({ up: "ArrowUp", down: "ArrowDown", left: "ArrowLeft", right: "ArrowRight" })[intent.direction], intent.count);
+    if (intent.type === "edge") return navigate(intent.end ? "End" : "Home");
+    if (intent.type === "open") { (document.activeElement as HTMLElement)?.click(); return true; }
+    return false;
+  } });
   const top = children_.get(null) ?? [];
   // Rows as shown: collections, and the children of the open ones.
   const visibleRows = (id: string | null): number => (children_.get(id) ?? []).reduce((n, c) => n + 1 + (expanded.has(c.id) ? visibleRows(c.id) : 0), 0);
@@ -320,7 +346,7 @@ export default function CollectionTree({
   const libraryCurrent = sourcesCurrent && !selection?.collectionId;
   return (
     <>
-      <nav className="kx-tree kx-library-tree" role="tree" aria-label="Library">
+      <nav ref={navigationRoot} onKeyDown={event => { if (!(event.target as HTMLElement).closest("input, textarea") && navigate(event.key)) { event.preventDefault(); event.stopPropagation(); } }} className="kx-tree kx-library-tree" role="tree" aria-label="Library">
         <div role="treeitem" aria-expanded={sectionOpen} aria-selected={libraryCurrent} aria-level={1}>
           <div
             className="kx-tree-row kx-library-row"

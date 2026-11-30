@@ -1,3 +1,4 @@
+import { registerEditorCommands } from "../commands/editor-commands";
 // A document tab: Word, OpenDocument and RTF files in the DOCX editor (@key/docx-ui,
 // apps/key-office/packages/docx-ui), PowerPoint decks in the presentation editor (@key/pptx-ui,
 // apps/key-office/packages/pptx-ui). Both engines run in key-office-host behind the main
@@ -89,6 +90,8 @@ export default function DocumentPane({ invoke, workspaceId, viewId, path, templa
   const [recovered, setRecovered] = useState<Recovered | null>(null);
   const doc = useRef<number | undefined>(undefined);
   const editorRef = useRef<OfficeEditor | null>(null);
+  const disposeCommands = useRef<(() => void) | undefined>(undefined);
+  useEffect(() => () => disposeCommands.current?.(), []);
   const status = useRef({ dirty: false, title: "" });
   const root = useRef<HTMLDivElement>(null);
   // Save As gives an untitled document its file: the open editor keeps its document.
@@ -228,6 +231,7 @@ export default function DocumentPane({ invoke, workspaceId, viewId, path, templa
         const dirty = status.current.dirty;
         const copy = copyId.current;
         doc.current = undefined;
+        disposeCommands.current?.(); disposeCommands.current = undefined;
         editorRef.current = null;
         setDocumentEditor(viewId, null);
         status.current = { ...status.current, dirty: false };
@@ -301,6 +305,13 @@ export default function DocumentPane({ invoke, workspaceId, viewId, path, templa
   const ready = (editor: OfficeEditor) => {
     doc.current = editor.state.doc;
     editorRef.current = editor;
+    disposeCommands.current?.();
+    if (root.current) disposeCommands.current = registerEditorCommands(deck ? "pptx" : "docx", root.current, editor.commandList.map(info => ({
+      id: info.id, title: info.label || info.id, category: info.location || "Commands", shortcut: info.shortcut,
+      enabled: () => editor.command(info.id).enabled,
+      run: () => { editor.focus(); return editor.run(info.id); },
+    })));
+
     // Key's Document panels (the inspector's Info) read the tab's editor.
     setDocumentEditor(viewId, editor as EditorController);
     status.current = { dirty: editor.state.dirty, title: editor.state.title };

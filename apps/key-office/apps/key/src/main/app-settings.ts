@@ -2,6 +2,7 @@ import { citationHostSetting } from "./citation-deep-links";
 // App-wide preferences (appearance, whether onboarding is done) and the facts the
 // Settings page shows about this install. Workspace and AI settings live elsewhere.
 import { app, nativeTheme } from 'electron'
+import { DEFAULT_KEYBOARD, sanitizeKeyboard, type KeyboardSettings } from '../shared/keyboard-settings'
 import { access, mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -18,6 +19,8 @@ export const modelDir = () => process.env.KEY_MODEL_DIR ?? join(app.getPath('app
 
 export type Theme = 'system' | 'light' | 'dark'
 export interface AppSettings {
+  /** Portable command overrides and the optional Vim navigation layer. */
+  keyboard?: KeyboardSettings
   theme: Theme
   onboarded: boolean
   /** Run the layout model when analysing PDFs (better reading order, tables, headings). */
@@ -88,7 +91,7 @@ export interface WebProviderSetting {
   /** A self-hosted engine's address (SearXNG). */
   baseUrl?: string
 }
-const DEFAULTS: AppSettings = { webEngines: { order: [], fallback: 'next', scholarly: false }, theme: 'system', onboarded: false, layoutModel: true, modelsAutoDownload: true, modelsOwnSourcesOnly: false, zoteroSync: false, openalex: true, openalexMailto: '', openalexApiKey: '', webProviders: {}, addFromSource: 'ask', citationStyle: 'apa', citationLocale: 'en-US', citationHost: '', findPdfOnAdd: false, openAtLaunch: 'workspaces', signInNotice: true, signInBrowser: 'default', tips: { seen: [], off: false }, readingMode: { pdf: false, web: false }, spelling: DEFAULT_SPELLING, access: DEFAULT_ACCESS }
+const DEFAULTS: AppSettings = { keyboard: DEFAULT_KEYBOARD, webEngines: { order: [], fallback: 'next', scholarly: false }, theme: 'system', onboarded: false, layoutModel: true, modelsAutoDownload: true, modelsOwnSourcesOnly: false, zoteroSync: false, openalex: true, openalexMailto: '', openalexApiKey: '', webProviders: {}, addFromSource: 'ask', citationStyle: 'apa', citationLocale: 'en-US', citationHost: '', findPdfOnAdd: false, openAtLaunch: 'workspaces', signInNotice: true, signInBrowser: 'default', tips: { seen: [], off: false }, readingMode: { pdf: false, web: false }, spelling: DEFAULT_SPELLING, access: DEFAULT_ACCESS }
 
 export class AppSettingsStore {
   private value: AppSettings = { ...DEFAULTS }
@@ -120,6 +123,7 @@ export class AppSettingsStore {
 
 function sanitize(input: AppSettings): AppSettings {
   return {
+    keyboard: sanitizeKeyboard(input.keyboard),
     theme: (['system', 'light', 'dark'] as const).includes(input.theme) ? input.theme : 'system',
     onboarded: input.onboarded === true,
     layoutModel: input.layoutModel !== false,
