@@ -1057,3 +1057,105 @@ Awaiting reviewer diff: **12u, 12v, 12x**. Still open: **12u, 12v, 12x, 12–19*
 New ticks this run: **12y, 12z, 12aa, 12ab**.
 Unresolved visual regression / awaiting reviewer verification: **12u, 12v, 12x**.
 Still open: **12u, 12v, 12x, 12–19**.
+
+
+2026-11-30, run 9:
+
+- Started clean at `7bdd8224`; ran Git status/log first, checked disk, and read the
+  program, stream list, B1 brief, app guidance, Office actions and keyboard coverage.
+  The stream list still has no B1 section; this brief remains authoritative. Free space
+  stayed at 120 GB. Retained the supplied Cargo environment; all Rust tests used debug
+  builds. No dependency, licence, migration, vendor, API, MCP, CLI or deployment change.
+- Re-ran the immutable comparison of the supplied capture: **30 of 110 images change**,
+  with 33,695 material pixels. All 110 certified hashes still match the b8300ae2 manifest.
+  The two additions since run 8 are database-details light/dark, with small text raster
+  differences around Add icon/Add cover. Personally inspected baseline/current full images
+  and magnified arrow/border/text comparisons for database-details, timeline and extension
+  options. Native controls remain materially different. The cause is not established;
+  **12u/v/x remain unticked**. No mask, tolerance, baseline, stylesheet or native control
+  was changed to suppress this result.
+- Current capture provenance records Chromium headless shell 156.0.8078.4, executable
+  SHA-256 `77d8278b1ac9d0687fad4e817ea83023ede09b1deef36e1864b49ba194ac9634`, Playwright
+  1.62.1, Node 22.23.1, Darwin 25.5.0/arm64 and unset LANG/LC_ALL. The certified baseline
+  has no matching executable/environment record, so these values alone do not explain
+  the rendering change. The extension-options sources, native.css, design-system and
+  DatabaseTimeline.tsx have no baseline-to-HEAD changes in the relevant paths.
+- Added diagnostic replay `af27d484`: build-only by default, extracts the original
+  extension options HTML/JS/CSS and token-only native stylesheet independently from the
+  certified Git revision and current working tree. Personally compared all five inputs
+  and all five emitted files: they are identical between revisions, and each emitted file
+  is also identical to the original capture's extension build artifact. Tests exercise
+  actual options-page JS in both themes, exact source preservation, immutable baseline
+  path/symlink guards and nonmutating metric collection. They start no browser or server.
+- Reviewer diagnostic from apps/key-office, outside this sandbox:
+  `node scripts/specimen-native-replay.mjs --capture`. It uses the existing browser
+  launcher/flags, a mocked API and intercepted static files, with separate source/theme
+  PNGs and comparisons against the original certified PNGs. `/tmp/key-native-replay/`
+  replay.json records source hashes, computed native select geometry/fonts/appearance,
+  device scale and locale; capture-environment.jsonl records executable provenance.
+  Baseline-source differences would support investigating the capture environment.
+  This isolated replay is not a full visual certificate: all 110 images must still pass
+  before ticking the pending UI migrations. Capture remains unexecuted here because the
+  already-observed sandbox Mach-port denial prevents headless Chromium startup.
+- Completed 12ac in `3087db2e`: two typed legacy per-property recipe get/save actions.
+  Real-host tests cover exact reads versus normalized saved names, missing recipes,
+  rejected-save atomicity, prompt/input bounds, extension/false/null configuration data,
+  property-rename propagation, persistence after reopening, and unchanged history.
+  The host intentionally accepts arbitrary input-array JSON on this key-store path;
+  the catalogue does not replace that validation policy or run a provider.
+- Completed 12ad in `c66973d6`: explicit legacy property-fill context. Two real-host
+  tests cover source IDs/file hashes, ordered/repeated inputs, missing metadata, actual
+  stored Unicode chunks, ignored non-page metadata, saved-web abstract exclusion and
+  the existing trashed-source read behavior. The key-store path uses its first 16 inputs
+  and whole-chunk text bound. The legacy-library fallback rejects more than 16 inputs,
+  lacks abstract support and truncates stored blocks at a valid UTF-8 boundary. Tests
+  retain those differences rather than imposing a second policy in the adapter.
+- Completed 12ae in `ea0e7be6`: typed scalar proposals with explicit required expectedValue
+  and provenance (null is distinct from omission), plus deterministic known-metadata
+  copies. Three additional real-host tests prove compare guards, stale/invalid-write
+  atomicity, false/zero/nested expected values, exact provenance, select-option counts,
+  persistence and the legacy fallback's provenance budget. Copies retain duplicate and
+  missing skips, the first-100 cap, authors/year/pageCount values, empty/null versus
+  false/zero behavior, unknown-input validation and trashed-source handling. History
+  comparisons distinguish existing trash journal entries from these nonjournaled writes.
+  No provider, extraction, lookup or model request ran. Main notification tests preserve
+  all five legacy operations' silence; they do not invent cross-window notifications.
+- All five actions use the existing full host dispatch and add Rust specs/preparation,
+  closed typed envelopes, JSON catalogue fixtures/routes and type-only renderer mirrors.
+  The catalogue now has 119 desktop actions. No command callback, control, label, markup
+  or stylesheet was migrated. Grouped completed 4–10 and 12y–ab entries, retaining their
+  separate commits/evidence, to keep exactly 25 checklist entries.
+- Passed: all **64 portable Rust tests**, all **26 real-host action tests**, **49 Vitest
+  cases across seven focused main/contract/UI-routing/fill/item/link files**, **15 Node
+  inventory/diff/harness/surface/replay tests**, deterministic inventory regeneration/check,
+  full workspace typecheck for each contract step and a final Electron typecheck including
+  the notification additions; replay syntax/build-only checks; static main-view Vite build;
+  fresh-index whitespace/status checks. The 19 pending fill/item/link cases passed again;
+  they do not override the failed pixel diff. Suite counts overlap and are not added.
+- Personally compared hashes of all **26** `/tmp/key-b1-run9-specimen` build artifacts
+  against `/tmp/key-action-specimen` from the supplied capture: every artifact is identical.
+  This proves no new specimen runtime/CSS output in this run, not visual equivalence to
+  the certified baseline. Native focus/accelerators, actual WebContents transport,
+  clipboard, IME and native undo retain their earlier integration limits. No Electron,
+  browser window, listening server, user browser profile, native focus or Dock app ran.
+- Logs: `/tmp/key-b1-property-recipes-{portable,host,typecheck,verified,contract}.log`,
+  `/tmp/key-b1-property-context-{portable,host,typecheck}.log`,
+  `/tmp/key-b1-property-apply-{portable,host,typecheck,verified-typecheck,contract}.log`,
+  `/tmp/key-b1-run9-{diff,final-host,final-vitest,final-scripts,replay-test,replay-build,
+  specimen,theme}.log`. Comparisons: `/tmp/key-b1-run9-{database-details-light,
+  database-timeline-dark,extension-options-light}{,-crop}.png`. Static replay files/report
+  are under `/tmp/key-native-replay/`; its status explicitly records no browser launch.
+- Inventory remains 481 distinct host commands, 1,113 invocation sites (80 dynamic),
+  146 registrations (18 dynamic), 152 typed library call sites. Regenerated line locations;
+  counts remain an audit aid. Item 12 still contains main's provider driver, shell UI verbs,
+  workspace identity/control migrations and note/editor commands; items 13–19 remain in
+  order. No whole-area or whole-app completion is claimed.
+- Normal index refresh (`git read-tree HEAD`) is still denied at index.lock creation.
+  Commits use fresh temporary HEAD indexes, unsigned commit-tree and compare-and-swap
+  branch updates through the writable common Git directory. Fresh-index checks verify
+  actual content. The reviewer should refresh the stale normal index outside this sandbox
+  with `git reset --mixed HEAD` before clean-checkout captures; working files are preserved.
+
+New ticks this run: **12ac, 12ad, 12ae**.
+Unresolved visual regression / awaiting reviewer verification: **12u, 12v, 12x**.
+Still open: **12u, 12v, 12x, 12–19**.
