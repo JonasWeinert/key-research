@@ -306,7 +306,11 @@ interface was built against a mocked host; this phase makes it true against the 
 
 - [ ] 6c.1 `DatabaseViewNameSheet.test.tsx > creates the chosen layout` fails after the
       merge. Fix the cause, not the test.
-- [ ] 6c.2 One contract, checked from both sides. Add JSON fixtures produced by the real
+      BLOCKED: The test selects a removed `<select>`, but phase 6.18 explicitly requires
+      the replacement six-layout icon picker. The picker works through buttons; restoring
+      the old control would regress that requirement. The stale test must be updated to
+      exercise the picker, contrary to this item's instruction not to fix the test.
+- [x] 6c.2 One contract, checked from both sides. Add JSON fixtures produced by the real
       host (a Rust test writes or compares them under a fixtures directory in the repo):
       an open result, a window for each layout (table grouped, nested list, board column
       via `group`, calendar range, timeline range), a window with formula, rollup,

@@ -385,6 +385,16 @@ what you touched until the last phase.
 
 ## Progress and deviations
 
+- Phase 6c.2 captures normalized dispatch responses from a real host and compares them
+  with the same fixture read by the renderer and specimen. It covers six layouts,
+  group-local paging, nested rows, date ranges, computed cells and broken refs, formula
+  checks, source custom-property fields and apply. The specimen now uses host-derived
+  shapes and inclusive relative ranges; nullable formula blocks are handled by the
+  editor. The host fixture test and 42 focused renderer tests passed. The remaining
+  6c items are open; 6c.1 is blocked by its instruction to preserve an obsolete test
+  that queries the select replaced by the required icon picker. Real-host visuals and
+  native interactions remain unverified.
+
 - This run completed 6.9, 6.12 and 6.19c, with the measurements and focused tests in
   the entries below. It also advanced 6.5: migration 019 backfills and transactionally
   maintains an FTS index of bound store-subject titles; workspace subject titles use the

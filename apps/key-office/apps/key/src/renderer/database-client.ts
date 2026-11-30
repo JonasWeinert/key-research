@@ -7,7 +7,7 @@ export interface DatabaseRef { kind: string; id: string; anchor?: string | null 
 export interface ResolvedDatabaseRef extends DatabaseRef { title: string; exists: boolean; detail?: string | null; anchorLabel?: string | null }
 export interface DatabaseColumn { id: string; name: string; type: string; config: unknown; resultType?: "text" | "number" | "date" | "boolean" }
 export interface DatabaseRollupField { id: string; name: string; type: string; of: "database" | "source" }
-export interface DatabaseFormulaCheck { ok: boolean; resultType?: "text" | "number" | "date" | "boolean"; error?: { message: string; from: number; to: number }; fields: { id: string; name: string; type: string }[]; blocks?: import("./FormulaBuilder").Block }
+export interface DatabaseFormulaCheck { ok: boolean; resultType?: "text" | "number" | "date" | "boolean"; error?: { message: string; from: number; to: number }; fields: { id: string; name: string; type: string }[]; blocks?: import("./FormulaBuilder").Block | null }
 export type DatabaseLayout = "table" | "board" | "list" | "gallery" | "calendar" | "timeline";
 export interface DatabaseLayoutOptions {
   board?: { groupColumn: string; subGroupColumn?: string; hiddenGroups: string[]; collapsedGroups: string[]; properties: string[] };

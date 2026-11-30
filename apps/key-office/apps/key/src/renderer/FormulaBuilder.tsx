@@ -728,7 +728,7 @@ export default function FormulaBuilder({
     let live = true;
     const timer = setTimeout(() => {
       const check = database
-        ? invoke<import("./database-client").DatabaseFormulaCheck>("store_database_formula_check", { databaseId: database.id, formula, ...(database.columnId ? { columnId: database.columnId } : {}) }, workspaceId).then((result): Analysis => ({ ok: result.ok, resultType: result.resultType ?? "text", highlights: [], warnings: [], blocks: result.blocks, ...(result.error ? { error: { message: result.error.message, start: result.error.from, end: result.error.to } } : {}) }))
+        ? invoke<import("./database-client").DatabaseFormulaCheck>("store_database_formula_check", { databaseId: database.id, formula, ...(database.columnId ? { columnId: database.columnId } : {}) }, workspaceId).then((result): Analysis => ({ ok: result.ok, resultType: result.resultType ?? "text", highlights: [], warnings: [], blocks: result.blocks ?? undefined, ...(result.error ? { error: { message: result.error.message, start: result.error.from, end: result.error.to } } : {}) }))
         : invoke<Analysis>("store_formula_analyze", { formula, name: name || null }, workspaceId);
       void check
         .then((a) => {

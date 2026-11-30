@@ -7,31 +7,38 @@ import type {
   ResolvedDatabaseRef,
 } from "./database-client";
 import type { Invoke } from "./library-api";
+import hostFixture from "./fixtures/database-host.json";
+import { dayNumber } from "./database-calendar-model";
 
 const options = [{ id: "ready", name: "Ready", color: "green" }, { id: "review", name: "In review", color: "blue" }, {
   id: "planned",
   name: "Planned",
   color: "orange",
 }];
+const hostColumns = hostFixture.open.schema.columns as DatabaseColumn[];
+const hostColumn = (id: string) => structuredClone(hostColumns.find(column => column.id === id)!);
 export const specimenColumns: DatabaseColumn[] = [
-  { id: "title", name: "Title", type: "title", config: {} },
-  { id: "status", name: "Status", type: "select", config: { options } },
+  hostColumn("title"),
+  { ...hostColumn("status"), config: { options } },
   { id: "tags", name: "Tags", type: "multiSelect", config: { options } },
-  { id: "done", name: "Done", type: "checkbox", config: {} },
+  hostColumn("done"),
   { id: "amount", name: "Budget", type: "number", config: { format: "currency", currency: "GBP", decimals: 2 } },
-  { id: "date", name: "Due date", type: "date", config: {} },
+  { ...hostColumn("date"), name: "Due date" },
   { id: "url", name: "Link", type: "url", config: {} },
-  { id: "relation", name: "Related", type: "relation", config: {} },
-  { id: "lookup", name: "Lookup", type: "lookup", config: { field: "title" } },
+  { ...hostColumn("relation"), name: "Related" },
+  hostColumn("lookup"),
+  hostColumn("formula"), hostColumn("bad"), hostColumn("ambiguous"), hostColumn("progress"),
   { id: "text", name: "Notes", type: "text", config: {} },
   { id: "created", name: "Created", type: "createdAt", config: {} },
   { id: "updated", name: "Updated", type: "updatedAt", config: {} },
 ];
 export const specimenRows: DatabaseRow[] = Array.from({ length: 200 }, (_, index) => ({
+  ...structuredClone(hostFixture.list.rows[1]),
   id: `row-${index}`,
   rank: String(index).padStart(4, "0"),
   subject: null,
   cells: {
+    ...structuredClone(hostFixture.list.rows[1].cells),
     title: `Research project ${String(index + 1).padStart(3, "0")}`,
     status: options[index % options.length].id,
     tags: [options[index % 3].id, options[(index + 1) % 3].id],
@@ -48,17 +55,18 @@ export const specimenRows: DatabaseRow[] = Array.from({ length: 200 }, (_, index
   updatedAt: Date.UTC(2026, 10, 20),
 }));
 const refs: ResolvedDatabaseRef[] = [
-  { kind: "record", id: "missing", title: "Archived source", exists: false },
+  hostFixture.board.resolvedRefs.find(ref => ref.id === "missing")!,
   { kind: "record", id: "reference", title: "Research notes", exists: true },
 ];
 
 /** A deterministic in-memory host: group/filter/window behavior matches the visible fixture. */
-export function createDatabaseSpecimen(): Invoke {
-  let revision = 1;
-  let columns = structuredClone(specimenColumns);
+export function createDatabaseSpecimen(seedFromHost = false): Invoke {
+  let revision = seedFromHost ? hostFixture.open.revision : 1;
+  let columns = structuredClone(seedFromHost ? hostColumns : specimenColumns);
   let doneColumn: string | null = "done";
-  let rows = structuredClone(specimenRows);
-  const parents = new Map<string, string>([["row-1", "row-0"], ["row-2", "row-0"], ["row-3", "row-2"]]);
+  let rows: DatabaseRow[] = structuredClone(seedFromHost ? hostFixture.list.rows : specimenRows);
+  const parents = new Map<string, string>(seedFromHost ? [["child", "parent"]] : [["row-1", "row-0"], ["row-2", "row-0"], ["row-3", "row-2"]]);
+  const groupOptions = seedFromHost ? (hostColumns.find(column => column.id === "status")!.config as { options: typeof options }).options : options;
   const filter = { kind: "condition", column: "done", op: "is", value: true };
   const viewColumns = (visible: string[]) =>
     columns.map((column) => ({
@@ -113,14 +121,15 @@ export function createDatabaseSpecimen(): Invoke {
     { id: "calendar", name: "Calendar", layout: "calendar", sorts: [], options: { calendar: { dateColumn: "date", mode: "month" } }, columns: viewColumns(["title", "date"]) },
     { id: "timeline", name: "Timeline", layout: "timeline", nested: true, sorts: [], options: { timeline: { startColumn: "date", zoom: "week", properties: ["status"] } }, columns: viewColumns(["title", "status", "date"]) },
   ];
+  if (seedFromHost) views = structuredClone(hostFixture.open.schema.views);
   // The specimen stands in for the host: date comparisons use civil dates or instants.
   const compareDate = (value: string, bound: string) => value.includes("T")
     ? Date.parse(value) - Date.parse(bound)
     : value.localeCompare(bound.slice(0, 10));
-  const matches = (row: DatabaseRow, filter: DatabaseFilter): boolean => {
-    if (filter.kind === "all") return filter.filters.every(child => matches(row, child));
-    if (filter.kind === "any") return filter.filters.some(child => matches(row, child));
-    if (filter.kind === "not") return !matches(row, filter.filter);
+  const matches = (row: DatabaseRow, filter: DatabaseFilter, view: DatabaseViewSpec): boolean => {
+    if (filter.kind === "all") return filter.filters.every(child => matches(row, child, view));
+    if (filter.kind === "any") return filter.filters.some(child => matches(row, child, view));
+    if (filter.kind === "not") return !matches(row, filter.filter, view);
     if (filter.kind !== "condition") return false;
     const value = filter.column === "$parent" ? parents.get(row.id) ?? null : row.cells[filter.column];
     if (filter.op === "empty") return value == null || value === "" || Array.isArray(value) && !value.length;
@@ -130,6 +139,26 @@ export function createDatabaseSpecimen(): Invoke {
     const date = typeof value === "string" ? { start: value, end: value } : value && typeof value === "object" && "start" in value ? value as { start: string; end?: string } : undefined;
     if (!date || typeof date.start !== "string") return false;
     const end = typeof date.end === "string" ? date.end : date.start;
+    if (filter.op === "relative" && typeof filter.value === "string") {
+      const offset = view.utcOffsetMinutes ?? 0;
+      const local = new Date(Date.now() + offset * 60_000);
+      const today = Math.floor(local.getTime() / 86_400_000);
+      let first = today, last = today;
+      if (filter.value === "thisWeek") { first -= (local.getUTCDay() + 6) % 7; last = first + 6; }
+      else if (filter.value === "thisMonth") {
+        first = dayNumber(`${local.getUTCFullYear()}-${String(local.getUTCMonth() + 1).padStart(2, "0")}-01`)!;
+        last = Math.floor(Date.UTC(local.getUTCFullYear(), local.getUTCMonth() + 1, 1) / 86_400_000) - 1;
+      } else if (filter.value !== "today") {
+        const match = /^(nextDays|pastDays):([1-9]\d*)$/.exec(filter.value);
+        if (!match || !Number.isSafeInteger(Number(match[2]))) return false;
+        if (match[1] === "nextDays") last += Number(match[2]) - 1;
+        else first -= Number(match[2]) - 1;
+      }
+      const sign = offset < 0 ? "-" : "+", absolute = Math.abs(offset);
+      const zone = `${sign}${String(Math.floor(absolute / 60)).padStart(2, "0")}:${String(absolute % 60).padStart(2, "0")}`;
+      const bound = (day: number, time: string) => `${new Date(day * 86_400_000).toISOString().slice(0, 10)}T${time}${zone}`;
+      return compareDate(date.start, bound(last, "23:59:59.999")) <= 0 && compareDate(end, bound(first, "00:00:00.000")) >= 0;
+    }
     if (filter.op === "between" && filter.value && typeof filter.value === "object" && "start" in filter.value && "end" in filter.value) {
       const range = filter.value as { start: string; end: string };
       return compareDate(date.start, range.end) <= 0 && compareDate(end, range.start) >= 0;
@@ -159,7 +188,7 @@ export function createDatabaseSpecimen(): Invoke {
     return root;
   };
   const rowMatches = (row: DatabaseRow, view: DatabaseViewSpec) =>
-      (!view.filter || matches(row, view.filter)) &&
+      (!view.filter || matches(row, view.filter, view)) &&
       (!view.search || String(row.cells.title ?? "").toLowerCase().includes(view.search.toLowerCase()));
   const filtered = (view: DatabaseViewSpec) => {
     let result = rows.filter(row => rowMatches(row, view));
@@ -176,8 +205,8 @@ export function createDatabaseSpecimen(): Invoke {
     }
     if (view.group === "status") {
       const optionOrder = (row: DatabaseRow) => {
-        const index = options.findIndex(option => option.id === groupRow(row, view).cells.status);
-        return index < 0 ? options.length : index;
+        const index = groupOptions.findIndex(option => option.id === groupRow(row, view).cells.status);
+        return index < 0 ? groupOptions.length : index;
       };
       result = [...result].sort((a, b) =>
         optionOrder(a) - optionOrder(b)
@@ -210,8 +239,9 @@ export function createDatabaseSpecimen(): Invoke {
     if (command === "store_formula_catalog") return { fields: [], properties: [], functions: [], templates: [], blocks: [], operators: [] } as T;
     if (command === "ai_status") return { configured: false } as T;
     if (command === "store_database_formula_check") {
+      if (seedFromHost) return (args.formula === "{Title}" ? hostFixture.check : hostFixture.invalidCheck) as T;
       const fields = columns.map(({ id, name, type }) => ({ id, name, type }));
-      return (args.formula === "{Title}" ? { ok: true, resultType: "text", fields, blocks: { t: "field", name: "Title" } } : { ok: false, error: { message: "The specimen only checks {Title}.", from: 0, to: String(args.formula ?? "").length }, fields }) as T;
+      return (args.formula === "{Title}" ? { ...hostFixture.check, fields } : { ok: false, error: { message: "The specimen only checks {Title}.", from: 0, to: String(args.formula ?? "").length }, fields, blocks: null }) as T;
     }
     if (command === "store_database_formula_preview") {
       const selected = Array.isArray(args.rowIds) ? rows.filter(row => (args.rowIds as unknown[]).includes(row.id)) : rows;
@@ -219,9 +249,10 @@ export function createDatabaseSpecimen(): Invoke {
     }
     if (command === "store_database_rollup_fields") {
       const relation = String(args.relation);
+      if (seedFromHost) return (relation === "$subitems" ? hostFixture.fields : hostFixture.sourceFields) as T;
       const relatedColumn = columns.find(column => column.id === relation && column.type === "relation");
       const target = (relatedColumn?.config as { targetDatabase?: unknown } | undefined)?.targetDatabase;
-      const fieldColumns = relation === "$subitems" || target === "specimen" ? columns.map(({ id, name, type }) => ({ id, name, type, of: "database" })) : typeof target === "string" ? [] : [{ id: "title", name: "Title", type: "text", of: "source" }];
+      const fieldColumns = relation === "$subitems" || target === "specimen" ? columns.map(({ id, name, type }) => ({ id, name, type, of: "database" })) : typeof target === "string" ? [] : hostFixture.sourceFields.fields;
       return { fields: fieldColumns } as T;
     }
     if (command === "store_database_open") {
@@ -235,10 +266,10 @@ export function createDatabaseSpecimen(): Invoke {
       const visible = filtered(view);
       let offset = 0;
       const groups = view.group === "status"
-        ? [...options, { id: "", name: "No value", color: "" }].flatMap((option) => {
+        ? [...groupOptions, { id: "", name: "No value", color: "" }].flatMap((option) => {
           const count = visible.filter((row) => String(groupRow(row, view).cells.status ?? "") === option.id).length;
           if (!count) return [];
-          const group = { key: option.id, value: option.id ? { id: option.id, name: option.name } : null, count, offset };
+          const group = { key: option.id, value: option.id ? option : null, count, offset };
           offset += count;
           return [group];
         })
@@ -269,9 +300,15 @@ export function createDatabaseSpecimen(): Invoke {
           let depth = 0, parent = parents.get(row.id);
           while (view.nested && parent) { depth++; parent = parents.get(parent); }
           const children = rows.filter(item => parents.get(item.id) === row.id);
-          return { ...row, parentId: parents.get(row.id) ?? null, depth, childCount: children.length, childDone: doneColumn ? children.filter(item => item.cells[doneColumn!] === true).length : 0, context: !!view.nested && !rowMatches(row, view) };
+          const parentId = parents.get(row.id) ?? null;
+          const ref = (id: string) => ({ kind: "record", id: seedFromHost ? "fixture-db" : "specimen", anchor: `row:${id}` });
+          const cells = { ...row.cells, "$parent": parentId ? [ref(parentId)] : [], "$subitems": children.map(child => ref(child.id)), formula: row.subject ? row.cells.lookup : row.cells.title ?? null, progress: { done: children.filter(child => child.cells.done === true).length, total: children.length } };
+          return { ...row, cells, parentId, depth, childCount: children.length, childDone: doneColumn ? children.filter(item => item.cells[doneColumn!] === true).length : 0, context: !!view.nested && !rowMatches(row, view) };
         }),
-        resolvedRefs: view.group === "relation" ? [...refs, ...groups.flatMap(group => {
+        resolvedRefs: seedFromHost ? hostFixture.list.resolvedRefs.filter(ref => {
+          const selected = ordered.slice(Number(args.offset), Number(args.offset) + Number(args.limit));
+          return selected.some(row => (row.subject?.id === ref.id && !ref.anchor) || (Array.isArray(row.cells.relation) && row.cells.relation.some((item: DatabaseRef) => item.id === ref.id && (item.anchor ?? null) === (ref.anchor ?? null))) || (ref.anchor === `row:${parents.get(row.id)}`) || (ref.anchor && rows.some(child => parents.get(child.id) === row.id && ref.anchor === `row:${child.id}`)));
+        }) : view.group === "relation" ? [...refs, ...groups.flatMap(group => {
           const ref = group.value as DatabaseRef | null;
           return ref && !refs.some(item => item.kind === ref.kind && item.id === ref.id && (item.anchor ?? null) === (ref.anchor ?? null)) ? [{ ...ref, title: ref.id, exists: true }] : [];
         })] : refs,
@@ -297,6 +334,7 @@ export function createDatabaseSpecimen(): Invoke {
     if (command === "store_database_resolve") return refs as T;
     if (command === "store_database_rank_between") return "z" as T;
     if (command === "store_database_apply") {
+      const changed = new Set<string>();
       for (
         const op of args.ops as {
           type: string;
@@ -321,6 +359,7 @@ export function createDatabaseSpecimen(): Invoke {
         if (op.type === "setDoneColumn") doneColumn = op.columnId ?? null;
         if (op.type === "addRow") {
           const id = op.rowId ?? `row-${crypto.randomUUID()}`;
+          changed.add(id);
           rows.push({ id, rank: op.rank ?? "z", subject: null, cells: op.cells ?? {}, revision: 1, createdAt: 0, updatedAt: 0 });
           if (op.parentId) parents.set(id, op.parentId);
         }
@@ -351,12 +390,16 @@ export function createDatabaseSpecimen(): Invoke {
           }
         }
         if (op.type === "setCell") {
+          if (op.rowId) changed.add(op.rowId);
           rows = rows.map((row) =>
-            row.id === op.rowId ? { ...row, cells: { ...row.cells, [op.columnId!]: op.value } } : row
+            row.id === op.rowId ? { ...row, revision: row.revision + 1, cells: { ...row.cells, [op.columnId!]: op.value } } : row
           );
         }
       }
-      return { revision: ++revision, rows: [], deletedRowIds: [], entry: null } as T;
+      return { ...hostFixture.apply, revision: ++revision, rows: rows.filter(row => changed.has(row.id)).map(row => {
+        const cells = Object.fromEntries(Object.entries(row.cells).filter(([id]) => !id.startsWith("$") && !columns.some(column => column.id === id && ["formula", "rollup", "lookup"].includes(column.type))));
+        return { id: row.id, databaseId: seedFromHost ? "fixture-db" : "specimen", parentId: parents.get(row.id) ?? null, rank: row.rank, subject: row.subject, cells, body: "", revision: row.revision, createdAt: row.createdAt, updatedAt: row.updatedAt };
+      }) } as T;
     }
     throw new Error(`Specimen command not implemented: ${command}`);
   };

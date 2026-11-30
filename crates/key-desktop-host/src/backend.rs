@@ -2857,6 +2857,8 @@ fn benchmark_report(payload: serde_json::Value) {
 mod tests {
     use super::*;
 
+    include!("database_contract_fixture_test.rs");
+
     #[cfg(target_os = "macos")]
     fn benchmark_resident_bytes() -> u64 {
         #[repr(C)]
