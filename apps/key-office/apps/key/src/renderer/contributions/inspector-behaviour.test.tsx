@@ -47,5 +47,10 @@ it("shows a source's inspector sections in order", async () => {
   const scroll = document.querySelector(".kx-inspector-panel-scroll")!;
   const parts = [...scroll.children].map((el) => `${el.tagName.toLowerCase()}.${[...el.classList].join(".")}: ${(el.querySelector("h4")?.textContent ?? el.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 160)}`);
   expect(parts).toMatchSnapshot();
+  // The card's toolbar, as markup: the same buttons, labels, icons, hover text and names.
+  Object.defineProperty(navigator, "platform", { value: "MacIntel", configurable: true });
+  await act(async () => root!.render(<ActionSpecimen surface="source-inspector" host={host} key="again" />));
+  await act(async () => { await vi.advanceTimersByTimeAsync(500); });
+  expect(document.querySelector(".kx-inspector-actions")!.outerHTML).toMatchSnapshot();
   expect(host.unexpected).toEqual([]);
 });

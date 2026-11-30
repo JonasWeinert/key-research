@@ -16,7 +16,8 @@ import { markdownToPlainText, type DraggedItem, type ItemLink } from "./note-edi
 import { currentTheme, highlightColor } from "./canvas/canvas-colors";
 import "./inspector.css";
 import { withShortcut } from "./contributions/shortcuts";
-import { contributeInspectorSection, InspectorSections, type InspectorContext } from "./contributions/inspector";
+import { contributeInspectorSection, InspectorSections, inspectorWhenContext, type InspectorContext } from "./contributions/inspector";
+import { ContributedToolbar, contributeToolbarButton, type ToolbarBinding } from "./contributions/toolbar";
 
 // A document tab's Info (properties, statistics, protection), loaded with the first one shown.
 const DocumentInfo = lazy(() => import("./office/DocumentInfo"));
@@ -122,6 +123,15 @@ function LinksTo({ invoke, workspaceId, item }: { invoke: Invoke; workspaceId: s
   );
 }
 
+// The card's toolbar: Open, Beside, Copy link, Copy citation (sources) and Send to.
+const button = (action: string, title: string, icon: string | null, order: number, binding: ToolbarBinding<InspectorContext>, when?: string) =>
+  contributeToolbarButton<InspectorContext>(action.startsWith("copy-citation") ? "org.key.citations" : "org.key.shell", { action, title, icon, group: "inspector", order, ...(when ? { when } : {}) }, binding);
+button("item.open", "Open", null, 0, { show: "label", run: ({ item, info }) => openItemAt(item, "tab", info.title) });
+button("selection.open-beside", "Beside", "split", 1, { show: "both", run: ({ item, info }) => openItemAt(item, "split", info.title) });
+button("copy-link", "Copy link", "link", 2, { show: "icon", hint: "Copy link", ariaLabel: "Copy link", run: ({ items }) => void copyItemLink(items.map((i) => ({ item: i, title: i.title }))) });
+button("copy-citation", "Copy citation", "quote", 3, { show: "icon", hint: "Copy citation", ariaLabel: "Copy citation", run: ({ invoke, workspaceId, items }) => void copyCitation(invoke, workspaceId, items) }, "item.isSource");
+button("send-to", "Send to", "arrowRight", 4, { show: "icon", hint: "Send to a canvas or note", ariaLabel: "Send to", run: ({ items }) => sendTo(items) });
+
 // The sections under the card, contributed by the plugins that own them (contributions/inspector.tsx).
 function SourceFacts({ info, workspaceId }: InspectorContext) {
   const source = info.source!;
@@ -191,6 +201,7 @@ contributeInspectorSection("org.key.library", { id: "linked-from", title: "Linke
 export default function Inspector({ invoke, workspaceId, items, onClose, documentViewId }: { invoke: Invoke; workspaceId?: string; items: DraggedItem[]; onClose: () => void; documentViewId?: string }) {
   const item = items[0];
   const info = useItemInfo(invoke, workspaceId, item);
+  const cx: InspectorContext | undefined = item && workspaceId && info ? { invoke, workspaceId, item, items, info, documentViewId } : undefined;
   return (
     <aside className="kx-inspector-panel key-ui-root" aria-label="Inspector" data-no-preview>
       <div className="kx-inspector-panel-bar">
@@ -219,27 +230,13 @@ export default function Inspector({ invoke, workspaceId, items, onClose, documen
           >
             <ItemHeader info={info} />
             <div className="kx-inspector-actions">
-              <button onClick={() => openItemAt(item, "tab", info.title)}>Open</button>
-              <button onClick={() => openItemAt(item, "split", info.title)}>
-                <Icon name="split" size={12} /> Beside
-              </button>
-              <button title={withShortcut("Copy link", "copy-link")} aria-label="Copy link" onClick={() => void copyItemLink(items.map((i) => ({ item: i, title: i.title })))}>
-                <Icon name="link" size={12} />
-              </button>
-              {info.source && (
-                <button title={withShortcut("Copy citation", "copy-citation")} aria-label="Copy citation" onClick={() => void copyCitation(invoke, workspaceId, items)}>
-                  <Icon name="quote" size={12} />
-                </button>
-              )}
-              <button title={withShortcut("Send to a canvas or note", "send-to")} aria-label="Send to" onClick={() => sendTo(items)}>
-                <Icon name="arrowRight" size={12} />
-              </button>
+              <ContributedToolbar group="inspector" when={inspectorWhenContext(cx!)} cx={cx!} />
             </div>
             <div className="kx-inspector-preview">
               <ItemBody info={info} invoke={invoke} workspaceId={workspaceId} />
             </div>
           </div>
-          <InspectorSections cx={{ invoke, workspaceId, item, items, info, documentViewId }} />
+          <InspectorSections cx={cx!} />
         </div>
       )}
     </aside>
