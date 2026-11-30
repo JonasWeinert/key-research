@@ -13,7 +13,7 @@ export default defineConfig({
   renderer: {
     plugins: [react()],
     resolve: {
-      dedupe: ["react", "react-dom"],
+      dedupe: ["react", "react-dom", "pdfjs-dist"],
       alias: {
         "@key-reader": resolve(__dirname, "../../../key/src"),
         // The DOCX editor's UI (apps/key-office/packages/docx-ui), from source, on the app's own
