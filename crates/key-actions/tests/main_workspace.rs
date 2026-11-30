@@ -50,3 +50,42 @@ fn main_catalogue_fixture_has_explicit_ownership_and_nullable_identity() {
     assert!(!spec.mutates);
     assert_eq!(spec.result["type"], json!(["object", "null"]));
 }
+
+#[test]
+fn main_workspace_rename_preserves_names_and_leaves_registry_validation_to_its_owner() {
+    for name in ["  Doctoral thesis  ", "", "é", &"x".repeat(257)] {
+        let call =
+            prepare_main("workspace.rename", json!({"workspaceId":"two","name":name})).unwrap();
+        assert_eq!(call.workspace_id, "two");
+        assert_eq!(call.command, "workspace_rename");
+        assert_eq!(call.args, json!({"name":name}));
+    }
+    for params in [
+        json!({"workspaceId":"two"}),
+        json!({"workspaceId":"two","name":null}),
+        json!({"workspaceId":"two","name":false}),
+        json!({"workspaceId":"two","name":"New","root":"elsewhere"}),
+    ] {
+        assert_eq!(
+            prepare_main("workspace.rename", params).unwrap_err().code,
+            ErrorCode::InvalidParams
+        );
+    }
+    let spec = main_catalogue()
+        .actions
+        .into_iter()
+        .find(|spec| spec.name == "workspace.rename")
+        .unwrap();
+    assert!(spec.mutates);
+    assert_eq!(spec.params["required"], json!(["workspaceId", "name"]));
+    assert_eq!(spec.result["type"], "object");
+    assert_eq!(
+        prepare(
+            "workspace.rename",
+            json!({"workspaceId":"two","name":"No bypass"})
+        )
+        .unwrap_err()
+        .code,
+        ErrorCode::UnknownAction
+    );
+}

@@ -4,15 +4,29 @@ import { actionWorkspace } from "./actions";
 import type { Registry } from "./workspaces";
 
 interface Dependencies {
-  registry: Pick<Registry, "invoke">;
+  registry: Pick<Registry, "invoke" | "rename">;
+  refreshWorkspaces(): Promise<unknown>;
+  launcherChanged(): void;
 }
+const commands: Record<string, string> = { "workspace.info": "workspace_info", "workspace.rename": "workspace_rename" };
 export function isWorkspaceAction(name: string): boolean {
-  return name === "workspace.info";
+  return Object.hasOwn(commands, name);
+}
+/** The old identity mutations are shell-only, even for a reader in the same workspace. */
+export function requireWorkspaceActionOwner(name: string | undefined, isShell: boolean): void {
+  if (name === "workspace.rename" && !isShell) throw Error("Only the workspace shell can perform this operation");
 }
 export class WorkspaceActions {
   private catalogue?: Promise<ActionCatalogue>;
   constructor(private readonly deps: Dependencies) {}
   handles = isWorkspaceAction;
+  /** Also used by the legacy IPC so native registry/menu hooks have one implementation. */
+  async rename(workspaceId: string, name: string) {
+    const result = await this.deps.registry.rename(workspaceId, name);
+    await this.deps.refreshWorkspaces();
+    this.deps.launcherChanged();
+    return result;
+  }
   async list(workspaceId: string) {
     actionWorkspace("actions.list", workspaceId);
     const pending = this.catalogue ??= this.deps.registry.invoke<ActionCatalogue>("actions_main_list", {}, workspaceId);
@@ -30,7 +44,8 @@ export class WorkspaceActions {
       "actions_main_prepare", { action: name, params }, workspaceId,
     ));
     // The preparer is a closed Rust catalogue, never an arbitrary command transport.
-    if (call.workspaceId !== workspaceId || call.command !== "workspace_info") throw Error("Main action preparation returned an unexpected target");
+    if (call.workspaceId !== workspaceId || call.command !== commands[name]) throw Error("Main action preparation returned an unexpected target");
+    if (name === "workspace.rename") return this.rename(workspaceId, call.args.name as string);
     return this.deps.registry.invoke(call.command, {
       ...call.args,
       ...(options?.background === undefined ? {} : { $background: options.background }),

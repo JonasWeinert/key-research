@@ -1,26 +1,34 @@
 import { readFileSync } from "node:fs";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rename, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ActionCatalogueService, mergeCatalogues, type ActionHosts } from "./actions";
-import { WorkspaceActions } from "./actions-workspace";
+import { WorkspaceActions, requireWorkspaceActionOwner } from "./actions-workspace";
+import { registerActionIpc } from "./actions-ipc";
 import { Registry } from "./workspaces";
 import type { ActionCatalogue } from "../shared/actions";
 import type { WorkspaceActionParams, WorkspaceActionResults } from "../shared/actions-workspace";
+import type { IpcMain } from "electron";
 
-const mock = vi.hoisted(() => ({ states: new Map<string, Record<string, unknown>>(), calls: [] as { command: string; args: any; root: string }[] }));
+const mock = vi.hoisted(() => ({ states: new Map<string, Record<string, unknown>>(), calls: [] as { command: string; args: any; root: string }[], before: undefined as undefined | ((command: string, args: Record<string, any>) => Promise<void>) }));
 const mainCatalogue = (): ActionCatalogue => JSON.parse(readFileSync(new URL("../../../../../../crates/key-actions/fixtures/main.json", import.meta.url), "utf8"));
 vi.mock("./rust-bridge", () => ({ RustHost: class {
   constructor(private options: { libraryRoot: string }) {}
   async invoke(command: string, args: Record<string, any>) {
     const root = this.options.libraryRoot;
     mock.calls.push({ command, args: structuredClone(args), root });
+    await mock.before?.(command, args);
     if (command === "workspace_initialize") {
       if (!mock.states.has(root)) mock.states.set(root, { id: `w${mock.states.size + 1}`, name: args.name, root: dirname(root), icon: null, color: null });
     }
     if (command === "workspace_initialize" || command === "workspace_info") return structuredClone(mock.states.get(root) ?? null);
-    if (command === "actions_main_prepare") return { ok: true, result: { workspaceId: args.params.workspaceId, command: "workspace_info", args: {} } };
+    if (command === "workspace_rename") {
+      const state = mock.states.get(root)!;
+      state.name = args.name.trim();
+      return structuredClone(state);
+    }
+    if (command === "actions_main_prepare") return { ok: true, result: { workspaceId: args.params.workspaceId, command: args.action === "workspace.rename" ? "workspace_rename" : "workspace_info", args: args.action === "workspace.rename" ? { name: args.params.name } : {} } };
     if (command === "actions_main_list") return mainCatalogue();
     throw Error(`Unexpected mock host command: ${command}`);
   }
@@ -28,19 +36,20 @@ vi.mock("./rust-bridge", () => ({ RustHost: class {
   close() {}
 } }));
 const cleanups: (() => Promise<unknown>)[] = [];
-afterEach(async () => { for (const cleanup of cleanups.splice(0)) await cleanup(); mock.states.clear(); mock.calls.length = 0; });
+afterEach(async () => { for (const cleanup of cleanups.splice(0)) await cleanup(); mock.states.clear(); mock.calls.length = 0; mock.before = undefined; });
 async function fixture() {
   const root = await mkdtemp(join(tmpdir(), "key-workspace-actions-"));
   const registry = new Registry({ registryDir: join(root, "registry"), defaultWorkspaceParent: root, hostExecutable: "never-started" });
   cleanups.push(async () => { registry.close(); await rm(root, { recursive: true, force: true }); });
   const one = await registry.add(join(root, "One"), "One"), two = await registry.add(join(root, "Two"), "Two");
-  const actions = new WorkspaceActions({ registry });
+  const refreshWorkspaces = vi.fn(async () => {}), launcherChanged = vi.fn();
+  const actions = new WorkspaceActions({ registry, refreshWorkspaces, launcherChanged });
   const office = { list: vi.fn(async () => []), run: vi.fn() };
   const desktop = vi.fn() as ActionHosts["desktop"];
   const service = new ActionCatalogueService({ desktop, office, main: actions });
   const saved = () => readFile(join(root, "registry", "workspaces.json"), "utf8");
   mock.calls.length = 0;
-  return { root, registry, one, two, actions, service, office, desktop, saved };
+  return { root, registry, one, two, actions, service, office, desktop, saved, refreshWorkspaces, launcherChanged };
 }
 describe("typed main workspace actions", () => {
   it("lists Rust main specs with detached ownership, caching and explicit workspace discovery", async () => {
@@ -84,8 +93,8 @@ describe("typed main workspace actions", () => {
   it("preserves Rust validation failures and refuses unexpected prepared targets", async () => {
     const failure = { action: "workspace.info", code: "invalid_params", message: "unknown field current" };
     const invoke = vi.fn(async () => ({ ok: false, error: failure }));
-    const registry = { invoke: invoke as unknown as Registry["invoke"] };
-    const actions = new WorkspaceActions({ registry });
+    const registry = { invoke: invoke as unknown as Registry["invoke"], rename: vi.fn() };
+    const actions = new WorkspaceActions({ registry, refreshWorkspaces: vi.fn(), launcherChanged: vi.fn() });
     const service = new ActionCatalogueService({ desktop: vi.fn(), office: { list: vi.fn(), run: vi.fn() }, main: actions });
     expect(await service.reply("workspace.info", { workspaceId: "two", current: true })).toEqual({ ok: false, error: failure });
     expect(invoke).toHaveBeenCalledTimes(1);
@@ -94,5 +103,85 @@ describe("typed main workspace actions", () => {
       expect(await service.reply("workspace.info", { workspaceId: "two" })).toMatchObject({ ok: false, error: { code: "execution_failed", message: expect.stringContaining("unexpected target") } });
     }
     expect(invoke).toHaveBeenCalledTimes(3);
+  });
+  it("renames through the real registry, persists the canonical root and waits for refresh before launcher delivery", async () => {
+    const { registry, service, one, two, saved, refreshWorkspaces, launcherChanged } = await fixture();
+    const state = mock.states.get(join(two.root, ".key"))!;
+    state.root = "/old/location";
+    const order: string[] = [];
+    let release!: () => void;
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    refreshWorkspaces.mockImplementation(async () => {
+      expect(JSON.parse(await saved()).workspaces.find((w: any) => w.id === two.id).name).toBe("Doctoral thesis 🪶");
+      order.push("refresh"); await gate;
+    });
+    launcherChanged.mockImplementation(() => { order.push("launcher"); });
+    let resolved = false;
+    const renamed = service.run<WorkspaceActionResults["workspace.rename"]>("workspace.rename", { workspaceId: two.id, name: "  Doctoral thesis 🪶  " }).then(result => { resolved = true; return result; });
+    await vi.waitFor(() => expect(order).toEqual(["refresh"]));
+    expect(resolved).toBe(false); expect(launcherChanged).not.toHaveBeenCalled();
+    release();
+    expect(await renamed).toEqual({ ...two, name: "Doctoral thesis 🪶" });
+    expect(order).toEqual(["refresh", "launcher"]);
+    expect((await registry.known()).find(w => w.id === one.id)).toEqual(one);
+    expect(mock.calls.map(call => [call.command, call.root, call.args])).toEqual([
+      ["actions_main_prepare", join(two.root, ".key"), { action: "workspace.rename", params: { workspaceId: two.id, name: "  Doctoral thesis 🪶  " } }],
+      ["workspace_rename", join(two.root, ".key"), { name: "Doctoral thesis 🪶" }],
+    ]);
+    const listed = await registry.known();
+    listed[1].name = "Detached";
+    expect((await registry.known())[1].name).toBe("Doctoral thesis 🪶");
+  });
+  it("keeps registry serialization and recovers after rejected names and host failures without native delivery", async () => {
+    const { service, one, saved, refreshWorkspaces, launcherChanged } = await fixture();
+    const before = await saved();
+    for (const name of ["", " ", "x".repeat(257)]) expect(await service.reply("workspace.rename", { workspaceId: one.id, name })).toMatchObject({ ok: false, error: { code: "execution_failed" } });
+    expect(await saved()).toBe(before);
+    expect(mock.calls.filter(c => c.command === "workspace_rename")).toEqual([]);
+    mock.before = async command => { if (command === "workspace_rename") throw Error("Host rejected name"); };
+    expect(await service.reply("workspace.rename", { workspaceId: one.id, name: "Rejected" })).toMatchObject({ ok: false, error: { message: "Host rejected name" } });
+    expect(await saved()).toBe(before); expect(refreshWorkspaces).not.toHaveBeenCalled(); expect(launcherChanged).not.toHaveBeenCalled();
+    const writes: string[] = [];
+    let active = 0, maximum = 0;
+    mock.before = async (command, args) => {
+      if (command !== "workspace_rename") return;
+      active++; maximum = Math.max(maximum, active);
+      await Promise.resolve(); writes.push(args.name); active--;
+    };
+    await Promise.all([service.run("workspace.rename", { workspaceId: one.id, name: "First" }), service.run("workspace.rename", { workspaceId: one.id, name: "Second" })]);
+    expect(writes).toEqual(["First", "Second"]); expect(maximum).toBe(1);
+    expect(JSON.parse(await saved()).workspaces[0].name).toBe("Second");
+    expect(refreshWorkspaces).toHaveBeenCalledTimes(2); expect(launcherChanged).toHaveBeenCalledTimes(2);
+  });
+  it("retains existing post-write registry and refresh failure behavior without emitting launcher success", async () => {
+    const { root, registry, service, one, saved, refreshWorkspaces, launcherChanged } = await fixture();
+    const file = join(root, "registry", "workspaces.json"), backup = join(root, "registry", "saved.json");
+    const before = await saved();
+    await rename(file, backup); await mkdir(file);
+    expect(await service.reply("workspace.rename", { workspaceId: one.id, name: "Written before cache failure" })).toMatchObject({ ok: false, error: { code: "execution_failed" } });
+    expect(await readFile(backup, "utf8")).toBe(before);
+    expect((await registry.known())[0].name).toBe("Written before cache failure");
+    expect(refreshWorkspaces).not.toHaveBeenCalled(); expect(launcherChanged).not.toHaveBeenCalled();
+    await rm(file, { recursive: true }); await rename(backup, file);
+    refreshWorkspaces.mockRejectedValueOnce(Error("Refresh failed"));
+    expect(await service.reply("workspace.rename", { workspaceId: one.id, name: "Saved before refresh failure" })).toMatchObject({ ok: false, error: { message: "Refresh failed" } });
+    expect(JSON.parse(await saved()).workspaces[0].name).toBe("Saved before refresh failure");
+    expect(launcherChanged).not.toHaveBeenCalled();
+    expect(await service.run("workspace.rename", { workspaceId: one.id, name: "Recovered" })).toMatchObject({ name: "Recovered" });
+    expect(launcherChanged).toHaveBeenCalledTimes(1);
+  });
+  it("enforces shell-only rename before preparation while allowing reader identity reads", async () => {
+    const { service, one } = await fixture();
+    const handlers = new Map<string, (...args: any[]) => any>();
+    registerActionIpc({ handle: (name, run) => handlers.set(name, run) } as Pick<IpcMain, "handle">, service, (sender, workspaceId, action) => {
+      if (![7, 8].includes(sender)) throw Error("Unknown view");
+      if (sender === 8 && workspaceId !== one.id) throw Error("Action workspace differs from the owning view");
+      requireWorkspaceActionOwner(action, sender === 7);
+    });
+    const run = handlers.get("key:action")!;
+    expect(() => run({ sender: { id: 8 } }, "workspace.rename", { workspaceId: one.id, name: "Denied" })).toThrow(/Only the workspace shell/);
+    expect(mock.calls).toEqual([]);
+    expect(await run({ sender: { id: 8 } }, "workspace.info", { workspaceId: one.id })).toMatchObject({ ok: true, result: { id: one.id } });
+    expect(await run({ sender: { id: 7 } }, "workspace.rename", { workspaceId: one.id, name: "Allowed" })).toMatchObject({ ok: true, result: { name: "Allowed" } });
   });
 });

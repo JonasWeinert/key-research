@@ -99,3 +99,52 @@ fn actions_main_workspace_info_keeps_real_identity_nullability_and_history() {
         });
     }
 }
+
+#[test]
+fn actions_main_workspace_rename_keeps_real_validation_identity_and_persistence() {
+    super::tests::with_workspace_action_host(true, |root, legacy, _| {
+        let history = legacy("store_journal", json!({}));
+        let original = legacy("workspace_info", json!({}));
+        // Preparation is pure even for intents which will later mutate in main.
+        let call = prepare(
+            "workspace.rename",
+            json!({"workspaceId":"one","name":"  Doctoral thesis 🪶  "}),
+        );
+        assert_eq!(call["ok"], true);
+        assert_eq!(legacy("workspace_info", json!({})), original);
+        let renamed = legacy(
+            call["result"]["command"].as_str().unwrap(),
+            call["result"]["args"].clone(),
+        );
+        assert_eq!(renamed["name"], "Doctoral thesis 🪶");
+        for key in ["id", "root", "icon", "color"] {
+            assert_eq!(renamed[key], original[key]);
+        }
+        assert_eq!(legacy("workspace_info", json!({})), renamed);
+        let reopened = key_library::Library::open(root.join(".key")).unwrap();
+        assert_eq!(
+            serde_json::to_value(reopened.workspace_info().unwrap().unwrap()).unwrap(),
+            renamed
+        );
+        let host = crate::backend::Host::new(root.join(".key")).unwrap();
+        let runtime = tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(2)
+            .build()
+            .unwrap();
+        for name in ["", "   ", &"x".repeat(257), &"é".repeat(129)] {
+            let error = runtime
+                .block_on(host.dispatch(
+                    "workspace_rename",
+                    &json!({"name":name}),
+                    &[],
+                    &http::HeaderMap::new(),
+                ))
+                .err()
+                .unwrap();
+            assert!(error.contains("Name must contain"), "{error}");
+            assert_eq!(legacy("workspace_info", json!({})), renamed);
+        }
+        assert!(root.is_dir());
+        assert_eq!(legacy("store_journal", json!({})), history);
+    });
+}

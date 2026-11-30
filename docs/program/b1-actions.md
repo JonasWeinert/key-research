@@ -421,10 +421,13 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   errors/ownership/hints/Office independence; full typecheck and Electron bundle.
   Passed: all 66 portable tests, two real-host main-action tests, 18 focused Vitest
   cases, full workspace/final Electron typecheck and Electron bundle. No view changed.
-- [ ] 12ag Add a typed main workspace rename action retaining registry and menu hooks.
+- [x] 12ag Add a typed main workspace rename action retaining registry and menu hooks.
   Test: main_workspace rename exact JSON/closed inputs; real-host validation/persistence/
   failed-write parity; real Registry serialization, cache/root/result, refresh/launcher
   ordering and failures; shell-only IPC authorization; full typecheck and Electron bundle.
+  Passed: all 67 portable tests, three real-host main-action tests, 22 focused Vitest
+  cases, full workspace typecheck and Electron bundle. The existing post-write cache/
+  refresh failure behavior is retained and tested; no renderer control changed.
 - [ ] 12ah Add a typed main workspace appearance action retaining registry/launcher hooks.
   Test: main_workspace appearance exact JSON/closed inputs; real-host trim/Unicode/color/
   failed-write/persistence parity; real Registry ordering/cache/launcher/failure parity;

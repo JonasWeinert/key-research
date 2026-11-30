@@ -45,7 +45,7 @@ import { registerAddFromSource } from "./add-from-source";
 import { Registry, type WorkspaceInfo } from "./workspaces";
 import { OfficeActions } from "./office-actions";
 import { ActionCatalogueService } from "./actions";
-import { WorkspaceActions } from "./actions-workspace";
+import { WorkspaceActions, requireWorkspaceActionOwner } from "./actions-workspace";
 import { commandNotifications } from "./actions-events";
 import { registerActionIpc } from "./actions-ipc";
 import { RendererActionRouter, registerRendererActionReplies, rendererActionTarget } from "./actions-routing";
@@ -3623,11 +3623,12 @@ else
         library: (command, args, workspaceId) => registry.invoke(command, args, workspaceId),
       });
       const notifyCommand = commandNotifications({ emit: (name, value) => emit(name, value), followSharedFiles });
+      const workspaceActions = new WorkspaceActions({ registry, refreshWorkspaces, launcherChanged: () => launcher?.changed() });
       actionCatalogue = new ActionCatalogueService({
         completed: (dispatch, workspaceId, result) => notifyCommand(dispatch.command, dispatch.args, result, workspaceId),
         desktop: (command, args, workspaceId, options) => registry.invoke(command, args, workspaceId, options),
         office: officeActions,
-        main: new WorkspaceActions({ registry }),
+        main: workspaceActions,
         ui: new UiActions({
           windows: () => liveShells().map(uiHost),
           renderer: (name, params) => rendererActionRouter.run(name, params),
@@ -3936,11 +3937,12 @@ else
         if (!w) throw Error("Only the workspace shell can perform this operation");
         return w;
       };
-      registerActionIpc(ipcMain, actionCatalogue, (sender, workspaceId) => {
+      registerActionIpc(ipcMain, actionCatalogue, (sender, workspaceId, action) => {
         const record = bound(sender);
         if (!record && !shellBySender(sender)) throw Error("Unknown view");
         if (record && workspaceId && workspaceId !== record.workspaceId) throw Error("Action workspace differs from the owning view");
         if (!record && workspaceId && registry.isHidden(workspaceId)) throw Error("Workspace is not registered");
+        requireWorkspaceActionOwner(action, !!shellBySender(sender));
       });
       const stopActionReplies = registerRendererActionReplies(ipcMain, rendererActionRouter, sender => shellBySender(sender)?.window.id);
       app.once("will-quit", () => { stopActionReplies(); rendererActionRouter.dispose(); });
@@ -3962,10 +3964,7 @@ else
           // The display name; the registry keeps it for titles, menus and the workspaces window.
           if (command === "workspace_rename") {
             shell(event.sender.id);
-            const renamed = await registry.rename(workspaceId, String(args?.name ?? ""));
-            await refreshWorkspaces();
-            launcher?.changed();
-            return renamed;
+            return workspaceActions.rename(workspaceId, String(args?.name ?? ""));
           }
           // A screening suggestion: the review host writes the request and checks the answer; the AI client sends it.
           if (command === "review_ai_suggest") {

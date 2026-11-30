@@ -131,6 +131,6 @@ describe("main action catalogue", () => {
     await list({ sender: { id: 7 } }, "one");
     expect(() => run({ sender: { id: 7 } }, "library.summary", { workspaceId: "hidden" })).toThrow(/Unknown/);
     expect(await run({ sender: { id: 7 } }, "library.summary", { workspaceId: "two" })).toMatchObject({ ok: true });
-    expect(authorize).toHaveBeenLastCalledWith(7, "two");
+    expect(authorize).toHaveBeenLastCalledWith(7, "two", "library.summary");
   });
 });
