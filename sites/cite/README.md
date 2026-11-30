@@ -32,11 +32,9 @@ The `_headers` asset supplies CSP and no-referrer headers. Review with the linke
 then deploy the built folder with Wrangler from this directory. Do not add a Worker server
 or database. This stream must not deploy or modify the linked account.
 
-**Before sharing production links**, replace the provisional origin in
-`shared/config.json` with the actual `https://key-cite.<account-subdomain>.workers.dev`
-address, or an assigned custom domain, and rebuild Key and the extension. The account's
-subdomain is not present in this checkout; `https://key-cite.workers.dev` is provisional,
-not a claim of an existing deployment. Key's app settings JSON can override it with the
+The site is deployed at `https://key-cite.jonas-weinert.workers.dev` (Workers static assets,
+`npx wrangler deploy` from this folder). To move it to a custom domain, change the origin in
+`shared/config.json` and rebuild Key and the extension. Key's app settings JSON can override it with the
 single `citationHost` setting (an HTTPS origin, no path). The site parses its own origin.
 Retain old domains when changing hosts: existing exported links need them to keep working.
 
