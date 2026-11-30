@@ -262,27 +262,110 @@ profile environment unchanged; debug builds only. Recheck disk before large buil
   and shutdown without Electron. Do not register a nonworking agent UI.
 - [ ] 10 Connect Codex through the retained upstream native adapter; test: offline
   Codex replay covers prompt, streamed response, cancel, approval and resume.
+  BLOCKED: Depends on item 7's assembled/pinned Effect runtime. The retained kernel
+  is not CodexAdapterV2; no provider execution or replay is claimed for this run.
 - [ ] 11 Connect Claude Code through the audited upstream adapter; test: offline
   Claude replay covers prompt, response, permission denial, cancel and resume.
+  BLOCKED: Item 7 and the non-permissive cached SDK licence. A user-installed Claude
+  CLI or ACP bridge is a possible future boundary, but the current upstream adapter
+  imports the SDK. Do not silently bundle it or claim an external bridge is tested.
 - [ ] 12 Connect configurable ACP agents through the upstream adapter; test: offline
   ACP replay covers negotiation, capabilities, permissions, prompt and reconnect.
+  BLOCKED: Item 7. Generic ACP still requires the upstream Effect transport/runtime
+  and its audited dependency closure; selection-policy tests are not ACP replay.
 - [ ] 13 Wire B2 catalogue discovery/calls and context-change notifications to MCP;
   test: in-process B2 integration proves stale/hidden tools cannot execute and
   selection/schema changes are reflected without a second catalogue.
+  BLOCKED: B2 has committed its catalogue/ExternalActions/MCP code on wave/b2-api
+  but it is not merged into this worktree, and item 7 has no provider endpoint yet.
+  The pure selector is aligned to B2 fixtures. Reconcile through ExternalActions,
+  retain its live credential/schema/resource checks and final context revalidation;
+  do not route agent calls straight to the unauthenticated catalogue or present
+  approvals.consume as action execution. B2 owns MCP result wrapping/annotations.
 - [ ] 14 Add app-wide sidebar placement and provider/session controls with B1 components;
   test: focused renderer tests cover existing-sidebar tab, standalone sidebar,
   active-view/selection intents, thread persistence and unavailable-provider states.
+  BLOCKED: The brief explicitly puts UI after a working engine. Items 7 and 10–13
+  are not runnable; B1 component reconciliation is also pending. No fake chat UI
+  or unregistered duplicate components are added to stand in for that integration.
 - [ ] 15 Add the dedicated agent window, approvals, diff and terminal presentations;
   test: focused renderer tests cover thread/composer flow, approval decisions,
   keyboard focus and provider error/recovery, using mocked host events.
+  BLOCKED: Requires the working provider engine and item 14's shared UI integration.
 - [ ] 16 Build and inspect static light/dark specimens for sidebar and agent window;
   test: headless screenshot assertions and manual image inspection of both themes,
   narrow layout, long conversation and approval state; list screenshot limitations.
+  BLOCKED: No interface is implemented before items 14–15. No screenshots were taken
+  or claimed. Screenshots would not prove provider execution, correct approval
+  delivery, persistence, keyboard focus behavior or actual MCP scope enforcement.
 - [ ] 17 Package the headless runtime and licences with Key, add factual About attribution;
   test: packaging manifest/notices checks and headless packaged-runtime protocol
   smoke; no production packaging or Electron launch in this sandbox.
+  BLOCKED: No assembled provider runtime to package (item 7). The fork's MIT text,
+  attribution and Rust dependency notices are ready and tested; the existing notices
+  generator includes the fork. About/packaging await the real engine and UI. The
+  GitHub fork remains the lead's explicitly reserved action after user approval.
 
 ## Progress
 
-2026-11-30: Initial worktree was clean at 3271a8cd; disk had 107 GB free. Inspected
-upstream and Key transport, and wrote the implementation plan before changing code.
+### 2026-11-30 — initial extraction and headless foundation
+
+Started clean at 3271a8cd with 107 GB free; last disk check showed 99 GB free.
+Completed and committed items 0–6, 8 and 9, each after its named test passed.
+
+- Wrote the plan from the pinned upstream source and Key's real host patterns.
+- Extracted three independently executable upstream provider kernel files, with
+  verbatim MIT copyright/licence, factual unofficial-fork README attribution and
+  an ordered patch series. This is explicitly a kernel, not the assembled engine.
+- Added reproducible source hashes, drift verification, safe staged updates and an
+  explicit upstream watch (`check --fetch`). A local remote fixture proves that a
+  watch does not move the installed fork; conflict tests preserve the prior tree.
+- Added a licence/brand allowlist audit, vendor registry entry and the additive
+  Key notices-generator section. Audited all 11 normal/build Rust dependencies and
+  retained their published licence texts in the crate's THIRD-PARTY-NOTICES.txt.
+- Implemented Rust context/tool selection, typed bounded stdio frames, private
+  atomic session metadata with writer isolation and revision history, and one-shot
+  approvals tied to the exact action, arguments, catalogue spec and context revision.
+  Context changes and restart revoke pending/allowed decisions. Aggregate `all`
+  workspace grants, symlinked state and nonregular state/lock files are refused.
+- Added the opt-in main AgentHost supervisor and the real foundation host binary;
+  no app registration, model execution, action dispatch or UI is implied. Capabilities
+  report engineAvailable=false and providers=[]. The catalogue cache must be supplied
+  again after restart; persisted approvals cannot silently become executable again.
+- Inspected wave/b2-api read-only and captured its real federated discovery fixtures
+  with commit provenance. Corrected the selector for target and scope contexts,
+  library kinds and concrete window context. No files in other worktrees were edited.
+
+Observed passing verification:
+
+- `node --test tools/key-agent/*.test.mjs`: 13 tests, including actual imported
+  upstream functions, source hashes, clean update, conflict preservation, drift,
+  explicit upstream watch and injected licence/brand/dependency rejection.
+- `node tools/key-agent/update.mjs verify`: exact recorded upstream + both patches.
+- `cargo test --offline --manifest-path crates/key-agent-core/Cargo.toml`: 18 unit
+  tests and 3 integration tests, including actual headless child-process framing.
+- Focused Vitest `src/main/agent-host.test.ts`: 3 tests against real RustHost/Rust
+  process plus a deliberate child crash/restart fixture, events, approvals and EOF.
+- Focused strict TypeScript check of agent-host/protocol/tests: passed.
+- Cargo Clippy `--all-targets -- -D warnings`, formatting and `git diff --check`:
+  passed. `node tools/key-agent/rust-notices.mjs --check`: 11 dependencies verified.
+- The runtime preflight correctly reports missing dependencies. An offline install
+  returns ENOTCACHED and an explicit pinned fetch returns DNS ENOTFOUND. Inspected
+  the cached Claude SDK 0.3.321 licence itself; it is not a permissive licence grant.
+  No proprietary SDK was copied or added as a dependency.
+
+Remaining items 7 and 10–17 each have a BLOCKED line above. Provider assembly is
+blocked on unavailable pinned dependencies and the SDK licence boundary; live B2
+wiring needs branch reconciliation plus provider integration. UI and its light/dark
+specimens follow a working engine as the brief requires. No interface screenshots,
+provider replays, socket tests, production package, GitHub fork or deployment are
+claimed. Every process run was headless; no Electron app or browser was launched.
+
+Git's canonical worktree index and COMMIT_EDITMSG were read-only in this sandbox.
+Commits succeeded through a temporary git directory/index sharing the real object
+store and branch refs, as authorized by the brief. The canonical index still reflects
+starting HEAD, so ordinary git status can misleadingly show staged deletions and
+untracked copies. For this run, use
+`GIT_INDEX_FILE=/tmp/key-agent-git-7viucuc1/index git status` for the actual committed
+state. The lead can refresh the canonical index outside this sandbox; no source
+files were discarded and no user work existed at the start.
