@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { actionHost, ITEM13_ROUTES } from "./test-action-host";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as React from "react";
 import { act } from "react";
@@ -52,12 +53,14 @@ afterEach(() => {
   host?.remove();
 });
 
+// Item 13: the same fake answers typed actions; legacy Zotero commands are refused unless B1_LEGACY.
+const typed = (invoke: unknown) => { const host = actionHost(invoke as never, ITEM13_ROUTES); (window as unknown as { key: Record<string, unknown> }).key = { ...bridge, action: host.action }; return host.invoke as never; };
 async function render(invoke: (command: string, args?: Record<string, unknown>, ws?: string) => Promise<unknown>, props: Partial<React.ComponentProps<typeof ZoteroImport>> = {}) {
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
   await act(async () => {
-    root!.render(<ZoteroImport invoke={invoke as never} workspaceId="w1" onClose={() => {}} onDone={() => {}} {...props} />);
+    root!.render(<ZoteroImport invoke={typed(invoke)} workspaceId="w1" onClose={() => {}} onDone={() => {}} {...props} />);
   });
   await act(() => new Promise((r) => setTimeout(r, 0)));
   return host;

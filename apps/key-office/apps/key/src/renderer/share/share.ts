@@ -5,6 +5,7 @@
 // a PDF's file and source, a document's export formats, a source's file.
 import type { ItemLink } from "../note-editor";
 import { bridge, type Invoke } from "../library-api";
+import { libraryAction } from "../actions-library";
 import type { ShareKind, ShareTarget } from "./registry";
 
 export interface ShareRequest {
@@ -125,7 +126,7 @@ export async function resolveTarget(target: ShareTarget, invoke?: Invoke): Promi
       return { ...target, path: source?.filePath ?? undefined, url: source?.url ?? undefined };
     }
     if (first.kind === "file") {
-      const file = await invoke<{ absPath?: string } | null>("store_linked_file", { id: first.id }, workspaceId).catch(() => null);
+      const file = await libraryAction("library.file.get", { workspaceId, id: first.id }).catch(() => null);
       return { ...target, path: file?.absPath ?? target.path };
     }
   }

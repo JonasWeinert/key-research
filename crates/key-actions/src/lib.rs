@@ -8,6 +8,14 @@ mod desktop;
 pub mod documents;
 pub mod databases;
 pub mod entities;
+// Item 13: files, terminal, media, import and citations.
+pub mod files;
+pub mod folders;
+pub mod export;
+pub mod media;
+pub mod biblio;
+pub mod cite;
+pub mod managers;
 pub mod fill_cells;
 pub mod fill_recipes;
 pub mod fill_runs;

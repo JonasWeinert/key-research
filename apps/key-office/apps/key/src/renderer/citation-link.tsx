@@ -1,13 +1,14 @@
 import {useEffect,useState,useRef} from 'react';
 import {GlobalDrawer} from './GlobalDrawer';
 import {bridge,type Invoke} from './library-api';
+import {libraryAction} from './actions-library';
 import {openItemAt,toast} from './item-actions';
 import {moveSource} from './source-move';
 import {CitationOffer,type CitationResolution} from './citation-offer';
 export {CitationOffer,type CitationResolution} from './citation-offer';
 import './citation-link.css';
-export async function followCitation(invoke:Invoke,workspaceId:string,url:string,open:(id:string,anchor?:string)=>void,offer:(r:CitationResolution)=>void) {
-  const r = await invoke<CitationResolution>('store_cite_resolve',{workspaceId,url},workspaceId);
+export async function followCitation(workspaceId:string,url:string,open:(id:string,anchor?:string)=>void,offer:(r:CitationResolution)=>void) {
+  const r = await libraryAction('library.cite.resolve',{workspaceId,url});
   if (r.sourceId) { if(r.anchor) open(r.sourceId,r.anchor); else open(r.sourceId); } else offer(r);
 }
 export function CitationLinkHost({invoke,workspaceId}:{invoke:Invoke;workspaceId?:string}) {
@@ -20,7 +21,7 @@ export function CitationLinkHost({invoke,workspaceId}:{invoke:Invoke;workspaceId
     const off = bridge().on('open-item-link',value=> {
       const url = String(value); if (!url.startsWith('key://cite/')) return;
       const current = ++generation.current; setResolution(undefined); setError(undefined); setBusy(false);
-      void followCitation(invoke,workspaceId,url,(id,anchor)=> {if (current === generation.current) open(id,anchor);},r=>{if (current === generation.current) setResolution(r);}).catch(e=>{if (current === generation.current) toast(`Couldn’t open the citation: ${String(e).replace(/^Error: /,'')}`);});
+      void followCitation(workspaceId,url,(id,anchor)=> {if (current === generation.current) open(id,anchor);},r=>{if (current === generation.current) setResolution(r);}).catch(e=>{if (current === generation.current) toast(`Couldn’t open the citation: ${String(e).replace(/^Error: /,'')}`);});
     });
     return ()=> {generation.current++;off();};
   },[invoke,workspaceId]);
@@ -29,7 +30,7 @@ export function CitationLinkHost({invoke,workspaceId}:{invoke:Invoke;workspaceId
     const current = generation.current;
     setBusy(true); setError(undefined);
     try {
-      const result = await moveSource(invoke,workspaceId,resolution.candidate,{kind:'citation-link',label:'A shared citation',url:resolution.publicId});
+      const result = await moveSource(workspaceId,resolution.candidate,{kind:'citation-link',label:'A shared citation',url:resolution.publicId});
       if (current !== generation.current) return;
       if (!result.sourceId) throw Error('The source could not be added.');
       setResolution(undefined); open(result.sourceId);

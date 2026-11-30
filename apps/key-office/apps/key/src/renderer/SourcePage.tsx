@@ -173,7 +173,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
     setReadableName(undefined);
     if (!storedPath || !MANAGED_FILE.test(storedPath)) return;
     let live = true;
-    void invoke<Record<string, string>>("store_file_readable_names", { ids: [sourceId] }, workspaceId)
+    void libraryAction("library.fileNames.readableNames", { workspaceId, ids: [sourceId] })
       .then((names) => live && setReadableName(names[sourceId] || undefined))
       .catch(() => {});
     return () => {
@@ -776,7 +776,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
                   ["latex", "LaTeX \\cite"],
                 ] as const
               ).map(([format, label]) => (
-                <button key={format} onClick={() => void invoke<string>("store_biblio_copy", { ids: [sourceId], format }, workspaceId).then(async (text) => {
+                <button key={format} onClick={() => void libraryAction("library.bibliography.copy", { workspaceId, ids: [sourceId], format }).then(async (text) => {
                       await navigator.clipboard.writeText(text);
                       setCopied(label);
                       setTimeout(() => setCopied(""), 1400);
@@ -847,7 +847,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
       }
       title={<AutoText className="kx-inspector-title kx-source-page-title kx-note-title" label="Title" value={source.title || ""} placeholder="Untitled" onCommit={(title) => void save({ title })} />}
     >
-        {(source.kind === "image" || source.kind === "video") && <MediaSourceReader invoke={invoke} workspaceId={workspaceId} sourceId={source.id} />}
+        {(source.kind === "image" || source.kind === "video") && <MediaSourceReader workspaceId={workspaceId} sourceId={source.id} />}
         {error && <p className="kx-inline-error">{error}</p>}
         {(!source.filePath || (isSavedPage && !hasPdf)) && canFindPdf && (
           <div className="kx-find-pdf" role="group" aria-label="PDF" data-busy={finding === "busy" || inRun || undefined}>

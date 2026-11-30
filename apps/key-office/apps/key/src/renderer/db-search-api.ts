@@ -456,7 +456,7 @@ export async function saveToInbox(invoke: Invoke, workspaceId: string, records: 
     type Saved = { state: "inbox" | "library"; itemId?: string; sourceId?: string; existed: boolean };
     const out: Saved = viaCollection
       ? await toInboxCollection(invoke, workspaceId, work, viaCollection)
-      : await moveSource(invoke, workspaceId, recordCandidate(work), { kind: "database", label, query, url: work.landingUrl ?? null }, { to: "inbox" }).then((m) => ({ state: m.state, itemId: m.itemId ?? undefined, sourceId: m.sourceId ?? undefined, existed: m.existed })).catch(async (error) => {
+      : await moveSource(workspaceId, recordCandidate(work), { kind: "database", label, query, url: work.landingUrl ?? null }, { to: "inbox" }).then((m) => ({ state: m.state, itemId: m.itemId ?? undefined, sourceId: m.sourceId ?? undefined, existed: m.existed })).catch(async (error) => {
           // A library without the Inbox module (older host): the Inbox collection instead.
           if (!/source_ingest|inbox_save|unknown|not found|unsupported/i.test(String(error))) throw error;
           viaCollection = await inboxCollection(invoke, workspaceId);

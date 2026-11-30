@@ -1,16 +1,16 @@
 import React, { useState } from "react";
-import type { Invoke, Source } from "./library-api";
+import type { Source } from "./library-api";
+import { libraryAction } from "./actions-library";
 import { GlobalDrawer } from "./GlobalDrawer";
 import { libraryChanged } from "./library-nav";
-export function MediaImport({ invoke, workspaceId, collectionId, onAdded }: {
-    invoke: Invoke;
+export function MediaImport({ workspaceId, collectionId, onAdded }: {
     workspaceId: string;
     collectionId?: string;
     onAdded: (s: Source) => void;
 }) {
     const [open, setOpen] = useState(false), [url, setUrl] = useState(""), [error, setError] = useState(""), [busy, setBusy] = useState(false);
     const add = async () => { setBusy(true); setError(""); try {
-        const source = await invoke<Source>("store_source_import_url", { url, collectionId: collectionId || null }, workspaceId);
+        const source = await libraryAction("library.source.importUrl", { workspaceId, url, collectionId: collectionId || null });
         libraryChanged();
         onAdded(source);
         setOpen(false);

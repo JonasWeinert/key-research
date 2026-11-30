@@ -4,7 +4,7 @@ import type { OfficeActions } from "./office-actions";
 
 export interface ActionHosts {
   /** The host's actual validated dispatch, used only for existing main UI notifications. */
-  completed?(dispatch: ActionDispatch, workspaceId: string, result: unknown): void;
+  completed?(dispatch: ActionDispatch, workspaceId: string, result: unknown): void | Promise<void>;
   desktop<T>(command: string, args: Record<string, unknown>, workspaceId: string, options?: Pick<ActionTransportOptions, "gesture" | "priority">): Promise<T>;
   office: Pick<OfficeActions, "list" | "run">;
   ui?: { list(): ActionSpec[]; run(name: string, params: Record<string, unknown>): Promise<unknown> };
@@ -97,7 +97,7 @@ export class ActionCatalogueService {
     const hints = options && { ...(options.gesture === undefined ? {} : { gesture: options.gesture }), ...(options.priority === undefined ? {} : { priority: options.priority }) };
     const reply = await (hints && Object.keys(hints).length ? this.hosts.desktop<ActionReply<T>>("actions_run", args, workspaceId, hints) : this.hosts.desktop<ActionReply<T>>("actions_run", args, workspaceId));
     const result = unwrapActionReply(reply);
-    if (reply.ok && reply.dispatch) this.hosts.completed?.(reply.dispatch, workspaceId, result);
+    if (reply.ok && reply.dispatch) await this.hosts.completed?.(reply.dispatch, workspaceId, result);
     return result;
   }
   /** Preserve structured failures across Electron's error serialization boundary. */

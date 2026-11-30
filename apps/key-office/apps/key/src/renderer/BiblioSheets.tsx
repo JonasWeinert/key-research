@@ -5,6 +5,7 @@
 // library to BibTeX, BibLaTeX, RIS, EndNote, CSL-JSON, CSV or TSV, copies it, or keeps it exported.
 // Opened anywhere with `openBibImport()` / `openBibExport()`.
 import { Button } from "@key/design-system";
+import { libraryAction } from "./actions-library";
 import { SegmentedTabs } from "@key-reader/ui/SegmentedTabs";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { GlobalDrawer } from "./GlobalDrawer";
@@ -193,10 +194,10 @@ export function BiblioSheets({ invoke, workspaceId }: { invoke: Invoke; workspac
 function useCollections(invoke: Invoke, workspaceId: string) {
   const [collections, setCollections] = useState<Collection[]>([]);
   useEffect(() => {
-    void invoke<Collection[]>("store_collections", {}, workspaceId)
+    void libraryAction("library.collection.list", { workspaceId })
       .then(setCollections)
       .catch(() => {});
-  }, [invoke, workspaceId]);
+  }, [workspaceId]);
   return collections;
 }
 
@@ -249,7 +250,7 @@ function ImportFlow({ invoke, workspaceId, request, onClose, onBusy }: { invoke:
     let live = true;
     setReading(true);
     setError("");
-    void invoke<Preview>("store_biblio_preview", { path: input.path ?? null, text: input.text ?? null, fileName: input.name ?? null, format: format || null }, workspaceId)
+    void libraryAction("library.bibliography.preview", { workspaceId, path: input.path ?? null, text: input.text ?? null, fileName: input.name ?? null, format: format || null }).then((p) => p as Preview)
       .then((p) => {
         if (!live) return;
         setPreview(p);
@@ -277,22 +278,19 @@ function ImportFlow({ invoke, workspaceId, request, onClose, onBusy }: { invoke:
     setError("");
     setProgress("starting");
     const timer = setInterval(() => {
-      void invoke<Progress | null>("store_biblio_progress", {}, workspaceId)
-        .then((p) => p && setProgress(p))
+      void libraryAction("library.bibliography.progress", { workspaceId })
+        .then((p) => p && setProgress(p as Progress))
         .catch(() => {});
     }, 250);
     try {
-      const result = await invoke<ImportReport>(
-        "store_biblio_import",
-        {
-          path: input.path ?? null,
-          text: input.text ?? null,
-          fileName: input.name ?? null,
-          format: format || null,
-          options: { collectionIds: targets, duplicates: policy, files, notes, groups },
-        },
+      const result = (await libraryAction("library.bibliography.import", {
         workspaceId,
-      );
+        path: input.path ?? null,
+        text: input.text ?? null,
+        fileName: input.name ?? null,
+        format: format || null,
+        options: { collectionIds: targets, duplicates: policy, files, notes, groups },
+      })) as ImportReport;
       setReport(result);
       libraryChanged();
     } catch (e) {
@@ -306,7 +304,7 @@ function ImportFlow({ invoke, workspaceId, request, onClose, onBusy }: { invoke:
     if (!report) return;
     setUndoing(true);
     try {
-      setReport(await invoke<ImportReport>("store_biblio_undo", { id: report.id }, workspaceId));
+      setReport((await libraryAction("library.bibliography.undo", { workspaceId, id: report.id })) as ImportReport);
       libraryChanged();
     } catch (e) {
       setError(message(e));
@@ -722,7 +720,7 @@ function ExportSheet({ invoke, workspaceId, request, onClose }: { invoke: Invoke
     setNotice("");
     try {
       if (what === "copy") {
-        const result = await invoke<{ text: string; count: number }>("store_biblio_export", args(), workspaceId);
+        const result = (await libraryAction("library.bibliography.export", { workspaceId, ...args() })) as { text: string; count: number };
         await navigator.clipboard.writeText(result.text);
         setNotice(`Copied ${plural(result.count, "reference")}`);
         return;
@@ -730,14 +728,10 @@ function ExportSheet({ invoke, workspaceId, request, onClose }: { invoke: Invoke
       const path = await bridge().choosePath?.({ mode: "save", title: what === "keep" ? "Keep exported to" : "Export references", defaultPath: `${baseName}.${extension}`, extensions: [extension] });
       if (!path) return;
       if (what === "save") {
-        const result = await invoke<{ count: number }>("store_biblio_export", { ...args(), path }, workspaceId);
+        const result = await libraryAction("library.bibliography.export", { workspaceId, ...args(), path });
         setNotice(`Exported ${plural(result.count, "reference")}`);
       } else {
-        const target = await invoke<AutoExportTarget>(
-          "store_autoexport_save",
-          { target: { id: "", collectionId: scope === "collection" ? collectionId : null, format, path, options } },
-          workspaceId,
-        );
+        const target = await libraryAction("library.autoExport.save", { workspaceId, target: { id: "", collectionId: scope === "collection" ? collectionId : null, format, path, options } });
         if (target.lastError) throw new Error(target.lastError);
         setNotice("Key keeps this file up to date. Change it in Workspace Settings › Citations & export.");
       }
@@ -866,7 +860,7 @@ export function useAutoExportStatus(invoke: Invoke, workspaceId?: string): Statu
   useEffect(() => {
     if (!workspaceId) return;
     const check = () =>
-      void invoke<AutoExportTarget[]>("store_autoexport_targets", {}, workspaceId)
+      void libraryAction("library.autoExport.targets", { workspaceId })
         .then((targets) => setFailing(targets.filter((t) => t.lastError)))
         .catch(() => {});
     check();
@@ -876,7 +870,7 @@ export function useAutoExportStatus(invoke: Invoke, workspaceId?: string): Statu
       clearInterval(timer.current);
       window.removeEventListener("key:autoexport-changed", check);
     };
-  }, [invoke, workspaceId]);
+  }, [workspaceId]);
   if (!failing.length) return undefined;
   const name = failing[0].path.split("/").pop();
   return {

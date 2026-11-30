@@ -1,4 +1,5 @@
 import { citationHrefs } from "../public-citations";
+import { libraryAction } from "../actions-library";
 // What Key gives the DOCX editor (@key/docx-ui's HostIntegration). Citations are the notes'
 // own pieces, so citing in a document is citing in a note: Key's citation finder and `@` search,
 // the same `key://source/<id>?cite=…` links, key-cite rendering every citation of the document
@@ -191,7 +192,7 @@ export function citationProvider(context: Pick<IntegrationContext, "invoke" | "w
     // The document keeps its own works' CSL-JSON already.
     cslJson: async (ids) => {
       const library = ids.filter((id) => !isDocumentWork(id));
-      return library.length ? invoke<unknown[]>("store_cite_items", { ids: library }, workspaceId) : [];
+      return library.length ? libraryAction("library.cite.items", { workspaceId, ids: library }) : [];
     },
     styles: async () => (await cached.list()).styles.map((s) => ({ id: s.id, title: s.title, class: s.class })),
     defaultStyle: () => cached.current?.style ?? "",
@@ -201,7 +202,7 @@ export function citationProvider(context: Pick<IntegrationContext, "invoke" | "w
     check: async (ids) => {
       ids = ids.filter((id) => !isDocumentWork(id));
       if (!ids.length) return [];
-      const { issues } = await invoke<{ issues: NoteCheckIssue[] }>("store_cite_check", { citations: ids.map((id) => ({ items: [{ id }] })), style: cached.current?.style || undefined }, workspaceId);
+      const { issues } = await libraryAction("library.cite.check", { workspaceId, citations: ids.map((id) => ({ items: [{ id }] })), style: cached.current?.style || undefined });
       return issues.filter((i) => i.sourceId).map((i) => ({ id: i.sourceId!, severity: i.severity, message: i.message }));
     },
     importEmbedded: (items) => importEmbedded(invoke, workspaceId, items),

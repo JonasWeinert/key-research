@@ -116,7 +116,7 @@ export function noteSources(invoke: Invoke, workspaceId: string) {
       return { citations: out.citations.map((c) => c.text), hrefs: out.hrefs, bibliography: out.bibliography && { entries: out.bibliography.entries, hangingIndent: out.bibliography.hangingIndent }, style: out.style };
     },
     checkCitations: async (request: { citations: NoteCiteRequest["citations"]; bibliographyIds?: string[]; style?: string; locale?: string }) =>
-      (await invoke<{ issues: NoteCheckIssue[] }>("store_cite_check", request, workspaceId)).issues,
+      (await libraryAction("library.cite.check", { workspaceId, ...request })).issues,
     listCitationStyles: async () => {
       const { listStyles } = await import("./cite");
       return listStyles(invoke, workspaceId);
@@ -146,7 +146,7 @@ export function noteSources(invoke: Invoke, workspaceId: string) {
         if(source.kind==="image"||source.kind==="video") {
           const {openMediaSource,focusMediaSource}=await import("./media-open");
           if(annotationId){const annotations=await libraryAction("library.highlights.list",{workspaceId,hash:source.id}) as unknown as {id:string;anchor:import("./media-types").MediaAnchor}[];const annotation=annotations.find(a=>a.id===annotationId);if(annotation?.anchor&&(annotation.anchor.kind==="time"||annotation.anchor.kind==="region"))focusMediaSource(workspaceId,source.id,annotation.anchor);}
-          await openMediaSource(invoke,workspaceId,source.id,undefined,source.title);
+          await openMediaSource(workspaceId,source.id,undefined,source.title);
         } else if (source.filePath && source.kind === "pdf") {
           const documentHash = source.fileHash ?? source.id;
           const key = (window as unknown as { key: { openSource: OpenSource; tabAction(action: string, payload?: unknown): Promise<unknown> } }).key;

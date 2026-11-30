@@ -1477,16 +1477,8 @@ export default function App() {
                   const p = await libraryAction("library.projects.create", { workspaceId, name: dialogValue });
                   chooseScope(workspaceId, p.id);
                 } else {
-                  const folder = await invoke<{ id: string }>(
-                    "workspace_link_folder",
-                    { projectId, path: dialogValue },
-                    workspaceId,
-                  );
-                  await invoke(
-                    "workspace_scan_linked_folder",
-                    { id: folder.id },
-                    workspaceId,
-                  );
+                  const folder = await libraryAction("library.projectFolders.link", { workspaceId, projectId: projectId!, path: dialogValue });
+                  await libraryAction("library.projectFolders.scan", { workspaceId, id: folder.id });
                 }
                 setDialog(null);
                 setRefreshKey((k) => k + 1);

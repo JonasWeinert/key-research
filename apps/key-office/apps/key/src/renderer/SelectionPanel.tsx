@@ -407,7 +407,7 @@ function LibrarySelection({
                   label="Copy BibTeX"
                   onClick={() =>
                     void attempt("Copying BibTeX…", async () => {
-                      await navigator.clipboard.writeText(await invoke<string>("store_biblio_copy", { ids, format: "bibtex" }, workspaceId));
+                      await navigator.clipboard.writeText(await libraryAction("library.bibliography.copy", { workspaceId, ids, format: "bibtex" }));
                       return `Copied BibTeX for ${plural(n, "source")}`;
                     })
                   }

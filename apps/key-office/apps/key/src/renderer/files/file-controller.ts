@@ -1,4 +1,5 @@
-import type { Invoke } from "../library-api";
+import "../actions-files";
+import { libraryAction } from "../actions-library";
 export type Encoding = "utf8" | "utf8-bom" | "utf16-le" | "utf16-be";
 export interface Revision { size: number; modified: string; identity: string; changed: string; hash: string | null }
 export interface TextWindow { text: string; encoding: Encoding; revision: Revision; offset: number; nextOffset: number; complete: boolean; editable: boolean }
@@ -12,7 +13,7 @@ export class FileController {
   private edits = 0;
   private queue: Promise<void> = Promise.resolve();
   private disposed = false;
-  constructor(private invoke: Invoke, private workspaceId: string, private id: string, private changed: (state: FileState) => void) {}
+  constructor(private workspaceId: string, private id: string, private changed: (state: FileState) => void) {}
   /** React StrictMode replays effect setup after cleanup on the same instance. */
   activate() { this.disposed = false; ++this.generation; }
   private publish(patch: Partial<FileState>) { this.state = { ...this.state, ...patch }; if (!this.disposed) this.changed(this.state); }
@@ -20,7 +21,7 @@ export class FileController {
     if (!force && (this.state.dirty || this.state.saving)) return;
     const generation = ++this.generation;
     try {
-      const document = await this.invoke<TextWindow>("file_text_read", { id: this.id, offset, ...(offset ? { expected: this.state.document?.revision } : {}) }, this.workspaceId);
+      const document = await libraryAction("library.file.text.read", { workspaceId: this.workspaceId, id: this.id, offset, ...(offset ? { expected: this.state.document?.revision } : {}) });
       if (this.disposed || generation !== this.generation) return;
       this.publish({ document, version: this.state.version + 1, dirty: false, saving: false, conflict: false, error: "" });
     } catch (e) { if (!this.disposed && generation === this.generation) this.publish({ error: String(e).replace(/^Error: /, "") }); }
@@ -39,7 +40,7 @@ export class FileController {
       if (this.state.conflict || edit !== this.edits) return;
       const document = this.state.document!;
       try {
-        const revision = await this.invoke<Revision>("file_text_save", { id: this.id, text, encoding: document.encoding, expected: document.revision }, this.workspaceId);
+        const revision = await libraryAction("library.file.text.save", { workspaceId: this.workspaceId, id: this.id, text, encoding: document.encoding, expected: document.revision });
 
         this.publish({ document: { ...document, text, revision }, ...(edit === this.edits ? { dirty: false, saving: false } : {}) });
       } catch (e) {

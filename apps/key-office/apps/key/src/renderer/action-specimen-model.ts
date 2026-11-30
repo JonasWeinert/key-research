@@ -103,6 +103,11 @@ export function createActionSpecimenHost() {
         "library.ui.get": "store_ui_get", "library.ui.set": "store_ui_set", "library.history.undo": "store_undo", "library.history.redo": "store_redo",
         "library.duplicates.summary": "store_duplicates_summary", "library.retractions.list": "store_retractions", "library.versions.list": "store_versions",
         "library.reading.get": "store_reading", "library.related.list": "store_related",
+        // Item 13: files, media, import and citations.
+        "library.source.conflicts": "source_conflicts", "library.cite.citedIn": "store_cited_in",
+        "library.cite.render": "store_cite_render", "library.cite.styles": "store_cite_styles", "library.cite.check": "store_cite_check",
+        "library.cite.links": "store_cite_links", "library.cite.attribution": "store_cite_attribution", "library.reading.set": "store_set_reading_status",
+        "library.zotero.pluginStatus": "store_zotero_plugin_status",
       };
       // The shell's own window chrome: overlays draw no native frames here; titles change nothing.
       if (name === "ui.overlay.open") return { frames: [] } as T;
@@ -111,6 +116,9 @@ export function createActionSpecimenHost() {
         unexpected.push(`action:${name}`); throw Error(`Unmocked specimen action: ${name}`);
       }
       const { workspaceId, ...args } = params;
+      // As crates/key-actions/src/cite.rs: public links name the action's workspace in the handler's arguments.
+      if (name === "library.cite.render") { const links = args.links; delete args.links; if (links === true) args.workspaceId = workspaceId; }
+      if (name === "library.cite.links") args.workspaceId = workspaceId;
       return key.invoke<T>(commands[name], name === "library.source.refresh" ? { ...args, kind: "source" } : args, workspaceId as string);
     },
     on: (event: string, callback: (payload: unknown) => void) => {

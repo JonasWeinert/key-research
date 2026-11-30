@@ -8,6 +8,8 @@ import { Icon, type IconName } from "./icons";
 import { openItemAt, toast } from "./item-actions";
 import { itemAttrs, itemMenuEntries, showMenu, type MenuEntry } from "./item-ui";
 import { bridge, type Invoke } from "./library-api";
+import "./actions-files";
+import { libraryAction } from "./actions-library";
 import { ensureFileId, fileShowsAs, linkedEntries, linkedFolders, type LinkedEntries, type LinkedFile, type LinkedFolder } from "./linked-files";
 import { setItemDrag } from "./note-editor";
 import { isPresentationFile } from "./office/open";
@@ -58,7 +60,7 @@ export default function LinkedFolders({ invoke, workspaceId, tree }: { invoke?: 
 
   const reload = useCallback(() => {
     if (!invoke || !workspaceId) return setFolders([]);
-    void linkedFolders(invoke, workspaceId)
+    void linkedFolders(workspaceId)
       .then(setFolders)
       .catch(() => setFolders([]));
   }, [invoke, workspaceId]);
@@ -90,10 +92,10 @@ export default function LinkedFolders({ invoke, workspaceId, tree }: { invoke?: 
       return next;
     });
 
-  const run = async (command: string, args: Record<string, unknown>) => {
+  const run = async (call: (workspaceId: string) => Promise<LinkedFolder | null | unknown>) => {
     if (!invoke || !workspaceId) return;
     try {
-      return await invoke<LinkedFolder | null>(command, args, workspaceId);
+      return (await call(workspaceId)) as LinkedFolder | null;
     } catch (e) {
       toast(String(e).replace(/^Error: /, ""));
     } finally {
@@ -103,7 +105,8 @@ export default function LinkedFolders({ invoke, workspaceId, tree }: { invoke?: 
   };
 
   const link = async () => {
-    const folder = await run("linked_folder_choose", {});
+    // Choosing shows main's folder dialog, so it stays main's command.
+    const folder = await run((workspaceId) => invoke!<LinkedFolder | null>("linked_folder_choose", {}, workspaceId));
     if (folder) {
       toggle(folder.id, true);
       toast(`Linked “${folder.name}” · ${folder.files} files`);
@@ -125,7 +128,7 @@ export default function LinkedFolders({ invoke, workspaceId, tree }: { invoke?: 
   const openFileAt = async (folderId: string, path: string, placement: "tab" | "split" = "tab") => {
     if (!invoke || !workspaceId) return;
     try {
-      const file = await invoke<LinkedFile>("store_linked_file_at", { folderId, path }, workspaceId);
+      const file = await libraryAction("library.file.at", { workspaceId, folderId, path });
       openItemAt({ kind: "file", id: file.id }, placement, file.name, workspaceId, invoke);
     } catch (e) {
       toast(errorText(e));
@@ -214,12 +217,12 @@ export default function LinkedFolders({ invoke, workspaceId, tree }: { invoke?: 
       {
         label: folder.tracked ? "Tracked: listed and watched" : "Track changes",
         icon: folder.tracked ? "check" : "activity",
-        run: () => void run("store_linked_set", { id: folder.id, tracked: !folder.tracked }),
+        run: () => void run((workspaceId) => libraryAction("library.folder.set", { workspaceId, id: folder.id, tracked: !folder.tracked })),
       },
       {
         label: folder.indexed ? "Indexed for search" : "Index for search",
         icon: folder.indexed ? "check" : "search",
-        run: () => void run("store_linked_set", { id: folder.id, indexed: !folder.indexed }),
+        run: () => void run((workspaceId) => libraryAction("library.folder.set", { workspaceId, id: folder.id, indexed: !folder.indexed })),
       },
       "-",
       { label: "Paste documents", icon: "copy", shortcut: SHORTCUTS.paste, run: () => document.execCommand("paste") },
@@ -230,7 +233,7 @@ export default function LinkedFolders({ invoke, workspaceId, tree }: { invoke?: 
         icon: "trash",
         run: () => {
           if (window.confirm(`Unlink “${folder.name}”? Its files stay where they are; links to them in notes and canvases will show as missing.`))
-            void run("store_linked_unlink", { id: folder.id });
+            void run((workspaceId) => libraryAction("library.folder.unlink", { workspaceId, id: folder.id }));
         },
       },
     ];
@@ -325,7 +328,7 @@ function Level(props: LevelContext & { folder: LinkedFolder; dir: string; depth:
   const [error, setError] = useState("");
   useEffect(() => {
     let current = true;
-    void linkedEntries(invoke, workspaceId, folder.id, dir)
+    void linkedEntries(workspaceId, folder.id, dir)
       .then((found) => {
         if (!current) return;
         setEntries(found);
@@ -431,7 +434,7 @@ function FileRow({ invoke, workspaceId, folder, depth, tree, file, siblings, ope
               e.preventDefault();
               e.stopPropagation();
               const point = { x: e.clientX, y: e.clientY };
-              const withId = await ensureFileId(invoke, workspaceId, file).catch(() => undefined);
+              const withId = await ensureFileId(workspaceId, file).catch(() => undefined);
               if (!withId) return;
               const extra: (MenuEntry | "-")[] = [
                 { label: "Rename", icon: "pen", shortcut: SHORTCUTS.rename, disabled: folder.missing, run: () => tree?.setRenaming(key) },

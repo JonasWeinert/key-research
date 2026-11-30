@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { actionHost, ITEM13_ROUTES } from "./test-action-host";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as React from "react";
 import { act } from "react";
@@ -67,12 +68,15 @@ function invokeWith(extra: Record<string, Handler> = {}) {
     store_zotero_status: () => ({}),
     ...extra,
   };
-  return async (command: string, args: Args = {}) => {
+  const answer = async (command: string, args: Args = {}) => {
     calls.push([command, args]);
     const handler = handlers[command];
     if (!handler) throw Error(`Unknown command ${command}`);
     return handler(args);
   };
+  // Item 13: typed actions reach the same handlers.
+  (window as unknown as { key: Record<string, unknown> }).key = { ...bridge, action: actionHost(answer as never, ITEM13_ROUTES).action };
+  return answer;
 }
 
 const settle = (ms = 0) => act(() => new Promise((r) => setTimeout(r, ms)));

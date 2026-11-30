@@ -3528,8 +3528,9 @@ impl Host {
             headers,
             body: &body,
         };
-        // A note's image arrives as bytes (pasted or dropped) rather than JSON.
-        if command == "store_media_save" {
+        // A note's image arrives as bytes (pasted or dropped) rather than JSON. A media
+        // source's state (`{id, media}`, captions imported in its reader) is key-store's.
+        if command == "store_media_save" && args.get("media").is_none() {
             return self.library.save_media(args, binary, &self.root);
         }
         if command == "file_text_save" && !binary.is_empty() {

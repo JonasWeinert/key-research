@@ -1,6 +1,7 @@
 // Settings → Zotero: import, and the sync through the Key Sync plugin with a
 // quiet status (last synced, "Zotero is not running"), pause, change and stop.
 import { useEffect, useState } from "react";
+import { libraryAction } from "./actions-library";
 import { bridge, type AppInfo, type AppSettings, type Invoke, type WorkspaceSummary, type ZoteroOptions, type ZoteroStatus, type ZoteroSyncStatus } from "./library-api";
 import { Group, Row } from "./Settings";
 import { Conflicts } from "./ZoteroImport";
@@ -36,8 +37,8 @@ export function ZoteroSettings({
   const load = async () => {
     if (!workspace) return;
     const [s, p] = await Promise.all([
-      invoke<ZoteroStatus>("store_zotero_status", {}, workspace.id).catch(() => undefined),
-      invoke<ZoteroSyncStatus>("store_zotero_plugin_status", {}, workspace.id).catch(() => undefined),
+      (libraryAction("library.zotero.status", { workspaceId: workspace.id }) as Promise<ZoteroStatus>).catch(() => undefined),
+      (libraryAction("library.zotero.pluginStatus", { workspaceId: workspace.id }) as Promise<ZoteroSyncStatus>).catch(() => undefined),
     ]);
     setStatus(s);
     setSync(p);
@@ -67,9 +68,9 @@ export function ZoteroSettings({
       setBusy(false);
     }
   };
-  const configure = (args: Record<string, unknown>) => invoke("store_zotero_plugin_configure", args, workspace!.id);
+  const configure = (args: Record<string, unknown>) => libraryAction("library.zotero.configure", { workspaceId: workspace!.id, ...(args) });
   // Through main, so the status bar shows the sync running as it does for the scheduled ones.
-  const syncNow = () => act(() => (bridge().zoteroPlugin ? bridge().zoteroPlugin("wake") : invoke("store_zotero_plugin_sync", { force: true }, workspace!.id)));
+  const syncNow = () => act(() => (bridge().zoteroPlugin ? bridge().zoteroPlugin("wake") : libraryAction("library.zotero.pluginSync", { workspaceId: workspace!.id, force: true })));
 
   const imported = !!status?.at;
   const report = status?.report;

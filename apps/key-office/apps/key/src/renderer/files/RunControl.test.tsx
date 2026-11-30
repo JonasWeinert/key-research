@@ -4,13 +4,14 @@ import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 import RunControl, { useFileRunner } from "./RunControl";
 import type { Invoke } from "../library-api";
+import { typedHost, FILE_ROUTES } from "../test-action-host";
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 let cleanup: (() => Promise<void>) | undefined;
 afterEach(async () => { await cleanup?.(); cleanup = undefined; });
 const plan = { supported: true, plan: { environment: { id: "venv", title: "Project .venv" }, argv: ["python", "script.py"] }, environments: [{ id: "venv", title: "Project .venv" }, { id: "system", title: "System Python" }], refreshing: false };
 async function mount(invoke: Invoke, flush = async () => {}, onRun = vi.fn()) {
-  const host = document.createElement("div"); document.body.append(host); const root = createRoot(host);
-  function View() { const runner = useFileRunner(invoke, "workspace", "file", flush, onRun); return <RunControl runner={runner}/>; }
+  typedHost(invoke, FILE_ROUTES); const host = document.createElement("div"); document.body.append(host); const root = createRoot(host);
+  function View() { const runner = useFileRunner("workspace", "file", flush, onRun); return <RunControl runner={runner}/>; }
   await act(async () => root.render(<React.StrictMode><View/></React.StrictMode>));
   cleanup = async () => { await act(async () => root.unmount()); host.remove(); };
   return { host, root, onRun };

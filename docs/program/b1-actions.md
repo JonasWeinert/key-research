@@ -532,8 +532,96 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   (b1-canvas adds library.canvas.*), library_metadata_details (b1-canvas adds
   library.source.details), store_biblio_copy (b1-files). Leftovers from b1-files/b1-canvas
   that need these shell actions are migrated after their merges.
-- [ ] 13 Migrate files/terminal/media/import/citation controls, adding their Rust specs.
+- [x] 13 Migrate files/terminal/media/import/citation controls, adding their Rust specs.
   Test: focused area suites, action side-effect tests and pixel diff (3b, 11).
+  Done in 13a–13g: 121 typed desktop actions over the existing host commands (Rust specs in
+  crates/key-actions files/folders/export/media/biblio/cite/managers, type mirror in
+  renderer/actions-files.ts as additions to LibraryActionContract). Final check: all 88
+  key-actions tests, the whole host binary suite (245 passed), renderer+main Vitest 1,087 cases,
+  workspace typecheck, theme check, Electron build, inventory check (legacy renderer invoke sites
+  705 → 561, typed library calls 212 → 360) and the gate below. Left on legacy, deliberately:
+  a note's pasted image (`store_media_save` with binary bytes; actions take JSON only), Link a
+  folder's chooser (`linked_folder_choose`, main's dialog), EntryTools' workspace entries
+  (LibraryHome passes an optional workspace; item 12's view), main-process engine calls (browser
+  bridge, timers, drops, downloads) that call the same host commands, and main/preload IPC that
+  opens dialogs or other apps (add files, import paths, Zotero plugin install/wake, open in,
+  reveal). Test helper: renderer/test-action-host.ts (one fake host for legacy and typed calls;
+  B1_LEGACY=1 runs the original controls).
+- [x] 13a Connected files, runs and terminals: 11 typed actions (`library.file.text.read/save`,
+  `library.file.table.read`, `library.file.run(.plan)`, `library.file.environments`,
+  `library.terminal.open/input/resize/poll/close`); ConnectedTextFile, DelimitedTable, RunControl,
+  TerminalPane and their controllers call them. Large parameters travel in the host's binary frame
+  (`actions::binary_params`, main `fileRequest`), as legacy large saves did. Tests: key-actions
+  library_files; host files_tests (revision fences, CSV, run plans, real PTY, binary params);
+  connected-text-file/TerminalPane before (B1_LEGACY=1) and after; files suite 46 cases;
+  file-transport; typecheck. Gate: /tmp/b1f-shots-1 at 441c6303, 110 images, zero changed.
+- [x] 13b Linked folders, documents, workspace entries and the source move: 28 typed actions
+  (`library.folder.*`, `library.file.get/at/read/write/prioritize/openPdf`, `library.document.*`,
+  `library.documents.folder`, `library.source.ingest/origins/conflicts/conflictCounts/
+  resolveConflicts`, `library.entries.*`, `library.projectFolders.*`,
+  `library.workspace.registerFile`). linked-files, LinkedFolders, LinkedFileView, WorkspaceSection,
+  share, source-move (moveSource, conflicts), inbox-save and App's project folder dialog call them.
+  Folder changes made through actions get main's watcher follow-up from the awaited `completed`
+  hook (`LinkedFolders.afterCommand`, shared with the legacy IPC path). Left on legacy: Link a
+  folder (`linked_folder_choose` shows main's dialog) and EntryTools (LibraryHome's entries pass an
+  optional workspace; item 12 owns that view). Tests: key-actions library_folders; host folders/
+  entries tests; main actions-files (follow-up before the answer, same calls as legacy);
+  actions-folders-views before (B1_LEGACY=1) and after; renderer suite 753 cases; typecheck.
+  Gate: /tmp/b1f-shots-2 at 54708937, 110 images, zero changed.
+- [x] 13c File names, the readable file mirror and Markdown export: 17 typed actions
+  (`library.fileNames.*`, `library.fileMirror.get/configure/run`, `library.export.markdown.*`);
+  reads and saves of one setting are separate actions over the same command. Workspace Settings ›
+  Files and › Markdown, the rename sheet, the highlight export sheet, the status item, the source
+  page's readable name and the library's drag-out paths call them (with library.history.undo,
+  library.collection.list and library.folder.list where those views used legacy reads). Tests:
+  key-actions library_export; host naming/mirror/Markdown test (real export folder); actions-
+  export-views before (B1_LEGACY=1) and after; renderer suite 755 cases; typecheck.
+  Gate: /tmp/b1f-shots-3 at 239d4fd9, 110 images, zero changed.
+- [x] 13d Media and web/media imports: 11 typed actions (`library.media.get/save/annotations/
+  parseCaptions/parseAnchor/link/importFile`, `library.source.importUrl`, `library.web.clipImport/
+  metadata/applyMetadata`). The media reader, media links, Add web or media… and dropped or pasted
+  addresses call them. Fixed a real bug: the host sent every `store_media_save` to the note-image
+  path, so a video's imported captions failed with "No image to save"; `{id, media}` now reaches
+  key-store (legacy and typed). A note's pasted image stays a host command (it is binary).
+  Tests: key-actions library_media; host media test (captions saved, note images still stored,
+  anchors, links, annotations, web metadata); media-annotations/media-open/MediaImport before
+  (B1_LEGACY=1) and after, media-routing; renderer suite; typecheck.
+  Gate: /tmp/b1f-shots-4 at 403b56d7, 110 images, zero changed.
+- [x] 13e Bibliography files, citation keys and automatic exports: 19 typed actions
+  (`library.bibliography.preview/import/progress/history/undo/export/copy/upsert`,
+  `library.citationKey.get/set/pin/regenerate/pattern/setPattern/preview`,
+  `library.autoExport.targets/save/remove/run`). The import and export sheets, the source's key
+  row, Workspace Settings › Citations & export, the auto-export status item, Copy BibTeX (source
+  page, selection panel, share menu, Inbox works) and DOCX embedded-work import call them. Fixed a
+  real bug: `store_biblio_progress` answered `{"Ok": …}` (a serialized Result), so a running import
+  showed "undefined…"; it now answers the progress or null. Tests: key-actions library_biblio;
+  host bibliography test (import, copy/export formats, .bib upsert, keys, pattern, auto-export
+  file written, undo); actions-biblio-views before (B1_LEGACY=1) and after; office/integration;
+  renderer suite 761 cases; typecheck. Gate: /tmp/b1f-shots-5 at 878f6a80, 110 images, zero changed.
+- [x] 13f Citations: 10 typed actions (`library.cite.render/attribution/resolve/links/items/
+  styles/installStyle/removeStyle/check/citedIn`). Public links name the action's own workspace in
+  the handler's arguments (resolve, links, and render with `links: true`), so no caller can name
+  another. Citation settings, the style picker, notes' citations and checks, DOCX citations, the
+  citation finder, copy links, deep links, Cited in, quote attributions and the PDF toolbar (Mark
+  as read through library.reading.get/set, the Cite source lookup and attribution) call them.
+  cite.ts/public-citations helpers keep their callers' `invoke` argument (unused, `_invoke`) to
+  avoid touching some 20 call sites in item 12's files. Tests: key-actions library_cite (workspace
+  hand-on); host citations test (render with/without links, attribution, items, styles, links,
+  resolve both workspaces, checks, cited in, install errors); actions-cite-views before
+  (B1_LEGACY=1) and after; citation-link, public-citations, CiteFinder, office/integration,
+  actions-views; renderer+main suites 1,087 cases; typecheck.
+  Gate: /tmp/b1f-shots-6 at 38af0fc5, 110 images, zero changed (the PDF specimen hides the Read
+  button, so its typed calls have type and suite coverage only).
+- [x] 13g Reference managers and file imports: 25 typed actions (`library.zotero.*` for the
+  database and the Key Sync plugin, `library.endnote.*`, `library.bibFile.*`,
+  `library.import.files`, `library.source.attachFile`). The Zotero sheet, Zotero sync settings,
+  the Zotero badge and status item, Workspace Settings, the Add sheet's manager panels and the
+  EndNote/.bib panels call them; "not available" detection also recognises a missing action.
+  Choosing files, the plugin's install/wake and the timers stay main's. Tests: key-actions
+  library_managers; host reference-manager test (status parity, failing previews, a linked .bib
+  file linked/paused/synced/unlinked, file import, attach errors); ZoteroImport and AddSheet
+  before (B1_LEGACY=1) and after; renderer+main suites 1,087 cases; typecheck.
+  Gate: /tmp/b1f-shots-7 at 99e7ef7b, 110 images, zero changed.
 - [x] 14 Migrate database apply/schema/cell/view controls and remaining commands.
   Test: database action/keyboard/paging/undo suites and database pixel diff (3b, 11).
   Split into 14a–e; all ticked. No intended pixel difference.
@@ -1567,3 +1655,18 @@ Still open: **12al, 12am, 12an, 12–19**.
   machine's load two timing tests (share copy cleanup, row peek) failed once in the full run
   and passed alone.
 
+
+2026-11-30, item 13 (b1-files):
+
+- Split item 13 into 13a–13g and finished each with its Rust specs, real-host tests, before
+  (B1_LEGACY=1) and after real-control tests, a commit and a capture under the lock diffed against
+  wave-a-merge's `target/key-baselines-recapture`: /tmp/b1f-shots-1 … 7, 110 images, zero changed
+  each. A baseline run of the starting tree (06b65a9a, /tmp/b1f-shots-0) also matched.
+- Two real bugs fixed on the way: the host sent every `store_media_save` to the note-image path,
+  so a video's imported captions failed ("No image to save"); `store_biblio_progress` answered a
+  serialized `{"Ok": …}`, so a running bibliography import showed "undefined…".
+- Final gate: /tmp/b1f-shots-8 at c8684b88 (a docs-only commit after the clean 7) showed two
+  pixels of pdf-toolbar-dark changed (delta 36): the page's top corners in row 54, x=24 and
+  x=1175. The source was identical to the clean capture 7, so this is raster nondeterminism at the
+  PDF page edge, not a change; a fresh capture of the same tree, /tmp/b1f-shots-9, matched all
+  110 images. The reviewer may want to watch that row in later captures.

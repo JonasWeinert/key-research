@@ -5,6 +5,7 @@
 // The EndNote and .bib commands (reference-managers-api.ts) may be missing from the host:
 // each panel then says so and offers the file route instead.
 import { Button } from "@key/design-system";
+import { libraryAction } from "./actions-library";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { bridge, type AppInfo, type Collection, type Invoke, type ZoteroStatus, type ZoteroSyncStatus } from "./library-api";
 import { libraryChanged } from "./library-nav";
@@ -108,10 +109,10 @@ function ZoteroPanel({ invoke, workspaceId, onZotero }: PanelProps) {
       .appSettings?.()
       .then((s) => live && setInfo(s.info))
       .catch(() => {});
-    void invoke<ZoteroSyncStatus>("store_zotero_plugin_status", {}, workspaceId)
+    void (libraryAction("library.zotero.pluginStatus", { workspaceId }) as Promise<ZoteroSyncStatus>)
       .then((s) => live && setSync(s))
       .catch(() => {});
-    void invoke<ZoteroStatus>("store_zotero_status", {}, workspaceId)
+    void (libraryAction("library.zotero.status", { workspaceId }) as Promise<ZoteroStatus>)
       .then((s) => live && setImported(s))
       .catch(() => {});
     return () => {

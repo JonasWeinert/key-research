@@ -332,8 +332,8 @@ function Zotero({
   useEffect(() => {
     let live = true;
     void Promise.all([
-      invoke<ZoteroSyncStatus>("store_zotero_plugin_status", {}, workspace.id).catch(() => undefined),
-      invoke<ZoteroStatus>("store_zotero_status", {}, workspace.id).catch(() => undefined),
+      (libraryAction("library.zotero.pluginStatus", { workspaceId: workspace.id }) as Promise<ZoteroSyncStatus>).catch(() => undefined),
+      (libraryAction("library.zotero.status", { workspaceId: workspace.id }) as Promise<ZoteroStatus>).catch(() => undefined),
     ]).then(([sync, imported]) => live && setOwn(!!sync?.configured || !!imported?.at));
     return () => {
       live = false;
@@ -581,7 +581,7 @@ function CitationStyle({ invoke, workspaceId, ws }: { invoke: Invoke; workspaceI
   const own = !!state && (state.own.citationStyle != null || state.own.citationLocale != null);
   useEffect(() => {
     if (!state || own) return;
-    void invoke<{ styles: { id: string; title: string }[] }>("store_cite_styles", {}, workspaceId)
+    void libraryAction("library.cite.styles", { workspaceId })
       .then((l) => setTitle(l.styles.find((s) => s.id === state.app.citationStyle)?.title ?? state.app.citationStyle))
       .catch(() => setTitle(state.app.citationStyle));
   }, [invoke, workspaceId, state, own]);
