@@ -10,9 +10,11 @@ export interface WorkspaceActionParams {
   "workspace.info": { workspaceId: string };
   "workspace.rename": { workspaceId: string; name: string };
   "workspace.appearance.set": { workspaceId: string; icon: string; color: string };
+  "workspace.fill.start": { workspaceId: string; recipe: Omit<Partial<import("../renderer/FillSheet").Recipe>, "rule"> & { rule?: Partial<import("../renderer/FillSheet").Recipe["rule"]>; autoSince?: number }; ids?: string[] | null; all?: boolean | null; collectionId?: string | null; again?: boolean | null; sample?: boolean | null; auto?: boolean | null };
 }
 export interface WorkspaceActionResults {
   "workspace.info": ActionWorkspaceInfo | null;
   "workspace.rename": ActionWorkspaceInfo;
   "workspace.appearance.set": ActionWorkspaceInfo;
+  "workspace.fill.start": import("../renderer/FillSheet").RunSummary;
 }

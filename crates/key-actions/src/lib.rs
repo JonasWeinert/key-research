@@ -13,6 +13,7 @@ pub mod hygiene;
 pub mod library;
 pub mod links;
 pub mod lookups;
+pub mod main_fill;
 pub mod main_workspace;
 pub mod mutations;
 pub mod notes;

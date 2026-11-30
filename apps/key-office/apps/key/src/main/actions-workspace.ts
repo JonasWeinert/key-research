@@ -7,8 +7,9 @@ interface Dependencies {
   registry: Pick<Registry, "invoke" | "rename" | "setAppearance">;
   refreshWorkspaces(): Promise<unknown>;
   launcherChanged(): void;
+  fill?(command: string, args: Record<string, unknown>, workspaceId: string): Promise<unknown>;
 }
-const commands: Record<string, string> = { "workspace.info": "workspace_info", "workspace.rename": "workspace_rename", "workspace.appearance.set": "workspace_set_appearance" };
+const commands: Record<string, string> = { "workspace.info": "workspace_info", "workspace.rename": "workspace_rename", "workspace.appearance.set": "workspace_set_appearance", "workspace.fill.start": "fill_start" };
 export function isWorkspaceAction(name: string): boolean {
   return Object.hasOwn(commands, name);
 }
@@ -52,6 +53,10 @@ export class WorkspaceActions {
     if (call.workspaceId !== workspaceId || call.command !== commands[name]) throw Error("Main action preparation returned an unexpected target");
     if (name === "workspace.rename") return this.rename(workspaceId, call.args.name as string);
     if (name === "workspace.appearance.set") return this.setAppearance(workspaceId, call.args.icon as string, call.args.color as string);
+    if (name.startsWith("workspace.fill.")) {
+      if (!this.deps.fill) throw new ActionRunError({ action: name, code: "target_unavailable", message: "The fill driver is unavailable" });
+      return this.deps.fill(call.command, call.args, workspaceId);
+    }
     return this.deps.registry.invoke(call.command, {
       ...call.args,
       ...(options?.background === undefined ? {} : { $background: options.background }),

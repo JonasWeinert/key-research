@@ -3623,7 +3623,7 @@ else
         library: (command, args, workspaceId) => registry.invoke(command, args, workspaceId),
       });
       const notifyCommand = commandNotifications({ emit: (name, value) => emit(name, value), followSharedFiles });
-      const workspaceActions = new WorkspaceActions({ registry, refreshWorkspaces, launcherChanged: () => launcher?.changed() });
+      const workspaceActions = new WorkspaceActions({ registry, refreshWorkspaces, launcherChanged: () => launcher?.changed(), fill: (command, args, workspaceId) => ai.handle(command, args, workspaceId) });
       actionCatalogue = new ActionCatalogueService({
         completed: (dispatch, workspaceId, result) => notifyCommand(dispatch.command, dispatch.args, result, workspaceId),
         desktop: (command, args, workspaceId, options) => registry.invoke(command, args, workspaceId, options),

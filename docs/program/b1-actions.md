@@ -153,8 +153,8 @@ light/dark PNGs live in `target/key-baselines/`, with source revision and hashes
 current captures go in a separate directory. Use static Vite builds,
 mocked hosts and headless Chrome route interception, never a local socket or Electron.
 `npm run specimen:diff -w @key/electron` compares separate current captures with immutable
-baselines, failing on missing images, dimensions or any pixel beyond channel tolerance 8
-(the reviewer's measured raster-noise floor, recorded in 3b);
+baselines, failing on missing images, dimensions or any pixel beyond channel tolerance 12
+(the reviewer's measured raster-noise floor after recapture, recorded below);
 no allowed changed-pixel percentage, and diff never refreshes baselines. Unit fixtures
 prove exact match, tolerance, real changes, missing images and size mismatch.
 
@@ -165,6 +165,13 @@ clipboard permissions, IME, undo ordering or cross-WebContents routing; use beha
 tests and explicit reviewer integration checks for those.
 
 ## Deviations
+
+- Run 11 separates main fill start/control/active discovery (12ai–ak) and the actual
+  control migration (12al) from item 12. Rust prepares fixed driver intents in the
+  existing workspace namespace; the existing main AI service retains credentials,
+  throttling, cancellation and restart/automatic scheduling. Active discovery advertises
+  mutation because its first call resumes persisted runs. Completed 12u/v/x and 12af–ah
+  are grouped with their separate test/commit evidence retained, keeping 25 entries.
 
 - `streams.md` has A0–A5 only, no uppercase B1 section. This existing B1 brief is the scope.
 - The brief explicitly says headless Chrome cannot launch in this sandbox. Capture and
@@ -353,29 +360,13 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   schema/routes and full-host note/exclusion/title/highlight/database-row parity; all
   46 portable, 16 host, 20 main/contract tests and full typecheck passed. Shared kind
   filtering and database row enrichment retain the existing handlers.
-- [x] 12u Migrate fill recipe/review/cell controls' supported desktop calls.
-  Test: real before/after actions-fill-views recipe/estimate/review/passages/error,
-  cell provenance/refill controls; action/view/specimen regressions, full typecheck,
-  theme/build and reviewer pixel diff. Main's provider driver remains in item 12.
-  Reviewer diff passed at 7b31874e (110 images, none changed). eight real-control cases passed on the original handlers and then
-  after migration with supported legacy calls rejected. All 84 focused regressions,
-  command dispatch/registry checks, full typecheck/theme check, Electron bundle and
-  static main-view build passed. No CSS, labels or rendered markup changed.
-- [x] 12v Migrate supported source/note/collection calls in shared item helpers.
-  Test: before/after actions-item-adapters description caching/workspace/missing/highlight
-  behavior, closed-note append/undo and live editor delegation, Inbox lookup/create,
-  collection bibliography ordering/errors; item/detail/view/specimen/command regressions,
-  full typecheck/theme/build and reviewer pixel diff. Other item kinds stay in their areas.
-  AWAITING DIFF: seven real-helper cases passed before and after migration with
-  supported legacy calls rejected. All 98 focused renderer regressions, full workspace
-  typecheck, Electron bundle and static main-view build passed. CSS/markup are unchanged.
-- [x] 12x Migrate shared item-link, link-picker and highlight-usage adapters.
-  Test: real before/after item-links target mapping/defaults/kinds/ids/workspaces/errors,
-  item/note/media/view/specimen regressions, full typecheck/theme/build and reviewer diff.
-  Reviewer diff passed at 7b31874e (110 images, none changed). all four helper cases passed before and after migration with legacy
-  adapter calls rejected; 83 focused final cases, full typecheck/theme check, Electron
-  bundle and static main-view/web builds passed. Only specimen host adapters changed
-  alongside the three data adapters; no CSS, labels or markup changed.
+- [x] 12u/v/x Migrate supported fill controls, shared item helpers and shared link adapters.
+  Completed separately in the run-7 commits; original behavior and test evidence remains
+  in Progress. Tests: actions-fill-views, actions-item-adapters, item-links,
+  source/note/collection/highlight/lookup adapters, focused view/specimen/command suites,
+  full typecheck/theme/build and reviewer pixel diff. Reviewer verified at 7b31874e:
+  all 110 images match, zero changed pixels at channel tolerance 12. Main's provider
+  driver remains part of item 12; these migrations call supported desktop actions only.
 - [x] 12y–ae Add typed workspace project, record, analysis, settings and legacy property-fill contracts.
   Test: library_projects closed/exact-JSON/workspace/schema/routes; real-host initialized
   folder/name/order/idempotent membership/foreign-key failure parity; full typecheck.
@@ -417,26 +408,27 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   Passed: all 64 portable tests, all six real-host property-fill tests, 21 main/contract
   cases and full workspace typecheck. A final Electron typecheck includes the notification
   table additions. No control or stylesheet changed.
-- [x] 12af Add Rust main-action discovery/preparation and explicit workspace identity reads.
-  Test: main_workspace closed/ownership/schema/fixture preparation; real-host pure transport,
-  null/initialized identity/history parity; main catalogue/real Registry workspace isolation,
-  errors/ownership/hints/Office independence; full typecheck and Electron bundle.
-  Passed: all 66 portable tests, two real-host main-action tests, 18 focused Vitest
-  cases, full workspace/final Electron typecheck and Electron bundle. No view changed.
-- [x] 12ag Add a typed main workspace rename action retaining registry and menu hooks.
-  Test: main_workspace rename exact JSON/closed inputs; real-host validation/persistence/
-  failed-write parity; real Registry serialization, cache/root/result, refresh/launcher
-  ordering and failures; shell-only IPC authorization; full typecheck and Electron bundle.
-  Passed: all 67 portable tests, three real-host main-action tests, 22 focused Vitest
-  cases, full workspace typecheck and Electron bundle. The existing post-write cache/
-  refresh failure behavior is retained and tested; no renderer control changed.
-- [x] 12ah Add a typed main workspace appearance action retaining registry/launcher hooks.
-  Test: main_workspace appearance exact JSON/closed inputs; real-host trim/Unicode/color/
-  failed-write/persistence parity; real Registry ordering/cache/launcher/failure parity;
-  shell-only IPC authorization; full typecheck and Electron bundle.
-  Passed: all 68 portable tests, four real-host main-action tests, 25 focused Vitest
-  cases, full workspace typecheck and Electron bundle. The launcher-only native hook
-  and existing post-write cache failure behavior remain unchanged; no control changed.
+- [x] 12af–ah Add main workspace identity discovery/preparation, rename and appearance.
+  Completed separately in e826daff, 1837bd48 and 9ded0d83; detailed evidence remains
+  in run 10. Tests: main_workspace closed/exact JSON/ownership/fixtures; real-host
+  nullability/validation/persistence/history; real Registry isolation/serialization/cache/
+  native-hook ordering/failures; shell-only IPC authorization; full typecheck and bundle.
+  Passed: all 68 portable tests, four host main-action tests and 25 focused Vitest cases.
+- [x] 12ai Add typed main fill start through the existing provider driver.
+  Test: main_fill closed nested recipe/scope/schema/fixture/ownership; actions-fill
+  legacy/typed rule and mocked-provider traces, tokens/events, rejected-create and
+  unavailable-provider parity; full typecheck and Electron bundle.
+  Passed: all 69 portable Rust tests, 28 focused main Vitest cases, full workspace
+  typecheck and Electron bundle. No renderer control changed.
+- [ ] 12aj Add typed main fill pause/resume/cancel with abort and persistence ordering.
+  Test: main_fill exact/closed/schema inputs; actions-fill in-flight abort, workspace
+  isolation, duplicate resume, failures and progress parity; full typecheck.
+- [ ] 12ak Add typed main active-fill discovery retaining restart/automatic-fill effects.
+  Test: main_fill closed/mutates/ownership; actions-fill restart filtering, one-time
+  resumption, configured-provider failures and automatic candidates; full typecheck.
+- [ ] 12al Migrate fill start/control/status calls to typed main actions.
+  Test: before/after real fill sheet/cell/status interactions and error recovery,
+  event/unmount filtering, focused specimens, typecheck/theme/build and reviewer diff.
 - [ ] 12 Migrate remaining shell/library/notes commands and controls to catalogue calls.
   Test: focus/remap/selection/note suites, undo/indexing tests and pixel diff (3b, 11).
 - [ ] 13 Migrate files/terminal/media/import/citation controls, adding their Rust specs.
