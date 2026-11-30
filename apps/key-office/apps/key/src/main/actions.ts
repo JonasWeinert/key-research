@@ -4,7 +4,7 @@ import type { OfficeActions } from "./office-actions";
 import registerTable from "../../../../../../crates/key-actions/fixtures/register.json";
 import routes from "../../../../../../crates/key-kernel/fixtures/routes.json";
 import { KernelUnavailableError, kernel as processKernel, type KernelClient } from "./kernel/client";
-import { KERNEL_UNAVAILABLE, type Caller, type KernelCall, type KernelDecision, type KernelRoute, type SpecFacts } from "../shared/kernel";
+import { KERNEL_UNAVAILABLE, type Caller, type HookResult, type KernelCall, type KernelDecision, type KernelRoute, type SpecFacts } from "../shared/kernel";
 
 /** Deprecated names (plugins.md §7), from key-actions' register table: old → new, never listed. */
 export const ACTION_ALIASES: Readonly<Record<string, string>> = registerTable.aliases;
@@ -43,6 +43,8 @@ export interface ActionHosts {
   runtime?: { run(pluginId: string, name: string, params: Record<string, unknown>): Promise<unknown> };
   /** The kernel that decides every call; the process kernel by default. */
   kernel?: () => KernelClient;
+  /** Runs one plugin's hook listener in its runtime (K5 workers, K8 WASM, main's own). */
+  hooks?: { run(pluginId: string, hook: string, value: unknown): Promise<HookResult> };
 }
 /** What a call carries to the kernel beyond its caller, name and parameters. */
 export type DecideExtra = Omit<KernelCall, "caller" | "action" | "params">;
@@ -125,6 +127,32 @@ export class ActionCatalogueService {
     else spec = mergeCatalogues(await this.desktop(workspaceId), []).actions.find(spec => spec.name === name);
     return spec && structuredClone(spec);
   }
+  /** Where plugins' hook listeners run. */
+  useHooks(hooks: ActionHosts["hooks"]): void { this.hosts.hooks = hooks; }
+  /** `action.run` before an approved call runs: the kernel names its interceptors in order and
+   *  decides each answer (rewritten params are decided again). Out-of-process listeners act
+   *  before the call only. */
+  private async intercept(decision: KernelDecision): Promise<{ params: unknown } | { answer: unknown }> {
+    const begun = await this.kernel().hooks.begin({ hook: "action.run", subject: decision.action, value: { action: decision.action, params: decision.params }, decision: decision.id });
+    const run = begun.run;
+    let next: string | undefined = begun.listeners[0]?.plugin, value: unknown = { action: decision.action, params: decision.params };
+    if (run === undefined || !next) return { params: decision.params };
+    while (next) {
+      const started = Date.now();
+      let result: HookResult;
+      try { result = this.hosts.hooks ? await this.hosts.hooks.run(next, "action.run", value) : { kind: "error", message: "The plugin's runtime is not running" }; }
+      catch (error) { result = { kind: "error", message: error instanceof Error ? error.message : String(error) }; }
+      const stepped = await this.kernel().hooks.step(run, next, result, Date.now() - started);
+      value = stepped.value;
+      if (stepped.done) {
+        if (stepped.done.outcome === "answered") return { answer: stepped.done.value };
+        if (stepped.done.outcome === "vetoed") return fail(decision.action, "vetoed", stepped.done.reason);
+        return { params: (stepped.done.value as { params?: unknown } | null)?.params ?? decision.params };
+      }
+      next = stepped.next;
+    }
+    return { params: decision.params };
+  }
   /** Where `<pluginId>.*` actions run (K5's worker pool, K8's WASM host). */
   useRuntime(runtime: ActionHosts["runtime"]): void { this.hosts.runtime = runtime; }
   private kernel(): KernelClient { return (this.hosts.kernel ?? processKernel)(); }
@@ -150,6 +178,11 @@ export class ActionCatalogueService {
     if (decision.verdict !== "allow") return fail(decision.action, decision.verdict === "refuse" ? decision.code as ActionErrorCode : "confirmation_required", decision.verdict === "refuse" ? decision.message : "The person using Key has not approved this action");
     let outcome: "ok" | "error" = "error", code: string | undefined;
     try {
+      if (decision.interceptors?.length && decision.id) {
+        const intercepted = await this.intercept(decision);
+        if ("answer" in intercepted) { outcome = "ok"; return intercepted.answer as T; }
+        decision = { ...decision, params: intercepted.params };
+      }
       const result = await this.route<T>(decision, transport, caller);
       outcome = "ok";
       return result;

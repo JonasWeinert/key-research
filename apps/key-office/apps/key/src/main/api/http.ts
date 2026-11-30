@@ -67,7 +67,7 @@ export class ApiHttpHandler {
         try {
           const reply = await this.deps.actions.run(client.id, workspaceId, name, await readJson(request), cancel.signal);
           if (response.destroyed) return;
-          const status = reply.ok ? 200 : ({ invalid_params: 400, unknown_action: 404, not_found: 404, target_unavailable: 409, execution_failed: 422, plugin_disabled: 403, scope_denied: 403, unauthorized: 401, confirmation_required: 403, kernel_unavailable: 503 } as const)[reply.error.code] ?? 422;
+          const status = reply.ok ? 200 : ({ invalid_params: 400, unknown_action: 404, not_found: 404, target_unavailable: 409, execution_failed: 422, plugin_disabled: 403, scope_denied: 403, unauthorized: 401, confirmation_required: 403, kernel_unavailable: 503, vetoed: 403 } as const)[reply.error.code] ?? 422;
           return json(response, status, reply);
         } finally { request.off("aborted", disconnected); response.off("close", disconnected); }
       }

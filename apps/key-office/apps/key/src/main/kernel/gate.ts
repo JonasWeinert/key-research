@@ -14,7 +14,7 @@ type RuntimeRun = NonNullable<ActionHosts["runtime"]>["run"];
 
 export class KernelGate {
   constructor(
-    private readonly catalogue: Pick<ActionCatalogueService, "replyAs" | "useRuntime" | "decide" | "reply">,
+    private readonly catalogue: Pick<ActionCatalogueService, "replyAs" | "useRuntime" | "useHooks" | "decide" | "reply">,
     private readonly ask?: GateAsk,
   ) {}
   /** A call from `caller`; `gesture` marks a click or keystroke, `workspaceId` the workspace it acts in. */
@@ -29,6 +29,10 @@ export class KernelGate {
       if (answer) decision = await this.catalogue.decide(caller, action, params, { ...extra, confirmed: true, ...(answer === "allWorkspaces" ? { grantScope: "all" as const } : {}) });
     }
     return this.catalogue.reply(decision.action, params, transport, decision);
+  }
+  /** Where plugins' hook listeners run (`action.run` interceptors before a call; K6). */
+  useHooks(run: NonNullable<ActionHosts["hooks"]>["run"]): void {
+    this.catalogue.useHooks({ run });
   }
   private runtimes: { owns(pluginId: string): boolean; run: RuntimeRun }[] = [];
   /** The executor for actions the kernel routes to a plugin's own runtime. With `owns`, it is
