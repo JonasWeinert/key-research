@@ -19,12 +19,13 @@ test('all eight B1 builders are captured by shots and baselines in light and dar
     assert.deepEqual(shots.filter(shot => shot.surface === surface).map(shot => shot.theme), ['light', 'dark']);
     assert.deepEqual(baselines.filter(shot => shot.surface === surface).map(shot => shot.theme), ['light', 'dark']);
   }
-  assert.equal(new Set(baselines.map(shot => shot.path)).size, 110);
+  // 110 before A10 replaced its ten picker captures with seven panel ones (six fewer shots).
+  assert.equal(new Set(baselines.map(shot => shot.path)).size, 104);
 });
 test('supplemental control captures include shell tabs without changing the certified surface set', () => {
   const { cases } = createRequire(import.meta.url)('./action-controls-specimen.cjs');
   assert.deepEqual(Object.keys(cases).sort(), ['fill-gallery', 'fill-review', 'record-page', 'shell-tabs', 'workspace-general', 'workspace-indexing']);
   assert.ok(Object.values(cases).every(([selector, text]) => selector && text));
   assert.deepEqual(cases['shell-tabs'], ['[data-group-strip]', 'Research questions']);
-  assert.equal(baselineShots('/tmp/baseline').length, 110);
+  assert.equal(baselineShots("/tmp/baseline").length, 104);
 });

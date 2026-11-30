@@ -83,5 +83,7 @@ clipboard copy with a notice. The content side of the panel contract is
 `src/document-api.js`; Google Docs reading is `src/google-docs-read.js`, the opt-in Docs API
 path `src/docs-oauth.js`.
 
+The extension's surfaces are also part of Key's capture set (`npm run specimen:shots`). Signed-in
+services are not captured headlessly: those checks stay unverified until done by hand.
 Signed-in Overleaf, Google Docs, Notion, Word for the web and Gmail checks are listed in
 items 14–18 of the [A10 record](../../../../docs/program/a10-extension.md).
