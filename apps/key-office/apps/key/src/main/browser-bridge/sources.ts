@@ -1,13 +1,14 @@
+import { randomUUID } from "node:crypto";
 import { mkdtemp, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ExtensionApi } from "./extension-api";
 type Invoke = <T>(command: string, args: Record<string, unknown>, workspaceId: string) => Promise<T>;
-type Source = { id: string; title?: string; filePath?: string };
+type Source = { id: string; kind?: string; title?: string; filePath?: string; fileHash?: string };
 /** Rust owns extraction, matching, merging, formatting and links. Main owns file plumbing. */
 export function browserExtensionApi(o: {
   invoke: Invoke; workspace(requested?: string): { id: string; name: string };
-  snapshot(html: string, url: string): Promise<{ html: string }>; changed(): void;
+  changed(): void;
 }): ExtensionApi {
   return {
     async info() {
@@ -21,19 +22,38 @@ export function browserExtensionApi(o: {
     },
     async clip(clip) {
       const w = o.workspace(clip.workspaceId);
-      if (!["page", "link"].includes(clip.kind)) throw Error("This clip type needs the A1 media and annotation import integration");
-      const { candidate } = await o.invoke<{ candidate: Record<string, unknown> }>("store_web_meta_extract", { html: clip.kind === "link" ? "" : clip.html, url: clip.url }, w.id);
       const dir = await mkdtemp(join(tmpdir(), "key-browser-clip-"));
       try {
-        let path: string | undefined;
-        if (clip.kind === "page") { path = join(dir, "Page.html"); await writeFile(path, (await o.snapshot(clip.html, clip.url)).html); }
-        const result = await o.invoke<{ source?: Source; sourceId?: string }>("source_ingest", { candidate, origin: { kind: "browser", label: "Browser clip", url: clip.url }, target: { to: "library" } }, w.id);
-        const id = result.source?.id ?? result.sourceId;
-        if (!id) throw Error("Key did not return a saved source");
-        if (path && !result.source?.filePath) await o.invoke("store_attach_file", { id, path }, w.id);
+        let source: Source;
+        if (["page", "selection"].includes(clip.kind)) {
+          const htmlPath = join(dir, "Live.html");
+          await writeFile(htmlPath, clip.html, "utf8");
+          source = await o.invoke<Source>("store_web_clip_import", { htmlPath, url: clip.url }, w.id);
+          if (clip.kind === "selection") {
+            if (source.kind !== "web") throw Error("The page was saved beside an existing source file; its web highlight could not be attached");
+            if (!source.fileHash) throw Error("Key saved the page but returned no file hash for its highlight");
+            const anchor = clip.anchor as { selectors: { exact: string }[] };
+            const now = new Date().toISOString();
+            await o.invoke("library_apply_annotations", { hash: source.fileHash, upserts: [{ id: randomUUID(), documentId: source.id, text: anchor.selectors[0].exact, color: "orange", anchor, createdAt: now, updatedAt: now }], deleted: [] }, w.id);
+          }
+        } else {
+          if (clip.kind === "pdf") throw Error("Save PDFs through the browser PDF upload path");
+          source = await o.invoke<Source>("store_source_import_url", { url: clip.url, title: clip.kind === "link" ? clip.url : clip.title }, w.id);
+        }
+        if (!source?.id) throw Error("Key did not return a saved source");
         o.changed();
-        return { id, title: result.source?.title || clip.title };
+        return { id: source.id, title: source.title || clip.title };
       } finally { await rm(dir, { recursive: true, force: true }); }
+    },
+    async pdf(path, url, workspaceId) {
+      const w = o.workspace(workspaceId);
+      const imported = await o.invoke<{ id: string }[]>("store_import_files", { paths: [path] }, w.id);
+      if (!imported[0]?.id) throw Error("Key did not import the PDF");
+      const source = await o.invoke<Source>("store_source", { id: imported[0].id }, w.id);
+      // The PDF importer and metadata worker own identification; this URL is capture provenance.
+      await o.invoke("source_ingest", { candidate: { url }, match: source.id, origin: { kind: "browser", label: "Browser PDF", url }, target: { to: "library" } }, w.id);
+      o.changed();
+      return { id: source.id, title: source.title || "Article PDF" };
     },
     async search(query, workspaceId) {
       const w = o.workspace(workspaceId);
@@ -55,8 +75,8 @@ export function browserExtensionApi(o: {
       if (rendered.missing?.length) throw Error("One of these sources is no longer in the library");
       const links = await o.invoke<string[]>("store_cite_links", { citations, workspaceId: w.id }, w.id);
       if (!links[0]) throw Error("Key did not return a citation link");
-      const keys = await Promise.all(ids.map(id => o.invoke<{ key: string | null }>("store_citation_key", { id }, w.id).then(value => value.key)));
       const bibtex = await o.invoke<string>("store_biblio_copy", { ids, format: "bibtex" }, w.id);
+      const keys = await Promise.all(ids.map(id => o.invoke<{ key: string | null }>("store_citation_key", { id }, w.id).then(value => value.key)));
       return { keys, bibtex, workspace: w, text: rendered.citations[0]?.text ?? "", href: links[0], ids, bibliography: rendered.bibliography };
     },
   };

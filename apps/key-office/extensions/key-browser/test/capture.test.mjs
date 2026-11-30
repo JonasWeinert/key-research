@@ -26,10 +26,10 @@ test("selection capture retains quote, context and text offsets", () => {
     range.setEnd(doc.querySelector("p").firstChild, 28);
     doc.getSelection().addRange(range);
     const c = capture(doc, { kind: "selection" });
-    assert.equal(c.anchor.quote.exact, "selected evidence");
-    assert.match(c.anchor.quote.prefix, /Before the $/);
-    assert.match(c.anchor.quote.suffix, /^ after/);
-    assert.equal(c.anchor.position.end - c.anchor.position.start, 17);
+    assert.equal(c.anchor.selectors[0].exact, "selected evidence");
+    assert.match(c.anchor.selectors[0].prefix, /Before the $/);
+    assert.match(c.anchor.selectors[0].suffix, /^ after/);
+    assert.equal(c.anchor.selectors[1].end - c.anchor.selectors[1].start, 17);
     doc.getSelection().removeAllRanges();
     assert.throws(() => capture(doc, { kind: "selection" }), /Select/);
   } finally { dom.window.close(); }
@@ -46,4 +46,11 @@ test("media, PDFs and links send ordinary source intents, refusing non-web targe
     dom.window.document.body.textContent = "x".repeat(8 * 1024 * 1024);
     assert.throws(() => capture(dom.window.document), /too large/);
   } finally { dom.window.close(); }
+});
+test("web anchors ignore script and form text like the existing web reader", () => {
+  const dom = new JSDOM('<body><script>not indexed</script><p>Before <b>evidence</b> after</p><textarea>not indexed</textarea></body>', { url: "https://publisher.test/" });
+  const doc = dom.window.document, r = doc.createRange(); r.selectNodeContents(doc.querySelector("b")); doc.getSelection().addRange(r);
+  const c = capture(doc, { kind: "selection" });
+  assert.deepEqual(c.anchor, { version: 1, kind: "web", selectors: [{ type: "TextQuoteSelector", exact: "evidence", prefix: "Before ", suffix: " after" }, { type: "TextPositionSelector", start: 7, end: 15 }] });
+  dom.window.close();
 });

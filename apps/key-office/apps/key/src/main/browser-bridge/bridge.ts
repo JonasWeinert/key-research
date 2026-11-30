@@ -10,11 +10,11 @@
 // The extension keeps one request to /next open, so Key never has to open an address in the
 // browser to start a job (which would bring the browser forward).
 import { randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, writeFile, rm } from "node:fs/promises";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { dirname, join } from "node:path";
 
-import { clipInput, searchInput, citeInput, type ExtensionApi } from "./extension-api";
+import { web, clipInput, searchInput, citeInput, type ExtensionApi } from "./extension-api";
 
 export const BRIDGE_PORT = 47615;
 const POLL_MS = 20_000;
@@ -101,7 +101,10 @@ interface Running {
   page?: { path: string; url: string };
 }
 
-const sameToken = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
+const sameToken = (a: string, b: string) => {
+  const left = Buffer.from(a), right = Buffer.from(b);
+  return left.length === right.length && timingSafeEqual(left, right);
+};
 const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 /** Whether a request may be answered at all: for this server, and not from a web page. */
@@ -329,6 +332,25 @@ export class BrowserBridge {
       return void response.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify({ browser: browser.id, ...(await this.options.extension?.info() ?? { canClip: false, canCite: false }) }));
     }
 
+    if (kind === "clip-pdf" && request.method === "POST") {
+      const send = (status: number, result: unknown) => response.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify(result));
+      if (!this.options.extension?.pdf) return void send(503, { error: "Browser PDF importing is unavailable" });
+      let url: string;
+      try { url = web(at.searchParams.get("url")); } catch { return void send(400, { error: "Invalid PDF URL" }); }
+      const body = await readBody(request, MAX_PDF);
+      if (!body) return void send(413, { error: "PDF exceeds 300 MB" });
+      if (body.subarray(0, 5).toString("latin1") !== "%PDF-") return void send(400, { error: "This response is not a PDF" });
+      const directory = join(this.options.incoming, randomUUID());
+      try {
+        await mkdir(directory, { recursive: true });
+        const path = join(directory, "Article.pdf"); await writeFile(path, body);
+        const workspace = at.searchParams.get("workspaceId") || undefined;
+        if (workspace && workspace.length > 200) throw Error("Invalid workspace");
+        return void send(200, await this.options.extension.pdf(path, url, workspace));
+      } catch (error) { return void send(400, { error: error instanceof Error ? error.message : "PDF import failed" }); }
+      finally { await rm(directory, { recursive: true, force: true }); }
+    }
+
     if (["clip", "search", "cite"].includes(kind ?? "") && request.method === "POST") {
       const send = (status: number, result: unknown) => response.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify(result));
       const api = this.options.extension;
@@ -445,11 +467,13 @@ function readBody(request: IncomingMessage, limit: number) {
   return new Promise<Buffer | undefined>((resolve) => {
     const parts: Buffer[] = [];
     let size = 0;
+    let exceeded = false;
     request.on("data", (chunk: Buffer) => {
+      if (exceeded) return;
       size += chunk.length;
       if (size > limit) {
+        exceeded = true;
         resolve(undefined);
-        request.destroy();
       } else parts.push(chunk);
     });
     request.on("end", () => resolve(Buffer.concat(parts)));

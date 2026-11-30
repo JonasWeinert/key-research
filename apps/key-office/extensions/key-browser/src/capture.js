@@ -15,17 +15,26 @@
     if (kind === "selection") {
       if (!selection?.rangeCount || selection.isCollapsed) throw Error("Select some text to save");
       const range = selection.getRangeAt(0);
-      const exact = range.toString();
+      const walker = doc.createTreeWalker(doc.body, 4, { acceptNode: node => node.parentElement?.closest("script,style,noscript,template,textarea,[data-key-browser]") ? 2 : 1 });
+      const nodes = []; let text = "";
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) { nodes.push(node); text += node.textContent; }
+      const offset = atEnd => {
+        const point = range.cloneRange(); point.collapse(!atEnd);
+        let count = 0;
+        for (const node of nodes) {
+          if (point.comparePoint(node, node.length) < 0) { count += node.length; continue; }
+          if (point.comparePoint(node, 0) < 0) { const part = doc.createRange(); part.selectNodeContents(node); part.setEnd(point.startContainer, point.startOffset); count += part.toString().length; }
+          break;
+        }
+        return count;
+      };
+      const start = offset(false), end = offset(true), exact = text.slice(start, end);
       if (!exact.trim() || exact.length > 100_000) throw Error("Select between 1 and 100,000 characters");
-      const before = range.cloneRange();
-      before.selectNodeContents(doc.body);
-      before.setEnd(range.startContainer, range.startOffset);
-      const start = before.toString().length;
-      const text = doc.body.textContent ?? "";
-      anchor = { type: "text", quote: { exact, prefix: text.slice(Math.max(0, start - 48), start), suffix: text.slice(start + exact.length, start + exact.length + 48) }, position: { start, end: start + exact.length } };
+      anchor = { version: 1, kind: "web", selectors: [{ type: "TextQuoteSelector", exact, prefix: text.slice(Math.max(0, start - 32), start), suffix: text.slice(start + exact.length, start + exact.length + 32) }, { type: "TextPositionSelector", start, end: start + exact.length }] };
     }
     // Do not capture live form state. Keep JSON-LD and scholarly DOM metadata for Rust.
     const clone = doc.documentElement.cloneNode(true);
+    for (const node of clone.querySelectorAll("[data-key-browser]")) node.remove();
     for (const node of clone.querySelectorAll("input, textarea, select")) {
       node.removeAttribute("value");
       if (node.tagName === "TEXTAREA") node.textContent = "";

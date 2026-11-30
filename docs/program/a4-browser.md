@@ -52,7 +52,7 @@ paths must be honest and leave the document untouched.
 ## Deviations
 
 - Neither contract exists at the starting revision. A read-only inspection of the sibling
-  A1 worktree now confirms A1 owns the extractor and `store_web_meta_extract`; A4 calls it
+  A1 worktree confirms A1 owns the extractor and `store_web_clip_import`; A4 calls it
   and will not duplicate it. A3 owns `sites/cite/shared/links.ts` and the host link command.
   Cross-stream integration needs reconciliation; contract tests can run here with mocks.
 - The DOCX picker is React and uses the renderer bridge; extension pages cannot import it
@@ -78,7 +78,7 @@ paths must be honest and leave the document untouched.
 - [x] 3 Add options for theme, citation format and recent clips with safe storage — tests: settings.test.mjs.
 - [x] 4 Capture page, selection, PDF, image, video and link intents with bounded raw HTML — tests: capture.test.mjs on academic and media fixtures.
 - [ ] 5 Establish shared Rust metadata extraction and bridge source-save integration — tests: key-store web_meta tests and clip adapter tests.
-  BLOCKED: A1 owns and has started the extractor in its sibling worktree; its Rust command is absent here. Page/link bridge adapter contract tests pass, but media/selection import and live Rust integration require A1 reconciliation. No duplicate extractor was written.
+  BLOCKED: A1 owns and has started the extractor in its sibling worktree; its Rust command is absent here. Adapter contract tests now cover page/selection imports via temporary HTML files, public media/link imports, existing web annotations and browser-authenticated PDF uploads. Live Rust integration still requires A1 reconciliation. No duplicate extractor was written.
 - [x] 6 Add authenticated library search and citation responses without leaking tokens — tests: citation bridge route tests.
 - [x] 7 Insert citations at saved selections in textarea and contenteditable — tests: editor.test.mjs plus headless editor fixture assertions.
 - [x] 8 Add CodeMirror, Monaco and ProseMirror page editor adapters — tests: adapter fixture assertions and unsupported-editor preservation.
@@ -91,6 +91,7 @@ paths must be honest and leave the document untouched.
   BLOCKED: A3’s shared port and fixtures live in its sibling worktree and are absent from this branch. Browser citations already request `store_cite_links` in Rust; reconcile A3 and run common-fixture tests before ticking.
 - [x] 13 Register named extension commands and keyboard shortcuts — tests: commands.test.mjs, manifest parity and command dispatch.
 - [ ] 14 Inspect light/dark popup, options and editor specimens and load extension in new headless Chrome — tests: specimen.mjs, screenshot inspection and disposable-profile extension smoke.
+  BLOCKED: light/dark popup, options and editor specimens pass and all six screenshots were personally inspected. The disposable full new-headless Chromium process aborts with SIGABRT before startup in this sandbox (also with Playwright’s disable-extensions default removed); headless shell passes but does not prove extension loading. No user profile was accessed.
 - [ ] 15 Document reload, packaging, privacy, limitations and reconciliation — tests: full touched extension suite, bridge unit tests and build output inspection.
 
 ## Progress

@@ -44,7 +44,7 @@
       overlay.style.top = `${Math.max(12, Math.min(rect.bottom + 8, innerHeight - 372))}px`;
       const frame = overlay;
       const receive = async event => {
-        if (event.source !== frame.contentWindow || event.origin !== new URL(api.runtime.getURL("")).origin || !event.data?.keyPicker || event.data.nonce !== nonce) return;
+        if (event.source !== frame.contentWindow || event.origin !== api.runtime.getURL("").replace(/\/$/, "") || !event.data?.keyPicker || event.data.nonce !== nonce) return;
         removeEventListener("message", receive);
         if (event.data.cancelled) return close();
         try {
@@ -69,7 +69,7 @@
     const tokens = document.createElement("link"); tokens.rel = "stylesheet"; tokens.href = api.runtime.getURL("shadow-tokens.css");
     const css = document.createElement("link"); css.rel = "stylesheet"; css.href = api.runtime.getURL("ui.css");
     const control = document.createElement("button"); control.textContent = "K"; control.title = "Insert citation from Key"; control.setAttribute("aria-label", control.title);
-    control.style.cssText = "width:28px;height:28px;padding:0;font-weight:600";
+    control.style.cssText = "width:28px;height:28px;padding:0;font:600 13px var(--kx-font)";
     control.onmousedown = event => event.preventDefault(); control.onclick = () => void open();
     shadow.append(tokens, css, control);
     document.documentElement.append(button);

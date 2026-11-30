@@ -62,13 +62,29 @@ async function captureTab(tabId, intent = {}) {
   return (await api.tabs.executeScript(tabId, { code: `KeyBrowser.capture(document, ${JSON.stringify(intent)})` }))[0];
 }
 async function clipTab(tabId, intent = {}) {
-  const capture = await captureTab(tabId, intent);
-  if (!capture) throw Error("Could not read this page");
-  const response = await key("/clip", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...capture, workspaceId: intent.workspaceId }) });
+  const tab = await api.tabs.get(tabId);
+  let response, title = tab.title || "Browser source";
+  if (intent.kind === "pdf" || (!intent.kind && KeyBrowser.pageCapabilities(tab).kind === "pdf")) {
+    const url = KeyBrowser.pageCapabilities(tab).url;
+    if (!url) throw Error("Choose a web PDF to save");
+    const fetched = await fetch(url, { credentials: "include" });
+    if (!fetched.ok) throw Error(`The PDF could not be fetched (${fetched.status})`);
+    if (Number(fetched.headers?.get("content-length")) > 300 * 1024 * 1024) throw Error("PDF exceeds 300 MB");
+    const blob = await fetched.blob();
+    if (blob.size > 300 * 1024 * 1024) throw Error("PDF exceeds 300 MB");
+    if (new TextDecoder("latin1").decode(await blob.slice(0, 5).arrayBuffer()) !== "%PDF-") throw Error("This response is not a PDF");
+    const params = new URLSearchParams({ url, ...(intent.workspaceId ? { workspaceId: intent.workspaceId } : {}) });
+    response = await key(`/clip-pdf?${params}`, { method: "POST", headers: { "content-type": "application/pdf" }, body: blob });
+  } else {
+    const capture = await captureTab(tabId, intent);
+    if (!capture) throw Error("Could not read this page");
+    title = capture.title;
+    response = await key("/clip", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...capture, workspaceId: intent.workspaceId }) });
+  }
   const result = await response.json();
   if (!response.ok) throw Error(result.error ?? "Key could not save this source");
   const { recent } = await api.storage.local.get("recent");
-  const saved = { id: result.id, title: result.title || capture.title, savedAt: Date.now() };
+  const saved = { id: result.id, title: result.title || title, savedAt: Date.now() };
   await api.storage.local.set({ recent: KeyBrowser.recentClips([saved, ...KeyBrowser.recentClips(recent).filter(c => c.id !== saved.id)]) });
   return { ok: true, ...saved };
 }

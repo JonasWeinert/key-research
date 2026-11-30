@@ -3682,7 +3682,6 @@ else
               if (!workspace) throw Error("Open a workspace in Key first");
               return workspace;
             },
-            snapshot: (html, url) => browserService.snapshotOf(html, url),
             changed: () => emit("library-changed"),
           }),
           developmentReload: !app.isPackaged || process.env.KEY_BROWSER_EXTENSION_RELOAD === "1",

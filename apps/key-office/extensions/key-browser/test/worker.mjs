@@ -14,7 +14,7 @@ export function worker({ token, fetch = async () => ({ status: 204 }) } = {}) {
     tabs: { onUpdated: event("updated"), onCreated: event("created"), onRemoved: event("removed") },
     webRequest: { onHeadersReceived: event("headers") },
   };
-  const context = vm.createContext({ chrome, fetch, URL, TextDecoder, Blob, setTimeout, clearTimeout, console });
+  const context = vm.createContext({ chrome, fetch, URL, URLSearchParams, Headers, TextDecoder, Blob, setTimeout, clearTimeout, console });
   vm.runInContext(readFileSync(new URL("../src/model.js", import.meta.url), "utf8"), context);
   vm.runInContext(readFileSync(new URL("../src/commands.js", import.meta.url), "utf8"), context);
   vm.runInContext(readFileSync(new URL("../src/background.js", import.meta.url), "utf8"), context);

@@ -1,10 +1,13 @@
+import { mkdtemp, readFile, access, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { Readable } from "node:stream";
 import { describe, expect, it, vi } from "vitest";
 import { BrowserBridge } from "./bridge";
 import { clipInput, type ExtensionApi } from "./extension-api";
 /** Exercise the real bridge handler/authentication on streams, with no TCP socket. */
-async function route(path: string, body?: unknown, headers: Record<string, string> = {}, api?: ExtensionApi) {
-  const bridge = new BrowserBridge({ file: "unused", incoming: "unused", extension: api });
+async function route(path: string, body?: unknown, headers: Record<string, string> = {}, api?: ExtensionApi, incoming = "unused") {
+  const bridge = new BrowserBridge({ file: "unused", incoming, extension: api });
   (bridge as any).paired = [{ id: "chrome", token: "a".repeat(43), name: "Chrome", pairedAt: 1 }];
   const req = Readable.from(body === undefined ? [] : [Buffer.from(typeof body === "string" ? body : JSON.stringify(body))]) as any;
   req.method = body === undefined ? "GET" : "POST";
@@ -23,6 +26,7 @@ describe("extension routes", () => {
       expect((await route(path, {}, { origin: "https://evil.test" }, service)).status).toBe(403);
       expect((await route(path, {}, { authorization: "Bearer wrong" }, service)).status).toBe(401);
     }
+    expect((await route("/search", {}, { authorization: `Bearer ${"é".repeat(43)}` }, service)).status).toBe(401);
     expect(service.clip).not.toHaveBeenCalled();
     expect(service.search).not.toHaveBeenCalled();
     expect(service.cite).not.toHaveBeenCalled();
@@ -40,6 +44,24 @@ describe("extension routes", () => {
       expect((await route(path as string, body, {}, service)).status).toBe(400);
     }
     expect((await route("/search", { query: "x" })).status).toBe(503);
+    expect((await route("/search", "x".repeat(65537), {}, service)).status).toBe(413);
+  });
+  it("imports only authenticated PDF bytes and removes temporary files", async () => {
+    const incoming = await mkdtemp(join(tmpdir(), "key-bridge-pdf-"));
+    let file = "";
+    const service = { ...api(), pdf: vi.fn(async (path: string, url: string, workspace?: string) => {
+      file = path; expect(await readFile(path, "utf8")).toBe("%PDF-1.7 fixture");
+      expect(url).toBe("https://publisher.test/a.pdf"); expect(workspace).toBe("w");
+      return { id: "pdf", title: "Paper" };
+    }) };
+    const path = "/clip-pdf?url=https%3A%2F%2Fpublisher.test%2Fa.pdf&workspaceId=w";
+    try {
+      expect((await route(path, "%PDF-1.7 fixture", {}, service, incoming)).status).toBe(200);
+      await expect(access(file)).rejects.toThrow();
+      expect((await route(path, "<html>Sign in</html>", {}, service, incoming)).status).toBe(400);
+      expect((await route(path, "%PDF-1.7 fixture", { origin: "https://evil.test" }, service, incoming)).status).toBe(403);
+      expect(service.pdf).toHaveBeenCalledTimes(1);
+    } finally { await rm(incoming, { recursive: true, force: true }); }
   });
   it("accepts only bounded web capture evidence and discards extraneous commands", () => {
     const input = { kind: "page", url: "https://publisher.test/", pageUrl: "https://publisher.test/", title: "Paper", html: "<meta name=citation_title content=Paper>", command: "store_trash" };
