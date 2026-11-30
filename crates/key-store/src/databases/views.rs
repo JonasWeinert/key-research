@@ -682,6 +682,7 @@ enum CompiledFilter<'a> {
     All(Vec<CompiledFilter<'a>>),
     Any(Vec<CompiledFilter<'a>>),
     Not(Box<CompiledFilter<'a>>),
+    Parent(&'a str, Option<&'a str>),
     Condition(
         usize,
         &'a Column,
@@ -696,6 +697,13 @@ impl CompiledFilter<'_> {
             Self::All(fs) => fs.iter().all(|f| f.matches(row, formulas)),
             Self::Any(fs) => fs.iter().any(|f| f.matches(row, formulas)),
             Self::Not(f) => !f.matches(row, formulas),
+            Self::Parent(op, value) => match *op {
+                "empty" => row.parent_id.is_none(),
+                "notEmpty" => row.parent_id.is_some(),
+                "is" => row.parent_id.as_deref() == *value,
+                "isNot" => row.parent_id.as_deref() != *value,
+                _ => unreachable!("parent operator was validated"),
+            },
             Self::Condition(i, c, t, op, v) => {
                 t.matches(&projected_value(row, *i, c, formulas), op, v, &c.config)
             }
@@ -1159,6 +1167,14 @@ impl TableSnapshot {
                 CompiledFilter::Not(Box::new(self.compile_filter(filter, types)?))
             }
             ViewFilter::Condition { column, op, value } => {
+                if column == "$parent" {
+                    let parent = match op.as_str() {
+                        "empty" | "notEmpty" => None,
+                        "is" | "isNot" => Some(value.as_str().ok_or("Invalid filter")?),
+                        _ => return Err("Invalid filter".into()),
+                    };
+                    return Ok(CompiledFilter::Parent(op, parent));
+                }
                 let col = self.column(column)?;
                 let ty = self.effective_type(col, types);
                 if !ty.operators().contains(&op.as_str())

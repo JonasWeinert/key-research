@@ -1172,6 +1172,37 @@ mod view_tests {
         }
     }
     #[test]
+    fn parent_filter_uses_row_identity_and_validates_operators() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path()).unwrap();
+        store.create_database("db", &schema()).unwrap();
+        for (id, rank) in [("parent", "A"), ("child", "B"), ("other", "C")] {
+            store.save_database_row("db", Some(id), rank, None, json!({}).as_object().unwrap(), "").unwrap();
+        }
+        let revision = store.database("db").unwrap().unwrap().revision;
+        store.apply_database_ops("db", revision, &[DatabaseOp::SetParent {
+            row_id: "child".into(), parent_id: Some("parent".into()), after: None,
+        }]).unwrap();
+        let mut snapshot = store.database_snapshot("db").unwrap();
+        let filter = |op: &str, value: Json| ViewSpec {
+            filter: Some(ViewFilter::Condition { column: "$parent".into(), op: op.into(), value }),
+            ..Default::default()
+        };
+        let ids = |snapshot: &mut TableSnapshot, op, value| {
+            let mut ids = snapshot.window(&filter(op, value), 0, 10).unwrap().rows
+                .into_iter().map(|row| row.id).collect::<Vec<_>>();
+            ids.sort();
+            ids
+        };
+        assert_eq!(ids(&mut snapshot, "empty", Json::Null), ["other", "parent"]);
+        assert_eq!(ids(&mut snapshot, "notEmpty", Json::Null), ["child"]);
+        assert_eq!(ids(&mut snapshot, "is", json!("parent")), ["child"]);
+        assert_eq!(ids(&mut snapshot, "isNot", json!("parent")), ["other", "parent"]);
+        assert!(snapshot.window(&filter("is", Json::Null), 0, 10).is_err());
+        assert!(snapshot.window(&filter("contains", json!("parent")), 0, 10).is_err());
+    }
+
+    #[test]
     fn views_filter_sort_group_search_and_update() {
         let dir = tempfile::tempdir().unwrap();
         let store = Store::open(dir.path()).unwrap();
