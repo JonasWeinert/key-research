@@ -139,7 +139,7 @@ test('typing, IME composition, undo and page shortcuts are untouched by the cont
 test('Overleaf: cite command at the cursor, .bib upserted through the editor, scan and reveal', { skip }, () => withExtension(async (context, worker) => {
   await serve(context); await prepare(worker);
   const page = await context.newPage(); await page.goto('https://www.overleaf.com/project/0123456789abcdef01234567'); await page.waitForFunction(() => !!globalThis.fixture);
-  await page.click('.source-editor .cm-content'); await page.evaluate(() => { const v = fixture.view, at = v.state.doc.toString().indexOf('New evidence ') + 13; v.dispatch({ selection: { anchor: at } }); }); await settle(page);
+  await page.click('.editor-pane .cm-content'); await page.evaluate(() => { const v = fixture.view, at = v.state.doc.toString().indexOf('New evidence ') + 13; v.dispatch({ selection: { anchor: at } }); }); await settle(page);
   const tab = await tabOf(worker, 'https://www.overleaf.com/project/');
   const context1 = await ask(worker, tab, { keyPanel: 'capture' });
   assert.deepEqual(context1.context.overleaf.files, ['references.bib']);
@@ -149,6 +149,7 @@ test('Overleaf: cite command at the cursor, .bib upserted through the editor, sc
   assert.ok((await page.evaluate(() => fixture.text('main.tex'))).includes('New evidence \\citep{doe2024}'));
   assert.ok((await page.evaluate(() => fixture.text('references.bib'))).includes('@article{doe2024,'));
   assert.ok((await page.evaluate(() => fixture.text('references.bib'))).startsWith('@article{roe2020,'));
+  assert.equal(await page.evaluate(() => fixture.menuOpened()), 0, 'the file was opened by its name, never through its menu');
   // One undo in the source removes the citation only.
   await page.keyboard.press(`${MOD}+z`); await settle(page);
   assert.ok(!(await page.evaluate(() => fixture.text('main.tex'))).includes('doe2024'));
@@ -167,7 +168,7 @@ test('Overleaf: cite command at the cursor, .bib upserted through the editor, sc
   // A read-only .bib and a project without one keep every text and copy the BibTeX instead.
   for (const query of ['?readonly', '?nobib']) {
     const p = await context.newPage(); await p.goto(`https://www.overleaf.com/project/0123456789abcdef0123456${query === '?readonly' ? 8 : 9}${query}`); await p.waitForFunction(() => !!globalThis.fixture);
-    await p.click('.source-editor .cm-content'); await settle(p);
+    await p.click('.editor-pane .cm-content'); await settle(p);
     const t = await tabOf(worker, `https://www.overleaf.com/project/0123456789abcdef0123456${query === '?readonly' ? 8 : 9}`);
     const answer = await ask(worker, t, { keyPanel: 'insert', citation, settings: { plainFormat: 'latex', bibliography: 'references.bib' } });
     assert.equal(answer.ok, true); assert.match(answer.notice, query === '?readonly' ? /read-only/ : /no \.bib file/);
@@ -238,7 +239,7 @@ test('the in-page button, notices and Overleaf state render in both themes', { s
     await refusing.screenshot({ path: join(shots, `notice-fallback-${theme}.png`) });
     await page.close(); await refusing.close();
     const overleaf = await context.newPage(); await overleaf.emulateMedia({ colorScheme: theme }); await overleaf.goto(`https://www.overleaf.com/project/0123456789abcdef0123457${theme === 'light' ? 0 : 1}`); await overleaf.waitForFunction(() => !!globalThis.fixture);
-    await overleaf.click('.source-editor .cm-content'); await settle(overleaf);
+    await overleaf.click('.editor-pane .cm-content'); await settle(overleaf);
     await ask(worker, await tabOf(worker, `https://www.overleaf.com/project/0123456789abcdef0123457${theme === 'light' ? 0 : 1}`), { keyPanel: 'insert', citation, settings: { plainFormat: 'latex', bibliography: 'references.bib' } });
     await overleaf.waitForFunction(() => fixture.current() === 'main.tex'); await settle(overleaf);
     await overleaf.screenshot({ path: join(shots, `overleaf-inserted-${theme}.png`) });

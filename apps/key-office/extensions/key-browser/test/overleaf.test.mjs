@@ -63,3 +63,53 @@ test('the worker sends bibliography text only through the narrow authenticated R
   assert.equal(result.ok, true); assert.deepEqual(calls.find(([url]) => url.endsWith('/bibtex'))[1], { existing: 'old', incoming: 'new', workspaceId: 'w' });
   assert.equal(calls.find(([operation]) => operation === 'bibliography')[1].text, 'patched by Rust'); assert.equal(w.local.overleafBibliographies['https://www.overleaf.com/project/fixture'], 'references.bib');
 });
+
+// The file tree as overleaf.com renders it today (checked in a signed-in project, 2026-11-30).
+const realTree = `<ul class="list-unstyled file-tree-folder-list file-tree-list" role="tree" data-testid="file-tree-list-root"><div class="file-tree-folder-list-inner">
+ <li role="treeitem" class="" aria-selected="false" aria-label="Jonas_MRDRAFT_V2CW.tex" tabindex="0"><div class="entity" role="presentation" draggable="true" data-file-id="a" data-file-type="doc"><div class="entity-name entity-name-react" role="presentation"><div class="file-tree-entity-details"><span class="material-symbols file-tree-icon unfilled" aria-hidden="true">description</span><div class="item-name"><span>Jonas_MRDRAFT_V2CW.tex</span></div></div></div></div></li>
+ <li role="treeitem" class="selected" aria-selected="true" aria-label="main.tex" tabindex="0"><div class="entity" role="presentation" data-file-id="b" data-file-type="doc"><div class="entity-name entity-name-react" role="presentation"><div class="file-tree-entity-details"><span class="material-symbols file-tree-icon unfilled" aria-hidden="true">description</span><div class="item-name"><span>main.tex</span></div></div><button type="button" class="entity-menu-toggle" aria-label="Menu"><span class="material-symbols" aria-hidden="true">more_vert</span><span class="visually-hidden">Menu</span></button></div></div></li>
+ <li role="treeitem" class="" aria-selected="false" aria-label="name.bib" tabindex="0"><div class="entity" role="presentation" data-file-id="c" data-file-type="doc"><div class="entity-name entity-name-react" role="presentation"><div class="file-tree-entity-details"><span class="material-symbols file-tree-icon unfilled" aria-hidden="true">book_5</span><div class="item-name"><span>name.bib</span></div></div></div></div></li>
+ <li role="treeitem" aria-expanded="true" aria-selected="false" aria-label="chapters" tabindex="0"><div class="entity" role="presentation"><div class="entity-name entity-name-react" role="presentation"><div class="file-tree-entity-details"><span class="material-symbols file-tree-icon" aria-hidden="true">folder</span><div class="item-name"><span>chapters</span></div></div></div></div>
+  <ul class="list-unstyled file-tree-folder-list" role="group"><li role="treeitem" aria-selected="false" aria-label="main.tex" tabindex="0"><div class="entity" role="presentation"><div class="entity-name entity-name-react" role="presentation"><div class="file-tree-entity-details"><span class="material-symbols file-tree-icon unfilled" aria-hidden="true">description</span><div class="item-name"><span>main.tex</span></div></div></div></div></li>
+  <li role="treeitem" aria-selected="false" aria-label="name.bib" tabindex="0"><div class="entity" role="presentation"><div class="entity-name entity-name-react" role="presentation"><div class="file-tree-entity-details"><span class="material-symbols file-tree-icon unfilled" aria-hidden="true">book_5</span><div class="item-name"><span>name.bib</span></div></div></div></div></li></ul></li>
+</div></ul><div class="ide-react-editor-content"><div class="editor-pane"></div></div>`;
+async function realFixture() {
+  const dom = new JSDOM(`<!doctype html><body>${realTree}</body>`, { url: 'https://www.overleaf.com/project/0123456789abcdef01234567', pretendToBeVisual: true });
+  const previous = new Map();
+  for (const key of ['window', 'document', 'MutationObserver', 'getComputedStyle']) { previous.set(key, globalThis[key]); globalThis[key] = key === 'window' ? dom.window : key === 'document' ? dom.window.document : key === 'getComputedStyle' ? dom.window.getComputedStyle.bind(dom.window) : dom.window[key]; }
+  dom.window.Range.prototype.getClientRects = () => []; dom.window.Range.prototype.getBoundingClientRect = () => new dom.window.DOMRect();
+  const { EditorState } = await import('@codemirror/state'), { EditorView } = await import('@codemirror/view');
+  const doc = dom.window.document, texts = { 'main.tex': 'Hello \n', 'name.bib': '' }, states = new Map(Object.entries(texts).map(([n, t]) => [n, EditorState.create({ doc: t })]));
+  const view = new EditorView({ state: states.get('main.tex'), parent: doc.querySelector('.editor-pane') });
+  let current = 'main.tex', menu = 0;
+  for (const li of doc.querySelectorAll('li[role=treeitem]')) li.querySelector('.entity').addEventListener('click', event => {
+    if (event.target.closest('.entity-menu-toggle')) { menu++; return; }
+    const name = li.getAttribute('aria-label'); if (!texts[name] && texts[name] !== '' || li.closest('[role=group]')) return;
+    states.set(current, view.state); current = name;
+    for (const other of doc.querySelectorAll('li[role=treeitem]')) { other.setAttribute('aria-selected', String(other === li)); other.classList.toggle('selected', other === li); }
+    view.setState(states.get(name));
+  });
+  view.dispatch({ selection: { anchor: 6 } }); view.focus();
+  return { doc, view, current: () => current, menu: () => menu, close() { view.destroy(); dom.window.close(); for (const [key, value] of previous) { if (value === undefined) delete globalThis[key]; else globalThis[key] = value; } } };
+}
+test('the real Overleaf tree: names and selection come from aria-label, never icon or menu text, each file once', async () => {
+  const f = await realFixture();
+  try {
+    const { files, nameOf, selected } = K.overleafTree;
+    assert.deepEqual(files(f.doc).map(nameOf), ['Jonas_MRDRAFT_V2CW.tex', 'main.tex', 'name.bib', 'chapters/main.tex', 'chapters/name.bib']);
+    assert.equal(nameOf(selected(f.doc)), 'main.tex');
+    assert.deepEqual(K.overleafInfo(f.doc), { original: 'main.tex', files: ['name.bib', 'chapters/name.bib'] });
+    for (const name of files(f.doc).map(nameOf)) assert.doesNotMatch(name, /description|book_5|more_vert|Menu|folder/);
+  } finally { f.close(); }
+});
+test('the real Overleaf tree: opening the .bib clicks its name, not the selected file’s menu, and insertion completes', async () => {
+  const f = await realFixture();
+  try {
+    const saved = K.adapterOperation('save', {}, f.doc); assert.deepEqual(saved.overleaf.files, ['name.bib', 'chapters/name.bib']);
+    const pending = await K.adapterOperation('insert', { handle: saved.handle, citation, settings: { bibliography: 'name.bib' } }, f.doc);
+    assert.equal(f.current(), 'name.bib'); assert.equal(f.menu(), 0, 'the menu button was never clicked');
+    assert.deepEqual([pending.existing, pending.incoming], ['', citation.bibtex]);
+    assert.deepEqual(await K.adapterOperation('bibliography', { handle: saved.handle, text: citation.bibtex }, f.doc), { ok: true });
+    assert.equal(f.current(), 'main.tex'); assert.equal(f.view.state.doc.toString(), 'Hello \\cite{doe2024}\n');
+  } finally { f.close(); }
+});

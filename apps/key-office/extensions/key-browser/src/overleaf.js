@@ -1,9 +1,27 @@
 /* Overleaf page plumbing only. BibTeX matching/upsert stays in Rust. */
 (function (root) {
   const K = root.KeyBrowser ??= {};
-  const nameOf = node => String(node?.dataset.fileName ?? node?.dataset.path ?? node?.querySelector('.name, .entity-name')?.textContent ?? node?.getAttribute('aria-label') ?? '').trim();
-  const files = doc => [...doc.querySelectorAll('.file-tree [role="treeitem"], .file-tree .entity, [role="tree"][aria-label="Project files"] [role="treeitem"], [data-file-name]')].filter(node => /\.(?:bib|tex|ltx)$/i.test(nameOf(node)));
-  const selected = doc => files(doc).find(node => node.matches('[aria-selected="true"], [data-selected="true"], .selected, .is-selected, .active'));
+  // A file's name is its tree item's aria-label (the item's text also holds Material Symbols
+  // ligatures such as "description" or "book_5" and, on the selected file, its menu's "more_vert
+  // Menu"); a file in a folder is named by its path, from the folders' own labels.
+  const TREE_ITEM = 'li[role="treeitem"]';
+  const label = item => (item?.getAttribute('aria-label') ?? '').trim();
+  const nameOf = node => {
+    if (!node) return '';
+    const item = node.closest?.(TREE_ITEM);
+    if (item && label(item)) {
+      const parts = [];
+      for (let at = item; at; at = at.parentElement?.closest(TREE_ITEM)) if (label(at)) parts.unshift(label(at));
+      return parts.join('/');
+    }
+    return String(node.querySelector?.('.item-name')?.textContent ?? node.dataset?.fileName ?? node.dataset?.path ?? '').trim();
+  };
+  const files = doc => {
+    // Older Overleaf marked files with data-file-name instead.
+    const items = [...doc.querySelectorAll(`${TREE_ITEM}[aria-label]`)], nodes = items.length ? items : [...doc.querySelectorAll('[data-file-name]')], seen = new Set();
+    return nodes.filter(node => { const name = nameOf(node); if (!/\.(?:bib|tex|ltx)$/i.test(name) || seen.has(name)) return false; seen.add(name); return true; });
+  };
+  const selected = doc => files(doc).find(node => node.matches('[aria-selected="true"], li.selected, [data-selected="true"]'));
   function viewOf(doc, preferred) {
     const nodes = preferred?.isConnected ? [preferred] : [...doc.querySelectorAll('.cm-editor')].filter(node => !node.closest('[hidden], [aria-hidden="true"]'));
     let views = nodes.map(node => { const content = node.querySelector('.cm-content'); return K.cm6View(content); }).filter(view => view?.state?.doc && typeof view.dispatch === 'function');
@@ -19,7 +37,8 @@
     if (!node) throw Error(`Cannot open ${name}: the file is missing`);
     if (nameOf(selected(doc)) === name) return viewOf(doc, preferred);
     const previous = viewOf(doc, preferred).state;
-    (node.querySelector('button, .entity-name, .name') ?? node).click();
+    // The file's name, never a button (the selected file's only button is its menu).
+    (node.querySelector(':scope > .entity .entity-name, .entity-name') ?? node.querySelector('.item-name') ?? node.querySelector('button, .name') ?? node).click();
     const deadline = Date.now() + 1800;
     do {
       try { const view = viewOf(doc, preferred); if (nameOf(selected(doc)) === name && view.state !== previous) return view; } catch { /* Wait for Overleaf to attach its view. */ }
@@ -28,6 +47,7 @@
     throw Error(`Overleaf did not open ${name}`);
   }
   K.overleafView = doc => viewOf(doc);
+  K.overleafTree = { files, nameOf, selected };
   // Every cite command in the open TeX file, in document order, with exact source positions.
   const CITE = /\\((?:[Cc]ite[a-z]*|[a-z]*cite[a-z]*|nocite))\*?(?:\[[^\]\n]*\]){0,2}\{([^}\n]*)\}/g;
   K.latexCitations = function (text) {
