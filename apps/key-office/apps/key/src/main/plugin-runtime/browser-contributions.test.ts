@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { BrowserContributions, capabilityPhrase, sanitizeKit, urlMatches, type BrowserManifest } from "./contributions";
+import { BrowserContributions, capabilityPhrase, sanitizeKit, urlMatches, type BrowserManifest } from "./browser-contributions";
 
 const manifest: BrowserManifest = {
   id: "org.example.wordcount", name: "Word Count",

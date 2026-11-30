@@ -93,7 +93,7 @@ import { properUrlOf, ProxyService, withLibraryAccess, type ProxyOp } from "./br
 import { proxyForHost, toProxy } from "./browser/proxies";
 import { AccessRoute } from "./access-route";
 import { browserExtensionApi } from "./browser-bridge/sources";
-import { BrowserContributions, capabilityPhrase, contributionsApi, type BrowserManifest } from "./browser-bridge/contributions";
+import { BrowserContributions, capabilityPhrase, contributionsApi, type BrowserManifest } from "./plugin-runtime/browser-contributions";
 import { watchExtensionBuild } from "./browser-bridge/reload";
 import { BrowserBridge, type PersonNeeded } from "./browser-bridge/bridge";
 import { activateBrowser, bridgeBrowser, installedBridgeBrowsers, openInBrowser } from "./browser-bridge/browsers";

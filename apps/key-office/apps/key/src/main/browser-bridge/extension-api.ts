@@ -19,7 +19,7 @@ export function iconsInput(raw: unknown): IconCandidate[] | undefined {
   });
 }
 export interface PreviewInput extends Clip { enrich: boolean }
-import { PAGE_CAPABILITIES, type ContributeInput } from "./contributions";
+import { PAGE_CAPABILITIES, type ContributeInput } from "../plugin-runtime/browser-contributions";
 export interface ExtensionApi {
   save?(clip: Clip & { draft: SaveDraft }): Promise<unknown>;
   preview?(clip: PreviewInput): Promise<unknown>;
