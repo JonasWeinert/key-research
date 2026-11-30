@@ -35,6 +35,15 @@ describe("calendar dates and host views", () => {
     expect(moveCalendarDate("2024-01-31", "2024-02-01")).toBe("2024-02-01");
     expect(moveCalendarDate("bad", "2024-02-01")).toBe("bad");
   });
+  it("moves from the grabbed day of a span and places an undated row", () => {
+    const range = { start: "2024-02-28", end: "2024-03-01" };
+    expect(moveCalendarDate(range, "2024-03-04", "2024-03-01")).toEqual({ start: "2024-03-02", end: "2024-03-04" });
+    expect(moveCalendarDate(range, "2024-03-04", "2024-03-02")).toEqual(range);
+    expect(moveCalendarDate(null, "2024-03-04")).toBe("2024-03-04");
+    expect(moveCalendarDate("", "2024-03-04")).toBe("2024-03-04");
+    expect(moveCalendarDate(null, "2024-02-30")).toBeNull();
+    expect(moveCalendarDate({ start: "2024-03-02", end: "2024-03-01" }, "2024-03-04")).toEqual({ start: "2024-03-02", end: "2024-03-01" });
+  });
   it("places spanning values only on visible days", () => {
     const range = { start: "2024-02-28", end: "2024-03-02" };
     expect(calendarDays({ start: "2024-02-27", end: "2024-03-01" }, range)).toEqual(["2024-02-28", "2024-02-29", "2024-03-01"]);

@@ -91,10 +91,14 @@ export function calendarDays(value: unknown, range: { start: string; end: string
 }
 
 /** Move both endpoints by local calendar days, preserving local time and each original offset. */
-export function moveCalendarDate(value: unknown, destination: string): unknown {
+export function moveCalendarDate(value: unknown, destination: string, sourceDay?: string): unknown {
+  const to = dayNumber(destination);
+  if (to === undefined || !/^\d{4}-\d\d-\d\d$/.test(destination)) return value;
+  if (value == null || value === "") return destination;
   const { start, end } = dateParts(value);
-  const from = localDayNumber(start), to = dayNumber(destination), endDay = end ? localDayNumber(end) : undefined;
-  if (from === undefined || to === undefined || (end && endDay === undefined)) return value;
+  const startDay = localDayNumber(start), endDay = end ? localDayNumber(end) : startDay;
+  const from = sourceDay === undefined ? startDay : /^\d{4}-\d\d-\d\d$/.test(sourceDay) ? dayNumber(sourceDay) : undefined;
+  if (startDay === undefined || endDay === undefined || endDay < startDay || from === undefined || from < startDay || from > endDay) return value;
   const shift = (dateValue: string, days: number) => {
     if (!dateValue.includes("T")) return dayString(dayNumber(dateValue)! + days);
     const suffix = /(?:Z|[+-]\d\d:\d\d)$/i.exec(dateValue)?.[0];

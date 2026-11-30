@@ -80,6 +80,8 @@ Rules for this half:
 
 ## Progress
 
+- This run, 6.16 prerequisite: calendar date moves can place undated rows and preserve the grabbed day when moving a multi-day span. Invalid destinations and inverted spans remain unchanged. The focused calendar model vitest file passed (7 tests); the model is not yet connected to a calendar UI.
+
 - This run, 6.13 prerequisite: the specimen now returns checkbox groups and the empty select group with stable keys, counts and group-relative windows. Its focused vitest file passed (12 tests), and Electron typecheck passed. The board UI and relation drop question remain open.
 
 - This run, 6.19 prerequisite: nested specimen searches and filters now retain ancestors, mark context rows, and apply collapse before paging; row-ID windows use the same order. Select and relation grouping keep each nested subtree under its top-level row's group. The focused specimen vitest file passed (11 tests). The remaining layout specimens still need verification.
