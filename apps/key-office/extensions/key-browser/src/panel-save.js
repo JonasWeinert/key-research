@@ -52,7 +52,8 @@
         const lines = K.createCaptureLines({ doc, send, sourceHref, saved, capture, notice: state.notice });
         box.append(lines);
         const actions = el('div', 'actions'); const id = saved.id ?? capture?.sourceId;
-        if (id) actions.append(link('Open in Key', sourceHref(id), { kind: 'primary', icon: 'open' }), button('Cite', { icon: 'quote', onClick: cite }));
+        // The source line carries Open; Cite follows.
+        if (id) actions.append(button('Cite', { icon: 'quote', onClick: cite }));
         if (id) box.append(actions);
         box.captureChanged = next => lines.update({ capture: next });
         return box;
@@ -260,7 +261,7 @@
       captureRows.replaceChildren();
       if (K.isAcademicType(type)) {
         let host = ''; try { host = new URL(pdfUrl ?? state.tab.url).hostname.replace(/^www\./, ''); } catch {}
-        captureRows.append(captureSwitch('fullText', 'Capture full text', pdfUrl ? `The PDF through this browser${host ? ` from ${host}` : ''}, else this page` : 'The PDF through this browser, else this page', 'fullText'));
+        captureRows.append(captureSwitch('fullText', 'Capture full text', `The PDF${host ? ` from ${host}` : ''}, else this page`, 'fullText'));
       } else delete draft.fullText;
       if (K.isVideoType(type)) captureRows.append(captureSwitch('transcript', 'Save transcript', 'Captions from this page, with their language', 'transcript'));
       else delete draft.transcript;

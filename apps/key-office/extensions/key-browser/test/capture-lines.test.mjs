@@ -38,7 +38,7 @@ test('every full-text outcome has its own line: downloading, PDF, page fallback 
   assert.deepEqual([f.row('fullText').tone, f.row('fullText').status, f.row('fullText').detail], ['done', 'PDF saved', 'From publisher.test']);
   assert.equal(f.row('fullText').bar.hidden, true);
   f.list.update({ capture: cap({ state: 'page', reason: 'check', mode: 'page' }) });
-  assert.deepEqual([f.row('fullText').tone, f.row('fullText').status, f.row('fullText').detail], ['attention', 'PDF not available — saved the page instead', 'The site asked for a human check. The whole page was kept']);
+  assert.deepEqual([f.row('fullText').tone, f.row('fullText').status, f.row('fullText').detail], ['attention', 'PDF not available — saved the page instead', 'The site asked for a human check. The whole page was kept.']);
   f.list.update({ capture: cap({ state: 'page', reason: 'no-pdf', mode: 'article' }) });
   assert.match(f.row('fullText').detail, /No PDF on the page\. The article’s text was kept/);
   f.list.update({ capture: cap({ state: 'failed', reason: 'timeout', detail: 'Key no longer has this page. Open it in the browser, then retry.' }) });

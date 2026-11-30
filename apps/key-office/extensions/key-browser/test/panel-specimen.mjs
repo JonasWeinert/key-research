@@ -51,6 +51,11 @@ const resolvedOverleaf = { citations: [
 ], missing: ['senior2020'], bibliography: { text: '@article{…}', entries: ['jumper2021', 'baek2021', 'vaswani2017'] }, changes: { citations: 0, bibliography: 2 } };
 const connected = { paired: true, connected: true, workspace: workspaces[0], settings: { theme: 'light' } };
 const docsEditor = { kind: 'google-docs', frameId: 0 }, overleafEditor = { kind: 'cm6', frameId: 0, overleaf: { files: ['references.bib', 'extra.bib'] }, command: 'citep' };
+const youtubeTab = { id: 5, title: 'AlphaFold: The making of a scientific breakthrough - YouTube', url: 'https://www.youtube.com/watch?v=gg7WjuFs8F4', favIconUrl: youtubeIcon };
+const video = { itemType: 'videoRecording', title: 'AlphaFold: The making of a scientific breakthrough', authors: ['Google DeepMind'], containerTitle: 'YouTube', date: '2020-11-30', url: 'https://www.youtube.com/watch?v=gg7WjuFs8F4', abstract: 'The inside story of the AlphaFold team’s work on the protein folding problem.', properties: { publishedAt: '2020-11-30T16:00:12-08:00', mediaMetadata: { duration: 'PT7M54S', thumbnailUrl: 'https://i.ytimg.com/vi/gg7WjuFs8F4/maxresdefault.jpg', platform: 'YouTube' } } };
+/** What Save answers when a full text or transcript follows: the capture as the worker has it. */
+const captured = (part, extra = {}) => ({ id: 's1', title: article.title, capture: { id: 'c1', tabId: 1, url: 'https://www.nature.com/articles/s41586-021-03819-2', sourceId: 's1', title: article.title, source: 'saved', startedAt: 1, ...part }, ...extra });
+const videoSaved = part => ({ id: 's9', title: video.title, capture: { id: 'c2', tabId: 5, url: youtubeTab.url, sourceId: 's9', title: video.title, source: 'saved', startedAt: 1, transcript: part } });
 const chosen = [{ source: library[0], options: { locator: '585', label: 'page' } }, { source: library[1], options: { prefix: 'see' } }];
 
 /** Each scenario: worker answers, then the steps a person would take. */
@@ -67,7 +72,7 @@ const scenarios = {
   'save-duplicate': { preview: preview(article, { matches: [{ sourceId: 's1', certain: true, title: 'Jumper et al. (2021) · Protein structure' }] }) },
   'save-possible': { preview: preview(article, { matches: [{ sourceId: 's1', certain: false, title: 'Jumper et al. (2021)' }] }) },
   'save-news': { tab: guardian, preview: preview(news, { hints: [] }) },
-  'save-video': { tab: { id: 5, title: 'AlphaFold: The making of a scientific breakthrough - YouTube', url: 'https://www.youtube.com/watch?v=gg7WjuFs8F4', favIconUrl: youtubeIcon }, preview: preview({ itemType: 'videoRecording', title: 'AlphaFold: The making of a scientific breakthrough', authors: ['Google DeepMind'], containerTitle: 'YouTube', date: '2020-11-30', url: 'https://www.youtube.com/watch?v=gg7WjuFs8F4', abstract: 'The inside story of the AlphaFold team’s work on the protein folding problem.', properties: { publishedAt: '2020-11-30T16:00:12-08:00', mediaMetadata: { duration: 'PT7M54S', thumbnailUrl: 'https://i.ytimg.com/vi/gg7WjuFs8F4/maxresdefault.jpg', platform: 'YouTube' } } }, { hints: [] }) },
+  'save-video': { tab: youtubeTab, preview: preview(video, { hints: [] }) },
   'save-book': { tab: { id: 8, title: 'The Elements of Statistical Learning | SpringerLink', url: 'https://link.springer.com/book/10.1007/978-0-387-84858-7' }, preview: preview({ itemType: 'book', title: 'The Elements of Statistical Learning: Data Mining, Inference, and Prediction', authors: ['Trevor Hastie', 'Robert Tibshirani', 'Jerome Friedman'], publisher: 'Springer', place: 'New York, NY', date: '2009', edition: '2nd', isbn: '978-0-387-84857-0', series: 'Springer Series in Statistics', doi: '10.1007/978-0-387-84858-7' }, { hints: [] }) },
   'save-thesis': { tab: { id: 9, title: 'Deep learning for protein structure | ETH Research Collection', url: 'https://www.research-collection.ethz.ch/handle/20.500.11850/123456' }, preview: preview({ itemType: 'thesis', title: 'Deep learning for protein structure determination', authors: ['Maria Keller'], institution: 'ETH Zürich', genre: 'Doctoral thesis', date: '2023-05-12', place: 'Zürich', doi: '10.3929/ethz-b-000612345' }, { hints: [] }) },
   'save-error': { preview: preview(), save: { error: 'Key couldn’t write to the library. Check that Key is open.' }, steps: [['press', 'Meta+Enter']] },
@@ -75,6 +80,22 @@ const scenarios = {
   'save-paywall': { tab: { id: 6, title: 'Financial Times', url: 'https://www.ft.com/content/protein' }, preview: preview({ title: 'Subscribe to read' }, { pageState: 'paywall', hints: [] }) },
   'save-saved': { preview: preview(), draft: { collectionId: 'c1' }, save: { id: 's1', title: article.title, pdfSaved: true }, steps: [['press', 'Meta+Enter']] },
   'save-updated': { preview: preview(article, { matches: [{ sourceId: 's1', certain: true }] }), save: { id: 's1', title: article.title }, steps: [['press', 'Meta+Enter']] },
+  'save-reading-list': { preview: preview(), steps: [['click', '.save-mode .segment:nth-child(2)']] },
+  'save-fulltext-off': { preview: preview(), captureChoice: { fullText: false, transcript: true } },
+  'save-video-transcript': { tab: youtubeTab, preview: preview(video, { hints: [] }) },
+  'save-progress-saving': { preview: preview(), draft: { collectionId: 'c1' }, save: 'hang', steps: [['press', 'Meta+Enter']] },
+  'save-progress-looking': { preview: preview(), draft: { collectionId: 'c1' }, save: captured({ fullText: { state: 'looking', host: 'nature.com' } }), steps: [['press', 'Meta+Enter']] },
+  'save-progress-downloading': { preview: preview(), draft: { collectionId: 'c1' }, save: captured({ fullText: { state: 'downloading', host: 'nature.com', bytes: 1468006, total: 3355443 } }), steps: [['press', 'Meta+Enter']] },
+  'save-progress-pdf': { preview: preview(), draft: { collectionId: 'c1' }, save: captured({ fullText: { state: 'pdf', host: 'nature.com', bytes: 3355443 } }), steps: [['press', 'Meta+Enter']] },
+  'save-progress-fallback': { preview: preview(), draft: { collectionId: 'c1' }, save: captured({ fullText: { state: 'page', reason: 'sign-in', mode: 'page' } }), steps: [['press', 'Meta+Enter']] },
+  'save-progress-failed': { preview: preview(), draft: { collectionId: 'c1' }, save: captured({ fullText: { state: 'failed', reason: 'timeout', detail: 'Key no longer has this page. Open it in the browser, then retry.' } }), steps: [['press', 'Meta+Enter']] },
+  'save-progress-reading-list': { preview: preview(), captureChoice: { fullText: true, readingList: true }, save: captured({ fullText: { state: 'pdf', host: 'nature.com' } }, { readingList: true }), steps: [['press', 'Meta+Enter']] },
+  'save-transcript-reading': { tab: youtubeTab, preview: preview(video, { hints: [] }), save: videoSaved({ state: 'looking' }), steps: [['press', 'Meta+Enter']] },
+  'save-transcript-saved': { tab: youtubeTab, preview: preview(video, { hints: [] }), save: videoSaved({ state: 'saved', cues: 129, language: 'en', label: 'English', provider: 'youtube' }), steps: [['press', 'Meta+Enter']] },
+  'save-transcript-auto': { tab: youtubeTab, preview: preview(video, { hints: [] }), save: videoSaved({ state: 'saved', cues: 412, language: 'en', label: 'English (auto-generated)', autoGenerated: true, provider: 'youtube' }), steps: [['press', 'Meta+Enter']] },
+  'save-transcript-none': { tab: youtubeTab, preview: preview(video, { hints: [] }), save: videoSaved({ state: 'none', provider: 'youtube' }), steps: [['press', 'Meta+Enter']] },
+  'save-transcript-failed': { tab: youtubeTab, preview: preview(video, { hints: [] }), save: videoSaved({ state: 'failed', detail: 'YouTube did not hand over this video’s captions. Turn on captions (CC) in the player, or open the transcript, then retry.' }), steps: [['press', 'Meta+Enter']] },
+  'save-attach-existing': { preview: preview(article, { matches: [{ sourceId: 's1', certain: true, title: 'Jumper et al. (2021) · Protein structure' }] }), attach: { capture: { id: 'c3', tabId: 1, url: 'https://www.nature.com/articles/s41586-021-03819-2', sourceId: 's1', title: 'Jumper et al. (2021) · Protein structure', source: 'existing', startedAt: 1, fullText: { state: 'looking', host: 'nature.com' } } }, steps: [['click', '.match-actions .btn:last-child']] },
   'save-pdf-error': { preview: preview(), draft: { collectionId: 'c1' }, save: { id: 's1', title: article.title, pdfError: 'The publisher asked you to sign in.' }, steps: [['press', 'Meta+Enter']] },
   'cite-loading': { view: 'cite', editor: docsEditor, search: 'hang' },
   'cite-results': { view: 'cite', tab: docs, editor: docsEditor },
@@ -109,10 +130,11 @@ function mock({ scenario, theme, data }) {
   const tab = s.tab ?? (s.view && s.view !== 'save' ? data.docs : nature);
   const answers = {
     state: () => s.connection === 'hang' ? hang() : { ...(s.connection ?? connected), settings: { theme } },
-    panelState: () => s.connection === 'hang' ? hang() : { view: s.view ?? 'save', tab, editor: s.editor, documentSettings: {}, draft: s.draft },
+    panelState: () => s.connection === 'hang' ? hang() : { view: s.view ?? 'save', tab, editor: s.editor, documentSettings: {}, draft: s.draft, captureChoice: { fullText: true, transcript: true, readingList: false, ...(s.captureChoice ?? {}) }, captures: [] },
+    rememberCapture: () => ({ ok: true }), attachFullText: () => s.attach ?? hang(),
     targets: () => targets,
     preview: () => s.previewError ? { ok: false, error: s.previewError } : s.preview === 'hang' ? hang() : s.preview,
-    save: () => s.save?.error ? { ok: false, error: s.save.error } : s.save,
+    save: () => s.save === 'hang' ? hang() : s.save?.error ? { ok: false, error: s.save.error } : s.save,
     rememberTarget: () => ({ ok: true }), panelDraft: () => ({ ok: true }), panelView: () => ({ ok: true }), documentSettings: m => ({ ok: true, settings: m.settings }),
     styles: () => styles,
     search: m => s.search === 'hang' ? hang() : { workspace: targets.workspace, items: (s.library ?? library).filter(i => !m.query || i.title.toLowerCase().includes(m.query.toLowerCase().split(' ')[0]) || i.creators.some(c => c.family.toLowerCase().startsWith(m.query.toLowerCase()))) },

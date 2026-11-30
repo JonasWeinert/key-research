@@ -1,13 +1,68 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Key extension settings</title><link rel="stylesheet" href="tokens.css"><link rel="stylesheet" href="ui.css"></head>
-<body class="options"><header><span class="mark" aria-hidden="true">K</span><h1>Browser extension</h1></header><main>
-<p id="connection" role="status">Checking connection…</p>
-<section><h2>Appearance</h2><div class="field"><label for="theme">Theme</label><select id="theme"><option value="system">Follow system</option><option value="light">Light</option><option value="dark">Dark</option></select></div>
-<div class="field"><label for="floatingButton">Show Key beside focused editors</label><input id="floatingButton" type="checkbox"></div></section>
-<section><h2>Citations</h2><p class="muted">Rich text editors receive a linked citation. Choose how citations appear in plain text editors.</p>
-<div class="field"><label for="plainFormat">Plain text format</label><select id="plainFormat"><option value="markdown">Markdown link</option><option value="latex">LaTeX command</option><option value="pandoc">Pandoc key</option></select></div>
-<div class="field"><label for="citeCommand">LaTeX command</label><select id="citeCommand"><option>cite</option><option>citep</option><option>citet</option><option>parencite</option><option>textcite</option><option>autocite</option></select></div></section>
-<section><h2>Google Docs</h2><p class="muted">Citations and reference lists are pasted at your cursor and read from the document’s own export; no sign-in is needed. To update a reference list in place, Key can use the Google Docs API with your own OAuth client: create a Web application client in Google Cloud with the redirect URI <code id="redirect"></code>, then enter its ID. Access covers Google Docs only and is kept until the browser closes.</p>
-<div class="field"><label for="docsClientId">OAuth client ID</label><input id="docsClientId" type="text" spellcheck="false" autocomplete="off" placeholder="….apps.googleusercontent.com"></div></section>
-<section><h2>Connection and privacy</h2><p class="muted">Pair this browser from Key → Settings → Library access. Key receives a page only when you save it, or when it requests an article PDF. Citation searches go to Key on this computer.</p><p class="muted">Recent clips keep only source IDs, titles and save times on this device.</p><button id="clear">Clear recent clips</button> <button id="disconnect">Disconnect this browser</button><p id="notice" role="status"></p></section>
-</main><script src="model.js"></script><script src="options.js"></script></body></html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Key extension settings</title><link rel="stylesheet" href="tokens.css"><link rel="stylesheet" href="options.css"></head>
+<body>
+<header class="page-header"><div class="page-header-inner">
+  <span class="mark" aria-hidden="true">K</span>
+  <h1>Key extension</h1>
+  <span id="connection" class="connection" role="status" data-state="connecting"><span class="dot" aria-hidden="true"></span><span id="connection-label">Connecting</span></span>
+</div></header>
+<main class="page">
+  <section aria-labelledby="h-connection">
+    <h2 id="h-connection">Connection</h2>
+    <div class="group">
+      <div class="row"><div class="row-text"><span class="row-label" id="pair-title">This browser</span><span class="row-detail" id="pair-detail">Checking Key on this Mac…</span></div><span class="row-control"><button id="disconnect" class="btn" type="button" hidden>Disconnect</button></span></div>
+      <div class="row" id="pair-steps-row" hidden><ol class="steps"><li>Open Key on this Mac.</li><li>Choose Settings › Library access › Connect browser.</li><li>Approve this browser on the page Key opens.</li></ol></div>
+    </div>
+  </section>
+  <section aria-labelledby="h-saving">
+    <h2 id="h-saving">Saving</h2>
+    <div class="group">
+      <label class="row"><div class="row-text"><span class="row-label">Capture full text</span><span class="row-detail">For articles, preprints, chapters, books, reports and theses: the PDF through this browser, else the page.</span></div><span class="row-control"><input id="fullText" class="switch" type="checkbox" role="switch"></span></label>
+      <label class="row"><div class="row-text"><span class="row-label">Save transcripts</span><span class="row-detail">For videos: their captions, read from the page, with their language.</span></div><span class="row-control"><input id="transcript" class="switch" type="checkbox" role="switch"></span></label>
+      <div class="row"><div class="row-text"><span class="row-label" id="save-to-label">Save to</span><span class="row-detail">The reading list is your library’s To read. Each site remembers your last choice.</span></div><span class="row-control"><span class="segmented" id="saveTo" role="radiogroup" aria-labelledby="save-to-label"><button type="button" role="radio" data-value="library">Library</button><button type="button" role="radio" data-value="readingList">Reading list</button></span></span></div>
+      <div class="row"><div class="row-text"><span class="row-label"><label for="defaultWorkspace">Default library</label></span><span class="row-detail" id="target-detail">Where a site you have not saved from before saves.</span></div><span class="row-control stack"><span class="select-wrap"><select id="defaultWorkspace" aria-label="Default library"></select></span><span class="select-wrap"><select id="defaultCollection" aria-label="Default collection"></select></span></span></div>
+    </div>
+  </section>
+  <section aria-labelledby="h-citing">
+    <h2 id="h-citing">Citing</h2>
+    <div class="group">
+      <div class="row"><div class="row-text"><span class="row-label" id="plain-label">Plain text format</span><span class="row-detail">Rich text editors get a linked citation; plain text fields get this.</span></div><span class="row-control"><span class="segmented" id="plainFormat" role="radiogroup" aria-labelledby="plain-label"><button type="button" role="radio" data-value="markdown">Markdown</button><button type="button" role="radio" data-value="latex">LaTeX</button><button type="button" role="radio" data-value="pandoc">Pandoc</button></span></span></div>
+      <div class="row"><div class="row-text"><span class="row-label"><label for="citeCommand">LaTeX command</label></span><span class="row-detail">Overleaf and LaTeX fields. Each Overleaf project can choose its own in the panel.</span></div><span class="row-control"><span class="select-wrap"><select id="citeCommand"><option value="cite">\cite</option><option value="citep">\citep</option><option value="citet">\citet</option><option value="parencite">\parencite</option><option value="textcite">\textcite</option><option value="autocite">\autocite</option></select></span></span></div>
+      <label class="row"><div class="row-text"><span class="row-label">Cite button beside editors</span><span class="row-detail">A small quote button in the corner of the editor you are writing in.</span></div><span class="row-control"><input id="editors" class="switch" type="checkbox" role="switch"></span></label>
+      <div class="row"><div class="row-text"><span class="row-label" id="theme-label">Appearance</span><span class="row-detail">The panel and this page.</span></div><span class="row-control"><span class="segmented" id="theme" role="radiogroup" aria-labelledby="theme-label"><button type="button" role="radio" data-value="system">System</button><button type="button" role="radio" data-value="light">Light</button><button type="button" role="radio" data-value="dark">Dark</button></span></span></div>
+    </div>
+  </section>
+  <section aria-labelledby="h-pill">
+    <h2 id="h-pill">Floating button</h2>
+    <p class="section-note">A small button at the edge of pages Key can help with: add the article, read its PDF, save a video with its transcript, or cite where you write.</p>
+    <div class="group">
+      <label class="row"><div class="row-text"><span class="row-label">Show the floating button</span><span class="row-detail">Off hides it everywhere. The panel still works from the toolbar.</span></div><span class="row-control"><input id="pillEnabled" class="switch" type="checkbox" role="switch"></span></label>
+      <div class="row categories" id="categories"><div class="row-text"><span class="row-label">Show it on</span><span class="row-detail">Pages Key recognises, by kind.</span></div><div class="category-grid">
+        <label><input type="checkbox" data-category="academic"> Academic articles</label>
+        <label><input type="checkbox" data-category="preprint"> Preprints</label>
+        <label><input type="checkbox" data-category="book"> Books</label>
+        <label><input type="checkbox" data-category="video"> Videos</label>
+        <label><input type="checkbox" data-category="news"> News</label>
+        <label><input type="checkbox" data-category="editors"> Editors</label>
+      </div></div>
+      <div class="row sites"><div class="row-text"><span class="row-label" id="allow-label">Always show on</span><span class="row-detail">Sites such as nature.com, *.ac.uk or example.org/journals.</span></div><div class="chip-editor" id="allow" role="group" aria-labelledby="allow-label"></div></div>
+      <div class="row sites"><div class="row-text"><span class="row-label" id="block-label">Never show on</span><span class="row-detail">Wins over everything above. “Hide on this site” adds here.</span></div><div class="chip-editor" id="block" role="group" aria-labelledby="block-label"></div></div>
+    </div>
+    <p class="section-note">To decide, the extension reads the page’s address and its metadata tags here in the browser. Only when that is not enough, and only for the kinds turned on above, is the page sent to Key on this Mac to recognise it. Nothing leaves this computer.</p>
+  </section>
+  <section aria-labelledby="h-docs">
+    <h2 id="h-docs">Google Docs</h2>
+    <div class="group">
+      <div class="row"><div class="row-text"><span class="row-label"><label for="docsClientId">OAuth client ID</label></span><span class="row-detail">Optional. Citations work without it. To update a reference list in place, create a Web application client in Google Cloud with the redirect URI <code id="redirect"></code> and enter its ID. Access covers Google Docs only and ends when the browser closes.</span></div><span class="row-control"><input id="docsClientId" class="text-field" type="text" spellcheck="false" autocomplete="off" placeholder="….apps.googleusercontent.com"></span></div>
+    </div>
+  </section>
+  <section aria-labelledby="h-privacy">
+    <h2 id="h-privacy">Privacy</h2>
+    <div class="group">
+      <div class="row"><div class="row-text"><span class="row-label">Recent clips</span><span class="row-detail" id="recent-detail">Source IDs, titles and save times, kept on this device only.</span></div><span class="row-control"><button id="clear" class="btn" type="button">Clear</button></span></div>
+      <div class="row"><div class="row-text"><span class="row-label">What Key receives</span><span class="row-detail">A page only when you save it or Key fetches its PDF; searches go to Key on this Mac. Cookies and sign-ins stay in this browser.</span></div></div>
+    </div>
+  </section>
+</main>
+<footer class="page-footer" role="status"><span id="notice"></span></footer>
+<script src="model.js"></script><script src="save-model.js"></script><script src="options.js"></script></body></html>

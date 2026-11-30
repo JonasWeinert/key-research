@@ -57,7 +57,7 @@
         case 'downloading': return { tone: 'busy', label: 'Downloading the PDF…', detail: part.total ? `${size(part.bytes ?? 0)} of ${size(part.total)}` : part.bytes ? size(part.bytes) : part.host ?? '', progress: part.total ? Math.min(1, (part.bytes ?? 0) / part.total) : null };
         case 'saving': return { tone: 'busy', label: part.reason ? 'Saving the page instead…' : 'Saving the PDF…', detail: reason || undefined, progress: null };
         case 'pdf': return { tone: 'done', label: 'PDF saved', detail: part.host ? `From ${part.host}` : undefined };
-        case 'page': return { tone: 'attention', label: 'PDF not available — saved the page instead', detail: [reason, part.mode === 'article' ? 'The article’s text was kept' : 'The whole page was kept'].filter(Boolean).join('. ') };
+        case 'page': return { tone: 'attention', label: 'PDF not available — saved the page instead', detail: `${[reason, part.mode === 'article' ? 'The article’s text was kept' : 'The whole page was kept'].filter(Boolean).join('. ')}.` };
         case 'failed': return { tone: 'error', label: 'Full text not saved', detail: part.detail || reason || 'Something went wrong', retry: true };
       }
     }

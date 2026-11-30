@@ -26,7 +26,7 @@ test('Save submits explicit edits, a chosen collection, tags, a note and the ful
     const tags = f.form.querySelector('[aria-label="Tags"]'); for (const t of ['AI', 'papers']) { tags.value = t; f.key(tags, { key: 'Enter' }); }
     input.note.value = 'Read methods'; input.note.dispatchEvent(new f.dom.window.Event('input'));
     assert.equal(input.savePdf, undefined, 'one full-text control, not two');
-    assert.match(f.form.querySelector('.capture-switches').textContent, /Capture full text.*from publisher\.test, else this page/);
+    assert.match(f.form.querySelector('.capture-switches').textContent, /Capture full text.*The PDF from publisher\.test, else this page/);
     assert.equal(input.fullText.checked, true); input.fullText.checked = false; input.fullText.dispatchEvent(new f.dom.window.Event('change')); input.fullText.checked = true; input.fullText.dispatchEvent(new f.dom.window.Event('change'));
     assert.deepEqual(f.calls.filter(c => c.keyUi === 'rememberCapture').map(c => c.choice), [{ fullText: false }, { fullText: true }]); f.calls.length = 0;
     f.key(f.form, { key: 'Enter', metaKey: true }); await tick();
