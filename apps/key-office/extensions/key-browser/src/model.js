@@ -1,6 +1,8 @@
 /* Shared extension UI model. No page HTML, credentials or library logic. */
 (function (root) {
   const K = root.KeyBrowser ??= {};
+  const links = root.KeyCitationLinks ?? (typeof module !== "undefined" ? require("./citation-links.ts") : null);
+  K.citationHref = citation => { if (!links) throw Error("The citation link module is unavailable; reload the page"); return links.citationHref(citation); };
   K.pageCapabilities = function (tab = {}) {
     let url;
     try { url = new URL(tab.url); } catch { /* privileged / blank page */ }

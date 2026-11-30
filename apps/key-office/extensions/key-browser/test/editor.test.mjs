@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const { JSDOM } = require("jsdom");
 const K = require("../src/model.js"); require("../src/editor.js");
-const citation = { text: "(Doe & Lee, 2024)", href: "https://cite.test/r/-?k=s&w=w", ids: ["s"], keys: ["doe2024"] };
+const citation = { text: "(Doe & Lee, 2024)", href: "https://cite.test/r/-?k=s&w=w&m=e30", ids: ["s"], keys: ["doe2024"] };
 test("textarea inserts into the saved selection and supports all plain formats", () => {
   for (const [plainFormat, expected] of [["latex", "\\citep{doe2024}"], ["pandoc", "[@doe2024]"], ["markdown", `[${citation.text}](${citation.href})`]]) {
     const dom = new JSDOM('<textarea>Before replace after</textarea>');

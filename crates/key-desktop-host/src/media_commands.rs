@@ -239,6 +239,20 @@ mod tests {
         assert_eq!(metadata["candidate"]["title"], "Article");
     }
     #[test]
+    fn extension_academic_fixture_uses_shared_extraction() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path().join("store")).unwrap();
+        let html = include_str!("../../../apps/key-office/extensions/key-browser/test/fixtures/academic.html");
+        let path = dir.path().join("academic.html");
+        std::fs::write(&path, html).unwrap();
+        let source = dispatch(&store, "store_web_clip_import", &json!({"url":"https://publisher.test/article","htmlPath":path})).unwrap().unwrap();
+        assert_eq!(source["title"], "A scholarly article");
+        assert_eq!(source["doi"], "10.1234/example");
+        assert_eq!(source["year"], 2024);
+        assert_eq!(source["containerTitle"], "Journal of Fixtures");
+        assert!(std::path::Path::new(source["filePath"].as_str().unwrap()).is_file());
+    }
+    #[test]
     fn imports_media_through_dispatch() {
         let dir = tempfile::tempdir().unwrap();
         let store = Store::open(dir.path().join("store")).unwrap();

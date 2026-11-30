@@ -22,7 +22,7 @@ try {
       const path = new URL(String(input)).pathname;
       if (path === "/info") return Response.json({ canClip: true, canCite: true, workspace: { id: "w", name: "Research" } });
       if (path === "/search") return Response.json({ workspace: { id: "w", name: "Research" }, items: [{ id: "s", title: "A scholarly article", creators: [{ family: "Doe" }], year: 2024 }] });
-      if (path === "/cite") return Response.json({ text: "(Doe, 2024)", href: "https://cite.test/r/-?k=s&w=w", ids: ["s"], keys: ["doe2024"] });
+      if (path === "/cite") return Response.json({ text: "(Doe, 2024)", href: "https://cite.test/r/-?k=s&w=w&m=e30", ids: ["s"], keys: ["doe2024"] });
       throw Error("Unexpected fixture request " + path);
     };
     await chrome.storage.local.set({ token: "fixture-token", settings: { theme: "light", plainFormat: "markdown" } });
@@ -39,7 +39,7 @@ try {
   await frame.getByRole("combobox").press("Enter");
   await frame.getByRole("combobox").press("Meta+Enter");
   await page.locator("iframe").waitFor({ state: "detached" });
-  assert.equal(await page.locator("textarea").inputValue(), "Before [(Doe, 2024)](https://cite.test/r/-?k=s&w=w)");
+  assert.equal(await page.locator("textarea").inputValue(), "Before [(Doe, 2024)](https://cite.test/r/-?k=s&w=w&m=e30)");
   console.log(`New-headless extension: MV3 worker ${id}, popup, real content-script/frame messaging and citation insertion passed`);
 } finally {
   await context?.close();

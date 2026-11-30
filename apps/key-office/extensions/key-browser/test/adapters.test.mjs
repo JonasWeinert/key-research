@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const { JSDOM } = require("jsdom");
 const K = require("../src/model.js"); require("../src/editor.js"); require("../src/adapters.js");
-const citation = { text: "(Doe, 2024)", href: "https://cite.test/r/-", keys: ["doe2024"] };
+const citation = { text: "(Doe, 2024)", href: "https://cite.test/r/-?k=s&w=w&m=e30", keys: ["doe2024"] };
 test("CodeMirror transactions use saved positions, preserve text and reject stale handles", () => {
   const dom = new JSDOM('<div class=cm-editor><div class=cm-content contenteditable=true></div></div>');
   const doc = dom.window.document, content = doc.querySelector(".cm-content"); content.focus();

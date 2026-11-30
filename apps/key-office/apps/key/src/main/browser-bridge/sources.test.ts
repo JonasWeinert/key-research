@@ -46,3 +46,13 @@ describe("browser source plumbing", () => {
     expect(invoke).toHaveBeenCalledWith("store_cite_links", { citations: [{ items: [{ id: "s" }] }], workspaceId: "w" }, "w");
   });
 });
+
+it("passes the extension academic fixture unchanged to the single Rust clip command", async () => {
+  const html = await readFile(new URL("../../../../../extensions/key-browser/test/fixtures/academic.html", import.meta.url), "utf8");
+  const invoke = vi.fn(async (command: string, args: Record<string, unknown>) => {
+    expect(command).toBe("store_web_clip_import"); expect(await readFile(String(args.htmlPath), "utf8")).toBe(html);
+    return { id: "academic", title: "A scholarly article" };
+  });
+  const api = browserExtensionApi({ invoke: invoke as any, workspace, changed() {} });
+  expect(await api.clip({ ...clip, html })).toEqual({ id: "academic", title: "A scholarly article" });
+});

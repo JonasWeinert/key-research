@@ -21,7 +21,7 @@
       if (!Array.isArray(keys) || !keys.length || keys.some(k => typeof k !== "string" || !/^[\w.:-]+$/.test(k))) throw Error("This source has no usable citation key");
       return s.plainFormat === "latex" ? `\\${s.citeCommand}{${keys.join(",")}}` : `[${keys.map(k => `@${k}`).join("; ")}]`;
     }
-    const u = new URL(citation.href);
+    const u = new URL(K.citationHref(citation));
     if (u.protocol !== "https:") throw Error("Key returned an invalid citation link");
     const label = citation.text.replace(/[\\\[\]]/g, "\\$&");
     return `[${label}](${u.href.replace(/[()]/g, c => c === "(" ? "%28" : "%29")})`;
@@ -45,7 +45,7 @@
       let node;
       if (saved.plain) node = doc.createTextNode(text);
       else {
-        const u = new URL(citation.href);
+        const u = new URL(K.citationHref(citation));
         if (u.protocol !== "https:") throw Error("Key returned an invalid citation link");
         node = doc.createElement("a"); node.href = u.href; node.textContent = text;
         node.dataset.keyCitation = JSON.stringify(citation.ids ?? []);

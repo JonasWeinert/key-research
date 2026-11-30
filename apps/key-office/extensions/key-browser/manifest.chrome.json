@@ -37,6 +37,7 @@
         "http://127.0.0.1/*"
       ],
       "js": [
+        "citation-links.js",
         "model.js",
         "editor.js",
         "trigger.js",
@@ -63,7 +64,8 @@
         "model.js",
         "tokens.css",
         "shadow-tokens.css",
-        "ui.css"
+        "ui.css",
+        "citation-links.js"
       ],
       "matches": [
         "http://*/*",

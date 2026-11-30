@@ -4,7 +4,7 @@ import path from "node:path";
 import assert from "node:assert/strict";
 const shell = `${process.env.HOME}/Library/Caches/ms-playwright/chromium_headless_shell-1248/chrome-headless-shell-mac-arm64/chrome-headless-shell`;
 const browser = await chromium.launch({ headless: true, executablePath: process.env.KEY_CHROMIUM_EXECUTABLE || shell, args: ["--single-process", "--no-zygote", "--disable-background-networking", "--no-proxy-server"] });
-const citation = { text: "(Doe, 2024)", href: "https://cite.test/r/doi%3A10.1234%2Fexample?k=s&w=w", keys: ["doe2024"], ids: ["s"] };
+const citation = { text: "(Doe, 2024)", href: "https://cite.test/r/doi%3A10.1234%2Fexample?k=s&w=w&m=e30", keys: ["doe2024"], ids: ["s"] };
 try {
   const context = await browser.newContext();
   await context.addInitScript(({ citation }) => {
@@ -25,7 +25,7 @@ try {
       const type = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript" }[path.extname(url.pathname)];
       return route.fulfill({ contentType: type, body: readFileSync(file) });
     }
-    if (url.hostname === "editor.test") return route.fulfill({ contentType: "text/html", body: '<!doctype html><html><head><title>Editor fixture</title></head><body style="font:14px system-ui;padding:40px"><h1>Writing fixture</h1><textarea aria-label="Draft" style="width:600px;height:160px"></textarea><div contenteditable=true aria-label="Rich draft">Before replace after</div><script src="https://key-extension.test/model.js"></script><script src="https://key-extension.test/editor.js"></script><script src="https://key-extension.test/trigger.js"></script><script src="https://key-extension.test/content.js"></script></body></html>' });
+    if (url.hostname === "editor.test") return route.fulfill({ contentType: "text/html", body: '<!doctype html><html><head><title>Editor fixture</title></head><body style="font:14px system-ui;padding:40px"><h1>Writing fixture</h1><textarea aria-label="Draft" style="width:600px;height:160px"></textarea><div contenteditable=true aria-label="Rich draft">Before replace after</div><script src="https://key-extension.test/citation-links.js"></script><script src="https://key-extension.test/model.js"></script><script src="https://key-extension.test/editor.js"></script><script src="https://key-extension.test/trigger.js"></script><script src="https://key-extension.test/content.js"></script></body></html>' });
     return route.abort();
   });
   const page = await context.newPage();

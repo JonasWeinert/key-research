@@ -37,7 +37,7 @@
   async function insert() {
     if (!chosen.size) return;
     $("insert").disabled = true;
-    try { const citation = await send({ keyUi: "cite", ids: [...chosen.keys()], workspaceId }); close({ citation, settings }); }
+    try { const citation = await send({ keyUi: "cite", ids: [...chosen.keys()], workspaceId }); citation.href = K.citationHref(citation); close({ citation, settings }); }
     catch (error) { $("status").textContent = error.message; $("insert").disabled = false; }
   }
   $("insert").onclick = insert;

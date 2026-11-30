@@ -98,7 +98,7 @@ async function contentRequest(message, sender) {
   if (message.action !== "editor" || !["save", "insert", "cancel"].includes(message.operation)) throw Error("Unknown content action");
   if (!api.scripting) throw Error("Advanced editor insertion currently needs Chromium");
   const target = { tabId: sender.tab.id, frameIds: [sender.frameId ?? 0] };
-  if (message.operation === "save") await api.scripting.executeScript({ target, world: "MAIN", files: ["model.js", "editor.js", "adapters.js"] });
+  if (message.operation === "save") await api.scripting.executeScript({ target, world: "MAIN", files: ["citation-links.js", "model.js", "editor.js", "adapters.js"] });
   const [answer] = await api.scripting.executeScript({ target, world: "MAIN", func: (operation, args) => globalThis.KeyBrowser.adapterOperation(operation, args), args: [message.operation, message.args ?? {}] });
   if (!answer?.result) throw Error("The page editor did not answer");
   return answer.result;
@@ -451,7 +451,7 @@ async function restoreContentScripts() {
   const tabs = await api.tabs.query({ url: ["http://*/*", "https://*/*"] });
   for (const tab of tabs) {
     if (!Number.isInteger(tab.id) || new URL(tab.url).hostname === "127.0.0.1") continue;
-    await api.scripting.executeScript({ target: { tabId: tab.id, allFrames: true }, files: ["model.js", "editor.js", "trigger.js", "content.js"] }).catch(() => undefined);
+    await api.scripting.executeScript({ target: { tabId: tab.id, allFrames: true }, files: ["citation-links.js", "model.js", "editor.js", "trigger.js", "content.js"] }).catch(() => undefined);
   }
   await api.storage.session.set({ contentReady: true });
 }

@@ -75,7 +75,7 @@ Preserve supplied Cargo target/profile variables and stop if free space drops be
       the A2 brief using the installed packages; the themed xterm pane with folder
       entry points; the play control with the environment chooser and exit status in
       the terminal. Tests as A2's checklist names them.
-- [ ] 5 Extension metadata and links (A4 items 5 and 12): the extension's clipping calls
+- [x] 5 Extension metadata and links (A4 items 5 and 12): the extension's clipping calls
       the one Rust extractor through the bridge; every linked citation it inserts uses
       the D1 TypeScript port and passes the shared D1 fixtures.
 - [ ] 6 Overleaf (A4 item 10). Decision: insert the cite command at the cursor through
@@ -198,3 +198,22 @@ build; enhanced file specimen build; capture-runner syntax; theme and whitespace
 The specimen covers six language choices, CSV, terminal and run/exit. Chrome was not run;
 real font/layout, IME, installed-editor launches and native focus remain visually unverified.
 Disk free: 86 GB. Logs: /tmp/a9-files-*.log and /tmp/a9-key-files.log.
+
+### Item 5 — extension extraction and D1 links
+
+Verified the existing clip bridge uses the single Rust store_web_clip_import/extractor
+with the actual academic fixture; its temporary HTML handoff preserves embedded evidence,
+and Rust returns the expected title, DOI, year, journal and saved snapshot. No second
+extractor or metadata setting was introduced.
+
+The extension now bundles A3's outside-Key links.ts port. Markdown, rich DOM, ProseMirror
+and picker insertion validate/rebuild D1 links through it; duplicate/malformed metadata,
+wrong source/workspace identities and fragments are refused before document mutation.
+Group/locator data survives canonicalization. Both packaged ports pass the same fixture
+file as Rust. A concurrent package-build race exposed by the tests was fixed by giving the
+fixture package build its own temporary output directory.
+
+Observed passes: 43 extension tests, including byte-for-byte D1 fixtures through source
+and both packaged ports; ten socket-free bridge tests; five actual Rust media-command
+integration tests; strict TypeScript for the outside-Key adapter and capture-runner syntax.
+No browser, user profile or network service was used. Logs: /tmp/a9-extension-*.log.

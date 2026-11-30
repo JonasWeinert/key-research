@@ -72,7 +72,7 @@
       v.pushUndoStop(); if (!v.executeEdits("key.citation", [{ range, text, forceMoveMarkers: true }])) throw Error("Monaco refused the citation"); v.pushUndoStop(); v.setPosition?.(s.model.getPositionAt(s.model.getOffsetAt(start) + text.length)); v.focus();
     } else {
       if (!v.state.doc.eq(s.doc)) return changed();
-      const url = new URL(args.citation.href); if (url.protocol !== "https:") throw Error("Invalid citation link");
+      const url = new URL(K.citationHref(args.citation)); if (url.protocol !== "https:") throw Error("Invalid citation link");
       const mark = v.state.schema.marks.link;
       if (!mark) throw Error("This editor's schema does not support linked citations");
       const node = v.state.schema.text(args.citation.text, [mark.create({ href: url.href })]);
