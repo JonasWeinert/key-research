@@ -149,6 +149,9 @@ async function finish(tabId, status, detail, { close = true } = {}) {
   await save(all);
   if (status) await report(job.id, status, detail);
   if (close) for (const id of tabs) await api.tabs.remove(id).catch(() => undefined);
+  if (!Object.keys(await jobs()).length && (await api.storage.session.get("reloadPending")).reloadPending) {
+    await api.storage.session.remove("reloadPending"); api.runtime.reload();
+  }
 }
 
 async function keyGroup(windowId, tabId) {
@@ -159,7 +162,10 @@ async function keyGroup(windowId, tabId) {
 }
 
 async function begin(job) {
-  if (job.kind === "reload") return api.runtime.reload();
+  if (job.kind === "reload") {
+    if (Object.keys(await jobs()).length) return api.storage.session.set({ reloadPending: true });
+    return api.runtime.reload();
+  }
   const all = await jobs();
   const mine = Object.entries(all).find(([, j]) => j.id === job.for && !j.child);
   // Key asks to see a job's tab (the person is to finish something there), or to drop it.

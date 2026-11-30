@@ -28,3 +28,15 @@ test("a reload reinstalls content scripts once, without navigating or focusing t
   await vm.runInContext("restoreContentScripts()", w.context);
   assert.equal(injected.length, 1, "ordinary worker wake-ups do not reinstall scripts");
 });
+test("reload waits for final PDF tab cleanup even after the bridge accepted its result", async () => {
+  const removed = [];
+  const w = worker({ setup(api) { api.tabs.remove = async id => removed.push(id); } });
+  w.session.jobs = { 1: { id: "job" } };
+  await vm.runInContext('begin({ kind: "reload" })', w.context);
+  assert.equal(w.reloads, 0);
+  assert.equal(w.session.reloadPending, true);
+  await vm.runInContext('finish(1, "", "")', w.context);
+  assert.deepEqual(removed, [1]);
+  assert.equal(w.reloads, 1);
+  assert.equal(w.session.reloadPending, undefined);
+});
