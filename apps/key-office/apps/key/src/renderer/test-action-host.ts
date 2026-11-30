@@ -79,3 +79,11 @@ export const EXPORT_ROUTES: Record<string, string> = {
   "library.export.markdown.restore": "store_md_export_restore", "library.history.undo": "store_undo", "library.collection.list": "store_collections",
 };
 Object.assign(ITEM13_ROUTES, EXPORT_ROUTES);
+
+export const MEDIA_ROUTES: Record<string, string> = {
+  "library.media.get": "store_media_get", "library.media.save": "store_media_save", "library.media.annotations": "store_media_annotations",
+  "library.media.parseCaptions": "store_media_captions_parse", "library.media.parseAnchor": "store_media_anchor_parse", "library.media.link": "store_media_link",
+  "library.media.importFile": "store_media_import_file", "library.source.importUrl": "store_source_import_url", "library.web.clipImport": "store_web_clip_import",
+  "library.web.metadata": "store_web_meta_extract", "library.web.applyMetadata": "store_web_meta_apply",
+};
+Object.assign(ITEM13_ROUTES, MEDIA_ROUTES);

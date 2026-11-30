@@ -1,0 +1,45 @@
+//! Image and video sources, their captions, anchors and annotations, and URL/web imports.
+//! Each action names its workspace and source explicitly; key-store keeps media state,
+//! captions parsing, anchors and imports. A note's pasted image (binary) stays a host command.
+use crate::desktop::{Definition, input};
+use crate::files::def;
+use serde_json::{Value, json};
+
+input!(Get, get, "store_media_get", { id: String, });
+input!(SaveState, save_state, "store_media_save", { id: String, media: Value, });
+input!(Annotations, annotations, "store_media_annotations", { id: String, upserts: Vec<Value>, deleted: Vec<String>, });
+input!(Captions, captions, "store_media_captions_parse", { text: String, });
+input!(Anchor, anchor, "store_media_anchor_parse", { fragment: String, });
+input!(Link, link, "store_media_link", { id: String, anchor: Value, });
+input!(ImportFile, import_file, "store_media_import_file", { path: String, title: Option<String>, collection_id: Option<String>, });
+input!(ImportUrl, import_url, "store_source_import_url", { url: String, title: Option<String>, collection_id: Option<String>, });
+input!(ClipImport, clip_import, "store_web_clip_import", { url: String, html: Option<String>, html_path: Option<String>, });
+input!(MetaExtract, meta_extract, "store_web_meta_extract", { url: String, html: Option<String>, html_path: Option<String>, });
+input!(MetaApply, meta_apply, "store_web_meta_apply", { id: String, url: String, html: Option<String>, html_path: Option<String>, fresh: Option<bool>, });
+
+pub(crate) fn definitions() -> Vec<Definition> {
+    let s = json!({"type":"string"});
+    let opt_s = json!({"type":["string","null"]});
+    let object = json!({"type":"object"});
+    let saved = json!({"type":"object","properties":{"saved":{"const":true}},"required":["saved"]});
+    let html = |extra: Value| {
+        let mut props = json!({"url":s,"html":opt_s,"htmlPath":opt_s});
+        for (k, v) in extra.as_object().unwrap() {
+            props[k] = v.clone();
+        }
+        props
+    };
+    vec![
+        def("library.media.get", "Read a media source", "Read an explicit image or video source with its media state (size, captions, playback) and annotations.", false, json!({"id":s}), &["id"], object.clone(), "store_media_get", get),
+        def("library.media.save", "Save a media source's state", "Replace an explicit media source's state (its size, captions and playback).", true, json!({"id":s,"media":object}), &["id", "media"], saved.clone(), "store_media_save", save_state),
+        def("library.media.annotations", "Change media annotations", "Add or change (upserts) and remove (deleted ids) annotations of an explicit media source: time spans of a video or regions of an image.", true, json!({"id":s,"upserts":{"type":"array","items":object},"deleted":{"type":"array","items":s}}), &["id", "upserts", "deleted"], saved, "store_media_annotations", annotations),
+        def("library.media.parseCaptions", "Read captions", "Read WebVTT or SRT caption text as cues. Nothing is stored.", false, json!({"text":s}), &["text"], json!({"type":"array"}), "store_media_captions_parse", captions),
+        def("library.media.parseAnchor", "Read a media anchor", "Read a link fragment (#t=… or #xywh=…) as a time or region anchor.", false, json!({"fragment":s}), &["fragment"], object.clone(), "store_media_anchor_parse", anchor),
+        def("library.media.link", "Link to a media anchor", "The key:// link to an explicit anchor (a time or region) of an explicit media source.", false, json!({"id":s,"anchor":object}), &["id", "anchor"], s.clone(), "store_media_link", link),
+        def("library.media.importFile", "Add a media file", "Add an explicit local image or video file as a source, with an optional title, into an optional collection.", true, json!({"path":s,"title":opt_s,"collectionId":opt_s}), &["path"], object.clone(), "store_media_import_file", import_file),
+        def("library.source.importUrl", "Add a web or media address", "Add an explicit web page, image or video address (YouTube and Vimeo included) as a source, with an optional title, into an optional collection. Fetches it.", true, json!({"url":s,"title":opt_s,"collectionId":opt_s}), &["url"], object.clone(), "store_source_import_url", import_url),
+        def("library.web.clipImport", "Add a clipped web page", "Add a web page as a source from its HTML (html, or a file at htmlPath; at most 8 MiB).", true, html(json!({})), &["url"], object.clone(), "store_web_clip_import", clip_import),
+        def("library.web.metadata", "Read a page's metadata", "Read the citation details a web page's HTML (html, or a file at htmlPath) holds. Nothing is stored.", false, html(json!({})), &["url"], object.clone(), "store_web_meta_extract", meta_extract),
+        def("library.web.applyMetadata", "Apply a page's metadata", "Take the citation details a web page's HTML holds into an explicit source: reconciled with what it has, or as its fresh details when fresh.", true, html(json!({"id":s,"fresh":{"type":["boolean","null"]}})), &["id", "url"], object, "store_web_meta_apply", meta_apply),
+    ]
+}

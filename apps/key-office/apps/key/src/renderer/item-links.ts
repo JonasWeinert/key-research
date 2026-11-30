@@ -127,7 +127,7 @@ function createWebSources(invoke: Invoke, workspaceId: string, urls: string[], c
       // The source move: a link the library has (by its normalised address, or the DOI or arXiv
       // id it is) is that source, filed here too, not a second copy.
       .map(async (url) => {
-        return invoke<Source>("store_source_import_url", { url, collectionId: collectionId ?? null }, workspaceId);
+        return libraryAction("library.source.importUrl", { workspaceId, url, collectionId: collectionId ?? null });
       }),
   );
 }

@@ -70,5 +70,17 @@ declare module "./actions-library" {
     "library.export.markdown.render": [{ ids?: string[] | null; collectionId?: string | null; path?: string | null }, unknown];
     "library.export.markdown.status": [Record<string, never>, unknown];
     "library.export.markdown.restore": [{ ids?: string[] | null }, unknown];
+    // 13d: media sources and web/media imports.
+    "library.media.get": [{ id: string }, import("./media-types").MediaState];
+    "library.media.save": [{ id: string; media: object }, { saved: true }];
+    "library.media.annotations": [{ id: string; upserts: object[]; deleted: string[] }, { saved: true }];
+    "library.media.parseCaptions": [{ text: string }, import("./media-types").Cue[]];
+    "library.media.parseAnchor": [{ fragment: string }, import("./media-types").MediaAnchor];
+    "library.media.link": [{ id: string; anchor: object }, string];
+    "library.media.importFile": [{ path: string; title?: string | null; collectionId?: string | null }, import("./library-api").Source];
+    "library.source.importUrl": [{ url: string; title?: string | null; collectionId?: string | null }, import("./library-api").Source];
+    "library.web.clipImport": [{ url: string; html?: string | null; htmlPath?: string | null }, import("./library-api").Source];
+    "library.web.metadata": [{ url: string; html?: string | null; htmlPath?: string | null }, Record<string, unknown>];
+    "library.web.applyMetadata": [{ id: string; url: string; html?: string | null; htmlPath?: string | null; fresh?: boolean | null }, import("./library-api").Source];
   }
 }

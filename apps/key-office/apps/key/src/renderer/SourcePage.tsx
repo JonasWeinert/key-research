@@ -846,7 +846,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
       }
       title={<AutoText className="kx-inspector-title kx-source-page-title kx-note-title" label="Title" value={source.title || ""} placeholder="Untitled" onCommit={(title) => void save({ title })} />}
     >
-        {(source.kind === "image" || source.kind === "video") && <MediaSourceReader invoke={invoke} workspaceId={workspaceId} sourceId={source.id} />}
+        {(source.kind === "image" || source.kind === "video") && <MediaSourceReader workspaceId={workspaceId} sourceId={source.id} />}
         {error && <p className="kx-inline-error">{error}</p>}
         {(!source.filePath || (isSavedPage && !hasPdf)) && canFindPdf && (
           <div className="kx-find-pdf" role="group" aria-label="PDF" data-busy={finding === "busy" || inRun || undefined}>

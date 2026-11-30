@@ -727,7 +727,7 @@ export default function ReferenceLibrary({
         if (current) void latest.current.runSearch(current.query, current.limit + 120);
       },
       onOpenPassage: (hit, passage) => {
-        if(hit.source&&(hit.source.kind==="image"||hit.source.kind==="video")) {void openMediaSource(invoke,workspaceId,hit.sourceId,passage.anchor||(passage.startSeconds!=null?`t=${passage.startSeconds}`:undefined),hit.title).catch(e=>setError(String(e)));return;}
+        if(hit.source&&(hit.source.kind==="image"||hit.source.kind==="video")) {void openMediaSource(workspaceId,hit.sourceId,passage.anchor||(passage.startSeconds!=null?`t=${passage.startSeconds}`:undefined),hit.title).catch(e=>setError(String(e)));return;}
 
         const current = latest.current.search;
         if (!current) return;
@@ -837,7 +837,7 @@ export default function ReferenceLibrary({
                 document.querySelector<HTMLElement>(search ? ".kx-results" : ".kx-list")?.focus();
               }}
             />
-            <MediaImport invoke={invoke} workspaceId={workspaceId} collectionId={collectionId} onAdded={source=>{void load(0);onOpen(source);}} />
+            <MediaImport workspaceId={workspaceId} collectionId={collectionId} onAdded={source=>{void load(0);onOpen(source);}} />
             <AddMenu
               onAdd={() => setAdding("")}
               onFiles={() =>

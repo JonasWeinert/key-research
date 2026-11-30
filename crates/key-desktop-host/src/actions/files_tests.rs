@@ -241,3 +241,56 @@ fn actions_naming_mirror_and_markdown_export_match_the_legacy_commands() {
 fn legacy_ok(legacy: &dyn Fn(&str, Value) -> Value, command: &str, args: Value) -> bool {
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| legacy(command, args))).is_ok()
 }
+
+#[test]
+fn actions_media_keep_state_captions_anchors_annotations_and_note_images_apart() {
+    with_workspace_action_host(false, |root, legacy, reply| {
+        let run = |action: &str, params: Value| ok(reply, action, params);
+        let png = outside();
+        let image = png.path().join("figure.png");
+        // A 1×1 PNG.
+        std::fs::write(&image, [137u8, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0, 31, 21, 196, 137, 0, 0, 0, 13, 73, 68, 65, 84, 120, 156, 99, 248, 15, 4, 0, 9, 251, 3, 253, 227, 85, 242, 156, 0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130]).unwrap();
+        let source = run("library.media.importFile", json!({"path":image,"title":"Figure"}));
+        let id = source["id"].as_str().unwrap().to_string();
+        assert_eq!(source["kind"], "image");
+        let state = run("library.media.get", json!({"id":id}));
+        assert_eq!(state, legacy("store_media_get", json!({"id":id})));
+        let cues = run("library.media.parseCaptions", json!({"text":"WEBVTT\n\n00:01.000 --> 00:02.500\nHello"}));
+        assert_eq!(cues, legacy("store_media_captions_parse", json!({"text":"WEBVTT\n\n00:01.000 --> 00:02.500\nHello"})));
+        // Saving a media source's state reaches key-store (the legacy command was taken by the
+        // note-image path, so imported captions were refused with "No image to save").
+        let video = run("library.source.create", json!({"source":{"kind":"video","title":"Talk","indexStatus":"metadata"}}))["id"].as_str().unwrap().to_string();
+        let mut media = run("library.media.get", json!({"id":video}))["media"].clone();
+        media["duration"] = json!(10);
+        media["captions"] = cues.clone();
+        assert_eq!(run("library.media.save", json!({"id":video,"media":media})), json!({"saved":true}));
+        assert_eq!(run("library.media.get", json!({"id":video}))["media"]["captions"], cues);
+        assert_eq!(legacy("store_media_save", json!({"id":video,"media":media})), json!({"saved":true}));
+        let bad = reply("library.media.save", json!({"id":id,"media":media.clone()}));
+        assert_eq!(bad["error"]["message"], "Transcript is unordered or outside media duration");
+        // The note-image path still takes a file and answers with its media/ address.
+        let note_image = legacy("store_media_save", json!({"path":image,"name":"figure.png"}));
+        assert!(note_image["src"].as_str().unwrap().starts_with("media/"), "{note_image}");
+        assert!(root.join(note_image["src"].as_str().unwrap()).is_file());
+        // Anchors, links and annotations.
+        let anchor = run("library.media.parseAnchor", json!({"fragment":"region=0.1,0.1,0.2,0.2"}));
+        assert_eq!(anchor, legacy("store_media_anchor_parse", json!({"fragment":"region=0.1,0.1,0.2,0.2"})));
+        let link = run("library.media.link", json!({"id":id,"anchor":anchor}));
+        assert_eq!(link, legacy("store_media_link", json!({"id":id,"anchor":anchor})));
+        assert!(link.as_str().unwrap().starts_with("key://"));
+        let note = json!({"id":"a1","anchor":anchor,"text":"Look here","color":null});
+        let upsert = reply("library.media.annotations", json!({"id":id,"upserts":[note],"deleted":[]}));
+        if upsert["ok"] == true {
+            assert_eq!(run("library.media.get", json!({"id":id}))["annotations"].as_array().unwrap().len(), 1);
+            run("library.media.annotations", json!({"id":id,"upserts":[],"deleted":["a1"]}));
+            assert_eq!(run("library.media.get", json!({"id":id}))["annotations"], json!([]));
+        } else {
+            let legacy_upsert = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| legacy("store_media_annotations", json!({"id":id,"upserts":[note],"deleted":[]}))));
+            assert!(legacy_upsert.is_err(), "{upsert}");
+        }
+        // Web metadata from HTML; nothing is fetched.
+        let html = "<meta name=citation_title content=Article><meta name=citation_doi content=10.1234/x>";
+        assert_eq!(run("library.web.metadata", json!({"url":"https://e.org","html":html})), legacy("store_web_meta_extract", json!({"url":"https://e.org","html":html})));
+        assert_eq!(reply("library.source.importUrl", json!({"url":"not a url"}))["ok"], false);
+    });
+}

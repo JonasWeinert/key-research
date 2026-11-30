@@ -250,7 +250,7 @@ export function openItemAt(item: ItemLink, placement: Placement = "tab", title?:
     case "tag":
       return action("open-content", { section: item.kind, workspaceId, entityId: item.id, title });
     case "source": {
-      if(item.anchor?.startsWith("t=")||item.anchor?.startsWith("region="))return void openMediaSource(invoke,workspaceId,item.id,item.anchor,title,where).catch(e=>toast(couldNot("open the media",e)));
+      if(item.anchor?.startsWith("t=")||item.anchor?.startsWith("region="))return void openMediaSource(workspaceId,item.id,item.anchor,title,where).catch(e=>toast(couldNot("open the media",e)));
       const page = item.anchor?.startsWith("page:") ? Number(item.anchor.slice(5)) : undefined;
       const highlight = item.anchor?.startsWith("highlight:") ? item.anchor.slice(10) : undefined;
       if (page !== undefined || highlight) return noteSources(invoke, workspaceId).onOpenSource(item.id, page, highlight);
