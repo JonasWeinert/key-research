@@ -510,6 +510,19 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   library_files; host files_tests (revision fences, CSV, run plans, real PTY, binary params);
   connected-text-file/TerminalPane before (B1_LEGACY=1) and after; files suite 46 cases;
   file-transport; typecheck. Gate: /tmp/b1f-shots-1 at 441c6303, 110 images, zero changed.
+- [x] 13b Linked folders, documents, workspace entries and the source move: 28 typed actions
+  (`library.folder.*`, `library.file.get/at/read/write/prioritize/openPdf`, `library.document.*`,
+  `library.documents.folder`, `library.source.ingest/origins/conflicts/conflictCounts/
+  resolveConflicts`, `library.entries.*`, `library.projectFolders.*`,
+  `library.workspace.registerFile`). linked-files, LinkedFolders, LinkedFileView, WorkspaceSection,
+  share, source-move (moveSource, conflicts), inbox-save and App's project folder dialog call them.
+  Folder changes made through actions get main's watcher follow-up from the awaited `completed`
+  hook (`LinkedFolders.afterCommand`, shared with the legacy IPC path). Left on legacy: Link a
+  folder (`linked_folder_choose` shows main's dialog) and EntryTools (LibraryHome's entries pass an
+  optional workspace; item 12 owns that view). Tests: key-actions library_folders; host folders/
+  entries tests; main actions-files (follow-up before the answer, same calls as legacy);
+  actions-folders-views before (B1_LEGACY=1) and after; renderer suite 753 cases; typecheck.
+  Gate: /tmp/b1f-shots-2 at 54708937, 110 images, zero changed.
 - [ ] 14 Migrate database apply/schema/cell/view controls and remaining commands.
   Test: database action/keyboard/paging/undo suites and database pixel diff (3b, 11).
 - [ ] 15 Migrate canvas/review/source-details/metadata actions and commands.
