@@ -97,6 +97,20 @@ describe("main action catalogue", () => {
     office.list.mockResolvedValue([officeSpec("ui.context")]);
     await expect(service.list("one")).rejects.toThrow(/reserved namespace/);
   });
+  it("federates main workspace specs and reserves them from Office without engine discovery on run", async () => {
+    const { service: _unused, transport, office } = fixture();
+    const mainSpecs: ActionCatalogue = JSON.parse(readFileSync(new URL("../../../../../../crates/key-actions/fixtures/main.json", import.meta.url), "utf8"));
+    const main = { handles: (name: string) => name === "workspace.info", list: vi.fn(async () => structuredClone(mainSpecs.actions)), run: vi.fn(async () => null) };
+    const service = new ActionCatalogueService({ desktop: transport as ActionHosts["desktop"], office, main });
+    expect((await service.list("two")).actions.slice(-mainSpecs.actions.length)).toEqual(mainSpecs.actions);
+    expect(main.list).toHaveBeenCalledWith("two");
+    office.list.mockClear();
+    expect(await service.run("workspace.info", { workspaceId: "two" })).toBeNull();
+    expect(main.run).toHaveBeenCalledWith("workspace.info", { workspaceId: "two" }, undefined);
+    expect(office.list).not.toHaveBeenCalled();
+    office.list.mockResolvedValue([officeSpec("workspace.info")]);
+    await expect(service.list("two")).rejects.toThrow(/reserved namespace/);
+  });
   it("retries discovery after a host failure and wraps transport failures without losing action identity", async () => {
     const { service, transport } = fixture();
     transport.mockRejectedValueOnce(Error("Host restarting"));

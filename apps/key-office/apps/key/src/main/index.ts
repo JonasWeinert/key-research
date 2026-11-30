@@ -45,6 +45,7 @@ import { registerAddFromSource } from "./add-from-source";
 import { Registry, type WorkspaceInfo } from "./workspaces";
 import { OfficeActions } from "./office-actions";
 import { ActionCatalogueService } from "./actions";
+import { WorkspaceActions } from "./actions-workspace";
 import { commandNotifications } from "./actions-events";
 import { registerActionIpc } from "./actions-ipc";
 import { RendererActionRouter, registerRendererActionReplies, rendererActionTarget } from "./actions-routing";
@@ -3626,6 +3627,7 @@ else
         completed: (dispatch, workspaceId, result) => notifyCommand(dispatch.command, dispatch.args, result, workspaceId),
         desktop: (command, args, workspaceId, options) => registry.invoke(command, args, workspaceId, options),
         office: officeActions,
+        main: new WorkspaceActions({ registry }),
         ui: new UiActions({
           windows: () => liveShells().map(uiHost),
           renderer: (name, params) => rendererActionRouter.run(name, params),

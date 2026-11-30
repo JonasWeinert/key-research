@@ -1,0 +1,69 @@
+{
+  "version": 1,
+  "actions": [
+    {
+      "name": "workspace.info",
+      "title": "Get workspace identity",
+      "description": "Read the named workspace's stored identity; null when it is not initialized. Does not create or focus a window.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "properties": {
+          "color": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "icon": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "root": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "root"
+        ],
+        "type": [
+          "object",
+          "null"
+        ]
+      },
+      "contexts": [
+        "workspace"
+      ],
+      "target": "main"
+    }
+  ]
+}

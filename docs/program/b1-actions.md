@@ -209,6 +209,13 @@ tests and explicit reviewer integration checks for those.
   the existing host remains the only validation/storage policy. No control is migrated.
   Existing completed 4–10 and 12y–ab are grouped with their separate evidence retained,
   keeping 25 checklist entries. The failing reviewer diff still prevents UI certification.
+- Run 10 isolates main-owned workspace plumbing from item 12 (12af–ah). Rust supplies a
+  separate main catalogue and pure typed preparation; Electron routes the prepared intent
+  through the existing Registry rather than executing a desktop alias. This preserves
+  serialized registry persistence and native menu/launcher hooks. The workspace namespace is
+  reserved beside library/ui; Office discovery cannot shadow it. No control is migrated.
+  Completed 12y–ae are grouped with all separate commit/test evidence retained, keeping
+  exactly 25 checklist entries. The supplied reviewer diff still prevents UI certification.
 - Item 11 is split into contract (11a), main ownership/routing (11b), renderer transport
   (11c), then real-view integration (11). The first three change no view or control and
   have independent headless tests. Item 11 and all later UI items still require the
@@ -346,6 +353,8 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   after migration with supported legacy calls rejected. All 84 focused regressions,
   command dispatch/registry checks, full typecheck/theme check, Electron bundle and
   static main-view build passed. No CSS, labels or rendered markup changed.
+  BLOCKED: run 10 reviewer comparison still changes 30 images (33,695 pixels); native
+  controls/text need a baseline-source replay outside the sandbox before certification.
 - [ ] 12v Migrate supported source/note/collection calls in shared item helpers.
   Test: before/after actions-item-adapters description caching/workspace/missing/highlight
   behavior, closed-note append/undo and live editor delegation, Inbox lookup/create,
@@ -354,6 +363,8 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   AWAITING DIFF: seven real-helper cases passed before and after migration with
   supported legacy calls rejected. All 98 focused renderer regressions, full workspace
   typecheck, Electron bundle and static main-view build passed. CSS/markup are unchanged.
+  BLOCKED: run 10 reviewer comparison still changes 30 images (33,695 pixels); native
+  controls/text need a baseline-source replay outside the sandbox before certification.
 - [ ] 12x Migrate shared item-link, link-picker and highlight-usage adapters.
   Test: real before/after item-links target mapping/defaults/kinds/ids/workspaces/errors,
   item/note/media/view/specimen regressions, full typecheck/theme/build and reviewer diff.
@@ -361,7 +372,9 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   adapter calls rejected; 83 focused final cases, full typecheck/theme check, Electron
   bundle and static main-view/web builds passed. Only specimen host adapters changed
   alongside the three data adapters; no CSS, labels or markup changed.
-- [x] 12y–ab Add typed workspace project list/create/membership and record contracts.
+  BLOCKED: run 10 reviewer comparison still changes 30 images (33,695 pixels); native
+  controls/text need a baseline-source replay outside the sandbox before certification.
+- [x] 12y–ae Add typed workspace project, record, analysis, settings and legacy property-fill contracts.
   Test: library_projects closed/exact-JSON/workspace/schema/routes; real-host initialized
   folder/name/order/idempotent membership/foreign-key failure parity; full typecheck.
   Passed: all 49 portable tests, all 17 real-host action tests, 22 main/contract cases
@@ -385,24 +398,40 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   Passed: all 58 portable tests, all 20 real-host action tests, 68 focused TS cases,
   full workspace typecheck and final Electron test typecheck. Catalogue delivery tests
   preserve record-save/membership notifications and silence for legacy silent operations.
-- [x] 12ac Add typed legacy property-fill recipe get/save contracts.
+  Item 12ac added typed legacy property-fill recipe get/save contracts separately in 3087db2e.
   Test: library_property_fill closed/exact-JSON/workspace/schema/routes; real-host
   normalization/invalid-save atomicity/extension/rename/persistence parity; typecheck.
   Passed: all 61 portable tests, three focused contract cases, the real-host recipe
   test and full workspace typecheck. No control or stylesheet changed.
-- [x] 12ad Add typed explicit legacy property-fill input context contracts.
+  Item 12ad added typed explicit legacy property-fill input context separately in c66973d6.
   Test: library_property_fill context closed/exact-JSON/schema/routes; real-host source
   id/hash/legacy fallback, text bounds, ordered limits and invalid-input parity; typecheck.
   Passed: all 62 portable tests, two real-host context tests and full workspace
   typecheck. Stored Unicode text fixtures exercise both handlers; no extraction ran.
-- [x] 12ae Add typed guarded property proposals and deterministic known-metadata copies.
+  Item 12ae added typed guarded property proposals and known-metadata copies separately in ea0e7be6.
   Test: library_property_fill required-null/exact-JSON/schema/routes; real-host compare
   guards, scalar/provenance/choice effects, missing/duplicate/capped inputs and history
   parity; typecheck. No provider scheduling or new journal behavior is claimed.
   Passed: all 64 portable tests, all six real-host property-fill tests, 21 main/contract
   cases and full workspace typecheck. A final Electron typecheck includes the notification
   table additions. No control or stylesheet changed.
+- [x] 12af Add Rust main-action discovery/preparation and explicit workspace identity reads.
+  Test: main_workspace closed/ownership/schema/fixture preparation; real-host pure transport,
+  null/initialized identity/history parity; main catalogue/real Registry workspace isolation,
+  errors/ownership/hints/Office independence; full typecheck and Electron bundle.
+  Passed: all 66 portable tests, two real-host main-action tests, 18 focused Vitest
+  cases, full workspace/final Electron typecheck and Electron bundle. No view changed.
+- [ ] 12ag Add a typed main workspace rename action retaining registry and menu hooks.
+  Test: main_workspace rename exact JSON/closed inputs; real-host validation/persistence/
+  failed-write parity; real Registry serialization, cache/root/result, refresh/launcher
+  ordering and failures; shell-only IPC authorization; full typecheck and Electron bundle.
+- [ ] 12ah Add a typed main workspace appearance action retaining registry/launcher hooks.
+  Test: main_workspace appearance exact JSON/closed inputs; real-host trim/Unicode/color/
+  failed-write/persistence parity; real Registry ordering/cache/launcher/failure parity;
+  shell-only IPC authorization; full typecheck and Electron bundle.
 - [ ] 12 Migrate remaining shell/library/notes commands and controls to catalogue calls.
+  BLOCKED: UI migration/certification awaits repair and a zero-image reviewer diff. Run 10
+  still changes 30 images; nonvisual main-action prerequisites 12af–ah proceed under 3b.
   Test: focus/remap/selection/note suites, undo/indexing tests and pixel diff (3b, 11).
 - [ ] 13 Migrate files/terminal/media/import/citation controls, adding their Rust specs.
   Test: focused area suites, action side-effect tests and pixel diff (3b, 11).

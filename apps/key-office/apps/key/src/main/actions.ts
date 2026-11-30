@@ -8,6 +8,7 @@ export interface ActionHosts {
   desktop<T>(command: string, args: Record<string, unknown>, workspaceId: string, options?: Pick<ActionTransportOptions, "gesture" | "priority">): Promise<T>;
   office: Pick<OfficeActions, "list" | "run">;
   ui?: { list(): ActionSpec[]; run(name: string, params: Record<string, unknown>): Promise<unknown> };
+  main?: { handles(name: string): boolean; list(workspaceId: string): Promise<ActionSpec[]>; run(name: string, params: Record<string, unknown>, options?: ActionTransportOptions): Promise<unknown> };
 }
 const fail = (action: string, code: "invalid_params" | "unknown_action" | "execution_failed", message: string): never => { throw new ActionRunError({ action, code, message }); };
 function transportOptions(action: string, value: unknown): ActionTransportOptions | undefined {
@@ -26,11 +27,12 @@ export function actionWorkspace(action: string, value: unknown): string {
   if (typeof value !== "string" || !value.trim() || value === "all") return fail(action, "invalid_params", "workspaceId must name one workspace");
   return value;
 }
-export function mergeCatalogues(desktop: ActionCatalogue, office: ActionSpec[], ui: ActionSpec[] = []): ActionCatalogue {
+export function mergeCatalogues(desktop: ActionCatalogue, office: ActionSpec[], ui: ActionSpec[] = [], main: ActionSpec[] = []): ActionCatalogue {
   if (desktop.version !== 1) throw Error(`Unsupported action catalogue version ${desktop.version}`);
   if (desktop.actions.some(spec => spec.target !== "desktop")) throw Error("Desktop host returned an action owned by another target");
   if (ui.some(spec => !spec.name.startsWith("ui.") || !["main", "renderer"].includes(spec.target))) throw Error("UI catalogue returned an action owned by another target");
-  const actions = [...desktop.actions, ...office, ...ui], names = new Set<string>();
+  if (main.some(spec => !spec.name.startsWith("workspace.") || spec.target !== "main")) throw Error("Main catalogue returned an action owned by another target");
+  const actions = [...desktop.actions, ...office, ...ui, ...main], names = new Set<string>();
   for (const spec of actions) {
     if (names.has(spec.name)) throw Error(`Duplicate action: ${spec.name}`);
     names.add(spec.name);
@@ -47,15 +49,15 @@ export class ActionCatalogueService {
   }
   private async office(): Promise<ActionSpec[]> {
     return (await this.hosts.office.list()).map(spec => {
-      if (spec.name.startsWith("library.") || spec.name.startsWith("ui.")) throw Error(`Office action uses a reserved namespace: ${spec.name}`);
+      if (spec.name.startsWith("library.") || spec.name.startsWith("ui.") || spec.name.startsWith("workspace.")) throw Error(`Office action uses a reserved namespace: ${spec.name}`);
       return { ...spec, target: "office" as const, contexts: ["document"] };
     });
   }
   /** Discovery needs an explicitly chosen workspace host, not the focused window. */
   async list(workspaceId: string): Promise<ActionCatalogue> {
     actionWorkspace("actions.list", workspaceId);
-    const [desktop, office] = await Promise.all([this.desktop(workspaceId), this.office()]);
-    return mergeCatalogues(desktop, office, this.hosts.ui?.list());
+    const [desktop, office, main] = await Promise.all([this.desktop(workspaceId), this.office(), this.hosts.main?.list(workspaceId)]);
+    return mergeCatalogues(desktop, office, this.hosts.ui?.list(), main);
   }
   async run<T = unknown>(name: string, params: Record<string, unknown>, transport?: ActionTransportOptions): Promise<T> {
     try {
@@ -65,6 +67,10 @@ export class ActionCatalogueService {
       if (name.startsWith("ui.")) {
         if (!this.hosts.ui) return fail(name, "unknown_action", "No such UI action");
         return await this.hosts.ui.run(name, params) as T;
+      }
+      if (name.startsWith("workspace.")) {
+        if (!this.hosts.main?.handles(name)) return fail(name, "unknown_action", "No such workspace action");
+        return await this.hosts.main.run(name, params, options) as T;
       }
       // Library edits must not start or depend on the Office engines for discovery.
       if (name.startsWith("library.")) return await this.runDesktop<T>(name, params, options);

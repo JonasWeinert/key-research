@@ -6,6 +6,9 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 #[cfg(test)]
+#[path = "actions/main_workspace_tests.rs"]
+mod main_workspace_tests;
+#[cfg(test)]
 #[path = "actions/property_fill_tests.rs"]
 mod property_fill_tests;
 
@@ -14,6 +17,41 @@ mod property_fill_tests;
 struct Request {
     action: String,
     params: Value,
+}
+
+/// Pure discovery/preparation for main-owned actions. In particular, this endpoint
+/// cannot normalize a registry mutation into a desktop command and bypass its hooks.
+pub fn main_request(envelope: &Envelope, binary: &[u8]) -> Option<Output> {
+    match envelope.command.as_str() {
+        "actions_main_list" => Some(Output::Json(
+            serde_json::to_value(key_actions::main_catalogue()).unwrap(),
+        )),
+        "actions_main_prepare" => {
+            let name = envelope
+                .args
+                .get("action")
+                .and_then(Value::as_str)
+                .unwrap_or("actions.main.prepare");
+            let result = if !binary.is_empty() {
+                Err(ActionError::new(
+                    name,
+                    ErrorCode::InvalidParams,
+                    "Main actions take JSON parameters, not binary input",
+                ))
+            } else {
+                serde_json::from_value::<Request>(envelope.args.clone())
+                    .map_err(|error| {
+                        ActionError::new(name, ErrorCode::InvalidParams, error.to_string())
+                    })
+                    .and_then(|request| key_actions::prepare_main(&request.action, request.params))
+            };
+            Some(match result {
+                Ok(call) => Output::Json(json!({"ok":true,"result":call})),
+                Err(error) => failure(error),
+            })
+        }
+        _ => None,
+    }
 }
 
 pub fn normalize(envelope: &mut Envelope, binary: &[u8]) -> Result<Option<String>, ActionError> {

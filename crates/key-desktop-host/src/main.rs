@@ -96,6 +96,10 @@ fn run() -> Result<(), String> {
     let supersede = Arc::new(Supersede::default());
     let mut input = std::io::stdin().lock();
     while let Some((mut envelope, binary)) = ipc::read_request(&mut input)? {
+        if let Some(output) = actions::main_request(&envelope, &binary) {
+            ipc::write_response(&mut *out.lock().unwrap(), envelope.id, Ok(output))?;
+            continue;
+        }
         if envelope.command == "actions_list" {
             ipc::write_response(&mut *out.lock().unwrap(), envelope.id, ipc::json_output(key_actions::desktop_catalogue()))?;
             continue;
