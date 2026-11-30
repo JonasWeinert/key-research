@@ -351,6 +351,7 @@ impl super::Store {
             .iter()
             .map(|id| super::SnapshotRow {
                 id: id.clone(),
+                parent_id: None,
                 rank: String::new(),
                 subject: Some(crate::ItemRef::new("source", id, None)),
                 cells: Default::default(),
@@ -398,7 +399,7 @@ impl super::Store {
         }
         let db = self.read()?;
         let mut statement = db.prepare(
-            "SELECT r.id,r.rank,r.subject_kind,r.subject_id,r.cells,r.revision,r.created_at,r.updated_at,r.database_id \
+            "SELECT r.id,r.rank,r.subject_kind,r.subject_id,r.cells,r.revision,r.created_at,r.updated_at,r.parent_id,r.database_id \
              FROM db_rows r JOIN json_each(?1) t \
              ON r.id=json_extract(t.value,'$.row') AND r.database_id=json_extract(t.value,'$.database')"
         ).map_err(super::e)?;
@@ -407,7 +408,7 @@ impl super::Store {
             .map_err(super::e)?;
         let mut rows = HashMap::new();
         while let Some(row) = query.next().map_err(super::e)? {
-            let database: String = row.get(8).map_err(super::e)?;
+            let database: String = row.get(9).map_err(super::e)?;
             let snapshot = super::views::snapshot_row(row).map_err(super::e)?;
             rows.insert((database, snapshot.id.clone()), snapshot);
         }
@@ -698,6 +699,7 @@ mod tests {
         };
         let row = |id: &str, refs: Json| super::super::SnapshotRow {
             id: id.into(),
+            parent_id: None,
             rank: "A".into(),
             subject: None,
             cells: json!({"refs":refs}).as_object().unwrap().clone(),

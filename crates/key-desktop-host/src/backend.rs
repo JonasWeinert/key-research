@@ -3027,6 +3027,8 @@ mod tests {
         assert!(invalid["error"]["from"].is_number());
         let child = call("store_database_apply", serde_json::json!({"databaseId":id, "baseRevision":added["revision"], "ops":[{"type":"addRow", "rowId":"child", "rank":"B", "parentId":row.id}]}));
         assert_eq!(child["rows"][0]["parentId"], row.id);
+        let with_child = call("store_database_window", serde_json::json!({"databaseId":id,"view":{},"offset":0,"limit":10}));
+        assert!(with_child["rows"].as_array().unwrap().iter().any(|item| item["id"] == "child" && item["parentId"] == row.id));
         let outdent = call("store_database_apply", serde_json::json!({"databaseId":id, "baseRevision":child["revision"], "ops":[{"type":"outdent", "rowId":"child"}]}));
         assert!(outdent["rows"][0]["parentId"].is_null());
         assert_eq!(call("store_database_resolve", serde_json::json!({"refs":[]})), serde_json::json!([]));

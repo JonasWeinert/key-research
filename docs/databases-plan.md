@@ -377,6 +377,12 @@ what you touched until the last phase.
 
 ## Progress and deviations
 
+- Phase 6.9 has started: full and chunked snapshots and rollup-target reads now retain
+  `parentId`; repeated parent ids are interned and included in the snapshot estimate.
+  A focused snapshot test, eight rollup tests and the host dispatch test passed in debug. Nested ordering,
+  collapsed rows, ancestor context, child counts, built-in parent filters, and the
+  tree performance case remain open; the item is not ticked.
+
 - Phase 6.8 adds an indexed nullable parent foreign key; database triggers reject cycles,
   cross-database parents and moving a row between databases. Parent operations rank
   among siblings and preserve descendants, re-spacing equal ranks when needed. Both
@@ -404,7 +410,7 @@ what you touched until the last phase.
   rollup. Debug load was **1,022.6 ms**, first 200-row window **17.54 ms**, cold formula
   sort **1,013.6 ms**, cached-value sort **106.9 ms**, and cached-value filter **46.90 ms**;
   release was **144.1 ms**, **2.30 ms**, **131.4 ms**, **12.83 ms**, and **5.97 ms**
-  respectively. RSS before load / after load / peak during evaluation was **16.61 /
+  respectively. These measurements predate the parent-snapshot changes above. RSS before load / after load / peak during evaluation was **16.61 /
   108.84 / 142.30 MB** in debug and **11.09 / 102.79 / 135.40 MB** in release. The
   release cached-value sort met the 60 ms target, and instrumentation confirms the
   first window evaluates only its 200 rows. The loaded and peak RSS increases exceed
@@ -585,7 +591,7 @@ The implemented host commands and JSON shapes are:
   types are strings, config and view entries are JSON values.
 - `store_database_window`: `{databaseId: string, view: ViewSpec, offset: usize, limit: usize}`
   → `{revision, rows, groups, total, resolvedRefs}`. Each row is
-  `{id, rank, subject, cells, revision, createdAt, updatedAt}` and omits body; `subject`
+  `{id, parentId, rank, subject, cells, revision, createdAt, updatedAt}` and omits body; `subject`
   is an `ItemRef` or `null`, `cells` is a JSON object, and each group is
   `{value, count, offset}`. `ViewSpec` is `{filter?: ViewFilter | null,
   sorts?: [{column: string, descending?: boolean}], group?: string | null,

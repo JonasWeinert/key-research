@@ -4,6 +4,8 @@ use std::collections::HashMap;
 #[serde(rename_all = "camelCase")]
 pub struct SnapshotRow {
     pub id: String,
+    #[serde(default)]
+    pub parent_id: Option<String>,
     pub rank: String,
     pub subject: Option<ItemRef>,
     pub cells: Map<String, Json>,
@@ -29,6 +31,7 @@ type ExtraKeys = std::collections::HashMap<String, std::sync::Arc<str>>;
 #[derive(Clone, Debug)]
 struct CompactRow {
     id: String,
+    parent_id: Option<std::sync::Arc<str>>,
     rank: String,
     subject: Option<ItemRef>,
     cells: Vec<StoredCell>,
@@ -191,6 +194,9 @@ impl CompactRow {
         };
         Self {
             id: row.id,
+            parent_id: row.parent_id.map(|id| {
+                extra_keys.entry(id.clone()).or_insert_with(|| std::sync::Arc::<str>::from(id)).clone()
+            }),
             rank: row.rank,
             subject: row.subject,
             cells,
@@ -250,6 +256,7 @@ impl CompactRow {
         }
         SnapshotRow {
             id: self.id.clone(),
+            parent_id: self.parent_id.as_ref().map(ToString::to_string),
             rank: self.rank.clone(),
             subject: self.subject.clone(),
             cells,
@@ -359,6 +366,7 @@ pub(super) fn snapshot_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<SnapshotRo
     })?;
     Ok(SnapshotRow {
         id: r.get(0)?,
+        parent_id: r.get(8)?,
         rank: r.get(1)?,
         subject: kind.zip(id).map(|(kind, id)| ItemRef {
             kind,
@@ -481,7 +489,7 @@ impl Store {
         } else {
             0
         };
-        let fields = "id,rank,subject_kind,subject_id,cells,revision,created_at,updated_at";
+        let fields = "id,rank,subject_kind,subject_id,cells,revision,created_at,updated_at,parent_id";
         let limit = i64::try_from(limit).map_err(e)?;
         let rows = if let Some((rank, row_id)) = after {
             let sql = format!(
@@ -607,7 +615,7 @@ impl Store {
             revision,
             updated_at,
         };
-        let mut stmt=tx.prepare("SELECT id,rank,subject_kind,subject_id,cells,revision,created_at,updated_at FROM db_rows WHERE database_id=? ORDER BY rank,id").map_err(e)?;
+        let mut stmt=tx.prepare("SELECT id,rank,subject_kind,subject_id,cells,revision,created_at,updated_at,parent_id FROM db_rows WHERE database_id=? ORDER BY rank,id").map_err(e)?;
         let mut query = stmt.query_map([id], snapshot_row).map_err(e)?;
         let mut rows = CompactRows::default();
         let mut extra_keys = ExtraKeys::new();
@@ -1563,6 +1571,7 @@ impl TableSnapshot {
         .map_err(e)?;
         let mut row = SnapshotRow {
             id,
+            parent_id: None,
             rank: rank.into(),
             subject: subject.cloned(),
             cells: cells.clone(),
@@ -1720,6 +1729,7 @@ mod compact_tests {
     #[test]
     fn chunked_rows_keep_order_across_insert_and_remove() {
         let row = |id: usize| CompactRow {
+            parent_id: None,
             id: id.to_string(),
             rank: String::new(),
             subject: None,
@@ -1995,7 +2005,7 @@ mod compact_tests {
             title_column: "title".into(),
             views: vec![],
         };
-        let row = SnapshotRow { id: "row".into(), rank: "A".into(), subject: None,
+        let row = SnapshotRow { id: "row".into(), parent_id: None, rank: "A".into(), subject: None,
             cells: json!({"title":"Name", "single":"b", "multi":["b","removed","a"], "created": 7, "$types":{"old": 4}, "deleted":"kept"}).as_object().unwrap().clone(),
             revision: 1, created_at: 42, updated_at: 50 };
         let mut extra_keys = ExtraKeys::new();

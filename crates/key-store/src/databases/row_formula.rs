@@ -558,6 +558,7 @@ mod tests {
         };
         let row = SnapshotRow {
             id: "r".into(),
+            parent_id: None,
             rank: "a".into(),
             subject: None,
             cells: json!({"n": 3, "date": "2024-02-01"})
@@ -654,6 +655,7 @@ mod tests {
         };
         let row = SnapshotRow {
             id: "r".into(),
+            parent_id: None,
             rank: "a".into(),
             subject: None,
             cells: Map::new(),
@@ -678,6 +680,7 @@ mod tests {
         };
         let row = SnapshotRow {
             id: "r".into(),
+            parent_id: None,
             rank: "a".into(),
             subject: None,
             cells: Map::new(),
@@ -713,6 +716,7 @@ mod tests {
         };
         let mut row = SnapshotRow {
             id: "r".into(),
+            parent_id: None,
             rank: "a".into(),
             subject: None,
             cells: json!({"n": 3}).as_object().unwrap().clone(),
@@ -772,6 +776,7 @@ mod tests {
         let plan = RowFormulaPlan::new(&schema);
         let row = |id: &str| SnapshotRow {
             id: format!("row-{id}"),
+            parent_id: None,
             rank: "a".into(),
             subject: Some(crate::ItemRef {
                 kind: "source".into(),

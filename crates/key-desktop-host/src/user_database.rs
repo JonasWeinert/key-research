@@ -1109,6 +1109,7 @@ impl Lifecycle {
             .schema;
         let mut public = SnapshotRow {
             id: row.id.clone(),
+            parent_id: row.parent_id.clone(),
             rank: row.rank.clone(),
             subject: row.subject.clone(),
             cells: row.cells.clone(),

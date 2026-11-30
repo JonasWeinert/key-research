@@ -1025,6 +1025,31 @@ mod view_tests {
     use serde_json::json;
     use std::time::{Duration, Instant};
     #[test]
+    fn snapshot_chunks_preserve_row_parents() {
+        let root = tempfile::tempdir().unwrap();
+        let store = Store::open(root.path()).unwrap();
+        store.create_database("db", &schema()).unwrap();
+        let rev = store.database("db").unwrap().unwrap().revision;
+        let ops: Vec<DatabaseOp> = serde_json::from_value(json!([
+            {"type":"addRow","rowId":"parent","rank":"A"},
+            {"type":"addRow","rowId":"child","rank":"B","parentId":"parent"}
+        ])).unwrap();
+        store.apply_database_ops("db", rev, &ops).unwrap();
+        let (mut snapshot, total) = store.database_snapshot_start("db", 1).unwrap();
+        assert_eq!(total, 2);
+        let first = snapshot.window(&ViewSpec::default(), 0, 1).unwrap();
+        assert_eq!(first.rows[0].parent_id, None);
+        let chunk = store.database_snapshot_next("db", ("A", "parent"), 1, snapshot.database.revision).unwrap();
+        snapshot.append_chunk(chunk).unwrap();
+        let next = snapshot.window(&ViewSpec::default(), 1, 1).unwrap();
+        assert_eq!(next.rows[0].parent_id.as_deref(), Some("parent"));
+        let mut full = store.database_snapshot("db").unwrap();
+        assert_eq!(full.window(&ViewSpec::default(), 1, 1).unwrap().rows[0].parent_id.as_deref(), Some("parent"));
+        let refs = [ItemRef::new("record", "db", Some("row:child"))];
+        let target = store.database_rollup_rows(&refs).unwrap().remove(0).unwrap();
+        assert_eq!(target.parent_id.as_deref(), Some("parent"));
+    }
+    #[test]
     fn formula_rollup_performance_50000_rows() {
         const CHILD: &str = "KEY_DATABASE_FORMULA_PERF_CHILD";
         if std::env::var_os(CHILD).is_none() {
