@@ -169,6 +169,18 @@ impl Store {
         Ok(out)
     }
 
+    /// Records how a source's full text was captured from the browser: a PDF, or the page
+    /// (its article or the whole page) because no PDF came, from where, and why not a PDF.
+    /// Kept in the source's properties as `fullTextCapture`.
+    pub fn record_full_text_capture(&self, source_id: &str, capture: &serde_json::Value) -> Result<crate::Source> {
+        let source = self.source(source_id)?.ok_or("Source not found")?;
+        let mut properties = source.properties.clone();
+        properties.insert("fullTextCapture".into(), capture.clone());
+        let mut patch = serde_json::Map::new();
+        patch.insert("replaceProperties".into(), serde_json::Value::Object(properties));
+        self.update_source(source_id, &patch)
+    }
+
     // ── The publisher's page, for the PDF's structure ──
 
     pub fn set_html_hint(&self, source_id: &str, html: &str, url: Option<&str>) -> Result<()> {

@@ -19,6 +19,44 @@ pub struct Media {
     pub height: Option<u32>,
     pub rotation: u16,
     pub captions: Vec<Cue>,
+    /// Where the captions came from, when they were taken from the video's page.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub transcript: Option<Transcript>,
+}
+/// Where a video's captions came from: the track's language, whether the platform generated
+/// it (speech recognition) or a person wrote it, and the page and format it was read from.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase", default, deny_unknown_fields)]
+pub struct Transcript {
+    /// BCP 47 language of the track ("en", "pt-BR"), when the page says.
+    pub language: Option<String>,
+    /// The track's name as the page shows it ("English (auto-generated)").
+    pub label: Option<String>,
+    pub auto_generated: bool,
+    /// youtube | vimeo | ted | html5
+    pub provider: String,
+    /// The page the captions were read from.
+    pub url: Option<String>,
+    /// The format the captions came in (captions::Format).
+    pub format: String,
+    /// How they were reached: "track" (the caption file), "panel" (the page's transcript).
+    pub via: String,
+    pub captured_at: i64,
+}
+impl Transcript {
+    fn validate(&self) -> Result<()> {
+        let short = |v: &Option<String>, max: usize| v.as_ref().is_some_and(|s| s.chars().count() > max);
+        if short(&self.language, 40) || short(&self.label, 200) || short(&self.url, 4000) || self.provider.len() > 40 || self.format.len() > 40 || self.via.len() > 40 {
+            return Err("Transcript details exceed their limits".into());
+        }
+        if self.language.as_ref().is_some_and(|l| !l.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')) {
+            return Err("Invalid transcript language".into());
+        }
+        if self.url.as_ref().is_some_and(|u| !(u.starts_with("https://") || u.starts_with("http://"))) {
+            return Err("A transcript's page must be an http(s) address".into());
+        }
+        Ok(())
+    }
 }
 impl Media {
     pub fn validate(&self, kind: &str) -> Result<()> {
@@ -36,6 +74,9 @@ impl Media {
             || serde_json::to_vec(&self.captions).map_err(e)?.len() > captions::MAX_CAPTION_BYTES
         {
             return Err("Transcript is too large".into());
+        }
+        if let Some(transcript) = &self.transcript {
+            transcript.validate()?;
         }
         let mut prev = 0.0;
         for cue in &self.captions {
@@ -154,6 +195,35 @@ impl Store {
         }
         tx.commit().map_err(e)
     }
+    /// Takes captions read from a video's page as the video's transcript: parsed in the
+    /// format they came in, cues past a known duration dropped or shortened, the previous
+    /// transcript replaced. Answers how many cues were kept.
+    pub fn attach_transcript(&self, id: &str, text: &str, format: captions::Format, mut transcript: Transcript) -> Result<usize> {
+        let source = self.source(id)?.ok_or("Source not found")?;
+        if !matches!(source.kind.as_str(), "video" | "audio") {
+            return Err("Transcripts are kept for video and audio sources".into());
+        }
+        let mut cues = captions::parse_as(text, format)?;
+        let mut media = self.media(id)?;
+        if let Some(duration) = media.duration {
+            cues.retain(|c| c.start < duration);
+            for cue in &mut cues {
+                cue.end = cue.end.min(duration);
+            }
+            cues.retain(|c| c.end > c.start);
+        }
+        if cues.is_empty() {
+            return Err("The captions have no lines".into());
+        }
+        if transcript.captured_at == 0 {
+            transcript.captured_at = now_ms();
+        }
+        transcript.format = serde_json::to_value(format).ok().and_then(|v| v.as_str().map(String::from)).unwrap_or_default();
+        media.captions = cues;
+        media.transcript = Some(transcript);
+        self.save_media(id, &media)?;
+        Ok(media.captions.len())
+    }
     pub fn apply_media_annotations(
         &self,
         id: &str,
@@ -267,6 +337,32 @@ mod tests {
             created_at: 1,
             updated_at: 1,
         }
+    }
+    #[test]
+    fn attached_transcripts_keep_their_track_and_replace_the_previous_one() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path()).unwrap();
+        let id = source(&store, "video");
+        store.save_media(&id, &Media { duration: Some(12.0), ..Default::default() }).unwrap();
+        let info = Transcript { language: Some("en".into()), label: Some("English (auto-generated)".into()), auto_generated: true, provider: "youtube".into(), url: Some("https://www.youtube.com/watch?v=x".into()), via: "panel".into(), ..Default::default() };
+        let segments = r#"[{"start":"0:01","text":"first words"},{"start":"0:10","text":"runs past the end"},{"start":"0:13","text":"after the end"}]"#;
+        assert_eq!(store.attach_transcript(&id, segments, captions::Format::Segments, info.clone()).unwrap(), 2);
+        let media = store.media(&id).unwrap();
+        assert_eq!(media.captions[1].end, 12.0);
+        let kept = media.transcript.unwrap();
+        assert_eq!((kept.format.as_str(), kept.auto_generated, kept.language.as_deref()), ("segments", true, Some("en")));
+        assert!(kept.captured_at > 0);
+        assert_eq!(media.duration, Some(12.0));
+        let hits: i64 = store.read().unwrap().query_row("SELECT count(*) FROM chunks WHERE source_id=? AND kind='caption'", [&id], |r| r.get(0)).unwrap();
+        assert_eq!(hits, 2);
+        // A second attach replaces the first; a page or a bad payload is refused untouched.
+        assert_eq!(store.attach_transcript(&id, "WEBVTT\n\n00:02.000 --> 00:03.000\nManual", captions::Format::Webvtt, Transcript { provider: "vimeo".into(), ..Default::default() }).unwrap(), 1);
+        assert_eq!(store.media(&id).unwrap().captions[0].text, "Manual");
+        assert!(store.attach_transcript(&id, "WEBVTT\n\n", captions::Format::Webvtt, Transcript::default()).is_err());
+        assert!(store.attach_transcript(&id, "[]", captions::Format::Segments, Transcript { url: Some("javascript:x".into()), ..Default::default() }).is_err());
+        assert_eq!(store.media(&id).unwrap().captions[0].text, "Manual");
+        let page = source(&store, "web");
+        assert!(store.attach_transcript(&page, segments, captions::Format::Segments, Transcript::default()).is_err());
     }
     #[test]
     fn persistence_and_search() {

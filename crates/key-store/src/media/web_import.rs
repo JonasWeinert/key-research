@@ -20,19 +20,70 @@ fn escape(s: &str) -> String {
 }
 /// An inert, offline readable copy. Keep structure and safe links; no page CSS, scripts or requests.
 pub fn readable_snapshot(html: &str, url: &str, title: &str) -> Result<String> {
+    snapshot(html, url, title, false)
+}
+
+/// How a page was kept as a source's full text: its article alone, or the whole page.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum PageMode {
+    Article,
+    Page,
+}
+
+/// Whether the page carries the whole article (not just its abstract or a landing page): the
+/// readable part (article, else main) is long and divided into sections, or says it is the
+/// full text (`citation_fulltext_html_url` naming this page, or a References section).
+pub fn has_full_article(html: &str, url: &str) -> bool {
+    let dom = Dom::parse(html);
+    let nodes = dom.descendants(ROOT);
+    let Some(root) = nodes.iter().copied().find(|&n| dom.tag(n) == "article").or_else(|| nodes.iter().copied().find(|&n| dom.tag(n) == "main")) else {
+        return false;
+    };
+    let words = dom
+        .text_without(root, &|n| matches!(dom.tag(n), "script" | "style" | "nav" | "footer" | "aside" | "noscript" | "template"))
+        .split_whitespace()
+        .count();
+    let inside = dom.descendants(root);
+    let headings: Vec<String> = inside.iter().copied().filter(|&n| matches!(dom.tag(n), "h2" | "h3")).map(|n| dom.text(n).trim().to_lowercase()).collect();
+    let sectioned = headings.len() >= 3;
+    let references = headings.iter().any(|h| matches!(h.as_str(), "references" | "bibliography" | "literature cited" | "works cited" | "references and notes"));
+    let bare = |u: &str| u.split(['#', '?']).next().unwrap_or("").trim_end_matches('/').to_string();
+    let says_full = nodes.iter().any(|&n| {
+        dom.tag(n) == "meta" && dom.attr(n, "name").is_some_and(|v| v.eq_ignore_ascii_case("citation_fulltext_html_url")) && dom.attr(n, "content").is_some_and(|c| bare(c) == bare(url))
+    });
+    words >= 1500 && (sectioned || references) || (words >= 800 && (says_full || references))
+}
+
+/// The page as a source's full text: its readable article when the page has the whole
+/// article, else the whole page (body), both inert and offline.
+pub fn page_full_text(html: &str, url: &str, title: &str) -> Result<(String, PageMode)> {
+    if has_full_article(html, url) {
+        Ok((snapshot(html, url, title, false)?, PageMode::Article))
+    } else {
+        Ok((snapshot(html, url, title, true)?, PageMode::Page))
+    }
+}
+
+fn snapshot(html: &str, url: &str, title: &str, whole: bool) -> Result<String> {
     if html.len() > crate::web_meta::MAX_HTML_BYTES {
         return Err("Page exceeds 8 MiB".into());
     }
     let base = super::import::public_url(url)?;
     let dom = Dom::parse(html);
     let nodes = dom.descendants(ROOT);
-    let root = nodes
-        .iter()
-        .copied()
-        .find(|&n| dom.tag(n) == "article")
-        .or_else(|| nodes.iter().copied().find(|&n| dom.tag(n) == "main"))
-        .or_else(|| nodes.iter().copied().find(|&n| dom.tag(n) == "body"))
-        .unwrap_or(ROOT);
+    let body = nodes.iter().copied().find(|&n| dom.tag(n) == "body");
+    let root = if whole {
+        body.unwrap_or(ROOT)
+    } else {
+        nodes
+            .iter()
+            .copied()
+            .find(|&n| dom.tag(n) == "article")
+            .or_else(|| nodes.iter().copied().find(|&n| dom.tag(n) == "main"))
+            .or(body)
+            .unwrap_or(ROOT)
+    };
     let mut body = String::new();
     let mut stack = vec![(root, false)];
     while let Some((id, close)) = stack.pop() {
@@ -255,6 +306,24 @@ mod tests {
                 .id,
             s.id
         );
+    }
+    #[test]
+    fn a_full_article_keeps_its_article_and_a_landing_page_keeps_the_whole_page() {
+        let section = |h: &str| format!("<h2>{h}</h2><p>{}</p>", "evidence ".repeat(400));
+        let full = format!("<html><body><header>Journal header</header><nav>Menu</nav><article><h1>Work</h1>{}{}{}<h2>References</h2><ol><li>Ref</li></ol></article><aside>Related articles</aside></body></html>", section("Introduction"), section("Methods"), section("Results"));
+        assert!(has_full_article(&full, "https://e.org/a"));
+        let (text, mode) = page_full_text(&full, "https://e.org/a", "Work").unwrap();
+        assert_eq!(mode, PageMode::Article);
+        assert!(text.contains("Methods") && !text.contains("Related articles") && !text.contains("Journal header"));
+        let landing = "<html><body><header>Journal header</header><main><h1>Work</h1><section class=abstract><h2>Abstract</h2><p>What it found.</p></section><a href='/pdf'>Download PDF</a></main><aside>Related articles</aside></body></html>";
+        assert!(!has_full_article(landing, "https://e.org/a"));
+        let (text, mode) = page_full_text(landing, "https://e.org/a", "Work").unwrap();
+        assert_eq!(mode, PageMode::Page);
+        assert!(text.contains("Journal header") && text.contains("Related articles") && text.contains("What it found."));
+        // A page that names itself as the full text needs less to count.
+        let declared = format!("<meta name=citation_fulltext_html_url content='https://e.org/a/'><article><p>{}</p></article>", "word ".repeat(900));
+        assert!(has_full_article(&declared, "https://e.org/a"));
+        assert!(!has_full_article(&declared, "https://e.org/other"));
     }
     #[test]
     fn copies_remote_image() {
