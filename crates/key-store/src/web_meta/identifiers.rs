@@ -7,13 +7,33 @@ use regex::Regex;
 use std::{collections::BTreeSet, sync::LazyLock};
 static ARXIV: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(
-        r"(?i)(?:arxiv\s*:\s*|arxiv\.org/(?:abs|pdf)/)([a-z-]+/\d{7}|\d{4}\.\d{4,5})(?:v\d+)?",
+        r"(?i)(?:arxiv\s*:\s*|arxiv\.org/(?:abs|pdf|html)/)([a-z-]+/\d{7}|\d{4}\.\d{4,5})(?:v\d+)?",
     )
     .unwrap()
 });
 static PMID: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?i)(?:PMID\s*:\s*|pubmed\.ncbi\.nlm\.nih\.gov/)(\d{1,9})\b").unwrap()
 });
+static PMCID: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)\b(PMC\d{1,10})\b").unwrap());
+static ISSN: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?i)ISSN\s*:?\s*(\d{4}-?\d{3}[\dX])\b").unwrap());
+fn issn(raw: &str) -> Option<String> {
+    let s = raw.replace('-', "").to_ascii_uppercase();
+    if s.len() != 8 || !s.is_ascii() || !s[..7].bytes().all(|c| c.is_ascii_digit()) {
+        return None;
+    }
+    let last = match s.as_bytes()[7] {
+        b'X' => 10,
+        c if c.is_ascii_digit() => (c - b'0') as u32,
+        _ => return None,
+    };
+    let sum: u32 = s[..7]
+        .bytes()
+        .enumerate()
+        .map(|(i, c)| (c - b'0') as u32 * (8 - i as u32))
+        .sum();
+    ((sum + last) % 11 == 0).then(|| format!("{}-{}", &s[..4], &s[4..]))
+}
 static ISBN: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?i)ISBN(?:-1[03])?\s*:?\s*([\dX][\dX -]{8,24}[\dX])").unwrap());
 
@@ -36,6 +56,16 @@ fn visible(dom: &Dom) -> String {
         {
             continue;
         }
+        if dom.tag(id) == "a" {
+            if let Some(href) = dom.attr(id, "href").filter(|h| {
+                h.contains("doi.org/")
+                    || h.contains("arxiv.org/")
+                    || h.contains("pubmed.ncbi.nlm.nih.gov/")
+                    || h.contains("/PMC")
+            }) {
+                out.push(href);
+            }
+        }
         stack.extend(n.children.iter().rev());
     }
     out.join("\n")
@@ -51,6 +81,8 @@ pub(super) fn extract(dom: &Dom, url: &str, b: &mut Builder) {
         ("arxivId", normalize::arxiv),
         ("pmid", normalize::pmid),
         ("isbn", normalize::isbn),
+        ("pmcid", normalize::pmcid),
+        ("issn", issn),
     ] {
         if let Some((rank, value)) = b.fields.get(key).cloned() {
             b.fields.remove(key);
@@ -71,6 +103,8 @@ pub(super) fn extract(dom: &Dom, url: &str, b: &mut Builder) {
         ),
         (&*PMID, "pmid", normalize::pmid),
         (&*ISBN, "isbn", normalize::isbn),
+        (&*PMCID, "pmcid", normalize::pmcid),
+        (&*ISSN, "issn", issn),
     ] {
         if let Some(id) = re.captures(url).and_then(|c| normalizer(&c[1])) {
             b.put(key, id, 85);

@@ -58,6 +58,16 @@ pub(super) fn extract(dom: &Dom, page: &Url, b: &mut Builder) -> Vec<Hint> {
                         .or_default()
                         .push(v.into_owned());
                 }
+                if pairs
+                    .get("rft.genre")
+                    .and_then(|v| v.first())
+                    .is_some_and(|s| s == "article")
+                {
+                    b.put("itemType", "journalArticle", 40);
+                }
+                if pairs.contains_key("rft.btitle") && !pairs.contains_key("rft.atitle") {
+                    b.put("itemType", "book", 40);
+                }
                 for (k, field) in [
                     ("rft.atitle", "title"),
                     ("rft.btitle", "title"),

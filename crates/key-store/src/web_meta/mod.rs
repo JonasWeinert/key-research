@@ -2,6 +2,7 @@
 mod discovery;
 mod identifiers;
 mod json_ld;
+mod tags;
 
 use crate::{
     Result,
@@ -111,82 +112,12 @@ pub fn extract(html: &str, url: &str) -> Result<Extracted> {
                     .unwrap_or("")
                     .to_ascii_lowercase();
                 let value = clean(dom.attr(id, "content").unwrap_or(""));
-                let (key, rank) = match name.as_str() {
-                    "citation_title" => ("title", 10),
-                    "citation_author" | "dc.creator" | "dcterms.creator" | "author"
-                    | "article:author" => {
-                        b.author(
-                            &value,
-                            match name.as_str() {
-                                "citation_author" => 10,
-                                "dc.creator" | "dcterms.creator" => 20,
-                                "author" => 60,
-                                _ => 70,
-                            },
-                        );
-                        continue;
-                    }
-                    "citation_doi" => ("doi", 10),
-                    "citation_pmid" => ("pmid", 10),
-                    "citation_arxiv_id" => ("arxivId", 10),
-                    "citation_isbn" => ("isbn", 10),
-                    "citation_issn" => ("issn", 10),
-                    "citation_journal_title" => {
-                        b.put("itemType", "journalArticle", 10);
-                        ("containerTitle", 10)
-                    }
-                    "citation_conference_title" => {
-                        b.put("itemType", "conferencePaper", 10);
-                        ("containerTitle", 10)
-                    }
-                    "citation_publication_date" | "citation_date" => ("date", 10),
-                    "citation_volume" => ("volume", 10),
-                    "citation_issue" => ("issue", 10),
-                    "citation_firstpage" => ("pages", 10),
-                    "citation_lastpage" => ("_lastPage", 10),
-                    "citation_publisher" => ("publisher", 10),
-                    "citation_language" => ("language", 10),
-                    "citation_abstract" => ("abstract", 10),
-                    "dc.title" | "dcterms.title" => ("title", 20),
-                    "dc.date" | "dcterms.date" | "dcterms.issued" => ("date", 20),
-                    "dc.publisher" | "dcterms.publisher" => ("publisher", 20),
-                    "dc.description" | "dcterms.abstract" | "dcterms.description" => {
-                        ("abstract", 20)
-                    }
-                    "dc.language" | "dcterms.language" => ("language", 20),
-                    "dc.rights" | "dcterms.rights" => ("rights", 20),
-                    "dc.identifier" | "dcterms.identifier" => {
-                        if let Some(doi) = crate::normalize::doi(&value) {
-                            b.put("doi", doi, 20);
-                        }
-                        continue;
-                    }
-                    "og:title" | "twitter:title" => ("title", 70),
-                    "og:description" | "twitter:description" => ("abstract", 70),
-                    "og:site_name" => ("containerTitle", 70),
-                    "article:published_time" => ("date", 70),
-                    "description" => ("abstract", 80),
-                    _ => continue,
-                };
-                if key == "doi" {
-                    if let Some(doi) = crate::normalize::doi(&value) {
-                        b.put(key, doi, rank);
-                    }
-                } else {
-                    b.put(key, value, rank);
-                }
+                tags::extract(&name, &value, &mut b);
             }
             _ => {}
         }
     }
-    if let Some((_, Value::String(last))) = b.fields.remove("_lastPage") {
-        if let Some((rank, Value::String(first))) = b.fields.get_mut("pages") {
-            if *rank == 10 && *first != last {
-                first.push('–');
-                first.push_str(&last);
-            }
-        }
-    }
+    tags::finish(&mut b);
     json_ld::extract(&dom, &mut b);
     let hints = discovery::extract(&dom, &page, &mut b);
     if let Some((_, Value::String(date))) = b.fields.get("date") {
@@ -201,7 +132,7 @@ pub fn extract(html: &str, url: &str) -> Result<Extracted> {
     identifiers::extract(&dom, url, &mut b);
     let mut candidate = b.finish();
     candidate.attachments = discovery::attachments(&hints);
-    let identifiers = ["doi", "arxivId", "pmid", "isbn"]
+    let identifiers = ["doi", "arxivId", "pmid", "pmcid", "isbn", "issn"]
         .into_iter()
         .filter_map(|k| {
             candidate
@@ -221,6 +152,80 @@ pub fn extract(html: &str, url: &str) -> Result<Extracted> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn publisher_vocabularies() {
+        for html in [
+            "<meta name='PRISM.publicationName' content='Journal'><meta name='prism:volume' content='8'><meta name='PRISM.number' content='2'><meta name='prism.startingPage' content='10'><meta name='prism.endingPage' content='19'><meta name='PRISM.doi' content='doi:10.1234/ABC'>",
+            "<meta name='bepress_citation_journal_title' content='Journal'><meta name='bepress_citation_volume' content='8'><meta name='bepress_citation_issue' content='2'><meta name='bepress_citation_firstpage' content='10'><meta name='bepress_citation_lastpage' content='19'><meta name='bepress_citation_doi' content='10.1234/ABC'>",
+            "<meta name='eprints.publication' content='Journal'><meta name='eprints.volume' content='8'><meta name='eprints.number' content='2'><meta name='eprints.pagerange' content='10–19'><meta name='eprints.id_number' content='10.1234/ABC'>",
+        ] {
+            let c = extract(html, "https://e.org/work").unwrap().candidate;
+            for (key, expected) in [
+                ("containerTitle", "Journal"),
+                ("volume", "8"),
+                ("issue", "2"),
+                ("pages", "10–19"),
+                ("doi", "10.1234/abc"),
+            ] {
+                assert_eq!(c.fields[key], expected, "{key}: {html}");
+            }
+        }
+        let c = extract("<meta name='DC:Title' content='Title'><meta name='dc.title.subtitle' content='Subtitle'><meta name='DCTERMS:issued' content='2024-02-01'><meta name='DC:creator' content='Jane Doe'><meta name='citation_author_institution' content='University'><meta name='citation_conference_title' content='Conference'><meta name='citation_journal_title' content='Journal'>", "https://e.org").unwrap().candidate;
+        assert_eq!(c.fields["title"], "Title: Subtitle");
+        assert_eq!(c.fields["date"], "2024-02-01");
+        assert_eq!(c.fields["itemType"], "conferencePaper");
+        assert_eq!(c.authors, ["Jane Doe"]);
+        assert_eq!(c.properties["authorInstitutions"][0], "University");
+        for (tag, ty) in [
+            ("citation_isbn", "book"),
+            ("citation_book_title", "bookSection"),
+            ("citation_dissertation_institution", "thesis"),
+            ("citation_technical_report_institution", "report"),
+        ] {
+            let c = extract(
+                &format!("<meta name='{tag}' content='9780262033848'>"),
+                "https://e.org",
+            )
+            .unwrap()
+            .candidate;
+            assert_eq!(c.fields["itemType"], ty);
+        }
+        let c = extract("<meta name=citation_title content='Highwire'><meta name=DC.Title content='DC'><meta property=og:title content='Social'><meta name=dc.contributor content='Contributor'><meta name=dc.creator content='Creator'>", "https://e.org").unwrap().candidate;
+        assert_eq!(c.fields["title"], "Highwire");
+        assert_eq!(c.authors, ["Creator"]);
+    }
+    #[test]
+    fn extended_identifiers() {
+        let e = extract("<p>PMCID: PMC1182327; ISSN: 1476-4687</p><a href='https://doi.org/10.1234/ABC'>Article</a><section id=references><p>PMCID: PMC9999999</p><a href='https://doi.org/10.9999/wrong'>Reference</a></section>", "https://e.org").unwrap();
+        assert_eq!(e.identifiers["pmcid"], "PMC1182327");
+        assert_eq!(e.identifiers["issn"], "1476-4687");
+        assert_eq!(e.identifiers["doi"], "10.1234/abc");
+        let e = extract("<meta name=citation_pmcid content='PMC1182327'><meta name=prism.issn content='14764687'><meta name=citation_isbn content='978-0-262-03384-8'>", "https://arxiv.org/html/1706.03762v7").unwrap();
+        assert_eq!(e.identifiers["arxivId"], "1706.03762");
+        assert_eq!(e.identifiers["pmcid"], "PMC1182327");
+        assert_eq!(e.identifiers["issn"], "1476-4687");
+        assert_eq!(e.identifiers["isbn"], "9780262033848");
+        for invalid in ["1234-5678", "éééé", "1476468Z"] {
+            assert!(
+                !extract(
+                    &format!("<meta name=citation_issn content='{invalid}'>"),
+                    "https://e.org"
+                )
+                .unwrap()
+                .identifiers
+                .contains_key("issn")
+            );
+        }
+        assert_eq!(
+            extract(
+                "<title>Just a moment...</title>",
+                "https://doi.org/10.1016/S0140-6736(20)30183-5"
+            )
+            .unwrap()
+            .identifiers["doi"],
+            "10.1016/s0140-6736(20)30183-5"
+        );
+    }
     #[test]
     fn identifiers() {
         let e = extract("<main><p>doi:10.1234/ABC</p><p>arXiv:2401.12345v2</p><p>PMID: 001234</p><p>ISBN: 978-0-262-03384-8</p><section id=references>doi:10.9999/wrong</section></main><script>doi:10.2222/script</script>", "https://e.org/article").unwrap();
