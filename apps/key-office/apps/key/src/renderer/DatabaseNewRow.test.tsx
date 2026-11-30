@@ -31,3 +31,16 @@ it("offers adding from the library from the new row menu", async () => {
   await act(async () => item.click());
   expect(add).toHaveBeenCalledOnce();
 });
+it("allows retrying when the first row could not be added", async () => {
+  const create = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+  await act(async () => root.render(<DatabaseNewRow empty focused onCreate={create} onAddFromLibrary={() => {}} />));
+  const input = host.querySelector("input")!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "A");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    await Promise.resolve();
+  });
+  await act(async () => { input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); });
+  expect(create).toHaveBeenCalledTimes(2);
+  expect(create).toHaveBeenLastCalledWith("A");
+});

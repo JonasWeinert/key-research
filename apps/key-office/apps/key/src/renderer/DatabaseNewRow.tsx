@@ -4,7 +4,7 @@ import { Icon } from "./icons";
 import { DatabaseAddMenu } from "./DatabaseAddMenu";
 
 /** An empty table can start its first row without a separate click. */
-export function DatabaseNewRow({ empty, focused, onCreate, onAddFromLibrary }: { empty: boolean; focused: boolean; onCreate: (title?: string) => void; onAddFromLibrary: () => void }) {
+export function DatabaseNewRow({ empty, focused, onCreate, onAddFromLibrary }: { empty: boolean; focused: boolean; onCreate: (title?: string) => void | Promise<boolean>; onAddFromLibrary: () => void }) {
   const input = useRef<HTMLInputElement>(null);
   const composing = useRef(false);
   const submitted = useRef(false);
@@ -13,7 +13,12 @@ export function DatabaseNewRow({ empty, focused, onCreate, onAddFromLibrary }: {
   useEffect(() => {
     if (empty && focused && document.activeElement === document.body) input.current?.focus();
   }, [empty, focused]);
-  const create = (title?: string) => { if (!submitted.current) { submitted.current = true; onCreate(title); } };
+  const create = (title?: string) => {
+    if (submitted.current) return;
+    submitted.current = true;
+    const result = onCreate(title);
+    if (result) void result.then(success => { if (!success) submitted.current = false; }, () => { submitted.current = false; });
+  };
   if (!empty) return <div className="key-db-new-row-wrap"><Button type="button" className="key-db-new-row" aria-keyshortcuts="Meta+Enter Control+Enter" onClick={() => onCreate()}><Icon name="plus" size={13} /> New</Button><DatabaseAddMenu label="New row options" onAddFromLibrary={onAddFromLibrary} /></div>;
   return <div className="key-db-new-row key-db-new-row-input">
     <Icon name="plus" size={13} />

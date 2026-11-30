@@ -390,6 +390,9 @@ what you touched until the last phase.
 
 ## Progress and deviations
 
+- Phase 7.4 fixes retrying a failed first-row insertion when failure arrives before
+  the optimistic row paints. Five focused files (22 tests) and Electron typecheck passed.
+
 - Phase 7.4 connects `library-sources-changed` to database windows and custom layouts,
   scoped by workspace, and refreshes open row sheets and their sub-items without
   replacing an in-progress body or pending checks. The sub-item sheet now replaces

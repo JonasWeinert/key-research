@@ -246,7 +246,7 @@ export default function UserDatabasePage(
     relative?: { id: string; index: number; below: boolean; copy?: { cells: Record<string, unknown>; body: string } },
     initialTitle?: string,
   ) => {
-    if (!client) return;
+    if (!client) return Promise.resolve(false);
     showTitleColumn();
     const targetSpec = manualOrder ? spec : {};
     if (!manualOrder) {
@@ -288,9 +288,10 @@ export default function UserDatabasePage(
     setPosition({ row: index, column: 0 });
     client.setViewport(targetSpec, index, 40, focused ? "foreground" : "visible");
     setRevealScroll(index);
-    void operation.catch(() => {
+    return operation.then(() => true, () => {
       setNewRow((current) => current === id ? undefined : current);
       reportError("Could not add the row. Try again.");
+      return false;
     });
   };
   const removeRows = (rows: Map<string, number>) => {
