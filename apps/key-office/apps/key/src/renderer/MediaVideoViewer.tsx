@@ -1,3 +1,4 @@
+import {registerCommand} from "./media-commands";
 import React, { useEffect, useRef, useState } from "react";
 import { embedCommand, embedTime, formatTime, safePlayback, videoKey } from "./media-video";
 import type { Playback } from "./media-video";
@@ -11,6 +12,10 @@ export function MediaVideoViewer({ playback, title, seek, onTime, onAnnotate }: 
  useEffect(()=>{if(seek&&safe?.mode==="embed")send("seek",seek.start);},[seek,playback.url]);
  useEffect(()=>{setError("");setRangeStart(undefined);setTime(0);},[playback.url]);
  useEffect(()=>{const v=video.current;if(!v||!seek)return;const apply=()=>{v.currentTime=seek.start;v.pause();};if(v.readyState>0)apply();else v.addEventListener("loadedmetadata",apply,{once:true});return()=>v.removeEventListener("loadedmetadata",apply);},[seek,playback.url]);
+ useEffect(()=>{const enabled=()=>!!(video.current?.parentElement||frame.current?.parentElement)?.contains(document.activeElement);const actions=[
+ {id:"media.video.playPause",title:"Play or pause",keys:["Space"],run:()=>{const v=video.current;if(v){if(v.paused)void v.play().catch(e=>setError(String(e)));else v.pause();}else send(paused.current?"play":"pause");}},
+ {id:"media.video.annotate",title:"Annotate timestamp",keys:["a"],run:()=>onAnnotate?.({kind:"time",start:video.current?.currentTime??time})},
+ ];const cleanup=actions.map(s=>registerCommand({...s,category:"Media",when:"media.video",keys:{mac:s.keys,other:s.keys},enabled}));return()=>cleanup.forEach(f=>f());},[playback.url,onAnnotate,time]);
  if(!safe)return <p role="alert">This video address is not supported.</p>;
 
  return <section className="kx-media" aria-label="Video reader" tabIndex={0} onKeyDown={e=>{if(safe.mode!=="embed"||e.target!==e.currentTarget)return;const next=videoKey(e.key,time,Infinity,paused.current);if(!next)return;e.preventDefault();if(next.time!==undefined)send("seek",next.time);if(next.paused!==undefined)send(next.paused?"pause":"play");}}>

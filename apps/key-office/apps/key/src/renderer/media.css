@@ -22,3 +22,7 @@
 .kx-media-annotations blockquote { margin: 8px 0; white-space: pre-wrap; }
 .kx-media-annotations textarea { display: block; resize: vertical; min-height: 64px; width: 100%; box-sizing: border-box; font: inherit; color: var(--kx-text); background: var(--kx-bg); border: 1px solid var(--kx-line-strong); border-radius: 6px; padding: 8px; }
 .kx-media-caption-import { display: block; margin: 12px; }
+.kx-media-import { padding: 24px; color: var(--kx-text); }
+.kx-media-import label { display: grid; gap: 6px; }
+.kx-media-import input { padding: 8px; min-width: 320px; color: var(--kx-text); background: var(--kx-bg); border: 1px solid var(--kx-line-strong); border-radius: 6px; font: inherit; }
+.kx-media-import footer { display: flex; justify-content: flex-end; gap: 8px; padding-top: 20px; }

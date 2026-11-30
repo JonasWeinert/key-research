@@ -7,6 +7,17 @@ fn field<T: DeserializeOwned>(args: &Value, key: &str) -> Result<T> {
 }
 pub fn dispatch(store: &Store, command: &str, args: &Value) -> Option<Result<Value>> {
     Some(match command {
+        "store_media_import_file" => (|| { let source=store.import_media_file(std::path::Path::new(&field::<String>(args,"path")?), field::<Option<String>>(args,"title")?.as_deref(),json!({"kind":"media-file"}))?;if let Some(collection)=field::<Option<String>>(args,"collectionId")? {store.set_membership(&collection,std::slice::from_ref(&source.id),true)?;} Ok(json!(store.source(&source.id)?)) })(),
+        "store_source_import_url" => (|| {
+            let url:String=field(args,"url")?;let title=field::<Option<String>>(args,"title")?.unwrap_or_else(||url.clone());
+            let origin=json!({"kind":"url","url":url});
+            let source=if key_store::media::import::url_kind(&url)?=="video" {store.import_media_video_url(&url,&title,origin)?} else {
+                let mut candidate=key_store::web_meta::extract("",&url)?.candidate;candidate.fields.insert("title".into(),json!(title));
+                store.ingest(&key_store::ingest::IngestRequest{candidate,origin,..Default::default()})?.source.ok_or("No imported source")?
+            };
+            if let Some(collection)=field::<Option<String>>(args,"collectionId")? {store.set_membership(&collection,std::slice::from_ref(&source.id),true)?;}
+            Ok(json!(store.source(&source.id)?))
+        })(),
         "store_web_meta_extract" => (|| {
             serde_json::to_value(key_store::web_meta::extract(&field::<String>(args,"html")?, &field::<String>(args,"url")?)?).map_err(|e| e.to_string())
         })(),
@@ -27,6 +38,16 @@ pub fn dispatch(store: &Store, command: &str, args: &Value) -> Option<Result<Val
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn imports_media_through_dispatch() {
+        let dir=tempfile::tempdir().unwrap();let store=Store::open(dir.path().join("store")).unwrap();
+        let path=dir.path().join("image.dat");std::fs::write(&path,b"\x89PNG\r\n\x1a\nfixture").unwrap();
+        let collection=store.create_collection("Media",None,None).unwrap();
+        let source=dispatch(&store,"store_media_import_file",&json!({"path":path,"collectionId":collection.id})).unwrap().unwrap();
+        assert_eq!(source["kind"],"image");assert_eq!(source["collections"][0],collection.id);
+        let video=dispatch(&store,"store_source_import_url",&json!({"url":"https://youtu.be/abcdefghijk"})).unwrap().unwrap();assert_eq!(video["kind"],"video");
+        let web=dispatch(&store,"store_source_import_url",&json!({"url":"https://example.org/article"})).unwrap().unwrap();assert_eq!(web["kind"],"web");
+    }
     #[test]
     fn extraction_and_media_dispatch() {
         let dir = tempfile::tempdir().unwrap(); let store = Store::open(dir.path()).unwrap();

@@ -1,3 +1,4 @@
+import { registerCommand } from "./media-commands";
 import React, { useEffect, useRef, useState } from "react";
 import { fitScale, focusRegion, imagePoint, initialImageView, regionBetween, zoomImage } from "./media-image";
 import type { MediaAnnotation, RegionAnchor } from "./media-types";
@@ -10,6 +11,12 @@ export function MediaImageViewer({ src, title, width = 800, height = 600, annota
   useEffect(() => { const el=element.current; if (!el) return; const observer=new ResizeObserver(() => { const r=el.getBoundingClientRect(); if(r.width&&r.height) setViewport({width:r.width,height:r.height}); }); observer.observe(el); return () => observer.disconnect(); }, []);
   useEffect(() => {setView(initialImageView);setError("");setSize({width,height});},[src,width,height]);
   useEffect(()=>{if(focus)setView(v=>focusRegion(v,focus,size.width,size.height,viewport.width,viewport.height));},[focus,size.width,size.height,viewport.width,viewport.height]);
+  useEffect(()=>{const enabled=()=>!!element.current?.parentElement?.contains(document.activeElement);const specs=[
+    {id:"media.image.zoomIn",title:"Zoom in",keys:["+"],run:()=>setView(v=>zoomImage(v,1.25))},
+    {id:"media.image.zoomOut",title:"Zoom out",keys:["-"],run:()=>setView(v=>zoomImage(v,1/1.25))},
+    {id:"media.image.fit",title:"Fit image",keys:["0"],run:()=>setView(v=>({...initialImageView,rotation:v.rotation}))},
+    {id:"media.image.rotate",title:"Rotate image",keys:["r"],run:()=>setView(v=>({...v,rotation:(v.rotation+90)%360,panX:0,panY:0}))},
+  ];const cleanup=specs.map(s=>registerCommand({...s,category:"Media",when:"media.image",keys:{mac:s.keys,other:s.keys},enabled}));return()=>cleanup.forEach(f=>f());},[]);
   const point = (event: React.PointerEvent) => { const r=element.current!.getBoundingClientRect(); return imagePoint(event.clientX-r.left,event.clientY-r.top,size.width,size.height,viewport.width,viewport.height,view); };
   const scale=fitScale(size.width,size.height,viewport.width,viewport.height,view.rotation)*view.zoom;
   return <section className="kx-media" aria-label="Image reader">
@@ -18,7 +25,7 @@ export function MediaImageViewer({ src, title, width = 800, height = 600, annota
       <button onClick={() => setView(v => ({...initialImageView,rotation:v.rotation}))}>Fit</button><button onClick={() => setView(v => ({...v,rotation:(v.rotation+90)%360,panX:0,panY:0}))}>Rotate</button>
       {onSelect && <button aria-pressed={select} onClick={() => setSelect(v => !v)}>Annotate region</button>}
     </div>
-    <div className="kx-media-image-viewport" ref={element} tabIndex={0} aria-label="Image canvas" data-selecting={select} onKeyDown={e => { if(e.key==="+"||e.key==="=")setView(v=>zoomImage(v,1.25));else if(e.key==="-")setView(v=>zoomImage(v,1/1.25));else if(e.key==="0")setView(initialImageView);else if(e.key==="Escape"){setDraft(undefined);drag.current=undefined;}else return;e.preventDefault(); }}
+    <div className="kx-media-image-viewport" ref={element} tabIndex={0} aria-label="Image canvas" data-selecting={select} onKeyDown={e => { if(e.key==="+"||e.key==="=")setView(v=>zoomImage(v,1.25));else if(e.key==="-")setView(v=>zoomImage(v,1/1.25));else if(e.key==="0")setView(v=>({...initialImageView,rotation:v.rotation}));else if(e.key==="r")setView(v=>({...v,rotation:(v.rotation+90)%360,panX:0,panY:0}));else if(e.key==="Escape"){setDraft(undefined);drag.current=undefined;}else return;e.preventDefault(); }}
       onPointerDown={e => { if(e.button!==0)return; if((e.target as HTMLElement).closest("button"))return; e.currentTarget.setPointerCapture(e.pointerId);drag.current={x:e.clientX,y:e.clientY,panX:view.panX,panY:view.panY,start:point(e)}; }}
       onPointerMove={e => {const d=drag.current;if(!d)return;if(select)setDraft(regionBetween(d.start,point(e)));else setView(v=>({...v,panX:d.panX+e.clientX-d.x,panY:d.panY+e.clientY-d.y}));}}
       onPointerUp={e => {const d=drag.current;if(d&&select){const a=regionBetween(d.start,point(e));if(a)onSelect?.(a);}drag.current=undefined;setDraft(undefined);if(e.currentTarget.hasPointerCapture(e.pointerId))e.currentTarget.releasePointerCapture(e.pointerId);}}

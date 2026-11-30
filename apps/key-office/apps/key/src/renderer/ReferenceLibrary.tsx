@@ -1,3 +1,4 @@
+import { MediaImport } from "./MediaImport";
 import { cancelFindPdfs, useFindPdfRun } from "./find-pdf";
 import { openFile } from "./office/open";
 import { prepareReferences, preparedReferences } from "./cite";
@@ -740,6 +741,7 @@ export default function ReferenceLibrary({
       style={{ "--kx-inspector-width": `${inspectorWidth}px` } as React.CSSProperties}
       aria-label="Library"
       onKeyDown={onKeyDown}
+      onPaste={(e)=>{if((e.target as HTMLElement).closest("input,textarea,[contenteditable=true]"))return;if(e.clipboardData.files.length||/^https?:\/\/\S+$/i.test(e.clipboardData.getData("text/plain").trim())){e.preventDefault();void importDropped(e.clipboardData);}}}
       onDragOver={(e) => {
         if (hasExternalDrop(e.dataTransfer)) {
           e.preventDefault();
@@ -800,6 +802,7 @@ export default function ReferenceLibrary({
                 document.querySelector<HTMLElement>(search ? ".kx-results" : ".kx-list")?.focus();
               }}
             />
+            <MediaImport invoke={invoke} workspaceId={workspaceId} collectionId={collectionId} onAdded={source=>{void load(0);onOpen(source);}} />
             <AddMenu
               onAdd={() => setAdding("")}
               onFiles={() =>

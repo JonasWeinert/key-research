@@ -1,7 +1,6 @@
 // Cross-references between items (the `store_links` / `store_link_targets` host commands):
 // what the link picker offers, and how a link opens what it points at.
 import { bridge, type Invoke, type Source } from "./library-api";
-import { moveSource } from "./source-move";
 import { openItemAt, type Placement } from "./item-actions";
 import { hasItemDrag, itemFromHref, type DraggedItem, type ItemKind, type ItemLink, type SourceRef } from "./note-editor";
 import { libraryChanged } from "./library-nav";
@@ -127,8 +126,7 @@ function createWebSources(invoke: Invoke, workspaceId: string, urls: string[], c
       // The source move: a link the library has (by its normalised address, or the DOI or arXiv
       // id it is) is that source, filed here too, not a second copy.
       .map(async (url) => {
-        const out = await moveSource(invoke, workspaceId, { kind: "web", itemType: "webpage", title: url, url }, { kind: "link", label: "a dropped link", url }, { collectionId: collectionId ?? null });
-        return out.source ?? invoke<Source>("store_source", { id: out.sourceId }, workspaceId);
+        return invoke<Source>("store_source_import_url", { url, collectionId: collectionId ?? null }, workspaceId);
       }),
   );
 }

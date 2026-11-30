@@ -31,8 +31,8 @@ export function serveNoteMedia(registry: Registry) {
       return net.fetch(pathToFileURL(join(workspace.root, ".key", "media", parts[0])).toString()).catch(notFound);
     if (parts.length === 2 && parts[0] === "source") {
       const source = await registry.invoke<{ kind?: string; filePath?: string } | null>("store_source", { id: parts[1] }, workspace.id).catch(() => null);
-      if (source?.kind !== "image" || !source.filePath) return notFound();
-      return net.fetch(pathToFileURL(source.filePath).toString()).catch(notFound);
+      if (!source || !["image", "video", "audio"].includes(source.kind || "") || !source.filePath) return notFound();
+      return net.fetch(pathToFileURL(source.filePath).toString(), { headers: request.headers }).catch(notFound);
     }
     return notFound();
   });

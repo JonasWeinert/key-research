@@ -86,7 +86,7 @@ Check free disk space before builds; stop below 25 GB.
 - [x] 11 Add local video and allowlisted host playback, speed and keyboard controls — test: `media-video.test.ts` and `MediaVideoViewer.test.tsx`.
 - [x] 12 Follow and seek captions, create/edit/delete time and transcript annotations — test: `media-transcript.test.ts`.
 - [x] 13 Add shared annotation list, region/time comments and source links — test: `media-annotations.test.tsx`.
-- [ ] 14 Route source tabs/import/drop/paste into the media readers and register commands — test: `media-routing.test.ts`.
+- [x] 14 Route source tabs/import/drop/paste into the media readers and register commands — test: `media-routing.test.ts`.
 - [ ] 15 Wire Rust HTML extraction into web import/clip ingestion and existing lookup — test: host extraction/ingest fixture and web import Vitest.
 - [ ] 16 Add searchable/citable anchors and note-link reveal for each medium — test: media search and anchor reveal fixtures.
 - [ ] 17 Inspect static media specimens in light and dark and fix observed issues — test: headless screenshot/DOM assertions; record paths and limitations.

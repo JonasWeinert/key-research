@@ -740,6 +740,11 @@ impl Library {
         if !path.is_file() {
             return Err(format!("{} is not a file", path.display()));
         }
+        if expected_hash.is_none() && key_store::media::import::is_media_file(path)? {
+            let source=self.store.import_media_file(path,None,json!({"kind":"file-import"}))?;
+            if let Some(collection)=collection {self.store.set_membership(collection,std::slice::from_ref(&source.id),true)?;}
+            return Ok(json!({"id":source.id,"hash":source.file_hash(),"title":source.title()}));
+        }
         let hash = key_index::file_hash(path)?;
         if let Some(expected) = expected_hash {
             if expected != hash {

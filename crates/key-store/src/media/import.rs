@@ -109,3 +109,6 @@ mod tests {
         assert_eq!(store.import_media_video_url("https://youtu.be/abcdefghijk","Video",json!({"kind":"paste"})).unwrap().id,first.id);
     }
 }
+
+pub fn is_media_file(path:&Path)->Result<bool>{let mut file=File::open(path).map_err(e)?;let mut bytes=[0;32];let n=file.read(&mut bytes).map_err(e)?;Ok(format(&bytes[..n]).is_some())}
+pub fn url_kind(raw:&str)->Result<&'static str>{let url=public_url(raw)?;let host=url.host_str().unwrap_or("");if matches!(host,"youtube.com"|"www.youtube.com"|"m.youtube.com"|"youtu.be"|"vimeo.com"|"www.vimeo.com"|"player.vimeo.com")||[".mp4",".webm",".mov",".m4v"].iter().any(|e|url.path().to_ascii_lowercase().ends_with(e)){Ok("video")}else if [".png",".jpg",".jpeg",".gif",".webp",".tif",".tiff",".avif"].iter().any(|e|url.path().to_ascii_lowercase().ends_with(e)){Ok("image")}else{Ok("web")}}

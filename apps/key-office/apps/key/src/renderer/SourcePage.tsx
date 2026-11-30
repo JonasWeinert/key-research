@@ -3,6 +3,7 @@
 // followed by the PDF's highlights (each quotable into the note) and any further notes.
 // Opened beside the PDF reader for sources that have one, and as the library's details
 // panel (`variant="side"`), so a source looks the same wherever it is shown.
+import { MediaSourceReader } from "./MediaSourceReader";
 import { openFile as openFileInKey } from "./office/open";
 import { AnnotationText } from "./annotation-text";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -844,12 +845,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
       }
       title={<AutoText className="kx-inspector-title kx-source-page-title kx-note-title" label="Title" value={source.title || ""} placeholder="Untitled" onCommit={(title) => void save({ title })} />}
     >
-        {source.kind === "image" && source.filePath && (
-          // served by the shell from the linked file, so the page shows what the source is
-          <figure className="kx-source-image">
-            <img src={`key-media://${workspaceId.toLowerCase()}/source/${encodeURIComponent(source.id)}`} alt={source.title || ""} onDoubleClick={() => void libraryBridge().openPath(source.filePath!)} />
-          </figure>
-        )}
+        {(source.kind === "image" || source.kind === "video") && <MediaSourceReader invoke={invoke} workspaceId={workspaceId} sourceId={source.id} />}
         {error && <p className="kx-inline-error">{error}</p>}
         {(!source.filePath || (isSavedPage && !hasPdf)) && canFindPdf && (
           <div className="kx-find-pdf" role="group" aria-label="PDF" data-busy={finding === "busy" || inRun || undefined}>
