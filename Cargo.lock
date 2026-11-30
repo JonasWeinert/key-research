@@ -2599,17 +2599,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "key-endnote"
-version = "0.1.0"
-dependencies = [
- "key-store",
- "rusqlite",
- "serde",
- "serde_json",
- "tempfile",
-]
-
-[[package]]
 name = "key-extension-package"
 version = "0.1.0"
 dependencies = [
@@ -2817,17 +2806,6 @@ dependencies = [
  "tempfile",
  "unicode-normalization",
  "url",
-]
-
-[[package]]
-name = "key-zotero"
-version = "0.1.0"
-dependencies = [
- "key-store",
- "rusqlite",
- "serde",
- "serde_json",
- "tempfile",
 ]
 
 [[package]]
