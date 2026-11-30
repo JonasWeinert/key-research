@@ -767,3 +767,100 @@ notes contracts and controls; then item 13, in order.
 
 New ticks this run: **12g, 12i, 12j, 12l, 12o, 12q**.
 Awaiting reviewer diff: **12k, 12m, 12n, 12p**. Still open: **12k, 12m, 12n, 12p, 12–19**.
+
+
+2026-11-30, run 7:
+
+- Started clean at `90f53613`; no unfinished work was discarded. Read the program,
+  stream list, this brief, app guidance, Office actions and keyboard coverage. The
+  stream list still contains A0–A5 only. Free space stayed at 121 GB. Cargo target and
+  dev/test profile variables were retained; all Rust builds were debug. No dependency,
+  licence, schema migration or vendor change.
+- The supplied reviewer diff covers all four pending migrations from run 6: all 110
+  light/dark images match at channel tolerance 8, zero changed pixels. Re-ran their
+  four real control/adapter suites (18 cases), then ticked 12k/m/n/p in `33310fe2`.
+  Their separately committed implementations and tests remain recorded in run 6.
+- Completed and committed 12r (`fb2b477b`), 12s (`772bed33`), 12t (`e1723345`) and
+  12w (`a8daddf6`), each after its portable/schema/routes and real-host tests passed.
+  The desktop catalogue now has 102 actions: 26 new fill actions plus three shared
+  item-link/target/highlight-use reads. Their typed renderer mirror was added too.
+  Inputs are closed, including defaultable recipe/rule fields; original JSON retains
+  omitted/null/false/empty distinctions, negative signed token/settle inputs and list
+  order. Recipe defaults, semantic validation and scope precedence stay in key-store.
+- Real-host tests cover recipe defaults/normalization, saved automatic dates, safe
+  export/import, eligible scopes; ordered/deduplicated sources, local rule proposals,
+  provider-answer evidence and tokens, sample/history rules, review edits including
+  false, rejection, changed-since guards and undo; edited/stale cell provenance,
+  automatic candidates, refill filters, keep/use-answer and exact journal restoration.
+  Provider answers are literal fixtures. No provider, network metadata lookup or model
+  is called. Stored run status/create actions explicitly do not start or abort main's
+  provider driver. Reads that synchronize provenance declare their mutation in specs.
+- The shared link test proves why the action must call full host dispatch: the host
+  enriches database-row targets and backlinks with workspace metadata beyond the base
+  store. It checks row anchors/titles, bound-source backlinks, note title updates,
+  own-source-note exclusions, highlight uses and deleted-note cleanup. A real highlight
+  is installed through the existing host command: broken external highlight links are
+  correctly excluded from uses. Unknown kind strings retain existing filter semantics.
+- Committed three migrations, all **AWAITING DIFF**: 12u (`4b286abf`), 12v (`f6e760b0`)
+  and 12x (`9a753213`). Eight fill cases, seven shared-item cases and four link cases
+  passed before and after their migrations. The after fixtures reject supported legacy
+  calls, with no fallback. No CSS, visible labels or rendered markup changed.
+- Fill controls retain gallery sharing/import, ordered scopes, stale-estimate suppression,
+  false edits, lazy evidence, errors/retry, local save notifications, provenance debounce,
+  keep/use-answer and refill cancellation. Pause/resume/cancel, cost estimation and run
+  start retain main's driver and explicit workspace; polling/events clean up. Shared
+  helpers retain pending-description caching, workspace isolation/invalidation, missing
+  labels, source/highlight pages, closed-note append and exact undo, live-editor delegation,
+  top-level Inbox lookup/create, bibliography ordering and document-anchor opening/fallback.
+  Existing untitled-note previews use collapsed body text; this is preserved. Link and
+  highlight adapters retain exact ids, picker defaults, ordered kinds and error propagation.
+- Inspected PDF reader preload, authorization and actual ready payload: it exposes the
+  same action caller, and main supplies the bound view's workspace. This supports the
+  shared highlight adapter without changing PDF toolbar/UI commands. Specimen hosts now
+  answer the migrated actions explicitly, including the web reader's highlight-use call.
+- Passed: all 46 portable Rust tests; all 16 real-host action tests; 84 fill-area focused
+  Vitest cases, 17 fill/command callback cases, 98 item-area regressions and the final 83
+  cases across 12 item/link/fill/note/media/view/specimen/main files; the separate 20 main/
+  contract cases; ten Node inventory/surface/harness/pixel-diff tests; deterministic
+  inventory regeneration/check; full workspace typecheck; theme check; Electron bundle
+  build (no launch); main-view and web-reader static Vite builds; fresh-index whitespace
+  and status checks. Suite counts overlap and are not added together. Existing unrelated
+  key-review/dead-code and Vite chunk/dynamic-import warnings remain. The host reports
+  llama-server is not bundled. No listener, Electron/browser window, native focus action
+  or Dock application was started.
+- Logs: `/tmp/key-b1-fill-recipes-portable.log`, `/tmp/key-b1-fill-recipes-schema.log`,
+  `/tmp/key-b1-fill-recipes-host.log`, `/tmp/key-b1-fill-runs-portable.log`,
+  `/tmp/key-b1-fill-runs-host.log`, `/tmp/key-b1-fill-cells-portable.log`,
+  `/tmp/key-b1-fill-cells-host.log`, `/tmp/key-b1-fill-before.log`,
+  `/tmp/key-b1-fill-final-vitest.log`, `/tmp/key-b1-fill-callbacks.log`,
+  `/tmp/key-b1-items-before.log`, `/tmp/key-b1-items-final-vitest.log`,
+  `/tmp/key-b1-links-portable.log`, `/tmp/key-b1-links-host.log`,
+  `/tmp/key-b1-links-before.log`, `/tmp/key-b1-links-after.log`,
+  `/tmp/key-b1-links-typecheck.log`, `/tmp/key-b1-links-contract.log`,
+  `/tmp/key-b1-run7-final-host.log`, `/tmp/key-b1-run7-final-vitest.log`,
+  `/tmp/key-b1-run7-scripts.log`, `/tmp/key-b1-run7-theme.log`,
+  `/tmp/key-b1-run7-build.log`, `/tmp/key-b1-run7-specimen.log` and
+  `/tmp/key-b1-run7-web-specimen.log`. Static outputs: `/tmp/key-b1-run7-specimen`
+  and `/tmp/key-b1-run7-web-specimen`.
+- Personally inspected certified library-list, source-inspector and web-reader PNGs in
+  both themes (six images), and rechecked all 110 baseline hashes at `b8300ae2`.
+  This is baseline inspection, not fresh current-tree visual proof. The reviewer must
+  capture the current tree against `target/key-baselines` before ticking 12u/v/x.
+  The frozen set does not independently exercise the fill wizard/review/cell popover,
+  link errors or cross-window changes; behavior tests cover those paths. Actual native
+  focus/accelerators, cross-WebContents transport, OS clipboard, IME and native undo
+  ordering retain their documented integration limits. No whole-area completion claimed.
+- Updated the inventory: 481 unique host commands, 1,113 invocation sites (80 dynamic),
+  146 registrations (18 dynamic) and 152 typed library calls. It remains a static audit
+  aid. Grouped completed contract/checklist entries with their original evidence retained
+  to keep 25 entries. Item 12 still contains main's provider driver, shell UI verbs,
+  remaining workspace-property surfaces and note/editor commands. Items 13–19 retain
+  files/media/import/citations, databases, canvas/review, Vim, components and final audit.
+- Normal worktree index locking remains denied. Commits used fresh temporary HEAD indexes,
+  unsigned commit-tree and compare-and-swap branch updates through the writable common
+  Git directory. Fresh-index checks verify actual committed contents. The normal index
+  is stale: the reviewer should run `git reset --mixed HEAD` outside this sandbox before
+  clean-checkout capture. This refresh changes no working files.
+
+New ticks this run: **12k, 12m, 12n, 12p, 12r, 12s, 12t, 12w**.
+Awaiting reviewer diff: **12u, 12v, 12x**. Still open: **12u, 12v, 12x, 12–19**.
