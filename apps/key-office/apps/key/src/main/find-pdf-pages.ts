@@ -52,6 +52,9 @@ export interface FindPdfBanner {
   snapshot: boolean;
   busy?: "saving";
   error?: string;
+  /** Key is fetching the PDF in the background meanwhile (the reader asked for this article):
+   * the tab becomes its reader when it comes. */
+  fetching?: boolean;
 }
 interface Kept {
   workspaceId: string;

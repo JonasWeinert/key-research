@@ -55,6 +55,7 @@ contextBridge.exposeInMainWorld("key", {
   readerAnalysis: () => ipcRenderer.invoke("key:reader-analysis"),
   readerReanalyze: () => ipcRenderer.invoke("key:reader-reanalyze"),
   readerOpenSource: (sourceId: string) => ipcRenderer.invoke("key:reader-open-source", sourceId),
+  readerReadSource: (sourceId: string) => ipcRenderer.invoke("key:reader-read-source", sourceId),
   findPdfState: (workspaceId: string, sourceId: string) => ipcRenderer.invoke("key:find-pdf-state", workspaceId, sourceId),
   readerOpenItem: (item: unknown) => ipcRenderer.invoke("key:reader-open-item", item),
   readerResult: (direction: number) =>

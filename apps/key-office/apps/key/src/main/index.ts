@@ -886,6 +886,12 @@ function findPdfFailed(pdfFor: { workspaceId: string; sourceId: string }, error:
 async function findPdfOp(w: ShellWindow, record: OwnedView, op: string, url?: string, at?: { x: number; y: number }) {
   const contents = record.view?.webContents;
   const pdfFor = record.pdfFor;
+  // A tab that only says Key is finding a PDF (an article read from the reader, in no library).
+  if (!pdfFor && record.findPdf && op === "dismiss") {
+    record.findPdf = undefined;
+    findPdfChanged(record);
+    return void layout(w);
+  }
   if (!pdfFor || !record.findPdf || !contents) throw Error("This tab is not looking for a PDF");
   // A review's browser: saving the page and giving up are the review's (its record, not a source).
   if (record.embedded && (op === "save" || op === "unavailable" || op === "source")) return void emitTo(w, "embedded-browser", { ...embeddedState(record), request: op });
@@ -1100,6 +1106,7 @@ function openLink(url: unknown, w: ShellWindow | undefined = focusedShell(), opt
     w.state = activateWorkspaceTab(w.state, previous);
     layout(w);
   }
+  return record;
 }
 /** Where the browser keeps what it downloads for the reader, and the hidden library that analyses it. */
 const browserCache = () => join(app.getPath("userData"), "browser-cache");
@@ -1145,6 +1152,78 @@ function accessNotification(need: (PersonNeeded & { title: string }) | { jobId: 
   accessNotifications.get(need.jobId)?.close();
   accessNotifications.set(need.jobId, notification);
   notification.show();
+}
+/** The banner's "finding" line is over for these tabs (the PDF came some other way, or none did). */
+function fetchingOver(tabs: OwnedView[]) {
+  for (const tab of tabs)
+    if (tab.findPdf?.fetching) {
+      // A tab that had nothing else to say (no source of its own) loses its banner.
+      tab.findPdf = tab.pdfFor ? { ...tab.findPdf, fetching: false } : undefined;
+      findPdfChanged(tab);
+      const shell = shellOfView(tab.id);
+      if (shell) layout(shell);
+    }
+}
+/** A source read from the reader (just added there, or opened): its page opens in a Key tab
+ * to read meanwhile, saying that the PDF is being found; Find PDF runs in the background (open
+ * access, Key's own browser, then the person's), and the tab gives way to the PDF's reader
+ * when it comes. Without one the tab stays on the page, where a PDF opened is the source's. */
+async function readSource(w: ShellWindow | undefined, workspaceId: string, source: any) {
+  const title = String(source.title || "").slice(0, 200);
+  const doi = String(source.doi || "").replace(/^https?:\/\/(dx\.)?doi\.org\//i, "");
+  const landing = webUrl(doi ? `https://doi.org/${doi}` : source.url);
+  if (!w || !landing || !webSearchService) return;
+  const pdfFor = { workspaceId, sourceId: String(source.id), title };
+  const tab = openLink(landing, w, { pdfFor });
+  if (tab?.findPdf) {
+    tab.findPdf = { ...tab.findPdf, fetching: true };
+    findPdfChanged(tab);
+  }
+  const result: any = await webSearchService.handle("web_find_pdf", { id: source.id, title, through: "one" }, workspaceId).catch(() => undefined);
+  const tabs = findPdfTabs(pdfFor);
+  const now: any = await registry.invoke("store_source", { id: source.id }, workspaceId).catch(() => undefined);
+  if ((result?.status === "attached" || result?.status === "hasFile") && now?.fileHash && now.kind !== "web") {
+    // The tab the person is on becomes the reader; one they left says the PDF is saved.
+    const front = tabs.find((t) => {
+      const shell = shellOfView(t.id);
+      return shell && activeViewId(shell) === t.id;
+    });
+    for (const t of tabs) if (t !== front) t.findPdf = { ...t.findPdf!, fetching: false };
+    findPdfStage(pdfFor, "attached");
+    if (front) {
+      const home = shellOfView(front.id)!;
+      await openSourcePage(home, { workspaceId, sourceId: source.id, title, read: true, pdf: { documentHash: now.fileHash, documentId: now.fileHash, title, workspaceId } });
+      await closeView(home, front.id);
+    }
+    return;
+  }
+  fetchingOver(tabs);
+}
+/** An article opened from a reader by its DOI, in no library: its page opens in a Key tab that
+ * says the PDF is being found; when it comes the tab becomes the PDF's reader (kept like any
+ * PDF from the web, with Add to library there). */
+function readArticle(w: ShellWindow | undefined, workspaceId: string, doi: string) {
+  const tab = openLink(`https://doi.org/${doi}`, w);
+  if (!tab || !webSearchService) return;
+  tab.findPdf = { title: "", stage: "looking", links: [], wall: false, abstractOnly: false, snapshot: false, fetching: true };
+  findPdfChanged(tab);
+  const home = shellOfView(tab.id);
+  if (home) layout(home);
+  void webSearchService
+    .handle("web_find_pdf_for", { doi, title: "", through: "one" }, workspaceId)
+    .then(async (result: any) => {
+      const still = views.get(tab.id);
+      const contents = still?.view?.webContents;
+      if (result?.status === "downloaded" && typeof result.path === "string" && contents && !contents.isDestroyed()) {
+        still.findPdf = undefined;
+        return openDownloadedPdf(contents, { path: result.path, url: String(result.url || `https://doi.org/${doi}`), filename: basename(result.path) }, true);
+      }
+      if (still) fetchingOver([still]);
+    })
+    .catch(() => {
+      const still = views.get(tab.id);
+      if (still) fetchingOver([still]);
+    });
 }
 /** Sources whose PDF is being looked for because the reader asked to open them (workspace:source). */
 const readerFinds = new Set<string>();
@@ -1389,7 +1468,10 @@ function attach(record: OwnedView, w: ShellWindow) {
   // Links a reader or an editor opens come back as browser tabs (a browser tab handles its own).
   if (record.kind !== "web")
     view.webContents.setWindowOpenHandler(({ url }) => {
-      openLink(url, shellOfView(record.id));
+      // An article opened from a reader by its DOI: its page, and its PDF fetched meanwhile.
+      const doi = record.kind === "pdf" ? /^https?:\/\/(?:dx\.)?doi\.org\/(10\.[^?#\s]+)/i.exec(url)?.[1] : undefined;
+      if (doi && record.workspaceId && !record.temp) readArticle(shellOfView(record.id), record.workspaceId, decodeURIComponent(doi));
+      else openLink(url, shellOfView(record.id));
       return { action: "deny" };
     });
 }
@@ -3626,6 +3708,9 @@ else
           }
         },
         attachPdf: async (workspaceId, sourceId, path, title) => {
+          // The person got the PDF themselves meanwhile (on the page open in a Key tab): one is enough.
+          const has: any = await registry.invoke("store_source", { id: sourceId }, workspaceId).catch(() => undefined);
+          if (has?.filePath && has.kind !== "web") return void (await rm(dirname(path), { recursive: true, force: true }).catch(() => undefined));
           // Under the source's title, from a folder of its own: the library keeps its own copy.
           const directory = await mkdtemp(join(tmpdir(), "key-browser-pdf-"));
           try {
@@ -4387,6 +4472,14 @@ else
           emit("find-pdf-state", { workspaceId, sourceId: source.id, busy: false });
           emitTo(w, "browser-notice", { message: couldNot("find the PDF", error) });
         });
+      });
+      // A work just added from the reader: its page opens to read, and its PDF is found meanwhile.
+      ipcMain.handle("key:reader-read-source", async (event, sourceId: string) => {
+        const v = bound(event.sender.id);
+        if (v?.kind !== "pdf" || !v.workspaceId || v.temp) return;
+        const source: any = await registry.invoke("store_source", { id: String(sourceId) }, v.workspaceId).catch(() => null);
+        if (!source || (source.filePath && source.kind !== "web")) return;
+        void readSource(shellOfView(v.id) ?? focusedShell(), v.workspaceId, source).catch((error) => console.warn("Key: reading a work from the reader", error));
       });
       // Whether a source's PDF is being looked for on the reader's behalf (its page asks when it opens).
       ipcMain.handle("key:find-pdf-state", (event, workspaceId: string, sourceId: string) => {

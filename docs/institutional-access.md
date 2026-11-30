@@ -122,6 +122,14 @@ PDF): its page opens in a tab at once and says the PDF is being looked for; with
 tab becomes its reader, and when the whole way brings none the publisher's page opens in
 Key's browser in its place. Both only while the person is still on that tab.
 
+Two more ways in from the reader open the article's page in a Key tab at once, with a banner
+that says Key is finding the PDF, and fetch it in the background (`readSource`, `readArticle`
+in `main/index.ts`): a work just added to the library from a citation card or the References
+tab, and a work opened by its DOI link that is in no library. When the PDF comes the tab
+becomes its reader (the library's for an added work; a PDF kept from the web otherwise, with
+Add to library there). When none comes the tab stays on the page, where a PDF the person
+opens is taken as usual. A PDF they got on that page meanwhile is not attached a second time.
+
 Otherwise Find PDF opens no tab by itself any more. The search runs in the background; when it ends on
 the publisher's page the source's page and the notice offer **Open page**, which opens it in
 a Key tab where a PDF the person opens is attached to the source. What needs the person is

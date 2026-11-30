@@ -21,6 +21,8 @@ export interface FindPdfBannerState {
   snapshot: boolean;
   busy?: "saving";
   error?: string;
+  /** Key is fetching the PDF in the background: the tab becomes its reader when it comes. */
+  fetching?: boolean;
 }
 export type FindPdfBannerOp = "open" | "show" | "more" | "proxy" | "sign-in" | "save" | "unavailable" | "dismiss" | "source";
 
@@ -57,6 +59,21 @@ export function FindPdfBanner({ state, style, onOp }: { state: FindPdfBannerStat
           </button>
           {close}
         </div>
+      </section>
+    );
+  // The reader asked for this article: its page is open to read meanwhile, and Key says that
+  // it is looking (in its own browser and the person's) until the PDF takes the tab's place.
+  if (state.fetching && state.stage !== "saving")
+    return (
+      <section className="kx-find-pdf-banner" data-stage="fetching" style={box} aria-label="Find PDF" role="status">
+        <span className="kx-fpb-icon">
+          <span className="kx-search-spinner" aria-hidden="true" />
+        </span>
+        <div className="kx-fpb-text">
+          <p className="kx-fpb-lead">Finding the PDF…</p>
+          <p className="kx-fpb-quiet">{state.title ? <>Key is looking for the PDF of {title} in the background. This tab becomes its reader when it arrives.</> : "Key is looking for this article’s PDF in the background. This tab becomes its reader when it arrives."}</p>
+        </div>
+        <div className="kx-fpb-actions">{close}</div>
       </section>
     );
   if (state.stage === "saving")
