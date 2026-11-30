@@ -39,6 +39,11 @@ pub struct CommandNotices {
 /// Renderer channels and the facts they carry.
 pub const CHANNELS: &[(&str, &str)] = &[
     ("review-changed", "review.changed"),
+    // org.key.review's own facts: screening decisions, conflicts, resolutions and judgements.
+    ("review-decided", "org.key.review.decided"),
+    ("review-conflict", "org.key.review.conflict"),
+    ("review-resolved", "org.key.review.resolved"),
+    ("review-judged", "org.key.review.judged"),
     ("library-changed", "library.changed"),
     ("library-sources-changed", "library.sources.changed"),
     ("source-metadata-changed", "source.metadataChanged"),
@@ -55,33 +60,16 @@ pub fn fact_of_channel(channel: &str) -> Option<&'static str> {
 
 /// Review commands that only read: everything else changes a review and tells its tabs.
 const REVIEW_READS: &[&str] = &[
-    "review_list", "review_get", "review_stamp", "review_record", "review_queue", "review_records", "review_pairs", "review_prisma", "review_studies",
-    "review_extraction", "review_outcomes", "review_analyse", "review_export", "review_audit", "review_db_runs", "review_preview_file", "review_template_read",
-    "review_form_templates", "review_criteria_suggestions", "review_protocol_impact", "review_duplicates", "review_fulltexts", "review_fulltext_match",
-    "review_fulltext_csv_read", "review_fulltext_info", "review_fulltext_bytes", "review_parse_selection", "review_form_preview", "review_agreement",
-    "review_ai_request", "review_ai_extract_request", "review_lookup",
-    // Linked records and the library (reads).
-    "review_link_diff", "review_link_pending", "review_link_suggestions", "review_link_suggestions_for_source", "review_link_changes", "review_highlights", "review_reader_follow",
-    // Citation searching, AI use, conduct checks, extraction pilots, contacts (reads).
-    "review_chase_view", "review_chase_status", "review_chase_start", "review_chase_cancel", "review_ai_use", "review_conduct", "review_xpilots", "review_contacts",
-    // Reporting reads.
-    "review_checklist", "review_protocol_doc", "review_search_report", "review_report_export",
-    "review_fulltext_check", "review_links_for_source",
-    // Risk of bias and certainty reads (key_review::certainty::READS).
-    "review_rob_tools", "review_rob_overview", "review_rob_assessment", "review_rob_plots", "review_rob_analyse", "review_grade_overview", "review_grade_outcome", "review_grade_preview", "review_grade_sof",
-    // Advanced synthesis, conversions and exports.
-    "review_moderators", "review_synthesis", "review_convert", "review_conversion_kinds", "review_export_r", "review_revman_export", "review_revman_check",
-    "review_studies_export", "review_bundle", "review_migrate_preview",
+    "review_list", "review_get", "review_conflicts", "review_history", "review_prisma", "review_analysis_input", "review_analysis_poll",
+    "review_analysis_result", "review_runtime_detect", "review_grade", "review_rob_tools", "review_rob_tool", "review_rob_assessments",
+    "review_rob_report", "review_output_render", "review_output_refresh", "review_output_snippet",
 ];
 /// Library writes a review linked to a source must hear of (its file, a merge, the trash).
 const LIBRARY_FILE_WRITES: &[&str] =
     &["store_attach_file", "store_full_text_add", "store_full_text_capture", "store_full_text_primary", "store_full_text_remove", "store_trash", "store_restore", "store_merge_sources", "store_merge_exact", "store_delete"];
-/// Review commands that may change the library too (a full text shared with a linked source).
-const REVIEW_LIBRARY_WRITES: &[&str] = &[
-    "review_fulltext_attach", "review_fulltext_detach", "review_fulltext_reconcile", "review_fulltext_to_library", "review_link_library", "review_links_refresh",
-    // Linked records (review_commands/library_sync.rs): confirmed, unlinked, details taken, undone, highlights moved.
-    "review_link_take", "review_link_confirm", "review_link_unlink", "review_link_undo", "review_highlights_carry", "review_undo",
-];
+/// Review commands that may change the library too: included records become sources, a
+/// risk-of-bias tool's or a methods paper's reference is added for its citation token.
+const REVIEW_LIBRARY_WRITES: &[&str] = &["review_extraction_include", "review_rob_setup", "review_output_render", "review_output_insert", "review_output_snippet"];
 const ATTRIBUTE_WRITES: &[&str] = &["workspace_save_attribute", "workspace_delete_attribute", "workspace_rename_attribute"];
 const LIBRARY_WRITES: &[&str] = &[
     "workspace_save_record", "store_database_create", "workspace_save_entry", "workspace_set_project_membership", "store_tag_apply", "store_tag_apply_many", "store_tag_restore",
@@ -161,6 +149,24 @@ pub fn command_notices(command: &str, args: &Value, result: &Value, workspace: &
         let review = first([args.get("reviewId"), args.get("id"), result.get("reviewId")]);
         emit("review-changed", payload(&[("workspaceId", w), ("reviewId", review)]));
     }
+    // Screening and judgements as facts other plugins and automations can follow.
+    let review = || first([args.get("reviewId")]);
+    let fact = |extra: &[(&str, Option<&Value>)]| {
+        let mut base = vec![("workspaceId", w), ("reviewId", review()), ("rowId", args.get("rowId")), ("person", args.get("person"))];
+        base.extend_from_slice(extra);
+        payload(&base)
+    };
+    match command {
+        "review_decide" => {
+            emit("review-decided", fact(&[("phase", args.get("phase")), ("decision", args.get("decision")), ("state", result.get("state")), ("stage", result.get("stage"))]));
+            if result.get("state").and_then(Value::as_str) == Some("conflict") {
+                emit("review-conflict", fact(&[("phase", args.get("phase"))]));
+            }
+        }
+        "review_resolve" => emit("review-resolved", fact(&[("phase", args.get("phase")), ("decision", args.get("decision")), ("stage", result.get("stage"))])),
+        "review_rob_judge" => emit("review-judged", fact(&[("toolId", args.get("toolId")), ("domain", args.get("domain")), ("level", args.get("level"))])),
+        _ => {}
+    }
     // Linked records share their full text with the library: its views follow.
     if is(LIBRARY_FILE_WRITES) {
         emit("library-changed", Value::Null);
@@ -178,8 +184,8 @@ pub fn command_notices(command: &str, args: &Value, result: &Value, workspace: &
         emit("source-metadata-changed", payload(&[("workspaceId", w)]));
     }
     // A linked pair's shared file replaced: open readers of it follow.
-    let follow = is(LIBRARY_FILE_WRITES) || is(REVIEW_LIBRARY_WRITES) || undo;
-    if is(REVIEW_LIBRARY_WRITES) && !(command == "review_links_refresh" && !truthy(result.get("linked")) && !truthy(result.get("repointed"))) {
+    let follow = is(LIBRARY_FILE_WRITES) || undo;
+    if is(REVIEW_LIBRARY_WRITES) {
         emit("library-changed", Value::Null);
     }
     if is(ATTRIBUTE_WRITES) {

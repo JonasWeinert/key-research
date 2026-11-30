@@ -32,7 +32,11 @@ impl Review {
             Some(seam) => Box::new(SeamDatabases { store: host.store.clone(), seam }),
             None => Box::new(StoreDatabases(host.store.clone())),
         };
-        Ok(Arc::new(Review { dbs, runs: host.service("literature.runs"), workspace: host.store.root().to_path_buf(), jobs: Jobs::new(Arc::new(LocalProcess::new())) }))
+        // The store lives in the workspace's `.key` folder once it is set up; analysis
+        // projects belong in the workspace itself, where the user sees them.
+        let root = host.store.root();
+        let workspace = if root.file_name().is_some_and(|n| n == ".key") { root.parent().unwrap_or(root) } else { root }.to_path_buf();
+        Ok(Arc::new(Review { dbs, runs: host.service("literature.runs"), workspace, jobs: Jobs::new(Arc::new(LocalProcess::new())) }))
     }
 
     /// For tests and tools: a review engine straight over a store, with its own workspace folder.

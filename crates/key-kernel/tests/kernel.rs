@@ -87,7 +87,7 @@ fn loads_every_first_party_manifest_kernel_and_shell_always_on() {
 fn ownership_and_routes_come_from_the_register() {
     let k = kernel(vec![]);
     for (action, owner, route) in [
-        ("library.review.delete", "org.key.review", Route::Desktop),
+        ("review.delete", "org.key.review", Route::Desktop),
         ("library.source.get", "org.key.library", Route::Desktop),
         ("note.save", "org.key.notes", Route::Desktop),
         ("ui.tab.open", "org.key.shell", Route::Ui),
@@ -106,7 +106,7 @@ fn disabling_refuses_owned_actions_for_every_caller_and_enabling_restores_them()
     let mut k = kernel(vec![]);
     k.disable("org.key.review").unwrap();
     for caller in [Caller::Ui { window_id: 1 }, Caller::Main, Caller::Api { client_id: "c1".into() }] {
-        let mut c = call(caller, "library.review.list", json!({"workspaceId": "w1"}));
+        let mut c = call(caller, "review.list", json!({"workspaceId": "w1"}));
         c.grant = Some(Grant::person());
         let d = k.decide(c);
         assert_eq!(code(&d.verdict), "plugin_disabled");
@@ -116,11 +116,11 @@ fn disabling_refuses_owned_actions_for_every_caller_and_enabling_restores_them()
         }
     }
     // Discovery hides them too.
-    let specs: Vec<_> = ["library.review.list", "library.summary.get"].iter().map(|n| serde_json::from_value(json!({"name": n})).unwrap()).collect();
+    let specs: Vec<_> = ["review.list", "library.summary.get"].iter().map(|n| serde_json::from_value(json!({"name": n})).unwrap()).collect();
     let visible = k.visible(&Caller::Ui { window_id: 1 }, None, &specs).unwrap();
     assert_eq!(visible.iter().map(|(n, _)| n.as_str()).collect::<Vec<_>>(), ["library.summary.get"]);
     k.enable("org.key.review").unwrap();
-    assert_eq!(code(&k.decide(call(Caller::Ui { window_id: 1 }, "library.review.list", json!({}))).verdict), "allow");
+    assert_eq!(code(&k.decide(call(Caller::Ui { window_id: 1 }, "review.list", json!({}))).verdict), "allow");
 }
 
 #[test]
@@ -319,7 +319,7 @@ fn the_ledger_follows_lifecycle_and_calls() {
     assert!(k.scheduler.account("org.key.review").is_some(), "plugins that are on are registered");
     assert!(k.scheduler.account("org.key.shell").is_none(), "the shell is not scheduled");
     assert!(k.scheduler.account("org.key.kernel").is_some_and(|a| !a.loaded), "the kernel holds only its idle jobs (K2)");
-    let d = k.decide(call(Caller::Ui { window_id: 1 }, "library.review.list", json!({"workspaceId": "w1"})));
+    let d = k.decide(call(Caller::Ui { window_id: 1 }, "review.list", json!({"workspaceId": "w1"})));
     assert_eq!(code(&d.verdict), "allow");
     assert_eq!(k.registry.state("org.key.review"), Some(PluginState::Active), "a call wakes its owner");
     assert!(k.scheduler.account("org.key.review").unwrap().loaded);
