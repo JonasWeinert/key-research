@@ -19,6 +19,7 @@
       "registry.js",
       "model.js",
       "commands.js",
+      "panel-routing.js",
       "background.js"
     ],
     "persistent": true
@@ -60,7 +61,6 @@
     }
   },
   "browser_action": {
-    "default_popup": "popup.html",
     "default_title": "Key"
   },
   "options_ui": {
@@ -92,5 +92,10 @@
         "mac": "Command+Shift+S"
       }
     }
+  },
+  "sidebar_action": {
+    "default_panel": "panel.html",
+    "default_title": "Key",
+    "open_at_install": false
   }
 }

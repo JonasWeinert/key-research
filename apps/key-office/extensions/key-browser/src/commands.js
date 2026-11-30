@@ -3,13 +3,14 @@
   // The worker bundles the exact renderer registry; Node tests load that same source.
   const { CommandRegistry } = root.KeyCommandRegistry ?? (typeof module !== "undefined" ? require("../../../apps/key/src/renderer/commands/registry.ts") : {});
   K.commandMetadata = root.KeyCommandRegistry?.browserCommands ?? require("../../../apps/key/src/shared/browser-commands.json");
-  K.installCommands = function (api, clip) {
+  K.installCommands = function (api, clip, panel) {
     const commands = new CommandRegistry();
     const notify = (tab, error) => api.tabs.sendMessage(tab.id, { keyCommand: "notice", text: String(error.message ?? error) }).catch(() => undefined);
     for (const metadata of K.commandMetadata) commands.register({ ...metadata,
       enabled: ({ tab }) => Number.isInteger(tab?.id) && /^https?:\/\//.test(tab.url ?? ""),
       run: async ({ tab, intent }) => {
-        if (metadata.id === "browser.insertCitation") await api.tabs.sendMessage(tab.id, { keyCommand: "insert" });
+        if (panel) { const result = await panel.open(tab, metadata.id === "browser.insertCitation" ? "cite" : "save", intent); if (!result.ok) throw Error(result.error); }
+        else if (metadata.id === "browser.insertCitation") await api.tabs.sendMessage(tab.id, { keyCommand: "insert" });
         else await clip(tab.id, intent ?? {});
       },
     });
@@ -18,7 +19,7 @@
     };
     api.commands?.onCommand.addListener((id, givenTab) => {
       void (async () => {
-        const tab = givenTab ?? (await api.tabs.query({ active: true, lastFocusedWindow: true }))[0];
+        const tab = givenTab ?? panel?.activeTab ?? (await api.tabs.query({ active: true, lastFocusedWindow: true }))[0];
         await execute(id, tab);
       })().catch(() => undefined);
     });

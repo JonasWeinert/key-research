@@ -14,12 +14,13 @@
 // While a tab waits for the person, a small card on the page says what Key needs there
 // (`guide`): it covers nothing they have to reach and can be hidden.
 // State lives in session storage: Chromium stops the worker between events.
-if (typeof importScripts === "function") importScripts("registry.js", "model.js", "commands.js");
+if (typeof importScripts === "function") importScripts("registry.js", "model.js", "commands.js", "panel-routing.js");
 const api = globalThis.browser ?? globalThis.chrome;
 const FIREFOX = typeof api.webRequest.filterResponseData === "function";
 const NAME = FIREFOX ? "firefox" : "chrome";
 const KEY = "http://127.0.0.1:47615";
 const VERSION = api.runtime.getManifest().version;
+const panel = KeyBrowser.installPanel(api);
 // Keep the pairing secret in trusted extension contexts (Chromium MV3).
 void api.storage.local.setAccessLevel?.({ accessLevel: "TRUSTED_CONTEXTS" }).catch(() => undefined);
 /** How long a page that shows no PDF is left to move on, or to finish, by itself. */
@@ -91,6 +92,7 @@ async function clipTab(tabId, intent = {}) {
   return { ok: true, ...saved };
 }
 async function contentRequest(message, sender) {
+  if (message.action === "panel") return panel.open({ ...sender.tab, url: sender.tab.url ?? sender.url }, message.view, message.intent, sender.frameId ?? 0);
   if (message.action === "state") {
     const { settings } = await api.storage.local.get("settings");
     const { overleafBibliographies = {} } = await api.storage.local.get("overleafBibliographies");
@@ -124,6 +126,11 @@ async function contentRequest(message, sender) {
   return answer;
 }
 async function uiRequest(message) {
+  if (message.keyUi === "panelState") {
+    const tab = Number.isInteger(message.tabId) ? await api.tabs.get(message.tabId) : (await api.tabs.query({ active: true, currentWindow: true }))[0];
+    if (!tab) throw Error("Choose a browser tab");
+    return { ...await panel.state(tab.id), tab: { id: tab.id, url: tab.url, title: tab.title } };
+  }
   if (["search", "cite"].includes(message.keyUi)) {
     const payload = message.keyUi === "search" ? { query: message.query, workspaceId: message.workspaceId } : { ids: message.ids, workspaceId: message.workspaceId };
     const response = await key(`/${message.keyUi}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) });
@@ -462,7 +469,7 @@ api.tabs.onRemoved.addListener((tabId) => {
 });
 
 // All browser-native entry points dispatch the same D2-shaped commands.
-KeyBrowser.installCommands(api, clipTab);
+KeyBrowser.installCommands(api, clipTab, panel);
 
 // Extension reloads invalidate old content contexts. Reinstall once per extension session,
 // without navigating tabs or taking focus. Ordinary worker wake-ups keep session storage.

@@ -11,7 +11,8 @@
     "storage",
     "alarms",
     "contextMenus",
-    "clipboardWrite"
+    "clipboardWrite",
+    "sidePanel"
   ],
   "host_permissions": [
     "<all_urls>"
@@ -50,7 +51,6 @@
     }
   ],
   "action": {
-    "default_popup": "popup.html",
     "default_title": "Key"
   },
   "options_ui": {
@@ -90,5 +90,9 @@
         "mac": "Command+Shift+S"
       }
     }
-  }
+  },
+  "side_panel": {
+    "default_path": "panel.html"
+  },
+  "minimum_chrome_version": "116"
 }
