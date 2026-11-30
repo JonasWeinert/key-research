@@ -38,6 +38,8 @@ pub struct Session {
 pub(crate) struct State {
     pub version: u32,
     pub sessions: BTreeMap<String, Session>,
+    #[serde(default)]
+    pub approvals: BTreeMap<String, crate::approvals::Approval>,
 }
 
 pub struct Store {
@@ -121,6 +123,26 @@ impl State {
                 return Err("Session context does not match history".into());
             }
         }
+        for (id, approval) in &self.approvals {
+            validate_id(id)?;
+            let session = self
+                .sessions
+                .get(&approval.session_id)
+                .ok_or("Approval has no session")?;
+            if id != &approval.id
+                || approval.context_revision == 0
+                || approval.context_revision > session.context_revision
+                || !approval.arguments.is_object()
+                || approval.action != approval.spec.name
+            {
+                return Err("Invalid persisted approval".into());
+            }
+            crate::tools::Discovery {
+                version: 1,
+                actions: vec![approval.spec.clone()],
+            }
+            .validate()?;
+        }
         Ok(())
     }
 }
@@ -161,15 +183,18 @@ impl Store {
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => State {
                 version: 1,
                 sessions: BTreeMap::new(),
+                approvals: BTreeMap::new(),
             },
             Err(error) => return Err(error.to_string()),
         };
         state.validate()?;
-        Ok(Self {
+        let mut store = Self {
             state,
             directory,
             _lock: lock,
-        })
+        };
+        store.revoke_after_restart()?;
+        Ok(store)
     }
     pub fn list(&self) -> Vec<Session> {
         self.state.sessions.values().cloned().collect()
@@ -234,6 +259,9 @@ impl Store {
             context,
         });
         let result = session.clone();
+        for approval in next.approvals.values_mut().filter(|a| a.session_id == id) {
+            approval.revoke();
+        }
         self.commit(next)?;
         Ok(result)
     }

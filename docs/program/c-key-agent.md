@@ -236,7 +236,7 @@ profile environment unchanged; debug builds only. Recheck disk before large buil
   and refers to external legal agreements; it is not an approved permissive dependency.
   Do not bundle that SDK. An external agent/ACP route needs a separately tested adapter.
   Prerequisite-report tests pass; provider runtime/replay tests do not yet exist or pass.
-- [ ] 8 Bind one-shot approvals to session, action, arguments and context revision;
+- [x] 8 Bind one-shot approvals to session, action, arguments and context revision;
   test: Cargo filter `approvals` covers deny, allow once, duplicate decisions,
   cross-session/context revocation, stale dispatch and recovery after restart.
 - [ ] 9 Add an opt-in main-process supervisor using RustHost and the foundation host;
