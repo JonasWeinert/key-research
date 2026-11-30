@@ -157,12 +157,13 @@ tests and explicit reviewer integration checks for those.
   Test: `node --test scripts/action-inventory.test.mjs` and regenerate/compare.
 - [x] 2 Add baseline manifests and fail-closed PNG diff for existing/database surfaces.
   Test: `node --test scripts/specimen-diff.test.mjs` and static build-only suite.
-- [ ] 3 Add missing main-view specimens and capture/inspect all fresh baselines before
-  UI edits. Test: headless capture/self-diff, no missing surfaces, inspect both themes.
-  BLOCKED: Fresh headless Chrome capture/inspection is unavailable in this sandbox by
-  the B1 brief. Existing static specimens build; the eight main-view builders and their
-  real captured outcomes remain required. The baseline command deliberately refuses to
-  certify this incomplete suite. Continue independent backend work; no existing UI edits.
+- [ ] 3 Add the missing main-view specimens (the eight builders: static builds with a mocked
+  host, light and dark) and wire them into `specimen:shots`/`specimen:baselines`. Test: they
+  build headlessly (no capture needed in the sandbox).
+  ANSWERED (reviewer): writing and building specimens needs no Chrome. Write them now. The
+  reviewer captures outside the sandbox, inspects both themes and ticks 3b.
+- [ ] 3b Reviewer only: capture and inspect the fresh baselines. Agents do not tick this.
+  BLOCKED: reviewer step; after it is ticked, UI edits (11 onward) may start.
 - [x] 4 Add versioned Rust spec/error contract and TS mirror with shared fixtures.
   Test: portable `contract` Cargo tests and TS contract fixture test, full typecheck.
 - [x] 5 Add typed source get/summary/selection read functions wrapping existing commands.
