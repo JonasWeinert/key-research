@@ -2,6 +2,31 @@ import type { DatabaseFilter, DatabaseOp, DatabaseViewSpec } from "./database-cl
 import { calendarViewSpec, dayNumber, localDayNumber, localRangeBounds, moveCalendarDate } from "./database-calendar-model";
 import { dateParts } from "./database-cell-model";
 
+export type TimelineZoom = "day" | "week" | "month" | "quarter";
+
+/** Calendar-aligned axis segments, clipped to the visible range in civil days. */
+export function timelineTicks(range: { start: string; end: string }, zoom: TimelineZoom): { start: string; offset: number; length: number }[] {
+  const first = dayNumber(range.start), last = dayNumber(range.end);
+  if (first === undefined || last === undefined || last < first || !/^\d{4}-\d\d-\d\d$/.test(range.start) || !/^\d{4}-\d\d-\d\d$/.test(range.end)) return [];
+  const date = new Date(first * 86_400_000);
+  if (zoom === "week") date.setUTCDate(date.getUTCDate() - (date.getUTCDay() + 6) % 7);
+  if (zoom === "month" || zoom === "quarter") {
+    date.setUTCDate(1);
+    if (zoom === "quarter") date.setUTCMonth(Math.floor(date.getUTCMonth() / 3) * 3);
+  }
+  const result: { start: string; offset: number; length: number }[] = [];
+  while (date.getTime() / 86_400_000 <= last) {
+    const tickStart = date.getTime() / 86_400_000;
+    const start = date.toISOString().slice(0, 10);
+    if (zoom === "day") date.setUTCDate(date.getUTCDate() + 1);
+    else if (zoom === "week") date.setUTCDate(date.getUTCDate() + 7);
+    else date.setUTCMonth(date.getUTCMonth() + (zoom === "quarter" ? 3 : 1));
+    const tickEnd = date.getTime() / 86_400_000 - 1;
+    result.push({ start, offset: Math.max(tickStart, first) - first, length: Math.min(tickEnd, last) - Math.max(tickStart, first) + 1 });
+  }
+  return result;
+}
+
 /** Inclusive bar positions in civil days, clipped to the visible interval. */
 export function timelineBar(startValue: unknown, endValue: unknown, range: { start: string; end: string }): { offset: number; length: number; clippedStart: boolean; clippedEnd: boolean } | null {
   const startParts = dateParts(startValue);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { timelineBar, timelineDateOps, timelineViewSpec } from "./database-timeline-model";
+import { timelineBar, timelineDateOps, timelineTicks, timelineViewSpec } from "./database-timeline-model";
 import { localRangeBounds } from "./database-calendar-model";
 import type { DatabaseFilter } from "./database-client";
 
@@ -49,6 +49,24 @@ describe("timeline host range", () => {
       { start: "2024-01-01", end: "2024-01-31" },
       { start: null, end: "2024-02-10" },
     ].map(row => matches(filter, row))).toEqual([true, true, false, false, false, false]);
+  });
+});
+
+describe("timeline axis", () => {
+  it("aligns and clips day and Monday-first week ticks", () => {
+    const range = { start: "2024-02-28", end: "2024-03-05" };
+    expect(timelineTicks(range, "day")).toHaveLength(7);
+    expect(timelineTicks(range, "week")).toEqual([{ start: "2024-02-26", offset: 0, length: 5 }, { start: "2024-03-04", offset: 5, length: 2 }]);
+  });
+  it("aligns months and quarters across leap days and years", () => {
+    expect(timelineTicks({ start: "2024-02-28", end: "2024-04-02" }, "month")).toEqual([
+      { start: "2024-02-01", offset: 0, length: 2 }, { start: "2024-03-01", offset: 2, length: 31 }, { start: "2024-04-01", offset: 33, length: 2 },
+    ]);
+    expect(timelineTicks({ start: "2024-12-30", end: "2025-01-02" }, "quarter")).toEqual([
+      { start: "2024-10-01", offset: 0, length: 2 }, { start: "2025-01-01", offset: 2, length: 2 },
+    ]);
+    expect(timelineTicks({ start: "2024-03-02", end: "2024-03-01" }, "day")).toEqual([]);
+    expect(timelineTicks({ start: "2024-02-30", end: "2024-03-01" }, "day")).toEqual([]);
   });
 });
 
