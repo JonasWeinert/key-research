@@ -124,6 +124,8 @@ struct Candidate {
     owner: Owner,
     score: f64,
     snippet: Option<String>,
+    /// A keyword passage whose embedding isn't computed yet (a just-added source).
+    unembedded: bool,
 }
 
 fn owner(source_id: Option<String>, note_id: Option<String>, file_id: Option<String>) -> Owner {
@@ -173,19 +175,21 @@ pub(crate) fn run(db: &Connection, query: &SearchQuery, vector: Option<&[f32]>) 
             args.extend(values.iter().cloned());
             let mut statement = db
                 .prepare(&format!(
-                    "SELECT c.id, coalesce(c.source_id, n.source_id), c.note_id, snippet(chunks_fts, 0, '[[', ']]', '…', 28), c.file_id
+                    "SELECT c.id, coalesce(c.source_id, n.source_id), c.note_id, snippet(chunks_fts, 0, '[[', ']]', '…', 28), c.file_id, c.embedded
                      FROM chunks_fts JOIN chunks c ON c.id = chunks_fts.rowid LEFT JOIN notes n ON n.id = c.note_id
                      WHERE chunks_fts MATCH ?1 AND {owned}
                      ORDER BY bm25(chunks_fts) LIMIT {CANDIDATES}"
                 ))
                 .map_err(e)?;
             let rows = statement
-                .query_map(params_from_iter(args.iter()), |r| Ok((r.get::<_, i64>(0)?, owner(r.get(1)?, r.get(2)?, r.get(4)?), r.get::<_, String>(3)?)))
+                .query_map(params_from_iter(args.iter()), |r| {
+                    Ok((r.get::<_, i64>(0)?, owner(r.get(1)?, r.get(2)?, r.get(4)?), r.get::<_, String>(3)?, r.get::<_, bool>(5)?))
+                })
                 .map_err(e)?;
             for (rank, row) in rows.enumerate() {
-                let (id, owner, snippet) = row.map_err(e)?;
+                let (id, owner, snippet, embedded) = row.map_err(e)?;
                 keyword_passages += 1;
-                chunks.insert(id, Candidate { owner, score: 1.0 / (RRF_K + rank as f64 + 1.0), snippet: Some(snippet) });
+                chunks.insert(id, Candidate { owner, score: 1.0 / (RRF_K + rank as f64 + 1.0), snippet: Some(snippet), unembedded: !embedded });
             }
         }
     }
@@ -218,7 +222,12 @@ pub(crate) fn run(db: &Connection, query: &SearchQuery, vector: Option<&[f32]>) 
                 chunks
                     .entry(id)
                     .and_modify(|c| c.score += rrf)
-                    .or_insert(Candidate { owner, score: rrf, snippet: None });
+                    .or_insert(Candidate { owner, score: rrf, snippet: None, unembedded: false });
+            }
+            // A passage with no embedding yet can't be found by meaning; rather than lose to
+            // passages that get both credits, it counts its keyword rank for meaning too.
+            for candidate in chunks.values_mut().filter(|c| c.unembedded) {
+                candidate.score *= 2.0;
             }
         }
     }
@@ -228,21 +237,29 @@ pub(crate) fn run(db: &Connection, query: &SearchQuery, vector: Option<&[f32]>) 
     // The last word matches as a prefix from two letters, so results follow typing.
     let metadata_phrase = fts_any_prefix(&query.text, 2);
     let mut metadata: HashMap<String, f64> = HashMap::new();
+    // Titles that are the query, or nearly: these rank above everything else.
+    let mut title_matches: HashMap<String, f64> = HashMap::new();
+    let wanted = normalized(&query.text);
     if let Some(phrase) = &metadata_phrase {
         let mut args: Vec<Value> = vec![Value::Text(phrase.clone())];
         args.extend(values.iter().cloned());
         let mut statement = db
             .prepare(&format!(
-                "SELECT s.id FROM sources_fts JOIN sources s ON s.rowid = sources_fts.rowid
+                "SELECT s.id, s.title, s.short_title FROM sources_fts JOIN sources s ON s.rowid = sources_fts.rowid
                  WHERE sources_fts MATCH ?1 AND s.id IN ({eligible})
                  ORDER BY bm25(sources_fts, 10.0, 6.0, 3.0, 2.0, 4.0, 1.0, 8.0) LIMIT {CANDIDATES}"
             ))
             .map_err(e)?;
         let rows = statement
-            .query_map(params_from_iter(args.iter()), |r| r.get::<_, String>(0))
+            .query_map(params_from_iter(args.iter()), |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, Option<String>>(2)?)))
             .map_err(e)?;
         for (rank, row) in rows.enumerate() {
-            metadata.insert(row.map_err(e)?, 2.0 / (RRF_K + rank as f64 + 1.0));
+            let (id, title, short_title) = row.map_err(e)?;
+            let closeness = std::iter::once(title).chain(short_title).map(|t| title_closeness(&wanted, &normalized(&t))).fold(0.0, f64::max);
+            if closeness > 0.0 {
+                title_matches.insert(id.clone(), closeness);
+            }
+            metadata.insert(id, 2.0 / (RRF_K + rank as f64 + 1.0));
         }
     }
 
@@ -273,7 +290,7 @@ pub(crate) fn run(db: &Connection, query: &SearchQuery, vector: Option<&[f32]>) 
             // A little credit for several matching passages, without letting long documents dominate.
             let breadth = list.iter().map(|(_, c)| c.score).sum::<f64>() * 0.15;
             let lift = match owner {
-                Owner::Source(id) => metadata.get(id).copied().unwrap_or(0.0),
+                Owner::Source(id) => metadata.get(id).copied().unwrap_or(0.0) + title_matches.get(id).copied().unwrap_or(0.0),
                 Owner::File(id) => file_names.get(id).copied().unwrap_or(0.0),
                 Owner::Note(_) => 0.0,
             };
@@ -282,7 +299,7 @@ pub(crate) fn run(db: &Connection, query: &SearchQuery, vector: Option<&[f32]>) 
         .collect();
     for (id, score) in &metadata {
         if !by_owner.contains_key(&Owner::Source(id.clone())) {
-            ranked.push((Owner::Source(id.clone()), *score));
+            ranked.push((Owner::Source(id.clone()), *score + title_matches.get(id).copied().unwrap_or(0.0)));
         }
     }
     for (id, score) in &file_names {
@@ -411,6 +428,33 @@ pub(crate) fn run(db: &Connection, query: &SearchQuery, vector: Option<&[f32]>) 
     Ok(SearchResult { hits, notes: note_hits, files: file_hits, semantic: vector.is_some() && mode != "keyword", keyword_passages, semantic_passages })
 }
 
+/// Lowercase words, without punctuation or diacritics' marks, joined by single spaces.
+fn normalized(text: &str) -> String {
+    text.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(str::to_lowercase).collect::<Vec<_>>().join(" ")
+}
+
+/// How closely a title answers a query that names it: 1 for the same words, 0.5 when one
+/// starts with the other at a word boundary ("Attention is all you need" for "Attention Is
+/// All You Need: …"), 0.25 when the title contains the query as a phrase of three or more
+/// words; 0 otherwise. Any of these outranks every passage score (at most a few hundredths).
+fn title_closeness(query: &str, title: &str) -> f64 {
+    if query.is_empty() || title.is_empty() {
+        return 0.0;
+    }
+    if query == title {
+        return 1.0;
+    }
+    let words = query.split(' ').count();
+    let starts = |long: &str, short: &str| long.starts_with(short) && long.as_bytes().get(short.len()) == Some(&b' ');
+    if words >= 2 && (starts(title, query) || (title.split(' ').count() >= 2 && starts(query, title))) {
+        return 0.5;
+    }
+    if words >= 3 && format!(" {title} ").contains(&format!(" {query} ")) {
+        return 0.25;
+    }
+    0.0
+}
+
 fn excerpt(text: &str, limit: usize) -> String {
     let clean: String = text.split_whitespace().collect::<Vec<_>>().join(" ");
     if clean.chars().count() <= limit {
@@ -418,4 +462,14 @@ fn excerpt(text: &str, limit: usize) -> String {
     }
     let cut: String = clean.chars().take(limit).collect();
     format!("{}…", cut.rsplit_once(' ').map(|(a, _)| a).unwrap_or(&cut))
+}
+
+#[cfg(test)]
+pub(crate) mod tests_support {
+    pub fn normalized(text: &str) -> String {
+        super::normalized(text)
+    }
+    pub fn closeness(query: &str, title: &str) -> f64 {
+        super::title_closeness(query, title)
+    }
 }
