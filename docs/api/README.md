@@ -75,7 +75,8 @@ Content-Type: application/json
 Discovery returns `{version:1, actions:[…]}` with input/result JSON Schemas. Successful
 invocation returns `{ok:true,result:<the action result>}`. B1 action failures are preserved
 as `{ok:false,error:{action,code,message}}`: `invalid_params` (400), `unknown_action` (404),
-`target_unavailable` (409), `execution_failed` (422). Transport/auth failures return
+`not_found` (404: the action exists, the item it names doesn't), `target_unavailable` (409),
+`execution_failed` (422). Transport/auth failures return
 `{error:{code,message}}`: 401 for invalid/revoked tokens, 403 for scope/confirmation denial,
 400 for malformed requests, 413 for bodies larger than 1 MiB, 415 for unsupported media.
 No transport options or scheduling controls belong inside the closed action parameters.

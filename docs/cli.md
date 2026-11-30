@@ -219,7 +219,7 @@ Every shape is golden-tested (`crates/key-cli/tests/golden/json-*.json`).
 | 4 | `unauthorized` | Not paired, or Key no longer accepts the token. |
 | 5 | `forbidden` | The grant refuses it (`scope_denied`), Key's question was declined, or `--yes` isn't allowed. |
 | 6 | `validation` | Parameters don't match the schema (checked here or by Key). |
-| 7 | `not_found` | No such action, source, note, collection, database or workspace; a lookup found nothing. |
+| 7 | `not_found` | No such action, source, note, collection, database or workspace (`unknown_action`, `not_found`); a lookup found nothing. |
 | 8 | `conflict` | The target is closed or busy (`target_unavailable`), a pairing is already waiting, or a database changed meanwhile. |
 | 130 | `interrupted` | Ctrl-C. |
 
