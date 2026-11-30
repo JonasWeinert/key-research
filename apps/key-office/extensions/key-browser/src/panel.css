@@ -70,6 +70,8 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline-offs
 .site-icon img { position: absolute; inset: 0; width: 16px; height: 16px; border-radius: 3px; opacity: 0; }
 .site-icon.loaded img { opacity: 1; }
 .site-icon.loaded > svg { visibility: hidden; }
+:root[data-theme="dark"] .site-icon.needs-tile.loaded { background: var(--kx-show-blank-white); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .site-icon.needs-tile.loaded { background: var(--kx-show-blank-white); } }
 .destination-slot { display: flex; min-width: 0; flex-shrink: 1; }
 .chip-select { position: relative; display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 6px 0 8px; border-radius: 6px; background: var(--kx-fill); color: var(--kx-text); font-size: 12px; font-weight: 500; min-width: 0; max-width: 100%; }
 .chip-select:hover { background: var(--kx-fill-2); }
@@ -150,7 +152,7 @@ main > * { min-width: 0; }
 @media (prefers-reduced-motion: no-preference) { .disclosure > summary > .icon:first-child { transition: transform 150ms var(--kx-ease); } }
 .disclosure-title { flex-shrink: 0; max-width: 75%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .disclosure-meta { margin-left: auto; min-width: 0; color: var(--kx-text-3); font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-left: 8px; }
-.form-error { color: var(--kx-red); font-size: 12px; overflow-wrap: anywhere; }
+.form-error { padding: 8px 10px; border-radius: 8px; background: color-mix(in srgb, var(--kx-red), transparent 90%); color: var(--kx-text); font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; box-shadow: inset 2px 0 var(--kx-red); }
 .form-error:empty { display: none; }
 .badge { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 6px; border-radius: 5px; background: var(--kx-fill); color: var(--kx-text-2); font-size: 11px; font-weight: 600; letter-spacing: .02em; }
 .badge.accent { background: var(--kx-accent-soft); color: var(--kx-accent-text); font-weight: 500; letter-spacing: 0; }

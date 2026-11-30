@@ -199,7 +199,7 @@
         if (result.fallback) report(result.notice || 'The editor refused the citation. It is on the clipboard; paste it.', 'attention');
         else if (result.confirming) report(result.notice || 'Sent to Google Docs. Key is checking that the citation appears.', 'pending');
         else { report(result.notice || 'Citation inserted', 'success'); notice(''); }
-      } catch (e) { error.textContent = `${e.message} Your sources are kept. Click in the document and try again, or copy the citation.`; }
+      } catch (e) { error.textContent = `${e.message} Your sources are kept; you can also copy the citation.`; }
       finally { if (!disposed) insert.disabled = !chosen.size; }
     }
     async function copyCitation() {

@@ -29,7 +29,7 @@
       let host = ''; try { host = new URL(state.tab?.url).hostname.replace(/^www\./, ''); } catch {}
       $('#context').hidden = !web();
       if (!web()) return;
-      identity.append(siteIcon(state.preview?.siteIcon?.dataUrl, state.tab?.favIconUrl), el('span', 'site-host', host));
+      identity.append(siteIcon(state.preview?.siteIcon ?? {}, state.tab?.favIconUrl), el('span', 'site-host', host));
       identity.title = state.tab?.title ?? host;
       const workspaces = state.targets?.workspaces ?? (state.workspace ? [state.workspace] : []);
       if (!state.paired || !state.connected || !state.workspace || !workspaces.length) return;

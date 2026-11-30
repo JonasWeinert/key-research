@@ -97,7 +97,9 @@
     }
     /** The site's icon: Key's stored icon, else the tab's favicon, else a globe. */
     function siteIcon(...candidates) {
-      const box = el('span', 'site-icon'); box.append(icon('globe', 14));
+      const box = el('span', 'site-icon');
+      // Key's stored icon says whether it is dark ink on transparency; give that a light tile in dark mode.
+      if (candidates[0] && typeof candidates[0] === 'object') { const icon = candidates.shift(); if (icon?.tone === 'dark') box.classList.add('needs-tile'); candidates.unshift(icon?.dataUrl); } box.append(icon('globe', 14));
       const src = candidates.find(u => typeof u === 'string' && /^(https?:|data:image\/(png|x-icon|vnd\.microsoft\.icon|gif|jpeg|webp|svg\+xml);)/.test(u));
       if (src) { const img = el('img'); img.alt = ''; img.width = 16; img.height = 16; img.decoding = 'async'; img.referrerPolicy = 'no-referrer'; img.addEventListener('load', () => box.classList.add('loaded')); img.addEventListener('error', () => img.remove()); img.src = src; box.append(img); }
       return box;

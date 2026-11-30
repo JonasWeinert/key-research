@@ -57,7 +57,8 @@ test('status dot is green only when connected, amber while connecting or unpaire
 test('page context shows the site with its favicon and the destination library as a picker chip', async () => {
   const f = fixture(() => new Promise(() => {}));
   try {
-    f.panel.render({ ...base, view: 'document', documentState: { url: base.tab.url, error: 'Click in your document first' }, preview: { siteIcon: { dataUrl: 'data:image/png;base64,AAAA' } } });
+    f.panel.render({ ...base, view: 'document', documentState: { url: base.tab.url, error: 'Click in your document first' }, preview: { siteIcon: { dataUrl: 'data:image/png;base64,AAAA', tone: 'dark', hash: 'h', host: 'nature.com' } } });
+    assert.ok(f.doc.querySelector('.site-icon').classList.contains('needs-tile'));
     assert.equal(f.doc.querySelector('.site-host').textContent, 'nature.com');
     assert.equal(f.doc.querySelector('.site-icon img').getAttribute('src'), 'data:image/png;base64,AAAA');
     const library = f.doc.querySelector('select[aria-label="Library"]'); assert.equal(library.value, 'w'); assert.equal(f.doc.querySelector('.destination .chip-value').textContent, 'Research');
