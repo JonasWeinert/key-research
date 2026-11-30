@@ -1,34 +1,42 @@
 ---
 name: Key
-description: A native-feeling macOS research workspace; quiet, dense, system-font chrome around documents that keep their own look.
+description: A native-feeling macOS research workspace; quiet system-font chrome with Key's leaf green for action and selection, around documents that keep their own look.
 colors:
   window: "#ffffff"
   raised: "#ffffff"
   sunken: "#f5f5f7"
   sidebar: "#ececee"
   ink: "#1d1d1f"
-  ink-secondary: "#6e6e73"
+  ink-secondary: "#67676c"
   ink-tertiary: "#a1a1a6"
-  hairline: "rgb(0 0 0 / 0.07)"
-  hairline-strong: "rgb(0 0 0 / 0.13)"
-  fill: "rgb(0 0 0 / 0.045)"
-  fill-strong: "rgb(0 0 0 / 0.075)"
-  key-blue: "#0a6cff"
-  key-blue-text: "#0a5fd6"
-  key-blue-soft: "rgb(10 108 255 / 0.11)"
+  hairline: "rgb(0 0 0 / 0.08)"
+  hairline-strong: "rgb(0 0 0 / 0.14)"
+  fill: "rgb(0 0 0 / 0.05)"
+  fill-strong: "rgb(0 0 0 / 0.08)"
+  field-border: "rgb(0 0 0 / 0.44)"
+  key-green: "#3e7d2c"
+  key-green-text: "#356b25"
+  key-green-soft: "rgb(62 125 44 / 0.11)"
+  selection-inactive: "rgb(62 125 44 / 0.13)"
   on-accent: "#ffffff"
+  match: "rgb(255 196 0 / 0.36)"
   status-green: "#1f9d55"
   status-amber: "#c77700"
   status-red: "#d93a30"
   indigo: "#5b5bd6"
   window-dark: "#1e1e20"
-  raised-dark: "#28282b"
+  raised-dark: "#2a2a2d"
   sunken-dark: "#19191b"
   sidebar-dark: "#262628"
   ink-dark: "#f2f2f4"
   ink-secondary-dark: "#a1a1a8"
-  ink-tertiary-dark: "#6c6c73"
-  key-blue-dark: "#3d8bff"
+  ink-tertiary-dark: "#67676d"
+  key-green-dark: "#7fb85a"
+  key-green-text-dark: "#93c96e"
+  on-accent-dark: "#111114"
+  dense-sunken: "#f4f3ec"
+  dense-sidebar: "#e9e7da"
+  dense-sidebar-dark: "#212019"
 typography:
   large:
     fontFamily: "-apple-system, BlinkMacSystemFont, SF Pro Display, system-ui, sans-serif"
@@ -97,7 +105,7 @@ spacing:
   "12": "48px"
 components:
   button-primary:
-    backgroundColor: "{colors.key-blue}"
+    backgroundColor: "{colors.key-green}"
     textColor: "{colors.on-accent}"
     rounded: "{rounded.sm}"
     padding: "0 12px"
@@ -112,7 +120,7 @@ components:
     backgroundColor: "{colors.fill}"
     textColor: "{colors.ink}"
   search-field:
-    backgroundColor: "{colors.fill}"
+    backgroundColor: "{colors.window}"
     textColor: "{colors.ink}"
     rounded: "{rounded.sm}"
     padding: "0 36px 0 28px"
@@ -130,10 +138,18 @@ components:
     backgroundColor: "transparent"
     textColor: "{colors.ink}"
     padding: "0 20px"
-    height: "58px"
+    height: "56px"
   list-row-selected:
-    backgroundColor: "{colors.key-blue}"
+    backgroundColor: "{colors.key-green}"
     textColor: "{colors.on-accent}"
+  list-row-selected-inactive:
+    backgroundColor: "{colors.selection-inactive}"
+    textColor: "{colors.ink}"
+  quiet-action:
+    backgroundColor: "transparent"
+    textColor: "{colors.key-green-text}"
+    rounded: "{rounded.sm}"
+    height: "26px"
   menu:
     backgroundColor: "{colors.raised}"
     rounded: "{rounded.lg}"
@@ -164,13 +180,16 @@ Key's chrome is a well-kept study: everything a researcher needs within reach, n
 for attention. The interface borrows the grammar of the Mac itself (source-list sidebars,
 NSMenu menus, grouped System Settings forms, sheets that drop from the window, a single
 floating capsule toolbar over a document) and sets it in the system font at 13px. Colour is
-almost absent from the chrome: greys built from translucent black or white, one blue for
-selection, focus and the one primary action, and tinted kind badges.
+almost absent from the chrome: greys built from translucent black or white, one colour (Key's
+leaf green, from the logo) for selection, focus, the one primary action and quiet actions that
+are enabled, and tinted kind badges. This is design direction F, "Refined + Key accent"
+(`docs/design/explorer`), chosen on 2026-11-30.
 
 The documents are the exception and the point. PDF pages, saved web pages, notes, canvases and
 DOCX documents keep their own typography and colours in both themes; the chrome steps back
-around them. Density is high (58px two-line library rows, 24px menu items, 28px controls), and
-space is earned by hierarchy, not added for air.
+around them. Density is high (56px two-line library rows, 24px menu items, 28px controls), and
+space is earned by hierarchy, not added for air. A second mode, **Dense** (direction E), sets
+the same language at Finder density with Key's keycap shell and filled marks (see Modes).
 
 This file records the incumbent system as implemented in
 `apps/key-office/apps/key/src/renderer/native.css` (tokens) and
@@ -180,7 +199,7 @@ known gaps are listed in `docs/design/ux-review.md`.
 
 **Key Characteristics:**
 - System font, macOS text-style scale (10/11/12/13/15/17/22/26px), no half pixels.
-- Translucent-neutral greys, one accent (Key Blue), status colours only for status.
+- Translucent-neutral greys, one accent (Key Green), status colours only for status.
 - 4px spacing grid with 2px and 6px half-steps inside controls.
 - Full-bleed row bands for content lists; inset rounded selection only in menus, popovers,
   the palette and source lists.
@@ -188,31 +207,43 @@ known gaps are listed in `docs/design/ux-review.md`.
 
 ## Colors
 
-A near-monochrome chrome of translucent greys over white or graphite, with a single blue.
+A near-monochrome chrome of translucent greys over white or graphite, with a single green.
 
 ### Primary
-- **Key Blue** (#0a6cff light, #3d8bff dark): selection bands in focused lists, focus rings,
-  the one filled primary button per view, pressed toggles (as Key Blue Soft), links as Key
-  Blue Text (#0a5fd6).
+- **Key Green** (#3e7d2c light, #7fb85a dark; 5:1 and 7:1 on the window): selection bands in
+  focused lists, focus rings, the one filled primary button per view (white label in light,
+  near-black #111114 in dark, both over 4.5:1), checkboxes, switches and segmented selections,
+  pressed toggles (as Key Green Soft).
+- **Key Green Text** (#356b25 / #93c96e): links and quiet actions that are enabled ("Add icon",
+  "Add cover", "Add a property", "Edit", "Show all"). Never grey: grey means disabled.
+- **Inactive selection** (green at 13% / 22%): a selected row in a list without focus.
+- **Accent choice:** Settings › Appearance offers Key green (default), Blue, Indigo, Teal,
+  Orange, Pink and Graphite for Key's own theme; each holds AA on every surface of every mode
+  (`KEY_ACCENTS` in `crates/key-plugin-api/src/theme.rs`).
 
 ### Neutral
 - **Window** (#ffffff / #1e1e20): content panes.
-- **Raised** (#ffffff / #28282b): menus, popovers, sheets, selected segments.
+- **Raised** (#ffffff / #2a2a2d): menus, popovers, sheets, selected segments.
 - **Sunken** (#f5f5f7 / #19191b): grouped form backgrounds, table headers.
 - **Sidebar** (#ececee at 55% over vibrancy / #262628): the source-list sidebar.
-- **Ink, Secondary Ink, Tertiary Ink** (#1d1d1f, #6e6e73, #a1a1a6): text, metadata and
-  icons at rest, placeholders and disabled.
-- **Hairline / Strong Hairline** (black or white at 7% / 13%): separators and control
-  borders.
-- **Fill / Strong Fill** (black or white at 4.5–5.5% / 7.5–9%): hover, search fields,
-  segmented tracks.
+- **Ink, Secondary Ink, Tertiary Ink** (#1d1d1f, #67676c, #a1a1a6): text; metadata,
+  placeholders and icons at rest (4.5:1 on every surface); disabled and decorative only.
+- **Hairline / Strong Hairline** (black or white at 8% / 14–15%): separators.
+- **Fill / Strong Fill** (black or white at 5–6% / 8–10%): hover, segmented tracks.
+- **Field edge** (black at 44% / white at 36%, 3:1 on every surface; 56% / 48% on hover):
+  every text and search field, so an enabled field never reads as switched off.
+- **Disabled** (`--kx-disabled-bg`, `-text`, `-border`): fill, ink and edge drop together.
+- **Match** (Key's highlight yellow as a tint): matched search terms.
+- **Kind colours** (`--kx-kind-*`): the tint and glyph of kind badges (article, PDF, web,
+  book, dataset, video, note, report…), the fill of filled ones.
 
 ### Status
 - **Green, Amber, Red, Indigo** (#1f9d55, #c77700, #d93a30, #5b5bd6): status capsules,
   retraction and error banners, kind accents. Never decorative.
 
-**The One Blue Rule.** Key Blue marks selection, focus and the single primary action. A
-second filled blue button on the same view is a bug.
+**The One Green Rule.** Key Green marks selection, focus, the single primary action and
+enabled quiet actions. A second filled green button on the same view is a bug, and green is
+never decoration.
 
 **The Document Is Not Chrome Rule.** User colours, highlight colours and document content
 keep their real values in both themes; only chrome follows the tokens.
@@ -256,13 +287,13 @@ Flat at rest, lifted only for things that float. Panes are separated by hairline
 steps (window, sunken, sidebar), not shadows.
 
 ### Shadow Vocabulary
-- **Small** (`0 0.5px 1px rgb(0 0 0 / 0.08), 0 0 0 0.5px rgb(0 0 0 / 0.07)`): raised push
+- **Small** (`0 0.5px 1px rgb(0 0 0 / 0.1), 0 0 0 0.5px rgb(0 0 0 / 0.1)`): raised push
   buttons.
-- **Card** (`0 1px 2px rgb(0 0 0 / 0.05), 0 0 0 0.5px rgb(0 0 0 / 0.08)`): selected segments,
+- **Card** (`0 1px 2px rgb(0 0 0 / 0.06), 0 0 0 0.5px rgb(0 0 0 / 0.08)`): selected segments,
   cards.
 - **Lift** (`0 8px 24px -8px rgb(0 0 0 / 0.18), 0 0 0 0.5px rgb(0 0 0 / 0.08)`): hover cards,
   drag previews.
-- **Pop** (`0 12px 32px -6px rgb(0 0 0 / 0.2), 0 0 0 0.5px rgb(0 0 0 / 0.12)`): menus,
+- **Pop** (`0 12px 32px -6px rgb(0 0 0 / 0.22), 0 0 0 0.5px rgb(0 0 0 / 0.12)`): menus,
   popovers, sheets, floating toolbars.
 
 **The Float Earns The Shadow Rule.** Only menus, popovers, sheets, floating toolbars and
@@ -279,27 +310,42 @@ chips. Content rows are never rounded.
 
 ### Buttons
 - **Toolbar (quiet):** transparent, Secondary Ink, 28px high, 6px radius; Fill on hover,
-  Key Blue Soft with Key Blue text when pressed.
-- **Primary:** Key Blue, white 13px/500 text, 28px in toolbars (32px in sheets), 6px radius,
-  a hairline inner highlight; brightens 6% on hover.
+  Key Green Soft with Key Green text when pressed.
+- **Quiet action:** transparent, Key Green Text, 12px, 26px high; Fill on hover. For enabled
+  page actions ("Add icon", "Add cover", "Add a property").
+- **Primary:** Key Green, its ink (white in light, near-black in dark) at 13px/500, 28px in
+  toolbars (32px in sheets), 6px radius, a hairline inner highlight.
 - **Icon-only:** square, 28×28 in toolbars and 22×22 in rows, with `aria-label` and tooltip.
 
 ### Chips
 - **Tag pills and filter chips:** pill radius, Fill background, Secondary Ink, 22px.
 
 ### Inputs / Fields
-- **Search field:** Fill background with no border at rest, 28px, magnifier at 9px inset;
-  Window background and Key Blue border on focus.
-- **Form fields (sheets, settings):** 32px, hairline border, 6px radius; Key Blue border plus
-  a 3px Key Blue Soft halo on focus.
+- **Search field:** field background with the 3:1 field edge (an inset ring, so nothing
+  moves), 28px, magnifier at 9px inset; the edge darkens on hover; Key Green edge plus a 3px
+  Key Green Soft halo on focus.
+- **Form fields (sheets, settings):** 32px, the same edge, 6px radius and focus.
 
 ### Segmented control
 - 2px-inset Fill track with 8px radius; segments 28×22 (icon) or hugging their label; the
   selected segment is Raised with the Card shadow.
 
 ### Lists
-- **Library row:** 58px two-line full-bleed band, 30×34 kind badge, trailing tabular
-  metadata, 20px gutter; Key Blue selection when focused, Key Blue Soft when not.
+- **Library row:** `--kx-row-h-library` (56px) two-line full-bleed band, a
+  `--kx-badge-w`×`--kx-badge-h` (30×34) kind badge tinted with its kind colour (filled when the
+  mode or the person says so), trailing tabular metadata, `--kx-gutter-list` (20px) gutter;
+  Key Green selection when focused, Inactive selection when not.
+- **Source list:** grey selection (`--kx-sidebar-selected`), accent icons; filled with the
+  accent in Dense.
+
+### Modes
+Theme plugins may declare modes; Key's own theme has two (`key-modes.json`), picked in
+Settings › Appearance under the theme tiles, with density applied on top:
+- **Default** (direction F): everything above.
+- **Dense** (direction E): 22px controls, 22px rows, 40px library rows, 36px headers, 12px
+  body, 18px/700 view titles, 12px list gutter, 5px control radius; the keycap shell (sidebar
+  #e9e7da / #212019, sunken #f4f3ec), ink titles, 11%/19% hairlines; filled 20×24 kind badges,
+  solid status capsules, filled source-list selection and 600 row titles.
 
 ### Menus and popovers
 - 12px radius, 4px inset, Pop shadow, 24px items with 16px icons in a fixed leading column,
@@ -314,7 +360,11 @@ chips. Content rows are never rounded.
 
 ### Do:
 - **Do** take every colour, size, radius and duration from a `--kx-*` token.
-- **Do** keep one control height per toolbar (28px) and one primary button per view.
+- **Do** keep one control height per toolbar (`--kx-control-h`) and one primary button per view.
+- **Do** colour enabled quiet actions with `--kx-accent-text`; keep `--kx-text-3` for disabled
+  and decoration.
+- **Do** read heights JS needs (virtualised rows) from the live tokens (`useTokenPx`), so modes
+  and density switch live.
 - **Do** truncate single-line text with an ellipsis in a `min-width: 0` flex item and put the
   full text in a tooltip.
 - **Do** anchor every menu and popover to its trigger, inside the window, flipping when it
@@ -326,3 +376,5 @@ chips. Content rows are never rounded.
 - **Don't** use slide-over drawers, blurred scrims or unicode glyphs as icons.
 - **Don't** round content rows or put both a separator and a gap between rows.
 - **Don't** re-theme document content.
+- **Don't** hard-code an accent colour anywhere, main process included: the person may pick
+  another one.
