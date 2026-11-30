@@ -522,16 +522,52 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   Passed: portable library_documents, real-host actions_documents; zero-image diff
   /tmp/b1m-shots-9. LibraryHome is imported for its types but never rendered; it calls a
   library_relink command no host implements (left as found; item 19 should remove the view).
+- [x] 12aw Library leftovers (branch wave/b1-lib12, fast-forwarded): six `library.inbox.*` actions
+  (state/save/overview/add/addUndo/works), `library.find` (search everywhere, global search, the
+  database relation picker) and `library.scholarly.lookup` (EntryTools, add-identifiers, the
+  readers' DOI lookup with its priority as a transport option, review records); LibraryHome's
+  details use `library.source.details`, SearchSourceMetadata `library.documents.page`, the review
+  screen's label collection add `library.collection.membership`; EntryTools' entries use
+  `library.entries.*` when a workspace is known. The unused `_invoke` argument is gone from
+  cite.ts, public-citations.ts, reference-managers-api.ts and workspaceSettings with all call sites.
+  Passed: portable 102, host action tests 48 (inbox/find parity), actions-inbox-views 5 cases
+  before (B1_LEGACY=1) and after, typecheck; gate /tmp/b1l-shots-1 at 28717be6.
+- [x] 12ax Shell verbs as main-target ui actions sharing main's one implementation with the legacy
+  tab verbs: `ui.pane.show` (the old "focus": shows a pane without moving keyboard focus),
+  `ui.workspace.switch`, `ui.capture.open`, `ui.tabSwitcher`, `ui.home.open`, `ui.record.openFile`,
+  `ui.note.takeAppends`, `ui.pane.state` (content-state), `ui.pane.saved` (content-saved),
+  `ui.search.preview` (preview-result), `ui.reader.focus` (reader-focus by workspace and hash,
+  sharing queueReaderFocus with ui.reveal) and `ui.command.run` (runViewCommand). App, WorkspaceContent,
+  SearchPage, TabSwitcher, SourcePage, note-sources, ReaderPanel, DocumentPane and CommandCenter
+  call them; every remaining open-content/open-source-page/content-title/focus-content caller
+  (web readers, source notices, db report/search, linked files, web pages, terminals, reviews,
+  canvas/review/web titles, LinkedFolders) uses ui.content.open/ui.source.open/ui.pane.title/
+  ui.window.focus. Passed: main actions-shell-verbs (3), renderer actions-shell-remaining (2, typed
+  request equals each old call site's legacy payload), test-action-host maps ui.* back to legacy
+  verbs for fixtures; full vitest 244 files/1217 tests, typecheck, Electron build, theme check;
+  gate /tmp/b1m-shots-12 at 2fcc982e, 110 images match.
 - [ ] 12 Migrate remaining shell/library/notes commands and controls to catalogue calls.
   Test: focus/remap/selection/note suites, undo/indexing tests and pixel diff (3b, 11).
-  REMAINING (run 12): shell verbs without typed actions yet: focus (legacy focus does not
-  move native focus, unlike ui.pane.focus), switch-workspace, quick-capture, tab-switcher,
-  open-home, open-record-file, take-note-appends, content-state/content-saved, preview-result,
-  reader-focus, runViewCommand; library calls: inbox_* (selection inbox), store_find (search
-  and the database relation picker), store_canvas* in App/Home/CommandCenter/WorkspaceSection
-  (b1-canvas adds library.canvas.*), library_metadata_details (b1-canvas adds
-  library.source.details), store_biblio_copy (b1-files). Leftovers from b1-files/b1-canvas
-  that need these shell actions are migrated after their merges.
+  REMAINING (after 12aw/12ax, at 7b0cda70):
+  - Dialogs and other apps (b1-files leftovers), as main-target ui actions with one shared
+    implementation: preload key:add-files, key:import-paths, key:choose-path(s), key:zotero-plugin
+    (install/wake), key:file-open-in, key:reveal-path, key:open-path, the `linked_folder_choose`
+    chooser, and the `open-url` verb (9 callers: web-search, explain, find-pdf, InboxPage,
+    selection-inbox, zotero-badge, EntryTools, review-screen, office/integration).
+  - Other legacy tab verbs still sent by renderer controls: panel-tab/pop-out/close/resize,
+    web-panel, web-page, find-pdf-banner, split (review full text), close-view (ReviewPage),
+    split-right (one App path), open-document/choose-document/save-document/autosave-document/
+    document-recovery/start-show (Office), link-folder, workspace-add-files, clipboard-files,
+    clipboard-write-files, file-rename, files-duplicate, files-trash, share-info,
+    full-screen-state. actions-shell-layout's activate/close/new/tab-menu/tab-context-menu/
+    tear-off/chrome-pressed stay legacy by the 12ar deviation (activation focus and close layout
+    differ from the catalogue helpers).
+  - media-open's `open-content` with section "source" (not a ui.content.open section).
+  - Deliberate fallbacks with no workspace: EntryTools' all-workspaces entries list and
+    reader-library-works' inbox calls when the reader has no typed workspace.
+  - Other legacy invokes outside the item-12 list (AI setup/fill cost, services/web-search keys,
+    feeds, web reflow, find-PDF pages, models, review AI extract/suggest and full-text bytes,
+    library_download_pdf in main) belong to item 19's coverage audit.
 - [x] 13 Migrate files/terminal/media/import/citation controls, adding their Rust specs.
   Test: focused area suites, action side-effect tests and pixel diff (3b, 11).
   Done in 13a–13g: 121 typed desktop actions over the existing host commands (Rust specs in
@@ -1714,3 +1750,15 @@ Still open: **12al, 12am, 12an, 12–19**.
   x=1175. The source was identical to the clean capture 7, so this is raster nondeterminism at the
   PDF page edge, not a change; a fresh capture of the same tree, /tmp/b1f-shots-9, matched all
   110 images. The reviewer may want to watch that row in later captures.
+
+2026-11-30, run 13 (Claude, b1-actions):
+
+- Merged wave/b1-files (item 13; 1c096955, gate /tmp/b1m-shots-10) and wave/b1-canvas (item 15;
+  6d03a59e, gate /tmp/b1m-shots-11). Shared blocks kept from both sides; desktop.json regenerated
+  from the catalogue example (277, then 428 actions), inventory regenerated. The canvas merge
+  needed HomeView's new openContent prop and a store_linked_folders stub in actions-canvas-views.
+  Each merge: typecheck, full Electron vitest, all host tests (249 passed), zero-image gate.
+- 12aw (via the b1-lib12 helper branch) and 12ax ticked; scholarly lookups finished in 7b0cda70.
+  Fixed a leaking Inbox-state batch in actions-inbox-views' fixture (unhandled rejection).
+- Item 12 stays open: the dialog/other-app actions and the remaining tab verbs listed under 12.
+
