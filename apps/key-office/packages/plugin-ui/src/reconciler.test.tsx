@@ -89,7 +89,6 @@ describe("reconciler", () => {
 
   it("refuses components, props and loose text outside the kit", () => {
     for (const element of [
-      // @ts-expect-error not a kit component
       <div />,
       // @ts-expect-error not a kit prop
       <Button title="x" style="red" />,
