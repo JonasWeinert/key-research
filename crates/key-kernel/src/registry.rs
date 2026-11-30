@@ -101,6 +101,12 @@ impl Registry {
     /// `manifest.json`, which must be a `user`-layer plugin. Like every third-party plugin it
     /// starts off until the person turns it on (Q10).
     pub fn load(dir: &Path, packages: &[std::path::PathBuf]) -> std::io::Result<Self> {
+        Self::load_with(dir, packages, &[])
+    }
+
+    /// As `load`, plus Key's own plugin packages (first-party WASM plugins, K8), which may be
+    /// core or app plugins.
+    pub fn load_with(dir: &Path, packages: &[std::path::PathBuf], first_party: &[std::path::PathBuf]) -> std::io::Result<Self> {
         let mut names: Vec<_> = std::fs::read_dir(dir)?
             .filter_map(|e| e.ok())
             .map(|e| e.path())
@@ -110,7 +116,8 @@ impl Registry {
         let packaged = packages.iter().map(|p| (p.join("manifest.json"), true));
         let mut manifests = Vec::new();
         let mut issues = Vec::new();
-        for (path, package) in names.into_iter().map(|p| (p, false)).chain(packaged) {
+        let own = first_party.iter().map(|p| p.join("manifest.json"));
+        for (path, package) in names.into_iter().chain(own).map(|p| (p, false)).chain(packaged) {
             let file = if package { path.display().to_string() } else { path.file_name().unwrap_or_default().to_string_lossy().into_owned() };
             let parsed = std::fs::read_to_string(&path)
                 .map_err(|e| e.to_string())

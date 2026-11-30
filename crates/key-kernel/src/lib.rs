@@ -11,6 +11,7 @@ pub mod os;
 pub mod policy;
 pub mod register;
 pub mod registry;
+pub mod runtime;
 pub mod seams;
 pub mod secrets;
 
@@ -81,6 +82,8 @@ pub struct Kernel {
     /// The app-wide `kernel.scheduler` ledger (crates/key-scheduler): every plugin that is on
     /// is registered, every approved call activates its owner, idle plugins unload.
     pub scheduler: key_scheduler::Scheduler,
+    /// Per-site page-capability grants when the kernel has no data folder (tests).
+    memory_site_grants: BTreeMap<String, std::collections::BTreeSet<String>>,
 }
 
 pub(crate) fn now_ms() -> u64 {
@@ -132,6 +135,7 @@ impl Kernel {
             pending: BTreeMap::new(),
             events: Vec::new(),
             scheduler: key_scheduler::Scheduler::new(key_scheduler::Policy::for_machine()),
+            memory_site_grants: BTreeMap::new(),
         };
         for id in kernel.registry.order().to_vec() {
             let m = kernel.registry.manifest(&id).cloned().expect("declared");
