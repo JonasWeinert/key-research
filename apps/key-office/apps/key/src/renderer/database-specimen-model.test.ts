@@ -64,6 +64,9 @@ it("provides list and gallery views and a collapsible nested task fixture", asyn
   const opened = await invoke<{ schema: { views: { id: string; layout: string; nested?: boolean }[] } }>("store_database_open");
   expect(opened.schema.views.find(view => view.id === "tasks")).toMatchObject({ layout: "list", nested: true });
   expect(opened.schema.views.find(view => view.id === "gallery")).toMatchObject({ layout: "gallery" });
+  expect(opened.schema.views.map(view => view.layout)).toEqual(expect.arrayContaining(["table", "board", "list", "gallery", "calendar", "timeline"]));
+  expect(specimenRows[4].cells.date).toEqual({ start: "2026-12-05", end: "2026-12-07" });
+  expect(specimenRows[199].cells.date).toBeNull();
   const window = (collapsedRows: string[]) => invoke<{ rows: { id: string; depth: number; childCount: number }[] }>("store_database_window", { view: { nested: true, collapsedRows }, offset: 0, limit: 5 });
   expect((await window([])).rows.slice(0, 4)).toMatchObject([
     { id: "row-0", depth: 0, childCount: 2 }, { id: "row-1", depth: 1 },

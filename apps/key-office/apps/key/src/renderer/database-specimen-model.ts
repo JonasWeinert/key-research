@@ -37,7 +37,7 @@ export const specimenRows: DatabaseRow[] = Array.from({ length: 200 }, (_, index
     tags: [options[index % 3].id, options[(index + 1) % 3].id],
     done: index % 2 === 0,
     amount: 1200 + index * 37.5,
-    date: `2026-12-${String(index % 28 + 1).padStart(2, "0")}`,
+    date: index === 4 ? { start: "2026-12-05", end: "2026-12-07" } : index === 199 ? null : `2026-12-${String(index % 28 + 1).padStart(2, "0")}`,
     url: "https://example.com/research",
     relation: [{ kind: "record", id: index === 0 ? "missing" : "reference" }],
     lookup: "Research notes",

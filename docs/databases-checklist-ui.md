@@ -62,7 +62,7 @@ Rules for this half:
       and name. Each layout handles its empty state and a missing required column (a
       calendar with no date column offers to choose or create one).
   Unblocked: the contract questions are answered in docs/databases-contract-2.md.
-- [ ] 6.19 Extend the headless specimen with one view per layout and a nested task list;
+- [x] 6.19 Extend the headless specimen with one view per layout and a nested task list;
       shoot each in light and dark, look at them, fix what is wrong, and list what the
       screenshots cannot show. vitest for every new `*-model.ts`.
   Unblocked: the contract questions are answered in docs/databases-contract-2.md.
@@ -81,6 +81,8 @@ Rules for this half:
 - For a calendar or timeline move to a local time that does not exist during a daylight-saving transition, specify whether to reject it or normalize it. The unconnected model currently uses JavaScript's local-time normalization; ambiguous local times use the earlier occurrence.
 
 ## Progress
+
+- 6.19: The headless specimen now covers all six layouts, a nested list, a multi-day span and an undated row. Captured and inspected each layout in light and dark; the headless run also checks nested disclosure and timeline title/bar scrolling. Four focused vitest files passed (15 tests), alongside the new model tests recorded above. Screenshots cannot verify real-host behavior, native chrome, drag and keyboard operation, accessibility, other window sizes, or open sheets and menus.
 
 - 6.18: Added the six-layout icon picker, enabled layout settings for every view, and added missing-column actions for board, calendar and timeline. Calendar and timeline can create a date column and save it with the view in one apply. Six focused vitest files passed (7 tests), Electron typecheck and the theme-colour check passed. The new picker and missing-column actions have not been visually inspected.
 

@@ -132,9 +132,22 @@ async function main() {
       await page.getByRole("button", { name: "Next period" }).click();
       await page.locator(".key-db-calendar-card").first().waitFor();
       await page.screenshot({ path: `/tmp/database-specimen-${theme}-calendar.png` });
+      await page.locator('[aria-label="No date"]').scrollIntoViewIfNeeded();
+      assert.ok(await page.locator('[aria-label="No date"] .key-db-calendar-card').count());
+      await page.screenshot({ path: `/tmp/database-specimen-${theme}-calendar-tray.png` });
       await page.getByRole("tab", { name: "Timeline" }).click();
       await page.locator(".key-db-timeline-bar").first().waitFor();
       await page.screenshot({ path: `/tmp/database-specimen-${theme}-timeline.png` });
+      const timelineScroll = await page.evaluate(() => {
+        const body = document.querySelector('.key-db-timeline-body');
+        const title = document.querySelector('.key-db-timeline-title');
+        const bar = document.querySelector('.key-db-timeline-bar');
+        const before = [title.getBoundingClientRect().top, bar.getBoundingClientRect().top];
+        body.scrollTop = 200;
+        return { scroll: body.scrollTop, title: title.getBoundingClientRect().top - before[0], bar: bar.getBoundingClientRect().top - before[1] };
+      });
+      assert.ok(timelineScroll.scroll > 0, "timeline rows must scroll vertically");
+      assert.equal(timelineScroll.title, timelineScroll.bar, "timeline titles and bars must scroll together");
       console.log(`${theme}: table, nested list, gallery, board, calendar and timeline captured`);
     }
     assert.deepEqual(errors, []);
