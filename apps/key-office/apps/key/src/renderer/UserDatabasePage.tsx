@@ -116,6 +116,14 @@ export default function UserDatabasePage(
   const lastInserted = useRef<string | undefined>(undefined);
   const handledReveal = useRef<string | undefined>(undefined);
   useEffect(() => {
+    if (visible) return;
+    if (client && rowMenu) client.unwatchToken(rowMenu.token);
+    if (client && dragging.current) client.unwatchToken(dragging.current.token);
+    dragging.current = null;
+    setRowMenu(undefined);
+    setNestedDrop(undefined);
+  }, [visible, client]);
+  useEffect(() => {
     if (!focus.current) return;
     const target = page.current?.querySelector<HTMLElement>(
       `[data-db-row="${focus.current.row}"][data-db-column="${focus.current.column}"]`,

@@ -37,4 +37,3 @@ export function rangeLayout(groups: RangeGroup[], collapsed: ReadonlySet<string>
   };
   return { count: slots, slotAt, slotFor };
 }
-

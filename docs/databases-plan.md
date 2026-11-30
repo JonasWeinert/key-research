@@ -390,6 +390,9 @@ what you touched until the last phase.
 
 ## Progress and deviations
 
+- Hidden panes also clear an interrupted drag's fallback row and resolved refs, and
+  release row-menu watches. Twenty-seven focused tests and Electron typecheck passed.
+
 - The 7.4 review found more phase 7.3 leftovers: an unused column sheet and row/range
   wrappers used only by their own tests. They were removed, and tests now exercise the
   active preparation and range APIs. Eleven focused files (37 tests) and Electron
