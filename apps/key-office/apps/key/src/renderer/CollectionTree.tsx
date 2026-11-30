@@ -10,7 +10,8 @@ import type { Collection, Invoke } from "./library-api";
 import { hasExternalDrop, hasItemDrag, importDrop, readItemDrag } from "./item-links";
 import { copyCollectionBibliography, toast } from "./item-actions";
 import { sidebarClick } from "./sidebar-intent";
-import { follow } from "./feeds-ui";
+import { useSeam } from "./contributions/seams";
+import type { FeedsFollow } from "../../../../../../plugins/org.key.feeds/ui/api";
 import { ZoteroMark, isZoteroCollection, useZoteroSync } from "./zotero-badge";
 import { SOURCE_DRAG_TYPE, currentSelection, libraryChanged, onLibraryChanged, onLibrarySelection, selectLibrary } from "./library-nav";
 
@@ -53,6 +54,7 @@ export default function CollectionTree({
   /** Height (px) the list may take before "Show more" (see sidebar-budget.ts). */
   budget?: number;
 }) {
+  const feeds = useSeam<FeedsFollow>("org.key.feeds.follow");
   const [showAll, setShowAll] = useState(false);
   const [collections, setCollections] = useState<Collection[]>([]);
   const zotero = useZoteroSync(invoke, workspaceId);
@@ -457,7 +459,7 @@ export default function CollectionTree({
               workspaceId && item("Copy bibliography", "quote", () => void copyCollectionBibliography(invoke, workspaceId, menuCollection.id, menuCollection.name)),
               // Its references, highlights and bibliography, in Key's one Share (renderer/share).
               workspaceId && item("Share…", "share", () => openShare({ target: { kind: "collection", title: menuCollection.name, workspaceId, collectionId: menuCollection.id }, at: lastPointer() })),
-              workspaceId && item("Alert me to new citations", "bell", () => void follow(invoke, workspaceId, "citing", `Citing “${menuCollection.name}”`, { collectionId: menuCollection.id }).catch((e) => toast(String(e).replace(/^Error: /, "")))),
+              workspaceId && feeds && item("Alert me to new citations", "bell", () => void feeds.follow(invoke, workspaceId, "citing", `Citing “${menuCollection.name}”`, { collectionId: menuCollection.id }).catch((e) => toast(String(e).replace(/^Error: /, "")))),
               <hr key="rule" />,
               item("Delete collection…", "trash", () => remove(menuCollection)),
             ];

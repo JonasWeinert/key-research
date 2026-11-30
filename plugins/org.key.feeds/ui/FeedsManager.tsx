@@ -5,17 +5,17 @@
 // collection" and remove; OPML in and out; how long items are kept. Shown as a sheet from the
 // Inbox and as Workspace Settings › Feeds & alerts.
 import { useCallback, useEffect, useState } from "react";
-import { GlobalDrawer } from "./GlobalDrawer";
+import { GlobalDrawer } from "../../../apps/key-office/apps/key/src/renderer/GlobalDrawer";
 import { FEED_KIND_ICON, INTERVALS, KIND_GROUP, KIND_ORDER, feedsChanged, intervalLabel, onFeedsChanged, type Subscription } from "./feeds-ui";
 import { FollowFinder, errorText } from "./feeds-follow";
-import { Icon } from "./icons";
-import { toast } from "./item-actions";
-import { relativeDate, type Collection, type Invoke } from "./library-api";
-import "./inbox.css";
+import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
+import { toast } from "../../../apps/key-office/apps/key/src/renderer/item-actions";
+import { relativeDate, type Collection, type Invoke } from "../../../apps/key-office/apps/key/src/renderer/library-api";
+import "../../../apps/key-office/apps/key/src/renderer/inbox.css";
 import "./feeds.css";
-import { EmptyState, Explain, Hint } from "./explain";
-import { hintText } from "./help-content";
-import { shellUi } from "./actions-shell";
+import { EmptyState, Explain, Hint } from "../../../apps/key-office/apps/key/src/renderer/explain";
+import { hintText } from "../../../apps/key-office/apps/key/src/renderer/help-content";
+import { shellUi } from "../../../apps/key-office/apps/key/src/renderer/actions-shell";
 
 interface Retention {
   unreadDays: number;

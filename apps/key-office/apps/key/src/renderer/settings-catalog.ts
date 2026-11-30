@@ -6,7 +6,7 @@
 //   Workspace Settings (⌥⌘,)   — one workspace, stored in that workspace's own library.
 import { createElement, type ReactNode } from "react";
 import type { IconName } from "./icons";
-import type { WorkspaceSummary } from "./library-api";
+import type { Invoke, WorkspaceSummary } from "./library-api";
 import type { SettingsPage } from "@key/plugin-api";
 import { ContributionPoint, type PluginId } from "./contributions/registry";
 import { lazyComponent } from "./lazy";
@@ -44,6 +44,9 @@ export interface SettingsPageContext {
   workspaces: WorkspaceSummary[];
   /** On a plugin's page in Settings › Plugins: the plugin it shows. */
   pluginId?: string;
+  /** In a workspace's settings: the workspace, and its host's commands. */
+  workspaceId?: string;
+  invoke?: Invoke;
 }
 export const settingsPages = new ContributionPoint<SettingsPage, SettingsPageBinding>("settings", (d) => d.id, (d) => Number(d.schema.order ?? 0));
 let order = 0;
@@ -71,7 +74,7 @@ page("org.key.search", "workspace", 1, { id: "indexing", label: "Indexing & look
 page("org.key.citations", "workspace", 2, { id: "citations", label: "Citations & export", icon: "upload", keywords: "citation style override bibtex biblatex ris csl json csv citekey citation keys pattern auto-export overleaf latex pandoc" });
 page("org.key.library", "workspace", 2, { id: "markdown", label: "Markdown export", icon: "fileMarkdown", keywords: "obsidian logseq vault highlights annotations notes template front matter yaml sync pandoc" });
 page("org.key.files", "workspace", 2, { id: "files", label: "Files", icon: "doc", keywords: "file names rename rules template mirror folder hard links finder devonthink ipad drag" });
-page("org.key.feeds", "workspace", 2, { id: "feeds", label: "Feeds & alerts", icon: "feed", keywords: "inbox rss atom opml journal table of contents arxiv blog follow author alert citations subscriptions" });
+// Packages add their own pages (plugins/<id>/ui): org.key.feeds's "Feeds & alerts".
 
 /** A settings window's sidebar, in groups, from its page contributions. */
 export function settingsGroups<Id extends string>(window: SettingsPageBinding["window"]): SectionInfo<Id>[][] {

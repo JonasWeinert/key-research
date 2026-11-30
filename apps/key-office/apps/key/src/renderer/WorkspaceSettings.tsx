@@ -7,14 +7,13 @@ import { Icon } from "./icons";
 import { ActivityPanel, olderSources, useLibraryStatus } from "./index-activity";
 import { bridge, type AppInfo, type AppSettings, type Invoke, type MergeSuggestion, type WorkspaceSummary, type ZoteroOptions, type ZoteroStatus, type ZoteroSyncStatus } from "./library-api";
 import { Group, Overridable, Row, SettingsFrame } from "./Settings";
-import { settingsGroups, settingsSections, openKeySettings, type WorkspaceSettingsSection } from "./settings-catalog";
+import { contributedSettingsPage, settingsGroups, settingsSections, openKeySettings, type WorkspaceSettingsSection } from "./settings-catalog";
 import { workspaceSettings, type BatteryMode, type WorkspaceSettingsPatch, type WorkspaceSettingsState } from "./workspace-settings-api";
 import { ADD_MODES } from "./add-from-source";
 import CitationSettings from "./CitationSettings";
 import { CitationKeySettings } from "./citation-keys";
 import { MarkdownExportSettings } from "./markdown-export";
 import { FileSettings } from "./file-names";
-import { FeedsManager } from "./FeedsManager";
 import MergeReview from "./MergeReview";
 import { ZoteroImport } from "./ZoteroImport";
 import { BibLinksSettings, EndNoteSettings } from "./ReferenceManagerSettings";
@@ -153,7 +152,8 @@ export default function WorkspaceSettings({
         )}
         {current === "markdown" && <MarkdownExportSettings invoke={invoke} workspaceId={id} />}
         {current === "files" && <FileSettings invoke={invoke} workspaceId={id} />}
-        {current === "feeds" && <FeedsManager invoke={invoke} workspaceId={id} />}
+        {/* Pages plugin packages draw (org.key.feeds's Feeds & alerts). */}
+        {contributedSettingsPage("workspace", current)?.({ workspaces, workspaceId: id, invoke })}
       </div>
     </SettingsFrame>
   );

@@ -7,11 +7,11 @@
 // arXiv listings and OPML import.
 import { useEffect, useRef, useState } from "react";
 import { FEED_KIND_ICON, KIND_LABEL, cadence, defaultInterval, feedsChanged, intervalLabel, intervalPhrase, INTERVALS, openInbox, type FeedKind, type FeedWork, type Subscription } from "./feeds-ui";
-import { Icon } from "./icons";
-import { toast } from "./item-actions";
-import type { Collection, Invoke } from "./library-api";
-import { EmptyState, Explain, Hint } from "./explain";
-import { hintText } from "./help-content";
+import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
+import { toast } from "../../../apps/key-office/apps/key/src/renderer/item-actions";
+import type { Collection, Invoke } from "../../../apps/key-office/apps/key/src/renderer/library-api";
+import { EmptyState, Explain, Hint } from "../../../apps/key-office/apps/key/src/renderer/explain";
+import { hintText } from "../../../apps/key-office/apps/key/src/renderer/help-content";
 
 export interface Suggestion {
   kind: FeedKind;

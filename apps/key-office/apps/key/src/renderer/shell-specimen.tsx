@@ -5,7 +5,7 @@
 import type { ReactNode } from "react";
 import App from "./App";
 // As index.tsx: first-party plugins' renderer parts register themselves.
-import.meta.glob("./plugins/*.tsx", { eager: true });
+import "./plugin-index";
 
 interface ShellSpecimen {
   section: string;

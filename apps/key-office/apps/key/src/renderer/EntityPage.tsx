@@ -33,7 +33,8 @@ import MergeReview from "./MergeReview";
 import { openTagManager } from "./tag-manager-open";
 import RelationMap from "./RelationMap";
 import "./entity.css";
-import { FollowButton, type FeedKind } from "./feeds-ui";
+import { useSeam } from "./contributions/seams";
+import type { FeedKind, FeedsFollow } from "../../../../../../plugins/org.key.feeds/ui/api";
 
 type Data = PersonPageData | VenuePageData | TopicPageData | TagPageData;
 
@@ -78,6 +79,7 @@ function Linked({ kind, items }: { kind: EntityKind; items: NamedCount[] }) {
 }
 
 export default function EntityPage({ invoke, workspaceId, kind, id, viewId }: { invoke: Invoke; workspaceId: string; kind: EntityKind; id: string; viewId?: string }) {
+  const feeds = useSeam<FeedsFollow>("org.key.feeds.follow");
   const [data, setData] = useState<Data | null>();
   const [sources, setSources] = useState<Source[]>([]);
   const [total, setTotal] = useState(0);
@@ -172,7 +174,7 @@ export default function EntityPage({ invoke, workspaceId, kind, id, viewId }: { 
             {KIND_LABEL[kind]}
           </span>
           <span className="kx-spacer" />
-          <FollowButton invoke={invoke} workspaceId={workspaceId} {...followTarget(kind, data, name)} />
+          {feeds && <feeds.FollowButton invoke={invoke} workspaceId={workspaceId} {...followTarget(kind, data, name)} />}
           <button className="kx-page-action" onClick={showSources}>
             <Icon name="search" size={12} /> Search library
           </button>

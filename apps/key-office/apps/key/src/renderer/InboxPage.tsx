@@ -12,8 +12,10 @@ import { useNavigation } from "./commands/useNavigation";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { SegmentedTabs } from "@key-reader/ui/SegmentedTabs";
 import { ContextMenu } from "./DatabaseView";
-import { FeedsSheet } from "./FeedsManager";
-import { FEED_KIND_ICON, KIND_LABEL, feedsChanged, markInboxSeen, onFeedsChanged, whyHere, type FeedItem, type FeedKind, type FeedWork, type ItemPage, type Subscription } from "./feeds-ui";
+import { inboxChanged as feedsChanged, markInboxSeen, onInboxChanged as onFeedsChanged } from "./inbox-events";
+import { useSeam } from "./contributions/seams";
+// Feeds (org.key.feeds) fills the Inbox; what it shows here comes through its seam.
+import type { FeedItem, FeedKind, FeedWork, FeedsInbox, ItemPage, Subscription } from "../../../../../../plugins/org.key.feeds/ui/api";
 import type { SourceCandidate } from "./source-move";
 import { Icon } from "./icons";
 import { openItemAt, toast } from "./item-actions";
@@ -69,6 +71,9 @@ function dayOf(at: number) {
   if (days < 7) return day.toLocaleDateString(undefined, { weekday: "long" });
   return day.toLocaleDateString(undefined, { day: "numeric", month: "long", year: days > 300 ? "numeric" : undefined });
 }
+/** A work the user saved, and where from (the part of "why here" the Inbox knows itself). */
+const savedFrom = (item: FeedItem) =>
+  item.origin ? `You saved it from ${item.origin.label || "elsewhere in Key"}${item.origin.at ? ` on ${new Date(item.origin.at).toLocaleDateString(undefined, { day: "numeric", month: "short" })}` : ""}.` : "";
 const fromOf = (item: FeedItem) => (item.origin ? "Saved by you" : (item.subscriptions[0] ?? "Elsewhere"));
 /** The item's whole record (what it was saved to the Inbox with) and its work as the feed
  *  describes it: both go to the library with it (source-move.ts). */
@@ -104,6 +109,9 @@ export default function InboxPage({ invoke, workspaceId, viewId, active }: { inv
   const [grouping, setGrouping] = useState<Grouping>(readGrouping);
   const [page, setPage] = useState<ItemPage>();
   const [subscriptions, setSubscriptions] = useState<Subscription[]>([]);
+  const feeds = useSeam<FeedsInbox>("org.key.feeds.inbox");
+  /** Why an item is here: feeds says for what it brought; a work saved by the user says where from. */
+  const whyHere = (item: FeedItem, subs: Subscription[]) => (feeds ? feeds.whyHere(item, subs) : savedFrom(item));
   const [sel, setSel] = useState<ListSelection>({ selected: new Set() });
   const picked = sel.selected;
   const setPicked = (selected: Set<string>) => setSel((s) => ({ ...s, selected }));
@@ -143,14 +151,14 @@ export default function InboxPage({ invoke, workspaceId, viewId, active }: { inv
         { view, subscriptionId: filter.subscriptionId ?? null, kind: filter.kind ?? null, savedByYou: !!filter.savedByYou, limit: PAGE, keep: [...readHere.current] },
         workspaceId,
       ),
-      invoke<Subscription[]>("feeds_subscriptions", {}, workspaceId),
+      feeds ? invoke<Subscription[]>("feeds_subscriptions", {}, workspaceId) : Promise.resolve([] as Subscription[]),
     ]);
     setPage(items);
     setSubscriptions(subs);
     setGone(new Set());
     // What is shown while the Inbox is in front has been seen.
     if (shown.current) markInboxSeen(workspaceId);
-  }, [invoke, workspaceId, view, filter]);
+  }, [invoke, workspaceId, view, filter, feeds]);
   useEffect(() => {
     void load().catch(() => {});
   }, [load]);
@@ -411,7 +419,7 @@ export default function InboxPage({ invoke, workspaceId, viewId, active }: { inv
   } });
 
   const chosen = filter.subscriptionId ? subscriptions.find((s) => s.id === filter.subscriptionId) : undefined;
-  const filterLabel = chosen ? chosen.title : filter.savedByYou ? "Saved by you" : filter.kind ? `${KIND_LABEL[filter.kind]}s` : "Everything";
+  const filterLabel = chosen ? chosen.title : filter.savedByYou ? "Saved by you" : filter.kind ? `${feeds?.kindLabel[filter.kind] ?? filter.kind}s` : "Everything";
   const kinds = [...new Set(subscriptions.map((s) => s.kind))];
   const empty = page && !items.length;
   const nothingAtAll = !subscriptions.length && page && !page.total && view !== "saved" && !filter.savedByYou;
@@ -436,15 +444,19 @@ export default function InboxPage({ invoke, workspaceId, viewId, active }: { inv
           {page && <span className="kx-inbox-count">{page.unread ? `${page.unread.toLocaleString()} unread` : "All read"}</span>}
         </div>
         <div className="kx-inbox-tools">
-          <button className="kx-page-action" onClick={refresh} disabled={refreshing || !subscriptions.length} title="Check every feed now">
-            <Icon name="retry" size={12} /> {refreshing ? "Checking…" : "Check now"}
-          </button>
+          {feeds && (
+            <button className="kx-page-action" onClick={refresh} disabled={refreshing || !subscriptions.length} title="Check every feed now">
+              <Icon name="retry" size={12} /> {refreshing ? "Checking…" : "Check now"}
+            </button>
+          )}
           <button className="kx-page-action" onClick={markAllRead} disabled={!page?.unread}>
             <Icon name="check" size={12} /> Mark all read
           </button>
-          <button className="kx-page-action" onClick={() => setManaging(true)}>
-            <Icon name="feed" size={12} /> Feeds &amp; alerts…
-          </button>
+          {feeds && (
+            <button className="kx-page-action" onClick={() => setManaging(true)}>
+              <Icon name="feed" size={12} /> Feeds &amp; alerts…
+            </button>
+          )}
         </div>
       </header>
       <div className="kx-inbox-bar">
@@ -472,7 +484,7 @@ export default function InboxPage({ invoke, workspaceId, viewId, active }: { inv
             setMenu({ x: r.left, y: r.bottom + 4, which: "filter" });
           }}
         >
-          {chosen ? <Icon name={FEED_KIND_ICON[chosen.kind]} size={12} /> : <Icon name="filter" size={12} />}
+          {chosen && feeds ? <Icon name={feeds.kindIcon[chosen.kind]} size={12} /> : <Icon name="filter" size={12} />}
           <span>{filterLabel}</span>
           <Icon name="chevronDown" size={10} />
         </button>
@@ -515,14 +527,14 @@ export default function InboxPage({ invoke, workspaceId, viewId, active }: { inv
               ...(kinds.length > 1
                 ? kinds.map((k) => (
                     <button key={`k:${k}`} role="menuitemradio" aria-checked={filter.kind === k && !filter.subscriptionId} onClick={choose({ kind: k })}>
-                      <Icon name={FEED_KIND_ICON[k]} size={13} /> {KIND_LABEL[k]}s
+                      <Icon name={feeds!.kindIcon[k]} size={13} /> {feeds!.kindLabel[k]}s
                     </button>
                   ))
                 : []),
               subscriptions.length > 0 && <hr key="r2" />,
               ...subscriptions.map((s) => (
                 <button key={s.id} role="menuitemradio" aria-checked={filter.subscriptionId === s.id} onClick={choose({ subscriptionId: s.id })}>
-                  <Icon name={FEED_KIND_ICON[s.kind]} size={13} /> <span className="kx-inbox-menu-title">{s.title}</span>
+                  <Icon name={feeds!.kindIcon[s.kind]} size={13} /> <span className="kx-inbox-menu-title">{s.title}</span>
                   {s.unread > 0 && <small>{s.unread}</small>}
                 </button>
               )),
@@ -557,7 +569,7 @@ export default function InboxPage({ invoke, workspaceId, viewId, active }: { inv
       )}
       {(view === "saved" || filter.savedByYou) && !empty && <Hint help="inbox.saved-by-you" />}
       {nothingAtAll && (
-        <EmptyState className="kx-inbox-empty-state" help="empty.inbox" icon="inbox" action={{ label: "Follow something…", icon: "plus", onClick: () => setManaging(true) }} learnMore="feeds.what" />
+        <EmptyState className="kx-inbox-empty-state" help="empty.inbox" icon="inbox" action={feeds ? { label: "Follow something…", icon: "plus", onClick: () => setManaging(true) } : undefined} learnMore="feeds.what" />
       )}
       {!nothingAtAll && empty && (
         <EmptyState className="kx-inbox-empty-state" help={view === "unread" && !filter.savedByYou ? "empty.inbox-caught-up" : view === "saved" || filter.savedByYou ? "empty.inbox-saved" : "empty.inbox-none"} icon={view === "saved" || filter.savedByYou ? "bookmark" : "check"} />
@@ -616,7 +628,7 @@ export default function InboxPage({ invoke, workspaceId, viewId, active }: { inv
         </ul>
       )}
       {page && page.nextOffset !== null && <p className="kx-inbox-more">Showing the newest {items.length} of {page.total.toLocaleString()}.</p>}
-      {managing && <FeedsSheet invoke={invoke} workspaceId={workspaceId} onClose={() => (setManaging(false), void load())} />}
+      {managing && feeds && <feeds.ManageSheet invoke={invoke} workspaceId={workspaceId} onClose={() => (setManaging(false), void load())} />}
       {row && (
         <ContextMenu x={row.x} y={row.y} label="Inbox items" onClose={() => setRow(undefined)}>
           {(close) => {

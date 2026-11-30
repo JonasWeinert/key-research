@@ -111,8 +111,13 @@
       },
       {
         "from": "../../../../plugins/first-party",
-        "to": "plugins",
+        "to": "plugins/first-party",
         "filter": ["*.json"]
+      },
+      {
+        "from": "../../../../plugins",
+        "to": "plugins",
+        "filter": ["org.key.*/manifest.json"]
       },
       {
         "from": "../../../../target/key-agent-runtime",

@@ -26,7 +26,8 @@ import NoteEditor from "./note-editor";
 import { noteSources } from "./note-sources";
 import LinkedFrom from "./LinkedFrom";
 import { ReadingStatusControl, RelatedSources, readingSummary, useReading } from "./reading-ui";
-import { follow } from "./feeds-ui";
+import { useSeam } from "./contributions/seams";
+import type { FeedsFollow } from "../../../../../../plugins/org.key.feeds/ui/api";
 import { setItemDrag } from "./item-links";
 import { itemAttrs } from "./item-ui";
 import { readAppearance } from "./page-appearance";
@@ -87,6 +88,7 @@ export interface DockedPanel {
 const MANAGED_FILE = /\/\.key\/files\/[0-9a-f]{64}\./;
 
 export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side, docked }: { invoke: Invoke; workspaceId: string; sourceId: string; viewId?: string; side?: SourceSide; docked?: DockedPanel }) {
+  const feeds = useSeam<FeedsFollow>("org.key.feeds.follow");
   const [source, setSource] = useState<Source>();
   const [notes, setNotes] = useState<Note[]>([]);
   const [highlights, setHighlights] = useState<Highlight[]>([]);
@@ -791,8 +793,8 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
               {!source.filePath && (source.doi || source.url) && <button onClick={() => void saveWebPage()}>Save web page</button>}
               {source.filePath && <button onClick={() => void shellUi.revealPath(source.filePath!)}>Show in Finder</button>}
               <button onClick={() => void enrich()}>Look up in OpenAlex</button>
-              {source.openalexId && (
-                <button onClick={() => void follow(invoke, workspaceId, "citing", `Citing “${(source.title || "Untitled").slice(0, 80)}”`, { sourceId }).catch((e) => setError(String(e)))}>Alert me to new citations</button>
+              {source.openalexId && feeds && (
+                <button onClick={() => void feeds.follow(invoke, workspaceId, "citing", `Citing “${(source.title || "Untitled").slice(0, 80)}”`, { sourceId }).catch((e) => setError(String(e)))}>Alert me to new citations</button>
               )}
               <button onClick={() => setUpdating("lookup")}>Update metadata…</button>
               {source.doi && (
