@@ -127,3 +127,7 @@ Key's browser bridge on 127.0.0.1:47615).
 The databases work is in `docs/databases.md`; its one open item is high-fan-out relation
 paging ("Open: phase 6c.7"). This stream's checklist is written already (no item 0 needed
 beyond confirming it): see `docs/program/a0-db-paging.md`.
+
+## C. key-agent
+
+The whole brief is in `docs/program/c-key-agent.md`.
