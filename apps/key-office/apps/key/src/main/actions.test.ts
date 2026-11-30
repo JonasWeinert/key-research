@@ -34,6 +34,22 @@ describe("main action catalogue", () => {
     expect(office.run).not.toHaveBeenCalled();
     expect(office.list).not.toHaveBeenCalled();
   });
+  it("keeps queue hints outside action params and forwards priority/gesture after authorized IPC", async () => {
+    const { service, transport } = fixture();
+    const handlers = new Map<string, (...args: any[]) => unknown>();
+    registerActionIpc({ handle: (name, handler) => { handlers.set(name, handler); } } as Pick<IpcMain, "handle">, service, vi.fn());
+    const params = { workspaceId: "two" };
+    await handlers.get("key:action")!({ sender: { id: 7 } }, "library.summary", params, { priority: "visible", gesture: true, supersede: "view:list", background: false });
+    expect(transport).toHaveBeenLastCalledWith("actions_run", { action: "library.summary", params, $supersede: "view:list", $background: false }, "two", { priority: "visible", gesture: true });
+    expect(params).toEqual({ workspaceId: "two" });
+  });
+  it("rejects malformed transport hints without host dispatch", async () => {
+    const { service, transport } = fixture();
+    for (const options of [null, [], { priority: "urgent" }, { gesture: 1 }, { supersede: "" }, { supersede: "x".repeat(513) }, { background: "yes" }, { headers: { authorization: "no" } }, { binary: [] }]) {
+      await expect(service.reply("library.summary", { workspaceId: "one" }, options as never)).resolves.toMatchObject({ ok: false, error: { code: "invalid_params" } });
+    }
+    expect(transport).not.toHaveBeenCalled();
+  });
   it("runs library edits independently of unavailable Office engines", async () => {
     const { service, office } = fixture();
     office.list.mockRejectedValue(Error("Office unavailable"));

@@ -463,7 +463,7 @@ export interface Bridge extends Partial<RendererActionBridge> {
   officeAction<T = unknown>(name: string, params?: Record<string, unknown>): Promise<T>;
   /** Versioned catalogue and explicit-parameter action calls (B1). */
   actions(workspaceId: string): Promise<ActionCatalogue>;
-  action<T = unknown>(name: string, params: Record<string, unknown>): Promise<T>;
+  action<T = unknown>(name: string, params: Record<string, unknown>, options?: import("../shared/actions").ActionTransportOptions): Promise<T>;
   addFiles(workspaceId: string, collectionId?: string): Promise<unknown[]>;
   importPaths(workspaceId: string, paths: string[], collectionId?: string): Promise<unknown[]>;
   importZotero(options?: ZoteroOptions): Promise<{ workspace: WorkspaceSummary; report: ZoteroReport }>;

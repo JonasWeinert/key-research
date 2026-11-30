@@ -3647,7 +3647,7 @@ else
         library: (command, args, workspaceId) => registry.invoke(command, args, workspaceId),
       });
       actionCatalogue = new ActionCatalogueService({
-        desktop: (command, args, workspaceId) => registry.invoke(command, args, workspaceId),
+        desktop: (command, args, workspaceId, options) => registry.invoke(command, args, workspaceId, options),
         office: officeActions,
         ui: new UiActions({
           windows: () => liveShells().map(uiHost),

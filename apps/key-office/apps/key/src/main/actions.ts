@@ -1,13 +1,25 @@
 /** Catalogue federation and transport plumbing. Data schemas/logic remain in Rust. */
-import { ActionRunError, unwrapActionReply, type ActionCatalogue, type ActionReply, type ActionSpec } from "../shared/actions";
+import { ActionRunError, unwrapActionReply, type ActionCatalogue, type ActionReply, type ActionSpec, type ActionTransportOptions } from "../shared/actions";
 import type { OfficeActions } from "./office-actions";
 
 export interface ActionHosts {
-  desktop<T>(command: string, args: Record<string, unknown>, workspaceId: string): Promise<T>;
+  desktop<T>(command: string, args: Record<string, unknown>, workspaceId: string, options?: Pick<ActionTransportOptions, "gesture" | "priority">): Promise<T>;
   office: Pick<OfficeActions, "list" | "run">;
   ui?: { list(): ActionSpec[]; run(name: string, params: Record<string, unknown>): Promise<unknown> };
 }
 const fail = (action: string, code: "invalid_params" | "unknown_action" | "execution_failed", message: string): never => { throw new ActionRunError({ action, code, message }); };
+function transportOptions(action: string, value: unknown): ActionTransportOptions | undefined {
+  if (value === undefined) return undefined;
+  if (!value || typeof value !== "object" || Array.isArray(value)) return fail(action, "invalid_params", "Transport options must be an object");
+  for (const [key, entry] of Object.entries(value)) {
+    if (entry === undefined && ["gesture", "priority", "background", "supersede"].includes(key)) continue;
+    if ((key === "gesture" || key === "background") && typeof entry === "boolean") continue;
+    if (key === "supersede" && typeof entry === "string" && entry.length > 0 && entry.length <= 512) continue;
+    if (key === "priority" && ["interactive", "foreground", "visible", "background", "idle"].includes(entry as string)) continue;
+    return fail(action, "invalid_params", `Invalid transport option: ${key}`);
+  }
+  return { ...value };
+}
 export function actionWorkspace(action: string, value: unknown): string {
   if (typeof value !== "string" || !value.trim() || value === "all") return fail(action, "invalid_params", "workspaceId must name one workspace");
   return value;
@@ -43,16 +55,17 @@ export class ActionCatalogueService {
     const [desktop, office] = await Promise.all([this.desktop(workspaceId), this.office()]);
     return mergeCatalogues(desktop, office, this.hosts.ui?.list());
   }
-  async run<T = unknown>(name: string, params: Record<string, unknown>): Promise<T> {
+  async run<T = unknown>(name: string, params: Record<string, unknown>, transport?: ActionTransportOptions): Promise<T> {
     try {
       if (typeof name !== "string" || !name) return fail("actions.run", "invalid_params", "Name an action");
       if (!params || typeof params !== "object" || Array.isArray(params)) return fail(name, "invalid_params", "Parameters must be an object");
+      const options = transportOptions(name, transport);
       if (name.startsWith("ui.")) {
         if (!this.hosts.ui) return fail(name, "unknown_action", "No such UI action");
         return await this.hosts.ui.run(name, params) as T;
       }
       // Library edits must not start or depend on the Office engines for discovery.
-      if (name.startsWith("library.")) return await this.runDesktop<T>(name, params);
+      if (name.startsWith("library.")) return await this.runDesktop<T>(name, params, options);
       // Office keeps its original schemas/implementation and works without inventing a
       // workspace parameter for engine-only actions (document.new, document.info, …).
       const office = await this.office();
@@ -62,22 +75,24 @@ export class ActionCatalogueService {
         return await this.hosts.office.run(name, params) as T;
       }
       if (!name.startsWith("library.") && params.workspaceId === undefined) return fail(name, "unknown_action", "No such action");
-      return await this.runDesktop<T>(name, params);
+      return await this.runDesktop<T>(name, params, options);
     } catch (error) {
       if (error instanceof ActionRunError) throw error;
       return fail(name, "execution_failed", error instanceof Error ? error.message : String(error));
     }
   }
-  private async runDesktop<T>(name: string, params: Record<string, unknown>): Promise<T> {
+  private async runDesktop<T>(name: string, params: Record<string, unknown>, options?: ActionTransportOptions): Promise<T> {
     const workspaceId = actionWorkspace(name, params.workspaceId);
     const catalogue = mergeCatalogues(await this.desktop(workspaceId), []);
     if (!catalogue.actions.some(spec => spec.name === name)) return fail(name, "unknown_action", "No such action");
-    const reply = await this.hosts.desktop<ActionReply<T>>("actions_run", { action: name, params }, workspaceId);
+    const args = { action: name, params, ...(options?.background === undefined ? {} : { $background: options.background }), ...(options?.supersede === undefined ? {} : { $supersede: options.supersede }) };
+    const hints = options && { ...(options.gesture === undefined ? {} : { gesture: options.gesture }), ...(options.priority === undefined ? {} : { priority: options.priority }) };
+    const reply = await (hints && Object.keys(hints).length ? this.hosts.desktop<ActionReply<T>>("actions_run", args, workspaceId, hints) : this.hosts.desktop<ActionReply<T>>("actions_run", args, workspaceId));
     return unwrapActionReply(reply);
   }
   /** Preserve structured failures across Electron's error serialization boundary. */
-  async reply(name: string, params: Record<string, unknown>): Promise<ActionReply> {
-    try { return { ok: true, result: await this.run(name, params) }; }
+  async reply(name: string, params: Record<string, unknown>, options?: ActionTransportOptions): Promise<ActionReply> {
+    try { return { ok: true, result: await this.run(name, params, options) }; }
     catch (error) {
       return { ok: false, error: error instanceof ActionRunError ? error.failure : { action: name, code: "execution_failed", message: String(error) } };
     }

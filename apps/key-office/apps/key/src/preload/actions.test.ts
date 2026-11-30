@@ -1,7 +1,7 @@
 import { EventEmitter } from "node:events";
 import type { IpcRenderer } from "electron";
 import { expect, it, vi } from "vitest";
-import { rendererActionBridge } from "./actions";
+import { actionCaller, rendererActionBridge } from "./actions";
 
 it("subscribes/replies only on the real action channels and removes the exact listener", () => {
   const ipc = Object.assign(new EventEmitter(), { send: vi.fn() });
@@ -13,4 +13,19 @@ it("subscribes/replies only on the real action channels and removes the exact li
   expect(ipc.send).toHaveBeenCalledWith("key:action-result", "r", { ok: true, result: { views: [] } });
   stop(); expect(ipc.listenerCount("key:action-request")).toBe(0);
   ipc.emit("key:action-request", {}, request); expect(listener).toHaveBeenCalledOnce();
+});
+
+it("captures gesture and forwards transport separately while retaining structured errors", async () => {
+  const invoke = vi.fn(async () => ({ ok: true, result: ["unchanged"] }));
+  let active = true;
+  const run = actionCaller({ invoke }, () => active);
+  const params = { workspaceId: "one" }, options = { supersede: "library:list", background: false };
+  expect(await run("library.summary", params, options)).toEqual(["unchanged"]);
+  expect(invoke).toHaveBeenLastCalledWith("key:action", "library.summary", params, { ...options, gesture: true });
+  expect(options).toEqual({ supersede: "library:list", background: false });
+  active = false;
+  await run("library.summary", params);
+  expect(invoke).toHaveBeenLastCalledWith("key:action", "library.summary", params, undefined);
+  invoke.mockResolvedValueOnce({ ok: false, error: { action: "library.summary", code: "execution_failed", message: "Disk failure" } } as never);
+  await expect(run("library.summary", params)).rejects.toMatchObject({ failure: { action: "library.summary", message: "Disk failure" } });
 });

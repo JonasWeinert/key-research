@@ -1,6 +1,5 @@
 import { contextBridge, ipcRenderer, webUtils } from "electron";
-import { unwrapActionReply } from "../shared/actions";
-import { rendererActionBridge } from "./actions";
+import { actionCaller, rendererActionBridge } from "./actions";
 contextBridge.exposeInMainWorld("key", {
   // Automated checks run without first-use tips unless they ask for them (renderer/explain.tsx).
   automation: process.env.KEY_SKIP_ONBOARDING === "1" && process.env.KEY_SHOW_TIPS !== "1",
@@ -56,7 +55,7 @@ contextBridge.exposeInMainWorld("key", {
   officeActions: (kind?: string) => ipcRenderer.invoke("key:office-actions", kind),
   officeAction: (name: string, params?: Record<string, unknown>) => ipcRenderer.invoke("key:office-action", name, params),
   actions: (workspaceId: string) => ipcRenderer.invoke("key:actions", workspaceId),
-  action: (name: string, params: Record<string, unknown>) => ipcRenderer.invoke("key:action", name, params).then(unwrapActionReply),
+  action: actionCaller(ipcRenderer, () => navigator.userActivation?.isActive ?? false),
   ...rendererActionBridge(ipcRenderer),
   readerBack: () => ipcRenderer.invoke("key:reader-back"),
   readerDismiss: () => ipcRenderer.invoke("key:reader-dismiss"),

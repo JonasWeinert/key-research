@@ -12,6 +12,13 @@ export interface ActionSpec {
   target: ActionTarget;
 }
 export interface ActionCatalogue { version: 1; actions: ActionSpec[] }
+/** Scheduling belongs to transport, outside the closed action parameter schema. */
+export interface ActionTransportOptions {
+  gesture?: boolean;
+  priority?: "interactive" | "foreground" | "visible" | "background" | "idle";
+  background?: boolean;
+  supersede?: string;
+}
 export type ActionErrorCode = "unknown_action" | "invalid_params" | "target_unavailable" | "execution_failed";
 export interface ActionFailure { action: string; code: ActionErrorCode; message: string }
 /** Internal host/IPC envelope; public action calls unwrap successes to the existing JSON. */

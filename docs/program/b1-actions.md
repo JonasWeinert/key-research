@@ -163,6 +163,10 @@ tests and explicit reviewer integration checks for those.
   inspection are a hard gate for existing UI changes; historical images lack provenance.
 - Desktop/Office are independent Cargo workspaces. Keep the portable crate independent
   too, avoiding coupling their large dependency graphs.
+- Item 12 adds three nonvisual prerequisites: transport scheduling parity, portable
+  list/search/create contracts and portable history/UI/indexing contracts. Existing
+  completed 11a–c entries are grouped above to keep the checklist within 25 items; their
+  original commits and evidence remain recorded in Progress. No UI completion is inferred.
 - Item 11 is split into contract (11a), main ownership/routing (11b), renderer transport
   (11c), then real-view integration (11). The first three change no view or control and
   have independent headless tests. Item 11 and all later UI items still require the
@@ -211,15 +215,11 @@ tests and explicit reviewer integration checks for those.
 - [x] 10 Add bounded routing to named renderer windows with lifecycle cleanup.
   Test: `src/main/actions-routing.test.ts` for concurrency, closure, timeout, stale replies
   and explicit targets; full typecheck.
-- [x] 11a Publish explicit UI action inputs/results and schema validation without changing
-  existing views. Test: `src/shared/actions-ui.test.ts` (closed/nested inputs, every target
-  and anchor variant, invalid values, owned metadata), contract regression, full typecheck.
-- [x] 11b Federate UI discovery and main dispatch with explicit window/group/tab ownership.
-  Test: `src/main/actions-ui.test.ts` and catalogue/IPC/routing regressions, full typecheck
-  and Electron production bundle (build only).
-- [x] 11c Add renderer request/reply lifecycle and view adapters, without changing views.
-  Test: `src/renderer/actions.test.ts` (correlation, explicit views, lifecycle, concurrent
-  calls, hidden targets, structured failures), full typecheck.
+- [x] 11a–c Publish explicit UI schemas, federate ownership-aware discovery/dispatch and
+  install bounded renderer request/reply lifecycle and adapters. Completed separately in
+  b4b97865, 1db0d56b and bd1bf4ce. Tests: `src/shared/actions-ui.test.ts`,
+  `src/main/actions-ui.test.ts`, `src/renderer/actions.test.ts`, catalogue/IPC/routing
+  regressions, full typecheck and Electron production bundle (build only).
 **Reviewer rule (2026-11-30, overrides the notes above):** waiting for the reviewer's pixel
 diff or for an earlier item in this list is never BLOCKED. Work the items in order. When an
 item's implementation and tests are done, commit it and add an `AWAITING DIFF:` line under it
@@ -229,6 +229,13 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
 
 - [x] 11 Implement real `ui.context`, tab/pane/selection/reveal actions with explicit IDs.
   Test: renderer/host integration tests and pixel diff (depends on 3b, 10).
+- [x] 12a Preserve action gesture, priority, background and supersession transport metadata.
+  Test: `src/preload/actions.test.ts`, `src/main/actions.test.ts`,
+  `src/main/actions-priority.test.ts`, full typecheck and Electron bundle build.
+- [ ] 12b Add Rust source-list/facet/search/create actions with exact legacy query semantics.
+  Test: portable `library_queries`/catalogue/route tests and real temporary-store host parity.
+- [ ] 12c Add Rust history, persisted UI and indexing actions for shell/library controls.
+  Test: portable `library_control` tests, real host undo/redo/indexing tests and route tests.
 - [ ] 12 Migrate shell/library/notes commands and controls to catalogue calls.
   Test: focus/remap/selection/note suites, undo/indexing tests and pixel diff (3b, 11).
 - [ ] 13 Migrate files/terminal/media/import/citation controls, adding their Rust specs.
