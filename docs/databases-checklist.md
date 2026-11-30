@@ -242,9 +242,16 @@ only for `cargo test --release -p key-store` performance tests.
       sum / average / min / max / earliest / latest of a field of the targets (a column of
       the target database, or a lookup field of a source), resolved in batch for the rows
       needed. Invalidated by the host generation counter. Tests.
+      BLOCKED: The contract also requires `$subitems` as a rollup relation, but its
+      parent/child storage and engine are not available until 6.8. Computed rollup
+      targets also remain to be implemented and tested before this can be ticked.
 - [ ] 6.5 Rows in global find (`find.rs`) and the `[[` picker: a row is found by its title
       and text cells, shown with its database's name, and opens the database at the row.
       Keep it indexed (FTS maintained on row write in the same transaction), not scanned.
+      BLOCKED: The picker currently replaces a record target's supplied detail with
+      "Page" in `apps/key-office/apps/key/src/renderer/item-links.ts`; showing the
+      database name requires an interface change outside this worktree's allowed scope.
+      Searching by the displayed subject title of a bound row also remains unfinished.
 - [ ] 6.6 Re-measure 50,000 rows × 12 columns plus two formula columns and one rollup:
       load, sort on a formula column, filter on a formula column, first window, RSS after
       load and at peak, debug and release. Targets: sort on a formula column under 60 ms

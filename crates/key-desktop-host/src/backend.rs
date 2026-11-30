@@ -2984,6 +2984,10 @@ mod tests {
         assert_eq!(created["properties"]["table"], true);
         for key in ["documentHash", "body", "revision", "updatedAt"] { assert!(created.get(key).is_some(), "missing {key}"); }
         let row = host.library.store.save_database_row(id, None, "A", None, serde_json::json!({"title":"Row"}).as_object().unwrap(), "Body").unwrap();
+        let found = call("store_find", serde_json::json!({"text":"Row", "kinds":["record"], "titlesOnly":true}));
+        assert!(found["titles"].as_array().unwrap().iter().any(|item| item["id"] == id && item["anchor"] == format!("row:{}", row.id) && item["detail"] == "Table"));
+        let targets = call("store_link_targets", serde_json::json!({"text":"Row", "kinds":["record"], "limit":8}));
+        assert!(targets.as_array().unwrap().iter().any(|item| item["id"] == id && item["anchor"] == format!("row:{}", row.id) && item["detail"] == "Table"));
         let check = call("store_database_formula_check", serde_json::json!({"databaseId":id, "formula":"1 + 2", "columnId":null}));
         assert_eq!(check["resultType"], "number");
         assert_eq!(check["fields"][0]["id"], "title");
@@ -3248,6 +3252,18 @@ impl Host {
                 json_output(user_database::resolve(&self.library.store, self.search.library(), &refs)?)
             }));
         }
+        // The link picker also needs workspace metadata for indexed database rows.
+        if command == "store_link_targets" {
+            return Some(tokio::task::block_in_place(|| {
+                let text: Option<String> = arg(args, "text")?;
+                let kinds: Option<Vec<String>> = arg(args, "kinds")?;
+                let limit: Option<usize> = arg(args, "limit")?;
+                json_output(user_database::link_targets_with_rows(
+                    &self.library.store, self.search.library(), &text.unwrap_or_default(),
+                    &kinds.unwrap_or_default(), limit.unwrap_or(8),
+                )?)
+            }));
+        }
         // The search everywhere (key-store find.rs): library items plus the workspace's pages.
         if command == "store_find" {
             return Some(tokio::task::block_in_place(|| {
@@ -3266,10 +3282,15 @@ impl Host {
                 } else {
                     Vec::new()
                 };
+                let rows = if pages {
+                    user_database::find_rows(&self.library.store, self.search.library(), &text, query.limit.unwrap_or(if query.counted { 10 } else { 8 }).clamp(1, 200))?
+                } else {
+                    Vec::new()
+                };
                 // One or two letters are still being typed; meaning needs a real word.
                 let full = query.phase.as_deref() != Some("titles") && !query.titles_only;
                 let vector = if full && text.chars().filter(|c| c.is_alphanumeric()).count() >= 3 { self.library.indexer.embed_query(&text) } else { None };
-                json_output(self.library.store.find(&query, &records, vector.as_deref())?)
+                json_output(self.library.store.find_with_database_rows(&query, &records, &rows, vector.as_deref())?)
             }));
         }
         if let Some(result) = tokio::task::block_in_place(|| reflow_commands::dispatch(&self.library, &self.native, command, args)) {

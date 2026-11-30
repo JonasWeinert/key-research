@@ -342,9 +342,59 @@ fn narrow(mut found: FindResult, q: &FindQuery) -> FindResult {
 }
 
 impl Store {
+    /// Find rows from indexed cell text. The current schema determines which indexed
+    /// cells are searchable, so dropping a column does not require rewriting rows.
+    pub fn find_database_rows(&self, text: &str, limit: usize) -> Result<Vec<Found>> {
+        let query = text.split(|c: char| !c.is_alphanumeric())
+            .filter(|word| !word.is_empty())
+            .map(|word| format!("\"{word}\"*"))
+            .collect::<Vec<_>>().join(" ");
+        if query.is_empty() { return Ok(Vec::new()) }
+        let db = self.read()?;
+        let mut statement = db.prepare(
+            "SELECT r.database_id, r.id, r.cells, d.schema
+             FROM db_row_search_fts f
+             JOIN db_row_search_cells c ON c.rowid=f.rowid
+             JOIN db_rows r ON r.id=c.row_id
+             JOIN db_databases d ON d.id=r.database_id
+             WHERE db_row_search_fts MATCH ?1 AND EXISTS (
+               SELECT 1 FROM json_each(d.schema, '$.columns') col
+               WHERE json_extract(col.value, '$.id')=c.column_id
+                 AND json_extract(col.value, '$.type') IN ('title', 'text')
+             )
+             GROUP BY r.id ORDER BY r.updated_at DESC, r.id LIMIT ?2"
+        ).map_err(crate::e)?;
+        let mut rows = statement.query(rusqlite::params![query, limit.clamp(1, 200) as i64]).map_err(crate::e)?;
+        let mut found = Vec::new();
+        while let Some(row) = rows.next().map_err(crate::e)? {
+            let database_id: String = row.get(0).map_err(crate::e)?;
+            let row_id: String = row.get(1).map_err(crate::e)?;
+            let cells: serde_json::Value = serde_json::from_str(&row.get::<_, String>(2).map_err(crate::e)?).map_err(crate::e)?;
+            let schema: crate::databases::Schema = serde_json::from_str(&row.get::<_, String>(3).map_err(crate::e)?).map_err(crate::e)?;
+            let title = cells.get(&schema.title_column).and_then(serde_json::Value::as_str).filter(|s| !s.trim().is_empty()).unwrap_or("Untitled row");
+            found.push(Found { kind: "record".into(), id: database_id, anchor: Some(format!("row:{row_id}")), title: title.into(), group: "titles".into(), ..Default::default() });
+        }
+        Ok(found)
+    }
+
+    /// Read subjects for row hits in one query, to display bound rows by their item title.
+    pub fn database_row_search_subjects(&self, ids: &[String]) -> Result<HashMap<String, crate::ItemRef>> {
+        if ids.is_empty() { return Ok(HashMap::new()) }
+        let db = self.read()?;
+        let mut statement = db.prepare("SELECT id,subject_kind,subject_id FROM db_rows WHERE id IN (SELECT value FROM json_each(?1)) AND subject_id IS NOT NULL").map_err(crate::e)?;
+        let encoded = serde_json::to_string(ids).map_err(crate::e)?;
+        let entries = statement.query_map([encoded], |r| {
+            let id: String = r.get(0)?;
+            let kind: String = r.get(1)?;
+            let subject: String = r.get(2)?;
+            Ok((id, crate::ItemRef::new(&kind, &subject, None)))
+        }).map_err(crate::e)?.collect::<std::result::Result<HashMap<_, _>, _>>().map_err(crate::e)?;
+        Ok(entries)
+    }
+
     /// Titles and details: names of notes, sources, highlights, canvases and pages, ranked;
     /// with library filters only sources (and their highlights) can match.
-    fn find_titles(&self, q: &FindQuery, records: &[PageRecord], limit: usize) -> Result<Vec<Found>> {
+    fn find_titles(&self, q: &FindQuery, records: &[PageRecord], database_rows: &[Found], limit: usize) -> Result<Vec<Found>> {
         let text = q.text.trim();
         if q.counted && !q.filters.is_empty() {
             let query = ListQuery { filters: q.filters.clone(), scope: Some("all".into()), sort: Some("added".into()), descending: true, ..Default::default() };
@@ -381,6 +431,7 @@ impl Store {
                 at: Some(if r.kind == "database" { "Database".into() } else { "Page".into() }),
                 ..Default::default()
             }));
+            found.extend_from_slice(database_rows);
         }
         found.retain(|f| wanted(f, kinds));
         Ok(rank(text, found))
@@ -389,8 +440,13 @@ impl Store {
     /// The search everywhere: see the module comment. `records` are the workspace's pages
     /// matching the text; `vector` is the query's embedding for the meaning search.
     pub fn find(&self, q: &FindQuery, records: &[PageRecord], vector: Option<&[f32]>) -> Result<FindResult> {
+        self.find_with_database_rows(q, records, &[], vector)
+    }
+
+    /// The host supplies indexed row hits after resolving their visible workspace records.
+    pub fn find_with_database_rows(&self, q: &FindQuery, records: &[PageRecord], database_rows: &[Found], vector: Option<&[f32]>) -> Result<FindResult> {
         let limit = q.limit.unwrap_or(if q.counted { 10 } else { 8 }).clamp(1, 200);
-        let titles = self.find_titles(q, records, limit)?;
+        let titles = self.find_titles(q, records, database_rows, limit)?;
         let text = q.text.trim();
         let wants_text = !q.titles_only && text.chars().count() >= 2;
         let more = if wants_text && q.phase.as_deref() != Some("titles") {
@@ -412,6 +468,54 @@ impl Store {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn database_row_search_migration_indexes_existing_cells() {
+        let db = rusqlite::Connection::open_in_memory().unwrap();
+        db.execute_batch("CREATE TABLE db_rows(id TEXT PRIMARY KEY, cells TEXT NOT NULL);
+            INSERT INTO db_rows VALUES ('old', '{\"title\":\"Ancient heron\",\"number\":3}');").unwrap();
+        db.execute_batch(include_str!("migrations/017_database_row_search.sql")).unwrap();
+        let count: i64 = db.query_row("SELECT count(*) FROM db_row_search_fts WHERE db_row_search_fts MATCH 'heron'", [], |r| r.get(0)).unwrap();
+        assert_eq!(count, 1);
+    }
+
+    #[test]
+    fn database_row_search_tracks_writes_schema_and_undo() {
+        use crate::databases::{Column, DatabaseOp, Schema};
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path()).unwrap();
+        let mut schema = Schema {
+            title_column: "title".into(), views: vec![],
+            columns: vec![
+                Column { id: "title".into(), name: "Title".into(), kind: "title".into(), config: json!({}) },
+                Column { id: "text".into(), name: "Text".into(), kind: "text".into(), config: json!({}) },
+            ],
+        };
+        store.create_database("db", &schema).unwrap();
+        store.save_database_row("db", Some("r"), "A", None, json!({"title":"Sparrow", "text":"Copper clouds"}).as_object().unwrap(), "").unwrap();
+        let row = store.find_database_rows("copp", 10).unwrap().remove(0);
+        assert_eq!((row.id.as_str(), row.anchor.as_deref(), row.title.as_str()), ("db", Some("row:r"), "Sparrow"));
+        assert_eq!(store.find_database_rows("spar", 10).unwrap().len(), 1);
+        let edit = |column: &str, value: serde_json::Value| DatabaseOp::SetCell {
+            row_id: "r".into(), column_id: column.into(), value,
+        };
+        let revision = store.database("db").unwrap().unwrap().revision;
+        assert!(store.apply_database_ops("db", revision, &[edit("title", json!("Finch")), edit("title", json!(12))]).is_err());
+        assert!(store.find_database_rows("finch", 10).unwrap().is_empty());
+        assert_eq!(store.find_database_rows("spar", 10).unwrap().len(), 1);
+        store.apply_database_ops("db", revision, &[edit("title", json!("Finch"))]).unwrap();
+        assert!(store.find_database_rows("spar", 10).unwrap().is_empty());
+        assert_eq!(store.find_database_rows("finch", 10).unwrap().len(), 1);
+        schema.columns.retain(|c| c.id != "text");
+        store.save_database_schema("db", &schema).unwrap();
+        assert!(store.find_database_rows("copp", 10).unwrap().is_empty());
+        store.delete_database_row("db", "r").unwrap();
+        assert!(store.find_database_rows("finch", 10).unwrap().is_empty());
+        store.undo().unwrap();
+        assert_eq!(store.find_database_rows("finch", 10).unwrap().len(), 1);
+        store.redo().unwrap();
+        assert!(store.find_database_rows("finch", 10).unwrap().is_empty());
+    }
 
     fn found(title: &str) -> Found {
         Found { kind: "note".into(), id: title.into(), title: title.into(), group: "titles".into(), ..Default::default() }

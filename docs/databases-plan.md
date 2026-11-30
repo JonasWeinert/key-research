@@ -377,6 +377,18 @@ what you touched until the last phase.
 
 ## Progress and deviations
 
+- This run added migration 017 for a per-cell FTS index, maintained transactionally
+  on row writes and journal replay. It backfills existing rows and checks the current
+  schema at search time so removed or retyped columns stop matching without a row scan.
+  Both `store_find` and `store_link_targets` return indexed row hits with their database
+  name and row anchor. Bound-row hits from text cells resolve the subject's current
+  title in a batch. Two focused index tests, two migration-compatibility tests, the
+  host search test and the host dispatch shape test passed in debug. Phase 6.5 remains
+  open: a bound row is not yet found by its subject's title, and the existing picker
+  replaces the returned database name with "Page" in `apps/`, outside this agent's
+  allowed scope. Phase 6.3 also remains open, including its dependency on 6.8. No
+  checklist item was ticked; the later Phase 6 items remain open.
+
 - This run registered read-only rollups, batched projections for all rollups sharing a
   relation, and connected rollups to host windows and generation-sensitive view indexes.
   Formula inputs can use those values; unsorted first windows still arrive during chunked

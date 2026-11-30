@@ -2,6 +2,12 @@ use super::*;
 mod store_tests {
     use super::*;
     use serde_json::json;
+    fn remove_row_search_migration(db: &rusqlite::Connection) {
+        db.execute_batch("DROP TRIGGER db_row_search_insert; DROP TRIGGER db_row_search_update;
+            DROP TRIGGER db_row_search_delete; DROP TRIGGER db_row_search_cells_insert;
+            DROP TRIGGER db_row_search_cells_delete; DROP TABLE db_row_search_fts;
+            DROP TABLE db_row_search_cells;").unwrap();
+    }
     fn schema() -> Schema {
         Schema {
             columns: vec![
@@ -42,10 +48,12 @@ mod store_tests {
             json!({"title":"Row", "a":[{"kind":"note","id":note.id}], "b":[{"kind":"note","id":note.id}]}).as_object().unwrap(), "").unwrap();
         {
             let db = store.db().unwrap();
+            remove_row_search_migration(&db);
             db.execute_batch("DROP TABLE link_id_counter; DROP INDEX links_to_anchor; DROP INDEX links_owner_part; ALTER TABLE links DROP COLUMN owner_part; PRAGMA user_version=15;").unwrap();
         }
         drop(store);
         let store = Store::open(root.path()).unwrap();
+        assert_eq!(store.find_database_rows("Row", 10).unwrap().len(), 1);
         {
             let db = store.db().unwrap();
             let legacy: i64 = db
@@ -412,6 +420,7 @@ mod store_tests {
         store.delete_database_row("db", "a").unwrap();
         {
             let db = store.db().unwrap();
+            remove_row_search_migration(&db);
             db.execute_batch("DROP TABLE link_id_counter; DROP INDEX links_to_anchor; DROP INDEX links_owner_part; ALTER TABLE links DROP COLUMN owner_part; PRAGMA user_version=15;").unwrap();
         }
         drop(store);

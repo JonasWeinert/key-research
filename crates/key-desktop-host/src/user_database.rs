@@ -1168,6 +1168,62 @@ impl Lifecycle {
     }
 }
 
+pub(crate) fn find_rows(
+    store: &Store,
+    library: &key_library::Library,
+    text: &str,
+    limit: usize,
+) -> Result<Vec<key_store::find::Found>, String> {
+    let mut rows = store.find_database_rows(text, limit)?;
+    let ids = rows.iter().map(|row| row.id.clone()).collect::<Vec<_>>();
+    let records = library.records_by_id(&ids)?.into_iter()
+        .filter(|record| record.kind == "database")
+        .map(|record| (record.id, record.title))
+        .collect::<HashMap<_, _>>();
+    let row_ids = rows.iter().filter_map(|row| row.anchor.as_deref()?.strip_prefix("row:").map(str::to_owned)).collect::<Vec<_>>();
+    let subjects = store.database_row_search_subjects(&row_ids)?;
+    let refs = row_ids.iter().filter_map(|id| subjects.get(id).cloned()).collect::<Vec<_>>();
+    let resolved = resolve(store, library, &refs)?.into_iter().map(|end| ((end.kind, end.id), (end.title, end.exists))).collect::<HashMap<_, _>>();
+    rows.retain_mut(|row| {
+        if let Some(title) = records.get(&row.id) {
+            row.detail = Some(title.clone());
+            if let Some(subject) = row.anchor.as_deref().and_then(|anchor| anchor.strip_prefix("row:")).and_then(|id| subjects.get(id)) {
+                if let Some((title, true)) = resolved.get(&(subject.kind.clone(), subject.id.clone())) {
+                    row.title = title.clone();
+                }
+            }
+            true
+        } else {
+            false
+        }
+    });
+    Ok(rows)
+}
+
+pub(crate) fn link_targets_with_rows(
+    store: &Store,
+    library: &key_library::Library,
+    text: &str,
+    kinds: &[String],
+    limit: usize,
+) -> Result<Vec<key_store::LinkTarget>, String> {
+    let mut targets = store.link_targets(text, kinds, limit)?;
+    if kinds.is_empty() || kinds.iter().any(|kind| kind == "record") {
+        targets.extend(find_rows(store, library, text, limit)?.into_iter().map(|row| {
+            key_store::LinkTarget {
+                item: ItemRef::new(&row.kind, &row.id, row.anchor.as_deref()),
+                title: row.title,
+                detail: row.detail,
+                context: None,
+                color: None,
+                page: None,
+                updated_at: 0,
+            }
+        }));
+    }
+    Ok(targets)
+}
+
 fn hydrate_lookups(
     store: &Store,
     library: &key_library::Library,
@@ -1386,6 +1442,43 @@ mod tests {
         assert_eq!(updated.rows.iter().map(|row| row.id.as_str()).collect::<Vec<_>>(), vec!["a", "b"]);
         assert_eq!(updated.rows[0].cells["formula"], json!(2014));
         assert!(!store.database_row(&table.id, "a").unwrap().unwrap().cells.contains_key("formula"));
+    }
+
+    #[test]
+    fn database_find_resolves_row_details_and_honors_record_filters() {
+        let root = tempfile::tempdir().unwrap();
+        let store = Store::open(root.path()).unwrap();
+        let library = key_library::Library::open(root.path()).unwrap();
+        let lifecycle = Lifecycle::default();
+        let table = lifecycle.create(&store, &library, "Birds").unwrap();
+        let schema = default_schema();
+        store.save_database_row(&table.id, Some("row"), "A", None,
+            json!({schema.title_column.clone(): "Sparrow"}).as_object().unwrap(), "").unwrap();
+        let rows = find_rows(&store, &library, "spar", 10).unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].detail.as_deref(), Some("Birds"));
+        let query = key_store::find::FindQuery { text: "spar".into(), titles_only: true, kinds: Some(vec!["record".into()]), ..Default::default() };
+        let result = store.find_with_database_rows(&query, &[], &rows, None).unwrap();
+        assert_eq!(result.titles.len(), 1);
+        assert_eq!(result.titles[0].id, table.id);
+        assert_eq!(result.titles[0].anchor.as_deref(), Some("row:row"));
+        let targets = link_targets_with_rows(&store, &library, "spar", &[], 10).unwrap();
+        let target = targets.iter().find(|target| target.item.anchor.as_deref() == Some("row:row")).unwrap();
+        assert_eq!(target.title, "Sparrow");
+        assert_eq!(target.detail.as_deref(), Some("Birds"));
+        assert!(link_targets_with_rows(&store, &library, "spar", &["note".into()], 10).unwrap().is_empty());
+        let note = store.save_note(None, None, "Subject name", "", None).unwrap();
+        let mut schema = schema;
+        schema.columns.push(Column { id: "text".into(), name: "Text".into(), kind: "text".into(), config: json!({}) });
+        store.save_database_schema(&table.id, &schema).unwrap();
+        store.save_database_row(&table.id, Some("bound"), "B", Some(&ItemRef::new("note", &note.id, None)), json!({"text":"oak canopy"}).as_object().unwrap(), "").unwrap();
+        let bound = find_rows(&store, &library, "oak", 10).unwrap();
+        assert_eq!(bound.len(), 1);
+        assert_eq!(bound[0].title, "Subject name");
+        let other = key_store::find::FindQuery { kinds: Some(vec!["note".into()]), ..query };
+        assert!(store.find_with_database_rows(&other, &[], &rows, None).unwrap().titles.is_empty());
+        library.delete_table_record(&table.id).unwrap();
+        assert!(find_rows(&store, &library, "spar", 10).unwrap().is_empty());
     }
 
     #[test]
