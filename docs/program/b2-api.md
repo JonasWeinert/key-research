@@ -175,7 +175,7 @@ Use focused typechecking/builds and preserve supplied Cargo target/profile varia
   Test: `main/api/events.test.ts` and REST event-order assertions.
 - [x] 6 Add write confirmation and canonical Office file/document confinement.
   Test: `main/api/approval.test.ts` and `main/api/office-scope.test.ts`.
-- [ ] 7 Add opt-in loopback listener lifecycle, configurable port and bounded shutdown.
+- [x] 7 Add opt-in loopback listener lifecycle, configurable port and bounded shutdown.
   Test: `main/api/server.test.ts`; write opt-in `server.socket.test.ts` for the reviewer.
 - [ ] 8 Add guarded Settings IPC and create/revoke/configure controls.
   Test: `main/api/settings.test.ts` and `renderer/LocalApiSettings.test.tsx`.
