@@ -8,7 +8,8 @@
     ".": "./src/index.tsx",
     "./styles.css": "./src/styles.css",
     "./fonts.css": "./src/fonts.css",
-    "./anchored": "./src/anchored.ts"
+    "./anchored": "./src/anchored.ts",
+    "./truncation": "./src/truncation.ts"
   },
   "peerDependencies": {
     "react": "^19.0.0",

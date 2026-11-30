@@ -161,7 +161,7 @@
 .kx-canvas-add li button > svg {
   flex: none;
   margin-top: 2px;
-  color: var(--kx-text-3);
+  color: var(--kx-text-2);
 }
 .kx-canvas-add li button[aria-selected="true"] {
   background: var(--kx-fill);

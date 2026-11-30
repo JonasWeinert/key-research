@@ -304,3 +304,4 @@ export function FieldRow({ label, hint, htmlFor, className, children, ...props }
   );
 }
 export { anchorTo, anchorDetailsMenus, liveAnchor, useAnchoredOverlay, type Anchor, type AnchorOptions, type Placement } from "./anchored";
+export { showFullTextOnHover } from "./truncation";

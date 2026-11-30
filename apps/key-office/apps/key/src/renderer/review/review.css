@@ -215,7 +215,7 @@
   box-shadow: 0 0 0 3px var(--kx-accent-soft), inset 0 0 0 1px var(--kx-accent);
 }
 .kx-rv-input::placeholder {
-  color: var(--kx-text-3);
+  color: var(--kx-field-placeholder);
 }
 .kx-rv-input[data-waiting] {
   box-shadow: inset 0 0 0 1px var(--kx-amber);

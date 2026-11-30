@@ -141,7 +141,7 @@
   height: 18px;
   padding: 0;
   background: transparent;
-  color: var(--kx-text-3);
+  color: var(--kx-text-2);
 }
 
 .kx-selection-section {
@@ -274,7 +274,7 @@
   grid-template-columns: minmax(90px, 36%) minmax(0, 1fr);
 }
 .kx-selection .kx-field-row[data-mixed] > input::placeholder {
-  color: var(--kx-text-3);
+  color: var(--kx-field-placeholder);
   font-style: italic;
 }
 
