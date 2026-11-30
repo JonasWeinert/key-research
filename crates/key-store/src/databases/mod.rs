@@ -10,6 +10,8 @@ mod relations;
 mod paging;
 mod cell_refs;
 mod auto_add;
+mod person_cells;
+pub use person_cells::{PersonCellState, mask_person_cells, person_cell_agreed, person_cell_required, person_cell_state, person_entries, set_person_entry};
 pub use auto_add::*;
 pub use cell_refs::CellRefs;
 pub use paging::RELATION_PREVIEW;
@@ -31,3 +33,5 @@ pub use views::*;
 mod tests;
 #[cfg(test)]
 mod link_tests;
+#[cfg(test)]
+mod person_tests;
