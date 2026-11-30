@@ -3,6 +3,7 @@
 pub mod analysis;
 // Item 15: canvases, source details and reviews.
 pub mod canvases;
+pub mod reviews;
 pub mod source_details;
 mod contract;
 pub use contract::*;

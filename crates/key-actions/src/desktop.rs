@@ -123,6 +123,7 @@ fn definitions() -> Vec<Definition> {
     // Item 15: canvases, source details and reviews.
     definitions.extend(crate::canvases::definitions());
     definitions.extend(crate::source_details::definitions());
+    definitions.extend(crate::reviews::definitions());
     definitions
 }
 pub fn desktop_catalogue() -> Catalogue {

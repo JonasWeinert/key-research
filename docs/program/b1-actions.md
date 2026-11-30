@@ -509,12 +509,17 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   Split into sub-items (b1-canvas worktree). Each: Rust specs with portable closed-input
   tests, a real-host parity test, renderer migration with before (B1_LEGACY=1) / after
   (legacy calls rejected) tests on the real controls, then a zero-image specimen diff.
-  - [ ] 15a Canvases: `library.canvas.{list,get,create,save,delete}`; `create` owns the blank
+  - [x] 15a Canvases: `library.canvas.{list,get,create,save,delete}`; `create` owns the blank
     document that App, Home and ⌘K each built. Sidebar, Home, ⌘K send, canvas page/cards
     and item previews/Send to canvas migrated, including the page's note/record/source/
     highlight reads onto their existing typed actions.
-  - [ ] 15b Source details: `library.source.details` (library_metadata_details) and the search
+    Passed: portable `library_canvases` (2), real-host `actions_canvases_and_details_*`
+    (links, delete/mend, legacy parity), `actions-canvas-views` 7 cases before (B1_LEGACY=1)
+    and after, 54 surface/specimen/item/canvas cases, 46 command cases, full typecheck.
+    Gate: /tmp/b1c-shots-1 at ad4d34f9, 110 images match; canvas light/dark inspected.
+  - [x] 15b Source details: `library.source.details` (library_metadata_details) and the search
     hit details. LibraryHome's calls stay with item 12 (b1-migrate migrates them after merge).
+    Passed with 15a (same commit, tests and gate); an unknown hash keeps the legacy fallback.
   - [ ] 15c Review index and entry: list, create, import, stamp, inbox import and lookup.
   - [ ] 15d Review links, full texts and reader: link refresh/changes/suggestions, full-text
     check/reconcile, highlights read/apply.
