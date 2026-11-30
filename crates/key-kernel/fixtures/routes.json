@@ -1,0 +1,72 @@
+{
+  "version": 1,
+  "desktopNamespaces": [
+    "library.",
+    "note.",
+    "database.",
+    "fill.",
+    "metadata.",
+    "search.",
+    "history.",
+    "annotation.",
+    "link.",
+    "scheduler.",
+    "workspace.settings.",
+    "workspace.uiState."
+  ],
+  "uiNamespaces": [
+    "ui.",
+    "os."
+  ],
+  "mainActions": [
+    "workspace.get",
+    "workspace.rename",
+    "workspace.appearance.set",
+    "fill.driver.start",
+    "fill.driver.pause",
+    "fill.driver.resume",
+    "fill.driver.cancel",
+    "fill.driver.active"
+  ],
+  "officePrefix": "office.",
+  "sealedActions": [
+    {
+      "prefix": "history.",
+      "seam": "kernel.history"
+    },
+    {
+      "prefix": "scheduler.",
+      "seam": "kernel.scheduler"
+    },
+    {
+      "prefix": "secrets.",
+      "seam": "kernel.secrets"
+    },
+    {
+      "prefix": "kernel.",
+      "seam": "kernel.plugins"
+    },
+    {
+      "prefix": "audit.",
+      "seam": "kernel.audit"
+    },
+    {
+      "prefix": "os.dialog.",
+      "seam": "os.dialogs"
+    },
+    {
+      "prefix": "os.drag.",
+      "seam": "os.dragOut"
+    }
+  ],
+  "mutatingOverrides": [
+    "office.document.exportFor",
+    "office.document.close"
+  ],
+  "parameterMapped": [
+    "ui.source.open",
+    "ui.content.open",
+    "ui.tab.splitRight"
+  ],
+  "aliases": 186
+}
