@@ -115,6 +115,7 @@ pub const THEME_TOKENS: &[(&str, TokenKind)] = &[
     ("kx-kind-video", Color),
     ("kx-kind-note", Color),
     ("kx-kind-report", Color),
+    ("kx-kind-ink", Color),
     ("kx-space-0_5", Length),
     ("kx-space-1", Length),
     ("kx-space-1_5", Length),
