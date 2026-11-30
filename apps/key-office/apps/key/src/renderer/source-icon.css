@@ -3,7 +3,7 @@
   display: block;
   flex: none;
   box-sizing: border-box;
-  border-radius: 3px;
+  border-radius: var(--kx-radius-xs);
   object-fit: contain;
 }
 /* A glyph that would vanish on this theme's background gets a quiet tile. The tokens are
@@ -11,13 +11,13 @@
 .kx-site-icon[data-tone="dark"],
 img[src^="key-media://icons/"][src$="#dark"] {
   padding: 1px;
-  border-radius: 4px;
+  border-radius: var(--kx-radius-xs);
   background: var(--kx-icon-tile-dark-glyph);
 }
 .kx-site-icon[data-tone="light"],
 img[src^="key-media://icons/"][src$="#light"] {
   padding: 1px;
-  border-radius: 4px;
+  border-radius: var(--kx-radius-xs);
   background: var(--kx-icon-tile-light-glyph);
 }
 /* A type badge showing a site icon: the same page-shaped tile, neutral instead of tinted,
@@ -31,13 +31,13 @@ img[src^="key-media://icons/"][src$="#light"] {
 .kx-source-item-kind[data-site-icon] {
   display: inline-grid;
   place-items: center;
-  border-radius: 3px;
+  border-radius: var(--kx-radius-xs);
 }
 /* Journal / container cells and fields: the icon before the name. */
 .kx-venue-cell {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--kx-space-1_5);
   min-width: 0;
   max-width: 100%;
 }
@@ -52,13 +52,14 @@ img[src^="key-media://icons/"][src$="#light"] {
   grid-row: 1;
   grid-column: 2;
   justify-self: start;
-  margin-left: 6px;
+  margin-left: var(--kx-space-1_5);
   pointer-events: none;
 }
 .kx-field-row[data-icon] > input {
   grid-row: 1;
   grid-column: 2;
-  padding-left: 26px;
+  /* The icon (16px) after its 6px inset, then 4px before the text. */
+  padding-left: calc(var(--kx-space-1_5) + var(--kx-icon) + var(--kx-space-1));
 }
 .kx-kind-badge-icon {
   display: inline-grid;

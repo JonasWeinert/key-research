@@ -8,9 +8,9 @@
   background: var(--kx-bg-raised);
   color: var(--kx-text);
   border: 1px solid var(--kx-line);
-  border-radius: 10px;
+  border-radius: var(--kx-radius-lg);
   box-shadow: var(--kx-shadow-pop);
-  font: 13px/18px var(--kx-font);
+  font: var(--kx-font-size-body)/18px var(--kx-font);
   overflow: hidden;
 }
 .key-link-picker-field {
@@ -74,10 +74,10 @@
   height: 24px;
   padding: 0 8px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--kx-radius-sm);
   background: transparent;
   color: var(--kx-text-2);
-  font: 500 12px/24px var(--kx-font);
+  font: 500 var(--kx-font-size-small)/24px var(--kx-font);
   cursor: default;
 }
 .key-link-picker-kinds button:hover { background: var(--kx-fill); }
@@ -93,7 +93,7 @@
 .key-link-picker-group {
   padding: 8px 16px 4px;
   color: var(--kx-text-3);
-  font: 600 11px/16px var(--kx-font);
+  font: 600 var(--kx-font-size-caption)/16px var(--kx-font);
   letter-spacing: 0.02em;
 }
 /* A result is a full-width band, never a rounded box inside the list. */
@@ -116,9 +116,9 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--kx-text-3);
-  font-size: 12px;
+  font-size: var(--kx-font-size-small);
 }
-.key-link-picker-kind { color: var(--kx-text-3); font-size: 11px; }
+.key-link-picker-kind { color: var(--kx-text-3); font-size: var(--kx-font-size-caption); }
 .key-link-picker-check { display: flex; align-items: center; justify-content: center; color: var(--kx-accent); }
 .key-link-picker-create { grid-template-columns: 16px minmax(0, 1fr); color: var(--kx-accent-text); }
 .key-link-picker-create > svg { color: var(--kx-accent-text); }
@@ -132,25 +132,25 @@
   padding: 8px;
   border-top: 1px solid var(--kx-line);
 }
-.key-link-picker-hints { display: flex; flex: 1; gap: 12px; min-width: 0; overflow: hidden; color: var(--kx-text-3); font-size: 11px; white-space: nowrap; }
+.key-link-picker-hints { display: flex; flex: 1; gap: 12px; min-width: 0; overflow: hidden; color: var(--kx-text-3); font-size: var(--kx-font-size-caption); white-space: nowrap; }
 .key-link-picker-hints kbd {
   display: inline-block;
   min-width: 16px;
   margin-right: 2px;
   padding: 0 4px;
   border: 1px solid var(--kx-line);
-  border-radius: 4px;
-  font: 11px/14px var(--kx-font);
+  border-radius: var(--kx-radius-xs);
+  font: var(--kx-font-size-caption)/14px var(--kx-font);
   text-align: center;
 }
 .key-link-picker-footer button {
   height: 24px;
   padding: 0 12px;
   border: 1px solid var(--kx-line);
-  border-radius: 6px;
+  border-radius: var(--kx-radius-sm);
   background: var(--kx-bg);
   color: var(--kx-text);
-  font: 500 12px/22px var(--kx-font);
+  font: 500 var(--kx-font-size-small)/22px var(--kx-font);
 }
 .key-link-picker-footer .key-link-picker-done { border-color: transparent; background: var(--kx-accent); color: var(--kx-accent-ink); }
 .key-link-picker-footer button:disabled { opacity: 0.5; }
@@ -165,10 +165,10 @@
   max-width: 220px;
   height: 20px;
   padding: 0 6px;
-  border-radius: 4px;
+  border-radius: var(--kx-radius-xs);
   background: var(--kx-fill);
   color: var(--kx-text);
-  font: 12px/20px var(--kx-font);
+  font: var(--kx-font-size-small)/20px var(--kx-font);
   white-space: nowrap;
   vertical-align: middle;
 }
@@ -183,7 +183,7 @@
   margin-right: -4px;
   padding: 0;
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--kx-radius-xs);
   background: transparent;
   color: var(--kx-text-3);
 }
