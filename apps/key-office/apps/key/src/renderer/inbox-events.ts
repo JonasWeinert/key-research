@@ -4,7 +4,7 @@
 // `org.key.library.inbox` seam (renderer/plugins/library.tsx). Its item types are here too.
 import { useEffect, useState } from "react";
 import { shellUi } from "./actions-shell";
-import { libraryAction } from "./actions-library";
+import { libraryAction, type InboxCounts } from "./actions-library";
 
 /** Something about the Inbox changed: counts and lists read again. */
 export const inboxChanged = () => window.dispatchEvent(new Event("key:feeds-changed"));
@@ -39,52 +39,7 @@ export function onInboxSeen(callback: () => void) {
 
 export const openInbox = (workspaceId?: string) => void shellUi.openContent({ section: "inbox", workspaceId });
 
-/** A work in the Inbox: saved by the user (origin) or delivered by a sender (a feed or alert). */
-export interface InboxWork {
-  title: string;
-  authors?: string[];
-  year?: number | null;
-  venue?: string | null;
-  abstract?: string | null;
-  doi?: string | null;
-  ids?: { openalex?: string; arxiv?: string; pmid?: string };
-  landingUrl?: string | null;
-  pdfUrl?: string | null;
-  type?: string | null;
-  published?: string | null;
-}
-export interface InboxItem {
-  id: string;
-  work: InboxWork;
-  published?: string | null;
-  foundAt: number;
-  read: boolean;
-  saved: boolean;
-  dismissed: boolean;
-  sourceId?: string | null;
-  added: boolean;
-  inLibrary?: string | null;
-  /** The titles and ids of the senders (feeds, alerts) that delivered it. */
-  subscriptions: string[];
-  subscriptionIds: string[];
-  /** Saved by the user from somewhere (not delivered). */
-  origin?: { kind: string; label?: string | null; query?: string | null; sourceId?: string | null; url?: string | null; at?: number } | null;
-}
-export interface InboxItemPage {
-  items: InboxItem[];
-  total: number;
-  nextOffset: number | null;
-  unread: number;
-  saved: number;
-}
-export interface InboxCounts {
-  unread: number;
-  /** Unread and found since the Inbox was last looked at. */
-  fresh: number;
-  /** How many senders deliver into it. */
-  subscriptions: number;
-  latest?: number | null;
-}
+export type { InboxCounts, InboxItem, InboxItemPage, InboxWork } from "./actions-library";
 /** The Inbox's counts, new ones since it was last looked at (the first time, nothing is new). */
 export const inboxCounts = (workspaceId: string) => libraryAction("library.inbox.counts", { workspaceId, since: inboxSeenAt(workspaceId) });
 

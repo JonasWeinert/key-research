@@ -33,7 +33,7 @@ export interface FeedsActionContract {
   "feeds.retention.set": [{ set: Retention }, Retention];
 }
 
-type Params<K extends keyof FeedsActionContract> = { workspaceId: string } & FeedsActionContract[K][0];
+type Params<K extends keyof FeedsActionContract> = { workspaceId: string } & (FeedsActionContract[K][0] extends Empty ? object : FeedsActionContract[K][0]);
 export function feedsAction<K extends keyof FeedsActionContract>(name: K, params: Params<K>, options?: ActionTransportOptions): Promise<FeedsActionContract[K][1]> {
   return bridge().action(name, params as Record<string, unknown>, options);
 }
