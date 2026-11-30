@@ -15,7 +15,7 @@ import { ApiWriteApproval } from "./approval";
 import { ApiPairing, type PairingAnswer, type PairingPrompt, type PairingWorkspace } from "./pairing";
 export interface LocalApiRuntimeOptions {
   directory: string;
-  catalogue: Pick<ActionCatalogueService, "list" | "reply"> & Partial<Pick<ActionCatalogueService, "describe">>;
+  catalogue: Pick<ActionCatalogueService, "list" | "reply"> & Partial<Pick<ActionCatalogueService, "describe" | "decide">>;
   workspaceExists(workspaceId: string): Promise<boolean>;
   officeOwner(doc: number): string | undefined;
   officeInfo(doc: number): Promise<{ path?: string | null }>;

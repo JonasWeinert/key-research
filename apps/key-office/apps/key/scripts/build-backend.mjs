@@ -16,6 +16,14 @@ execFileSync(
   },
 );
 
+// The kernel authority (crates/key-kernel): main starts key-kernel-host and every action call
+// is decided there.
+execFileSync(
+  "cargo",
+  ["build", ...(release ? ["--release"] : []), "--manifest-path", "crates/key-kernel/Cargo.toml", "--bin", "key-kernel-host"],
+  { cwd: root, stdio: "inherit", env: { ...process.env, CARGO_TARGET_DIR: "apps/key/src-tauri/target" } },
+);
+
 // The `key` command-line tool (crates/key-cli, its own workspace): Key.app ships it as
 // Resources/bin/key, and Settings › Command Line links it onto the shell's PATH.
 execFileSync(

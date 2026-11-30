@@ -1,3 +1,4 @@
+import type { ActionErrorCode } from "../../shared/actions";
 // The agent's tool set: Key's action catalogue, narrowed to what the session's
 // current context (view, document, selection, workspace) makes relevant, with every
 // call re-checked and every mutation approved once by the user.
@@ -12,7 +13,7 @@ import type { AgentActionSpec, AgentApproval, AgentArgs, AgentDiscovery, AgentRe
 /** Structural copy of B2's catalogue reply (shared/actions ActionReply). */
 export type AgentActionReply =
   | { ok: true; result: unknown }
-  | { ok: false; error: { action: string; code: "unknown_action" | "invalid_params" | "target_unavailable" | "execution_failed" | "not_found"; message: string } };
+  | { ok: false; error: { action: string; code: ActionErrorCode; message: string } };
 
 /** What B2's ExternalActions offers: the authenticated catalogue and dispatcher. */
 export interface AgentCatalogueSource {

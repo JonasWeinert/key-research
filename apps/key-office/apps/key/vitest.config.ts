@@ -13,5 +13,6 @@ export default defineConfig({
       "@tauri-apps/api/event": resolve(__dirname, "src/renderer/events-shim.ts"),
     },
   },
-  test: { include: ["src/**/*.test.{ts,tsx}"], environment: "node" },
+  // Every action is decided by the real kernel (crates/key-kernel), built once per run.
+  test: { include: ["src/**/*.test.{ts,tsx}"], environment: "node", globalSetup: ["src/main/kernel/test-global.ts"], setupFiles: ["src/main/kernel/test-setup.ts"] },
 });
