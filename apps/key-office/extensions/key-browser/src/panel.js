@@ -61,7 +61,8 @@
         const [connection, context] = await Promise.all([send({ keyUi: 'state' }), send({ keyUi: 'panelState' })]);
         if (disposed || request !== sequence) return;
         const same = state.tab?.id === context.tab?.id && state.tab?.url === context.tab?.url;
-        render({ ...(same ? state : {}), ...connection, ...context, ...(same && state.draft ? { draft: state.draft } : {}), phase: 'ready', view: context.view ?? state.view });
+        const citeDraft = same && context.editor?.trigger && context.editor.query !== state.editor?.query ? { ...(state.citeDraft ?? {}), query: context.editor.query } : state.citeDraft;
+        render({ ...(same ? state : {}), ...connection, ...context, ...(same && citeDraft ? {citeDraft} : {}), ...(same && state.draft ? { draft: state.draft } : {}), phase: 'ready', view: context.view ?? state.view });
         if (state.view === 'save' && state.connected && !state.preview && /^https?:/.test(state.tab?.url ?? '')) await loadPage();
       } catch (error) { if (!disposed && request === sequence) render({ ...state, phase: 'error', error: error.message }); }
     }

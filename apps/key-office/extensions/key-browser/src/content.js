@@ -1,120 +1,123 @@
 (function () {
   globalThis.KeyBrowser?.disposeContent?.();
-  for (const host of document.querySelectorAll("[data-key-browser]")) host.remove();
   if (globalThis.keyBrowserContentInstalled) return;
   globalThis.keyBrowserContentInstalled = true;
-  const api = globalThis.browser ?? globalThis.chrome;
-  const K = globalThis.KeyBrowser;
-  let target, overlay, saved, trigger, button, inputTimer, removePickerListener, settings = K.settings();
-  const advanced = e => e?.closest?.(".cm-editor, .CodeMirror, .monaco-editor, .ProseMirror");
-  const docsTarget = e => K.docsDocument(location.href) && e?.closest?.(".kix-appview-editor, .kix-canvas-tile-content, .docs-texteventtarget-iframe, .docs-texteventtarget");
-  const eligible = e => K.editorFor(e) || advanced(e) || docsTarget(e);
+  const api = globalThis.browser ?? globalThis.chrome, K = globalThis.KeyBrowser;
+  let target, saved, trigger, button, noticeHost, settings = K.settings(), bibliography, captureRevision = 0, captureTimer, composing = false, inserting = false, triggerActive = false;
+  const advanced = e => e?.closest?.('.cm-editor,.CodeMirror,.monaco-editor,.ProseMirror,.ace_editor,.ql-editor,.ck-editor__editable,[data-lexical-editor],[data-slate-editor],.public-DraftEditor-content,.notion-page-content,.WACViewPanel_EditingElement');
+  const docsTarget = e => K.docsDocument(location.href) && e?.closest?.('.kix-appview-editor,.kix-canvas-tile-content,.docs-texteventtarget-iframe,.docs-texteventtarget');
+  const eligible = e => K.editorFor(e) || docsTarget(e) || (advanced(e) && e?.closest?.('textarea,input,[contenteditable="true"],[contenteditable="plaintext-only"]'));
   const send = async message => { const result = await api.runtime.sendMessage({ keyContent: true, ...message }); if (result?.ok === false) throw Error(result.error); return result; };
-  function close(restoreFocus = true) {
-    clearTimeout(inputTimer); removePickerListener?.(); removePickerListener = undefined;
-    overlay?.remove(); overlay = undefined;
-    if (saved?.handle) void send({ action: "editor", operation: "cancel", args: { handle: saved.handle } }).catch(() => {});
-    if (restoreFocus) target?.focus(); saved = undefined;
+  const cancel = record => { if (record?.handle) void send({ action: 'editor', operation: 'cancel', args: { handle: record.handle } }).catch(() => {}); };
+  function surface(kind) {
+    const host = document.createElement('div'); host.dataset.keyBrowser = kind; host.dataset.theme = settings.theme;
+    const shadow = host.attachShadow({ mode: 'closed' });
+    for (const file of ['shadow-tokens.css','ui.css']) { const link = document.createElement('link'); link.rel = 'stylesheet'; link.href = api.runtime.getURL(file); shadow.append(link); }
+    document.documentElement.append(host); return { host, shadow };
   }
-  function notice(message, copyText) {
-    overlay?.remove();
-    overlay = document.createElement("div"); overlay.dataset.keyBrowser = "notice"; overlay.dataset.theme = settings.theme;
-    overlay.style.cssText = "position:fixed;right:20px;bottom:20px;z-index:2147483647;max-width:360px";
-    const root = overlay.attachShadow({ mode: "closed" });
-    const sheet = document.createElement("link"); sheet.rel = "stylesheet"; sheet.href = api.runtime.getURL("shadow-tokens.css");
-    const css = document.createElement("link"); css.rel = "stylesheet"; css.href = api.runtime.getURL("ui.css");
-    const card = document.createElement("div"); card.style.cssText = "background:var(--kx-bg);color:var(--kx-text);border:1px solid var(--kx-line);border-radius:10px;padding:14px;font:13px/1.45 system-ui";
-    const text = document.createElement("p"); text.textContent = message; text.role = "status";
-    const dismiss = document.createElement("button"); dismiss.textContent = "Close"; dismiss.onclick = close;
-    card.append(text);
-    if (copyText) { const entry = document.createElement("textarea"); entry.value = copyText; entry.readOnly = true; entry.setAttribute("aria-label", "BibTeX to copy"); const copy = document.createElement("button"); copy.textContent = "Copy BibTeX"; copy.onclick = () => void navigator.clipboard.writeText(copyText).then(() => { text.textContent = "BibTeX copied"; }, () => { entry.focus(); entry.select(); text.textContent = "Press Copy to copy the selected BibTeX"; }); card.append(entry, copy); }
-    card.append(dismiss); root.append(sheet, css, card); document.documentElement.append(overlay);
+  function notice(text, copyText, needsGesture = false) {
+    noticeHost?.remove(); const { host, shadow } = surface('notice'); noticeHost = host;
+    host.style.cssText = 'position:fixed;right:16px;bottom:16px;z-index:2147483647;max-width:320px';
+    const card = document.createElement('div'); card.style.cssText = 'padding:12px;border:1px solid var(--kx-line-strong);border-radius:9px;background:var(--kx-bg-raised);color:var(--kx-text);font:12px/1.5 var(--kx-font);box-shadow:var(--kx-shadow-pop)';
+    const message = document.createElement('p'); message.textContent = text; message.role = 'status'; card.append(message);
+    if (copyText) { const field = document.createElement('textarea'); field.value = copyText; field.readOnly = true; field.setAttribute('aria-label','Citation to copy'); card.append(field); }
+    if (needsGesture) { const open = document.createElement('button'); open.textContent = 'Open Key panel'; open.onclick = () => void openPanel(false); card.append(open); }
+    const close = document.createElement('button'); close.textContent = 'Close'; close.onclick = () => { noticeHost?.remove(); noticeHost = undefined; }; card.append(close); shadow.append(card);
   }
-  async function open(auto = false) {
-    clearTimeout(inputTimer);
-    if (overlay) return;
-    if (K.docsDocument(location.href) && !eligible(target)) target = K.docsFocusTarget(document);
-    if (!eligible(target)) { if (!auto) notice("Place the cursor in a supported editor first."); return; }
+  function domPrefix() {
+    if (!target) return '';
+    if ('selectionStart' in target) return target.value.slice(0,target.selectionStart).slice(-250);
+    const selection = document.getSelection();
+    if (!selection?.rangeCount || !target.contains(selection.anchorNode)) return '';
+    const before = selection.getRangeAt(0).cloneRange(); before.selectNodeContents(target); before.setEnd(selection.anchorNode,selection.anchorOffset); return before.toString().slice(-250);
+  }
+  function context() {
+    return { kind: saved?.kind ?? (saved?.unsupported ? 'unsupported' : saved?.plain ? 'text' : 'richtext'), query: trigger?.query ?? '', trigger: !!trigger,
+      ...(trigger?.command ? { command: trigger.command } : {}), ...(saved?.overleaf ? { overleaf: saved.overleaf, bibliography } : {}), ...(saved?.reason ? { reason: saved.reason } : {}) };
+  }
+  async function captureCursor() {
+    if (inserting || composing || !eligible(target)) return;
+    const request = ++captureRevision;
+    let next;
+    try { next = advanced(target) || docsTarget(target) ? await send({ action:'editor', operation:'save' }) : K.saveEditor(target); }
+    catch (error) { if (saved && !saved.unsupported) return saved; next = { unsupported:true,reason:error.message }; }
+    if (request !== captureRevision) { cancel(next); return saved; }
+    cancel(saved); saved = next;
+    const prefix = next.handle ? next.prefix : next.unsupported ? domPrefix() : K.editorPrefix(next).slice(-250);
+    trigger = K.citationTrigger(prefix);
+    await send({ action:'editorContext', context:context() }).catch(() => {});
+    return saved;
+  }
+  function openPanel(auto = false) {
+    if (!eligible(target) && K.docsDocument(location.href)) target = K.docsFocusTarget(document);
+    if (!eligible(target)) { if (!auto) notice('Place the cursor in your editor, then click Key again.'); return Promise.resolve({ ok:false }); }
+    if (auto && !K.citationTrigger(domPrefix()) && !trigger) return Promise.resolve({ ok:false });
+    // This message is deliberately sent before cursor capture or any awaited work.
+    const opening = send({ action:'panel', view:'cite' });
+    const captured = captureCursor();
+    return Promise.all([opening,captured]).then(([result]) => { if (result?.needsGesture) notice('Click to open Key’s citation panel.',undefined,true); return result; }, error => { notice(error.message,undefined,true); return { ok:false,error:error.message }; });
+  }
+  async function insert(message) {
+    if (!saved) await captureCursor();
+    const citation = message.citation;
+    if (!saved) throw Error('Place the cursor in your editor, then try Insert again.');
+    inserting = true; ++captureRevision;
     try {
-      if (advanced(target) || docsTarget(target)) saved = await send({ action: "editor", operation: "save" });
-      else saved = K.saveEditor(target);
-      const prefix = saved.handle ? saved.prefix : K.editorPrefix(saved).slice(-250);
-      trigger = auto ? K.citationTrigger(prefix) : null;
-      if (auto && !trigger) { saved = undefined; return; }
-      const nonce = crypto.randomUUID();
-      overlay = document.createElement("iframe"); overlay.dataset.keyBrowser = "picker"; overlay.title = "Cite from Key";
-      const parameters = new URLSearchParams({ nonce, query: trigger?.query ?? "" });
-      if (saved.kind === "google-docs") parameters.set("service", "google-docs");
-      if (saved.overleaf) { const state = await send({ action: "state" }); parameters.set("service", "overleaf"); parameters.set("files", JSON.stringify(saved.overleaf.files)); if (state.bibliography) parameters.set("bibliography", state.bibliography); }
-      overlay.src = api.runtime.getURL(`picker.html#${parameters}`);
-      overlay.style.cssText = "position:fixed;width:440px;max-width:calc(100vw - 24px);height:360px;max-height:calc(100vh - 24px);border:1px solid transparent;border-radius:12px;z-index:2147483647;background:transparent";
-      const rect = target.getBoundingClientRect();
-      overlay.style.left = `${Math.max(12, Math.min(rect.left, innerWidth - 452))}px`;
-      overlay.style.top = `${Math.max(12, Math.min(rect.bottom + 8, innerHeight - 372))}px`;
-      const frame = overlay;
-      const receive = async event => {
-        if (event.source !== frame.contentWindow || event.origin !== api.runtime.getURL("").replace(/\/$/, "") || !event.data?.keyPicker || event.data.nonce !== nonce) return;
-        removeEventListener("message", receive);
-        if (event.data.cancelled) return close();
-        try {
-          const s = { ...event.data.settings, ...(trigger?.command ? { plainFormat: "latex", citeCommand: trigger.command } : {}) };
-          let outcome;
-          if (saved.handle) outcome = await send({ action: "editor", operation: "insert", args: { handle: saved.handle, citation: event.data.citation, settings: s, removePrefix: trigger?.remove ?? 0, consumeBrace: !!trigger?.command } });
-          else K.insertCitation(K.removeTrigger(saved, trigger?.remove ?? 0, !!trigger?.command), event.data.citation, s);
-          saved = undefined; close(outcome?.service !== "google-docs");
-          if (outcome?.clipboardText) {
-            try { await navigator.clipboard.writeText(outcome.clipboardText); notice(`${outcome.notice}. BibTeX copied to the clipboard.`); }
-            catch { notice(`${outcome.notice}. Copy the BibTeX below.`, outcome.clipboardText); }
-          } else if (outcome?.notice) notice(outcome.notice);
-        } catch (error) { notice(error.message); }
-      };
-      removePickerListener = () => removeEventListener("message", receive);
-      addEventListener("message", receive);
-      frame.addEventListener("load", () => frame.focus(), { once: true });
-      document.documentElement.append(frame);
-    } catch (error) { notice(error.message); }
+      if (saved.unsupported) throw Error(saved.reason || 'This editor does not expose a supported insertion API');
+      const options = { ...message.settings, ...(trigger?.command ? { plainFormat:'latex',citeCommand:trigger.command } : {}) };
+      let outcome;
+      if (saved.handle) outcome = await send({ action:'editor',operation:'insert',args:{handle:saved.handle,citation,settings:options,removePrefix:trigger?.remove??0,consumeBrace:!!trigger?.command} });
+      else K.insertCitation(K.removeTrigger(saved,trigger?.remove??0,!!trigger?.command),citation,options);
+      saved = undefined; trigger = undefined; triggerActive = false;
+      if (outcome?.clipboardText) {
+        try { await navigator.clipboard.writeText(outcome.clipboardText); notice(`${outcome.notice}. BibTeX copied.`); }
+        catch { notice(`${outcome.notice}. Copy the BibTeX below.`,outcome.clipboardText); }
+      } else if (outcome?.notice) notice(outcome.notice);
+      return { ok:true,notice:outcome?.service==='google-docs' ? 'Paste sent to Google Docs. Check that the citation appears in the document.' : outcome?.notice || 'Citation inserted' };
+    } catch (error) {
+      let text;
+      try { text = saved?.plain ? K.citationText(citation,message.settings) : `${citation.text} ${K.citationHref(citation)}`; }
+      catch { throw error; }
+      try { await navigator.clipboard.writeText(text); const message=`${error.message} Citation copied; use your editor’s Paste command.`; notice(message); return {ok:true,fallback:true,notice:message}; }
+      catch { const message=`${error.message} Use Copy in the Key panel, or copy the citation below.`; notice(message,text); return {ok:true,fallback:true,notice:message}; }
+    } finally { inserting = false; }
   }
   function showButton() {
     button?.remove(); button = undefined;
     if (!settings.floatingButton || !eligible(target)) return;
-    button = document.createElement("span"); button.dataset.keyBrowser = "button"; button.dataset.theme = settings.theme;
-    const r = target.getBoundingClientRect();
-    button.style.cssText = `position:fixed;top:${Math.max(8, Math.min(r.top, innerHeight - 36))}px;left:${Math.max(8, Math.min(r.right + 6, innerWidth - 36))}px;width:28px;height:28px;z-index:2147483646`;
-    const shadow = button.attachShadow({ mode: "closed" });
-    const tokens = document.createElement("link"); tokens.rel = "stylesheet"; tokens.href = api.runtime.getURL("shadow-tokens.css");
-    const css = document.createElement("link"); css.rel = "stylesheet"; css.href = api.runtime.getURL("ui.css");
-    const control = document.createElement("button"); control.textContent = "K"; control.title = "Insert citation from Key"; control.setAttribute("aria-label", control.title);
-    control.style.cssText = "width:28px;height:28px;padding:0;font:600 13px var(--kx-font)";
-    control.onmousedown = event => event.preventDefault(); control.onclick = () => void open();
-    shadow.append(tokens, css, control);
-    document.documentElement.append(button);
+    const {host,shadow}=surface('button'); button=host; const rect=target.getBoundingClientRect();
+    host.style.cssText=`position:fixed;top:${Math.max(8,Math.min(rect.top,innerHeight-36))}px;left:${Math.max(8,Math.min(rect.right+6,innerWidth-36))}px;z-index:2147483646;width:28px;height:28px`;
+    const control=document.createElement('button');control.textContent='K';control.title='Cite from Key';control.setAttribute('aria-label',control.title);control.style.cssText='width:28px;height:28px;padding:0;font:600 13px var(--kx-font);border-radius:8px;box-shadow:var(--kx-shadow-sm)';
+    control.onmousedown=e=>e.preventDefault();control.onclick=()=>void openPanel();shadow.append(control);
   }
-  const onFocus = event => { if (eligible(event.target)) { target = event.target; showButton(); } else if (!event.target.closest?.("[data-key-browser]")) { button?.remove(); } };
+  const onFocus = event => {
+    if (eligible(event.target)) { target=event.target; showButton(); void captureCursor(); }
+    else if (!event.target.closest?.('[data-key-browser]')) { target=undefined; button?.remove(); cancel(saved); saved=undefined; }
+  };
   const onInput = event => {
-    clearTimeout(inputTimer);
-    if (!overlay && eligible(event.target)) {
-      target = event.target;
-      const expected = target;
-      inputTimer = setTimeout(() => { if (target === expected) void open(true); }, 120);
-    }
+    if (inserting || composing || event.isComposing || !eligible(event.target)) return;
+    target=event.target; const found=K.citationTrigger(domPrefix());
+    if (found && !triggerActive && !['historyUndo','historyRedo'].includes(event.inputType)) { triggerActive=true; void openPanel(true); }
+    else { if (!found) triggerActive=false; void captureCursor(); }
   };
-  const onPointer = event => { if (docsTarget(event.target)) { target = event.target; showButton(); } };
-  const onContext = event => { if (eligible(event.target)) target = event.target; };
-  const onScroll = () => button?.remove();
-  const onMessage = (message, sender) => { if (sender.id !== api.runtime.id) return; if (message.keyCommand === "insert") void open(); if (message.keyCommand === "notice") notice(String(message.text).slice(0, 500)); };
-  document.addEventListener("pointerdown", onPointer);
-  document.addEventListener("focusin", onFocus);
-  document.addEventListener("input", onInput);
-  document.addEventListener("contextmenu", onContext);
-  addEventListener("scroll", onScroll, true); addEventListener("resize", onScroll);
-  api.runtime.onMessage.addListener(onMessage);
-  K.disposeContent = () => {
-    document.removeEventListener("pointerdown", onPointer); document.removeEventListener("focusin", onFocus); document.removeEventListener("input", onInput); document.removeEventListener("contextmenu", onContext);
-    removeEventListener("scroll", onScroll, true); removeEventListener("resize", onScroll);
-    api.runtime.onMessage.removeListener?.(onMessage);
-    close(false); button?.remove();
-    globalThis.keyBrowserContentInstalled = false;
+  const onSelection = () => { if (!inserting && !composing && eligible(target)) { clearTimeout(captureTimer); captureTimer=setTimeout(()=>void captureCursor(),25); } };
+  const onPointer = event => { if (docsTarget(event.target)) { target=event.target; showButton(); onSelection(); } };
+  const onContext = event => { if (eligible(event.target)) { target=event.target; void captureCursor(); } };
+  const onCompositionStart = () => { composing=true; clearTimeout(captureTimer); };
+  const onCompositionEnd = () => { composing=false; void captureCursor(); };
+  const hideButton = () => { button?.remove(); button=undefined; };
+  const onMessage = (message,sender,respond) => {
+    if (sender.id!==api.runtime.id) return undefined;
+    if (message.keyPanelInsert===true) { void insert(message).then(respond,error=>respond({ok:false,error:error.message}));return true; }
+    if (message.keyPanelCapture===true) { void captureCursor().then(()=>respond(saved?{ok:true,context:context()}:{ok:false,error:'Place the cursor in your editor first.'}),error=>respond({ok:false,error:error.message}));return true; }
+    if (message.keyCommand==='insert') { void openPanel(); return undefined; }
+    if (message.keyCommand==='notice') notice(String(message.text).slice(0,500));
+    return undefined;
   };
-  onFocus({ target: document.activeElement });
-  void send({ action: "state" }).then(state => { settings = K.settings(state.settings); showButton(); }).catch(() => {});
+  const events = [['focusin',onFocus],['input',onInput],['selectionchange',onSelection],['pointerdown',onPointer],['contextmenu',onContext],['compositionstart',onCompositionStart],['compositionend',onCompositionEnd]];
+  for (const [name,listener] of events) document.addEventListener(name,listener);
+  addEventListener('scroll',hideButton,true);addEventListener('resize',hideButton);api.runtime.onMessage.addListener(onMessage);
+  K.disposeContent=()=>{++captureRevision;clearTimeout(captureTimer);for(const[name,listener]of events)document.removeEventListener(name,listener);removeEventListener('scroll',hideButton,true);removeEventListener('resize',hideButton);api.runtime.onMessage.removeListener?.(onMessage);cancel(saved);button?.remove();noticeHost?.remove();globalThis.keyBrowserContentInstalled=false;};
+  onFocus({target:document.activeElement});
+  void send({action:'state'}).then(state=>{settings=K.settings(state.settings);bibliography=state.bibliography;showButton();if(saved)void send({action:'editorContext',context:context()}).catch(()=>{});}).catch(()=>{});
 })();

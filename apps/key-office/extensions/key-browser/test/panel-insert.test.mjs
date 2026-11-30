@@ -1,0 +1,11 @@
+import{test}from'node:test';import assert from'node:assert/strict';import{worker}from'./worker.mjs';
+const sender={id:'key-test',url:'https://editor.test/doc',tab:{id:1,url:'https://editor.test/doc'},frameId:9};
+const send=(w,message,from={id:'key-test',url:'chrome-extension://key-test/panel.html'})=>new Promise(resolve=>w.events.get('message')(message,from,resolve));
+test('panel insertion routes only to the frame that saved the cursor and refuses navigation',async()=>{const calls=[];const w=worker({setup(api){api.tabs.get=async()=>sender.tab;api.tabs.sendMessage=async(...args)=>{calls.push(args);return{ok:true,notice:'Citation inserted'};};}});
+ await send(w,{keyContent:true,action:'editorContext',context:{kind:'text',query:'evidence',token:'secret'}},sender);
+ const result=await send(w,{keyUi:'panelInsert',tabId:1,url:sender.url,citation:{text:'Citation'},settings:{}});assert.equal(result.ok,true);assert.equal(calls[0][0],1);assert.equal(calls[0][2].frameId,9);assert.equal(JSON.stringify(w.session).includes('secret'),false);
+ w.chrome.tabs.get=async()=>({...sender.tab,url:'https://editor.test/new'});assert.equal((await send(w,{keyUi:'panelInsert',tabId:1,url:sender.url,citation:{text:'Wrong'}})).ok,false);assert.equal(calls.length,1);
+});
+test('MAIN-world adapters are initialized once so saving another cursor does not discard existing handles',async()=>{let ready=false,loads=0;const w=worker({setup(api){api.scripting={executeScript:async request=>{if(request.files){loads++;ready=true;return[];}if(!request.args)return[{result:ready}];return[{result:{handle:'saved-handle',prefix:'Text',kind:'cm6'}}];}};}});
+ const request={keyContent:true,action:'editor',operation:'save'};assert.equal((await send(w,request,sender)).handle,'saved-handle');assert.equal((await send(w,request,sender)).handle,'saved-handle');assert.equal(loads,1);
+});

@@ -25,7 +25,7 @@
         const old = (await storage.get(key(tab.id)))[key(tab.id)];
         const same = old && documentUrl(old.url) === documentUrl(tab.url);
         const view = views.includes(requested) ? requested : same ? old.view : (K.docsDocument(tab.url) || K.overleafProject(tab.url)) ? 'document' : 'save';
-        const value = { ...(same ? old : {}), tabId: tab.id, url: tab.url, title: String(tab.title ?? '').slice(0, 300), view, revision: (old?.revision ?? 0) + 1 };
+        const value = { ...(same ? old : {}), explicitView: !!requested || !!(same && old.explicitView), tabId: tab.id, url: tab.url, title: String(tab.title ?? '').slice(0, 300), view, revision: (old?.revision ?? 0) + 1 };
         if (intent) value.intent = { kind: ['page','selection','pdf','image','video','link'].includes(intent.kind) ? intent.kind : 'page', ...(/^https?:\/\//.test(intent.url ?? '') ? { url: String(intent.url).slice(0,16000) } : {}) };
         if (Number.isInteger(frameId)) value.frameId = frameId;
         await storage.set({ [key(tab.id)]: value }); emit(tab.id); return value;
@@ -41,6 +41,20 @@
       const remembered = remember(tab, view, intent, frameId);
       return Promise.all([Promise.resolve(opening).then(() => ({ ok: true }), () => ({ ok: false, needsGesture: true, error: 'Click the Key toolbar button to open the panel.' })), remembered])
         .then(([outcome, value]) => ({ ...outcome, panel: value }), () => ({ ok: false, error: 'Key could not keep this tab’s state. Retry from the toolbar.' }));
+    }
+    function editor(tab, frameId, context) {
+      return queue(tab.id, async () => {
+        const old = (await storage.get(key(tab.id)))[key(tab.id)] ?? { tabId: tab.id, url: tab.url, view: 'cite' };
+        if (documentUrl(old.url) !== documentUrl(tab.url)) return { ok: false };
+        const value = { frameId, kind: String(context?.kind ?? 'unsupported').slice(0,40), query: String(context?.query ?? '').slice(0,80), trigger: context?.trigger === true };
+        if (['cite','citep','citet','parencite','textcite','autocite'].includes(context?.command)) value.command = context.command;
+        if (context?.overleaf) value.overleaf = { files: (Array.isArray(context.overleaf.files) ? context.overleaf.files : []).filter(f => typeof f === 'string' && f.length <= 512 && /\.bib$/i.test(f)).slice(0,100) };
+        if (typeof context?.bibliography === 'string') value.bibliography = context.bibliography.slice(0,512);
+        if (typeof context?.reason === 'string') value.reason = context.reason.slice(0,500);
+        const changed = JSON.stringify(old.editor) !== JSON.stringify(value);
+        await storage.set({ [key(tab.id)]: { ...old, editor: value, ...(!old.explicitView ? { view: 'cite' } : {}) } });
+        if (changed) emit(tab.id); return { ok: true };
+      });
     }
     function draft(tab, expectedUrl, value) {
       return queue(tab.id, async () => {
@@ -75,7 +89,7 @@
     });
     api.tabs.onRemoved.addListener(id => { tabs.delete(id); if (activeTab?.id === id) activeTab = undefined; void queue(id, () => storage.remove(key(id))); });
     void api.tabs.query?.({}).then(all => { for (const tab of all) { configure(tab); if (tab.active) activeTab = tab; } }).catch(() => {});
-    return { open, state, remember, draft, get activeTab() { return activeTab; } };
+    return { open, state, remember, draft, editor, get activeTab() { return activeTab; } };
   };
   if (typeof module !== 'undefined') module.exports = K;
 })(globalThis);

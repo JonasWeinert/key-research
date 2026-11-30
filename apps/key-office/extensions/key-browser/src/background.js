@@ -88,6 +88,7 @@ async function clipTab(tabId, intent = {}) {
   return { ok: true, ...saved };
 }
 async function contentRequest(message, sender) {
+  if (message.action === "editorContext") return panel.editor({ ...sender.tab, url: sender.tab.url ?? sender.url }, sender.frameId ?? 0, message.context);
   if (message.action === "panel") return panel.open({ ...sender.tab, url: sender.tab.url ?? sender.url }, message.view, message.intent, sender.frameId ?? 0);
   if (message.action === "state") {
     const { settings } = await api.storage.local.get("settings");
@@ -97,7 +98,10 @@ async function contentRequest(message, sender) {
   if (message.action !== "editor" || !["save", "insert", "bibliography", "cancel"].includes(message.operation)) throw Error("Unknown content action");
   if (!api.scripting) throw Error("Advanced editor insertion currently needs Chromium");
   const target = { tabId: sender.tab.id, frameIds: [sender.frameId ?? 0] };
-  if (message.operation === "save") await api.scripting.executeScript({ target, world: "MAIN", files: ["citation-links.js", "model.js", "editor.js", "overleaf.js", "google-docs.js", "adapters.js"] });
+  if (message.operation === "save") {
+    const [probe] = await api.scripting.executeScript({ target, world: "MAIN", func: () => typeof globalThis.KeyBrowser?.adapterOperation === "function" });
+    if (!probe?.result) await api.scripting.executeScript({ target, world: "MAIN", files: ["citation-links.js", "model.js", "editor.js", "overleaf.js", "google-docs.js", "adapters.js"] });
+  }
   const execute = async (operation, args) => {
     const [answer] = await api.scripting.executeScript({ target, world: "MAIN", func: (operation, args) => globalThis.KeyBrowser.adapterOperation(operation, args), args: [operation, args ?? {}] });
     if (!answer?.result) throw Error("The page editor did not answer");
@@ -122,6 +126,19 @@ async function contentRequest(message, sender) {
   return answer;
 }
 async function uiRequest(message) {
+  if (message.keyUi === "panelInsert") {
+    const tab = await api.tabs.get(message.tabId), expected = new URL(message.url), current = new URL(tab.url); expected.hash = ""; current.hash = "";
+    if (expected.href !== current.href) throw Error("The document changed. Place the cursor again before inserting.");
+    let context = await panel.state(tab.id);
+    if (!context.editor) {
+      const captured = await api.tabs.sendMessage(tab.id, { keyPanelCapture: true }, { frameId: context.frameId ?? 0 });
+      if (!captured?.ok) throw Error(captured?.error || "Place the cursor in your editor first.");
+      context = await panel.state(tab.id);
+    }
+    const result = await api.tabs.sendMessage(tab.id, { keyPanelInsert: true, citation: message.citation, settings: message.settings }, { frameId: context.editor?.frameId ?? context.frameId ?? 0 });
+    if (!result?.ok) throw Error(result?.error || "The editor did not answer. Place the cursor again, or copy the citation.");
+    return result;
+  }
   if (message.keyUi === "save") {
     const tab = await api.tabs.get(message.tabId);
     const pageUrl = new URL(tab.url); pageUrl.hash = "";

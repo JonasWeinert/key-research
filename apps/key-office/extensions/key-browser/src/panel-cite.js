@@ -11,8 +11,9 @@
     const saved = state.citeDraft ?? {}, chosen = new Map((saved.chosen ?? []).map(v => [v.source.id, v]));
     let items = [], active = 0, searchRevision = 0, formatRevision = 0, selectionRevision = 0, initializationRevision = 0, timer, formatTimer, disposed = false, styles = [], targets = {}, preview;
     let workspaceId = saved.workspaceId ?? state.workspace?.id, style = saved.style ?? '', locale = saved.locale ?? '';
+    let bibliography = saved.bibliography ?? state.editor?.bibliography ?? '', citeCommand = saved.citeCommand ?? state.editor?.command ?? state.settings?.citeCommand ?? 'cite', docsMode = saved.docsMode ?? 'citation';
     const form = element('form', '', 'cite-form');
-    const query = element('input'); query.type = 'search'; query.placeholder = 'Search your library'; query.value = saved.query ?? state.saved?.title ?? '';
+    const query = element('input'); query.type = 'search'; query.placeholder = 'Search your library'; query.value = saved.query ?? state.editor?.query ?? state.saved?.title ?? '';
     query.setAttribute('aria-label', 'Search library sources'); query.setAttribute('role', 'combobox'); query.setAttribute('aria-controls', 'cite-results'); query.setAttribute('aria-expanded', 'true'); query.autocomplete = 'off';
     const results = element('div', '', 'cite-results'); results.id = 'cite-results'; results.role = 'listbox'; results.setAttribute('aria-label', 'Library sources'); results.setAttribute('aria-multiselectable', 'true');
     const status = element('p', '', 'detail'); status.role = 'status'; const selected = element('section', '', 'cite-selected');
@@ -28,8 +29,21 @@
     const copy = element('button', 'Copy', 'quiet'); copy.type = 'button'; copy.disabled = true;
     const actions = element('div', '', 'cite-actions'); actions.append(copy, insert);
     preferences.append(styleSearch, styleSelect, localeSelect);
+    const serviceSettings = () => ({ ...(state.settings ?? {}), ...(state.editor?.overleaf ? { plainFormat: 'latex', citeCommand, bibliography } : {}), ...(state.editor?.kind === 'google-docs' ? { docsMode } : {}) });
+    const serviceChoice = (label, choices, current, change) => {
+      const wrapper = element('label', '', 'edit-field'); wrapper.append(element('span', label)); const select = element('select'); select.setAttribute('aria-label',label);
+      for (const [value,label] of choices) { const option = element('option',label); option.value=value; select.append(option); }
+      select.value = current; select.onchange = () => { change(select.value); persist(); }; wrapper.append(select); preferences.append(wrapper);
+    };
+    if (state.editor?.overleaf) {
+      serviceChoice('Cite command', ['cite','citep','citet','parencite','textcite','autocite'].map(c=>[c,`\\${c}{…}`]), citeCommand, value=>{citeCommand=value;});
+      serviceChoice('Overleaf bibliography', state.editor.overleaf.files?.length ? state.editor.overleaf.files.map(f=>[f,f]) : [['','No .bib file — copy BibTeX']], bibliography || state.editor.overleaf.files?.[0] || '', value=>{bibliography=value;});
+      if (!bibliography) bibliography=state.editor.overleaf.files?.[0] ?? '';
+    }
+    if (state.editor?.kind === 'google-docs') serviceChoice('Insert into Google Docs', [['citation','Linked citation'],['bibliography','Reference list at cursor']], docsMode, value=>{docsMode=value;});
+
     form.append(workspaceSelect, query, results, status, selected, preferences, previewBox, error, actions, element('p', '↑ ↓ navigate · Enter select · ⌘ / Ctrl + Enter insert', 'shortcut-help'));
-    const persist = () => { ++selectionRevision; changed({ workspaceId, query: query.value, chosen: [...chosen.values()], style, locale }); };
+    const persist = () => { ++selectionRevision; changed({ workspaceId, query: query.value, chosen: [...chosen.values()], style, locale, bibliography, citeCommand, docsMode }); };
     const wanted = () => [...chosen.values()].map(v => ({ id: v.source.id, ...v.options }));
     function drawResults() {
       results.replaceChildren();
@@ -124,7 +138,7 @@
         const citation = await send({ keyUi: 'cite', workspaceId, items: wanted(), ...(style ? { style } : {}), ...(locale ? { locale } : {}) });
         if (disposed) return; if (selection !== selectionRevision) throw Error('Selected citations changed. Insert again.');
         citation.href = K.citationHref(citation);
-        const result = await send({ keyUi: 'panelInsert', tabId: state.tab.id, url: state.tab.url, citation, settings: state.settings ?? {} });
+        const result = await send({ keyUi: 'panelInsert', tabId: state.tab.id, url: state.tab.url, citation, settings: serviceSettings() });
         status.textContent = result?.notice || 'Citation inserted';
       } catch (e) { error.textContent = `${e.message} Your selected sources are kept. Place the cursor again or copy the citation.`; }
       finally { insert.disabled = !chosen.size; }
