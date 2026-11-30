@@ -12,7 +12,7 @@ import { copyCollectionBibliography, toast } from "./item-actions";
 import { sidebarClick } from "./sidebar-intent";
 import { useSeam } from "./contributions/seams";
 import type { FeedsFollow } from "../../../../../../plugins/org.key.feeds/ui/api";
-import { ZoteroMark, isZoteroCollection, useZoteroSync } from "./zotero-badge";
+import { ZoteroMark, isZoteroCollection, useZoteroSync } from "./zotero-marks";
 import { SOURCE_DRAG_TYPE, currentSelection, libraryChanged, onLibraryChanged, onLibrarySelection, selectLibrary } from "./library-nav";
 
 /** Nesting indent, capped so deep levels still leave room for the name in a narrow sidebar. */
@@ -459,7 +459,7 @@ export default function CollectionTree({
               workspaceId && item("Copy bibliography", "quote", () => void copyCollectionBibliography(invoke, workspaceId, menuCollection.id, menuCollection.name)),
               // Its references, highlights and bibliography, in Key's one Share (renderer/share).
               workspaceId && item("Share…", "share", () => openShare({ target: { kind: "collection", title: menuCollection.name, workspaceId, collectionId: menuCollection.id }, at: lastPointer() })),
-              workspaceId && feeds && item("Alert me to new citations", "bell", () => void feeds.follow(invoke, workspaceId, "citing", `Citing “${menuCollection.name}”`, { collectionId: menuCollection.id }).catch((e) => toast(String(e).replace(/^Error: /, "")))),
+              workspaceId && feeds && item("Alert me to new citations", "bell", () => void feeds.follow(workspaceId, "citing", `Citing “${menuCollection.name}”`, { collectionId: menuCollection.id }).catch((e) => toast(String(e).replace(/^Error: /, "")))),
               <hr key="rule" />,
               item("Delete collection…", "trash", () => remove(menuCollection)),
             ];

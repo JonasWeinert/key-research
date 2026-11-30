@@ -8,9 +8,14 @@ description = "Key research PDF reader desktop application"
 [workspace]
 [dependencies]
 # BEGIN plugin packages (apps/key-office/tools/plugin-packages.mjs writes this block)
+key-bibsync = { path = "../../plugins/org.key.bibtex/crates/key-bibsync" }
+key-canvas = { path = "../../plugins/org.key.canvas/crates/key-canvas" }
+key-endnote = { path = "../../plugins/org.key.endnote/crates/key-endnote" }
 key-feeds = { path = "../../plugins/org.key.feeds/crates/key-feeds" }
 key-fill = { path = "../../plugins/org.key.fill/crates/key-fill" }
 key-connectors = { path = "../../plugins/org.key.literature/crates/key-connectors" }
+key-review = { path = "../../plugins/org.key.review/crates/key-review" }
+key-zotero = { path = "../../plugins/org.key.zotero/crates/key-zotero" }
 # END plugin packages
 key-actions = { path = "../key-actions" }
 key-plugin = { path = "../key-plugin" }
@@ -44,9 +49,6 @@ quick-xml = "0.38"
 key-embed = { path = "../key-embed" }
 key-models = { path = "../key-models" }
 key-index = { path = "../key-index" }
-key-zotero = { path = "../key-zotero" }
-key-endnote = { path = "../key-endnote" }
-key-review = { path = "../key-review" }
 key-reference = { path = "../../extensions/key-reference" }
 opendataloader-pdf = { path = "../opendataloader-pdf-rs", default-features = false, features = ["onnx"] }
 [dev-dependencies]

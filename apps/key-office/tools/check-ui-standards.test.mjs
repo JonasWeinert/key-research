@@ -1,7 +1,7 @@
 // node --test tools/check-ui-standards.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { lineProblems, onSpacingScale, roundedRowProblems } from "./check-ui-standards.mjs";
+import { faintControlProblems, lineProblems, onSpacingScale, roundedRowProblems } from "./check-ui-standards.mjs";
 
 test("spacing sits on the 4px grid with 2px and 6px half-steps", () => {
   for (const n of [0, 0.5, 1, 2, 4, 6, 8, 12, 16, 28, -8]) assert.ok(onSpacingScale(n), String(n));
@@ -62,4 +62,13 @@ test("document-content stylesheets and specimen hosts are skipped whole", async 
   assert.equal(exemptFile("a/x-specimen.css", ".x { margin: 30px; }"), true);
   assert.equal(exemptFile("a/chrome.css", "/* chrome */\n.x { font-size: 13.5px; }"), false);
   assert.equal(exemptFile("a/chrome.css", "/* ui-standards: content */\n.x {}"), false);
+});
+
+test("an enabled control is never --kx-text-3; disabled states, placeholders and icons may be", () => {
+  assert.equal(faintControlProblems(".kx-page-actions button {\n  color: var(--kx-text-3);\n}").length, 1);
+  assert.equal(faintControlProblems(".kx-pick select {\n  color: var(--kx-text-3);\n}").length, 1);
+  assert.deepEqual(faintControlProblems(".kx-page-actions button:disabled {\n  color: var(--kx-text-3);\n}"), []);
+  assert.deepEqual(faintControlProblems(".kx-field input::placeholder {\n  color: var(--kx-text-3);\n}"), []);
+  assert.deepEqual(faintControlProblems(".kx-page-actions button {\n  color: var(--kx-text-2);\n}"), []);
+  assert.deepEqual(faintControlProblems(".kx-row-meta {\n  color: var(--kx-text-3);\n}"), []);
 });

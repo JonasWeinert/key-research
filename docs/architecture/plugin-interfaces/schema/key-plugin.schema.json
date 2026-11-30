@@ -765,7 +765,12 @@
         {
           "type": "string",
           "const": "clip",
-          "description": "Save the page, selection, PDF, image or link to Key."
+          "description": "Capture: save the page, selection, PDF, image or link to Key."
+        },
+        {
+          "type": "string",
+          "const": "insertAtCursor",
+          "description": "Insert text (a citation, a quote) at the caret in the page's focused editor."
         },
         {
           "type": "string",
@@ -916,6 +921,13 @@
               "type": "null"
             }
           ]
+        },
+        "hosts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/HostContribution"
+          },
+          "description": "What the plugin mounts at the app level, outside any one view (the shell's `hosts` point)."
         }
       }
     },
@@ -949,6 +961,17 @@
             "string",
             "null"
           ]
+        },
+        "target": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ActionTarget"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Where a compiled-in package's action runs: its Rust in the workspace's desktop host (the\ndefault), or its main-process part (`main/plugin.ts`) for work only the app can do, such\nas asking the AI service."
         }
       },
       "required": [
@@ -960,6 +983,14 @@
         "result"
       ],
       "description": "A catalogue entry (B1's `Spec`), owned by this plugin. Its name starts with the plugin id;\nfirst-party plugins also own the short namespaces the kernel reserves for them."
+    },
+    "ActionTarget": {
+      "type": "string",
+      "enum": [
+        "desktop",
+        "main"
+      ],
+      "description": "Where a package's action runs (see [`ActionContribution::target`])."
     },
     "MenuItem": {
       "type": "object",
@@ -1752,6 +1783,13 @@
           "items": {
             "$ref": "#/$defs/PanelSection"
           }
+        },
+        "saveFields": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SaveField"
+          },
+          "description": "Extra fields on the add-on's Save card."
         }
       },
       "description": "Declarative contributions the browser add-on interprets. No code reaches the add-on."
@@ -1807,6 +1845,20 @@
           "items": {
             "type": "string"
           }
+        },
+        "capabilities": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PageCapability"
+          },
+          "description": "The page capabilities whose results go with the call (each needs its grant on the site)."
+        },
+        "icon": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "A symbol from the add-on's fixed icon set."
         }
       },
       "required": [
@@ -1822,7 +1874,8 @@
       "enum": [
         "panel",
         "contextMenu",
-        "toolbar"
+        "toolbar",
+        "pill"
       ]
     },
     "PanelSection": {
@@ -1852,6 +1905,117 @@
         "render"
       ],
       "description": "A side-panel section: a kit tree rendered in Key and drawn by the add-on's own renderer."
+    },
+    "SaveField": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "input": {
+          "$ref": "#/$defs/SaveFieldInput"
+        },
+        "options": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SaveFieldOption"
+          }
+        },
+        "placeholder": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "matches": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "action": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "input",
+        "matches",
+        "action"
+      ],
+      "description": "A field on the add-on's Save card, drawn with its fixed controls. On save, `action` runs\nin Key with `{sourceId, url, value}`."
+    },
+    "SaveFieldInput": {
+      "type": "string",
+      "enum": [
+        "text",
+        "choice",
+        "toggle"
+      ]
+    },
+    "SaveFieldOption": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "value": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "value",
+        "label"
+      ]
+    },
+    "HostContribution": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "slot": {
+          "$ref": "#/$defs/HostSlot"
+        },
+        "order": {
+          "type": "integer",
+          "format": "int32",
+          "default": 0
+        },
+        "ui": {
+          "$ref": "#/$defs/UiSource"
+        },
+        "when": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "slot",
+        "ui"
+      ],
+      "description": "A host: its id, the slot it mounts in and its order there."
+    },
+    "HostSlot": {
+      "type": "string",
+      "enum": [
+        "app.start",
+        "app.end",
+        "sidebar.footer",
+        "pane.dock",
+        "web.chrome"
+      ],
+      "description": "The places the shell offers for `hosts` contributions."
     },
     "HookRegistration": {
       "type": "object",

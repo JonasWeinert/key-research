@@ -101,7 +101,7 @@
   border: 0;
   border-radius: var(--kx-radius-sm);
   background: transparent;
-  color: var(--kx-text-3);
+  color: var(--kx-text-2);
   font: var(--kx-font-size-small) var(--kx-font);
 }
 .kx-page-heading-actions button:hover {
@@ -172,7 +172,7 @@
 .kx-icon-picker-head button {
   border: 0;
   background: transparent;
-  color: var(--kx-text-3);
+  color: var(--kx-text-2);
   font: var(--kx-font-size-small) var(--kx-font);
 }
 .kx-icon-picker-head button:hover {
@@ -278,7 +278,7 @@
   border: 0;
   border-radius: var(--kx-radius-sm);
   background: transparent;
-  color: var(--kx-text-3);
+  color: var(--kx-text-2);
 }
 .kx-page-note-bar button:hover {
   background: var(--kx-fill);

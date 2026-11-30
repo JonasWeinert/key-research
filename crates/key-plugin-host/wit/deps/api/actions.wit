@@ -1,0 +1,8 @@
+package key:api@0.1.0;
+
+/// Any catalogue action the plugin's `actions` grant covers, by name. The call is made as
+/// `plugin:<id>` and decided by the kernel like every other caller's.
+interface actions {
+    use types.{json, action-error};
+    run: func(name: string, params: json) -> result<json, action-error>;
+}

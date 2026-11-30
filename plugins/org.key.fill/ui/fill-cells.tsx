@@ -3,9 +3,10 @@
 // popover with "Your value" and "AI answer" side by side, the passages the answer came from,
 // earlier answers, and "Use AI answer again", "Keep mine" and "Fill again" (with the cost
 // first). All of it is worked out in the host (org.key.fill's cells.rs); this only shows it.
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { useDismiss } from "@key-reader/ui/dismiss";
+import { useAnchoredOverlay } from "@key/design-system/anchored";
 import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import { bridge, relativeDate, type Invoke } from "../../../apps/key-office/apps/key/src/renderer/library-api";
 import { libraryAction } from "../../../apps/key-office/apps/key/src/renderer/actions-library";
@@ -159,29 +160,11 @@ function Value({ value }: { value: unknown }) {
   return <FormulaValue value={value} resultType={Array.isArray(value) ? "list" : typeof value === "number" ? "number" : typeof value === "boolean" ? "boolean" : undefined} />;
 }
 
-function usePlace(anchor: RefObject<HTMLElement | null>, ref: RefObject<HTMLElement | null>, deps: unknown[]) {
-  const [place, setPlace] = useState<{ left: number; top: number; maxHeight: number }>();
-  useLayoutEffect(() => {
-    const position = () => {
-      const box = anchor.current?.getBoundingClientRect();
-      const el = ref.current;
-      if (!box || !el) return;
-      const margin = 8;
-      const width = el.offsetWidth;
-      const height = el.scrollHeight;
-      const below = window.innerHeight - box.bottom - margin - 6;
-      const above = box.top - margin - 6;
-      const down = height <= below || below >= above;
-      const maxHeight = Math.max(160, down ? below : above);
-      const top = down ? box.bottom + 6 : Math.max(margin, box.top - 6 - Math.min(height, maxHeight));
-      setPlace({ left: Math.max(margin, Math.min(box.left - 16, window.innerWidth - width - margin)), top, maxHeight });
-    };
-    position();
-    window.addEventListener("resize", position);
-    return () => window.removeEventListener("resize", position);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, deps);
-  return place;
+/** Under the cell (above when there is no room), on screen, following it as the page scrolls. */
+function usePlace(anchor: RefObject<HTMLElement | null>, ref: RefObject<HTMLElement | null>) {
+  const [placed, setPlaced] = useState(false);
+  useAnchoredOverlay(true, ref, anchor, { gap: 6, onPlace: () => setPlaced(true) });
+  return placed;
 }
 
 /** Your value and the AI's answer, with where the answer came from and what to do. */
@@ -199,8 +182,7 @@ export function FillCellPopover({ anchor, sourceId, property, onClose }: { ancho
       .catch((e) => setMessage(errorText(e)));
   }, [invoke, workspaceId, sourceId, property]);
   useEffect(load, [load]);
-  const place = usePlace(anchor, ref, [cell, again, message]);
-  const placed = !!place;
+  const placed = usePlace(anchor, ref);
   useEffect(() => {
     if (placed) ref.current?.focus({ preventScroll: true });
   }, [placed]);
@@ -267,7 +249,6 @@ export function FillCellPopover({ anchor, sourceId, property, onClose }: { ancho
       tabIndex={-1}
       data-source={sourceId}
       data-property={property}
-      style={place ? { left: place.left, top: place.top, maxHeight: place.maxHeight } : { visibility: "hidden" }}
       onMouseDown={(e) => e.stopPropagation()}
       onClick={(e) => e.stopPropagation()}
       onDoubleClick={(e) => e.stopPropagation()}

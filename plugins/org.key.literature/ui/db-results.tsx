@@ -17,7 +17,7 @@ import type { Collection, Invoke, Source } from "../../../apps/key-office/apps/k
 import { libraryChanged } from "../../../apps/key-office/apps/key/src/renderer/library-nav";
 // Sample runs live only in this window, not on the host, so they cannot go to a review.
 import { seam, useSeam } from "../../../apps/key-office/apps/key/src/renderer/contributions/seams";
-import type { ReviewSearchRuns } from "../../../apps/key-office/apps/key/src/renderer/review/review-entry";
+import type { ReviewSend } from "../../org.key.review/ui/api";
 import type { LibraryWorks, ListWork } from "../../../apps/key-office/apps/key/src/renderer/source-list";
 import { openWebLink } from "./db-links";
 
@@ -191,8 +191,6 @@ export interface DbResultsProps {
 export function DbResults({ api, invoke, workspaceId, runId, connectors, label, queryText, onPage, onReport }: DbResultsProps) {
   const [dedupe, setDedupe] = useState(true);
   const { page, records, error, refresh } = useRun(api, runId, dedupe);
-  // "Send to review" (org.key.review), while it is on.
-  const SendRunToReview = useSeam<ReviewSearchRuns>("org.key.review.searchRuns")?.SendRunToReview;
   useEffect(() => onPage?.(page), [page, onPage]);
   const [sort, setSort] = useState<ResultSort>("relevance");
   const [filter, setFilter] = useState<ResultFilter>(NO_FILTER);
@@ -486,6 +484,12 @@ export function DbResults({ api, invoke, workspaceId, runId, connectors, label, 
       )}
     </div>
   );
+}
+
+/** "Send to review…": org.key.review's button, through its seam; nothing while it is off. */
+function SendRunToReview(props: { invoke: Invoke; workspaceId: string; runId: string; keys?: string[]; label: string }) {
+  const review = useSeam<ReviewSend>("org.key.review.send");
+  return review ? <review.SendRunToReview {...props} /> : null;
 }
 
 function RecordPreview({ api, runId, record, state, name, onClose, onInbox, onLibrary }: { api: DbSearchApi; runId: string; record: DbRecord; state: LibraryState; name: (id: string) => string; onClose: () => void; onInbox: () => void; onLibrary: () => void }) {

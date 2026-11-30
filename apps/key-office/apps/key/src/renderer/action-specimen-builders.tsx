@@ -5,8 +5,10 @@ import SourcePage from "./SourcePage";
 import Inspector from "./Inspector";
 import PdfReader from "./PdfReader";
 import NoteEditor from "./note-editor/NoteEditor";
-import CanvasPage from "./canvas/CanvasPage";
+import { ContributedView } from "./contributions/views";
 import Settings, { type SettingsSection } from "./Settings";
+import WorkspaceSettings from "./WorkspaceSettings";
+import type { WorkspaceSettingsSection } from "./settings-catalog";
 import { AddSheet } from "./AddSheet";
 import { GlobalDrawerHost } from "./GlobalDrawer";
 import { ItemLayer, itemMenuEntries, showMenu } from "./item-ui";
@@ -34,7 +36,8 @@ function NotesEditor() {
   const [body, setBody] = useState(specimenNote.body);
   return <div className="b1-specimen-note"><NoteEditor value={body} onChange={setBody} searchSources={async () => specimenSources.map(sourceRef)} resolveSource={async id => specimenSources.find(source => source.id === id) && sourceRef(specimenSources.find(source => source.id === id)!)} onOpenSource={noop} /></div>;
 }
-function Canvas({ host }: Props) { return <CanvasPage invoke={host.invoke} workspaceId={specimenWorkspace} canvasId="specimen-canvas" viewId="specimen-canvas-view" />; }
+// The canvas is org.key.canvas's view (loaded with the plugins by shell-specimen's plugin index).
+function Canvas({ host }: Props) { return <ContributedView section="canvas" cx={{ invoke: host.invoke, workspaceId: specimenWorkspace, viewId: "specimen-canvas-view", spec: { canvasId: "specimen-canvas" }, visible: true, active: true, suspended: false, workspaces: [], refreshKey: 0, task: () => {}, onSave: () => {} }} />; }
 function AppSettings({ host, initial = "general" }: Props & { initial?: SettingsSection }) {
   const [settings, setSettings] = useState<SettingsValue>({ ...specimenSettings, theme: document.documentElement.dataset.theme === "dark" ? "dark" : "light" });
   const [section, setSection] = useState<SettingsSection>(initial);
@@ -56,6 +59,12 @@ function SettingsServices({ host }: Props) {
 function AppSheet({ host }: Props) {
   return <><AddSheet invoke={host.invoke} workspaceId={specimenWorkspace} collectionId="reading" collectionName="Reading" onClose={noop} onAdded={noop} onChanged={noop} onBlank={noop} /><GlobalDrawerHost /></>;
 }
+/** Workspace Settings › Zotero: Zotero, then the EndNote library and .bib files it follows. */
+function WorkspaceSettingsZotero({ host }: Props) {
+  const [section, setSection] = useState<WorkspaceSettingsSection>("zotero");
+  const [settings, setSettings] = useState<SettingsValue>({ ...specimenSettings, theme: document.documentElement.dataset.theme === "dark" ? "dark" : "light" });
+  return <><WorkspaceSettings section={section} onSection={setSection} workspaceId={specimenWorkspace} onWorkspace={noop} invoke={host.invoke} workspaces={[{ id: specimenWorkspace, name: "Research", root: "/fixture/Research" }] as never} settings={settings} info={specimenInfo} onSettings={patch => setSettings(previous => ({ ...previous, ...patch }))} onClose={noop} onWorkspacesChanged={noop} onRemoved={noop} /><GlobalDrawerHost /></>;
+}
 function AppMenu({ host }: Props) {
   return <><LibraryList host={host} /><button className="b1-specimen-menu-trigger kx-button" onClick={event => {
     const box = event.currentTarget.getBoundingClientRect();
@@ -75,6 +84,9 @@ export const actionSpecimenBuilders = {
   "settings-plugins": SettingsPlugins,
   "settings-plugin": SettingsPlugin,
   "settings-services": SettingsServices,
+  "app-sheet-endnote": AppSheet,
+  "app-sheet-bib": AppSheet,
+  "workspace-settings-zotero": WorkspaceSettingsZotero,
 } satisfies Record<keyof typeof cases, ComponentType<Props>>;
 export type ActionSpecimenSurface = keyof typeof actionSpecimenBuilders;
 

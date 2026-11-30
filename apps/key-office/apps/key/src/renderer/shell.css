@@ -15,10 +15,9 @@ body {
   color: var(--text-primary, #232425);
   background: var(--surface, #fff);
 }
-button,
-input,
-select,
-textarea {
+/* A reset, so it carries no specificity: the design system's controls (also :where) and any
+   surface's own rules decide how a control looks. */
+:where(button, input, select, textarea) {
   font: inherit;
   color: inherit;
 }

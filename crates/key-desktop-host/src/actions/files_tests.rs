@@ -6,11 +6,11 @@ use crate::ipc::Envelope;
 use serde_json::{Value, json};
 
 /// Linked folders must lie outside the workspace, whose root is the temporary directory's parent.
-pub(super) fn outside() -> tempfile::TempDir {
+pub(crate) fn outside() -> tempfile::TempDir {
     tempfile::tempdir_in(std::env::current_exe().unwrap().parent().unwrap()).unwrap()
 }
 
-pub(super) fn ok(reply: &dyn Fn(&str, Value) -> Value, action: &str, params: Value) -> Value {
+pub(crate) fn ok(reply: &dyn Fn(&str, Value) -> Value, action: &str, params: Value) -> Value {
     let result = reply(action, params);
     assert_eq!(result["ok"], true, "{action}: {result}");
     result["result"].clone()
@@ -238,7 +238,7 @@ fn actions_naming_mirror_and_markdown_export_match_the_legacy_commands() {
     });
 }
 
-fn legacy_ok(legacy: &dyn Fn(&str, Value) -> Value, command: &str, args: Value) -> bool {
+pub(crate) fn legacy_ok(legacy: &dyn Fn(&str, Value) -> Value, command: &str, args: Value) -> bool {
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| legacy(command, args))).is_ok()
 }
 
@@ -296,7 +296,7 @@ fn actions_media_keep_state_captions_anchors_annotations_and_note_images_apart()
 }
 
 #[test]
-fn actions_bibliography_keys_and_autoexports_match_the_legacy_commands() {
+fn actions_bibliography_and_keys_match_the_legacy_commands() {
     with_workspace_action_host(false, |_, legacy, reply| {
         let run = |action: &str, params: Value| ok(reply, action, params);
         legacy("store_index_control", json!({"action":"pause"}));
@@ -341,17 +341,6 @@ fn actions_bibliography_keys_and_autoexports_match_the_legacy_commands() {
         let set = run("library.citationKey.setPattern", json!({"pattern":"auth + year","regenerate":true}));
         assert_eq!(set["pattern"], "auth + year");
         assert_eq!(run("library.citationKey.pattern", json!({}))["pattern"], "auth + year");
-        // Automatic exports: add, run, list and remove.
-        assert_eq!(run("library.autoExport.targets", json!({})), json!([]));
-        let auto = folder.path().join("auto.bib");
-        let saved = run("library.autoExport.save", json!({"target":{"id":"","collectionId":null,"path":auto,"format":"bibtex"}}));
-        let target = saved["id"].as_str().map(str::to_string).unwrap_or_else(|| panic!("{saved}"));
-        assert_eq!(run("library.autoExport.targets", json!({})), legacy("store_autoexport_targets", json!({})));
-        let all = run("library.autoExport.run", json!({"id":target}));
-        assert!(all.is_array(), "{all}");
-        assert!(auto.is_file());
-        assert_eq!(run("library.autoExport.remove", json!({"id":target})), json!(true));
-        assert_eq!(run("library.autoExport.targets", json!({})), json!([]));
         // The import is undone as one step.
         let undone = run("library.bibliography.undo", json!({"id":report["id"]}));
         assert!(undone.is_object(), "{undone}");
@@ -396,41 +385,11 @@ fn actions_citations_render_link_resolve_and_check_like_the_legacy_commands() {
 }
 
 #[test]
-fn actions_reference_managers_and_file_imports_match_the_legacy_commands() {
+fn actions_file_imports_match_the_legacy_commands() {
     with_workspace_action_host(false, |_, legacy, reply| {
         let run = |action: &str, params: Value| ok(reply, action, params);
         legacy("store_index_control", json!({"action":"pause"}));
-        // Status reads answer exactly like their commands; nothing is set up yet.
-        for (action, command) in [
-            ("library.zotero.status", "store_zotero_status"),
-            ("library.zotero.progress", "store_zotero_progress"),
-            ("library.zotero.pluginStatus", "store_zotero_plugin_status"),
-            ("library.endnote.status", "store_endnote_status"),
-            ("library.endnote.progress", "store_endnote_progress"),
-            ("library.bibFile.list", "store_bib_links"),
-        ] {
-            assert_eq!(run(action, json!({})), legacy(command, json!({})), "{action}");
-        }
-        // A Zotero folder without a database, and a missing EndNote library, fail the same way.
-        let empty = outside();
-        let zotero = reply("library.zotero.preview", json!({"dataDir":empty.path()}));
-        assert_eq!(zotero["ok"], false);
-        assert_eq!(legacy_ok(legacy, "store_zotero_preview", json!({"dataDir":empty.path()})), false);
-        assert_eq!(reply("library.endnote.preview", json!({"path":empty.path().join("missing.enl")}))["ok"], false);
-        assert_eq!(run("library.zotero.sync", json!({})), legacy("store_zotero_sync", json!({})));
-        // A linked .bib file: link (imports it), pause, sync, unlink.
         let folder = outside();
-        let bib = folder.path().join("refs.bib");
-        std::fs::write(&bib, "@article{hopper1952,\n  title = {The Education of a Computer},\n  author = {Hopper, Grace},\n  year = {1952}\n}\n").unwrap();
-        let link = run("library.bibFile.link", json!({"path":bib,"collectionId":null}));
-        let id = link["id"].as_str().map(str::to_string).unwrap_or_else(|| panic!("{link}"));
-        assert_eq!(run("library.source.list", json!({}))["total"], 1);
-        assert_eq!(run("library.bibFile.list", json!({})), legacy("store_bib_links", json!({})));
-        assert_eq!(run("library.bibFile.update", json!({"id":id,"paused":true}))["paused"], true);
-        let synced = run("library.bibFile.sync", json!({"id":id,"force":true}));
-        assert!(synced.is_object(), "{synced}");
-        run("library.bibFile.unlink", json!({"id":id}));
-        assert_eq!(run("library.bibFile.list", json!({}))["links"], json!([]));
         // Files added to the library, and a file attached to a source.
         let note = folder.path().join("notes.md");
         std::fs::write(&note, "# Notes\n\nText").unwrap();

@@ -174,7 +174,7 @@ export default function EntityPage({ invoke, workspaceId, kind, id, viewId }: { 
             {KIND_LABEL[kind]}
           </span>
           <span className="kx-spacer" />
-          {feeds && <feeds.FollowButton invoke={invoke} workspaceId={workspaceId} {...followTarget(kind, data, name)} />}
+          {feeds && <feeds.FollowButton workspaceId={workspaceId} {...followTarget(kind, data, name)} />}
           <button className="kx-page-action" onClick={showSources}>
             <Icon name="search" size={12} /> Search library
           </button>

@@ -18,7 +18,9 @@ import { currentPlatform } from "./commands/keys";
 import { installShortcuts } from "./commands/dispatcher";
 import type { KeyboardSettings } from "../shared/keyboard-settings";
 import { openKeySettings } from "./settings-catalog";
-import { copyCitation, copyInTextCitation, copyItemLink, describeCount, openItemAt, sendToCanvas, sendToNote, toast, type InsertMode } from "./item-actions";
+import { copyCitation, copyInTextCitation, copyItemLink, describeCount, openItemAt, sendToNote, toast, type InsertMode } from "./item-actions";
+import { seam } from "./contributions/seams";
+import type { CanvasItems } from "../../../../../../plugins/org.key.canvas/ui/api";
 import { onSendTo, quickLook, selectedItems, showInInspector } from "./item-ui";
 import { bridge, type Invoke, type Note } from "./library-api";
 import Palette, { type Command } from "./Palette";
@@ -160,11 +162,12 @@ export default function CommandCenter({
   const registered = paletteCommands(commandRegistry, context(), keyboard?.keymap ?? {}, currentPlatform(), error => toast(String(error)));
   if (open.mode === "send") {
     const items = open.items;
+    // Canvases are org.key.canvas's (its seam): while it is off, Send to offers notes only.
+    const canvases = seam<CanvasItems>("org.key.canvas.items");
     const created = async (kind: "canvas" | "note") => {
-      if (kind === "canvas") {
-        const canvas = await libraryAction("library.canvas.create", { workspaceId });
-        window.dispatchEvent(new Event("key:canvases-changed"));
-        await sendToCanvas(invoke, workspaceId, canvas.id, items);
+      if (kind === "canvas" && canvases) {
+        const canvas = await canvases.create(workspaceId);
+        await canvases.send(workspaceId, canvas.id, items);
         openItemAt({ kind: "canvas", id: canvas.id }, "split", "Untitled canvas");
       } else {
         const note = await libraryAction("note.save", { workspaceId, id: null, sourceId: null, title: "", body: "" });
@@ -178,14 +181,15 @@ export default function CommandCenter({
         invoke={invoke}
         workspaceId={workspaceId}
         label="Send to"
-        placeholder={`Send ${describeCount(items)} to a canvas or note…`}
-        options={{ kinds: ["canvas", "note"], titlesOnly: true, limit: 10 }}
+        placeholder={`Send ${describeCount(items)} to ${canvases ? "a canvas or note" : "a note"}…`}
+        options={{ kinds: canvases ? ["canvas", "note"] : ["note"], titlesOnly: true, limit: 10 }}
         commands={[
-          { id: "new-canvas", label: "New canvas with these", icon: "canvas", run: () => void created("canvas").catch((e) => toast(String(e))) },
+          ...(canvases ? [{ id: "new-canvas", label: "New canvas with these", icon: "canvas" as const, run: () => void created("canvas").catch((e) => toast(String(e))) }] : []),
           { id: "new-note", label: "New note with these", icon: "note", run: () => void created("note").catch((e) => toast(String(e))) },
         ]}
         onPick={(target) => {
-          const send = target.kind === "canvas" ? sendToCanvas(invoke, workspaceId, target.id, items) : sendToNote(invoke, workspaceId, target.id, items, mode);
+          const send = target.kind === "canvas" ? canvases?.send(workspaceId, target.id, items) : sendToNote(invoke, workspaceId, target.id, items, mode);
+          if (!send) return;
           void send
             .then((undo) => toast(`${target.kind === "canvas" ? "Added" : mode === "embed" ? "Embedded" : mode === "cite" ? "Cited" : "Linked"} ${describeCount(items)} ${target.kind === "canvas" ? "to" : "in"} ${target.title}`, undo))
             .catch((e) => toast(String(e)));

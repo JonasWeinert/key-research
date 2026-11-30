@@ -4,6 +4,7 @@
 // one. Below it, the syntax with examples for each field.
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { useDismiss } from "@key-reader/ui/dismiss";
+import { useAnchoredOverlay } from "@key/design-system/anchored";
 import { Icon } from "./icons";
 import type { Invoke } from "./library-api";
 import { DATE_OP_LABEL, GROUP_LABEL, OP_LABEL, typedFilter, useFilterFields, type FieldOp, type FilterField } from "./filter-fields";
@@ -38,6 +39,9 @@ export default function FilterBuilder({
   const [tab, setTab] = useState<"build" | "syntax">("build");
   const box = useRef<HTMLDivElement>(null);
   useDismiss(true, { refs: [box, anchor], kind: "menu", anchor, onDismiss: onClose });
+  // Hangs from the filter icon in the search field, trailing edges aligned, flipped and
+  // shifted to stay on screen.
+  useAnchoredOverlay(true, box, anchor, { placement: "bottom-end", gap: 6 });
   // A new field starts with its first operator and no value.
   useEffect(() => {
     if (!field) return;

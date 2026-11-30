@@ -9,6 +9,7 @@ import { Button, Input, Select } from "@key/design-system";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { createPortal } from "react-dom";
 import { useDismiss } from "@key-reader/ui/dismiss";
+import { useAnchoredOverlay } from "@key/design-system/anchored";
 import {
   forwardRef,
   useCallback,
@@ -145,14 +146,17 @@ function Popover({
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
-  useDismiss(open, { refs: [ref], anchor: ref, onDismiss: () => setOpen(false) });
+  const trigger = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  useDismiss(open, { refs: [ref], anchor: trigger, onDismiss: () => setOpen(false) });
+  useAnchoredOverlay(open, panel, trigger);
   return (
     <div className="kx-menu" ref={ref}>
-      <Button className="kx-control" data-active={active || undefined} aria-label={label} aria-expanded={open} aria-haspopup="dialog" onClick={() => setOpen(!open)}>
+      <Button ref={trigger} className="kx-control" data-active={active || undefined} aria-label={label} aria-expanded={open} aria-haspopup="dialog" onClick={() => setOpen(!open)}>
         {summary}
       </Button>
       {open && (
-        <div className={`kx-menu-popover ${className ?? ""}`} role="dialog" aria-label={label}>
+        <div ref={panel} className={`kx-menu-popover ${className ?? ""}`} role="dialog" aria-label={label}>
           {children(() => setOpen(false))}
         </div>
       )}
@@ -730,7 +734,7 @@ function TableHead<T>({
   const cells = useRef<Record<string, HTMLElement | null>>({});
   const [drag, setDrag] = useState<{ id: string; drop: number; offset: number }>();
   const [resizing, setResizing] = useState<{ id: string; width: number }>();
-  const [menu, setMenu] = useState<{ id: string; x: number; y: number }>();
+  const [menu, setMenu] = useState<{ id: string; x: number; y: number; anchor?: Element }>();
   const [renaming, setRenaming] = useState<string>();
   const [name, setName] = useState("");
   const renameInput = useRef<HTMLInputElement>(null);
@@ -880,7 +884,7 @@ function TableHead<T>({
               onPointerDown={(e) => e.stopPropagation()}
               onClick={(e) => {
                 const rect = e.currentTarget.getBoundingClientRect();
-                setMenu(menu?.id === r.column.id ? undefined : { id: r.column.id, x: rect.left, y: rect.bottom + 4 });
+                setMenu(menu?.id === r.column.id ? undefined : { id: r.column.id, x: rect.left, y: rect.bottom + 4, anchor: e.currentTarget });
               }}
             >
               <Icon name="chevronDown" size={10} />
@@ -907,7 +911,7 @@ function TableHead<T>({
       {headerEnd}
       {drag && drag.drop === resolved.length && <span className="kx-db-drop-end" />}
       {menu && menuColumn && (
-        <ContextMenu x={menu.x} y={menu.y} onClose={() => setMenu(undefined)} label={`${menuColumn.column.label} column`}>
+        <ContextMenu x={menu.x} y={menu.y} anchor={menu.anchor} onClose={() => setMenu(undefined)} label={`${menuColumn.column.label} column`}>
           {(close) => {
             const field = menuColumn.column.sortField;
             const item = (text: string, icon: IconName, run: () => void, disabled = false) => (
@@ -946,28 +950,41 @@ function TableHead<T>({
   );
 }
 
+/** The menu button whose bottom-left corner a menu was opened at, if any. */
+function buttonAbove(x: number, y: number): Element | null {
+  if (typeof document.elementsFromPoint !== "function") return null;
+  for (const el of document.elementsFromPoint(x + 2, y - 6)) {
+    const control = el.closest("button, [role='button'], summary");
+    if (!control) continue;
+    const r = control.getBoundingClientRect();
+    if (Math.abs(r.left - x) < 1.5 && y - r.bottom > -1.5 && y - r.bottom < 8) return control;
+  }
+  return null;
+}
+
 /** A floating menu at a point, closed by outside clicks, scrolling away, Escape or choosing an item. */
 export function ContextMenu({
   x,
   y,
+  anchor,
   label,
   onClose,
   children,
 }: {
   x: number;
   y: number;
+  /** The control it drops from (a menu button); without one it opens at the point. */
+  anchor?: Element | null;
   label: string;
   onClose: () => void;
   children: (close: () => void) => ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  const [place, setPlace] = useState({ x, y });
-  useLayoutEffect(() => {
-    const rect = ref.current?.getBoundingClientRect();
-    if (!rect) return;
-    setPlace({ x: Math.min(x, window.innerWidth - rect.width - 8), y: Math.min(y, window.innerHeight - rect.height - 8) });
-  }, [x, y]);
-  useDismiss(true, { refs: [ref], onDismiss: onClose });
+  // Menu buttons open it at their bottom-left corner (x = left, y = bottom + 4): hang from that
+  // button, so it lines up with it, flips and follows it.
+  const [trigger] = useState(() => anchor ?? buttonAbove(x, y));
+  useAnchoredOverlay(true, ref, trigger ?? { x, y }, { gap: trigger ? 4 : 2 });
+  useDismiss(true, { refs: [ref], onDismiss: onClose, anchor: () => trigger ?? null });
   useEffect(() => {
     ref.current?.querySelector<HTMLElement>("button:not(:disabled)")?.focus();
   }, []);
@@ -979,7 +996,6 @@ export function ContextMenu({
       className="kx-menu-popover kx-context-menu"
       role="menu"
       aria-label={label}
-      style={{ left: place.x, top: place.y }}
       onPointerDown={(e) => e.stopPropagation()}
       onMouseDown={(e) => e.stopPropagation()}
       onKeyDown={(e) => {

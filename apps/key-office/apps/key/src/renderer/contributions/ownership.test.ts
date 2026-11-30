@@ -21,7 +21,7 @@ interface Manifest { id: string; layer: string; owns?: Record<string, string[]> 
 
 it("owns every action, command, component and crate exactly once", async () => {
   // The first-party contributions register when their modules load.
-  await Promise.all([import("../item-menu"), import("../Inspector"), import("../review/review-entry")]);
+  await Promise.all([import("../item-menu"), import("../Inspector")]);
   await import("../plugin-index");
   installShareProviders();
   const manifests = (await loadManifests()) as Manifest[];

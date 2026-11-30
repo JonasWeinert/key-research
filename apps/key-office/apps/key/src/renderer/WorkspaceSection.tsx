@@ -13,7 +13,9 @@ import { bridge, type Invoke, type Note } from "./library-api";
 import { linkedFile, openLinkedFile, type LinkedFile } from "./linked-files";
 import { notesChanged, noteTitle } from "./note-events";
 import { useDismiss, within } from "@key-reader/ui/dismiss";
-import { describeCount, sendToCanvas, sendToNote } from "./item-actions";
+import { describeCount, sendToNote } from "./item-actions";
+import { seam, useSeam } from "./contributions/seams";
+import type { CanvasItems } from "../../../../../../plugins/org.key.canvas/ui/api";
 import { hasItemDrag, readItemDrag, setItemDrag } from "./item-links";
 import { sidebarClick } from "./sidebar-intent";
 import type { SidebarContext } from "./contributions/sidebar";
@@ -74,6 +76,9 @@ type Place = "before" | "inside" | "after";
 const indent = (depth: number) => `min(${2 + depth * 12}px, 40%)`;
 /** Typed letters within this long are one type-ahead search. */
 const TYPE_AHEAD_MS = 900;
+/** Canvases are org.key.canvas's, reached through its seam (absent while it is off). */
+const CANVAS_ITEMS = "org.key.canvas.items";
+const canvasItems = () => seam<CanvasItems>(CANVAS_ITEMS);
 const isFileKey = (key: string) => key.startsWith("file:");
 const fileEntry = (file: Pick<LinkedFile, "id" | "name">): WorkspaceEntry => ({
   key: `file:${file.id}`,
@@ -457,8 +462,7 @@ export default function WorkspaceSection({
       await libraryAction("note.save", { id: entry.id, sourceId: note.sourceId ?? null, title: next, body: note.body, workspaceId });
       notesChanged();
     } else if (entry.kind === "canvas") {
-      await libraryAction("library.canvas.save", { id: entry.id, title: next, workspaceId });
-      window.dispatchEvent(new Event("key:canvases-changed"));
+      await canvasItems()?.rename(workspaceId, entry.id, next);
     } else if (entry.kind === "file") {
       const file = files.get(entry.id);
       if (!file) return;
@@ -493,23 +497,17 @@ export default function WorkspaceSection({
       const what = folders.length && !filedDocs.length ? (folders.length === 1 ? `the folder ${label(folders[0])}; its items moved up` : `${folders.length} folders; their items moved up`) : filedDocs.length === 1 && !folders.length ? `“${label(filedDocs[0])}” from the folder (the file stays in Documents)` : `${folders.length + filedDocs.length} items`;
       save(next, before, `Removed ${what}`);
     }
-    const snapshots: { id: string; title: string; doc: unknown }[] = [];
-    for (const c of canvases) {
-      const saved = await libraryAction("library.canvas.get", { id: c.id, workspaceId }).catch(() => undefined);
-      if (saved) snapshots.push(saved);
-      await libraryAction("library.canvas.delete", { id: c.id, workspaceId });
-    }
+    // Canvases are org.key.canvas's (its seam); it answers how to save them again.
+    const restoreCanvases = canvases.length ? await canvasItems()?.remove(workspaceId, canvases.map((c) => c.id)) : undefined;
     for (const n of notes) await libraryAction("note.delete", { id: n.id, workspaceId });
     if (notes.length) notesChanged();
-    if (canvases.length) window.dispatchEvent(new Event("key:canvases-changed"));
     const gone = [...notes, ...canvases];
     if (gone.length)
       toast(gone.length === 1 ? `Deleted “${gone[0].title}”` : `Deleted ${gone.length} items`, async () => {
         // Deleting a note is a step of the library's journal; a canvas is saved again as it was.
         for (let i = 0; i < notes.length; i++) await libraryAction("history.undo", { workspaceId });
-        for (const c of snapshots) await libraryAction("library.canvas.save", { id: c.id, title: c.title, doc: c.doc, workspaceId });
+        await restoreCanvases?.();
         notesChanged();
-        window.dispatchEvent(new Event("key:canvases-changed"));
       });
     const remaining = order().filter((k) => !keys.includes(k));
     setSelected([]);
@@ -533,9 +531,9 @@ export default function WorkspaceSection({
         fileInto(folder, [`note:${copy.id}`], after);
         made++;
       } else if (entry?.kind === "canvas") {
-        const canvas = await libraryAction("library.canvas.get", { id: entry.id, workspaceId });
-        if (!canvas) throw Error("This canvas no longer exists.");
-        const copy = await libraryAction("library.canvas.save", { id: null, title: `${entry.title} copy`, doc: canvas.doc, workspaceId });
+        const items = canvasItems();
+        if (!items) continue;
+        const copy = await items.duplicate(workspaceId, entry.id, `${entry.title} copy`);
         fileInto(folder, [`canvas:${copy.id}`], after);
         made++;
       } else if (entry?.kind === "file") {
@@ -1010,15 +1008,17 @@ export function WorkspaceSidebar({ cx }: { cx: SidebarContext }) {
     window.addEventListener("key:notes-changed", load);
     return () => window.removeEventListener("key:notes-changed", load);
   }, [invoke, workspaceId, refreshKey]);
-  // Canvases (key-store), listed under the notes and opened as tabs.
+  // Canvases (org.key.canvas, through its seam), listed under the notes and opened as tabs;
+  // none while the plugin is off.
+  const canvasSeam = useSeam<CanvasItems>(CANVAS_ITEMS);
   const [canvases, setCanvases] = useState<{ id: string; title: string; updatedAt?: number }[]>([]);
   useEffect(() => {
-    if (!workspaceId) return setCanvases([]);
-    const load = () => void libraryAction("library.canvas.list", { workspaceId }).then(setCanvases).catch(() => setCanvases([]));
+    if (!workspaceId || !canvasSeam) return setCanvases([]);
+    const load = () => void canvasSeam.list(workspaceId).then(setCanvases).catch(() => setCanvases([]));
     load();
     window.addEventListener("key:canvases-changed", load);
     return () => window.removeEventListener("key:canvases-changed", load);
-  }, [invoke, workspaceId, refreshKey]);
+  }, [invoke, workspaceId, refreshKey, canvasSeam]);
   const openNote = (note: Pick<Note, "id" | "title">) => cx.openContent({ section: "note", workspaceId, noteId: note.id, title: note.title });
   const openCanvas = (canvas: { id: string; title: string }) => cx.openContent({ section: "canvas", workspaceId, canvasId: canvas.id, title: canvas.title });
   const newNote = async () => {
@@ -1033,11 +1033,9 @@ export function WorkspaceSidebar({ cx }: { cx: SidebarContext }) {
     if (kind === "note") return task(newNote);
     setCreateMenu(false);
     if (!workspaceId) return fail("Choose a workspace to create an item.");
-    if (kind === "canvas")
+    if (kind === "canvas" && canvasSeam)
       return task(async () => {
-        const canvas = await libraryAction("library.canvas.create", { workspaceId });
-        window.dispatchEvent(new Event("key:canvases-changed"));
-        openCanvas(canvas);
+        openCanvas(await canvasSeam.create(workspaceId));
       });
     if (kind === "database") return runCommand("database.new");
     cx.openContent({ section: "record", workspaceId, projectId, record: { id: "", kind, title: "", body: "", properties: {}, revision: 0 } });
@@ -1070,7 +1068,9 @@ export function WorkspaceSidebar({ cx }: { cx: SidebarContext }) {
       if (!items.length || !workspaceId) return;
       e.preventDefault();
       const mode = e.altKey ? "embed" : e.metaKey || items.every((i) => i.anchor?.startsWith("highlight:")) ? "cite" : "link";
-      void (target.kind === "canvas" ? sendToCanvas(invoke, workspaceId, target.id, items) : sendToNote(invoke, workspaceId, target.id, items, mode))
+      const send = target.kind === "canvas" ? canvasSeam?.send(workspaceId, target.id, items) : sendToNote(invoke, workspaceId, target.id, items, mode);
+      if (!send) return;
+      void send
         .then((undo) => toast(`${target.kind === "canvas" ? "Added" : mode === "embed" ? "Embedded" : mode === "cite" ? "Cited" : "Linked"} ${describeCount(items)} ${target.kind === "canvas" ? "to" : "in"} ${target.title}`, undo))
         .catch((error) => toast(String(error)));
     },
@@ -1127,7 +1127,7 @@ export function WorkspaceSidebar({ cx }: { cx: SidebarContext }) {
                   ["page", "Page", "doc"],
                   ["database", "Database", "database"],
                 ] as const
-              ).map(([kind, label, icon]) => (
+              ).filter(([kind]) => kind !== "canvas" || !!canvasSeam).map(([kind, label, icon]) => (
                 <button key={kind} onClick={() => createRecord(kind)}>
                   <Icon name={icon} />
                   New {label.toLowerCase()}

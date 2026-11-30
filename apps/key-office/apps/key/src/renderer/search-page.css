@@ -168,7 +168,7 @@
   border: 0;
   border-radius: var(--kx-radius-xs);
   background: transparent;
-  color: var(--kx-text-3);
+  color: var(--kx-text-2);
   opacity: 0;
   cursor: default;
 }

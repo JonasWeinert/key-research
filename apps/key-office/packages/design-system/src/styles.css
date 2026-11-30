@@ -1,5 +1,7 @@
 @import "./fonts.css";
-/* Tokens are scoped to application surfaces. No reset or tab-chrome selectors. */
+/* Tokens are scoped to application surfaces. No reset or tab-chrome selectors.
+   The controls' rules carry no specificity (:where), so a host's own rules for a control
+   always win: the kit is the base look, never something a surface has to out-score. */
 :where(.key-ui-root) {
   --key-ui-text-xs: 12px;
   --key-ui-text-sm: 13px;
@@ -102,23 +104,22 @@
   font: var(--key-ui-text-base)/var(--key-ui-line) var(--key-ui-font);
   background: var(--key-ui-bg);
 }
-:is(.key-ui-root)
-  :is(.kui-button, .kui-input, .kui-textarea, .kui-select) {
+:where(.key-ui-root :is(.kui-button, .kui-input, .kui-textarea, .kui-select)) {
   box-sizing: border-box;
   font-family: var(--key-ui-font);
   color: var(--key-ui-text);
   font-size: var(--key-ui-text-sm);
   line-height: 20px;
 }
-:is(.key-ui-root) .kui-button {
+:where(.key-ui-root .kui-button) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
   min-height: var(--key-ui-control-compact);
-  padding: 5px var(--key-ui-space-3);
+  padding: 0 var(--key-ui-space-3);
   border: 1px solid var(--key-ui-border);
-  border-radius: 999px;
+  border-radius: var(--key-ui-radius-control, 999px);
   background: var(--key-ui-bg);
   font-weight: 500;
   cursor: pointer;
@@ -127,75 +128,73 @@
     border-color 0.14s var(--key-ui-ease),
     transform 0.1s var(--key-ui-ease);
 }
-:is(.key-ui-root) .kui-button:hover:not(:disabled) {
+:where(.key-ui-root .kui-button:hover:not(:disabled)) {
   background: var(--key-ui-hover);
 }
-:is(.key-ui-root) .kui-button:active:not(:disabled) {
+:where(.key-ui-root .kui-button:active:not(:disabled)) {
   transform: scale(0.98);
 }
-:is(.key-ui-root) .kui-button[data-size="default"] {
+:where(.key-ui-root .kui-button[data-size="default"]) {
   min-height: var(--key-ui-control);
-  padding: var(--key-ui-space-2) var(--key-ui-space-4);
+  padding: 0 var(--key-ui-space-4);
   font-size: var(--key-ui-text-base);
 }
-:is(.key-ui-root) .kui-button[data-size="large"] {
-  min-height: 48px;
-  padding: 10px 24px;
+:where(.key-ui-root .kui-button[data-size="large"]) {
+  min-height: var(--key-ui-control-large, 48px);
+  padding: 0 var(--key-ui-button-pad-large, 24px);
   font-size: var(--key-ui-text-base);
 }
-:is(.key-ui-root) .kui-button[data-size="icon"] {
+:where(.key-ui-root .kui-button[data-size="icon"]) {
   width: var(--key-ui-control-compact);
   height: var(--key-ui-control-compact);
   min-width: var(--key-ui-control-compact);
   padding: 6px;
-  border-radius: 8px;
+  border-radius: var(--key-ui-radius-icon, 8px);
 }
-:is(.key-ui-root) .kui-button[data-variant="primary"] {
+:where(.key-ui-root .kui-button[data-variant="primary"]) {
   background: var(--key-ui-primary);
   border-color: var(--key-ui-primary);
   color: var(--key-ui-primary-ink);
 }
-:is(.key-ui-root) .kui-button[data-variant="primary"]:hover {
+:where(.key-ui-root .kui-button[data-variant="primary"]:hover) {
   filter: brightness(0.9);
 }
-:is(.key-ui-root) .kui-button[data-variant="ghost"] {
+:where(.key-ui-root .kui-button[data-variant="ghost"]) {
   background: transparent;
   border-color: transparent;
 }
-:is(.key-ui-root) .kui-button[data-variant="danger"] {
+:where(.key-ui-root .kui-button[data-variant="danger"]) {
   color: var(--key-ui-danger);
   border-color: color-mix(in srgb, var(--key-ui-danger) 30%, transparent);
 }
-:is(.key-ui-root) :is(.kui-input, .kui-select) {
+:where(.key-ui-root :is(.kui-input, .kui-select)) {
   min-height: var(--key-ui-control-compact);
-  padding: 5px var(--key-ui-space-3);
-  border: 1px solid var(--key-ui-border);
-  border-radius: 999px;
-  background: var(--key-ui-bg);
+  padding: 0 var(--key-ui-space-3);
+  border: 1px solid var(--key-ui-field-border, var(--key-ui-border));
+  border-radius: var(--key-ui-radius-control, 999px);
+  background: var(--key-ui-field-bg, var(--key-ui-bg));
   max-width: 100%;
 }
-:is(.key-ui-root)
-  :is(.kui-input, .kui-select)[data-density="default"] {
+:where(.key-ui-root :is(.kui-input, .kui-select)[data-density="default"]) {
   min-height: var(--key-ui-field);
   font-size: var(--key-ui-text-base);
-  padding: 11px var(--key-ui-space-3);
+  padding: 0 var(--key-ui-space-3);
 }
-:is(.key-ui-root) .kui-select {
+:where(.key-ui-root .kui-select) {
   padding-right: 24px;
 }
-:is(.key-ui-root) .kui-textarea {
+:where(.key-ui-root .kui-textarea) {
   font-size: var(--key-ui-text-base);
   line-height: var(--key-ui-line);
   min-height: 96px;
   padding: 12px;
-  border: 1px solid var(--key-ui-border);
-  border-radius: 12px;
-  background: var(--key-ui-bg);
+  border: 1px solid var(--key-ui-field-border, var(--key-ui-border));
+  border-radius: var(--key-ui-radius-field-area, 12px);
+  background: var(--key-ui-field-bg, var(--key-ui-bg));
   max-width: 100%;
   resize: vertical;
 }
-:is(.key-ui-root)
-  .kui-input:is([type="checkbox"], [type="radio"]) {
+:where(.key-ui-root .kui-input:is([type="checkbox"], [type="radio"])) {
   appearance: auto;
   min-height: 0;
   width: 16px;
@@ -205,27 +204,25 @@
   vertical-align: middle;
   flex-shrink: 0;
 }
-:is(.key-ui-root) .kui-input[type="color"] {
+:where(.key-ui-root .kui-input[type="color"]) {
   width: 40px;
   padding: 4px;
   border-radius: 8px;
 }
-:is(.key-ui-root) .kui-input[type="range"] {
+:where(.key-ui-root .kui-input[type="range"]) {
   padding: 0;
   accent-color: var(--key-ui-primary);
 }
-:is(.key-ui-root)
-  :is(.kui-input, .kui-textarea)::placeholder {
-  color: var(--key-ui-muted);
-  opacity: 0.8;
+:where(.key-ui-root :is(.kui-input, .kui-textarea))::placeholder {
+  color: var(--key-ui-placeholder, color-mix(in srgb, var(--key-ui-muted) 80%, transparent));
+  opacity: 1;
 }
 :is(.key-ui-root)
   :is(button, input, textarea, select, [tabindex]):focus-visible {
   outline: 2px solid var(--key-ui-focus);
   outline-offset: 2px;
 }
-:is(.key-ui-root)
-  :is(.kui-input, .kui-textarea, .kui-select)[aria-invalid="true"] {
+:where(.key-ui-root :is(.kui-input, .kui-textarea, .kui-select)[aria-invalid="true"]) {
   border-color: var(--key-ui-danger);
 }
 :is(.key-ui-root)
@@ -360,8 +357,7 @@
   }
 }
 
-:is(.key-ui-root)
-  .kui-button[data-variant="primary"]:hover:not(:disabled) {
+:where(.key-ui-root .kui-button[data-variant="primary"]:hover:not(:disabled)) {
   background: var(--key-ui-primary);
   color: var(--key-ui-primary-ink);
 }
@@ -543,4 +539,22 @@
   align-items: center;
   gap: var(--key-ui-space-2);
   min-width: 0;
+}
+
+/* Shapes the kit keeps whatever the host maps: a capsule for tags and status (data-shape). */
+:where(.key-ui-root :is(.kui-button, .kui-input, .kui-select)[data-shape="pill"]) {
+  border-radius: 999px;
+}
+
+/* Anchored overlays (anchored.ts) are lifted into the top layer with the Popover API. Undo the
+   browser's popover box (centred, bordered, canvas-coloured) at zero specificity, so each
+   overlay's own stylesheet decides how it looks, as it did before it was lifted. */
+:where([data-floating][popover]) {
+  inset: auto;
+  margin: 0;
+  border: 0;
+  padding: 0;
+  overflow: visible;
+  color: inherit;
+  background: none;
 }

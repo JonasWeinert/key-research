@@ -20,8 +20,7 @@ Settings › About Key › Acknowledgements), plus `NOTICE` and `licenses/` in i
 | `apps/key-office` workspace root (`package.json`, `tools/gen-third-party-notices.mjs`, `tools/check-theme-colors.mjs`) | MIT | `LICENSE` | no |
 | `apps/key-office/packages/design-system` | MIT (adapts beUI, MIT, see below) | `LICENSE`, `src/BEUI-LICENSE.txt` | yes |
 | `integrations/zotero-key-sync` (Zotero plugin) | MIT. Written against Zotero's plugin API only; it contains no Zotero (AGPL) source | `LICENSE` (also packed into the .xpi) | yes (`zotero/key-sync.xpi`) |
-| `vendor/cbindgen-compat`, `vendor/option-ext-compat`, `vendor/dwrote-compat` | MIT (Key's own stand-ins, not forks) | their `LICENSE` files | build only / inactive |
-| `extensions/*`, `experiments/*`, `tools/`, `scripts/` | MIT | `LICENSE` | no |
+| `extensions/*`, `plugins/*`, `tools/`, `scripts/` | MIT | `LICENSE` | no |
 
 History: Key once bundled GenOffice's Docs, Sheets, Slides, Markdown and HTML editors, their
 packages and fonts in `apps/key-office`. They were removed in November 2026 (the last two, `agent-core` and `ai-provider`, once the AI fill feature ran on Key's own AI client); document editing
@@ -40,7 +39,6 @@ history keeps the removed editors' provenance and licence files.
 | `crates/key-office` (the office host, `key-office-host`) and `apps/key-office/packages/docx-ui` (`@key/docx-ui`): Key's code, begun in the key-docx fork and moved here with its history | MIT OR Apache-2.0, as in the fork (compatible with Key's MIT) | the forks' `LICENSE-MIT`, `LICENSE-APACHE` | yes (`backend/key-office-host`, UI bundled into the shell) |
 | `vendor/hayagriva` 0.10.1 + patch series | MIT OR Apache-2.0 (Key uses MIT; patches under the same terms) | `LICENSE-MIT`, `LICENSE-APACHE`, `NOTICE` | yes (host) |
 | `vendor/pdfium-render-tile` (pdfium-render 0.9.2 + tile patch) | MIT OR Apache-2.0 (Key uses MIT) | `LICENSE-MIT`, `LICENSE.md` | yes (host) |
-| `vendor/gpui-0.2.2-display-fix` | Apache-2.0 | `LICENSE-APACHE` | no (GPUI reader only) |
 | `assets/themes` (gpui-component themes) | Apache-2.0 | `assets/themes/LICENSE-APACHE` | no (GPUI reader only) |
 
 ## Binaries, models and data
@@ -144,7 +142,7 @@ its `LICENCES/` holds the upstream licence files and the standard texts; `THIRD-
 | Electron and Chromium | MIT; Chromium BSD-style and others | `LICENSES.chromium.html` | yes |
 | Rust crates in the host (≈570) | MIT, Apache-2.0, BSD, ISC, Zlib, Unicode, etc.; dual-licensed crates used under their permissive branch | `THIRD-PARTY-NOTICES.txt` §2 (texts and NOTICE files) | yes |
 | html5ever 0.27 and markup5ever_rcdom 0.3 (Servo project; reading mode for saved web pages parses snapshots with them, `crates/key-index/src/web_reflow.rs`) | MIT OR Apache-2.0 (Key uses MIT) | `THIRD-PARTY-NOTICES.txt` §2 | yes (host) |
-| GPUI reader graph (`crates/key-*-gpui`, `experiments/`) | see `THIRD_PARTY_NOTICES.md` and `scripts/audit-licenses.sh` | — | not in the Electron app |
+| Wasmtime and its Cranelift graph (`key-plugin-host`, through `key-extension-wasm`) | Apache-2.0 WITH LLVM-exception | `THIRD-PARTY-NOTICES.txt` §2 | yes (plugin host) |
 
 ## Risk-of-bias tools (`crates/key-review/rob-tools/`)
 

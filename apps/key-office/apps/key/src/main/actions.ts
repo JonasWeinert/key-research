@@ -38,7 +38,7 @@ export interface ActionHosts {
   desktop<T>(command: string, args: Record<string, unknown>, workspaceId: string, options?: Pick<ActionTransportOptions, "gesture" | "priority">): Promise<T>;
   office: Pick<OfficeActions, "list" | "run">;
   ui?: { list(): ActionSpec[]; run(name: string, params: Record<string, unknown>, decision?: number): Promise<unknown> };
-  main?: { handles(name: string): boolean; list(workspaceId: string): Promise<ActionSpec[]>; run(name: string, params: Record<string, unknown>, options?: ActionTransportOptions): Promise<unknown> };
+  main?: { handles(name: string): boolean; list(workspaceId: string): Promise<ActionSpec[]>; run(name: string, params: Record<string, unknown>, options?: ActionTransportOptions): Promise<unknown>; packageActions?(): ReadonlySet<string> };
   /** A plugin's own runtime (K5 workers, K8 WASM) for `<pluginId>.*` actions. */
   runtime?: { run(pluginId: string, name: string, params: Record<string, unknown>): Promise<unknown> };
   /** The kernel that decides every call; the process kernel by default. */
@@ -65,11 +65,13 @@ export function actionWorkspace(action: string, value: unknown): string {
   if (typeof value !== "string" || !value.trim() || value === "all") return fail(action, "invalid_params", "workspaceId must name one workspace");
   return value;
 }
-export function mergeCatalogues(desktop: ActionCatalogue, office: ActionSpec[], ui: ActionSpec[] = [], main: ActionSpec[] = []): ActionCatalogue {
+/** `packageMain`: plugin packages' actions their main part runs (`"target": "main"` in their
+ *  manifests), which may sit in a desktop namespace (`library.review.aiSuggest`). */
+export function mergeCatalogues(desktop: ActionCatalogue, office: ActionSpec[], ui: ActionSpec[] = [], main: ActionSpec[] = [], packageMain: ReadonlySet<string> = new Set()): ActionCatalogue {
   if (desktop.version !== 1) throw Error(`Unsupported action catalogue version ${desktop.version}`);
   if (desktop.actions.some(spec => spec.target !== "desktop")) throw Error("Desktop host returned an action owned by another target");
   if (ui.some(spec => !(spec.name.startsWith("ui.") || spec.name.startsWith("os.")) || !["main", "renderer"].includes(spec.target))) throw Error("UI catalogue returned an action owned by another target");
-  if (main.some(spec => spec.target !== "main" || isUiName(spec.name) || spec.name.startsWith("office.") || isDesktopName(spec.name) && !spec.name.startsWith("fill.driver."))) throw Error("Main catalogue returned an action owned by another target");
+  if (main.some(spec => spec.target !== "main" || isUiName(spec.name) || spec.name.startsWith("office.") || isDesktopName(spec.name) && !spec.name.startsWith("fill.driver.") && !packageMain.has(spec.name))) throw Error("Main catalogue returned an action owned by another target");
   const actions = [...desktop.actions, ...office, ...ui, ...main], names = new Set<string>();
   for (const spec of actions) {
     if (names.has(spec.name)) throw Error(`Duplicate action: ${spec.name}`);
@@ -100,7 +102,7 @@ export class ActionCatalogueService {
   async list(workspaceId: string): Promise<ActionCatalogue> {
     actionWorkspace("actions.list", workspaceId);
     const [desktop, office, main] = await Promise.all([this.desktop(workspaceId), this.office(), this.hosts.main?.list(workspaceId)]);
-    return mergeCatalogues(desktop, office, this.hosts.ui?.list(), main);
+    return mergeCatalogues(desktop, office, this.hosts.ui?.list(), main, this.hosts.main?.packageActions?.());
   }
   /** The catalogue as a caller may see it: the kernel leaves out actions of switched-off
    *  plugins and those the caller is not allowed (`actions.visible`). A kernel that is down

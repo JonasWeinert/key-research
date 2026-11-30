@@ -20,7 +20,10 @@ Status keys:
 | K10 themes as plugin contributions (see below) | done | `wave/k10-themes` |
 | CLI and MCP bugs from the live test (MCP tool names `.`→`_`, MCP default workspace, hybrid search for unembedded sources, `key open` not found, null result line) | done | merged from `wave/b3-fixes` |
 | Agent UI and UX polish | done | merged from `wave/agent-ux` |
-| UX review of the real running app (impeccable skill): overlay anchoring, narrow-width scrambling, inputs that look disabled, native-quality critique. Analysis first, then fix batches | active | `wave/ux-audit` |
+| UX review of the real running app: done (`docs/design/ux-review.md`, harness `scripts/ux-harness`). Fix batch A (shared causes S2 inputs, S3 positioning, S4 design-system skin, S5 ellipsis, S8 leaking classes): done. Full harness run against the review's baseline: S2 147→23 unique (the rest are bare inline titles, by design), S5 7→2 (PRISMA SVG text, S1), S3 48→19 unique against the right-edge pass, P0-1, P0-4 and P0-6 fixed. Tests: vitest (renderer suites, anchored-overlay), key-plugin-api themes, test:ui-standards, typecheck, layers, ownership, ui-standards, theme-colors, build | done | `wave/ux-fix-a` |
+| UX fix batch B: S1 pane-sized overflow, remaining P0/P1 view fixes, S6 sheet and button unification, S7 shell state, the gaps (onboarding, quick capture, workspace switcher, launcher) | open | after the first area moves land |
+| Shell composition customisation: a layout model for the shell (sidebar left/right, tabs horizontal/vertical, an activity bar on either side or off, tab style attached/floating with padding and rounding, inspector side, status bar, title bar density). User settings in Appearance › Layout with live preview. Theme plugins can contribute layout presets and modes. Starts after F lands, before UX batch B (which then makes every layout fit narrow panes) | open | next |
+| Review v2: systematic review and meta-analysis rebuilt on Key databases and literature search. Risk-of-bias tools as licensed data packages with citation tokens and signalling questions. Analysis and certainty in Key, R (renv) or Python (uv), with a reproducibility folder in the workspace. PRISMA, tables, figures and wording inserted into DOCX/notes/Overleaf/Docs (SVG default, TikZ option). Engine now; UI after F and UX batch B | active | `wave/review-v2` |
 | Push main to origin (everything since af2b1831; held until the user tested) | open | main |
 
 ## K1 kernel authority (wave/k1-kernel)
@@ -39,7 +42,7 @@ Done: `crates/key-kernel` and `key-kernel-host` (docs/architecture/kernel-api.md
 | `action.run` interceptors are listed by the kernel (`actions.owner` → `interceptors`) but not called yet; hooks dispatch is K6 | done (K6, wave/k6-events) |
 | Settings › Plugins: main answers `key:kernel-status`, `key:kernel-plugins`, `key:kernel-plugin-set`; the preload bridge and the page are K4's. Main's app plugins start and stop with `plugin.stateChanged` | done (wave/k4-ui: preload bridge, the page, live contributions, `plugin-state-changed` to every window) |
 | The renderer's catalogue (`key:actions`) still lists a disabled plugin's actions (calls are refused); filter discovery through `actions.visible` for the UI too | done (wave/k4-ui: `ActionCatalogueService.listFor`) |
-| Plugin runtime executor: `KernelGate.useRuntime` takes K5's worker pool; WASM (K8) next | open (K5, K8) |
+| Plugin runtime executor: `KernelGate.useRuntime` takes K5's worker pool and K8's WASM host (`useRuntime(run, owns)`, one gate) | done (K5, K8 wave/k8-wasm) |
 | The Keychain path of `kernel.secrets` is untested headless (tests use the local backend); verify a signed build asks at most once, after the migration from Electron's safeStorage | verify |
 | The packaged app ships `key-kernel-host` and `plugins/*.json` (package.json extraResources); a `dist:mac` run has not been done | verify |
 
@@ -54,6 +57,23 @@ Done: `kernel.permissions` (`crates/key-kernel/src/permissions.rs`): API and CLI
 | `client.revoked` reaches the API's streams as a live event on main's `EventBus`; a client's write (`action.changed`) carries `{caller, via}` | done |
 | No Settings editor yet for an existing client's grant (`clients.update` exists) | open |
 
+## K8 WASM plugin host and browser contributions (wave/k8-wasm)
+
+Done: `crates/key-plugin-host` (wasmtime 45 component model; worlds `plugin`, `listener`, `extractor` in `wit/plugin.wit`; `key:api` = untyped `actions.run` plus 79 typed per-namespace interfaces generated from the catalogue, `wit/deps/api/catalogue.wit`, linked dynamically; only granted interfaces are linked, no WASI; K3's limits as epoch deadline (plugin time only, host calls excluded), fuel and per-instance memory; packages verified against pinned content digests (`digests.json`, `key-extension-package`); traps end the instance only, three crashes in 10 min quarantine; on-demand instances and idle unload through the kernel ledger; every outside call leaves as `plugin:<id>` through main). Kernel: `--first-party-package`, `net.decide`, `browser.decide`/`sites`/`revoke` (per plugin and per site, asked in Key), `plugins.usage`, `plugins.limits(.set)`. Main: `plugin-runtime/wasm-host.ts` (supervised, `net` service with re-decided redirects, hooks and facts), `browser-contributions.ts` and the bridge's `/contributions`, `/contribute`. Retired: the GPUI reader experiment and 10 crates (`key-editor-core/-gpui`, `key-extension-api/-gpui/-host`, `key-pdf-extension-api`, `key-pdf-gpui`, `key-ui-core/-gpui`, `key-workspace-core`), `extensions/key-pdf-toc` and the reference packages, the GPUI e2e scripts, bundle scripts and vendor patches (gpui, cbindgen, option-ext, dwrote); all in history before 1f055dc2. `web_meta` calls the `metadata.extractors` seam (`extractors.rs`, socket `KEY_PLUGIN_HOST_SOCKET`); Springer moved to `plugins/wasm/springer` → `plugins/packages/org.key.springer`. The add-on: `contributions.js` (fixed kit, fixed capabilities `readSelection`, `readMetadata`, `insertAtCursor`, `clip` (capture), `readCaptions`), panel sections and actions, pill and context-menu actions, Save-card fields. Example: `plugins/examples/wordcount` (Rust). Contract: `saveFields`, `pill` placement, page-action `capabilities`/`icon`, `insertAtCursor`, `hosts`. Tests: `cargo test -p key-plugin-host` (host 10, extractors 4, wit 2), `crates/key-kernel` `tests/runtime.rs` (4), key-plugin-api contract (16), key-store `web_meta` (seam), `wasm-host.test.ts` (5, real kernel and host), `browser-contributions.test.ts` (5), extension `contributions.test.ts` (4), panel specimens `save-plugins` (360/480, light/dark).
+
+| Item | Status |
+|---|---|
+| The example plugin is Rust: no wasm C toolchain, TinyGo or AssemblyScript is installed and fetching one needs a download. The contract is plain WIT; `componentize` wraps any wasm32 core module with a `component-type` section | open |
+| Guests build with `+stable` (the pinned 1.97.0 has no wasm32 target): `rustup target add wasm32-unknown-unknown` for 1.97 makes it uniform | open |
+| `catalogue.wit` must be regenerated when the catalogue changes (`KEY_PLUGIN_BLESS=1 cargo test -p key-plugin-host --test wit`); a guest using a changed typed function needs a rebuild | open |
+| Plugin secrets: `secrets.has` answers false and a request naming a secret is refused (needs `kernel.secrets` per plugin) | open |
+| Plugin `data` interface not linked (K2's plugin data store is not reachable from WASM yet); `render`/`on-ui-event` for kit surfaces in Key's own UI not in the world yet (the add-on's panel sections render through actions) | open |
+| Third-party WASM packages in developer mode: the K5 dev loader takes `jsWorker` only; WASM dev folders and install-time digest pinning come with K7 | open (K7) |
+| Site grants have no page to review or withdraw them (`browser.sites`/`browser.revoke` exist); Settings › Plugins should list them | open (K4) |
+| `readCaptions` returns the page's `<track>` list; the add-on's richer caption readers (YouTube, TED panels) are not offered to plugins | open |
+| This worktree's `node_modules` lacks K5's `@key/plugin-ui` link and `react-reconciler` (an `npm install` is needed): typecheck shows 12 errors there, two K5 test files fail to import and the renderer build stops at `PluginSurface.tsx`. Not K8 code | verify |
+| The extension's Save card, pill and context-menu contributions are tested headless with a mocked worker; check on real Chrome with a paired Key | verify |
+
 ## K6 events and hooks (wave/k6-events)
 
 Done: `crates/key-kernel` `bus.rs` (facts journaled with cursors in `events.jsonl`, consumer cursors persisted, each fact once per consumer per process, replay from the acknowledged cursor after a restart, `replay_unavailable` past the 4,096-fact window; manifest filters with `when` and `batchMs` evaluated by the kernel, waking only matching plugins; lifecycle changes are facts; live events never journaled), `hooks.rs` (waterfall and serial by priority then install order, budgets, fail-closed vetoes, before-only out-of-process listeners, first-party Rust around listeners, sealed seams never intercepted, every step and outcome audited), `facts.rs` (what was `actions-events.ts`, and the host-event mapping). Main's `EventBus` (`main/kernel/bus.ts`) carries command facts, host events (held while the kernel is down), every `emit`, app plugins' changes (`onWorkspaceChange`, `context.events`), B2's `/v1/events` (client writes are the fact `action.changed`) and the agent's thread events and context changes. `actions.decide` lists `interceptors`; `ActionCatalogueService` runs `action.run` before executing (`useHooks`), the kernel decides rewritten params again, a veto is the `vetoed` error (403). Tests: `cargo test` in `crates/key-kernel` (`tests/events.rs`, 12), `main/kernel/bus.test.ts`, `actions-events.test.ts`, B2's events and socket suites and the CLI watch test (`KEY_API_SOCKET_TESTS=1`).
@@ -63,7 +83,7 @@ Done: `crates/key-kernel` `bus.rs` (facts journaled with cursors in `events.json
 | Facts come from host commands and host events as main sees them; the store journal and `source_input_changes` (`changes.rs`) do not publish to the bus themselves yet, so item-level facts (`item.created` with `item.kind`, `file.attached`, …) have no producer. Move the producers into `key-desktop-host` (after commit) | open |
 | B2's SSE keeps its own 256-event replay window and ids (its contract); it is fed from the bus. Resuming `/v1/events` from kernel cursors across app restarts would change the contract | open |
 | Private `action-result` events stay on the API's own stream (they are replies to one client, not events) | decided |
-| Plugin runtimes have no event delivery or hook runner yet: `events.wake` reaches main but nothing hands facts to K5 workers or K8 WASM; `KernelGate.useHooks` has no runtime behind it, so a sandboxed `action.run` listener answers `error` and is skipped (fail-open) | open (K5, K8) |
+| Plugin runtimes have no event delivery or hook runner yet. WASM done (K8): `KernelGate.useHooks(run, owns)` composes runners; WASM listeners (world `listener`, export `listeners`) run before-hooks and take their filtered facts on `events.wake` (`events.read` → `events.deliver` → `events.ack`). K5 workers still open | done for WASM (wave/k8-wasm); open (K5) |
 | Kernel-dispatched hooks other than `action.run` (`item.create`, `export.write`, `metadata.merge`, …) are defined and dispatchable (`hooks.begin`/`step`, `run_hook`) but no operation calls them yet; they come with each area's plugin move | open |
 | Scheduled jobs' `when` conditions (K3) are still not evaluated | open |
 | `key.events` in the JS worker API (K5) should read through `events.read`/`ack` with the plugin's id | open (K5) |
@@ -124,16 +144,119 @@ host 253 (1 ignored), key-actions, kernel, scheduler, key-plugin and key-feeds t
 typecheck, ownership, layers and build pass.
 Layer baseline 487 → 476 (the 11 feeds violations; none added).
 
+Follow-up (the Inbox is the library's, wave/p-inbox): the schema split with a one-time migration,
+`library.inbox.items/set/added/markRead/counts` with `feeds_*` aliases, typed `feeds.*` calls in
+the renderer, the Inbox row in the library, `inbox.css` split. Tests: key-store inbox (7, two
+new: a sender that stops, the pre-split migration), key-feeds (12 unit incl. 3 new for
+subscriptions, 2 lifecycle: the kernel allows `library.inbox.*` with feeds off and the host
+leaves `inbox_*` to the library), key-actions (library_inbox with the five new actions), the
+host's feeds tests (9, new `the_inbox_works_with_feeds_turned_off`: save a clip, list, triage,
+count, mark read, add, with feeds off) and its real-host action test, `tests/disable.test.tsx`
+(4: the library's row stays and counts, the Inbox lists and triages without any feeds call).
+Pixels: zero changed on all 41 main-view and shell specimens, including a new `shell-feeds` (the
+Feeds & alerts sheet), against the base with the specimen; then one intended change: the
+sheet's rows no longer squeeze titles to a word per line (`shell-feeds` only). Layer baseline 450
+→ 449.
+
 | Item | Status |
 |---|---|
-| Feeds' tables (`feed_subscriptions`, `feed_items`, `feed_item_subscriptions`, `feed_item_keys`) are still in key-store's `feeds.rs`: the Inbox's items are the same rows. Decide: the Inbox (page, items, `library.inbox.*`, saving web results) stays the library's and feeds gets only subscriptions (split the schema, the Inbox offers "deliver items" to feeds), or the Inbox moves into org.key.feeds (then web's Save to Inbox needs a seam) | decide |
-| The sidebar's Inbox row and the new-items status item are feeds' (K4's assignment, kept), so with feeds off the Inbox page (library's) has no sidebar entry; it is still reached from "Saved to your Inbox" toasts and open tabs | decide (with the row above) |
-| The Inbox's own commands keep their `feeds_*` names (`feeds_items`, `feeds_set`, `feeds_added`, `feeds_mark_read`, `feeds_counts`), now served by the host's `inbox_commands.rs`; give them `inbox_*` names with aliases | open |
-| The renderer still calls feeds' raw host commands (`invoke("feeds_…")`), which a host refuses while feeds is off but which skip the kernel's decision; move the UI onto `window.key.action("feeds.…")` with the other areas | open |
-| The host's class and ledger-family tables still name `feeds_*` commands (`priority.rs`, `scheduler_host.rs`); a package should declare its commands' class in the manifest | open |
+| Feeds' tables split (lead: the Inbox is the library's). key-store `inbox.rs` keeps `inbox_items`, `inbox_item_keys` and the senders (`inbox_senders`, `inbox_item_senders`: what delivered each item, with its kind and title); `key-feeds` keeps `feed_subscriptions` (what is followed, its fetch state) through its own `ensure_schema` on `Store::plugin_tables`. Older workspaces are migrated once in a transaction (tests: key-store `a_workspace_from_before_the_split_keeps_every_item_and_link`, key-feeds `a_workspace_from_before_the_split_keeps_its_subscriptions`). Feeds delivers through `Store::deliver_to_inbox` and registers senders | done |
+| The Inbox's sidebar row and unread count are the library's (`plugins/library.tsx`, `useInboxCounts`) and stay with feeds off; feeds keeps the new-items status item, reading counts through `org.key.library.inbox` | done |
+| The Inbox's commands are `inbox_items`, `inbox_set`, `inbox_added`, `inbox_mark_read`, `inbox_counts` (typed `library.inbox.items`, `.set`, `.added`, `.markRead`, `.counts`); the old `feeds_*` names are hidden aliases, answered, classed and booked as the new ones | done |
+| The renderer makes no raw `feeds_*` call: feeds' UI uses its typed `feeds.*` actions (`ui/actions.ts`), the Inbox page the library's; the follow seam no longer takes `invoke` | done |
+| The host's class and ledger tables name the Inbox's new commands (old names resolve to them); feeds' own `feeds_*` commands are still classed by name in `priority.rs` and `scheduler_host.rs`; a package should declare its commands' class in the manifest | open (feeds' own) |
 | Polling: the first check after launch now waits for the ledger's job (a minute or two; on battery about five) instead of the old 20 s start delay; follows, imports and changed subscriptions are still checked at once | verify (acceptable?) |
-| `inbox.css` (the library's) is imported by feeds' UI for shared Inbox classes; split the classes when the Inbox decision is made | open |
+| `inbox.css` is the library's only; feeds' manager, Follow toggle and settings-glyph rules moved to `ui/feeds.css`; feeds imports nothing of the library's at run time (types only) | done |
 | The packaged app's new layout (`plugins/first-party/*.json`, `plugins/org.key.*/manifest.json`) is untested without a `dist:mac` run | verify |
+| The Inbox's retention policy and purge are the library's (`inbox_retention`, `purge_inbox_items`, meta key `feeds.retention` kept so settings survive); feeds' settings page and `poll` job call them, so with feeds off nothing is purged. Decide whether the library should purge on its own | decide |
+| Feeds reaches the library seam as key-store methods (a kernel crate), not as a host JSON service; enough while key-store is shared | note |
+| Pre-existing: unfollowing removes dismissed items the user saved (dismissing clears `saved`, and such items have no sender); kept as it was | open |
+
+## Phase 2b: org.key.canvas (wave/p-canvas)
+
+Done: `plugins/org.key.canvas` (docs/architecture/plugin-packages.md §10). `crates/key-canvas`
+registers the canvas's host commands (plus `store_canvas_create`) and owns what a canvas document
+links (`links.rs`); key-store keeps the shared `canvases` table and `save_canvas` takes the links
+from its caller. The five `library.canvas.*` actions are the manifest's (removed from key-actions;
+fixtures and API reference regenerated, `delete` still destructive). The UI (page, cards, toolbar,
+`canvas.*` commands, chrome and content CSS, model, New canvas, Send to canvas) is in `ui/`; other
+areas reach it through `org.key.canvas.items` (Workspace sidebar, Home's New canvas, Send to,
+previews); the canvas reaches the library through `org.key.library.items` and notes through
+`org.key.notes.editing` (both added). No renderer code calls `store_canvas*` any more.
+Tests: key-canvas 3 action, 1 links (moved from key-store), 2 lifecycle (kernel refuses all five
+actions while off, `library.*`, notes and links still allowed; host stops, refuses its commands,
+canvases kept and found as link targets, restored); host 2 (`plugins/org.key.canvas/tests/host.rs`:
+the moved canvas half of item 15 over the real host, and plugins_state off/on);
+`tests/disable.test.tsx` 3 (every surface and seam hidden and restored; Home without New canvas
+and previews reading "turned off" without asking the host); the canvas views and model tests moved
+to `tests/`. Full check: key-canvas, key-feeds, key-plugin, key-actions, key-kernel pass; key-store
+370 of 371 (`smart_query::is_fast` fails only under load, passes alone); host 252 of 255 with 3
+load-timing failures that pass alone (feeds' OpenAlex follow, two user-database sweeps); vitest 1493
+of 1494 (the known `src/main/agent/host.test.ts`); typecheck, ownership, layers, package entry,
+UI standards and build pass. Layer baseline 450 → 442 (8 canvas entries; none added).
+Pixels: 38 main-view and shell specimens captured at 534196e8 (`target/key-baselines-canvas-534196e8`)
+and after the move: 36 identical; `pdf-toolbar-dark` differs by noise (two captures of the same build
+differ the same way); `canvas` light/dark differ in 67/6 pixels by at most 15 under the toolbar's
+shadow, because the specimen now loads the canvas page lazily as the app always has (importing it
+eagerly in the specimen gives zero changed pixels).
+
+| Item | Status |
+|---|---|
+| The canvas specimen's CSS now loads lazily (like the app); accept its recaptured baseline, or keep an eager import in the specimen builders (one layer entry) | decide |
+| `new-canvas`'s default ⌘⌥C stays in the shell's `commands/catalog.ts`: contributions cannot declare keys yet | open |
+| `tests/canvas-views.test.tsx` still holds item 15's search-details test (`SearchSourceMetadata`) beside the canvas ones; move it back to the app when that file is next touched | open |
+| Main's tab restore still asks the raw `store_canvas` command (refused while off, so the tab is not restored); move to `library.canvas.get` with the other kinds | open |
+| `org.key.notes.editing` makes `renderer/plugins/notes.tsx` import `note-sources` eagerly (the main bundle grows by it; the editor itself stays lazy) | verify |
+
+## Phase 2b: org.key.review (wave/p-review)
+
+Done: `plugins/org.key.review` (docs/architecture/plugin-packages.md §11). `crates/key-review`
+holds the engine and its host commands (`src/host/`, registered through `key-plugin`); the 145
+`library.review.*` actions are the manifest's (removed from key-actions; fixtures and API
+reference regenerated); AI screening and extraction suggestions and a full text's bytes are typed
+main actions (`library.review.aiSuggest`, `.aiExtract`, `.fulltextBytes`, manifest
+`target: "main"`, `main/plugin.ts`) over the new `org.key.ai.completion` seam; the UI is in `ui/`
+behind seams (`org.key.review.source`, `org.key.review.send`; consumes
+`org.key.literature.search`, `org.key.web.browserBar`, `org.key.pdf.reading`). New host seams:
+`library.files`, `metadata.openalex`, `web.identifiers`, `literature.runs`, `bibtex.records`;
+the library's undo reaches the review through the `library_journal_step` hook. Kernel: manifest
+actions may carry `target: "main"` (key-plugin-api `ActionTarget`, routed to main); main gained
+`MainPluginContext.actions` / `.invoke` and `MainPlugins.provideHost`.
+Tests: key-review 123 unit (incl. the moved library-sync and std-B host tests), 4 action
+(moved from key-actions: names, closed envelopes, pass-through, examples), 2 lifecycle (kernel
+routes host and main actions and refuses all while off, library still allowed; host stops,
+refuses, keeps `reviews.sqlite3`, the journal hook leaves, restored); host 3
+(`plugins/org.key.review/tests/host.rs`: the moved item-15 review test, a records file through
+`bibtex.records`, plugins_state off/on with the library's undo still working); vitest: the
+review tests (`review-actions.test.ts` covers every bound method, now with no legacy calls),
+`tests/disable.test.tsx` (every surface, seam and the main part hidden and restored). Pixels:
+new `shell-review` and `shell-review-screening` specimens; all 42 action and shell captures
+identical (0 changed pixels) before and after the move (baseline at 517ce120). Layer baseline:
+the 32 review entries removed, none added.
+
+| Item | Status |
+|---|---|
+| Layer lint ignores `[dev-dependencies]` (tests read records files with key-biblio; run time goes through `bibtex.records`). Accept, or move the parsing tests into `tests/host.rs` | decide |
+| Review help texts moved to the shell's help registry (`help-review.ts`, `help-review-synthesis.ts`) because the registry is typed and shell-owned, as feeds' were; a help contribution point would let packages own them | decide |
+| `review-search.tsx` still imports literature's `db-search.css` and `db-boolean.css` (CSS is not counted by the lint; kept for identical pixels); the source page's review-link styles stay in `source-full-texts.css` | open |
+| The host's `priority.rs` and the kernel's `facts.rs` still name `review_*` commands; packages should declare their commands' class and change facts in the manifest | open (as feeds) |
+| `src/main/agent/host.test.ts` needs the agent binary built; it fails in a fresh worktree target | known |
+
+## Phase 2b: reference managers (wave/p-refsync)
+
+Done: Zotero, EndNote and .bib sync are three app packages. `org.key.zotero` holds `crates/key-zotero` (its instance holds the run lock and progress the host's library held), the Key Sync timer and the plugin installer (`main/`), the Zotero sheet, its status item, its section of Workspace Settings › Zotero, the Add sheet's Zotero tile, and Zotero's marks, which the library draws through the `org.key.zotero.marks` seam (`renderer/zotero-marks.tsx`). `org.key.endnote` holds `crates/key-endnote`, its 30 s sync timer, the EndNote tile and panel (a dropped .enl opens it) and its settings section. `org.key.bibtex` holds the new `crates/key-bibsync`: `bibsync.rs` and `autoexport.rs`, moved out of `key-biblio`. It also holds the 15 s .bib timer, the auto-export watcher (now in its host instance, started by a host prelude), the .bib tile and panel, and its settings section. The 27 `library.zotero.*`, `library.endnote.*`, `library.bibFile.*` and `library.autoExport.*` actions moved from key-actions into the manifests with the same schemas. The host reaches the library through the new `library.import` seam (`attachFile`, `imported`). The Add sheet's tiles are a shell contribution point (`contributions/add-managers.tsx`); Mendeley and the other file-only managers are the library's. Workspace Settings › Zotero is now the library's page, drawn from sections the three plugins add (`contributeSettingsSection`); it hides only when all three are off.
+
+Tests: key-zotero (33 unit, 2 action, 2 lifecycle), key-endnote (10, 2, 2), key-bibsync (2 unit, 18 bibsync, 1 auto-export, 3 action, 2 lifecycle: the watcher writes nothing while off and catches up when on), key-biblio, key-actions, kernel, scheduler and key-plugin pass. After merging main the host passes 261 (1 ignored), with each package's `tests/host.rs` (5). The renderer and main disable tests are `plugins/<id>/tests/disable.test.tsx`: zotero 5 (every surface hidden and restored, the settings page hidden only with all three managers off, no marks while off, the Key Sync timer, focus listener, IPC and seam stopped), endnote 3 and bibtex 3 (tile and section hidden and restored, other managers kept, the timer stopped and restarted, bibtex's host prelude gone). The EndNote and .bib panel and settings tests moved from AddSheet.test.tsx into the packages over a shared harness (`renderer/__tests__/add-sheet-harness.tsx`). Pixels: new specimens for the EndNote and .bib panels, Workspace Settings › Zotero and the Zotero sheet; zero changed on all 46 action and shell specimens against the baseline at e92c2154 (`target/refsync-before`), and after merging main zero changed on all 48 against main c11d1912 with the same specimens. Vitest: everything passes but `src/main/agent/host.test.ts` (needs `key-agent-host` built, as listed under known gaps). Layer baseline 450 → 435 before the merge, 441 → 426 after it (none added).
+
+| Item | Status |
+|---|---|
+| The sync timers (Key Sync's adaptive pace, Zotero's database every 30 s, EndNote every 30 s, .bib every 15 s, each also on window focus) stay timers in the packages' `main/plugin.ts`, running the plugin's typed actions as the plugin and stopping with it. Lead's decision: K3 follow-up, give the scheduler ledger per-job next-run times and sub-minute cadence, then move these timers onto it as manifest jobs | open (K3) |
+| The Zotero database sync timer, `key:import-zotero`, `key:zotero-workspace` and `key:sync-zotero` stay in main's `index.ts` (workspace registry, app settings `zoteroSync`, the browser's proxies); they run Zotero's actions as the plugin and the timer skips while Zotero is off. Lead's decision: fine for now | decided (for now) |
+| `key-bibsync` uses `key-biblio`'s public parsing and export API, and `key-biblio` stays owned by `org.key.bibtex`, as before the move. The layer map puts it under `org.key.citations`; moving it there makes `key-bibsync → key-biblio`, `key-desktop-host → key-biblio` and `key-review → key-biblio` new cross-plugin edges unless the library's import and export become a seam | decide |
+| `library.citationKey.*` and `citation-keys.tsx` are still owned by `org.key.bibtex`, so turning BibTeX files off refuses citation-key actions. Lead's decision: citation keys belong to `org.key.citations` (core) and must not be refused with BibTeX files off; do it in the core citations move | open (citations move) |
+| The auto-export watcher now starts with the bibtex instance, which a host prelude creates (`store_autoexport_targets`); before, it was a host thread started with every host | verify |
+| The auto-export settings rows (`citation-keys.tsx`) and BiblioSheets' "keep exported" option do not hide while BibTeX files is off; their actions are refused then | open |
+| `priority.rs` and `scheduler_host.rs` still name these packages' commands, as with feeds | open |
 
 ## Phase 2b plugin packages: org.key.literature (wave/p-literature)
 
@@ -236,6 +359,12 @@ baseline 414 → 403 (11 fill violations removed, none added).
 
 ## Known bugs and gaps (not yet assigned)
 
+- Decisions (lead, UX batch A): accept the two harness rule changes (measure a field's drawn wrapper; a title-plus-subtitle block header is not a wrapping toolbar). The S1 counts rose only because the S8 fix made the narrow database table visible; it goes to batch B.
+
+- Decisions (lead, review): the layer lint ignoring `[dev-dependencies]` is accepted. Add a help contribution point so packages own their help texts (review and feeds help sits in the shell registry for now).
+
+- Decisions (lead, canvas and Inbox): accept the canvas specimen's lazy-load baseline. Plugins need to declare keybindings in their manifest (contract addition), so ⌘⌥C moves to the canvas package. Main's tab restore must go through typed actions; when a plugin is off, its tabs restore as a "turned off" placeholder. Move the stray search-details test out of canvas. The library purges the Inbox itself (a library job), not only feeds. The library seam as key-store methods is fine while key-store is shared. Bug to fix: unfollowing a feed removes items the user saved then dismissed.
+
 - Decision (lead, feeds): the Inbox belongs to the library (clips, alerts and feeds all deliver into it). Feeds owns only subscriptions and fetching, and delivers through a library seam; the Inbox sidebar row moves to the library. The renderer's raw `feeds_*` host calls must become typed actions decided by the kernel. The first poll waiting for the scheduler (1–2 minutes) is accepted.
 
 - Decision (lead): the own-data `plugin.data.*` actions stay out of the public API/MCP catalogue; only plugins use them. `hosts` contribution shape goes into key-plugin-api and the manifest schema (with K8's declarative contributions).
@@ -259,10 +388,11 @@ baseline 414 → 403 (11 fill violations removed, none added).
 - Review screening: AI suggestions and full-text bytes still on legacy calls (they need main-side actions).
 - The PDF and web reader tooltips hard-code shortcuts (⇧⌘ order differs from the formatter).
 - Save card: no columns for news section, software/dataset version or chapter editors (needs store fields).
-- The Springer book page yields "SpringerLink" as its container.
+- ~~The Springer book page yields "SpringerLink" as its container.~~ Fixed by the `org.key.springer` WASM extractor (K8).
 - The extension's "Add" for a missing citation opens Cite with the key rather than importing from the document's `.bib`. A bot-check page can't save from the DOI in the URL.
-- 12 GPUI-era crates sit outside ownership coverage (to retire with Q3).
+- ~~12 GPUI-era crates sit outside ownership coverage.~~ Retired in K8 (Q3); `key-extension-wasm` and `-package` reused and owned by `org.key.kernel`.
 - `tree_performance_50000_rows` RSS budget is tight under parallel load (passes alone).
+- UX batch A leftovers (for batch B): the harness still reports "Add related…" (source page) and review Explain as not following scroll and far from their anchor although the screenshots show them anchored (likely the harness pairing the wrong "Explain" trigger, and measuring the picker before its results load); Note's Library panel (a side panel, not a popover) and the Reading status pop-up at the right edge. Showing the database table at narrow widths (P0-1 fix) exposes its S1 overflow (outside-pane 101→288, nested sideways scroll, board "+ New" overlap), now measurable. The ID field's "Choose files…" and three sheet headers count as fixed once the sheet header probe skips stacked block headers.
 - B1's recaptured visual baseline (`target/key-baselines-recapture`) was deleted with the wave-a-merge worktree. Recapture at a known commit before the next zero-pixel gate.
 - The T3 Code upstream clone was deleted with the c-key-agent worktree. Reclone from github.com/JonasWeinert/key-agent when the fork needs updating.
 - `host.test.ts` (agent) needs `key-agent-host` built first; the test should build or skip clearly.
@@ -314,7 +444,7 @@ Reading Time example and the developer loader, all on K1's gate and ledger. Open
 | A shared renderer crash charges every plugin in it, so a neighbour that crashed with a culprit twice is re-homed too (conservative) | parked |
 | The activity monitor shows no JS-worker rows (renderer total, per-worker estimates) | open |
 | Developer mode turning a package on persists in the kernel's `plugins.json` | parked |
-| One `KernelGate` is made in `index.ts` for plugins; K8 should share it (`useRuntime(run, owns)` composes runtimes) | open |
+| One `KernelGate` is made in `index.ts` for plugins; K8 should share it (`useRuntime(run, owns)` composes runtimes) | done (wave/k8-wasm: `runtimeGate`, with K9's workspace sheet) |
 | Re-run `measure.cjs` on an idle machine (the recorded numbers were taken under load 8–15) | verify |
 | Phase 3: sideloading, the install sheet and grants UI, the directory, signing | parked |
 
@@ -336,7 +466,7 @@ Done in K4b (`wave/k4b-shell`):
 - Pixel gate: `target/key-baselines-k4b` at f85c22c3 (action, shell, media, files and keyboard specimens, 66 PNGs). Structural moves: every action and shell shot identical; deliberate changes reviewed as before/after sheets in `target/k4b-sheets`.
 
 Open:
-- `hosts` has no key-plugin-api shape yet (the TS data is local to the shell: id, slot, order, `ui`); add `Host` to `key-plugin-api` and the manifest schema with K8's declarative contributions.
+- ~~`hosts` has no key-plugin-api shape yet~~: `HostContribution`/`HostSlot` in key-plugin-api, the schema and `@key/plugin-api` (K8). The shell's `hosts.tsx` can import the TS type.
 - Audit item 1, the rest: `List`/`ListRow`, `SectionHeader` and `FieldRow` are not yet adopted in the library rows, inspector sections, "Linked from", the tag manager rows, the launcher list or settings rows. Their rows are richer than `ListRow` (two-line clamps, top-aligned icons, 58px library rows), so each needs a decision on extending the primitive or keeping a modifier. Done: the files and terminal toolbars (`Toolbar`) and one rule for `.kx-inspector-actions`.
 - Audit item 11, the rest: specimens for the review screens and the launcher (the launcher is its own window, `main/launcher.ts`).
 - `app-settings` and the Settings › Plugins shots differ from the f85c22c3 baseline by K10's new Appearance row; recapture the baseline after K10.
@@ -365,6 +495,14 @@ Open:
   - Agent sessions get their working folder as their only file grant and are listed in Settings › Local API.
 
 ## Parked
+
+- Regression hardening, to add later (the user said current safeguards are enough for now):
+  - a capability ledger (actions, commands, contributions, settings, manifests, API/MCP tools) that fails on removals without a deprecation;
+  - one golden screenshot set on main, after fixing the extension specimen timeout;
+  - a real-app smoke suite of core flows;
+  - zero-tolerance red, with a quarantine list;
+  - one merge gate script, plus a per-merge "Behaviour changes" log;
+  - GitHub CI.
 
 - The plugin directory: public submissions, review and signing (manifest fields are designed for it).
 - Fonts beyond local and bundled files; remote assets in themes (never).

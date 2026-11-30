@@ -31,8 +31,6 @@ mod core_commands;
 mod biblio_commands;
 #[path = "export_commands.rs"]
 mod export_commands;
-#[path = "endnote_commands.rs"]
-mod endnote_commands;
 #[path = "openalex.rs"]
 mod openalex;
 #[path = "hygiene.rs"]
@@ -69,11 +67,7 @@ mod web_reflow_commands;
 mod power;
 #[path = "scheduler_host.rs"]
 pub(crate) mod scheduler_host;
-#[path = "review_commands.rs"]
-mod review_commands;
 // std-B: citation searching, AI use and audit, conduct checks, extraction pilots, contacts.
-#[path = "review_std_b.rs"]
-mod review_std_b;
 use crate::ipc;
 use crate::ipc::{HostState, Output, arg, json_output};
 use key_pdf_core::{
@@ -3185,7 +3179,7 @@ pub struct Host {
     sessions: Arc<key_semantic_search::SearchSessions>,
     web: Arc<web_search::WebSearch>,
     /// The plugin packages this host links (plugins.rs, written from their manifests).
-    plugins: key_plugin::Plugins,
+    plugins: Arc<key_plugin::Plugins>,
     user_databases: user_database::Lifecycle,
 }
 impl Host {
@@ -3198,12 +3192,22 @@ impl Host {
         let user_databases = user_database::Lifecycle::default();
         user_databases.schedule_sweep(library.store.clone(), search.library().clone())?;
         let web: Arc<web_search::WebSearch> = Arc::default();
+        // Review reads database search runs through the host's packages (org.key.literature's
+        // commands), bound once the packages exist.
+        let runs_from: Arc<std::sync::OnceLock<std::sync::Weak<key_plugin::Plugins>>> = Arc::default();
         let packages = key_plugin::Host::new(library.store.clone())
             .provide("web.openalex", seams::openalex(web.clone()))
+            .provide("web.identifiers", seams::web_identifiers(web.clone()))
+            .provide("library.files", seams::library_files(library.clone(), root.clone()))
             .provide("library.add", seams::library_add(web.clone(), library.clone(), root.clone()))
             .provide("library.indexer", seams::indexer(library.indexer.clone()))
+            .provide("metadata.openalex", seams::metadata_openalex(library.clone()))
+            .provide("literature.runs", seams::literature_runs(runs_from.clone()))
+            .provide("bibtex.records", seams::bibtex_records())
+            .provide("library.import", seams::library_import(library.store.clone(), root.clone(), library.indexer.clone(), library.openalex.clone()))
             .provide("scheduler.usage", seams::usage());
-        let plugins = key_plugin::Plugins::new(plugins::first_party(), packages);
+        let plugins = Arc::new(key_plugin::Plugins::new(plugins::first_party(), packages));
+        let _ = runs_from.set(Arc::downgrade(&plugins));
         let host = Self {
             root,
             library,
@@ -3590,17 +3594,23 @@ impl Host {
         if let Some(result) = tokio::task::block_in_place(|| self.plugins.dispatch(command, args)) {
             return result.map(Output::Json);
         }
-        // The library's undo also undoes the review side of a link change made in the library.
+        // The library's undo: a package that keeps its own side of the library's journal (the
+        // review's link changes) steps it too, through the `library_journal_step` hook.
         if command == "store_undo" || command == "store_redo" {
+            let undo = command == "store_undo";
             return tokio::task::block_in_place(|| {
-                self.user_databases.journal_step(|| review_commands::library_undo(&self.root, &self.library, command == "store_undo"))
+                self.user_databases.journal_step(|| {
+                    if self.plugins.answers("library_journal_step") {
+                        if let Some(result) = self.plugins.dispatch("library_journal_step", &serde_json::json!({ "undo": undo })) {
+                            return result.map(Output::Json);
+                        }
+                    }
+                    let entry = if undo { self.library.store.undo()? } else { self.library.store.redo()? };
+                    self.library.indexer.wake();
+                    self.library.hygiene.wake();
+                    json_output(serde_json::json!({ "entry": entry, "state": self.library.store.journal_state(1)? }))
+                })
             });
-        }
-        if command.starts_with("review_") {
-            // Review reads database search runs through org.key.literature's commands.
-            let literature = |command: &str, args: serde_json::Value| self.plugins.dispatch(command, &args).unwrap_or_else(|| Err(format!("Unknown Key command: {command}")));
-            return tokio::task::block_in_place(|| review_commands::dispatch(&self.root, &self.library, &literature, &self.web, command, args))
-                .unwrap_or_else(|| Err(format!("Unknown Key command: {command}")));
         }
         if let Some(result) = self.library_dispatch(command, args).await {
             return result;

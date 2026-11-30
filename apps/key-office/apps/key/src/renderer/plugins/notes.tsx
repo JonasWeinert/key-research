@@ -6,6 +6,9 @@ import { libraryAction } from "../actions-library";
 import { shellUi } from "../actions-shell";
 import { notesChanged } from "../note-events";
 import type { ContentSpec } from "../WorkspaceContent";
+import { provideSeam } from "../contributions/seams";
+import NoteEditor, { itemHref, markdownToPlainText } from "../note-editor";
+import { noteSources } from "../note-sources";
 
 // The note editor is large: it loads with the first note.
 const NotePage = lazyComponent(() => import("../NotePage").then((m) => m.default));
@@ -23,3 +26,13 @@ contributeMenu<PaletteContext>("org.key.notes", { menu: "palette", action: "new-
     await shellUi.openContent({ section: "note", workspaceId, noteId: note.id, title: note.title });
   },
 });
+
+// `org.key.notes.editing`: the note editor and its helpers for other plugins' UI (a canvas's
+// note cards), through a renderer seam rather than an import.
+export interface NotesEditing {
+  NoteEditor: typeof NoteEditor;
+  itemHref: typeof itemHref;
+  markdownToPlainText: typeof markdownToPlainText;
+  noteSources: typeof noteSources;
+}
+provideSeam<NotesEditing>("org.key.notes", "org.key.notes.editing", { NoteEditor, itemHref, markdownToPlainText, noteSources });

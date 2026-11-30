@@ -71,7 +71,7 @@ it("hides every database search surface while it is off and brings them back", a
   expect(isPluginEnabled(LITERATURE)).toBe(false);
   expect(surfaces()).toEqual({ views: [], menus: [], entry: false, settings: false, search: false });
   // Review's own seam (Send to review) is untouched.
-  expect(seam("org.key.review.searchRuns")).toBeDefined();
+  expect(seam("org.key.review.send")).toBeDefined();
   await kernelPlugins.setEnabled({ pluginId: LITERATURE, enabled: true });
   expect(surfaces()).toEqual(ON);
 });
@@ -100,13 +100,13 @@ it("leaves Settings › Services working without the connectors' group, and asks
   expect(asked).toContain("literature.connector.status");
 });
 
-it("keeps a review's searches and says database search is off", async () => {
-  const { Searches } = await import("../../../apps/key-office/apps/key/src/renderer/review/review-search");
+it("leaves a review's Searches tab empty while database search is off and draws it again after", async () => {
+  const { Searches } = await import("../../org.key.review/ui/review-search");
   type Props = React.ComponentProps<typeof Searches>;
   const props = { invoke: async () => null, workspaceId: "w1", summary: { searches: [{ id: "s1", name: "Sleep", query: { expr: { type: "group", id: "g", op: "and", items: [] }, filters: {} }, connectors: ["pubmed"], overrides: {} }], protocol: { question: {} } } } as unknown as Props;
   await kernelPlugins.setEnabled({ pluginId: LITERATURE, enabled: false });
   const off = await draw(<Searches {...props} />);
-  expect(off).toContain("Database search is turned off in Settings › Plugins");
+  expect(off).toBe("");
   await kernelPlugins.setEnabled({ pluginId: LITERATURE, enabled: true });
   const on = await draw(<Searches {...props} />);
   expect(on).toContain("Sleep");

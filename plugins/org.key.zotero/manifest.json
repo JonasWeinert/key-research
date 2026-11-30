@@ -1,0 +1,641 @@
+{
+  "manifestVersion": 1,
+  "id": "org.key.zotero",
+  "name": "Zotero",
+  "version": "0.1.0",
+  "publisher": {
+    "id": "org.key",
+    "name": "Key"
+  },
+  "description": "Two-way Zotero sync and import.",
+  "license": "LicenseRef-Key",
+  "layer": "app",
+  "keyApi": "^0.1",
+  "runtime": {
+    "kind": "rust",
+    "crate": "key-zotero"
+  },
+  "contributes": {
+    "actions": [
+      {
+        "name": "library.zotero.preview",
+        "title": "Preview a Zotero import",
+        "description": "Read the Zotero database (its default place, or dataDir): collections with counts and what the chosen options (collections, items, attachments, notes, annotations) cover. Nothing is stored.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "annotations": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "attachments": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "collectionKeys": {
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "collections": {
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "dataDir": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "itemKeys": {
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "mirrorCollections": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "notes": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "unlinkOutsideScope": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            },
+            "writeBack": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "writeBackAll": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "library.zotero.items",
+        "title": "List Zotero items",
+        "description": "Every top-level item in the Zotero database, for choosing papers one by one.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "annotations": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "attachments": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "collectionKeys": {
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "collections": {
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "dataDir": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "itemKeys": {
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "mirrorCollections": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "notes": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "unlinkOutsideScope": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            },
+            "writeBack": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "writeBackAll": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "array"
+        }
+      },
+      {
+        "name": "library.zotero.import",
+        "title": "Import from Zotero",
+        "description": "Import from the Zotero database with the chosen options; its progress is readable while it runs.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "annotations": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "attachments": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "collectionKeys": {
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "collections": {
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "dataDir": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "itemKeys": {
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "mirrorCollections": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "notes": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "unlinkOutsideScope": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            },
+            "writeBack": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "writeBackAll": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "library.zotero.location",
+        "title": "Find Zotero's data",
+        "description": "Zotero's default data folder on this computer, or null.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      {
+        "name": "library.zotero.status",
+        "title": "Zotero import status",
+        "description": "The workspace's last Zotero import or sync, with its options and report.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "library.zotero.progress",
+        "title": "Zotero import progress",
+        "description": "The running Zotero import's stage and counts, or null.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": [
+            "object",
+            "null"
+          ]
+        }
+      },
+      {
+        "name": "library.zotero.sync",
+        "title": "Sync from Zotero's database",
+        "description": "Import what changed in the Zotero database since the last run (cheap when nothing changed; force reads it all). Skipped while the Key Sync plugin keeps the library.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "force": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "library.zotero.probe",
+        "title": "Check the Zotero plugin",
+        "description": "Whether Zotero and its Key Sync plugin answer, on port, with a pairing code (token, or one saved by other workspaces in tokenFrom).",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "port": {
+              "maximum": 65535,
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "token": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "tokenFrom": {
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "library.zotero.configure",
+        "title": "Set up Zotero sync",
+        "description": "Change the Key Sync plugin's sync: options, pairing code, port, library, paused, sending changes back (writeBack, writeBackAll) or remove. What is left out stays as it is.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "libraryID": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "options": {
+              "type": [
+                "object",
+                "null"
+              ]
+            },
+            "paused": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "port": {
+              "maximum": 65535,
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "remove": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "token": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "tokenFrom": {
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            },
+            "writeBack": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "writeBackAll": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "library.zotero.pluginSync",
+        "title": "Sync with the Zotero plugin",
+        "description": "One sync through the Key Sync plugin (force: now, whatever the pace). schedule turns a failure into an outcome with the next time to ask.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "force": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "schedule": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "library.zotero.pluginStatus",
+        "title": "Zotero sync status",
+        "description": "The Key Sync plugin's sync: whether it is set up or paused, and its last outcome.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      }
+    ]
+  },
+  "owns": {
+    "actions": [
+      "library.zotero.*"
+    ],
+    "crates": [
+      "key-zotero"
+    ]
+  }
+}

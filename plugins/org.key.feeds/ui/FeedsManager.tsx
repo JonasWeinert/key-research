@@ -10,18 +10,13 @@ import { FEED_KIND_ICON, INTERVALS, KIND_GROUP, KIND_ORDER, feedsChanged, interv
 import { FollowFinder, errorText } from "./feeds-follow";
 import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import { toast } from "../../../apps/key-office/apps/key/src/renderer/item-actions";
-import { relativeDate, type Collection, type Invoke } from "../../../apps/key-office/apps/key/src/renderer/library-api";
-import "../../../apps/key-office/apps/key/src/renderer/inbox.css";
+import { relativeDate, type Collection } from "../../../apps/key-office/apps/key/src/renderer/library-api";
 import "./feeds.css";
 import { EmptyState, Explain, Hint } from "../../../apps/key-office/apps/key/src/renderer/explain";
 import { hintText } from "../../../apps/key-office/apps/key/src/renderer/help-content";
 import { shellUi } from "../../../apps/key-office/apps/key/src/renderer/actions-shell";
 
-interface Retention {
-  unreadDays: number;
-  readDays: number;
-  dismissedDays: number;
-}
+import { feedsAction, workspaceCollections, type Retention } from "./actions";
 
 function ago(at?: number | null) {
   if (!at) return "";
@@ -116,38 +111,38 @@ function Row({ s, collections, update, remove, refresh }: { s: Subscription; col
   );
 }
 
-export function FeedsManager({ invoke, workspaceId }: { invoke: Invoke; workspaceId: string }) {
+export function FeedsManager({ workspaceId }: { workspaceId: string }) {
   const [subscriptions, setSubscriptions] = useState<Subscription[]>();
   const [collections, setCollections] = useState<Collection[]>([]);
   const [error, setError] = useState("");
   const [retention, setRetention] = useState<Retention>();
   const load = useCallback(
     () =>
-      void Promise.all([invoke<Subscription[]>("feeds_subscriptions", {}, workspaceId), invoke<Retention>("feeds_retention", {}, workspaceId), invoke<Collection[]>("store_collections", {}, workspaceId).catch(() => [] as Collection[])])
+      void Promise.all([feedsAction("feeds.subscription.list", { workspaceId }), feedsAction("feeds.retention.get", { workspaceId }), workspaceCollections(workspaceId).catch(() => [] as Collection[])])
         .then(([s, r, c]) => {
           setSubscriptions(s);
           setRetention(r);
           setCollections(c);
         })
         .catch((e) => setError(errorText(e))),
-    [invoke, workspaceId],
+    [workspaceId],
   );
   useEffect(load, [load]);
   useEffect(() => onFeedsChanged(load), [load]);
 
-  const update = (s: Subscription, patch: Record<string, unknown>) =>
-    void invoke("feeds_update", { id: s.id, ...patch }, workspaceId)
+  const update = (s: Subscription, patch: { title?: string | null; config?: Record<string, unknown> | null; intervalMinutes?: number | null; paused?: boolean | null }) =>
+    void feedsAction("feeds.subscription.update", { workspaceId, id: s.id, ...patch })
       .then(() => feedsChanged())
       .catch((e) => setError(errorText(e)));
   const remove = (s: Subscription) =>
-    void invoke("feeds_unsubscribe", { id: s.id }, workspaceId)
+    void feedsAction("feeds.unsubscribe", { workspaceId, id: s.id })
       .then(() => {
         feedsChanged();
         toast(`Stopped following ${s.title}`);
       })
       .catch((e) => setError(errorText(e)));
   const refresh = (s: Subscription) =>
-    void invoke<{ added: number; errors: { error: string }[] }>("feeds_refresh", { id: s.id }, workspaceId)
+    void feedsAction("feeds.refresh", { workspaceId, id: s.id })
       .then((r) => {
         feedsChanged();
         toast(r.errors.length ? `Still failing: ${r.errors[0].error}` : r.added ? `${r.added} new in the Inbox` : "Working again; nothing new");
@@ -157,7 +152,7 @@ export function FeedsManager({ invoke, workspaceId }: { invoke: Invoke; workspac
     const path = await shellUi.choosePath({ mode: "open", title: "Import feeds from OPML", extensions: ["opml", "xml"] });
     if (!path) return;
     try {
-      const out = await invoke<{ added: number; existing: number }>("feeds_opml_import", { path }, workspaceId);
+      const out = await feedsAction("feeds.opml.import", { workspaceId, path });
       feedsChanged();
       toast(`Imported ${out.added} ${out.added === 1 ? "feed" : "feeds"}${out.existing ? `; ${out.existing} already followed` : ""}`);
     } catch (e) {
@@ -168,7 +163,7 @@ export function FeedsManager({ invoke, workspaceId }: { invoke: Invoke; workspac
     const path = await shellUi.choosePath({ mode: "save", title: "Export feeds as OPML", defaultPath: "Key feeds.opml", extensions: ["opml"] });
     if (!path) return;
     try {
-      const out = await invoke<{ count: number }>("feeds_opml_export", { path }, workspaceId);
+      const out = await feedsAction("feeds.opml.export", { workspaceId, path });
       toast(`Exported ${out.count} ${out.count === 1 ? "feed" : "feeds"}`);
     } catch (e) {
       setError(errorText(e));
@@ -178,7 +173,7 @@ export function FeedsManager({ invoke, workspaceId }: { invoke: Invoke; workspac
     if (!retention) return;
     const next = { ...retention, ...patch };
     setRetention(next);
-    void invoke("feeds_retention", { set: next }, workspaceId).catch((e) => setError(errorText(e)));
+    void feedsAction("feeds.retention.set", { workspaceId, set: next }).catch((e) => setError(errorText(e)));
   };
   const groups = KIND_ORDER.map((kind) => ({ kind, items: (subscriptions ?? []).filter((s) => s.kind === kind) })).filter((g) => g.items.length);
 
@@ -190,7 +185,7 @@ export function FeedsManager({ invoke, workspaceId }: { invoke: Invoke; workspac
       </div>
       <section className="kx-settings-group">
         <h3>Follow something new</h3>
-        <FollowFinder invoke={invoke} workspaceId={workspaceId} onImportOpml={() => void importOpml()} />
+        <FollowFinder workspaceId={workspaceId} onImportOpml={() => void importOpml()} />
       </section>
       {error && <p className="kx-inline-error">{error}</p>}
       <section className="kx-settings-group">
@@ -258,7 +253,7 @@ export function FeedsManager({ invoke, workspaceId }: { invoke: Invoke; workspac
 }
 
 /** The manager as a sheet over the window (from the Inbox). */
-export function FeedsSheet({ invoke, workspaceId, onClose }: { invoke: Invoke; workspaceId: string; onClose: () => void }) {
+export function FeedsSheet({ workspaceId, onClose }: { workspaceId: string; onClose: () => void }) {
   return (
     <GlobalDrawer onClose={onClose} presentation="sheet" label="Feeds and alerts">
       <div className="key-property-editor kx-feeds-sheet" data-modal-view="feeds">
@@ -270,7 +265,7 @@ export function FeedsSheet({ invoke, workspaceId, onClose }: { invoke: Invoke; w
           </button>
         </header>
         <div className="key-property-body">
-          <FeedsManager invoke={invoke} workspaceId={workspaceId} />
+          <FeedsManager workspaceId={workspaceId} />
         </div>
       </div>
     </GlobalDrawer>

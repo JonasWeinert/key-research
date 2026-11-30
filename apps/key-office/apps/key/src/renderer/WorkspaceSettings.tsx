@@ -2,12 +2,13 @@
 // lookups, citations and exports, file names, feeds), in the same frame as Key Settings. Every
 // value here is stored in that workspace's own library; where Key Settings holds a default
 // (citation style, lookups) the workspace uses it until it chooses its own.
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
 import { Icon } from "./icons";
 import { ActivityPanel, olderSources, useLibraryStatus } from "./index-activity";
-import { bridge, type AppInfo, type AppSettings, type Invoke, type MergeSuggestion, type WorkspaceSummary, type ZoteroOptions, type ZoteroStatus, type ZoteroSyncStatus } from "./library-api";
+import { bridge, type AppInfo, type AppSettings, type Invoke, type MergeSuggestion, type WorkspaceSummary } from "./library-api";
 import { Group, Overridable, Row, SettingsFrame } from "./Settings";
-import { contributedSettingsPage, settingsGroups, settingsSections, openKeySettings, type WorkspaceSettingsSection } from "./settings-catalog";
+import { contributedSettingsPage, contributedSettingsSections, settingsGroups, settingsSections, settingsSectionsPoint, openKeySettings, type WorkspaceSettingsSection } from "./settings-catalog";
+import { useContributionPoint } from "./contributions/registry";
 import { workspaceSettings, type BatteryMode, type WorkspaceSettingsPatch, type WorkspaceSettingsState } from "./workspace-settings-api";
 import { ADD_MODES } from "./add-from-source";
 import CitationSettings from "./CitationSettings";
@@ -15,12 +16,8 @@ import { CitationKeySettings } from "./citation-keys";
 import { MarkdownExportSettings } from "./markdown-export";
 import { FileSettings } from "./file-names";
 import MergeReview from "./MergeReview";
-import { ZoteroImport } from "./ZoteroImport";
-import { BibLinksSettings, EndNoteSettings } from "./ReferenceManagerSettings";
-import { ZoteroSettings, zoteroWorkspaceOf } from "./ZoteroSyncSettings";
 import { openTagManager } from "./tag-manager-open";
 import { WORKSPACE_COLORS, WORKSPACE_ICONS } from "./WorkspaceSwitcher";
-import type { Mode as ZoteroMode } from "./zotero-sheet-model";
 import { libraryAction } from "./actions-library";
 import { workspaceAction } from "./actions-workspace";
 import { shellUi } from "./actions-shell";
@@ -100,6 +97,7 @@ export default function WorkspaceSettings({
 }) {
   const workspace = workspaces.find((w) => w.id === workspaceId) ?? workspaces[0];
   const ws = useWorkspaceSettings(invoke, workspace?.id ?? "");
+  useContributionPoint(settingsSectionsPoint);
   if (!workspace) return null;
   const id = workspace.id;
   const current = settingsSections("workspace").some((s) => s.id === section) ? section : "workspace";
@@ -139,10 +137,9 @@ export default function WorkspaceSettings({
           </p>
         )}
         {current === "workspace" && <General invoke={invoke} workspace={workspace} ws={ws} onClose={onClose} onChanged={onWorkspacesChanged} onRemoved={onRemoved} />}
-        {current === "zotero" && <Zotero invoke={invoke} workspace={workspace} workspaces={workspaces} info={info} settings={settings} onSettings={onSettings} onWorkspace={onWorkspace} onChanged={onWorkspacesChanged} />}
-        {/* The other reference managers this workspace follows; each shows nothing until one is set up. */}
-        {current === "zotero" && <EndNoteSettings invoke={invoke} workspaceId={workspace.id} />}
-        {current === "zotero" && <BibLinksSettings invoke={invoke} workspaceId={workspace.id} />}
+        {/* Reference managers (org.key.zotero, org.key.endnote, org.key.bibtex): Zotero, then the
+            others this workspace follows, each showing nothing until one is set up. */}
+        {current === "zotero" && contributedSettingsSections("workspace", "zotero").map(({ id: key, render }) => <Fragment key={key}>{render({ workspaces, workspaceId: id, invoke, info, settings, onSettings, onWorkspace, onWorkspacesChanged })}</Fragment>)}
         {current === "indexing" && <Indexing invoke={invoke} workspaceId={id} ws={ws} />}
         {current === "citations" && (
           <>
@@ -302,101 +299,6 @@ function General({ invoke, workspace, ws, onClose, onChanged, onRemoved }: { inv
         </p>
       )}
     </>
-  );
-}
-
-/** Zotero imports into, and syncs with, any workspace: the dedicated one (the folder named
- * Zotero, as before) or this one. */
-function Zotero({
-  invoke,
-  workspace,
-  workspaces,
-  info,
-  settings,
-  onSettings,
-  onWorkspace,
-  onChanged,
-}: {
-  invoke: Invoke;
-  workspace: WorkspaceSummary;
-  workspaces: WorkspaceSummary[];
-  info: AppInfo;
-  settings: AppSettings;
-  onSettings: (patch: Partial<AppSettings>) => void;
-  onWorkspace: (id: string) => void;
-  onChanged: () => void;
-}) {
-  const [importing, setImporting] = useState<{ mode?: ZoteroMode; current?: ZoteroOptions | null; target?: string } | null>(null);
-  const zotero = zoteroWorkspaceOf(workspaces);
-  // Whether this workspace has Zotero's items of its own (imported or kept in sync).
-  const [own, setOwn] = useState<boolean>();
-  useEffect(() => {
-    let live = true;
-    void Promise.all([
-      (libraryAction("library.zotero.pluginStatus", { workspaceId: workspace.id }) as Promise<ZoteroSyncStatus>).catch(() => undefined),
-      (libraryAction("library.zotero.status", { workspaceId: workspace.id }) as Promise<ZoteroStatus>).catch(() => undefined),
-    ]).then(([sync, imported]) => live && setOwn(!!sync?.configured || !!imported?.at));
-    return () => {
-      live = false;
-    };
-  }, [invoke, workspace.id, importing]);
-  // One sheet at a time: the import dialogue takes the place of this page.
-  if (importing)
-    return (
-      <div className="kx-settings-group kx-settings-zotero-import">
-        <ZoteroImport
-          invoke={invoke}
-          workspaceId={importing.target ?? zotero?.id ?? workspace.id}
-          target={importing.target}
-          initialMode={importing.mode}
-          current={importing.current}
-          onClose={() => setImporting(null)}
-          onDone={() => onChanged()}
-        />
-      </div>
-    );
-  if (zotero?.id === workspace.id)
-    return <ZoteroSettings invoke={invoke} workspaces={[workspace]} info={info} settings={settings} onSettings={onSettings} onOpen={(mode, current) => setImporting({ mode, current })} />;
-  if (own)
-    return (
-      <ZoteroSettings
-        invoke={invoke}
-        workspaces={[workspace]}
-        target={workspace}
-        info={info}
-        settings={settings}
-        onSettings={onSettings}
-        onOpen={(mode, current) => setImporting({ mode, current, target: workspace.id })}
-      />
-    );
-  const found = info.zoteroFound;
-  return (
-    <Group title="Zotero" help="zotero.import-vs-sync" intro="settings.zotero.intro" footer="Key only reads from Zotero. A workspace of its own keeps Zotero’s items apart; this workspace can take them too.">
-      {zotero && (
-        <Row label={`Zotero syncs into “${zotero.name}”`} detail={home(zotero.root)} path>
-          <button className="kx-settings-button" onClick={() => onWorkspace(zotero.id)}>
-            Edit its settings
-          </button>
-        </Row>
-      )}
-      {!zotero && (
-        <Row label="Import into a Zotero workspace" detail={found ? "Creates a workspace named Zotero for what comes from Zotero" : "No Zotero library found on this Mac"}>
-          <button className="kx-settings-button" disabled={!found} onClick={() => setImporting({ mode: "import" })}>
-            Import…
-          </button>
-        </Row>
-      )}
-      <Row label={`Import into “${workspace.name}”`} help="zotero.this-workspace" detail={found ? "Adds Zotero’s items to this workspace; what is here already stays" : "No Zotero library found on this Mac"}>
-        <button className="kx-settings-button" disabled={!found} onClick={() => setImporting({ mode: "import", target: workspace.id })}>
-          Import…
-        </button>
-      </Row>
-      <Row label={`Keep “${workspace.name}” in sync`} detail={found ? "Follows what you change in Zotero, through the Key Sync plugin" : "No Zotero library found on this Mac"}>
-        <button className="kx-settings-button" disabled={!found} onClick={() => setImporting({ mode: "sync", target: workspace.id })}>
-          Set up…
-        </button>
-      </Row>
-    </Group>
   );
 }
 

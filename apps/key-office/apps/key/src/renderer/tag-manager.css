@@ -921,7 +921,7 @@
   border: 0;
   border-radius: 50%;
   background: transparent;
-  color: var(--kx-text-3);
+  color: var(--kx-text-2);
 }
 .kx-tm-member > button:hover {
   background: var(--kx-fill-2);

@@ -35,6 +35,10 @@ pub const THEME_TOKENS: &[(&str, TokenKind)] = &[
     ("kx-line-strong", Color),
     ("kx-fill", Color),
     ("kx-fill-2", Color),
+    ("kx-field-bg", Color),
+    ("kx-field-border", Color),
+    ("kx-field-placeholder", Color),
+    ("kx-field-focus", Color),
     ("kx-sidebar-selected", Color),
     ("kx-accent", Color),
     ("kx-accent-ink", Color),
@@ -463,6 +467,10 @@ pub fn key_default(appearance: Appearance, token: &str) -> Option<&'static str> 
         ("kx-code-ink", "#c42f25"),
         ("kx-line", "rgb(0 0 0 / 0.07)"),
         ("kx-line-content", "rgb(0 0 0 / 0.44)"),
+        ("kx-field-bg", "#ffffff"),
+        ("kx-field-border", "rgb(0 0 0 / 0.44)"),
+        ("kx-field-placeholder", "#6b6b70"),
+        ("kx-field-focus", "#0a6cff"),
     ];
     let dark = [
         ("kx-bg", "#1e1e20"),
@@ -479,6 +487,10 @@ pub fn key_default(appearance: Appearance, token: &str) -> Option<&'static str> 
         ("kx-code-ink", "#ff6961"),
         ("kx-line", "rgb(255 255 255 / 0.07)"),
         ("kx-line-content", "rgb(255 255 255 / 0.35)"),
+        ("kx-field-bg", "rgb(255 255 255 / 0.055)"),
+        ("kx-field-border", "rgb(255 255 255 / 0.36)"),
+        ("kx-field-placeholder", "#929299"),
+        ("kx-field-focus", "#3d8bff"),
     ];
     let table: &[(&str, &str)] = if appearance == Appearance::Light { &light } else { &dark };
     table.iter().find(|(n, _)| *n == token).map(|(_, v)| *v)
@@ -515,6 +527,13 @@ pub fn contrast_checks(theme: &Theme, strict: bool) -> Vec<ContrastCheck> {
         }
     }
     pairs.push(("kx-accent-ink", "kx-accent", 4.5));
+    // Text fields: the placeholder reads as text (4.5:1 on the field), and the field's edge
+    // and its focused edge are visible on every surface it sits on (3:1, WCAG 1.4.11).
+    pairs.push(("kx-field-placeholder", "kx-field-bg", 4.5));
+    for bg in &surfaces {
+        pairs.push(("kx-field-border", bg, 3.0));
+        pairs.push(("kx-field-focus", bg, 3.0));
+    }
     if strict {
         for bg in &surfaces {
             pairs.push(("kx-line-content", bg, 3.0));

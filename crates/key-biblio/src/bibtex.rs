@@ -659,7 +659,7 @@ fn names_field(creators: &[&Creator], etal: bool, encode: &dyn Fn(&str) -> Strin
 }
 
 /// Braces in a value must balance; if escaping left them unbalanced, drop them.
-pub(crate) fn balanced(value: String) -> String {
+pub fn balanced(value: String) -> String {
     let mut depth = 0i32;
     let mut escaped = false;
     for c in value.chars() {

@@ -88,7 +88,7 @@ pub fn dispatch(library: &Library, command: &str, args: &Json, root: &Path) -> O
             }
             match arg::<Option<PathBuf>>(args, "path")? {
                 Some(path) => {
-                    key_biblio::autoexport::write_atomic(&path, &text)?;
+                    key_biblio::export::write_atomic(&path, &text)?;
                     json_output(json!({ "count": count, "path": path }))
                 }
                 None => json_output(json!({ "count": count, "text": text })),

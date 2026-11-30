@@ -3,7 +3,7 @@ use common::{exact, rejected};
 use serde_json::json;
 
 #[test]
-fn bibliography_key_and_autoexport_actions_prepare_exact_existing_commands() {
+fn bibliography_and_key_actions_prepare_exact_existing_commands() {
     exact(&[
         ("library.bibliography.preview", "store_biblio_preview", json!({"path":null,"text":"@a{x,}","fileName":null,"format":null})),
         ("library.bibliography.import", "store_biblio_import", json!({"text":"[]","fileName":"c.json","format":"csl-json","options":{"collectionId":"c"}})),
@@ -21,11 +21,6 @@ fn bibliography_key_and_autoexport_actions_prepare_exact_existing_commands() {
         ("library.citationKey.pattern", "store_citation_key_pattern", json!({})),
         ("library.citationKey.setPattern", "store_citation_key_pattern", json!({"pattern":"[auth][year]","regenerate":true})),
         ("library.citationKey.preview", "store_citation_key_preview", json!({"pattern":"[auth]"})),
-        ("library.autoExport.targets", "store_autoexport_targets", json!({})),
-        ("library.autoExport.save", "store_autoexport_save", json!({"target":{"path":"/x.bib"}})),
-        ("library.autoExport.remove", "store_autoexport_remove", json!({"id":"t"})),
-        ("library.autoExport.run", "store_autoexport_run", json!({"id":"t"})),
-        ("library.autoExport.run", "store_autoexport_run", json!({})),
     ]);
 }
 
@@ -38,7 +33,5 @@ fn bibliography_actions_reject_ambiguous_or_open_inputs() {
         ("library.citationKey.pattern", json!({"pattern":"[auth]"})),
         ("library.citationKey.setPattern", json!({})),
         ("library.citationKey.pin", json!({"id":"s"})),
-        ("library.autoExport.save", json!({})),
-        ("library.autoExport.run", json!({"id":3})),
     ]);
 }

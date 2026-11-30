@@ -306,7 +306,8 @@ Interface colours come only from theme tokens; see [`apps/key-office/CLAUDE.md`]
 | [`crates`](crates/) | PDFium services, indexing, embeddings, Zotero import and the shared runtime |
 | [`integrations/zotero-key-sync`](integrations/zotero-key-sync/) | The Key Sync plugin for Zotero |
 | [`extensions/key-reference`](extensions/key-reference/) | Scholarly metadata providers and scheduling |
-| [`experiments/gpui-pdf-reader`](experiments/gpui-pdf-reader/) | A frozen native GPUI reader, kept as a reference |
+| [`plugins`](plugins/) | Plugin manifests and first-party WASM plugin packages |
+| [`crates/key-plugin-host`](crates/key-plugin-host/) | The WebAssembly plugin host (wasmtime), supervised by main |
 | [`tests`](tests/) | Shared fixtures (PDFs, recorded OpenAlex responses) |
 
 ### Further reading

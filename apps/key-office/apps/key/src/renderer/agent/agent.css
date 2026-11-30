@@ -76,7 +76,7 @@
 }
 .kx-agent-search:focus-within { box-shadow: 0 0 0 3px var(--kx-accent-soft); }
 .kx-agent-search input { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; color: var(--kx-text); font: inherit; font-size: var(--kx-font-size-body); }
-.kx-agent-search input::placeholder { color: var(--kx-text-3); }
+.kx-agent-search input::placeholder { color: var(--kx-field-placeholder); }
 .kx-agent-search input::-webkit-search-cancel-button { display: none; }
 .kx-agent-thread-list { flex: 1; min-height: 0; overflow: auto; padding-bottom: var(--kx-space-2); }
 .kx-agent-section { display: flex; align-items: center; height: var(--kx-row-h); padding: var(--kx-space-2) var(--kx-space-4) 0; font-size: var(--kx-font-size-caption); font-weight: var(--kx-weight-semibold); color: var(--kx-text-2); }
@@ -329,7 +329,7 @@
   font: inherit; line-height: 1.45; min-height: 24px; overflow-y: hidden; box-sizing: border-box; width: 100%;
 }
 .kx-agent-composer textarea:focus-visible, .kx-agent-picker-search input:focus-visible, .kx-agent-search input:focus-visible { outline: none; }
-.kx-agent-composer textarea::placeholder { color: var(--kx-text-3); }
+.kx-agent-composer textarea::placeholder { color: var(--kx-field-placeholder); }
 .kx-agent-composer-bar { display: flex; align-items: center; gap: var(--kx-space-1); min-width: 0; }
 .kx-agent-chips { display: flex; flex-wrap: wrap; gap: var(--kx-space-1); padding: 0 0 var(--kx-space-1); min-width: 0; }
 .kx-agent-chip {
@@ -388,7 +388,7 @@
 .kx-agent-picker-body { display: flex; flex-direction: column; min-height: 0; }
 .kx-agent-picker-search { display: flex; align-items: center; gap: var(--kx-space-1_5); flex: none; height: var(--kx-control-h); margin-bottom: var(--kx-space-1); padding: 0 var(--kx-space-2); color: var(--kx-text-2); border-bottom: 0.5px solid var(--kx-line); }
 .kx-agent-picker-search input { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; color: var(--kx-text); font: inherit; }
-.kx-agent-picker-search input::placeholder { color: var(--kx-text-3); }
+.kx-agent-picker-search input::placeholder { color: var(--kx-field-placeholder); }
 .kx-agent-picker-list { overflow: auto; min-height: 0; outline: none; }
 .kx-agent-picker-group + .kx-agent-picker-group { margin-top: var(--kx-space-1); padding-top: var(--kx-space-1); border-top: 0.5px solid var(--kx-line); }
 .kx-agent-picker-header { display: flex; align-items: center; gap: var(--kx-space-2); height: var(--kx-row-h); padding: 0 var(--kx-space-2); min-width: 0; }

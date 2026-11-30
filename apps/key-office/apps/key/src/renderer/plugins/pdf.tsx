@@ -8,6 +8,7 @@ import { provideSeam } from "../contributions/seams";
 import { findPdfs, type PdfFinder } from "../find-pdf";
 import { WEB_BAR_HEIGHT } from "../../shared/browser-layout";
 import type { WebBarState } from "../BrowserBar";
+import ReadingMode, { useTypography } from "../ReadingMode";
 
 const OWNER = "org.key.pdf";
 
@@ -27,3 +28,12 @@ contributeHost(OWNER, { id: "find-pdf-banner", slot: "web.chrome", order: 20 }, 
 });
 // Finding PDFs for sources added from elsewhere (database search's results).
 provideSeam<PdfFinder>(OWNER, "org.key.pdf.find", { findPdfs });
+
+/** `org.key.pdf.reading`: the Find PDF banner and reading mode, for a full text shown inside
+ *  another view (a review's full-text pane and reader). */
+export interface PdfReading {
+  FindPdfBanner: typeof FindPdfBanner;
+  ReadingMode: typeof ReadingMode;
+  useTypography: typeof useTypography;
+}
+provideSeam<PdfReading>(OWNER, "org.key.pdf.reading", { FindPdfBanner, ReadingMode, useTypography });

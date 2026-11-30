@@ -32,4 +32,12 @@ export const shellSpecimens = {
   "shell-inbox": shell("inbox"),
   // Database search on its sample data (org.key.literature's gate).
   "shell-db-search": shell("databases"),
+  // Feeds & alerts over the Inbox: what is followed, by kind, and how long items are kept.
+  "shell-feeds": shell("inbox"),
+  // A review's overview in screening: its tab, the sidebar's Reviews row and PRISMA (org.key.review's gate).
+  "shell-review": shell("review", { entityId: "rv-1", title: "Movement and health" }),
+  // Its title-and-abstract screening, opened from the overview (the screening keys' screen).
+  "shell-review-screening": shell("review", { entityId: "rv-1", title: "Movement and health" }),
+  // The Zotero sheet over the library (org.key.zotero's gate).
+  "shell-zotero-sheet": shell("sources"),
 } satisfies Record<string, ShellSpecimen>;

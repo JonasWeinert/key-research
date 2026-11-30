@@ -54,6 +54,8 @@ impl IntoStore for Class {
 /// The plugin a host command belongs to, by command family (plugins.md §1's layer map).
 /// Kernel commands (status, undo, settings, power, workspace identity) are not booked.
 pub fn plugin_for_command(command: &str) -> Option<&'static str> {
+    // The Inbox's old `feeds_*` item commands are the library's.
+    let command = crate::backend::inbox_commands::canonical(command);
     const FAMILIES: &[(&str, &str)] = &[
         ("store_database_", "org.key.databases"),
         ("store_formula_", "org.key.databases"),
@@ -330,6 +332,10 @@ mod tests {
     fn commands_are_booked_to_the_plugins_of_the_layer_map() {
         assert_eq!(plugin_for_command("store_database_window"), Some("org.key.databases"));
         assert_eq!(plugin_for_command("feeds_refresh"), Some("org.key.feeds"));
+        // The Inbox is the library's, under its old names too.
+        for command in ["inbox_items", "inbox_set", "inbox_counts", "feeds_items", "feeds_mark_read", "feeds_counts"] {
+            assert_eq!(plugin_for_command(command), Some("org.key.library"), "{command}");
+        }
         assert_eq!(plugin_for_command("store_fill_run_answer"), Some("org.key.fill"));
         assert_eq!(plugin_for_command("store_openalex_refresh"), Some("org.key.metadata"));
         assert_eq!(plugin_for_command("store_index_control"), Some("org.key.search"));

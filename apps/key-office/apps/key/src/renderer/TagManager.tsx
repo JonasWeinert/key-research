@@ -6,6 +6,7 @@ import { libraryAction } from "./actions-library";
 // the host (`store_tag_plan`), applied as one store transaction (`store_tag_apply_many`)
 // and can be undone. The tree moves at once (the host's answer replaces the guess) and the
 // suggestions are read again in the background.
+import { useAnchoredOverlay } from "@key/design-system/anchored";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
@@ -824,6 +825,8 @@ function RowMenu({
   onShow: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  // At the pointer, lifted out of the (possibly animating) sheet and kept on screen.
+  useAnchoredOverlay(true, ref, { x: menu.x, y: menu.y }, { gap: 2 });
   const close = useRef(onClose);
   close.current = onClose;
   useEffect(() => {
@@ -848,13 +851,8 @@ function RowMenu({
       {label}
     </button>
   );
-  // The sheet is the menu's frame (it may be transformed while it animates).
-  const frame = (ref.current?.offsetParent ?? document.querySelector(".kx-tag-manager"))?.getBoundingClientRect();
-  const left = menu.x - (frame?.left ?? 0),
-    top = menu.y - (frame?.top ?? 0);
-  const style = { left: Math.min(left, (frame?.width ?? window.innerWidth) - 230), top: Math.min(top, (frame?.height ?? window.innerHeight) - 360) };
   return (
-    <div ref={ref} className="kx-tm-menu" role="menu" style={style}>
+    <div ref={ref} className="kx-tm-menu" role="menu">
       {one && item("Rename", onRename)}
       {menu.tags.length > 1 && item(`Merge ${menu.tags.length} tags…`, () => onPanel({ mode: "merge", tags: menu.tags }))}
       {item("Nest under…", () => onPanel({ mode: "nest", tags: menu.tags }))}

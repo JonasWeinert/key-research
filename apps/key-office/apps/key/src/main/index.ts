@@ -26,7 +26,7 @@ import { join, resolve, basename, dirname, extname } from "node:path";
 import { randomUUID } from "node:crypto";
 import { access, copyFile, mkdtemp, readdir, readFile, realpath, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { AiService } from "./ai/service";
+import { AI_COMPLETION_SEAM, AiService, type AiCompletionSeam } from "./ai/service";
 import { secrets as secretStore } from "./services/setup";
 import { KernelClient, hasKernel, kernel, useKernel } from "./kernel/client";
 import { EventBus } from "./kernel/bus";
@@ -45,20 +45,18 @@ import { LinkedFolders } from "./linked-folders";
 import { WebSearch } from "./web-search";
 import { publicSettings, type KeyedServices } from "./services";
 import { hostKeyRequests, onWebProvidersChanged, pushHostKeys, startKeyedServices } from "./services/setup";
-import { startZoteroPluginSync } from "./zotero-sync";
-import { startEndnoteSync } from "./endnote-sync";
-import { startBibSync } from "./bib-sync";
 import { registerAddFromSource } from "./add-from-source";
 import { Registry, type WorkspaceInfo } from "./workspaces";
 import { OfficeActions } from "./office-actions";
 import { ActionCatalogueService, DESTRUCTIVE_ACTIONS } from "./actions";
-import { MainPlugins } from "./app-plugins";
+import { PACKAGE_MAIN_ACTIONS, MainPlugins } from "./app-plugins";
 import { WorkspaceActions, requireWorkspaceActionOwner } from "./actions-workspace";
 import { commandNotifications } from "./actions-events";
 import { registerActionIpc } from "./actions-ipc";
 import { RendererActionRouter, registerRendererActionReplies, rendererActionTarget } from "./actions-routing";
 import { UiActions, type UiWindowHost } from "./actions-ui";
 import type { OsOpenDialog, OsSaveDialog } from "../shared/actions-os";
+import { unwrapActionReply } from "../shared/actions";
 import { paneHistoryEntry as paneEntry, stepPaneHistory } from "./actions-pane-history";
 import { groupLayoutActions } from "./actions-group-layout";
 import { tabLayoutActions } from "./actions-tab-layout";
@@ -82,6 +80,8 @@ import { devPluginFolders, loadDevPlugin } from "./plugin-runtime/dev-loader";
 import { fileSettingsStore, startPluginHost } from "./plugin-runtime/ipc";
 import { connectKernel, gateBridge } from "./plugin-runtime/kernel-wiring";
 import { KernelGate } from "./kernel/gate";
+import { workspaceSheet } from "./kernel/workspace-sheet";
+import { WasmPluginHost, packageFolders } from "./plugin-runtime/wasm-host";
 import { POOL_SCHEME_PRIVILEGES } from "./plugin-runtime/sandbox";
 import { WEBVIEW_SCHEME_PRIVILEGES } from "./plugin-runtime/webview";
 import { deliverDeepLinks, listenForDeepLinks } from "./deep-links";
@@ -94,6 +94,7 @@ import { properUrlOf, ProxyService, withLibraryAccess, type ProxyOp } from "./br
 import { proxyForHost, toProxy } from "./browser/proxies";
 import { AccessRoute } from "./access-route";
 import { browserExtensionApi } from "./browser-bridge/sources";
+import { BrowserContributions, capabilityPhrase, contributionsApi, type BrowserManifest } from "./plugin-runtime/browser-contributions";
 import { watchExtensionBuild } from "./browser-bridge/reload";
 import { BrowserBridge, type PersonNeeded } from "./browser-bridge/bridge";
 import { activateBrowser, bridgeBrowser, installedBridgeBrowsers, openInBrowser } from "./browser-bridge/browsers";
@@ -556,6 +557,7 @@ function dismissSearchPreview(sourceViewId: string) {
 }
 const preload = join(__dirname, "../preload/index.js");
 let pluginHost: ReturnType<typeof startPluginHost> | undefined;
+let wasmHost: WasmPluginHost | undefined;
 const renderer = join(__dirname, "../renderer");
 /** The icon kind a view's tab shows. */
 function viewKind(v: OwnedView | undefined) {
@@ -872,7 +874,6 @@ const openWith = (path: string, application?: string) => {
   if (!fileOpenIn) throw Error("Open in is not ready");
   return application === undefined ? fileOpenIn.menu(path) : fileOpenIn.open(path, application);
 };
-let zoteroPlugin: ReturnType<typeof startZoteroPluginSync> | undefined;
 /** The shell's tab verbs for a window: the legacy key:tab-action handler and the typed ui.*
  *  actions (shared/actions-ui-verbs.ts) both run them here. Set once the shell is ready. */
 let shellVerb: ((w: ShellWindow, action: string, p: any) => Promise<unknown>) | undefined;
@@ -937,7 +938,12 @@ function uiHost(w: ShellWindow): UiWindowHost {
     openPath: path => openPath(path),
     revealPath: path => revealPath(path),
     openWith: async (path, app) => openWith(path, app),
-    zoteroPlugin: async op => { if (!zoteroPlugin) throw Error("Zotero sync is not ready"); return zoteroPlugin.plugin(op); },
+    zoteroPlugin: async op => {
+      // org.key.zotero's main half provides it while the plugin is on.
+      const zotero = appPlugins.service<{ plugin(op: unknown): Promise<unknown> }>("org.key.zotero.plugin");
+      if (!zotero) throw Error("Zotero is turned off in Settings › Plugins");
+      return zotero.plugin(op);
+    },
     osService: (action, request, decision) => osService(w, action, request, decision),
   };
   uiHosts.set(w, host);
@@ -2349,7 +2355,7 @@ async function zoteroLinkedWorkspaces() {
 async function importZotero(options?: Record<string, unknown>) {
   const { proxies, workspaceId, ...rest } = options ?? {};
   const workspace = await zoteroWorkspace(workspaceId);
-  const report = await registry.invoke("store_import_zotero", rest, workspace.id);
+  const report = await zoteroAction("library.zotero.import", { workspaceId: workspace.id, ...rest });
   emit("library-changed");
   if (proxies) await importLibraryProxies({ dataDir: typeof rest.dataDir === "string" ? rest.dataDir : undefined, follow: true }).catch(() => undefined);
   return { workspace, report };
@@ -2367,12 +2373,15 @@ async function importLibraryProxies({ zotero = true, connector = true, dataDir, 
 /** While Zotero sync is on, asks the Zotero workspace to sync; its host only reads
  *  zotero.sqlite again when the file changed. Nothing runs before a first import. */
 let zoteroSyncing = false;
+/** One of org.key.zotero's actions, run as the plugin: the kernel refuses it while Zotero is off. */
+const zoteroAction = (name: string, params: Record<string, unknown>, background = false) =>
+  actionCatalogue.replyAs({ kind: "plugin", pluginId: "org.key.zotero" }, name, params, { background }).then(unwrapActionReply);
 async function syncZotero(force = false) {
-  if (zoteroSyncing || !appSettings?.get().zoteroSync) return;
+  if (zoteroSyncing || !appSettings?.get().zoteroSync || !appPlugins.isActive("org.key.zotero")) return;
   zoteroSyncing = true;
   try {
     for (const workspace of await zoteroLinkedWorkspaces()) {
-      const result: any = await registry.invoke("store_zotero_sync", { force }, workspace.id).catch((e) => console.warn("Zotero sync:", e));
+      const result: any = await zoteroAction("library.zotero.sync", { workspaceId: workspace.id, force }, !force).catch((e) => console.warn("Zotero sync:", e));
       if (result?.ran) emit("library-changed");
     }
     // Proxies added in Zotero (or its Connector) follow, now and then.
@@ -3346,7 +3355,8 @@ async function restoredView(saved: SavedView): Promise<OwnedView | undefined> {
       if (!record) return undefined;
     }
     if (section === "note" && !(await registry.invoke("store_note", { id: saved.noteId }, workspaceId))) return undefined;
-    if (section === "canvas" && !(await registry.invoke("store_canvas", { id: saved.canvasId }, workspaceId))) return undefined;
+    // A canvas tab comes back only while org.key.canvas is on (its host command is refused while it is off).
+    if (section === "canvas" && !(await registry.invoke("store_canvas", { id: saved.canvasId }, workspaceId).catch(() => null))) return undefined;
     if ((section === "source" || section === "webpage") && !(await registry.invoke("store_source", { id: saved.sourceId }, workspaceId))) return undefined;
     if (section === "file" && !(await registry.invoke("store_linked_file", { id: saved.fileId }, workspaceId))) return undefined;
     if (ENTITY_SECTIONS.includes(section) && !(await registry.invoke(ENTITY_COMMAND[section], { id: saved.entityId }, workspaceId))) return undefined;
@@ -3876,7 +3886,13 @@ else
       // The kernel authority (crates/key-kernel): every action call is decided there; while it
       // is down nothing runs, a notice says so, and it restarts by itself.
       const secretsChoice = await preferredBackend({ env: process.env, platform: process.platform, isPackaged: app.isPackaged, bundlePath: process.platform === "darwin" ? resolve(app.getPath("exe"), "../../..") : undefined });
+      // Key's own WASM plugins (plugins/packages, K8): declared to the kernel, run by key-plugin-host.
+      const wasmPackages = app.isPackaged ? join(process.resourcesPath, "plugin-packages") : join(root, "plugins/packages");
+      const wasmHostExecutable = process.env.KEY_PLUGIN_HOST_EXECUTABLE ?? (app.isPackaged ? join(process.resourcesPath, "backend/key-plugin-host") : join(root, "apps/key/src-tauri/target/debug/key-plugin-host"));
+      // Workspace hosts reach the `metadata.extractors` seam on the plugin host's socket.
+      if (existsSync(wasmHostExecutable)) process.env.KEY_PLUGIN_HOST_SOCKET ??= join(app.getPath("userData"), "plugin-host", "extract.sock");
       kernelClient = new KernelClient({
+        firstPartyPackages: packageFolders(wasmPackages),
         executable: process.env.KEY_KERNEL_EXECUTABLE ?? (app.isPackaged ? join(process.resourcesPath, "backend/key-kernel-host") : join(root, "apps/key/src-tauri/target/debug/key-kernel-host")),
         dataDir: join(app.getPath("userData"), "kernel"),
         // The first-party manifests; the packages' (plugins/org.key.*/manifest.json) sit beside them.
@@ -3987,7 +4003,13 @@ else
         completed: async (dispatch, workspaceId, result) => { await notifyCommand(dispatch.command, dispatch.args, result, workspaceId); await linkedFolders?.afterCommand(dispatch.command, dispatch.args, result, workspaceId); },
         desktop: (command, args, workspaceId, options) => { const request = fileRequest(command, args, options); return registry.invoke(command, request.args, workspaceId, request.options); },
         office: officeActions,
-        main: workspaceActions,
+        // Main's own workspace actions, and packages' main-side actions (their main/plugin.ts).
+        main: {
+          handles: (name) => workspaceActions.handles(name) || appPlugins.handlesAction(name),
+          list: async (workspaceId) => [...await workspaceActions.list(workspaceId), ...appPlugins.actionSpecs()],
+          run: (name, params, options) => appPlugins.handlesAction(name) ? appPlugins.runAction(name, params, options) : workspaceActions.run(name, params, options),
+          packageActions: () => PACKAGE_MAIN_ACTIONS,
+        },
         ui: new UiActions({
           windows: () => liveShells().map(uiHost),
           renderer: (name, params) => rendererActionRouter.run(name, params),
@@ -4049,13 +4071,31 @@ else
       if (testMode) (globalThis as { __keyShows?: () => unknown }).__keyShows = () => slideShows.list();
       // Third-party JS plugins: off unless the developer flag names packages (plugin-runtime/).
       const devFolders = devPluginFolders();
+      // One gate for every sandboxed runtime: each takes the `<pluginId>.*` route for its own plugins.
+      let wasmManifests: BrowserManifest[] = [];
+      // A plugin's first call in a workspace asks the person in Key's sheet (Q13, K9).
+      const runtimeGate = new KernelGate(actionCatalogue, workspaceSheet({
+        window: () => BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0],
+        pluginName: (id) => wasmManifests.find((m) => m.id === id)?.name ?? (pluginHost?.runtime.manifest(id) as { name?: string } | undefined)?.name ?? id,
+        workspaceName: (id) => knownWorkspaces.find((w) => w.id === id)?.name ?? id,
+      }));
+      // WASM plugins (crates/key-plugin-host), on the kernel's grants, limits and ledger.
+      wasmHost = new WasmPluginHost({
+        executable: wasmHostExecutable, kernel: kernelClient, gate: runtimeGate,
+        packages: [wasmPackages], socket: process.env.KEY_PLUGIN_HOST_SOCKET,
+        log: (pluginId, level, message) => console.log(`[plugin ${pluginId}] ${level}: ${message}`),
+        crashed: (pluginId, message, quarantined) => notify("error", quarantined ? `${pluginId} stopped after crashing repeatedly.` : `${pluginId} stopped with an error.`, message),
+      });
+      if (wasmHost.available()) void wasmHost.start().then(({ plugins, issues }) => {
+        wasmManifests = plugins.map((p) => p.manifest as BrowserManifest); for (const issue of issues) console.error(`[plugins] ${issue}`); }).catch((error) => console.error(`[plugins] The WASM plugin host could not start: ${error instanceof Error ? error.message : error}`));
+      app.on("will-quit", () => void wasmHost?.stop());
       if (devFolders.length) {
         const loaded = await Promise.allSettled(devFolders.map((folder) => loadDevPlugin(folder)));
         for (const failed of loaded) if (failed.status === "rejected") console.error(`[plugins] ${failed.reason instanceof Error ? failed.reason.message : failed.reason}`);
         const catalogue = actionCatalogue;
         const ledger = kernelClient;
         // Every call from a plugin's worker or webview goes through the kernel's decide.
-        const gate = new KernelGate(catalogue);
+        const gate = runtimeGate;
         const plugins = loaded.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
         pluginHost = startPluginHost({
           preloadDir: dirname(preload),
@@ -4109,7 +4149,7 @@ else
         browserBridge = await new BrowserBridge({
           file: join(app.getPath("userData"), "browser-bridge.json"),
           incoming: join(browserCache(), "from-browser"),
-          extension: browserExtensionApi({
+          extension: { ...browserExtensionApi({
             workspaces: () => knownWorkspaces.map(({ id, name }) => ({ id, name })),
             invoke: (c, a, w) => registry.invoke(c, a, w),
             action: (name, params) => actionCatalogue.run(name, params),
@@ -4121,7 +4161,20 @@ else
             },
             changed: () => emit("library-changed"),
             theme: () => themes.extensionTheme(),
-          }),
+          }), ...contributionsApi(new BrowserContributions({
+            // The add-on's plugin contributions (K8): data only, run in Key, granted per site.
+            manifests: async () => {
+              const on = new Set((await kernelClient!.plugins()).plugins.filter((p) => p.state !== "disabled" && p.state !== "declared").map((p) => p.id));
+              const workers = pluginHost ? pluginHost.runtime.runningIds().map((id) => pluginHost!.runtime.manifest(id) as unknown as BrowserManifest | undefined).filter((m): m is BrowserManifest => !!m) : [];
+              return [...wasmManifests, ...workers].filter((m) => on.has(m.id));
+            },
+            kernel: kernelClient!, gate: runtimeGate,
+            confirm: async (plugin, origin, capabilities) => (await dialog.showMessageBox({
+              type: "question", buttons: ["Allow", "Don’t Allow"], defaultId: 0, cancelId: 1,
+              message: `Allow “${plugin}” on ${new URL(origin).host}?`,
+              detail: `It can ${capabilityPhrase(capabilities)} on this site. Key remembers your answer for this site.`,
+            })).response === 0,
+          })) },
           developmentReload: !app.isPackaged || process.env.KEY_BROWSER_EXTENSION_RELOAD === "1",
           // The extension's folder for that kind of browser, shown in Finder (until it is in the stores).
           revealExtension: (kind) => {
@@ -4338,6 +4391,8 @@ else
       });
       registerKernelIpc(ipcMain, kernel, (sender) => void shell(sender));
       registerThemeIpc(ipcMain, themes, (sender) => void shell(sender));
+      // The AI service as a seam (org.key.ai is not a package yet): plugins ask for it by name.
+      appPlugins.provideHost(AI_COMPLETION_SEAM, { ask: (request, signal) => ai.ask(request, signal), status: () => ai.status() } satisfies AiCompletionSeam);
       await appPlugins.activate((id) => ({
         directory: join(app.getPath("userData"), "plugins", id), catalogue: actionCatalogue,
         workspaceExists: async (workspaceId) => (await registry.known()).some((workspace) => workspace.id === workspaceId),
@@ -4353,6 +4408,8 @@ else
         },
         appVersion: app.getVersion(),
         workspaces: async () => (await registry.known()).filter((workspace) => !registry.isHidden(workspace.id)).map(({ id, name }) => ({ id, name })),
+        workspaceFolders: async () => (await registry.known()).map(({ id, root }) => ({ id, root })),
+        workspaceParent: () => workspaceParent,
         ask: async (workspaceId, prompt) => {
           const shells = liveShells().filter((shell) => !shell.window.isDestroyed());
           const owner = workspaceId ? shells.find((shell) => shell.workspaceId === workspaceId) : shells.find((shell) => shell.window.isFocused()) ?? shells[0];
@@ -4376,6 +4433,7 @@ else
           return window;
         },
         broadcast: async (command, args) => { await registry.broadcast(command, args); },
+        invoke: (workspaceId, command, args) => registry.invoke(command, args, workspaceId),
       }));
       const stopActionReplies = registerRendererActionReplies(ipcMain, rendererActionRouter, sender => shellBySender(sender)?.window.id);
       app.once("will-quit", () => { stopActionReplies(); rendererActionRouter.dispose(); });
@@ -4396,22 +4454,6 @@ else
           if (command === "workspace_rename") {
             shell(event.sender.id);
             return workspaceActions.rename(workspaceId, String(args?.name ?? ""));
-          }
-          // A screening suggestion: the review host writes the request and checks the answer; the AI client sends it.
-          if (command === "review_ai_suggest") {
-            const request = await registry.invoke<any>("review_ai_request", args, targetWorkspace);
-            const answer = await ai.ask(request);
-            // std-B: the call as made, for the AI-use log (provider, model asked for and reported).
-            const status = ai.status();
-            const call = { provider: status.provider ?? "", providerName: status.providerName ?? "", model: status.model ?? "", modelReported: answer.model ?? "", tokensIn: answer.tokensIn ?? 0, tokensOut: answer.tokensOut ?? 0 };
-            return registry.invoke("review_ai_answer", { ...args, content: answer.content, model: status.model ?? "", call }, targetWorkspace);
-          }
-          if (command === "review_ai_extract") {
-            const { request } = await registry.invoke<any>("review_ai_extract_request", args, targetWorkspace);
-            const answer = await ai.ask(request);
-            const status = ai.status();
-            const call = { provider: status.provider ?? "", providerName: status.providerName ?? "", model: status.model ?? "", modelReported: answer.model ?? "", tokensIn: answer.tokensIn ?? 0, tokensOut: answer.tokensOut ?? 0 };
-            return registry.invoke("review_ai_extract_answer", { ...args, content: answer.content, model: status.model ?? "", call }, targetWorkspace);
           }
           if (ai.handles(command)) return ai.handle(command, args, targetWorkspace);
           if (command === "library_download_pdf") {
@@ -4750,23 +4792,8 @@ else
         await syncZotero(true);
       });
       setInterval(() => void syncZotero(), 30_000);
-      zoteroPlugin = startZoteroPluginSync({
-        invoke: (command, args, workspaceId) => registry.invoke(command, args as Record<string, unknown>, workspaceId),
-        workspaces: zoteroLinkedWorkspaces,
-        changed: () => emit("library-changed"),
-        syncing: (running) => emit("zotero-syncing", running),
-        check: (sender) => void shell(sender),
-      });
-      startEndnoteSync({
-        invoke: (command, args, workspaceId) => registry.invoke(command, args as Record<string, unknown>, workspaceId),
-        workspaces: () => registry.known(),
-        changed: () => emit("library-changed"),
-      });
-      startBibSync({
-        invoke: (command, args, workspaceId) => registry.invoke(command, args as Record<string, unknown>, workspaceId),
-        workspaces: () => registry.known(),
-        changed: () => emit("library-changed"),
-      });
+      // The Key Sync plugin's timer, EndNote's and the .bib links' are their packages' main halves
+      // (plugins/org.key.{zotero,endnote,bibtex}/main/plugin.ts), started with appPlugins.
       registerAddFromSource({
         shellFor: (sender) => {
           const record = bound(sender);

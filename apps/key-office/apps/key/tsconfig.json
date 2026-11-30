@@ -36,7 +36,8 @@
       // Plugin packages live outside this package: their bare imports resolve here.
       "electron": ["../../node_modules/electron/electron.d.ts"],
       "vitest": ["../../node_modules/vitest/dist/index.d.ts"],
-      "@tanstack/react-virtual": ["../../node_modules/@tanstack/react-virtual"]
+      "@tanstack/react-virtual": ["../../node_modules/@tanstack/react-virtual"],
+      "@key/design-system/*": ["../../packages/design-system/src/*"]
     }
   },
   // Plugin packages' ui/, main/ and tests/ (docs/architecture/plugin-packages.md).

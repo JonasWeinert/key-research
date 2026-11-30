@@ -68,6 +68,8 @@ async function tsViolations(manifests) {
  *  the manifests (tools/plugin-packages.mjs). It is how the kernel loads packages, not an import. */
 export const REGISTRATION_BLOCK = /# BEGIN plugin packages[^\n]*\n[\s\S]*?# END plugin packages/g;
 
+const DEV_DEPENDENCIES = /^\[dev-dependencies\][^\n]*\n(?:(?!\[)[^\n]*\n?)*/gm;
+
 async function crateViolations(manifests) {
   const owner = (crate) => manifests.find((m) => (m.owns?.crates ?? []).includes(crate));
   const dirs = await crateDirs();
@@ -75,7 +77,9 @@ async function crateViolations(manifests) {
   const out = [];
   for (const dir of dirs) {
     const crate = dir.split('/').pop();
-    const text = (await readFile(resolve(repo, dir, 'Cargo.toml'), 'utf8')).replace(REGISTRATION_BLOCK, '');
+    // Test-only crates are not a runtime dependency (as `import type` is not): a package's tests
+    // may read files with another area's parsers, which it reaches through a seam at run time.
+    const text = (await readFile(resolve(repo, dir, 'Cargo.toml'), 'utf8')).replace(REGISTRATION_BLOCK, '').replace(DEV_DEPENDENCIES, '');
     for (const [, dep] of text.matchAll(/path\s*=\s*"(?:\.\.\/)+(?:[a-zA-Z0-9._-]+\/)*?([a-z0-9-]+)"/g)) {
       const from = owner(crate), to = owner(dep);
       if (breaks(from, to)) out.push(`${dir} -> ${where.get(dep) ?? dep} (${from.id} -> ${to.id})`);

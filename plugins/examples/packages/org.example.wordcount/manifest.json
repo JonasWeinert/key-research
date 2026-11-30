@@ -1,0 +1,214 @@
+{
+  "manifestVersion": 1,
+  "id": "org.example.wordcount",
+  "name": "Word Count",
+  "version": "0.1.0",
+  "publisher": {
+    "id": "org.example",
+    "name": "Example"
+  },
+  "description": "Counts the words and reading time of a selection or a library source.",
+  "license": "MIT",
+  "layer": "user",
+  "keyApi": "^0.1",
+  "runtime": {
+    "kind": "wasm",
+    "component": "wordcount.wasm",
+    "world": "key:plugin/plugin@0.1.0"
+  },
+  "permissions": [
+    {
+      "permission": {
+        "kind": "actions",
+        "patterns": [
+          "library.source.get"
+        ]
+      },
+      "reason": "Reads a source's title and abstract to count them."
+    },
+    {
+      "permission": {
+        "kind": "browserPage",
+        "capabilities": [
+          "readSelection"
+        ],
+        "sites": [
+          "https://*/*"
+        ]
+      },
+      "reason": "Counts the words you select on a page."
+    }
+  ],
+  "contributes": {
+    "actions": [
+      {
+        "name": "org.example.wordcount.count",
+        "title": "Count Words",
+        "description": "Counts the words of a text.",
+        "mutates": false,
+        "params": {
+          "type": "object",
+          "properties": {
+            "text": {
+              "type": "string"
+            },
+            "selection": {
+              "type": [
+                "object",
+                "string",
+                "null"
+              ]
+            },
+            "url": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "org.example.wordcount.panel",
+        "title": "Word Count Panel",
+        "description": "The side panel's word count for a page.",
+        "mutates": false,
+        "params": {
+          "type": "object",
+          "properties": {
+            "url": {
+              "type": "string"
+            },
+            "selection": {
+              "type": [
+                "object",
+                "string",
+                "null"
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "org.example.wordcount.countSource",
+        "title": "Count a Source's Words",
+        "description": "Counts the words of a source's title and abstract.",
+        "mutates": false,
+        "params": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "workspaceId"
+          ],
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "org.example.wordcount.tag",
+        "title": "Note Length on Save",
+        "description": "Records the length chosen on the Save card.",
+        "mutates": false,
+        "params": {
+          "type": "object",
+          "properties": {
+            "sourceId": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "url": {
+              "type": "string"
+            },
+            "value": {}
+          },
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "object"
+        }
+      }
+    ],
+    "browser": {
+      "pageActions": [
+        {
+          "id": "count",
+          "title": "Count words",
+          "placement": "pill",
+          "action": "org.example.wordcount.count",
+          "matches": [
+            "https://*/*"
+          ],
+          "capabilities": [
+            "readSelection"
+          ],
+          "icon": "text"
+        },
+        {
+          "id": "count-menu",
+          "title": "Count words in selection",
+          "placement": "contextMenu",
+          "action": "org.example.wordcount.count",
+          "matches": [
+            "https://*/*"
+          ],
+          "capabilities": [
+            "readSelection"
+          ]
+        }
+      ],
+      "panelSections": [
+        {
+          "id": "count",
+          "title": "Word count",
+          "matches": [
+            "https://*/*"
+          ],
+          "render": "org.example.wordcount.panel"
+        }
+      ],
+      "saveFields": [
+        {
+          "id": "length",
+          "label": "Length",
+          "input": "choice",
+          "options": [
+            {
+              "value": "short",
+              "label": "Short read"
+            },
+            {
+              "value": "long",
+              "label": "Long read"
+            }
+          ],
+          "matches": [
+            "https://*/*"
+          ],
+          "action": "org.example.wordcount.tag"
+        }
+      ]
+    }
+  },
+  "scheduling": {
+    "share": 5,
+    "idleUnloadSecs": 30,
+    "memoryMb": 8
+  }
+}

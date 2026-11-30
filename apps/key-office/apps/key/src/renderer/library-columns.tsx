@@ -8,7 +8,7 @@ import { KIND_ICON, itemTypeLabel, relativeDate, shortCreators, type Collection,
 import { type PropertyDefinition } from "./PropertySheets";
 import { FormulaValue } from "./formula-display";
 import { indexLabel } from "./SourceInspector";
-import { ZoteroMark, isZoteroSource } from "./zotero-badge";
+import { ZoteroMark, isZoteroSource } from "./zotero-marks";
 import type { Invoke, ZoteroSyncStatus } from "./library-api";
 import { ReadingStatusControl, STATUS_LABEL, statusOf } from "./reading-ui";
 import { useSeam } from "./contributions/seams";

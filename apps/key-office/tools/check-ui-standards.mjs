@@ -7,7 +7,9 @@
 //   height    control and row heights between 16px and 48px sit on the 4px grid (2px allowed
 //             off-grid only for hairline-adjusted heights like 22px);
 //   rows      a hovered or selected list/table row is a full-bleed band, never a rounded box
-//             (menus, popovers, palettes and sidebar source lists are exempt).
+//             (menus, popovers, palettes and sidebar source lists are exempt);
+//   controls  an enabled control (button, select, [role=button]) is never --kx-text-3, the
+//             disabled and decorative colour: quiet actions use --kx-text-2.
 // Only the diff is checked, so old lines never fail. A line or rule containing
 // `ui-standards: allow` (with a reason) is skipped. A stylesheet of document content (canvas
 // cards, the reading mode's reflowed text), whose type the standards exempt, says so once in
@@ -65,6 +67,19 @@ const EXEMPT = /menu|palette|popover|popup|spot|switcher|suggest|sidebar|nav|sou
 const STATE = /:hover|:focus-visible|:focus-within|\[aria-selected|\[aria-current|\[data-selected|\[data-active|\.is-selected|\.selected|\.active/;
 
 /** Parse rules with their line ranges; comments are blanked so lines keep their numbers. */
+/** A selector list split at its own commas, not those inside :is(), :not() and the like. */
+const topLevel = (list) => {
+  const out = [];
+  let depth = 0, from = 0;
+  for (let i = 0; i < list.length; i++) {
+    if (list[i] === "(") depth++;
+    else if (list[i] === ")") depth--;
+    else if (list[i] === "," && depth === 0) (out.push(list.slice(from, i).trim()), (from = i + 1));
+  }
+  out.push(list.slice(from).trim());
+  return out;
+};
+
 export function parseRules(source) {
   const text = source.replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, (ch) => (ALLOW.test(c) ? ch : " ")));
   const rules = [];
@@ -74,7 +89,7 @@ export function parseRules(source) {
     const startOffset = match.index + match[1].length - match[1].trimStart().length;
     const start = text.slice(0, startOffset).split("\n").length;
     const end = start + match[0].trimStart().split("\n").length - 1;
-    rules.push({ selectors: match[1].trim().split(",").map((s) => s.trim()), body: match[2], start, end });
+    rules.push({ selectors: topLevel(match[1].trim()), body: match[2], start, end });
   }
   return rules;
 }
@@ -114,6 +129,18 @@ export function roundedRowProblems(source, changed = null) {
       problems.push({ line: rule.start, message: `rounded row highlight on .${row} (radius ${radius}); rows highlight as a full-bleed band` });
       break;
     }
+  }
+  return problems;
+}
+
+/** Rules for an enabled control that colour its label --kx-text-3 (it reads as disabled). */
+export function faintControlProblems(source, changed = null) {
+  const problems = [];
+  for (const rule of parseRules(source)) {
+    if (ALLOW.test(rule.body) || !/(^|[;{\s])color\s*:\s*var\(--kx-text-3\)/.test(rule.body)) continue;
+    if (changed && ![...changed].some((line) => line >= rule.start && line <= rule.end)) continue;
+    const control = rule.selectors.find((sel) => /(^|[\s>+~(,])(button|select)\b|\[role="?button"?\]/.test(sel) && !/:disabled|\[disabled\]|\[aria-disabled|::?placeholder|>\s*svg\b|\bsvg\s*$/.test(sel));
+    if (control) problems.push({ line: rule.start, message: `${control} is an enabled control coloured --kx-text-3 (it reads as disabled); quiet actions use --kx-text-2` });
   }
   return problems;
 }
@@ -160,6 +187,7 @@ function main() {
       for (const problem of lineProblems(body)) problems.push(`${file}:${index + 1}: ${problem}: ${body.trim()}`);
     });
     for (const { line, message } of roundedRowProblems(source, lines)) problems.push(`${file}:${line}: ${message}`);
+    for (const { line, message } of faintControlProblems(source, lines)) problems.push(`${file}:${line}: ${message}`);
   }
   if (problems.length) {
     console.error(`UI standards (docs/design/ui-standards.md) broken in renderer CSS:\n${problems.map((p) => `  ${p}`).join("\n")}`);

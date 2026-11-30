@@ -474,7 +474,7 @@
   border: 0;
   border-radius: var(--kx-radius-sm);
   background: transparent;
-  color: var(--kx-text-3);
+  color: var(--kx-text-2);
 }
 .kx-citekey button:hover {
   background: var(--kx-fill);

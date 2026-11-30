@@ -8,6 +8,28 @@
 //   filters <WebFilters> → OpenAlex `filter` values
 //   fields → the work fields web search asks for
 //
+// `library.import`: the library's way in for what reference managers bring (org.key.zotero,
+// org.key.endnote, org.key.bibtex):
+//   attachFile {id, path} → the source with the file linked (a download is copied into the
+//     workspace) and queued for indexing
+//   imported → null; sources were added or changed: indexing and OpenAlex lookups start
+//
+// `library.files`: the library's files (library_store.rs):
+//   importFile {path, expectedHash?, collection?} → the import's answer
+//   attachKeeping {id, path} → the source, its new file attached keeping the one it had
+//   wake {what: "indexer" | "hygiene"} → null
+//
+// `metadata.openalex`: the library's paced, keyed OpenAlex requests (openalex.rs) and Crossref:
+//   get {path, params: [[name, value]…]} → {body} or {notFound: true}
+//   crossrefNotice {doi} → the most serious notice Crossref lists ({kind, doi, date, …}) or null
+//
+// `web.identifiers`: a work by its identifier through web search's lookups:
+//   resolve {kind: "doi" | "pmid", value} → the work in web search's result shape, or null
+//
+// `literature.runs`: database search runs (org.key.literature's `db_*` commands, through the
+// host's plugin packages, so refused while it is off), by the command's name:
+//   connectors | runs | run | results | strategy {…the command's arguments} → its answer
+//
 // `library.add`: the library's way in for works found elsewhere (database search), each in web
 // search's result shape (`WebResult`):
 //   has {works: [WebResult…]} → {"<index>": source id} for the works the library has (the
@@ -20,8 +42,12 @@
 //
 // `scheduler.usage`: the kernel's ledger, booking what a plugin's work used
 // (record {plugin, tokens} → null).
+//
+// `bibtex.records`: records files read by key-biblio:
+//   read {content, fileName?} → {format (null when unknown), medline, records: [source input], warnings}
 use super::library_store::Library;
-use super::web_search::{self, StoreLibrary, WebSearch, filters::WebFilters, library::Asked, openalex, types::WebResult};
+use super::web_search::{self, StoreLibrary, WebSearch, filters::WebFilters, identifiers, library::Asked, openalex, types::WebResult};
+use crate::ipc::Output;
 use std::path::PathBuf;
 use key_plugin::{Service, ServiceError};
 use key_safe_http::CancellationToken;
@@ -49,6 +75,129 @@ pub fn openalex(web: Arc<WebSearch>) -> Service {
         }
         "fields" => Ok(json!(openalex::FIELDS)),
         other => Err(ServiceError::from(format!("web.openalex has no method {other}"))),
+    })
+}
+
+fn missing(seam: &str, method: &str) -> ServiceError {
+    ServiceError::from(format!("{seam} has no method {method}"))
+}
+
+fn text<'a>(args: &'a Json, key: &str) -> Result<&'a str, ServiceError> {
+    args[key].as_str().ok_or_else(|| ServiceError::from(format!("Name the {key}")))
+}
+
+pub fn library_files(library: Arc<Library>, root: PathBuf) -> Service {
+    Arc::new(move |method: &str, args: &Json| match method {
+        "importFile" => {
+            let path = PathBuf::from(text(args, "path")?);
+            library.import_file(&path, args["expectedHash"].as_str(), &root, args["collection"].as_str()).map_err(ServiceError::from)
+        }
+        "attachKeeping" => {
+            let path = PathBuf::from(text(args, "path")?);
+            let source = library.attach_keeping(text(args, "id")?, &path, &root)?;
+            serde_json::to_value(source).map_err(|e| ServiceError::from(e.to_string()))
+        }
+        "wake" => {
+            match args["what"].as_str() {
+                Some("hygiene") => library.hygiene.wake(),
+                _ => library.indexer.wake(),
+            }
+            Ok(Json::Null)
+        }
+        other => Err(missing("library.files", other)),
+    })
+}
+
+pub fn metadata_openalex(library: Arc<Library>) -> Service {
+    Arc::new(move |method: &str, args: &Json| match method {
+        "get" => {
+            let path = text(args, "path")?;
+            let params: Vec<(String, String)> = args["params"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|p| Some((p.get(0)?.as_str()?.to_string(), p.get(1)?.as_str()?.to_string())))
+                .collect();
+            let pairs: Vec<(&str, &str)> = params.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
+            match super::openalex::get(path, &pairs, &library.openalex.options()) {
+                Ok(body) => Ok(json!({ "body": body })),
+                Err(super::openalex::Fail::NotFound) => Ok(json!({ "notFound": true })),
+                Err(fail) => Err(ServiceError::from(fail.message())),
+            }
+        }
+        "crossrefNotice" => {
+            let notice = super::hygiene::crossref_notice(text(args, "doi")?, &library.openalex.options().mailto)?;
+            Ok(serde_json::to_value(notice).unwrap_or(Json::Null))
+        }
+        other => Err(missing("metadata.openalex", other)),
+    })
+}
+
+pub fn web_identifiers(web: Arc<WebSearch>) -> Service {
+    Arc::new(move |method: &str, args: &Json| match method {
+        "resolve" => {
+            let kind = match text(args, "kind")? {
+                "doi" => "doi",
+                "pmid" => "pmid",
+                other => return Err(ServiceError::from(format!("Key cannot look up a {other}"))),
+            };
+            let id = key_store::smart_query::Identifier { kind, value: text(args, "value")?.to_string() };
+            let found = identifiers::resolve(&web, &id)?;
+            Ok(found.and_then(|(work, _)| serde_json::to_value(work).ok()).unwrap_or(Json::Null))
+        }
+        other => Err(missing("web.identifiers", other)),
+    })
+}
+
+pub fn literature_runs(plugins: Arc<std::sync::OnceLock<std::sync::Weak<key_plugin::Plugins>>>) -> Service {
+    Arc::new(move |method: &str, args: &Json| {
+        if !matches!(method, "connectors" | "runs" | "run" | "results" | "strategy") {
+            return Err(missing("literature.runs", method));
+        }
+        let command = format!("db_{method}");
+        let plugins = plugins.get().and_then(std::sync::Weak::upgrade).ok_or_else(|| ServiceError::from("Database search is not ready".to_string()))?;
+        match plugins.dispatch(&command, args) {
+            Some(Ok(v)) => Ok(v),
+            Some(Err(e)) => Err(ServiceError::from(e)),
+            None => Err(ServiceError::from(format!("Database search has no {command}"))),
+        }
+    })
+}
+
+pub fn bibtex_records() -> Service {
+    Arc::new(move |method: &str, args: &Json| match method {
+        "read" => {
+            let content = text(args, "content")?;
+            let file_name = args["fileName"].as_str();
+            let Some(format) = key_biblio::detect(content, file_name) else { return Ok(json!({ "format": null })) };
+            if format == key_biblio::Format::Medline {
+                let (records, _) = key_biblio::medline::parse(content.trim_start_matches('\u{feff}'), &|_, _| {});
+                let sources: Vec<_> = records.into_iter().map(|r| r.source).collect();
+                return Ok(json!({ "format": format.label(), "medline": true, "records": sources, "warnings": [] }));
+            }
+            let parsed = key_biblio::parse(content, format, &|_, _| {})?;
+            let warnings: Vec<String> = parsed.warnings.iter().map(|w| format!("Line {}: {}", w.line, w.message)).collect();
+            let sources: Vec<_> = parsed.records.into_iter().map(|r| r.source).collect();
+            Ok(json!({ "format": format.label(), "medline": false, "records": sources, "warnings": warnings }))
+        }
+        other => Err(missing("bibtex.records", other)),
+    })
+}
+
+pub fn library_import(store: key_store::Store, root: std::path::PathBuf, indexer: key_index::Indexer, lookups: super::openalex::OpenAlex) -> Service {
+    Arc::new(move |method: &str, args: &Json| match method {
+        "attachFile" => {
+            let id = args["id"].as_str().ok_or_else(|| ServiceError::from("Name a source".to_string()))?;
+            let path = args["path"].as_str().ok_or_else(|| ServiceError::from("Name a file".to_string()))?;
+            let source = super::library_store::attach_file(&store, id, std::path::Path::new(path), &root)?;
+            serde_json::to_value(source).map_err(|e| ServiceError::from(e.to_string()))
+        }
+        "imported" => {
+            indexer.wake();
+            lookups.wake();
+            Ok(Json::Null)
+        }
+        other => Err(ServiceError::from(format!("library.import has no method {other}"))),
     })
 }
 

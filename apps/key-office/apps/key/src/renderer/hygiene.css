@@ -30,7 +30,7 @@
   font-size: var(--kx-font-size-small);
 }
 .kx-batch-fields .kx-field-row[data-mixed] > input::placeholder {
-  color: var(--kx-text-3);
+  color: var(--kx-field-placeholder);
   font-style: italic;
 }
 .kx-batch-select {

@@ -1,14 +1,14 @@
 // org.key.library in the renderer: Home, the library list, source pages and records that are
-// sources, highlights, the Inbox page, entity pages, and the sidebar's collections and
+// sources, highlights, the Inbox page and its sidebar row, entity pages, and the sidebar's collections and
 // Workspace list, the Add-from-source and tag manager sheets and the palette's library rows. The
 // shell draws each through its contribution points.
 import { useEffect, type ReactNode } from "react";
 import { lazyComponent } from "../lazy";
 import { shellUi } from "../actions-shell";
 import { contributeView, type ViewContext, type ViewOptions } from "../contributions/views";
-import { contributeSidebarSection } from "../contributions/sidebar";
+import { contributeSidebarItem, contributeSidebarSection } from "../contributions/sidebar";
 import { provideSeam } from "../contributions/seams";
-import { inboxSignals, type InboxSignals } from "../inbox-events";
+import { inboxSignals, useInboxCounts, type InboxSignals } from "../inbox-events";
 import type { ContentSpec } from "../WorkspaceContent";
 import HomeView from "../HomeView";
 import ReferenceLibrary from "../ReferenceLibrary";
@@ -24,7 +24,7 @@ import { AddFromSourceHost } from "../add-from-source";
 import { OFFER_TAG_CLEANUP, offerTagCleanup, openTagManager, TagManagerHost } from "../tag-manager-open";
 import type { Invoke } from "../library-api";
 import { SourceListItem, type LibraryWorks } from "../source-list";
-import { inboxCollection } from "../item-links";
+import { hasExternalDrop, hasItemDrag, importDrop, inboxCollection, itemLinks, readItemDrag, setItemDrag } from "../item-links";
 
 const OWNER = "org.key.library";
 // Pages that load with their first tab (the entity pages are large).
@@ -93,8 +93,17 @@ view("sources", "Library", "books", [], ({ invoke, workspaceId, workspaces, view
 view("source", "Source", "doc", ["source"], ({ invoke, workspaceId, viewId, spec }) => spec.sourceId && <SourcePage invoke={invoke} workspaceId={workspaceId} sourceId={spec.sourceId} viewId={viewId} docked={spec.docked} />);
 view("highlights", "Highlights", "quote", [], ({ invoke, workspaceId }) => <HighlightsPage invoke={invoke} workspaceId={workspaceId} />);
 view("inbox", "Inbox", "inbox", [], ({ invoke, workspaceId, viewId, active }) => <InboxPage invoke={invoke} workspaceId={workspaceId} viewId={viewId} active={active} />);
-// The Inbox's signals, for what fills it (org.key.feeds): changed, looked at, open it.
+// The Inbox's signals, for what delivers into it (org.key.feeds): changed, looked at, open it,
+// its counts.
 provideSeam<InboxSignals>("org.key.library", "org.key.library.inbox", inboxSignals);
+// Its sidebar row, with its quiet unread count: there whether or not anything delivers into it.
+contributeSidebarItem(OWNER, { id: "inbox", title: "Inbox", icon: "inbox", order: 200, when: "workspace.open" }, {
+  hint: "Works you saved for later and new works from what you follow",
+  current: (cx) => cx.content?.section === "inbox",
+  open: (cx) => cx.openContent({ section: "inbox", workspaceId: cx.workspaceId }),
+  useCount: (cx) => useInboxCounts(cx.workspaceId)?.unread ?? 0,
+  countLabel: (count) => `${count} unread`,
+});
 for (const kind of ["person", "venue", "topic", "tag"] as const)
   view(kind, kind[0].toUpperCase() + kind.slice(1), kind === "tag" ? "tag" : "person", [kind], ({ invoke, workspaceId, viewId, spec }) => spec.entityId && <EntityPage invoke={invoke} workspaceId={workspaceId} kind={kind} id={spec.entityId} viewId={viewId} />);
 
@@ -167,3 +176,15 @@ contributeMenu<PaletteContext>(OWNER, { menu: "palette", action: "highlights", t
 });
 // Works found elsewhere (database search) are shown and saved with the library's own parts.
 provideSeam<LibraryWorks>(OWNER, "org.key.library.works", { SourceListItem, inboxCollection });
+
+// `org.key.library.items`: dragging items, importing what is dropped from outside, and an item's
+// links, for other plugins' UI (a canvas's cards and drops), through a renderer seam.
+export interface LibraryItems {
+  hasExternalDrop: typeof hasExternalDrop;
+  hasItemDrag: typeof hasItemDrag;
+  importDrop: typeof importDrop;
+  itemLinks: typeof itemLinks;
+  readItemDrag: typeof readItemDrag;
+  setItemDrag: typeof setItemDrag;
+}
+provideSeam<LibraryItems>(OWNER, "org.key.library.items", { hasExternalDrop, hasItemDrag, importDrop, itemLinks, readItemDrag, setItemDrag });
