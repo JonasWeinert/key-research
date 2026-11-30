@@ -5,6 +5,7 @@
 // hover; in the one-column layout a click opens the row's details instead of acting.
 import type { MouseEvent, ReactNode } from "react";
 import { Icon, type IconName } from "../icons";
+import { SiteIcon } from "../source-icon";
 import { Highlight } from "../search-highlight";
 import { FoundHit, type ItemGroup } from "../search-results";
 import type { Command } from "../Palette";
@@ -224,7 +225,7 @@ export function RowView({ row, index, selected, ctx, on }: { row: Row; index: nu
       : row.byline;
   return (
     <div {...common} className="kx-spot-row kx-cf-row" aria-checked={chosen} data-chosen={chosen || undefined} data-narrow={ctx.narrow || undefined} onClick={pick}>
-      <Icon name={row.highlight ? "highlight" : typeIcon(work?.type)} size={15} />
+      {row.highlight ? <Icon name="highlight" size={15} /> : <SiteIcon icon={work?.icon} size={15} fallback={<Icon name={typeIcon(work?.type)} size={15} />} />}
       <span className="kx-spot-title">
         <span className="kx-spot-name">{title ? <Highlight text={title} pattern={ctx.pattern} /> : "…"}</span>
         {sub && (

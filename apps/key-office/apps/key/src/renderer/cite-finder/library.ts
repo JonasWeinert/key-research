@@ -17,6 +17,8 @@ export interface CitedWork {
   /** CSL item type ("article-journal", "book", …), for the icon. */
   type?: string;
   flag?: "retracted" | "incomplete" | "preprint" | null;
+  /** The source's site icon, shown instead of the type icon. */
+  icon?: import("../source-icon").IconRef;
 }
 
 /** The reference checker's kinds the finder flags, most serious first. */
@@ -32,6 +34,7 @@ export function workOf(source: Source): CitedWork {
     ...(source.containerTitle ? { container: source.containerTitle } : {}),
     ...(source.itemType ? { type: source.itemType } : {}),
     ...(source.doi ? { doi: source.doi } : {}),
+    ...(source.siteIcon ? { icon: source.siteIcon } : {}),
     flag: retractionOf(source) ? "retracted" : null,
   };
 }

@@ -10,6 +10,7 @@ import { useCallback, useContext, useEffect, useMemo, useRef, useState, type Rea
 import { bibliography, inTextCitation, rtfDocument, writeRichClipboard } from "./cite";
 import { CitationKeyRow } from "./citation-keys";
 import { Icon } from "./icons";
+import { ContainerIcon, SourceIcon, iconUrl, venueIcon } from "./source-icon";
 import { ProgressRing } from "./index-activity";
 import { useSourceProgress } from "./source-progress";
 import { ItemPage } from "./ItemPage";
@@ -232,8 +233,8 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
   }, [sourceId, workspaceId, loadSource, loadGraph, loadNotes, loadHighlights]);
   // The tab follows the title.
   useEffect(() => {
-    if (source && viewId) void bridge().tabAction("content-title", { viewId, title: source.title || "Untitled" });
-  }, [source?.title, viewId]);
+    if (source && viewId) void bridge().tabAction("content-title", { viewId, title: source.title || "Untitled", ...(source.siteIcon ? { icon: iconUrl(source.siteIcon, 16) } : {}) });
+  }, [source?.title, source?.siteIcon?.hash, viewId]);
 
   const save = async (patch: Record<string, unknown>) => {
     setError("");
@@ -491,6 +492,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
               value={source[key] as string | number | undefined}
               filter={fieldFilter(key, source[key])}
               entity={key === "containerTitle" && graph?.venue ? { kind: "venue", id: graph.venue.id, name: graph.venue.name } : undefined}
+              icon={(key === "containerTitle" || key === "publisher") && source[key] && venueIcon(source, key === "publisher" ? "publisher" : "container") ? <ContainerIcon source={source} role={key === "publisher" ? "publisher" : "container"} /> : undefined}
               onCommit={(value) => void save({ [key]: kind === "number" ? (value === "" ? null : Number(value)) : value })} />
           ))}
           <ResearchRows source={source} graph={graph} onEnrich={() => void enrich()} />
@@ -712,7 +714,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
         // Like a note's: what it is on the left, a few quiet actions on the right, the rest under "More".
         <header className="kx-note-page-head kx-source-page-bar">
           <span className="kx-note-source kx-kind-badge" data-kind={source.kind}>
-            <Icon name={KIND_ICON[source.kind] ?? "doc"} size={12} />
+            <SourceIcon source={source} size={12} className="kx-kind-badge-icon" typeIconName={KIND_ICON[source.kind]} />
             <select aria-label="Item type" value={source.itemType || "document"} onChange={(e) => void save({ itemType: e.target.value })}>
               {!ITEM_TYPES.some(([id]) => id === source.itemType) && <option value={source.itemType}>{itemTypeLabel(source.itemType)}</option>}
               {ITEM_TYPES.map(([id, label]) => (

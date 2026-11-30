@@ -1,7 +1,7 @@
 // The editors a source's details are made of (fields, creators, tags, typed properties),
 // shared by the source page, which is also the library's details panel, and other pages.
 import { FillCellMark, useSourceFillCells } from "./fill-cells";
-import { Fragment, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Creator } from "./citation";
 import { FilterButton, FilterLink, FilterLinks, fieldFilter, sourceFilter } from "./filter-links";
 import type { SearchFilter } from "./search-suggest";
@@ -104,14 +104,15 @@ export function AutoText({ value, onCommit, className, placeholder, label }: { v
   );
 }
 
-export function FieldRow({ label, value, kind, onCommit, filter, entity }: { label: string; value?: string | number; kind?: string; onCommit: (v: string) => void; filter?: SearchFilter; entity?: EntityRef }) {
+export function FieldRow({ label, value, kind, onCommit, filter, entity, icon }: { label: string; value?: string | number; kind?: string; onCommit: (v: string) => void; filter?: SearchFilter; entity?: EntityRef; icon?: ReactNode }) {
   const text = value === undefined || value === null ? "" : String(value);
   const [draft, setDraft] = useState(text);
   useEffect(() => setDraft(text), [text]);
   const link = kind === "doi" && text ? `https://doi.org/${text}` : kind === "url" && /^https?:/.test(text) ? text : "";
   return (
-    <label className="kx-field-row">
+    <label className="kx-field-row" data-icon={icon ? "" : undefined}>
       <span>{label}</span>
+      {icon}
       <input
         value={draft}
         inputMode={kind === "number" ? "numeric" : undefined}

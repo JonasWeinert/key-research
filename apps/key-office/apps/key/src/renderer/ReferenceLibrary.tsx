@@ -14,6 +14,7 @@ import { ActivityBanner, ProgressRing, isActive, jobProgress, referencesProgress
 import { useStatusItems } from "./status-bar";
 import { ModelProgressCard, useModelProgress } from "./model-progress";
 import { Icon } from "./icons";
+import { SourceIcon } from "./source-icon";
 import {
   KIND_ICON,
   KIND_LABEL,
@@ -1203,9 +1204,7 @@ function SourceRow({
       onDragStart={onDragStart}
       {...itemAttrs({ kind: "source", id: source.id, title: source.title || "Untitled" })}
     >
-      <span className="kx-row-kind" data-kind={source.kind}>
-        <Icon name={KIND_ICON[source.kind] ?? "doc"} size={15} />
-      </span>
+      <SourceIcon source={source} size={15} typeIconName={KIND_ICON[source.kind]} />
       <span className="kx-row-text">
         <strong>{source.title || "Untitled"}</strong>
         <span>
@@ -1427,9 +1426,7 @@ const SearchHitRow = memo(function SearchHitRow({
               if (!(e.target as HTMLElement).closest(".kx-passage")) handlers.onOpen(source);
             }}
           >
-            <span className="kx-row-kind" data-kind={source.kind}>
-              <Icon name={KIND_ICON[source.kind] ?? "doc"} size={15} />
-            </span>
+            <SourceIcon source={source} size={15} typeIconName={KIND_ICON[source.kind]} />
             <div className="kx-hit-body">
               <strong className="kx-hit-title">
                 <Highlight text={source.title || "Untitled"} pattern={pattern} />

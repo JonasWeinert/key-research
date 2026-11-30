@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { DatabaseColumn, SortLevel } from "./DatabaseView";
 import type { ColumnSetting } from "./database-view-model";
 import { Icon } from "./icons";
+import { ContainerCell, SourceIcon } from "./source-icon";
 import { KIND_ICON, itemTypeLabel, relativeDate, shortCreators, type Collection, type Source } from "./library-api";
 import { type PropertyDefinition } from "./PropertySheets";
 import { FormulaValue } from "./formula-display";
@@ -79,9 +80,7 @@ export function useSourceColumns({
         sortField: "title",
         render: (s) => (
           <span className="kx-cell-title">
-            <span className="kx-row-kind kx-row-kind-small" data-kind={s.kind}>
-              <Icon name={KIND_ICON[s.kind] ?? "doc"} size={12} />
-            </span>
+            <SourceIcon source={s} size={12} className="kx-row-kind kx-row-kind-small" typeIconName={KIND_ICON[s.kind]} />
             <span>{s.title || "Untitled"}</span>
             {zotero && isZoteroSource(s) && <ZoteroMark status={zotero} what="Item" size={10} className="kx-cell-zotero" />}
           </span>
@@ -89,7 +88,7 @@ export function useSourceColumns({
       },
       { id: "authors", label: "Authors", width: 170, sortField: "creator", render: (s) => shortCreators(s.creators) },
       { id: "year", label: "Year", width: 76, numeric: true, sortField: "year", render: (s) => s.year ?? "" },
-      { id: "container", label: "Journal / container", width: 180, sortField: "container", render: (s) => s.containerShort || s.containerTitle || "" },
+      { id: "container", label: "Journal / container", width: 180, sortField: "container", render: (s) => <ContainerCell source={s} text={s.containerShort || s.containerTitle || ""} /> },
       { id: "added", label: "Added", width: 100, sortField: "added", render: (s) => <span className="kx-cell-muted">{relativeDate(s.addedAt)}</span> },
       { id: "type", label: "Item type", width: 130, hidden: true, sortField: "type", render: (s) => itemTypeLabel(s.itemType) },
       { id: "citationKey", label: "Citation key", width: 130, hidden: true, sortField: "citationKey", render: (s) => <span className="kx-cell-mono">{s.citationKey ?? ""}</span> },

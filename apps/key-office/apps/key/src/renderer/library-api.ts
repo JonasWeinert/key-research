@@ -43,6 +43,10 @@ export interface Source extends CitableSource {
   readState?: string;
   lastOpenedAt?: number;
   lastReadAt?: number;
+  /** Site icons (source-icon.tsx): its own, its journal's and its publisher's. */
+  siteIcon?: import("./source-icon").IconRef;
+  containerIcon?: import("./source-icon").IconRef;
+  publisherIcon?: import("./source-icon").IconRef;
   filePath?: string;
   fileHash?: string;
   fileSize?: number;
