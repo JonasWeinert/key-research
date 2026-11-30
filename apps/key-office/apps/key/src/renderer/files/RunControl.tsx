@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import "../actions-files";
+import { Toolbar } from "@key/design-system";
+import { FileBanner } from "./FileBanner";
 import { libraryAction } from "../actions-library";
 import { runFile, type RunResult } from "./run-controller";
 export interface RunPlanResult { supported: boolean; plan: RunResult["plan"] | null; environments: { id: string; title: string }[]; refreshing: boolean; error?: string }
@@ -34,11 +36,11 @@ export function useFileRunner(workspaceId: string, id: string, flush: () => Prom
 export default function RunControl({ runner }: { runner: ReturnType<typeof useFileRunner> }) {
   if (!runner.plan?.supported) return null;
   return <div className="kx-run-control">
-    <div className="kx-file-toolbar" aria-label="Run file controls">
+    <Toolbar className="kx-file-toolbar" aria-label="Run file controls">
       <button data-command-id="files.run" disabled={!runner.environment || runner.running} onClick={() => void runner.run()} aria-label="Run file">▶ Run</button>
       <label>Environment <select aria-label="Run environment" value={runner.environment} onChange={event => runner.setEnvironment(event.target.value)} disabled={runner.running}>
         {!runner.environment && <option value="">No interpreter found</option>}{runner.plan.environments.map(env => <option value={env.id} key={env.id}>{env.title}</option>)}
       </select></label><button disabled={runner.running} onClick={runner.refresh}>Refresh environments</button><span role="status">{runner.running ? "Starting…" : runner.plan.refreshing ? "Refreshing environments…" : ""}</span>
-    </div>{runner.error && <p role="alert" className="kx-file-error">{runner.error}</p>}
+    </Toolbar>{runner.error && <FileBanner>{runner.error}</FileBanner>}
   </div>;
 }

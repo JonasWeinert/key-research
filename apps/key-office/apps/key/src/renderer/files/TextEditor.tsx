@@ -7,6 +7,7 @@ import { fileCommands } from "./commands";
 import { registerSurfaceCommands } from "../commands/surface-commands";
 import { applyTextChanges } from "./line-endings";
 import "./files.css";
+import { Toolbar } from "@key/design-system";
 
 export default function TextEditor({ name, text, readOnly = false, onChange }: { name: string; text: string; readOnly?: boolean; onChange(text: string): void }) {
   const mount = useRef<HTMLDivElement>(null);
@@ -31,11 +32,10 @@ export default function TextEditor({ name, text, readOnly = false, onChange }: {
     view.current?.dispatch({ effects: config.current.reconfigure(editorExtensions(name, text, wrap, readOnly)) });
   }, [readOnly, wrap, name]);
   return <section className="kx-file-editor">
-    <div className="kx-file-toolbar" aria-label="Text editor controls">
-      <span>Source</span><span className="kx-file-toolbar-spacer" />
+    <Toolbar className="kx-file-toolbar" aria-label="Text editor controls" leading={<span>Source</span>} trailing={<>
       <button data-command-id="files.find" onClick={() => commands.find(c => c.id === "files.find")?.run()}>Find and replace</button>
       <button data-command-id="files.wrap" aria-pressed={wrap} onClick={() => commands.find(c => c.id === "files.wrap")?.run()}>Wrap lines</button>
-    </div>
+    </>} />
     <div className="kx-file-editor-mount" ref={mount} />
   </section>;
 }
