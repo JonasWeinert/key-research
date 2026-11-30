@@ -12,7 +12,7 @@ let parts: { core: AgentHost; runtime: AgentRuntime } | undefined;
 
 function agent(repo: string): AgentService {
   if (service) return service;
-  const coreBinary = app.isPackaged ? join(process.resourcesPath, "backend/key-agent-host") : join(repo, "target/debug/key-agent-host");
+  const coreBinary = app.isPackaged ? join(process.resourcesPath, "backend/key-agent-host") : join(repo, "apps/key/src-tauri/target/debug/key-agent-host");
   const core = new AgentHost(coreBinary, app.getPath("userData"));
   const runtime = new AgentRuntime(runtimeScript(app.isPackaged, process.resourcesPath, repo), {
     onEvent: (event) => void service?.onRuntimeEvent(event),
