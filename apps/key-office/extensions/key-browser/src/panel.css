@@ -3,7 +3,8 @@ html { color-scheme: light dark; font: 13px/1.45 var(--kx-font); background: var
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] { color-scheme: dark; }
 * { box-sizing: border-box; }
-body { margin: 0; min-width: 320px; min-height: 100vh; display: flex; flex-direction: column; background: var(--kx-bg); }
+/* Chrome gives extension pages body { font-size: 75% }; the panel sets its own. */
+body { margin: 0; font: 13px/1.45 var(--kx-font); min-width: 320px; min-height: 100vh; display: flex; flex-direction: column; background: var(--kx-bg); }
 button, input, textarea, select { font: inherit; color: inherit; letter-spacing: inherit; }
 h1, h2, h3, p, ol, ul { margin: 0; padding: 0; }
 [hidden] { display: none !important; }

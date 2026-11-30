@@ -9,6 +9,8 @@
     const $ = s => doc.querySelector(s);
     let state = { view: 'save', phase: 'loading' }, sequence = 0, disposed = false, draftTimer, noticeTimer;
     const send = async message => { const result = await api.runtime.sendMessage(message); if (result?.ok === false) throw Error(result.error); return result; };
+    // panel.html?tabId=N follows one tab (a tab-hosted panel, Firefox sidebar tests); else the active tab.
+    const pinnedTab = Number.parseInt(new URLSearchParams(doc.defaultView?.location?.search ?? '').get('tabId') ?? '', 10) || undefined;
     const web = () => /^https?:\/\//.test(state.tab?.url ?? '');
 
     function notice(text, tone = '') {
@@ -92,7 +94,7 @@
     async function refresh() {
       const request = ++sequence;
       try {
-        const [connected, context] = await Promise.all([send({ keyUi: 'state' }), send({ keyUi: 'panelState' })]);
+        const [connected, context] = await Promise.all([send({ keyUi: 'state' }), send({ keyUi: 'panelState', ...(pinnedTab ? { tabId: pinnedTab } : {}) })]);
         if (disposed || request !== sequence) return;
         const same = state.tab?.id === context.tab?.id && state.tab?.url === context.tab?.url;
         const kept = same ? state : {};

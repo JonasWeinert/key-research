@@ -70,7 +70,7 @@
       const input = el('input'); input.name = key; input.value = value(key); input.placeholder = placeholder; input.maxLength = 2000; if (inputMode) input.inputMode = inputMode;
       input.addEventListener('input', () => setValue(key, input.value)); r.append(input); parent.append(r); return input;
     };
-    const containerLabel = ['newspaperArticle', 'blogPost', 'webpage'].includes(chosenType) ? 'Publication' : ['videoRecording', 'podcast'].includes(chosenType) ? 'Platform' : chosenType === 'bookSection' ? 'Book' : 'Journal';
+    const containerLabel = ({ newspaperArticle: 'Publication', blogPost: 'Blog', webpage: 'Website', videoRecording: 'Platform', podcast: 'Show', computerProgram: 'Platform', bookSection: 'Book', book: 'Series', encyclopediaArticle: 'Encyclopedia', preprint: 'Repository', conferencePaper: 'Proceedings', thesis: 'University', report: 'Institution', dataset: 'Repository', artwork: 'Website' })[chosenType] ?? 'Journal';
     row(containerLabel, 'containerTitle', { placeholder: 'Add' });
     row('Date', 'date', { placeholder: 'YYYY-MM-DD' });
     const triple = el('div', 'field-row triple');
