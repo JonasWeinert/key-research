@@ -115,6 +115,9 @@ Done: themes are plugin contributions. `key_plugin_api::theme` types every thema
 
 ## Known bugs and gaps (not yet assigned)
 
+- Decision (lead): the own-data `plugin.data.*` actions stay out of the public API/MCP catalogue; only plugins use them. `hosts` contribution shape goes into key-plugin-api and the manifest schema (with K8's declarative contributions).
+- Recapture the B1/K4 pixel baseline after K10 (themes) and K4b landed; the extension specimen timeout blocks the full `specimen:baselines`.
+
 - Agent: model lists are defaults plus typed or used names (a real list needs a runtime command in the fork). Provider slash commands are not forwarded (only Key's /new /retry /stop /window). Edit-and-resend can't rewind the provider conversation. Per-file revert is impossible after the provider writes (Copy patch instead). "Allow for thread" on a Key action allows that action for the rest of the thread.
 
 - key-index: `a_pdf_without_a_doi_is_looked_up_by_its_title_only_when_its_metadata_is_thin` and `older_pdfs_are_identified_in_the_background_once_and_looked_up_last` fail on `enrichStatus` (already failing on main 336c703d).
