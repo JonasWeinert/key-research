@@ -29,6 +29,15 @@ describe("local API lifecycle", () => {
     expect(f.server.status()).toEqual({ configuration: { enabled: false, port: 47622 }, listening: false }); expect(f.made[0].close).toHaveBeenCalled();
     const bad = await setup(true); await bad.server.configure({ enabled: true, port: 47623 }); expect(bad.server.status()).toMatchObject({ listening: false, error: expect.stringContaining("EADDRINUSE") });
   });
+  it("bounds shutdown when an active connection never completes", async () => {
+    const f = await setup(); await f.server.configure({ enabled: true, port: 47624 });
+    vi.mocked(f.made[0].close).mockImplementation(() => f.made[0]);
+    vi.useFakeTimers();
+    try {
+      const stopped = f.server.stop(); await vi.advanceTimersByTimeAsync(1000); await stopped;
+      expect(f.made[0].closeAllConnections).toHaveBeenCalledTimes(1); expect(f.server.status().listening).toBe(false);
+    } finally { vi.useRealTimers(); }
+  });
   it("fails closed for corrupt persisted settings and refuses open/invalid configuration", async () => {
     const f = await setup(); await writeFile(f.file, '{"enabled":true,"port":0}'); await f.server.start(); expect(f.create).not.toHaveBeenCalled(); expect(f.server.status().error).toContain("could not be read");
     for (const config of [{ enabled: true, port: 0 }, { enabled: true, port: 65536 }, { enabled: true, port: 1.1 }, { enabled: true, port: 47616, host: "0.0.0.0" }]) expect(() => validateConfiguration(config)).toThrow();

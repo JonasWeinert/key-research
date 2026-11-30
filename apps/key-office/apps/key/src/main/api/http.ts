@@ -30,9 +30,14 @@ export class ApiHttpHandler {
         let name: string;
         try { name = decodeURIComponent(url.pathname.slice("/v1/actions/".length)); } catch { return rejectRequest(400, "invalid_request", "Invalid action name encoding"); }
         if (!name || name.includes("/")) return rejectRequest(400, "invalid_request", "Name one action");
-        const reply = await this.deps.actions.run(client.id, workspaceId, name, await readJson(request));
-        const status = reply.ok ? 200 : ({ invalid_params: 400, unknown_action: 404, target_unavailable: 409, execution_failed: 422 } as const)[reply.error.code];
-        return json(response, status, reply);
+        const cancel = new AbortController(), disconnected = () => cancel.abort();
+        request.once("aborted", disconnected); response.once("close", disconnected);
+        try {
+          const reply = await this.deps.actions.run(client.id, workspaceId, name, await readJson(request), cancel.signal);
+          if (response.destroyed) return;
+          const status = reply.ok ? 200 : ({ invalid_params: 400, unknown_action: 404, target_unavailable: 409, execution_failed: 422 } as const)[reply.error.code];
+          return json(response, status, reply);
+        } finally { request.off("aborted", disconnected); response.off("close", disconnected); }
       }
       if (url.pathname === "/v1/events" && this.deps.events) {
         if (request.method !== "GET") return this.method(response, "GET");

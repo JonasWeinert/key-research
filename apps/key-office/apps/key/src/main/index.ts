@@ -45,6 +45,9 @@ import { registerAddFromSource } from "./add-from-source";
 import { Registry, type WorkspaceInfo } from "./workspaces";
 import { OfficeActions } from "./office-actions";
 import { ActionCatalogueService } from "./actions";
+import { LocalApiRuntime } from "./api/runtime";
+import { registerApiSettingsIpc } from "./api/settings";
+import { approvalDetails } from "./api/approval";
 import { WorkspaceActions, requireWorkspaceActionOwner } from "./actions-workspace";
 import { commandNotifications } from "./actions-events";
 import { registerActionIpc } from "./actions-ipc";
@@ -320,6 +323,7 @@ let officeHost: OfficeHost;
 /** The office actions (main/office-actions.ts): the host's and Key's, for the UI and the menus. */
 let officeActions: OfficeActions;
 let actionCatalogue: ActionCatalogueService;
+let localApi: LocalApiRuntime | undefined;
 /** Documents' files: autosave, another app's changes, new documents' place (main/document-files.ts). */
 let documents: DocumentFiles;
 /** Decks being presented (main/slide-show.ts). */
@@ -661,6 +665,8 @@ async function followSharedFiles(workspaceId: string) {
 }
 /** Library-wide events reach every window. */
 function emit(event: string, value?: unknown) {
+  const workspaceId = (value as { workspaceId?: unknown } | undefined)?.workspaceId;
+  if (typeof workspaceId === "string") localApi?.changed(workspaceId, event);
   for (const w of liveShells()) w.window.webContents.send(event, value);
 }
 function emitTo(w: ShellWindow, event: string, value?: unknown) {
@@ -3528,7 +3534,13 @@ app.on("second-instance", () => {
 // document engine ends the clean way: its documents close (their recovery copies go) and it
 // exits by itself once it has written what it was writing; the app quits after.
 let officeStopped = false;
+let apiStopped = false;
 app.on("will-quit", (event) => {
+  if (!apiStopped && localApi) {
+    apiStopped = true; event.preventDefault();
+    void localApi.stop().finally(() => app.quit());
+    return;
+  }
   if (!liveShells().length) registry?.close();
   if (officeStopped || !officeHost?.running()) return void officeHost?.close();
   officeStopped = true;
@@ -3585,6 +3597,7 @@ else
         prelude: () => [...hostKeyRequests(), feedsEnvironmentRequest(), powerStateRequest()],
         // Background lookups filled sources in: open views refresh (the host throttles it).
         onHostEvent: (workspaceId, name, result) => {
+          if (!["database-changed", "library-changed"].includes(name)) localApi?.changed(workspaceId, name);
           if (name === "database-changed" && result && typeof result === "object") {
             const payload = result as { databaseId?: unknown; revision?: unknown };
             if (typeof payload.databaseId === "string" && typeof payload.revision === "number") {
@@ -3607,7 +3620,7 @@ else
         // Key's spelling engine and options, and the browser's answers for the words it wants.
         spellingEnv: () => spellingEnv(appSettings?.get().spelling ?? DEFAULT_SPELLING),
         onProof: (name, result) => spelling?.hostEvent(name, result),
-        onStart: () => spelling?.hostStarted(),
+        onStart: () => { localApi?.office.reset(); spelling?.hostStarted(); },
         onOpened: (doc) => void spelling?.syncAutoCorrect([doc]),
       });
       officeActions = new OfficeActions({
@@ -3936,6 +3949,28 @@ else
         if (!record && workspaceId && registry.isHidden(workspaceId)) throw Error("Workspace is not registered");
         requireWorkspaceActionOwner(action, !!shellBySender(sender));
       });
+      localApi = new LocalApiRuntime({
+        directory: join(app.getPath("userData"), "local-api"), catalogue: actionCatalogue,
+        workspaceExists: async workspaceId => (await registry.known()).some(workspace => workspace.id === workspaceId),
+        officeOwner: doc => [...views.values()].find(view => view.content?.section === "document" && view.content.docId === doc)?.workspaceId,
+        officeInfo: doc => officeActions.run("document.info", { doc }) as Promise<{ path?: string | null }>,
+        confirm: async (client, spec, workspaceId, params) => {
+          if (!await localApi?.credentials.current(client.id)) return false;
+          const owner = liveShells().find(shell => shell.workspaceId === workspaceId);
+          if (!owner || owner.window.isDestroyed()) return false;
+          const result = await dialog.showMessageBox(owner.window, {
+            type: "warning", buttons: ["Cancel", "Allow once"], defaultId: 0, cancelId: 0, noLink: true,
+            message: `Allow “${client.name}” to run “${spec.title}”?`,
+            detail: `Workspace: ${workspaceId}\nAction: ${spec.name}\n\n${approvalDetails(params)}`,
+          });
+          return result.response === 1;
+        },
+      });
+      const stopApiSettings = registerApiSettingsIpc(ipcMain, localApi.settings, sender => {
+        if (!shellBySender(sender)) throw Error("Only a workspace shell can manage API clients");
+      });
+      await localApi.start().catch(() => console.warn("Local API could not start; check Local API Settings"));
+      app.once("will-quit", stopApiSettings);
       const stopActionReplies = registerRendererActionReplies(ipcMain, rendererActionRouter, sender => shellBySender(sender)?.window.id);
       app.once("will-quit", () => { stopActionReplies(); rendererActionRouter.dispose(); });
       ipcMain.handle(

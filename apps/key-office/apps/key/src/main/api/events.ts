@@ -12,7 +12,7 @@ export class ApiEvents {
   private subscribers = new Set<Subscriber>();
   private stopRevocations: () => void;
   private stopped = false;
-  constructor(private readonly credentials: Pick<ApiCredentials, "current" | "onRevoked">, private readonly limit = 256, private readonly maxEventBytes = 64 * 1024) {
+  constructor(private readonly credentials: Pick<ApiCredentials, "current" | "onRevoked">, private readonly limit = 256, private readonly maxEventBytes = 64 * 1024, private readonly workspaceExists?: (id: string) => Promise<boolean>) {
     this.stopRevocations = credentials.onRevoked(id => { for (const stream of this.subscribers) if (stream.clientId === id) stream.close(); this.journal = this.journal.filter(event => event.clientId !== id); });
   }
   get connections() { return this.subscribers.size; }
@@ -27,8 +27,9 @@ export class ApiEvents {
     this.journal.push(entry); if (this.journal.length > this.limit) this.journal.shift();
     for (const stream of this.subscribers) if (this.visible(entry, stream)) this.write(stream, this.frame(entry));
   }
-  private write(stream: Subscriber, data: string) { try { if (!stream.response.write(data)) stream.close(); } catch { stream.close(); } }
+  private write(stream: Subscriber, data: string) { try { if (!stream.response.write(data)) { stream.close(); stream.response.destroy(); } } catch { stream.close(); } }
   async connect(clientId: string, workspaceId: string, request: IncomingMessage, response: ServerResponse): Promise<void> {
+    if (this.workspaceExists && !await this.workspaceExists(workspaceId)) return rejectRequest(403, "scope_denied", "Workspace is not registered");
     const client = await this.credentials.current(clientId);
     if (!client) return rejectRequest(401, "unauthorized", "API client has been revoked");
     if (!workspaceId.trim() || workspaceId === "all") return rejectRequest(400, "invalid_request", "Name one workspaceId");
@@ -54,5 +55,6 @@ export class ApiEvents {
     this.write(stream, ": connected\n\n");
     for (const entry of this.journal) if (this.subscribers.has(stream) && entry.id > after && this.visible(entry, stream)) this.write(stream, this.frame(entry));
   }
+  disconnect(): void { for (const stream of this.subscribers) stream.close(); }
   stop(): void { this.stopped = true; this.stopRevocations(); for (const stream of this.subscribers) stream.close(); this.journal = []; }
 }
