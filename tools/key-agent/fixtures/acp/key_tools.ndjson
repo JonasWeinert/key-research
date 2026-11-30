@@ -8,12 +8,13 @@
 {"type":"emit_inbound","label":"reasoning.2","frame":{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"grok-replay-session-1","update":{"sessionUpdate":"agent_thought_chunk","content":{"type":"text","text":"answer exactly."}}}}}
 {"type":"emit_inbound","label":"assistant.1","frame":{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"grok-replay-session-1","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"fixture simple "}}}}}
 {"type":"emit_inbound","label":"assistant.2","frame":{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"grok-replay-session-1","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"ok"}}}}}
-{"type":"mcp_call","label":"list","method":"tools/list","expect":{"tools":["library.source.get","library.source.update","library.source.delete"],"hidden":["office.document.outline"]}}
-{"type":"mcp_call","label":"read","method":"tools/call","name":"library.source.get","arguments":{"workspaceId":"w","id":"s1"},"expect":{"isError":false,"contains":"Attention Is All You Need"}}
-{"type":"mcp_call","label":"write approved","method":"tools/call","name":"library.source.update","arguments":{"workspaceId":"w","ids":["s1"],"edit":{"patch":{"title":"Approved"}}},"expect":{"isError":false,"contains":"updated"}}
-{"type":"mcp_call","label":"write declined","method":"tools/call","name":"library.source.update","arguments":{"workspaceId":"w","ids":["s1"],"edit":{"patch":{"title":"Declined"}}},"expect":{"isError":true,"contains":"declined"}}
-{"type":"mcp_call","label":"destructive approved","method":"tools/call","name":"library.source.delete","arguments":{"workspaceId":"w","ids":["s2"]},"expect":{"isError":false,"contains":"deleted"}}
-{"type":"mcp_call","label":"hidden","method":"tools/call","name":"office.document.outline","arguments":{"doc":1},"expect":{"isError":true,"contains":"not available in the current view"}}
-{"type":"mcp_call","label":"other workspace","method":"tools/call","workspace":"other","name":"library.source.get","arguments":{"workspaceId":"other","id":"s1"},"expect":{"isError":true,"contains":"outside this agent session"}}
+{"type":"mcp_call","label":"list","method":"tools/list","expect":{"tools":["library_source_get","library_source_update","library_source_delete"],"hidden":["office_document_outline"]}}
+{"type":"mcp_call","label":"read","method":"tools/call","name":"library_source_get","arguments":{"id":"s1"},"expect":{"isError":false,"contains":"Attention Is All You Need"}}
+{"type":"mcp_call","label":"write approved","method":"tools/call","name":"library_source_update","arguments":{"workspaceId":"w","ids":["s1"],"edit":{"patch":{"title":"Approved"}}},"expect":{"isError":false,"contains":"updated"}}
+{"type":"mcp_call","label":"write declined","method":"tools/call","name":"library_source_update","arguments":{"workspaceId":"w","ids":["s1"],"edit":{"patch":{"title":"Declined"}}},"expect":{"isError":true,"contains":"declined"}}
+{"type":"mcp_call","label":"destructive approved","method":"tools/call","name":"library_source_delete","arguments":{"workspaceId":"w","ids":["s2"]},"expect":{"isError":false,"contains":"deleted"}}
+{"type":"mcp_call","label":"hidden","method":"tools/call","name":"office_document_outline","arguments":{"doc":1},"expect":{"isError":true,"contains":"not available in the current view"}}
+{"type":"mcp_call","label":"other workspace","method":"tools/call","workspace":"other","name":"library_source_get","arguments":{"workspaceId":"other","id":"s1"},"expect":{"isError":true,"contains":"outside this agent session"}}
+{"type":"mcp_call","label":"dotted name","method":"tools/call","name":"library.source.get","arguments":{"workspaceId":"w","id":"s1"},"expect":{"isError":false,"contains":"Attention Is All You Need"}}
 {"type":"emit_inbound","label":"prompt.completed","frame":{"jsonrpc":"2.0","id":"<id:session/prompt>","result":{"stopReason":"end_turn"}}}
 {"type":"runtime_exit","status":"success"}

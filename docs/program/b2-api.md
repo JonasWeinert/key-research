@@ -104,7 +104,9 @@ Workspace changes are explicitly tagged; action results are visible only to the 
 client. Never broadcast unscoped payloads or tokens. Change events published during dispatch
 precede its completion event. Revocation and shutdown detach subscribers.
 
-MCP tools are generated from all live specs, preserving names and schemas; calls use the
+MCP tools are generated from all live specs, preserving schemas, with tool names mapped
+`.` → `_` (MCP clients reject dots; dotted ids are still accepted on call) and `workspaceId`
+optional and filled from the connection's workspace; calls use the
 same external dispatcher. Low-level official SDK handlers avoid a second schema validator
 changing B1 errors. `readOnlyHint = !mutates`; because the current catalogue has no destructive
 fact, `destructiveHint = mutates` conservatively. All mutating external actions ask in Key

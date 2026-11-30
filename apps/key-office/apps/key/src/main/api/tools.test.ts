@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { uiActionSpecs } from "../../shared/actions-ui";
 import type { ActionCatalogue } from "../../shared/actions";
-import { catalogueTools, invokeTool, toolResult } from "./tools";
+import { MCP_TOOL_NAME, actionForTool, catalogueTools, invokeTool, mcpToolName, toolResult, withWorkspace } from "./tools";
 import { fixture } from "./testing";
 function catalogue(): ActionCatalogue {
   const load = (name: string): ActionCatalogue => JSON.parse(readFileSync(new URL(`../../../../../../../crates/key-actions/fixtures/${name}.json`, import.meta.url), "utf8"));
@@ -13,11 +13,32 @@ describe("catalogue MCP adapters", () => {
     const source = catalogue(), tools = catalogueTools(source);
     expect(tools).toHaveLength(source.actions.length); expect(new Set(tools.map(tool => tool.name)).size).toBe(source.actions.length);
     for (const [index, tool] of tools.entries()) {
-      const spec = source.actions[index]; expect(tool.name).toBe(spec.name); expect(tool.description).toBe(spec.description); expect(tool.inputSchema).toEqual(spec.params);
+      const spec = source.actions[index]; expect(tool.name).toBe(mcpToolName(spec.name)); expect(actionForTool(tool.name)).toBe(spec.name); expect(tool.description).toBe(spec.description);
+      const { workspaceId, ...properties } = (spec.params.properties ?? {}) as Record<string, Record<string, unknown>>;
+      const input = tool.inputSchema as { properties?: Record<string, Record<string, unknown>>; required?: string[] };
+      expect({ ...input.properties, workspaceId: undefined }).toEqual({ ...properties, workspaceId: undefined });
+      if (workspaceId) { expect(input.required ?? []).not.toContain("workspaceId"); expect(input.properties!.workspaceId.description).toMatch(/fills in the workspace/); }
+      else expect(tool.inputSchema).toEqual(spec.params);
       expect(tool.outputSchema.properties.result).toEqual(spec.result); expect(tool.annotations).toEqual({ readOnlyHint: !spec.mutates, destructiveHint: !!spec.destructive });
     }
     (tools[0].inputSchema as Record<string, unknown>).type = "corrupted"; expect(source.actions[0].params.type).toBe("object");
     expect(() => catalogueTools({ version: 1, actions: [source.actions[0], source.actions[0]] })).toThrow("Duplicate");
+  });
+  it("names every published action as a valid, reversible MCP tool", () => {
+    const published: ActionCatalogue = JSON.parse(readFileSync(new URL("../../../../../../../docs/api/catalogue.json", import.meta.url), "utf8"));
+    for (const { actions } of [catalogue(), published]) for (const { name } of actions) {
+      expect(name, `${name} must not contain "_"`).not.toContain("_");
+      expect(mcpToolName(name)).toMatch(MCP_TOOL_NAME); expect(actionForTool(mcpToolName(name))).toBe(name);
+    }
+    expect(actionForTool("library.source.search")).toBe("library.source.search");
+    const bad = catalogue().actions[0];
+    expect(catalogueTools({ version: 1, actions: [{ ...bad, name: "plugin.bad_name" }, bad] }).map(tool => tool.name)).toEqual([mcpToolName(bad.name)]);
+  });
+  it("fills the connection's workspace only for actions that take one", () => {
+    const source = catalogue(), takes = source.actions.find(spec => (spec.params.properties as Record<string, unknown> | undefined)?.workspaceId)!, skips = source.actions.find(spec => !(spec.params.properties as Record<string, unknown> | undefined)?.workspaceId)!;
+    expect(withWorkspace(source, takes.name, {}, "w1")).toEqual({ workspaceId: "w1" });
+    expect(withWorkspace(source, takes.name, { workspaceId: "w2" }, "w1")).toEqual({ workspaceId: "w2" });
+    expect(withWorkspace(source, skips.name, {}, "w1")).toEqual({});
   });
   it("wraps scalar, null, array and object results with no information loss", () => {
     for (const result of [null, 0, false, [], [1], { id: "source" }]) expect(toolResult({ ok: true, result })).toEqual({ content: [{ type: "text", text: JSON.stringify(result) }], structuredContent: { result } });

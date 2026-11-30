@@ -3,7 +3,7 @@ Open a source in Key by id or search
 Usage: key open [OPTIONS] <TARGET>...
 
 Arguments:
-  <TARGET>...  Source id, or words to search for (opens the best match)
+  <TARGET>...  Id of a source, note, canvas or record, or words to search for (opens the best match)
 
 Options:
   -r, --read             Open it in the reader

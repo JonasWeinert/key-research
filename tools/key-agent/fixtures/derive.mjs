@@ -239,16 +239,18 @@ function acpReconnect() {
 // Key's own tools, called by the provider through the MCP endpoint Key passes in
 // session.start: one read, a write the user approves, the same write declined, a
 // destructive write (one card answers both the gate and B2), a tool the current view
-// hides, and a call into another workspace. Composed onto the recorded simple turns;
+// hides, a call into another workspace and one by its dotted action id. Tool names are
+// action ids with `_` for `.`; the read leaves workspaceId for Key to fill in. Composed onto the recorded simple turns;
 // the peer makes these calls over real loopback HTTP while the turn is running.
 export const KEY_TOOL_CALLS = [
-  { type: "mcp_call", label: "list", method: "tools/list", expect: { tools: ["library.source.get", "library.source.update", "library.source.delete"], hidden: ["office.document.outline"] } },
-  { type: "mcp_call", label: "read", method: "tools/call", name: "library.source.get", arguments: { workspaceId: "w", id: "s1" }, expect: { isError: false, contains: "Attention Is All You Need" } },
-  { type: "mcp_call", label: "write approved", method: "tools/call", name: "library.source.update", arguments: { workspaceId: "w", ids: ["s1"], edit: { patch: { title: "Approved" } } }, expect: { isError: false, contains: "updated" } },
-  { type: "mcp_call", label: "write declined", method: "tools/call", name: "library.source.update", arguments: { workspaceId: "w", ids: ["s1"], edit: { patch: { title: "Declined" } } }, expect: { isError: true, contains: "declined" } },
-  { type: "mcp_call", label: "destructive approved", method: "tools/call", name: "library.source.delete", arguments: { workspaceId: "w", ids: ["s2"] }, expect: { isError: false, contains: "deleted" } },
-  { type: "mcp_call", label: "hidden", method: "tools/call", name: "office.document.outline", arguments: { doc: 1 }, expect: { isError: true, contains: "not available in the current view" } },
-  { type: "mcp_call", label: "other workspace", method: "tools/call", workspace: "other", name: "library.source.get", arguments: { workspaceId: "other", id: "s1" }, expect: { isError: true, contains: "outside this agent session" } },
+  { type: "mcp_call", label: "list", method: "tools/list", expect: { tools: ["library_source_get", "library_source_update", "library_source_delete"], hidden: ["office_document_outline"] } },
+  { type: "mcp_call", label: "read", method: "tools/call", name: "library_source_get", arguments: { id: "s1" }, expect: { isError: false, contains: "Attention Is All You Need" } },
+  { type: "mcp_call", label: "write approved", method: "tools/call", name: "library_source_update", arguments: { workspaceId: "w", ids: ["s1"], edit: { patch: { title: "Approved" } } }, expect: { isError: false, contains: "updated" } },
+  { type: "mcp_call", label: "write declined", method: "tools/call", name: "library_source_update", arguments: { workspaceId: "w", ids: ["s1"], edit: { patch: { title: "Declined" } } }, expect: { isError: true, contains: "declined" } },
+  { type: "mcp_call", label: "destructive approved", method: "tools/call", name: "library_source_delete", arguments: { workspaceId: "w", ids: ["s2"] }, expect: { isError: false, contains: "deleted" } },
+  { type: "mcp_call", label: "hidden", method: "tools/call", name: "office_document_outline", arguments: { doc: 1 }, expect: { isError: true, contains: "not available in the current view" } },
+  { type: "mcp_call", label: "other workspace", method: "tools/call", workspace: "other", name: "library_source_get", arguments: { workspaceId: "other", id: "s1" }, expect: { isError: true, contains: "outside this agent session" } },
+  { type: "mcp_call", label: "dotted name", method: "tools/call", name: "library.source.get", arguments: { workspaceId: "w", id: "s1" }, expect: { isError: false, contains: "Attention Is All You Need" } },
 ];
 
 /** A recorded simple turn with Key's MCP endpoint expected at start and KEY_TOOL_CALLS
