@@ -533,7 +533,7 @@
 
 .key-db-cell-editor.key-db-relation-editor {
   height: auto;
-  width: min(380px, 80vw);
+  width: auto;
   flex-direction: column;
   align-items: stretch;
 }
@@ -700,3 +700,10 @@
 .key-db-calendar-day:hover .key-db-calendar-day-header button,
 .key-db-calendar-day-header button:focus-visible { opacity: 1; }
 .key-db-calendar-toolbar { margin-bottom: 8px; }
+
+/* Gallery cards: title and properties share one left edge (no table cell padding). */
+.key-user-database .key-db-gallery-content { gap: 8px; padding: 16px; }
+.key-user-database .key-db-gallery-content .kx-db-cell { height: auto; padding: 0; line-height: 20px; }
+.key-user-database .key-db-gallery-title { font: 600 13px/20px var(--kx-font); }
+.key-user-database .kx-db-card { padding: 0; border-radius: 8px; box-shadow: var(--kx-shadow-sm); border-color: transparent; }
+.key-user-database .kx-db-card:hover { box-shadow: var(--kx-shadow-card); }
