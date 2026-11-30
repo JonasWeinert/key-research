@@ -588,6 +588,78 @@ impl Library {
                 self.indexer.wake();
                 json_output(json!({ "source": result, "fullTexts": self.store.full_texts(&id)? }))
             })(),
+            // What the browser captured as a source's full text: its PDF, or its page when no
+            // PDF came (the article alone when the page has all of it, else the whole page).
+            "store_full_text_capture" => (|| {
+                let id: String = arg(args, "id")?;
+                let kind: String = arg(args, "kind")?;
+                let url: String = arg(args, "url")?;
+                let reason: Option<String> = arg(args, "reason")?;
+                if !(url.starts_with("https://") || url.starts_with("http://")) || url.len() > 16_000 {
+                    return Err("The full text's address must be an http(s) address".into());
+                }
+                if reason.as_ref().is_some_and(|r| r.chars().count() > 300) {
+                    return Err("The reason is too long".into());
+                }
+                let source = self.store.source(&id)?.ok_or("Source not found")?;
+                let scratch = std::env::temp_dir().join(format!("key-full-text-{}", key_store::new_id()));
+                let cleanup = scopeguard_dir(&scratch);
+                let (path, mode) = match kind.as_str() {
+                    "pdf" => {
+                        let path: PathBuf = arg(args, "path")?;
+                        let mut head = [0u8; 5];
+                        use std::io::Read;
+                        std::fs::File::open(&path).and_then(|mut f| f.read_exact(&mut head)).map_err(|_| "The PDF could not be read")?;
+                        if &head != b"%PDF-" {
+                            return Err("This file is not a PDF".into());
+                        }
+                        (path, None)
+                    }
+                    "page" => {
+                        let html = match arg::<Option<String>>(args, "htmlPath")? {
+                            Some(file) => {
+                                use std::io::Read;
+                                let mut bytes = Vec::new();
+                                std::fs::File::open(&file).map_err(|e| e.to_string())?.take((key_store::web_meta::MAX_HTML_BYTES + 1) as u64).read_to_end(&mut bytes).map_err(|e| e.to_string())?;
+                                if bytes.len() > key_store::web_meta::MAX_HTML_BYTES {
+                                    return Err("Page exceeds 8 MiB".into());
+                                }
+                                String::from_utf8(bytes).map_err(|_| "The page is not UTF-8 HTML")?
+                            }
+                            None => self.store.html_hint(&id)?.map(|(html, _)| html).ok_or("Key no longer has this page. Open it in the browser, then retry.")?,
+                        };
+                        let (snapshot, mode) = key_store::media::web_import::page_full_text(&html, &url, source.title())?;
+                        std::fs::create_dir_all(&scratch).map_err(|e| e.to_string())?;
+                        let path = scratch.join("Page.html");
+                        std::fs::write(&path, snapshot).map_err(|e| e.to_string())?;
+                        (path, Some(mode))
+                    }
+                    _ => return Err("A captured full text is a PDF or a page".into()),
+                };
+                // A PDF becomes the source's full text over a saved page; a page only when the
+                // source has none.
+                let primary_is_page = source.field("mime").is_some_and(|m| m == "text/html");
+                let result = if source.file_path().is_none() || (kind == "pdf" && primary_is_page) {
+                    self.attach_keeping(&id, &path, root)?
+                } else {
+                    let hash = key_index::file_hash(&path)?;
+                    let stored = self.stored_path(&path, &hash, root)?;
+                    let (_, _, mime) = classify(&stored);
+                    let size = std::fs::metadata(&stored).map(|m| m.len() as i64).ok();
+                    if source.file_hash() != Some(hash.as_str()) {
+                        self.store.add_other_full_text(&id, &hash, &stored.to_string_lossy(), Some(&mime), size)?;
+                    }
+                    source
+                };
+                drop(cleanup);
+                let capture = json!({"kind": kind, "mode": mode, "url": url, "via": "browser", "reason": reason, "capturedAt": key_store::now_ms()});
+                let result = self.store.record_full_text_capture(&result.id, &capture)?;
+                if kind == "page" {
+                    self.store.clear_html_hint(&id)?;
+                }
+                self.indexer.wake();
+                json_output(json!({ "source": result, "fullTexts": self.store.full_texts(&id)?, "capture": capture }))
+            })(),
             "store_full_text_primary" => (|| {
                 let id: String = arg(args, "id")?;
                 let hash: String = arg(args, "hash")?;
@@ -1112,6 +1184,17 @@ impl Library {
             Err(error) => Err(error),
         })
     }
+}
+
+/// Removes a scratch folder when dropped.
+struct ScratchDir(PathBuf);
+impl Drop for ScratchDir {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+fn scopeguard_dir(path: &Path) -> ScratchDir {
+    ScratchDir(path.to_path_buf())
 }
 
 fn classify(path: &Path) -> (&'static str, &'static str, String) {
