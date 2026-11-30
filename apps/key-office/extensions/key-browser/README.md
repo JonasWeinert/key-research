@@ -4,6 +4,7 @@ The extension pairs with Key's authenticated local bridge, saves sources and ins
 citations. For supported editors, service behavior, privacy boundaries and verification
 limits, see the [browser extension guide](../../../../docs/browser-extension.md).
 Rust owns metadata extraction, matching, citation formatting and BibTeX upsert.
+Third-party prior art and licences: [PRIOR-ART.md](PRIOR-ART.md) (record: `prior-art.json`).
 
 ## Build and development reload
 
