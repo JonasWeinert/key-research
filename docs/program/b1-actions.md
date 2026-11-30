@@ -773,11 +773,76 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   Passed: vim/office.test.ts (9: DOCX/PPTX ordering behind a barrier, lines/paste/open/undo,
   HTML clipboard, IME), office-kit input-queue tests (5), key-office docx `--test vim` (3) and
   pptx `--test vim` (1) plus both lib unit tests, specimen diff (see Progress).
-- [ ] 18 Consolidate proven duplicate controls into shared components; derive shortcut
-  labels from effective bindings. Test: interaction suites and zero-pixel diff (3b).
-- [ ] 19 Reconcile complete action/command/component coverage and document B2/B3 contracts.
-  Test: inventory completeness, touched suites, full typecheck/theme check/pixel diff
-  (11–18); do not claim complete coverage while any area remains.
+- [x] 18 Redefined by the plugin architecture (docs/architecture/plugins.md §4.3, M4): the shell's
+  extension points are contribution points in the key-plugin-api shapes, first-party code
+  registers through them in-process (no third-party loading), one component draws each, and every
+  when-condition is evaluated by one evaluator (`renderer/contributions/when.ts`, the TS mirror of
+  `key-plugin-api::When`, sharing `crates/key-plugin-api/tests/when-fixtures.json`).
+  Points (`renderer/contributions/`): `menus` (`item/context` with 13 entries from 4 plugins,
+  `selection/context`, `toolbar/view`); keybindings (command `when` objects now go through the
+  evaluator; `keybindingsOf` states them as `Keybinding`s; menus, share actions and tooltips label
+  shortcuts from the effective keymap, `shortcutLabel`/`withShortcut`); `shareTargets` (12
+  providers with owners); `inspectorSections` (5 sections); `settings` (19 pages of both windows);
+  `views` (16 tab content types). Duplicates removed: item-ui's own menu builder (trash, rename,
+  registered actions), RelationMap's hand-built Open/Open beside, entity-ui's own choices, the
+  library and Inbox panels' two action-button builders, the selection and share registries' own
+  stores and when-evaluation, eight dead palette shortcut copies in App, hard-coded shortcut
+  labels in item menu, share, inspector, Quick Look and the tab strip, the settings windows' two
+  hard-coded section arrays, the inspector's five conditional sections and card toolbar, and 16
+  per-section branches in WorkspaceContent: 340 lines deleted from existing files (317 added
+  there, 645 in the new shared points). Left as they were: Home, the library list and record
+  pages (they need WorkspaceContent's own state), PdfReader's and the web reader's tooltips (their
+  ⇧⌘ order differs from `displayBinding`'s ⌘⇧), the Inbox row menu's own markup, the sidebar.
+  Tests, before (B1_BEFORE=1 on the replaced code) and after: `contributions/menus-behaviour`
+  (right-click menu, 9 item sets, entity choices, panels' selection actions; remapped labels after),
+  `share-behaviour` (popover for 11 kinds), `palette-behaviour` (contexts, palette rows, dispatch),
+  `inspector-behaviour` (sections, card toolbar markup), `settings-behaviour` (nav, search,
+  targets), `views-behaviour` (16 sections' pages and props); `when` (shared fixtures, also
+  `cargo test --test when_fixtures`). Gates against target/key-baselines-recapture, 110 images,
+  zero changed each: /tmp/b1m-shots-20 (menus), /tmp/b1p-shots-21 (share), -22 (palette), -23
+  (inspector), -24 (settings), -25 (views), -26 (toolbar), and the final one in Progress.
+- [x] 19 Redefined (plugins.md M5): 24 first-party manifests in `plugins/first-party/` (kernel,
+  shell, 11 core, 11 app; the §1 layer map) own every action, command, component (source file)
+  and crate through an additive `owns` section of key-plugin-api's `Manifest` (and additive
+  `kernel`/`shell` layers for the two always-on manifests). Coverage (`npm run check:ownership`,
+  `contributions/ownership.test.ts`): 444 desktop+main, 36 Office and the ui.*/os.* actions,
+  the registry commands (inventory, defaults, Vim, contributed menu actions), 880 source files and
+  26 app crates: none unowned, none doubly owned; every contribution's owner is a manifest. The 12
+  GPUI-experiment crates are outside the app (§1, last row). Rust validates every manifest
+  (`cargo test --test first_party`). Layer lint (`npm run check:layers`,
+  `tools/check-layers.mjs`, `contributions/layers.test.ts`): TS imports and crate path
+  dependencies that go up a layer or into another plugin are warnings in
+  `tools/layer-baseline.json` (555 today), which may only shrink: a new one or a stale entry
+  fails. B2/B3 contracts: see "Contracts for B2 and B3" below. Not yet: the B2/B3/agent
+  manifests (their code is on other branches), switching plugins off (M5's plugin manager).
+
+## Contracts for B2 and B3
+
+What the local API and MCP server (B2) and the CLI (B3, a client of B2) may rely on from B1,
+with the plugin architecture's changes (docs/architecture/plugins.md §2.4, §7, §8):
+
+- **One register.** Actions are the desktop catalogue (`actions_list`, version 1), main's
+  (`crates/key-actions/fixtures/main.json`), the Office definitions and the shell's `ui.*`/`os.*`
+  specs (`uiActionSpecs()`), federated by main's `ActionCatalogueService`. Each has a name,
+  title, description, `mutates`, closed JSON Schema `params` and `result`, `contexts` and
+  `target`. B2 lists them as tools; `mutates: false` maps to `readOnlyHint`. `destructive`
+  (→ `destructiveHint`) arrives with M2.
+- **Calls and errors.** `{action, params}` in; success is the action's own JSON; failure is
+  `{action, code, message}` with `code` one of `unknown_action`, `invalid_params`,
+  `target_unavailable`, `execution_failed`. Every call names its workspace explicitly; UI actions
+  (`ui.*`, `os.*`) name their window (`windowId`), and "current" state is read with `ui.context`,
+  never implied.
+- **Owners.** Every action belongs to exactly one first-party manifest (`plugins/first-party`,
+  `owns.actions`, checked by `npm run check:ownership`). From M2 routing uses the owner, and each
+  call carries a caller (`client:<tokenId>` for B2 tokens) checked against grants (§8).
+- **Commands are not API.** Palette commands, keybindings and menu entries are shell
+  contributions over actions; B2 and B3 call actions, never commands.
+- **When-conditions.** Contributions and (later) tool lists filter by when-conditions with one
+  grammar, evaluated alike in Rust (`key-plugin-api::When`) and the shell; B2's per-context
+  tool lists use the same context keys (§2.6).
+- **Names.** Not frozen until the naming review (M1, [Q4]): renamed actions keep their old name
+  as an alias for two minor releases and at least six months (§7). B2 publishes names only after it.
+- **CLI.** B3 runs no logic of its own: it is a B2 client and appears as one of its tokens.
 
 ## Progress
 
