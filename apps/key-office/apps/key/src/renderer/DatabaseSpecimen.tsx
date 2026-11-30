@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { Input } from "@key/design-system";
 import { ItemPage } from "./ItemPage";
 import UserDatabasePage from "./UserDatabasePage";
+import { GlobalDrawerHost } from "./GlobalDrawer";
 import { createDatabaseSpecimen } from "./database-specimen-model";
 import { databaseActionRunner } from "./database-specimen-actions";
 import "./chrome-tokens.css";
@@ -25,7 +26,12 @@ const record = {
   properties: { table: true },
 };
 // The in-memory host serves the typed database actions the page calls.
-(window as unknown as { key: unknown }).key = { on, tabAction: async () => null, nativeEditHistory: () => {}, action: databaseActionRunner(invoke) };
+// Non-database actions the controls use: the library list's count for a filtered bulk add.
+const fallback = async <T,>(name: string, params: Record<string, unknown>): Promise<T> => {
+  if (name === "library.source.list") return { items: [], total: (params.filters as unknown[] | undefined)?.length ? 2 : 4, counts: {}, groups: [] } as T;
+  throw Error(`No specimen route for ${name}`);
+};
+(window as unknown as { key: unknown }).key = { on, tabAction: async (name: string) => (name === "global-overlay-open" ? { frames: [] } : null), nativeEditHistory: () => {}, action: databaseActionRunner(invoke, [], fallback) };
 function Specimen() {
   const [title, setTitle] = useState(record.title);
   const theme = new URLSearchParams(location.search).get("theme") === "dark" ? "dark" : "light";
@@ -55,6 +61,7 @@ function Specimen() {
       >
         <UserDatabasePage record={record} workspaceId="specimen" invoke={invoke} on={on} visible focused />
       </ItemPage>
+      <GlobalDrawerHost />
     </main>
   );
 }

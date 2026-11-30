@@ -14,6 +14,7 @@
   overflow: hidden;
 }
 .key-link-picker-field {
+  flex: none;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -33,11 +34,17 @@
   padding: 0 4px;
   color: var(--kx-text-3);
 }
-.key-link-picker-input input {
+.key-link-picker .key-link-picker-input input,
+.key-link-picker .key-link-picker-input input:focus {
   flex: 1;
   min-width: 0;
+  height: 24px;
+  margin: 0;
+  padding: 0;
   border: 0;
+  border-radius: 0;
   outline: 0;
+  box-shadow: none;
   background: transparent;
   color: var(--kx-text);
   font: inherit;
@@ -55,6 +62,7 @@
 @media (prefers-reduced-motion: reduce) { .key-link-picker-spinner { animation: none; } }
 
 .key-link-picker-kinds {
+  flex: none;
   display: flex;
   gap: 4px;
   padding: 8px 8px 0;
@@ -117,6 +125,7 @@
 .key-link-picker-empty { margin: 0; padding: 16px; color: var(--kx-text-3); text-align: center; }
 
 .key-link-picker-footer {
+  flex: none;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -143,7 +152,7 @@
   color: var(--kx-text);
   font: 500 12px/22px var(--kx-font);
 }
-.key-link-picker-footer .key-link-picker-done { border-color: transparent; background: var(--kx-accent); color: var(--kx-on-accent); }
+.key-link-picker-footer .key-link-picker-done { border-color: transparent; background: var(--kx-accent); color: var(--kx-accent-ink); }
 .key-link-picker-footer button:disabled { opacity: 0.5; }
 .key-link-picker-footer button:focus-visible { outline: 2px solid var(--kx-accent); outline-offset: 2px; }
 @media (max-width: 520px) { .key-link-picker-hints { display: none; } }
@@ -180,3 +189,12 @@
 }
 .key-link-chip button:hover { background: var(--kx-fill-2); color: var(--kx-text); }
 .key-link-more { border: 0; color: var(--kx-text-2); }
+
+/* In a cell the picker is the popup itself: no second frame around it. */
+.key-db-cell-popup.key-db-link-popup {
+  max-width: none;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}

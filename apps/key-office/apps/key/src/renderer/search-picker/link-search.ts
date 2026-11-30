@@ -98,3 +98,10 @@ export function useLinkSearch(invoke: Invoke, workspaceId: string, query: string
   }, [invoke, workspaceId, key, enabled]);
   return state;
 }
+
+/** The kind as one word, telling rows and databases from pages. */
+export function kindLabel(ref: { kind: string; anchor?: string | null }, detail?: string | null) {
+  if (ref.kind === "record" && ref.anchor?.startsWith("row:")) return "Row";
+  if (ref.kind === "record" && detail === "database") return "Database";
+  return LINK_KIND_ONE[ref.kind] ?? ref.kind;
+}

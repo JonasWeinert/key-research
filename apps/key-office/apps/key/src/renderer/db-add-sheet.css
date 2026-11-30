@@ -1,0 +1,122 @@
+/* Adding from the library (DatabaseBoundSheet.tsx): the picker, the "how much" choices and
+   the auto-add rules. 4/8 px spacing, tokens only. */
+.key-db-add-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  padding: 24px;
+  color: var(--kx-text);
+  font: 13px/20px var(--kx-font);
+}
+.key-db-add-sheet header h2 { margin: 0; font: 600 17px/24px var(--kx-font-display, var(--kx-font)); }
+.key-db-add-sheet header p { margin: 4px 0 0; color: var(--kx-text-2); }
+.key-db-add-sheet .key-link-picker {
+  width: 100%;
+  max-height: min(480px, calc(100vh - 200px));
+  border-radius: 8px;
+  box-shadow: none;
+}
+.key-db-add-choices { display: flex; flex-direction: column; gap: 16px; }
+.key-db-add-choices > header { display: grid; grid-template-columns: 24px minmax(0, 1fr); align-items: start; gap: 8px; }
+.key-db-add-choices > header h2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.key-db-add-back {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin-top: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--kx-text-2);
+}
+.key-db-add-back:hover { background: var(--kx-fill); }
+.key-db-add-choices fieldset {
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--kx-line);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.key-db-add-choices legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+/* Each choice is a full-width band; the chosen one is tinted, not boxed. */
+.key-db-add-choice {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 12px;
+  border-top: 1px solid var(--kx-line);
+  cursor: default;
+}
+.key-db-add-choice:first-of-type { border-top: 0; }
+.key-db-add-choice:hover { background: var(--kx-fill); }
+.key-db-add-choice[data-picked] { background: var(--kx-accent-soft); }
+.key-db-add-choice input { margin: 0; accent-color: var(--kx-accent); }
+.key-db-add-choice-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.key-db-add-choice-count { color: var(--kx-text-3); font-variant-numeric: tabular-nums; }
+.key-db-add-refine {
+  height: 20px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--kx-accent-text);
+  font: 500 12px/20px var(--kx-font);
+  opacity: 0;
+}
+.key-db-add-choice:hover .key-db-add-refine,
+.key-db-add-refine:focus-visible { opacity: 1; }
+.key-db-add-filter { padding: 8px 12px 12px; border-top: 1px solid var(--kx-line); background: var(--kx-bg-sunken); }
+.key-db-add-keep { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 8px; align-items: start; color: var(--kx-text-2); }
+.key-db-add-keep strong { color: var(--kx-text); font-weight: 500; }
+.key-db-add-keep input { margin: 2px 0 0; accent-color: var(--kx-accent); }
+.key-db-add-keep[data-disabled] { opacity: 0.5; }
+.key-db-add-note { margin: 0; color: var(--kx-text-2); }
+.key-db-add-sheet footer { display: flex; justify-content: flex-end; gap: 8px; }
+.key-db-add-sheet footer button,
+.key-db-rules li button {
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid var(--kx-line);
+  border-radius: 6px;
+  background: var(--kx-bg);
+  color: var(--kx-text);
+  font: 500 13px/26px var(--kx-font);
+}
+.key-db-add-sheet footer .key-db-add-primary { border-color: transparent; background: var(--kx-accent); color: var(--kx-accent-ink); }
+.key-db-add-sheet footer button:disabled { opacity: 0.5; }
+.key-db-add-sheet button:focus-visible,
+.key-db-add-choice:focus-within { outline: 2px solid var(--kx-accent); outline-offset: -2px; }
+.key-db-rules ul { margin: 0; padding: 0; list-style: none; border: 1px solid var(--kx-line); border-radius: 8px; overflow: hidden; }
+.key-db-rules li {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 12px;
+  border-top: 1px solid var(--kx-line);
+}
+.key-db-rules li:first-child { border-top: 0; }
+.key-db-rules li > svg { color: var(--kx-text-2); }
+.key-db-rule-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.key-db-rule-date { color: var(--kx-text-3); font-size: 12px; }
+.key-db-rules li button { height: 24px; padding: 0 8px; font-size: 12px; line-height: 22px; }
+@media (max-width: 560px) {
+  .key-db-add-sheet { padding: 16px; }
+  .key-db-rule-date { display: none; }
+  .key-db-rules li { grid-template-columns: 16px minmax(0, 1fr) auto; }
+}
+/* Counts line up in one column whether or not a row can be refined. */
+.key-db-add-choices[data-refine] .key-db-add-choice { grid-template-columns: 16px minmax(0, 1fr) auto 64px; }
+.key-db-add-choice-count { grid-column: 3; text-align: right; }
+.key-db-add-refine { grid-column: 4; justify-self: end; }
+/* The library's filter field, full width inside the sheet. */
+.key-db-add-filter .kx-search { width: 100%; }
+.key-db-add-filter .kx-search-field { background: var(--kx-bg); border-color: var(--kx-line); }
+.key-db-add-filter .kx-search-field .kx-search-input,
+.key-db-add-filter .kx-search-field .kx-search-input:focus { outline: none; font-size: 13px; }

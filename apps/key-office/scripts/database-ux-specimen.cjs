@@ -102,9 +102,10 @@ async function main() {
       const type = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".svg": "image/svg+xml" }[path.extname(file)] || "application/octet-stream";
       return route.fulfill({ status: 200, contentType: type, body: fs.readFileSync(file) });
     });
+    try {
     for (const theme of ["light", "dark"]) {
       await page.setViewportSize({ width: 1280, height: HEIGHT });
-      await page.goto(`http://specimen.test/database-specimen.html?theme=${theme}`);
+      await page.goto(`https://specimen.test/database-specimen.html?theme=${theme}`);
       await page.locator('[aria-label="Database rows"] [role="option"]').first().waitFor();
       await page.evaluate(() => document.fonts.ready);
       const shoot = async (name) => { const file = path.join(out, `${name}-${theme}.png`); await page.screenshot({ path: file }); shots.push(file); };
@@ -134,14 +135,25 @@ async function main() {
       }
       if (!only?.length || only.includes("item")) {
         await page.getByRole("tab", { name: "Research", exact: true }).click();
-        await page.locator(".kx-table-row").first().hover();
-        await page.getByRole("button", { name: "Open row" }).first().click();
-        await page.locator(".key-item-view").first().waitFor();
+        const linked = page.locator(".kx-table-row", { has: page.locator('.key-link-chip[data-kind="source"]') }).first();
+        await linked.locator('[data-column="title"]').hover();
+        await linked.getByRole("button", { name: "Open row" }).click();
+        await page.locator(".key-db-row-peek .key-db-row-properties").first().waitFor();
+        await page.waitForTimeout(450);
+        for (const width of [1280, WIDTHS[0]]) {
+          await page.setViewportSize({ width, height: HEIGHT });
+          await page.waitForTimeout(150);
+          for (const p of await page.evaluate(geometry, [".key-db-row-properties > *", ".key-db-row-peek > header > *", ".key-item-view-links li", ".key-db-link-chips > *"])) failures.push(`row ${theme} ${width}px: ${p}`);
+          await shoot(`row-${width}`);
+        }
+        await page.setViewportSize({ width: 1280, height: HEIGHT });
+        await page.locator('.key-db-row-peek .key-link-chip[data-kind="source"]').first().click();
+        await page.locator(".key-item-view-facts").first().waitFor();
         await page.waitForTimeout(150);
         for (const width of [...WIDTHS].reverse()) {
           await page.setViewportSize({ width, height: HEIGHT });
           await page.waitForTimeout(120);
-          for (const p of await page.evaluate(geometry, [".key-item-view-facts > *", ".key-item-view-header > *", ".key-item-view-links > *", ".key-db-link-chips > *"])) failures.push(`item ${theme} ${width}px: ${p}`);
+          for (const p of await page.evaluate(geometry, [".key-item-view-facts > *", ".key-item-view-header > *", ".key-item-view-links li", ".key-db-link-chips > *", ".key-item-view-trail li"])) failures.push(`item ${theme} ${width}px: ${p}`);
           if (width === WIDTHS[0] || width === 1280) await shoot(`item-${width}`);
         }
         await page.keyboard.press("Escape");
@@ -157,6 +169,8 @@ async function main() {
         await page.locator(".key-link-picker-row").first().waitFor();
         await page.waitForTimeout(150);
         for (const p of await page.evaluate(geometry, [".key-link-picker-row", ".key-link-picker-row > *", ".key-link-picker-tray > *"])) failures.push(`picker ${theme}: ${p}`);
+        const box = await page.locator(".key-link-picker").boundingBox();
+        if (!box || box.x < 0 || box.y < 0 || box.x + box.width > 1280 || box.y + box.height > HEIGHT) failures.push(`picker ${theme}: leaves the window (${JSON.stringify(box)})`);
         await shoot("picker-1280");
         await page.keyboard.press("Escape");
       }
@@ -166,15 +180,37 @@ async function main() {
         await page.locator(".key-link-picker").waitFor();
         await page.keyboard.type("mal");
         await page.locator(".key-link-picker-row").first().waitFor();
+        await page.waitForTimeout(400);
+        await shoot("add-picker-1280");
         await page.keyboard.press("Enter");
-        await page.locator(".key-db-add-sheet").waitFor();
-        await page.waitForTimeout(150);
-        for (const p of await page.evaluate(geometry, [".key-db-add-choice", ".key-db-add-sheet footer > *"])) failures.push(`add ${theme}: ${p}`);
-        await shoot("add-sheet-1280");
+        await page.locator(".key-link-picker-footer").getByRole("button", { name: "Add", exact: true }).click();
+        await page.locator(".key-db-add-choice").first().waitFor();
+        await page.waitForTimeout(400);
+        for (const p of await page.evaluate(geometry, [".key-db-add-choice", ".key-db-add-choice > *", ".key-db-add-sheet footer > *"])) failures.push(`add ${theme}: ${p}`);
+        await shoot("add-choices-1280");
+        await page.locator(".key-db-add-choice", { hasText: "Choose with filters" }).click();
+        await page.locator(".key-db-add-filter").waitFor();
+        await page.getByRole("checkbox").last().check();
+        await page.waitForTimeout(300);
+        await shoot("add-filter-1280");
         await page.keyboard.press("Escape");
+        await page.waitForTimeout(400);
+        await page.getByRole("button", { name: "Database options" }).click();
+        await page.getByRole("menuitem", { name: "Auto-add rules…" }).click();
+        await page.locator(".key-db-rules li").first().waitFor();
+        await page.waitForTimeout(400);
+        for (const p of await page.evaluate(geometry, [".key-db-rules li > *"])) failures.push(`rules ${theme}: ${p}`);
+        await shoot("rules-1280");
+        await page.keyboard.press("Escape");
+        await page.waitForTimeout(400);
       }
     }
     if (errors.length) failures.push(...errors.map(e => `page error: ${e}`));
+    } catch (error) {
+      await page.screenshot({ path: path.join(out, "failure.png") }).catch(() => {});
+      console.error(`page errors: ${errors.join("\n")}`);
+      throw error;
+    }
   } finally {
     await browser.close();
   }

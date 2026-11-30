@@ -12,9 +12,9 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEve
 import { Icon } from "../icons";
 import { itemIcon } from "../item-actions";
 import type { ItemKind } from "../note-editor/types";
-import type { DatabaseRef, ResolvedDatabaseRef } from "../database-client";
+import { databaseCommands, type DatabaseRef, type ResolvedDatabaseRef } from "../database-client";
 import type { Invoke } from "../library-api";
-import { LINK_KIND_LABEL, LINK_KIND_ONE, LINK_KINDS, refKey, sameRef, useLinkSearch, type LinkResult } from "./link-search";
+import { kindLabel, LINK_KIND_LABEL, LINK_KIND_ONE, LINK_KINDS, refKey, sameRef, useLinkSearch, type LinkResult } from "./link-search";
 import "./link-picker.css";
 
 export interface LinkPickerProps {
@@ -73,6 +73,18 @@ export function LinkPicker(props: LinkPickerProps) {
     setChosen(current => dedupe([...current, ...fresh]));
   }, [props.selected?.length]);
 
+  // Chosen links without a title yet (a long relation's later pages) are resolved once.
+  const unlabelled = chosen.filter(ref => !titles[refKey(ref)] && !props.labels?.some(end => sameRef(end, ref)));
+  const unlabelledKey = unlabelled.map(refKey).join("|");
+  useEffect(() => {
+    if (!unlabelled.length) return;
+    let active = true;
+    databaseCommands(workspaceId).resolve(unlabelled)
+      .then(ends => { if (active) setTitles(current => ({ ...current, ...Object.fromEntries(ends.map((end, i) => [refKey(unlabelled[i]), end])) })); })
+      .catch(() => {});
+    return () => { active = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [unlabelledKey, workspaceId]);
   const options: Option[] = useMemo(() => {
     const out: Option[] = results.map(result => ({ type: "result", result }));
     if (props.onCreate && query.trim() && !results.some(r => r.title.trim().toLowerCase() === query.trim().toLowerCase())) out.push({ type: "create", text: query.trim() });
@@ -195,8 +207,8 @@ export function LinkPicker(props: LinkPickerProps) {
                 className="key-link-picker-row" data-active={index === active || undefined} onMouseMove={() => setActive(index)} onMouseDown={event => event.preventDefault()} onClick={() => choose(option)}>
                 <Icon name={option.result.ref.kind === "collection" ? "collection" : itemIcon({ kind: option.result.ref.kind as ItemKind, anchor: option.result.ref.anchor ?? undefined }, option.result.sourceKind)} size={14} />
                 <span className="key-link-picker-title">{option.result.title}</span>
-                {option.result.detail && <span className="key-link-picker-detail">{option.result.detail}</span>}
-                {!targetDatabase && <span className="key-link-picker-kind">{LINK_KIND_ONE[option.result.kind] ?? option.result.kind}</span>}
+                {option.result.detail && option.result.detail.toLowerCase() !== (LINK_KIND_ONE[option.result.kind] ?? "").toLowerCase() && option.result.detail !== option.result.kind && <span className="key-link-picker-detail">{option.result.detail}</span>}
+                {!targetDatabase && <span className="key-link-picker-kind">{option.result.kind === "highlight" ? "Highlight" : kindLabel(option.result.ref)}</span>}
                 {!single && <span className="key-link-picker-check" aria-hidden>{isChosen(option.result.ref) && <Icon name="check" size={12} />}</span>}
               </div>
             ))}
@@ -209,7 +221,6 @@ export function LinkPicker(props: LinkPickerProps) {
           <span><kbd>↑</kbd><kbd>↓</kbd> Move</span>
           <span><kbd>↩</kbd> {single ? "Choose" : "Add or remove"}</span>
           {!single && <span><kbd>⌘</kbd><kbd>↩</kbd> Done</span>}
-          <span><kbd>esc</kbd> Cancel</span>
         </span>
         <button type="button" className="key-link-picker-cancel" onClick={props.onCancel}>Cancel</button>
         {!single && <button type="button" className="key-link-picker-done" disabled={busy} onClick={() => commit()}>{props.commitLabel ?? "Done"}</button>}
