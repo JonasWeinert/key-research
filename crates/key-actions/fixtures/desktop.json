@@ -6219,6 +6219,167 @@
         "workspace"
       ],
       "target": "desktop"
+    },
+    {
+      "name": "library.links.get",
+      "title": "Read item links",
+      "description": "Read an explicit item's outgoing links and backlinks through the full host path, including database-row enrichment and existing own-source-note exclusions.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "kind",
+          "id"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "properties": {
+          "backlinks": {
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "outgoing": {
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "outgoing",
+          "backlinks"
+        ],
+        "type": "object"
+      },
+      "contexts": [
+        "workspace"
+      ],
+      "target": "desktop"
+    },
+    {
+      "name": "library.links.targets",
+      "title": "Read link targets",
+      "description": "Read shared picker targets, including workspace pages and indexed database rows. text defaults to empty, kinds to all and limit to 8; unknown kind strings retain existing filtering semantics.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "kinds": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "limit": {
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "text": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "items": {
+          "type": "object"
+        },
+        "type": "array"
+      },
+      "contexts": [
+        "workspace"
+      ],
+      "target": "desktop"
+    },
+    {
+      "name": "library.links.highlightUses",
+      "title": "Read highlight uses",
+      "description": "Read notes and canvases using an explicit source highlight through the existing link and quote matching rules, including the source's own notes.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "highlightId": {
+            "type": "string"
+          },
+          "sourceId": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "sourceId",
+          "highlightId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "items": {
+          "type": "object"
+        },
+        "type": "array"
+      },
+      "contexts": [
+        "workspace"
+      ],
+      "target": "desktop"
     }
   ]
 }

@@ -1358,6 +1358,104 @@ mod tests {
     }
 
     #[test]
+    fn actions_links_keep_note_exclusions_highlight_uses_and_database_row_enrichment() {
+        with_action_host(|legacy, run| {
+            let source=run("library.source.create",json!({"source":{"kind":"reference","title":"Source proof","indexStatus":"metadata"}}))["id"].clone();
+            legacy(
+                "library_apply_annotations",
+                json!({"hash":source,"upserts":[{"id":"proof","text":"Proof","anchor":{"pages":[{"page":0}]}}],"deleted":[]}),
+            );
+            let href = format!(
+                "[Proof](key://source/{}#highlight:proof)",
+                source.as_str().unwrap()
+            );
+            let note = run(
+                "library.note.save",
+                json!({"title":"Linked note","body":href}),
+            )["id"]
+                .clone();
+            let own = run(
+                "library.note.save",
+                json!({"sourceId":source,"title":"Own note","body":href}),
+            )["id"]
+                .clone();
+            let args = json!({"kind":"source","id":source});
+            let links = run("library.links.get", args.clone());
+            assert_eq!(links, legacy("store_links", args));
+            assert_eq!(links["backlinks"].as_array().unwrap().len(), 1);
+            assert_eq!(links["backlinks"][0]["from"]["id"], note);
+            let uses = run(
+                "library.links.highlightUses",
+                json!({"sourceId":source,"highlightId":"proof"}),
+            );
+            assert_eq!(
+                uses,
+                legacy(
+                    "store_highlight_uses",
+                    json!({"sourceId":source,"highlightId":"proof"})
+                )
+            );
+            assert!(uses.as_array().unwrap().iter().any(|u| u["id"] == note));
+            assert!(uses.as_array().unwrap().iter().any(|u| u["id"] == own));
+            run(
+                "library.source.update",
+                json!({"id":source,"patch":{"title":"Renamed source"}}),
+            );
+            assert_eq!(
+                run("library.links.get", json!({"kind":"note","id":note}))["outgoing"][0]["to"]["title"],
+                "Renamed source"
+            );
+            for args in [
+                json!({}),
+                json!({"text":null,"kinds":null,"limit":null}),
+                json!({"text":"note","kinds":["note"],"limit":0}),
+                json!({"text":"","kinds":["future-kind"]}),
+            ] {
+                assert_eq!(
+                    run("library.links.targets", args.clone()),
+                    legacy("store_link_targets", args)
+                );
+            }
+            let database = legacy("store_database_create", json!({"title":"Database proof"}));
+            let id = database["id"].clone();
+            let revision =
+                legacy("store_database_open", json!({"databaseId":id}))["revision"].clone();
+            legacy(
+                "store_database_apply",
+                json!({"databaseId":id,"baseRevision":revision,"ops":[
+                    {"type":"addRow","rowId":"plain-proof","rank":"A","cells":{"title":"Row proof"}},
+                    {"type":"addRow","rowId":"bound-proof","rank":"B","subject":{"kind":"source","id":source}}
+                ]}),
+            );
+            let args = json!({"text":"Row proof","kinds":["record"],"limit":8});
+            let targets = run("library.links.targets", args.clone());
+            assert_eq!(targets, legacy("store_link_targets", args));
+            assert!(targets.as_array().unwrap().iter().any(|t| t["id"] == id
+                && t["anchor"] == "row:plain-proof"
+                && t["detail"] == "Database proof"));
+            let args = json!({"kind":"source","id":source});
+            let links = run("library.links.get", args.clone());
+            assert_eq!(links, legacy("store_links", args));
+            assert!(
+                links["backlinks"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|l| l["from"]["title"] == "Database proof"
+                        && l["from"]["anchorLabel"] == "Renamed source")
+            );
+            run("library.note.delete", json!({"id":note}));
+            assert!(
+                !run("library.links.get", json!({"kind":"source","id":source}))["backlinks"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|l| l["from"]["id"] == note)
+            );
+        });
+    }
+
+    #[test]
     fn actions_dispatch_metadata_reports_only_successful_normalized_host_calls() {
         let mut request = envelope(
             "library.source.refresh",

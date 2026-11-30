@@ -113,6 +113,7 @@ fn definitions() -> Vec<Definition> {
     definitions.extend(crate::fill_recipes::definitions());
     definitions.extend(crate::fill_runs::definitions());
     definitions.extend(crate::fill_cells::definitions());
+    definitions.extend(crate::links::definitions());
     definitions
 }
 pub fn desktop_catalogue() -> Catalogue {

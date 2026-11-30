@@ -188,6 +188,8 @@ tests and explicit reviewer integration checks for those.
   keeping the checklist within 25 entries. Recipe defaults/normalisation stay in key-store.
   Item 12v isolates supported data calls in shared item helpers; other item kinds and
   citation/import behavior stay in their later areas. Completed 12r/s/t are grouped.
+  Item 12w adds the shared link reads separately, preserving full host dispatch (including
+  workspace database rows) rather than calling only key-store’s base link methods.
 - Item 11 is split into contract (11a), main ownership/routing (11b), renderer transport
   (11c), then real-view integration (11). The first three change no view or control and
   have independent headless tests. Item 11 and all later UI items still require the
@@ -301,6 +303,12 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   AWAITING DIFF: seven real-helper cases passed before and after migration with
   supported legacy calls rejected. All 98 focused renderer regressions, full workspace
   typecheck, Electron bundle and static main-view build passed. CSS/markup are unchanged.
+- [x] 12w Add portable shared item-link/target/highlight-use read contracts.
+  Test: library_links closed/exact-JSON/default/schema/routes and real-host note links,
+  own-note exclusions, title updates, highlight uses and database row target/backlink
+  parity through full dispatch. Shared picker/helper call migration remains in 12.
+  Passed: all 46 portable tests, all 16 host action tests, 20 main/contract cases and
+  full workspace typecheck. Three read-only actions, with existing kind filtering.
 - [ ] 12 Migrate remaining shell/library/notes commands and controls to catalogue calls.
   Test: focus/remap/selection/note suites, undo/indexing tests and pixel diff (3b, 11).
 - [ ] 13 Migrate files/terminal/media/import/citation controls, adding their Rust specs.

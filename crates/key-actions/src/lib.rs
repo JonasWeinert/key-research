@@ -10,6 +10,7 @@ pub mod fill_runs;
 pub mod formulas;
 pub mod hygiene;
 pub mod library;
+pub mod links;
 pub mod lookups;
 pub mod mutations;
 pub mod notes;
