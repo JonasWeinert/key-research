@@ -114,6 +114,7 @@ fn basic_key(v: &Json) -> SortKey {
 const BASIC: &[&str] = &["is", "isNot", "empty", "notEmpty"];
 const TEXT_OPS: &[&str] = &["is", "isNot", "empty", "notEmpty", "contains"];
 const ORDERED: &[&str] = &["is", "isNot", "empty", "notEmpty", "greater", "less"];
+const DATE_OPS: &[&str] = &["is", "isNot", "empty", "notEmpty", "greater", "less", "onOrAfter", "onOrBefore", "between"];
 fn string_conversion(v: &Json) -> Option<Json> {
     if v.is_string() || v.is_null() {
         Some(v.clone())
@@ -300,8 +301,84 @@ fn date_start(v: &Json) -> Option<f64> {
             .or_else(|| v.get("start").and_then(Json::as_str))?,
     )
 }
+#[derive(Clone, Copy)]
+struct DateBound {
+    instant: f64,
+    civil_day: i64,
+    exclusive: bool,
+}
+
+pub(super) struct DateRange {
+    lower: Option<DateBound>,
+    upper: Option<DateBound>,
+    offset_minutes: i32,
+}
+impl DateRange {
+    fn bound(text: &str, offset: i32, upper: bool) -> Option<DateBound> {
+        let parsed = date_number(text)?;
+        let civil = date_number(text.get(..10)?)?;
+        let date_only = text.len() == 10;
+        Some(DateBound {
+            instant: if date_only { parsed - offset as f64 * 60.0 + if upper { 86_400.0 } else { 0.0 } } else { parsed },
+            civil_day: (civil / 86_400.0).floor() as i64,
+            exclusive: upper && date_only,
+        })
+    }
+    pub(super) fn new(op: &str, value: &Json, offset_minutes: i32) -> Option<Self> {
+        let (lower, upper) = match op {
+            "onOrAfter" => (Some(Self::bound(value.as_str()?, offset_minutes, false)?), None),
+            "onOrBefore" => (None, Some(Self::bound(value.as_str()?, offset_minutes, true)?)),
+            "between" => (Some(Self::bound(value.get("start")?.as_str()?, offset_minutes, false)?),
+                          Some(Self::bound(value.get("end")?.as_str()?, offset_minutes, true)?)),
+            _ => return None,
+        };
+        if lower.zip(upper).is_some_and(|(start, end)| start.instant > end.instant || (start.instant == end.instant && end.exclusive)) {
+            return None;
+        }
+        Some(Self { lower, upper, offset_minutes })
+    }
+    pub(super) fn matches(&self, value: &Json) -> bool {
+        let Some(start) = value.as_str().or_else(|| value.get("start").and_then(Json::as_str)) else { return false };
+        let end = value.get("end").and_then(Json::as_str).unwrap_or(start);
+        if start.len() == 10 {
+            let Some(start) = Self::bound(start, self.offset_minutes, false) else { return false };
+            let Some(end) = Self::bound(end, self.offset_minutes, false) else { return false };
+            return self.lower.is_none_or(|lower| end.civil_day >= lower.civil_day)
+                && self.upper.is_none_or(|upper| start.civil_day <= upper.civil_day);
+        }
+        let Some(start) = Self::bound(start, self.offset_minutes, false) else { return false };
+        let Some(end) = Self::bound(end, self.offset_minutes, end.len() == 10) else { return false };
+        self.lower.is_none_or(|lower| if end.exclusive { end.instant > lower.instant } else { end.instant >= lower.instant })
+            && self.upper.is_none_or(|upper| if upper.exclusive { start.instant < upper.instant } else { start.instant <= upper.instant })
+    }
+}
 struct Date;
 impl ColumnType for Date {
+    fn matches(&self, value: &Json, op: &str, expected: &Json, config: &Json) -> bool {
+        match op {
+            "onOrAfter" | "onOrBefore" | "between" => DateRange::new(op, expected, 0)
+                .is_some_and(|range| range.matches(value)),
+            "is" => self.compare(value, expected, config) == Ordering::Equal,
+            "isNot" => self.compare(value, expected, config) != Ordering::Equal,
+            "empty" => empty(value),
+            "notEmpty" => !empty(value),
+            "greater" => !empty(value) && self.compare(value, expected, config) == Ordering::Greater,
+            "less" => !empty(value) && self.compare(value, expected, config) == Ordering::Less,
+            _ => false,
+        }
+    }
+    fn valid_filter(&self, op: &str, value: &Json, config: &Json) -> bool {
+        match op {
+            "onOrAfter" | "onOrBefore" => value.as_str().and_then(date_number).is_some(),
+            "between" => {
+                let start = value.get("start").and_then(Json::as_str).and_then(date_number);
+                let end = value.get("end").and_then(Json::as_str).and_then(date_number);
+                start.is_some() && end.is_some()
+            }
+            "empty" | "notEmpty" => true,
+            _ => self.valid(value, config),
+        }
+    }
     fn valid(&self, v: &Json, _: &Json) -> bool {
         if v.is_null() {
             return true;
@@ -324,7 +401,7 @@ impl ColumnType for Date {
         date_start(v).map(SortKey::Number).unwrap_or(SortKey::Null)
     }
     fn operators(&self) -> &'static [&'static str] {
-        ORDERED
+        DATE_OPS
     }
 }
 pub(super) fn option(v: &Json, c: &Json) -> bool {

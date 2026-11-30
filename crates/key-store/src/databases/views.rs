@@ -768,6 +768,7 @@ enum CompiledFilter<'a> {
     Not(Box<CompiledFilter<'a>>),
     Parent(&'a str, Option<&'a str>),
     Subitems(&'a str, &'a Json),
+    DateRange(usize, &'a Column, super::column_types::DateRange),
     Condition(
         usize,
         &'a Column,
@@ -776,6 +777,7 @@ enum CompiledFilter<'a> {
         &'a Json,
     ),
 }
+
 impl CompiledFilter<'_> {
     fn matches(&self, row: &CompactRow, formulas: Option<&RowFormulaCache>, subitems: &HashMap<&str, Json>) -> bool {
         match self {
@@ -792,6 +794,7 @@ impl CompiledFilter<'_> {
             Self::Subitems(op, value) => column_type("relation").unwrap().matches(
                 subitems.get(row.id.as_str()).unwrap_or(&Json::Null), op, value, &Json::Null,
             ),
+            Self::DateRange(index, column, range) => range.matches(&projected_value(row, *index, column, formulas)),
             Self::Condition(i, c, t, op, v) => {
                 t.matches(&projected_value(row, *i, c, formulas), op, v, &c.config)
             }
@@ -1238,22 +1241,23 @@ impl TableSnapshot {
         &'a self,
         filter: &'a ViewFilter,
         types: &HashMap<String, &'static str>,
+        offset: i32,
     ) -> Result<CompiledFilter<'a>> {
         Ok(match filter {
             ViewFilter::All { filters } => CompiledFilter::All(
                 filters
                     .iter()
-                    .map(|f| self.compile_filter(f, types))
+                    .map(|f| self.compile_filter(f, types, offset))
                     .collect::<Result<_>>()?,
             ),
             ViewFilter::Any { filters } => CompiledFilter::Any(
                 filters
                     .iter()
-                    .map(|f| self.compile_filter(f, types))
+                    .map(|f| self.compile_filter(f, types, offset))
                     .collect::<Result<_>>()?,
             ),
             ViewFilter::Not { filter } => {
-                CompiledFilter::Not(Box::new(self.compile_filter(filter, types)?))
+                CompiledFilter::Not(Box::new(self.compile_filter(filter, types, offset)?))
             }
             ViewFilter::Condition { column, op, value } => {
                 if column == "$parent" {
@@ -1277,6 +1281,10 @@ impl TableSnapshot {
                     || !ty.valid_filter(op, value, &col.config)
                 {
                     return Err("Invalid filter".into());
+                }
+                if matches!(op.as_str(), "onOrAfter" | "onOrBefore" | "between") {
+                    let range = super::column_types::DateRange::new(op, value, offset).ok_or("Invalid date range")?;
+                    return Ok(CompiledFilter::DateRange(self.column_index(column)?, col, range));
                 }
                 CompiledFilter::Condition(self.column_index(column)?, col, ty, op, value)
             }
@@ -1314,7 +1322,7 @@ impl TableSnapshot {
         let filter = spec
             .filter
             .as_ref()
-            .map(|f| self.compile_filter(f, &types))
+            .map(|f| self.compile_filter(f, &types, offset))
             .transpose()?;
         let sorts = spec
             .sorts

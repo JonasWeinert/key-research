@@ -1172,6 +1172,49 @@ mod view_tests {
         }
     }
     #[test]
+    fn date_range_filters_compare_instants_and_civil_dates_with_offsets() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path()).unwrap();
+        let mut schema = schema();
+        schema.columns.push(Column { id: "date".into(), name: "Date".into(), kind: "date".into(), config: json!({}) });
+        store.create_database("dates", &schema).unwrap();
+        let fixtures = [
+            ("civil", "A", json!("2026-11-30")),
+            ("inside", "B", json!("2026-11-29T23:30:00Z")),
+            ("outside", "C", json!("2026-11-30T23:30:00Z")),
+            ("civil-range", "D", json!({"start":"2026-11-28","end":"2026-12-02"})),
+            ("time-range", "E", json!({"start":"2026-11-29T22:00:00Z","end":"2026-11-30T02:00:00Z"})),
+            ("empty", "F", Json::Null),
+            ("start-boundary", "G", json!("2026-11-29T23:00:00Z")),
+            ("end-boundary", "H", json!("2026-11-30T23:00:00Z")),
+        ];
+        for (id, rank, date) in fixtures {
+            store.save_database_row("dates", Some(id), rank, None, json!({"date":date}).as_object().unwrap(), "").unwrap();
+        }
+        let mut snapshot = store.database_snapshot("dates").unwrap();
+        let filter = |op: &str, value: Json| ViewSpec {
+            filter: Some(ViewFilter::Condition { column: "date".into(), op: op.into(), value }),
+            utc_offset_minutes: Some(60), ..Default::default()
+        };
+        let ids = |snapshot: &mut TableSnapshot, spec: &ViewSpec| {
+            let mut ids = snapshot.window(spec, 0, 10).unwrap().rows.into_iter().map(|r| r.id).collect::<Vec<_>>();
+            ids.sort(); ids
+        };
+        let between = filter("between", json!({"start":"2026-11-30T00:00:00+01:00","end":"2026-11-30T23:59:59+01:00"}));
+        assert_eq!(ids(&mut snapshot, &between), ["civil", "civil-range", "inside", "start-boundary", "time-range"]);
+        let day = filter("between", json!({"start":"2026-11-30", "end":"2026-11-30"}));
+        assert_eq!(ids(&mut snapshot, &day), ["civil", "civil-range", "inside", "start-boundary", "time-range"]);
+        assert_eq!(ids(&mut snapshot, &filter("onOrAfter", json!("2026-12-01"))), ["civil-range", "end-boundary", "outside"]);
+        assert_eq!(ids(&mut snapshot, &filter("onOrBefore", json!("2026-11-29"))), ["civil-range", "time-range"]);
+        assert!(snapshot.window(&filter("between", json!({"start":"2026-12-02", "end":"2026-11-30"})), 0, 10).is_err());
+        assert!(snapshot.window(&filter("onOrAfter", json!("not a date")), 0, 10).is_err());
+        let ty = column_type("date").unwrap();
+        assert!(ty.operators().contains(&"between"));
+        assert!(ty.matches(&json!("2026-11-30"), "between", &json!({"start":"2026-11-30", "end":"2026-11-30"}), &Json::Null));
+        assert!(!ty.matches(&json!("2026-12-01"), "onOrBefore", &json!("2026-11-30"), &Json::Null));
+    }
+
+    #[test]
     fn groups_use_stable_keys_first_relation_and_local_date_buckets() {
         let dir = tempfile::tempdir().unwrap();
         let store = Store::open(dir.path()).unwrap();

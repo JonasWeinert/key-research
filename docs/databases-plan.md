@@ -377,6 +377,13 @@ what you touched until the last phase.
 
 ## Progress and deviations
 
+- Date columns now support `onOrAfter`, `onOrBefore` and inclusive `between` filters
+  in ordinary and range-backed windows. Date-time cells compare as instants; date-only
+  cells compare against the bounds' civil dates, and a date-only bound uses the request's
+  UTC offset for date-times. Date ranges match when they overlap. Focused store and host
+  tests cover offsets, civil dates, inclusive boundaries and ranges. Relative filters and
+  their day-change invalidation remain open, so neither 6.12 nor 6.19c is complete.
+
 - Phase 6.12 has begun: groups have stable keys and `store_database_window` accepts a
   group key, returning a page and total relative to that group. Relation groups use the
   first reference, include its anchor in the key and resolve group references even when

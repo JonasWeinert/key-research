@@ -2976,9 +2976,12 @@ mod tests {
         let created = call("store_database_create", serde_json::json!({"title":"Table"}));
         let rank = call("store_database_rank_between", serde_json::json!({"left":"A","right":"C"}));
         assert_eq!(rank, "B");
-        let operators = call("store_database_operators", serde_json::json!({"types":["number","checkbox"]}));
+        let operators = call("store_database_operators", serde_json::json!({"types":["number","checkbox","date"]}));
         assert!(operators["number"].as_array().unwrap().contains(&serde_json::json!("greater")));
         assert!(!operators["checkbox"].as_array().unwrap().contains(&serde_json::json!("greater")));
+        for op in ["onOrAfter", "onOrBefore", "between"] {
+            assert!(operators["date"].as_array().unwrap().contains(&serde_json::json!(op)));
+        }
         let id = created["id"].as_str().unwrap();
         assert_eq!(created["kind"], "database");
         assert_eq!(created["properties"]["table"], true);

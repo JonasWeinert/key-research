@@ -1636,6 +1636,35 @@ mod tests {
     }
 
     #[test]
+    fn date_range_windows_use_requested_local_day_bounds() {
+        use key_store::databases::{DatabaseOp, ViewFilter};
+        let root = tempfile::tempdir().unwrap();
+        let store = Store::open(root.path()).unwrap();
+        let library = key_library::Library::open(root.path()).unwrap();
+        let lifecycle = Lifecycle::default();
+        let table = lifecycle.create(&store, &library, "Calendar").unwrap();
+        let mut schema = default_schema();
+        schema.columns.push(Column { id: "date".into(), name: "Date".into(), kind: "date".into(), config: json!({}) });
+        store.save_database_schema(&table.id, &schema).unwrap();
+        let revision = store.database(&table.id).unwrap().unwrap().revision;
+        let ops: Vec<DatabaseOp> = serde_json::from_value(json!([
+            {"type":"addRow","rowId":"civil","rank":"A","cells":{"date":"2026-11-30"}},
+            {"type":"addRow","rowId":"inside","rank":"B","cells":{"date":"2026-11-29T23:30:00Z"}},
+            {"type":"addRow","rowId":"outside","rank":"C","cells":{"date":"2026-11-30T23:30:00Z"}}
+        ])).unwrap();
+        lifecycle.apply(&store, &library, &table.id, revision, &ops).unwrap();
+        let view = ViewSpec { filter: Some(ViewFilter::Condition { column:"date".into(), op:"between".into(),
+            value:json!({"start":"2026-11-30T00:00:00+01:00","end":"2026-11-30T23:59:59+01:00"}) }),
+            utc_offset_minutes:Some(60), ..Default::default() };
+        let window = lifecycle.window(&store, &library, &table.id, &view, 0, 1).unwrap();
+        assert_eq!(window.total, 2);
+        assert_eq!(window.rows[0].id, "civil");
+        let next = lifecycle.window(&store, &library, &table.id, &view, 1, 1).unwrap();
+        assert_eq!(next.total, 2);
+        assert_eq!(next.rows[0].id, "inside");
+    }
+
+    #[test]
     fn group_windows_use_group_local_offsets_and_resolve_group_refs() {
         use key_store::databases::DatabaseOp;
         let root = tempfile::tempdir().unwrap();
