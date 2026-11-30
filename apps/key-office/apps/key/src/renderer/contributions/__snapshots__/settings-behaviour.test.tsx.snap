@@ -1,0 +1,96 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`lists Key Settings' pages in groups and finds pages of both windows 1`] = `
+{
+  "all": [
+    [
+      "general:General",
+    ],
+    [
+      "keyboard:Keyboard shortcuts",
+      "workspaces:Workspaces",
+      "citations:Citations",
+      "spelling:Spelling & AutoCorrect",
+      "search:Search & indexing",
+    ],
+    [
+      "privacy:Privacy & network",
+      "web:Web & browser",
+      "access:Library access",
+      "services:Services & API keys",
+      "ai:AI assistant",
+      "local-api:Local API",
+    ],
+    [
+      "about:About Key",
+    ],
+  ],
+  "found": {
+    "citation": [
+      [
+        "citations:Citations",
+      ],
+      [
+        "h4:Found in Workspace Settings",
+        "citations:Citations & export",
+        "feeds:Feeds & alerts",
+      ],
+    ],
+    "keys": [
+      [
+        "services:Services & API keys",
+      ],
+      [
+        "h4:Found in Workspace Settings",
+        "citations:Citations & export",
+      ],
+    ],
+    "nothing-matches": [],
+    "zotero": [
+      [
+        "h4:Found in Workspace Settings",
+        "zotero:Zotero",
+      ],
+    ],
+  },
+  "heading": "About Key",
+}
+`;
+
+exports[`lists Key Settings' pages in groups and finds pages of both windows 2`] = `
+[
+  {
+    "section": "general",
+    "window": "app",
+  },
+  {
+    "section": "workspace",
+    "window": "workspace",
+  },
+  {
+    "section": "zotero",
+    "window": "workspace",
+  },
+  {
+    "section": "feeds",
+    "window": "workspace",
+  },
+  {
+    "section": "about",
+    "window": "app",
+  },
+  {
+    "section": "general",
+    "window": "app",
+  },
+  {
+    "section": "citations",
+    "window": "workspace",
+    "workspaceId": undefined,
+  },
+  {
+    "section": "citations",
+    "window": "app",
+  },
+]
+`;

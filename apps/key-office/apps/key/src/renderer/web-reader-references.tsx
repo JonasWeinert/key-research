@@ -2,6 +2,7 @@
 // (key-store `web_references.rs`, `store_web_references_detect`) and keeps it as the library
 // keeps a PDF's analysis (looking each one up as it does a PDF's). Links in the page that point into the list show the same
 // citation card as the PDF reader on hover; a click pins it, Details grows it in place.
+import { shellUi } from "./actions-shell";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { CitationCardBody } from "@key-reader/pdfjs/CitationCard";
 import type { ScholarlyMetadata, ScientificCitation, ScientificReference } from "@key-reader/engines/types";
@@ -84,7 +85,8 @@ export function useWebReferences({
     () =>
       readerLibraryWorks({
         invoke: <T,>(command: string, args?: Record<string, unknown>) => invoke<T>(command, args, workspaceId),
-        open: (id) => void bridge().tabAction("open-source-page", { workspaceId, sourceId: id }),
+        workspaceId,
+        open: (id) => void shellUi.openSource({ workspaceId, sourceId: id }),
         collections: () => invoke<Source | null>("store_source", { id: sourceId }, workspaceId).then((s) => s?.collections ?? []),
         addFrom: (work) => addFromSource(invoke, { workspaceId, sourceId }, work),
         origin: async () => ({ sourceId, kind: "page" }),
@@ -253,7 +255,7 @@ export function useWebReferences({
   const inLibrary = (number: number) => {
     const match = report?.references.find((r) => normal(r.text) === normal(references.get(number)?.text ?? ""));
     const id = match?.matchedSourceId;
-    return id ? () => void bridge().tabAction("open-source-page", { workspaceId, sourceId: id }) : null;
+    return id ? () => void shellUi.openSource({ workspaceId, sourceId: id }) : null;
   };
   const anchor = () => {
     const f = frame.current?.getBoundingClientRect();

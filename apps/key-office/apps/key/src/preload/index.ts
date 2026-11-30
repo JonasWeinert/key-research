@@ -1,4 +1,5 @@
 import { contextBridge, ipcRenderer, webUtils } from "electron";
+import { actionCaller, rendererActionBridge } from "./actions";
 import { agentApi } from "./agent";
 contextBridge.exposeInMainWorld("keyAgent", agentApi);
 contextBridge.exposeInMainWorld("key", {
@@ -25,6 +26,12 @@ contextBridge.exposeInMainWorld("key", {
   runViewCommand: (viewId: string, id: string) => ipcRenderer.invoke("key:run-view-command", viewId, id),
   runShellCommand: (id: string) => ipcRenderer.send("key:run-shell-command", id),
   syncCommands: (metadata: unknown) => ipcRenderer.send("key:commands", metadata),
+  localApi: {
+    status: () => ipcRenderer.invoke("key:local-api-status"),
+    configure: (configuration: unknown) => ipcRenderer.invoke("key:local-api-configure", configuration),
+    issue: (name: string, grant: unknown) => ipcRenderer.invoke("key:local-api-issue", name, grant),
+    revoke: (id: string) => ipcRenderer.invoke("key:local-api-revoke", id),
+  },
   appSettings: () => ipcRenderer.invoke("key:app-settings"),
   setAppSettings: (patch: unknown) => ipcRenderer.invoke("key:set-app-settings", patch),
   // Spelling & AutoCorrect, one setup for every editor (main/spelling.ts).
@@ -35,15 +42,8 @@ contextBridge.exposeInMainWorld("key", {
   zoteroWorkspace: (workspaceId?: string) => ipcRenderer.invoke("key:zotero-workspace", workspaceId),
   syncZotero: () => ipcRenderer.invoke("key:sync-zotero"),
   zoteroPlugin: (action?: "wake" | "status" | "install" | "restart" | "open") => ipcRenderer.invoke("key:zotero-plugin", action),
-  addFiles: (workspaceId: string, collectionId?: string) =>
-    ipcRenderer.invoke("key:add-files", workspaceId, collectionId),
   importPaths: (workspaceId: string, paths: string[], collectionId?: string) =>
     ipcRenderer.invoke("key:import-paths", workspaceId, paths, collectionId),
-  choosePath: (request: unknown) => ipcRenderer.invoke("key:choose-path", request),
-  choosePaths: (request: unknown) => ipcRenderer.invoke("key:choose-paths", request),
-  fileOpenIn: (path: string, application?: string) => ipcRenderer.invoke("key:file-open-in", path, application),
-  openPath: (path: string) => ipcRenderer.invoke("key:open-path", path),
-  revealPath: (path: string) => ipcRenderer.invoke("key:reveal-path", path),
   writeClipboard: (data: { text: string; html?: string; rtf?: string }) => ipcRenderer.invoke("key:write-clipboard", data),
   thumbnail: (path: string, size?: number) => ipcRenderer.invoke("key:thumbnail", path, size),
   pathForFile: (file: File) => webUtils.getPathForFile(file),
@@ -53,8 +53,13 @@ contextBridge.exposeInMainWorld("key", {
     ipcRenderer.invoke("key:open-source", source, hit, results),
   tabAction: (action: string, payload?: unknown) =>
     ipcRenderer.invoke("key:tab-action", action, payload),
+  /** This window's numeric id, the explicit windowId of its own ui.* catalogue calls. */
+  actionWindowId: () => ipcRenderer.sendSync("key:action-window-id") as number,
   officeActions: (kind?: string) => ipcRenderer.invoke("key:office-actions", kind),
   officeAction: (name: string, params?: Record<string, unknown>) => ipcRenderer.invoke("key:office-action", name, params),
+  actions: (workspaceId: string) => ipcRenderer.invoke("key:actions", workspaceId),
+  action: actionCaller(ipcRenderer, () => navigator.userActivation?.isActive ?? false),
+  ...rendererActionBridge(ipcRenderer),
   readerBack: () => ipcRenderer.invoke("key:reader-back"),
   readerDismiss: () => ipcRenderer.invoke("key:reader-dismiss"),
   readerNotes: (tab?: string) => ipcRenderer.invoke("key:reader-notes", tab),

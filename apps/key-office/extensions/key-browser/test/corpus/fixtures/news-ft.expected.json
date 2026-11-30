@@ -1,0 +1,26 @@
+{
+  "name": "news-ft",
+  "url": "https://www.ft.com/barrier/corporate/17c820eb-37fe-4ca5-8341-7d1b65664a64",
+  "originalUrl": "https://www.ft.com/content/4d9460a0-1c97-4ee4-9785-5375c8b4d70d",
+  "outcome": "paywall",
+  "expected": {
+    "fields": {
+      "itemType": "webpage",
+      "title": "Join your group subscription",
+      "containerTitle": null,
+      "date": null,
+      "abstract": null
+    },
+    "authors": [],
+    "identifiers": {}
+  },
+  "evidence": {
+    "title": "@title",
+    "containerTitle": null,
+    "date": null,
+    "abstract": null,
+    "authors": null,
+    "identifiers": "Highwire/DC/PRISM/schema.org identifier or captured page URL; no registry lookup"
+  },
+  "audit": "Observed page metadata and bylines read on 2026-11-30; null means unavailable in the chosen evidence, not invented from the intended article."
+}

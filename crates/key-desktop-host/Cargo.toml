@@ -7,6 +7,7 @@ description = "Key research PDF reader desktop application"
 
 [workspace]
 [dependencies]
+key-actions = { path = "../key-actions" }
 key-files = { path = "../key-files" }
 tokio = { version = "1", features = ["rt-multi-thread", "sync"] }
 http = "1"
@@ -28,6 +29,7 @@ key-pdf-runtime = { path = "../key-pdf-runtime" }
 key-pdfium = { path = "../key-pdfium" }
 key-semantic-search = { path = "../key-semantic-search" }
 key-store = { path = "../key-store" }
+key-favicons = { path = "../key-favicons" }
 key-biblio = { path = "../key-biblio" }
 key-cite = { path = "../key-cite" }
 citationberg = "0.7"

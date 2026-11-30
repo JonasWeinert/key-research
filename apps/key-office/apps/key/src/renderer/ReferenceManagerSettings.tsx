@@ -50,7 +50,7 @@ export function bibLinkLine(link: BibLink, now = Date.now()): string {
 
 /** Settings › EndNote: the library Key follows (one way, EndNote to Key). */
 export function EndNoteSettings({ invoke, workspaceId }: { invoke: Invoke; workspaceId: string }) {
-  const api = endnote(invoke, workspaceId);
+  const api = endnote(workspaceId);
   const { value: status, missing, reload } = usePolled(() => api.status(), [invoke, workspaceId]);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
@@ -107,7 +107,7 @@ export function EndNoteSettings({ invoke, workspaceId }: { invoke: Invoke; works
 
 /** Settings › Linked .bib files: JabRef and BibDesk libraries kept in step both ways. */
 export function BibLinksSettings({ invoke, workspaceId }: { invoke: Invoke; workspaceId: string }) {
-  const api = bibLinks(invoke, workspaceId);
+  const api = bibLinks(workspaceId);
   const { value, missing, reload } = usePolled(() => api.list(), [invoke, workspaceId]);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState<{ id: string; text: string }>();

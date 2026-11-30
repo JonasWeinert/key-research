@@ -6,11 +6,11 @@
 .kx-follow-search {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
   height: 32px;
-  padding: 0 10px;
+  padding: 0 12px;
   border: 0.5px solid var(--kx-line-strong);
-  border-radius: 8px;
+  border-radius: var(--kx-radius-md);
   background: var(--kx-bg);
   color: var(--kx-text-3);
 }
@@ -25,7 +25,7 @@
   outline: 0;
   background: transparent;
   color: var(--kx-text);
-  font: 13px var(--kx-font);
+  font: var(--kx-font-size-body) var(--kx-font);
 }
 .kx-follow-search .kx-search-spinner {
   flex: none;
@@ -33,7 +33,7 @@
 .kx-follow-results,
 .kx-follow-start {
   display: grid;
-  gap: 10px;
+  gap: 8px;
 }
 .kx-follow-group h4,
 .kx-feeds-kind-group h4 {
@@ -42,7 +42,7 @@
   gap: 6px;
   margin: 4px 0 4px;
   color: var(--kx-text-2);
-  font-size: 11px;
+  font-size: var(--kx-font-size-caption);
   font-weight: 600;
 }
 .kx-feeds-kind-group h4 small {
@@ -50,7 +50,7 @@
   font-weight: 400;
 }
 .kx-feeds-kind-group + .kx-feeds-kind-group {
-  margin-top: 10px;
+  margin-top: 8px;
 }
 .kx-follow-group ul {
   display: grid;
@@ -58,7 +58,7 @@
   padding: 0;
   overflow: hidden;
   border: 0.5px solid var(--kx-line);
-  border-radius: 8px;
+  border-radius: var(--kx-radius-md);
   background: var(--kx-bg-raised);
   list-style: none;
 }
@@ -68,10 +68,10 @@
 .kx-follow-option {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   width: 100%;
   min-height: 40px;
-  padding: 5px 10px;
+  padding: 4px 12px;
   border: 0;
   background: transparent;
   color: var(--kx-text);
@@ -91,7 +91,7 @@
 }
 .kx-follow-option-title {
   overflow: hidden;
-  font-size: 13px;
+  font-size: var(--kx-font-size-body);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -99,7 +99,7 @@
 .kx-follow-items small {
   overflow: hidden;
   color: var(--kx-text-3);
-  font-size: 11px;
+  font-size: var(--kx-font-size-caption);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -107,12 +107,12 @@
   display: inline-flex;
   flex: none;
   align-items: center;
-  gap: 3px;
+  gap: 4px;
   padding: 1px 6px;
-  border-radius: 999px;
+  border-radius: var(--kx-radius-pill);
   background: var(--kx-fill);
   color: var(--kx-text-2);
-  font-size: 11px;
+  font-size: var(--kx-font-size-caption);
   white-space: nowrap;
 }
 .kx-follow-badge[data-on] {
@@ -123,9 +123,9 @@
   display: inline-flex;
   flex: none;
   align-items: center;
-  gap: 3px;
+  gap: 4px;
   color: var(--kx-text-3);
-  font-size: 11px;
+  font-size: var(--kx-font-size-caption);
   opacity: 0;
 }
 .kx-follow-option:hover .kx-follow-go,
@@ -140,17 +140,17 @@
 .kx-follow-chip {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   max-width: 260px;
   height: 24px;
-  padding: 0 9px;
+  padding: 0 8px;
   overflow: hidden;
   border: 0.5px solid var(--kx-line);
-  border-radius: 999px;
+  border-radius: var(--kx-radius-pill);
   background: var(--kx-bg-raised);
   color: var(--kx-text);
   font: inherit;
-  font-size: 12px;
+  font-size: var(--kx-font-size-small);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -165,16 +165,16 @@
 /* The preview */
 .kx-follow-preview {
   display: grid;
-  gap: 10px;
+  gap: 8px;
   padding: 12px;
   border: 0.5px solid var(--kx-line);
-  border-radius: 10px;
+  border-radius: var(--kx-radius-md);
   background: var(--kx-bg-raised);
 }
 .kx-follow-preview header {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
 }
 .kx-follow-preview header > div {
   display: grid;
@@ -182,12 +182,12 @@
   min-width: 0;
 }
 .kx-follow-preview header strong {
-  font-size: 14px;
+  font-size: var(--kx-font-size-title3);
   font-weight: 600;
 }
 .kx-follow-preview header small {
   color: var(--kx-text-3);
-  font-size: 11px;
+  font-size: var(--kx-font-size-caption);
 }
 .kx-follow-back {
   display: inline-flex;
@@ -197,7 +197,7 @@
   width: 22px;
   height: 22px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--kx-radius-sm);
   background: transparent;
   color: var(--kx-text-2);
 }
@@ -207,13 +207,13 @@
 .kx-follow-alt {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   margin: 0;
   padding: 6px 8px;
-  border-radius: 7px;
+  border-radius: var(--kx-radius-sm);
   background: var(--kx-fill);
   color: var(--kx-text-2);
-  font-size: 12px;
+  font-size: var(--kx-font-size-small);
 }
 .kx-follow-alt > :first-child {
   flex: 1;
@@ -222,7 +222,7 @@
 .kx-follow-rate {
   margin: 0;
   color: var(--kx-text-2);
-  font-size: 12px;
+  font-size: var(--kx-font-size-small);
 }
 .kx-follow-items {
   display: grid;
@@ -235,24 +235,24 @@
   display: grid;
   gap: 1px;
   min-width: 0;
-  padding-left: 10px;
+  padding-left: 12px;
   border-left: 2px solid var(--kx-line);
 }
 .kx-follow-items li > span {
   overflow: hidden;
-  font-size: 12.5px;
+  font-size: var(--kx-font-size-small);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .kx-follow-empty {
   margin: 0;
   color: var(--kx-text-3);
-  font-size: 12px;
+  font-size: var(--kx-font-size-small);
 }
 .kx-follow-sentence {
   margin: 0;
   color: var(--kx-text);
-  font-size: 12.5px;
+  font-size: var(--kx-font-size-small);
   line-height: 1.45;
 }
 .kx-follow-preview footer {
@@ -261,7 +261,7 @@
   gap: 8px;
 }
 .kx-follow-preview footer .kx-button-primary {
-  gap: 5px;
+  gap: 4px;
 }
 
 /* The list of what is followed */

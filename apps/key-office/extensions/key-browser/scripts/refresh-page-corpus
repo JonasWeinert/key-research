@@ -1,0 +1,67 @@
+#!/usr/bin/env node
+// Full pages stay outside git; the small capture inventory is the reproducible input.
+import { chromium } from 'playwright-core';
+import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { resolve, join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+const inventory = new URL('../test/corpus/inventory.json', import.meta.url);
+export function options(args) {
+  const o = { out: fileURLToPath(new URL('../../../../../target/page-corpus', import.meta.url)), only: [], timeout: 45000, plan: false };
+  for (let i = 0; i < args.length; i++) {
+    const flag = args[i];
+    if (flag === '--plan') o.plan = true;
+    else if (['--out', '--only', '--timeout'].includes(flag)) {
+      const value = args[++i];
+      if (!value || value.startsWith('--')) throw Error(`Missing value for ${flag}`);
+      if (flag === '--out') o.out = resolve(value);
+      if (flag === '--only') o.only = value.split(',');
+      if (flag === '--timeout') { o.timeout = Number(value); if (!Number.isInteger(o.timeout) || o.timeout < 1000 || o.timeout > 120000) throw Error('Timeout must be 1000–120000ms'); }
+    } else throw Error(`Unknown argument: ${flag}`);
+  }
+  return o;
+}
+export function capturePlan(entries, only = []) {
+  for (const name of only) if (!entries.some(e => e.name === name)) throw Error(`Unknown corpus page: ${name}`);
+  return entries.filter(e => !only.length || only.includes(e.name)).map(e => ({ name: e.name, url: e.url || e.finalUrl, previousOutcome: e.outcome }));
+}
+export async function capturePage(context, entry, out, timeout) {
+  const page = await context.newPage();
+  const result = { name: entry.name, url: entry.url, finalUrl: entry.url, status: 0, title: '', error: '', htmlPresent: false, screenshotPresent: false };
+  try {
+    const response = await page.goto(entry.url, { waitUntil: 'domcontentloaded', timeout });
+    result.status = response?.status() ?? 0;
+    await page.waitForLoadState('networkidle', { timeout: Math.min(timeout, 8000) }).catch(() => {});
+  } catch (error) { result.error = String(error.message ?? error).split('\n')[0]; }
+  try {
+    result.finalUrl = page.url(); result.title = await page.title();
+    if (/^https?:/.test(result.finalUrl)) {
+      await writeFile(join(out, `${entry.name}.html`), await page.content()); result.htmlPresent = true;
+      await page.addStyleTag({ content: '* { caret-color: transparent !important; }' });
+      await page.screenshot({ path: join(out, `${entry.name}.png`), animations: 'disabled' }); result.screenshotPresent = true;
+    }
+  } catch (error) { result.error ||= String(error.message ?? error).split('\n')[0]; }
+  finally { await page.close(); }
+  result.outcome = result.error ? 'capture-failed' : result.status === 404 ? 'not-found' : /just a moment|checking your browser|confirm you are human/i.test(result.title) ? 'bot-check' : [401, 403].includes(result.status) ? 'access-denied' : 'page';
+  return result;
+}
+export async function main(args) {
+  const o = options(args), { entries } = JSON.parse(await readFile(inventory, 'utf8'));
+  const plan = capturePlan(entries, o.only);
+  if (o.plan) { console.log(JSON.stringify(plan, null, 2)); return; }
+  await mkdir(o.out, { recursive: true });
+  const browser = await chromium.launch({ headless: true, ...(process.env.KEY_EXTENSION_CHROMIUM_EXECUTABLE ? { executablePath: process.env.KEY_EXTENSION_CHROMIUM_EXECUTABLE } : { channel: 'chromium' }), args: ['--headless=new', '--disable-background-networking'] });
+  try {
+    const context = await browser.newContext({ locale: 'en-GB', viewport: { width: 1280, height: 900 } });
+    const results = [];
+    // Bounded concurrency without harvesting new URLs from a publisher's home page.
+    const queue = [...plan];
+    await Promise.all(Array.from({ length: Math.min(3, queue.length) }, async () => {
+      for (let e; (e = queue.shift());) { const result = await capturePage(context, e, o.out, o.timeout); results.push(result); console.log(`${result.name}: ${result.outcome}`); }
+    }));
+    let previous = [];
+    if (o.only.length) { try { previous = JSON.parse(await readFile(join(o.out, 'index.json'), 'utf8')); } catch {} }
+    const merged = [...previous.filter(e => !results.some(r => r.name === e.name)), ...results].sort((a, b) => a.name.localeCompare(b.name));
+    await writeFile(join(o.out, 'index.json'), JSON.stringify(merged, null, 2) + '\n');
+  } finally { await browser.close(); }
+}
+if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) main(process.argv.slice(2)).catch(error => { console.error(error.message); process.exitCode = 1; });

@@ -1,3 +1,4 @@
+import { libraryAction } from "./actions-library";
 // The tag manager: a window-sized sheet with the library's tags as a tree on the left
 // (search, sort, multi-select, drag to nest or out to the top level, inline rename, colours)
 // and on the right the suggestions the host's analysis finds (`store_tag_suggestions`), or
@@ -14,7 +15,7 @@ import { GlobalDrawer } from "./GlobalDrawer";
 import { Icon } from "./icons";
 import type { Invoke } from "./library-api";
 import { fold, plural, type PropertyInfo, type Suggestion, type SuggestionKind, type TagIndex } from "./tag-analysis";
-import { ancestors, applyPrediction, buildTree, planChange, sortTree, visibleRows, type ApplyResult, type ManagerPlan, type PlannedChange, type TagNode, type TagSort, type TagTree } from "./tag-plan";
+import { ancestors, applyPrediction, buildTree, planChange, sortTree, visibleRows, type ManagerPlan, type PlannedChange, type TagNode, type TagSort, type TagTree } from "./tag-plan";
 import "./tag-manager.css";
 import { Explain, FirstUseTip } from "./explain";
 
@@ -113,10 +114,10 @@ export default function TagManager({ invoke, workspaceId, onClose, focus }: { in
   };
   useEffect(() => () => clearTimeout(movingTimer.current), []);
 
-  const loadJournal = useCallback(() => invoke<JournalState>("store_journal", { limit: 100 }, workspaceId).then(setJournal, () => {}), [invoke, workspaceId]);
-  const loadProperties = useCallback(() => invoke<PropertyInfo[]>("workspace_attributes", {}, workspaceId).then(setProperties, () => {}), [invoke, workspaceId]);
+  const loadJournal = useCallback(() => libraryAction("history.list", { limit: 100, workspaceId }).then(setJournal, () => {}), [invoke, workspaceId]);
+  const loadProperties = useCallback(() => libraryAction("library.property.list", { workspaceId }).then(setProperties, () => {}), [invoke, workspaceId]);
   const load = useCallback(async () => {
-    const next = await invoke<TagIndex>("store_tag_index", {}, workspaceId);
+    const next = await libraryAction("library.tag.list", { workspaceId });
     setIndex(next);
     setRevision((r) => r + 1);
     void loadProperties();
@@ -124,7 +125,7 @@ export default function TagManager({ invoke, workspaceId, onClose, focus }: { in
   }, [invoke, workspaceId, loadJournal, loadProperties]);
   useEffect(() => {
     void load().catch((e) => setError(String(e)));
-    void invoke<string[] | null>("store_ui_get", { key: DISMISSED_KEY }, workspaceId)
+    void libraryAction("workspace.uiState.get", { key: DISMISSED_KEY, workspaceId })
       .then((ids) => setDismissed(new Set(Array.isArray(ids) ? ids : [])))
       .catch(() => setDismissed(new Set()));
   }, [load, invoke, workspaceId]);
@@ -137,7 +138,7 @@ export default function TagManager({ invoke, workspaceId, onClose, focus }: { in
     const run = ++analysis.current;
     const timer = setTimeout(() => {
       setAnalysing(true);
-      void invoke<Suggestion[]>("store_tag_suggestions", { dismissed: [...dismissed] }, workspaceId)
+      void libraryAction("library.tag.suggest", { dismissed: [...dismissed], workspaceId })
         .then(
           (list) => run === analysis.current && !applying.current && (setSuggestions(list), setLeaving(new Map()), setTouched(new Set())),
           () => run === analysis.current && setSuggestions((old) => old ?? []),
@@ -183,7 +184,7 @@ export default function TagManager({ invoke, workspaceId, onClose, focus }: { in
     if (parents.length) setExpanded((old) => new Set([...old, ...parents]));
     try {
       const sent = performance.now();
-      const result = await invoke<ApplyResult>("store_tag_apply_many", { operations, label: text, withIndex: true }, workspaceId);
+      const result = await libraryAction("library.tag.apply", { operations, label: text, withIndex: true, workspaceId });
       const hostMs = performance.now() - sent;
       if (result.index) setIndex(result.index);
       else if (result.tree) setIndex((current) => current && { ...current, tree: result.tree! });
@@ -219,7 +220,7 @@ export default function TagManager({ invoke, workspaceId, onClose, focus }: { in
     exitTo.current = new Map();
     settle();
     try {
-      await invoke("store_undo", {}, workspaceId);
+      await libraryAction("history.undo", { workspaceId });
       setDone(undefined);
     } catch (e) {
       setError(message(e));
@@ -233,7 +234,7 @@ export default function TagManager({ invoke, workspaceId, onClose, focus }: { in
     const next = new Set([...(dismissed ?? []), ...ids]);
     setDismissed(next);
     setSuggestions((list) => list?.filter((s) => !next.has(s.id)));
-    void invoke("store_ui_set", { key: DISMISSED_KEY, value: [...next].slice(-5000) }, workspaceId).catch(() => {});
+    void libraryAction("workspace.uiState.set", { key: DISMISSED_KEY, value: [...next].slice(-5000), workspaceId }).catch(() => {});
   };
   const applySuggestions = async (list: Suggestion[]) => {
     if (!index || applying.current) return;
@@ -1262,7 +1263,7 @@ function ActionPanel({
   useEffect(() => {
     if (panel.mode !== "convert" || !members.length) return;
     let live = true;
-    void invoke<{ name: string; values: Record<string, string> }>("store_tag_convert_defaults", { tags: members }, workspaceId)
+    void libraryAction("library.tag.previewConversion", { tags: members, workspaceId })
       .then((d) => {
         if (!live) return;
         setName((current) => current || d.name);

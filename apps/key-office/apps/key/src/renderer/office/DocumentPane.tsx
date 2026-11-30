@@ -1,4 +1,6 @@
+import { shellUi } from "../actions-shell";
 import { registerEditorCommands } from "../commands/editor-commands";
+import { attachOfficeVim } from "../vim/office";
 // A document tab: Word, OpenDocument and RTF files in the DOCX editor (@key/docx-ui,
 // apps/key-office/packages/docx-ui), PowerPoint decks in the presentation editor (@key/pptx-ui,
 // apps/key-office/packages/pptx-ui). Both engines run in key-office-host behind the main
@@ -99,9 +101,7 @@ export default function DocumentPane({ invoke, workspaceId, viewId, path, templa
   latestPath.current = path;
 
   const report = () =>
-    void bridge()
-      .tabAction("content-state", { viewId, docId: doc.current, dirty: status.current.dirty, title: status.current.title })
-      .catch(() => {});
+    void shellUi.paneState({ viewId, docId: doc.current, dirty: status.current.dirty, title: status.current.title }).catch(() => {});
   // The readers' card over cited works, one per tab.
   const cards = useMemo(() => new WorkCards(), []);
   useEffect(() => () => cards.close(), [cards]);
@@ -128,7 +128,7 @@ export default function DocumentPane({ invoke, workspaceId, viewId, path, templa
     }
     s.busy = true;
     try {
-      const result = (await bridge().tabAction("autosave-document", { viewId, force })) as AutosaveResult;
+      const result = await shellUi.autosaveDocument<AutosaveResult>(viewId, force);
       if (result.conflict) {
         s.paused = true;
         setDisk(result.conflict);
@@ -311,6 +311,11 @@ export default function DocumentPane({ invoke, workspaceId, viewId, path, templa
       enabled: () => editor.command(info.id).enabled,
       run: () => { editor.focus(); return editor.run(info.id); },
     })));
+    // Vim (Settings › Keyboard), through the canvas's ordered input queue.
+    if (root.current) {
+      const offCommands = disposeCommands.current, offVim = attachOfficeVim(editor as EditorController, deck ? "pptx" : "docx", root.current, (message) => toast(message));
+      disposeCommands.current = () => { offCommands?.(); offVim(); };
+    }
 
     // Key's Document panels (the inspector's Info) read the tab's editor.
     setDocumentEditor(viewId, editor as EditorController);
@@ -334,8 +339,8 @@ export default function DocumentPane({ invoke, workspaceId, viewId, path, templa
     revealPending();
     // Unsaved changes kept through a crash.
     if (latestPath.current)
-      void bridge()
-        .tabAction("document-recovery", { viewId })
+      void shellUi
+        .documentRecovery(viewId)
         .then((r) => setRecovered(((r as { copies?: Recovered[] })?.copies ?? [])[0] ?? null))
         .catch(() => {});
     // Automated checks (scripts/smoke-docx.cjs, smoke-pptx.cjs) drive the editor through its controller.
@@ -357,7 +362,7 @@ export default function DocumentPane({ invoke, workspaceId, viewId, path, templa
     setRecovered(null);
     if (!copy) return;
     try {
-      const r = (await bridge().tabAction("document-recovery", { viewId, action, id: copy.id })) as { restored?: boolean };
+      const r = await shellUi.documentRecovery<{ restored?: boolean }>(viewId, { action, id: copy.id });
       if (r?.restored) setEpoch((n) => n + 1);
     } catch (e) {
       toast(String(e).replace(/^Error: /, ""));
@@ -370,7 +375,7 @@ export default function DocumentPane({ invoke, workspaceId, viewId, path, templa
         <Icon name="doc" size={32} />
         <p>The {noun} editor isn't built in this copy of Key.</p>
         <p className="kx-docx-hint">Run npm run build:backend in apps/key-office/apps/key, then open the {noun} again.</p>
-        {path && <button onClick={() => void bridge().openPath(path)}>Open in default app</button>}
+        {path && <button onClick={() => void shellUi.openPath(path)}>Open in default app</button>}
       </div>
     );
   if (available === null) return <div className="kx-docx-pane" aria-busy="true" />;
@@ -402,7 +407,7 @@ export default function DocumentPane({ invoke, workspaceId, viewId, path, templa
           {disk === "changed" ? (
             <button onClick={() => (setDisk(null), setEpoch((n) => n + 1))}>Reload</button>
           ) : (
-            <button onClick={() => void bridge().tabAction("save-document", { viewId, saveAs: true }).then(() => (setDisk(null), (saver.current.paused = false)))}>Save As…</button>
+            <button onClick={() => void shellUi.saveDocument(viewId, true).then(() => (setDisk(null), (saver.current.paused = false)))}>Save As…</button>
           )}
           <button onClick={() => void saveNow(true)}>{disk === "changed" ? "Keep Mine" : "Save Again"}</button>
         </div>
@@ -423,7 +428,7 @@ export default function DocumentPane({ invoke, workspaceId, viewId, path, templa
       {error && !stopped && (
         <div className="kx-docx-banner" role="alert">
           <span>{error}</span>
-          {path && <button onClick={() => void bridge().openPath(path)}>Open in default app</button>}
+          {path && <button onClick={() => void shellUi.openPath(path)}>Open in default app</button>}
         </div>
       )}
       {!stopped &&

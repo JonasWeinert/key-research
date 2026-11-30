@@ -1,0 +1,28 @@
+{
+  "name": "youtube-video",
+  "url": "https://www.youtube.com/watch?v=aircAruvnKk",
+  "originalUrl": "https://www.youtube.com/watch?v=aircAruvnKk",
+  "outcome": "page",
+  "expected": {
+    "fields": {
+      "itemType": "videoRecording",
+      "title": "But what is a neural network? | Deep learning chapter 1",
+      "containerTitle": "YouTube",
+      "date": "2017-10-05T08:11:25-07:00",
+      "abstract": "What are the neurons, why are there layers, and what is the math underlying it? Help fund future projects: https://www.patreon.com/3blue1brown Written/interactive"
+    },
+    "authors": [
+      "3Blue1Brown"
+    ],
+    "identifiers": {}
+  },
+  "evidence": {
+    "title": "og:title",
+    "containerTitle": "og:site_name",
+    "date": "VideoObject.uploadDate",
+    "abstract": "second VideoObject.description, whitespace normalized",
+    "authors": "VideoObject.author (second record), itemprop=name",
+    "identifiers": "Highwire/DC/PRISM/schema.org identifier or captured page URL; no registry lookup"
+  },
+  "audit": "Observed page metadata and bylines read on 2026-11-30; null means unavailable in the chosen evidence, not invented from the intended article. The full VideoObject description is selected over the social card that glues words and truncates mid-word."
+}

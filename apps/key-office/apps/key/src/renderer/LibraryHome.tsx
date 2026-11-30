@@ -1,3 +1,4 @@
+import { libraryAction, type LibraryActionContract } from "./actions-library";
 import { GlobalDialog } from "./GlobalDrawer";
 import "./content-design.css";
 import { SegmentedTabs } from "@key-reader/ui/SegmentedTabs";
@@ -85,7 +86,7 @@ interface LibraryPage {
 interface Metadata {
   tags: string[];
   collections: string[];
-  properties: Record<string, string | number | boolean | null>;
+  properties: Record<string, unknown>;
 }
 const emptyFilter = {
   author: "",
@@ -266,6 +267,12 @@ export default function LibraryHome({
     args: Record<string, unknown> = {},
     source?: LibrarySource,
   ) => invoke<T>(command, args, source?.workspaceId || workspaceId);
+  /** Typed document actions on the source's own workspace, else this view's. */
+  const act = <K extends keyof LibraryActionContract>(name: K, params: LibraryActionContract[K][0], source?: LibrarySource) => {
+    const target = source?.workspaceId || workspaceId;
+    if (!target) return Promise.reject(Error("Choose a workspace"));
+    return libraryAction(name, { ...params, workspaceId: target } as Parameters<typeof libraryAction<K>>[1]);
+  };
   useEffect(() => {
     if (!workspaceId) return;
     let cancelled = false, request = 0;
@@ -274,13 +281,13 @@ export default function LibraryHome({
       if(rename)pendingRename=rename;
       const current = ++request;
       try {
-        const definitions = await invoke<PropertyDefinition[]>("workspace_attributes", {}, workspaceId);
+        const definitions = await libraryAction("library.property.list", { workspaceId });
         if(cancelled || current!==request)return;
         const resolvedRename=pendingRename;pendingRename=undefined;
         setColumns(previous=>{const merged=mergePropertyColumns(previous,definitions,resolvedRename);try{localStorage.setItem(`key:library-columns:${workspaceId}`,JSON.stringify(merged));}catch{}return merged;});
         setMetadataRevision(n=>n+1);
         const source=selectedRef.current;
-        if(source){const metadata=await invoke<Metadata>("library_metadata_details",{hash:source.documentHash},source.workspaceId||workspaceId);if(!cancelled&&current===request&&selectedRef.current&&identity(selectedRef.current)===identity(source))setDetails(metadata);}
+        if(source){const metadata=await libraryAction("library.source.details",{workspaceId:source.workspaceId||workspaceId,hash:source.documentHash});if(!cancelled&&current===request&&selectedRef.current&&identity(selectedRef.current)===identity(source))setDetails(metadata);}
       } catch(e){if(!cancelled&&current===request)setError(String(e));}
     };
     void loadDefinitions();
@@ -288,13 +295,13 @@ export default function LibraryHome({
     return ()=>{cancelled=true;unsubscribe?.();};
   }, [invoke, workspaceId]);
   const refresh = async () => {
-    const page = await call<LibraryPage>("semantic_library_page", {
+    const page = (await act("library.document.list", {
       projectId: projectId || null,
       offset,
       limit: 200,
       removed: scope === "removed",
       ...pageFilters,
-    });
+    })) as unknown as LibraryPage;
     setDocuments(page.documents);
     setNextOffset(page.nextOffset);
     setTotal(page.total);
@@ -320,17 +327,13 @@ export default function LibraryHome({
         return;
       }
       try {
-        const page = await invoke<LibraryPage>(
-          "semantic_library_page",
-          {
+        const page = (await act("library.document.list", {
             projectId: projectId || null,
             offset,
             limit: 200,
             removed: scope === "removed",
             ...pageFilters,
-          },
-          workspaceId,
-        );
+          })) as unknown as LibraryPage;
         const next = page.documents;
         if (generation !== context.current) return;
         setDocuments(next);
@@ -378,32 +381,21 @@ export default function LibraryHome({
     setDetails(undefined);
     setSourceRecordId(undefined);
     setProjects([]);
-    if (!selected) return;
+    const selectedWorkspace = selected?.workspaceId || workspaceId;
+    if (!selected || !selectedWorkspace) return;
     let cancelled = false;
     void (async () => {
       try {
-        const list = await call<{ id: string; name: string }[]>(
-          "workspace_projects",
-          {},
-          selected,
-        );
+        const list = await libraryAction("library.project.list", { workspaceId: selectedWorkspace });
         if (cancelled) return;
         setProjects(list);
-        const source = await call<{ id: string } | null>(
-          "workspace_record",
-          { id: `source:${selected.documentHash}` },
-          selected,
-        );
+        const source = await libraryAction("library.record.get", { workspaceId: selectedWorkspace, id: `source:${selected.documentHash}` });
         if (!cancelled) setSourceRecordId(source?.id);
       } catch (e) {
         if (!cancelled) setError(String(e));
       }
     })();
-    void call<Metadata>(
-      "library_metadata_details",
-      { hash: selected.documentHash },
-      selected,
-    )
+    void act("library.source.details", { hash: selected.documentHash }, selected)
       .then((d) => {
         if (!cancelled) setDetails(d);
       })
@@ -576,13 +568,8 @@ export default function LibraryHome({
     try {
       for (const d of targets) {
         if (action === "tag") {
-          const meta = await call<Metadata>(
-            "library_metadata_details",
-            { hash: d.documentHash },
-            d,
-          );
-          await call(
-            "library_set_labels",
+          const meta = await act("library.source.details", { hash: d.documentHash }, d);
+          await act("library.document.setLabels",
             {
               hash: d.documentHash,
               tags: [...new Set([...meta.tags, bulkTag.trim()])],
@@ -591,14 +578,12 @@ export default function LibraryHome({
             d,
           );
         } else if (action === "remove" || action === "restore") {
-          await call(
-            "library_set_removed",
+          await act("library.document.setRemoved",
             { hash: d.documentHash, removed: action === "remove" },
             d,
           );
         } else
-          await call(
-            "library_processing_control",
+          await act("library.document.setProcessing",
             { hash: d.documentHash, action },
             d,
           );
@@ -638,12 +623,8 @@ export default function LibraryHome({
         for (const d of targets) {
           let next = value;
           if (attributeType === "formula") {
-            const meta = await call<Metadata>(
-              "library_metadata_details",
-              { hash: d.documentHash },
-              d,
-            );
-            const result = await call<{ value?: unknown; error?: string }>("store_formula_evaluate", {
+            const meta = await act("library.source.details", { hash: d.documentHash }, d);
+            const result = await act("database.formula.evaluate", {
               formula: formulaToCalculate,
               properties: { ...meta.properties, title: d.title, year: d.year ?? null, pages: d.pageCount ?? null, authors: d.authors?.join("; ") || "" },
             }, d);
@@ -653,22 +634,21 @@ export default function LibraryHome({
           calculated.push({ d, value: next });
         }
         if(renaming){
-          const renamed=await invoke<{attribute?:{formula?:string}}>("workspace_rename_attribute",{name:originalName,newName:name},targetWorkspace);
+          const renamed=await libraryAction("library.property.rename",{workspaceId:targetWorkspace,name:originalName,newName:name});
           if(config.type==='formula' && renamed.attribute?.formula)config.formula=renamed.attribute.formula;
           if(propertyGeneration===context.current)setAttributeName(name);
         }
-        const definitions = await invoke<Array<Record<string, unknown> & {name:string}>>("workspace_attributes", {}, targetWorkspace);
+        const definitions = await libraryAction("library.property.list", { workspaceId: targetWorkspace }) as unknown as Array<Record<string, unknown> & {name:string}>;
         const previousDefinition: Record<string, unknown> = definitions.find(definition=>definition.name===name) || {};
         const {name: _key, type: _type, options: _options, formula: _formula, ...retained} = previousDefinition;
-        await invoke("workspace_save_attribute", { name, config: {...retained, ...config} }, targetWorkspace);
+        await libraryAction("library.property.save", { workspaceId: targetWorkspace, name, config: {...retained, ...config} });
         for (const item of calculated)
-          await call(
-            "library_set_property",
+          await act("library.property.setValue",
             { hash: item.d.documentHash, name, value: item.value },
             item.d,
           );
         if (propertyGeneration !== context.current) return;
-        const currentDefinitions = await invoke<PropertyDefinition[]>("workspace_attributes", {}, targetWorkspace);
+        const currentDefinitions = await libraryAction("library.property.list", { workspaceId: targetWorkspace });
         if(propertyGeneration!==context.current)return;
         setColumns(previous=>{const merged=mergePropertyColumns(previous,currentDefinitions,renaming?{name:originalName,newName:name}:undefined);try{localStorage.setItem(`key:library-columns:${targetWorkspace}`,JSON.stringify(merged));}catch{}return merged;});
         setAttribute(configureAgent);
@@ -676,7 +656,7 @@ export default function LibraryHome({
         setMetadataRevision(n => n + 1);
         if(configureAgent) { setAgentSelection({workspaceId:targetWorkspace,hashes:(attributeContext?.targets||[]).map(d=>d.documentHash)}); setAgentProperty(name); setAgentDialog(true); }
         if (selected) {
-          const refreshed = await call<Metadata>("library_metadata_details", {hash:selected.documentHash}, selected);
+          const refreshed = await act("library.source.details", { hash: selected.documentHash }, selected);
           if (selectedRef.current && identity(selectedRef.current)===identity(selected) && propertyGeneration===context.current) setDetails(refreshed);
         }
       },
@@ -702,8 +682,7 @@ export default function LibraryHome({
     const source = selected;
     const data = new FormData(event.currentTarget);
     void run(async () => {
-      await call(
-        "library_update_metadata",
+      await act("library.document.update",
         {
           hash: source.documentHash,
           title: String(data.get("title")),
@@ -928,7 +907,7 @@ export default function LibraryHome({
               </Button>
             </div>
           )}
-          {showColumns && <PropertyManager columns={columns} onChange={updateColumns} disabled={busy||!workspaceId} onAdd={newProperty} onEdit={editProperty} onFill={c=>{setAgentProperty(c.property!);setAgentDialog(true);}} onDelete={(c,deleteValues)=>void run(async()=>{await call('workspace_delete_attribute',{name:c.property,deleteValues});updateColumns(columns.filter(x=>x.id!==c.id));setMetadataRevision(n=>n+1);if(selected)setDetails(await call<Metadata>('library_metadata_details',{hash:selected.documentHash},selected));},deleteValues?'Property and values deleted':'Property definition removed; values retained')} />}
+          {showColumns && <PropertyManager columns={columns} onChange={updateColumns} disabled={busy||!workspaceId} onAdd={newProperty} onEdit={editProperty} onFill={c=>{setAgentProperty(c.property!);setAgentDialog(true);}} onDelete={(c,deleteValues)=>void run(async()=>{await act('library.property.delete',{name:c.property!,deleteValues});updateColumns(columns.filter(x=>x.id!==c.id));setMetadataRevision(n=>n+1);if(selected)setDetails(await act('library.source.details',{hash:selected.documentHash},selected));},deleteValues?'Property and values deleted':'Property definition removed; values retained')} />}
           <div className="key-filter-chips">
             {Object.entries(filter)
               .filter(
@@ -1032,8 +1011,7 @@ export default function LibraryHome({
                 disabled={busy}
                 onClick={() =>
                   void run(async () => {
-                    await call(
-                      "library_set_removed",
+                    await act("library.document.setRemoved",
                       { hash: removed.documentHash, removed: false },
                       removed,
                     );
@@ -1154,9 +1132,8 @@ export default function LibraryHome({
                       throw Error("Choose true or false");
                     value = raw === "true";
                   }
-                  await call(
-                    "library_set_property",
-                    { hash: d.documentHash, name: c.property, value },
+                  await act("library.property.setValue",
+                    { hash: d.documentHash, name: c.property!, value },
                     d,
                   );
                   setMetadataRevision((n) => n + 1);
@@ -1176,11 +1153,7 @@ export default function LibraryHome({
                 isOpen={isOpen}
                 status={statusText}
                 metadata={(d) =>
-                  call<Metadata>(
-                    "library_metadata_details",
-                    { hash: d.documentHash },
-                    d,
-                  )
+                  act("library.source.details", { hash: d.documentHash }, d)
                 }
               />
             )}
@@ -1210,7 +1183,7 @@ export default function LibraryHome({
           </div>
         </div>
       </div>
-      {previewHit && !selected && <SearchSourceMetadata hit={previewHit} invoke={invoke} workspaceId={workspaceId} onClose={()=>setPreviewHit(undefined)} onEdit={setSelected}/>}
+      {previewHit && !selected && <SearchSourceMetadata hit={previewHit} workspaceId={workspaceId} onClose={()=>setPreviewHit(undefined)} onEdit={setSelected}/>}
       {activity && !selected && !previewHit && (
         <aside className="key-library-detail" aria-label="Processing activity">
           <header>
@@ -1288,8 +1261,7 @@ export default function LibraryHome({
                 disabled={busy}
                 onClick={() =>
                   void run(async () => {
-                    await call(
-                      "library_processing_control",
+                    await act("library.document.setProcessing",
                       {
                         hash: selected.documentHash,
                         action:
@@ -1345,8 +1317,7 @@ export default function LibraryHome({
                   const data = new FormData(e.currentTarget);
                   const source = selected;
                   void run(async () => {
-                    await call(
-                      "library_set_labels",
+                    await act("library.document.setLabels",
                       {
                         hash: source.documentHash,
                         tags: String(data.get("tags"))
@@ -1387,11 +1358,9 @@ export default function LibraryHome({
                     disabled={busy || !sourceRecordId}
                     onClick={() =>
                       void run(async () => {
-                        await call(
-                          "workspace_set_project_membership",
-                          {
+                        await act("library.project.setMembership", {
                             projectId: project.id,
-                            recordId: sourceRecordId,
+                            recordId: sourceRecordId!,
                             present: true,
                           },
                           selected,
@@ -1405,11 +1374,9 @@ export default function LibraryHome({
                     disabled={busy || !sourceRecordId}
                     onClick={() =>
                       void run(async () => {
-                        await call(
-                          "workspace_set_project_membership",
-                          {
+                        await act("library.project.setMembership", {
                             projectId: project.id,
-                            recordId: sourceRecordId,
+                            recordId: sourceRecordId!,
                             present: false,
                           },
                           selected,
@@ -1439,8 +1406,7 @@ export default function LibraryHome({
                   disabled={busy}
                   onClick={() =>
                     void run(async () => {
-                      await call(
-                        "library_set_removed",
+                      await act("library.document.setRemoved",
                         { hash: selected.documentHash, removed: false },
                         selected,
                       );
@@ -1459,8 +1425,7 @@ export default function LibraryHome({
                       )
                     )
                       void run(async () => {
-                        await call(
-                          "library_purge",
+                        await act("library.document.delete",
                           { hash: selected.documentHash },
                           selected,
                         );
@@ -1479,8 +1444,7 @@ export default function LibraryHome({
                 disabled={busy}
                 onClick={() =>
                   void run(async () => {
-                    await call(
-                      "library_set_removed",
+                    await act("library.document.setRemoved",
                       { hash: selected.documentHash, removed: true },
                       selected,
                     );

@@ -1,7 +1,9 @@
 // Media in notes: `key-media://<workspace>/<file>` serves the images a note stores in its
 // workspace (`<workspace>/.key/media/<sha256>.<ext>`), and `key-media://<workspace>/source/<id>`
 // a library source's image file. Notes keep only the relative `media/…` path, so they
-// survive the workspace folder being renamed or moved. Embedded players get what they
+// survive the workspace folder being renamed or moved. `key-media://icons/<sha256>[-64].png`
+// serves a site icon from the app's shared, content-addressed icon store (KEY_ICON_DIR); its
+// files never change, so the renderer may cache them for good. Embedded players get what they
 // need to load, and links they open go to the user's browser.
 import { net, protocol, session } from "electron";
 import { join } from "node:path";
@@ -10,6 +12,7 @@ import type { Registry } from "./workspaces";
 
 export const MEDIA_SCHEME = "key-media";
 const MEDIA_FILE = /^[0-9a-f]{16,64}\.[a-z0-9]{2,5}$/;
+const ICON_FILE = /^([0-9a-f]{2})[0-9a-f]{62}(-64)?\.png$/;
 
 /** Before `ready`: the scheme loads like https (fetch, streaming, secure context). */
 export function registerMediaScheme() {
@@ -23,6 +26,7 @@ const notFound = () => new Response("Not found", { status: 404 });
 export function serveNoteMedia(registry: Registry) {
   protocol.handle(MEDIA_SCHEME, async (request) => {
     const url = new URL(request.url);
+    if (url.hostname === "icons") return serveIcon(url.pathname.slice(1));
     // standard schemes lower-case the host
     const workspace = (await registry.list()).find((w) => w.id.toLowerCase() === url.hostname);
     if (!workspace) return notFound();
@@ -36,6 +40,15 @@ export function serveNoteMedia(registry: Registry) {
     }
     return notFound();
   });
+}
+
+async function serveIcon(name: string) {
+  const dir = process.env.KEY_ICON_DIR;
+  const match = ICON_FILE.exec(name);
+  if (!dir || !match) return notFound();
+  const response = await net.fetch(pathToFileURL(join(dir, match[1], name)).toString()).catch(() => null);
+  if (!response?.ok) return notFound();
+  return new Response(response.body, { headers: { "content-type": "image/png", "cache-control": "public, max-age=31536000, immutable" } });
 }
 
 /**

@@ -6,6 +6,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "./icons";
 import { bridge, type Invoke } from "./library-api";
 import LinkedFrom from "./LinkedFrom";
+import "./actions-files";
+import { libraryAction } from "./actions-library";
 import { fileShowsAs, formatSize, linkedFile, linkedFolders, openLinkedFile, type LinkedFile } from "./linked-files";
 import { fileCommands } from "./files/commands";
 import { registerSurfaceCommands } from "./commands/surface-commands";
@@ -14,6 +16,7 @@ import OpenIn from "./files/OpenIn";
 import MarkdownFileEditor from "./files/MarkdownFileEditor";
 import ConnectedTextFile from "./files/ConnectedTextFile";
 import "./linked-folders.css";
+import { shellUi } from "./actions-shell";
 
 /** Excel, PowerPoint and other office files: Key has no editor for them (documents open in its DOCX editor). */
 const OFFICE_FILE = /\.(xlsx?|xlsm|pptx?|ods|odp|pages|numbers)$/i;
@@ -28,15 +31,15 @@ export default function LinkedFileView({ invoke, workspaceId, fileId }: { invoke
     let active = true, generation = 0;
     const load = async () => {
       const current = ++generation;
-      const found = await linkedFile(invoke, workspaceId, fileId).catch(() => null);
+      const found = await linkedFile(workspaceId, fileId).catch(() => null);
       if (!active || current !== generation) return;
       setFile(found);
-      if (found) void linkedFolders(invoke, workspaceId).then((all) => { if (active && current === generation) setFolderName(all.find((f) => f.id === found.folderId)?.name ?? ""); }, () => {});
+      if (found) void linkedFolders(workspaceId).then((all) => { if (active && current === generation) setFolderName(all.find((f) => f.id === found.folderId)?.name ?? ""); }, () => {});
     };
     setFile(undefined);
     setBinary(false);
     void load();
-    void invoke("store_linked_priority", { id: fileId }, workspaceId).catch(() => {});
+    void libraryAction("library.file.prioritize", { workspaceId, id: fileId }).catch(() => {});
     const off = bridge().on("linked-folders-changed", (value) => {
       if ((value as { workspaceId?: string })?.workspaceId === workspaceId) void load();
     });
@@ -59,7 +62,7 @@ export default function LinkedFileView({ invoke, workspaceId, fileId }: { invoke
   }, [file?.absPath, file?.mtime, file?.missing, binary]);
 
   const commands = useMemo(() => fileCommands(file && !file.missing ? {
-    openDefault: () => bridge().openPath(file.absPath), reveal: () => bridge().revealPath(file.absPath),
+    openDefault: () => shellUi.openPath(file.absPath), reveal: () => shellUi.revealPath(file.absPath),
     terminal: () => openFolderTerminal(workspaceId, file.folderId, file.path.includes("/") ? file.path.slice(0, file.path.lastIndexOf("/")) : "", `Terminal · ${file.name}`),
   } : {}), [workspaceId, file?.absPath, file?.missing, file?.folderId, file?.path]);
   useEffect(() => root.current ? registerSurfaceCommands("files", root.current, commands) : undefined, [commands]);
@@ -91,7 +94,7 @@ export default function LinkedFileView({ invoke, workspaceId, fileId }: { invoke
         </header>
         <h1 className="kx-linked-file-title">{file.name}</h1>
         {file.missing && <p className="kx-linked-file-banner">This file is not in its folder any more, or the folder is offline. Links to it come back when it does.</p>}
-        {!binary && !file.missing && <ConnectedTextFile key={`${workspaceId}:${fileId}`} invoke={invoke} workspaceId={workspaceId} id={fileId} name={file.name} formatted={/\.(md|markdown|mdown)$/i.test(file.name) ? (text, onChange, readOnly) => <MarkdownFileEditor invoke={invoke} workspaceId={workspaceId} text={text} onChange={onChange} readOnly={readOnly} /> : undefined} onBinary={() => setBinary(true)} />}
+        {!binary && !file.missing && <ConnectedTextFile key={`${workspaceId}:${fileId}`} workspaceId={workspaceId} id={fileId} name={file.name} formatted={/\.(md|markdown|mdown)$/i.test(file.name) ? (text, onChange, readOnly) => <MarkdownFileEditor invoke={invoke} workspaceId={workspaceId} text={text} onChange={onChange} readOnly={readOnly} /> : undefined} onBinary={() => setBinary(true)} />}
         {binary && (
           <div className="kx-linked-file-preview">
             {preview ? <img src={preview} alt="" draggable={false} /> : <Icon name={shows === "image" ? "image" : "doc"} size={40} />}

@@ -37,6 +37,7 @@ pub mod field_query;
 pub mod web_references;
 pub mod web_pages;
 pub mod web_meta;
+pub mod icons;
 pub mod media;
 pub mod html_dom;
 pub mod feeds;
@@ -59,6 +60,8 @@ pub use identify::{
 };
 pub use openalex::{EnrichJob, abstract_text};
 pub use properties::PropertyOption;
+pub mod item_view;
+pub use item_view::{ItemFact, cell_text};
 pub use relations::{MapLink, MapNode, RelationMap, TagPage};
 pub use linked::{LinkedDir, LinkedEntries, LinkedFile, LinkedFolder, MAX_PDF_BYTES, MAX_TEXT_BYTES, SyncReport, file_kind};
 pub use links::{Canvas, CanvasSummary, HighlightUse, ItemLinks, ItemRef, Link, LinkEnd, LinkInput, LinkTarget, canvas_links, note_title};
@@ -111,6 +114,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("migrations/018_database_row_parents.sql"),
     include_str!("migrations/019_database_bound_title_search.sql"),
     include_str!("migrations/020_database_parent_fk_index.sql"),
+    include_str!("migrations/021_database_auto_add.sql"),
 ];
 /// The migration after which existing sources are linked to the new people and venue tables.
 const GRAPH_MIGRATION: usize = 10;
@@ -592,6 +596,7 @@ impl Store {
         ingest::ensure_schema(&conn)?;
         formula::register(&conn)?;
         formula_values::ensure_schema(&conn)?;
+        icons::ensure_schema(&conn)?;
         // Once: sources the library already has with a title and authors but no identifier
         // join the lookups, behind everything else.
         if conn.query_row("SELECT 1 FROM meta WHERE key = 'titleLookupBackfill'", [], |_| Ok(())).optional().map_err(e)?.is_none() {
@@ -1573,6 +1578,7 @@ fn select_sources() -> String {
         .map(String::from),
     );
     columns.extend(Store::reading_columns().map(String::from));
+    columns.extend(icons::COLUMNS.map(String::from));
     format!("SELECT {} FROM sources s", columns.join(", "))
 }
 
@@ -1632,6 +1638,7 @@ fn read_source(row: &Row) -> rusqlite::Result<Source> {
         fields: {
             let mut fields = fields;
             reading::decorate(&mut fields, row.get(index + 20)?, row.get(index + 21)?);
+            icons::decorate(&mut fields, [row.get(index + 22)?, row.get(index + 23)?, row.get(index + 24)?]);
             fields
         },
     })

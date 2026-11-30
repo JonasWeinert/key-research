@@ -1,0 +1,18 @@
+[package]
+name = "key-favicons"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Site icons for Key: bounded decoding, SVG rasterised in Rust, normalised PNGs in one content-addressed store"
+
+[dependencies]
+# PNG, ICO, GIF, JPEG, WebP and BMP favicons; every decode runs under explicit limits.
+image = { version = "0.25.10", default-features = false, features = ["png", "ico", "gif", "jpeg", "webp", "bmp"] }
+# SVG is rasterised here and never stored or rendered as SVG. No text, system fonts or
+# embedded raster images: an icon needs none, and each is attack surface.
+resvg = { version = "0.45.1", default-features = false }
+base64 = "0.22.1"
+sha2.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

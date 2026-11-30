@@ -1,3 +1,4 @@
+import { libraryAction } from "./actions-library";
 import KeyboardSettings from "./commands/KeyboardSettings";
 // Key Settings: a window-sized sheet with a sidebar of sections in groups, like macOS System
 // Settings, with a search over the sections. Everything here applies to Key on this Mac;
@@ -19,9 +20,13 @@ import DatabaseConnectorsSettings from "./DatabaseConnectorsSettings";
 import AiSetup from "./AiSetup";
 import CitationSettings from "./CitationSettings";
 import SpellingSettings from "./SpellingSettings";
-import { APP_GROUPS, APP_SECTIONS, WORKSPACE_SECTIONS, matches, openWorkspaceSettings, type SectionInfo, type SettingsSection } from "./settings-catalog";
+import { contributedSettingsPage, settingsGroups, settingsSections, matches, openWorkspaceSettings, type SectionInfo, type SettingsSection } from "./settings-catalog";
 import { Explain, Glossary, Hint, resetTips, setTipsShown, useTips } from "./explain";
 import { hintText, type ExplainId, type HintId } from "./help-content";
+import { shellUi } from "./actions-shell";
+// App plugins' renderer entries (renderer/plugins/*.tsx) contribute their pages; the shell
+// finds them by convention and never imports a plugin by name.
+import.meta.glob("./plugins/*.tsx", { eager: true });
 
 export type { SettingsSection } from "./settings-catalog";
 
@@ -225,12 +230,13 @@ export default function Settings({
       }
       scope="Applies to Key on this Mac"
       scopeHelp="settings.scope.app"
-      groups={APP_GROUPS}
-      section={APP_SECTIONS.some((s) => s.id === section) ? section : "general"}
+      groups={settingsGroups<SettingsSection>("app")}
+      section={settingsSections("app").some((s) => s.id === section) ? section : "general"}
       onSection={onSection}
-      elsewhere={{ label: "Workspace Settings", sections: WORKSPACE_SECTIONS, open: (id) => openWorkspaceSettings(id as never) }}
+      elsewhere={{ label: "Workspace Settings", sections: settingsSections("workspace"), open: (id) => openWorkspaceSettings(id as never) }}
       onClose={onClose}
     >
+      {contributedSettingsPage("app", section)?.({ workspaces })}
       {section === "keyboard" && <KeyboardSettings keyboard={settings.keyboard} onChange={(keyboard) => onSettings({ keyboard })} />}
       {section === "general" && <General settings={settings} onSettings={onSettings} onShowWelcome={onShowWelcome} onClose={onClose} />}
       {section === "workspaces" && <Workspaces invoke={invoke} workspaces={workspaces} onOpenLibrary={onOpenLibrary} onChanged={onWorkspacesChanged} />}
@@ -462,7 +468,7 @@ function Workspaces({
   const [counts, setCounts] = useState<Record<string, number>>({});
   useEffect(() => {
     for (const w of workspaces)
-      void invoke<{ counts: { all: number } }>("store_status", {}, w.id)
+      void libraryAction("search.index.status", { workspaceId: w.id })
         .then((s) => setCounts((c) => ({ ...c, [w.id]: s.counts.all })))
         .catch(() => {});
   }, [invoke, workspaces]);
@@ -618,7 +624,7 @@ function About({ info }: { info: AppInfo }) {
           ["Search model", info.modelDir],
         ].map(([label, path]) => (
           <Row key={label} label={label} path detail={home(path)}>
-            <button className="kx-settings-button" onClick={() => void bridge().revealPath(path)}>
+            <button className="kx-settings-button" onClick={() => void shellUi.revealPath(path)}>
               Show in Finder
             </button>
           </Row>
@@ -627,7 +633,7 @@ function About({ info }: { info: AppInfo }) {
       <Group title="Licences">
         <Row label="Key" detail="MIT licence." />
         <Row label="Acknowledgements" detail="Open-source software, fonts, models and citation styles Key includes.">
-          <button className="kx-settings-button" disabled={!info.notices} onClick={() => info.notices && void bridge().openPath(info.notices)}>
+          <button className="kx-settings-button" disabled={!info.notices} onClick={() => info.notices && void shellUi.openPath(info.notices)}>
             Open
           </button>
         </Row>

@@ -5,7 +5,10 @@
 // matches come back at once, the full-text search follows in a second call.
 import { useEffect, useRef, useState } from "react";
 import type { Invoke } from "./library-api";
+import { libraryAction, type LibraryActionContract } from "./actions-library";
 import type { DraggedItem, ItemKind } from "./note-editor";
+// Loading search provides every search field (search-field.tsx) with its suggestions.
+import "./search-suggest";
 
 export type SearchGroup = "titles" | "text" | "meaning";
 export const GROUP_LABEL: Record<SearchGroup, string> = {
@@ -23,6 +26,8 @@ export interface Found extends DraggedItem {
   snippet?: string;
   /** A source's kind (pdf, web …), for the icon. */
   sourceKind?: string;
+  /** A source's site icon (source-icon.tsx), shown instead of its kind's icon. */
+  siteIcon?: { hash: string; tone?: string };
   /** Authors and year of a source, for the result row. */
   byline?: string;
   /** A matching passage of a document: its id (to open the reader there) and the document. */
@@ -59,20 +64,20 @@ export interface HostFind extends Found3 {
 }
 
 /** One call of the host's search; `phase: "titles"` answers before the full-text search. */
-export function findOnHost(invoke: Invoke, workspaceId: string, args: Record<string, unknown>): Promise<HostFind> {
-  return invoke<HostFind>("store_find", args, workspaceId);
+export function findOnHost(workspaceId: string, args: LibraryActionContract["library.find"][0], supersede?: string): Promise<HostFind> {
+  return libraryAction("library.find", { workspaceId, ...args }, supersede ? { supersede } : undefined);
 }
 
 const optionArgs = (query: string, options: SearchOptions) => ({ text: query, kinds: options.kinds ?? null, titlesOnly: !!options.titlesOnly, limit: options.limit ?? null, filters: options.filters ?? [] });
 
 /** Titles and details: names of notes, sources, highlights, canvases and pages, ranked. */
-export async function searchTitles(invoke: Invoke, workspaceId: string, query: string, options: SearchOptions = {}): Promise<Found[]> {
-  return (await findOnHost(invoke, workspaceId, { ...optionArgs(query.trim(), options), phase: "titles" })).titles;
+export async function searchTitles(workspaceId: string, query: string, options: SearchOptions = {}): Promise<Found[]> {
+  return (await findOnHost(workspaceId, { ...optionArgs(query.trim(), options), phase: "titles" })).titles;
 }
 
 /** Everything: titles, details, passages in the text and by meaning, merged without repeats. */
-export async function searchAll(invoke: Invoke, workspaceId: string, query: string, options: SearchOptions = {}): Promise<Found3> {
-  return findOnHost(invoke, workspaceId, optionArgs(query.trim(), options));
+export async function searchAll(workspaceId: string, query: string, options: SearchOptions = {}): Promise<Found3> {
+  return findOnHost(workspaceId, optionArgs(query.trim(), options));
 }
 
 /** Searches as the query changes: titles at once, the text after (newest query wins). */
@@ -86,11 +91,11 @@ export function useUnifiedSearch(invoke: Invoke | undefined, workspaceId: string
     const current = () => id === request.current;
     const timer = setTimeout(async () => {
       const args = optionArgs(query, options);
-      const first = await findOnHost(invoke, workspaceId, { ...args, phase: "titles" }).catch(() => undefined);
+      const first = await findOnHost(workspaceId, { ...args, phase: "titles" }).catch(() => undefined);
       if (!current()) return;
       setFound(first ?? EMPTY_FOUND);
       if (!first?.pending) return;
-      const all = await findOnHost(invoke, workspaceId, args).catch(() => undefined);
+      const all = await findOnHost(workspaceId, args).catch(() => undefined);
       if (current()) setFound(all ?? { ...first, pending: false });
     }, query ? 120 : 0);
     return () => clearTimeout(timer);

@@ -533,7 +533,7 @@
 
 .key-db-cell-editor.key-db-relation-editor {
   height: auto;
-  width: min(380px, 80vw);
+  width: auto;
   flex-direction: column;
   align-items: stretch;
 }
@@ -550,3 +550,160 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* ── DB UX: links in any cell, quiet cell controls, the row page (docs/program/db-ux.md) ── */
+.key-user-database { container-type: inline-size; }
+/* A value followed by its links, on one line; the link button appears on hover or focus. */
+.key-db-linked-cell {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+}
+.key-db-linked-cell > :first-child { flex: 0 1 auto; min-width: 0; width: auto; }
+.key-db-linked-cell:not([data-has-links]) > :first-child { flex: 1 1 auto; }
+.key-db-linked-cell > .key-db-link-chips { flex: 0 1 auto; flex-wrap: nowrap; min-width: 0; overflow: hidden; }
+.key-db-linked-cell > .key-db-link-chips > .key-link-chip { flex: 0 1 auto; min-width: 24px; }
+.key-db-link-add,
+.key-ui-root .key-db-link-add.kui-button[data-size],
+.key-ui-root .key-db-relation-edit.kui-button[data-size] {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  min-height: 0;
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  border-radius: var(--kx-radius-xs);
+  background: transparent;
+  box-shadow: none;
+  color: var(--kx-text-3);
+  opacity: 0;
+}
+.key-db-link-add:hover,
+.key-ui-root .key-db-link-add.kui-button[data-size]:hover,
+.key-ui-root .key-db-relation-edit.kui-button[data-size]:hover { background: var(--kx-fill-2); color: var(--kx-text); }
+.kx-table-row:hover .key-db-link-add,
+.kx-table-row:hover .key-db-relation-edit,
+.key-db-row-properties > div:hover .key-db-link-add,
+.key-db-row-properties > div:hover .key-db-relation-edit,
+.key-db-linked-cell:focus-within .key-db-link-add,
+.key-db-relation-cell:focus-within .key-db-relation-edit { opacity: 1; }
+.key-db-relation-cell { display: flex; width: 100%; min-width: 0; }
+.key-db-relation-cell > .key-db-link-chips { flex: 0 1 auto; flex-wrap: nowrap; min-width: 0; overflow: hidden; }
+.key-db-relation-cell > .key-db-link-chips > .key-link-chip { flex: 0 1 auto; min-width: 24px; }
+.kx-table-row .key-link-chip { height: 22px; line-height: 22px; }
+.kx-list:focus-within .kx-table-row[aria-selected="true"] .key-link-chip { background: var(--kx-on-accent); color: var(--kx-accent-ink); }
+.kx-list:focus-within .kx-table-row[aria-selected="true"] .key-link-chip > svg { color: var(--kx-accent-ink); }
+
+/* The row page: a header, its properties as quiet rows, then links and the body. */
+.key-db-row-peek { gap: 16px; padding: 16px 24px 24px; }
+.key-db-row-peek > nav[aria-label="Parent row"] { display: flex; align-items: center; gap: 4px; color: var(--kx-text-3); font: var(--kx-font-size-small)/16px var(--kx-font); }
+.key-ui-root .key-db-row-peek > nav[aria-label="Parent row"] .kui-button[data-size] { min-height: 0; padding: 2px 4px; border: 0; border-radius: var(--kx-radius-xs); background: transparent; box-shadow: none; color: var(--kx-text-2); font: inherit; }
+.key-db-row-peek > header h2 { min-width: 0; overflow: hidden; font: 600 var(--kx-font-size-title2)/28px var(--kx-font-display, var(--kx-font)); text-overflow: ellipsis; white-space: nowrap; }
+.key-ui-root .key-db-row-navigation .kui-button[data-size] {
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--kx-radius-sm);
+  background: transparent;
+  box-shadow: none;
+  color: var(--kx-text-2);
+  font: 500 var(--kx-font-size-body)/28px var(--kx-font);
+}
+.key-ui-root .key-db-row-navigation .kui-button[data-size]:hover { background: var(--kx-fill); color: var(--kx-text); }
+.key-db-row-properties { gap: 0; }
+.key-db-row-properties > div {
+  grid-template-columns: minmax(96px, 160px) minmax(0, 1fr);
+  gap: 12px;
+  min-height: 36px;
+  padding: 0 8px;
+  margin: 0 -8px;
+  border-bottom: 0;
+  border-radius: 0;
+  font: var(--kx-font-size-body)/20px var(--kx-font);
+}
+.key-db-row-properties > div:hover { background: var(--kx-fill); }
+.key-db-row-properties > div > span:first-child { overflow: hidden; color: var(--kx-text-2); text-overflow: ellipsis; white-space: nowrap; }
+.key-db-row-properties .key-db-cell-button,
+.key-db-row-properties .key-db-checkbox-cell { height: 36px; line-height: 36px; }
+.key-db-row-properties .key-db-checkbox-cell { justify-content: flex-start; }
+.key-db-row-peek .key-item-view-links h3,
+.key-db-row-peek .key-item-view-link { padding-left: 0; }
+.key-db-row-peek .key-item-view-links li { margin: 0 -8px; padding-left: 8px; }
+.key-db-row-peek .key-item-view { padding: 0; }
+.key-db-row-peek .key-item-view-header,
+.key-db-row-peek .key-item-view-facts,
+.key-db-row-peek .key-item-view-empty { padding-left: 0; padding-right: 0; }
+.key-db-row-peek-actions { display: flex; justify-content: flex-end; }
+@container (max-width: 640px) {
+  .key-db-toolbar-label { display: none; }
+}
+@media (max-width: 560px) {
+  .key-db-row-peek { padding: 16px; }
+  .key-db-row-properties > div { grid-template-columns: minmax(0, 1fr); gap: 0; padding-top: 4px; }
+}
+
+/* Database chrome draws no button shadows: they read as false dividers between controls. */
+.key-ui-root .key-user-database .kui-button[data-size] { box-shadow: none; }
+.key-ui-root .key-db-view-tabs { gap: 2px; padding: 0 0 8px; scrollbar-width: none; }
+.key-ui-root .key-db-view-tabs::-webkit-scrollbar { display: none; }
+.key-ui-root .key-db-view-tabs > .kui-button[data-size] {
+  flex: none;
+  min-height: 28px;
+  height: 28px;
+  padding: 0 var(--kx-space-2);
+  border-radius: var(--kx-radius-sm);
+  font: 500 var(--kx-font-size-body)/28px var(--kx-font);
+}
+.key-ui-root .key-db-view-tabs > .kui-button[data-size]:hover { background: var(--kx-fill); color: var(--kx-text); }
+.key-ui-root .key-db-view-tabs > .kui-button[data-size][aria-selected="true"] { background: var(--kx-fill-2); }
+.key-ui-root .key-db-view-tabs > .kui-button[data-size]:focus-visible { outline: 2px solid var(--kx-accent); outline-offset: -2px; }
+/* A filter, sort, group or column setting in use is accent text, not a filled block. */
+.key-db-toolbar { gap: 2px; padding: 0 0 8px; }
+.key-ui-root .key-db-toolbar .kx-control.kui-button[data-size] { height: 28px; min-height: 28px; padding: 0 8px; border-radius: var(--kx-radius-sm); font: 500 var(--kx-font-size-body)/28px var(--kx-font); gap: 4px; }
+.key-ui-root .key-db-toolbar .kx-control.kui-button[data-size][data-active="true"] { background: transparent; color: var(--kx-accent-text); }
+.key-ui-root .key-db-toolbar .kx-control.kui-button[data-size][data-active="true"]:hover { background: var(--kx-accent-soft); }
+.key-db-toolbar .kx-count { min-width: 16px; padding: 0 4px; border-radius: var(--kx-radius-md); background: var(--kx-accent-soft); color: var(--kx-accent-text); font: 600 var(--kx-font-size-caption)/16px var(--kx-font); text-align: center; }
+.key-ui-root .key-db-toolbar .kx-control.kui-button[data-size]:focus-visible { outline: 2px solid var(--kx-accent); outline-offset: -2px; }
+.key-ui-root .key-db-add-menu.kui-button[data-size] { min-height: 28px; height: 28px; border-radius: var(--kx-radius-sm); }
+.key-ui-root .kx-db-group-head .kx-db-group-toggle.kui-button[data-size] { height: 24px; padding: 0 4px; margin-left: -4px; border-radius: var(--kx-radius-xs); }
+.key-ui-root .kx-db-group-head .kx-db-group-toggle.kui-button[data-size]:hover { background: var(--kx-fill); }
+.key-ui-root .key-db-filter-chip > .kui-button[data-size] { box-shadow: none; }
+/* Option pills sit side by side and clip at the cell's edge. */
+.key-ui-root .key-db-cell-button.key-db-cell-pills.kui-button[data-size] { display: flex; align-items: center; justify-content: flex-start; gap: 4px; text-overflow: clip; }
+.key-db-cell-pills > .key-db-option-pill { flex: none; margin-right: 0; }
+
+/* Board: columns are quiet trays with an inner 8 px gutter; cards never touch their edge. */
+.key-db-board { gap: 8px; padding-top: 8px; }
+.key-db-board-column { flex: 0 0 272px; background: var(--kx-bg-sunken); }
+.key-db-board-column header { min-height: 40px; padding: 0 8px 0 12px; font: 600 var(--kx-font-size-body)/20px var(--kx-font); }
+.key-db-board-card { left: 8px; right: 8px; width: auto; }
+.key-ui-root .key-db-board-card.kui-button[data-size] { padding: 8px 12px; border-radius: var(--kx-radius-md); box-shadow: var(--kx-shadow-sm); border-color: transparent; font: var(--kx-font-size-body)/20px var(--kx-font); }
+.key-ui-root .key-db-board-card.kui-button[data-size]:hover { background: var(--kx-bg); box-shadow: var(--kx-shadow-card); }
+.key-ui-root .key-db-board-add.kui-button[data-size] { margin: 0 8px 8px; padding: 0 8px; height: 32px; border-radius: var(--kx-radius-sm); }
+.key-ui-root .key-db-board-add.kui-button[data-size]:hover { background: var(--kx-fill); }
+
+/* Calendar: one hairline grid (no doubled borders); days shrink to 72 px before scrolling. */
+.key-db-calendar-weekdays, .key-db-calendar-week, .key-db-calendar-segments { grid-template-columns: repeat(7, minmax(72px, 1fr)); }
+.key-db-calendar-weeks { border-top: 1px solid var(--kx-line); border-left: 1px solid var(--kx-line); }
+.key-db-calendar-day { padding: 4px 8px; border: 0; box-shadow: inset -1px -1px 0 var(--kx-line); }
+.key-db-calendar-weekday { padding: 4px 8px; color: var(--kx-text-3); font: 500 var(--kx-font-size-caption)/16px var(--kx-font); }
+.key-db-calendar-day-header { font: var(--kx-font-size-small)/20px var(--kx-font); font-variant-numeric: tabular-nums; }
+.key-db-calendar-day-header button { opacity: 0; }
+.key-db-calendar-day:hover .key-db-calendar-day-header button,
+.key-db-calendar-day-header button:focus-visible { opacity: 1; }
+.key-db-calendar-toolbar { margin-bottom: 8px; }
+
+/* Gallery cards: title and properties share one left edge (no table cell padding). */
+.key-user-database .key-db-gallery-content { gap: 8px; padding: 16px; }
+.key-user-database .key-db-gallery-content .kx-db-cell { height: auto; padding: 0; line-height: 20px; }
+.key-user-database .key-db-gallery-title { font: 600 var(--kx-font-size-body)/20px var(--kx-font); }
+.key-user-database .kx-db-card { padding: 0; border-radius: var(--kx-radius-md); box-shadow: var(--kx-shadow-sm); border-color: transparent; }
+.key-user-database .kx-db-card:hover { box-shadow: var(--kx-shadow-card); }

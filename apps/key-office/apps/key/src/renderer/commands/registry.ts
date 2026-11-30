@@ -1,4 +1,6 @@
 /** D2's renderer-only command catalogue. Domain operations stay behind run callbacks. */
+import type { Keybinding } from "@key/plugin-api";
+import { accepts, fromEqualities } from "../contributions/when.ts";
 export type CommandContext = Readonly<Record<string, string | boolean | undefined>>;
 export type When = Readonly<Record<string, string | boolean>>;
 export type Platform = "mac" | "windows" | "linux";
@@ -20,8 +22,12 @@ export interface CommandSpec {
   icon?: string;
 }
 export type CommandMetadata = Omit<CommandSpec, "run" | "enabled">;
-export const matchesContext = (when: When = {}, context: CommandContext) =>
-  Object.entries(when).every(([key, value]) => context[key] === value);
+/** A command's `when` object is the `&&` of equalities (`When::from_equalities`); it is
+ *  evaluated with every other contribution's condition, in contributions/when.ts. */
+export const matchesContext = (when: When = {}, context: CommandContext) => accepts(fromEqualities(when), context);
+/** A command as the key-plugin-api `Keybinding` contributions its default keys make. */
+export const keybindingsOf = (spec: Pick<CommandSpec, "id" | "keys" | "when">): Keybinding[] =>
+  (spec.keys?.mac ?? []).map((mac, i) => ({ action: spec.id, mac, other: spec.keys?.windows?.[i] ?? spec.keys?.linux?.[i] ?? null, when: spec.when && Object.keys(spec.when).length ? fromEqualities(spec.when) : null }));
 export const contextsOverlap = (a: When = {}, b: When = {}) =>
   Object.keys(a).every(key => !(key in b) || a[key] === b[key]);
 

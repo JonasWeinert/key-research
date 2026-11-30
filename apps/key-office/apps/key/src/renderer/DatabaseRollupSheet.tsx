@@ -15,7 +15,7 @@ export function DatabaseRollupSheet({ column, schema, databaseId, invoke, worksp
   useEffect(() => {
     let live = true;
     setError(""); setTargetColumns(undefined);
-    void databaseCommands(invoke, workspaceId).rollupFields(databaseId, config.relation).then(result => { if (live) setTargetColumns(result.fields); }).catch(() => { if (live) setError("Could not load the rollup fields."); });
+    void databaseCommands(workspaceId).rollupFields(databaseId, config.relation).then(result => { if (live) setTargetColumns(result.fields); }).catch(() => { if (live) setError("Could not load the rollup fields."); });
     return () => { live = false; };
   }, [config.relation, databaseId, invoke, workspaceId]);
   const relations = schema.columns.filter(item => item.type === "relation");

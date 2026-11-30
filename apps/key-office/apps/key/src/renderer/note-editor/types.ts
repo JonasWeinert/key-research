@@ -8,7 +8,8 @@ export type { CitationsApi, CitedWork, WorkCardHandle, WorkCardRequest };
 /** What a link can point at. Highlights and pages are a source with an anchor; `file` is a
  * file in a linked folder. */
 export type ItemKind = "source" | "note" | "canvas" | "record" | "file" | "person" | "venue" | "topic" | "tag";
-export const ITEM_KINDS: readonly ItemKind[] = ["source", "note", "canvas", "record", "file", "person", "venue", "topic", "tag"];
+import { ITEM_KINDS } from "../item-kinds";
+export { ITEM_KINDS };
 
 export interface ItemLink {
   kind: ItemKind;
@@ -63,6 +64,8 @@ export interface NoteEditorHandle {
   focus(): void;
   /** Scrolls to the first place the words `text` appear and selects them; false when absent. */
   reveal(text: string): boolean;
+  /** Explicit ProseMirror positions and selected text; reading it never changes selection. */
+  selection(): { from: number; to: number; text: string } | null;
 }
 
 /** What a host's citation finder is asked: the citation's works (editing one) and the note around it. */

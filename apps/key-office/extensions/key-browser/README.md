@@ -4,6 +4,7 @@ The extension pairs with Key's authenticated local bridge, saves sources and ins
 citations. For supported editors, service behavior, privacy boundaries and verification
 limits, see the [browser extension guide](../../../../docs/browser-extension.md).
 Rust owns metadata extraction, matching, citation formatting and BibTeX upsert.
+Third-party prior art and licences: [PRIOR-ART.md](PRIOR-ART.md) (record: `prior-art.json`).
 
 ## Build and development reload
 
@@ -49,25 +50,40 @@ From `apps/key-office`:
 
 ```sh
 node --test extensions/key-browser/test/*.test.mjs
-npm run specimen:shots -w @key/electron -- --build-only
+(cd extensions/key-browser/test/editors && npm ci)   # real editors, test-only
+KEY_EXTENSION_CHROMIUM_EXECUTABLE=… node --test --test-concurrency=1 \
+  extensions/key-browser/test/real-editors.test.mjs extensions/key-browser/test/extension-insert.test.mjs
 ```
 
-The first command runs socket-free Node/jsdom fixtures, including actual picker submits,
-real CM6 Overleaf transactions, Docs paste payloads, shared D1 links and authentication.
-The second builds every Wave A specimen, checks capture scripts and writes the planned
-light/dark paths to `/tmp/key-specimens/manifest.json`, without starting Chrome.
+The first command runs socket-free Node/jsdom tests. The real-editor suites skip unless
+`KEY_EXTENSION_CHROMIUM_EXECUTABLE` names a Chromium and `test/editors` is installed. They
+bundle each real editor (Tiptap/ProseMirror, Lexical, Slate, Draft.js, Quill, CKEditor 5,
+CodeMirror 5 and 6, Monaco, Ace) plus an Overleaf CM6 replica and a Google Docs replica
+(`test/editors/pages`) and serve them through request routing, with no local server.
+`real-editors.test.mjs` drives the MAIN-world adapters directly; `extension-insert.test.mjs`
+loads the built extension in new-headless Chromium with a disposable profile and inserts
+through the worker, content script and MAIN world. `ckeditor5` is GPL-2.0-or-later and is
+used only as a test fixture; nothing in `test/editors` is bundled into the extension.
 
-Outside this sandbox the reviewer runs the specimen command without `--build-only`.
-Page-side fixtures load the actual extension in new headless Chromium using a disposable
-profile and intercepted local resources; popup/options use mocked API state. No local
-server or user account is required. `KEY_EXTENSION_CHROMIUM_EXECUTABLE` selects the full
-Chromium executable for extension-loaded fixtures; `KEY_CHROMIUM_EXECUTABLE` selects the
-headless executable for static specimens. Neither uses the user's Chrome profile.
+The side panel has its own specimens and an end-to-end corpus run (from this directory, after
+`node build.mjs`):
 
-Chrome aborts during sandbox startup here. No integrated screenshots or extension-loaded
-runs have passed in A9; the build checks do not establish visual correctness. Signed-in
-Overleaf/Docs compatibility, native clipboard permissions and real browser updates remain
-unverified. The bridge's `reload`, `sources` and `extension-api` suites use streams/mocks;
-`bridge.test.ts` TCP integration needs a socket-capable environment. Exact results remain
-in the [A4 progress record](../../../../docs/program/a4-browser.md) and
-[A9 reconciliation record](../../../../docs/program/a9-reconcile.md).
+```sh
+node test/panel-specimen.mjs            # every panel state, light/dark × 360/480, in /tmp/key-a10-panel
+node test/corpus-headless.mjs --shots   # the real extension on all corpus fixtures with Rust's previews
+```
+
+The panel talks to pages only through `src/panel-protocol.js` (worker `keyUi: "page"` →
+content `{ keyPanel: op }`); the Document view resolves citations through the bridge's
+`/document` endpoint.
+
+Insertion (`src/adapters.js`) uses each editor's own API where the page exposes one and the
+input events the editor itself handles otherwise, verifies the result and falls back to a
+clipboard copy with a notice. The content side of the panel contract is
+`src/document-api.js`; Google Docs reading is `src/google-docs-read.js`, the opt-in Docs API
+path `src/docs-oauth.js`.
+
+The extension's surfaces are also part of Key's capture set (`npm run specimen:shots`). Signed-in
+services are not captured headlessly: those checks stay unverified until done by hand.
+Signed-in Overleaf, Google Docs, Notion, Word for the web and Gmail checks are listed in
+items 14–18 of the [A10 record](../../../../docs/program/a10-extension.md).

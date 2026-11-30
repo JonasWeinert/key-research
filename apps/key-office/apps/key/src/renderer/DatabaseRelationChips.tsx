@@ -1,7 +1,7 @@
-import { Button } from "@key/design-system";
-import { Icon } from "./icons";
-import { itemIcon, openItemAt } from "./item-actions";
-import { ITEM_KINDS, type ItemKind } from "./note-editor/types";
+import { openItemAt } from "./item-actions";
+import { LinkChips } from "./DatabaseItemView";
+import { ITEM_KINDS } from "./item-kinds";
+import type { ItemKind } from "./note-editor/types";
 import type { DatabaseRef, ResolvedDatabaseRef } from "./database-client";
 import type { Invoke } from "./library-api";
 
@@ -20,21 +20,7 @@ export function openDatabaseReference(item: DatabaseRef, refs: ResolvedDatabaseR
   const kind = item.kind as ItemKind;
   openItemAt({ kind, id: item.id, ...(item.anchor ? { anchor: item.anchor } : {}) }, "tab", end?.title, workspaceId, invoke);
 }
+/** A relation's links as chips; a click opens the item view (or a new tab, see LinkChips). */
 export function DatabaseRelationChips({ value, refs, invoke, workspaceId, onMore }: { value: unknown; refs: ResolvedDatabaseRef[]; invoke: Invoke; workspaceId: string; onMore?: () => void }) {
-  const items = relationItems(value);
-  const more = relationMore(value) + Math.max(0, items.length - 8);
-  return <span className="key-db-relation-chips">{items.slice(0, 8).map((item, index) => {
-    const end = relationEnd(item, refs);
-    const kind = ITEM_KINDS.includes(item.kind as ItemKind) ? item.kind as ItemKind : undefined;
-    const label = relationLabel(item, refs);
-    const broken = end?.exists === false;
-    return <Button type="button" key={`${item.kind}:${item.id}:${item.anchor ?? ""}:${index}`} className="key-db-relation-chip" data-broken={broken || undefined}
-      aria-label={`${label}${broken ? ", missing item" : ""}`} title={broken ? "This item no longer exists" : label} disabled={broken || !kind}
-      onMouseDown={event => event.stopPropagation()} onKeyDown={event => event.stopPropagation()}
-      onDoubleClick={event => event.stopPropagation()}
-      onClick={event => { event.stopPropagation(); openDatabaseReference(item, refs, invoke, workspaceId); }}>
-      {kind && <Icon name={itemIcon({ kind, anchor: item.anchor ?? undefined }, end?.detail ?? undefined)} size={12} />}
-      <span>{label}</span>{broken && <span>Missing</span>}
-    </Button>;
-  })}{more > 0 && (onMore ? <Button type="button" onClick={event => { event.stopPropagation(); onMore(); }}>+{more} more</Button> : <span>+{more} more</span>)}</span>;
+  return <LinkChips refs={relationItems(value)} ends={refs} more={relationMore(value)} onMore={onMore} invoke={invoke} workspaceId={workspaceId} />;
 }

@@ -111,7 +111,7 @@
   position: relative;
   max-width: 100%;
   margin: 0 auto;
-  border-radius: 8px;
+  border-radius: var(--kx-radius-md);
   overflow: hidden;
   background: var(--key-ui-surface);
   box-shadow: 0 0 0 0.5px var(--key-ui-border);
@@ -119,7 +119,7 @@
 .kx-reading-figure[data-kind="equation"] .kx-reading-crop {
   max-width: 100%;
   box-shadow: none;
-  border-radius: 4px;
+  border-radius: var(--kx-radius-xs);
 }
 .kx-reading-crop[data-ready] {
   width: fit-content;
@@ -157,7 +157,7 @@
   height: 20px;
   padding: 0 6px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--kx-radius-sm);
   background: transparent;
   color: var(--key-ui-muted);
   font: 500 11px/20px var(--kx-reading-sans);
@@ -223,7 +223,7 @@
   color: var(--key-ui-muted);
 }
 .kx-reading-state h2 {
-  margin: 14px 0 6px;
+  margin: 12px 0 6px;
   font-size: 15px;
   font-weight: 600;
 }
@@ -239,7 +239,7 @@
   height: 28px;
   padding: 0 12px;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--kx-radius-sm);
   background: var(--key-ui-hover);
   color: var(--key-ui-text);
   font: 500 13px var(--kx-reading-sans);
@@ -264,7 +264,7 @@
 .kx-reading-popover {
   position: fixed;
   z-index: 1000;
-  border-radius: 12px;
+  border-radius: var(--kx-radius-lg);
   background: color-mix(in srgb, var(--key-ui-bg) 94%, transparent);
   backdrop-filter: blur(24px) saturate(1.6);
   box-shadow:
@@ -302,7 +302,7 @@
 .kx-reading-selection-divider {
   width: 1px;
   height: 18px;
-  margin: 0 3px;
+  margin: 0 4px;
   background: var(--key-ui-border);
 }
 .kx-reading-selection-action {
@@ -312,7 +312,7 @@
   width: 26px;
   height: 26px;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--kx-radius-sm);
   background: transparent;
   color: var(--key-ui-muted);
 }
@@ -336,7 +336,7 @@
   width: 64px;
   height: 30px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--kx-radius-md);
   background: var(--key-ui-hover);
   color: var(--key-ui-text);
   font-family: var(--kx-reading-serif);
@@ -350,7 +350,7 @@
 }
 .kx-reading-popover-label {
   display: block;
-  margin: 10px 2px 5px;
+  margin: 8px 2px 4px;
   font-size: 11.5px;
   font-weight: 600;
   color: var(--key-ui-muted);
@@ -373,11 +373,11 @@
 .kx-reading-contents-row {
   display: flex;
   align-items: baseline;
-  gap: 10px;
+  gap: 8px;
   width: 100%;
-  padding: 5px 10px;
+  padding: 4px 12px;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--kx-radius-sm);
   background: transparent;
   color: var(--key-ui-text);
   font: inherit;
@@ -489,7 +489,7 @@
   margin: 0.2em 0 1.2em;
   padding: 0.9em 1.1em;
   overflow-x: auto;
-  border-radius: 8px;
+  border-radius: var(--kx-radius-md);
   background: var(--key-ui-surface);
   box-shadow: 0 0 0 0.5px var(--key-ui-border);
   font: 0.78em/1.55 var(--kx-reading-mono);
@@ -498,7 +498,7 @@
 }
 .kx-reading-article code {
   padding: 0.05em 0.28em;
-  border-radius: 4px;
+  border-radius: var(--kx-radius-xs);
   background: var(--key-ui-hover);
   font-family: var(--kx-reading-mono);
   font-size: 0.84em;
@@ -536,7 +536,7 @@
   position: relative;
   max-width: 100%;
   margin: 0 auto;
-  border-radius: 8px;
+  border-radius: var(--kx-radius-md);
   overflow: hidden;
   background: var(--key-ui-surface);
   box-shadow: 0 0 0 0.5px var(--key-ui-border);
@@ -588,7 +588,7 @@
 }
 .kx-reading-table-wrap {
   overflow-x: auto;
-  border-radius: 8px;
+  border-radius: var(--kx-radius-md);
   box-shadow: 0 0 0 0.5px var(--key-ui-border);
 }
 .kx-reading-table {
@@ -613,14 +613,14 @@
   border-bottom: 0;
 }
 .kx-reading-block {
-  border-radius: 6px;
+  border-radius: var(--kx-radius-sm);
 }
 
 /* Comments in reading mode: the mark beside a commented block, and the comment card. */
 button.kx-reading-comment {
   padding: 2px;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--kx-radius-sm);
   background: transparent;
   cursor: pointer;
 }
@@ -632,7 +632,7 @@ button.kx-reading-comment:hover {
   height: 26px;
   padding: 0 8px;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--kx-radius-sm);
   background: transparent;
   color: var(--key-ui-text);
   font: 500 12.5px var(--kx-reading-sans);
@@ -657,7 +657,7 @@ button.kx-reading-comment:hover {
 }
 .kx-reading-comment-card blockquote {
   margin: 0;
-  padding-left: 9px;
+  padding-left: 8px;
   border-left: 2px solid var(--key-ui-border);
   color: var(--key-ui-muted);
   font: 12px/1.45 var(--kx-reading-sans);
@@ -669,9 +669,9 @@ button.kx-reading-comment:hover {
 .kx-reading-comment-card textarea {
   min-height: 72px;
   resize: vertical;
-  padding: 7px 9px;
+  padding: 8px 8px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--kx-radius-md);
   background: var(--key-ui-field);
   box-shadow: inset 0 0 0 0.5px var(--key-ui-border);
   color: var(--key-ui-text);
@@ -714,10 +714,10 @@ button.kx-reading-comment:hover {
   bottom: 16px;
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
   padding: 6px 12px;
   transform: translateX(-50%);
-  border-radius: 999px;
+  border-radius: var(--kx-radius-pill);
   background: color-mix(in srgb, var(--key-ui-bg) 92%, transparent);
   backdrop-filter: blur(20px) saturate(1.5);
   box-shadow:
@@ -734,7 +734,7 @@ button.kx-reading-comment:hover {
   padding: 2px 6px;
   margin-left: -6px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--kx-radius-sm);
   background: transparent;
   color: var(--key-ui-focus);
   font: 500 0.72em var(--kx-reading-sans);
@@ -745,7 +745,7 @@ button.kx-reading-comment:hover {
 .kx-reading-table-text {
   margin: 0;
   padding: 0.8em 1em;
-  border-radius: 8px;
+  border-radius: var(--kx-radius-md);
   background: var(--key-ui-surface);
   box-shadow: 0 0 0 0.5px var(--key-ui-border);
   font-family: var(--kx-reading-sans);
@@ -759,7 +759,7 @@ button.kx-reading-comment:hover {
 }
 .kx-reading-mark-flash {
   position: absolute;
-  border-radius: 4px;
+  border-radius: var(--kx-radius-xs);
   outline: 2px solid var(--kx-accent);
   background: var(--kx-accent-soft);
   pointer-events: none;

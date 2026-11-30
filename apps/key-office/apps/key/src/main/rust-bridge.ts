@@ -46,7 +46,7 @@ export interface InvokeOptions {
 export type PriorityClass = "interactive" | "foreground" | "visible" | "background" | "idle";
 const CLASSES: PriorityClass[] = ["interactive", "foreground", "visible", "background", "idle"];
 /** The host's table of command classes (`host_priority_table`, crates/key-desktop-host/src/priority.rs). */
-type PriorityTable = { default: PriorityClass; classes: Record<string, PriorityClass>; slowPrefixes: string[]; quick: string[] };
+type PriorityTable = { default: PriorityClass; classes: Record<string, PriorityClass>; slowPrefixes: string[]; quick: string[]; actionRoutes?: Record<string, string> };
 type Response = {
   id: number;
   ok: boolean;
@@ -98,6 +98,18 @@ const AGING_MS = 2000;
 /** Network commands, until the host's table says otherwise. */
 const SLOW_FALLBACK = /^(web_search|web_lookup|web_find_pdf|web_access_|web_add_identifiers|scholarly_|global_search|store_zotero_|store_import_zotero|feeds_refresh|feeds_discover|feeds_subscribe|store_openalex_)/;
 
+/** Host-supplied action routes preserve legacy scheduling without duplicating the map. */
+export function classifyHostRequest(command: string, args: Record<string, unknown>, options: InvokeOptions, table?: PriorityTable): { rank: number; slow: boolean } {
+  const effective = command === "actions_run" && typeof args.action === "string" ? table?.actionRoutes?.[args.action] ?? command : command;
+  const slow = table ? !table.quick.includes(effective) && table.slowPrefixes.some(p => effective.startsWith(p)) : SLOW_FALLBACK.test(effective);
+  let name: PriorityClass | undefined = (typeof args.$priority === "string" && CLASSES.includes(args.$priority as PriorityClass) ? args.$priority as PriorityClass : undefined) ?? options.priority;
+  if (!name && args.$background === true) name = "background";
+  if (!name) name = table?.classes[effective] ?? (BACKGROUND.has(effective) ? "background" : table?.default ?? "foreground");
+  if (options.gesture && (name === "foreground" || name === "visible")) name = "interactive";
+  if (slow && name === "interactive") name = "foreground";
+  return { rank: CLASSES.indexOf(name), slow };
+}
+
 /** One supervised host per workspace. Failed operations are never replayed implicitly. */
 export class RustHost {
   private child?: ChildProcessWithoutNullStreams;
@@ -117,18 +129,7 @@ export class RustHost {
 
   /** The class and lane of a call: the caller's hint, then the host's table. */
   private classify(command: string, args: Record<string, unknown>, options: InvokeOptions): { rank: number; slow: boolean } {
-    const table = this.table;
-    const slow = table ? !table.quick.includes(command) && table.slowPrefixes.some((p) => command.startsWith(p)) : SLOW_FALLBACK.test(command);
-    let name: PriorityClass | undefined =
-      (typeof args.$priority === "string" && CLASSES.includes(args.$priority as PriorityClass) ? (args.$priority as PriorityClass) : undefined) ?? options.priority;
-    if (!name && args.$background === true) name = "background";
-    // The host's table first (status polls drive what is on screen: "visible"); the bridge's
-    // own list of background commands stands in for an older host.
-    if (!name) name = table?.classes[command] ?? (BACKGROUND.has(command) ? "background" : table?.default ?? "foreground");
-    if (options.gesture && (name === "foreground" || name === "visible")) name = "interactive";
-    // Network work never counts as interactive (it would hold the user's lane for seconds).
-    if (slow && name === "interactive") name = "foreground";
-    return { rank: CLASSES.indexOf(name), slow };
+    return classifyHostRequest(command, args, options, this.table);
   }
 
   /** Replaces the requests sent on (re)start; a running process is not told (send it yourself). */
@@ -337,7 +338,7 @@ export class RustHost {
       resolve: (value: unknown) => {
         const table = value as Partial<PriorityTable> | undefined;
         if (this.child === child && table && typeof table.classes === "object" && Array.isArray(table.slowPrefixes) && Array.isArray(table.quick))
-          this.table = { default: table.default ?? "foreground", classes: table.classes, slowPrefixes: table.slowPrefixes, quick: table.quick };
+          this.table = { default: table.default ?? "foreground", classes: table.classes, slowPrefixes: table.slowPrefixes, quick: table.quick, actionRoutes: table.actionRoutes };
       },
       reject: () => {},
       urgent: true,

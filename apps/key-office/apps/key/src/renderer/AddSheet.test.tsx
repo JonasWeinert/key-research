@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { actionHost, ITEM13_ROUTES, TEST_WINDOW_ID, strictActions } from "./test-action-host";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as React from "react";
 import { act } from "react";
@@ -50,6 +51,8 @@ let root: Root | undefined;
 let host: HTMLElement | undefined;
 let calls: [string, Args][] = [];
 const bridge = {
+  // Dialogs and Key Sync are ui.* actions naming this window (they reach these mocks, test-action-host).
+  actionWindowId: vi.fn(() => TEST_WINDOW_ID),
   importPaths: vi.fn(async (_ws: string, paths: string[]) => paths.map((p, i) => ({ id: `new${i}`, title: p }))),
   pathForFile: vi.fn((file: File) => (file as unknown as { path: string }).path),
   choosePath: vi.fn(async (): Promise<string | null> => null),
@@ -65,14 +68,19 @@ function invokeWith(extra: Record<string, Handler> = {}) {
     store_collections: () => [{ id: "c1", parentId: null, name: "Thesis", position: 0, sourceCount: 3 }],
     store_zotero_plugin_status: () => ({ configured: false, paused: false }),
     store_zotero_status: () => ({}),
+    // Dropped files become sources through library.import.files (the old preload importPaths).
+    store_import_files: ({ paths }) => (paths as string[]).map((p, i) => ({ id: `new${i}`, title: p })),
     ...extra,
   };
-  return async (command: string, args: Args = {}) => {
+  const answer = async (command: string, args: Args = {}) => {
     calls.push([command, args]);
     const handler = handlers[command];
     if (!handler) throw Error(`Unknown command ${command}`);
     return handler(args);
   };
+  // Item 13: typed actions reach the same handlers.
+  (window as unknown as { key: Record<string, unknown> }).key = { ...bridge, action: actionHost(answer as never, ITEM13_ROUTES).action };
+  return answer;
 }
 
 const settle = (ms = 0) => act(() => new Promise((r) => setTimeout(r, ms)));
@@ -286,7 +294,8 @@ describe("files dropped on the Add sheet", () => {
     window.addEventListener("key:open-bib-import", listen);
     await sheet(invokeWith(), { collectionId: "c1" });
     await drop(["/a/paper.pdf"]);
-    expect(bridge.importPaths).toHaveBeenCalledWith("w1", ["/a/paper.pdf"], "c1");
+    if (strictActions) expect(calls).toContainEqual(["store_import_files", { paths: ["/a/paper.pdf"], collectionId: "c1" }]);
+    else expect(bridge.importPaths).toHaveBeenCalledWith("w1", ["/a/paper.pdf"], "c1");
     expect(props.onChanged).toHaveBeenCalled();
     expect(props.onClose).toHaveBeenCalledTimes(1);
     expect(requests).toEqual([]);
@@ -295,7 +304,9 @@ describe("files dropped on the Add sheet", () => {
     await click(host!.querySelector('.kx-add-tile[data-manager="other"]'));
     await drop(["/a/refs.bib"], host!.querySelector(".kx-add-panel")!);
     expect(requests).toEqual([{ workspaceId: "w1", collectionId: "c1", paths: ["/a/refs.bib"] }]);
-    expect(bridge.importPaths).toHaveBeenCalledTimes(1);
+    // The .bib file is previewed, never imported as a source.
+    if (strictActions) expect(calls.filter(([command]) => command === "store_import_files")).toHaveLength(1);
+    else expect(bridge.importPaths).toHaveBeenCalledTimes(1);
     expect(props.onClose).toHaveBeenCalledTimes(2);
     window.removeEventListener("key:open-bib-import", listen);
   });

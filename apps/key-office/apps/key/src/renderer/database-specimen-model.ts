@@ -10,6 +10,7 @@ import type { Invoke } from "./library-api";
 import { relationItems } from "./database-relation-model";
 import hostFixture from "./fixtures/database-host.json";
 import { dayNumber } from "./database-calendar-model";
+import { libraryCommand, libraryEnds } from "./database-specimen-library";
 
 const options = [{ id: "ready", name: "Ready", color: "green" }, { id: "review", name: "In review", color: "blue" }, {
   id: "planned",
@@ -47,7 +48,8 @@ export const specimenRows: DatabaseRow[] = Array.from({ length: 200 }, (_, index
     amount: 1200 + index * 37.5,
     date: index === 4 ? { start: "2026-12-05", end: "2026-12-07" } : index === 199 ? null : `2026-12-${String(index % 28 + 1).padStart(2, "0")}`,
     url: "https://example.com/research",
-    relation: [{ kind: "record", id: index === 0 ? "missing" : "reference" }],
+    relation: index === 0 ? [{ kind: "record", id: "missing" }] : index % 4 === 1 ? [{ kind: "source", id: "s1" }, { kind: "tag", id: "malaria" }] : index % 4 === 2 ? [{ kind: "source", id: "s2" }] : [{ kind: "record", id: "reference" }],
+    ...(index % 3 === 1 ? { $links: { text: [{ kind: "source", id: "s3" }, { kind: "person", id: "p1" }] } } : {}),
     lookup: "Research notes",
     text: "A longer note that should truncate neatly",
   },
@@ -58,6 +60,7 @@ export const specimenRows: DatabaseRow[] = Array.from({ length: 200 }, (_, index
 const refs: ResolvedDatabaseRef[] = [
   hostFixture.board.resolvedRefs.find(ref => ref.id === "missing")!,
   { kind: "record", id: "reference", title: "Research notes", exists: true },
+  ...libraryEnds,
 ];
 
 /** A deterministic in-memory host: group/filter/window behavior matches the visible fixture. */
@@ -238,6 +241,22 @@ export function createDatabaseSpecimen(seedFromHost = false, pagingFixture = fal
     }
     return result;
   };
+  const rowEnd = (item: DatabaseRef): ResolvedDatabaseRef => {
+    const row = rows.find(candidate => item.anchor === `row:${candidate.id}`);
+    return { ...item, title: "Research projects", detail: "database", anchorLabel: row ? String(row.cells.title ?? "Untitled row") : "Missing row", exists: !!row };
+  };
+  const rowFacts = (item: DatabaseRef) => {
+    const row = rows.find(candidate => item.anchor === `row:${candidate.id}`);
+    if (!row) return [];
+    const option = (id: unknown) => options.find(o => o.id === id)?.name;
+    const links = (id: string) => relationItems(((row.cells.$links ?? {}) as Record<string, unknown>)[id]);
+    return [
+      { label: "Status", text: option(row.cells.status) },
+      { label: "Due date", text: typeof row.cells.date === "string" ? row.cells.date : undefined },
+      { label: "Related", refs: relationItems(row.cells.relation) },
+      { label: "Notes", text: String(row.cells.text ?? ""), refs: links("text") },
+    ].filter(fact => fact.text || fact.refs?.length);
+  };
   const invoke: Invoke = async <T>(command: string, args: Record<string, unknown> = {}) => {
     if (command === "store_formula_catalog") return { fields: [], properties: [], functions: [], templates: [], blocks: [], operators: [] } as T;
     if (command === "ai_status") return { configured: false } as T;
@@ -335,7 +354,7 @@ export function createDatabaseSpecimen(seedFromHost = false, pagingFixture = fal
           return ref && !refs.some(item => item.kind === ref.kind && item.id === ref.id && (item.anchor ?? null) === (ref.anchor ?? null)) ? [{ ...ref, title: ref.id, exists: true }] : [];
         })] : refs,
       };
-      const sent = [...result.rows.flatMap(row => [...(row.subject ? [row.subject] : []), ...Object.values(row.cells).flatMap(relationItems)]), ...groups.flatMap(group => relationItems([group.value]))];
+      const sent = [...result.rows.flatMap(row => [...(row.subject ? [row.subject] : []), ...Object.values(row.cells).flatMap(relationItems), ...Object.values((row.cells.$links ?? {}) as Record<string, unknown>).flatMap(relationItems)]), ...groups.flatMap(group => relationItems([group.value]))];
       result.resolvedRefs = result.resolvedRefs.filter(ref => sent.some(item => item.kind === ref.kind && item.id === ref.id && (item.anchor ?? null) === (ref.anchor ?? null)));
       return result as T;
     }
@@ -364,7 +383,13 @@ export function createDatabaseSpecimen(seedFromHost = false, pagingFixture = fal
       const row = rows.find((row) => row.id === args.rowId);
       return (row ? { ...row, databaseId: "specimen", body: "A note about this row." } : null) as T;
     }
-    if (command === "store_database_resolve") return refs as T;
+    if (command === "store_database_resolve") {
+      const asked = (args.refs as DatabaseRef[] | undefined) ?? [];
+      if (!asked.length) return refs as T;
+      return asked.map(item => item.kind === "record" && item.anchor?.startsWith("row:") ? rowEnd(item) : refs.find(end => end.kind === item.kind && end.id === item.id && (end.anchor ?? null) === (item.anchor ?? null)) ?? { ...item, title: item.id, exists: false }) as T;
+    }
+    const library = libraryCommand(command, args, rowEnd, rowFacts);
+    if (library !== undefined) return library as T;
     if (command === "store_database_rank_between") return "z" as T;
     if (command === "store_database_apply") {
       const changed = new Set<string>();
@@ -422,6 +447,10 @@ export function createDatabaseSpecimen(seedFromHost = false, pagingFixture = fal
             rows.splice(after >= 0 ? after + 1 : firstSibling >= 0 ? firstSibling : rows.length, 0, moving);
           }
         }
+        if (op.type === "setCellLinks") {
+          if (op.rowId) changed.add(op.rowId);
+          rows = rows.map(row => row.id === op.rowId ? { ...row, revision: row.revision + 1, cells: { ...row.cells, $links: { ...((row.cells.$links as Record<string, unknown>) ?? {}), [op.columnId!]: (op as { refs?: unknown }).refs } } } : row);
+        }
         if (op.type === "setCell") {
           if (op.rowId) changed.add(op.rowId);
           rows = rows.map((row) =>
@@ -430,7 +459,7 @@ export function createDatabaseSpecimen(seedFromHost = false, pagingFixture = fal
         }
       }
       return { ...hostFixture.apply, revision: ++revision, rows: rows.filter(row => changed.has(row.id)).map(row => {
-        const cells = Object.fromEntries(Object.entries(row.cells).filter(([id]) => !id.startsWith("$") && !columns.some(column => column.id === id && ["formula", "rollup", "lookup"].includes(column.type))));
+        const cells = Object.fromEntries(Object.entries(row.cells).filter(([id]) => (id === "$links" || !id.startsWith("$")) && !columns.some(column => column.id === id && ["formula", "rollup", "lookup"].includes(column.type))));
         return { id: row.id, databaseId: seedFromHost ? "fixture-db" : "specimen", parentId: parents.get(row.id) ?? null, rank: row.rank, subject: row.subject, cells, body: "", revision: row.revision, createdAt: row.createdAt, updatedAt: row.updatedAt };
       }) } as T;
     }

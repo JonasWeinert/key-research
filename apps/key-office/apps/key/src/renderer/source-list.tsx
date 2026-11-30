@@ -9,6 +9,7 @@ import { useState, type MouseEvent, type ReactNode, type Ref } from "react";
 import { useRetryingLookup } from "@key-reader/pdfjs/use-retrying-lookup";
 import { CreatorLink, TagLink, VenueLink } from "./entity-ui";
 import { Icon } from "./icons";
+import { SourceIcon } from "./source-icon";
 import { openItemAt } from "./item-actions";
 import { setItemDrag } from "./item-links";
 import { itemAttrs } from "./item-ui";
@@ -166,9 +167,7 @@ export function SourceListItem({
       >
         <Icon name="chevronRight" size={10} />
         {source && (
-          <span className="kx-source-item-kind" data-kind={source.kind}>
-            <Icon name={KIND_ICON[source.kind] ?? "doc"} size={13} />
-          </span>
+          <SourceIcon source={source} size={13} className="kx-source-item-kind" typeIconName={KIND_ICON[source.kind]} />
         )}
         <span className="kx-work-text">
           {awaiting ? (

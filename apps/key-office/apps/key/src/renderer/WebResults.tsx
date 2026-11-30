@@ -50,7 +50,7 @@ export async function copyCitation(hit: WebHit) {
   const { invoke, workspaceId } = shellContext();
   if (!invoke || !workspaceId) return toast("Open a library to copy citations");
   try {
-    const entry = (await bibliography(invoke, workspaceId, [source.id], { sources: [source] }))?.entries[0];
+    const entry = (await bibliography(workspaceId, [source.id], { sources: [source] }))?.entries[0];
     if (!entry) return toast("This style has no reference list");
     await writeRichClipboard({ text: entry.text, html: `<div class="csl-entry">${entry.html}</div>`, rtf: rtfDocument([entry.rtf]) });
     toast("Citation copied");

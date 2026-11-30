@@ -27,7 +27,7 @@
 .key-web-bar > .key-web-save {
   display: inline-flex;
   width: auto;
-  padding: 0 8px 0 7px;
+  padding: 0 8px 0 8px;
   margin-left: auto;
 }
 /* After the page's own actions (proxy notice, Add to library) it simply follows them. */
@@ -38,12 +38,12 @@
 .key-web-save {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   flex: none;
   height: 22px;
-  padding: 0 8px 0 7px;
+  padding: 0 8px 0 8px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--kx-radius-sm);
   background: transparent;
   color: var(--kx-text-2);
   font: inherit;
@@ -88,7 +88,7 @@
   gap: 4px;
   flex: none;
   height: 40px;
-  padding: 0 10px 0 14px;
+  padding: 0 12px 0 16px;
   border-bottom: 0.5px solid var(--kx-line);
 }
 .kx-web-reader-kind {
@@ -117,11 +117,11 @@
 .kx-web-reader-action {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   height: 26px;
-  padding: 0 9px 0 8px;
+  padding: 0 8px 0 8px;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--kx-radius-sm);
   background: transparent;
   color: var(--kx-text-2);
   font: inherit;
@@ -170,7 +170,7 @@
   align-items: center;
   gap: 6px;
   margin: 0;
-  padding: 14px 16px 8px;
+  padding: 12px 16px 8px;
   font-size: 12px;
   font-weight: 600;
   color: var(--kx-text-2);
@@ -182,7 +182,7 @@
 }
 .kx-web-reader-panel ul {
   margin: 0;
-  padding: 0 10px 16px;
+  padding: 0 12px 16px;
   list-style: none;
 }
 .kx-web-reader-panel li + li {
@@ -191,9 +191,9 @@
 .kx-web-reader-panel li > button {
   display: block;
   width: 100%;
-  padding: 9px 11px 8px 13px;
+  padding: 8px 12px 8px 12px;
   border: 0;
-  border-radius: 9px;
+  border-radius: var(--kx-radius-md);
   background: var(--kx-bg-raised);
   box-shadow: var(--kx-shadow-card);
   color: var(--kx-text);
@@ -209,7 +209,7 @@
   top: 9px;
   bottom: 9px;
   width: 3px;
-  border-radius: 2px;
+  border-radius: var(--kx-radius-hair);
   background: rgb(var(--kx-web-hl));
 }
 .kx-web-reader-panel li > button:hover,
@@ -246,7 +246,7 @@
 .kx-web-comment {
   position: absolute;
   z-index: 30;
-  border-radius: 10px;
+  border-radius: var(--kx-radius-md);
   background: var(--kx-bg-raised);
   box-shadow: var(--kx-shadow-pop);
   animation: kx-web-pop 0.13s var(--kx-ease);
@@ -298,7 +298,7 @@
   height: 26px;
   padding: 0;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--kx-radius-sm);
   background: transparent;
   color: var(--kx-text-2);
 }
@@ -329,9 +329,9 @@
 }
 .kx-web-comment textarea {
   min-height: 72px;
-  padding: 7px 9px;
+  padding: 8px 8px;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--kx-radius-sm);
   background: var(--kx-fill);
   color: var(--kx-text);
   font: inherit;
@@ -349,7 +349,7 @@
   height: 24px;
   padding: 0 12px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--kx-radius-sm);
   font: inherit;
   font-size: 12px;
 }
@@ -372,7 +372,7 @@
   display: inline-flex;
   flex-direction: row;
   align-items: center;
-  gap: 3px;
+  gap: 4px;
   width: auto;
   min-width: 28px;
   padding: 0 6px;
@@ -395,9 +395,9 @@
   gap: 2px;
   width: 340px;
   height: 34px;
-  padding: 0 4px 0 10px;
+  padding: 0 4px 0 12px;
   box-sizing: border-box;
-  border-radius: 10px;
+  border-radius: var(--kx-radius-md);
   background: var(--kx-bg-raised);
   box-shadow: var(--kx-shadow-pop);
   font-size: 13px;
@@ -429,9 +429,9 @@
   bottom: 18px;
   z-index: 45;
   max-width: min(520px, calc(100% - 48px));
-  padding: 9px 14px;
+  padding: 8px 16px;
   transform: translateX(-50%);
-  border-radius: 10px;
+  border-radius: var(--kx-radius-md);
   background: var(--kx-bg-raised);
   box-shadow: var(--kx-shadow-pop);
   color: var(--kx-text);
@@ -445,7 +445,7 @@
   height: 26px;
   padding: 0 8px;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--kx-radius-sm);
   background: transparent;
   color: var(--kx-text);
   font: 500 12.5px var(--kx-font, inherit);

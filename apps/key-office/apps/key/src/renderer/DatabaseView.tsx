@@ -395,6 +395,9 @@ interface Props<T> {
   dragHandleOnly?: boolean;
   tableFooter?: ReactNode;
   tableHeaderEnd?: ReactNode;
+  /** Columns keep their widths and the table scrolls sideways, its first column pinned
+   *  (user databases); otherwise columns give up width to fit the pane. */
+  fixedColumns?: boolean;
   renameColumnId?: string;
   onColumnRenameStarted?: () => void;
   /** Extra attributes on each row or card (the item it shows, for previews and menus). */
@@ -448,6 +451,7 @@ function DatabaseViewInner<T>(
     dragHandleOnly,
     tableFooter,
     tableHeaderEnd,
+    fixedColumns = false,
     renameColumnId,
     onColumnRenameStarted,
     rowAttrs,
@@ -544,8 +548,11 @@ function DatabaseViewInner<T>(
   // In a table the columns give up width to fit the pane rather than scroll it sideways.
   const [resized, setResized] = useState<string>();
   const visible = useMemo(
-    () => fitColumns(resolved.filter((r) => !r.hidden), table ? Math.max(0, width - (tableHeaderEnd ? 34 : 0)) : 0, (r) => r.column.id === resized),
-    [resolved, table, width, resized, tableHeaderEnd],
+    () => fixedColumns
+      ? resolved.filter((r) => !r.hidden).map((r, index) => (index === 0 ? { ...r, pinned: true, held: !r.pinned } : r))
+      : fitColumns(resolved.filter((r) => !r.hidden), table ? Math.max(0, width - (tableHeaderEnd ? 34 : 0)) : 0, (r) => r.column.id === resized),
+    // A fixed table does not depend on the pane's width: resizing the window never moves a column.
+    [resolved, table, fixedColumns ? 0 : width, resized, tableHeaderEnd, fixedColumns],
   );
   const tableWidth = visible.reduce((sum, r) => sum + r.width, 0) + (tableHeaderEnd ? 34 : 0);
 
@@ -853,7 +860,7 @@ function TableHead<T>({
               setMenu({ id: r.column.id, x: e.clientX, y: e.clientY });
             }}
           >
-            {r.pinned && <Icon name="pin" size={10} className="kx-db-pin-mark" />}
+            {r.pinned && !(r as { held?: boolean }).held && <Icon name="pin" size={10} className="kx-db-pin-mark" />}
             <span className="kx-db-head-label">
               {r.column.icon && <Icon name={r.column.icon} size={11} className="kx-db-head-icon" />}
               {r.column.mark}

@@ -2,12 +2,14 @@
 // the Settings section for the key pattern and auto-export targets. The store makes and
 // keeps the keys (key-store citation_keys.rs, key-biblio).
 import { useEffect, useState } from "react";
+import { libraryAction } from "./actions-library";
 import { Icon } from "./icons";
 import { libraryChanged } from "./library-nav";
-import { bridge, type Collection, type Invoke, type Source } from "./library-api";
+import { type Collection, type Invoke, type Source } from "./library-api";
 import { EXPORT_FORMATS, openBibExport, type AutoExportTarget } from "./BiblioSheets";
 import { Group, Row } from "./Settings";
 import "./biblio.css";
+import { shellUi } from "./actions-shell";
 
 interface KeyInfo {
   key?: string | null;
@@ -16,8 +18,8 @@ interface KeyInfo {
 }
 
 /** Quick copy through the host (the same writers as export). */
-export async function copyCitation(invoke: Invoke, workspaceId: string | undefined, ids: string[], format: "bibtex" | "biblatex" | "ris" | "csl-json" | "pandoc" | "latex") {
-  const text = await invoke<string>("store_biblio_copy", { ids, format }, workspaceId);
+export async function copyCitation(workspaceId: string | undefined, ids: string[], format: "bibtex" | "biblatex" | "ris" | "csl-json" | "pandoc" | "latex") {
+  const text = await libraryAction("library.bibliography.copy", { workspaceId: workspaceId!, ids, format });
   await navigator.clipboard.writeText(text);
   return text;
 }
@@ -29,10 +31,10 @@ export function CitationKeyRow({ invoke, workspaceId, source, onChanged }: { inv
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
   useEffect(() => setDraft(key), [key]);
-  const run = async (command: string, args: Record<string, unknown>) => {
+  const run = async (call: (workspaceId: string) => Promise<unknown>) => {
     setError("");
     try {
-      await invoke<KeyInfo | KeyInfo[]>(command, args, workspaceId);
+      await call(workspaceId!);
       onChanged();
       libraryChanged();
     } catch (e) {
@@ -50,7 +52,7 @@ export function CitationKeyRow({ invoke, workspaceId, source, onChanged }: { inv
           placeholder="—"
           spellCheck={false}
           onChange={(e) => setDraft(e.target.value)}
-          onBlur={() => draft.trim() && draft.trim() !== key && void run("store_citation_key_set", { id: source.id, key: draft.trim(), pinned: true })}
+          onBlur={() => draft.trim() && draft.trim() !== key && void run((workspaceId) => libraryAction("library.citationKey.set", { workspaceId, id: source.id, key: draft.trim(), pinned: true }))}
           onKeyDown={(e) => {
             if (e.key === "Enter") e.currentTarget.blur();
             if (e.key === "Escape") {
@@ -78,11 +80,11 @@ export function CitationKeyRow({ invoke, workspaceId, source, onChanged }: { inv
           aria-pressed={pinned}
           title={pinned ? "Pinned: kept as it is. Click to let Key update it." : "Pin the key so it never changes"}
           aria-label={pinned ? "Unpin citation key" : "Pin citation key"}
-          onClick={() => void run("store_citation_key_pin", { id: source.id, pinned: !pinned })}
+          onClick={() => void run((workspaceId) => libraryAction("library.citationKey.pin", { workspaceId, id: source.id, pinned: !pinned }))}
         >
           <Icon name="pin" size={12} filled={pinned} />
         </button>
-        <button type="button" title="Generate the key again from the pattern" aria-label="Regenerate citation key" onClick={() => void run("store_citation_key_regenerate", { ids: [source.id] })}>
+        <button type="button" title="Generate the key again from the pattern" aria-label="Regenerate citation key" onClick={() => void run((workspaceId) => libraryAction("library.citationKey.regenerate", { workspaceId, ids: [source.id] }))}>
           <Icon name="retry" size={12} />
         </button>
       </span>
@@ -113,26 +115,26 @@ export function CitationKeySettings({ invoke, workspaceId }: { invoke: Invoke; w
   const [note, setNote] = useState("");
   const load = () => {
     if (!workspaceId) return;
-    void invoke<{ pattern: string; default: string }>("store_citation_key_pattern", {}, workspaceId).then((p) => {
+    void libraryAction("library.citationKey.pattern", { workspaceId }).then((p) => {
       setPattern(p.pattern);
       setSaved(p.pattern);
       setFallback(p.default);
     });
-    void invoke<AutoExportTarget[]>("store_autoexport_targets", {}, workspaceId).then(setTargets);
-    void invoke<Collection[]>("store_collections", {}, workspaceId).then(setCollections);
+    void libraryAction("library.autoExport.targets", { workspaceId }).then(setTargets);
+    void libraryAction("library.collection.list", { workspaceId }).then(setCollections);
   };
   useEffect(load, [workspaceId]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!workspaceId || !pattern) return;
-    const timer = setTimeout(() => void invoke<typeof preview>("store_citation_key_preview", { pattern }, workspaceId).then(setPreview), 200);
+    const timer = setTimeout(() => void libraryAction("library.citationKey.preview", { workspaceId, pattern }).then((p) => setPreview(p as typeof preview)), 200);
     return () => clearTimeout(timer);
-  }, [pattern, workspaceId, invoke]);
+  }, [pattern, workspaceId]);
   useEffect(() => {
-    const timer = setInterval(() => workspaceId && void invoke<AutoExportTarget[]>("store_autoexport_targets", {}, workspaceId).then(setTargets).catch(() => {}), 5000);
+    const timer = setInterval(() => workspaceId && void libraryAction("library.autoExport.targets", { workspaceId }).then(setTargets).catch(() => {}), 5000);
     return () => clearInterval(timer);
-  }, [workspaceId, invoke]);
+  }, [workspaceId]);
   const apply = async (regenerate: boolean) => {
-    const result = await invoke<{ changed?: number }>("store_citation_key_pattern", { pattern, regenerate }, workspaceId);
+    const result = await libraryAction("library.citationKey.setPattern", { workspaceId: workspaceId!, pattern, regenerate });
     setSaved(pattern);
     setNote(regenerate ? `${(result.changed ?? 0).toLocaleString()} keys generated again; pinned keys were kept.` : "New sources get keys from this pattern.");
     libraryChanged();
@@ -193,16 +195,16 @@ export function CitationKeySettings({ invoke, workspaceId }: { invoke: Invoke; w
               )
             }
           >
-            <button className="kx-settings-button" onClick={() => void invoke<AutoExportTarget[]>("store_autoexport_run", { id: t.id }, workspaceId).then((all) => (setTargets(all), changed()))}>
+            <button className="kx-settings-button" onClick={() => void libraryAction("library.autoExport.run", { workspaceId: workspaceId!, id: t.id }).then((all) => (setTargets(all), changed()))}>
               Write now
             </button>
-            <button className="kx-settings-button" aria-label={`Show ${t.path} in Finder`} onClick={() => void bridge().revealPath(t.path)}>
+            <button className="kx-settings-button" aria-label={`Show ${t.path} in Finder`} onClick={() => void shellUi.revealPath(t.path)}>
               <Icon name="folder" size={12} />
             </button>
             <button
               className="kx-settings-button"
               aria-label={`Stop exporting to ${t.path}`}
-              onClick={() => void invoke("store_autoexport_remove", { id: t.id }, workspaceId).then(() => (load(), changed()))}
+              onClick={() => void libraryAction("library.autoExport.remove", { workspaceId: workspaceId!, id: t.id }).then(() => (load(), changed()))}
             >
               Stop
             </button>

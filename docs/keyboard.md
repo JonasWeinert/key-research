@@ -29,13 +29,31 @@ are remapped by the browser, which owns their accelerator delivery.
 
 The optional Vim layer supports j/k/h/l, counts, gg/G, selection, search and registry colon
 commands through explicit list/tree/table/reader adapters. Copy/delete operators execute
-only where an adapter provides them. Editor-local rich-text operations retain their tested
-engine keymaps.
+only where an adapter provides them.
 
-The whole-app audit remains open: rich-text normal/insert modes/operators in notes and
-Office; remaining canvas/review/database/import/metadata/tab/window/file actions; and legacy
-context-menu/toolbar shortcut labels still need migration. See the authoritative
-[coverage inventory](../apps/key-office/apps/key/src/renderer/commands/coverage.md).
+Notes, documents and decks get a modal editing layer (`renderer/vim/`), off by default and
+turned on by the same setting: normal, insert, visual and visual line modes; counts; h j k l,
+w b e (W B E), 0 ^ $, gg G, { }, f F t T ; ,; the d c y operators with motions and text
+objects (iw aw iW aW ip ap, quotes, brackets); x X D C s S Y r, p P, u Ctrl-r, i a I A o O and
+`.`. The core (`core.ts`, `session.ts`) is Key's own small TypeScript implementation, shared by
+both adapters; no suitable permissively licensed core works over two engines (CodeMirror's
+Vim needs CodeMirror), so nothing is vendored. Each command is explicit engine operations,
+never synthesised keys, and one undo step:
+- notes: one ProseMirror transaction per command, closed off in the history; marks stay with
+  the text and a yanked note slice pastes with its marks; a block cursor in normal mode;
+- documents and decks: one barrier op on the canvas's ordered input queue reads the lines
+  around the caret (`vim.text`) and sends the host's steps (`vim.edit`: select, cut, copy,
+  paste, insert, new paragraph) as one undo step; typing after it waits for it.
+Insert mode and input-method composition belong to the editor: only Escape (or Ctrl-[) is
+taken. Every Vim key is a `vim.*` registry command while the setting is on, so Settings ›
+Keyboard remaps them and the palette lists them; the status bar shows the mode (and keys of
+an unfinished command), with the way out of the mode as its Command-hold hint. Known limits:
+`cw` and the text typed after it are two undo steps, j and k move by paragraph (Vim's logical
+lines), and a document reads at most 5,000 paragraphs either side of the caret.
+
+The whole-app audit remains open: remaining canvas/review/database/import/metadata/tab/window/file
+actions and legacy context-menu/toolbar shortcut labels still need migration. See the
+authoritative [coverage inventory](../apps/key-office/apps/key/src/renderer/commands/coverage.md).
 A9 reconciled all new Wave A shims/surfaces, but that subset does not close the broader A5
 item 12. [A9 item 3](program/a9-reconcile.md) records the remaining blocker explicitly.
 

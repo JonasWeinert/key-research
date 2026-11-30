@@ -18,6 +18,7 @@ async function main() {
     args: ["--single-process", "--no-zygote", "--disable-background-networking", "--no-proxy-server"],
   });
   try {
+    require('./specimen-environment.cjs').recordEnvironment(browser, executablePath || chromium.executablePath(), ['--single-process', '--no-zygote', '--disable-background-networking', '--no-proxy-server']);
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
     const errors = [];
     page.on("pageerror", (error) => errors.push(error.message));

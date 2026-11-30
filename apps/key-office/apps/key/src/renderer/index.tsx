@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import "./chrome-tokens.css";
 import { openLayers, trackDetailsMenus } from "@key-reader/ui/dismiss";
 import App from "./App";
+import { shellUi } from "./actions-shell";
 import { preloadNoteEditorWhenIdle } from "./note-editor";
 import QuickCapture from "./QuickCapture";
 // A deck's slide show and presenter view (main/slide-show.ts): their own small page.
@@ -20,10 +21,11 @@ if (/Macintosh/.test(navigator.userAgent))
   document.documentElement.classList.add("kx-vibrancy");
 // Native full screen hides the traffic lights; the chrome drops their inset (mac-shell.css).
 {
-  const key = (window as unknown as { key?: { on?: (e: string, f: (v: unknown) => void) => void; tabAction?: (a: string) => Promise<unknown> } }).key;
+  const key = (window as unknown as { key?: { on?: (e: string, f: (v: unknown) => void) => void; action?: unknown } }).key;
   const set = (on: unknown) => document.documentElement.toggleAttribute("data-full-screen", on === true);
   key?.on?.("full-screen", set);
-  void key?.tabAction?.("full-screen-state").then(set, () => {});
+  // A window that is not a shell (capture, slide show) has no answer, as before.
+  if (key?.action) void shellUi.fullScreen().then(set, () => {});
 }
 // Key's one AutoCorrect list in every text field and editable text (the note editor does its own).
 if (location.hash !== "#show") installAutoCorrect();

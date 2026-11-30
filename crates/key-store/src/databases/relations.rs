@@ -36,6 +36,18 @@ pub(super) fn sync_row(
             }
         }
     }
+    if let Some(Json::Object(attached)) = cells.get(CELL_LINKS) {
+        for (column, values) in attached {
+            if !schema.columns.iter().any(|c| c.id == *column) {
+                continue;
+            }
+            for value in values.as_array().into_iter().flatten() {
+                let Ok(to) = serde_json::from_value::<ItemRef>(value.clone()) else { continue };
+                links.push(LinkInput { from: from.clone(), to, label: None, context: None });
+                owner_parts.push(Some(format!("{database_id}/{column}")));
+            }
+        }
+    }
     crate::links::write_links(db, &ItemRef::new("row", row_id, None), &links)?;
     let parts = serde_json::to_string(&owner_parts).map_err(e)?;
     db.execute("UPDATE links SET owner_part=json_extract(?2, '$[' || seq || ']') WHERE owner_kind='row' AND owner_id=?1", params![row_id, parts]).map_err(e)?;
@@ -67,6 +79,11 @@ pub(super) fn refs_in_row(row: &SnapshotRow, schema: &Schema) -> Vec<ItemRef> {
                     .iter()
                     .filter_map(|v| serde_json::from_value(v.clone()).ok()),
             );
+        }
+    }
+    if let Some(Json::Object(attached)) = row.cells.get(CELL_LINKS) {
+        for values in attached.values() {
+            refs.extend(values.as_array().into_iter().flatten().filter_map(|v| serde_json::from_value(v.clone()).ok()));
         }
     }
     refs

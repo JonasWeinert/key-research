@@ -1700,9 +1700,7 @@ impl TableSnapshot {
             return Err("Database snapshot is stale".into());
         }
         let mut cells = current.cells;
-        cells.retain(|id, _| {
-            id == "$types" || self.database.schema.columns.iter().any(|c| c.id == *id)
-        });
+        retain_cells(&mut cells, &self.database.schema);
         cells.insert(
             column.into(),
             column_type(&col.kind).unwrap().normalize(&value),

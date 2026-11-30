@@ -1,10 +1,12 @@
 // Cross-references between items (the `store_links` / `store_link_targets` host commands):
 // what the link picker offers, and how a link opens what it points at.
+import { libraryAction } from "./actions-library";
 import { bridge, type Invoke, type Source } from "./library-api";
 import { openItemAt, type Placement } from "./item-actions";
 import { hasItemDrag, itemFromHref, type DraggedItem, type ItemKind, type ItemLink, type SourceRef } from "./note-editor";
 import { libraryChanged } from "./library-nav";
 import { noteSources } from "./note-sources";
+import { shellUi } from "./actions-shell";
 
 export type { DraggedItem, ItemKind, ItemLink };
 export { hasItemDrag, readItemDrag, setItemDrag } from "./note-editor";
@@ -42,10 +44,10 @@ export interface LinkTarget extends ItemLink {
 }
 
 export const itemLinks = (invoke: Invoke, workspaceId: string, item: ItemLink) =>
-  invoke<ItemLinks>("store_links", { kind: item.kind, id: item.id }, workspaceId);
+  libraryAction("link.get", { workspaceId, kind: item.kind, id: item.id });
 
 export const linkTargets = (invoke: Invoke, workspaceId: string, text: string, kinds?: string[], limit = 8) =>
-  invoke<LinkTarget[]>("store_link_targets", { text, kinds: kinds ?? null, limit }, workspaceId);
+  libraryAction("link.targets", { workspaceId, text, kinds: kinds ?? null, limit });
 
 /** A picker entry as the note editor shows and inserts it. */
 export function targetRef(target: LinkTarget): SourceRef {
@@ -114,7 +116,7 @@ export async function importDrop(invoke: Invoke, workspaceId: string, data: Data
   const paths = [...data.files].map((file) => bridge().pathForFile(file)).filter(Boolean);
   const urls = droppedUrls(data);
   const collectionId = typeof collection === "function" ? await collection() : collection;
-  const sources = paths.length ? ((await bridge().importPaths(workspaceId, paths, collectionId)) as Source[]) : await createWebSources(invoke, workspaceId, urls, collectionId);
+  const sources = paths.length ? ((await shellUi.importPaths(workspaceId, paths, collectionId)) as Source[]) : await createWebSources(invoke, workspaceId, urls, collectionId);
   if (sources.length) libraryChanged();
   return sources.map(sourceItem);
 }
@@ -126,17 +128,17 @@ function createWebSources(invoke: Invoke, workspaceId: string, urls: string[], c
       // The source move: a link the library has (by its normalised address, or the DOI or arXiv
       // id it is) is that source, filed here too, not a second copy.
       .map(async (url) => {
-        return invoke<Source>("store_source_import_url", { url, collectionId: collectionId ?? null }, workspaceId);
+        return libraryAction("library.source.importUrl", { workspaceId, url, collectionId: collectionId ?? null });
       }),
   );
 }
 
 /** The workspace's Inbox collection, where things dropped on the window land; made when first needed. */
 export async function inboxCollection(invoke: Invoke, workspaceId: string): Promise<string> {
-  const collections = await invoke<{ id: string; name: string; parentId: string | null }[]>("store_collections", {}, workspaceId);
+  const collections = await libraryAction("library.collection.list", { workspaceId });
   const inbox = collections.find((c) => !c.parentId && c.name === "Inbox");
   if (inbox) return inbox.id;
-  const created = await invoke<{ id: string }>("store_collection_create", { name: "Inbox", parentId: null }, workspaceId);
+  const created = await libraryAction("library.collection.create", { workspaceId, name: "Inbox", parentId: null });
   libraryChanged();
   return created.id;
 }

@@ -5,6 +5,7 @@
 // (`addWorks`). The store's matcher decides (key-store matching.rs, `store_match_identifiers`).
 // Works only the document has are cited by "doc:" ids; they are never library works.
 import type { LibraryMatch } from "@key/docx-ui";
+import { libraryAction } from "../actions-library";
 import { describeWorks } from "../cite-finder/library";
 import type { InboxWork } from "../inbox-save";
 import { candidateFromCsl, moveSource, type SourceCandidate } from "../source-move";
@@ -157,7 +158,7 @@ export async function addWorks(invoke: Invoke, workspaceId: string, items: unkno
   // One at a time: the same work twice in the document is the first one's source.
   for (let i = 0; i < items.length; i++) {
     const item = (items[i] ?? {}) as Csl;
-    const out = await moveSource(invoke, workspaceId, cslCandidate(item), origin, {
+    const out = await moveSource(workspaceId, cslCandidate(item), origin, {
       to,
       collections: ids[i] ? [] : where.collections,
       // A work the matcher knows (a Zotero item Key synced, a Key id) is reconciled into that source.
@@ -186,7 +187,7 @@ type PreviewRow = { duplicate?: { sourceId: string; kind: "exact" | "possible" }
 export async function importEmbedded(invoke: Invoke, workspaceId: string, items: unknown[]): Promise<(string | null)[]> {
   if (!items.length) return [];
   const text = JSON.stringify(items);
-  const preview = await invoke<{ rows: PreviewRow[] }>("store_biblio_preview", { text, fileName: "citations.json", format: "csl-json" }, workspaceId);
+  const preview = (await libraryAction("library.bibliography.preview", { workspaceId, text, fileName: "citations.json", format: "csl-json" })) as { rows: PreviewRow[] };
   const ids: (string | null)[] = items.map(() => null);
   const fresh: number[] = [];
   preview.rows.forEach((row, i) => {
@@ -195,11 +196,7 @@ export async function importEmbedded(invoke: Invoke, workspaceId: string, items:
     else if (!(match?.kind === "exact" && match.sourceId.startsWith("#"))) fresh.push(i);
   });
   if (fresh.length) {
-    const report = await invoke<{ createdIds: string[] }>(
-      "store_biblio_import",
-      { text: JSON.stringify(fresh.map((i) => items[i])), fileName: "Citations in a document", format: "csl-json", options: { duplicates: "skip" } },
-      workspaceId,
-    );
+    const report = (await libraryAction("library.bibliography.import", { workspaceId, text: JSON.stringify(fresh.map((i) => items[i])), fileName: "Citations in a document", format: "csl-json", options: { duplicates: "skip" } })) as { createdIds: string[] };
     if (report.createdIds.length === fresh.length) fresh.forEach((i, n) => (ids[i] = report.createdIds[n]));
   }
   // The same work twice in the document: the later one is the earlier one's source.

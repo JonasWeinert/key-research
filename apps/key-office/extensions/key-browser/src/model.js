@@ -19,12 +19,17 @@
     return { theme: ["light", "dark", "system"].includes(value?.theme) ? value.theme : "system",
       plainFormat: ["latex", "markdown", "pandoc"].includes(value?.plainFormat) ? value.plainFormat : "markdown",
       citeCommand: ["cite", "citep", "citet", "parencite", "textcite", "autocite"].includes(value?.citeCommand) ? value.citeCommand : "cite",
-      floatingButton: value?.floatingButton !== false };
+      floatingButton: value?.floatingButton !== false,
+      docsClientId: typeof value?.docsClientId === "string" && /^[\w-]{6,120}\.apps\.googleusercontent\.com$/.test(value.docsClientId.trim()) ? value.docsClientId.trim() : "" };
   };
   K.recentClips = function (clips) {
     return (Array.isArray(clips) ? clips : []).filter(c => c && typeof c.id === "string" && typeof c.title === "string")
       .slice(0, 20).map(c => ({ id: c.id.slice(0, 200), title: c.title.slice(0, 300), savedAt: Number.isFinite(c.savedAt) ? c.savedAt : 0 }));
   };
+  // A scanned citation's handle: its place in document order plus a hash of its text and link,
+  // so a handle from an older scan never reveals or rewrites a different citation.
+  const hash = s => { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); } return (h >>> 0).toString(36); };
+  K.citationId = (index, c) => `c${index}-${c.from ?? ""}-${hash(`${c.text}\u0000${c.href ?? ""}`)}`;
   K.connectionLabel = state => !state.paired ? "Not paired" : state.connected ? "Connected to Key" : "Key is not running";
   if (typeof module !== "undefined") module.exports = K;
 })(globalThis);

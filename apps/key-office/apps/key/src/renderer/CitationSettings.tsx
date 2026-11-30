@@ -72,7 +72,7 @@ export default function CitationSettings({
     if (!workspaceId) return;
     // Only the latest list counts (an earlier one can arrive after an install's).
     const n = ++loads.current;
-    void listStyles(invoke, workspaceId)
+    void listStyles(workspaceId)
       .then((l) => n === loads.current && setList(l))
       .catch((e) => setError(String(e).replace(/^Error: /, "")));
   };
@@ -82,7 +82,7 @@ export default function CitationSettings({
   useEffect(() => {
     if (!workspaceId) return;
     let live = true;
-    void renderCitations(invoke, workspaceId, {
+    void renderCitations(workspaceId, {
       style,
       locale,
       sources: [SAMPLE],
@@ -116,7 +116,7 @@ export default function CitationSettings({
     setBusy(label);
     setError("");
     try {
-      const added = await installStyle(invoke, workspaceId, from);
+      const added = await installStyle(workspaceId, from);
       load();
       setAddress("");
       onSettings({ citationStyle: added.id });
@@ -230,7 +230,7 @@ export default function CitationSettings({
               className="kx-settings-button"
               aria-label={`Remove ${s.title}`}
               onClick={() =>
-                void removeStyle(invoke, workspaceId, s.id).then(() => {
+                void removeStyle(workspaceId, s.id).then(() => {
                   if (style === s.id) onSettings({ citationStyle: "apa" });
                   load();
                 })

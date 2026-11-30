@@ -1,3 +1,4 @@
+import { libraryAction } from "./actions-library";
 // Formula properties are evaluated by the host (key-store's formula.rs): listed sources
 // carry their formula values as `formulaValues`, and the property editors preview a
 // formula being typed through `store_formula_evaluate`.
@@ -18,7 +19,7 @@ export type FormulaEval = (formula: string) => Promise<FormulaResult>;
 /** Evaluates formulas over one source (by id) or over given values. */
 export function formulaEvaluator(invoke: Invoke, workspaceId: string | undefined, target: { id?: string; properties?: Record<string, unknown> }): FormulaEval {
   return (formula) =>
-    invoke<FormulaResult>("store_formula_evaluate", { formula, id: target.id ?? null, properties: target.id ? null : scalars(target.properties ?? {}) }, workspaceId).catch((e) => ({ error: String(e).replace(/^Error: /, "") }));
+    libraryAction("database.formula.evaluate", { formula, id: target.id ?? null, properties: target.id ? null : scalars(target.properties ?? {}), workspaceId: workspaceId ?? "" }).catch((e) => ({ error: String(e).replace(/^Error: /, "") }));
 }
 
 /** Only values a formula can read (others would make every formula fail). */

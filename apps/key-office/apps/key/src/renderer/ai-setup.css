@@ -9,10 +9,10 @@
   position: relative;
   display: flex;
   align-items: flex-start;
-  gap: 9px;
-  padding: 8px 10px;
+  gap: 8px;
+  padding: 8px 12px;
   border: 1px solid var(--kx-line);
-  border-radius: 8px;
+  border-radius: var(--kx-radius-md);
   background: var(--kx-bg-raised);
   color: var(--kx-text);
   font: inherit;
@@ -32,12 +32,12 @@
   min-width: 0;
 }
 .kx-ai-provider strong {
-  font-size: 12.5px;
+  font-size: var(--kx-font-size-small);
   font-weight: 600;
 }
 .kx-ai-provider small {
   color: var(--kx-text-2);
-  font-size: 11.5px;
+  font-size: var(--kx-font-size-caption);
   line-height: 1.35;
 }
 .kx-ai-provider-icon {
@@ -46,7 +46,7 @@
   place-items: center;
   width: 24px;
   height: 24px;
-  border-radius: 6px;
+  border-radius: var(--kx-radius-sm);
   background: var(--kx-accent-soft);
   color: var(--kx-accent);
 }
@@ -62,10 +62,10 @@
 }
 .kx-ai-steps {
   margin: 0;
-  padding: 10px 14px 10px 32px;
+  padding: 8px 16px 8px 32px;
   border-bottom: 1px solid var(--kx-line);
   color: var(--kx-text-2);
-  font-size: 12px;
+  font-size: var(--kx-font-size-small);
   line-height: 1.6;
 }
 .kx-ai-models {
@@ -74,7 +74,7 @@
 .kx-ai-model {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   padding: 8px 12px;
   border: 0;
   border-bottom: 1px solid var(--kx-line);
@@ -96,12 +96,12 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 13px;
+  font-size: var(--kx-font-size-body);
   font-weight: 500;
 }
 .kx-ai-model small {
   color: var(--kx-text-2);
-  font-size: 11.5px;
+  font-size: var(--kx-font-size-caption);
 }
 .kx-ai-cost {
   flex: none;

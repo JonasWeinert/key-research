@@ -24,6 +24,9 @@ fn read_only(command: &str) -> bool {
     matches!(
         command,
         "store_database_cell_refs"
+            | "store_item_view"
+            | "store_database_add_choices"
+            | "store_database_auto_add_rules"
             | "store_database_open"
             | "store_database_window"
             | "store_database_row_position"

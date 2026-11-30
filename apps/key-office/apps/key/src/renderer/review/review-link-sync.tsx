@@ -4,6 +4,8 @@
 // sheet that compares the two field by field ("Take from library / Take from review / Keep as
 // they are"), the "Possibly in your library" matches to confirm or reject, and the hook that
 // tells open review views which linked records changed in the library (the change log).
+import { libraryAction } from "../actions-library";
+import { reviewAction, type ReviewAction } from "./review-actions";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "../icons";
 import { bridge } from "../library-api";
@@ -28,25 +30,25 @@ export type Suggestion = {
 export type Origin = "review" | "library";
 
 export function linkApi(invoke: Invoke, workspaceId: string, reviewId: string) {
-  const call = <T,>(command: string, args: Record<string, unknown> = {}) => invoke<T>(command, { reviewId, ...args }, workspaceId);
+  const call = <T,>(action: ReviewAction, args: Record<string, unknown> = {}) => reviewAction<T>(workspaceId, action, { reviewId, ...args });
   return {
-    diff: (recordId: string) => call<{ diff: LinkDiff; sourceTitle: string; trashed: boolean } | null>("review_link_diff", { recordId }),
-    pending: () => call<Record<string, number>>("review_link_pending"),
-    take: (recordId: string, fields: { field: string; choice: Choice }[], origin: Origin, actor: string) => call<{ op: string; label: string }>("review_link_take", { recordId, fields, origin, actor }),
-    suggestions: () => call<{ count: number; suggestions: Suggestion[] }>("review_link_suggestions"),
-    confirm: (recordId: string, sourceId: string, origin: Origin, actor: string) => call<{ op: string; conflict: unknown }>("review_link_confirm", { recordId, sourceId, origin, actor }),
-    reject: (recordId: string, sourceId: string, origin: Origin, actor: string) => call<{ op: string }>("review_link_reject", { recordId, sourceId, origin, actor }),
-    unlink: (recordId: string, origin: Origin, actor: string) => call<{ op: string }>("review_link_unlink", { recordId, origin, actor }),
-    undo: (actor: string, redo = false) => call<{ recordId: string; label: string } | null>("review_link_undo", { actor, redo }),
-    highlights: (recordId: string) => call<unknown[]>("review_highlights", { recordId }),
-    applyHighlights: (recordId: string, upserts: unknown[], deleted: string[], actor: string) => call("review_highlights_apply", { recordId, upserts, deleted, actor }),
-    carry: (recordId: string, carry: boolean, actor: string) => call<{ count: number; op?: string }>("review_highlights_carry", { recordId, carry, actor }),
+    diff: (recordId: string) => call<{ diff: LinkDiff; sourceTitle: string; trashed: boolean } | null>("library.review.linkDiff", { recordId }),
+    pending: () => call<Record<string, number>>("library.review.linkPending"),
+    take: (recordId: string, fields: { field: string; choice: Choice }[], origin: Origin, actor: string) => call<{ op: string; label: string }>("library.review.linkTake", { recordId, fields, origin, actor }),
+    suggestions: () => call<{ count: number; suggestions: Suggestion[] }>("library.review.linkSuggestions"),
+    confirm: (recordId: string, sourceId: string, origin: Origin, actor: string) => call<{ op: string; conflict: unknown }>("library.review.linkConfirm", { recordId, sourceId, origin, actor }),
+    reject: (recordId: string, sourceId: string, origin: Origin, actor: string) => call<{ op: string }>("library.review.linkReject", { recordId, sourceId, origin, actor }),
+    unlink: (recordId: string, origin: Origin, actor: string) => call<{ op: string }>("library.review.linkUnlink", { recordId, origin, actor }),
+    undo: (actor: string, redo = false) => call<{ recordId: string; label: string } | null>("library.review.linkUndo", { actor, redo }),
+    highlights: (recordId: string) => call<unknown[]>("library.review.highlights", { recordId }),
+    applyHighlights: (recordId: string, upserts: unknown[], deleted: string[], actor: string) => call("library.review.highlightsApply", { recordId, upserts, deleted, actor }),
+    carry: (recordId: string, carry: boolean, actor: string) => call<{ count: number; op?: string }>("library.review.highlightsCarry", { recordId, carry, actor }),
   };
 }
 
 /** Undoes a link change where it was made: the review's link undo, or the library's ⌘Z. */
 export function undoLink(invoke: Invoke, workspaceId: string, reviewId: string, origin: Origin, actor: string) {
-  return origin === "library" ? invoke("store_undo", {}, workspaceId) : linkApi(invoke, workspaceId, reviewId).undo(actor);
+  return origin === "library" ? libraryAction("history.undo", { workspaceId }) : linkApi(invoke, workspaceId, reviewId).undo(actor);
 }
 
 const LIBRARY_EVENTS = ["library-changed", "library-sources-changed", "source-metadata-changed"];
@@ -61,7 +63,7 @@ export function useLinkChanges(invoke: Invoke, workspaceId: string, reviewId: st
     let live = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const ask = () =>
-      void invoke<{ latest: number; records: Record<string, string[]>; all: boolean }>("review_link_changes", { reviewId, since: since.current }, workspaceId)
+      void reviewAction<{ latest: number; records: Record<string, string[]>; all: boolean }>(workspaceId, "library.review.linkChanges", { reviewId, since: since.current })
         .then((r) => {
           if (!live) return;
           const first = since.current < 0;

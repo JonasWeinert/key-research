@@ -1,11 +1,14 @@
 // Files in linked folders as items (`key://file/<id>`): what they are called and where they
 // live, and how they open — PDFs in the reader, detected text in the source editor,
 // and binary files in a preview. The folders themselves are listed by LinkedFolders.
+import { shellUi } from "./actions-shell";
 import { isDocumentFile, openDocumentFile } from "./office/open";
 import type { ItemInfo } from "./item-actions";
 import { bridge, type Invoke } from "./library-api";
 import type { ItemLink } from "./note-editor";
 import { noteSources } from "./note-sources";
+import "./actions-files";
+import { libraryAction } from "./actions-library";
 
 export interface LinkedFolder {
   id: string;
@@ -44,15 +47,14 @@ export interface LinkedEntries {
   truncated: boolean;
 }
 
-export const linkedFolders = (invoke: Invoke, workspaceId: string) => invoke<LinkedFolder[]>("store_linked_folders", {}, workspaceId);
-export const linkedEntries = (invoke: Invoke, workspaceId: string, folderId: string, dir = "") =>
-  invoke<LinkedEntries>("store_linked_entries", { folderId, dir }, workspaceId);
-export const linkedFile = (invoke: Invoke, workspaceId: string, id: string) => invoke<LinkedFile | null>("store_linked_file", { id }, workspaceId);
+export const linkedFolders = (workspaceId: string) => libraryAction("library.folder.list", { workspaceId });
+export const linkedEntries = (workspaceId: string, folderId: string, dir = "") => libraryAction("library.folder.entries", { workspaceId, folderId, dir });
+export const linkedFile = (workspaceId: string, id: string) => libraryAction("library.file.get", { workspaceId, id });
 
 /** A file's id, giving it one first when its folder is not tracked. */
-export async function ensureFileId(invoke: Invoke, workspaceId: string, file: LinkedFile) {
+export async function ensureFileId(workspaceId: string, file: LinkedFile) {
   if (file.id) return file;
-  return invoke<LinkedFile>("store_linked_file_at", { folderId: file.folderId, path: file.path }, workspaceId);
+  return libraryAction("library.file.at", { workspaceId, folderId: file.folderId, path: file.path });
 }
 
 const IMAGE = /\.(png|jpe?g|gif|webp|heic|tiff?|bmp|svg)$/i;
@@ -73,16 +75,16 @@ export function formatSize(bytes: number) {
   return `${value < 10 ? value.toFixed(1) : Math.round(value)} ${units[unit]}`;
 }
 
-export async function describeLinkedFile(invoke: Invoke, workspaceId: string, item: ItemLink): Promise<ItemInfo | undefined> {
-  const file = await linkedFile(invoke, workspaceId, item.id);
+export async function describeLinkedFile(workspaceId: string, item: ItemLink): Promise<ItemInfo | undefined> {
+  const file = await linkedFile(workspaceId, item.id);
   if (!file) return undefined;
-  const folders = await linkedFolders(invoke, workspaceId).catch(() => []);
+  const folders = await linkedFolders(workspaceId).catch(() => []);
   const folder = folders.find((f) => f.id === file.folderId);
   const shows = fileShowsAs(file);
   const dir = file.path.includes("/") ? file.path.slice(0, file.path.lastIndexOf("/")) : "";
   let body: string | undefined;
   if (shows === "markdown" && !file.missing && file.size < 256 * 1024)
-    body = await invoke<{ text: string }>("store_linked_read", { id: file.id }, workspaceId)
+    body = await libraryAction("library.file.read", { workspaceId, id: file.id })
       .then((r) => r.text)
       .catch(() => undefined);
   return {
@@ -100,12 +102,12 @@ export async function describeLinkedFile(invoke: Invoke, workspaceId: string, it
 /** PDFs open in the reader (as a source that points at the file in place); others in a file pane.
  *  A document opens in the editor at `place` (a heading of it, a passage a search found). */
 export async function openLinkedFile(invoke: Invoke, workspaceId: string, id: string, title?: string, where: Record<string, unknown> = {}, place: { anchor?: string; text?: string } = {}) {
-  const file = await linkedFile(invoke, workspaceId, id);
+  const file = await linkedFile(workspaceId, id);
   if (!file) return;
-  void invoke("store_linked_priority", { id }, workspaceId).catch(() => {});
+  void libraryAction("library.file.prioritize", { workspaceId, id }).catch(() => {});
   if (file.kind === "pdf" && !file.missing) {
     try {
-      const source = await invoke<{ id: string }>("store_linked_open_pdf", { id }, workspaceId);
+      const source = await libraryAction("library.file.openPdf", { workspaceId, id });
       return noteSources(invoke, workspaceId).onOpenSource(source.id);
     } catch {
       // Unreadable as a PDF: shown in the file pane with its preview instead.
@@ -113,5 +115,5 @@ export async function openLinkedFile(invoke: Invoke, workspaceId: string, id: st
   }
   // Word, OpenDocument and RTF files open in the document editor, where they are.
   if (isDocumentFile(file.name) && !file.missing) return openDocumentFile(file.absPath, workspaceId, place);
-  return bridge().tabAction("open-content", { section: "file", workspaceId, fileId: id, title: title || file.name, ...where });
+  return shellUi.openContent({ section: "file", workspaceId, fileId: id, title: title || file.name, ...where });
 }

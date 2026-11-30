@@ -1,3 +1,5 @@
+import { shellUi } from "./actions-shell";
+import { libraryAction } from "./actions-library";
 // A note in its own tab, as a page: an optional cover and icon, a large title, its
 // properties (Author, then any field or property the user adds) and the block editor,
 // saved as Markdown as you type. Works for standalone notes and for notes on a source.
@@ -19,6 +21,7 @@ import { PropertySheet, usePropertyDefinitions, type PropertySheetState } from "
 
 import { notesChanged, noteSaved } from "./note-events";
 import { FirstUseTip } from "./explain";
+import { useUiView, visibleActionView } from "./actions-react";
 export { notesChanged, noteSaved };
 
 type MetaPatch = { fields?: Record<string, unknown>; properties?: Record<string, unknown>; appearance?: AppearancePatch };
@@ -38,6 +41,16 @@ export default function NotePage({ invoke, workspaceId, noteId, viewId }: { invo
   // The library panel beside the note, and the button that opens it.
   const [library, setLibrary] = useState(false);
   const editorApi = useRef<NoteEditorHandle>(null);
+  const actionRoot = useRef<HTMLDivElement>(null);
+  useUiView(viewId, {
+    workspaceId,
+    visible: () => !!note && visibleActionView(actionRoot.current),
+    selection: () => {
+      const range = editorApi.current?.selection();
+      return { kind: "note", ids: [noteId], ...(range ? { range } : {}) };
+    },
+    reveal: anchor => anchor.kind === "pdf" ? false : (editorApi.current?.reveal(anchor.kind === "heading" ? anchor.anchor : anchor.text) ?? false),
+  });
   const libraryButton = useRef<HTMLButtonElement>(null);
   const librarySearch = useRef<HTMLTextAreaElement>(null);
   const fading = useFadingButton(libraryButton, library);
@@ -52,7 +65,7 @@ export default function NotePage({ invoke, workspaceId, noteId, viewId }: { invo
 
   useEffect(() => {
     let current = true;
-    void invoke<Note | null>("store_note", { id: noteId }, workspaceId)
+    void libraryAction("note.get", { id: noteId, workspaceId })
       .then((loaded) => {
         if (!current) return;
         if (!loaded) return setError("This note no longer exists.");
@@ -60,7 +73,7 @@ export default function NotePage({ invoke, workspaceId, noteId, viewId }: { invo
         const look = (loaded.appearance ?? {}) as Record<string, unknown>;
         setCitationStyle({ style: typeof look.citationStyle === "string" ? look.citationStyle : undefined, locale: typeof look.citationLocale === "string" ? look.citationLocale : undefined });
         setNote(loaded);
-        if (loaded.sourceId) void invoke<Source | null>("store_source", { id: loaded.sourceId }, workspaceId).then((s) => current && setSource(s ?? undefined));
+        if (loaded.sourceId) void libraryAction("library.source.get", { id: loaded.sourceId, workspaceId }).then((s) => current && setSource(s ?? undefined));
       })
       .catch((e) => current && setError(String(e)));
     return () => {
@@ -103,10 +116,10 @@ export default function NotePage({ invoke, workspaceId, noteId, viewId }: { invo
   const save = async (patch: Partial<{ title: string; body: string }>) => {
     latest.current = { ...latest.current, ...patch };
     try {
-      await enqueue(() => invoke("store_note_save", { id: noteId, title: latest.current.title, body: latest.current.body }, workspaceId));
+      await enqueue(() => libraryAction("note.save", { id: noteId, title: latest.current.title, body: latest.current.body, workspaceId }));
       noteSaved(noteId);
       if (patch.title !== undefined) {
-        void (window as unknown as { key: { tabAction: (a: string, p: unknown) => Promise<unknown> } }).key.tabAction("content-title", { viewId, title: patch.title });
+        void shellUi.title(viewId, patch.title);
         notesChanged();
       }
     } catch (e) {
@@ -115,7 +128,7 @@ export default function NotePage({ invoke, workspaceId, noteId, viewId }: { invo
   };
   const saveMeta = async (patch: MetaPatch) => {
     try {
-      const next = await enqueue(() => invoke<Note>("store_note_meta", { id: noteId, patch }, workspaceId));
+      const next = await enqueue(() => libraryAction("note.metadata", { id: noteId, patch, workspaceId }));
       // Only the metadata: the editor keeps what it shows, which may be newer than the row.
       setNote((old) => old && { ...old, fields: next.fields, properties: next.properties, appearance: next.appearance, updatedAt: next.updatedAt });
       noteSaved(noteId);
@@ -129,6 +142,7 @@ export default function NotePage({ invoke, workspaceId, noteId, viewId }: { invo
   if (!note) return <div className="kx-note-page" aria-busy="true" />;
   return (
     <div
+      ref={actionRoot}
       className="kx-note-shell"
       onPointerMove={fading.onPointerMove}
       onKeyDown={(e) => {
@@ -178,7 +192,7 @@ export default function NotePage({ invoke, workspaceId, noteId, viewId }: { invo
                   <button
                     onClick={async () => {
                       if (!window.confirm("Delete this note? This cannot be undone.")) return;
-                      await invoke("store_note_delete", { id: noteId }, workspaceId);
+                      await libraryAction("note.delete", { id: noteId, workspaceId });
                       notesChanged();
                       setError("This note was deleted.");
                       setNote(undefined);

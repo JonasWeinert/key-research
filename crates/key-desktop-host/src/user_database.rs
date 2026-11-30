@@ -1178,6 +1178,10 @@ impl Lifecycle {
         }
         drop(lifecycle);
         crate::events::database_changed(id, result.revision);
+        for (other, revision) in &result.also_changed {
+            self.invalidate(other)?;
+            crate::events::database_changed(other, *revision);
+        }
         if result.needs_link_repair {
             let mut cache = self
                 .0
@@ -1192,6 +1196,83 @@ impl Lifecycle {
             }
         }
         Ok(result)
+    }
+
+    /// Drop a database's cached snapshot after a write outside `apply`.
+    fn invalidate(&self, id: &str) -> Result<(), String> {
+        let mut cache = self.0.cache.lock().map_err(|_| "Database cache lock poisoned")?;
+        cache.epoch = cache.epoch.wrapping_add(1);
+        cache.entries.remove(id);
+        self.0.changed.notify_all();
+        Ok(())
+    }
+
+    /// What adding one item can mean: it alone, all of its kind, or a filtered subset.
+    pub fn add_choices(&self, store: &Store, library: &key_library::Library, id: &str, item: &ItemRef) -> Result<key_store::databases::AddChoices, String> {
+        Self::ensure_schema(store, library, id)?;
+        store.database_add_choices(id, item)
+    }
+
+    /// Add every matching item as a bound row (one undoable step); optionally keep adding.
+    pub fn add_matching(&self, store: &Store, library: &key_library::Library, id: &str, kind: &str, filters: &[key_store::Filter], keep_adding: Option<&str>) -> Result<key_store::databases::AddMatchingResult, String> {
+        let lifecycle = self.0.lifecycle.lock().map_err(|_| "Database lifecycle lock poisoned")?;
+        Self::ensure_schema(store, library, id)?;
+        let result = store.database_add_matching(id, kind, filters, keep_adding)?;
+        self.invalidate(id)?;
+        drop(lifecycle);
+        crate::events::database_changed(id, result.revision);
+        Ok(result)
+    }
+
+    pub fn auto_add_rules(&self, store: &Store, id: &str) -> Result<Vec<key_store::databases::AutoAddRule>, String> {
+        store.database_auto_add_rules(id)
+    }
+
+    pub fn remove_auto_add_rule(&self, store: &Store, id: &str, rule: &str) -> Result<bool, String> {
+        store.database_remove_auto_add_rule(id, rule)
+    }
+
+    /// Run every database's auto-add rules once, at idle priority; returns the databases changed.
+    pub fn run_auto_add(&self, store: &Store, library: &key_library::Library) -> Result<Vec<String>, String> {
+        let mut changed = Vec::new();
+        for id in store.databases_with_auto_add()? {
+            key_store::priority::yield_if_needed();
+            let lifecycle = self.0.lifecycle.lock().map_err(|_| "Database lifecycle lock poisoned")?;
+            if library.workspace_record(&id)?.is_none() {
+                continue;
+            }
+            let result = store.database_run_auto_add(&id)?;
+            if let Some(result) = result {
+                self.invalidate(&id)?;
+                drop(lifecycle);
+                crate::events::database_changed(&id, result.revision);
+                changed.push(id);
+            }
+        }
+        Ok(changed)
+    }
+
+    /// Auto-add rules follow library changes: when the change generation moves, the rules run
+    /// on an idle-class thread (the shared priority scheduler pauses it for the user's work).
+    pub fn start_auto_add(&self, store: Store, library: key_library::Library) {
+        let weak = Arc::downgrade(&self.0);
+        let _ = std::thread::Builder::new().name("database-auto-add".into()).spawn(move || {
+            key_store::priority::set_thread_class(key_store::priority::Class::Idle);
+            let mut seen = crate::events::generation();
+            loop {
+                std::thread::sleep(Duration::from_secs(2));
+                let Some(shared) = weak.upgrade() else { return };
+                let now = crate::events::generation();
+                if now == seen {
+                    continue;
+                }
+                seen = now;
+                let _active = key_store::priority::begin(key_store::priority::Class::Idle);
+                if let Err(error) = Lifecycle(shared).run_auto_add(&store, &library) {
+                    eprintln!("Key database auto-add: {error}");
+                }
+            }
+        });
     }
 
     /// Track the tab's residency without loading rows. Putting it away also cancels
@@ -1484,6 +1565,33 @@ pub(crate) fn item_links(
         link.broken |= !link.to.exists;
     }
     Ok(links)
+}
+
+/// An item as the item view shows it: its resolved end, key facts (with the items they
+/// name resolved), and its own links and backlinks. A database row's links are its own.
+pub(crate) fn item_view(store: &Store, library: &key_library::Library, item: &ItemRef) -> Result<serde_json::Value, String> {
+    let facts = store.item_facts(item)?;
+    let links = item_links(store, library, &item.kind, &item.id)?;
+    let anchor = item.anchor.clone();
+    let mine = |end: &LinkEnd| anchor.is_none() || end.anchor == anchor;
+    let outgoing: Vec<_> = links.outgoing.into_iter().filter(|l| mine(&l.from) && !l.broken).collect();
+    let backlinks: Vec<_> = links.backlinks.into_iter().filter(|l| mine(&l.to) && !l.broken).collect();
+    let mut refs: Vec<ItemRef> = vec![item.clone()];
+    for fact in &facts {
+        for r in &fact.refs {
+            if !refs.contains(r) {
+                refs.push(r.clone());
+            }
+        }
+    }
+    let resolved = resolve(store, library, &refs)?;
+    Ok(serde_json::json!({
+        "item": resolved.first(),
+        "facts": facts,
+        "resolvedRefs": &resolved[1.min(resolved.len())..],
+        "outgoing": outgoing,
+        "backlinks": backlinks,
+    }))
 }
 
 fn hydrate_lookups(

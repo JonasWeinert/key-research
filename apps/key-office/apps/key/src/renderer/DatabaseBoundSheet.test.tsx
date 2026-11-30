@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 import { DatabaseBoundSheet } from "./DatabaseBoundSheet";
 import type { Invoke } from "./library-api";
+import { withDatabaseActions } from "./database-specimen-actions";
 const notice = vi.hoisted(() => vi.fn());
 vi.mock("./item-actions", () => ({ toast: notice }));
 vi.mock("./GlobalDrawer", () => ({ GlobalDrawer: ({ children }: { children: ReactNode }) => <div>{children}</div> }));
@@ -15,7 +16,7 @@ it("closes immediately and reports a failed bound-row write", async () => {
   let reject!: (reason: Error) => void;
   const pending = new Promise<void>((_, fail) => { reject = fail; });
   const close = vi.fn(); const save = vi.fn(() => pending); const invoke: Invoke = async <T,>() => null as T;
-  await act(async () => root.render(<DatabaseBoundSheet invoke={invoke} workspaceId="w" onSave={save} onClose={close} />));
+  await act(async () => root.render(<DatabaseBoundSheet invoke={withDatabaseActions(invoke)} workspaceId="w" onSave={save} onClose={close} />));
   await act(async () => { host.querySelector("button")!.click(); });
   expect(close).toHaveBeenCalledOnce();
   expect(save).toHaveBeenCalledWith([{ kind: "source", id: "s" }]);

@@ -1,4 +1,5 @@
 mod backend;
+mod actions;
 /// Requests admitted at once per executor (the bridge keeps fewer in flight than this).
 const ADMISSION: usize = 16;
 mod events;
@@ -94,7 +95,25 @@ fn run() -> Result<(), String> {
     events::start(out.clone());
     let supersede = Arc::new(Supersede::default());
     let mut input = std::io::stdin().lock();
-    while let Some((envelope, binary)) = ipc::read_request(&mut input)? {
+    while let Some((mut envelope, mut binary)) = ipc::read_request(&mut input)? {
+        actions::binary_params(&mut envelope, &mut binary);
+        if let Some(output) = actions::main_request(&envelope, &binary) {
+            ipc::write_response(&mut *out.lock().unwrap(), envelope.id, Ok(output))?;
+            continue;
+        }
+        if envelope.command == "actions_list" {
+            ipc::write_response(&mut *out.lock().unwrap(), envelope.id, ipc::json_output(key_actions::desktop_catalogue()))?;
+            continue;
+        }
+        // Resolve before admission/priority/event handling: actions take the exact same
+        // lane and source-change notifications as their existing commands.
+        let action = match actions::normalize(&mut envelope, &binary) {
+            Ok(action) => action,
+            Err(error) => {
+                ipc::write_response(&mut *out.lock().unwrap(), envelope.id, Ok(actions::failure(error)))?;
+                continue;
+            }
+        };
         if envelope.command == "host_priority_table" {
             ipc::write_response(&mut *out.lock().unwrap(), envelope.id, ipc::json_output(priority::table()))?;
             continue;
@@ -189,6 +208,7 @@ fn run() -> Result<(), String> {
             if class == Class::Interactive && std::env::var("KEY_LOCK_TRACE_MS").ok().and_then(|v| v.parse::<u128>().ok()).is_some_and(|ms| started.elapsed().as_millis() > ms) {
                 eprintln!("key slow: {command} took {:?}", started.elapsed());
             }
+            let result = actions::finish_with_dispatch(action.as_deref(), &envelope.command, &envelope.args, result);
             if let Err(error) = ipc::write_response(&mut *out.lock().unwrap(), envelope.id, result)
             {
                 eprintln!("Key IPC output: {error}");

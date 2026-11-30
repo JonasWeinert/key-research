@@ -7,6 +7,7 @@
 // later, mark them read or unread, copy their references or BibTeX, open their pages, dismiss
 // them, plus what other features register for Inbox works (selection-actions.ts).
 import { useEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
+import { libraryAction } from "./actions-library";
 import { Icon } from "./icons";
 import type { Invoke } from "./library-api";
 import { bridge } from "./library-api";
@@ -17,8 +18,9 @@ import { libraryChanged } from "./library-nav";
 import { renderCitations, writeRichClipboard } from "./cite";
 import { workspaceSettings } from "./workspace-settings-api";
 import { selectionActionsFor, useSelectionActions, type SelectionContext, type SelectionGroup } from "./selection-actions";
-import { ActionButton, SelectionCharts, SelectionFacts, SelectionFrame, errorText, plural, useNotice, useOverview, type Count, type Fact, type OverviewYears } from "./selection-frame";
+import { ActionButton, selectionActionButtons, SelectionCharts, SelectionFacts, SelectionFrame, errorText, plural, useNotice, useOverview, type Count, type Fact, type OverviewYears } from "./selection-frame";
 import { ITEM_TYPES } from "./library-api";
+import { shellUi } from "./actions-shell";
 
 export interface InboxOverview {
   total: number;
@@ -69,10 +71,12 @@ export interface InboxSelectionProps {
 /** One add call's size: the first is a click's, the rest run as background and give way. */
 const BATCH = 25;
 const TYPE_LABEL = new Map(ITEM_TYPES);
+/** The overview of the selected items; a newer selection's read replaces this one on the host. */
+const readOverview = (workspaceId: string, ids: string[], supersede: string) => libraryAction("library.inbox.overview", { workspaceId, ids }, { supersede });
 
 export function InboxSelection({ invoke, workspaceId, ids, loaded, onTriage, onDismiss, onAdded, onOpen, onClear, actions }: InboxSelectionProps) {
   const [version, setVersion] = useState(0);
-  const { overview, stale } = useOverview<InboxOverview>(invoke, workspaceId, "inbox_selection_overview", ids, version);
+  const { overview, stale } = useOverview<InboxOverview>(invoke, workspaceId, readOverview, ids, version);
   const { notice, setNotice, say, attempt } = useNotice();
   const [findAfter, setFindAfter] = useState(false);
   const pdfRun = useFindPdfRun();
@@ -81,7 +85,7 @@ export function InboxSelection({ invoke, workspaceId, ids, loaded, onTriage, onD
   const addButton = useRef<HTMLDivElement>(null);
   useSelectionActions();
   useEffect(() => {
-    void workspaceSettings(invoke, workspaceId)
+    void workspaceSettings(workspaceId)
       .then((r) => setFindAfter(!!r.effective?.findPdfOnAdd))
       .catch(() => {});
   }, [invoke, workspaceId]);
@@ -99,10 +103,7 @@ export function InboxSelection({ invoke, workspaceId, ids, loaded, onTriage, onD
   const allSaved = !!overview && overview.saved === total;
   const allRead = !!overview && overview.unread === 0;
   const ctx: SelectionContext = { workspaceId, kind: "inbox", sourceIds: sources.map((s) => s.id), itemIds: ids };
-  const actionButtons = (group: SelectionGroup) =>
-    selectionActionsFor(ctx, group).map((a) => (
-      <ActionButton key={a.id} icon={a.icon ?? "sparkle"} label={a.label} title={a.title} onClick={() => void attempt(`${a.label.replace(/…$/, "")}…`, async () => void (await a.run(ctx)))} />
-    ));
+  const actionButtons = (group: SelectionGroup) => selectionActionButtons(ctx, group, attempt);
 
   /** Read / saved for all, with Undo putting back what each one was. */
   const triage = async (change: { read?: boolean; saved?: boolean }, done: string) => {
@@ -145,7 +146,7 @@ export function InboxSelection({ invoke, workspaceId, ids, loaded, onTriage, onD
       for (let at = 0; at < toAdd.length && !stopped.current; at += BATCH) {
         const chunk = toAdd.slice(at, at + BATCH);
         // The first batch answers the click; the rest yield to whatever the user does next.
-        const answer = await addBatch(invoke, workspaceId, chunk, where.collections, at > 0);
+        const answer = await addBatch(workspaceId, chunk, where.collections, at > 0);
         done += chunk.length;
         added.push(...answer.added);
         skipped += answer.skipped.filter((s) => s.reason !== "gone").length;
@@ -165,7 +166,7 @@ export function InboxSelection({ invoke, workspaceId, ids, loaded, onTriage, onD
     const text = `Added ${plural(added.length, "work")}${into}${skipped ? ` · ${skipped.toLocaleString()} already in the library, skipped` : ""}${stopped.current ? " · stopped" : ""}`;
     const undo = added.length
       ? () =>
-          void invoke<number>("inbox_add_undo", { added }, workspaceId)
+          void libraryAction("library.inbox.addUndo", { workspaceId, added })
             .then((trashed) => {
               onAdded(added.map((a) => ({ itemId: a.itemId, sourceId: null })));
               libraryChanged();
@@ -203,8 +204,8 @@ export function InboxSelection({ invoke, workspaceId, ids, loaded, onTriage, onD
     }
   };
 
-  const copyReferences = () => void attempt("Copying references…", () => copyWorkReferences(invoke, workspaceId, ids));
-  const copyBibtex = () => void attempt("Copying BibTeX…", () => copyWorkBibtex(invoke, workspaceId, ids));
+  const copyReferences = () => void attempt("Copying references…", () => copyWorkReferences(workspaceId, ids));
+  const copyBibtex = () => void attempt("Copying BibTeX…", () => copyWorkBibtex(workspaceId, ids));
   if (actions) actions.current = { add: () => void addAll() };
   const withPage = loaded.filter((i) => i.work.landingUrl || i.work.doi);
 
@@ -376,9 +377,9 @@ function FoundBy({ items, total }: { items: { label: string; value: number }[]; 
 }
 
 /** Copies the works' references in the citation style (as rich text); answers what it did. */
-export async function copyWorkReferences(invoke: Invoke, workspaceId: string, ids: string[]) {
-  const works = await invoke<unknown[]>("inbox_works", { ids }, workspaceId);
-  const out = await renderCitations(invoke, workspaceId, { sources: works, ids, bibliography: true });
+export async function copyWorkReferences(workspaceId: string, ids: string[]) {
+  const works = await libraryAction("library.inbox.works", { workspaceId, ids });
+  const out = await renderCitations(workspaceId, { sources: works, ids, bibliography: true });
   const entries = out.bibliography?.entries ?? [];
   if (!entries.length) throw new Error("There is nothing to cite in these works");
   await writeRichClipboard({ text: entries.map((e) => e.text).join("\n\n"), html: entries.map((e) => `<div class="csl-entry">${e.html}</div>`).join("") });
@@ -386,17 +387,17 @@ export async function copyWorkReferences(invoke: Invoke, workspaceId: string, id
 }
 
 /** Copies the works as BibTeX, keyed by the library's citation key pattern. */
-export async function copyWorkBibtex(invoke: Invoke, workspaceId: string, ids: string[]) {
-  const works = await invoke<unknown[]>("inbox_works", { ids }, workspaceId);
-  await writeRichClipboard({ text: await invoke<string>("store_biblio_copy", { sources: works, format: "bibtex" }, workspaceId) });
+export async function copyWorkBibtex(workspaceId: string, ids: string[]) {
+  const works = await libraryAction("library.inbox.works", { workspaceId, ids });
+  await writeRichClipboard({ text: await libraryAction("library.bibliography.copy", { workspaceId, sources: works, format: "bibtex" }) });
   return `Copied BibTeX for ${plural(works.length, "work")}`;
 }
 
 /** One batch of an add; a background batch waits and asks again when the host's queue is full. */
-async function addBatch(invoke: Invoke, workspaceId: string, ids: string[], collections: string[], background: boolean): Promise<AddAnswer> {
+async function addBatch(workspaceId: string, ids: string[], collections: string[], background: boolean): Promise<AddAnswer> {
   for (let attempt = 0; ; attempt++) {
     try {
-      return await invoke<AddAnswer>("inbox_add", { ids, collections, ...(background ? { $priority: "background" } : {}) }, workspaceId);
+      return (await libraryAction("library.inbox.add", { workspaceId, ids, collections }, background ? { priority: "background" } : undefined)) as AddAnswer;
     } catch (e) {
       if (!background || attempt > 20 || !/queued/i.test(String(e))) throw e;
       await new Promise((resolve) => setTimeout(resolve, 250));
@@ -408,6 +409,6 @@ async function addBatch(invoke: Invoke, workspaceId: string, ids: string[], coll
 export function openWorkPages(items: FeedItem[], viewId?: string) {
   for (const item of items) {
     const url = item.work.landingUrl || (item.work.doi ? `https://doi.org/${item.work.doi}` : "");
-    if (url) void bridge().tabAction("open-url", { url, placement: "tab", fromViewId: viewId });
+    if (url) void shellUi.openUrl({ url, placement: "tab", fromViewId: viewId });
   }
 }

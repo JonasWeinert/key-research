@@ -2,11 +2,13 @@
 import { expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { importDrop } from "./item-links";
+import { actionHost, MEDIA_ROUTES } from "./test-action-host";
 it("routes dropped and pasted video URLs through Rust import and retains the collection", async () => {
     (window as any).key = { pathForFile: () => "" };
     const invoke = vi.fn(async () => ({ id: "s", kind: "video", title: "Video" }));
     const data = { files: [], getData: (t: string) => t === "text/plain" ? "https://youtu.be/abcdefghijk" : "" } as unknown as DataTransfer;
-    const added = await importDrop(invoke as any, "w", data, "c");
+    const host = actionHost(invoke as any, MEDIA_ROUTES); host.install();
+    const added = await importDrop(host.invoke, "w", data, "c");
     expect(invoke).toHaveBeenCalledWith("store_source_import_url", { url: "https://youtu.be/abcdefghijk", collectionId: "c" }, "w");
     expect(added[0]).toMatchObject({ id: "s", detail: "video" });
     const source = readFileSync("src/renderer/SourcePage.tsx", "utf8");

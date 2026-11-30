@@ -1,6 +1,7 @@
 // std-A: typed calls and shapes for the reporting views (PRISMA checklists, the protocol
 // document and its registration, the PRISMA-S search report). All of it is computed by the
 // host (crates/key-review: checklist.rs, protocol_doc.rs, search_report.rs); this only draws.
+import { reviewAction, type ReviewAction } from "./review-actions";
 import type { Invoke } from "../library-api";
 
 export type ItemStatus = "evidenced" | "partly" | "missing" | "na" | "notRecorded";
@@ -172,18 +173,18 @@ export interface SearchReport {
 }
 
 export function reportingApi(invoke: Invoke, workspaceId: string, reviewId: string) {
-  const call = <T>(command: string, args: Record<string, unknown> = {}) => invoke<T>(command, { reviewId, ...args }, workspaceId);
+  const call = <T>(action: ReviewAction, args: Record<string, unknown> = {}) => reviewAction<T>(workspaceId, action, { reviewId, ...args });
   return {
-    checklist: () => call<ChecklistView>("review_checklist"),
-    note: (list: string, item: string, location: string, text: string, actor: string) => call("review_checklist_note", { list, item, location, text, actor }),
-    protocolDoc: () => call<ProtocolDoc>("review_protocol_doc"),
-    register: (registration: Registration, actor: string) => call("review_protocol_register", { registration, actor }),
-    unregister: (actor: string) => call("review_protocol_unregister", { actor }),
-    searchReport: () => call<SearchReport>("review_search_report"),
-    setSource: (detail: Partial<SourceRow> & { batchId: string; source: string; searchedAt?: string }, actor: string) => call("review_search_source", { detail, actor }),
-    setPeerReview: (entry: Partial<PeerReview> & { deleted?: boolean }, actor: string) => call<string>("review_search_peer_review", { entry, actor }),
-    setPrior: (entry: Partial<PriorWork> & { deleted?: boolean }, actor: string) => call<string>("review_search_prior", { entry, actor }),
-    exportFile: (kind: string) => call<{ filename: string; content: string; mime: string }>("review_report_export", { kind }),
+    checklist: () => call<ChecklistView>("library.review.checklist"),
+    note: (list: string, item: string, location: string, text: string, actor: string) => call("library.review.checklistNote", { list, item, location, text, actor }),
+    protocolDoc: () => call<ProtocolDoc>("library.review.protocolDoc"),
+    register: (registration: Registration, actor: string) => call("library.review.protocolRegister", { registration, actor }),
+    unregister: (actor: string) => call("library.review.protocolUnregister", { actor }),
+    searchReport: () => call<SearchReport>("library.review.searchReport"),
+    setSource: (detail: Partial<SourceRow> & { batchId: string; source: string; searchedAt?: string }, actor: string) => call("library.review.searchSource", { detail, actor }),
+    setPeerReview: (entry: Partial<PeerReview> & { deleted?: boolean }, actor: string) => call<string>("library.review.searchPeerReview", { entry, actor }),
+    setPrior: (entry: Partial<PriorWork> & { deleted?: boolean }, actor: string) => call<string>("library.review.searchPrior", { entry, actor }),
+    exportFile: (kind: string) => call<{ filename: string; content: string; mime: string }>("library.review.reportExport", { kind }),
   };
 }
 export type ReportingApi = ReturnType<typeof reportingApi>;

@@ -14,7 +14,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "./icons";
 import { ITEM_TYPES, type Collection, type Facet, type Invoke, type Source } from "./library-api";
 import type { PropertyDefinition } from "./PropertySheets";
-import { stepJournal, type BatchEdit, type Operation } from "./library-hygiene";
+import { stepJournal, type BatchEdit } from "./library-hygiene";
 import { ReadingStatusControl, type ReadingStatus } from "./reading-ui";
 import { libraryChanged, onLibraryChanged } from "./library-nav";
 import { findPdfs, useFindPdfRun, cancelFindPdfs, wantsPdf } from "./find-pdf";
@@ -22,8 +22,9 @@ import { FindPdfResultsList } from "./find-pdf-results";
 import { copyCitation, copyInTextCitation } from "./item-actions";
 import { openBibExport } from "./BiblioSheets";
 import { selectionActionsFor, useSelectionActions, type SelectionGroup } from "./selection-actions";
-import { ActionButton, SelectionCharts, SelectionFacts, SelectionFrame, errorText, plural, useNotice, useOverview, type Count, type Fact, type OverviewYears } from "./selection-frame";
+import { ActionButton, selectionActionButtons, SelectionCharts, SelectionFacts, SelectionFrame, errorText, plural, useNotice, useOverview, type Count, type Fact, type OverviewYears } from "./selection-frame";
 import { InboxSelection, type InboxSelectionProps } from "./selection-inbox";
+import { libraryAction } from "./actions-library";
 
 interface Shared {
   mixed: boolean;
@@ -72,12 +73,13 @@ const FIELDS: [string, string, "number"?][] = [
 ];
 export const TYPE_LABEL = new Map(ITEM_TYPES);
 const asText = (v: unknown) => (v === null || v === undefined ? "" : String(v));
+const readSelection = (workspaceId: string, ids: string[], supersede: string) => libraryAction("library.source.selection", { workspaceId, ids }, { supersede });
 
 /** The overview of `ids`, read again when the selection or the library changes. */
 export function useSelectionOverview(invoke: Invoke, workspaceId: string, ids: string[]) {
   const [version, setVersion] = useState(0);
   useEffect(() => onLibraryChanged(() => setVersion((v) => v + 1)), []);
-  return { ...useOverview<SelectionOverview>(invoke, workspaceId, "store_selection_overview", ids, version), reload: () => setVersion((v) => v + 1) };
+  return { ...useOverview<SelectionOverview>(invoke, workspaceId, readSelection, ids, version), reload: () => setVersion((v) => v + 1) };
 }
 
 type LibraryProps = Parameters<typeof LibrarySelection>[0] & { mode?: "library" };
@@ -143,7 +145,7 @@ function LibrarySelection({
   const edit = async (batch: BatchEdit, label?: string) => {
     setNotice({ text: "Saving…", tone: "busy" });
     try {
-      const op = await invoke<Operation>("store_edit", { ids, edit: batch, ...(label ? { label } : {}) }, workspaceId);
+      const op = await libraryAction("library.source.update", { workspaceId, ids, edit: batch, ...(label ? { label } : {}) });
       say(op.entry ? op.entry.label : "Nothing changed", "done", op.entry ? undo : undefined);
       libraryChanged();
       onEdited();
@@ -187,17 +189,14 @@ function LibrarySelection({
   // Sources Find PDFs works on: no file, or a saved web page without its PDF yet.
   const withoutFile = loaded.length >= total ? loaded.filter(wantsPdf).length : overview ? total - overview.withFile : loaded.filter(wantsPdf).length;
   const registered = (group: SelectionGroup) => selectionActionsFor(ctx, group);
-  const actionButtons = (group: SelectionGroup) =>
-    registered(group).map((a) => (
-      <ActionButton key={a.id} icon={a.icon ?? "sparkle"} label={a.label} title={a.title} onClick={() => void attempt(`${a.label.replace(/…$/, "")}…`, async () => void (await a.run(ctx)))} />
-    ));
+  const actionButtons = (group: SelectionGroup) => selectionActionButtons(ctx, group, attempt);
 
   const sendToInbox = () =>
     void attempt("Sending to Inbox…", async () => {
       const inbox =
         collections.find((c) => !c.parentId && c.name === "Inbox")?.id ??
-        (await invoke<{ id: string }>("store_collection_create", { name: "Inbox", parentId: null }, workspaceId)).id;
-      const op = await invoke<Operation>("store_edit", { ids, edit: { collectionsAdd: [inbox] }, label: `Send ${plural(n, "source")} to Inbox` }, workspaceId);
+        (await libraryAction("library.collection.create", { workspaceId, name: "Inbox", parentId: null })).id;
+      const op = await libraryAction("library.source.update", { workspaceId, ids, edit: { collectionsAdd: [inbox] }, label: `Send ${plural(n, "source")} to Inbox` });
       libraryChanged();
       onEdited();
       setNotice({ text: op.entry?.label ?? "Already in the Inbox", tone: "done", undo: op.entry ? undo : undefined });
@@ -373,7 +372,7 @@ function LibrarySelection({
                   title="Look the selection up in OpenAlex: authors, journal, topics, funding and citations"
                   onClick={() =>
                     void attempt("Looking up…", async () => {
-                      const count = await invoke<number>("store_enrich", { ids }, workspaceId);
+                      const count = await libraryAction("metadata.enrich", { ids, workspaceId });
                       return `Looking up ${plural(count, "source")} in OpenAlex`;
                     })
                   }
@@ -383,7 +382,7 @@ function LibrarySelection({
                   label="Check retractions"
                   onClick={() =>
                     void attempt("Checking for retractions…", async () => {
-                      const r = await invoke<{ checked: number; flagged: number }>("store_retraction_check", { ids }, workspaceId);
+                      const r = await libraryAction("metadata.retraction.check", { workspaceId, ids });
                       onRetractionsChecked();
                       return r.flagged ? `${r.flagged} of ${r.checked} flagged as retracted` : `Checked ${r.checked}: no retractions`;
                     })
@@ -405,7 +404,7 @@ function LibrarySelection({
                   label="Copy BibTeX"
                   onClick={() =>
                     void attempt("Copying BibTeX…", async () => {
-                      await navigator.clipboard.writeText(await invoke<string>("store_biblio_copy", { ids, format: "bibtex" }, workspaceId));
+                      await navigator.clipboard.writeText(await libraryAction("library.bibliography.copy", { workspaceId, ids, format: "bibtex" }));
                       return `Copied BibTeX for ${plural(n, "source")}`;
                     })
                   }

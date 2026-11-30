@@ -20,6 +20,10 @@
     "test": "npm test --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "check:theme-colors": "node tools/check-theme-colors.mjs",
+    "check:layers": "node tools/check-layers.mjs",
+    "check:ownership": "node scripts/ownership.mjs",
+    "check:ui-standards": "node tools/check-ui-standards.mjs",
+    "test:ui-standards": "node --test tools/check-ui-standards.test.mjs",
     "notices": "node tools/gen-third-party-notices.mjs",
     "dist:mac": "npm run notices && npm run build && npm run dist:mac -w @key/electron"
   },

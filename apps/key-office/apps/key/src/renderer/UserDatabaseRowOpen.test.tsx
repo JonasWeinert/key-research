@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 import UserDatabasePage from "./UserDatabasePage";
 import type { Invoke } from "./library-api";
+import { withDatabaseActions } from "./database-specimen-actions";
 vi.mock("./DatabaseRowPeek", () => ({ DatabaseRowPeek: ({ rowId, onNavigate }: { rowId: string; onNavigate: (direction: -1 | 1) => Promise<void> }) => <div>Peek {rowId}<button onClick={() => void onNavigate(1)}>Next in view</button></div> }));
 vi.mock("@tanstack/react-virtual", () => ({ useVirtualizer: () => ({ getVirtualItems: () => [{ index: 0, key: 0, start: 0 }], getTotalSize: () => 34, scrollToIndex: () => {}, measure: () => {} }) }));
 class Observer { observe() {} disconnect() {} } vi.stubGlobal("ResizeObserver", Observer);
@@ -18,7 +19,7 @@ it("opens a selected database row in its peek", async () => {
     throw Error(command);
   };
   const on = () => () => {};
-  await act(async () => { root.render(<UserDatabasePage record={{ id: "db", kind: "database", title: "Table", body: "", revision: 1, properties: { table: true } }} invoke={invoke} workspaceId="w" on={on} visible />); await new Promise(resolve => setTimeout(resolve, 0)); });
+  await act(async () => { root.render(<UserDatabasePage record={{ id: "db", kind: "database", title: "Table", body: "", revision: 1, properties: { table: true } }} invoke={withDatabaseActions(invoke)} workspaceId="w" on={on} visible />); await new Promise(resolve => setTimeout(resolve, 0)); });
   await act(async () => { host.querySelector('[data-db-row="0"]')!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true })); });
   await act(async () => { host.querySelector<HTMLButtonElement>('button[aria-label="Open row"]')!.click(); });
   expect(host.textContent).toContain("Peek r");
@@ -40,7 +41,7 @@ it("navigates using current host view positions beyond the loaded window", async
     throw Error(command);
   };
   const on = () => () => {};
-  await act(async () => { root.render(<UserDatabasePage record={{ id: "db", kind: "database", title: "Table", body: "", revision: 1, properties: { table: true } }} invoke={invoke} workspaceId="w" on={on} visible />); await new Promise(resolve => setTimeout(resolve, 10)); });
+  await act(async () => { root.render(<UserDatabasePage record={{ id: "db", kind: "database", title: "Table", body: "", revision: 1, properties: { table: true } }} invoke={withDatabaseActions(invoke)} workspaceId="w" on={on} visible />); await new Promise(resolve => setTimeout(resolve, 10)); });
   await act(async () => { host.querySelector<HTMLButtonElement>('button[aria-label="Open row"]')!.click(); });
   await act(async () => { [...host.querySelectorAll("button")].find(button => button.textContent === "Next in view")!.click(); await new Promise(resolve => setTimeout(resolve, 10)); });
   expect(host.textContent).toContain("Peek next");

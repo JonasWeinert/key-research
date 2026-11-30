@@ -2,6 +2,7 @@
 // each database gave and how many duplicates were removed. The record a PRISMA flow diagram
 // and a methods section need, exported as Markdown, CSV (the works, from the host) or JSON,
 // copied, or put into a new note.
+import { shellUi } from "./actions-shell";
 import { useEffect, useState } from "react";
 import { describeQuery } from "./db-query";
 import type { DbConnector, DbQuery, DbSearchApi, RunPage } from "./db-search-api";
@@ -63,7 +64,7 @@ export function ReportSheet({ api, invoke, workspaceId, runId, page, connectors,
     const note = await invoke<Note>("store_note_save", { id: null, sourceId: null, title: `Search report: ${name}`, body: markdown.replace(/^## .*\n+/, "") }, workspaceId);
     notesChanged();
     onClose();
-    void bridge().tabAction("open-content", { section: "note", workspaceId, noteId: note.id, title: note.title });
+    void shellUi.openContent({ section: "note", workspaceId, noteId: note.id, title: note.title });
   };
   const name_ = (id: string) => connectors.find((c) => c.id === id)?.name ?? id;
   return (

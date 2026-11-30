@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { coldViewers, databaseResidencies, DatabaseResidencyController } from "./viewer-residency";
+import { coldViewers, databaseResidencies, databaseResidencyAction, DatabaseResidencyController } from "./viewer-residency";
 
 describe("coldViewers", () => {
   const v = (id: string, lastUsed: number) => ({ id, lastUsed });
@@ -63,5 +63,19 @@ describe("database residency", () => {
     await new Promise(resolve => setTimeout(resolve, 0));
     expect(send).toHaveBeenCalledTimes(2);
     log.mockRestore();
+  });
+  it("sends each residency change as the typed catalogue action for its workspace", async () => {
+    const run = vi.fn().mockResolvedValue(null);
+    const controller = new DatabaseResidencyController(databaseResidencyAction(run));
+    controller.update([{ workspaceId: "w", id: "db", state: "shown" }, { workspaceId: "other", id: "db", state: "warm" }]);
+    await new Promise(resolve => setTimeout(resolve, 0));
+    controller.update([]);
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(run.mock.calls).toEqual([
+      ["scheduler.residency.set", { workspaceId: "w", databaseId: "db", state: "shown" }],
+      ["scheduler.residency.set", { workspaceId: "other", databaseId: "db", state: "warm" }],
+      ["scheduler.residency.set", { workspaceId: "w", databaseId: "db", state: "putAway" }],
+      ["scheduler.residency.set", { workspaceId: "other", databaseId: "db", state: "putAway" }],
+    ]);
   });
 });

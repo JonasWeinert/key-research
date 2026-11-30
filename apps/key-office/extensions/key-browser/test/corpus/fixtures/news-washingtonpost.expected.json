@@ -1,0 +1,28 @@
+{
+  "name": "news-washingtonpost",
+  "url": "https://www.washingtonpost.com/science/2026/11/28/i-study-dog-genetics-breeding-health-can-come-with-hidden-risks/",
+  "originalUrl": "https://www.washingtonpost.com/science/2026/11/28/i-study-dog-genetics-breeding-health-can-come-with-hidden-risks/",
+  "outcome": "page",
+  "expected": {
+    "fields": {
+      "itemType": "newspaperArticle",
+      "title": "I study dog genetics. Breeding for health can come with hidden risks.",
+      "containerTitle": "The Washington Post",
+      "date": "2026-11-28T10:00:00.000Z",
+      "abstract": "Dachshunds are especially susceptible to an inherited disease, and scientists were intrigued by the idea of eliminating it through genetic testing."
+    },
+    "authors": [
+      "Stacey Sullivan | The Conversation"
+    ],
+    "identifiers": {}
+  },
+  "evidence": {
+    "title": "@ld:headline",
+    "containerTitle": "og:site_name",
+    "date": "@ld:datePublished",
+    "abstract": "@ld:description",
+    "authors": "@ld:author",
+    "identifiers": "Highwire/DC/PRISM/schema.org identifier or captured page URL; no registry lookup"
+  },
+  "audit": "Observed page metadata and bylines read on 2026-11-30; null means unavailable in the chosen evidence, not invented from the intended article."
+}

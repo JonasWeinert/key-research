@@ -1,3 +1,4 @@
+import { libraryAction } from "./actions-library";
 // Sheets that act on library sources: typed property definitions (create, edit,
 // rename, apply), agent fill, the tag manager and adding a reference by identifier.
 import { useCallback, useEffect, useState } from "react";
@@ -25,7 +26,7 @@ export interface PropertyDefinition {
 export function usePropertyDefinitions(invoke: Invoke, workspaceId: string) {
   const [definitions, setDefinitions] = useState<PropertyDefinition[]>([]);
   const reload = useCallback(() => {
-    void invoke<PropertyDefinition[]>("workspace_attributes", {}, workspaceId).then(setDefinitions).catch(() => setDefinitions([]));
+    void libraryAction("library.property.list", { workspaceId }).then(setDefinitions).catch(() => setDefinitions([]));
   }, [invoke, workspaceId]);
   useEffect(reload, [reload]);
   return { definitions, reload };
@@ -107,16 +108,16 @@ export function PropertySheet({
     }
     setBusy(true);
     try {
-      if (editing && editing.name !== name) await invoke("workspace_rename_attribute", { name: editing.name, newName: name }, workspaceId);
+      if (editing && editing.name !== name) await libraryAction("library.property.rename", { name: editing.name, newName: name, workspaceId });
       // A choice edited in place is a rename: every source holding it gets the new text.
       if (editing?.type === "select" && draft.type === "select")
         for (const [from, to] of renamedOptions(editing.options ?? [], (config as { options?: string[] }).options ?? []))
-          await invoke("store_rename_property_option", { name, from, to }, workspaceId);
-      await invoke("workspace_save_attribute", { name, config }, workspaceId);
+          await libraryAction("library.property.option.rename", { name, from, to, workspaceId });
+      await libraryAction("library.property.save", { name, config, workspaceId });
       if (draft.applyValues && state.targets.length) {
         // One journaled edit; a formula is worked out per source by the host.
         const edit = draft.type === "formula" ? { formulas: { [name]: draft.formula } } : { patch: { properties: { [name]: value } } };
-        await invoke("store_edit", { ids: state.targets.map((t) => t.id), edit, label: null }, workspaceId);
+        await libraryAction("library.source.update", { ids: state.targets.map((t) => t.id), edit, label: null, workspaceId });
       }
       onSaved();
       if (!editing) onCreated?.(name);

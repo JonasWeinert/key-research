@@ -3,6 +3,7 @@ members = [
     "crates/key-processing",
     "crates/key-library",
     "crates/key-store",
+    "crates/key-favicons",
     "crates/key-biblio",
     "crates/key-cite",
     "crates/key-embed",
@@ -43,7 +44,7 @@ default-members = [
 ]
 # This patched dependency has its own focused engine-parity test command. Keep
 # it outside the product workspace so Cargo can execute that manifest directly.
-exclude = ["vendor/pdfium-render-tile", "crates/opendataloader-pdf-rs"]
+exclude = ["vendor/pdfium-render-tile", "crates/opendataloader-pdf-rs", "crates/key-actions"]
 resolver = "3"
 
 [workspace.package]

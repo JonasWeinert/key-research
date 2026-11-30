@@ -7,10 +7,11 @@ import type { FilterToken, WebFilterKey, WebFilters } from "../shared/web-filter
 import type { WebHit, WebPage, WebProviderInfo, WebResult } from "../shared/web-search";
 import { bridge, type Invoke } from "./library-api";
 import { plainError } from "../shared/plain-error";
+import { shellUi } from "./actions-shell";
 
 /** Every web link the search page opens goes through here (an in-app browser can take them over). */
 export function openWebLink(url: string) {
-  void bridge().tabAction("open-url", { url });
+  void shellUi.openUrl({ url });
 }
 
 const PAGE = 20;

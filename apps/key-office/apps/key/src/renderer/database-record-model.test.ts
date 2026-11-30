@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createTableDatabase, isTableDatabase } from "./database-record-model";
 import type { Invoke } from "./library-api";
+import { withDatabaseActions } from "./database-specimen-actions";
 
 describe("table database records", () => {
   it("routes only the explicit table marker to the new page", () => {
@@ -15,7 +16,13 @@ describe("table database records", () => {
       calls.push([command, args, workspaceId]);
       return { id: "db", kind: "database", properties: { table: true } } as T;
     };
-    const result = await createTableDatabase(invoke, "workspace", "project");
+    // Membership is the typed project action; the table itself a typed database action.
+    (globalThis as unknown as { window: { key: unknown } }).window = { key: { action: (name: string, { workspaceId, ...args }: Record<string, unknown>) => {
+      expect(name).toBe("library.project.setMembership");
+      return invoke("workspace_set_project_membership", args, workspaceId as string);
+    } } };
+    withDatabaseActions(invoke);
+    const result = await createTableDatabase("workspace", "project");
     expect(result.id).toBe("db");
     expect(calls).toEqual([
       ["store_database_create", { title: "Untitled database" }, "workspace"],

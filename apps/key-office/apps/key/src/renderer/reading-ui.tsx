@@ -10,7 +10,8 @@ import { ContextMenu } from "./DatabaseView";
 import { Icon, type IconName } from "./icons";
 import { toast } from "./item-actions";
 import { hasItemDrag, readItemDrag } from "./item-links";
-import { relativeDate, shortCreators, type Invoke, type Source, type SourcePage } from "./library-api";
+import { relativeDate, shortCreators, type Invoke, type Source } from "./library-api";
+import { libraryAction } from "./actions-library";
 import { libraryChanged, onLibraryChanged } from "./library-nav";
 import { stepJournal } from "./library-hygiene";
 import { SourceListItem } from "./source-list";
@@ -31,13 +32,14 @@ export interface Reading {
   readAt?: number | null;
   finishedAt?: number | null;
   page?: number | null;
+  maxPage?: number | null;
   pagesRead: number;
   pageCount?: number | null;
 }
 
 /** Sets (or, with null, gives back to the reader) the status of these sources; undoable. */
 export async function setReadingStatus(invoke: Invoke, workspaceId: string, ids: string[], status: ReadingStatus | null) {
-  await invoke("store_set_reading_status", { ids, status }, workspaceId);
+  await libraryAction("library.reading.set", { ids, status, workspaceId });
   libraryChanged();
   const what = ids.length === 1 ? "" : ` ${ids.length} sources`;
   toast(status ? `Marked${what} as ${STATUS_LABEL[status].toLowerCase()}` : `Reading status${what} follows reading again`, () =>
@@ -50,7 +52,7 @@ export function useReading(invoke: Invoke, workspaceId: string, id?: string | nu
   const [reading, setReading] = useState<Reading>();
   const load = useCallback(() => {
     if (!id) return;
-    void invoke<Reading>("store_reading", { id }, workspaceId)
+    void libraryAction("library.reading.get", { id, workspaceId })
       .then(setReading)
       .catch(() => {});
   }, [invoke, workspaceId, id]);
@@ -159,7 +161,7 @@ export function RelatedSources({ invoke, workspaceId, source }: { invoke: Invoke
   const [related, setRelated] = useState<Related>();
   const [dropping, setDropping] = useState(false);
   const load = useCallback(() => {
-    void invoke<Related>("store_related", { id: source.id }, workspaceId)
+    void libraryAction("library.relation.list", { id: source.id, workspaceId })
       .then(setRelated)
       .catch(() => {});
   }, [invoke, workspaceId, source.id]);
@@ -167,7 +169,7 @@ export function RelatedSources({ invoke, workspaceId, source }: { invoke: Invoke
   useEffect(() => onLibraryChanged(load), [load]);
   const link = async (other: string, linked = true) => {
     if (other === source.id) return;
-    await invoke("store_link_related", { a: source.id, b: other, linked }, workspaceId);
+    await libraryAction("library.relation.link", { a: source.id, b: other, linked, workspaceId });
     libraryChanged();
     toast(linked ? "Linked as related" : "No longer related", () => void stepJournal(invoke, workspaceId, true).then(() => libraryChanged()));
   };
@@ -259,7 +261,7 @@ function SourcePicker({ invoke, workspaceId, anchor, exclude, onPick, onClose }:
     let live = true;
     const timer = setTimeout(
       () =>
-        void invoke<SourcePage>("store_sources", { text: text.trim() || null, limit: 12, sort: text.trim() ? "title" : "updated", descending: !text.trim() }, workspaceId)
+        void libraryAction("library.source.list", { text: text.trim() || null, limit: 12, sort: text.trim() ? "title" : "updated", descending: !text.trim(), workspaceId })
           .then((page) => {
             if (!live) return;
             setFound(page.items.filter((s) => !exclude.includes(s.id)).slice(0, 8));

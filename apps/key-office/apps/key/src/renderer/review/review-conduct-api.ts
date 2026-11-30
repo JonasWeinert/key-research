@@ -1,6 +1,7 @@
 // std-B's review host commands (crates/key-desktop-host/src/review_std_b.rs), typed: citation
 // searching, AI use and audit, conduct checks, extraction pilots and contacts with authors. All
 // logic is in Rust (crates/key-review: chasing.rs, ai_audit.rs, conduct.rs, xpilot.rs).
+import { reviewAction, type ReviewAction } from "./review-actions";
 import type { Invoke } from "../library-api";
 import type { ImportReport, Stage } from "./review-api";
 
@@ -164,24 +165,24 @@ export interface Contact {
 }
 
 export function conductApi(invoke: Invoke, workspaceId: string, reviewId: string) {
-  const call = <T>(command: string, args: Record<string, unknown> = {}) => invoke<T>(command, { reviewId, ...args }, workspaceId);
+  const call = <T>(action: ReviewAction, args: Record<string, unknown> = {}) => reviewAction<T>(workspaceId, action, { reviewId, ...args });
   return {
-    chaseView: () => call<ChaseView>("review_chase_view"),
-    chaseStart: (seedIds: string[], direction: Direction) => call<{ jobId: string }>("review_chase_start", { seedIds, direction }),
-    chaseStatus: (jobId: string) => call<ChaseStatus>("review_chase_status", { jobId }),
-    chaseCancel: (jobId: string) => call("review_chase_cancel", { jobId }),
-    chaseImport: (jobId: string, orderByLinks: boolean, actor: string) => call<{ round: ChaseRound; report: ImportReport | null }>("review_chase_import", { jobId, orderByLinks, actor }),
-    aiUse: () => call<AiUse>("review_ai_use"),
-    auditDraw: (task: "screening" | "extraction", stage: Stage, percent: number, minimum: number, actor: string) => call<Audit>("review_ai_audit_draw", { task, stage, percent, minimum, actor }),
-    auditClose: (auditId: string, actor: string) => call("review_ai_audit_close", { auditId, actor }),
-    conduct: () => call<Conduct>("review_conduct"),
-    dismiss: (check: string, reason: string, dismissed: boolean, actor: string) => call("review_conduct_dismiss", { check, reason, dismissed, actor }),
-    retractions: (actor: string) => call<{ checked: number; withoutDoi: number; flagged: { recordId: string; doi: string; kind: string }[] }>("review_conduct_retractions", { actor }),
-    xpilots: () => call<XPilots>("review_xpilots"),
-    xpilotCreate: (size: number, extractors: string[], formIds: string[], actor: string) => call<XPilot>("review_xpilot_create", { size, extractors, formIds, actor }),
-    xpilotClose: (pilotId: string, piloted: boolean, actor: string) => call("review_xpilot_close", { pilotId, piloted, actor }),
-    contacts: (recordId?: string) => call<{ contacts: { contact: Contact; study: string; byName: string }[]; facts: { statement: string } | null }>("review_contacts", { recordId }),
-    contactSave: (contact: Contact, actor: string) => call<Contact>("review_contact_save", { contact, actor }),
+    chaseView: () => call<ChaseView>("library.review.chaseView"),
+    chaseStart: (seedIds: string[], direction: Direction) => call<{ jobId: string }>("library.review.chaseStart", { seedIds, direction }),
+    chaseStatus: (jobId: string) => call<ChaseStatus>("library.review.chaseStatus", { jobId }),
+    chaseCancel: (jobId: string) => call("library.review.chaseCancel", { jobId }),
+    chaseImport: (jobId: string, orderByLinks: boolean, actor: string) => call<{ round: ChaseRound; report: ImportReport | null }>("library.review.chaseImport", { jobId, orderByLinks, actor }),
+    aiUse: () => call<AiUse>("library.review.aiUse"),
+    auditDraw: (task: "screening" | "extraction", stage: Stage, percent: number, minimum: number, actor: string) => call<Audit>("library.review.aiAuditDraw", { task, stage, percent, minimum, actor }),
+    auditClose: (auditId: string, actor: string) => call("library.review.aiAuditClose", { auditId, actor }),
+    conduct: () => call<Conduct>("library.review.conduct"),
+    dismiss: (check: string, reason: string, dismissed: boolean, actor: string) => call("library.review.conductDismiss", { check, reason, dismissed, actor }),
+    retractions: (actor: string) => call<{ checked: number; withoutDoi: number; flagged: { recordId: string; doi: string; kind: string }[] }>("library.review.conductRetractions", { actor }),
+    xpilots: () => call<XPilots>("library.review.xpilots"),
+    xpilotCreate: (size: number, extractors: string[], formIds: string[], actor: string) => call<XPilot>("library.review.xpilotCreate", { size, extractors, formIds, actor }),
+    xpilotClose: (pilotId: string, piloted: boolean, actor: string) => call("library.review.xpilotClose", { pilotId, piloted, actor }),
+    contacts: (recordId?: string) => call<{ contacts: { contact: Contact; study: string; byName: string }[]; facts: { statement: string } | null }>("library.review.contacts", { recordId }),
+    contactSave: (contact: Contact, actor: string) => call<Contact>("library.review.contactSave", { contact, actor }),
   };
 }
 export type ConductApi = ReturnType<typeof conductApi>;

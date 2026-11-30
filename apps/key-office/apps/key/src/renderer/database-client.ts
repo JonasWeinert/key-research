@@ -1,5 +1,5 @@
 // Host-backed user databases. Rows remain in the host; only nearby windows are kept here.
-import type { Invoke } from "./library-api";
+import { libraryAction } from "./actions-library";
 import { RowProjection, rebaseIntent, rebaseToken, type RowIntent, type RowToken } from "./database-row-projection";
 import type { RangeGroup } from "./database-range-model";
 
@@ -28,32 +28,71 @@ export type DatabaseOp =
   | { type: "setBody"; rowId: string; body: string }
   | { type: "addColumn"; column: DatabaseColumn; index?: number } | { type: "updateColumn"; column: DatabaseColumn }
   | { type: "deleteColumn"; columnId: string } | { type: "reorderColumns"; columnIds: string[] }
-  | { type: "addView" | "updateView"; view: Record<string, unknown> } | { type: "deleteView"; viewId: string };
+  | { type: "addView" | "updateView"; view: Record<string, unknown> } | { type: "deleteView"; viewId: string }
+  | { type: "setCellLinks"; rowId: string; columnId: string; refs: DatabaseRef[] };
+/** The reserved cell holding links attached to any column: `{columnId: refs}`. */
+export const CELL_LINKS = "$links";
+export function cellLinks(cells: Record<string, unknown>, columnId: string): DatabaseRef[] {
+  const links = cells[CELL_LINKS] as Record<string, unknown> | undefined;
+  const refs = links && typeof links === "object" ? links[columnId] : undefined;
+  return Array.isArray(refs) ? refs.filter((ref): ref is DatabaseRef => !!ref && typeof ref === "object" && typeof (ref as DatabaseRef).id === "string" && typeof (ref as DatabaseRef).kind === "string") : [];
+}
+/** A library filter token, as the search field shows it and the store reads it. */
+export interface DatabaseFilterToken { field: string; op: string; value: string; label: string; key?: string; negate?: boolean; scope?: string; any?: DatabaseFilterToken[]; valueType?: string }
+export interface DatabaseAddChoice { id: string; label: string; kind: string; filters: DatabaseFilterToken[]; count: number }
+export interface DatabaseAddChoices { kind: string; kindLabel: string; all: DatabaseAddChoice; subsets: DatabaseAddChoice[]; present: boolean }
+export interface DatabaseAutoAddRule { id: string; databaseId: string; kind: string; filters: { field: string; op?: string | null; value: string; key?: string | null }[]; label: string; createdAt: number }
+export interface DatabaseAddResult { matched: number; added: string[]; revision: number; entry?: DatabaseJournalEntry | null; rule?: DatabaseAutoAddRule | null }
+export interface ItemFact { label: string; text?: string; refs?: DatabaseRef[] }
+export interface ItemLinkEnd { kind: string; id: string; anchor?: string | null; title: string; detail?: string | null; anchorLabel?: string | null; exists: boolean }
+export interface ItemViewLink { id: number; from: ItemLinkEnd; to: ItemLinkEnd; label?: string | null; context?: string | null; broken: boolean }
+export interface ItemView { item: ResolvedDatabaseRef | null; facts: ItemFact[]; resolvedRefs: ResolvedDatabaseRef[]; outgoing: ItemViewLink[]; backlinks: ItemViewLink[] }
 interface DatabaseJournalEntry { seq: number; kind: string; label: string; count: number; createdAt: number; ids: string[]; undone: boolean }
 export interface DatabaseApply { revision: number; rows: DatabasePageRow[]; deletedRowIds: string[]; entry: DatabaseJournalEntry | null }
 type DatabaseResidency = "shown" | "warm" | "putAway";
 
-/** Typed command surface. The host controls ordering, filtering and grouping. */
-export function databaseCommands(invoke: Invoke, workspaceId: string) {
+/** Every database call is one typed catalogue action (crates/key-actions/src/databases.rs);
+ * the host controls ordering, filtering and grouping. Tests and the specimen pass a runner
+ * over their in-memory host (database-specimen-actions.ts). */
+export type DatabaseActionRun = typeof libraryAction;
+export function databaseCommands(workspaceId: string, databaseAction: DatabaseActionRun = libraryAction) {
   return {
-    create: (title: string) => invoke<DatabaseRecord>("store_database_create", { title }, workspaceId),
-    formulaCheck: (databaseId: string, formula: string, columnId?: string) => invoke<DatabaseFormulaCheck>("store_database_formula_check", { databaseId, formula, ...(columnId ? { columnId } : {}) }, workspaceId),
-    rollupFields: (databaseId: string, relation: string) => invoke<{ fields: DatabaseRollupField[] }>("store_database_rollup_fields", { databaseId, relation }, workspaceId),
-    suggestions: (databaseId: string, search: string) => invoke<{ titleColumn: string; window: DatabaseWindow }>("store_database_suggestions", { databaseId, search }, workspaceId),
-    open: (databaseId: string) => invoke<DatabaseOpen>("store_database_open", { databaseId }, workspaceId),
+    create: (title: string) => databaseAction("database.create", { workspaceId, title }),
+    formulaCheck: (databaseId: string, formula: string, columnId?: string) => databaseAction("database.formula.check", { workspaceId, databaseId, formula, ...(columnId ? { columnId } : {}) }),
+    formulaPreview: (databaseId: string, formula: string, rowIds: string[] | undefined, limit: number) => databaseAction("database.formula.previewRows", { workspaceId, databaseId, formula, ...(rowIds?.length ? { rowIds } : {}), limit }),
+    rollupFields: (databaseId: string, relation: string) => databaseAction("database.rollupFields", { workspaceId, databaseId, relation }),
+    suggestions: (databaseId: string, search: string) => databaseAction("database.suggestions", { workspaceId, databaseId, search }),
+    open: (databaseId: string) => databaseAction("database.open", { workspaceId, databaseId }),
     window: (databaseId: string, view: DatabaseViewSpec, offset: number, limit: number, priority: "foreground" | "visible" = "foreground", group?: string) =>
-      invoke<DatabaseWindow>("store_database_window", { databaseId, view, offset, limit, $priority: priority, ...(group !== undefined ? { group } : {}) }, workspaceId),
-    apply: (databaseId: string, baseRevision: number, ops: DatabaseOp[]) => invoke<DatabaseApply>("store_database_apply", { databaseId, baseRevision, ops }, workspaceId),
-    rowIds: (databaseId: string, view: DatabaseViewSpec, offset: number, limit: number) => invoke<{ revision: number; ids: string[] }>("store_database_row_ids", { databaseId, view, offset, limit }, workspaceId),
-    rowPosition: (databaseId: string, rowId: string, view: DatabaseViewSpec) => invoke<number | null>("store_database_row_position", { databaseId, rowId, view }, workspaceId),
-    cellRefs: (databaseId: string, rowId: string, columnId: string, offset: number, limit: number) => invoke<{ refs: DatabaseRef[]; resolvedRefs: ResolvedDatabaseRef[]; total: number }>("store_database_cell_refs", { databaseId, rowId, columnId, offset, limit }, workspaceId),
-    row: (databaseId: string, rowId: string) => invoke<DatabasePageRow | null>("store_database_row", { databaseId, rowId }, workspaceId),
-    resolve: (refs: DatabaseRef[]) => invoke<ResolvedDatabaseRef[]>("store_database_resolve", { refs }, workspaceId),
-    rankBetween: (left: string | null, right: string | null) => invoke<string>("store_database_rank_between", { left, right }, workspaceId),
-    operators: (types: string[]) => invoke<Record<string, string[]>>("store_database_operators", { types }, workspaceId),
-    residency: (databaseId: string, state: DatabaseResidency) => invoke<null>("store_database_residency", { databaseId, state }, workspaceId),
-    delete: (databaseId: string) => invoke<boolean>("store_database_delete", { databaseId }, workspaceId),
+      databaseAction("database.window", { workspaceId, databaseId, view, offset, limit, ...(group !== undefined ? { group } : {}) }, { priority }),
+    apply: (databaseId: string, baseRevision: number, ops: DatabaseOp[]) => databaseAction("database.apply", { workspaceId, databaseId, baseRevision, ops }),
+    rowIds: (databaseId: string, view: DatabaseViewSpec, offset: number, limit: number) => databaseAction("database.rowIds", { workspaceId, databaseId, view, offset, limit }),
+    rowPosition: (databaseId: string, rowId: string, view: DatabaseViewSpec) => databaseAction("database.rowPosition", { workspaceId, databaseId, rowId, view }),
+    cellRefs: (databaseId: string, rowId: string, columnId: string, offset: number, limit: number) => databaseAction("database.cellRefs", { workspaceId, databaseId, rowId, columnId, offset, limit }),
+    row: (databaseId: string, rowId: string) => databaseAction("database.row", { workspaceId, databaseId, rowId }),
+    resolve: (refs: DatabaseRef[]) => databaseAction("database.resolve", { workspaceId, refs }),
+    rankBetween: (left: string | null, right: string | null) => databaseAction("database.rankBetween", { workspaceId, left, right }),
+    operators: (types: string[]) => databaseAction("database.operators", { workspaceId, types }),
+    residency: (databaseId: string, state: DatabaseResidency) => databaseAction("scheduler.residency.set", { workspaceId, databaseId, state }),
+    delete: (databaseId: string) => databaseAction("database.delete", { workspaceId, databaseId }),
+    addChoices: (databaseId: string, item: DatabaseRef) => databaseAction("database.addChoices", { workspaceId, databaseId, item: plainRef(item) }),
+    addMatching: (databaseId: string, kind: string, filters: DatabaseFilterToken[], keepAdding?: string) =>
+      databaseAction("database.addMatching", { workspaceId, databaseId, kind, ...(filters.length ? { filters } : {}), ...(keepAdding ? { keepAdding } : {}) }),
+    autoAddRules: (databaseId: string) => databaseAction("database.autoAddRules", { workspaceId, databaseId }),
+    removeAutoAdd: (databaseId: string, ruleId: string) => databaseAction("database.removeAutoAdd", { workspaceId, databaseId, ruleId }),
+    itemView: (item: DatabaseRef) => databaseAction("library.item.view", { workspaceId, item: plainRef(item) }),
   };
+}
+/** Only kind, id and anchor: the catalogue refuses resolved fields. */
+export function plainRef(ref: DatabaseRef): DatabaseRef {
+  return { kind: ref.kind, id: ref.id, ...(ref.anchor ? { anchor: ref.anchor } : {}) };
+}
+/** The catalogue's type mirror (actions-library.ts) names these. */
+export interface DatabaseTypes {
+  DatabaseRecord: DatabaseRecord; DatabaseOpen: DatabaseOpen; DatabaseViewSpec: DatabaseViewSpec; DatabaseWindow: DatabaseWindow;
+  DatabasePageRow: DatabasePageRow; DatabaseRef: DatabaseRef; ResolvedDatabaseRef: ResolvedDatabaseRef; DatabaseFormulaCheck: DatabaseFormulaCheck;
+  DatabaseRollupField: DatabaseRollupField; DatabaseOp: DatabaseOp; DatabaseApply: DatabaseApply; DatabaseResidency: DatabaseResidency;
+  DatabaseAddChoices: DatabaseAddChoices; DatabaseFilterToken: DatabaseFilterToken; DatabaseAddResult: DatabaseAddResult; DatabaseAutoAddRule: DatabaseAutoAddRule; ItemView: ItemView;
 }
 
 /** Apply schema operations only; row ordering and membership remain host-owned. */
@@ -210,11 +249,19 @@ export class DatabaseClient {
         let cells = this.cellOverlay.get(op.rowId);
         if (!cells) { cells = new Map(); this.cellOverlay.set(op.rowId, cells); }
         cells.set(op.columnId, op.value);
+      } else if (op.type === "setCellLinks") {
+        let cells = this.cellOverlay.get(op.rowId);
+        if (!cells) { cells = new Map(); this.cellOverlay.set(op.rowId, cells); }
+        const links = { ...((cells.get(CELL_LINKS) as Record<string, unknown> | undefined) ?? {}), [op.columnId]: op.refs };
+        cells.set(CELL_LINKS, links);
       }
     }
     const edits = this.cellOverlay.get(row.id);
     if (!edits) return row;
-    return { ...row, cells: { ...row.cells, ...Object.fromEntries(edits) } };
+    const pending = Object.fromEntries(edits);
+    // Pending links merge into the row's own links map.
+    if (pending[CELL_LINKS]) pending[CELL_LINKS] = { ...((row.cells[CELL_LINKS] as Record<string, unknown> | undefined) ?? {}), ...(pending[CELL_LINKS] as Record<string, unknown>) };
+    return { ...row, cells: { ...row.cells, ...pending } };
   }
   private invalidateWatches() { for (const ref of this.watched) ref.token = undefined; }
   private eventRefresh() {

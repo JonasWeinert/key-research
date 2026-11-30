@@ -1,0 +1,30 @@
+{
+  "name": "nber-paper",
+  "url": "https://www.nber.org/papers/w26867",
+  "originalUrl": "https://www.nber.org/papers/w26867",
+  "outcome": "page",
+  "expected": {
+    "fields": {
+      "itemType": "report",
+      "title": "What Will Be the Economic Impact of COVID-19 in the US? Rough Estimates of Disease Scenarios",
+      "containerTitle": "National Bureau of Economic Research",
+      "date": "2020/03/23",
+      "abstract": null
+    },
+    "authors": [
+      "Andrew Atkeson"
+    ],
+    "identifiers": {
+      "doi": "10.3386/w26867"
+    }
+  },
+  "evidence": {
+    "title": "citation_title",
+    "containerTitle": "citation_technical_report_institution",
+    "date": "citation_publication_date",
+    "abstract": null,
+    "authors": "citation_author",
+    "identifiers": "Highwire/DC/PRISM/schema.org identifier or captured page URL; no registry lookup"
+  },
+  "audit": "Observed page metadata and bylines read on 2026-11-30; null means unavailable in the chosen evidence, not invented from the intended article."
+}

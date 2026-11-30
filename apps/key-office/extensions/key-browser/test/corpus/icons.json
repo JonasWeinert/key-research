@@ -1,0 +1,683 @@
+{
+ "note": "Icon declarations (<link> tags only) from the 2026-11-30 corpus; expected is the first choice, read by hand.",
+ "pages": [
+  {
+   "name": "acm-article",
+   "url": "https://dl.acm.org/doi/10.1145/3065386",
+   "links": [
+    "<link rel=\"apple-touch-icon\" sizes=\"180x180\" href=\"/pb-assets/head-metadata/apple-touch-icon-1574252172393.png\">",
+    "<link rel=\"icon\" type=\"image/png\" sizes=\"32x32\" href=\"/pb-assets/head-metadata/favicon-32x32-1574252172003.png\">",
+    "<link rel=\"icon\" type=\"image/png\" sizes=\"16x16\" href=\"/pb-assets/head-metadata/favicon-16x16-1574252172937.png\">",
+    "<link rel=\"manifest\" href=\"/pb-assets/head-metadata/site-1574252171130.webmanifest\" crossorigin=\"use-credentials\">",
+    "<link rel=\"mask-icon\" href=\"/pb-assets/head-metadata/safari-pinned-tab-1574252171193.svg\" color=\"#5bbad5\">"
+   ],
+   "expected": "https://dl.acm.org/pb-assets/head-metadata/apple-touch-icon-1574252172393.png"
+  },
+  {
+   "name": "apa-article",
+   "url": "https://doi.apa.org/doi/10.1037/0033-295X.84.2.191",
+   "links": [],
+   "expected": "https://doi.apa.org/favicon.ico"
+  },
+  {
+   "name": "arxiv-abs",
+   "url": "https://arxiv.org/abs/1706.03762",
+   "links": [
+    "<link rel=\"apple-touch-icon\" sizes=\"180x180\" href=\"/static/browse/0.3.4/images/icons/apple-touch-icon.png\">",
+    "<link rel=\"icon\" type=\"image/png\" sizes=\"32x32\" href=\"/static/browse/0.3.4/images/icons/favicon-32x32.png\">",
+    "<link rel=\"icon\" type=\"image/png\" sizes=\"16x16\" href=\"/static/browse/0.3.4/images/icons/favicon-16x16.png\">",
+    "<link rel=\"manifest\" href=\"/static/browse/0.3.4/images/icons/site.webmanifest\">",
+    "<link rel=\"mask-icon\" href=\"/static/browse/0.3.4/images/icons/safari-pinned-tab.svg\" color=\"#5bbad5\">"
+   ],
+   "expected": "https://arxiv.org/static/browse/0.3.4/images/icons/apple-touch-icon.png"
+  },
+  {
+   "name": "arxiv-html",
+   "url": "https://arxiv.org/html/1706.03762v7",
+   "links": [
+    "<link rel=\"apple-touch-icon\" sizes=\"180x180\" href=\"/static/browse/0.3.4/images/icons/apple-touch-icon.png\">",
+    "<link rel=\"icon\" type=\"image/png\" sizes=\"32x32\" href=\"/static/browse/0.3.4/images/icons/favicon-32x32.png\">",
+    "<link rel=\"icon\" type=\"image/png\" sizes=\"16x16\" href=\"/static/browse/0.3.4/images/icons/favicon-16x16.png\">",
+    "<link rel=\"manifest\" href=\"/static/browse/0.3.4/images/icons/site.webmanifest\">",
+    "<link rel=\"mask-icon\" href=\"/static/browse/0.3.4/images/icons/safari-pinned-tab.svg\" color=\"#5bbad5\">"
+   ],
+   "expected": "https://arxiv.org/static/browse/0.3.4/images/icons/apple-touch-icon.png"
+  },
+  {
+   "name": "bbc-news",
+   "url": "https://www.bbc.co.uk/news/topics/cmj34zmwm1zt",
+   "links": [
+    "<link data-rh=\"true\" rel=\"icon\" type=\"image/png\" href=\"https://static.files.bbci.co.uk/core/website/assets/static/icons/touch/news/touch-icon-36.413a37b227.png\" sizes=\"36x36\">",
+    "<link data-rh=\"true\" rel=\"icon\" type=\"image/png\" href=\"https://static.files.bbci.co.uk/core/website/assets/static/icons/touch/news/touch-icon-48.010dc96bcf.png\" sizes=\"48x48\">",
+    "<link data-rh=\"true\" rel=\"icon\" type=\"image/png\" href=\"https://static.files.bbci.co.uk/core/website/assets/static/icons/touch/news/touch-icon-57.1fcd0dc805.png\" sizes=\"57x57\">",
+    "<link data-rh=\"true\" rel=\"icon\" type=\"image/png\" href=\"https://static.files.bbci.co.uk/core/website/assets/static/icons/touch/news/touch-icon-60.52f68a148f.png\" sizes=\"60x60\">",
+    "<link data-rh=\"true\" rel=\"icon\" type=\"image/png\" href=\"https://static.files.bbci.co.uk/core/website/assets/static/icons/touch/news/touch-icon-72.f155fdb25f.png\" sizes=\"72x72\">",
+    "<link data-rh=\"true\" rel=\"icon\" type=\"image/png\" href=\"https://static.files.bbci.co.uk/core/website/assets/static/icons/touch/news/touch-icon-76.cb5ee392d4.png\" sizes=\"76x76\">",
+    "<link data-rh=\"true\" rel=\"icon\" type=\"image/png\" href=\"https://static.files.bbci.co.uk/core/website/assets/static/icons/touch/news/touch-icon-96.35ee2d1e20.png\" sizes=\"96x96\">",
+    "<link data-rh=\"true\" rel=\"icon\" type=\"image/png\" href=\"https://static.files.bbci.co.uk/core/website/assets/static/icons/touch/news/touch-icon-114.7ccdf53cba.png\" sizes=\"114x114\">",
+    "<link data-rh=\"true\" rel=\"icon\" type=\"image/png\" href=\"https://static.files.bbci.co.uk/core/website/assets/static/icons/touch/news/touch-icon-120.73e20442a9.png\" sizes=\"120x120\">",
+    "<link data-rh=\"true\" rel=\"icon\" type=\"image/png\" href=\"https://static.files.bbci.co.uk/core/website/assets/static/icons/touch/news/touch-icon-128.060d346f09.png\" sizes=\"128x128\">",
+    "<link data-rh=\"true\" rel=\"icon\" type=\"image/png\" href=\"https://static.files.bbci.co.uk/core/website/assets/static/icons/touch/news/touch-icon-144.e08bc23631.png\" sizes=\"144x144\">",
+    "<link data-rh=\"true\" rel=\"icon\" type=\"image/png\" href=\"https://static.files.bbci.co.uk/core/website/assets/static/icons/touch/news/touch-icon-152.4de1981be0.png\" sizes=\"152x152\">",
+    "<link data-rh=\"true\" rel=\"icon\" type=\"image/png\" href=\"https://static.files.bbci.co.uk/core/website/assets/static/icons/touch/news/touch-icon-180.1a18cb7b72.png\" sizes=\"180x180\">",
+    "<link data-rh=\"true\" rel=\"icon\" type=\"image/png\" href=\"https://static.files.bbci.co.uk/core/website/assets/static/icons/touch/news/touch-icon-192.3ac042fa43.png\" sizes=\"192x192\">",
+    "<link data-rh=\"true\" rel=\"icon\" type=\"image/png\" href=\"https://static.files.bbci.co.uk/core/website/assets/static/icons/touch/news/touch-icon-384.728e3a03d3.png\" sizes=\"384x384\">",
+    "<link data-rh=\"true\" rel=\"icon\" type=\"image/png\" href=\"https://static.files.bbci.co.uk/core/website/assets/static/icons/touch/news/touch-icon-512.685da29e9e.png\" sizes=\"512x512\">",
+    "<link data-rh=\"true\" rel=\"icon\" type=\"image/png\" href=\"https://static.files.bbci.co.uk/core/website/assets/static/icons/favicon/news/favicon-16.8a240ceacc.png\" sizes=\"16x16\">",
+    "<link data-rh=\"true\" rel=\"icon\" type=\"image/png\" href=\"https://static.files.bbci.co.uk/core/website/assets/static/icons/favicon/news/favicon-32.5cf4e6db02.png\" sizes=\"32x32\">",
+    "<link data-rh=\"true\" rel=\"manifest\" href=\"https://static.files.bbci.co.uk/core/manifest.11b0cb15658c4719a2c19e25644577223adaa7b2.json\">",
+    "<link rel=\"apple-touch-icon-precomposed\" type=\"image/png\" href=\"https://static.files.bbci.co.uk/core/website/assets/static/icons/apple-touch/news/apple-touch-icon-precomposed.1fcd0dc805.png\" data-rh=\"true\">",
+    "<link rel=\"apple-touch-icon-precomposed\" type=\"image/png\" href=\"https://static.files.bbci.co.uk/core/website/assets/static/icons/apple-touch/news/apple-touch-icon-57x57-precomposed.1fcd0dc805.png\" sizes=\"57x57\" data-rh=\"true\">",
+    "<link rel=\"apple-touch-icon-precomposed\" type=\"image/png\" href=\"https://static.files.bbci.co.uk/core/website/assets/static/icons/apple-touch/news/apple-touch-icon-60x60-precomposed.52f68a148f.png\" sizes=\"60x60\" data-rh=\"true\">",
+    "<link rel=\"apple-touch-icon-precomposed\" type=\"image/png\" href=\"https://static.files.bbci.co.uk/core/website/assets/static/icons/apple-touch/news/apple-touch-icon-72x72-precomposed.f155fdb25f.png\" sizes=\"72x72\" data-rh=\"true\">",
+    "<link rel=\"apple-touch-icon-precomposed\" type=\"image/png\" href=\"https://static.files.bbci.co.uk/core/website/assets/static/icons/apple-touch/news/apple-touch-icon-76x76-precomposed.cb5ee392d4.png\" sizes=\"76x76\" data-rh=\"true\">",
+    "<link rel=\"apple-touch-icon-precomposed\" type=\"image/png\" href=\"https://static.files.bbci.co.uk/core/website/assets/static/icons/apple-touch/news/apple-touch-icon-114x114-precomposed.7ccdf53cba.png\" sizes=\"114x114\" data-rh=\"true\">",
+    "<link rel=\"apple-touch-icon-precomposed\" type=\"image/png\" href=\"https://static.files.bbci.co.uk/core/website/assets/static/icons/apple-touch/news/apple-touch-icon-120x120-precomposed.73e20442a9.png\" sizes=\"120x120\" data-rh=\"true\">",
+    "<link rel=\"apple-touch-icon-precomposed\" type=\"image/png\" href=\"https://static.files.bbci.co.uk/core/website/assets/static/icons/apple-touch/news/apple-touch-icon-128x128-precomposed.060d346f09.png\" sizes=\"128x128\" data-rh=\"true\">",
+    "<link rel=\"apple-touch-icon-precomposed\" type=\"image/png\" href=\"https://static.files.bbci.co.uk/core/website/assets/static/icons/apple-touch/news/apple-touch-icon-144x144-precomposed.e08bc23631.png\" sizes=\"144x144\" data-rh=\"true\">",
+    "<link rel=\"apple-touch-icon-precomposed\" type=\"image/png\" href=\"https://static.files.bbci.co.uk/core/website/assets/static/icons/apple-touch/news/apple-touch-icon-152x152-precomposed.4de1981be0.png\" sizes=\"152x152\" data-rh=\"true\">",
+    "<link rel=\"apple-touch-icon-precomposed\" type=\"image/png\" href=\"https://static.files.bbci.co.uk/core/website/assets/static/icons/apple-touch/news/apple-touch-icon-180x180-precomposed.1a18cb7b72.png\" sizes=\"180x180\" data-rh=\"true\">",
+    "<link rel=\"apple-touch-icon-precomposed\" type=\"image/png\" href=\"https://static.files.bbci.co.uk/core/website/assets/static/icons/apple-touch/news/apple-touch-icon-192x192-precomposed.3ac042fa43.png\" sizes=\"192x192\" data-rh=\"true\">"
+   ],
+   "expected": "https://static.files.bbci.co.uk/core/website/assets/static/icons/touch/news/touch-icon-128.060d346f09.png"
+  },
+  {
+   "name": "biorxiv-preprint",
+   "url": "https://www.biorxiv.org/content/10.1101/2020.03.22.002386v3",
+   "links": [
+    "<link rel=\"shortcut icon\" href=\"https://www.biorxiv.org/sites/default/files/images/favicon.ico\" type=\"image/vnd.microsoft.icon\">"
+   ],
+   "expected": "https://www.biorxiv.org/sites/default/files/images/favicon.ico"
+  },
+  {
+   "name": "bmj-article",
+   "url": "https://www.bmj.com/content/372/bmj.n71",
+   "links": [
+    "<link rel=\"\u201dapple-touch-icon-precomposed\u201d\" href=\"\u201d/sites/default/themes/bmj/the_bmj/img/icon.png\u201d/\">",
+    "<link rel=\"shortcut icon\" href=\"https://www.bmj.com/sites/default/themes/bmj/the_bmj/favicon.ico\" type=\"image/vnd.microsoft.icon\">"
+   ],
+   "expected": "https://www.bmj.com/sites/default/themes/bmj/the_bmj/img/icon.png"
+  },
+  {
+   "name": "cup-book",
+   "url": "https://www.cambridge.org/core/books/causality/B0046844FAE10CBF274D4ACBDAEB5F5B",
+   "links": [
+    "<link rel=\"icon\" href=\"/core/cambridge-core/public/images/favicon.ico\" type=\"image/x-icon\">",
+    "<link rel=\"shortcut icon\" href=\"/core/cambridge-core/public/images/favicon.ico\" type=\"image/x-icon\">"
+   ],
+   "expected": "https://www.cambridge.org/core/cambridge-core/public/images/favicon.ico"
+  },
+  {
+   "name": "frontiers-article",
+   "url": "https://www.frontiersin.org/journals/psychology/articles/10.3389/fpsyg.2013.00863/full",
+   "links": [
+    "<link rel=\"icon\" type=\"image/png\" sizes=\"16x16\" href=\"https://static2.frontiersin.org/static-resources/tenants/frontiers/favicon_16-tenantFavicon-Frontiers.png\">",
+    "<link rel=\"icon\" type=\"image/png\" sizes=\"32x32\" href=\"https://static2.frontiersin.org/static-resources/tenants/frontiers/favicon_32-tenantFavicon-Frontiers.png\">",
+    "<link rel=\"manifest\" href=\"/manifest.json\">"
+   ],
+   "expected": "https://www.frontiersin.org/manifest.json"
+  },
+  {
+   "name": "github-repo",
+   "url": "https://github.com/pytorch/pytorch",
+   "links": [
+    "<link rel=\"fluid-icon\" href=\"https://github.com/fluidicon.png\" title=\"GitHub\">",
+    "<link rel=\"mask-icon\" href=\"https://github.githubassets.com/assets/pinned-octocat-093da3e6fa40.svg\" color=\"#000000\">",
+    "<link rel=\"alternate icon\" class=\"js-site-favicon\" type=\"image/png\" href=\"https://github.githubassets.com/favicons/favicon.png\">",
+    "<link rel=\"icon\" class=\"js-site-favicon\" type=\"image/svg+xml\" href=\"https://github.githubassets.com/favicons/favicon.svg\" data-base-href=\"https://github.githubassets.com/favicons/favicon\">",
+    "<link rel=\"manifest\" href=\"/manifest.json\" crossorigin=\"use-credentials\">"
+   ],
+   "expected": "https://github.githubassets.com/favicons/favicon.svg"
+  },
+  {
+   "name": "google-books",
+   "url": "https://books.google.co.uk/books?id=ZFnrEAAAQBAJ&redir_esc=y",
+   "links": [],
+   "expected": "https://books.google.co.uk/favicon.ico"
+  },
+  {
+   "name": "google-research-blog",
+   "url": "https://research.google/blog/transformer-a-novel-neural-network-architecture-for-language-understanding/",
+   "links": [
+    "<link rel=\"icon\" type=\"image/png\" href=\"https://www.gstatic.com/images/branding/googleg_gradient/1x/googleg_gradient_standard_20dp.png\">"
+   ],
+   "expected": "https://www.gstatic.com/images/branding/googleg_gradient/1x/googleg_gradient_standard_20dp.png"
+  },
+  {
+   "name": "gov-uk-publication",
+   "url": "https://www.gov.uk/government/publications/the-green-book--2",
+   "links": [
+    "<link rel=\"icon\" sizes=\"48x48\" href=\"/assets/frontend/favicon-24f9fbe064118d58937932e73edafd1d50cb60f7bd84f52308382a309bc2d655.ico\">",
+    "<link rel=\"icon\" sizes=\"any\" href=\"/assets/frontend/favicon-d962d21b5bb443f546c097ea21b567cde639adef7370da45be5e349ba8d62d33.svg\" type=\"image/svg+xml\">",
+    "<link rel=\"mask-icon\" href=\"/assets/frontend/govuk-icon-mask-cdf4265165f8d7f9eec54aa2c1dfbb3d8b6d297c5d7919f0313e0836a5804bb6.svg\" color=\"#1d70b8\">",
+    "<link rel=\"apple-touch-icon\" href=\"/assets/frontend/govuk-icon-180-d45a306f0549414cfa5085f16e4a3816a77558b139e5bc226f23162d1d0decb0.png\">"
+   ],
+   "expected": "https://www.gov.uk/assets/frontend/favicon-d962d21b5bb443f546c097ea21b567cde639adef7370da45be5e349ba8d62d33.svg"
+  },
+  {
+   "name": "guardian-news",
+   "url": "https://www.theguardian.com/science/2024/oct/09/nobel-prize-in-chemistry-awarded-for-work-on-proteins",
+   "links": [],
+   "expected": "https://www.theguardian.com/favicon.ico"
+  },
+  {
+   "name": "ieee-paper",
+   "url": "https://ieeexplore.ieee.org/document/7780459",
+   "links": [
+    "<link rel=\"icon\" type=\"image/x-icon\" href=\"/assets/img/favicon.ico\">"
+   ],
+   "expected": "https://ieeexplore.ieee.org/assets/img/favicon.ico"
+  },
+  {
+   "name": "jama-article",
+   "url": "https://jamanetwork.com/journals/jama/fullarticle/2761044",
+   "links": [
+    "<link rel=\"shortcut icon\" href=\"//cdn.jamanetwork.com/UI/app/img/favicons/jama/favicon.ico\">",
+    "<link rel=\"icon\" type=\"image/png\" href=\"//cdn.jamanetwork.com/UI/app/img/favicons/jama/favicon-192x192.png\" sizes=\"192x192\">",
+    "<link rel=\"apple-touch-icon\" sizes=\"180x180\" href=\"//cdn.jamanetwork.com/UI/app/img/favicons/jama/apple-touch-icon-180x180.png\">"
+   ],
+   "expected": "https://cdn.jamanetwork.com/UI/app/img/favicons/jama/apple-touch-icon-180x180.png"
+  },
+  {
+   "name": "jstor-article",
+   "url": "https://www.jstor.org/stable/1914185?seq=1",
+   "links": [
+    "<link rel=\"icon\" sizes=\"192x192\" type=\"image/png\" href=\"https://www.jstor.org/assets/global_20251201T215504/build/images/favicons/android-chrome-192x192.png\">",
+    "<link rel=\"icon\" sizes=\"512x512\" type=\"image/png\" href=\"https://www.jstor.org/assets/global_20251201T215504/build/images/favicons/android-chrome-512x512.png\">",
+    "<link rel=\"apple-touch-icon\" href=\"https://www.jstor.org/assets/global_20251201T215504/build/images/favicons/apple-touch-icon.png\">",
+    "<link rel=\"icon\" sizes=\"16x16\" type=\"image/png\" href=\"https://www.jstor.org/assets/global_20251201T215504/build/images/favicons/favicon-16x16.png\">",
+    "<link rel=\"icon\" sizes=\"48x48\" type=\"image/png\" href=\"https://www.jstor.org/assets/global_20251201T215504/build/images/favicons/favicon-48x48.png\">",
+    "<link rel=\"icon\" sizes=\"32x32\" type=\"image/png\" href=\"https://www.jstor.org/assets/global_20251201T215504/build/images/favicons/favicon-32x32.png\">"
+   ],
+   "expected": "https://www.jstor.org/assets/global_20251201T215504/build/images/favicons/apple-touch-icon.png"
+  },
+  {
+   "name": "lancet-elsevier",
+   "url": "https://www.sciencedirect.com/science/article/pii/S0140673620301835?via%3Dihub",
+   "links": [
+    "<link href=\"https://sdfestaticassets-eu-west-1.sciencedirectassets.com/shared-assets/103/images/favSD.ico\" rel=\"icon\" type=\"image/x-icon\">"
+   ],
+   "expected": "https://sdfestaticassets-eu-west-1.sciencedirectassets.com/shared-assets/103/images/favSD.ico"
+  },
+  {
+   "name": "mdpi-article",
+   "url": "https://www.mdpi.com/1660-4601/17/5/1729",
+   "links": [
+    "<link rel=\"icon\" type=\"image/svg+xml\" href=\"/favicon/favicon.svg\">",
+    "<link rel=\"icon\" type=\"image/png\" sizes=\"32x32\" href=\"/favicon/favicon-32x32.png\">",
+    "<link rel=\"icon\" type=\"image/png\" sizes=\"48x48\" href=\"/favicon/favicon-48x48.png\">",
+    "<link rel=\"icon\" type=\"image/png\" sizes=\"64x64\" href=\"/favicon/favicon-64x64.png\">",
+    "<link rel=\"icon\" type=\"image/png\" sizes=\"96x96\" href=\"/favicon/favicon-96x96.png\">",
+    "<link rel=\"apple-touch-icon\" sizes=\"180x180\" href=\"/favicon/apple-touch-icon.png\">",
+    "<link rel=\"manifest\" href=\"/webmanifest.json\">"
+   ],
+   "expected": "https://www.mdpi.com/favicon/favicon.svg"
+  },
+  {
+   "name": "medium-post",
+   "url": "https://karpathy.medium.com/software-2-0-a64152b37c35",
+   "links": [
+    "<link rel=\"icon\" href=\"https://miro.medium.com/v2/5d8de952517e8160e40ef9841c781cdc14a5db313057fa3c3de41c6f5b494b19\">",
+    "<link rel=\"apple-touch-icon\" sizes=\"152x152\" href=\"https://miro.medium.com/v2/resize:fill:304:304/10fd5c419ac61637245384e7099e131627900034828f4f386bdaa47a74eae156\">",
+    "<link rel=\"apple-touch-icon\" sizes=\"120x120\" href=\"https://miro.medium.com/v2/resize:fill:240:240/10fd5c419ac61637245384e7099e131627900034828f4f386bdaa47a74eae156\">",
+    "<link rel=\"apple-touch-icon\" sizes=\"76x76\" href=\"https://miro.medium.com/v2/resize:fill:152:152/10fd5c419ac61637245384e7099e131627900034828f4f386bdaa47a74eae156\">",
+    "<link rel=\"apple-touch-icon\" sizes=\"60x60\" href=\"https://miro.medium.com/v2/resize:fill:120:120/10fd5c419ac61637245384e7099e131627900034828f4f386bdaa47a74eae156\">",
+    "<link rel=\"mask-icon\" href=\"https://miro.medium.com/v2/resize:fill:1000:1000/7*GAOKVe--MXbEJmV9230oOQ.png\" color=\"#171717\">",
+    "<link rel=\"manifest\" href=\"/manifest.json\">",
+    "<link rel=\"apple-touch-icon\" sizes=\"76x76\" href=\"https://miro.medium.com/v2/resize:fill:76:76/10fd5c419ac61637245384e7099e131627900034828f4f386bdaa47a74eae156\">",
+    "<link rel=\"apple-touch-icon\" sizes=\"60x60\" href=\"https://miro.medium.com/v2/resize:fill:60:60/10fd5c419ac61637245384e7099e131627900034828f4f386bdaa47a74eae156\">",
+    "<link rel=\"mask-icon\" href=\"https://miro.medium.com/v2/resize:fill:500:500/7*GAOKVe--MXbEJmV9230oOQ.png\" color=\"#171717\">"
+   ],
+   "expected": "https://miro.medium.com/v2/resize:fill:304:304/10fd5c419ac61637245384e7099e131627900034828f4f386bdaa47a74eae156"
+  },
+  {
+   "name": "nature-article",
+   "url": "https://www.nature.com/articles/s41586-021-03819-2",
+   "links": [
+    "<link rel=\"apple-touch-icon\" sizes=\"180x180\" href=\"/oscar-static/images/favicons/nature/apple-touch-icon-f39cb19454.png\">",
+    "<link rel=\"icon\" type=\"image/png\" sizes=\"48x48\" href=\"/oscar-static/images/favicons/nature/favicon-48x48-b52890008c.png\">",
+    "<link rel=\"icon\" type=\"image/png\" sizes=\"32x32\" href=\"/oscar-static/images/favicons/nature/favicon-32x32-3fe59ece92.png\">",
+    "<link rel=\"icon\" type=\"image/png\" sizes=\"16x16\" href=\"/oscar-static/images/favicons/nature/favicon-16x16-951651ab72.png\">",
+    "<link rel=\"manifest\" href=\"/oscar-static/manifest.json\" crossorigin=\"use-credentials\">",
+    "<link rel=\"mask-icon\" href=\"/oscar-static/images/favicons/nature/safari-pinned-tab-e836a84dfc.svg\" color=\"#000000\">",
+    "<link rel=\"shortcut icon\" href=\"/oscar-static/images/favicons/nature/favicon.ico\">"
+   ],
+   "expected": "https://www.nature.com/oscar-static/images/favicons/nature/apple-touch-icon-f39cb19454.png"
+  },
+  {
+   "name": "nber-paper",
+   "url": "https://www.nber.org/papers/w26867",
+   "links": [
+    "<link rel=\"icon\" href=\"/themes/custom/nber/favicon.ico\" type=\"image/vnd.microsoft.icon\">"
+   ],
+   "expected": "https://www.nber.org/themes/custom/nber/favicon.ico"
+  },
+  {
+   "name": "nejm-article",
+   "url": "https://www.nejm.org/doi/10.1056/NEJMoa2034577",
+   "links": [
+    "<link rel=\"icon\" href=\"/products/mms-nextgen/mms/releasedAssets/images/favicon/fav_nejm_1-994b0160d1eb33dc79517ef0295aab1b.ico\" type=\"image/x-icon\">",
+    "<link rel=\"icon\" href=\"/products/mms-nextgen/mms/releasedAssets/images/favicon/fav_16-4aa032aa775940f725817b7ff42f0e2c.png\" type=\"image/png\" sizes=\"16x16\">",
+    "<link rel=\"icon\" href=\"/products/mms-nextgen/mms/releasedAssets/images/favicon/fav_32-0a94fa44823476ffa0bb15bdb320fb34.png\" type=\"image/png\" sizes=\"32x32\">",
+    "<link rel=\"apple-touch-icon\" href=\"/products/mms-nextgen/mms/releasedAssets/images/favicon/fav_152-d6c3522864a8e483996b7e9c132c901a.png\" sizes=\"152x152\">",
+    "<link rel=\"apple-touch-icon\" href=\"/products/mms-nextgen/mms/releasedAssets/images/favicon/fav_180-f2538afc53a365d4cd3f10ab73c56aad.png\" sizes=\"180x180\">",
+    "<link rel=\"apple-touch-icon\" href=\"/products/mms-nextgen/mms/releasedAssets/images/favicon/fav_167-8e888012bbdd31a00c3e54bc5b8ca5b6.png\" sizes=\"167x167\">"
+   ],
+   "expected": "https://www.nejm.org/products/mms-nextgen/mms/releasedAssets/images/favicon/fav_152-d6c3522864a8e483996b7e9c132c901a.png"
+  },
+  {
+   "name": "news-aljazeera",
+   "url": "https://www.aljazeera.com/news/2026/11/30/ex-philippine-leader-duterte-pleads-not-guilty-at-icc-trial",
+   "links": [
+    "<link rel=\"shortcut icon\" href=\"/favicon_aje.ico\">"
+   ],
+   "expected": "https://www.aljazeera.com/favicon_aje.ico"
+  },
+  {
+   "name": "news-apnews",
+   "url": "https://apnews.com/article/south-africa-conservation-environment-baobab-03354a984377ffa91e6c2bab78bd6e72",
+   "links": [
+    "<link rel=\"manifest\" href=\"/manifest.json\">",
+    "<link rel=\"apple-touch-icon\" sizes=\"180x180\" href=\"/apple-touch-icon.png\">",
+    "<link rel=\"icon\" type=\"image/png\" href=\"/favicon-32x32.png\">",
+    "<link rel=\"icon\" type=\"image/png\" href=\"/favicon-16x16.png\">",
+    "<link rel=\"manifest\" href=\"/manifest.json\">"
+   ],
+   "expected": "https://apnews.com/apple-touch-icon.png"
+  },
+  {
+   "name": "news-bbc",
+   "url": "https://www.bbc.co.uk/news/articles/cmgreqerdz75o",
+   "links": [
+    "<link data-rh=\"true\" rel=\"icon\" type=\"image/png\" href=\"https://static.files.bbci.co.uk/core/website/assets/static/icons/touch/news/touch-icon-36.413a37b227.png\" sizes=\"36x36\">",
+    "<link data-rh=\"true\" rel=\"icon\" type=\"image/png\" href=\"https://static.files.bbci.co.uk/core/website/assets/static/icons/touch/news/touch-icon-48.010dc96bcf.png\" sizes=\"48x48\">",
+    "<link data-rh=\"true\" rel=\"icon\" type=\"image/png\" href=\"https://static.files.bbci.co.uk/core/website/assets/static/icons/touch/news/touch-icon-57.1fcd0dc805.png\" sizes=\"57x57\">",
+    "<link data-rh=\"true\" rel=\"icon\" type=\"image/png\" href=\"https://static.files.bbci.co.uk/core/website/assets/static/icons/touch/news/touch-icon-60.52f68a148f.png\" sizes=\"60x60\">",
+    "<link data-rh=\"true\" rel=\"icon\" type=\"image/png\" href=\"https://static.files.bbci.co.uk/core/website/assets/static/icons/touch/news/touch-icon-72.f155fdb25f.png\" sizes=\"72x72\">",
+    "<link data-rh=\"true\" rel=\"icon\" type=\"image/png\" href=\"https://static.files.bbci.co.uk/core/website/assets/static/icons/touch/news/touch-icon-76.cb5ee392d4.png\" sizes=\"76x76\">",
+    "<link data-rh=\"true\" rel=\"icon\" type=\"image/png\" href=\"https://static.files.bbci.co.uk/core/website/assets/static/icons/touch/news/touch-icon-96.35ee2d1e20.png\" sizes=\"96x96\">",
+    "<link data-rh=\"true\" rel=\"icon\" type=\"image/png\" href=\"https://static.files.bbci.co.uk/core/website/assets/static/icons/touch/news/touch-icon-114.7ccdf53cba.png\" sizes=\"114x114\">",
+    "<link data-rh=\"true\" rel=\"icon\" type=\"image/png\" href=\"https://static.files.bbci.co.uk/core/website/assets/static/icons/touch/news/touch-icon-120.73e20442a9.png\" sizes=\"120x120\">",
+    "<link data-rh=\"true\" rel=\"icon\" type=\"image/png\" href=\"https://static.files.bbci.co.uk/core/website/assets/static/icons/touch/news/touch-icon-128.060d346f09.png\" sizes=\"128x128\">",
+    "<link data-rh=\"true\" rel=\"icon\" type=\"image/png\" href=\"https://static.files.bbci.co.uk/core/website/assets/static/icons/touch/news/touch-icon-144.e08bc23631.png\" sizes=\"144x144\">",
+    "<link data-rh=\"true\" rel=\"icon\" type=\"image/png\" href=\"https://static.files.bbci.co.uk/core/website/assets/static/icons/touch/news/touch-icon-152.4de1981be0.png\" sizes=\"152x152\">",
+    "<link data-rh=\"true\" rel=\"icon\" type=\"image/png\" href=\"https://static.files.bbci.co.uk/core/website/assets/static/icons/touch/news/touch-icon-180.1a18cb7b72.png\" sizes=\"180x180\">",
+    "<link data-rh=\"true\" rel=\"icon\" type=\"image/png\" href=\"https://static.files.bbci.co.uk/core/website/assets/static/icons/touch/news/touch-icon-192.3ac042fa43.png\" sizes=\"192x192\">",
+    "<link data-rh=\"true\" rel=\"icon\" type=\"image/png\" href=\"https://static.files.bbci.co.uk/core/website/assets/static/icons/touch/news/touch-icon-384.728e3a03d3.png\" sizes=\"384x384\">",
+    "<link data-rh=\"true\" rel=\"icon\" type=\"image/png\" href=\"https://static.files.bbci.co.uk/core/website/assets/static/icons/touch/news/touch-icon-512.685da29e9e.png\" sizes=\"512x512\">",
+    "<link data-rh=\"true\" rel=\"icon\" type=\"image/png\" href=\"https://static.files.bbci.co.uk/core/website/assets/static/icons/favicon/news/favicon-16.8a240ceacc.png\" sizes=\"16x16\">",
+    "<link data-rh=\"true\" rel=\"icon\" type=\"image/png\" href=\"https://static.files.bbci.co.uk/core/website/assets/static/icons/favicon/news/favicon-32.5cf4e6db02.png\" sizes=\"32x32\">",
+    "<link data-rh=\"true\" rel=\"manifest\" href=\"https://static.files.bbci.co.uk/core/manifest.11b0cb15658c4719a2c19e25644577223adaa7b2.json\">",
+    "<link rel=\"apple-touch-icon-precomposed\" type=\"image/png\" href=\"https://static.files.bbci.co.uk/core/website/assets/static/icons/apple-touch/news/apple-touch-icon-precomposed.1fcd0dc805.png\" data-rh=\"true\">",
+    "<link rel=\"apple-touch-icon-precomposed\" type=\"image/png\" href=\"https://static.files.bbci.co.uk/core/website/assets/static/icons/apple-touch/news/apple-touch-icon-57x57-precomposed.1fcd0dc805.png\" sizes=\"57x57\" data-rh=\"true\">",
+    "<link rel=\"apple-touch-icon-precomposed\" type=\"image/png\" href=\"https://static.files.bbci.co.uk/core/website/assets/static/icons/apple-touch/news/apple-touch-icon-60x60-precomposed.52f68a148f.png\" sizes=\"60x60\" data-rh=\"true\">",
+    "<link rel=\"apple-touch-icon-precomposed\" type=\"image/png\" href=\"https://static.files.bbci.co.uk/core/website/assets/static/icons/apple-touch/news/apple-touch-icon-72x72-precomposed.f155fdb25f.png\" sizes=\"72x72\" data-rh=\"true\">",
+    "<link rel=\"apple-touch-icon-precomposed\" type=\"image/png\" href=\"https://static.files.bbci.co.uk/core/website/assets/static/icons/apple-touch/news/apple-touch-icon-76x76-precomposed.cb5ee392d4.png\" sizes=\"76x76\" data-rh=\"true\">",
+    "<link rel=\"apple-touch-icon-precomposed\" type=\"image/png\" href=\"https://static.files.bbci.co.uk/core/website/assets/static/icons/apple-touch/news/apple-touch-icon-114x114-precomposed.7ccdf53cba.png\" sizes=\"114x114\" data-rh=\"true\">",
+    "<link rel=\"apple-touch-icon-precomposed\" type=\"image/png\" href=\"https://static.files.bbci.co.uk/core/website/assets/static/icons/apple-touch/news/apple-touch-icon-120x120-precomposed.73e20442a9.png\" sizes=\"120x120\" data-rh=\"true\">",
+    "<link rel=\"apple-touch-icon-precomposed\" type=\"image/png\" href=\"https://static.files.bbci.co.uk/core/website/assets/static/icons/apple-touch/news/apple-touch-icon-128x128-precomposed.060d346f09.png\" sizes=\"128x128\" data-rh=\"true\">",
+    "<link rel=\"apple-touch-icon-precomposed\" type=\"image/png\" href=\"https://static.files.bbci.co.uk/core/website/assets/static/icons/apple-touch/news/apple-touch-icon-144x144-precomposed.e08bc23631.png\" sizes=\"144x144\" data-rh=\"true\">",
+    "<link rel=\"apple-touch-icon-precomposed\" type=\"image/png\" href=\"https://static.files.bbci.co.uk/core/website/assets/static/icons/apple-touch/news/apple-touch-icon-152x152-precomposed.4de1981be0.png\" sizes=\"152x152\" data-rh=\"true\">",
+    "<link rel=\"apple-touch-icon-precomposed\" type=\"image/png\" href=\"https://static.files.bbci.co.uk/core/website/assets/static/icons/apple-touch/news/apple-touch-icon-180x180-precomposed.1a18cb7b72.png\" sizes=\"180x180\" data-rh=\"true\">",
+    "<link rel=\"apple-touch-icon-precomposed\" type=\"image/png\" href=\"https://static.files.bbci.co.uk/core/website/assets/static/icons/apple-touch/news/apple-touch-icon-192x192-precomposed.3ac042fa43.png\" sizes=\"192x192\" data-rh=\"true\">"
+   ],
+   "expected": "https://static.files.bbci.co.uk/core/website/assets/static/icons/touch/news/touch-icon-128.060d346f09.png"
+  },
+  {
+   "name": "news-ft",
+   "url": "https://www.ft.com/barrier/corporate/17c820eb-37fe-4ca5-8341-7d1b65664a64",
+   "links": [
+    "<link rel=\"icon\" type=\"image/svg+xml\" href=\"https://images.ft.com/v3/image/raw/ftlogo-v1%3Abrand-ft-logo-square-coloured?source=page-kit&amp;format=svg\">",
+    "<link rel=\"icon\" type=\"image/png\" href=\"https://images.ft.com/v3/image/raw/ftlogo-v1%3Abrand-ft-logo-square-coloured?source=page-kit&amp;format=png&amp;width=32&amp;height=32\" sizes=\"32x32\">",
+    "<link rel=\"icon\" type=\"image/png\" href=\"https://images.ft.com/v3/image/raw/ftlogo-v1%3Abrand-ft-logo-square-coloured?source=page-kit&amp;format=png&amp;width=194&amp;height=194\" sizes=\"194x194\">",
+    "<link rel=\"apple-touch-icon\" href=\"https://images.ft.com/v3/image/raw/ftlogo-v1%3Abrand-ft-logo-square-coloured?source=page-kit&amp;format=png&amp;width=180&amp;height=180\" sizes=\"180x180\">",
+    "<link rel=\"manifest\" href=\"https://www.ft.com/__assets/creatives/manifest/manifest-v6.json\">"
+   ],
+   "expected": "https://images.ft.com/v3/image/raw/ftlogo-v1%3Abrand-ft-logo-square-coloured?source=page-kit&format=svg"
+  },
+  {
+   "name": "news-guardian",
+   "url": "https://www.theguardian.com/science/2026/nov/30/starwatch-pleiades-star-cluster-visibility-night-sky",
+   "links": [
+    "<link rel=\"manifest\" href=\"https://assets.guim.co.uk/static/frontend/manifest.json\">",
+    "<link rel=\"apple-touch-icon\" href=\"https://assets.guim.co.uk/static/frontend/icons/homescreen/apple-touch-icon.svg\" sizes=\"any\">",
+    "<link rel=\"apple-touch-icon\" href=\"https://assets.guim.co.uk/static/frontend/icons/homescreen/apple-touch-icon-512.png\" sizes=\"512x512\">",
+    "<link rel=\"apple-touch-icon\" href=\"https://assets.guim.co.uk/static/frontend/icons/homescreen/apple-touch-icon-360.png\" sizes=\"360x360\">",
+    "<link rel=\"apple-touch-icon\" href=\"https://assets.guim.co.uk/static/frontend/icons/homescreen/apple-touch-icon-240.png\" sizes=\"240x240\">",
+    "<link rel=\"apple-touch-icon\" href=\"https://assets.guim.co.uk/static/frontend/icons/homescreen/apple-touch-icon-120.png\" sizes=\"120x120\">",
+    "<link rel=\"icon\" href=\"https://static.guim.co.uk/images/favicon-32x32.ico\">"
+   ],
+   "expected": "https://assets.guim.co.uk/static/frontend/icons/homescreen/apple-touch-icon.svg"
+  },
+  {
+   "name": "news-lemonde",
+   "url": "https://www.lemonde.fr/sciences/article/2026/11/23/la-testosterone-hormone-de-tous-les-fantasmes-enquete-sur-ses-effets-reels-et-supposes-sur-la-virilite-la-force-physique-ou-l-agressivite_6814411_1650684.html",
+   "links": [
+    "<link rel=\"manifest\" href=\"/manifest.json\">",
+    "<link rel=\"shortcut icon\" href=\"https://www.lemonde.fr/bucket/resources/front/img/logos/favicon.e92b44c2b7f5c147.ico\">",
+    "<link rel=\"apple-touch-icon\" type=\"image/png\" sizes=\"180x180\" href=\"/bucket/resources/front/static/img/logos/pwa-180.png\">",
+    "<link rel=\"icon\" type=\"image/png\" sizes=\"180x180\" href=\"/bucket/resources/front/static/img/logos/pwa-180.png\">"
+   ],
+   "expected": "https://www.lemonde.fr/bucket/resources/front/static/img/logos/pwa-180.png"
+  },
+  {
+   "name": "news-npr",
+   "url": "https://www.npr.org/2026/11/30/nx-s1-6051336/dream-science-analysis-mind-conscious",
+   "links": [
+    "<link rel=\"apple-touch-icon\" sizes=\"180x180\" href=\"https://media.npr.org/chrome/favicon/favicon-180x180.png\">",
+    "<link rel=\"shortcut icon\" href=\"https://media.npr.org/chrome/favicon/favicon.ico\">",
+    "<link rel=\"icon\" sizes=\"96x96\" href=\"https://media.npr.org/chrome/favicon/favicon-96x96.png\">",
+    "<link rel=\"icon\" sizes=\"48x48\" href=\"https://media.npr.org/chrome/favicon/favicon-48x48.png\">",
+    "<link rel=\"icon\" sizes=\"32x32\" href=\"https://media.npr.org/chrome/favicon/favicon-32x32.png\">",
+    "<link rel=\"icon\" sizes=\"16x16\" href=\"https://media.npr.org/chrome/favicon/favicon-16x16.png\">"
+   ],
+   "expected": "https://media.npr.org/chrome/favicon/favicon-180x180.png"
+  },
+  {
+   "name": "news-quanta",
+   "url": "https://www.quantamagazine.org/novel-experiments-expand-the-hunt-for-ultralight-dark-matter-20261125/",
+   "links": [
+    "<link rel=\"icon\" href=\"https://www.quantamagazine.org/wp-content/themes/quanta2024/frontend/images/favicon.png\">",
+    "<link rel=\"apple-touch-icon\" href=\"https://www.quantamagazine.org/wp-content/themes/quanta2024/frontend/images/apple-touch-icon.png\">"
+   ],
+   "expected": "https://www.quantamagazine.org/wp-content/themes/quanta2024/frontend/images/apple-touch-icon.png"
+  },
+  {
+   "name": "news-scientificamerican",
+   "url": "https://www.scientificamerican.com/article/amateur-astronomers-and-ai-spot-a-potential-dwarf-planet/",
+   "links": [
+    "<link rel=\"icon shortcut\" href=\"/static/favicon.ico\">"
+   ],
+   "expected": "https://www.scientificamerican.com/static/favicon.ico"
+  },
+  {
+   "name": "news-spiegel",
+   "url": "https://www.spiegel.de/wissenschaft/natur/haustiere-ein-hund-kann-deine-angst-riechen-das-stimmt-wirklich-a-75a5e3eb-f317-4bc1-ab1c-0ac275ca2265",
+   "links": [
+    "<link rel=\"manifest\" href=\"https://www.spiegel.de/public/spon/json/manifest.json\">",
+    "<link rel=\"shortcut icon\" href=\"https://cdn.prod.www.spiegel.de/public/spon/images/icons/favicon.ico\" type=\"image/ico\">",
+    "<link rel=\"apple-touch-icon\" sizes=\"57x57\" href=\"https://cdn.prod.www.spiegel.de/public/spon/images/icons/touch-icon.png\">",
+    "<link rel=\"apple-touch-icon\" sizes=\"72x72\" href=\"https://cdn.prod.www.spiegel.de/public/spon/images/icons/touch-icon72.png\">",
+    "<link rel=\"apple-touch-icon\" sizes=\"76x76\" href=\"https://cdn.prod.www.spiegel.de/public/spon/images/icons/touch-icon76.png\">",
+    "<link rel=\"apple-touch-icon\" sizes=\"114x114\" href=\"https://cdn.prod.www.spiegel.de/public/spon/images/icons/touch-icon114.png\">",
+    "<link rel=\"apple-touch-icon\" sizes=\"120x120\" href=\"https://cdn.prod.www.spiegel.de/public/spon/images/icons/touch-icon120.png\">",
+    "<link rel=\"apple-touch-icon\" sizes=\"144x144\" href=\"https://cdn.prod.www.spiegel.de/public/spon/images/icons/touch-icon144.png\">",
+    "<link rel=\"apple-touch-icon\" sizes=\"152x152\" href=\"https://cdn.prod.www.spiegel.de/public/spon/images/icons/touch-icon152.png\">",
+    "<link rel=\"apple-touch-icon\" sizes=\"180x180\" href=\"https://cdn.prod.www.spiegel.de/public/spon/images/icons/touch-icon180.png\">"
+   ],
+   "expected": "https://cdn.prod.www.spiegel.de/public/spon/images/icons/touch-icon144.png"
+  },
+  {
+   "name": "news-theconversation",
+   "url": "https://theconversation.com/dreaming-of-better-sleep-personalised-mathematical-modelling-may-help-turn-that-dream-into-reality-296324",
+   "links": [
+    "<link rel=\"icon\" sizes=\"192x192\" href=\"https://cdn.theconversation.com/static/tc/logos/web-app-logo-192x192-2d05bdd6de6328146de80245d4685946.png\">",
+    "<link rel=\"shortcut icon\" href=\"https://cdn.theconversation.com/static/tc/logos/favicon-cdcdc0dd51ffe5238483c3f27fd2eb57.ico\">",
+    "<link rel=\"apple-touch-icon\" href=\"https://images.theconversation.com/files/581997/original/9275d5c0-7dd5-4ddf-b50b-98d537e016f4.png\">",
+    "<link rel=\"manifest\" href=\"/manifest.json\">"
+   ],
+   "expected": "https://images.theconversation.com/files/581997/original/9275d5c0-7dd5-4ddf-b50b-98d537e016f4.png"
+  },
+  {
+   "name": "news-washingtonpost",
+   "url": "https://www.washingtonpost.com/science/2026/11/28/i-study-dog-genetics-breeding-health-can-come-with-hidden-risks/",
+   "links": [
+    "<link rel=\"icon\" href=\"https://www.washingtonpost.com/favicon.svg\" type=\"image/svg+xml\">",
+    "<link rel=\"icon\" href=\"https://www.washingtonpost.com/touch-icon-iphone.png\" type=\"image/png\">"
+   ],
+   "expected": "https://www.washingtonpost.com/favicon.svg"
+  },
+  {
+   "name": "news-wired",
+   "url": "https://www.wired.com/story/best-cyber-monday-deals-11-30-2026/",
+   "links": [
+    "<link rel=\"icon\" href=\"https://www.wired.com/verso/static/wired-us/assets/favicon.ico\">",
+    "<link rel=\"shortcut icon\" href=\"https://www.wired.com/verso/static/wired-us/assets/favicon.ico\" type=\"image/x-icon\">",
+    "<link rel=\"apple-touch-icon\" href=\"https://www.wired.com/verso/static/wired-us/assets/favicon.ico\">",
+    "<link rel=\"apple-touch-icon-precomposed\" href=\"https://www.wired.com/verso/static/wired-us/assets/favicon.ico\">"
+   ],
+   "expected": "https://www.wired.com/verso/static/wired-us/assets/favicon.ico"
+  },
+  {
+   "name": "openalex-doi-landing",
+   "url": "https://elifesciences.org/articles/05005",
+   "links": [
+    "<link rel=\"apple-touch-icon\" sizes=\"57x57\" href=\"/assets/favicons/apple-touch-icon-57x57.d96e6759.png\">",
+    "<link rel=\"apple-touch-icon\" sizes=\"60x60\" href=\"/assets/favicons/apple-touch-icon-60x60.e724991b.png\">",
+    "<link rel=\"apple-touch-icon\" sizes=\"72x72\" href=\"/assets/favicons/apple-touch-icon-72x72.d3581ef4.png\">",
+    "<link rel=\"apple-touch-icon\" sizes=\"76x76\" href=\"/assets/favicons/apple-touch-icon-76x76.4dfd7c4e.png\">",
+    "<link rel=\"apple-touch-icon\" sizes=\"114x114\" href=\"/assets/favicons/apple-touch-icon-114x114.bc159883.png\">",
+    "<link rel=\"apple-touch-icon\" sizes=\"120x120\" href=\"/assets/favicons/apple-touch-icon-120x120.8f43a0df.png\">",
+    "<link rel=\"apple-touch-icon\" sizes=\"144x144\" href=\"/assets/favicons/apple-touch-icon-144x144.0a33d19e.png\">",
+    "<link rel=\"apple-touch-icon\" sizes=\"152x152\" href=\"/assets/favicons/apple-touch-icon-152x152.8124b596.png\">",
+    "<link rel=\"apple-touch-icon\" sizes=\"180x180\" href=\"/assets/favicons/apple-touch-icon-180x180.7dd4e110.png\">",
+    "<link rel=\"icon\" type=\"image/svg+xml\" href=\"/assets/favicons/favicon.e086b7f6.svg\">",
+    "<link rel=\"icon\" type=\"image/png\" sizes=\"32x32\" href=\"/assets/favicons/favicon-32x32.2d1d747e.png\">",
+    "<link rel=\"icon\" type=\"image/png\" sizes=\"192x192\" href=\"/assets/favicons/android-chrome-192x192.9d5990c2.png\">",
+    "<link rel=\"icon\" type=\"image/png\" sizes=\"16x16\" href=\"/assets/favicons/favicon-16x16.f844b4f4.png\">",
+    "<link rel=\"shortcut icon\" href=\"/assets/favicons/favicon.fd15987c.ico\">",
+    "<link rel=\"manifest\" href=\"/assets/favicons/manifest.52db674a.json\">"
+   ],
+   "expected": "https://elifesciences.org/assets/favicons/favicon.e086b7f6.svg"
+  },
+  {
+   "name": "oup-article",
+   "url": "https://academic.oup.com/biomet/article/82/4/669/251647",
+   "links": [
+    "<link rel=\"apple-touch-icon\" sizes=\"180x180\" href=\"//oup.silverchair-cdn.com/UI/app/img/v-639284082057239158/apple-touch-icon.png\">",
+    "<link rel=\"icon\" type=\"image/png\" href=\"//oup.silverchair-cdn.com/UI/app/img/v-639284082057787928/favicon-32x32.png\" sizes=\"32x32\">",
+    "<link rel=\"icon\" type=\"image/png\" href=\"//oup.silverchair-cdn.com/UI/app/img/v-639284082057487942/favicon-16x16.png\" sizes=\"16x16\">",
+    "<link rel=\"mask-icon\" href=\"//oup.silverchair-cdn.com/UI/app/img/v-639284082059322612/safari-pinned-tab.svg\" color=\"#001C54\">",
+    "<link rel=\"icon\" href=\"//oup.silverchair-cdn.com/UI/app/img/v-639284082057887943/favicon.ico\" sizes=\"32x32\">",
+    "<link rel=\"manifest\" href=\"//oup.silverchair-cdn.com/UI/app/img/v-639284082058773385/manifest.json\">"
+   ],
+   "expected": "https://oup.silverchair-cdn.com/UI/app/img/v-639284082057239158/apple-touch-icon.png"
+  },
+  {
+   "name": "plos-article",
+   "url": "https://journals.plos.org/plosmedicine/article?id=10.1371/journal.pmed.0020124",
+   "links": [
+    "<link rel=\"shortcut icon\" href=\"/resource/img/favicon.ico\" type=\"image/x-icon\">"
+   ],
+   "expected": "https://journals.plos.org/resource/img/favicon.ico"
+  },
+  {
+   "name": "pmc-article",
+   "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC1182327/",
+   "links": [
+    "<link rel=\"apple-touch-icon\" sizes=\"180x180\" href=\"https://cdn.ncbi.nlm.nih.gov/pmc/pd-medc-pmc-cloudpmc-viewer/production/9b1d9d87/var/data/static/img/favicons/apple-touch-icon.png\">",
+    "<link rel=\"icon\" type=\"image/png\" sizes=\"48x48\" href=\"https://cdn.ncbi.nlm.nih.gov/pmc/pd-medc-pmc-cloudpmc-viewer/production/9b1d9d87/var/data/static/img/favicons/favicon-48x48.png\">",
+    "<link rel=\"icon\" type=\"image/png\" sizes=\"32x32\" href=\"https://cdn.ncbi.nlm.nih.gov/pmc/pd-medc-pmc-cloudpmc-viewer/production/9b1d9d87/var/data/static/img/favicons/favicon-32x32.png\">",
+    "<link rel=\"icon\" type=\"image/png\" sizes=\"16x16\" href=\"https://cdn.ncbi.nlm.nih.gov/pmc/pd-medc-pmc-cloudpmc-viewer/production/9b1d9d87/var/data/static/img/favicons/favicon-16x16.png\">",
+    "<link rel=\"manifest\" href=\"https://cdn.ncbi.nlm.nih.gov/pmc/pd-medc-pmc-cloudpmc-viewer/production/9b1d9d87/var/data/static/img/favicons/site.webmanifest\">",
+    "<link rel=\"mask-icon\" href=\"https://cdn.ncbi.nlm.nih.gov/pmc/pd-medc-pmc-cloudpmc-viewer/production/9b1d9d87/var/data/static/img/favicons/safari-pinned-tab.svg\" color=\"#0071bc\">"
+   ],
+   "expected": "https://cdn.ncbi.nlm.nih.gov/pmc/pd-medc-pmc-cloudpmc-viewer/production/9b1d9d87/var/data/static/img/favicons/apple-touch-icon.png"
+  },
+  {
+   "name": "pnas-article",
+   "url": "https://www.pnas.org/doi/abs/10.1073/pnas.79.8.2554",
+   "links": [
+    "<link rel=\"icon\" href=\"/products/pnas/releasedAssets/images/favicon/favicon-f7229df5ea4aa1e206bbb00228dc8de4.ico\" type=\"image/x-icon\">"
+   ],
+   "expected": "https://www.pnas.org/products/pnas/releasedAssets/images/favicon/favicon-f7229df5ea4aa1e206bbb00228dc8de4.ico"
+  },
+  {
+   "name": "pubmed-record",
+   "url": "https://pubmed.ncbi.nlm.nih.gov/31978945/",
+   "links": [],
+   "expected": "https://pubmed.ncbi.nlm.nih.gov/favicon.ico"
+  },
+  {
+   "name": "sage-article",
+   "url": "https://journals.sagepub.com/doi/10.1177/0956797611417632",
+   "links": [
+    "<link rel=\"shortcut icon\" type=\"image/png\" href=\"/pb-assets/Icons/sj-favicon-1685528515030.png\">",
+    "<link rel=\"apple-touch-icon\" href=\"/pb-assets/Icons/sj-apple-touch-1685528515257.png\">"
+   ],
+   "expected": "https://journals.sagepub.com/pb-assets/Icons/sj-apple-touch-1685528515257.png"
+  },
+  {
+   "name": "science-article",
+   "url": "https://www.science.org/doi/10.1126/science.aac4716",
+   "links": [
+    "<link rel=\"icon\" href=\"/products/aaas/releasedAssets/images/favicon/favicon-2e8a2b125385ae5ae8b5890099c6f845.ico\" type=\"image/x-icon\">",
+    "<link rel=\"icon\" href=\"/products/aaas/releasedAssets/images/favicon/favicon-16x16-93a3ddc0ff5a9069e65a9b6a84e0dd1b.png\" type=\"image/png\" sizes=\"16x16\">",
+    "<link rel=\"icon\" href=\"/products/aaas/releasedAssets/images/favicon/favicon-32x32-da7530e24672f255e6c1269e845c61a0.png\" type=\"image/png\" sizes=\"32x32\">",
+    "<link rel=\"apple-touch-icon\" href=\"/products/aaas/releasedAssets/images/favicon/touch-icon-ipad-f07fc248077d69452cf6ab09c7df85db.png\" sizes=\"152x152\">",
+    "<link rel=\"apple-touch-icon\" href=\"/products/aaas/releasedAssets/images/favicon/touch-icon-iphone-retina-v2-c2122c3927d48388693f76df982eab90.png\" sizes=\"180x180\">",
+    "<link rel=\"apple-touch-icon\" href=\"/products/aaas/releasedAssets/images/favicon/touch-icon-ipad-retina-7ab15a896e9d26885a8e8406bcf95ea5.png\" sizes=\"167x167\">",
+    "<link href=\"//www.science.org/apple-touch-icon.png\" rel=\"apple-touch-icon\">",
+    "<link href=\"//www.science.org/apple-touch-icon-precomposed.png\" rel=\"apple-touch-icon\">",
+    "<link href=\"//www.science.org/pb-assets/images/logos/apple-touch-icon-120x120.png\" rel=\"apple-touch-icon\" sizes=\"120x120\">",
+    "<link href=\"//www.science.org/pb-assets/images/logos/apple-touch-icon-120x120-precomposed.png\" rel=\"apple-touch-icon\" sizes=\"120x120\">",
+    "<link rel=\"manifest\" href=\"/pb-assets/app-manifest/manifest-1706125904470.json\">"
+   ],
+   "expected": "https://www.science.org/products/aaas/releasedAssets/images/favicon/touch-icon-ipad-f07fc248077d69452cf6ab09c7df85db.png"
+  },
+  {
+   "name": "sciencedirect-article",
+   "url": "https://www.sciencedirect.com/science/article/pii/S0092867420302294",
+   "links": [
+    "<link href=\"https://sdfestaticassets-eu-west-1.sciencedirectassets.com/shared-assets/103/images/favSD.ico\" rel=\"icon\" type=\"image/x-icon\">"
+   ],
+   "expected": "https://sdfestaticassets-eu-west-1.sciencedirectassets.com/shared-assets/103/images/favSD.ico"
+  },
+  {
+   "name": "semantic-scholar",
+   "url": "https://www.semanticscholar.org/paper/204e3073870fae3d05bcbc2f6a8e263d9b72e776",
+   "links": [],
+   "expected": "https://www.semanticscholar.org/favicon.ico"
+  },
+  {
+   "name": "springer-article",
+   "url": "https://link.springer.com/article/10.1007/s11192-019-03114-y",
+   "links": [
+    "<link rel=\"apple-touch-icon\" sizes=\"180x180\" href=\"/oscar-static/img/favicons/darwin/apple-touch-icon-6ef0829b9c.png\">",
+    "<link rel=\"icon\" type=\"image/png\" sizes=\"192x192\" href=\"/oscar-static/img/favicons/darwin/android-chrome-192x192.png\">",
+    "<link rel=\"icon\" type=\"image/png\" sizes=\"32x32\" href=\"/oscar-static/img/favicons/darwin/favicon-32x32.png\">",
+    "<link rel=\"icon\" type=\"image/png\" sizes=\"16x16\" href=\"/oscar-static/img/favicons/darwin/favicon-16x16.png\">",
+    "<link rel=\"shortcut icon\" data-test=\"shortcut-icon\" href=\"/oscar-static/img/favicons/darwin/favicon-de0c289efe.ico\">"
+   ],
+   "expected": "https://link.springer.com/oscar-static/img/favicons/darwin/apple-touch-icon-6ef0829b9c.png"
+  },
+  {
+   "name": "springer-book",
+   "url": "https://link.springer.com/book/10.1007/978-0-387-84858-7",
+   "links": [
+    "<link rel=\"apple-touch-icon\" sizes=\"180x180\" href=\"/oscar-static/img/favicons/darwin/apple-touch-icon-6ef0829b9c.png\">",
+    "<link rel=\"icon\" type=\"image/png\" sizes=\"192x192\" href=\"/oscar-static/img/favicons/darwin/android-chrome-192x192.png\">",
+    "<link rel=\"icon\" type=\"image/png\" sizes=\"32x32\" href=\"/oscar-static/img/favicons/darwin/favicon-32x32.png\">",
+    "<link rel=\"icon\" type=\"image/png\" sizes=\"16x16\" href=\"/oscar-static/img/favicons/darwin/favicon-16x16.png\">",
+    "<link rel=\"shortcut icon\" data-test=\"shortcut-icon\" href=\"/oscar-static/img/favicons/darwin/favicon-de0c289efe.ico\">"
+   ],
+   "expected": "https://link.springer.com/oscar-static/img/favicons/darwin/apple-touch-icon-6ef0829b9c.png"
+  },
+  {
+   "name": "ssrn-paper",
+   "url": "https://papers.ssrn.com/sol3/papers.cfm?abstract_id=3503330",
+   "links": [],
+   "expected": "https://papers.ssrn.com/favicon.ico"
+  },
+  {
+   "name": "stanford-encyclopedia",
+   "url": "https://plato.stanford.edu/entries/causation-counterfactual/",
+   "links": [],
+   "expected": "https://plato.stanford.edu/favicon.ico"
+  },
+  {
+   "name": "substack-post",
+   "url": "https://www.astralcodexten.com/p/heuristics-that-almost-always-work",
+   "links": [
+    "<link rel=\"shortcut icon\" href=\"https://substackcdn.com/image/fetch/$s_!DnrS!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fbucketeer-e05bbc84-baa3-437e-9518-adb32be77984.s3.amazonaws.com%2Fpublic%2Fimages%2F8c00a032-defa-44b7-9ab7-b7cc6d88db75%2Ffavicon.ico\">",
+    "<link rel=\"icon\" type=\"image/png\" sizes=\"16x16\" href=\"https://substackcdn.com/image/fetch/$s_!CTe-!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fbucketeer-e05bbc84-baa3-437e-9518-adb32be77984.s3.amazonaws.com%2Fpublic%2Fimages%2F8c00a032-defa-44b7-9ab7-b7cc6d88db75%2Ffavicon-16x16.png\">",
+    "<link rel=\"icon\" type=\"image/png\" sizes=\"32x32\" href=\"https://substackcdn.com/image/fetch/$s_!kumD!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fbucketeer-e05bbc84-baa3-437e-9518-adb32be77984.s3.amazonaws.com%2Fpublic%2Fimages%2F8c00a032-defa-44b7-9ab7-b7cc6d88db75%2Ffavicon-32x32.png\">",
+    "<link rel=\"apple-touch-icon\" sizes=\"57x57\" href=\"https://substackcdn.com/image/fetch/$s_!QZP2!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fbucketeer-e05bbc84-baa3-437e-9518-adb32be77984.s3.amazonaws.com%2Fpublic%2Fimages%2F8c00a032-defa-44b7-9ab7-b7cc6d88db75%2Fapple-touch-icon-57x57.png\">",
+    "<link rel=\"apple-touch-icon\" sizes=\"60x60\" href=\"https://substackcdn.com/image/fetch/$s_!26EA!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fbucketeer-e05bbc84-baa3-437e-9518-adb32be77984.s3.amazonaws.com%2Fpublic%2Fimages%2F8c00a032-defa-44b7-9ab7-b7cc6d88db75%2Fapple-touch-icon-60x60.png\">",
+    "<link rel=\"apple-touch-icon\" sizes=\"72x72\" href=\"https://substackcdn.com/image/fetch/$s_!dwEh!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fbucketeer-e05bbc84-baa3-437e-9518-adb32be77984.s3.amazonaws.com%2Fpublic%2Fimages%2F8c00a032-defa-44b7-9ab7-b7cc6d88db75%2Fapple-touch-icon-72x72.png\">",
+    "<link rel=\"apple-touch-icon\" sizes=\"76x76\" href=\"https://substackcdn.com/image/fetch/$s_!6-m8!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fbucketeer-e05bbc84-baa3-437e-9518-adb32be77984.s3.amazonaws.com%2Fpublic%2Fimages%2F8c00a032-defa-44b7-9ab7-b7cc6d88db75%2Fapple-touch-icon-76x76.png\">",
+    "<link rel=\"apple-touch-icon\" sizes=\"114x114\" href=\"https://substackcdn.com/image/fetch/$s_!VbOy!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fbucketeer-e05bbc84-baa3-437e-9518-adb32be77984.s3.amazonaws.com%2Fpublic%2Fimages%2F8c00a032-defa-44b7-9ab7-b7cc6d88db75%2Fapple-touch-icon-114x114.png\">",
+    "<link rel=\"apple-touch-icon\" sizes=\"120x120\" href=\"https://substackcdn.com/image/fetch/$s_!p2wY!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fbucketeer-e05bbc84-baa3-437e-9518-adb32be77984.s3.amazonaws.com%2Fpublic%2Fimages%2F8c00a032-defa-44b7-9ab7-b7cc6d88db75%2Fapple-touch-icon-120x120.png\">",
+    "<link rel=\"apple-touch-icon\" sizes=\"144x144\" href=\"https://substackcdn.com/image/fetch/$s_!SYW3!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fbucketeer-e05bbc84-baa3-437e-9518-adb32be77984.s3.amazonaws.com%2Fpublic%2Fimages%2F8c00a032-defa-44b7-9ab7-b7cc6d88db75%2Fapple-touch-icon-144x144.png\">",
+    "<link rel=\"apple-touch-icon\" sizes=\"152x152\" href=\"https://substackcdn.com/image/fetch/$s_!QgcX!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fbucketeer-e05bbc84-baa3-437e-9518-adb32be77984.s3.amazonaws.com%2Fpublic%2Fimages%2F8c00a032-defa-44b7-9ab7-b7cc6d88db75%2Fapple-touch-icon-152x152.png\">",
+    "<link rel=\"apple-touch-icon\" sizes=\"167x167\" href=\"https://substackcdn.com/image/fetch/$s_!LilR!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fbucketeer-e05bbc84-baa3-437e-9518-adb32be77984.s3.amazonaws.com%2Fpublic%2Fimages%2F8c00a032-defa-44b7-9ab7-b7cc6d88db75%2Fapple-touch-icon-167x167.png\">",
+    "<link rel=\"apple-touch-icon\" sizes=\"180x180\" href=\"https://substackcdn.com/image/fetch/$s_!spaR!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fbucketeer-e05bbc84-baa3-437e-9518-adb32be77984.s3.amazonaws.com%2Fpublic%2Fimages%2F8c00a032-defa-44b7-9ab7-b7cc6d88db75%2Fapple-touch-icon-180x180.png\">",
+    "<link rel=\"apple-touch-icon\" sizes=\"1024x1024\" href=\"https://substackcdn.com/image/fetch/$s_!o6Of!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fbucketeer-e05bbc84-baa3-437e-9518-adb32be77984.s3.amazonaws.com%2Fpublic%2Fimages%2F8c00a032-defa-44b7-9ab7-b7cc6d88db75%2Fapple-touch-icon-1024x1024.png\">"
+   ],
+   "expected": "https://substackcdn.com/image/fetch/$s_!SYW3!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fbucketeer-e05bbc84-baa3-437e-9518-adb32be77984.s3.amazonaws.com%2Fpublic%2Fimages%2F8c00a032-defa-44b7-9ab7-b7cc6d88db75%2Fapple-touch-icon-144x144.png"
+  },
+  {
+   "name": "tandf-article",
+   "url": "https://www.tandfonline.com/doi/abs/10.1080/01621459.1958.10501452",
+   "links": [],
+   "expected": "https://www.tandfonline.com/favicon.ico"
+  },
+  {
+   "name": "ted-talk",
+   "url": "https://www.ted.com/talks/brene_brown_the_power_of_vulnerability",
+   "links": [
+    "<link rel=\"apple-touch-icon\" href=\"/apple-touch-icon.png\" data-next-head=\"\">",
+    "<link rel=\"apple-touch-icon-precomposed\" href=\"/apple-touch-icon-precomposed.png\" data-next-head=\"\">",
+    "<link rel=\"icon\" href=\"/favicon.ico\" sizes=\"32x32\" data-next-head=\"\">",
+    "<link rel=\"icon\" href=\"/icon.svg\" type=\"image/svg+xml\" data-next-head=\"\">",
+    "<link rel=\"mask-icon\" href=\"/mask-icon.svg\" color=\"#EB0028\" sizes=\"any\" data-next-head=\"\">"
+   ],
+   "expected": "https://www.ted.com/icon.svg"
+  },
+  {
+   "name": "vimeo-video",
+   "url": "https://vimeo.com/76979871",
+   "links": [
+    "<link rel=\"mask-icon\" href=\"https://f.vimeocdn.com/svg/legacy_view_support/iris_icon_v_64.svg\" color=\"#17272e\">",
+    "<link rel=\"shortcut icon\" href=\"https://f.vimeocdn.com/images_v6/favicon.ico\">"
+   ],
+   "expected": "https://f.vimeocdn.com/images_v6/favicon.ico"
+  },
+  {
+   "name": "who-report",
+   "url": "https://www.who.int/publications/i/item/9789240037069",
+   "links": [
+    "<link rel=\"shortcut icon\" href=\"/favicon.ico\">",
+    "<link rel=\"manifest\" href=\"/manifest.json\">",
+    "<link rel=\"apple-touch-icon\" href=\"/apple-touch-icon-precomposed.png\">"
+   ],
+   "expected": "https://www.who.int/apple-touch-icon-precomposed.png"
+  },
+  {
+   "name": "wikipedia-article",
+   "url": "https://en.wikipedia.org/wiki/Citation",
+   "links": [
+    "<link rel=\"apple-touch-icon\" href=\"/static/apple-touch/wikipedia.png\">",
+    "<link rel=\"icon\" href=\"/static/favicon/wikipedia.ico\">"
+   ],
+   "expected": "https://en.wikipedia.org/static/apple-touch/wikipedia.png"
+  },
+  {
+   "name": "wiley-article",
+   "url": "https://onlinelibrary.wiley.com/doi/10.1111/j.1540-6261.1952.tb01525.x",
+   "links": [
+    "<link rel=\"shortcut icon\" href=\"/favicon.ico\">"
+   ],
+   "expected": "https://onlinelibrary.wiley.com/favicon.ico"
+  },
+  {
+   "name": "youtube-video",
+   "url": "https://www.youtube.com/watch?v=aircAruvnKk",
+   "links": [
+    "<link rel=\"shortcut icon\" href=\"https://www.youtube.com/s/desktop/c52980d1/img/favicon.ico\" type=\"image/x-icon\">",
+    "<link rel=\"icon\" href=\"https://www.youtube.com/s/desktop/c52980d1/img/favicon_32x32.png\" sizes=\"32x32\">",
+    "<link rel=\"icon\" href=\"https://www.youtube.com/s/desktop/c52980d1/img/favicon_48x48.png\" sizes=\"48x48\">",
+    "<link rel=\"icon\" href=\"https://www.youtube.com/s/desktop/c52980d1/img/favicon_96x96.png\" sizes=\"96x96\">",
+    "<link rel=\"icon\" href=\"https://www.youtube.com/s/desktop/c52980d1/img/favicon_144x144.png\" sizes=\"144x144\">",
+    "<link rel=\"manifest\" href=\"/manifest.webmanifest\" crossorigin=\"use-credentials\">"
+   ],
+   "expected": "https://www.youtube.com/s/desktop/c52980d1/img/favicon_144x144.png"
+  },
+  {
+   "name": "zenodo-record",
+   "url": "https://zenodo.org/records/1234",
+   "links": [],
+   "expected": "https://zenodo.org/favicon.ico"
+  }
+ ]
+}

@@ -32,6 +32,7 @@ import { secrets as secretStore } from "./services/setup";
 import { AppSettingsStore, appInfo } from "./app-settings";
 import { SpellingService, spellingEnv } from "./spelling";
 import { DEFAULT_SPELLING } from "../shared/spelling";
+import { NATIVE_ACCELERATORS } from "../shared/command-keys";
 import { downloadPdf } from "./download-pdf";
 import { dismissOnBlur, dismissOnMove, relayDismiss } from "./dismiss-relay";
 import { LinkedFolders } from "./linked-folders";
@@ -45,8 +46,20 @@ import { registerAddFromSource } from "./add-from-source";
 import { registerAgent } from "./agent-ipc";
 import { Registry, type WorkspaceInfo } from "./workspaces";
 import { OfficeActions } from "./office-actions";
+import { ActionCatalogueService } from "./actions";
+import { MainPlugins } from "./app-plugins";
+import { WorkspaceActions, requireWorkspaceActionOwner } from "./actions-workspace";
+import { commandNotifications } from "./actions-events";
+import { registerActionIpc } from "./actions-ipc";
+import { RendererActionRouter, registerRendererActionReplies, rendererActionTarget } from "./actions-routing";
+import { UiActions, type UiWindowHost } from "./actions-ui";
+import { openDialogOptions, saveDialogOptions, type OsOpenDialog, type OsSaveDialog } from "../shared/actions-os";
+import { paneHistoryEntry as paneEntry, stepPaneHistory } from "./actions-pane-history";
+import { groupLayoutActions } from "./actions-group-layout";
+import { tabLayoutActions } from "./actions-tab-layout";
+import { requireUiOpenTarget, uiWindowSnapshot } from "./actions-shell";
 import { OfficeHost, WORD_EXTENSIONS, PRESENTATION_EXTENSIONS, isDocumentPath, isPresentationPath, officeKind, type OfficeKind } from "./office-host";
-import { coldViewers, databaseResidencies, DatabaseResidencyController } from "./viewer-residency";
+import { coldViewers, databaseResidencies, databaseResidencyAction, DatabaseResidencyController } from "./viewer-residency";
 import { databaseRowReveal } from "./database-row-reveal";
 import { DocumentFiles, READ_ONLY_DOCUMENT, type AutosaveResult } from "./document-files";
 import { OpenFileQueue, addFilesToWorkspace, clipboardFilePaths, duplicateFiles, filePathsPlist, renameFile } from "./workspace-drop";
@@ -107,10 +120,7 @@ import {
   neighbourGroup,
   newTabGroup,
   normalizeTabs,
-  pinWorkspaceTab,
-  reorderWorkspaceTab,
   replaceWorkspaceView,
-  setGroupSizes,
   shownTabs,
   singleWorkspaceTab,
   splitWorkspaceTab,
@@ -197,6 +207,8 @@ type OwnedView = {
   searchPreviewOwner?: string;
   sharedSearchNavigation?: boolean;
   dirty?: boolean;
+  /** A source page's site icon (`key-media://icons/…`), shown in its tab. */
+  icon?: string;
   workspaceId?: string;
   source?: any;
   searchTarget?: any;
@@ -245,6 +257,10 @@ function liveShells() {
 function shellBySender(sender: number) {
   return liveShells().find((w) => w.window.webContents.id === sender);
 }
+const rendererActionRouter = new RendererActionRouter(windowId => {
+  const shell = liveShells().find(shell => shell.window.id === windowId);
+  return shell && rendererActionTarget(shell.window);
+});
 /** What a reader's panel shows: the source's details and note, or the PDF's references. */
 type PanelTab = "details" | "references" | "highlights";
 const panelTab = (value: unknown): PanelTab | undefined => (value === "details" || value === "references" || value === "highlights" ? value : undefined);
@@ -289,10 +305,9 @@ function focusedShell(): ShellWindow {
   );
 }
 let registry: Registry;
-const databaseResidency = new DatabaseResidencyController(({ workspaceId, id, state }) =>
-  registry.invoke("store_database_residency", { databaseId: id, state }, workspaceId));
+const databaseResidency = new DatabaseResidencyController(databaseResidencyAction((name, params) => actionCatalogue.run(name, params)));
 function syncDatabaseResidency() {
-  if (!registry) return;
+  if (!registry || !actionCatalogue) return;
   const shown = new Set(liveShells().flatMap(shell => shownViewIds(shell)));
   databaseResidency.update(databaseResidencies(residentViewers(), shown));
 }
@@ -309,6 +324,8 @@ function residentViewers() {
 let officeHost: OfficeHost;
 /** The office actions (main/office-actions.ts): the host's and Key's, for the UI and the menus. */
 let officeActions: OfficeActions;
+let actionCatalogue: ActionCatalogueService;
+const appPlugins = new MainPlugins();
 /** Documents' files: autosave, another app's changes, new documents' place (main/document-files.ts). */
 let documents: DocumentFiles;
 /** Decks being presented (main/slide-show.ts). */
@@ -536,7 +553,7 @@ function viewSummary(id: string) {
     back: v?.back?.map((e) => e.title).slice(-3),
     forward: v?.forward?.at(-1)?.title,
     nav: v?.nav,
-    favicon: v?.web?.favicon,
+    favicon: v?.web?.favicon ?? v?.icon,
     web: v?.web && {
       // A page that came through a library proxy is shown by its own address.
       host: hostLabel(properUrlOf(v.web.url)),
@@ -560,6 +577,7 @@ function snapshot(w: ShellWindow) {
   const state = w.state;
   return {
     windowId: w.id,
+    actionWindowId: w.window.id,
     workspaceId: w.workspaceId,
     windowCount: liveShells().length,
     /** Which workspaces other windows show, for the switcher. */
@@ -585,32 +603,302 @@ function snapshot(w: ShellWindow) {
     activeViewId: activeViewId(w),
   };
 }
-/** Review commands that only read: everything else changes a review and tells its tabs. */
-const REVIEW_READS = new Set([
-  "review_list", "review_get", "review_stamp", "review_record", "review_queue", "review_records", "review_pairs", "review_prisma", "review_studies",
-  "review_extraction", "review_outcomes", "review_analyse", "review_export", "review_audit", "review_db_runs", "review_preview_file", "review_template_read",
-  "review_form_templates", "review_criteria_suggestions", "review_protocol_impact", "review_duplicates", "review_fulltexts", "review_fulltext_match",
-  "review_fulltext_csv_read", "review_fulltext_info", "review_fulltext_bytes", "review_parse_selection", "review_form_preview", "review_agreement",
-  "review_ai_request", "review_ai_extract_request", "review_lookup",
-  // Linked records and the library (reads).
-  "review_link_diff", "review_link_pending", "review_link_suggestions", "review_link_suggestions_for_source", "review_link_changes", "review_highlights", "review_reader_follow",
-  // std-B: citation searching, AI use, conduct checks, extraction pilots, contacts (reads).
-  "review_chase_view", "review_chase_status", "review_chase_start", "review_chase_cancel", "review_ai_use", "review_conduct", "review_xpilots", "review_contacts",
-  // std-A: reporting reads
-  "review_checklist", "review_protocol_doc", "review_search_report", "review_report_export",
-  "review_ai_request", "review_ai_extract_request", "review_fulltext_check", "review_links_for_source",
-  // std-C: risk of bias and certainty reads (key_review::certainty::READS).
-  "review_rob_tools", "review_rob_overview", "review_rob_assessment", "review_rob_plots", "review_rob_analyse", "review_grade_overview", "review_grade_outcome", "review_grade_preview", "review_grade_sof",
-  // std-D: advanced synthesis, conversions and exports.
-  "review_moderators", "review_synthesis", "review_convert", "review_conversion_kinds", "review_export_r", "review_revman_export", "review_revman_check",
-  "review_studies_export", "review_bundle", "review_migrate_preview",
-]);
-/** Review commands that may change the library too (a full text shared with a linked source). */
-/** Library writes a review linked to a source must hear of (its file, a merge, the trash). */
-const LIBRARY_FILE_WRITES = new Set(["store_attach_file", "store_full_text_add", "store_full_text_primary", "store_full_text_remove", "store_trash", "store_restore", "store_merge_sources", "store_merge_exact", "store_delete"]);
-const REVIEW_LIBRARY_WRITES = new Set(["review_fulltext_attach", "review_fulltext_detach", "review_fulltext_reconcile", "review_fulltext_to_library", "review_link_library", "review_links_refresh",
-  // Linked records (review_commands/library_sync.rs): confirmed, unlinked, details taken, undone, highlights moved.
-  "review_link_take", "review_link_confirm", "review_link_unlink", "review_link_undo", "review_highlights_carry", "review_undo"]);
+/** The shell's content verbs: one implementation for its legacy tab actions and the typed UI catalogue. */
+async function openContentVerb(w: ShellWindow, p: any) {
+  await withPlacement(p, () => openContent(w, p));
+  // A note opened at a passage (renderer/note-reveal.ts).
+  if (p.section === "note" && typeof p.reveal === "string" && p.reveal) emitTo(w, "note-reveal", { noteId: p.noteId, text: p.reveal.slice(0, 600) });
+  // A review opened at a record and passage (a mirrored highlight on the source's page).
+  if (p.section === "review" && typeof p.recordId === "string") emitTo(w, "review-reveal", { reviewId: p.entityId, recordId: p.recordId, stage: p.stage, page: p.page, quote: p.quote, markId: p.markId });
+}
+async function openSourcePageVerb(w: ShellWindow, p: any) {
+  if (!p.workspaceId || !p.sourceId) throw Error("Choose a source");
+  await withPlacement(p.read ? {} : p, () => openSourcePage(w, p));
+}
+function setContentTitle(w: ShellWindow, viewId: string, title: unknown, icon?: unknown) {
+  const view = views.get(viewId);
+  if (!["note", "source", "webpage", "canvas", ...ENTITY_SECTIONS].includes(view?.content?.section ?? "")) throw Error("Not a note, source or canvas page");
+  view!.title = String(title || (view!.content!.section === "note" ? "Untitled note" : view!.content!.section === "canvas" ? "Untitled canvas" : "Untitled")).slice(0, 200);
+  // A source's site icon, from the shared icon store only.
+  if (icon === undefined || /^key-media:\/\/icons\/[0-9a-f]{64}(-64)?\.png(#(dark|light))?$/.test(String(icon))) view!.icon = icon as string | undefined;
+  tabsChanged(w);
+}
+function setSidebarWidth(w: ShellWindow, width: unknown) {
+  w.sidebarWidth = width !== null && Number.isFinite(Number(width)) ? Math.max(0, Math.min(360, Number(width))) : 240;
+  placeViews(w);
+}
+function setInspectorWidth(w: ShellWindow, width: unknown) {
+  w.inspectorWidth = Math.max(0, Math.min(480, Number(width) || 0));
+  placeViews(w);
+}
+async function openOverlay(w: ShellWindow, id: string) {
+  w.globalOverlay = id;
+  w.overlayCaptureKey = "";
+  const frames = await captureOverlayFrames(w);
+  if (w.globalOverlay === id) {
+    w.overlayCaptureKey = overlayKey(w);
+    layout(w);
+  }
+  return { frames };
+}
+function closeOverlay(w: ShellWindow, id: unknown) {
+  if (w.globalOverlay !== id) return;
+  w.globalOverlay = undefined;
+  w.overlayCaptureKey = "";
+  ++w.overlayCaptureSequence;
+  layout(w);
+}
+function focusWindowPart(w: ShellWindow, target: "shell" | "content") {
+  if (target === "content") return focusShown(w);
+  if (!w.window.isDestroyed()) w.window.webContents.focus();
+}
+/** The shell's own verbs, shared by its legacy tab actions and their ui.* catalogue actions. */
+async function previewResult(w: ShellWindow, p: any) {
+  const source = views.get(p.sourceViewId);
+  if (!source?.content || !p.hit?.id || !p.hit?.documentHash)
+    throw Error("Invalid search preview");
+  const hitWorkspace =
+    p.hit.workspaceId ?? p.source?.workspaceId ?? source.workspaceId;
+  if (!hitWorkspace) throw Error("Choose a workspace");
+  const all = (Array.isArray(p.results) ? p.results : []).map(
+    (h: any) => ({
+      id: h.id,
+      documentHash: h.documentHash,
+      documentTitle: h.documentTitle,
+      workspaceId: h.workspaceId ?? hitWorkspace,
+      page: h.page,
+    }),
+  );
+  const selected = all.findIndex(
+    (h: SearchResultRef) =>
+      h.id === p.hit.id && h.workspaceId === hitWorkspace,
+  );
+  const start = selected >= 1000 ? selected - 500 : 0;
+  const hits: SearchResultRef[] = all.slice(start, start + 1000);
+  let index = hits.findIndex(
+    (h) => h.id === p.hit.id && h.workspaceId === hitWorkspace,
+  );
+  if (index < 0) {
+    hits.unshift({ ...p.hit, workspaceId: hitWorkspace });
+    index = 0;
+  }
+  const previous = searchPreviews.get(source.id);
+  if (previous) ++previous.sequence;
+  const session: SearchPreviewSession = {
+    sourceViewId: source.id,
+    previewViewId: previous?.previewViewId,
+    hits,
+    index,
+    query: String(p.query || ""),
+    busy: false,
+    sequence: 0,
+    dismissed: false,
+    beside: p.beside === true,
+  };
+  searchPreviews.set(source.id, session);
+  await showSearchPreview(session, index);
+}
+
+async function contentSaved(w: ShellWindow, p: any) {
+  const view = views.get(p.viewId);
+  if (view?.content?.section !== "record")
+    throw Error("Not a record view");
+  const saved = await registry.invoke<any>(
+    "workspace_record",
+    { id: p.recordId },
+    view.workspaceId,
+  );
+  if (!saved) throw Error("Saved item is missing");
+  view.content.record = saved;
+  view.contentKey = JSON.stringify([
+    "record",
+    view.workspaceId,
+    saved.id,
+  ]);
+  view.title = saved.title;
+  view.dirty = false;
+  tabsChanged(w);
+}
+
+function contentState(w: ShellWindow, p: any) {
+  const record = views.get(p.viewId);
+  // A document's editor: its id in the DOCX host, whether it has unsaved changes,
+  // and (while untitled) its title.
+  if (record?.content?.section === "document") {
+    const docId = Number.isSafeInteger(p.docId) ? Number(p.docId) : record.content.docId;
+    const title = !record.content.path && typeof p.title === "string" && p.title ? p.title.slice(0, 200) : record.title;
+    const changed = record.dirty !== Boolean(p.dirty) || record.title !== title;
+    const opened = docId !== undefined && docId !== record.content.docId;
+    Object.assign(record, { dirty: Boolean(p.dirty), title });
+    record.content.docId = docId;
+    // Its editor shows the document a command made: the tab's from now on.
+    if (docId !== undefined && docId === record.content.hostDoc) delete record.content.hostDoc;
+    if (changed) tabsChanged(w);
+    if (opened) void documents.opened(record).catch(() => undefined);
+    return;
+  }
+  if (record?.kind !== "home" || record.content?.section !== "record")
+    return;
+  const changed =
+    record.title !== p.title || record.dirty !== Boolean(p.dirty);
+  record.title = String(p.title || "Untitled");
+  record.dirty = Boolean(p.dirty);
+  if (p.recordId && record.content.record) {
+    record.content.record.id = p.recordId;
+    record.content.record.title = record.title;
+  }
+  if (p.recordId)
+    record.contentKey = JSON.stringify([
+      "record",
+      record.workspaceId,
+      p.recordId,
+    ]);
+  if (changed) tabsChanged(w);
+}
+
+function readerFocus(p: any) {
+  const v = views.get(`pdf:${p.workspaceId}:${p.documentHash}`);
+  if (v?.kind !== "pdf") throw Error("The PDF is not open");
+  const target = {
+    page: typeof p.page === "number" ? p.page : undefined,
+    top: typeof p.top === "number" && Number.isFinite(p.top) ? p.top : undefined,
+    annotationId: p.annotationId ? String(p.annotationId) : undefined,
+    text: typeof p.text === "string" && p.text.trim() ? p.text.slice(0, 4000) : undefined,
+  };
+  queueReaderFocus(v, target);
+}
+/** Show in PDF's target, kept for a reader that is still loading. */
+function queueReaderFocus(v: OwnedView, target: OwnedView["pendingFocus"] & { top?: number }) {
+  v.pendingFocus = target;
+  v.view?.webContents.send("reader-focus", target);
+}
+
+/** A command a pane registered, run in that pane when it belongs to `owner`. */
+function runViewCommand(owner: ShellWindow, viewId: string, id: string) {
+  const view = views.get(viewId);
+  if (!view || shellOfView(viewId) !== owner || view.kind === "web" || !rendererCommands.get(view.view?.webContents.id ?? -1)?.some(spec => spec.id === id)) return;
+  view.view?.webContents.send("registered-command", id);
+}
+function takeNoteAppends(sourceId: string) {
+  const queued = pendingAppends.get(sourceId) ?? [];
+  pendingAppends.delete(sourceId);
+  return queued;
+}
+
+async function tabSwitcherOp(w: ShellWindow, p: { op?: unknown; tabId?: unknown; index?: unknown }) {
+  if (p.op === "open") tabSwitcher.open(w);
+  else if (p.op === "pick") tabSwitcher.pick(w, String(p.tabId));
+  else if (p.op === "select") tabSwitcher.select(w, Number(p.index));
+  else if (p.op === "close-tab") await tabSwitcher.closeTab(w, String(p.tabId));
+  else tabSwitcher.cancel(w);
+}
+
+function openHome(w: ShellWindow) {
+  const existing =
+    allTabs(w.state).find((t) => views.get(t.viewId)?.content?.section === "home")?.viewId ??
+    [...views.values()].find((v) => v.content?.section === "home" && shellOfView(v.id))?.id;
+  if (existing) focus(existing); else home(w);
+}
+
+async function openRecordFile(w: ShellWindow, workspaceId: string | undefined, recordId: string) {
+  const item: any = await registry.invoke("workspace_record", { id: recordId }, workspaceId);
+  if (!item?.properties?.path) throw Error("No file is linked to this item");
+  if (isDocumentPath(String(item.properties.path)) && officeHost.available()) openDocument(w, { path: String(item.properties.path), workspaceId });
+  else await openInDefaultApp(String(item.properties.path));
+}
+
+/** Native OS services (os.*) over a window, shared by the os.* actions and the legacy preload. */
+async function openDialog(w: ShellWindow, request: OsOpenDialog) {
+  const result = await dialog.showOpenDialog(w.window, openDialogOptions(request));
+  return result.canceled ? [] : result.filePaths;
+}
+async function saveDialog(w: ShellWindow, request: OsSaveDialog) {
+  const result = await dialog.showSaveDialog(w.window, saveDialogOptions(request));
+  return result.canceled ? null : result.filePath ?? null;
+}
+// Files dropped or chosen, as library sources: library.import.files (its notification tells the windows).
+const importPaths = (workspaceId: string, paths: unknown, collectionId: unknown) =>
+  actionCatalogue.run<unknown[]>("library.import.files", { workspaceId, paths, collectionId: collectionId ?? null });
+async function openPath(path: unknown) {
+  const error = await systemShell.openPath(String(path));
+  if (error) throw Error(error);
+}
+const revealPath = (path: unknown) => systemShell.showItemInFolder(String(path));
+let fileOpenIn: FileOpenIn | undefined;
+const openWith = (path: string, application?: string) => {
+  if (!fileOpenIn) throw Error("Open in is not ready");
+  return application === undefined ? fileOpenIn.menu(path) : fileOpenIn.open(path, application);
+};
+let zoteroPlugin: ReturnType<typeof startZoteroPluginSync> | undefined;
+/** The shell's tab verbs for a window: the legacy key:tab-action handler and the typed ui.*
+ *  actions (shared/actions-ui-verbs.ts) both run them here. Set once the shell is ready. */
+let shellVerb: ((w: ShellWindow, action: string, p: any) => Promise<unknown>) | undefined;
+const uiHosts = new WeakMap<ShellWindow, UiWindowHost>();
+/** Catalogue actions use an explicit shell; legacy menus keep their existing focus paths. */
+function uiHost(w: ShellWindow): UiWindowHost {
+  let host = uiHosts.get(w);
+  if (host) return host;
+  host = {
+    snapshot: () => uiWindowSnapshot(w.window.id, snapshot(w), w.window.isFocused()),
+    open: async (groupId, workspaceId, content) => {
+      const viewId = await openContent(w, { ...content, workspaceId }, { groupId });
+      const found = findViewTab(w.state, viewId);
+      if (!found) throw Error("The opened tab is no longer available");
+      return { tabId: found.tab.id, viewId };
+    },
+    activate: tabId => { w.state = activateWorkspaceTab(w.state, tabId); layout(w); focusShown(w); },
+    close: tabId => closeTab(w, tabId),
+    move: (tabId, groupId, index) => shellTabLayout.move(w, tabId, groupId, index),
+    split: (tabId, groupId, side) => shellTabLayout.split(w, tabId, groupId, side),
+    splitRight: tabId => splitRight(w, tabId),
+    reorder: (tabId, index) => shellTabLayout.reorder(w, tabId, index),
+    pin: (tabId, pinned) => pinTab(w, tabId, pinned),
+    groupFocus: (groupId, keyboard) => shellGroupLayout.focus(w, groupId, keyboard),
+    groupResize: (sizes, done) => shellGroupLayout.resize(w, sizes, done),
+    groupEqualize: () => shellGroupLayout.equalize(w),
+    history: (viewId, step) => stepHistory(w, viewId, step),
+    focus: viewId => { focus(viewId); focusShown(w); },
+    openContent: async (workspaceId, content, placement) => {
+      await openContentVerb(w, { ...content, ...(workspaceId ? { workspaceId } : {}), ...(placement ? { placement: placement.mode, fromViewId: placement.fromViewId } : {}) });
+      layout(w);
+    },
+    openSource: async ({ placement, ...source }) => {
+      await openSourcePageVerb(w, { ...source, ...(placement ? { placement: placement.mode, fromViewId: placement.fromViewId } : {}) });
+    },
+    setTitle: (viewId, title, icon) => setContentTitle(w, viewId, title, icon),
+    sidebarWidth: width => setSidebarWidth(w, width),
+    inspectorWidth: width => setInspectorWidth(w, width),
+    overlay: async (overlayId, open) => { if (open) return openOverlay(w, overlayId); closeOverlay(w, overlayId); },
+    focusWindow: target => focusWindowPart(w, target),
+    revealPdf: (viewId, anchor) => {
+      const view = views.get(viewId);
+      if (!view || view.kind !== "pdf" || shellOfView(viewId) !== w) throw Error("The PDF is no longer in this window");
+      const { kind: _, ...target } = anchor;
+      queueReaderFocus(view, target);
+    },
+    show: viewId => { focus(viewId); layout(w); },
+    switchWorkspace: async (workspaceId, newWindow) => { await switchWorkspace(w, workspaceId, newWindow); layout(w); },
+    quickCapture: () => quickCapture(),
+    tabSwitcher: (op, tabId, index) => tabSwitcherOp(w, { op, tabId, index }),
+    openHome: () => { openHome(w); layout(w); },
+    openRecordFile: async (workspaceId, recordId) => { await openRecordFile(w, workspaceId, recordId); layout(w); },
+    takeNoteAppends: sourceId => takeNoteAppends(sourceId),
+    paneState: state => contentState(w, state),
+    paneSaved: (viewId, recordId) => contentSaved(w, { viewId, recordId }),
+    searchPreview: preview => previewResult(w, preview),
+    readerFocus: target => readerFocus(target),
+    runCommand: (viewId, commandId) => runViewCommand(w, viewId, commandId),
+    verb: (verb, payload) => { if (!shellVerb) throw Error("The shell is not ready"); return shellVerb(w, verb, payload); },
+    openDialog: request => openDialog(w, request),
+    saveDialog: request => saveDialog(w, request),
+    openPath: path => openPath(path),
+    revealPath: path => revealPath(path),
+    openWith: async (path, app) => openWith(path, app),
+    zoteroPlugin: async op => { if (!zoteroPlugin) throw Error("Zotero sync is not ready"); return zoteroPlugin.plugin(op); },
+  };
+  uiHosts.set(w, host);
+  return host;
+}
 /** Library readers open on a file their source no longer reads (a linked pair's shared file
  * replaced in the library or the review): each becomes a reader of the new file, from the top,
  * saying so. Which files moved is the host's answer (review_reader_follow). */
@@ -639,6 +927,8 @@ async function followSharedFiles(workspaceId: string) {
 }
 /** Library-wide events reach every window. */
 function emit(event: string, value?: unknown) {
+  const workspaceId = (value as { workspaceId?: unknown } | undefined)?.workspaceId;
+  if (typeof workspaceId === "string") appPlugins.workspaceChanged(workspaceId, event);
   for (const w of liveShells()) w.window.webContents.send(event, value);
 }
 function emitTo(w: ShellWindow, event: string, value?: unknown) {
@@ -681,18 +971,13 @@ function home(w: ShellWindow = focusedShell(), groupId?: string) {
 }
 /** Split Right: the tab moves into a new group to the right of its own. A group's only tab
  * stays, and the new group opens on a Home launcher instead (what it opens takes its place). */
+const shellGroupLayout = groupLayoutActions<ShellWindow>({ layout, place: placeViews, changed: tabsChanged, focusShown });
+const shellTabLayout = tabLayoutActions<ShellWindow>({
+  layout, focusShown, changed: tabsChanged, home,
+  launcher: () => { const record = homeView(); record.launcher = true; return record.id; },
+});
 function splitRight(w: ShellWindow, tabId = activeWorkspaceTab(w.state)?.id) {
-  const found = tabId ? findTab(w.state, tabId) : undefined;
-  if (!found) return home(w);
-  if (w.state.groups.length >= MAX_GROUPS) return;
-  if (found.group.tabs.length > 1) w.state = splitWorkspaceTab(w.state, found.tab.id, found.group.id, "right");
-  else {
-    const record = homeView();
-    record.launcher = true;
-    w.state = addGroupWithTab(w.state, singleWorkspaceTab(record.id), found.group.id, "right");
-  }
-  layout(w);
-  focusShown(w);
+  shellTabLayout.splitRight(w, tabId);
 }
 /** Moves the focused tab into the group on `side`; past the last group, into a new one. */
 function moveToGroup(w: ShellWindow, side: GroupSide) {
@@ -1648,7 +1933,6 @@ async function withPlacement(p: any, open: () => Promise<unknown>) {
     placement = undefined;
   }
 }
-const paneEntry = (v: OwnedView): PaneEntry => ({ title: v.title, contentKey: v.contentKey, content: v.content });
 /** Follows a link inside a DOM pane: it shows `record`'s content and remembers what it showed. */
 function navigateInPlace(w: ShellWindow, pane: OwnedView, record: OwnedView) {
   views.delete(record.id);
@@ -1660,30 +1944,19 @@ function navigateInPlace(w: ShellWindow, pane: OwnedView, record: OwnedView) {
 }
 /** Back (-1) or forward (1) in a pane's history; an entry open elsewhere is focused there. */
 function stepHistory(w: ShellWindow, viewId: string, step: number) {
-  const pane = views.get(viewId);
-  if (pane?.kind === "web") {
-    const history = pane.view?.webContents.navigationHistory;
-    if (step < 0 ? history?.canGoBack() : history?.canGoForward()) step < 0 ? history!.goBack() : history!.goForward();
-    return;
-  }
-  if (!pane || pane.dirty) return;
-  const from = step < 0 ? pane.back : pane.forward;
-  const entry = from?.pop();
-  if (!entry) return;
-  const elsewhere = [...views.values()].find((v) => v !== pane && v.contentKey === entry.contentKey);
-  if (elsewhere && shellOfView(elsewhere.id)) return focus(elsewhere.id);
-  (step < 0 ? (pane.forward ??= []) : (pane.back ??= [])).push(paneEntry(pane));
-  Object.assign(pane, entry, { dirty: false, nav: (pane.nav ?? 0) + 1 });
-  syncDatabaseResidency();
-  tabsChanged(w);
+  stepPaneHistory<OwnedView["content"], OwnedView>(views.get(viewId), step, {
+    views: () => views.values(), open: view => Boolean(shellOfView(view.id)), focus,
+    webHistory: view => view.view?.webContents.navigationHistory,
+    syncResidency: syncDatabaseResidency, changed: () => tabsChanged(w),
+  });
 }
 /** Opens `record` as a new tab: in the focused group of `w` by default, in `options.groupId`
  * when given, or beside / in place of a view while a `placement` is pending. This is how
  * every kind of view opens. */
-function add(record: OwnedView, w: ShellWindow = focusedShell(), options: { groupId?: string; index?: number } = {}) {
-  const target = placement && views.get(placement.viewId);
-  const mode = placement?.mode;
-  placement = undefined;
+function add(record: OwnedView, w: ShellWindow = focusedShell(), options: { groupId?: string; index?: number; explicit?: boolean } = {}) {
+  const target = !options.explicit && placement ? views.get(placement.viewId) : undefined;
+  const mode = options.explicit ? undefined : placement?.mode;
+  if (!options.explicit) placement = undefined;
   // A docked panel keeps showing its source: links followed from it open as tabs.
   const docked = target && panelHost(target.id);
   if (mode === "here" && !docked && target?.kind === "home" && target.content && !target.dirty && record.kind === "home" && shellOfView(target.id) === w) {
@@ -1739,8 +2012,7 @@ async function closeTabs(w: ShellWindow, ids: string[]) {
   for (const id of ids) if (!(await closeTab(w, id))) return;
 }
 function pinTab(w: ShellWindow, tabId: string, pinned: boolean) {
-  w.state = pinWorkspaceTab(w.state, tabId, pinned);
-  tabsChanged(w);
+  shellTabLayout.pin(w, tabId, pinned);
 }
 // An emptied extra window closes; the last window keeps a Home tab.
 function afterClose(w: ShellWindow) {
@@ -2895,7 +3167,15 @@ async function saveDocumentReporting(w: ShellWindow, view: OwnedView, saveAs = f
   }
 }
 /** Opens (or focuses) a library list, record, note or source page in `w`. */
-async function openContent(w: ShellWindow, p: any) {
+async function openContent(w: ShellWindow, p: any, explicit?: { groupId: string }) {
+  const guard = (existing?: OwnedView) => {
+    if (!explicit) return;
+    const owner = existing && shellOfView(existing.id);
+    const found = owner && existing && findViewTab(owner.state, existing.id);
+    requireUiOpenTarget(liveShells().includes(w) ? uiHost(w).snapshot() : undefined, p.workspaceId, explicit.groupId,
+      existing ? { windowId: owner?.window.id ?? -1, groupId: found?.group.id ?? "" } : undefined);
+  };
+  guard();
   if (!["sources", "records", "record", "note", "canvas", "highlights", "search", "inbox", "databases", "file", "terminal", "webpage", ...ENTITY_SECTIONS].includes(p.section))
     throw Error("Invalid content view");
   if (p.section === "webpage" && (typeof p.sourceId !== "string" || !p.sourceId))
@@ -2926,9 +3206,10 @@ async function openContent(w: ShellWindow, p: any) {
   };
   const existing = [...views.values()].find((v) => v.contentKey === recordKey);
   if (existing) {
+    guard(existing);
     revealRow(existing);
     focus(existing.id);
-    return;
+    return existing.id;
   }
   if (p.section === "record" && p.record?.id) {
     p.record = await registry.invoke("workspace_record", { id: p.record.id }, p.workspaceId);
@@ -2940,11 +3221,13 @@ async function openContent(w: ShellWindow, p: any) {
     : workspace?.name;
   const owner = [...views.values()].find((v) => v.contentKey === recordKey);
   if (owner) {
+    guard(owner);
     revealRow(owner);
     focus(owner.id);
-    return;
+    return owner.id;
   }
-  add({
+  guard();
+  const opened: OwnedView = {
     id: randomUUID(),
     kind: "home",
     title:
@@ -2980,7 +3263,9 @@ async function openContent(w: ShellWindow, p: any) {
       sourceId: p.section === "webpage" ? p.sourceId : undefined,
       entityId: ENTITY_SECTIONS.includes(p.section) ? p.entityId : undefined,
     },
-  }, w);
+  };
+  add(opened, w, explicit ? { groupId: explicit.groupId, explicit: true } : undefined);
+  return opened.id;
 }
 /** A view for a saved descriptor, registered but not yet placed; undefined when it cannot
  * be opened any more or is already open elsewhere (one owner per document). */
@@ -3301,7 +3586,7 @@ function baseMenu() {
             },
           },
           // One Share for every tab (renderer/share): what the focused tab shows, or what is selected in it.
-          { label: "Share…", accelerator: "Alt+CmdOrCtrl+S", click: () => emitTo(focusedShell(), "share", {}) },
+          { label: "Share…", accelerator: NATIVE_ACCELERATORS.share, click: () => emitTo(focusedShell(), "share", {}) },
           {
             // ⌘P is Open Quickly in Key; the editor's own ⌘P prints when it has the focus.
             label: "Print Document…",
@@ -3511,7 +3796,13 @@ app.on("second-instance", () => {
 // document engine ends the clean way: its documents close (their recovery copies go) and it
 // exits by itself once it has written what it was writing; the app quits after.
 let officeStopped = false;
+let pluginsStopped = false;
 app.on("will-quit", (event) => {
+  if (!pluginsStopped && appPlugins.running) {
+    pluginsStopped = true; event.preventDefault();
+    void appPlugins.stop().finally(() => app.quit());
+    return;
+  }
   if (!liveShells().length) registry?.close();
   if (officeStopped || !officeHost?.running()) return void officeHost?.close();
   officeStopped = true;
@@ -3549,6 +3840,8 @@ else
       registerAgent(root, { renderer, webPreferences: WINDOW_OPTIONS.webPreferences });
       process.env.KEY_OFFICE_HOST_EXECUTABLE ??= app.isPackaged ? join(process.resourcesPath, "backend/key-office-host") : join(root, "apps/key/src-tauri/target/debug/key-office-host");
       process.env.KEY_CITATION_STYLES_DIR = join(app.getPath("userData"), "citation-styles");
+      // Site icons, shared by every workspace and stored once per icon (key-favicons).
+      process.env.KEY_ICON_DIR ??= join(app.getPath("userData"), "icons");
       // The shipped CSL styles and locales (CC BY-SA data files, read by the host on demand).
       process.env.KEY_CITATION_DATA_DIR ??= app.isPackaged ? join(process.resourcesPath, "citation") : join(root, "data/citation");
       // The DOCX editor's bundled Language packs (spelling and hyphenation beyond English; separate
@@ -3570,6 +3863,7 @@ else
         prelude: () => [...hostKeyRequests(), feedsEnvironmentRequest(), powerStateRequest()],
         // Background lookups filled sources in: open views refresh (the host throttles it).
         onHostEvent: (workspaceId, name, result) => {
+          if (!["database-changed", "library-changed"].includes(name)) appPlugins.workspaceChanged(workspaceId, name);
           if (name === "database-changed" && result && typeof result === "object") {
             const payload = result as { databaseId?: unknown; revision?: unknown };
             if (typeof payload.databaseId === "string" && typeof payload.revision === "number") {
@@ -3592,12 +3886,25 @@ else
         // Key's spelling engine and options, and the browser's answers for the words it wants.
         spellingEnv: () => spellingEnv(appSettings?.get().spelling ?? DEFAULT_SPELLING),
         onProof: (name, result) => spelling?.hostEvent(name, result),
-        onStart: () => spelling?.hostStarted(),
+        onStart: () => { appPlugins.officeHostStarted(); spelling?.hostStarted(); },
         onOpened: (doc) => void spelling?.syncAutoCorrect([doc]),
       });
       officeActions = new OfficeActions({
         office: (command, args) => officeHost.invoke(command, args),
         library: (command, args, workspaceId) => registry.invoke(command, args, workspaceId),
+      });
+      const notifyCommand = commandNotifications({ emit: (name, value) => emit(name, value), followSharedFiles });
+      const workspaceActions = new WorkspaceActions({ registry, refreshWorkspaces, launcherChanged: () => launcher?.changed(), fill: (command, args, workspaceId) => ai.handle(command, args, workspaceId) });
+      actionCatalogue = new ActionCatalogueService({
+        // Commands that change which folders are watched have main's watcher follow too.
+        completed: async (dispatch, workspaceId, result) => { notifyCommand(dispatch.command, dispatch.args, result, workspaceId); await linkedFolders?.afterCommand(dispatch.command, dispatch.args, result, workspaceId); },
+        desktop: (command, args, workspaceId, options) => { const request = fileRequest(command, args, options); return registry.invoke(command, request.args, workspaceId, request.options); },
+        office: officeActions,
+        main: workspaceActions,
+        ui: new UiActions({
+          windows: () => liveShells().map(uiHost),
+          renderer: (name, params) => rendererActionRouter.run(name, params),
+        }),
       });
       documents = new DocumentFiles({
         host: officeHost,
@@ -3689,7 +3996,9 @@ else
           file: join(app.getPath("userData"), "browser-bridge.json"),
           incoming: join(browserCache(), "from-browser"),
           extension: browserExtensionApi({
+            workspaces: () => knownWorkspaces.map(({ id, name }) => ({ id, name })),
             invoke: (c, a, w) => registry.invoke(c, a, w),
+            action: (name, params) => actionCatalogue.run(name, params),
             workspace: (requested) => {
               const id = requested || focusedShell()?.workspaceId || windowState.recent.find(id => knownWorkspaces.some(w => w.id === id)) || knownWorkspaces[0]?.id;
               const workspace = knownWorkspaces.find(w => w.id === id);
@@ -3902,6 +4211,31 @@ else
         if (!w) throw Error("Only the workspace shell can perform this operation");
         return w;
       };
+      registerActionIpc(ipcMain, actionCatalogue, (sender, workspaceId, action) => {
+        const record = bound(sender);
+        if (!record && !shellBySender(sender)) throw Error("Unknown view");
+        if (record && workspaceId && workspaceId !== record.workspaceId) throw Error("Action workspace differs from the owning view");
+        if (!record && workspaceId && registry.isHidden(workspaceId)) throw Error("Workspace is not registered");
+        requireWorkspaceActionOwner(action, !!shellBySender(sender));
+      });
+      await appPlugins.activate((id) => ({
+        directory: join(app.getPath("userData"), "plugins", id), catalogue: actionCatalogue,
+        workspaceExists: async (workspaceId) => (await registry.known()).some((workspace) => workspace.id === workspaceId),
+        officeDocumentOwner: (doc) => [...views.values()].find((view) => view.content?.section === "document" && view.content.docId === doc)?.workspaceId,
+        officeDocumentInfo: (doc) => officeActions.run("document.info", { doc }) as Promise<{ path?: string | null }>,
+        confirm: async (workspaceId, prompt) => {
+          const owner = liveShells().find((shell) => shell.workspaceId === workspaceId);
+          if (!owner || owner.window.isDestroyed()) return false;
+          const result = await dialog.showMessageBox(owner.window, {
+            type: "warning", buttons: ["Cancel", prompt.allow], defaultId: 0, cancelId: 0, noLink: true, message: prompt.message, detail: prompt.detail,
+          });
+          return result.response === 1;
+        },
+        ipc: ipcMain,
+        requireShell: (sender) => { if (!shellBySender(sender)) throw Error("Only a workspace shell can do this"); },
+      }));
+      const stopActionReplies = registerRendererActionReplies(ipcMain, rendererActionRouter, sender => shellBySender(sender)?.window.id);
+      app.once("will-quit", () => { stopActionReplies(); rendererActionRouter.dispose(); });
       ipcMain.handle(
         "key:invoke",
         async (event, command, args, workspaceId, options) => {
@@ -3913,17 +4247,12 @@ else
           if (!record && registry.isHidden(workspaceId)) throw Error("Workspace is not registered");
           if (command === "workspace_set_appearance") {
             shell(event.sender.id);
-            const updated = await registry.setAppearance(workspaceId, args.icon, args.color);
-            launcher?.changed();
-            return updated;
+            return workspaceActions.setAppearance(workspaceId, args.icon, args.color);
           }
           // The display name; the registry keeps it for titles, menus and the workspaces window.
           if (command === "workspace_rename") {
             shell(event.sender.id);
-            const renamed = await registry.rename(workspaceId, String(args?.name ?? ""));
-            await refreshWorkspaces();
-            launcher?.changed();
-            return renamed;
+            return workspaceActions.rename(workspaceId, String(args?.name ?? ""));
           }
           // A screening suggestion: the review host writes the request and checks the answer; the AI client sends it.
           if (command === "review_ai_suggest") {
@@ -3989,72 +4318,7 @@ else
               .catch(() => {});
           }
           const result = await operation;
-          // A review changed: its open tabs (this window or another) read it again.
-          if (command.startsWith("review_") && !REVIEW_READS.has(command))
-            emit("review-changed", { workspaceId: targetWorkspace, reviewId: args?.reviewId ?? args?.id ?? (result as any)?.reviewId });
-          // Linked records share their full text with the library: its views follow.
-          if (LIBRARY_FILE_WRITES.has(command)) emit("library-changed");
-          // The library's undo may take back a link change made on a source's page: reviews follow.
-          if (command === "store_undo" || command === "store_redo") emit("review-changed", { workspaceId: targetWorkspace });
-          // A source's details edited: open reviews with records linked to it compare again.
-          if (["store_update", "store_edit", "store_apply_metadata", "store_undo", "store_redo"].includes(command)) emit("source-metadata-changed", { workspaceId: targetWorkspace });
-          // A linked pair's shared file replaced: open readers of it follow (host: review_reader_follow).
-          if (LIBRARY_FILE_WRITES.has(command) || REVIEW_LIBRARY_WRITES.has(command) || command === "store_undo" || command === "store_redo") void followSharedFiles(targetWorkspace);
-          if (REVIEW_LIBRARY_WRITES.has(command) && !(command === "review_links_refresh" && !(result as any)?.linked && !(result as any)?.repointed)) emit("library-changed");
-          if (
-            [
-              "workspace_save_attribute",
-              "workspace_delete_attribute",
-              "workspace_rename_attribute",
-            ].includes(command)
-          )
-            emit("property-definitions-changed", {
-              workspaceId: targetWorkspace,
-              name: args?.name,
-              newName:
-                command === "workspace_rename_attribute"
-                  ? args?.newName
-                  : undefined,
-            });
-          if (
-            [
-              "workspace_save_record",
-              "store_database_create",
-              "workspace_save_entry",
-              "workspace_set_project_membership",
-              "store_tag_apply",
-              "store_tag_apply_many",
-              "store_tag_restore",
-              // Journaled too: ⌘Z can bring these back.
-              "store_collection_create",
-              "store_collection_update",
-              "store_collection_reorder",
-              "store_collection_delete",
-              "store_note_delete",
-              // The operations journal, merges and metadata updates (see the host's hygiene.rs).
-              "store_undo",
-              "store_redo",
-              "store_edit",
-              "store_merge_sources",
-              "store_merge_exact",
-              "store_apply_metadata",
-            ].includes(command)
-          )
-            emit("library-changed");
-          // Tags turned into a property define (or undefine) it.
-          if ((command === "store_tag_apply" && args?.operation?.property) || (command === "store_tag_restore" && args?.snapshot?.definition))
-            emit("property-definitions-changed", { workspaceId: targetWorkspace, name: args?.operation?.property?.name ?? args?.snapshot?.definition?.[0] });
-          // Several operations at once, or an undo that may take a definition back.
-          if ((command === "store_tag_apply_many" && args?.operations?.some?.((o: any) => o?.property)) || command === "store_undo" || command === "store_redo")
-            emit("property-definitions-changed", { workspaceId: targetWorkspace });
-          // Every view showing a note or a PDF's highlights stays in step with edits made elsewhere.
-          if (command === "store_note_save" || command === "store_note_meta" || command === "store_note_delete")
-            emit("note-changed", { workspaceId: targetWorkspace, noteId: (result as any)?.id ?? args?.id, sourceId: (result as any)?.sourceId ?? args?.sourceId });
-          // Backlinks are rewritten by these saves, and titles they show change with renames.
-          if (["store_note_save", "store_note_delete", "store_canvas_save", "store_canvas_delete", "store_update", "store_delete", "store_undo", "store_redo", "store_merge_sources", "store_merge_exact", "library_apply_annotations", "library_save_annotations"].includes(command))
-            emit("links-changed", { workspaceId: targetWorkspace, command });
-          if (["library_apply_annotations", "library_save_annotations", "library_import_annotations"].includes(command))
-            emit("annotations-changed", { workspaceId: targetWorkspace });
+          notifyCommand(command, args ?? {}, result, targetWorkspace);
           return result;
         },
       );
@@ -4096,10 +4360,10 @@ else
         if (!view || shellOfView(viewId) !== owner || view.kind === "web") return [];
         return rendererCommands.get(view.view?.webContents.id ?? -1) ?? [];
       });
-      ipcMain.handle("key:run-view-command", (event, viewId, id) => {
-        const owner = shell(event.sender.id), view = views.get(viewId);
-        if (!view || shellOfView(viewId) !== owner || view.kind === "web" || !rendererCommands.get(view.view?.webContents.id ?? -1)?.some(spec => spec.id === id)) return;
-        view.view?.webContents.send("registered-command", id);
+      ipcMain.handle("key:run-view-command", (event, viewId, id) => runViewCommand(shell(event.sender.id), viewId, id));
+      // A shell's own numeric window id: its ui.* catalogue calls name it explicitly.
+      ipcMain.on("key:action-window-id", (event) => {
+        event.returnValue = shellBySender(event.sender.id)?.window.id ?? 0;
       });
       ipcMain.on("key:commands", (event, metadata) => {
         const owner = liveShells().find(w => w.window.webContents.id === event.sender.id);
@@ -4242,72 +4506,14 @@ else
           layout(w);
         } else home(w);
       });
-      // A file to read or write (bibliography import, export and auto-export targets).
-      ipcMain.handle("key:choose-path", async (event, request: { mode: "open" | "save" | "folder"; title?: string; defaultPath?: string; extensions?: string[]; filterName?: string; allowFolders?: boolean }) => {
-        const w = shell(event.sender.id);
-        if (request.mode === "folder") {
-          const result = await dialog.showOpenDialog(w.window, { title: request.title, defaultPath: request.defaultPath, buttonLabel: "Choose", properties: ["openDirectory", "createDirectory"] });
-          return result.canceled ? null : result.filePaths[0] ?? null;
-        }
-        const filters = request.extensions?.length ? [{ name: request.filterName ?? "Bibliography", extensions: request.extensions }, { name: "All files", extensions: ["*"] }] : undefined;
-        if (request.mode === "save") {
-          const result = await dialog.showSaveDialog(w.window, { title: request.title, defaultPath: request.defaultPath, filters, properties: ["createDirectory", "showOverwriteConfirmation"] });
-          return result.canceled ? null : result.filePath ?? null;
-        }
-        const result = await dialog.showOpenDialog(w.window, { title: request.title, defaultPath: request.defaultPath, filters, properties: request.allowFolders ? ["openFile", "openDirectory"] : ["openFile"] });
-        return result.canceled ? null : result.filePaths[0] ?? null;
-      });
-      // Several files (and folders) at once, for the Add sheet, which sorts them itself.
-      ipcMain.handle("key:choose-paths", async (event, request: { title?: string; allowFolders?: boolean }) => {
-        const w = shell(event.sender.id);
-        const result = await dialog.showOpenDialog(w.window, { title: request?.title, properties: request?.allowFolders ? ["openFile", "openDirectory", "multiSelections"] : ["openFile", "multiSelections"] });
-        return result.canceled ? [] : result.filePaths;
-      });
-      ipcMain.handle("key:add-files", async (event, workspaceId, collectionId) => {
-        const w = shell(event.sender.id);
-        const result = await dialog.showOpenDialog(w.window, {
-          title: "Add sources",
-          properties: ["openFile", "multiSelections"],
-          filters: [
-            {
-              name: "Sources",
-              extensions: ["pdf", "html", "htm", "txt", "md", "mp4", "mov", "m4v", "webm", "mp3", "m4a", "wav", "aac", "flac", "png", "jpg", "jpeg", "gif", "webp", "heic", "tif", "tiff"],
-            },
-            { name: "All files", extensions: ["*"] },
-          ],
-        });
-        if (result.canceled) return [];
-        const created = await registry.invoke(
-          "store_import_files",
-          { paths: result.filePaths, collectionId: collectionId ?? null },
-          workspaceId,
-        );
-        emit("library-changed");
-        return created;
-      });
-      ipcMain.handle("key:import-paths", async (event, workspaceId, paths, collectionId) => {
+      ipcMain.handle("key:import-paths", (event, workspaceId, paths, collectionId) => {
         shell(event.sender.id);
-        const created = await registry.invoke(
-          "store_import_files",
-          { paths, collectionId: collectionId ?? null },
-          workspaceId,
-        );
-        emit("library-changed");
-        return created;
+        return importPaths(workspaceId, paths, collectionId);
       });
-      const fileOpenIn = new FileOpenIn({
+      fileOpenIn = new FileOpenIn({
         settings: join(app.getPath("userData"), "file-open-in.json"),
-        openDefault: async (path) => { const error = await systemShell.openPath(path); if (error) throw Error(error); },
-        reveal: (path) => systemShell.showItemInFolder(path),
-      });
-      ipcMain.handle("key:file-open-in", (event, path: string, application?: string) => {
-        shell(event.sender.id);
-        return application === undefined ? fileOpenIn.menu(path) : fileOpenIn.open(path, application);
-      });
-      ipcMain.handle("key:open-path", async (event, path) => {
-        shell(event.sender.id);
-        const error = await systemShell.openPath(String(path));
-        if (error) throw Error(error);
+        openDefault: (path) => openPath(path),
+        reveal: (path) => revealPath(path),
       });
       // Quick Look thumbnails for the library's grid; small, so they come back as data URLs.
       ipcMain.handle("key:thumbnail", async (event, path, size) => {
@@ -4335,10 +4541,6 @@ else
         // Smokes run side by side: with KEY_TEST_CLIPBOARD each app keeps its copies to itself.
         if (process.env.KEY_TEST_CLIPBOARD === "1") return void ((globalThis as { __keyClipboard?: unknown }).__keyClipboard = { text, html: html ?? "", rtf: rtf ?? "" });
         clipboard.write({ text, ...(html ? { html } : {}), ...(rtf ? { rtf } : {}) });
-      });
-      ipcMain.handle("key:reveal-path", (event, path) => {
-        shell(event.sender.id);
-        systemShell.showItemInFolder(String(path));
       });
       ipcMain.handle("key:import-zotero", async (event, options) => {
         shell(event.sender.id);
@@ -4404,7 +4606,7 @@ else
         await syncZotero(true);
       });
       setInterval(() => void syncZotero(), 30_000);
-      startZoteroPluginSync({
+      zoteroPlugin = startZoteroPluginSync({
         invoke: (command, args, workspaceId) => registry.invoke(command, args as Record<string, unknown>, workspaceId),
         workspaces: zoteroLinkedWorkspaces,
         changed: () => emit("library-changed"),
@@ -4762,77 +4964,20 @@ else
         if (v?.kind === "pdf") {
           v.viewState = value;
           // Reading status and history (reading-events.ts).
-          reportReading((c, a, id) => registry.invoke(c, a, id), v, value, () => emit("library-changed"));
+          reportReading((name, params) => actionCatalogue.run(name, params), v, value, () => emit("library-changed"));
         }
       });
-      ipcMain.handle("key:tab-action", async (event, action, p = {}) => {
-        const w = shell(event.sender.id);
+      shellVerb = async (w, action, p = {}) => {
         switch (action) {
-          case "global-overlay-open": {
-            w.globalOverlay = String(p.id);
-            w.overlayCaptureKey = "";
-            const frames = await captureOverlayFrames(w);
-            if (w.globalOverlay === p.id) {
-              w.overlayCaptureKey = overlayKey(w);
-              layout(w);
-            }
-            return { frames };
-          }
+          case "global-overlay-open":
+            return openOverlay(w, String(p.id));
           case "full-screen-state":
             return w.window.isFullScreen();
-          case "global-overlay-close": {
-            if (w.globalOverlay === p.id) {
-              w.globalOverlay = undefined;
-              w.overlayCaptureKey = "";
-              ++w.overlayCaptureSequence;
-              layout(w);
-            }
+          case "global-overlay-close":
+            closeOverlay(w, p.id);
             return;
-          }
           case "preview-result": {
-            const source = views.get(p.sourceViewId);
-            if (!source?.content || !p.hit?.id || !p.hit?.documentHash)
-              throw Error("Invalid search preview");
-            const hitWorkspace =
-              p.hit.workspaceId ?? p.source?.workspaceId ?? source.workspaceId;
-            if (!hitWorkspace) throw Error("Choose a workspace");
-            const all = (Array.isArray(p.results) ? p.results : []).map(
-              (h: any) => ({
-                id: h.id,
-                documentHash: h.documentHash,
-                documentTitle: h.documentTitle,
-                workspaceId: h.workspaceId ?? hitWorkspace,
-                page: h.page,
-              }),
-            );
-            const selected = all.findIndex(
-              (h: SearchResultRef) =>
-                h.id === p.hit.id && h.workspaceId === hitWorkspace,
-            );
-            const start = selected >= 1000 ? selected - 500 : 0;
-            const hits: SearchResultRef[] = all.slice(start, start + 1000);
-            let index = hits.findIndex(
-              (h) => h.id === p.hit.id && h.workspaceId === hitWorkspace,
-            );
-            if (index < 0) {
-              hits.unshift({ ...p.hit, workspaceId: hitWorkspace });
-              index = 0;
-            }
-            const previous = searchPreviews.get(source.id);
-            if (previous) ++previous.sequence;
-            const session: SearchPreviewSession = {
-              sourceViewId: source.id,
-              previewViewId: previous?.previewViewId,
-              hits,
-              index,
-              query: String(p.query || ""),
-              busy: false,
-              sequence: 0,
-              dismissed: false,
-              beside: p.beside === true,
-            };
-            searchPreviews.set(source.id, session);
-            await showSearchPreview(session, index);
+            await previewResult(w, p);
             return snapshot(w);
           }
           case "preview-step": {
@@ -4858,13 +5003,9 @@ else
           case "quick-capture":
             quickCapture();
             return snapshot(w);
-          case "open-home": {
-            const existing =
-              allTabs(w.state).find((t) => views.get(t.viewId)?.content?.section === "home")?.viewId ??
-              [...views.values()].find((v) => v.content?.section === "home" && shellOfView(v.id))?.id;
-            if (existing) focus(existing); else home(w);
+          case "open-home":
+            openHome(w);
             break;
-          }
           // A document in the DOCX editor: a file, or (without a path) a new one.
           case "open-document":
             await withPlacement(p, async () =>
@@ -4908,10 +5049,8 @@ else
           // The sidebar keeps the keyboard after a row opened something (Space, a click), or
           // hands it to what opened (⌘↓, a double-click).
           case "focus-shell":
-            if (!w.window.isDestroyed()) w.window.webContents.focus();
-            return true;
           case "focus-content":
-            focusShown(w);
+            focusWindowPart(w, action === "focus-shell" ? "shell" : "content");
             return true;
           // The sidebar's file commands (renderer/LinkedFolders): Finder's Copy and Paste of
           // files, Duplicate, Rename and Move to Trash.
@@ -5057,11 +5196,7 @@ else
             break;
           }
           case "open-content":
-            await withPlacement(p, () => openContent(w, p));
-            // A note opened at a passage (renderer/note-reveal.ts).
-            if (p.section === "note" && typeof p.reveal === "string" && p.reveal) emitTo(w, "note-reveal", { noteId: p.noteId, text: p.reveal.slice(0, 600) });
-            // A review opened at a record and passage (a mirrored highlight on the source's page).
-            if (p.section === "review" && typeof p.recordId === "string") emitTo(w, "review-reveal", { reviewId: p.entityId, recordId: p.recordId, stage: p.stage, page: p.page, quote: p.quote, markId: p.markId });
+            await openContentVerb(w, p);
             break;
           case "history":
             stepHistory(w, String(p.viewId ?? activeViewId(w) ?? ""), Number(p.step) < 0 ? -1 : 1);
@@ -5091,68 +5226,15 @@ else
             return snapshot(w);
           }
           // A note's tab follows its title as it is edited.
-          case "content-title": {
-            const view = views.get(p.viewId);
-            if (!["note", "source", "webpage", "canvas", ...ENTITY_SECTIONS].includes(view?.content?.section ?? "")) throw Error("Not a note, source or canvas page");
-            view!.title = String(p.title || (view!.content!.section === "note" ? "Untitled note" : view!.content!.section === "canvas" ? "Untitled canvas" : "Untitled")).slice(0, 200);
-            tabsChanged(w);
+          case "content-title":
+            setContentTitle(w, p.viewId, p.title, p.icon);
             return snapshot(w);
-          }
           case "content-saved": {
-            const view = views.get(p.viewId);
-            if (view?.content?.section !== "record")
-              throw Error("Not a record view");
-            const saved = await registry.invoke<any>(
-              "workspace_record",
-              { id: p.recordId },
-              view.workspaceId,
-            );
-            if (!saved) throw Error("Saved item is missing");
-            view.content.record = saved;
-            view.contentKey = JSON.stringify([
-              "record",
-              view.workspaceId,
-              saved.id,
-            ]);
-            view.title = saved.title;
-            view.dirty = false;
-            tabsChanged(w);
+            await contentSaved(w, p);
             return snapshot(w);
           }
           case "content-state": {
-            const record = views.get(p.viewId);
-            // A document's editor: its id in the DOCX host, whether it has unsaved changes,
-            // and (while untitled) its title.
-            if (record?.content?.section === "document") {
-              const docId = Number.isSafeInteger(p.docId) ? Number(p.docId) : record.content.docId;
-              const title = !record.content.path && typeof p.title === "string" && p.title ? p.title.slice(0, 200) : record.title;
-              const changed = record.dirty !== Boolean(p.dirty) || record.title !== title;
-              const opened = docId !== undefined && docId !== record.content.docId;
-              Object.assign(record, { dirty: Boolean(p.dirty), title });
-              record.content.docId = docId;
-              // Its editor shows the document a command made: the tab's from now on.
-              if (docId !== undefined && docId === record.content.hostDoc) delete record.content.hostDoc;
-              if (changed) tabsChanged(w);
-              if (opened) void documents.opened(record).catch(() => undefined);
-              return snapshot(w);
-            }
-            if (record?.kind !== "home" || record.content?.section !== "record")
-              return snapshot(w);
-            const changed =
-              record.title !== p.title || record.dirty !== Boolean(p.dirty);
-            record.title = String(p.title || "Untitled");
-            record.dirty = Boolean(p.dirty);
-            if (p.recordId && record.content.record) {
-              record.content.record.id = p.recordId;
-              record.content.record.title = record.title;
-            }
-            if (p.recordId)
-              record.contentKey = JSON.stringify([
-                "record",
-                record.workspaceId,
-                p.recordId,
-              ]);
-            if (changed) tabsChanged(w);
+            contentState(w, p);
             return snapshot(w);
           }
           case "open-url": {
@@ -5171,42 +5253,33 @@ else
             return snapshot(w);
           }
           case "sidebar-width":
-            w.sidebarWidth = Number.isFinite(Number(p.width))
-              ? Math.max(0, Math.min(360, Number(p.width)))
-              : 240;
-            placeViews(w);
+            setSidebarWidth(w, p.width);
             return snapshot(w);
           case "inspector-width":
-            w.inspectorWidth = Math.max(0, Math.min(480, Number(p.width) || 0));
-            placeViews(w);
+            setInspectorWidth(w, p.width);
             return snapshot(w);
           // A tab dropped from a drag: into a group's strip at `index`, or into a new group
           // on a group's `side` (see tab-strip.tsx).
           case "drop-tab": {
             const tabId = String(p.tabId),
               groupId = String(p.groupId);
-            if (p.kind === "move") w.state = moveWorkspaceTab(w.state, tabId, groupId, Number.isFinite(Number(p.index)) ? Number(p.index) : undefined);
-            else if (p.kind === "split" && (p.side === "left" || p.side === "right")) w.state = splitWorkspaceTab(w.state, tabId, groupId, p.side);
-            layout(w);
-            focusShown(w);
+            if (p.kind === "move") shellTabLayout.move(w, tabId, groupId, Number.isFinite(Number(p.index)) ? Number(p.index) : undefined);
+            else if (p.kind === "split" && (p.side === "left" || p.side === "right")) shellTabLayout.split(w, tabId, groupId, p.side);
+            else { layout(w); focusShown(w); }
             return snapshot(w);
           }
           case "split-right":
             splitRight(w, typeof p.tabId === "string" ? p.tabId : undefined);
             return snapshot(w);
           case "focus-group":
-            w.state = focusGroup(w.state, String(p.groupId));
-            layout(w);
-            if (p.keyboard) focusShown(w);
+            shellGroupLayout.focus(w, String(p.groupId), Boolean(p.keyboard));
             return snapshot(w);
           case "resize-groups":
-            w.state = setGroupSizes(w.state, Array.isArray(p.sizes) ? p.sizes.map(Number) : []);
-            placeViews(w);
-            if (p.done) tabsChanged(w);
+            shellGroupLayout.resize(w, Array.isArray(p.sizes) ? p.sizes.map(Number) : [], Boolean(p.done));
             return;
           case "equalize-groups":
-            w.state = equalizeGroups(w.state);
-            break;
+            shellGroupLayout.equalize(w);
+            return snapshot(w);
           // A reader's panel: resized, popped out into a tab of its own, or closed.
           case "panel-resize": {
             const pdf = views.get(tabViewId(String(p.viewId)));
@@ -5241,8 +5314,7 @@ else
             break;
           }
           case "reorder":
-            w.state = reorderWorkspaceTab(w.state, p.tabId, Number(p.index));
-            tabsChanged(w);
+            shellTabLayout.reorder(w, p.tabId, Number(p.index));
             return snapshot(w);
           // A press on the tab strip: the dismiss relay already closes other views' menus.
           case "chrome-pressed":
@@ -5263,28 +5335,15 @@ else
             ).popup({ window: w.window, x: Math.round(p.x), y: Math.round(p.y) });
             return snapshot(w);
           }
-          case "take-note-appends": {
-            const queued = pendingAppends.get(String(p.sourceId)) ?? [];
-            pendingAppends.delete(String(p.sourceId));
-            return queued;
-          }
+          case "take-note-appends":
+            return takeNoteAppends(String(p.sourceId));
           // "Show in PDF" on a highlight or quote: no search session, just go there.
           case "reader-focus": {
-            const v = views.get(`pdf:${p.workspaceId}:${p.documentHash}`);
-            if (v?.kind !== "pdf") throw Error("The PDF is not open");
-            const target = {
-              page: typeof p.page === "number" ? p.page : undefined,
-              top: typeof p.top === "number" && Number.isFinite(p.top) ? p.top : undefined,
-              annotationId: p.annotationId ? String(p.annotationId) : undefined,
-              text: typeof p.text === "string" && p.text.trim() ? p.text.slice(0, 4000) : undefined,
-            };
-            v.pendingFocus = target;
-            v.view?.webContents.send("reader-focus", target);
+            readerFocus(p);
             return snapshot(w);
           }
           case "open-source-page":
-            if (!p.workspaceId || !p.sourceId) throw Error("Choose a source");
-            await withPlacement(p.read ? {} : p, () => openSourcePage(w, p));
+            await openSourcePageVerb(w, p);
             return snapshot(w);
           // Multiple windows: move a tab out to a new window or into another one.
           case "pop-out":
@@ -5351,15 +5410,11 @@ else
             break;
           // The tab switcher's overlay: "Show all tabs", a row clicked or hovered, a close button, the backdrop.
           case "tab-switcher":
-            if (p.op === "open") tabSwitcher.open(w);
-            else if (p.op === "pick") tabSwitcher.pick(w, String(p.tabId));
-            else if (p.op === "select") tabSwitcher.select(w, Number(p.index));
-            else if (p.op === "close-tab") await tabSwitcher.closeTab(w, String(p.tabId));
-            else tabSwitcher.cancel(w);
+            await tabSwitcherOp(w, p);
             return snapshot(w);
           case "focus":
-            focus(p.viewId);
-            break;
+            uiHost(w).show(p.viewId);
+            return snapshot(w);
           case "close":
             await closeTab(w, p.tabId);
             break;
@@ -5393,13 +5448,9 @@ else
           }
           // A workspace record that stands for a file (a document saved by an earlier
           // version's Office editors) opens in the file's default app.
-          case "open-record-file": {
-            const item: any = await registry.invoke("workspace_record", { id: p.recordId }, p.workspaceId);
-            if (!item?.properties?.path) throw Error("No file is linked to this item");
-            if (isDocumentPath(String(item.properties.path)) && officeHost.available()) openDocument(w, { path: String(item.properties.path), workspaceId: p.workspaceId });
-            else await openInDefaultApp(String(item.properties.path));
+          case "open-record-file":
+            await openRecordFile(w, p.workspaceId, p.recordId);
             break;
-          }
           case "link-folder": {
             const result = await dialog.showOpenDialog(w.window, {
               properties: ["openDirectory"],
@@ -5422,7 +5473,8 @@ else
         }
         layout(w);
         return snapshot(w);
-      });
+      };
+      ipcMain.handle("key:tab-action", (event, action, p = {}) => shellVerb!(shell(event.sender.id), action, p));
       if (!first) return givenFiles.ready();
       // Tabs exist before the page loads, so nothing opened early lands in front of them.
       if (restoring[0]) await restoreTabs(first, restoring[0].tabs);

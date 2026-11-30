@@ -6,8 +6,11 @@
   const selected = doc => files(doc).find(node => node.matches('[aria-selected="true"], [data-selected="true"], .selected, .is-selected, .active'));
   function viewOf(doc, preferred) {
     const nodes = preferred?.isConnected ? [preferred] : [...doc.querySelectorAll('.cm-editor')].filter(node => !node.closest('[hidden], [aria-hidden="true"]'));
-    const views = nodes.map(node => { const content = node.querySelector('.cm-content'); return K.cm6View(content); }).filter(view => view?.state?.doc && typeof view.dispatch === 'function');
-    if (views.length !== 1) throw Error('The Overleaf editor is not ready or more than one editor is visible');
+    let views = nodes.map(node => { const content = node.querySelector('.cm-content'); return K.cm6View(content); }).filter(view => view?.state?.doc && typeof view.dispatch === 'function');
+    // Overleaf's main source editor; small CM6 views elsewhere (search, dialogs) are not documents.
+    if (views.length > 1) views = views.filter(view => view.dom.matches('.cm-focused') || view.dom.closest('#panel-source-editor, .source-editor, [class*="source-editor"]'));
+    if (views.length > 1) views = views.filter(view => view.dom.matches('.cm-focused'));
+    if (views.length !== 1) throw Error('The Overleaf editor is not ready. Click into your .tex file, then try again');
     return views[0];
   }
   const writable = view => !view.state.readOnly && view.contentDOM?.getAttribute('contenteditable') !== 'false';
@@ -24,9 +27,37 @@
     } while (Date.now() < deadline);
     throw Error(`Overleaf did not open ${name}`);
   }
-  K.overleafInfo = function (doc) {
+  K.overleafView = doc => viewOf(doc);
+  // Every cite command in the open TeX file, in document order, with exact source positions.
+  const CITE = /\\((?:[Cc]ite[a-z]*|[a-z]*cite[a-z]*|nocite))\*?(?:\[[^\]\n]*\]){0,2}\{([^}\n]*)\}/g;
+  K.latexCitations = function (text) {
+    const out = [];
+    for (const m of String(text).matchAll(CITE)) {
+      const keys = m[2].split(',').map(k => k.trim()).filter(Boolean);
+      if (keys.length && keys.every(k => /^[^\s{}%#\\]+$/.test(k))) out.push({ index: out.length, from: m.index, to: m.index + m[0].length, command: m[1], keys, text: m[0] });
+      if (out.length >= 5000) break;
+    }
+    return out;
+  };
+  // Keys seen in each .bib the last time Key had it open; Overleaf only holds the open file.
+  const bibKeys = new Map();
+  const rememberBib = (doc, name, text) => bibKeys.set(`${K.overleafProject(doc.location?.href)}|${name}`, [...String(text).matchAll(/@\w+\s*[{(]\s*([^,\s{}()]+)\s*,/g)].map(m => m[1]).slice(0, 20000));
+  K.overleafScan = function (doc, args = {}) {
+    const info = K.overleafInfo(doc, true), view = viewOf(doc), value = view.state.doc.toString();
+    if (/\.bib$/i.test(info.original)) rememberBib(doc, info.original, value);
+    const bib = args.bibliography ?? info.files[0], keys = bibKeys.get(`${K.overleafProject(doc.location?.href)}|${bib}`);
+    const citations = /\.bib$/i.test(info.original) ? [] : K.latexCitations(value).map(c => ({ id: K.citationId(c.index, c), text: c.text, items: c.keys.map(key => ({ key })) }));
+    return { service: 'overleaf', title: info.original, file: info.original, bibFiles: info.files, citations, bibliography: { present: !!keys, entries: keys ?? [], ...(keys ? { file: bib } : {}) } };
+  };
+  K.overleafReveal = function (doc, args) {
+    const view = viewOf(doc), found = K.latexCitations(view.state.doc.toString()).find(c => K.citationId(c.index, c) === args.citationId);
+    if (!found) throw Error('That citation is no longer where it was. Refresh citations.');
+    view.dispatch({ selection: { anchor: found.from, head: found.to }, scrollIntoView: true }); view.focus();
+    return {};
+  };
+  K.overleafInfo = function (doc, anyFile = false) {
     const original = nameOf(selected(doc));
-    if (!original || !/\.(?:tex|ltx)$/i.test(original)) throw Error('Open a TeX file in Overleaf before inserting a citation');
+    if (!original || !(anyFile ? /\.(?:tex|ltx|bib)$/i : /\.(?:tex|ltx)$/i).test(original)) throw Error('Open a TeX file in Overleaf before inserting a citation');
     return { original, files: [...new Set(files(doc).map(nameOf).filter(name => /\.bib$/i.test(name)))].slice(0, 100) };
   };
   async function restore(record, doc) {
@@ -49,16 +80,40 @@
     const from = before.from - (args.removePrefix ?? 0), to = before.to + (args.consumeBrace && before.value[before.to] === '}' ? 1 : 0);
     if (from < 0 || from > to || typeof args.citation.bibtex !== 'string' || !args.citation.bibtex.trim()) throw Error('Key returned no usable bibliography entry');
     service.scrollTop = view.scrollDOM.scrollTop; service.scrollLeft = view.scrollDOM.scrollLeft;
-    view.dispatch({ changes: { from, to, insert: text }, selection: { anchor: from + text.length }, userEvent: 'input' });
+    view.dispatch({ changes: { from, to, insert: text }, selection: { anchor: from + text.length }, userEvent: 'input.paste', scrollIntoView: true });
     service.sourceValue = view.state.doc.toString(); service.selection = view.state.selection; service.bibtex = args.citation.bibtex;
     service.bibliography = args.settings?.bibliography;
     try {
-      if (!service.files.includes(service.bibliography)) throw Error('The chosen bibliography is missing; choose a .bib file in the picker');
+      if (!service.files.length) throw Error('This project has no .bib file. In Overleaf choose New file, name it references.bib, then insert again');
+      if (!service.files.includes(service.bibliography)) throw Error('Choose the project’s .bib file in Key’s panel');
       const bib = await open(doc, service.bibliography, record.dom);
       if (!writable(bib)) throw Error(`${service.bibliography} is read-only`);
       service.bibValue = bib.state.doc.toString(); service.bibView = bib;
       return { pendingBibliography: true, existing: service.bibValue, incoming: service.bibtex };
     } catch (error) { return fallback(record, doc, error.message); }
+  };
+  // Upsert BibTeX without a citation: open the .bib, let Rust merge, then come back.
+  K.overleafBibOpen = async function (record, args, doc) {
+    const view = record.view, service = record.overleaf;
+    if (typeof args.bibtex !== 'string' || !args.bibtex.trim() || args.bibtex.length > 4 * 1024 * 1024) throw Error('Key returned no usable bibliography entries');
+    service.scrollTop = view.scrollDOM.scrollTop; service.scrollLeft = view.scrollDOM.scrollLeft;
+    service.sourceValue = view.state.doc.toString(); service.selection = view.state.selection; service.bibtex = args.bibtex; service.bibliography = args.bibliography;
+    try {
+      if (!service.files.length) throw Error('This project has no .bib file. In Overleaf choose New file, name it references.bib, then try again');
+      if (!service.files.includes(service.bibliography)) throw Error('Choose the project’s .bib file in Key first');
+      const bib = await open(doc, service.bibliography, record.dom);
+      if (!writable(bib)) throw Error(`${service.bibliography} is read-only`);
+      service.bibValue = bib.state.doc.toString(); service.bibView = bib; rememberBib(doc, service.bibliography, service.bibValue);
+      return { pendingBibliography: true, existing: service.bibValue, incoming: service.bibtex };
+    } catch (error) { return fallback(record, doc, error.message); }
+  };
+  // The smallest single change between two texts, so collaborators and undo see an edit, not a rewrite.
+  K.minimalChange = function (before, after) {
+    let start = 0; const max = Math.min(before.length, after.length);
+    while (start < max && before.charCodeAt(start) === after.charCodeAt(start)) start++;
+    let end = 0;
+    while (end < max - start && before.charCodeAt(before.length - 1 - end) === after.charCodeAt(after.length - 1 - end)) end++;
+    return { from: start, to: before.length - end, insert: after.slice(start, after.length - end) };
   };
   K.overleafFinish = async function (record, args, doc) {
     const service = record.overleaf;
@@ -68,7 +123,8 @@
       if (nameOf(selected(doc)) !== service.bibliography || view !== service.bibView || view.state.doc.toString() !== service.bibValue) throw Error('The bibliography changed during citation insertion; its unsaved text was preserved');
       if (!writable(view)) throw Error('The bibliography became read-only');
       if (typeof args.text !== 'string' || args.text.length > 8 * 1024 * 1024) throw Error('Key returned an invalid bibliography update');
-      view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: args.text }, userEvent: 'input' });
+      if (args.text !== service.bibValue) view.dispatch({ changes: K.minimalChange(service.bibValue, args.text), userEvent: 'input.paste' });
+      rememberBib(doc, service.bibliography, args.text);
     } catch (error) { return fallback(record, doc, error.message); }
     try { await restore(record, doc); return { ok: true }; }
     catch (error) { return { ok: true, notice: `Bibliography updated. ${error.message}` }; }

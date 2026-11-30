@@ -720,6 +720,18 @@ impl Core {
                 let e = self.entry(a)?;
                 j(query(&mut e.s, &name, &params)?)
             }
+            // Key's Vim layer (vim.rs): the text being edited as lines, and one command's edit.
+            "vim.text" => {
+                let e = self.entry(a)?;
+                j(crate::vim::text(&e.s))
+            }
+            "vim.edit" => {
+                let e = self.entry(a)?;
+                e.preview = None;
+                let mut r = crate::vim::edit(&mut e.s, a)?;
+                r["patch"] = to_json(&self.patch_of(a, false, true)?);
+                j(r)
+            }
             c if c.starts_with("cite.") => {
                 let e = self.entry(a)?;
                 let mut v = crate::cite::dispatch(e, c, a)?;

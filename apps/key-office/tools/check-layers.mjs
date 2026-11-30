@@ -1,0 +1,108 @@
+// The layer lint (docs/architecture/plugins.md §1, migration step M3). Each source file and
+// crate belongs to the first-party manifest that owns it (plugins/first-party, `owns`), and so
+// to its layer: kernel < shell < core < app. A violation is an import or crate dependency that
+//   - goes up a layer (the kernel imports nothing above it; the shell imports no plugin), or
+//   - crosses from one plugin into another's internals (plugins meet through seams and actions).
+// Today's violations are warnings, recorded in tools/layer-baseline.json, which may only shrink:
+// a new violation fails, and so does a baseline entry that no longer happens (remove it with
+// `--update`, which never adds one).
+//
+//   node tools/check-layers.mjs            report; exit 1 on a new or a stale entry
+//   node tools/check-layers.mjs --update   drop stale entries from the baseline
+import { readFile, writeFile } from 'node:fs/promises';
+import { existsSync, readdirSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { componentFiles, fileOwner, loadManifests, repo, OUTSIDE_THE_APP } from '../scripts/ownership.mjs';
+
+export const baselineFile = resolve(repo, 'apps/key-office/tools/layer-baseline.json');
+const RANK = { kernel: 0, shell: 1, core: 2, app: 3, user: 4 };
+const ALIASES = {
+  '@key/docx-ui': 'apps/key-office/packages/docx-ui/src/index.ts',
+  '@key/office-kit': 'apps/key-office/packages/office-kit/src/index.ts',
+  '@key/pptx-ui': 'apps/key-office/packages/pptx-ui/src/index.ts',
+  '@key/design-system': 'apps/key-office/packages/design-system/src/index.ts',
+};
+const IMPORT = /(?:import|export)\s[^'"]*?from\s*['"]([^'"]+)['"]|import\s*\(\s*['"]([^'"]+)['"]\s*\)|import\s+['"]([^'"]+)['"]/g;
+
+function resolveImport(from, spec, known) {
+  let base;
+  if (spec.startsWith('.')) base = resolve(repo, dirname(from), spec).slice(repo.length);
+  else {
+    const alias = Object.keys(ALIASES).find((a) => spec === a || spec.startsWith(`${a}/`));
+    if (!alias) return undefined;
+    base = spec === alias ? ALIASES[alias].replace(/\.ts$/, '') : `${dirname(ALIASES[alias])}/${spec.slice(alias.length + 1)}`;
+  }
+  base = base.replace(/^\/+/, '');
+  for (const candidate of [base, `${base}.ts`, `${base}.tsx`, `${base}/index.ts`, `${base}/index.tsx`, base.replace(/\.js$/, '.ts')]) if (known.has(candidate)) return candidate;
+  return undefined;
+}
+
+/** A dependency breaks the layering when it goes up a layer or into another plugin. */
+function breaks(from, to) {
+  if (!from || !to || from.id === to.id) return false;
+  if (RANK[to.layer] > RANK[from.layer]) return true;
+  const plugin = (m) => m.layer === 'core' || m.layer === 'app' || m.layer === 'user';
+  return plugin(from) && plugin(to);
+}
+
+async function tsViolations(manifests) {
+  const files = await componentFiles();
+  const known = new Set(files);
+  const out = [];
+  for (const file of files) {
+    const text = await readFile(resolve(repo, file), 'utf8');
+    const from = fileOwner(manifests, file);
+    for (const match of text.matchAll(IMPORT)) {
+      const spec = match[1] ?? match[2] ?? match[3];
+      if (/^import\s+type\b|^export\s+type\b/.test(match[0])) continue; // types are not a runtime dependency
+      const target = resolveImport(file, spec, known);
+      const to = target && fileOwner(manifests, target);
+      if (breaks(from, to)) out.push(`${file} -> ${target} (${from.id} -> ${to.id})`);
+    }
+  }
+  return out;
+}
+
+async function crateViolations(manifests) {
+  const owner = (crate) => manifests.find((m) => (m.owns?.crates ?? []).includes(crate));
+  const out = [];
+  for (const crate of readdirSync(resolve(repo, 'crates')).sort()) {
+    const toml = resolve(repo, 'crates', crate, 'Cargo.toml');
+    if (!existsSync(toml) || OUTSIDE_THE_APP.includes(crate)) continue;
+    const text = await readFile(toml, 'utf8');
+    for (const [, dep] of text.matchAll(/path\s*=\s*"\.\.\/([a-z0-9-]+)"/g)) {
+      const from = owner(crate), to = owner(dep);
+      if (breaks(from, to)) out.push(`crates/${crate} -> crates/${dep} (${from.id} -> ${to.id})`);
+    }
+  }
+  return out;
+}
+
+/** Every current violation, sorted. */
+export async function layerViolations() {
+  const manifests = await loadManifests();
+  return [...new Set([...(await tsViolations(manifests)), ...(await crateViolations(manifests))])].sort();
+}
+
+/** New violations (not in the baseline) and stale baseline entries (no longer happening). */
+export async function checkLayers() {
+  const now = await layerViolations();
+  const baseline = existsSync(baselineFile) ? JSON.parse(await readFile(baselineFile, 'utf8')).violations : [];
+  return { now, baseline, added: now.filter((v) => !baseline.includes(v)), stale: baseline.filter((v) => !now.includes(v)) };
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === resolve(repo, 'apps/key-office/tools/check-layers.mjs')) {
+  const { now, baseline, added, stale } = await checkLayers();
+  if (process.argv.includes('--init') && !existsSync(baselineFile)) {
+    await writeFile(baselineFile, JSON.stringify({ note: 'Layer violations accepted for now; this list may only shrink (tools/check-layers.mjs).', violations: now }, null, 2) + '\n');
+    console.log(`baseline written: ${now.length} violations`);
+  } else if (process.argv.includes('--update')) {
+    await writeFile(baselineFile, JSON.stringify({ note: 'Layer violations accepted for now; this list may only shrink (tools/check-layers.mjs).', violations: baseline.filter((v) => now.includes(v)) }, null, 2) + '\n');
+    console.log(`baseline: ${baseline.length - stale.length} (removed ${stale.length})${added.length ? `; ${added.length} new violations are not added` : ''}`);
+  } else {
+    console.log(`layer lint: ${now.length} violations, baseline ${baseline.length} (warnings)`);
+    for (const v of added) console.log(`NEW  ${v}`);
+    for (const v of stale) console.log(`GONE ${v} (run with --update to shrink the baseline)`);
+  }
+  process.exitCode = added.length || (stale.length && !process.argv.includes('--update')) ? 1 : 0;
+}

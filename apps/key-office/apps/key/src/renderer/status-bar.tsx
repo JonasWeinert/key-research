@@ -1,3 +1,5 @@
+import { useOverlayFrames } from "./overlay-frames";
+import { libraryAction } from "./actions-library";
 // The window's status bar (contract in shared/status-items.ts). Left: Zotero sync, background
 // work and the workspace, plus the latest error notice (main/app-notices.ts). Right: the
 // focused view's items, from native views over IPC or from DOM views via useStatusItems.
@@ -18,6 +20,7 @@ import { useMarkdownExportStatus } from "./markdown-export";
 import { inboxStatusItem, openInbox, useFeedCounts } from "./feeds-ui";
 import { useFillStatus } from "./fill-status";
 import FillSheet from "./FillSheet";
+import { VimModeIndicator } from "./vim/VimModeIndicator";
 import { overflowingStatusItems, sanitizeStatusItems, STATUS_BAR_HEIGHT, type StatusItem } from "../shared/status-items";
 
 interface Notice {
@@ -168,23 +171,7 @@ function StatusPopover({ anchor, label, onClose, children }: { anchor: HTMLEleme
   const [left, setLeft] = useState<number>();
   // Native views (a PDF, a web page) draw above the shell: while the popover is open they
   // stand still as pictures, as under the drawer, so it can hang over them.
-  const [frames, setFrames] = useState<Frame[]>([]);
-  useEffect(() => {
-    const id = `status-popover-${crypto.randomUUID()}`;
-    let open = true;
-    void (bridge().tabAction?.("global-overlay-open", { id }) as Promise<{ frames?: Frame[] }> | undefined)
-      ?.then((result) => open && setFrames(result?.frames ?? []))
-      .catch(() => {});
-    const off = bridge().on("global-overlay-frames", (value) => {
-      const result = value as { id: string; frames: Frame[] };
-      if (result.id === id) setFrames(result.frames);
-    });
-    return () => {
-      open = false;
-      off();
-      void bridge().tabAction?.("global-overlay-close", { id })?.catch(() => {});
-    };
-  }, []);
+  const frames = useOverlayFrames("status-popover");
   useLayoutEffect(() => {
     const width = box.current?.offsetWidth ?? 0;
     const rect = anchor.getBoundingClientRect();
@@ -221,7 +208,7 @@ function useZoteroSync(invoke: Invoke, workspaceId: string | undefined) {
     let stopped = false;
     let shown: ReturnType<typeof setTimeout> | undefined;
     const load = () =>
-      void invoke<ZoteroSyncStatus>("store_zotero_plugin_status", {}, workspaceId)
+      void (libraryAction("library.zotero.pluginStatus", { workspaceId }) as Promise<ZoteroSyncStatus>)
         .then((s) => !stopped && setSync(s))
         .catch(() => {});
     load();
@@ -347,7 +334,7 @@ export function StatusBar({
   const inbox = inboxStatusItem(useFeedCounts(invoke, workspaceId));
   const fill = useFillStatus(invoke, workspaceId);
   const [fillRun, setFillRun] = useState<string>();
-  const pauseIndexing = (paused: boolean) => void invoke("store_index_control", { action: paused ? "pause" : "resume" }, workspaceId).catch(() => {});
+  const pauseIndexing = (paused: boolean) => { if (workspaceId) void libraryAction("search.index.control", { workspaceId, action: paused ? "pause" : "resume" }).catch(() => {}); };
   const continueOnBattery = () => void invoke("store_power_continue", {}, workspaceId).catch(() => {});
 
   const dom = activeViewId ? domItems.get(activeViewId) : undefined;
@@ -488,6 +475,7 @@ export function StatusBar({
   return (
     <footer ref={bar} className="kx-status-bar" role="contentinfo" aria-label="Status" style={{ height: STATUS_BAR_HEIGHT }}>
       <div className="kx-status-side">
+        <VimModeIndicator />
         {fixed.map(shellItem)}
         <span ref={docStart} className="kx-status-doc kx-status-doc-start" />
         {left.slice(fixed.length).map(shellItem)}

@@ -1,6 +1,9 @@
 // A source's full texts on its page: a PDF, a saved web page or both, one of them primary (what
 // Read opens and what is indexed; key-store full_text.rs), and the copy of the publisher's page a
 // Find PDF attempt kept (main/find-pdf-pages.ts), offered as the full text when no PDF came.
+import { shellUi } from "./actions-shell";
+import { reviewAction } from "./review/review-actions";
+import { ActionRunError } from "../shared/actions";
 import { useCallback, useEffect, useState } from "react";
 import { Icon } from "./icons";
 import { Explain } from "./explain";
@@ -97,8 +100,8 @@ export function ReviewLinks({ invoke, workspaceId, sourceId }: { invoke: Invoke;
   const [comparing, setComparing] = useState<Link>();
   const [status, setStatus] = useState("");
   const load = useCallback(() => {
-    void invoke<Link[]>("review_links_for_source", { sourceId }, workspaceId).then((l) => setLinks(l ?? []), () => setLinks([]));
-    void invoke<Maybe[]>("review_link_suggestions_for_source", { sourceId }, workspaceId).then((l) => setMaybe(l ?? []), () => setMaybe([]));
+    void reviewAction<Link[]>(workspaceId, "library.review.linksForSource", { sourceId }).then((l) => setLinks(l ?? []), () => setLinks([]));
+    void reviewAction<Maybe[]>(workspaceId, "library.review.linkSuggestionsForSource", { sourceId }).then((l) => setMaybe(l ?? []), () => setMaybe([]));
   }, [invoke, workspaceId, sourceId]);
   useEffect(load, [load]);
   useEffect(() => onLibraryChanged(load), [load]);
@@ -114,17 +117,17 @@ export function ReviewLinks({ invoke, workspaceId, sourceId }: { invoke: Invoke;
   };
   const decide = async (m: Maybe, yes: boolean) => {
     try {
-      await invoke(yes ? "review_link_confirm" : "review_link_reject", { reviewId: m.reviewId, recordId: m.recordId, sourceId, origin: "library", actor: actor(m.reviewId) }, workspaceId);
+      await reviewAction(workspaceId, yes ? "library.review.linkConfirm" : "library.review.linkReject", { reviewId: m.reviewId, recordId: m.recordId, sourceId, origin: "library", actor: actor(m.reviewId) });
       say(yes ? `Linked with the record in ${m.reviewName}. ⌘Z undoes it.` : "Marked as a different work. ⌘Z undoes it.");
       libraryChanged();
       load();
     } catch (e) {
-      say(String(e).replace(/^Error: (Error invoking remote method '[^']+': )?(Error: )?/, ""));
+      say(e instanceof ActionRunError ? e.failure.message : String(e).replace(/^Error: (Error invoking remote method '[^']+': )?(Error: )?/, ""));
     }
   };
   if (!links.length && !maybe.length) return null;
   const open = (reviewId: string, reviewName: string, recordId?: string) =>
-    void (window as unknown as { key: { tabAction(a: string, p: unknown): Promise<unknown> } }).key.tabAction("open-content", { section: "review", workspaceId, entityId: reviewId, title: reviewName, recordId, stage: "ta" });
+    void shellUi.openContent({ section: "review", workspaceId, entityId: reviewId, title: reviewName, recordId, stage: "ta" });
   return (
     <div className="kx-review-links-block">
       {links.length > 0 && (

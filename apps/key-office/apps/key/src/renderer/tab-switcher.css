@@ -16,12 +16,12 @@
   width: min(560px, calc(100vw - 32px));
   max-height: min(620px, 72vh);
   padding: 8px;
-  border-radius: 14px;
+  border-radius: var(--kx-radius-lg);
   border: 0.5px solid var(--kx-line-strong);
   background: var(--kx-bg-raised);
   box-shadow: var(--kx-shadow-pop);
   color: var(--kx-text);
-  font: 13px var(--kx-font);
+  font: var(--kx-font-size-body) var(--kx-font);
   animation: kx-switcher-in 90ms var(--kx-ease, ease-out);
 }
 @keyframes kx-switcher-in {
@@ -33,7 +33,7 @@
 .kx-switcher-head {
   padding: 4px 8px 8px;
   color: var(--kx-text-2);
-  font-size: 11.5px;
+  font-size: var(--kx-font-size-caption);
   font-weight: 600;
 }
 .kx-switcher-list {
@@ -46,10 +46,10 @@
   display: grid;
   grid-template-columns: 20px 18px 1fr auto;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   height: 44px;
   padding: 0 8px;
-  border-radius: 8px;
+  border-radius: var(--kx-radius-md);
   cursor: default;
 }
 .kx-switcher-row[aria-selected="true"] {
@@ -62,10 +62,10 @@
   justify-content: center;
   width: 18px;
   height: 18px;
-  border-radius: 5px;
+  border-radius: var(--kx-radius-sm);
   background: var(--kx-fill);
   color: var(--kx-text-2);
-  font-size: 11px;
+  font-size: var(--kx-font-size-caption);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
@@ -83,7 +83,7 @@
 .kx-switcher-glyph img {
   width: 16px;
   height: 16px;
-  border-radius: 3px;
+  border-radius: var(--kx-radius-xs);
 }
 .kx-switcher-row[aria-selected="true"] .kx-switcher-glyph {
   color: inherit;
@@ -105,7 +105,7 @@
 }
 .kx-switcher-context {
   color: var(--kx-text-2);
-  font-size: 11.5px;
+  font-size: var(--kx-font-size-caption);
 }
 .kx-switcher-row[aria-selected="true"] .kx-switcher-context {
   color: inherit;
@@ -119,7 +119,7 @@
   height: 20px;
   padding: 0;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--kx-radius-sm);
   background: transparent;
   color: inherit;
   opacity: 0;
@@ -135,12 +135,12 @@
 .kx-switcher-foot {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 14px;
+  gap: 4px 16px;
   padding: 8px 8px 2px;
   margin-top: 6px;
   border-top: 0.5px solid var(--kx-line);
   color: var(--kx-text-3);
-  font-size: 11.5px;
+  font-size: var(--kx-font-size-caption);
 }
 .kx-switcher-foot kbd {
   font: inherit;

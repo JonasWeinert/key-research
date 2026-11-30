@@ -7,6 +7,7 @@
 import { LibraryWorks, type CitedWork, type LibraryMatch } from "@key-reader/pdfjs/library-works";
 import type { WebResult } from "../shared/web-search";
 import type { AddWork } from "./add-from-source";
+import { libraryAction } from "./actions-library";
 
 type Invoke = <T>(command: string, args?: Record<string, unknown>) => Promise<T>;
 
@@ -53,12 +54,15 @@ export function addWorkOf(work: CitedWork): AddWork {
 
 export function readerLibraryWorks({
   invoke,
+  workspaceId,
   open,
   collections,
   addFrom,
   origin,
 }: {
   invoke: Invoke;
+  /** The reader's workspace, for the Inbox's typed actions; a reader without one keeps `invoke`. */
+  workspaceId?: string;
   open: (sourceId: string) => void;
   /** The collections of the source being read: a work added from it goes there too. */
   collections: () => Promise<string[]>;
@@ -71,6 +75,9 @@ export function readerLibraryWorks({
     const result = webResultOf(work);
     return { ...result, landingUrl: work.url ?? null };
   };
+  const inboxSave = (args: { work: object; origin: object }) =>
+    workspaceId ? libraryAction("library.inbox.save", { workspaceId, ...args }) : invoke<{ state: "inbox" | "library" }>("inbox_save", args);
+  const inboxState = (works: object[]) => (workspaceId ? libraryAction("library.inbox.state", { workspaceId, works }) : invoke<{ state: string }[]>("inbox_state", { works }));
   return new LibraryWorks({
     match: async (works) => {
       const hits = await invoke<{ key: string; sourceId: string; certain: boolean }[]>("store_match_identifiers", {
@@ -102,15 +109,15 @@ export function readerLibraryWorks({
     saveToInbox: async (work) => {
       const from = await origin?.().catch(() => null);
       const source = from?.sourceId ? await invoke<{ title?: string } | null>("store_source", { id: from.sourceId }).catch(() => null) : null;
-      const out = await invoke<{ state: "inbox" | "library" }>("inbox_save", {
+      const out = await inboxSave({
         work: inboxWork(work),
         origin: { kind: from?.kind ?? "reader", label: source?.title || "a source you were reading", sourceId: from?.sourceId ?? null },
       });
       window.dispatchEvent(new Event("key:feeds-changed"));
-      return out.state;
+      return out.state as "inbox" | "library";
     },
     inInbox: async (works) => {
-      const states = await invoke<{ state: string }[]>("inbox_state", { works: works.map(inboxWork) });
+      const states = await inboxState(works.map(inboxWork));
       return works.filter((_, i) => states[i]?.state === "inbox").map((w) => w.key);
     },
   });

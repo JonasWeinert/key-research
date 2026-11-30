@@ -2,6 +2,8 @@
 // "New systematic review…" and "Open review file…", the library's "Send to review…" for a
 // selection of sources and database search's for a run's results. A review opens as an ordinary
 // tab (section "review").
+import { shellUi } from "../actions-shell";
+import { reviewAction } from "./review-actions";
 import { useEffect, useState } from "react";
 import { Popover } from "../db-ui";
 import { GlobalDialog } from "../GlobalDrawer";
@@ -17,7 +19,7 @@ const OPEN = "key:review-sheet";
 const CHANGED = "key:reviews-changed";
 
 export function openReview(workspaceId: string, reviewId: string, title = "Systematic review") {
-  return bridge().tabAction("open-content", { section: "review", workspaceId, entityId: reviewId, title });
+  return shellUi.openContent({ section: "review", workspaceId, entityId: reviewId, title });
 }
 
 type Sheet = { kind: "new"; workspaceId: string } | { kind: "send"; workspaceId: string; sourceIds: string[]; itemIds?: string[] } | { kind: "run"; workspaceId: string; send: (reviewId: string, actor: string) => Promise<unknown> };
@@ -50,7 +52,7 @@ export function openReviewFile(invoke: Invoke, workspaceId: string) {
 }
 
 // The library's and the Inbox's selection panels and the sources' context menu offer it.
-registerSelectionAction({
+registerSelectionAction("org.key.review", {
   id: "review.send",
   label: "Send to review…",
   icon: "checklist",
@@ -246,7 +248,7 @@ function SendSheet({ invoke, workspaceId, sourceIds, itemIds, onClose }: { invok
     const api = reviewApi(invoke, workspaceId, reviewId);
     const who = await actorFor(api, reviewId, actor);
     const { report } = itemIds
-      ? await invoke<{ report: { added: number; duplicates: number } }>("review_import_inbox", { reviewId, ids: itemIds, batch: { group: "other", name: "Other" }, actor: who }, workspaceId)
+      ? await reviewAction<{ report: { added: number; duplicates: number } }>(workspaceId, "library.review.importInbox", { reviewId, ids: itemIds, batch: { group: "other", name: "Other" }, actor: who })
       : await api.importLibrary({ ids: sourceIds }, { group: "databases", name: "" }, who);
     toast(`${plural(report.added, itemIds ? "work" : "source")} sent to the review${report.duplicates ? ` (${report.duplicates} already there)` : ""}`);
   };

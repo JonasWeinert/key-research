@@ -3,7 +3,10 @@ import { Button, Checkbox, Input } from "@key/design-system";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import type { DatabaseColumn, DatabaseRow, ResolvedDatabaseRef } from "./database-client";
-import { cellEditable, cellOptions, dateParts, displayCell, parseCellDraft, safeDatabaseUrl } from "./database-cell-model";
+import { cellEditable, cellOptions, dateParts, displayCell, parseCellDraft, popupPosition, safeDatabaseUrl } from "./database-cell-model";
+import { cellLinks, type DatabaseRef } from "./database-client";
+import { LinkChips } from "./DatabaseItemView";
+import { LinkPicker } from "./link-picker/LinkPicker";
 import { DatabaseSelectEditor } from "./DatabaseSelectEditor";
 import { Icon } from "./icons";
 import { DatabaseRelationEditor } from "./DatabaseRelationEditor";
@@ -11,8 +14,14 @@ import { DatabaseRelationChips, openDatabaseReference } from "./DatabaseRelation
 import type { Invoke } from "./library-api";
 import { DatabaseProgress, databaseProgress } from "./DatabaseProgress";
 
+/** A popup's place, its height limit passed to the picker inside as a custom property. */
+function popupStyle(rect: DOMRect, width: number, height: number) {
+  const { left, top, maxHeight } = popupPosition(rect, { width, height });
+  return { left, top, "--key-popup-max": `${maxHeight}px` } as React.CSSProperties;
+}
+
 /** One typed cell. The host validates committed values and merges stale cell writes. */
-export function DatabaseCell({ column, row, position, onSelect, onMove, onCommit, onReturn, invoke, workspaceId, databaseId, refs, editOnMount, onEditStarted, onCreateOption, onIndent }: {
+export function DatabaseCell({ column, row, position, onSelect, onMove, onCommit, onReturn, invoke, workspaceId, databaseId, refs, editOnMount, onEditStarted, onCreateOption, onIndent, onLinks }: {
   column: DatabaseColumn;
   row: DatabaseRow;
   position: { row: number; column: number };
@@ -28,8 +37,15 @@ export function DatabaseCell({ column, row, position, onSelect, onMove, onCommit
   onEditStarted?: () => void;
   onCreateOption?: (name: string, selected: string[]) => Promise<unknown>;
   onIndent?: (outdent: boolean) => void;
+  /** Saves the links attached to this cell (any column but a relation). */
+  onLinks?: (refs: DatabaseRef[]) => Promise<unknown>;
 }) {
   const [editing, setEditing] = useState(false);
+  const [linking, setLinking] = useState(false);
+  const links = column.type === "relation" ? [] : cellLinks(row.cells, column.id);
+  const canLink = !!onLinks && column.type !== "relation";
+  const linkButton = useRef<HTMLButtonElement>(null);
+  const beginLinks = (from?: Element | null) => { if (!canLink) return; setRect((from ?? linkButton.current ?? button.current ?? relation.current)?.getBoundingClientRect() ?? null); setLinking(true); };
   const [draft, setDraft] = useState("");
   const [end, setEnd] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
@@ -88,6 +104,7 @@ export function DatabaseCell({ column, row, position, onSelect, onMove, onCommit
       }
       return;
     }
+    if (canLink && (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") { event.preventDefault(); beginLinks(event.currentTarget); return; }
     if (event.key === "Enter") {
       event.preventDefault();
       if (column.type === "title" && row.subject) { openDatabaseReference(row.subject, refs, invoke, workspaceId); return; }
@@ -103,14 +120,19 @@ export function DatabaseCell({ column, row, position, onSelect, onMove, onCommit
   };
   const options = cellOptions(column);
   const progress = column.type === "rollup" && (column.config as { fn?: unknown } | null)?.fn === "percentChecked" ? databaseProgress(value) : undefined;
-  if (editing && column.type === "relation" && rect) return createPortal(<div className="key-db-cell-popup" style={{ top: rect.bottom, left: rect.left }}><DatabaseRelationEditor cell={databaseId ? { databaseId, rowId: row.id } : undefined} column={column} value={value} refs={refs} invoke={invoke} workspaceId={workspaceId}
+  if (linking && rect) return createPortal(<div className="key-db-cell-popup key-db-link-popup" style={popupStyle(rect, 480, 440)}>
+    <LinkPicker invoke={invoke} workspaceId={workspaceId} label={`Links in ${column.name}`} selected={links} labels={refs}
+      onCancel={() => { setLinking(false); onReturn(); }}
+      onCommit={(next, how) => { setLinking(false); onReturn(); void onLinks!(next).catch(() => toast("Could not save these links. Try again.")); if (how.move) onMove("Tab", how.move === "previous"); }} />
+  </div>, document.body);
+  if (editing && column.type === "relation" && rect) return createPortal(<div className="key-db-cell-popup key-db-link-popup" style={popupStyle(rect, 480, 440)}><DatabaseRelationEditor cell={databaseId ? { databaseId, rowId: row.id } : undefined} column={column} value={value} refs={refs} invoke={invoke} workspaceId={workspaceId}
     onSave={items => save(items)} onMove={(shift) => onMove("Tab", shift)} onCancel={() => { setEditing(false); onReturn(); }} /></div>, document.body);
-  if (editing && ["select", "multiSelect"].includes(column.type) && rect) return createPortal(<div className="key-db-cell-popup" style={{ top: rect.bottom, left: rect.left }}>
+  if (editing && ["select", "multiSelect"].includes(column.type) && rect) return createPortal(<div className="key-db-cell-popup" style={popupPosition(rect, { width: 260, height: 320 })}>
     <DatabaseSelectEditor column={column} selected={selected} initialQuery={optionQuery} onCancel={() => { setEditing(false); onReturn(); }} onMove={shift => onMove("Tab", shift)}
       onSave={(next, move, shift) => { if (save(next)) { if (move) onMove("Tab", !!shift); } }}
       onCreate={onCreateOption ? (name, current) => { setEditing(false); onReturn(); void onCreateOption(name, current).catch(() => toast("Could not create the option. Try again.")); } : undefined} />
   </div>, document.body);
-  if (editing && column.type === "date" && rect) return createPortal(<div className="key-db-cell-popup key-db-date-editor" style={{ top: rect.top, left: rect.left }} onKeyDown={key}>
+  if (editing && column.type === "date" && rect) return createPortal(<div className="key-db-cell-popup key-db-date-editor" style={popupPosition({ ...rect, bottom: rect.top - 4 }, { width: 300, height: 180 })} onKeyDown={key}>
     <Input ref={input as React.RefObject<HTMLInputElement>} aria-label={`Edit ${column.name}`} value={draft} onChange={event => setDraft(event.target.value)} onBlur={event => { if (!event.currentTarget.parentElement?.contains(event.relatedTarget)) save(undefined, false); }} />
     <Input aria-label={`${column.name} end`} placeholder="End (optional)" value={end} onChange={event => setEnd(event.target.value)} onBlur={event => { if (!event.currentTarget.parentElement?.contains(event.relatedTarget)) save(undefined, false); }} />
     <Input type="date" aria-label={`${column.name} date picker`} value={/^\d{4}-\d{2}-\d{2}/.test(draft) ? draft.slice(0, 10) : ""} onChange={event => setDraft(event.target.value ? event.target.value + (draft.length > 10 ? draft.slice(10) : "") : "")} onBlur={event => { if (!event.currentTarget.parentElement?.contains(event.relatedTarget)) save(undefined, false); }} />
@@ -119,18 +141,15 @@ export function DatabaseCell({ column, row, position, onSelect, onMove, onCommit
   if (editing && ["title", "text", "number", "url"].includes(column.type)) return <span className="key-db-cell-editor" onKeyDown={key}>
     <Input ref={input as React.RefObject<HTMLInputElement>} aria-label={`Edit ${column.name}`} value={draft} onChange={event => setDraft(event.target.value)} onBlur={event => { if (!event.currentTarget.parentElement?.contains(event.relatedTarget)) save(undefined, false); }} />
   </span>;
-  if (column.type === "checkbox") return <span tabIndex={0} role="gridcell" className="key-db-checkbox-cell" data-db-row={position.row} data-db-column={position.column} onFocus={onSelect} onKeyDown={key}>
+  const body = column.type === "checkbox" ? <span tabIndex={0} role="gridcell" className="key-db-checkbox-cell" data-db-row={position.row} data-db-column={position.column} onFocus={onSelect} onKeyDown={key}>
     <Checkbox label={`${column.name}: ${value ? "Checked" : "Unchecked"}`} checked={!!value} disabled={!editable} tabIndex={-1} onChange={checked => void onCommit(checked).catch(() => toast("Could not save this cell. Try again."))} />
-  </span>;
-  if (column.type === "url" && safeDatabaseUrl(value)) return <span ref={relation} tabIndex={0} role="gridcell" className="key-db-url-cell" data-db-row={position.row} data-db-column={position.column} onFocus={onSelect} onKeyDown={key} onDoubleClick={event => { event.stopPropagation(); begin(); }}>
+  </span> : column.type === "url" && safeDatabaseUrl(value) ? <span ref={relation} tabIndex={0} role="gridcell" className="key-db-url-cell" data-db-row={position.row} data-db-column={position.column} onFocus={onSelect} onKeyDown={key} onDoubleClick={event => { event.stopPropagation(); begin(); }}>
     <a href={safeDatabaseUrl(value)!} target="_blank" rel="noopener noreferrer" onMouseDown={event => event.stopPropagation()} onClick={event => event.stopPropagation()}>{String(value)} <Icon name="external" size={11} /></a>
     {editable && <Button type="button" aria-label={`Edit ${column.name}`} onMouseDown={event => event.stopPropagation()} onClick={event => { event.stopPropagation(); begin(); }}><Icon name="pen" size={11} /></Button>}
-  </span>;
-  if (column.type === "relation" || (column.type === "title" && row.subject)) return <span ref={relation} tabIndex={0} role="gridcell" className="key-db-relation-cell" data-db-row={position.row} data-db-column={position.column} onFocus={onSelect} onKeyDown={key} onDoubleClick={event => { event.stopPropagation(); begin(); }}>
+  </span> : column.type === "relation" || (column.type === "title" && row.subject) ? <span ref={relation} tabIndex={0} role="gridcell" className="key-db-relation-cell" data-db-row={position.row} data-db-column={position.column} onFocus={onSelect} onKeyDown={key} onDoubleClick={event => { event.stopPropagation(); begin(); }}>
     <DatabaseRelationChips value={column.type === "title" ? [row.subject] : value} refs={refs} invoke={invoke} workspaceId={workspaceId} onMore={editable ? () => begin() : undefined} />
     {column.type === "relation" && editable && <Button type="button" className="key-db-relation-edit" aria-label={`Edit ${column.name}`} onMouseDown={event => event.stopPropagation()} onClick={event => { event.stopPropagation(); begin(); }} onKeyDown={event => event.stopPropagation()}>+</Button>}
-  </span>;
-  return <Button ref={button} type="button" className="key-db-cell-button" data-db-row={position.row} data-db-column={position.column} onFocus={onSelect} onKeyDown={key}
+  </span> : <Button ref={button} type="button" className={`key-db-cell-button${column.type === "select" || column.type === "multiSelect" ? " key-db-cell-pills" : ""}`} data-db-row={position.row} data-db-column={position.column} onFocus={onSelect} onKeyDown={key}
     title={column.type === "createdAt" || column.type === "updatedAt" ? new Date(column.type === "createdAt" ? row.createdAt : row.updatedAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : undefined}
     onDoubleClick={event => { event.stopPropagation(); begin(); }} onClick={() => { if (column.type === "checkbox" && editable) void onCommit(!value).catch(() => toast("Could not save this cell. Try again.")); }}
     aria-label={`${column.name}: ${displayCell(column, row, refs) || "Empty"}${editable ? "" : ", read only"}`}>
@@ -139,4 +158,12 @@ export function DatabaseCell({ column, row, position, onSelect, onMove, onCommit
       return <span key={String(id)} className="key-db-option-pill" data-color={option?.color ?? "gray"}>{option?.name ?? String(id)}</span>;
     }) : displayCell(column, row, refs)}
   </Button>;
+  if (!canLink && !links.length) return body;
+  // Links attached to any column sit after its value; the link button shows on hover.
+  return <span className="key-db-linked-cell" data-has-links={links.length > 0 || undefined}>
+    {body}
+    {links.length > 0 && <LinkChips refs={links} ends={refs} invoke={invoke} workspaceId={workspaceId} max={3} onMore={canLink ? () => beginLinks() : undefined} />}
+    {canLink && <Button ref={linkButton} type="button" className="key-db-link-add" aria-label={`Link items to ${column.name}`} title="Link items (⌘K)" tabIndex={-1}
+      onMouseDown={event => event.stopPropagation()} onClick={event => { event.stopPropagation(); beginLinks(event.currentTarget); }}><Icon name="link" size={12} /></Button>}
+  </span>;
 }

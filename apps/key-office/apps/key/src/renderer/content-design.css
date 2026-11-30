@@ -15,7 +15,7 @@
   margin-bottom: 12px;
   background: var(--key-ui-surface);
   border: 1px solid var(--key-ui-border);
-  border-radius: 16px;
+  border-radius: var(--kx-radius-xl);
 }
 .key-ui-root
   :is(.key-library-filters, .key-shell-dialog, .key-entry-pane)
@@ -25,7 +25,7 @@
   font-size: var(--key-ui-text-base);
 }
 .key-ui-root .key-library-hit {
-  border-radius: 16px;
+  border-radius: 0;
   border: 1px solid var(--key-ui-border);
   background: var(--key-ui-bg);
   padding: 16px;
@@ -39,11 +39,11 @@
   background: var(--key-ui-surface);
 }
 .key-ui-root .key-library-hit mark {
-  border-radius: 3px;
+  border-radius: var(--kx-radius-xs);
   padding-inline: 1px;
 }
 .key-ui-root :is(.key-library-message, .key-record-status:not(:empty)) {
-  border-radius: 12px;
+  border-radius: var(--kx-radius-lg);
   padding: 12px 16px;
   background: var(--key-ui-surface);
 }
@@ -51,7 +51,7 @@
   color: var(--key-ui-text);
   background: var(--key-ui-bg);
   border: 1px solid var(--key-ui-border);
-  border-radius: 24px;
+  border-radius: var(--kx-radius-xl);
   box-shadow: 0 24px 80px #0002;
   padding: 24px;
 }
@@ -119,9 +119,9 @@
   gap: 8px;
 }
 .key-ui-root .key-agent-inputs label {
-  padding: 10px 12px;
+  padding: 8px 12px;
   border: 1px solid var(--key-ui-border);
-  border-radius: 12px;
+  border-radius: var(--kx-radius-lg);
   background: var(--key-ui-surface);
 }
 .key-ui-root .key-agent-inputs label:has(input:checked) {
@@ -144,7 +144,7 @@
 }
 .key-ui-root .key-agent-proposal p {
   padding: 12px;
-  border-radius: 8px;
+  border-radius: var(--kx-radius-md);
   background: var(--key-ui-surface);
   color: var(--key-ui-text);
 }
@@ -175,7 +175,7 @@
 }
 .key-ui-root .key-property-manager {
   border: 1px solid var(--key-ui-border);
-  border-radius: 16px;
+  border-radius: var(--kx-radius-xl);
   background: var(--key-ui-surface);
   padding: 16px;
   margin: 0 0 16px;
@@ -233,19 +233,19 @@
 }
 .key-ui-root .key-entry-pane > textarea {
   border: 1px solid var(--key-ui-border);
-  border-radius: 12px;
+  border-radius: var(--kx-radius-lg);
   padding: 16px;
 }
 .key-ui-root .key-tag-editor > div {
   border: 1px solid var(--key-ui-border);
   background: var(--key-ui-bg);
-  border-radius: 12px;
+  border-radius: var(--kx-radius-lg);
   padding: 6px;
   gap: 4px;
 }
 .key-ui-root .key-tag-editor > div > button {
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--kx-radius-pill);
   background: var(--key-ui-hover);
   min-height: 28px;
   padding: 4px 8px;
@@ -260,7 +260,7 @@
 .key-ui-root .key-workspace-dropdown {
   padding: 8px;
   border: 1px solid var(--key-ui-border);
-  border-radius: 16px;
+  border-radius: var(--kx-radius-xl);
   background: var(--key-ui-bg);
   box-shadow: 0 12px 40px #0002;
 }
@@ -275,7 +275,7 @@
 .key-ui-root .key-workspace-options [role^="menuitem"] {
   border: 0;
   background: transparent;
-  border-radius: 8px;
+  border-radius: var(--kx-radius-md);
   width: 100%;
   justify-content: flex-start;
   min-height: 40px;
@@ -320,7 +320,7 @@
   .kui-input:not([type="checkbox"]),
 .key-ui-root .key-record-properties .kui-select,
 .key-ui-root .key-record-property-add .kui-input {
-  border-radius: 999px;
+  border-radius: var(--kx-radius-pill);
   border-color: var(--key-ui-border);
   background: var(--key-ui-bg);
   color: var(--key-ui-text);
@@ -334,7 +334,7 @@
   min-height: 24px;
   border: 0;
   background: transparent;
-  padding: 3px 6px;
+  padding: 4px 6px;
 }
 .key-ui-root .key-property-editor .key-property-references button {
   min-height: 28px;

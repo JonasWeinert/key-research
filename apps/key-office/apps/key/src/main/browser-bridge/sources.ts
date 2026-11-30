@@ -2,15 +2,50 @@ import { randomUUID } from "node:crypto";
 import { mkdtemp, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { ExtensionApi } from "./extension-api";
+import type { Clip, ExtensionApi } from "./extension-api";
+import { documentState } from "./document";
 type Invoke = <T>(command: string, args: Record<string, unknown>, workspaceId: string) => Promise<T>;
+/** A typed catalogue action (key-actions); params name their workspace explicitly. */
+export type RunAction = <T>(name: string, params: Record<string, unknown>) => Promise<T>;
 type Source = { id: string; kind?: string; title?: string; filePath?: string; fileHash?: string };
 /** Rust owns extraction, matching, merging, formatting and links. Main owns file plumbing. */
 export function browserExtensionApi(o: {
-  invoke: Invoke; workspace(requested?: string): { id: string; name: string };
+  invoke: Invoke; action: RunAction; workspace(requested?: string): { id: string; name: string };
   changed(): void;
+  workspaces?(): { id: string; name: string }[];
 }): ExtensionApi {
+  async function selection(source: Source, clip: Clip, workspaceId: string) {
+    if (clip.kind !== "selection") return;
+    if (source.kind !== "web" || !source.fileHash) throw Error("The page was saved beside an existing source file; its web highlight could not be attached");
+    const anchor = clip.anchor as { selectors: { exact: string }[] }, now = new Date().toISOString();
+    await o.invoke("library_apply_annotations", { hash: source.fileHash, upserts: [{ id: randomUUID(), documentId: source.id, text: anchor.selectors[0].exact, color: "orange", anchor, createdAt: now, updatedAt: now }], deleted: [] }, workspaceId);
+  }
   return {
+    async save(clip) {
+      const workspace = o.workspace(clip.workspaceId), dir = await mkdtemp(join(tmpdir(), "key-browser-save-"));
+      try {
+        const htmlPath = join(dir, "Captured.html"); await writeFile(htmlPath, clip.html, "utf8");
+        const result = await o.action<{ id: string; source?: Source }>("library.web.save", { workspaceId: workspace.id, htmlPath, url: clip.url, kind: clip.kind, draft: clip.draft, icons: clip.icons ?? [] });
+        if (!result.id) throw Error("Key did not return a saved source");
+        const source = result.source ?? await o.action<Source>("library.source.get", { workspaceId: workspace.id, id: result.id });
+        await selection(source, clip, workspace.id);
+        o.changed(); return { ...result, workspace };
+      } finally { await rm(dir, { recursive: true, force: true }); }
+    },
+    async targets(workspaceId) {
+      const workspace = o.workspace(workspaceId);
+      const collections = await o.action<{ id: string; name: string; parentId: string | null }[]>("library.collection.list", { workspaceId: workspace.id });
+      return { workspace, workspaces: (o.workspaces?.() ?? [workspace]).map(({ id, name }) => ({ id, name })), collections };
+    },
+    async preview(clip) {
+      const workspace = o.workspace(clip.workspaceId), dir = await mkdtemp(join(tmpdir(), "key-browser-preview-"));
+      try {
+        const htmlPath = join(dir, "Captured.html");
+        await writeFile(htmlPath, clip.html, "utf8");
+        const preview = await o.action<Record<string, unknown>>("library.web.preview", { workspaceId: workspace.id, htmlPath, url: clip.url, kind: clip.kind, title: clip.title, enrich: clip.enrich, icons: clip.icons ?? [] });
+        return { ...preview, workspace };
+      } finally { await rm(dir, { recursive: true, force: true }); }
+    },
     async info() {
       let workspace;
       try { workspace = o.workspace(); } catch { return { canClip: false, canCite: false }; }
@@ -29,13 +64,7 @@ export function browserExtensionApi(o: {
           const htmlPath = join(dir, "Live.html");
           await writeFile(htmlPath, clip.html, "utf8");
           source = await o.invoke<Source>("store_web_clip_import", { htmlPath, url: clip.url }, w.id);
-          if (clip.kind === "selection") {
-            if (source.kind !== "web") throw Error("The page was saved beside an existing source file; its web highlight could not be attached");
-            if (!source.fileHash) throw Error("Key saved the page but returned no file hash for its highlight");
-            const anchor = clip.anchor as { selectors: { exact: string }[] };
-            const now = new Date().toISOString();
-            await o.invoke("library_apply_annotations", { hash: source.fileHash, upserts: [{ id: randomUUID(), documentId: source.id, text: anchor.selectors[0].exact, color: "orange", anchor, createdAt: now, updatedAt: now }], deleted: [] }, w.id);
-          }
+          await selection(source, clip, w.id);
         } else {
           if (clip.kind === "pdf") throw Error("Save PDFs through the browser PDF upload path");
           source = await o.invoke<Source>("store_source_import_url", { url: clip.url, title: clip.kind === "link" ? clip.url : clip.title }, w.id);
@@ -45,7 +74,13 @@ export function browserExtensionApi(o: {
         return { id: source.id, title: source.title || clip.title };
       } finally { await rm(dir, { recursive: true, force: true }); }
     },
-    async pdf(path, url, workspaceId) {
+    async pdf(path, url, workspaceId, sourceId) {
+      if (sourceId) {
+        const w = o.workspace(workspaceId);
+        await o.action("library.source.addFullText", { workspaceId: w.id, id: sourceId, path, primary: false });
+        const source = await o.action<Source>("library.source.get", { workspaceId: w.id, id: sourceId });
+        o.changed(); return { id: sourceId, title: source.title || "Article PDF" };
+      }
       const w = o.workspace(workspaceId);
       const imported = await o.invoke<{ id: string }[]>("store_import_files", { paths: [path] }, w.id);
       if (!imported[0]?.id) throw Error("Key did not import the PDF");
@@ -76,16 +111,22 @@ export function browserExtensionApi(o: {
         return await o.invoke<{ text: string }>("store_biblio_upsert", { existingPath, incomingPath }, workspace.id);
       } finally { await rm(directory, { recursive: true, force: true }); }
     },
-    async cite(ids, workspaceId) {
+    document: (input) => documentState(o.action, o.workspace(input.workspaceId), input),
+    async styles(workspaceId) {
+      const workspace = o.workspace(workspaceId);
+      const result = await o.action<Record<string, unknown>>("library.cite.styles", { workspaceId: workspace.id });
+      return { workspace, styles: result.styles, locales: result.locales, style: result.style, locale: result.locale, data: result.data };
+    },
+    async cite(ids, workspaceId, options) {
       const w = o.workspace(workspaceId);
-      const citations = [{ items: ids.map(id => ({ id })) }];
-      const rendered = await o.invoke<{ citations: { text: string }[]; bibliography?: unknown; missing: string[] }>("store_cite_render", { citations, bibliography: true }, w.id);
+      const citations = [{ items: options?.items ?? ids.map(id => ({ id })) }];
+      const rendered = await o.invoke<{ citations: { text: string }[]; bibliography?: unknown; missing: string[] }>("store_cite_render", { citations, bibliography: true, ...(options?.style ? { style: options.style } : {}), ...(options?.locale ? { locale: options.locale } : {}) }, w.id);
       if (rendered.missing?.length) throw Error("One of these sources is no longer in the library");
       const links = await o.invoke<string[]>("store_cite_links", { citations, workspaceId: w.id }, w.id);
       if (!links[0]) throw Error("Key did not return a citation link");
       const bibtex = await o.invoke<string>("store_biblio_copy", { ids, format: "bibtex" }, w.id);
       const keys = await Promise.all(ids.map(id => o.invoke<{ key: string | null }>("store_citation_key", { id }, w.id).then(value => value.key)));
-      return { keys, bibtex, workspace: w, text: rendered.citations[0]?.text ?? "", href: links[0], ids, bibliography: rendered.bibliography };
+      return { keys, bibtex, workspace: w, text: rendered.citations[0]?.text ?? "", href: links[0], ids, items: citations[0].items, bibliography: rendered.bibliography };
     },
   };
 }

@@ -1,0 +1,124 @@
+{
+  "manifestVersion": 1,
+  "id": "org.example.replications",
+  "name": "Replications",
+  "version": "1.2.0",
+  "publisher": { "id": "org.example", "name": "Example Lab", "url": "https://example.org" },
+  "description": "Shows whether a study has been replicated, and keeps checking.",
+  "license": "MIT",
+  "layer": "user",
+  "keyApi": "^0.1",
+  "runtime": { "kind": "wasm", "component": "replications.wasm", "world": "key:plugin/plugin@0.1.0" },
+  "consumes": [
+    { "seam": "metadata.resolvers", "version": "^1" },
+    { "seam": "cite.processor", "version": "^1", "optional": true }
+  ],
+  "permissions": [
+    { "permission": { "kind": "itemsRead", "kinds": ["source"] }, "reason": "Reads the DOI and title of your sources." },
+    { "permission": { "kind": "actions", "patterns": ["library.source.get", "ui.tab.open"] }, "reason": "Opens the replication study you pick." },
+    { "permission": { "kind": "network", "hosts": ["api.replications.example.org"] }, "reason": "Asks the replication database about DOIs." },
+    { "permission": { "kind": "secrets" }, "reason": "Keeps your replication database API key in the Keychain." },
+    { "permission": { "kind": "intercept", "hooks": ["export.write"] }, "reason": "Adds the replication status to exported references." },
+    { "permission": { "kind": "background" }, "reason": "Re-checks studies once a week." }
+  ],
+  "contributes": {
+    "actions": [
+      {
+        "name": "org.example.replications.check",
+        "title": "Check Replications",
+        "description": "Look up replication studies for explicit sources and store the result on each.",
+        "mutates": true,
+        "params": {
+          "type": "object",
+          "properties": { "workspaceId": { "type": "string" }, "ids": { "type": "array", "items": { "type": "string" } } },
+          "required": ["workspaceId", "ids"],
+          "additionalProperties": false
+        },
+        "result": { "type": "object", "properties": { "checked": { "type": "integer" } }, "required": ["checked"] }
+      },
+      {
+        "name": "org.example.replications.recheckStale",
+        "title": "Re-check Stale Replications",
+        "description": "Re-check sources whose result is older than a week.",
+        "mutates": true,
+        "params": { "type": "object", "properties": { "workspaceId": { "type": "string" } }, "required": ["workspaceId"], "additionalProperties": false },
+        "result": { "type": "object" }
+      }
+    ],
+    "menus": [
+      { "menu": "item/context", "action": "org.example.replications.check", "group": "lookup", "when": "item.kind == 'source' && item.hasDoi" },
+      { "menu": "palette", "action": "org.example.replications.check", "when": "selection.count >= 1" }
+    ],
+    "keybindings": [{ "action": "org.example.replications.check", "mac": "cmd+alt+r", "when": "view == 'library' && selection.count >= 1" }],
+    "inspectorSections": [
+      { "id": "status", "title": "Replications", "kinds": ["source"], "ui": { "kind": "tree", "render": "render-inspector" }, "order": 40, "when": "item.hasDoi" }
+    ],
+    "columnTypes": [
+      {
+        "id": "status",
+        "title": "Replication status",
+        "icon": "arrow.triangle.2.circlepath",
+        "value": { "type": "object", "properties": { "state": { "enum": ["replicated", "failed", "mixed", "none"] }, "count": { "type": "integer" } } },
+        "cell": { "kind": "tree", "render": "render-cell" },
+        "sortKey": "$.state"
+      }
+    ],
+    "settings": [
+      {
+        "id": "general",
+        "title": "Replications",
+        "icon": "arrow.triangle.2.circlepath",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "checkNewSources": { "type": "boolean", "default": true, "title": "Check new sources automatically" },
+            "staleAfterDays": { "type": "integer", "minimum": 1, "maximum": 90, "default": 7, "title": "Re-check after (days)" }
+          }
+        }
+      }
+    ],
+    "contextKeys": [{ "key": "org.example.replications.hasResult", "description": "The focused source has a stored result." }]
+  },
+  "hooks": [{ "hook": "export.write", "mode": "waterfall", "priority": -10, "when": "export.format == 'csl-json' || export.format == 'ris'" }],
+  "events": [
+    { "event": "item.created", "when": "item.kind == 'source' && item.hasDoi", "class": "background", "batchMs": 2000 }
+  ],
+  "data": {
+    "version": 2,
+    "upgrade": "upgrade-record",
+    "itemFields": {
+      "kinds": ["source"],
+      "schema": {
+        "type": "object",
+        "properties": { "state": { "type": "string" }, "checkedAt": { "type": "string", "format": "date-time" }, "studies": { "type": "array" } }
+      },
+      "indexes": [{ "name": "byState", "paths": ["$.state"] }]
+    },
+    "collections": [
+      {
+        "name": "lookups",
+        "scope": "cache",
+        "schema": { "type": "object", "properties": { "doi": { "type": "string" }, "response": { "type": "object" } } },
+        "indexes": [{ "name": "byDoi", "paths": ["$.doi"], "unique": true }]
+      }
+    ],
+    "quotaBytes": 20000000
+  },
+  "scheduling": {
+    "share": 5,
+    "idleUnloadSecs": 30,
+    "memoryMb": 32,
+    "jobs": [
+      { "id": "weekly", "action": "org.example.replications.recheckStale", "everySecs": 604800, "class": "idle", "when": "power.onBattery == false && network.online" }
+    ]
+  },
+  "distribution": {
+    "minKeyVersion": "0.9.0",
+    "homepage": "https://example.org/key-replications",
+    "repository": "https://github.com/example/key-replications",
+    "icon": "icon.png",
+    "categories": ["metadata", "research integrity"],
+    "channel": "sideloaded",
+    "contentDigest": "sha256:9f2c4d1e7b3a5c6d8e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d"
+  }
+}

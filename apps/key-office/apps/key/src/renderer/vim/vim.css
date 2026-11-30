@@ -1,0 +1,62 @@
+/* Key's Vim layer: the mode in the status bar and the note editor's block cursor. Nothing here
+   applies while the Vim setting is off (the indicator is not rendered, the editor carries no
+   data-vim-mode). */
+.kx-vim-mode {
+  --vim-mode: var(--kx-accent);
+  gap: 6px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  font-size: var(--kx-font-size-mini);
+}
+.kx-vim-mode[data-vim-mode="insert"] {
+  --vim-mode: var(--kx-green);
+}
+.kx-vim-mode[data-vim-mode="visual"],
+.kx-vim-mode[data-vim-mode="visualLine"] {
+  --vim-mode: var(--kx-amber);
+}
+.kx-vim-mode:hover {
+  background: var(--kx-fill);
+}
+.kx-vim-mode-light {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: var(--kx-radius-hair);
+  background: var(--vim-mode);
+  box-shadow: 0 0 0 0.5px color-mix(in srgb, var(--vim-mode) 60%, transparent);
+}
+.kx-vim-mode .kx-status-label {
+  color: var(--kx-text-2);
+}
+.kx-vim-pending {
+  padding: 1px 4px;
+  border-radius: var(--kx-radius-xs);
+  background: var(--kx-fill-2);
+  color: var(--kx-text);
+  font: 500 var(--kx-font-size-mini)/1.2 ui-monospace, "SF Mono", Menlo, monospace;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* The note editor in normal mode: a block on the character instead of the caret. */
+.ProseMirror[data-vim-mode="normal"] {
+  caret-color: transparent;
+}
+.ProseMirror[data-vim-mode="normal"] .ne-vim-cursor {
+  border-radius: var(--kx-radius-hair);
+  background: color-mix(in srgb, var(--kx-accent) 32%, transparent);
+  box-shadow: inset 0 -2px 0 var(--kx-accent);
+}
+.ProseMirror[data-vim-mode="normal"] .ne-vim-cursor-empty {
+  display: inline-block;
+  width: 0.55em;
+  height: 1.15em;
+  margin-right: -0.55em;
+  vertical-align: text-bottom;
+}
+.ProseMirror[data-vim-mode="normal"]:not(:focus) .ne-vim-cursor {
+  background: none;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--kx-accent) 55%, transparent);
+}

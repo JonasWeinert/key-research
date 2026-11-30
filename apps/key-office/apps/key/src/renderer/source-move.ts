@@ -9,6 +9,9 @@
 // abstract, link, PDF address, identifiers, container, date, pages, language, keywords, ORCIDs.
 import type { Invoke, Source } from "./library-api";
 import { libraryChanged } from "./library-nav";
+import "./actions-files";
+import { libraryAction } from "./actions-library";
+
 import { feedsChanged } from "./feeds-ui";
 
 type Name = { family?: string | null; given?: string | null; literal?: string | null; role?: string; orcid?: string | null };
@@ -101,18 +104,15 @@ export function cleanCandidate(candidate: SourceCandidate): SourceCandidate {
 }
 
 /** Moves a work to the library or the Inbox; see the top of this file. */
-export async function moveSource(invoke: Invoke, workspaceId: string, candidate: SourceCandidate, origin: SourceOrigin, options: MoveOptions = {}): Promise<MoveResult> {
+export async function moveSource(workspaceId: string, candidate: SourceCandidate, origin: SourceOrigin, options: MoveOptions = {}): Promise<MoveResult> {
   const to = options.to ?? "library";
-  const out = await invoke<MoveResult>(
-    "source_ingest",
-    {
-      candidate: cleanCandidate(candidate),
-      origin,
-      target: { to, collectionId: options.collectionId ?? null, collections: options.collections ?? [] },
-      match: options.match ?? "auto",
-    },
+  const out: MoveResult = await libraryAction("library.source.ingest", {
     workspaceId,
-  );
+    candidate: cleanCandidate(candidate) as Record<string, unknown>,
+    origin: origin as unknown as Record<string, unknown>,
+    target: { to, collectionId: options.collectionId ?? null, collections: options.collections ?? [] },
+    match: options.match ?? "auto",
+  });
   if (out.state === "library" && (out.created || out.changed.length)) libraryChanged();
   if (out.state === "inbox" || to === "inbox") feedsChanged();
   return out;
@@ -138,7 +138,7 @@ export async function addWorkToLibrary(
   options: { collectionId?: string | null; inbox?: boolean; origin?: SourceOrigin; lookup?: boolean; more?: SourceCandidate } = {},
 ): Promise<MoveResult> {
   const origin = options.origin ?? { kind: "web-search" };
-  if (options.inbox) return moveSource(invoke, workspaceId, candidateFromWork(hit, options.more), origin, { to: "inbox" });
+  if (options.inbox) return moveSource(workspaceId, candidateFromWork(hit, options.more), origin, { to: "inbox" });
   const out = await invoke<MoveResult & { work?: unknown }>(
     "web_add_to_library",
     { work: hit, collectionId: options.collectionId ?? null, lookup: !!options.lookup, origin, candidate: options.more ? cleanCandidate(options.more) : null },
@@ -156,11 +156,11 @@ export interface ConflictProposal {
   changes: { field: string; label: string; old: unknown; new: unknown; edited: boolean; selected: boolean }[];
 }
 
-export const sourceConflicts = (invoke: Invoke, workspaceId: string, id: string) => invoke<ConflictProposal>("source_conflicts", { id }, workspaceId);
+export const sourceConflicts = (workspaceId: string, id: string) => libraryAction("library.source.conflicts", { workspaceId, id });
 
 /** Takes the chosen values (as the user's own) and sets the other conflicts aside. */
-export async function resolveConflicts(invoke: Invoke, workspaceId: string, id: string, apply: Record<string, unknown>, dismiss: string[]) {
-  const op = await invoke<{ affected: number; entry?: { label: string } | null }>("source_conflicts_resolve", { id, apply, dismiss }, workspaceId);
+export async function resolveConflicts(workspaceId: string, id: string, apply: Record<string, unknown>, dismiss: string[]) {
+  const op = await libraryAction("library.source.resolveConflicts", { workspaceId, id, apply, dismiss });
   libraryChanged();
   return op;
 }

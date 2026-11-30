@@ -11,7 +11,9 @@
     "storage",
     "alarms",
     "contextMenus",
-    "clipboardWrite"
+    "clipboardWrite",
+    "sidePanel",
+    "identity"
   ],
   "host_permissions": [
     "<all_urls>"
@@ -43,6 +45,8 @@
         "editor.js",
         "google-docs.js",
         "trigger.js",
+        "google-docs-read.js",
+        "document-api.js",
         "content.js"
       ],
       "run_at": "document_idle",
@@ -50,7 +54,6 @@
     }
   ],
   "action": {
-    "default_popup": "popup.html",
     "default_title": "Key"
   },
   "options_ui": {
@@ -60,9 +63,6 @@
   "web_accessible_resources": [
     {
       "resources": [
-        "picker.html",
-        "picker.js",
-        "picker.css",
         "model.js",
         "tokens.css",
         "shadow-tokens.css",
@@ -90,5 +90,9 @@
         "mac": "Command+Shift+S"
       }
     }
-  }
+  },
+  "side_panel": {
+    "default_path": "panel.html"
+  },
+  "minimum_chrome_version": "116"
 }

@@ -1,3 +1,4 @@
+import { libraryAction } from "./actions-library";
 import { useNavigation } from "./commands/useNavigation";
 import { boundedIndex } from "./commands/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -69,7 +70,7 @@ export default function CollectionTree({
 
   const load = useCallback(() => {
     if (!workspaceId) return setCollections([]);
-    void invoke<Collection[]>("store_collections", {}, workspaceId).then(setCollections).catch(() => setCollections([]));
+    void libraryAction("library.collection.list", { workspaceId }).then(setCollections).catch(() => setCollections([]));
   }, [invoke, workspaceId]);
   useEffect(() => {
     load();
@@ -120,11 +121,11 @@ export default function CollectionTree({
       if (workspaceId) selectLibrary({ workspaceId, collectionId });
       onShowSources();
     });
-  const run = (command: string, args: Record<string, unknown>) => invoke(command, args, workspaceId).then(() => libraryChanged());
+  const changed = (result: Promise<unknown>) => result.then(() => libraryChanged());
   const create = async (name: string, parentId?: string) => {
     setCreating(null);
     if (!name.trim() || !workspaceId) return;
-    const created = await invoke<Collection>("store_collection_create", { name, parentId: parentId ?? null }, workspaceId);
+    const created = await libraryAction("library.collection.create", { name, parentId: parentId ?? null, workspaceId });
     if (parentId) toggle(parentId, true);
     libraryChanged();
     choose(created.id);
@@ -132,8 +133,8 @@ export default function CollectionTree({
   const remove = (c: Collection) => {
     const nested = descendants(c.id).size - 1;
     const what = nested ? ` and its ${nested === 1 ? "sub-collection" : `${nested} sub-collections`}` : "";
-    if (!window.confirm(`Delete the collection “${c.name}”${what}?\n\nThe ${c.sourceCount === 1 ? "item stays" : "items stay"} in your library.`)) return;
-    void run("store_collection_delete", { id: c.id }).then(() => {
+    if (!workspaceId || !window.confirm(`Delete the collection “${c.name}”${what}?\n\nThe ${c.sourceCount === 1 ? "item stays" : "items stay"} in your library.`)) return;
+    void changed(libraryAction("library.collection.delete", { id: c.id, workspaceId })).then(() => {
       if (selection?.collectionId && descendants(c.id).has(selection.collectionId)) choose(undefined);
     });
   };
@@ -145,16 +146,16 @@ export default function CollectionTree({
 
   /** Moves a dragged collection before/after a sibling, or into a collection (null = top level). */
   const place = (id: string, target: Collection | null, where: Place) => {
-    if (target && descendants(id).has(target.id)) return;
+    if (!workspaceId || (target && descendants(id).has(target.id))) return;
     if (!target || where === "inside") {
       const parentId = target?.id ?? null;
       const siblings = (children_.get(parentId) ?? []).map((c) => c.id).filter((s) => s !== id);
       if (target) toggle(target.id, true);
-      return void run("store_collection_reorder", { parentId, ids: [...siblings, id] });
+      return void changed(libraryAction("library.collection.reorder", { parentId, ids: [...siblings, id], workspaceId }));
     }
     const siblings = (children_.get(target.parentId) ?? []).map((c) => c.id).filter((s) => s !== id);
     siblings.splice(siblings.indexOf(target.id) + (where === "after" ? 1 : 0), 0, id);
-    void run("store_collection_reorder", { parentId: target.parentId, ids: siblings });
+    void changed(libraryAction("library.collection.reorder", { parentId: target.parentId, ids: siblings, workspaceId }));
   };
 
   const dropProps = (target: Collection | null) => ({
@@ -204,9 +205,9 @@ export default function CollectionTree({
       }
       const listed: string[] = JSON.parse(e.dataTransfer.getData(SOURCE_DRAG_TYPE) || "[]");
       const ids = [...new Set(listed.length ? listed : readItemDrag(e.dataTransfer).filter((item) => item.kind === "source").map((item) => item.id))];
-      if (ids.length && target)
-        void run("store_membership", { collectionId: target.id, ids, present: true }).then(() =>
-          toast(`Added ${ids.length === 1 ? "1 source" : `${ids.length} sources`} to ${target.name}`, () => void run("store_membership", { collectionId: target.id, ids, present: false })),
+      if (ids.length && target && workspaceId)
+        void changed(libraryAction("library.collection.setMembership", { collectionId: target.id, ids, present: true, workspaceId })).then(() =>
+          toast(`Added ${ids.length === 1 ? "1 source" : `${ids.length} sources`} to ${target.name}`, () => void changed(libraryAction("library.collection.setMembership", { collectionId: target.id, ids, present: false, workspaceId }))),
         );
     },
   });
@@ -257,7 +258,7 @@ export default function CollectionTree({
                 label={`Rename ${c.name}`}
                 onDone={(name) => {
                   setRenaming(undefined);
-                  if (name && name !== c.name) void run("store_collection_update", { id: c.id, name });
+                  if (workspaceId && name && name !== c.name) void changed(libraryAction("library.collection.update", { id: c.id, name, workspaceId }));
                 }}
               />
             </>

@@ -15,13 +15,14 @@ test("page scripts cannot ask for privileged UI state", () => {
   const w = worker();
   assert.equal(w.events.get("message")({ keyUi: "state" }, { id: "other", url: "https://hostile.test/" }, () => assert.fail()), undefined);
 });
-test("both packages contain the popup, scripts and generated native theme tokens", () => {
+test("both packages contain the panel, scripts and generated native theme tokens", () => {
   execFileSync(process.execPath, [new URL("../build.mjs", import.meta.url).pathname]);
   for (const browser of ["chrome", "firefox"]) {
     const base = new URL(`../dist/${browser}/`, import.meta.url);
     const manifest = JSON.parse(readFileSync(new URL("manifest.json", base)));
-    assert.equal((manifest.action ?? manifest.browser_action).default_popup, "popup.html");
-    for (const file of ["popup.html", "popup.js", "model.js", "ui.css"]) assert.ok(existsSync(new URL(file, base)));
+    assert.equal((manifest.action ?? manifest.browser_action).default_popup, undefined);
+    assert.equal((manifest.side_panel ?? manifest.sidebar_action).default_path ?? manifest.sidebar_action?.default_panel, "panel.html");
+    for (const file of ["panel.html", "panel.js", "panel.css", "model.js", "panel-routing.js"]) assert.ok(existsSync(new URL(file, base)));
     const css = readFileSync(new URL("tokens.css", base), "utf8");
     assert.match(css, /--kx-bg:/);
     assert.match(css, /prefers-color-scheme: dark/);

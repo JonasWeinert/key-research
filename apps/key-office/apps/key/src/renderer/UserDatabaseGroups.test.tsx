@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 import UserDatabasePage from "./UserDatabasePage";
 import type { Invoke } from "./library-api";
+import { withDatabaseActions } from "./database-specimen-actions";
 const scroll = vi.hoisted(() => vi.fn());
 vi.mock("@tanstack/react-virtual", () => ({ useVirtualizer: ({ count }: { count: number }) => ({ getVirtualItems: () => Array.from({ length: Math.min(count, 4) }, (_, index) => ({ index, key: index, start: index * 34 })), getTotalSize: () => count * 34, scrollToIndex: scroll, measure: () => {} }) }));
 class Observer { observe() {} disconnect() {} }
@@ -27,7 +28,7 @@ it("persists each view's group state and expands a collapsed backlink target", a
   };
   const on = () => () => {};
   const record = { id: "db", kind: "database", title: "Table", body: "", revision: 1, properties: { table: true } };
-  const render = (reveal?: { rowId: string; token: string }) => <UserDatabasePage record={record} workspaceId="w" invoke={invoke} on={on} visible reveal={reveal} />;
+  const render = (reveal?: { rowId: string; token: string }) => <UserDatabasePage record={record} workspaceId="w" invoke={withDatabaseActions(invoke)} on={on} visible reveal={reveal} />;
   const flush = () => new Promise(resolve => setTimeout(resolve, 10));
   const button = (text: string) => [...host.querySelectorAll("button")].find(item => item.textContent?.includes(text))!;
   await act(async () => { root.render(render()); await flush(); });
@@ -58,7 +59,7 @@ it("labels and collapses anchored relation groups separately", async () => {
     throw Error(command);
   };
   const record = { id: "db", kind: "database", title: "Table", body: "", revision: 1, properties: { table: true } };
-  await act(async () => { root.render(<UserDatabasePage record={record} workspaceId="w" invoke={invoke} on={() => () => {}} visible />); await new Promise(resolve => setTimeout(resolve, 20)); });
+  await act(async () => { root.render(<UserDatabasePage record={record} workspaceId="w" invoke={withDatabaseActions(invoke)} on={() => () => {}} visible />); await new Promise(resolve => setTimeout(resolve, 20)); });
   await act(async () => { await new Promise(resolve => setTimeout(resolve, 10)); });
   const button = (label: string) => [...host.querySelectorAll("button")].find(item => item.textContent?.includes(label))!;
   expect(button("Tasks · A").getAttribute("aria-expanded")).toBe("true");

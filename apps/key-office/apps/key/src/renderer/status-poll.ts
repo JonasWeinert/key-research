@@ -1,3 +1,4 @@
+import { libraryAction } from "./actions-library";
 // One `store_status` poller per workspace, shared by every view that shows library or
 // search-model status (Home, Sources, the status bar, the sidebar pill, Settings), instead
 // of one timer each. It polls quickly only while something is moving, and not at all while
@@ -43,7 +44,7 @@ async function poll(id: string, poller: Poller) {
   poller.inFlight = true;
   let next: PolledStatus | undefined;
   try {
-    next = await poller.invoke<PolledStatus>("store_status", {}, id);
+    next = await libraryAction("search.index.status", { workspaceId: id });
   } catch {}
   poller.inFlight = false;
   if (pollers.get(id) !== poller) return;

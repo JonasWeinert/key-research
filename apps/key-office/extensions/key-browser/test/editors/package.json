@@ -1,0 +1,25 @@
+{
+  "name": "key-browser-editor-fixtures",
+  "private": true,
+  "description": "Real web editors that the Key extension's adapter tests run against. Test-only; never bundled into the extension.",
+  "license": "MIT",
+  "devDependencies": {
+    "ckeditor5": "49.1.0",
+    "@lexical/history": "0.53.0",
+    "@lexical/link": "0.53.0",
+    "@lexical/rich-text": "0.53.0",
+    "@lexical/html": "0.53.0",
+    "@lexical/clipboard": "0.53.0",
+    "ace-builds": "1.45.2",
+    "codemirror": "5.65.21",
+    "draft-js": "0.11.7",
+    "lexical": "0.53.0",
+    "monaco-editor": "0.52.2",
+    "quill": "2.0.3",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "slate": "0.147.4",
+    "slate-history": "0.144.0",
+    "slate-react": "0.147.6"
+  }
+}

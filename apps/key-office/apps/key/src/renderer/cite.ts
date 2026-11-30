@@ -1,7 +1,8 @@
 // Display glue for the host's citation engine (key-cite): every citation, bibliography and
 // quote attribution in the UI comes from these calls, in the style and locale chosen in
 // Settings unless one is passed. The clipboard gets plain text, HTML and RTF.
-import { bridge, type Invoke } from "./library-api";
+import { bridge } from "./library-api";
+import { libraryAction } from "./actions-library";
 
 export interface Formatted {
   text: string;
@@ -57,25 +58,26 @@ export interface RenderRequest {
   locale?: string;
 }
 
-export const renderCitations = (invoke: Invoke, workspaceId: string, request: RenderRequest) =>
-  invoke<Rendered>("store_cite_render", { ...request, workspaceId }, workspaceId);
+// These helpers go through the typed catalogue.
+export const renderCitations = (workspaceId: string, request: RenderRequest) =>
+  libraryAction("library.cite.render", { ...request, workspaceId, links: true });
 
 /** One in-text citation: "(Narang et al., 2021, p. 4)". `page` is 0-based like the reader's. */
-export async function inTextCitation(invoke: Invoke, workspaceId: string, id: string, options: { page?: number; narrative?: boolean } = {}) {
+export async function inTextCitation(workspaceId: string, id: string, options: { page?: number; narrative?: boolean } = {}) {
   const locator = options.page === undefined || options.page < 0 ? undefined : String(options.page + 1);
-  const out = await renderCitations(invoke, workspaceId, { citations: [{ items: [{ id, locator, narrative: options.narrative }] }], bibliography: false });
+  const out = await renderCitations(workspaceId, { citations: [{ items: [{ id, locator, narrative: options.narrative }] }], bibliography: false });
   return out.citations[0];
 }
 
 /** Reference list entries for `ids`, in the order the style sorts them. */
-export async function bibliography(invoke: Invoke, workspaceId: string, ids: string[], extra: Omit<RenderRequest, "ids"> = {}) {
-  const out = await renderCitations(invoke, workspaceId, { ...extra, ids, bibliography: true });
+export async function bibliography(workspaceId: string, ids: string[], extra: Omit<RenderRequest, "ids"> = {}) {
+  const out = await renderCitations(workspaceId, { ...extra, ids, bibliography: true });
   return out.bibliography;
 }
 
 /** Where a quotation is from: "Narang et al., 2021, p. 4" (or the note / reference). */
-export const quoteAttribution = (invoke: Invoke, workspaceId: string | undefined, id: string, page?: number) =>
-  invoke<Formatted>("store_cite_attribution", { id, page: page === undefined || page < 0 ? null : String(page + 1) }, workspaceId);
+export const quoteAttribution = (workspaceId: string | undefined, id: string, page?: number) =>
+  libraryAction("library.cite.attribution", { workspaceId: workspaceId!, id, page: page === undefined || page < 0 ? null : String(page + 1) });
 
 export interface StyleList {
   styles: StyleSummary[];
@@ -86,11 +88,11 @@ export interface StyleList {
   /** The shipped styles and locales (data files beside the app); missing means only Key's basic style. */
   data?: { available: boolean; dir?: string; error?: string; styles: number; locales: number };
 }
-export const listStyles = (invoke: Invoke, workspaceId?: string) => invoke<StyleList>("store_cite_styles", {}, workspaceId);
-export const installStyle = (invoke: Invoke, workspaceId: string | undefined, from: { xml: string } | { url: string }) =>
-  invoke<StyleSummary>("store_cite_style_install", from, workspaceId);
-export const removeStyle = (invoke: Invoke, workspaceId: string | undefined, id: string) =>
-  invoke<{ removed: boolean }>("store_cite_style_remove", { id }, workspaceId);
+export const listStyles = (workspaceId?: string) => libraryAction("library.cite.styles", { workspaceId: workspaceId! });
+export const installStyle = (workspaceId: string | undefined, from: { xml: string } | { url: string }) =>
+  libraryAction("library.cite.installStyle", { workspaceId: workspaceId!, ...from });
+export const removeStyle = (workspaceId: string | undefined, id: string) =>
+  libraryAction("library.cite.removeStyle", { workspaceId: workspaceId!, id });
 
 /** Plain text, HTML and RTF on the clipboard (through the main process; the web clipboard
  *  has no RTF), falling back to what the page can write. */
@@ -136,12 +138,12 @@ export function rtfDocument(fragments: string[]) {
 // drag starts, so rows render theirs when pressed and the drag reads them here.
 const prepared = new Map<string, { at: number; value: Formatted }>();
 const preparedKey = (workspaceId: string, ids: string[]) => `${workspaceId}\u0000${ids.join("\u0001")}`;
-export function prepareReferences(invoke: Invoke, workspaceId: string, ids: string[]) {
+export function prepareReferences(workspaceId: string, ids: string[]) {
   if (!ids.length) return;
   const key = preparedKey(workspaceId, ids);
   const hit = prepared.get(key);
   if (hit && Date.now() - hit.at < 30_000) return;
-  void bibliography(invoke, workspaceId, ids)
+  void bibliography(workspaceId, ids)
     .then((bib) => {
       if (!bib) return;
       prepared.set(key, { at: Date.now(), value: { text: bib.text, html: bib.html, rtf: bib.rtf } });

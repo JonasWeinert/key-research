@@ -1,3 +1,4 @@
+import { libraryAction } from "./actions-library";
 // A calm map of how the things in a library relate around one of them: the centre in the
 // middle, its strongest topics, fields, people, journals, tags and collections around it,
 // each kind in its own sector, colour and shape, nearer and larger the more sources they
@@ -8,8 +9,8 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { EntityPopover, entityChoices, isEntityKind, type EntityRef } from "./entity-ui";
 import { showInLibrary, sourceFilter } from "./filter-links";
 import { Icon, type IconName } from "./icons";
-import { openItemAt } from "./item-actions";
 import { showMenu } from "./item-ui";
+import { itemMenuSubset } from "./item-menu";
 import { bridge, type Invoke, type MapKind, type MapNode, type RelationMapData } from "./library-api";
 import { RelationMapLegend, Shape } from "./relation-map-legend";
 import { MAP_LABEL, MAP_ORDER, arc, labelAnchor, layoutMap, nodeKey, truncate, type PlacedNode } from "./relation-map-layout";
@@ -63,7 +64,7 @@ function load(invoke: Invoke, workspaceId: string, center: MapCenter, cap: numbe
   const kind = center.kind === "field" ? "topic" : center.kind;
   const key = `${workspaceId}|${kind}:${center.id}|${cap}`;
   if (!cache.has(key)) {
-    const answer = invoke<RelationMapData | null>("store_relation_map", { kind, id: center.id, limit: cap }, workspaceId);
+    const answer = libraryAction("library.relation.map", { workspaceId, kind, id: center.id, limit: cap });
     answer.catch(() => cache.delete(key));
     cache.set(key, answer);
   }
@@ -204,8 +205,7 @@ export default function RelationMap({
         x,
         y,
         entries: [
-          { label: "Open", icon: "arrowRight", shortcut: "↩", run: () => openItemAt({ kind: "source", id: node.id }, "tab", node.name) },
-          { label: "Open beside", icon: "split", shortcut: "⌥↩", run: () => openItemAt({ kind: "source", id: node.id }, "split", node.name) },
+          ...itemMenuSubset([{ item: { kind: "source", id: node.id }, title: node.name }], ["item.open", "selection.open-beside"]),
           "-",
           here,
         ],

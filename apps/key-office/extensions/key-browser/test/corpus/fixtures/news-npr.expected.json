@@ -1,0 +1,28 @@
+{
+  "name": "news-npr",
+  "url": "https://www.npr.org/2026/11/30/nx-s1-6051336/dream-science-analysis-mind-conscious",
+  "originalUrl": "https://www.npr.org/2026/11/30/nx-s1-6051336/dream-science-analysis-mind-conscious",
+  "outcome": "page",
+  "expected": {
+    "fields": {
+      "itemType": "podcast",
+      "title": "How to use your dreams to get unstuck | Your Turn",
+      "containerTitle": "NPR",
+      "date": "2026-11-30T03:00:00-05:00",
+      "abstract": "Recently, we’ve been listening to NPR’s newest podcast, Your Turn. Hosted by health correspondent Allison Aubrey, each episode is designed to help you navigate "
+    },
+    "authors": [
+      "Allison Aubrey"
+    ],
+    "identifiers": {}
+  },
+  "evidence": {
+    "title": "@ld:headline",
+    "containerTitle": "og:site_name",
+    "date": "@ld:datePublished",
+    "abstract": "@ld:description",
+    "authors": "@ld:author",
+    "identifiers": "Highwire/DC/PRISM/schema.org identifier or captured page URL; no registry lookup"
+  },
+  "audit": "Observed page metadata and bylines read on 2026-11-30; null means unavailable in the chosen evidence, not invented from the intended article."
+}

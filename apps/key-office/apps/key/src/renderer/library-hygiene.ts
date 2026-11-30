@@ -3,6 +3,7 @@
 // redo, batch edits, duplicates and merging, metadata updates and retraction notices.
 import { useEffect, useState } from "react";
 import type { Invoke, Source } from "./library-api";
+import { libraryAction } from "./actions-library";
 
 export interface JournalEntry {
   seq: number;
@@ -22,6 +23,8 @@ export interface BatchEdit {
   tagsRemove?: string[];
   collectionsAdd?: string[];
   collectionsRemove?: string[];
+  formulas?: Record<string, unknown>;
+  byHand?: boolean;
 }
 
 export type MatchKind = "exact" | "likely" | "version";
@@ -109,7 +112,7 @@ export const NOTICE_LABEL: Record<string, string> = {
 
 /** Undo or redo the latest library operation; answers the toast text ("Undo: Tag 14 sources"). */
 export async function stepJournal(invoke: Invoke, workspaceId: string, undo: boolean): Promise<string | undefined> {
-  const result = await invoke<{ entry: JournalEntry | null }>(undo ? "store_undo" : "store_redo", {}, workspaceId);
+  const result = await libraryAction(undo ? "history.undo" : "history.redo", { workspaceId });
   if (!result.entry) return undo ? "Nothing to undo" : "Nothing to redo";
   return `${undo ? "Undo" : "Redo"}: ${result.entry.label}`;
 }
@@ -137,7 +140,7 @@ export function useHygiene(invoke: Invoke, workspaceId: string, active: boolean,
     let live = true;
     let soon: ReturnType<typeof setTimeout> | undefined;
     const load = () => {
-      void invoke<{ count: number; pending?: boolean }>("store_duplicates_summary", {}, workspaceId)
+      void libraryAction("library.duplicate.summary", { workspaceId })
         .then((d) => {
           if (!live) return;
           setDuplicates(d);
@@ -145,7 +148,7 @@ export function useHygiene(invoke: Invoke, workspaceId: string, active: boolean,
           if (d.pending) soon = setTimeout(load, 3000);
         })
         .catch(() => {});
-      void invoke<RetractionSummary>("store_retractions", {}, workspaceId).then((r) => live && setRetractions(r)).catch(() => {});
+      void libraryAction("metadata.retraction.list", { workspaceId }).then((r) => live && setRetractions(r)).catch(() => {});
     };
     load();
     const timer = setInterval(load, 20_000);
@@ -155,5 +158,5 @@ export function useHygiene(invoke: Invoke, workspaceId: string, active: boolean,
       clearTimeout(soon);
     };
   }, [invoke, workspaceId, active, refreshKey]);
-  return { duplicates, retractions, reload: () => void invoke<RetractionSummary>("store_retractions", {}, workspaceId).then(setRetractions).catch(() => {}) };
+  return { duplicates, retractions, reload: () => void libraryAction("metadata.retraction.list", { workspaceId }).then(setRetractions).catch(() => {}) };
 }

@@ -1,3 +1,4 @@
+import { libraryAction } from "./actions-library";
 import { onLibraryChanged } from "./library-nav";
 import { useEffect, useState } from "react";
 import type { LibrarySource } from "./LibraryHome";
@@ -51,7 +52,7 @@ export default function HomeView({
   workspaces,
   active,
   invoke,
-  action,
+  openContent,
   openSource,
   importSources,
   refreshKey,
@@ -63,7 +64,8 @@ export default function HomeView({
     args?: Record<string, unknown>,
     workspaceId?: string,
   ) => Promise<T>;
-  action: (name: string, args: Record<string, unknown>) => void;
+  /** Opens content in this window (ui.content.open). */
+  openContent: (content: Record<string, unknown>) => void;
   openSource: (source: LibrarySource) => void;
   importSources: (workspaceId: string) => void;
   refreshKey?: number;
@@ -97,7 +99,7 @@ export default function HomeView({
     let current = true;
     setError("");
     setLoading(true);
-    invoke<SourcePage>("store_sources", { limit: 6, offset: 0, sort: "added", descending: true }, workspace.id)
+    libraryAction("library.source.list", { workspaceId: workspace.id, limit: 6, offset: 0, sort: "added", descending: true })
       .then((page) => {
         if (!current) return;
         setRecent(page.items.map((item) => toCard(item, workspace.id)));
@@ -136,9 +138,9 @@ export default function HomeView({
       disabled: !workspace,
       run: async () => {
         if (!workspace) return;
-        const canvas = await invoke<{ id: string; title: string }>("store_canvas_save", { id: null, title: "", doc: { version: 1, nodes: [], edges: [] } }, workspace.id);
+        const canvas = await libraryAction("library.canvas.create", { workspaceId: workspace.id });
         window.dispatchEvent(new Event("key:canvases-changed"));
-        action("open-content", { section: "canvas", workspaceId: workspace.id, canvasId: canvas.id, title: canvas.title });
+        openContent({ section: "canvas", workspaceId: workspace.id, canvasId: canvas.id, title: canvas.title });
       },
     },
     {
@@ -149,9 +151,9 @@ export default function HomeView({
       disabled: !workspace,
       run: async () => {
         if (!workspace) return;
-        const note = await invoke<{ id: string }>("store_note_save", { id: null, sourceId: null, title: "", body: "" }, workspace.id);
+        const note = await libraryAction("note.save", { workspaceId: workspace.id, id: null, sourceId: null, title: "", body: "" });
         notesChanged();
-        action("open-content", { section: "note", workspaceId: workspace.id, noteId: note.id, title: "" });
+        openContent({ section: "note", workspaceId: workspace.id, noteId: note.id, title: "" });
       },
     },
     {
@@ -159,7 +161,7 @@ export default function HomeView({
       hint: "Browse your library",
       icon: "books",
       tone: "green",
-      run: () => action("open-content", { section: "sources", workspaceId: workspace?.id }),
+      run: () => openContent({ section: "sources", workspaceId: workspace?.id }),
     },
   ];
   return (
@@ -211,12 +213,12 @@ export default function HomeView({
           ))}
         </div>
         <ModelProgressCard progress={model} />
-        <ActivityBanner status={libraryStatus} onPause={(paused) => workspace && void invoke("store_index_control", { action: paused ? "pause" : "resume" }, workspace.id)} />
+        <ActivityBanner status={libraryStatus} onPause={(paused) => workspace && void libraryAction("search.index.control", { workspaceId: workspace.id, action: paused ? "pause" : "resume" })} />
         <div className="kx-section-head">
           <h2>Recently updated</h2>
           <button
             className="kx-link-button"
-            onClick={() => action("open-content", { section: "sources" })}
+            onClick={() => openContent({ section: "sources" })}
           >
             Browse all sources
             <Icon name="arrowRight" size={13} />
@@ -247,7 +249,7 @@ export default function HomeView({
                     onClick={() =>
                       source.kind === "pdf"
                         ? openSource(source)
-                        : action("open-content", { section: "sources", workspaceId: workspace?.id })
+                        : openContent({ section: "sources", workspaceId: workspace?.id })
                     }
                     title={source.title}
                   >

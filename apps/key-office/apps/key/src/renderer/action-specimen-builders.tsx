@@ -1,0 +1,76 @@
+/** Eight builders using production views. Only their host and enclosing geometry are fixtures. */
+import { useState, type ComponentType } from "react";
+import ReferenceLibrary from "./ReferenceLibrary";
+import SourcePage from "./SourcePage";
+import Inspector from "./Inspector";
+import PdfReader from "./PdfReader";
+import NoteEditor from "./note-editor/NoteEditor";
+import CanvasPage from "./canvas/CanvasPage";
+import Settings, { type SettingsSection } from "./Settings";
+import { AddSheet } from "./AddSheet";
+import { GlobalDrawerHost } from "./GlobalDrawer";
+import { ItemLayer, itemMenuEntries, showMenu } from "./item-ui";
+import { setShellContext } from "./item-actions";
+import { sourceRef } from "./note-sources";
+import type { AppSettings as SettingsValue } from "./library-api";
+import cases from "./action-specimen-cases.json";
+import { createActionSpecimenHost, specimenInfo, specimenNote, specimenSettings, specimenSources, specimenWorkspace } from "./action-specimen-model";
+
+export type ActionSpecimenHost = ReturnType<typeof createActionSpecimenHost>;
+type Props = { host: ActionSpecimenHost };
+const noop = () => {};
+
+function LibraryList({ host }: Props) {
+  return <ReferenceLibrary invoke={host.invoke} workspaceId={specimenWorkspace} workspaceName="Research" active refreshKey={0} onOpen={noop} onOpenHit={noop} onOpenNote={noop} />;
+}
+function SourceInspector({ host }: Props) {
+  return <div className="b1-specimen-inspectors">
+    <div className="b1-specimen-source"><SourcePage invoke={host.invoke} workspaceId={specimenWorkspace} sourceId={specimenSources[0].id} side={{ onClose: noop, onOpenPage: noop, onChanged: noop, onAgentFill: noop }} /></div>
+    <Inspector invoke={host.invoke} workspaceId={specimenWorkspace} items={[{ kind: "source", id: specimenSources[0].id, title: specimenSources[0].title! }]} onClose={noop} />
+  </div>;
+}
+function PdfToolbar() { return <PdfReader />; }
+function NotesEditor() {
+  const [body, setBody] = useState(specimenNote.body);
+  return <div className="b1-specimen-note"><NoteEditor value={body} onChange={setBody} searchSources={async () => specimenSources.map(sourceRef)} resolveSource={async id => specimenSources.find(source => source.id === id) && sourceRef(specimenSources.find(source => source.id === id)!)} onOpenSource={noop} /></div>;
+}
+function Canvas({ host }: Props) { return <CanvasPage invoke={host.invoke} workspaceId={specimenWorkspace} canvasId="specimen-canvas" viewId="specimen-canvas-view" />; }
+function AppSettings({ host }: Props) {
+  const [settings, setSettings] = useState<SettingsValue>({ ...specimenSettings, theme: document.documentElement.dataset.theme === "dark" ? "dark" : "light" });
+  const [section, setSection] = useState<SettingsSection>("general");
+  return <><Settings section={section} onSection={setSection} invoke={host.invoke} workspaceId={specimenWorkspace} workspaces={[{ id: specimenWorkspace, name: "Research", root: "/fixture/Research" }]} settings={settings} info={specimenInfo} onSettings={patch => setSettings(previous => ({ ...previous, ...patch }))} onClose={noop} onShowWelcome={noop} onOpenLibrary={noop} onWorkspacesChanged={noop} /><GlobalDrawerHost /></>;
+}
+function AppSheet({ host }: Props) {
+  return <><AddSheet invoke={host.invoke} workspaceId={specimenWorkspace} collectionId="reading" collectionName="Reading" onClose={noop} onAdded={noop} onChanged={noop} onBlank={noop} /><GlobalDrawerHost /></>;
+}
+function AppMenu({ host }: Props) {
+  return <><LibraryList host={host} /><button className="b1-specimen-menu-trigger kx-button" onClick={event => {
+    const box = event.currentTarget.getBoundingClientRect();
+    showMenu({ x: box.left, y: box.bottom + 4, entries: itemMenuEntries([{ item: { kind: "source", id: specimenSources[0].id }, title: specimenSources[0].title! }]) });
+  }}>Source actions</button><ItemLayer /></>;
+}
+
+export const actionSpecimenBuilders = {
+  "library-list": LibraryList,
+  "source-inspector": SourceInspector,
+  "pdf-toolbar": PdfToolbar,
+  "notes-editor": NotesEditor,
+  canvas: Canvas,
+  "app-settings": AppSettings,
+  "app-sheet": AppSheet,
+  "app-menu": AppMenu,
+} satisfies Record<keyof typeof cases, ComponentType<Props>>;
+export type ActionSpecimenSurface = keyof typeof actionSpecimenBuilders;
+
+export function installActionSpecimenHost(host: ActionSpecimenHost) {
+  (window as unknown as { key: unknown }).key = host.key;
+  setShellContext({ invoke: host.invoke, workspaceId: specimenWorkspace });
+  // Tips are user preferences: keep transient first-use overlays out of the baseline.
+  localStorage.setItem("key.tips", JSON.stringify({ off: true, seen: [] }));
+  localStorage.setItem("key.page.details.open", "1");
+}
+
+export function ActionSpecimen({ surface, host }: Props & { surface: ActionSpecimenSurface }) {
+  const Builder = actionSpecimenBuilders[surface];
+  return <main className="key-shell key-ui-root b1-specimen" data-specimen={surface}><Builder host={host} /></main>;
+}
