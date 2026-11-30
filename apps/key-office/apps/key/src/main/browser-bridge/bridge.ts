@@ -81,7 +81,7 @@ export interface PersonNeeded {
   host: string;
   browser: { id: string; name: string };
 }
-type Job = { kind: "pdf"; id: string; url: string; stay?: boolean; pdf?: string; title?: string; doi?: string } | { kind: "show" | "cancel"; for: string };
+type Job = { kind: "reload" } | { kind: "pdf"; id: string; url: string; stay?: boolean; pdf?: string; title?: string; doi?: string } | { kind: "show" | "cancel"; for: string };
 interface Line {
   queue: Job[];
   waiting?: (job?: Job) => void;
@@ -126,6 +126,8 @@ export class BrowserBridge {
       incoming: string;
       port?: number;
       now?: () => number;
+      /** Explicit development opt-in; never reload a production browser implicitly. */
+      developmentReload?: boolean;
       /** Shows the extension's folder for that kind of browser in the file manager (the
        * connect page's button); false when this build of Key carries no extension. */
       revealExtension?(kind: "chrome" | "firefox"): boolean;
@@ -202,6 +204,17 @@ export class BrowserBridge {
   connected(preferred?: string): PairedBrowser | undefined {
     const live = this.paired.filter((b) => this.isConnected(b.id));
     return live.find((b) => b.id === preferred) ?? live[0];
+  }
+
+  /** Reloads paired extensions over their existing authenticated job channel. */
+  reloadExtensions(): number {
+    if (!this.options.developmentReload || this.running.size) return 0;
+    const browsers = this.paired.filter((b) => this.isConnected(b.id));
+    for (const browser of browsers) {
+      const line = this.line(browser.id);
+      if (!line.queue.some((job) => job.kind === "reload")) this.send(browser.id, { kind: "reload" });
+    }
+    return browsers.length;
   }
 
   /** The address to open in `browser` so its extension takes Key's token. */

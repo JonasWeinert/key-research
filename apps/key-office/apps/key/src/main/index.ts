@@ -61,6 +61,7 @@ import { SignInService, signInDiagnostics, type SignInOp } from "./browser/sign-
 import { properUrlOf, ProxyService, withLibraryAccess, type ProxyOp } from "./browser/proxy-service";
 import { proxyForHost, toProxy } from "./browser/proxies";
 import { AccessRoute } from "./access-route";
+import { watchExtensionBuild } from "./browser-bridge/reload";
 import { BrowserBridge, type PersonNeeded } from "./browser-bridge/bridge";
 import { activateBrowser, bridgeBrowser, installedBridgeBrowsers, openInBrowser } from "./browser-bridge/browsers";
 import { PDF_SETTING_ADDRESS, downloadsPdfs } from "./browser-bridge/pdf-setting";
@@ -3672,6 +3673,7 @@ else
         browserBridge = await new BrowserBridge({
           file: join(app.getPath("userData"), "browser-bridge.json"),
           incoming: join(browserCache(), "from-browser"),
+          developmentReload: !app.isPackaged || process.env.KEY_BROWSER_EXTENSION_RELOAD === "1",
           // The extension's folder for that kind of browser, shown in Finder (until it is in the stores).
           revealExtension: (kind) => {
             const folder = app.isPackaged ? join(process.resourcesPath, "browser-extension", kind) : join(resolve(app.getAppPath(), "../.."), "extensions/key-browser/dist", kind);
@@ -3680,6 +3682,11 @@ else
             return true;
           },
         }).start();
+        if (!app.isPackaged || process.env.KEY_BROWSER_EXTENSION_RELOAD === "1") {
+          const folder = app.isPackaged ? join(process.resourcesPath, "browser-extension/chrome") : join(resolve(app.getAppPath(), "../.."), "extensions/key-browser/dist/chrome");
+          const stopReload = watchExtensionBuild(join(folder, "build.json"), () => browserBridge?.reloadExtensions() ?? 0);
+          app.on("will-quit", stopReload);
+        }
         browserBridge.onChange(() => emit("access-changed"));
         app.on("will-quit", () => browserBridge?.stop());
       }
