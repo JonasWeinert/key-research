@@ -2,7 +2,7 @@
 use key_store::{
     ItemRef, LinkEnd, Store,
     databases::{
-        Column, DatabaseApplyResult, DatabaseOp, RowFormulaCache, RowFormulaPlan, Schema, SnapshotRow,
+        Column, DatabaseApplyResult, DatabaseOp, RowFormulaCache, RowFormulaPlan, RowFormulaPreview, Schema, SnapshotRow,
         SubjectFormulaFields, TableSnapshot, ViewSpec, ViewWindow,
     },
     find::PageRecord,
@@ -185,6 +185,51 @@ fn default_schema() -> Schema {
 }
 
 impl Lifecycle {
+    /// Preview a draft with the same row scope used by database formula columns.
+    pub fn formula_preview(
+        &self,
+        store: &Store,
+        library: &key_library::Library,
+        id: &str,
+        expression: &str,
+        row_ids: &[String],
+        limit: usize,
+    ) -> Result<serde_json::Value, String> {
+        loop {
+            let generation = crate::events::generation();
+            let opened = self.open(store, library, id)?;
+            let schema = opened.schema;
+            let mut rows = if row_ids.is_empty() {
+                self.window(store, library, id, &ViewSpec::default(), 0, limit.clamp(1, 20))?.rows
+            } else {
+                let refs: Vec<_> = row_ids.iter().take(20)
+                    .map(|row| ItemRef::new("record", id, Some(&format!("row:{row}"))))
+                    .collect();
+                store.database_rollup_rows(&refs)?.into_iter().flatten().collect()
+            };
+            let draft = RowFormulaPreview::new(&schema, expression);
+            let subjects = hydrate_formula_inputs(store, library, draft.plan(), &schema, &mut rows)?;
+            let refs: Vec<_> = rows.iter().filter_map(|row| row.subject.clone()).collect();
+            let resolved: HashMap<_, _> = resolve(store, library, &refs)?.into_iter()
+                .map(|end| ((end.kind.clone(), end.id.clone()), end)).collect();
+            if crate::events::generation() != generation
+                || store.database(id)?.is_none_or(|database| database.revision != opened.revision) {
+                continue;
+            }
+            let previews: Vec<_> = rows.iter().zip(subjects).map(|(row, subject)| {
+                let title = row.subject.as_ref()
+                    .and_then(|item| resolved.get(&(item.kind.clone(), item.id.clone())))
+                    .filter(|end| end.exists).map(|end| end.title.as_str())
+                    .or_else(|| row.cells.get(&schema.title_column).and_then(serde_json::Value::as_str).filter(|s| !s.trim().is_empty()))
+                    .unwrap_or("Untitled row");
+                match draft.evaluate(row, &subject) {
+                    Ok(value) => serde_json::json!({"id":row.id, "title":title, "value":value.to_json(), "text":value.text(), "type":value.type_name()}),
+                    Err(error) => serde_json::json!({"id":row.id, "title":title, "error":error.message, "hint":error.hint}),
+                }
+            }).collect();
+            return Ok(serde_json::json!({"rows":previews}));
+        }
+    }
     /// Window within one group while keeping offsets in the group's coordinate space.
     pub fn group_window(
         &self,
@@ -1635,6 +1680,41 @@ mod tests {
         assert!(store.find_with_database_rows(&other, &[], &rows, None).unwrap().titles.is_empty());
         library.delete_table_record(&table.id).unwrap();
         assert!(find_rows(&store, &library, "spar", 10).unwrap().is_empty());
+    }
+
+    #[test]
+    fn formula_preview_uses_row_dependencies_subjects_and_requested_order() {
+        use key_store::databases::DatabaseOp;
+        let root = tempfile::tempdir().unwrap();
+        let store = Store::open(root.path()).unwrap();
+        let library = key_library::Library::open(root.path()).unwrap();
+        let lifecycle = Lifecycle::default();
+        let table = lifecycle.create(&store, &library, "Preview").unwrap();
+        let source = store.insert_source(serde_json::from_value(json!({"kind":"reference", "title":"Bound source", "year":2020})).unwrap()).unwrap();
+        let revision = store.database(&table.id).unwrap().unwrap().revision;
+        let ops: Vec<DatabaseOp> = serde_json::from_value(json!([
+            {"type":"addColumn","column":{"id":"score","name":"Score","type":"number","config":{}}},
+            {"type":"addColumn","column":{"id":"double","name":"Double","type":"formula","config":{"formula":"{Score} * 2"}}},
+            {"type":"addRow","rowId":"free","rank":"A","cells":{"title":"Free","score":3}},
+            {"type":"addRow","rowId":"bound","rank":"B","subject":{"kind":"source","id":source.id},"cells":{"score":4}}
+        ])).unwrap();
+        lifecycle.apply(&store, &library, &table.id, revision, &ops).unwrap();
+        let ids = vec!["bound".into(), "missing".into(), "free".into()];
+        let preview = lifecycle.formula_preview(&store, &library, &table.id, "{Double} + 1", &ids, 1).unwrap();
+        assert_eq!(preview["rows"], json!([
+            {"id":"bound","title":"Bound source","value":9,"text":"9","type":"number"},
+            {"id":"free","title":"Free","value":7,"text":"7","type":"number"}
+        ]));
+        let year = lifecycle.formula_preview(&store, &library, &table.id, "{Year} + {Score}", &["bound".into()], 5).unwrap();
+        assert_eq!(year["rows"][0]["value"], 2024);
+        let first = lifecycle.formula_preview(&store, &library, &table.id, "list(1, 2)", &[], 1).unwrap();
+        assert_eq!(first["rows"].as_array().unwrap().len(), 1);
+        assert_eq!(first["rows"][0]["id"], "free");
+        assert_eq!(first["rows"][0]["type"], "list");
+        let invalid = lifecycle.formula_preview(&store, &library, &table.id, "1 +", &["free".into()], 5).unwrap();
+        assert!(invalid["rows"][0]["error"].is_string());
+        assert!(invalid["rows"][0].get("hint").is_some());
+        assert_eq!(store.database(&table.id).unwrap().unwrap().schema.columns.len(), 3);
     }
 
     #[test]

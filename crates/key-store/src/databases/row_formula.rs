@@ -16,6 +16,34 @@ pub struct RowFormulaPlan {
     volatile: bool,
 }
 
+/// A draft expression parsed once and evaluated in the normal row scope.
+pub struct RowFormulaPreview {
+    plan: RowFormulaPlan,
+    expression: std::result::Result<std::rc::Rc<crate::formula::Node>, crate::formula::FormulaError>,
+}
+
+impl RowFormulaPreview {
+    pub fn new(schema: &Schema, expression: &str) -> Self {
+        let mut draft = schema.clone();
+        let references = crate::formula::references(expression);
+        let mut n = 0;
+        let id = loop {
+            let id = format!("formula-preview-{n}");
+            let normalized = normalize(&id);
+            if draft.columns.iter().all(|column| normalize(&column.id) != normalized && normalize(&column.name) != normalized)
+                && references.iter().all(|name| normalize(name) != normalized) { break id; }
+            n += 1;
+        };
+        draft.columns.push(super::Column { id: id.clone(), name: id, kind: "formula".into(), config: serde_json::json!({"formula":expression}) });
+        Self { plan: RowFormulaPlan::new(&draft), expression: crate::formula::parse(expression) }
+    }
+    pub fn plan(&self) -> &RowFormulaPlan { &self.plan }
+    pub fn evaluate(&self, row: &SnapshotRow, subject: &SubjectFormulaFields) -> std::result::Result<Value, crate::formula::FormulaError> {
+        let expression = self.expression.as_ref().map_err(Clone::clone)?;
+        crate::formula::evaluate_node(expression, &self.plan.scope(row, subject))
+    }
+}
+
 impl RowFormulaPlan {
     /// Infer formula result types from the current schema, following dependencies.
     /// Ambiguous expressions retain the evaluator's `any` type.
@@ -611,6 +639,31 @@ mod tests {
         assert_eq!(RowFormulaPlan::result_types(&schema)["subject"], "number");
         schema.columns[1].kind = "date".into();
         assert_eq!(RowFormulaPlan::result_types(&schema)["second"], "date");
+    }
+
+    #[test]
+    fn draft_preview_reuses_formula_dependencies_and_keeps_errors() {
+        let schema = Schema {
+            title_column: "title".into(), done_column: None, views:vec![],
+            columns:vec![
+                column("title", "Title", "title", json!({})),
+                column("score", "Score", "number", json!({})),
+                column("double", "Double", "formula", json!({"formula":"{Score} * 2"})),
+            ],
+        };
+        let row = SnapshotRow { id:"row".into(), parent_id:None, child_count:0, child_done:0, depth:0, context:false,
+            rank:"A".into(), subject:None, cells:json!({"score":3}).as_object().unwrap().clone(),
+            revision:1, created_at:0, updated_at:0 };
+        let draft = RowFormulaPreview::new(&schema, "{Double} + 1");
+        assert_eq!(draft.evaluate(&row, &Default::default()).unwrap().to_json(), json!(7));
+        let list = RowFormulaPreview::new(&schema, "list(1, 2)");
+        assert_eq!(list.evaluate(&row, &Default::default()).unwrap().to_json(), json!([1,2]));
+        let invalid = RowFormulaPreview::new(&schema, "1 +");
+        assert!(invalid.evaluate(&row, &Default::default()).is_err());
+        let colliding = RowFormulaPreview::new(&schema, "{formula-preview-0}");
+        let subject = SubjectFormulaFields::from([("formula-preview-0".into(), Ok(Value::Num(42.0)))]);
+        assert_eq!(colliding.evaluate(&row, &subject).unwrap().to_json(), json!(42));
+        assert_eq!(schema.columns.len(), 3);
     }
 
     #[test]

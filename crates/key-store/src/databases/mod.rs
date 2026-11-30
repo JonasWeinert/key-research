@@ -15,7 +15,7 @@ mod tree;
 mod views;
 pub use column_types::*;
 pub use rollup::{RollupTarget, aggregate_rollup};
-pub use row_formula::{RowFormulaCache, RowFormulaPlan, SubjectFormulaFields};
+pub use row_formula::{RowFormulaCache, RowFormulaPlan, RowFormulaPreview, SubjectFormulaFields};
 pub use schema::*;
 pub use store::*;
 pub use tree::{TreeRow, tree_index};

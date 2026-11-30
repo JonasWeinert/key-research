@@ -2995,6 +2995,9 @@ mod tests {
         assert_eq!(check["resultType"], "number");
         assert_eq!(check["fields"][0]["id"], "title");
         assert!(check["blocks"].is_object());
+        let preview = call("store_database_formula_preview", serde_json::json!({"databaseId":id, "formula":"1 + 2", "rowIds":[row.id]}));
+        assert_eq!(preview["rows"][0]["value"], 3);
+        assert_eq!(preview["rows"][0]["type"], "number");
         let opened = call("store_database_open", serde_json::json!({"databaseId":id}));
         assert_eq!(opened["rowCount"], 1);
         assert!(opened["schema"].is_object() && opened["revision"].is_i64());
@@ -3191,7 +3194,7 @@ impl Host {
     }
     /// Workspace-library commands and reader commands for sources that live in key-store.
     async fn library_dispatch(&self, command: &str, args: &serde_json::Value) -> Option<Result<Output, String>> {
-        if matches!(command, "store_database_create" | "store_database_open" | "store_database_delete" | "store_database_row" | "store_database_row_position" | "store_database_row_ids" | "store_database_window" | "store_database_residency" | "store_database_apply" | "store_database_rank_between" | "store_database_operators" | "store_database_formula_check") {
+        if matches!(command, "store_database_create" | "store_database_open" | "store_database_delete" | "store_database_row" | "store_database_row_position" | "store_database_row_ids" | "store_database_window" | "store_database_residency" | "store_database_apply" | "store_database_rank_between" | "store_database_operators" | "store_database_formula_check" | "store_database_formula_preview") {
             return Some(tokio::task::block_in_place(|| {
                 let store = &self.library.store;
                 let library = self.search.library();
@@ -3202,6 +3205,13 @@ impl Host {
                         let column_id: Option<String> = arg(args, "columnId")?;
                         let schema = self.user_databases.open(store, library, &id)?.schema;
                         json_output(key_store::databases::RowFormulaPlan::check(&schema, &formula, column_id.as_deref()))
+                    }
+                    "store_database_formula_preview" => {
+                        let id: String = arg(args, "databaseId")?;
+                        let formula: String = arg(args, "formula")?;
+                        let rows: Option<Vec<String>> = arg(args, "rowIds")?;
+                        let limit: Option<usize> = arg(args, "limit")?;
+                        json_output(self.user_databases.formula_preview(store, library, &id, &formula, &rows.unwrap_or_default(), limit.unwrap_or(5))?)
                     }
                     "store_database_operators" => {
                         let types: Vec<String> = arg(args, "types")?;

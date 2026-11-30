@@ -381,6 +381,12 @@ what you touched until the last phase.
 
 ## Progress and deviations
 
+- Phase 6.19c's formula preview is implemented with the source preview's row shape and
+  the existing row scope. It parses a draft once, batches up to 20 requested rows and
+  subjects, reports bound-row titles, preserves requested order, and leaves the schema
+  untouched. Store, host, dispatch, priority and generation tests passed. Rollup-field
+  discovery remains open; the phase 6.19c item is not ticked.
+
 - Phase 6.19c now stores an optional `doneColumn`, automatically selects a newly
   created checkbox when none is set, validates the explicit apply operation, and clears
   the selection when its column is deleted or changes type. Host windows return
@@ -731,6 +737,7 @@ The implemented host commands and JSON shapes are:
 - `store_database_rank_between`: `{left: string | null, right: string | null}` → a
   fractional rank string strictly between the supplied bounds. Either bound may be null.
 - `store_database_formula_check`: `{databaseId, formula, columnId?}` → `{ok, resultType?, error?: {message, from, to}, fields: [{id, name, type}], blocks}`.
+- `store_database_formula_preview`: `{databaseId, formula, rowIds?: string[], limit?: usize}` → `{rows: [{id, title, value, text, type} | {id, title, error, hint}]}`.
 - `store_database_operators`: `{types: string[]}` → an object mapping each requested
   column type to its supported filter operator strings.
 - `store_database_delete`: `{databaseId: string}` → boolean indicating whether a marked
