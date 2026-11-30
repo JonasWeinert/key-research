@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import { expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
-import { registerCommand, runMediaCommand, mediaCommandSpecs } from "./media-commands";
 import { importDrop } from "./item-links";
 it("routes dropped and pasted video URLs through Rust import and retains the collection", async () => {
     (window as any).key = { pathForFile: () => "" };
@@ -17,4 +16,3 @@ it("routes dropped and pasted video URLs through Rust import and retains the col
     expect(library).toContain("onPaste=");
     expect(library).toContain("<MediaImport");
 });
-it("registers removable context-aware D2 commands", () => { const run = vi.fn(); const remove = registerCommand({ id: "test", title: "Test", category: "Media", keys: { mac: ["r"], other: ["r"] }, when: "media.image", enabled: () => true, run }); expect(runMediaCommand("test")).toBe(true); expect(run).toHaveBeenCalledOnce(); expect(mediaCommandSpecs().some(s => s.id === "test")).toBe(true); remove(); expect(runMediaCommand("test")).toBe(false); });

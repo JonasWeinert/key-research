@@ -1,15 +1,15 @@
 (function (root) {
   const K = root.KeyBrowser ??= {};
-  const commands = new Map();
-  // D2-shaped shim for the extension process. A5 can consume this metadata without renaming.
-  K.registerCommand = spec => { commands.set(spec.id, spec); return () => commands.delete(spec.id); };
+  // The worker bundles the exact renderer registry; Node tests load that same source.
+  const { CommandRegistry } = root.KeyCommandRegistry ?? (typeof module !== "undefined" ? require("../../../apps/key/src/renderer/commands/registry.ts") : {});
   K.commandMetadata = [
     { id: "browser.insertCitation", title: "Insert citation from Key", category: "Browser", keys: { mac: ["Mod+Shift+k"], windows: ["Alt+Shift+k"], linux: ["Alt+Shift+k"] }, when: { editor: true }, suggested: { default: "Alt+Shift+K", mac: "Command+Shift+K" } },
     { id: "browser.clip", title: "Save to Key", category: "Browser", keys: { mac: ["Mod+Shift+s"], windows: ["Alt+Shift+s"], linux: ["Alt+Shift+s"] }, when: {}, suggested: { default: "Alt+Shift+S", mac: "Command+Shift+S" } },
   ];
   K.installCommands = function (api, clip) {
+    const commands = new CommandRegistry();
     const notify = (tab, error) => api.tabs.sendMessage(tab.id, { keyCommand: "notice", text: String(error.message ?? error) }).catch(() => undefined);
-    for (const metadata of K.commandMetadata) K.registerCommand({ ...metadata,
+    for (const metadata of K.commandMetadata) commands.register({ ...metadata,
       enabled: ({ tab }) => Number.isInteger(tab?.id) && /^https?:\/\//.test(tab.url ?? ""),
       run: async ({ tab, intent }) => {
         if (metadata.id === "browser.insertCitation") await api.tabs.sendMessage(tab.id, { keyCommand: "insert" });
@@ -17,9 +17,7 @@
       },
     });
     const execute = async (id, tab, intent) => {
-      const spec = commands.get(id);
-      if (!spec || !spec.enabled({ tab })) return false;
-      try { await spec.run({ tab, intent }); return true; } catch (error) { await notify(tab, error); return false; }
+      try { return await commands.execute(id, { tab, intent, editor: true }); } catch (error) { await notify(tab, error); return false; }
     };
     api.commands?.onCommand.addListener((id, givenTab) => {
       void (async () => {

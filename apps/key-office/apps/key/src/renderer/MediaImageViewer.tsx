@@ -1,4 +1,4 @@
-import { registerCommand } from "./media-commands";
+import { registerSurfaceCommands } from "./commands/surface-commands";
 import React, { useEffect, useRef, useState } from "react";
 import { fitScale, focusRegion, imagePoint, initialImageView, regionBetween, zoomImage } from "./media-image";
 import type { MediaAnnotation, RegionAnchor } from "./media-types";
@@ -33,15 +33,13 @@ export function MediaImageViewer({ src, title, width = 800, height = 600, annota
     useEffect(() => { if (focus)
         setView(v => focusRegion(v, focus, size.width, size.height, viewport.width, viewport.height)); }, [focus, size.width, size.height, viewport.width, viewport.height]);
     useEffect(() => {
-        const enabled = () => !!element.current?.parentElement?.contains(document.activeElement);
         const specs = [
-            { id: "media.image.zoomIn", title: "Zoom in", keys: ["+"], run: () => setView(v => zoomImage(v, 1.25)) },
+            { id: "media.image.zoomIn", title: "Zoom in", keys: ["Plus", "="], run: () => setView(v => zoomImage(v, 1.25)) },
             { id: "media.image.zoomOut", title: "Zoom out", keys: ["-"], run: () => setView(v => zoomImage(v, 1 / 1.25)) },
             { id: "media.image.fit", title: "Fit image", keys: ["0"], run: () => setView(v => ({ ...initialImageView, rotation: v.rotation })) },
             { id: "media.image.rotate", title: "Rotate image", keys: ["r"], run: () => setView(v => ({ ...v, rotation: (v.rotation + 90) % 360, panX: 0, panY: 0 })) },
         ];
-        const cleanup = specs.map(s => registerCommand({ ...s, category: "Media", when: "media.image", keys: { mac: s.keys, other: s.keys }, enabled }));
-        return () => cleanup.forEach(f => f());
+        return registerSurfaceCommands("media.image", element.current!.closest("section")!, specs.map(s => ({ ...s, category: "Media", keys: { mac: s.keys, windows: s.keys, linux: s.keys } })));
     }, []);
     const point = (event: React.PointerEvent) => { const r = element.current!.getBoundingClientRect(); return imagePoint(event.clientX - r.left, event.clientY - r.top, size.width, size.height, viewport.width, viewport.height, view); };
     const scale = fitScale(size.width, size.height, viewport.width, viewport.height, view.rotation) * view.zoom;

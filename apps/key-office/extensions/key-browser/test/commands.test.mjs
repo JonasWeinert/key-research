@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 const K = createRequire(import.meta.url)("../src/commands.js");
-test("manifests use the same named commands, titles and bindings as the registry shim", () => {
+test("manifests use the same named commands, titles and bindings as the shared registry", () => {
   for (const browser of ["chrome", "firefox"]) {
     const m = JSON.parse(readFileSync(new URL(`../manifest.${browser}.json`, import.meta.url)));
     assert.deepEqual(Object.keys(m.commands), K.commandMetadata.map(s => s.id));

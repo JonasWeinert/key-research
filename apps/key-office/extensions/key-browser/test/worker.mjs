@@ -1,4 +1,5 @@
 import vm from "node:vm";
+import { CommandRegistry } from "../../../apps/key/src/renderer/commands/registry.ts";
 import { readFileSync } from "node:fs";
 export function worker({ token, fetch = async () => ({ status: 204 }), setup } = {}) {
   const events = new Map();
@@ -15,7 +16,7 @@ export function worker({ token, fetch = async () => ({ status: 204 }), setup } =
     webRequest: { onHeadersReceived: event("headers") },
   };
   setup?.(chrome);
-  const context = vm.createContext({ chrome, fetch, URL, URLSearchParams, Headers, TextDecoder, Blob, setTimeout, clearTimeout, console });
+  const context = vm.createContext({ KeyCommandRegistry: { CommandRegistry }, chrome, fetch, URL, URLSearchParams, Headers, TextDecoder, Blob, setTimeout, clearTimeout, console });
   vm.runInContext(readFileSync(new URL("../src/model.js", import.meta.url), "utf8"), context);
   vm.runInContext(readFileSync(new URL("../src/commands.js", import.meta.url), "utf8"), context);
   vm.runInContext(readFileSync(new URL("../src/background.js", import.meta.url), "utf8"), context);

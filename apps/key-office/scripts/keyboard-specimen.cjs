@@ -1,22 +1,15 @@
 // Static request fulfilment: no server, socket, Electron, user profile or visible browser.
-const { chromium } = require('playwright');
+const { launchBrowser, serveStatic } = require('./specimen-harness.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 async function main() {
-  const cached = path.join(process.env.HOME, 'Library/Caches/ms-playwright/chromium_headless_shell-1248/chrome-headless-shell-mac-arm64/chrome-headless-shell');
-  const browser = await chromium.launch({ headless: true, executablePath: process.env.KEY_CHROMIUM_EXECUTABLE || (fs.existsSync(cached) ? cached : undefined), args: ['--single-process', '--no-zygote', '--disable-background-networking', '--no-proxy-server'] });
+  const browser = await launchBrowser();
   try {
     const page = await browser.newPage({ viewport: { width: 1200, height: 900 }, deviceScaleFactor: 1, reducedMotion: 'reduce' });
     page.setDefaultTimeout(10000);
     const errors = []; page.on('pageerror', e => { errors.push(e.message); console.error('Page error:', e.message); });
-    await page.route('**/*', route => {
-      const url = new URL(route.request().url());
-      if (url.hostname !== 'specimen.test') return route.abort();
-      const file = path.join('/tmp/keyboard-specimen-dist', decodeURIComponent(url.pathname));
-      if (!file.startsWith('/tmp/keyboard-specimen-dist/') || !fs.existsSync(file)) return route.abort();
-      return route.fulfill({ status: 200, contentType: { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }[path.extname(file)] || 'application/octet-stream', body: fs.readFileSync(file) });
-    });
+    await serveStatic(page, '/tmp/keyboard-specimen-dist');
     for (const theme of ['light', 'dark']) {
       await page.goto(`https://specimen.test/keyboard-specimen.html?theme=${theme}`);
       await page.evaluate(() => localStorage.clear()); await page.reload();

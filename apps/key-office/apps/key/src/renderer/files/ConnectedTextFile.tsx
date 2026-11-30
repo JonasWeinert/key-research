@@ -1,15 +1,17 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { bridge, type Invoke } from "../library-api";
 import { FileController, type FileState } from "./file-controller";
-import { fileCommands, registerFileCommands } from "./command-shim";
+import { fileCommands } from "./commands";
+import { registerSurfaceCommands } from "../commands/surface-commands";
 import DelimitedTable from "./DelimitedTable";
 import TextEditor from "./TextEditor";
 
 export default function ConnectedTextFile({ invoke, workspaceId, id, name, onBinary, formatted }: { invoke: Invoke; workspaceId: string; id: string; name: string; onBinary(): void; formatted?(text: string, onChange: (text: string) => void, readOnly: boolean): ReactNode }) {
+  const root = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<FileState>();
   const controller = useMemo(() => new FileController(invoke, workspaceId, id, setState), [invoke, workspaceId, id]);
   const commands = useMemo(() => fileCommands({ reload: () => controller.reload() }), [controller]);
-  useEffect(() => registerFileCommands(commands), [commands]);
+  useEffect(() => root.current ? registerSurfaceCommands("files", root.current, commands) : undefined, [commands]);
   const [view, setView] = useState<"source" | "table" | "formatted">("source");
   const delimiter = /\.csv$/i.test(name) ? "csv" : /\.tsv$/i.test(name) ? "tsv" : undefined;
   const [previous, setPrevious] = useState<number[]>([]);
@@ -23,8 +25,8 @@ export default function ConnectedTextFile({ invoke, workspaceId, id, name, onBin
   }, [controller, workspaceId]);
   useEffect(() => { if (state?.error && /binary|valid UTF|Incomplete text BOM/.test(state.error)) onBinary(); }, [state?.error]);
   const doc = state?.document;
-  return <div className="kx-connected-text">
-    {state?.error && <p role="alert" className="kx-file-error">{state.error} {state.conflict && <button onClick={() => void commands.reload.run()}>Reload from disk</button>}</p>}
+  return <div ref={root} className="kx-connected-text">
+    {state?.error && <p role="alert" className="kx-file-error">{state.error} {state.conflict && <button onClick={() => void controller.reload()}>Reload from disk</button>}</p>}
     {doc && <>
       {(delimiter || (formatted && doc.editable)) && <div className="kx-file-toolbar" aria-label="File view">
         <button aria-pressed={view === "source"} disabled={state.dirty || state.saving} onClick={() => setView("source")}>Source</button>

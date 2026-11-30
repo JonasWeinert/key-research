@@ -1,16 +1,17 @@
 // Static file:// fixture only. Never starts Electron, a server, or a visible browser.
-const { chromium } = require('playwright-core');
+const { launchBrowser, serveStatic } = require('../../../scripts/specimen-harness.cjs');
 const { mkdir } = require('node:fs/promises');
 const { join } = require('node:path');
 const assert = require('node:assert/strict');
 (async () => {
   const shots = process.env.KEY_FILE_SHOTS || '/tmp/key-a2-file-shots'; await mkdir(shots, { recursive: true });
-  const browser = await chromium.launch({ headless: true, args: ['--allow-file-access-from-files'], ...(process.env.KEY_HEADLESS_CHROME ? { executablePath: process.env.KEY_HEADLESS_CHROME } : {}) });
+  const browser = await launchBrowser();
   try {
     for (const theme of ['light', 'dark']) {
       const page = await browser.newPage({ viewport: { width: 1200, height: 960 } });
       const errors = []; page.on('pageerror', e => errors.push(e.message));
-      await page.goto(`file:///tmp/key-a2-files-specimen/files-specimen.html?theme=${theme}`);
+      await serveStatic(page, '/tmp/key-a2-files-specimen');
+      await page.goto(`https://specimen.test/files-specimen.html?theme=${theme}`);
       const editor = page.getByRole('textbox', { name: 'analysis.ts text editor' }); await editor.waitFor();
       await page.screenshot({ path: join(shots, `source-${theme}.png`) });
       await page.getByRole('button', { name: 'Wrap lines', exact: true }).click();

@@ -56,7 +56,7 @@ Preserve supplied Cargo target/profile variables and stop if free space drops be
       `npm run check:theme-colors`, and `cargo test` for key-store, key-library,
       key-cite and key-desktop-host build and pass (socket-binding tests noted, not failed).
       Fix whatever the merge broke.
-- [ ] 2 One of everything. Find and remove duplicates the parallel streams created: two
+- [x] 2 One of everything. Find and remove duplicates the parallel streams created: two
       metadata extractors (A1's and A4's `web_meta`), two citation link builders or
       parsers (A3's and anything A4 wrote meanwhile), two command shims (A1, A2, A4 used
       a `registerCommand` shim; A5 built the registry), two specimen harnesses, two
@@ -129,3 +129,26 @@ bind with EPERM. These remain outside-sandbox reruns, not product regressions. I
 unbounded npm run was interrupted; bounded four-worker runs cover every socket-free file.
 Logs: /tmp/a9-{typecheck,npm-test,electron-no-sockets,cargo-test,store-retest,host-test,
 store-integration,cite-library,store-doc-tests}.log. No Chrome/Electron window launched.
+
+### Item 2 — shared implementations
+
+Removed media-commands.ts and files/command-shim.ts, including their private sets.
+Media viewers and nested file views now register through commands/surface-commands.ts
+into A5's CommandRegistry. Focus-scoped callbacks share stable ids across tabs, inherit
+parent file actions and retain the target while the palette is open; unmounts dispose
+only their own registrations. The extension worker now bundles the exact same registry
+source instead of keeping its Map/registerCommand shim. Browser contexts remain separate
+processes, with the same registry implementation and existing authenticated transport.
+
+Merged media/file/keyboard static loading into scripts/specimen-harness.cjs; its one
+confined loader refuses external origins and supports video byte ranges. Surface-specific
+interaction assertions remain in their runners. A1's web_meta is already the sole ranked
+extractor and A4's adapter already calls it. A3's Rust links.rs and fixture-tested outside-
+Key port are already the only D1 builders; no competing A4 parser exists. The citationHost
+and keyboard preference keys have one app persistence path; extension theme/format settings
+are deliberately browser-local preferences, not duplicate app settings.
+
+Observed passes: nine focused renderer files/20 tests; six surface/view tests after the
+final focus correction; 41 extension tests (including both package builds), app typecheck,
+three static specimen builds, the shared loader Node test and runner syntax checks.
+No browser was launched and no screenshots are claimed inspected.

@@ -1,26 +1,17 @@
 // From apps/key-office: node apps/key/src/renderer/media-specimen.cjs
 // Static files are served through Playwright interception; no listening socket.
-const { chromium } = require('playwright');
+const { launchBrowser, serveStatic } = require('../../../../scripts/specimen-harness.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 (async () => {
-    const cached = path.join(process.env.HOME, 'Library/Caches/ms-playwright/chromium_headless_shell-1248/chrome-headless-shell-mac-arm64/chrome-headless-shell');
-    const browser = await chromium.launch({ headless: true, executablePath: process.env.KEY_CHROMIUM_EXECUTABLE || (fs.existsSync(cached) ? cached : undefined), args: ['--single-process', '--no-zygote', '--disable-background-networking', '--no-proxy-server'] });
+    const browser = await launchBrowser();
     try {
         const page = await browser.newPage({ viewport: { width: 1280, height: 1100 } });
         page.setDefaultTimeout(5000);
         const errors = [];
         page.on('pageerror', e => { errors.push(e.message); console.error('Specimen page error:', e.message); });
-        await page.route('**/*', async (route) => { const u = new URL(route.request().url()); if (u.hostname !== 'specimen.test')
-            return route.abort(); const file = path.resolve('/tmp/media-specimen-dist', '.' + decodeURIComponent(u.pathname)); if (!file.startsWith('/tmp/media-specimen-dist/') || !fs.existsSync(file))
-            return route.abort(); const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webm': 'video/webm' }; const body = fs.readFileSync(file), range = route.request().headers()['range']; if (range) {
-            const match = /^bytes=(\d+)-(\d*)$/.exec(range);
-            if (match) {
-                const start = Number(match[1]), end = match[2] ? Math.min(Number(match[2]), body.length - 1) : body.length - 1;
-                return route.fulfill({ status: 206, contentType: types[path.extname(file)] || 'application/octet-stream', headers: { 'content-range': `bytes ${start}-${end}/${body.length}`, 'accept-ranges': 'bytes' }, body: body.subarray(start, end + 1) });
-            }
-        } return route.fulfill({ status: 200, contentType: types[path.extname(file)] || 'application/octet-stream', headers: { 'accept-ranges': 'bytes' }, body }); });
+        await serveStatic(page, '/tmp/media-specimen-dist');
         for (const theme of ['light', 'dark']) {
             await page.goto(`https://specimen.test/media-specimen.html?theme=${theme}`);
             const image = page.getByTestId('image'), video = page.getByTestId('video');

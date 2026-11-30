@@ -1,4 +1,4 @@
-import { registerCommand } from "./media-commands";
+import { registerSurfaceCommands } from "./commands/surface-commands";
 import React, { useEffect, useRef, useState } from "react";
 import { embedCommand, embedTime, formatTime, safePlayback, videoKey } from "./media-video";
 import type { Playback } from "./media-video";
@@ -32,7 +32,6 @@ export function MediaVideoViewer({ playback, title, seek, onTime, onAnnotate }: 
     else
         v.addEventListener("loadedmetadata", apply, { once: true }); return () => v.removeEventListener("loadedmetadata", apply); }, [seek, playback.url]);
     useEffect(() => {
-        const enabled = () => !!(video.current?.parentElement || frame.current?.parentElement)?.contains(document.activeElement);
         const actions = [
             { id: "media.video.playPause", title: "Play or pause", keys: ["Space"], run: () => { const v = video.current; if (v) {
                     if (v.paused)
@@ -44,8 +43,8 @@ export function MediaVideoViewer({ playback, title, seek, onTime, onAnnotate }: 
                     send(paused.current ? "play" : "pause"); } },
             { id: "media.video.annotate", title: "Annotate timestamp", keys: ["a"], run: () => onAnnotate?.({ kind: "time", start: video.current?.currentTime ?? time }) },
         ];
-        const cleanup = actions.map(s => registerCommand({ ...s, category: "Media", when: "media.video", keys: { mac: s.keys, other: s.keys }, enabled }));
-        return () => cleanup.forEach(f => f());
+        const root = (video.current || frame.current)?.closest("section");
+        if (root) return registerSurfaceCommands("media.video", root, actions.map(s => ({ ...s, category: "Media", keys: { mac: s.keys, windows: s.keys, linux: s.keys } })));
     }, [playback.url, onAnnotate, time]);
     if (!safe)
         return <p role="alert">This video address is not supported.</p>;

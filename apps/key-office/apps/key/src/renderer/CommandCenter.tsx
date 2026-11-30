@@ -1,5 +1,6 @@
 import { registerRemoteCommands } from "./commands/remote-commands";
 import type { CommandMetadata } from "./commands/registry";
+import { activeSurface } from "./commands/surface-commands";
 import { activeEditorKind } from "./commands/editor-commands";
 import { installVim } from "./commands/navigation";
 import ShortcutHints from "./commands/ShortcutHints";
@@ -46,7 +47,7 @@ export default function CommandCenter({
   const close = () => setOpen(undefined);
   const current = () => selectedItems();
   useSyncExternalStore(commandRegistry.subscribe, commandRegistry.snapshot, commandRegistry.snapshot);
-  const context = () => ({ view: viewId, editor: activeEditorKind(), workspace: !!workspaceId, selected: current().length > 0 });
+  const context = () => ({ view: viewId, editor: activeEditorKind(), surface: activeSurface(), workspace: !!workspaceId, selected: current().length > 0 });
   useEffect(() => installShortcuts(document, commandRegistry, {
     platform: currentPlatform(), keymap: () => keyboard?.keymap ?? {}, context,
     onError: error => toast(String(error)),
