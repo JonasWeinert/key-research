@@ -96,18 +96,19 @@ export interface Recorded {
 export class RecordingPresenter implements OsPresenter {
   readonly recorded: Recorded = { panels: [], shares: [], drags: [], notifications: [], withdrawn: [] };
   private readonly ends = new Map<string, (clicked: boolean) => void>();
-  constructor(private readonly onShare?: (instruction: OsShare) => void) {}
+  constructor(private readonly on: { share?(instruction: OsShare): void; drag?(files: string[]): void } = {}) {}
   async panel(_window: BaseWindow | undefined, instruction: OsOpenPanel | OsSavePanel): Promise<PanelAnswer> {
     this.recorded.panels.push(instruction);
     return instruction.kind === "openPanel" ? { paths: [] } : { path: null };
   }
   async share(_window: BaseWindow, instruction: OsShare) {
     this.recorded.shares.push(instruction);
-    this.onShare?.(instruction);
+    this.on.share?.(instruction);
     return { shown: true };
   }
   async drag(_contents: WebContents, instruction: OsDrag) {
     this.recorded.drags.push(instruction.files);
+    this.on.drag?.(instruction.files);
   }
   notify(instruction: OsNotification, ended: (clicked: boolean) => void) {
     this.recorded.notifications.push(instruction);

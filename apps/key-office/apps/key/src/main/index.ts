@@ -1,7 +1,7 @@
 import { fileRequest } from "./file-transport";
 import { FileOpenIn } from "./file-open-in";
 import { menuCommands, projectCommandMenus, type MenuCommand } from "./command-menu";
-import { recordShare, testMode, testWindowOptions } from "./test-mode";
+import { recordDrag, recordShare, testMode, testWindowOptions } from "./test-mode";
 import { routeDatabaseHistory } from "./database-edit-menu";
 import { startupMark } from "./startup-marks";
 import { placeSearchResultBeside, placeSearchResultTab } from "../shared/search-preview-model";
@@ -3858,7 +3858,10 @@ else
       useKernel(kernelClient);
       // Native OS services: the kernel decides and builds them; main only draws window-bound ones.
       const presenter = testMode
-        ? new RecordingPresenter((share) => recordShare({ filePaths: "filePaths" in share.item ? share.item.filePaths : [], urls: "urls" in share.item ? share.item.urls : [], texts: "texts" in share.item ? share.item.texts : [] }))
+        ? new RecordingPresenter({
+            share: (share) => recordShare({ filePaths: "filePaths" in share.item ? share.item.filePaths : [], urls: "urls" in share.item ? share.item.urls : [], texts: "texts" in share.item ? share.item.texts : [] }),
+            drag: recordDrag,
+          })
         : new ElectronPresenter((message) => logLine("dialog", message));
       useNativeServices(new NativeServices({ kernel, presenter: () => presenter }));
       if (!kernelClient.available()) notify("error", "Key's kernel is not built, so no action can run.", "Run npm run build:backend.");
