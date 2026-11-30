@@ -1,4 +1,5 @@
 import { registerEditorCommands } from "../commands/editor-commands";
+import { attachOfficeVim } from "../vim/office";
 // A document tab: Word, OpenDocument and RTF files in the DOCX editor (@key/docx-ui,
 // apps/key-office/packages/docx-ui), PowerPoint decks in the presentation editor (@key/pptx-ui,
 // apps/key-office/packages/pptx-ui). Both engines run in key-office-host behind the main
@@ -311,6 +312,11 @@ export default function DocumentPane({ invoke, workspaceId, viewId, path, templa
       enabled: () => editor.command(info.id).enabled,
       run: () => { editor.focus(); return editor.run(info.id); },
     })));
+    // Vim (Settings › Keyboard), through the canvas's ordered input queue.
+    if (root.current) {
+      const offCommands = disposeCommands.current, offVim = attachOfficeVim(editor as EditorController, deck ? "pptx" : "docx", root.current, (message) => toast(message));
+      disposeCommands.current = () => { offCommands?.(); offVim(); };
+    }
 
     // Key's Document panels (the inspector's Info) read the tab's editor.
     setDocumentEditor(viewId, editor as EditorController);
