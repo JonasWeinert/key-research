@@ -18,7 +18,7 @@ describe("main action catalogue", () => {
   it("federates actual Rust specs and Office unchanged, caching discovery and owning returned metadata", async () => {
     const { service, transport } = fixture();
     const listed = await service.list("one");
-    expect(listed.version).toBe(1); expect(listed.actions).toHaveLength(19);
+    expect(listed.version).toBe(1); expect(listed.actions).toHaveLength(desktop().actions.length + 1);
     expect(listed.actions[0]).toEqual(desktop().actions[0]);
     expect(listed.actions.at(-1)).toEqual({ ...officeSpec(), target: "office", contexts: ["document"] });
     listed.actions[0].params.type = "corrupted";

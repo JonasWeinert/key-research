@@ -256,4 +256,86 @@ mod tests {
             body
         );
     }
+
+    fn with_action_host(
+        test: impl FnOnce(&dyn Fn(&str, Value) -> Value, &dyn Fn(&str, Value) -> Value),
+    ) {
+        let root = tempfile::tempdir().unwrap();
+        let host = crate::backend::Host::new(root.path().to_path_buf()).unwrap();
+        let runtime = tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(2)
+            .build()
+            .unwrap();
+        let legacy = |command: &str, args: Value| {
+            value(
+                runtime
+                    .block_on(host.dispatch(command, &args, &[], &http::HeaderMap::new()))
+                    .unwrap(),
+            )
+        };
+        let run = |action: &str, mut params: Value| {
+            params["workspaceId"] = json!("one");
+            let mut request = envelope(action, params);
+            let name = normalize(&mut request, &[]).unwrap();
+            let result = runtime.block_on(host.dispatch(
+                &request.command,
+                &request.args,
+                &[],
+                &http::HeaderMap::new(),
+            ));
+            let reply = value(finish(name.as_deref(), result).unwrap());
+            assert_eq!(reply["ok"], true, "{reply}");
+            reply["result"].clone()
+        };
+        test(&legacy, &run);
+    }
+
+    #[test]
+    fn actions_query_real_sources_facets_and_indexed_notes_with_legacy_parity() {
+        with_action_host(|legacy, run| {
+            let source = run(
+                "library.source.create",
+                json!({"source":{"kind":"reference","title":"Sleep evidence","year":2024,"tags":["reading"],"indexStatus":"metadata","properties":{"Rating":3}}}),
+            );
+            let id = source["id"].as_str().unwrap();
+            run(
+                "library.source.create",
+                json!({"source":{"kind":"reference","title":"Other evidence","year":2023,"indexStatus":"metadata"}}),
+            );
+            for args in [
+                json!({"sort":"title","descending":false,"limit":1,"offset":0}),
+                json!({"ids":[id],"limit":0}),
+                json!({"tag":"reading","tagExact":true}),
+                json!({"filters":[{"field":"year","value":"2024","op":"is"}],"sorts":[{"field":"title","descending":false}]}),
+            ] {
+                assert_eq!(
+                    run("library.source.list", args.clone()),
+                    legacy("store_sources", args.clone())
+                );
+                assert_eq!(
+                    run("library.facets", args.clone()),
+                    legacy("store_facets", args)
+                );
+            }
+            let note = run(
+                "library.note.save",
+                json!({"title":"Index probe","body":"melatoninprobe supports memory"}),
+            );
+            let args = json!({"text":"melatoninprobe","mode":"keyword","passagesPerSource":2});
+            let result = run("library.source.search", args.clone());
+            assert_eq!(result, legacy("store_search", args));
+            assert!(
+                result["notes"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|n| n["noteId"] == note["id"]),
+                "{result}"
+            );
+            assert_eq!(
+                legacy("store_source", json!({"id":id}))["properties"]["Rating"],
+                3
+            );
+        });
+    }
 }

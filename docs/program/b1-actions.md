@@ -232,7 +232,7 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
 - [x] 12a Preserve action gesture, priority, background and supersession transport metadata.
   Test: `src/preload/actions.test.ts`, `src/main/actions.test.ts`,
   `src/main/actions-priority.test.ts`, full typecheck and Electron bundle build.
-- [ ] 12b Add Rust source-list/facet/search/create actions with exact legacy query semantics.
+- [x] 12b Add Rust source-list/facet/search/create actions with exact legacy query semantics.
   Test: portable `library_queries`/catalogue/route tests and real temporary-store host parity.
 - [ ] 12c Add Rust history, persisted UI and indexing actions for shell/library controls.
   Test: portable `library_control` tests, real host undo/redo/indexing tests and route tests.
