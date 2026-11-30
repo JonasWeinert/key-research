@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import { createDatabaseSpecimen, specimenColumns, specimenRows } from "./database-specimen-model";
+import { calendarViewSpec } from "./database-calendar-model";
 it("provides every database column type, a broken relation and grouped filtered windows", async () => {
   expect(specimenRows).toHaveLength(200);
   expect(specimenColumns.map((column) => column.type)).toEqual([
@@ -77,4 +78,24 @@ it("windows within one host group", async () => {
   expect(result.total).toBe(67);
   expect(result.rows).toHaveLength(2);
   expect(result.rows.every(row => row.cells.status === "review")).toBe(true);
+});
+
+it("evaluates visible date ranges and existing filters before paging", async () => {
+  const invoke = createDatabaseSpecimen();
+  await invoke("store_database_apply", { ops: [
+    { type: "addRow", rowId: "span", rank: "z", cells: { date: { start: "2026-11-30", end: "2026-12-02" }, done: true } },
+    { type: "addRow", rowId: "undated", rank: "z", cells: { done: true } },
+  ] });
+  const filter = { kind: "condition" as const, column: "done", op: "is", value: true };
+  const view = calendarViewSpec({ filter }, "date", { start: "2026-12-01", end: "2026-12-02" });
+  const result = await invoke<{ total: number; rows: { id: string; cells: { done: boolean } }[] }>("store_database_window", { view, offset: 0, limit: 2 });
+  expect(result.total).toBe(9);
+  expect(result.rows).toHaveLength(2);
+  expect(result.rows.every(row => row.cells.done)).toBe(true);
+  const tray = await invoke<{ total: number; rows: { id: string }[] }>("store_database_window", { view: calendarViewSpec({ filter }, "date", null), offset: 0, limit: 10 });
+  expect(tray.total).toBe(1);
+  expect(tray.rows[0].id).toBe("undated");
+  await invoke("store_database_apply", { ops: [{ type: "addRow", rowId: "instant", rank: "z", cells: { date: "2026-11-30T22:30:00Z" } }] });
+  const instant = await invoke<{ rows: { id: string }[] }>("store_database_window", { view: { filter: { kind: "condition", column: "date", op: "between", value: { start: "2026-12-01T00:00:00+02:00", end: "2026-12-01T23:59:59+02:00" } } }, offset: 0, limit: 300 });
+  expect(instant.rows.some(row => row.id === "instant")).toBe(true);
 });

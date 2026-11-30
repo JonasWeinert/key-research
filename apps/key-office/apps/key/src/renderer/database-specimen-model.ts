@@ -108,10 +108,35 @@ export function createDatabaseSpecimen(): Invoke {
       columns: viewColumns(["title", "status", "date"]),
     },
   ];
+  // The specimen stands in for the host: date comparisons use civil dates or instants.
+  const compareDate = (value: string, bound: string) => value.includes("T")
+    ? Date.parse(value) - Date.parse(bound)
+    : value.localeCompare(bound.slice(0, 10));
+  const matches = (row: DatabaseRow, filter: DatabaseFilter): boolean => {
+    if (filter.kind === "all") return filter.filters.every(child => matches(row, child));
+    if (filter.kind === "any") return filter.filters.some(child => matches(row, child));
+    if (filter.kind === "not") return !matches(row, filter.filter);
+    if (filter.kind !== "condition") return false;
+    const value = filter.column === "$parent" ? parents.get(row.id) ?? null : row.cells[filter.column];
+    if (filter.op === "empty") return value == null || value === "" || Array.isArray(value) && !value.length;
+    if (filter.op === "notEmpty") return value != null && value !== "" && (!Array.isArray(value) || value.length > 0);
+    if (filter.op === "is") return value === filter.value;
+    if (filter.op === "isNot") return value !== filter.value;
+    const date = typeof value === "string" ? { start: value, end: value } : value && typeof value === "object" && "start" in value ? value as { start: string; end?: string } : undefined;
+    if (!date || typeof date.start !== "string") return false;
+    const end = typeof date.end === "string" ? date.end : date.start;
+    if (filter.op === "between" && filter.value && typeof filter.value === "object" && "start" in filter.value && "end" in filter.value) {
+      const range = filter.value as { start: string; end: string };
+      return compareDate(date.start, range.end) <= 0 && compareDate(end, range.start) >= 0;
+    }
+    if (typeof filter.value !== "string") return false;
+    if (filter.op === "onOrAfter") return compareDate(end, filter.value) >= 0;
+    if (filter.op === "onOrBefore") return compareDate(date.start, filter.value) <= 0;
+    return false;
+  };
   const filtered = (view: DatabaseViewSpec) => {
-    const condition = view.filter as Extract<DatabaseFilter, { kind: "condition" }> | null | undefined;
     let result = rows.filter((row) =>
-      (!condition || condition.kind !== "condition" || (condition.column === "$parent" ? (condition.op === "empty" ? !parents.has(row.id) : parents.get(row.id) === condition.value) : row.cells[condition.column] === condition.value)) &&
+      (!view.filter || matches(row, view.filter)) &&
       (!view.search || String(row.cells.title).toLowerCase().includes(view.search.toLowerCase()))
     );
     if (view.group === "status") {
