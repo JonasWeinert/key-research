@@ -27,6 +27,7 @@ import Inspector from "./Inspector";
 import CommandCenter from "./CommandCenter";
 import type { DraggedItem } from "./note-editor";
 import WorkspaceContent, { type ContentSpec } from "./WorkspaceContent";
+import { useRendererActions } from "./actions-react";
 // Documents opened at a heading or passage: announced before their (lazy) editor loads.
 import "./office/open";
 import { SHOW_DOCUMENT_INFO } from "./office/editors";
@@ -222,6 +223,7 @@ function groupApi(groupId: string): TabsApi {
   return made;
 }
 export default function App() {
+  useRendererActions();
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]),
     [workspaceId, setWorkspaceId] = useState<string>();
   const [projects, setProjects] = useState<Project[]>([]),

@@ -15,6 +15,8 @@ describe("explicit UI action contracts", () => {
     for (const content of [{ section: "sources", projectId: "p" }, { section: "note", noteId: "n", title: "" }, { section: "canvas", canvasId: "c" }, { section: "record", recordId: "r" }]) expect(validateUiAction("ui.tab.open", { windowId: 2, workspaceId: "w", groupId: "g", content }).content).toEqual(content);
     for (const anchor of [{ kind: "pdf", page: 0, top: 0, text: "quote" }, { kind: "text", text: "quote" }, { kind: "heading", anchor: "heading:methods" }]) expect(validateUiAction("ui.reveal", { windowId: 2, viewId: "v", anchor }).anchor).toEqual(anchor);
     expect(validateUiAction("ui.selection.set", { windowId: 2, viewId: "v", ids: [] }).ids).toEqual([]);
+    const text = "😀".repeat(4000);
+    expect(validateUiAction("ui.reveal", { windowId: 2, viewId: "v", anchor: { kind: "text", text } }).anchor).toEqual({ kind: "text", text });
   });
   it("rejects implicit targets, unknown/nested keys, malformed ids and non-JSON numeric values", () => {
     const cases: [UiActionName, unknown][] = [
@@ -25,6 +27,7 @@ describe("explicit UI action contracts", () => {
       ["ui.tab.close", { windowId: 2, tabId: " " }], ["ui.tab.close", { windowId: 2, tabId: "t", force: true }],
       ["ui.selection.set", { windowId: 2, viewId: "v", ids: ["a", "a"] }],
       ["ui.selection.set", { windowId: 2, viewId: "v", ids: [null] }],
+      ["ui.selection.set", { windowId: 2, viewId: "v", ids: new Array(1) }],
       ["ui.reveal", { windowId: 2, viewId: "v", anchor: { kind: "pdf", page: -1 } }],
       ["ui.reveal", { windowId: 2, viewId: "v", anchor: { kind: "pdf", page: 0, top: NaN } }],
       ["ui.reveal", { windowId: 2, viewId: "v", anchor: { kind: "pdf", page: 0.5 } }],

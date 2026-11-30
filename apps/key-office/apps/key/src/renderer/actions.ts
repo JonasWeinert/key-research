@@ -25,7 +25,7 @@ export class RendererActions {
     const pane = focused?.closest<HTMLElement>("[data-content-view]");
     return structuredClone({
       focus: { viewId: pane?.dataset.contentView ?? null, role: focused?.getAttribute("role") ?? focused?.tagName.toLowerCase() ?? null, label: focused?.getAttribute("aria-label") ?? null },
-      views: [...this.views].map(([viewId, adapter]) => ({ viewId, workspaceId: adapter.workspaceId, selection: adapter.selection?.() ?? null, capabilities: [...(adapter.setSelection ? ["selection" as const] : []), ...(adapter.reveal ? ["reveal" as const] : [])] })),
+      views: [...this.views].map(([viewId, adapter]) => ({ viewId, workspaceId: adapter.workspaceId, visible: adapter.visible(), selection: adapter.selection?.() ?? null, capabilities: [...(adapter.setSelection ? ["selection" as const] : []), ...(adapter.reveal ? ["reveal" as const] : [])] })),
     });
   }
   async run(action: string, params: Record<string, unknown>): Promise<unknown> {

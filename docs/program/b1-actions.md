@@ -106,6 +106,17 @@ The `library.*` namespace is reserved for desktop actions, so library edits do n
 to start Office engines for discovery. Full discovery requires a named workspace host;
 engine-only Office actions can run without inventing a workspace parameter.
 
+UI discovery is bootstrapped with `ui.context {}` (no engine startup): the response names
+the live numeric Electron `windowId`s, their actual focus state, workspaces, groups, tabs,
+panes and item ids. These runtime ids are distinct from shell persistence ids. A second
+`ui.context {windowId}` reads that shell's DOM focus, mounted adapters, visibility and
+per-view selection. Note ranges use ProseMirror positions and include their selected text.
+`ui.tab.open` names a workspace and group; existing content in another window/group is
+refused, including ownership changes during async loading. Close retains the shell's save
+checks and returns `closed:false` on cancellation. Initial adapters select loaded library
+source rows and reveal note text/headings; PDF reveal queues the existing `reader-focus`
+path with zero-based pages. Other area adapters are added in their migration items.
+
 Migration order: inventory/visual guard, portable contract, small library reads/edits,
 collections/notes, host integration, Office/main federation, window routing/context,
 shell/library, files/media/citations, databases, canvas/review, rich-text Vim, shared UI,
@@ -129,11 +140,13 @@ Keep `CARGO_TARGET_DIR`/profile variables; debug builds only.
 
 ### Headless tests and baseline approach
 
-Commit the surface list and reproducible capture/diff commands. Fresh light/dark PNGs go
-under `/tmp/key-baselines/`, with source revision and hashes. Use static Vite builds,
+Commit the surface list and reproducible capture/diff commands. The reviewer's certified
+light/dark PNGs live in `target/key-baselines/`, with source revision and hashes; fresh
+current captures go in a separate directory. Use static Vite builds,
 mocked hosts and headless Chrome route interception, never a local socket or Electron.
 `npm run specimen:diff -w @key/electron` compares separate current captures with immutable
-baselines, failing on missing images, dimensions or any pixel beyond channel tolerance 1;
+baselines, failing on missing images, dimensions or any pixel beyond channel tolerance 8
+(the reviewer's measured raster-noise floor, recorded in 3b);
 no allowed changed-pixel percentage, and diff never refreshes baselines. Unit fixtures
 prove exact match, tolerance, real changes, missing images and size mismatch.
 
@@ -209,23 +222,35 @@ tests and explicit reviewer integration checks for those.
   calls, hidden targets, structured failures), full typecheck.
 - [ ] 11 Implement real `ui.context`, tab/pane/selection/reveal actions with explicit IDs.
   Test: renderer/host integration tests and pixel diff (depends on 3b, 10).
+  BLOCKED: implementation and focused checks are committed this run; the required reviewer
+  capture/diff including these commits has not arrived. Chrome cannot run in this sandbox.
+  Keep this unticked until that diff reports zero changed images.
 - [ ] 12 Migrate shell/library/notes commands and controls to catalogue calls.
   Test: focus/remap/selection/note suites, undo/indexing tests and pixel diff (3b, 11).
+  BLOCKED: item 11's real-view integration still requires its reviewer zero-image diff.
 - [ ] 13 Migrate files/terminal/media/import/citation controls, adding their Rust specs.
   Test: focused area suites, action side-effect tests and pixel diff (3b, 11).
+  BLOCKED: depends on the verified renderer targets in 11; area migration follows 12.
 - [ ] 14 Migrate database apply/schema/cell/view controls and remaining commands.
   Test: database action/keyboard/paging/undo suites and database pixel diff (3b, 11).
+  BLOCKED: depends on 11's verified view ownership and the preceding area migrations.
 - [ ] 15 Migrate canvas/review/source-details/metadata actions and commands.
   Test: area action/keyboard behaviour tests and light/dark pixel diff (3b, 11).
+  BLOCKED: depends on 11's verified view ownership and the preceding area migrations.
 - [ ] 16 Add notes rich-text Vim adapter through explicit engine operations.
   Test: movement/operators, IME, single undo, selection and pixel diff (3b, 12).
+  BLOCKED: requires the notes action migration in 12.
 - [ ] 17 Add Office Vim adapters through its existing queued input path.
   Test: DOCX/PPTX key/patch ordering, clipboard/IME/undo and pixel diff (3b, 11).
+  BLOCKED: requires 11's verified renderer routing; Office engine operations remain intact.
 - [ ] 18 Consolidate proven duplicate controls into shared components; derive shortcut
   labels from effective bindings. Test: interaction suites and zero-pixel diff (3b).
+  BLOCKED: consolidate the migrated controls after 12–17, as the design's migration order
+  specifies; their action/command ownership has not yet been migrated.
 - [ ] 19 Reconcile complete action/command/component coverage and document B2/B3 contracts.
   Test: inventory completeness, touched suites, full typecheck/theme check/pixel diff
   (11–18); do not claim complete coverage while any area remains.
+  BLOCKED: 11–18 remain open; catalogue completeness cannot yet be claimed.
 
 ## Progress
 

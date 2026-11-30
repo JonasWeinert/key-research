@@ -19,6 +19,7 @@ import { PropertySheet, usePropertyDefinitions, type PropertySheetState } from "
 
 import { notesChanged, noteSaved } from "./note-events";
 import { FirstUseTip } from "./explain";
+import { useUiView, visibleActionView } from "./actions-react";
 export { notesChanged, noteSaved };
 
 type MetaPatch = { fields?: Record<string, unknown>; properties?: Record<string, unknown>; appearance?: AppearancePatch };
@@ -38,6 +39,16 @@ export default function NotePage({ invoke, workspaceId, noteId, viewId }: { invo
   // The library panel beside the note, and the button that opens it.
   const [library, setLibrary] = useState(false);
   const editorApi = useRef<NoteEditorHandle>(null);
+  const actionRoot = useRef<HTMLDivElement>(null);
+  useUiView(viewId, {
+    workspaceId,
+    visible: () => !!note && visibleActionView(actionRoot.current),
+    selection: () => {
+      const range = editorApi.current?.selection();
+      return { kind: "note", ids: [noteId], ...(range ? { range } : {}) };
+    },
+    reveal: anchor => anchor.kind === "pdf" ? false : (editorApi.current?.reveal(anchor.kind === "heading" ? anchor.anchor : anchor.text) ?? false),
+  });
   const libraryButton = useRef<HTMLButtonElement>(null);
   const librarySearch = useRef<HTMLTextAreaElement>(null);
   const fading = useFadingButton(libraryButton, library);
@@ -129,6 +140,7 @@ export default function NotePage({ invoke, workspaceId, noteId, viewId }: { invo
   if (!note) return <div className="kx-note-page" aria-busy="true" />;
   return (
     <div
+      ref={actionRoot}
       className="kx-note-shell"
       onPointerMove={fading.onPointerMove}
       onKeyDown={(e) => {

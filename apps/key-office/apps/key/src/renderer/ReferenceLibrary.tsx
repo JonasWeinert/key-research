@@ -64,6 +64,9 @@ import { EmptyState as Guide } from "./explain";
 import { FillCellsProvider } from "./fill-cells";
 import { registerSelectionAction } from "./selection-actions";
 import { clickSelection, moveSelection, type ListSelection } from "./list-selection";
+import { useUiView, visibleActionView } from "./actions-react";
+import { ActionRunError } from "../shared/actions";
+import { flushSync } from "react-dom";
 
 const PAGE = 300;
 const groupKey = (source: Source) => JSON.stringify(source.groupValue ?? null);
@@ -545,6 +548,21 @@ export default function ReferenceLibrary({
     setAnchor(next.anchor);
     setFocusId(next.focus);
   };
+  useUiView(viewId, {
+    workspaceId,
+    visible: () => active && visibleActionView(libraryRef.current),
+    selection: () => ({ kind: "source", ids: [...selection] }),
+    setSelection: ids => {
+      if (loading || search?.busy) throw new ActionRunError({ action: "ui.selection.set", code: "target_unavailable", message: "Wait for this library query to finish" });
+      const known = new Set(rows.map(row => row.id));
+      if (ids.some(id => !known.has(id))) throw new ActionRunError({ action: "ui.selection.set", code: "invalid_params", message: "Every selected id must be a loaded row in this library query" });
+      flushSync(() => {
+        applySelection({ selected: new Set(ids.length > 1 ? ids : []), anchor: ids[0], focus: ids.at(-1) });
+        if (!ids.length) selectItems([]);
+      });
+      return { kind: "source", ids: [...ids] };
+    },
+  });
   const select = (id: string, event: { shiftKey: boolean; metaKey: boolean; ctrlKey: boolean }) =>
     applySelection(clickSelection({ selected, anchor, focus: focusId }, rows.map((s) => s.id), id, event));
   const move = (delta: number, extend: boolean) => {

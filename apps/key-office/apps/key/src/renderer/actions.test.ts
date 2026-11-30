@@ -2,7 +2,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { RendererActions, installRendererActions, type RendererActionBridge } from "./actions";
 import { RendererActionRouter } from "../main/actions-routing";
-import type { ActionReply } from "../shared/actions";
 import type { RendererActionRequest, UiSelection } from "../shared/actions-ui";
 
 function transport() {
@@ -19,7 +18,7 @@ describe("renderer action execution", () => {
     host.dataset.contentView = 'view-"quoted'; host.innerHTML = '<input aria-label="Source title">'; document.body.append(host); host.querySelector("input")!.focus();
     const ids = ["s1"], off = actions.register('view-"quoted', { workspaceId: "w", visible: () => true, selection: () => ({ kind: "source", ids }), setSelection: selected => ({ kind: "source", ids: selected }) });
     const context = actions.context(); expect(context.focus).toEqual({ viewId: 'view-"quoted', role: "input", label: "Source title" });
-    expect(context.views[0]).toEqual({ viewId: 'view-"quoted', workspaceId: "w", selection: { kind: "source", ids: ["s1"] }, capabilities: ["selection"] });
+    expect(context.views[0]).toEqual({ viewId: 'view-"quoted', workspaceId: "w", visible: true, selection: { kind: "source", ids: ["s1"] }, capabilities: ["selection"] });
     context.views[0].selection!.ids.push("mutated"); expect(ids).toEqual(["s1"]);
     off(); host.remove(); expect(actions.context().views).toEqual([]);
   });
@@ -70,5 +69,18 @@ describe("renderer action execution", () => {
     await vi.waitFor(() => expect(port.bridge.actionResult).toHaveBeenCalledWith("next", expect.objectContaining({ ok: true })));
     port.send({ requestId: "next", action: "ui.context", params: { windowId: 1 } }); await Promise.resolve();
     expect(port.bridge.actionResult).toHaveBeenCalledTimes(1); next();
+  });
+  it("bounds in-flight work in the renderer and frees capacity after completion", async () => {
+    const actions = new RendererActions(document), port = transport();
+    const resolvers: ((selection: UiSelection) => void)[] = [];
+    actions.register("view", { workspaceId: "w", visible: () => true, setSelection: () => new Promise(resolve => resolvers.push(resolve)) });
+    const stop = installRendererActions(port.bridge, actions);
+    for (let i = 0; i < 129; i++) port.send({ requestId: String(i), action: "ui.selection.set", params: { windowId: 1, viewId: "view", ids: [] } });
+    expect(resolvers).toHaveLength(128);
+    expect(port.bridge.actionResult).toHaveBeenCalledWith("128", { ok: false, error: { action: "ui.selection.set", code: "target_unavailable", message: "Too many pending renderer actions" } });
+    resolvers.forEach(resolve => resolve({ kind: "source", ids: [] }));
+    await vi.waitFor(() => expect(port.bridge.actionResult).toHaveBeenCalledTimes(129));
+    port.send({ requestId: "next", action: "ui.context", params: { windowId: 1 } });
+    await vi.waitFor(() => expect(port.bridge.actionResult).toHaveBeenCalledTimes(130)); stop();
   });
 });

@@ -76,6 +76,11 @@ describe("main action catalogue", () => {
     bad.version = 1; bad.actions[0].target = "renderer";
     expect(() => mergeCatalogues(bad, [])).toThrow(/another target/);
   });
+  it("reserves UI ownership rather than allowing Office discovery to shadow it", async () => {
+    const { service, office } = fixture();
+    office.list.mockResolvedValue([officeSpec("ui.context")]);
+    await expect(service.list("one")).rejects.toThrow(/reserved namespace/);
+  });
   it("retries discovery after a host failure and wraps transport failures without losing action identity", async () => {
     const { service, transport } = fixture();
     transport.mockRejectedValueOnce(Error("Host restarting"));

@@ -46,6 +46,9 @@ import { Registry, type WorkspaceInfo } from "./workspaces";
 import { OfficeActions } from "./office-actions";
 import { ActionCatalogueService } from "./actions";
 import { registerActionIpc } from "./actions-ipc";
+import { RendererActionRouter, registerRendererActionReplies, rendererActionTarget } from "./actions-routing";
+import { UiActions, type UiWindowHost } from "./actions-ui";
+import { requireUiOpenTarget, uiWindowSnapshot } from "./actions-shell";
 import { OfficeHost, WORD_EXTENSIONS, PRESENTATION_EXTENSIONS, isDocumentPath, isPresentationPath, officeKind, type OfficeKind } from "./office-host";
 import { coldViewers, databaseResidencies, DatabaseResidencyController } from "./viewer-residency";
 import { databaseRowReveal } from "./database-row-reveal";
@@ -246,6 +249,10 @@ function liveShells() {
 function shellBySender(sender: number) {
   return liveShells().find((w) => w.window.webContents.id === sender);
 }
+const rendererActionRouter = new RendererActionRouter(windowId => {
+  const shell = liveShells().find(shell => shell.window.id === windowId);
+  return shell && rendererActionTarget(shell.window);
+});
 /** What a reader's panel shows: the source's details and note, or the PDF's references. */
 type PanelTab = "details" | "references" | "highlights";
 const panelTab = (value: unknown): PanelTab | undefined => (value === "details" || value === "references" || value === "highlights" ? value : undefined);
@@ -586,6 +593,33 @@ function snapshot(w: ShellWindow) {
     activeTabId: activeWorkspaceTab(state)?.id ?? null,
     activeViewId: activeViewId(w),
   };
+}
+const uiHosts = new WeakMap<ShellWindow, UiWindowHost>();
+/** Catalogue actions use an explicit shell; legacy menus keep their existing focus paths. */
+function uiHost(w: ShellWindow): UiWindowHost {
+  let host = uiHosts.get(w);
+  if (host) return host;
+  host = {
+    snapshot: () => uiWindowSnapshot(w.window.id, snapshot(w), w.window.isFocused()),
+    open: async (groupId, workspaceId, content) => {
+      const viewId = await openContent(w, { ...content, workspaceId, ...(content.section === "record" ? { record: { id: content.recordId } } : {}) }, { groupId });
+      const found = findViewTab(w.state, viewId);
+      if (!found) throw Error("The opened tab is no longer available");
+      return { tabId: found.tab.id, viewId };
+    },
+    activate: tabId => { w.state = activateWorkspaceTab(w.state, tabId); layout(w); focusShown(w); },
+    close: tabId => closeTab(w, tabId),
+    focus: viewId => { focus(viewId); focusShown(w); },
+    revealPdf: (viewId, anchor) => {
+      const view = views.get(viewId);
+      if (!view || view.kind !== "pdf" || shellOfView(viewId) !== w) throw Error("The PDF is no longer in this window");
+      const { kind: _, ...target } = anchor;
+      view.pendingFocus = target;
+      view.view?.webContents.send("reader-focus", target);
+    },
+  };
+  uiHosts.set(w, host);
+  return host;
 }
 /** Review commands that only read: everything else changes a review and tells its tabs. */
 const REVIEW_READS = new Set([
@@ -1682,10 +1716,10 @@ function stepHistory(w: ShellWindow, viewId: string, step: number) {
 /** Opens `record` as a new tab: in the focused group of `w` by default, in `options.groupId`
  * when given, or beside / in place of a view while a `placement` is pending. This is how
  * every kind of view opens. */
-function add(record: OwnedView, w: ShellWindow = focusedShell(), options: { groupId?: string; index?: number } = {}) {
-  const target = placement && views.get(placement.viewId);
-  const mode = placement?.mode;
-  placement = undefined;
+function add(record: OwnedView, w: ShellWindow = focusedShell(), options: { groupId?: string; index?: number; explicit?: boolean } = {}) {
+  const target = !options.explicit && placement ? views.get(placement.viewId) : undefined;
+  const mode = options.explicit ? undefined : placement?.mode;
+  if (!options.explicit) placement = undefined;
   // A docked panel keeps showing its source: links followed from it open as tabs.
   const docked = target && panelHost(target.id);
   if (mode === "here" && !docked && target?.kind === "home" && target.content && !target.dirty && record.kind === "home" && shellOfView(target.id) === w) {
@@ -2897,7 +2931,15 @@ async function saveDocumentReporting(w: ShellWindow, view: OwnedView, saveAs = f
   }
 }
 /** Opens (or focuses) a library list, record, note or source page in `w`. */
-async function openContent(w: ShellWindow, p: any) {
+async function openContent(w: ShellWindow, p: any, explicit?: { groupId: string }) {
+  const guard = (existing?: OwnedView) => {
+    if (!explicit) return;
+    const owner = existing && shellOfView(existing.id);
+    const found = owner && existing && findViewTab(owner.state, existing.id);
+    requireUiOpenTarget(liveShells().includes(w) ? uiHost(w).snapshot() : undefined, p.workspaceId, explicit.groupId,
+      existing ? { windowId: owner?.window.id ?? -1, groupId: found?.group.id ?? "" } : undefined);
+  };
+  guard();
   if (!["sources", "records", "record", "note", "canvas", "highlights", "search", "inbox", "databases", "file", "terminal", "webpage", ...ENTITY_SECTIONS].includes(p.section))
     throw Error("Invalid content view");
   if (p.section === "webpage" && (typeof p.sourceId !== "string" || !p.sourceId))
@@ -2928,9 +2970,10 @@ async function openContent(w: ShellWindow, p: any) {
   };
   const existing = [...views.values()].find((v) => v.contentKey === recordKey);
   if (existing) {
+    guard(existing);
     revealRow(existing);
     focus(existing.id);
-    return;
+    return existing.id;
   }
   if (p.section === "record" && p.record?.id) {
     p.record = await registry.invoke("workspace_record", { id: p.record.id }, p.workspaceId);
@@ -2942,11 +2985,13 @@ async function openContent(w: ShellWindow, p: any) {
     : workspace?.name;
   const owner = [...views.values()].find((v) => v.contentKey === recordKey);
   if (owner) {
+    guard(owner);
     revealRow(owner);
     focus(owner.id);
-    return;
+    return owner.id;
   }
-  add({
+  guard();
+  const opened: OwnedView = {
     id: randomUUID(),
     kind: "home",
     title:
@@ -2982,7 +3027,9 @@ async function openContent(w: ShellWindow, p: any) {
       sourceId: p.section === "webpage" ? p.sourceId : undefined,
       entityId: ENTITY_SECTIONS.includes(p.section) ? p.entityId : undefined,
     },
-  }, w);
+  };
+  add(opened, w, explicit ? { groupId: explicit.groupId, explicit: true } : undefined);
+  return opened.id;
 }
 /** A view for a saved descriptor, registered but not yet placed; undefined when it cannot
  * be opened any more or is already open elsewhere (one owner per document). */
@@ -3602,6 +3649,10 @@ else
       actionCatalogue = new ActionCatalogueService({
         desktop: (command, args, workspaceId) => registry.invoke(command, args, workspaceId),
         office: officeActions,
+        ui: new UiActions({
+          windows: () => liveShells().map(uiHost),
+          renderer: (name, params) => rendererActionRouter.run(name, params),
+        }),
       });
       documents = new DocumentFiles({
         host: officeHost,
@@ -3912,6 +3963,8 @@ else
         if (record && workspaceId && workspaceId !== record.workspaceId) throw Error("Action workspace differs from the owning view");
         if (!record && workspaceId && registry.isHidden(workspaceId)) throw Error("Workspace is not registered");
       });
+      const stopActionReplies = registerRendererActionReplies(ipcMain, rendererActionRouter, sender => shellBySender(sender)?.window.id);
+      app.once("will-quit", () => { stopActionReplies(); rendererActionRouter.dispose(); });
       ipcMain.handle(
         "key:invoke",
         async (event, command, args, workspaceId, options) => {

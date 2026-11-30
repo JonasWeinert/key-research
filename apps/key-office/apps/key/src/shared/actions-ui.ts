@@ -1,20 +1,21 @@
 /** UI-only contracts. Store/document logic and their schemas remain in Rust. */
 import { ActionRunError, type ActionReply, type ActionSpec } from "./actions";
 
-export interface UiView { viewId: string; kind: string; title: string; workspaceId: string | null }
+export interface UiView { viewId: string; kind: string; title: string; workspaceId: string | null; item?: { kind: string; id: string } }
 export interface UiWindow {
   /** Electron's numeric id; distinct from the shell's private persistence id. */
   windowId: number;
   workspaceId: string;
+  focused: boolean;
   groups: { groupId: string; tabIds: string[]; activeTabId: string | null }[];
   tabs: { tabId: string; groupId: string; title: string; views: UiView[] }[];
   activeTabId: string | null;
   activeViewId: string | null;
 }
-export interface UiSelection { kind: string; ids: string[] }
+export interface UiSelection { kind: string; ids: string[]; range?: { from: number; to: number; text: string } }
 export interface RendererUiContext {
   focus: { viewId: string | null; role: string | null; label: string | null };
-  views: { viewId: string; workspaceId: string; selection: UiSelection | null; capabilities: ("selection" | "reveal")[] }[];
+  views: { viewId: string; workspaceId: string; visible: boolean; selection: UiSelection | null; capabilities: ("selection" | "reveal")[] }[];
 }
 export interface UiContext { windows: UiWindow[]; renderer?: RendererUiContext }
 export type UiOpenContent =
@@ -54,14 +55,15 @@ const id: Schema = { type: "string", pattern: "\\S", maxLength: 4096 };
 const text: Schema = { type: "string" };
 const nullableId: Schema = { anyOf: [id, { type: "null" }] };
 const windowId: Schema = { type: "integer", minimum: 1, maximum: Number.MAX_SAFE_INTEGER };
-const ids: Schema = { type: "array", items: id, maxItems: 10_000, uniqueItems: true };
+const ids: Schema = { type: "array", items: id, uniqueItems: true };
+const inputIds: Schema = { ...ids, maxItems: 10_000 };
 const array = (items: Schema): Schema => ({ type: "array", items });
 const literal = (...values: string[]): Schema => ({ type: "string", enum: values });
-const view = object({ viewId: id, kind: text, title: text, workspaceId: nullableId });
-const windowState = object({ windowId, workspaceId: id, groups: array(object({ groupId: id, tabIds: array(id), activeTabId: nullableId })), tabs: array(object({ tabId: id, groupId: id, title: text, views: array(view) })), activeTabId: nullableId, activeViewId: nullableId });
+const view = object({ viewId: id, kind: text, title: text, workspaceId: nullableId, item: object({ kind: id, id }) }, ["viewId", "kind", "title", "workspaceId"]);
+const windowState = object({ windowId, workspaceId: id, focused: { enum: [true, false] }, groups: array(object({ groupId: id, tabIds: array(id), activeTabId: nullableId })), tabs: array(object({ tabId: id, groupId: id, title: text, views: array(view) })), activeTabId: nullableId, activeViewId: nullableId });
 export const rendererUiContextSchema = object({
   focus: object({ viewId: nullableId, role: { anyOf: [text, { type: "null" }] }, label: { anyOf: [text, { type: "null" }] } }),
-  views: array(object({ viewId: id, workspaceId: id, selection: { anyOf: [object({ kind: id, ids }), { type: "null" }] }, capabilities: array(literal("selection", "reveal")) })),
+  views: array(object({ viewId: id, workspaceId: id, visible: { enum: [true, false] }, selection: { anyOf: [object({ kind: id, ids, range: object({ from: { type: "integer", minimum: 0 }, to: { type: "integer", minimum: 0 }, text }) }, ["kind", "ids"]), { type: "null" }] }, capabilities: array(literal("selection", "reveal")) })),
 });
 const specs: { [K in UiActionName]: { title: string; description: string; params: Schema; result: Schema; target: "main" | "renderer" } } = {
   "ui.context": { title: "Inspect UI context", description: "Lists all live workspace windows, groups, tabs and panes. With windowId, also reads that shell's real DOM focus and registered view selections. Omitting windowId never infers the focused window.", params: object({ windowId }, []), result: object({ windows: array(windowState), renderer: rendererUiContextSchema }, ["windows"]), target: "main" },
@@ -74,7 +76,7 @@ const specs: { [K in UiActionName]: { title: string; description: string; params
   "ui.tab.activate": { title: "Activate a tab", description: "Activates a tab belonging to the named window. Never falls back to the focused tab.", params: object({ windowId, tabId: id }), result: windowState, target: "main" },
   "ui.tab.close": { title: "Close a tab", description: "Closes the named window's tab through its existing save/unsaved-change checks. Returns whether the user allowed it to close.", params: object({ windowId, tabId: id }), result: object({ closed: { enum: [true, false] } }), target: "main" },
   "ui.pane.focus": { title: "Focus a pane", description: "Activates and focuses the named tab view or docked panel within the named window.", params: object({ windowId, viewId: id }), result: windowState, target: "main" },
-  "ui.selection.set": { title: "Select rows", description: "Replaces the named view's row selection with explicit ids (empty clears it). Unloaded/filtered ids and hidden views are refused. Initially supported by library source lists; ui.context reports each mounted adapter.", params: object({ windowId, viewId: id, ids }), result: object({ kind: id, ids }), target: "renderer" },
+  "ui.selection.set": { title: "Select rows", description: "Replaces the named view's row selection with explicit ids (empty clears it). Unloaded/filtered ids and hidden views are refused. Initially supported by library source lists; ui.context reports each mounted adapter.", params: object({ windowId, viewId: id, ids: inputIds }), result: object({ kind: id, ids }), target: "renderer" },
   "ui.reveal": { title: "Reveal an anchor", description: "Reveals an explicit anchor in the named pane: PDF pages are zero-based and queue through the existing reader-focus path; note text or heading anchors return whether they were found. Does not open a different pane.", params: object({ windowId, viewId: id, anchor: { oneOf: [
     object({ kind: literal("pdf"), page: { type: "integer", minimum: 0, maximum: Number.MAX_SAFE_INTEGER }, top: { type: "number", minimum: 0, maximum: 1 }, annotationId: id, text: { ...id, maxLength: 4000 } }, ["kind", "page"]),
     object({ kind: literal("text"), text: { ...id, maxLength: 4000 } }),
@@ -95,7 +97,7 @@ function check(schema: Schema, value: unknown, path: string): void {
     if (typeof value !== "string") bad("must be a string");
     const string = value as string;
     if (schema.pattern && !new RegExp(schema.pattern).test(string)) bad("must name a nonempty value in the required format");
-    if (schema.maxLength !== undefined && string.length > schema.maxLength) bad("is too long");
+    if (schema.maxLength !== undefined && [...string].length > schema.maxLength) bad("is too long");
   }
   if (schema.type === "integer" || schema.type === "number") {
     if (typeof value !== "number" || !Number.isFinite(value) || (schema.type === "integer" && !Number.isSafeInteger(value))) bad(`must be a finite ${schema.type}`);
@@ -116,7 +118,7 @@ function check(schema: Schema, value: unknown, path: string): void {
     const values = value as unknown[];
     if (schema.maxItems !== undefined && values.length > schema.maxItems) bad("has too many items");
     if (schema.uniqueItems && new Set(values).size !== values.length) bad("must have unique items");
-    values.forEach((child, index) => check(schema.items!, child, `${path}[${index}]`));
+    for (let index = 0; index < values.length; index++) check(schema.items!, values[index], `${path}[${index}]`);
   }
 }
 export function uiActionSpecs(): ActionSpec[] {
@@ -128,4 +130,9 @@ export function validateUiAction<K extends UiActionName>(name: K, params: unknow
   try { check(spec.params, params, "params"); }
   catch (error) { throw new ActionRunError({ action: name, code: "invalid_params", message: (error as Error).message }); }
   return structuredClone(params) as UiActionParams[K];
+}
+export function validateUiResult(name: UiActionName, result: unknown): unknown {
+  try { check(specs[name].result, result, "result"); }
+  catch (error) { throw new ActionRunError({ action: name, code: "execution_failed", message: (error as Error).message }); }
+  return structuredClone(result);
 }

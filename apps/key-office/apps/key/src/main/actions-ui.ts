@@ -1,6 +1,6 @@
 /** UI routing only. Window adapters reuse the shell's existing tab/save/reader paths. */
 import { ActionRunError } from "../shared/actions";
-import { uiActionSpecs, validateUiAction, type RendererUiContext, type UiActionName, type UiActionParams, type UiOpenContent, type UiRevealAnchor, type UiWindow } from "../shared/actions-ui";
+import { uiActionSpecs, validateUiAction, validateUiResult, type RendererUiContext, type UiActionName, type UiActionParams, type UiOpenContent, type UiRevealAnchor, type UiWindow } from "../shared/actions-ui";
 
 export interface UiWindowHost {
   snapshot(): UiWindow;
@@ -20,6 +20,9 @@ export class UiActions {
   constructor(private readonly hosts: UiHosts) {}
   list() { return uiActionSpecs(); }
   async run(name: string, params: Record<string, unknown>): Promise<unknown> {
+    return validateUiResult(name as UiActionName, await this.execute(name, params));
+  }
+  private async execute(name: string, params: Record<string, unknown>): Promise<unknown> {
     const p = validateUiAction(name as UiActionName, params);
     const windows = this.hosts.windows();
     if (name === "ui.context" && p.windowId === undefined) return { windows: windows.map(window => window.snapshot()) };

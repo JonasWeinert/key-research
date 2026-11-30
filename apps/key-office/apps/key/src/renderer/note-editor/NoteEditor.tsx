@@ -453,6 +453,11 @@ export default function NoteEditor(props: NoteEditorProps): JSX.Element {
           if (editor && !editor.isDestroyed) editor.commands.focus(touched.current ? undefined : "end");
         },
         reveal: (text) => (editor && !editor.isDestroyed ? revealText(editor, text) : false),
+        selection: () => {
+          if (!editor || editor.isDestroyed) return null;
+          const { from, to } = editor.state.selection;
+          return { from, to, text: editor.state.doc.textBetween(from, to, "\n") };
+        },
       };
     },
     [editor],

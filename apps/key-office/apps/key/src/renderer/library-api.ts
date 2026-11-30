@@ -2,6 +2,7 @@
 import type { CitableSource, Creator } from "./citation";
 import type { IconName } from "./icons";
 import type { ActionCatalogue } from "../shared/actions";
+import type { RendererActionBridge } from "../shared/actions-ui";
 
 export type Invoke = <T = unknown>(command: string, args?: Record<string, unknown>, workspaceId?: string) => Promise<T>;
 
@@ -441,7 +442,7 @@ export interface WorkspaceSummary {
   color?: string | null;
 }
 
-export interface Bridge {
+export interface Bridge extends Partial<RendererActionBridge> {
   keyboardRecording?(recording: boolean): void;
   viewCommands?(viewId: string): Promise<import("./commands/registry").CommandMetadata[]>;
   runViewCommand?(viewId: string, id: string): Promise<unknown>;

@@ -8,7 +8,7 @@ import { activateWorkspaceTab, allTabs, closeWorkspaceTab, findTab, tabsState } 
 function windowHost(windowId: number) {
   let state = tabsState([{ id: `tab-${windowId}`, viewId: `view-${windowId}` }, { id: `hidden-${windowId}`, viewId: `hidden-view-${windowId}` }]);
   state = activateWorkspaceTab(state, `tab-${windowId}`);
-  const snapshot = (): UiWindow => ({ windowId, workspaceId: `workspace-${windowId}`, groups: state.groups.map(group => ({ groupId: group.id, tabIds: group.tabs.map(tab => tab.id), activeTabId: group.activeTabId })), tabs: allTabs(state).map(tab => ({ tabId: tab.id, groupId: findTab(state, tab.id)!.group.id, title: tab.id, views: [{ viewId: tab.viewId, kind: windowId === 2 ? "pdf" : "note", title: tab.id, workspaceId: `workspace-${windowId}` }, ...(tab.id === "tab-1" ? [{ viewId: "panel-1", kind: "source", title: "Details", workspaceId: "workspace-1" }] : [])] })), activeTabId: allTabs(state).find(tab => tab.id === state.groups[0].activeTabId)?.id ?? null, activeViewId: `view-${windowId}` });
+  const snapshot = (): UiWindow => ({ windowId, workspaceId: `workspace-${windowId}`, focused: windowId === 1, groups: state.groups.map(group => ({ groupId: group.id, tabIds: group.tabs.map(tab => tab.id), activeTabId: group.activeTabId })), tabs: allTabs(state).map(tab => ({ tabId: tab.id, groupId: findTab(state, tab.id)!.group.id, title: tab.id, views: [{ viewId: tab.viewId, kind: windowId === 2 ? "pdf" : "note", title: tab.id, workspaceId: `workspace-${windowId}` }, ...(tab.id === "tab-1" ? [{ viewId: "panel-1", kind: "source", title: "Details", workspaceId: "workspace-1" }] : [])] })), activeTabId: allTabs(state).find(tab => tab.id === state.groups[0].activeTabId)?.id ?? null, activeViewId: `view-${windowId}` });
   const host: UiWindowHost = {
     snapshot, open: vi.fn(async () => ({ tabId: "new-tab", viewId: "new-view" })),
     activate: vi.fn(tabId => { state = activateWorkspaceTab(state, tabId); }),
@@ -74,10 +74,17 @@ describe("main UI actions", () => {
     expect(await actions.run("ui.reveal", { windowId: 2, viewId: "view-2", anchor })).toEqual({ queued: true });
     expect(second.revealPdf).toHaveBeenCalledWith("view-2", anchor); expect(first.revealPdf).not.toHaveBeenCalled();
     await expect(actions.run("ui.reveal", { windowId: 1, viewId: "view-1", anchor })).rejects.toMatchObject({ failure: { code: "target_unavailable" } });
+    renderer.mockResolvedValueOnce({ found: true } as never);
     await actions.run("ui.reveal", { windowId: 1, viewId: "view-1", anchor: { kind: "heading", anchor: "heading:methods" } });
     expect(renderer).toHaveBeenLastCalledWith("ui.reveal", { windowId: 1, viewId: "view-1", anchor: { kind: "heading", anchor: "heading:methods" } });
+    renderer.mockResolvedValueOnce({ kind: "source", ids: [] } as never);
     await actions.run("ui.selection.set", { windowId: 1, viewId: "view-1", ids: [] });
     expect(renderer).toHaveBeenLastCalledWith("ui.selection.set", { windowId: 1, viewId: "view-1", ids: [] });
+  });
+  it("rejects malformed renderer results rather than publishing success outside the schema", async () => {
+    const { actions, renderer } = fixture();
+    renderer.mockResolvedValueOnce({ kind: "source", ids: [null] } as never);
+    await expect(actions.run("ui.selection.set", { windowId: 1, viewId: "view-1", ids: ["s"] })).rejects.toMatchObject({ failure: { action: "ui.selection.set", code: "execution_failed" } });
   });
   it("federates UI specs and runs independently of Office or desktop availability", async () => {
     const { actions } = fixture();
