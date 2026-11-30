@@ -230,14 +230,16 @@
   margin: 0;
   font: 600 var(--kx-font-size-body)/1.3 var(--kx-font);
 }
+/* The reference managers are one grouped inset list (System Settings style): rows share a
+   rounded group with hairline dividers instead of floating as separate cards. */
 .kx-add-tiles {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 0;
   min-width: 0;
 }
 .kx-add-tiles > h3 {
-  margin: 0 0 2px 2px;
+  margin: 0 0 6px 2px;
   color: var(--kx-text-2);
   font-size: var(--kx-font-size-caption);
 }
@@ -245,16 +247,27 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 50px;
+  position: relative;
+  min-height: 52px;
   padding: 8px 12px 8px 8px;
   border: 0;
-  border-radius: var(--kx-radius-md);
+  border-radius: 0;
   background: var(--kx-bg);
-  box-shadow: var(--kx-shadow-card);
+  box-shadow: 0 0 0 0.5px var(--kx-line-strong);
   color: var(--kx-text);
   font: inherit;
   text-align: left;
   cursor: default;
+}
+.kx-add-tile + .kx-add-tile {
+  margin-top: 0.5px;
+}
+.kx-add-tiles > h3 + .kx-add-tile,
+.kx-add-tiles > .kx-add-tile:first-child {
+  border-radius: var(--kx-radius-md) var(--kx-radius-md) 0 0;
+}
+.kx-add-tiles > .kx-add-tile:last-child {
+  border-radius: 0 0 var(--kx-radius-md) var(--kx-radius-md);
 }
 .kx-add-tile:hover {
   background: color-mix(in srgb, var(--kx-bg), var(--kx-text) 3%);
@@ -264,7 +277,8 @@
   color: var(--kx-text-3);
 }
 .kx-add-tile[aria-pressed="true"] {
-  box-shadow: 0 0 0 2px var(--kx-accent), var(--kx-shadow-card);
+  z-index: 1;
+  box-shadow: 0 0 0 2px var(--kx-accent);
 }
 .kx-add-tile[aria-pressed="true"] > svg:last-child {
   color: var(--kx-accent);
