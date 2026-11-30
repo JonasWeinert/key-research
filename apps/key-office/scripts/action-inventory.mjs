@@ -8,7 +8,7 @@ export const repo = fileURLToPath(new URL('../../../', import.meta.url));
 const slash = value => value.replaceAll('\\', '/');
 const position = (source, node) => source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
 const literal = node => node && (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) ? node.text : null;
-const methods = new Set(['invoke', 'officeAction', 'runViewCommand', 'tabAction', 'action', 'libraryAction']);
+const methods = new Set(['invoke', 'officeAction', 'runViewCommand', 'tabAction', 'action', 'libraryAction', 'workspaceAction']);
 
 export function inspectTypeScript(text, path) {
   const source = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true, path.endsWith('tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
