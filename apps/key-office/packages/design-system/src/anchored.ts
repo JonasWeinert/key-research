@@ -134,7 +134,9 @@ export function anchorTo(anchor: Anchor, floating: HTMLElement, options: AnchorO
       style.transformOrigin =
         main === "bottom" ? `${across} top` : main === "top" ? `${across} bottom` : main === "left" ? "right center" : "left center";
       floating.setAttribute("data-placement", side);
-      style.visibility = middlewareData.hide?.referenceHidden ? "hidden" : "";
+      // Hidden when its anchor scrolls out of sight, but never on opening: an overlay asked
+      // for from a clipped control still shows.
+      style.visibility = placed && middlewareData.hide?.referenceHidden ? "hidden" : "";
       if (!placed || onPlace) onPlace?.(side, { x, y });
       placed = true;
     });
@@ -246,6 +248,12 @@ export function anchorDetailsMenus(root: Document = document) {
 export function liveAnchor(rect: DOMRect): Element | DOMRect {
   if (typeof document === "undefined" || typeof document.elementsFromPoint !== "function") return rect;
   const near = (a: number, b: number) => Math.abs(a - b) < 1.5;
+  const same = (el: Element) => {
+    const r = el.getBoundingClientRect();
+    return near(r.left, rect.left) && near(r.top, rect.top) && near(r.width, rect.width) && near(r.height, rect.height);
+  };
+  // The control that was just pressed has focus, even where it is partly off screen.
+  if (document.activeElement && document.activeElement !== document.body && same(document.activeElement)) return document.activeElement;
   for (const el of document.elementsFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2)) {
     const r = el.getBoundingClientRect();
     if (near(r.left, rect.left) && near(r.top, rect.top) && near(r.width, rect.width) && near(r.height, rect.height)) return el;

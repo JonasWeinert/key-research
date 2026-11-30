@@ -196,6 +196,9 @@
     }
     // Toolbars and headers that broke onto two lines.
     for (const el of all.filter((e) => e.matches(TOOLBARS) && inRoot(e))) {
+      // A block header stacks its title and subtitle on purpose (a sheet's centred header);
+      // only a row of controls (flex or grid) can wrap.
+      if (!/flex|grid/.test(getComputedStyle(el).display)) continue;
       const n = lines(el);
       if (n > 1) out.toolbarWrap.push({ ...describe(el), lines: n, height: Math.round(el.getBoundingClientRect().height) });
     }
