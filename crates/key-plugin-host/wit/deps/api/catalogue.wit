@@ -4706,6 +4706,243 @@ interface %note {
     %save: func(params: %save-params) -> result<json, action-error>;
 }
 
+interface %plugin-data {
+    use types.{json, action-error};
+
+    record %column-values-params {
+        %ids: list<string>,
+        %keys: list<string>,
+        %workspace-id: string,
+    }
+
+    /// For explicit item ids, the values of explicit plugin column keys they have.
+    %column-values: func(params: %column-values-params) -> result<json, action-error>;
+
+    record %columns-params {
+        %workspace-id: string,
+    }
+
+    /// The installed plugins' queryable fields: key (a plugin filter's key; plugin:<key> sorts and groups), plugin, field, label, type and options.
+    %columns: func(params: %columns-params) -> result<json, action-error>;
+
+    record %declare-params {
+        %data: json,
+        %workspace-id: string,
+    }
+
+    /// Record the plugin's data declaration (its manifest's data section: version, item fields, collections, indexes, queryable fields) and build its JSON-path indexes. The kernel calls it when the plugin is enabled; a dormant plugin's data is reattached. Runs as the calling plugin, which the kernel names; it is never a parameter.
+    /// Mutates.
+    %declare: func(params: %declare-params) -> result<json, action-error>;
+
+    record %delete-params {
+        %plugin: string,
+        %workspace-id: string,
+    }
+
+    /// Delete an explicit plugin's data in this workspace (the uninstall sheet's Delete). Undoable from history until the journal entry is compacted; then it is gone for good.
+    /// Mutates.
+    %delete: func(params: %delete-params) -> result<json, action-error>;
+
+    record %export-params {
+        %plugins: option<list<string>>,
+        %item-ids: option<list<string>>,
+        %workspace-id: string,
+    }
+
+    /// Plugin data as a JSON bundle (format key.pluginData): explicit plugins or all, and with itemIds only those items' data. Cache data is never included.
+    %export: func(params: %export-params) -> result<json, action-error>;
+
+    record %import-params {
+        %bundle: json,
+        %item-ids: option<json>,
+        %workspace-id: string,
+    }
+
+    /// Take a key.pluginData bundle in. itemIds maps the bundle's item ids to this library's; data for items not here is skipped, and plugins not installed are kept dormant.
+    /// Mutates.
+    %import: func(params: %import-params) -> result<json, action-error>;
+
+    record %list-params {
+        %workspace-id: string,
+    }
+
+    /// Every plugin with data in the workspace: state (active, dormant, deleted), data version, counts, size and soft quota.
+    %list: func(params: %list-params) -> result<json, action-error>;
+
+    record %query-params {
+        %collection: option<string>,
+        %index: string,
+        %equals: json,
+        %limit: option<s64>,
+        %cursor: option<string>,
+        %workspace-id: string,
+    }
+
+    /// Equality lookup on a declared index: a collection's, or the item fields' when collection is null; one value per indexed path (a prefix is allowed). Paged with cursor. Runs as the calling plugin, which the kernel names; it is never a parameter.
+    %query: func(params: %query-params) -> result<json, action-error>;
+
+    record %sweep-params {
+        %workspace-id: string,
+    }
+
+    /// Maintenance: purge deleted plugins' data once their deletion can no longer be undone, and item data whose item is gone. Returns how many rows went.
+    /// Mutates.
+    %sweep: func(params: %sweep-params) -> result<json, action-error>;
+
+    record %uninstall-params {
+        %plugin: string,
+        %choice: string,
+        %workspace-id: string,
+    }
+
+    /// The uninstall sheet's first two choices for an explicit plugin: keep (default; the data stays dormant, still exported and synced, and is reattached on reinstall) or exportThenDelete (write a JSON file into the library's Plugin data folder, then delete, undoably). Delete alone is plugin.data.delete.
+    /// Mutates.
+    %uninstall: func(params: %uninstall-params) -> result<json, action-error>;
+}
+
+interface %plugin-data-cache {
+    use types.{json, action-error};
+
+    record %clear-params {
+        %collection: option<string>,
+        %workspace-id: string,
+    }
+
+    /// Drop the plugin's cache records (one collection's, or all); they are rebuildable. Returns how many. Runs as the calling plugin, which the kernel names; it is never a parameter.
+    /// Mutates.
+    %clear: func(params: %clear-params) -> result<json, action-error>;
+}
+
+interface %plugin-data-field {
+    use types.{json, action-error};
+
+    record %delete-params {
+        %item: json,
+        %field: string,
+        %expected-revision: option<s64>,
+        %undoable: option<bool>,
+        %workspace-id: string,
+    }
+
+    /// Remove one of the plugin's fields from an item; false when it was not set. Runs as the calling plugin, which the kernel names; it is never a parameter.
+    /// Mutates.
+    %delete: func(params: %delete-params) -> result<json, action-error>;
+
+    record %get-params {
+        %item: json,
+        %field: string,
+        %workspace-id: string,
+    }
+
+    /// Read one of the plugin's fields on an item, upgraded to the plugin's current data version; null when unset. Runs as the calling plugin, which the kernel names; it is never a parameter.
+    %get: func(params: %get-params) -> result<json, action-error>;
+
+    record %list-params {
+        %item: json,
+        %workspace-id: string,
+    }
+
+    /// Read all of the plugin's fields on an item. Runs as the calling plugin, which the kernel names; it is never a parameter.
+    %list: func(params: %list-params) -> result<json, action-error>;
+
+    record %set-params {
+        %item: json,
+        %field: string,
+        %data: json,
+        %expected-revision: option<s64>,
+        %undoable: option<bool>,
+        %workspace-id: string,
+    }
+
+    /// Set one of the plugin's declared fields on an item, checked against its schema. expectedRevision makes it optimistic (0: only when unset). undoable journals it as the user's edit. Returns the new revision. Runs as the calling plugin, which the kernel names; it is never a parameter.
+    /// Mutates.
+    %set: func(params: %set-params) -> result<json, action-error>;
+
+    record %set-many-params {
+        %writes: json,
+        %undoable: option<bool>,
+        %workspace-id: string,
+    }
+
+    /// Set many fields in one transaction: writes are {item, field, data, expectedRevision?}. Returns the new revisions in order. Runs as the calling plugin, which the kernel names; it is never a parameter.
+    /// Mutates.
+    %set-many: func(params: %set-many-params) -> result<json, action-error>;
+}
+
+interface %plugin-data-record {
+    use types.{json, action-error};
+
+    record %delete-params {
+        %collection: string,
+        %id: string,
+        %expected-revision: option<s64>,
+        %undoable: option<bool>,
+        %workspace-id: string,
+    }
+
+    /// Delete one record; false when it was absent. Runs as the calling plugin, which the kernel names; it is never a parameter.
+    /// Mutates.
+    %delete: func(params: %delete-params) -> result<json, action-error>;
+
+    record %get-params {
+        %collection: string,
+        %id: string,
+        %workspace-id: string,
+    }
+
+    /// Read one record of one of the plugin's collections, upgraded; null when absent. Runs as the calling plugin, which the kernel names; it is never a parameter.
+    %get: func(params: %get-params) -> result<json, action-error>;
+
+    record %list-params {
+        %collection: string,
+        %item-id: option<string>,
+        %limit: option<s64>,
+        %cursor: option<string>,
+        %workspace-id: string,
+    }
+
+    /// A collection's records in id order (only one item's with itemId), paged with cursor. Runs as the calling plugin, which the kernel names; it is never a parameter.
+    %list: func(params: %list-params) -> result<json, action-error>;
+
+    record %put-params {
+        %collection: string,
+        %id: option<string>,
+        %item: option<json>,
+        %data: json,
+        %expected-revision: option<s64>,
+        %undoable: option<bool>,
+        %workspace-id: string,
+    }
+
+    /// Save a record into a declared collection, checked against its schema; the id is made when absent, item is required for item-scope collections. Returns its id and revision. Runs as the calling plugin, which the kernel names; it is never a parameter.
+    /// Mutates.
+    %put: func(params: %put-params) -> result<json, action-error>;
+
+    record %put-many-params {
+        %writes: json,
+        %undoable: option<bool>,
+        %workspace-id: string,
+    }
+
+    /// Save many records in one transaction: writes are {collection, id?, item?, data, expectedRevision?}. Runs as the calling plugin, which the kernel names; it is never a parameter.
+    /// Mutates.
+    %put-many: func(params: %put-many-params) -> result<json, action-error>;
+}
+
+interface %plugin-data-upgrade {
+    use types.{json, action-error};
+
+    record %step-params {
+        %plugin: option<json>,
+        %limit: option<s64>,
+        %workspace-id: string,
+    }
+
+    /// The scheduler's idle job: upgrade up to limit records still at an older data version (one plugin's, or all), with the loaded plugins' upgrade functions. Returns upgraded, failed and remaining.
+    /// Mutates.
+    %step: func(params: %step-params) -> result<json, action-error>;
+}
+
 interface %scheduler-activity {
     use types.{json, action-error};
 
@@ -5006,6 +5243,11 @@ world catalogue {
     import %metadata-retraction;
     import %metadata-venue;
     import %note;
+    import %plugin-data;
+    import %plugin-data-cache;
+    import %plugin-data-field;
+    import %plugin-data-record;
+    import %plugin-data-upgrade;
     import %scheduler-activity;
     import %scheduler-limits;
     import %scheduler-plugin;
