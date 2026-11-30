@@ -32,6 +32,7 @@ export class LocalApiRuntime {
   readonly settings: ApiSettings;
   readonly mcp: ApiMcp;
   private stopMcpRevocations: () => void;
+  private lastSeen = new Map<string, string>();
   constructor(options: LocalApiRuntimeOptions) {
     this.credentials = new ApiCredentials(join(options.directory, "clients.json"));
     this.events = new ApiEvents(this.credentials, 256, 64 * 1024, options.workspaceExists);
@@ -45,9 +46,12 @@ export class LocalApiRuntime {
     });
     this.mcp = new ApiMcp(this.actions);
     this.stopMcpRevocations = this.credentials.onRevoked(id => this.mcp.revoke(id));
-    this.handler = new ApiHttpHandler({ credentials: this.credentials, actions: this.actions, events: this.events, mcp: (id, workspaceId, request, response) => this.mcp.handle(id, workspaceId, request, response) });
+    this.handler = new ApiHttpHandler({ credentials: this.credentials, actions: this.actions, events: this.events, mcp: (id, workspaceId, request, response) => this.mcp.handle(id, workspaceId, request, response), seen: id => { this.lastSeen.set(id, new Date().toISOString()); } });
     this.server = new LocalApiServer({ file: join(options.directory, "settings.json"), handler: this.handler, create: options.createServer, disconnect: () => { this.events.disconnect(); this.mcp.disconnect(); } });
-    this.settings = new ApiSettings(this.server, this.credentials);
+    this.settings = new ApiSettings(this.server, this.credentials, () => {
+      const streams = this.events.streams(), ids = new Set([...this.lastSeen.keys(), ...streams.keys()]);
+      return Object.fromEntries([...ids].map(id => [id, { lastSeenAt: this.lastSeen.get(id), streams: streams.get(id) ?? 0 }]));
+    });
   }
   async start(): Promise<void> { await this.credentials.list(); await this.server.start(); }
   changed(workspaceId: string, name: string): void { this.events.change(workspaceId, name); }

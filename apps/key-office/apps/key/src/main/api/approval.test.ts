@@ -1,21 +1,41 @@
 import { describe, expect, it, vi } from "vitest";
 import { fixture, grant } from "./testing";
 import { ApiWriteApproval, externalSpec } from "./approval";
+import { needsConfirmation } from "./dispatch";
 import type { ActionSpec } from "../../shared/actions";
 const spec = { name: "office.document.close", mutates: false } as ActionSpec;
+const ran = (f: ReturnType<typeof fixture>, action: string) => (f.desktop.mock.calls as unknown as [string, { action?: string }][]).filter(([command, args]) => command === "actions_run" && args?.action === action).length;
 describe("external write approval", () => {
-  it("requires explicit approval for writes and never asks for reads or pre-approved writes", async () => {
-    const confirm = vi.fn(async () => false); const f = fixture({ preapprovedWrites: false }, { confirm });
-    await f.api.run("client", "w1", "library.summary.get", { workspaceId: "w1" }); expect(confirm).not.toHaveBeenCalled();
-    await expect(f.api.run("client", "w1", "ui.tab.close", { windowId: 1, tabId: "t1" })).rejects.toMatchObject({ code: "confirmation_required" }); expect(f.close).not.toHaveBeenCalled();
-    confirm.mockResolvedValue(true); await f.api.run("client", "w1", "ui.tab.close", { windowId: 1, tabId: "t1" }); expect(f.close).toHaveBeenCalledTimes(1);
-    const trusted = fixture({}, { confirm }); await trusted.api.run("client", "w1", "ui.tab.close", { windowId: 1, tabId: "t1" }); expect(confirm).toHaveBeenCalledTimes(2);
+  it("asks for destructive writes only, unless the grant pre-approves them", async () => {
+    const confirm = vi.fn(async () => false); const f = fixture({ preapprovedDestructive: false }, { confirm });
+    await f.api.run("client", "w1", "library.summary.get", { workspaceId: "w1" });
+    await f.api.run("client", "w1", "ui.tab.close", { windowId: 1, tabId: "t1" }); expect(f.close).toHaveBeenCalledTimes(1);
+    expect(confirm).not.toHaveBeenCalled();
+    await expect(f.api.run("client", "w1", "note.delete", { workspaceId: "w1", id: "n" })).rejects.toMatchObject({ code: "confirmation_required" });
+    expect(confirm).toHaveBeenCalledTimes(1); expect(ran(f, "note.delete")).toBe(0);
+    confirm.mockResolvedValue(true); await f.api.run("client", "w1", "note.delete", { workspaceId: "w1", id: "n" }); expect(ran(f, "note.delete")).toBe(1);
+    const trusted = fixture({}, { confirm }); await trusted.api.run("client", "w1", "note.delete", { workspaceId: "w1", id: "n" });
+    expect(confirm).toHaveBeenCalledTimes(2); expect(ran(trusted, "note.delete")).toBe(1);
   });
-  it("rechecks revocation and live window ownership after waiting for approval", async () => {
-    const f = fixture({ preapprovedWrites: false }, { confirm: async () => { f.revoke(); return true; } });
-    await expect(f.api.run("client", "w1", "ui.tab.close", { windowId: 1, tabId: "t1" })).rejects.toMatchObject({ status: 401 }); expect(f.close).not.toHaveBeenCalled();
-    const moved = fixture({ preapprovedWrites: false }, { confirm: async () => { const windows = moved.windows(); windows[0].workspaceId = "w2"; moved.replaceWindows(windows); return true; } });
-    await expect(moved.api.run("client", "w1", "ui.tab.close", { windowId: 1, tabId: "t1" })).rejects.toMatchObject({ status: 403 }); expect(moved.close).not.toHaveBeenCalled();
+  it("always asks before a sealed OS service, and needs the os permission for any OS service", async () => {
+    const confirm = vi.fn(async () => false), f = fixture({ preapprovedDestructive: true }, { confirm });
+    await expect(f.api.run("client", "w1", "os.dialog.open", { windowId: 1 })).rejects.toMatchObject({ code: "confirmation_required" });
+    expect(confirm).toHaveBeenCalledTimes(1);
+    const client = { id: "c", name: "Agent", createdAt: "", grant: grant() };
+    expect(needsConfirmation(client, { name: "os.drag.start" })).toBe(true);
+    expect(needsConfirmation(client, { name: "os.share.show" })).toBe(false);
+    const denied = fixture({ os: ["share"] }, { confirm });
+    await expect(denied.api.run("client", "w1", "os.dialog.open", { windowId: 1 })).rejects.toMatchObject({ code: "scope_denied", message: expect.stringContaining("os [dialogs]") });
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect((await denied.api.list("client", "w1")).actions.filter(action => action.name.startsWith("os.")).map(action => action.name)).toEqual(["os.share.show"]);
+    await expect(denied.api.run("client", "w1", "os.file.reveal", { windowId: 1, path: "/etc/hosts" })).rejects.toMatchObject({ code: "scope_denied" });
+    await expect(fixture({ fileRoots: [] }).api.run("client", "w1", "os.file.reveal", { windowId: 1, path: "/etc/hosts" })).rejects.toMatchObject({ status: 403 });
+  });
+  it("rechecks revocation and the grant after waiting for approval", async () => {
+    const f = fixture({ preapprovedDestructive: false }, { confirm: async () => { f.revoke(); return true; } });
+    await expect(f.api.run("client", "w1", "note.delete", { workspaceId: "w1", id: "n" })).rejects.toMatchObject({ status: 401 }); expect(ran(f, "note.delete")).toBe(0);
+    const moved = fixture({ preapprovedDestructive: true }, { confirm: async () => { const windows = moved.windows(); windows[0].workspaceId = "w2"; moved.replaceWindows(windows); return true; } });
+    await expect(moved.api.run("client", "w1", "os.dialog.open", { windowId: 1 })).rejects.toMatchObject({ status: 403 });
   });
   it("serializes and bounds native prompts, recovering from a failed dialog", async () => {
     let release!: (value: boolean) => void; const show = vi.fn(() => new Promise<boolean>(resolve => { release = resolve; })); const approval = new ApiWriteApproval(show);

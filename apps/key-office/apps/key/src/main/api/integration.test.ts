@@ -19,10 +19,11 @@ async function setup(confirm: () => Promise<boolean> = async () => true) {
 describe("composed local API runtime", () => {
   it("starts off, uses issued/reloaded credentials, routes the real catalogue and streams private ordered replies", async () => {
     const f = await setup(); expect(f.createServer).not.toHaveBeenCalled(); expect((await f.runtime.settings.status()).listening).toBe(false);
-    const { client, token } = await f.runtime.settings.issue("Agent", grant({ workspaceIds: ["w1"], preapprovedWrites: false }));
+    const { client, token } = await f.runtime.settings.issue("Agent", grant({ workspaceIds: ["w1"], preapprovedDestructive: false }));
     const stream = await f.send(token, "/v1/events?workspaceId=w1");
     const result = await f.send(token, "/v1/actions/ui.tab.close?workspaceId=w1", { windowId: 1, tabId: "t1" }); expect(result.statusCode).toBe(200); expect(f.close).toHaveBeenCalledTimes(1);
     expect(stream.text).toMatch(/id: 1\nevent: change[\s\S]*id: 2\nevent: action-result/);
+    expect((await f.runtime.settings.status()).activity[client.id]).toMatchObject({ streams: 1, lastSeenAt: expect.any(String) });
     await f.runtime.settings.revoke(client.id); expect(stream.writableEnded).toBe(true);
     expect((await f.send(token, "/v1/actions?workspaceId=w1")).statusCode).toBe(401);
   });
@@ -37,10 +38,10 @@ describe("composed local API runtime", () => {
   it("cancels a disconnected HTTP client while it is waiting for write approval", async () => {
     let approve!: (allow: boolean) => void;
     const f = await setup(() => new Promise(resolve => { approve = resolve; }));
-    const { token } = await f.runtime.settings.issue("Agent", grant({ preapprovedWrites: false }));
-    const res = new MemoryResponse(); const pending = f.send(token, "/v1/actions/ui.tab.close?workspaceId=w1", { windowId: 1, tabId: "t1" }, res);
+    const { token } = await f.runtime.settings.issue("Agent", grant({ preapprovedDestructive: false }));
+    const res = new MemoryResponse(); const pending = f.send(token, "/v1/actions/note.delete?workspaceId=w1", { workspaceId: "w1", id: "n" }, res);
     await vi.waitFor(() => expect(approve).toBeTypeOf("function")); res.destroy(); await new Promise(resolve => setTimeout(resolve, 0)); approve(true); await pending;
-    expect(f.close).not.toHaveBeenCalled();
+    expect(f.desktop.mock.calls.some(([command]) => command === "actions_run")).toBe(false);
   });
   it("redacts secret parameters while retaining concrete destructive targets in the approval prompt", () => {
     const text = approvalDetails({ ids: ["source-1"], password: "secret", params: { apiToken: "private" } }); expect(text).toContain("source-1"); expect(text).not.toContain("secret"); expect(text).not.toContain("private"); expect(text).toContain("[redacted]");

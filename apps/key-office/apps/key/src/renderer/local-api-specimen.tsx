@@ -11,14 +11,28 @@ import "./mac-shell.css";
 const query = new URLSearchParams(location.search);
 document.documentElement.dataset.theme = query.get("theme") === "dark" ? "dark" : "light";
 const noop = () => {};
-const state: LocalApiStatus = { configuration: { enabled: query.get("state") !== "off", port: 47616 }, listening: query.get("state") !== "off", clients: [{ id: "sample", name: "Research assistant", createdAt: "2026-11-30T00:00:00Z", grant: { readOnly: true, workspaceIds: ["research"], actionNames: null, preapprovedWrites: false, fileRoots: [] } }] };
+const view = query.get("state") ?? "clients";
+const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+const state: LocalApiStatus = view === "off"
+  ? { configuration: { enabled: false, port: 47616 }, listening: false, clients: [], activity: {} }
+  : {
+    configuration: { enabled: true, port: 47616 }, listening: true,
+    clients: [
+      { id: "assistant", name: "Research assistant", createdAt: "2026-11-30T00:00:00Z", grant: { readOnly: true, workspaceIds: ["research"], actionNames: null, preapprovedDestructive: false, os: [], fileRoots: [] } },
+      { id: "cli", name: "Key CLI", createdAt: "2026-11-30T00:00:00Z", grant: { readOnly: false, workspaceIds: null, actionNames: null, preapprovedDestructive: false, os: ["openWith"], fileRoots: ["/sample/documents"] } },
+      { id: "writer", name: "Writing agent", createdAt: "2026-11-30T00:00:00Z", grant: { readOnly: false, workspaceIds: ["writing"], actionNames: ["note.*", "library.source.get", "office.*"], preapprovedDestructive: false, os: [], fileRoots: [] } },
+    ],
+    activity: { assistant: { streams: 1, lastSeenAt: minutesAgo(0) }, cli: { streams: 0, lastSeenAt: minutesAgo(12) } },
+  };
 const api: LocalApiSettingsBridge = {
   status: async () => structuredClone(state),
   configure: async configuration => { state.configuration = configuration; state.listening = configuration.enabled; return structuredClone(state); },
   issue: async (name, grant) => { const client = { id: "new", name, grant, createdAt: "2026-11-30T00:00:00Z" }; state.clients.push(client); return { client, token: "key_specimen_token_is_not_a_real_credential_000000" }; },
   revoke: async id => { state.clients = state.clients.filter(client => client.id !== id); },
 };
-Object.assign(window, { key: { automation: true, localApi: api, on: () => noop } });
+// The settings window is an overlay the shell leases from main (ui.overlay.open); the specimen grants it.
+Object.assign(window, { key: { automation: true, localApi: api, on: () => noop, actionWindowId: () => 1, action: async (name: string) => (name === "ui.overlay.open" ? { frames: [] } : {}) } });
+localStorage.setItem("key.tips", JSON.stringify({ off: true, seen: [] }));
 createRoot(document.getElementById("root")!).render(<main className="key-shell key-ui-root">
   <SettingsFrame label="Key Settings" title={<strong>Key Settings</strong>} scope="Applies to Key on this Mac" groups={[[{ id: "local-api", label: "Local API", icon: "key", keywords: "" }]]} section="local-api" onSection={noop} elsewhere={{ label: "Workspace Settings", sections: [], open: noop }} onClose={noop}>
     <LocalApiSettings workspaces={[{ id: "research", name: "Research", root: "/sample/research" }, { id: "writing", name: "Writing", root: "/sample/writing" }]} api={api} />

@@ -1,10 +1,11 @@
 import type { ActionCatalogue, ActionReply, ActionSpec } from "../../shared/actions";
-import type { ApiClient } from "../../shared/local-api";
+import { SEALED_OS_SERVICES, actionPatternMatches, osService, type ApiClient } from "../../shared/local-api";
 import type { UiWindow } from "../../shared/actions-ui";
 import type { ActionCatalogueService } from "../actions";
 import type { ApiCredentials } from "./credentials";
 import { externalSpec } from "./approval";
 import { rejectRequest } from "./request";
+import { confinePath } from "./office-scope";
 export interface OfficeAccess {
   authorize(client: ApiClient, workspaceId: string, spec: ActionSpec, params: Record<string, unknown>): Promise<void>;
   completed?(workspaceId: string, name: string, params: Record<string, unknown>, result: unknown): void;
@@ -19,6 +20,20 @@ export interface ExternalActionDependencies {
   completed?(clientId: string, workspaceId: string, action: string, reply: ActionReply): void;
 }
 export const workspaceAllowed = (client: ApiClient, id: string) => client.grant.workspaceIds === null || client.grant.workspaceIds.includes(id);
+/** Why the client's grant refuses an action, or undefined when it allows it. */
+export function grantRefusal(client: ApiClient, spec: Pick<ActionSpec, "name" | "mutates">): string | undefined {
+  const { grant } = client;
+  if (grant.actionNames !== null && !grant.actionNames.some(pattern => actionPatternMatches(pattern, spec.name))) return "Action is outside this client's grant";
+  if (grant.readOnly && spec.mutates) return "This API client is read-only";
+  const service = osService(spec.name);
+  if (service && !grant.os.includes(service)) return `This action needs the os [${service}] permission`;
+}
+/** A call Key asks the person about: a destructive write without pre-approval, or any use of a
+ *  sealed OS service (file dialogs, drag-out), which no grant pre-approves. */
+export function needsConfirmation(client: ApiClient, spec: Pick<ActionSpec, "name" | "destructive">): boolean {
+  const service = osService(spec.name);
+  return !!service && SEALED_OS_SERVICES.includes(service) || !!spec.destructive && !client.grant.preapprovedDestructive;
+}
 const record = (params: unknown): params is Record<string, unknown> => !!params && typeof params === "object" && !Array.isArray(params);
 /** Authorization and window plumbing around B1; action schemas and execution stay in B1. */
 export class ExternalActions {
@@ -34,23 +49,26 @@ export class ExternalActions {
   async list(clientId: string, workspaceId: string): Promise<ActionCatalogue> {
     await this.client(clientId, workspaceId);
     const catalogue = await this.deps.catalogue.list(workspaceId);
-    await this.client(clientId, workspaceId);
-    return { ...catalogue, actions: catalogue.actions.map(externalSpec) };
+    const client = await this.client(clientId, workspaceId);
+    // Discovery shows the actions visible to the caller's grants (plugins.md §8).
+    return { ...catalogue, actions: catalogue.actions.map(externalSpec).filter(spec => grantRefusal(client, spec) === undefined) };
   }
   private windowAllowed(client: ApiClient, window: UiWindow): boolean {
     return workspaceAllowed(client, window.workspaceId) && window.tabs.every(tab => tab.views.every(view => client.grant.workspaceIds === null || view.workspaceId !== null && workspaceAllowed(client, view.workspaceId)));
   }
   private async authorize(client: ApiClient, workspaceId: string, spec: ActionSpec, params: Record<string, unknown>): Promise<void> {
-    if (client.grant.actionNames !== null && !client.grant.actionNames.includes(spec.name)) return rejectRequest(403, "scope_denied", "Action is outside this client's grant");
-    if (client.grant.readOnly && spec.mutates) return rejectRequest(403, "scope_denied", "This API client is read-only");
+    const refusal = grantRefusal(client, spec);
+    if (refusal) return rejectRequest(403, "scope_denied", refusal);
     if (typeof params.workspaceId === "string" && params.workspaceId !== workspaceId) return rejectRequest(403, "scope_denied", "Action workspace differs from the request workspace");
-    if (spec.name.startsWith("ui.") && params.windowId !== undefined) {
+    if ((spec.name.startsWith("ui.") || spec.name.startsWith("os.")) && params.windowId !== undefined) {
       const reply = await this.deps.catalogue.reply("ui.context", {});
       if (!reply.ok) return rejectRequest(503, "target_unavailable", "Cannot resolve the UI window owner");
       const window = (reply.result as { windows: UiWindow[] }).windows.find(window => window.windowId === params.windowId);
       // Closed/malformed targets reach B1's validator/router for its original error.
       if (window && (window.workspaceId !== workspaceId || !this.windowAllowed(client, window))) return rejectRequest(403, "scope_denied", "Window is outside this client's workspace grant");
     }
+    // Files handed to the OS (open, open with, reveal) stay inside the grant's folders.
+    if (spec.name.startsWith("os.file.") && typeof params.path === "string") await confinePath(params.path, client.grant.fileRoots);
     if (spec.target === "office") {
       if (!this.deps.office) return rejectRequest(403, "scope_denied", "Office access requires a configured confinement adapter");
       await this.deps.office.authorize(client, workspaceId, spec, params);
@@ -84,8 +102,8 @@ export class ExternalActions {
     if (spec && record(params)) {
       await this.authorize(client, workspaceId, spec, params);
       checkCancellation();
-      if (spec.mutates && !client.grant.preapprovedWrites) {
-        if (!this.deps.confirm || !await this.deps.confirm(client, spec, workspaceId, params, signal)) return rejectRequest(403, "confirmation_required", "The person using Key did not approve this write");
+      if (needsConfirmation(client, spec)) {
+        if (!this.deps.confirm || !await this.deps.confirm(client, spec, workspaceId, params, signal)) return rejectRequest(403, "confirmation_required", "The person using Key did not approve this action");
       }
       client = await this.client(clientId, workspaceId);
       await this.authorize(client, workspaceId, spec, params);

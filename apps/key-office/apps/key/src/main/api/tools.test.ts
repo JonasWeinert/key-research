@@ -14,7 +14,7 @@ describe("catalogue MCP adapters", () => {
     expect(tools).toHaveLength(source.actions.length); expect(new Set(tools.map(tool => tool.name)).size).toBe(source.actions.length);
     for (const [index, tool] of tools.entries()) {
       const spec = source.actions[index]; expect(tool.name).toBe(spec.name); expect(tool.description).toBe(spec.description); expect(tool.inputSchema).toEqual(spec.params);
-      expect(tool.outputSchema.properties.result).toEqual(spec.result); expect(tool.annotations).toEqual({ readOnlyHint: !spec.mutates, destructiveHint: spec.mutates });
+      expect(tool.outputSchema.properties.result).toEqual(spec.result); expect(tool.annotations).toEqual({ readOnlyHint: !spec.mutates, destructiveHint: !!spec.destructive });
     }
     (tools[0].inputSchema as Record<string, unknown>).type = "corrupted"; expect(source.actions[0].params.type).toBe("object");
     expect(() => catalogueTools({ version: 1, actions: [source.actions[0], source.actions[0]] })).toThrow("Duplicate");
@@ -28,6 +28,6 @@ describe("catalogue MCP adapters", () => {
       const reply = await api.run("client", "w1", name, params); const tool = await invokeTool(api, "client", "w1", name, params);
       expect(tool).toEqual(toolResult(reply)); expect(tool.isError).toBe(true);
     }
-    const scoped = fixture({ readOnly: true, preapprovedWrites: false }); expect(await invokeTool(scoped.api, "client", "w1", "ui.tab.close", { windowId: 1, tabId: "t1" })).toMatchObject({ isError: true, structuredContent: { error: { code: "scope_denied" } } });
+    const scoped = fixture({ readOnly: true, preapprovedDestructive: false }); expect(await invokeTool(scoped.api, "client", "w1", "ui.tab.close", { windowId: 1, tabId: "t1" })).toMatchObject({ isError: true, structuredContent: { error: { code: "scope_denied" } } });
   });
 });

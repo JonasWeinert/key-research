@@ -20,7 +20,8 @@ export function catalogueTools(catalogue: ActionCatalogue) {
         },
         oneOf: [{ required: ["result"] }, { required: ["error"] }], additionalProperties: false,
       },
-      annotations: { readOnlyHint: !spec.mutates, destructiveHint: spec.mutates },
+      // From the register: reads are read-only; only destructive writes claim destructiveHint.
+      annotations: { readOnlyHint: !spec.mutates, destructiveHint: !!spec.destructive },
     };
   });
 }

@@ -16,6 +16,8 @@ export class ApiEvents {
     this.stopRevocations = credentials.onRevoked(id => { for (const stream of this.subscribers) if (stream.clientId === id) stream.close(); this.journal = this.journal.filter(event => event.clientId !== id); });
   }
   get connections() { return this.subscribers.size; }
+  /** Open event streams per client. */
+  streams(): Map<string, number> { const counts = new Map<string, number>(); for (const s of this.subscribers) counts.set(s.clientId, (counts.get(s.clientId) ?? 0) + 1); return counts; }
   change(workspaceId: string, name: string): void { this.publish({ event: "change", workspaceId, data: { name } }); }
   completed(clientId: string, workspaceId: string, action: string, reply: ActionReply): void { this.publish({ event: "action-result", workspaceId, clientId, data: { action, reply } }); }
   private visible(event: ApiEvent, stream: Pick<Subscriber, "clientId" | "workspaceId">) { return event.workspaceId === stream.workspaceId && (!event.clientId || event.clientId === stream.clientId); }

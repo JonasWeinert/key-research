@@ -7,6 +7,8 @@ export interface ApiHttpDependencies {
   actions: Pick<ExternalActions, "list" | "run">;
   events?: { connect(clientId: string, workspaceId: string, request: IncomingMessage, response: ServerResponse): Promise<void> };
   mcp?(clientId: string, workspaceId: string, request: IncomingMessage, response: ServerResponse): Promise<void>;
+  /** An authenticated request arrived from this client. */
+  seen?(clientId: string): void;
 }
 export function json(response: ServerResponse, status: number, value: unknown) {
   response.writeHead(status, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" });
@@ -19,6 +21,7 @@ export class ApiHttpHandler {
       const url = checkRequest(request, port);
       const client = await this.deps.credentials.authenticate(bearer(request));
       if (!client) return rejectRequest(401, "unauthorized", "Invalid or revoked API token");
+      this.deps.seen?.(client.id);
       if ([...url.searchParams.keys()].some(key => key !== "workspaceId") || url.searchParams.getAll("workspaceId").length !== 1) return rejectRequest(400, "invalid_request", "Supply only one workspaceId query parameter");
       const workspaceId = url.searchParams.get("workspaceId")!;
       if (url.pathname === "/v1/actions") {

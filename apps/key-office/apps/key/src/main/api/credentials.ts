@@ -1,18 +1,20 @@
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { mkdir, open, readFile, rename, rm, realpath, stat } from "node:fs/promises";
 import { dirname, isAbsolute } from "node:path";
-import type { ApiClient, ApiGrant } from "../../shared/local-api";
+import { OS_SERVICES, type ApiClient, type ApiGrant } from "../../shared/local-api";
 
 interface StoredClient extends ApiClient { digest: string }
 const hash = (token: string) => createHash("sha256").update(token).digest("hex");
 const plain = (value: unknown): value is Record<string, unknown> => !!value && typeof value === "object" && !Array.isArray(value);
 const strings = (value: unknown): value is string[] => Array.isArray(value) && value.length <= 128 && value.every(s => typeof s === "string" && !!s.trim() && s.length <= 1024) && new Set(value).size === value.length;
 export function validateGrant(value: unknown): ApiGrant {
-  if (!plain(value) || Object.keys(value).sort().join() !== "actionNames,fileRoots,preapprovedWrites,readOnly,workspaceIds" ||
-    typeof value.readOnly !== "boolean" || typeof value.preapprovedWrites !== "boolean" ||
+  if (!plain(value) || Object.keys(value).sort().join() !== "actionNames,fileRoots,os,preapprovedDestructive,readOnly,workspaceIds" ||
+    typeof value.readOnly !== "boolean" || typeof value.preapprovedDestructive !== "boolean" ||
+    !strings(value.os) || !value.os.every(service => (OS_SERVICES as readonly string[]).includes(service)) ||
     !(value.workspaceIds === null || strings(value.workspaceIds) && !value.workspaceIds.includes("all")) ||
-    !(value.actionNames === null || strings(value.actionNames)) || !strings(value.fileRoots) || !value.fileRoots.every(isAbsolute) ||
-    value.readOnly && value.preapprovedWrites) throw Error("Invalid API grant");
+    !(value.actionNames === null || strings(value.actionNames) && value.actionNames.every(pattern => /^[A-Za-z][\w]*(\.[A-Za-z][\w]*)*(\.\*)?$/.test(pattern))) ||
+    !strings(value.fileRoots) || !value.fileRoots.every(isAbsolute) ||
+    value.readOnly && value.preapprovedDestructive) throw Error("Invalid API grant");
   return structuredClone(value) as unknown as ApiGrant;
 }
 /** Commit a security-state replacement before exposing it in memory. No swallowed errors. */

@@ -1,14 +1,36 @@
-/** External-client credentials are issued only through Key's Settings. */
+/** External clients are callers `client:<id>` with grants from the plugin permission model
+ *  (docs/architecture/plugins.md §2.7, §8). Credentials are issued only through Key's Settings. */
 export interface ApiGrant {
+  /** No action whose `mutates` fact is true. */
   readOnly: boolean;
+  /** Per-workspace grants; null is "All workspaces". */
   workspaceIds: string[] | null;
+  /** The `actions {patterns}` permission: exact names or `namespace.*`; null is every action. */
   actionNames: string[] | null;
-  preapprovedWrites: boolean;
+  /** Destructive actions run without asking each time. Sealed OS services always ask. */
+  preapprovedDestructive: boolean;
+  /** The `os {services}` permission; os.* actions need their service. */
+  os: OsService[];
+  /** Folders whose files Office actions may open or write. */
   fileRoots: string[];
 }
+/** Native OS services (plugins.md §2.11). Dialogs and drag-out are sealed seams. */
+export const OS_SERVICES = ["dialogs", "dragOut", "share", "mail", "notifications", "openWith", "openExternalUrl", "systemServices"] as const;
+export type OsService = (typeof OS_SERVICES)[number];
+export const SEALED_OS_SERVICES: readonly OsService[] = ["dialogs", "dragOut"];
+const OS_NAMESPACES: Record<string, OsService> = { dialog: "dialogs", drag: "dragOut", share: "share", mail: "mail", notification: "notifications", file: "openWith", url: "openExternalUrl", services: "systemServices" };
+/** The OS service an os.* action belongs to; undefined for any other action. */
+export function osService(action: string): OsService | undefined {
+  const [namespace, service] = action.split(".");
+  return namespace === "os" ? OS_NAMESPACES[service] ?? "systemServices" : undefined;
+}
+/** `a.b.*` matches names under `a.b.`; anything else matches exactly (as manifests do). */
+export const actionPatternMatches = (pattern: string, name: string) => pattern.endsWith(".*") ? name.startsWith(pattern.slice(0, -1)) : pattern === name;
 export interface ApiClient { id: string; name: string; createdAt: string; grant: ApiGrant }
+/** Live use since Key started; nothing here is stored. */
+export interface ApiClientActivity { lastSeenAt?: string; streams: number }
 export interface ApiConfiguration { enabled: boolean; port: number }
-export interface LocalApiStatus { configuration: ApiConfiguration; listening: boolean; error?: string; clients: ApiClient[] }
+export interface LocalApiStatus { configuration: ApiConfiguration; listening: boolean; error?: string; clients: ApiClient[]; activity: Record<string, ApiClientActivity> }
 export interface LocalApiSettingsBridge {
   status(): Promise<LocalApiStatus>;
   configure(configuration: ApiConfiguration): Promise<LocalApiStatus>;

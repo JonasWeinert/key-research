@@ -61,7 +61,7 @@ describe("exhaustive REST / SDK MCP catalogue contract", () => {
       ui: { list: uiActionSpecs, run: (name, params) => windows.service.run(name, params) },
     });
     const client = { id: "client", name: "Contract", createdAt: "", grant: grant({ fileRoots: ["/"] }) };
-    const actions = new ExternalActions({ catalogue: service, credentials: { current: async () => client }, office: new OfficeScope({ ownerOf: () => "w1", info: async () => ({ path: null }) }) });
+    const actions = new ExternalActions({ catalogue: service, credentials: { current: async () => client }, confirm: async () => true, office: new OfficeScope({ ownerOf: () => "w1", info: async () => ({ path: null }) }) });
     const mcp = new ApiMcp(actions), token = `key_${"a".repeat(43)}`;
     const handler = new ApiHttpHandler({ credentials: { authenticate: async value => value === token ? client : undefined }, actions, mcp: (id, w, req, res) => mcp.handle(id, w, req, res) });
     const { client: sdk } = await sdkHttpClient(handler, token);
@@ -82,4 +82,29 @@ describe("exhaustive REST / SDK MCP catalogue contract", () => {
       expect(mutate).not.toHaveBeenCalled(); expect(windows.activate).not.toHaveBeenCalled(); expect(windows.close).not.toHaveBeenCalled();
     } finally { await stdio.close(); await proxy.close(); input.destroy(); output.destroy(); await sdk.close(); await rm(dir, { recursive: true, force: true }); }
   }, 120_000);
+  it("accepts deprecated names on invoke, never lists them, and refuses out-of-scope calls identically over HTTP and MCP", async () => {
+    const token = `key_${"b".repeat(43)}`, client = { id: "client", name: "Scoped", createdAt: "", grant: grant({ readOnly: true, preapprovedDestructive: false, actionNames: ["library.*", "note.*", "ui.context"], os: [] }) };
+    const f = fixture(); const actions = new ExternalActions({ catalogue: f.service, credentials: { current: async () => client } });
+    const mcp = new ApiMcp(actions), handler = new ApiHttpHandler({ credentials: { authenticate: async value => value === token ? client : undefined }, actions, mcp: (id, w, req, res) => mcp.handle(id, w, req, res) });
+    const { client: sdk } = await sdkHttpClient(handler, token);
+    const rest = async (name: string, params: unknown) => { const res = new MemoryResponse(); await handler.handle(request(JSON.stringify(params), { authorization: `Bearer ${token}`, "content-type": "application/json" }, `/v1/actions/${name}?workspaceId=w1`, "POST"), res.response, 47616); return res; };
+    try {
+      const listed = new MemoryResponse(); await handler.handle(request("", { authorization: `Bearer ${token}` }, "/v1/actions?workspaceId=w1", "GET"), listed.response, 47616);
+      const names = (listed.body as { actions: { name: string; mutates: boolean }[] }).actions.map(action => action.name), tools = (await sdk.listTools()).tools.map(tool => tool.name);
+      expect(tools).toEqual(names); expect(names).toContain("library.summary.get"); expect(names).toContain("note.get");
+      expect(names.filter(name => name in ACTION_ALIASES)).toEqual([]);
+      expect(names.some(name => name.startsWith("database.") || name.startsWith("os.") || name === "note.delete")).toBe(false);
+      // An alias runs the current action with the same reply over both transports.
+      const viaAlias = await rest("library.summary", { workspaceId: "w1" }); expect(viaAlias.statusCode).toBe(200);
+      expect(await sdk.callTool({ name: "library.summary", arguments: { workspaceId: "w1" } })).toEqual(toolResult(viaAlias.body as never));
+      expect(f.desktop).toHaveBeenCalledWith("actions_run", { action: "library.summary.get", params: { workspaceId: "w1" } }, "w1");
+      // Validation and scope refusals are the same body over HTTP and MCP.
+      for (const [name, params, status] of [["library.noSuchAction", { workspaceId: "w1" }, 404], ["note.delete", { workspaceId: "w1", id: "n" }, 403], ["library.note.delete", { workspaceId: "w1", id: "n" }, 403], ["database.open", { workspaceId: "w1", databaseId: "d" }, 403], ["os.share.show", { windowId: 1 }, 403]] as const) {
+        const res = await rest(name, params); expect(res.statusCode, name).toBe(status);
+        const body = res.body as { ok?: false; error: { code: string; message: string } };
+        const tool = await sdk.callTool({ name, arguments: params });
+        expect(tool, name).toEqual(body.ok === false ? toolResult(body as never) : { isError: true, content: [{ type: "text", text: JSON.stringify({ error: body.error }) }], structuredContent: { error: body.error } });
+      }
+    } finally { await sdk.close(); }
+  });
 });

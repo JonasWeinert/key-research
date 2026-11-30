@@ -9,7 +9,7 @@ let root: Root, host: HTMLDivElement;
 afterEach(async () => { if (root) await act(async () => root.unmount()); host?.remove(); });
 async function setup() {
   host = document.createElement("div"); document.body.append(host); root = createRoot(host);
-  let state: LocalApiStatus = { configuration: { enabled: false, port: 47616 }, listening: false, clients: [] };
+  let state: LocalApiStatus = { configuration: { enabled: false, port: 47616 }, listening: false, clients: [], activity: {} };
   const api: LocalApiSettingsBridge = {
     status: vi.fn(async () => structuredClone(state)),
     configure: vi.fn(async configuration => { state = { ...state, configuration, listening: configuration.enabled }; return structuredClone(state); }),
@@ -30,18 +30,21 @@ describe("Local API Settings controls", () => {
   });
   it("creates a read-only workspace-limited client, shows its token once, and revokes it", async () => {
     const { api, input, type, click } = await setup();
-    expect(input("Allow writes without asking").disabled).toBe(true);
-    await type("Client name", "Agent"); await type("Allowed actions", "library.summary\nlibrary.source.get"); await click("Create token");
-    expect(api.issue).toHaveBeenCalledWith("Agent", { readOnly: true, workspaceIds: ["w1"], actionNames: ["library.summary.get", "library.source.get"], preapprovedWrites: false, fileRoots: [] });
+    await click("Add Client…");
+    expect(input("Destructive actions without asking").disabled).toBe(true);
+    await type("Client name", "Agent"); await type("Allowed actions", "library.summary.get\nlibrary.source.*"); await click("Create token");
+    expect(api.issue).toHaveBeenCalledWith("Agent", { readOnly: true, workspaceIds: ["w1"], actionNames: ["library.summary.get", "library.source.*"], preapprovedDestructive: false, os: [], fileRoots: [] });
     expect(input("New API token").value).toBe("key_once-only-token"); await click("Done"); expect(host.querySelector('[aria-label="New API token"]')).toBeNull();
-    await click("Revoke Agent"); expect(api.revoke).toHaveBeenCalledWith("client"); expect(host.textContent).toContain("No clients have access");
+    expect(host.textContent).toContain("Not connected"); expect(host.querySelector('[aria-label="Client name"]')).toBeNull();
+    await act(async () => host.querySelector<HTMLButtonElement>('[aria-label="Revoke Agent"]')!.click()); expect(api.revoke).toHaveBeenCalledWith("client"); expect(host.textContent).toContain("No clients have access");
   });
-  it("supports explicit write pre-approval and reports persistence failures without a token", async () => {
+  it("grants destructive pre-approval and OS services, and reports persistence failures without a token", async () => {
     const { api, input, type, click } = await setup();
-    await act(async () => { input("Read-only access").click(); }); await act(async () => { input("Allow writes without asking").click(); input("All workspaces").click(); });
+    await click("Add Client…");
+    await act(async () => { input("Read-only access").click(); }); await act(async () => { input("Destructive actions without asking").click(); input("All workspaces").click(); input("Allow Open and save dialogs").click(); });
     await type("Client name", "Writer"); await type("Office file folders", "/documents\n/documents");
     vi.mocked(api.issue).mockRejectedValueOnce(Error("Cannot persist client")); await click("Create token");
-    expect(api.issue).toHaveBeenCalledWith("Writer", { readOnly: false, workspaceIds: null, actionNames: null, preapprovedWrites: true, fileRoots: ["/documents"] });
+    expect(api.issue).toHaveBeenCalledWith("Writer", { readOnly: false, workspaceIds: null, actionNames: null, preapprovedDestructive: true, os: ["dialogs"], fileRoots: ["/documents"] });
     expect(host.querySelector('[role="alert"]')?.textContent).toBe("Cannot persist client"); expect(host.querySelector('[aria-label="New API token"]')).toBeNull();
   });
 });

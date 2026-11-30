@@ -3,8 +3,8 @@ import { mkdtemp, readFile, rm, stat, writeFile, mkdir } from "node:fs/promises"
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ApiCredentials, validateGrant } from "./credentials";
-import type { ApiGrant } from "../../shared/local-api";
-export const grant = (patch: Partial<ApiGrant> = {}): ApiGrant => ({ readOnly: false, workspaceIds: null, actionNames: null, preapprovedWrites: false, fileRoots: [], ...patch });
+import { OS_SERVICES, type ApiGrant } from "../../shared/local-api";
+export const grant = (patch: Partial<ApiGrant> = {}): ApiGrant => ({ readOnly: false, workspaceIds: null, actionNames: null, preapprovedDestructive: false, os: [], fileRoots: [], ...patch });
 const dirs: string[] = [];
 afterEach(async () => { await Promise.all(dirs.splice(0).map(dir => rm(dir, { recursive: true, force: true }))); });
 async function fixture() { const dir = await mkdtemp(join(tmpdir(), "key-api-auth-")); dirs.push(dir); const file = join(dir, "clients.json"); return { dir, file, credentials: new ApiCredentials(file) }; }
@@ -34,7 +34,7 @@ describe("API credentials", () => {
     for (const data of ["{", JSON.stringify({ version: 2, clients: [] }), JSON.stringify({ version: 1, clients: [{ digest: "bad" }] })]) {
       await writeFile(file, data); await expect(new ApiCredentials(file).list()).rejects.toThrow();
     }
-    for (const invalid of [grant({ workspaceIds: ["all"] }), grant({ workspaceIds: ["w", "w"] }), grant({ fileRoots: ["relative"] }), grant({ readOnly: true, preapprovedWrites: true }), { ...grant(), extra: true }]) expect(() => validateGrant(invalid)).toThrow("Invalid API grant");
+    for (const invalid of [grant({ workspaceIds: ["all"] }), grant({ workspaceIds: ["w", "w"] }), grant({ fileRoots: ["relative"] }), grant({ readOnly: true, preapprovedDestructive: true, os: [...OS_SERVICES] }), { ...grant(), extra: true }]) expect(() => validateGrant(invalid)).toThrow("Invalid API grant");
   });
   it("does not expose an issued token or lose a client on failed persistence", async () => {
     const { dir, file, credentials } = await fixture();

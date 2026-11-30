@@ -24,7 +24,7 @@ describe("official SDK streamable HTTP", () => {
     } finally { await client.close(); }
   });
   it("enforces scopes, fresh bearer auth and strict Origin on the MCP endpoint", async () => {
-    const f = setup({ readOnly: true, preapprovedWrites: false }); const { client } = await sdkHttpClient(f.handler, f.token);
+    const f = setup({ readOnly: true, preapprovedDestructive: false }); const { client } = await sdkHttpClient(f.handler, f.token);
     try { expect(await client.callTool({ name: "ui.tab.close", arguments: { windowId: 1, tabId: "t1" } })).toMatchObject({ isError: true, structuredContent: { error: { code: "scope_denied" } } }); expect(f.close).not.toHaveBeenCalled(); }
     finally { await client.close(); }
     for (const [headers, status] of [[{ authorization: "" }, 401], [{ authorization: `Bearer ${f.token}`, origin: "https://evil.test" }, 403]] as const) {
