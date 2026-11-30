@@ -30,3 +30,9 @@ export function nativeShortcutLabel(id: keyof typeof NATIVE_ACCELERATORS, platfo
   const glyph: Record<string, string> = { Ctrl: "⌃", Alt: "⌥", Shift: "⇧", Meta: "⌘" };
   return ["Ctrl", "Alt", "Shift", "Meta"].filter((m) => binding.modifiers.includes(m)).map((m) => glyph[m]).join("") + displayBinding(binding.key, platform);
 }
+
+/** A control's hover text with its command's effective shortcut: "Copy link (⌘L)". */
+export function withShortcut(title: string, commandId: string): string {
+  const label = shortcutLabel(commandId);
+  return label ? `${title} (${label})` : title;
+}

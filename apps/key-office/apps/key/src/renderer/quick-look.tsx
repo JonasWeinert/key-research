@@ -38,6 +38,7 @@ import "./quick-look.css";
 // Add to library / Inbox for web results and linked files (the source move).
 import "./source-move-look";
 import { shellUi } from "./actions-shell";
+import { withShortcut } from "./contributions/shortcuts";
 
 type Frame = { id: string; image: string; x: number; y: number; width: number; height: number };
 
@@ -312,7 +313,7 @@ function LookActions({ entry, info, request, onOpen }: { entry: LookEntry; info?
         Open <kbd>↩</kbd>
       </button>
       {item && (
-        <button type="button" className="kx-look-action" onMouseDown={keep} onClick={() => onOpen("split")} title="Open beside (⌥↩)">
+        <button type="button" className="kx-look-action" onMouseDown={keep} onClick={() => onOpen("split")} title={withShortcut("Open beside", "selection.open-beside")}>
           <Icon name="split" size={13} /> Open beside
         </button>
       )}
@@ -322,7 +323,7 @@ function LookActions({ entry, info, request, onOpen }: { entry: LookEntry; info?
         </button>
       ))}
       {citable && invoke && workspaceId && (
-        <button type="button" className="kx-look-action" onMouseDown={keep} onClick={() => void copyCitation(invoke, workspaceId, [item!])} title="Copy reference (⌘⇧C)">
+        <button type="button" className="kx-look-action" onMouseDown={keep} onClick={() => void copyCitation(invoke, workspaceId, [item!])} title={withShortcut("Copy reference", "copy-citation")}>
           <Icon name="quote" size={13} /> Copy citation
         </button>
       )}

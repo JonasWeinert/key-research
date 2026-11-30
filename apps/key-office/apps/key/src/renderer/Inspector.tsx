@@ -15,6 +15,7 @@ import { bridge, creatorName, type Invoke, type Note } from "./library-api";
 import { markdownToPlainText, type DraggedItem, type ItemLink } from "./note-editor";
 import { currentTheme, highlightColor } from "./canvas/canvas-colors";
 import "./inspector.css";
+import { withShortcut } from "./contributions/shortcuts";
 
 // A document tab's Info (properties, statistics, protection), loaded with the first one shown.
 const DocumentInfo = lazy(() => import("./office/DocumentInfo"));
@@ -129,7 +130,7 @@ export default function Inspector({ invoke, workspaceId, items, onClose, documen
     <aside className="kx-inspector-panel key-ui-root" aria-label="Inspector" data-no-preview>
       <div className="kx-inspector-panel-bar">
         <span>{items.length > 1 ? `${items.length} selected` : "Inspector"}</span>
-        <button className="kx-icon-button" aria-label="Close inspector" title="Close (⌘⇧I)" onClick={onClose}>
+        <button className="kx-icon-button" aria-label="Close inspector" title={withShortcut("Close", "inspector")} onClick={onClose}>
           <Icon name="close" size={13} />
         </button>
       </div>
@@ -157,15 +158,15 @@ export default function Inspector({ invoke, workspaceId, items, onClose, documen
               <button onClick={() => openItemAt(item, "split", info.title)}>
                 <Icon name="split" size={12} /> Beside
               </button>
-              <button title="Copy link (⌘L)" aria-label="Copy link" onClick={() => void copyItemLink(items.map((i) => ({ item: i, title: i.title })))}>
+              <button title={withShortcut("Copy link", "copy-link")} aria-label="Copy link" onClick={() => void copyItemLink(items.map((i) => ({ item: i, title: i.title })))}>
                 <Icon name="link" size={12} />
               </button>
               {info.source && (
-                <button title="Copy citation (⌘⇧C)" aria-label="Copy citation" onClick={() => void copyCitation(invoke, workspaceId, items)}>
+                <button title={withShortcut("Copy citation", "copy-citation")} aria-label="Copy citation" onClick={() => void copyCitation(invoke, workspaceId, items)}>
                   <Icon name="quote" size={12} />
                 </button>
               )}
-              <button title="Send to a canvas or note (⌘⇧S)" aria-label="Send to" onClick={() => sendTo(items)}>
+              <button title={withShortcut("Send to a canvas or note", "send-to")} aria-label="Send to" onClick={() => sendTo(items)}>
                 <Icon name="arrowRight" size={12} />
               </button>
             </div>

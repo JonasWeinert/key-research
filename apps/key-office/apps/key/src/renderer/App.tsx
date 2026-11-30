@@ -57,6 +57,7 @@ import { InboxRow } from "./inbox-row";
 import { zoteroWorkspaceOf } from "./zotero-workspace";
 import TrackedFileSheetHost from "./TrackedFileSheet";
 import { dragDocumentKind, dragPassedOn, dropFiles, onDragEnded } from "./workspace-files";
+import { withShortcut } from "./contributions/shortcuts";
 // Loaded on first use: most sessions never open these.
 const Settings = lazyComponent(() => import("./Settings").then((m) => m.default));
 const WorkspaceSettings = lazyComponent(() => import("./WorkspaceSettings").then((m) => m.default));
@@ -869,15 +870,15 @@ export default function App() {
             { id: "review-new", label: "New systematic review…", icon: "checklist" as const, keywords: "systematic review screening prisma meta-analysis cochrane covidence rayyan", run: () => newReview(workspaceId) },
             { id: "review-open", label: "Open review file…", icon: "checklist" as const, keywords: "systematic review import merge", run: () => openReviewFile(invoke, workspaceId) },
           ] : []),
-          { id: "highlights", label: "All highlights", icon: "quote", shortcut: "⌘⇧H", run: () => openContent({ section: "highlights", workspaceId }) },
-          { id: "inspector", label: inspectorOpen ? "Hide inspector" : "Show inspector", icon: "panelRight", shortcut: "⌘⇧I", run: () => setInspectorOpen((o) => !o) },
+          { id: "highlights", label: "All highlights", icon: "quote", run: () => openContent({ section: "highlights", workspaceId }) },
+          { id: "inspector", label: inspectorOpen ? "Hide inspector" : "Show inspector", icon: "panelRight", run: () => setInspectorOpen((o) => !o) },
           { id: "sidebar", label: sidebarCollapsed ? "Show sidebar" : "Hide sidebar", icon: "sidebar", run: () => setSidebarCollapsed((v) => !v) },
-          { id: "split", label: "Split right", icon: "split", shortcut: "⌘\\", run: () => tabs.activeTabId ? layoutTask(() => shellLayout.splitRight(tabs.activeTabId)) : layoutTask(() => shellUi.splitRight()) },
-          { id: "capture", label: "Quick capture", icon: "plus", shortcut: "⌃⌥Space", run: () => layoutTask(() => shellUi.quickCapture()) },
-          { id: "settings", label: "Key Settings", icon: "gear", shortcut: "⌘,", run: () => setSettingsSection("general") },
-          { id: "workspace-settings", label: "Workspace settings…", icon: "folder", shortcut: "⌥⌘,", run: () => openSettingsTarget({ window: "workspace", section: "workspace" }) },
-          { id: "shortcuts", label: "Keyboard shortcuts", icon: "info", shortcut: "⌘/", run: () => window.dispatchEvent(new CustomEvent("key:shortcuts")) },
-          { id: "all-tabs", label: "Show all tabs", icon: "tabs", shortcut: "⌃⇥", keywords: "switch tab overview open tabs", run: () => setTimeout(() => layoutTask(() => shellUi.tabSwitcher("open"))) },
+          { id: "split", label: "Split right", icon: "split", run: () => tabs.activeTabId ? layoutTask(() => shellLayout.splitRight(tabs.activeTabId)) : layoutTask(() => shellUi.splitRight()) },
+          { id: "capture", label: "Quick capture", icon: "plus", run: () => layoutTask(() => shellUi.quickCapture()) },
+          { id: "settings", label: "Key Settings", icon: "gear", run: () => setSettingsSection("general") },
+          { id: "workspace-settings", label: "Workspace settings…", icon: "folder", run: () => openSettingsTarget({ window: "workspace", section: "workspace" }) },
+          { id: "shortcuts", label: "Keyboard shortcuts", icon: "info", run: () => window.dispatchEvent(new CustomEvent("key:shortcuts")) },
+          { id: "all-tabs", label: "Show all tabs", icon: "tabs", keywords: "switch tab overview open tabs", run: () => setTimeout(() => layoutTask(() => shellUi.tabSwitcher("open"))) },
         ]}
       />
       {prefs && workspaceSettings && !welcome && workspaces.length > 0 && (
@@ -1172,7 +1173,7 @@ export default function App() {
                   {/* Share, for whatever the group shows (docs/share.md): the same place on every tab. */}
                   <ShareButton view={tabs.tabs.find((t) => t.id === group.activeTabId)?.views[0]} focused={tabs.groups.length < 2 || group.id === tabs.activeGroupId} />
                   <button
-                    title="Split right (⌘\)"
+                    title={withShortcut("Split right", "split")}
                     aria-label="Split right"
                     disabled={tabs.groups.length >= MAX_GROUPS}
                     onClick={() => layoutTask(() => shellLayout.splitRight(group.activeTabId))}
