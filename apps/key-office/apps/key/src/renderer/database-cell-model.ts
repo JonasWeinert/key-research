@@ -17,7 +17,7 @@ export function moveCell(position: CellPosition, key: string, shift: boolean, ro
   return { row: Math.max(0, Math.min(rows - 1, row)), column: Math.max(0, Math.min(columns - 1, column)) };
 }
 export function cellEditable(column: DatabaseColumn, row: DatabaseRow): boolean {
-  return !["lookup", "createdAt", "updatedAt"].includes(column.type) && !(column.type === "title" && row.subject != null);
+  return !["lookup", "createdAt", "updatedAt", "formula", "rollup"].includes(column.type) && !(column.type === "title" && row.subject != null);
 }
 export interface CellOption { id: string; name: string; color?: string }
 export function cellOptions(column: DatabaseColumn): CellOption[] {
@@ -93,6 +93,12 @@ export function displayCell(column: DatabaseColumn, row: DatabaseRow, refs: Reso
   const value = column.type === "createdAt" ? row.createdAt : column.type === "updatedAt" ? row.updatedAt : row.cells[column.id];
   if (value == null) return "";
   if (column.type === "createdAt" || column.type === "updatedAt") return formatDatabaseTimestamp(Number(value));
+  if ((column.type === "formula" || column.type === "rollup") && typeof value === "object" && value !== null) {
+    if ("error" in value && typeof value.error === "string") return value.error;
+    if ("done" in value && "total" in value && typeof value.done === "number" && typeof value.total === "number") return `${value.done} / ${value.total} (${value.total ? Math.round(value.done / value.total * 100) : 0}%)`;
+  }
+  if (column.type === "formula" && column.resultType === "boolean" && typeof value === "boolean") return value ? "Checked" : "Unchecked";
+  if ((column.type === "formula" && column.resultType === "date" || column.type === "rollup" && typeof column.config === "object" && column.config !== null && "fn" in column.config && ["earliest", "latest"].includes(String(column.config.fn))) && typeof value === "string") return formatDatabaseDate(value);
   if (column.type === "date") { const { start, end } = dateParts(value); return end ? `${formatDatabaseDate(start)} – ${formatDatabaseDate(end)}` : formatDatabaseDate(start); }
   if (column.type === "number" && typeof value === "number") return formatDatabaseNumber(value, column.config);
   if (column.type === "select" || column.type === "multiSelect") {

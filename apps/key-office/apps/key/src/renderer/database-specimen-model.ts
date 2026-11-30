@@ -105,6 +105,12 @@ export function createDatabaseSpecimen(): Invoke {
     return result;
   };
   return async <T>(command: string, args: Record<string, unknown> = {}) => {
+    if (command === "store_formula_catalog") return { fields: [], properties: [], functions: [], templates: [], blocks: [], operators: [] } as T;
+    if (command === "ai_status") return { configured: false } as T;
+    if (command === "store_database_formula_check") {
+      const fields = columns.map(({ id, name, type }) => ({ id, name, type }));
+      return (args.formula === "{Title}" ? { ok: true, resultType: "text", fields } : { ok: false, error: { message: "The specimen only checks {Title}.", from: 0, to: String(args.formula ?? "").length }, fields }) as T;
+    }
     if (command === "store_database_open") {
       return { revision, rowCount: rows.length, schema: { titleColumn: "title", columns, views } } as T;
     }
@@ -163,6 +169,7 @@ export function createDatabaseSpecimen(): Invoke {
         }[]
       ) {
         if (op.type === "updateView" && op.view) views = views.map((view) => view.id === op.view!.id ? op.view! : view);
+        if (op.type === "addColumn" && op.column) columns = [...columns, op.column];
         if (op.type === "updateColumn" && op.column) {
           columns = columns.map((column) => column.id === op.column!.id ? op.column! : column);
         }

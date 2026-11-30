@@ -2,7 +2,7 @@ import type { DatabaseColumn } from "./database-client";
 import type { ColumnSetting, DatabaseViewState } from "./database-view-model";
 import { cellOptions, type CellOption } from "./database-cell-model";
 
-export const DATABASE_COLUMN_TYPES = ["text", "number", "date", "checkbox", "select", "multiSelect", "url", "relation", "lookup", "createdAt", "updatedAt"] as const;
+export const DATABASE_COLUMN_TYPES = ["text", "number", "date", "checkbox", "select", "multiSelect", "url", "relation", "lookup", "createdAt", "updatedAt", "formula", "rollup"] as const;
 export const OPTION_COLORS = ["gray", "red", "orange", "yellow", "green", "blue", "purple", "pink"] as const;
 export function newColumn(id: string): DatabaseColumn { return { id, name: "", type: "text", config: {} }; }
 export function optionsOf(column: DatabaseColumn): CellOption[] { return cellOptions(column); }
@@ -33,7 +33,7 @@ export function withColumnSettings(view: Record<string, unknown>, columns: Colum
 
 export const COLUMN_TYPE_LABELS: Record<string, string> = {
   title: "Title", text: "Text", number: "Number", date: "Date", checkbox: "Checkbox", select: "Select",
-  multiSelect: "Multiple select", url: "URL", relation: "Relation", lookup: "Lookup", createdAt: "Created time", updatedAt: "Updated time",
+  multiSelect: "Multiple select", url: "URL", relation: "Relation", lookup: "Lookup", createdAt: "Created time", updatedAt: "Updated time", formula: "Formula", rollup: "Rollup",
 };
 export function columnTypeIcon(type: string): import("./icons").IconName {
   if (type === "number") return "hash";
@@ -43,6 +43,8 @@ export function columnTypeIcon(type: string): import("./icons").IconName {
   if (type === "url") return "link";
   if (type === "relation") return "relations";
   if (type === "lookup") return "search";
+  if (type === "formula") return "function";
+  if (type === "rollup") return "relations";
   return "text";
 }
 export function columnOfType(id: string, type: string): DatabaseColumn {

@@ -1,6 +1,6 @@
 import { toast } from "./item-actions";
 import { Button, EmptyState } from "@key/design-system";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ContextMenu, type DatabaseColumn, DatabaseView } from "./DatabaseView";
 import { type DatabaseClient, databaseCommands, type DatabaseRow, type ResolvedDatabaseRef } from "./database-client";
 import { DatabaseCell } from "./DatabaseCell";
@@ -26,6 +26,9 @@ import { DatabaseRowPeek } from "./DatabaseRowPeek";
 import type { DatabaseFilter } from "./database-client";
 import { DatabaseOptionsSheet } from "./DatabaseOptionsSheet";
 import { DatabaseColumnTypeMenu } from "./DatabaseColumnTypeMenu";
+import FormulaBuilder from "./FormulaBuilder";
+import { GlobalDrawer } from "./GlobalDrawer";
+import { DatabaseRollupSheet } from "./DatabaseRollupSheet";
 import { DatabaseLookupMenu } from "./DatabaseLookupMenu";
 import type { DatabaseColumn as StoredColumn } from "./database-client";
 import { resolveColumns, updateColumn } from "./database-view-model";
@@ -82,6 +85,8 @@ export default function UserDatabasePage(
   >();
   const [columnEditor, setColumnEditor] = useState<StoredColumn>();
   const [columnPicker, setColumnPicker] = useState<{ x: number; y: number; column?: StoredColumn }>();
+  const [computedEditor, setComputedEditor] = useState<{ column: StoredColumn; creating: boolean }>();
+  const formulaDatabase = useMemo(() => computedEditor && client?.schema ? { id: record.id, columnId: computedEditor.creating ? undefined : computedEditor.column.id, columns: client.schema.columns } : undefined, [computedEditor, client?.schema, record.id]);
   const [lookupPicker, setLookupPicker] = useState<{ x: number; y: number; column: StoredColumn }>();
   const [renameColumnId, setRenameColumnId] = useState<string>();
   const [filterRequest, setFilterRequest] = useState<{ columnId: string; token: number }>();
@@ -381,8 +386,8 @@ export default function UserDatabasePage(
             columnId: column.id,
           }]);
         }),
-      onEdit: ["select", "multiSelect"].includes(column.type) ? () => setColumnEditor(column) : undefined,
-      editLabel: "Edit options…",
+      onEdit: ["select", "multiSelect"].includes(column.type) ? () => setColumnEditor(column) : ["formula", "rollup"].includes(column.type) ? () => setComputedEditor({ column, creating: false }) : undefined,
+      editLabel: column.type === "formula" ? "Edit formula…" : column.type === "rollup" ? "Edit rollup…" : "Edit options…",
       render: (row) => (
         <>
           {column.id === client?.schema?.titleColumn && (
@@ -565,6 +570,11 @@ export default function UserDatabasePage(
           onClose={() => setColumnPicker(undefined)}
           onChoose={(type) =>
             void rowAction(async () => {
+              if (["formula", "rollup"].includes(type)) {
+                const column = columnPicker.column ? { ...columnPicker.column, type, config: columnPicker.column.type === type ? columnPicker.column.config : {} } : columnOfType(`c_${crypto.randomUUID()}`, type);
+                setComputedEditor({ column, creating: !columnPicker.column });
+                return;
+              }
               if (columnPicker.column) {
                 const column = columnPicker.column;
                 const config = column.config && typeof column.config === "object" && !Array.isArray(column.config)
@@ -590,6 +600,24 @@ export default function UserDatabasePage(
             })}
         />
       )}
+      {computedEditor && client && formulaDatabase && (computedEditor.column.type === "formula" ? (
+        <GlobalDrawer presentation="window" label="Formula builder" onClose={() => setComputedEditor(undefined)}>
+          <FormulaBuilder invoke={invoke} workspaceId={workspaceId} name={computedEditor.column.name}
+            formula={typeof (computedEditor.column.config as { formula?: unknown })?.formula === "string" ? (computedEditor.column.config as { formula: string }).formula : ""}
+            database={formulaDatabase} onCancel={() => setComputedEditor(undefined)} onDone={(formula) => {
+              const { id, name, type } = computedEditor.column;
+              const column = { id, name, type, config: { formula } };
+              const views = computedEditor.creating || client.schema?.columns.find(item => item.id === id)?.type === type ? [] : viewsWithoutColumn(id, false);
+              void rowAction(async () => { await client.apply([...views.map(view => ({ type: "updateView" as const, view })), computedEditor.creating ? { type: "addColumn", column } : { type: "updateColumn", column }]); setComputedEditor(undefined); if (computedEditor.creating) setRenameColumnId(column.id); });
+            }} />
+        </GlobalDrawer>
+      ) : <DatabaseRollupSheet column={computedEditor.column} schema={client.schema!} databaseId={record.id} invoke={invoke} workspaceId={workspaceId}
+        onClose={() => setComputedEditor(undefined)} onSave={(column) => void rowAction(async () => {
+          const writable = { id: column.id, name: column.name, type: column.type, config: column.config };
+          const views = computedEditor.creating || client.schema?.columns.find(item => item.id === column.id)?.type === column.type ? [] : viewsWithoutColumn(column.id, false);
+          await client.apply([...views.map(view => ({ type: "updateView" as const, view })), computedEditor.creating ? { type: "addColumn", column: writable } : { type: "updateColumn", column: writable }]);
+          setComputedEditor(undefined); if (computedEditor.creating) setRenameColumnId(column.id);
+        })} />)}
       {lookupPicker && client && (
         <DatabaseLookupMenu
           x={lookupPicker.x}
@@ -678,7 +706,7 @@ export default function UserDatabasePage(
                       }
                       const id = rowMenu.id;
                       const cells = Object.fromEntries(
-                        columnList.filter((column) => !["lookup", "createdAt", "updatedAt"].includes(column.type)).map(
+                        columnList.filter((column) => !["lookup", "createdAt", "updatedAt", "formula", "rollup"].includes(column.type)).map(
                           (column) => [column.id, source.row.cells[column.id] ?? null],
                         ),
                       );

@@ -35,3 +35,13 @@ it("provides every database column type, a broken relation and grouped filtered 
   expect(result.rows[0].cells.relation).toEqual([{ kind: "record", id: "missing" }]);
   expect(result.resolvedRefs.find((ref) => ref.id === "missing")?.exists).toBe(false);
 });
+
+it("provides a deterministic database formula check and persists specimen columns", async () => {
+  const invoke = createDatabaseSpecimen();
+  const result = await invoke<{ ok: boolean; resultType: string; fields: { id: string }[] }>("store_database_formula_check", { databaseId: "specimen", formula: "{Title}" });
+  expect(result).toMatchObject({ ok: true, resultType: "text" });
+  expect(result.fields.some(field => field.id === "title")).toBe(true);
+  await invoke("store_database_apply", { ops: [{ type: "addColumn", column: { id: "f", name: "Formula", type: "formula", config: { formula: "{Title}" } } }] });
+  const opened = await invoke<{ schema: { columns: { id: string }[] } }>("store_database_open", { databaseId: "specimen" });
+  expect(opened.schema.columns.some(column => column.id === "f")).toBe(true);
+});

@@ -21,7 +21,7 @@ Rules for this half:
 
 ## Phase 6 UI
 
-- [ ] 6.4 Renderer: Formula and Rollup in the column type picker; the formula editor
+- [x] 6.4 Renderer: Formula and Rollup in the column type picker; the formula editor
       reuses `FormulaBuilder.tsx` with the database's columns as its fields; rollup has a
       small popover (relation, field, function). vitest for the model parts.
 - [ ] 6.11 Sub-items in the table UI: a disclosure triangle in the title cell, indentation
@@ -62,8 +62,13 @@ Rules for this half:
 
 ## Contract requests
 
-(none yet)
+- For unrestricted relations, provide a way to enumerate compatible target database fields; meanwhile the rollup editor accepts a field ID when the relation has no target database.
 
 ## Progress
 
-(nothing yet)
+- 6.4: Added Formula and Rollup column creation and editing, database formula checking,
+  read-only computed cell rendering, and related-database field selection. FormulaBuilder
+  uses its text mode with database columns; the contract does not return a parsed block tree
+  or row previews. The rollup controls use a sheet for the multi-step configuration. The
+  specimen formula checker is deliberately limited to its `{Title}` fixture. Seven focused
+  vitest files (19 tests) passed. Formula and rollup interactions remain visually unverified.

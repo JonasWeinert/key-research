@@ -1,0 +1,28 @@
+// @vitest-environment jsdom
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { expect, it, vi } from "vitest";
+import FormulaBuilder from "./FormulaBuilder";
+import type { Invoke } from "./library-api";
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+it("checks database formulas with database fields and never previews source data", async () => {
+  const calls: { command: string; args?: Record<string, unknown> }[] = [];
+  const invoke: Invoke = async <T,>(command: string, args?: Record<string, unknown>) => {
+    calls.push({ command, args });
+    if (command === "store_formula_catalog") return { fields: [{ name: "Source year", type: "number", group: "publication", kind: "field" }], properties: [], functions: [], templates: [], blocks: [], operators: [] } as T;
+    if (command === "ai_status") return { configured: false } as T;
+    if (command === "store_database_formula_check") return { ok: false, error: { message: "Unknown field", from: 0, to: 3 }, fields: [{ id: "c", name: "Effort", type: "number" }] } as T;
+    throw Error(command);
+  };
+  const host = document.createElement("div"); document.body.append(host); const root = createRoot(host);
+  await act(async () => { root.render(<FormulaBuilder invoke={invoke} workspaceId="w" formula="bad" database={{ id: "db", columnId: "formula", columns: [{ id: "c", name: "Effort", type: "number", config: {} }] }} onDone={vi.fn()} onCancel={vi.fn()} />); });
+  await act(async () => { await new Promise(resolve => setTimeout(resolve, 180)); });
+  expect(host.querySelector('[data-ref="Effort"]')).not.toBeNull();
+  expect(host.querySelector('[data-ref="Source year"]')).toBeNull();
+  expect(calls.find(call => call.command === "store_database_formula_check")?.args).toEqual({ databaseId: "db", columnId: "formula", formula: "bad" });
+  expect(host.textContent).toContain("Unknown field");
+  expect((Array.from(host.querySelectorAll("button")).find(button => button.textContent === "Use formula") as HTMLButtonElement).disabled).toBe(true);
+  expect(calls.some(call => call.command === "store_formula_preview" || call.command === "store_formula_analyze")).toBe(false);
+  await act(async () => root.unmount()); host.remove();
+});

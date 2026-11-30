@@ -5,7 +5,8 @@ import type { RangeGroup } from "./database-range-model";
 
 export interface DatabaseRef { kind: string; id: string; anchor?: string | null }
 export interface ResolvedDatabaseRef extends DatabaseRef { title: string; exists: boolean; detail?: string | null; anchorLabel?: string | null }
-export interface DatabaseColumn { id: string; name: string; type: string; config: unknown }
+export interface DatabaseColumn { id: string; name: string; type: string; config: unknown; resultType?: "text" | "number" | "date" | "boolean" }
+export interface DatabaseFormulaCheck { ok: boolean; resultType?: "text" | "number" | "date" | "boolean"; error?: { message: string; from: number; to: number }; fields: { id: string; name: string; type: string }[] }
 export interface DatabaseSchema { columns: DatabaseColumn[]; titleColumn: string; views: Record<string, unknown>[] }
 export interface DatabaseRow { id: string; rank: string; subject: DatabaseRef | null; cells: Record<string, unknown>; revision: number; createdAt: number; updatedAt: number }
 export interface DatabasePageRow extends DatabaseRow { databaseId: string; body: string }
@@ -30,6 +31,7 @@ export type DatabaseResidency = "shown" | "warm" | "putAway";
 export function databaseCommands(invoke: Invoke, workspaceId: string) {
   return {
     create: (title: string) => invoke<DatabaseRecord>("store_database_create", { title }, workspaceId),
+    formulaCheck: (databaseId: string, formula: string, columnId?: string) => invoke<DatabaseFormulaCheck>("store_database_formula_check", { databaseId, formula, ...(columnId ? { columnId } : {}) }, workspaceId),
     open: (databaseId: string) => invoke<DatabaseOpen>("store_database_open", { databaseId }, workspaceId),
     window: (databaseId: string, view: DatabaseViewSpec, offset: number, limit: number, priority: "foreground" | "visible" = "foreground") =>
       invoke<DatabaseWindow>("store_database_window", { databaseId, view, offset, limit, $priority: priority }, workspaceId),
