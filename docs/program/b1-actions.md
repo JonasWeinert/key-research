@@ -162,7 +162,7 @@ tests and explicit reviewer integration checks for those.
   certify this incomplete suite. Continue independent backend work; no existing UI edits.
 - [x] 4 Add versioned Rust spec/error contract and TS mirror with shared fixtures.
   Test: portable `contract` Cargo tests and TS contract fixture test, full typecheck.
-- [ ] 5 Add typed source get/summary/selection read functions wrapping existing commands.
+- [x] 5 Add typed source get/summary/selection read functions wrapping existing commands.
   Test: portable read tests for valid/invalid inputs and exact legacy command arguments.
 - [ ] 6 Add typed source edits/trash/tags and collection actions preserving defaults.
   Test: portable mutation tests for false/null/omitted values and closed input envelopes.

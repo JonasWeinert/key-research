@@ -2,3 +2,6 @@
 //! their transactions, events and worker wakeups. No renderer state or transport lives here.
 mod contract;
 pub use contract::*;
+mod desktop;
+pub mod library;
+pub use desktop::{PreparedCall, WorkspaceId, desktop_catalogue, prepare};

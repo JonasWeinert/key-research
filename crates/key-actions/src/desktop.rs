@@ -1,0 +1,104 @@
+use crate::{ActionError, Catalogue, ErrorCode, Spec, Target, VERSION};
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
+use serde_json::{Value, json};
+
+/// An explicitly named workspace, never the aggregate "all" scope or focused window.
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(try_from = "String", into = "String")]
+pub struct WorkspaceId(String);
+impl TryFrom<String> for WorkspaceId {
+    type Error = String;
+    fn try_from(id: String) -> Result<Self, String> {
+        if id.trim().is_empty() || id == "all" {
+            return Err("workspaceId must name one workspace".into());
+        }
+        Ok(Self(id))
+    }
+}
+impl From<WorkspaceId> for String {
+    fn from(id: WorkspaceId) -> Self {
+        id.0
+    }
+}
+impl WorkspaceId {
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+#[derive(Clone, Debug, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct PreparedCall {
+    pub workspace_id: String,
+    pub command: &'static str,
+    pub args: Value,
+}
+impl PreparedCall {
+    pub(crate) fn new(workspace: WorkspaceId, command: &'static str, args: Value) -> Self {
+        Self {
+            workspace_id: workspace.into(),
+            command,
+            args,
+        }
+    }
+}
+
+pub(crate) struct Definition {
+    pub spec: Spec,
+    pub prepare: fn(Value) -> Result<PreparedCall, String>,
+}
+pub(crate) fn typed<T: DeserializeOwned>(
+    params: Value,
+    run: fn(T) -> PreparedCall,
+) -> Result<PreparedCall, String> {
+    serde_json::from_value(params)
+        .map(run)
+        .map_err(|error| error.to_string())
+}
+pub(crate) fn spec(
+    name: &str,
+    title: &str,
+    description: &str,
+    mutates: bool,
+    properties: Value,
+    required: &[&str],
+    result: Value,
+) -> Spec {
+    let mut props = properties.as_object().cloned().unwrap_or_default();
+    props.insert("workspaceId".into(), json!({"type":"string", "pattern":"\\S", "not":{"const":"all"}, "description":"The explicit workspace id; never the aggregate all scope"}));
+    let required: Vec<&str> = std::iter::once("workspaceId")
+        .chain(required.iter().copied())
+        .collect();
+    Spec {
+        name: name.into(),
+        title: title.into(),
+        description: description.into(),
+        kinds: vec!["library".into()],
+        mutates,
+        params: json!({"type":"object", "properties":props, "required":required, "additionalProperties":false}),
+        result,
+        contexts: vec!["workspace".into()],
+        target: Target::Desktop,
+    }
+}
+fn definitions() -> Vec<Definition> {
+    crate::library::definitions()
+}
+pub fn desktop_catalogue() -> Catalogue {
+    Catalogue {
+        version: VERSION,
+        actions: definitions().into_iter().map(|d| d.spec).collect(),
+    }
+}
+
+/// Validate typed inputs before dispatching anything. There is no arbitrary command action.
+pub fn prepare(name: &str, params: Value) -> Result<PreparedCall, ActionError> {
+    let definition = definitions()
+        .into_iter()
+        .find(|d| d.spec.name == name)
+        .ok_or_else(|| {
+            ActionError::new(name, ErrorCode::UnknownAction, "No such desktop action")
+        })?;
+    (definition.prepare)(params)
+        .map_err(|message| ActionError::new(name, ErrorCode::InvalidParams, message))
+}
