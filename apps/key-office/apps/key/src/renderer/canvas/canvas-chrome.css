@@ -1,0 +1,225 @@
+/* The canvas's chrome: the title bar, the floating tool palette and zoom, the Add popover, the
+   empty state and the overview. Key's UI type and sizes (docs/design/ui-standards.md); the
+   canvas's content (cards, text, shapes, ink, edges) is canvas-content.css and keeps its own. */
+.kx-canvas-chrome {
+  z-index: 10;
+}
+.kx-canvas-head {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100% - 24px);
+  padding: 4px 6px 4px 12px;
+  border: 1px solid var(--kx-line);
+  border-radius: var(--kx-radius-md);
+  background: var(--kx-bg-raised);
+  box-shadow: var(--kx-shadow-sm);
+  color: var(--kx-text-3);
+}
+.kx-canvas-title {
+  width: 260px;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--kx-text);
+  font: var(--kx-weight-semibold) var(--kx-font-size-body) var(--kx-font);
+  outline: none;
+}
+.kx-canvas-toolbar,
+.kx-canvas-zoom {
+  position: absolute;
+  bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border: 1px solid var(--kx-line);
+  border-radius: var(--kx-radius-lg);
+  background: var(--kx-bg-raised);
+  box-shadow: var(--kx-shadow-pop);
+}
+.kx-canvas-toolbar {
+  left: 50%;
+  transform: translateX(-50%);
+}
+.kx-canvas-zoom {
+  right: 16px;
+}
+/* Narrow panes: the tool palette moves to the leading edge and the zoom control stacks above
+   it, so the two never overlap (docs/design/ui-standards.md, responsive). */
+@container kx-canvas (max-width: 1000px) {
+  .kx-canvas-toolbar {
+    left: 16px;
+    max-width: calc(100% - 32px);
+    overflow-x: auto;
+    transform: none;
+    scrollbar-width: none;
+  }
+  .kx-canvas-zoom {
+    bottom: 68px;
+  }
+}
+.kx-canvas-toolbar button,
+.kx-canvas-zoom button {
+  display: grid;
+  place-items: center;
+  min-width: var(--kx-control-h);
+  height: var(--kx-control-h);
+  padding: 0 var(--kx-space-1_5);
+  border: 0;
+  border-radius: var(--kx-radius-md);
+  background: transparent;
+  color: var(--kx-text-2);
+  font: var(--kx-font-size-small) var(--kx-font);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.kx-canvas-toolbar button:hover:not(:disabled),
+.kx-canvas-zoom button:hover {
+  background: var(--kx-fill);
+  color: var(--kx-text);
+}
+.kx-canvas-toolbar button[aria-pressed="true"] {
+  background: var(--kx-accent-soft);
+  color: var(--kx-accent);
+}
+.kx-canvas-toolbar button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.kx-canvas-sep {
+  width: 1px;
+  height: 16px;
+  margin: 0 var(--kx-space-1);
+  background: var(--kx-line);
+}
+.kx-canvas-colors {
+  display: flex;
+}
+.kx-canvas-colors button {
+  min-width: 22px;
+  padding: 0;
+}
+.kx-canvas-colors span {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+}
+.kx-canvas-colors button[aria-pressed="true"] span {
+  box-shadow: 0 0 0 2px var(--kx-bg-raised), 0 0 0 3.5px var(--kx-accent);
+}
+.kx-canvas-zoom-value {
+  min-width: 48px;
+}
+.kx-canvas-add {
+  position: absolute;
+  bottom: 64px;
+  left: 50%;
+  width: min(420px, calc(100% - 32px));
+  transform: translateX(-50%);
+  overflow: hidden;
+  border: 1px solid var(--kx-line);
+  border-radius: var(--kx-radius-lg);
+  background: var(--kx-bg-raised);
+  box-shadow: var(--kx-shadow-pop);
+}
+.kx-canvas-add input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 12px 16px;
+  border: 0;
+  border-bottom: 1px solid var(--kx-line);
+  background: transparent;
+  color: var(--kx-text);
+  font: var(--kx-font-size-body) var(--kx-font);
+  outline: none;
+}
+.kx-canvas-add ul {
+  max-height: 300px;
+  margin: 0;
+  padding: 4px;
+  overflow: auto;
+  list-style: none;
+}
+.kx-canvas-add li button {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: var(--kx-radius-md);
+  background: transparent;
+  color: var(--kx-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.kx-canvas-add li button > svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--kx-text-3);
+}
+.kx-canvas-add li button[aria-selected="true"] {
+  background: var(--kx-fill);
+}
+.kx-canvas-add li button > span {
+  display: grid;
+  min-width: 0;
+}
+.kx-canvas-add-title {
+  overflow: hidden;
+  font-size: var(--kx-font-size-body);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.kx-canvas-add-hint,
+.kx-canvas-add-empty {
+  overflow: hidden;
+  color: var(--kx-text-3);
+  font-size: var(--kx-font-size-caption);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.kx-canvas-add-empty {
+  padding: 12px;
+}
+.kx-canvas-empty {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  margin: 0;
+  transform: translate(-50%, -50%);
+  color: var(--kx-text-3);
+  font-size: var(--kx-font-size-body);
+  pointer-events: none;
+}
+
+
+/* Overview */
+.kx-canvas-minimap {
+  position: absolute;
+  right: 12px;
+  bottom: 52px;
+  border-radius: var(--kx-radius-md);
+  background: var(--kx-bg-raised);
+  box-shadow: var(--kx-shadow-pop);
+  cursor: pointer;
+}
+.kx-canvas-minimap rect {
+  fill: var(--kx-fill-2);
+}
+.kx-canvas-minimap rect[data-type="item"] {
+  fill: var(--kx-accent-soft);
+}
+.kx-canvas-minimap rect[data-type="frame"] {
+  fill: var(--kx-fill);
+}
+.kx-canvas-minimap .kx-canvas-minimap-view {
+  fill: none;
+  stroke: var(--kx-accent);
+  stroke-width: 1.5px;
+}

@@ -16,6 +16,10 @@ contextBridge.exposeInMainWorld("key", {
     // A call made right after a click or key press is the user's: the host serves it first.
     ipcRenderer.invoke("key:invoke", command, args, workspaceId, navigator.userActivation?.isActive ? { ...(options as object | undefined), gesture: true } : options),
   workspaces: () => ipcRenderer.invoke("key:workspaces"),
+  // The kernel's plugin lifecycle (main/kernel/ipc.ts), for Settings › Plugins.
+  kernelStatus: () => ipcRenderer.invoke("key:kernel-status"),
+  kernelPlugins: () => ipcRenderer.invoke("key:kernel-plugins"),
+  setKernelPlugin: (id: string, on: boolean) => ipcRenderer.invoke("key:kernel-plugin-set", id, on),
   addWorkspace: () => ipcRenderer.invoke("key:add-workspace"),
   // The workspaces window (main/launcher.ts); "show" works from any window.
   launcher: (action: string, payload?: unknown) => ipcRenderer.invoke("key:launcher", action, payload),
@@ -26,6 +30,26 @@ contextBridge.exposeInMainWorld("key", {
   runViewCommand: (viewId: string, id: string) => ipcRenderer.invoke("key:run-view-command", viewId, id),
   runShellCommand: (id: string) => ipcRenderer.send("key:run-shell-command", id),
   syncCommands: (metadata: unknown) => ipcRenderer.send("key:commands", metadata),
+  // Sandboxed plugins' UI (main/plugin-runtime/ipc.ts): the shell mounts surfaces and draws the
+  // trees main relays; it never talks to a plugin's worker itself.
+  pluginUi: {
+    plugins: () => ipcRenderer.invoke("plugin-ui:plugins"),
+    mount: (surface: string, pluginId: string, render: string, props: unknown) => ipcRenderer.send("plugin-ui:mount", surface, pluginId, render, props),
+    update: (surface: string, props: unknown) => ipcRenderer.send("plugin-ui:update", surface, props),
+    unmount: (surface: string) => ipcRenderer.send("plugin-ui:unmount", surface),
+    event: (surface: string, handler: string, args: unknown[]) => ipcRenderer.send("plugin-ui:event", surface, handler, args),
+    action: (surface: string, name: string, params: unknown) => ipcRenderer.invoke("plugin-ui:action", surface, name, params),
+    menu: (pluginId: string, name: string, params: unknown) => ipcRenderer.invoke("plugin-ui:menu", pluginId, name, params),
+    restart: (pluginId: string) => ipcRenderer.send("plugin-ui:restart", pluginId),
+    settings: (pluginId: string, values?: unknown) => ipcRenderer.invoke("plugin-ui:settings", pluginId, values),
+    asset: (pluginId: string, path: string) => ipcRenderer.invoke("plugin-ui:asset", pluginId, path),
+    webview: (op: "show" | "move" | "close", id: string, payload?: unknown) => ipcRenderer.send("plugin-ui:webview", op, id, payload),
+    onMessage: (callback: (message: unknown) => void) => {
+      const listener = (_: unknown, message: unknown) => callback(message);
+      ipcRenderer.on("plugin-ui:message", listener);
+      return () => ipcRenderer.removeListener("plugin-ui:message", listener);
+    },
+  },
   localApi: {
     status: () => ipcRenderer.invoke("key:local-api-status"),
     configure: (configuration: unknown) => ipcRenderer.invoke("key:local-api-configure", configuration),
@@ -136,6 +160,7 @@ contextBridge.exposeInMainWorld("key", {
     if (
       ![
         "keyboard-settings-changed",
+        "plugin-state-changed",
         "tabs-changed",
         "global-overlay-frames",
         "zotero-syncing",

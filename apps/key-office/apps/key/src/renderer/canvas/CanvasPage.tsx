@@ -65,7 +65,8 @@ import {
   type Rect,
   type Viewport,
 } from "./model";
-import "./canvas.css";
+import "./canvas-content.css";
+import "./canvas-chrome.css";
 
 type Tool = "select" | "hand" | "text" | "rect" | "ellipse" | "frame" | "connector" | "pen";
 const TOOLS: { tool: Tool; icon: IconName; label: string; key: string }[] = [

@@ -194,6 +194,12 @@
   flex: 1 1 100%;
   margin-top: 8px;
 }
+/* Only the Tags chip: in the filter line, not a line of its own. */
+.kx-filter-bar:not([data-stacked]) > .kx-facet-bar[data-compact] {
+  order: 1;
+  flex: 0 1 auto;
+  margin-top: 0;
+}
 .kx-filter-bar[data-stacked] > .kx-filter-break {
   display: block;
 }
@@ -482,6 +488,11 @@
   font-size: var(--kx-font-size-caption);
   font-variant-numeric: tabular-nums;
 }
+.kx-row-status {
+  display: grid;
+  place-items: center;
+  width: 16px;
+}
 .kx-row-date {
   min-width: 74px;
   text-align: right;
@@ -489,7 +500,9 @@
 .kx-row-badge {
   display: inline-flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 4px;
+  min-width: 32px;
 }
 .kx-row-star {
   display: grid;

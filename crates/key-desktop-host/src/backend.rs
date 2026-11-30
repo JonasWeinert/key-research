@@ -41,6 +41,8 @@ mod hygiene;
 mod fill_commands;
 #[path = "workspace_settings.rs"]
 mod workspace_settings;
+#[path = "plugin_data_commands.rs"]
+mod plugin_data_commands;
 #[path = "reference_worker.rs"]
 mod reference_worker;
 #[path = "web_search/mod.rs"]

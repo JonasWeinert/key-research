@@ -65,8 +65,16 @@
   font-size: var(--kx-font-size-caption);
 }
 .kx-palette-foot kbd {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
   font: inherit;
   color: var(--kx-text-2);
+}
+.kx-palette-hint {
+  white-space: nowrap;
 }
 .kx-palette-modes {
   display: inline-flex;

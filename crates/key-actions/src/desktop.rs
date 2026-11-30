@@ -139,6 +139,8 @@ fn definitions() -> Vec<Definition> {
     definitions.extend(crate::inbox::definitions());
     definitions.extend(crate::find::definitions());
     definitions.extend(crate::scheduler::definitions());
+    // K2: plugin data, owned by the kernel.
+    definitions.extend(crate::plugin_data::definitions());
     definitions
 }
 pub fn desktop_catalogue() -> Catalogue {
@@ -156,8 +158,40 @@ pub fn desktop_routes() -> std::collections::BTreeMap<String, &'static str> {
 }
 
 /// Validate typed inputs before dispatching anything. There is no arbitrary command action.
+/// A call with no caller identity: actions that run as a plugin fail (see `prepare_as`).
 pub fn prepare(name: &str, params: Value) -> Result<PreparedCall, ActionError> {
+    prepare_as(name, params, None)
+}
+
+/// `prepare` with the plugin the call runs as, which main or the kernel stamps from the
+/// caller's identity (never the client). Actions that run as a plugin need one and get it
+/// as `callerPlugin`; other actions ignore it.
+pub fn prepare_as(
+    name: &str,
+    params: Value,
+    caller: Option<&crate::plugin_data::PluginCaller>,
+) -> Result<PreparedCall, ActionError> {
     let name = crate::resolve_alias(name);
+    let mut call = prepare_unstamped(name, params)?;
+    if crate::plugin_data::needs_plugin_caller(name) {
+        let caller = caller.ok_or_else(|| {
+            ActionError::new(
+                name,
+                ErrorCode::InvalidParams,
+                "This action runs as a plugin, and no plugin called it",
+            )
+        })?;
+        if let Some(args) = call.args.as_object_mut() {
+            args.insert(
+                crate::plugin_data::CALLER_ARG.into(),
+                Value::String(caller.as_str().into()),
+            );
+        }
+    }
+    Ok(call)
+}
+
+fn prepare_unstamped(name: &str, params: Value) -> Result<PreparedCall, ActionError> {
     let definition = definitions()
         .into_iter()
         .find(|d| d.spec.name == name)

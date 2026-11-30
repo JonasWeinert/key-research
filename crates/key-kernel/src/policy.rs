@@ -321,3 +321,50 @@ pub(crate) fn decide_granted(call: &Call, grant: &Grant, name: &str, params: &Va
     }
     Verdict::Allow
 }
+
+/// Plugin data (plugins.md §2.8, K2): a plugin's own `plugin.data.*` calls run as itself and
+/// need no permission (its data is its namespace); the target actions need the
+/// `pluginData {plugin, write}` permission for every other plugin they name. Only plugins use
+/// the own-data actions; the kernel's jobs (`upgrade.step`, `sweep`) are main's. `None`: not
+/// a plugin data call, or not this policy's to decide (the person, API clients' grants).
+pub fn plugin_data_verdict(call: &Call, name: &str, params: &Value, manifest: Option<&key_plugin_api::Manifest>) -> Option<Verdict> {
+    if !name.starts_with("plugin.data.") {
+        return None;
+    }
+    let own = key_actions::plugin_data::needs_plugin_caller(name);
+    let Caller::Plugin { plugin_id } = &call.caller else {
+        return (own && !call.caller.is_person()).then(|| refuse(403, "scope_denied", "Only a plugin uses its own data actions"));
+    };
+    if own {
+        return Some(Verdict::Allow);
+    }
+    let may = |other: &str, write: bool| {
+        other == plugin_id
+            || manifest.is_some_and(|m| {
+                m.permissions.iter().any(|r| matches!(&r.permission, key_plugin_api::Permission::PluginData { plugin, write: w } if plugin == other && (*w || !write)))
+            })
+    };
+    let named = |key: &str| params.get(key).and_then(Value::as_array).map(|a| a.iter().filter_map(Value::as_str).map(String::from).collect::<Vec<_>>());
+    let (plugins, write): (Vec<String>, bool) = match name {
+        "plugin.data.list" | "plugin.data.columns" => return Some(Verdict::Allow),
+        "plugin.data.export" => match named("plugins") {
+            Some(p) => (p, false),
+            None => return Some(refuse(403, "scope_denied", "Name the plugins whose data to export")),
+        },
+        "plugin.data.columnValues" => (named("keys").unwrap_or_default().iter().filter_map(|k| k.split_once('#').map(|(p, _)| p.to_string())).collect(), false),
+        "plugin.data.import" => (
+            params.pointer("/bundle/plugins").and_then(Value::as_array).into_iter().flatten().filter_map(|p| p.get("plugin").and_then(Value::as_str).map(String::from)).collect(),
+            true,
+        ),
+        "plugin.data.uninstall" | "plugin.data.delete" => (params.get("plugin").and_then(Value::as_str).map(String::from).into_iter().collect(), true),
+        _ => return Some(refuse(403, "scope_denied", "Only Key runs plugin data maintenance")),
+    };
+    if let Some(other) = plugins.iter().find(|p| !may(p, write)) {
+        let kind = if write { "write" } else { "read" };
+        return Some(refuse(403, "scope_denied", format!("This needs the pluginData permission to {kind} {other}'s data")));
+    }
+    if name == "plugin.data.delete" && !call.confirmed {
+        return Some(Verdict::Confirm { by: Asker::Key, reason: "destructive".into() });
+    }
+    Some(Verdict::Allow)
+}

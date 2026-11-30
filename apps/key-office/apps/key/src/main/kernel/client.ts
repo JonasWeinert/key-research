@@ -19,6 +19,8 @@ export interface KernelClientOptions {
   dataDir: string;
   /** The first-party manifests (plugins/first-party). */
   plugins: string;
+  /** Third-party plugin package folders in developer mode (K5): declared, off until enabled. */
+  packages?: string[];
   /** Where kernel.secrets keeps its file; secrets commands fail without it. */
   secretsDir?: string;
   secretsBackend?: "local" | "keychain";
@@ -29,6 +31,9 @@ export interface KernelClientOptions {
   /** Restart backoff, first and longest (ms). */
   backoff?: [number, number];
 }
+
+export interface PluginDataDeclaration { plugin: string; data: Record<string, unknown> }
+export interface DueJob { plugin: string; job: string; action: string; class: string }
 
 export class KernelUnavailableError extends Error {
   readonly code = KERNEL_UNAVAILABLE;
@@ -58,7 +63,7 @@ export class KernelClient {
   private process(): RustHost {
     if (this.host) return this.host;
     mkdirSync(this.options.dataDir, { recursive: true });
-    const args = ["--data-dir", this.options.dataDir, "--plugins", this.options.plugins];
+    const args = ["--data-dir", this.options.dataDir, "--plugins", this.options.plugins, ...(this.options.packages ?? []).flatMap((p) => ["--plugin-package", p])];
     if (this.options.secretsDir) args.push("--secrets-dir", this.options.secretsDir, "--secrets-backend", this.options.secretsBackend ?? "local");
     const host: RustHost = new RustHost({
       executable: this.options.executable, args, label: "Key's kernel",
@@ -155,10 +160,17 @@ export class KernelClient {
     await this.invoke("callers.close", { caller }).catch(() => undefined);
   }
   plugins(): Promise<{ plugins: PluginInfo[]; issues: { file: string; message: string }[] }> { return this.invoke("plugins.list"); }
+  /** The enabled plugins' data declarations (manifest `data`), for each workspace (K2). */
+  async dataDeclarations(): Promise<PluginDataDeclaration[]> { return (await this.invoke<{ declarations: PluginDataDeclaration[] }>("plugins.data")).declarations; }
+  /** Jobs the app-wide ledger says are due now; report each with `jobDone`. */
+  async dueJobs(): Promise<DueJob[]> { return (await this.invoke<{ jobs: DueJob[] }>("scheduler.jobs.due")).jobs; }
+  jobDone(plugin: string, job: string, ok: boolean): Promise<void> { return this.invoke("scheduler.jobs.done", { plugin, job, ok }); }
   async enable(id: string): Promise<string[]> { return (await this.invoke<{ enabled: string[] }>("plugins.enable", { id })).enabled; }
   async disable(id: string): Promise<string[]> { return (await this.invoke<{ disabled: string[] }>("plugins.disable", { id })).disabled; }
   activate(id: string): Promise<void> { return this.invoke("plugins.activate", { id }); }
   idle(id: string): Promise<void> { return this.invoke("plugins.idle", { id }); }
+  /** The ledger's activity; asking also ticks idle unload (`plugin.stateChanged` events follow). */
+  activity(): Promise<unknown> { return this.invoke("scheduler.activity.list"); }
   register(plugin: string, effect: KernelEffect): Promise<{ effects: KernelEffect[] }> { return this.invoke("plugins.register", { plugin, effect }); }
   seams(): Promise<{ seams: { seam: string; sealed: boolean; providers: { plugin: string }[]; consumers: string[] }[] }> { return this.invoke("seams.list"); }
   chooseProvider(seam: string, plugin: string): Promise<void> { return this.invoke("seams.choose", { seam, plugin }); }
