@@ -37,6 +37,16 @@ export interface Manifest {
   data?: DataDeclaration | null;
   scheduling?: SchedulerRequest | null;
   distribution?: Distribution | null;
+  /** First-party only: the actions, commands, source files and crates it owns (B1 item 19). */
+  owns?: Ownership | null;
+}
+
+/** Names exact or a `prefix.*`; paths repository-relative globs. */
+export interface Ownership {
+  actions?: string[];
+  commands?: string[];
+  paths?: string[];
+  crates?: string[];
 }
 
 export interface Publisher {
@@ -45,7 +55,8 @@ export interface Publisher {
   url?: string | null;
 }
 
-export type Layer = "core" | "app" | "user";
+/** `kernel` and `shell` are the always-on parts (org.key.kernel, org.key.shell), not plugins. */
+export type Layer = "core" | "app" | "user" | "kernel" | "shell";
 
 export type Runtime =
   | { kind: "declarative" }

@@ -117,6 +117,17 @@
               "type": "null"
             }
           ]
+        },
+        "owns": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Ownership"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "First-party only: the actions, commands, source files and crates this plugin owns in\nKey's code today (B1 item 19). Every one is owned by exactly one first-party manifest;\nthe layer lint reads `paths` and `crates` to place each file in its layer."
         }
       },
       "required": [
@@ -171,6 +182,16 @@
           "type": "string",
           "const": "user",
           "description": "Anything a user installs."
+        },
+        {
+          "type": "string",
+          "const": "kernel",
+          "description": "The always-on kernel (`org.key.kernel`). Not a plugin: it has a manifest so ownership\nand the layer lint cover it, and it cannot be switched off."
+        },
+        {
+          "type": "string",
+          "const": "shell",
+          "description": "The always-on shell (`org.key.shell`): frames, contribution points, the component kit."
         }
       ],
       "description": "Kernel and shell are not plugins: they are always on. Everything here can be switched off."
@@ -2248,6 +2269,37 @@
         "keyId",
         "value"
       ]
+    },
+    "Ownership": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "actions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "commands": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "paths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "crates": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "description": "What a first-party manifest owns. Names are exact, or a prefix ending in `.*`\n(`library.review.*`); paths are repository-relative globs (`*` within a segment, `**` across)."
     },
     "Node": {
       "type": "object",

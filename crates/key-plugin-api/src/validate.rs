@@ -120,7 +120,25 @@ impl Manifest {
             c.fail("version", "not semver");
         }
         c.req("keyApi".into(), &m.key_api);
-        if matches!(m.layer, Layer::Core | Layer::App) != c.first_party() {
+        if matches!(m.layer, Layer::Kernel | Layer::Shell)
+            && !matches!(m.id.as_str(), "org.key.kernel" | "org.key.shell")
+        {
+            c.fail(
+                "layer",
+                "only org.key.kernel and org.key.shell are the kernel and shell",
+            );
+        }
+        if m.owns.is_some() && !c.first_party() {
+            c.fail(
+                "owns",
+                "only first-party manifests describe what they own in Key's code",
+            );
+        }
+        if matches!(
+            m.layer,
+            Layer::Core | Layer::App | Layer::Kernel | Layer::Shell
+        ) != c.first_party()
+        {
             c.fail(
                 "layer",
                 "core and app plugins are exactly the first-party (org.key) ones",

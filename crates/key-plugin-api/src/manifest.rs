@@ -55,6 +55,26 @@ pub struct Manifest {
     pub scheduling: Option<SchedulerRequest>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub distribution: Option<Distribution>,
+    /// First-party only: the actions, commands, source files and crates this plugin owns in
+    /// Key's code today (B1 item 19). Every one is owned by exactly one first-party manifest;
+    /// the layer lint reads `paths` and `crates` to place each file in its layer.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub owns: Option<Ownership>,
+}
+
+/// What a first-party manifest owns. Names are exact, or a prefix ending in `.*`
+/// (`library.review.*`); paths are repository-relative globs (`*` within a segment, `**` across).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Ownership {
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub actions: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub commands: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub paths: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub crates: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -77,6 +97,11 @@ pub enum Layer {
     App,
     /// Anything a user installs.
     User,
+    /// The always-on kernel (`org.key.kernel`). Not a plugin: it has a manifest so ownership
+    /// and the layer lint cover it, and it cannot be switched off.
+    Kernel,
+    /// The always-on shell (`org.key.shell`): frames, contribution points, the component kit.
+    Shell,
 }
 
 /// How the plugin's code runs. Declarative plugins (themes, CSL styles, keymaps) run nothing.

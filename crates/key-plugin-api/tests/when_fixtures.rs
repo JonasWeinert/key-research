@@ -27,6 +27,9 @@ fn shared_when_fixtures_evaluate_the_same_in_rust() {
     for case in fixtures["equalities"].as_array().unwrap() {
         let object: BTreeMap<String, Value> =
             serde_json::from_value(case["object"].clone()).unwrap();
-        assert_eq!(When::from_equalities(&object).0, case["when"].as_str().unwrap());
+        assert_eq!(
+            When::from_equalities(&object).0,
+            case["when"].as_str().unwrap()
+        );
     }
 }
