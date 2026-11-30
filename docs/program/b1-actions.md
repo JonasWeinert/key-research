@@ -287,9 +287,11 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   ordered rule/AI proposals, evidence, token accounting, review guards and undo parity.
   Passed: all portable tests (including three run tests) and the real-host run test.
   Ten actions retain ordered deduplication, false edit values and sample/history rules.
-- [ ] 12t Add typed Rust fill cell provenance/refill/candidate actions.
+- [x] 12t Add typed Rust fill cell provenance/refill/candidate actions.
   Test: portable library_fill_cells closed/default/JSON/routes; real-host stale/edited
   marks, refill filters, keep/use-answer and journal undo parity.
+  Passed: all portable tests (including three cell/schema tests) and the real-host
+  provenance test. Eight actions disclose synchronisation side effects in their specs.
 - [ ] 12u Migrate fill recipe/review/cell controls' supported desktop calls.
   Test: real before/after actions-fill-views recipe/estimate/review/passages/error,
   cell provenance/refill controls; action/view/specimen regressions, full typecheck,

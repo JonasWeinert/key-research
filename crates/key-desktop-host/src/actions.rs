@@ -1223,6 +1223,141 @@ mod tests {
     }
 
     #[test]
+    fn actions_fill_cells_keep_provenance_refill_filters_values_and_journal_undo() {
+        with_action_host(|legacy, run| {
+            let a=run("library.source.create",json!({"source":{"kind":"reference","title":"Alpha","abstract":"n = 40","indexStatus":"metadata"}}))["id"].clone();
+            let b=run("library.source.create",json!({"source":{"kind":"reference","title":"Beta","abstract":"n = 90","indexStatus":"metadata"}}))["id"].clone();
+            let recipe = run(
+                "library.fill.recipe.save",
+                json!({"recipe":{"id":"cell-proof","property":"Count","shape":"number","method":"ai","instruction":"How many?","inputs":["abstract"],"onChange":"refill"}}),
+            );
+            let id = run(
+                "library.fill.run.create",
+                json!({"recipe":recipe,"ids":[a,b],"provider":"mock","model":"fixture"}),
+            )["id"]
+                .clone();
+            run("library.fill.run.next", json!({"runId":id}));
+            run(
+                "library.fill.run.answer",
+                json!({"runId":id,"sourceId":a,"content":"{\"value\":40,\"evidence\":[{\"passage\":\"P1\",\"quote\":\"n = 40\"}]}"}),
+            );
+            run(
+                "library.fill.run.answer",
+                json!({"runId":id,"sourceId":b,"content":"{\"value\":90}"}),
+            );
+            run("library.fill.run.review", json!({"runId":id,"all":true}));
+            assert_eq!(
+                run("library.fill.cell.get", json!({"id":a,"property":"Absent"})),
+                Value::Null
+            );
+            assert_eq!(run("library.fill.marks", json!({}))["cells"], json!({}));
+            run(
+                "library.source.edit",
+                json!({"ids":[a],"edit":{"patch":{"properties":{"Count":42}},"byHand":true}}),
+            );
+            let cell = run("library.fill.cell.get", json!({"id":a,"property":"Count"}));
+            assert_eq!(
+                cell,
+                legacy("store_fill_cell", json!({"id":a,"property":"Count"}))
+            );
+            assert_eq!(cell["value"], 40);
+            assert_eq!(cell["userValue"], 42);
+            assert_eq!(cell["current"], 42);
+            assert_eq!(cell["edited"], true);
+            assert_eq!(cell["evidence"][0]["verified"], true);
+            assert_eq!(cell["passages"][0]["label"], "Abstract");
+            run(
+                "library.source.update",
+                json!({"id":a,"patch":{"abstract":"n = 41"}}),
+            );
+            run(
+                "library.source.update",
+                json!({"id":b,"patch":{"abstract":"n = 91"}}),
+            );
+            assert!(run("library.fill.sync", json!({})).is_u64());
+            assert_eq!(
+                run("library.fill.sync", json!({})),
+                legacy("store_fill_sync", json!({}))
+            );
+            let marks = run("library.fill.marks", json!({}));
+            assert_eq!(marks, legacy("store_fill_marks", json!({})));
+            assert_eq!(marks["cells"][a.as_str().unwrap()]["Count"]["edited"], true);
+            assert_eq!(marks["cells"][b.as_str().unwrap()]["Count"]["stale"], true);
+            assert_eq!(
+                run("library.fill.sourceCells", json!({"id":a})),
+                legacy("store_fill_source_cells", json!({"id":a}))
+            );
+            assert_eq!(
+                run("library.fill.againIds", json!({"recipeId":recipe["id"]})),
+                json!([b])
+            );
+            assert_eq!(
+                run(
+                    "library.fill.againIds",
+                    json!({"recipeId":recipe["id"],"ids":[a,a],"includeEdited":true})
+                ),
+                json!([a])
+            );
+            assert_eq!(
+                run(
+                    "library.fill.againIds",
+                    json!({"recipeId":recipe["id"],"ids":[a],"includeEdited":false})
+                ),
+                json!([])
+            );
+            let candidates = run(
+                "library.fill.autoCandidates",
+                json!({"settleMs":-5,"limit":50}),
+            );
+            assert_eq!(
+                candidates,
+                legacy(
+                    "store_fill_auto_candidates",
+                    json!({"settleMs":0,"limit":50})
+                )
+            );
+            assert_eq!(candidates[0]["ids"], json!([b]));
+            assert_eq!(candidates[0]["again"], true);
+            let kept = run("library.fill.cell.keep", json!({"id":b,"property":"Count"}));
+            assert!(kept["entry"].is_object());
+            assert_eq!(
+                run("library.source.get", json!({"id":b}))["properties"]["Count"],
+                90
+            );
+            assert!(
+                run("library.fill.cell.get", json!({"id":b,"property":"Count"}))["stale"].is_null()
+            );
+            run("library.history.undo", json!({}));
+            assert_eq!(
+                run("library.fill.cell.get", json!({"id":b,"property":"Count"}))["stale"],
+                "inputs"
+            );
+            let restored = run(
+                "library.fill.cell.useAnswer",
+                json!({"id":a,"property":"Count"}),
+            );
+            assert!(restored["entry"].is_object());
+            assert_eq!(
+                run("library.source.get", json!({"id":a}))["properties"]["Count"],
+                40
+            );
+            assert_eq!(
+                run("library.fill.cell.get", json!({"id":a,"property":"Count"}))["edited"],
+                false
+            );
+            run("library.history.undo", json!({}));
+            assert_eq!(
+                run("library.source.get", json!({"id":a}))["properties"]["Count"],
+                42
+            );
+            assert_eq!(
+                run("library.fill.cell.get", json!({"id":a,"property":"Count"}))["value"],
+                40
+            );
+        });
+    }
+
+    #[test]
     fn actions_dispatch_metadata_reports_only_successful_normalized_host_calls() {
         let mut request = envelope(
             "library.source.refresh",

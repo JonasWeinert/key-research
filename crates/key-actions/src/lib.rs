@@ -4,6 +4,7 @@ mod contract;
 pub use contract::*;
 pub mod control;
 mod desktop;
+pub mod fill_cells;
 pub mod fill_recipes;
 pub mod fill_runs;
 pub mod formulas;
