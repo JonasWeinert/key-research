@@ -9,9 +9,9 @@ export function checkRequest(request: IncomingMessage, port: number): URL {
   for (const name of ["host", "authorization", "origin", "content-type", "content-length"]) {
     if (request.rawHeaders.filter((_, i) => i % 2 === 0 && request.rawHeaders[i].toLowerCase() === name).length > 1) return rejectRequest(400, "invalid_request", `Duplicate ${name} header`);
   }
-  const authority = `127.0.0.1:${port}`;
-  if (request.headers.host !== authority) return rejectRequest(403, "forbidden", "Invalid local API Host");
-  if (request.headers.origin !== undefined && request.headers.origin !== `http://${authority}`) return rejectRequest(403, "forbidden", "Invalid local API Origin");
+  const authority = port === 80 ? "127.0.0.1" : `127.0.0.1:${port}`;
+  if (request.headers.host !== authority && request.headers.host !== `127.0.0.1:${port}`) return rejectRequest(403, "forbidden", "Invalid local API Host");
+  if (request.headers.origin !== undefined && request.headers.origin !== `http://${authority}` && request.headers.origin !== `http://127.0.0.1:${port}`) return rejectRequest(403, "forbidden", "Invalid local API Origin");
   if (!request.url?.startsWith("/") || request.url.startsWith("//") || request.url.includes("#")) return rejectRequest(400, "invalid_request", "Use a local request path");
   const url = new URL(request.url, `http://${authority}`);
   if (url.host !== authority) return rejectRequest(400, "invalid_request", "Use a local request path");

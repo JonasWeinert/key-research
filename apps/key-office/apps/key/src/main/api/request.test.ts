@@ -3,6 +3,7 @@ import { bearer, checkRequest, readJson } from "./request";
 import { request } from "./http-testing";
 describe("local request boundary", () => {
   it("accepts exact loopback authority and refuses DNS rebinding, remote peers and browser origins", () => {
+    for (const host of ["127.0.0.1", "127.0.0.1:80"]) expect(checkRequest(request("", { host }), 80).host).toBe("127.0.0.1");
     expect(checkRequest(request(), 47616).pathname).toBe("/v1/actions");
     for (const headers of [{ host: "localhost:47616" }, { host: "evil.test:47616" }, { host: "127.0.0.1:47617" }, { origin: "null" }, { origin: "https://evil.test" }] as Record<string, string>[]) expect(() => checkRequest(request("", headers), 47616)).toThrow();
     const remote = request(); Object.assign(remote.socket, { remoteAddress: "192.168.1.1" }); expect(() => checkRequest(remote, 47616)).toThrow("Loopback");

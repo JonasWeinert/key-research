@@ -119,12 +119,12 @@ catalogues/fixtures; a deterministic drift check supports later B1 additions.
 Existing Node built-ins for HTTP, crypto and filesystem; React/Vite/Vitest (MIT),
 TypeScript and Playwright (Apache-2.0); existing esbuild (MIT) for the build-only
 reference generator. No new dependency for REST/auth/SSE/Settings.
-Official `@modelcontextprotocol/sdk` 1.27.1 is MIT, verified against its tagged
-[manifest](https://github.com/modelcontextprotocol/typescript-sdk/blob/v1.27.1/package.json)
-and [licence](https://github.com/modelcontextprotocol/typescript-sdk/blob/v1.27.1/LICENSE).
-Pin and lock it when installable; inspect its resolved dependency licences before adoption.
-Do not vendor or recreate the SDK. Current registry access fails DNS (`ENOTFOUND`), and no
-SDK is installed or cached. SDK-dependent items remain explicitly blocked until available.
+Official `@modelcontextprotocol/sdk` **1.32.2** is MIT, verified in its cached official
+package manifest and full licence. Its 73 added packages use MIT, BSD-2-Clause,
+BSD-3-Clause or ISC; the inspected names, exact versions and licences are recorded in
+`docs/api/sdk-dependencies.json`. Both workspace manifests pin it and the npm lock includes
+registry resolutions/integrity. Installed offline using an APFS-cloned writable npm cache
+under `/tmp`; the original cache was not modified. No vendored SDK or protocol replacement.
 
 ### Headless verification
 
@@ -141,6 +141,17 @@ Use focused typechecking/builds and preserve supplied Cargo target/profile varia
 
 ## Deviations
 
+- Whole third-party-notice regeneration also rewrote stale notices belonging to unrelated
+  streams. Kept that shared file intact and appended only 73 exact SDK dependency versions'
+  published licence texts with `scripts/sdk-notices.mjs`. The normal packaging command still
+  regenerates the complete notice set. The additive ledger covers nested versions that the
+  existing generator deduplicates by package name.
+
+- SDK 1.32.2 validates any present structured content against outputSchema even when
+  `isError:true`. Tool output schemas therefore describe an exclusive result/error object,
+  preserving exact action results under `result` and original errors under `error`. The
+  exhaustive SDK contract test caught this after `tools/list` cached the validators.
+
 - Inspecting Office source found `document.exportFor` declares `mutates: false` despite
   writing a file, and `document.close` discards unsaved recovery with the same false fact.
   B2 conservatively upgrades those two external discovery facts to writes without changing
@@ -156,9 +167,10 @@ Use focused typechecking/builds and preserve supplied Cargo target/profile varia
 - Main owns HTTP, secrets and routing policy per the B2 brief; domain logic/validation
   remains in the existing Rust/Office action implementations.
 - The existing B2 file was a skeleton. Item 0 replaces its placeholder checklist.
-- The SDK cannot currently be installed (registry DNS unavailable; no local cache).
-  Independent HTTP, security, events, Settings and generation work proceeds. No fabricated
-  SDK tests or hand-written MCP transport substitute will be counted as passing.
+- The first scoped npm-cache search missed existing entries. A broader inventory found an
+  older global SDK and the current 1.32.2 cached tarball/installation metadata. Registry DNS
+  still fails; cloning the cache to a writable temporary directory allowed a normal offline
+  install. This resolved the SDK blocker in this same run, and items 10–12 were resumed.
 
 ## Checklist
 
@@ -182,18 +194,12 @@ Use focused typechecking/builds and preserve supplied Cargo target/profile varia
   Test: `main/api/settings.test.ts` and `renderer/LocalApiSettings.test.tsx`.
 - [x] 9 Generate all MCP tool definitions and result/error adapters from the catalogue.
   Test: `main/api/tools.test.ts` (all fixtures, uniqueness, annotations, exact schemas).
-- [ ] 10 Install the official MIT MCP SDK and serve authenticated streamable HTTP.
+- [x] 10 Install the official MIT MCP SDK and serve authenticated streamable HTTP.
   Test: `main/api/mcp.test.ts` using SDK clients and in-memory HTTP streams.
-  BLOCKED: Official SDK is absent and npm registry DNS fails (`ENOTFOUND`); no SDK
-  client/transport contract can be run in this sandbox.
 - [ ] 11 Add the `key-mcp` stdio launcher connecting to the running app.
   Test: `packages/key-mcp` launcher tests (SDK stdio, token handling, shutdown and errors).
-  BLOCKED: Requires the same unavailable official SDK as item 10. No replacement
-  stdio protocol implementation is being substituted.
 - [ ] 12 Prove every live catalogue action reachable through REST and SDK MCP identically.
   Test: `main/api/contracts.test.ts` (all names, unknown/closed params, scope/routing parity).
-  BLOCKED: SDK MCP transport is unavailable (item 10). REST and pure tool-adapter
-  parity tests pass, but do not prove SDK transport reachability.
 - [x] 13 Generate API/MCP reference and B3 connection instructions deterministically.
   Test: `scripts/api-reference.test.mjs` and generation drift check.
 - [ ] 14 Build, capture and personally inspect Settings specimens in both themes.

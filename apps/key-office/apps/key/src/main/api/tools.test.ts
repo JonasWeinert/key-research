@@ -16,7 +16,7 @@ describe("catalogue MCP adapters", () => {
       const spec = source.actions[index]; expect(tool.name).toBe(spec.name); expect(tool.description).toBe(spec.description); expect(tool.inputSchema).toEqual(spec.params);
       expect(tool.outputSchema.properties.result).toEqual(spec.result); expect(tool.annotations).toEqual({ readOnlyHint: !spec.mutates, destructiveHint: spec.mutates });
     }
-    tools[0].inputSchema.type = "corrupted"; expect(source.actions[0].params.type).toBe("object");
+    (tools[0].inputSchema as Record<string, unknown>).type = "corrupted"; expect(source.actions[0].params.type).toBe("object");
     expect(() => catalogueTools({ version: 1, actions: [source.actions[0], source.actions[0]] })).toThrow("Duplicate");
   });
   it("wraps scalar, null, array and object results with no information loss", () => {

@@ -10,6 +10,7 @@ import { ApiHttpHandler } from "./http";
 import { OfficeScope } from "./office-scope";
 import { LocalApiServer } from "./server";
 import { ApiSettings } from "./settings";
+import { ApiMcp } from "./mcp";
 import { ApiWriteApproval } from "./approval";
 export interface LocalApiRuntimeOptions {
   directory: string;
@@ -29,6 +30,8 @@ export class LocalApiRuntime {
   readonly handler: ApiHttpHandler;
   readonly server: LocalApiServer;
   readonly settings: ApiSettings;
+  readonly mcp: ApiMcp;
+  private stopMcpRevocations: () => void;
   constructor(options: LocalApiRuntimeOptions) {
     this.credentials = new ApiCredentials(join(options.directory, "clients.json"));
     this.events = new ApiEvents(this.credentials, 256, 64 * 1024, options.workspaceExists);
@@ -40,11 +43,13 @@ export class LocalApiRuntime {
       changed: (workspaceId, name) => this.events.change(workspaceId, name),
       completed: (clientId, workspaceId, action, reply) => this.events.completed(clientId, workspaceId, action, reply),
     });
-    this.handler = new ApiHttpHandler({ credentials: this.credentials, actions: this.actions, events: this.events });
-    this.server = new LocalApiServer({ file: join(options.directory, "settings.json"), handler: this.handler, create: options.createServer, disconnect: () => this.events.disconnect() });
+    this.mcp = new ApiMcp(this.actions);
+    this.stopMcpRevocations = this.credentials.onRevoked(id => this.mcp.revoke(id));
+    this.handler = new ApiHttpHandler({ credentials: this.credentials, actions: this.actions, events: this.events, mcp: (id, workspaceId, request, response) => this.mcp.handle(id, workspaceId, request, response) });
+    this.server = new LocalApiServer({ file: join(options.directory, "settings.json"), handler: this.handler, create: options.createServer, disconnect: () => { this.events.disconnect(); this.mcp.disconnect(); } });
     this.settings = new ApiSettings(this.server, this.credentials);
   }
   async start(): Promise<void> { await this.credentials.list(); await this.server.start(); }
   changed(workspaceId: string, name: string): void { this.events.change(workspaceId, name); }
-  async stop(): Promise<void> { await this.server.stop(); this.events.stop(); this.office.reset(); }
+  async stop(): Promise<void> { await this.server.stop(); this.events.stop(); this.mcp.disconnect(); this.stopMcpRevocations(); this.office.reset(); }
 }

@@ -7,7 +7,7 @@ Catalogue version: **1**. Actions/tools: **181**.
 
 Every action uses `POST /v1/actions/<name>?workspaceId=<id>`. The JSON body matches its input schema.
 Full input/result schemas are in [catalogue.json](catalogue.json); generated MCP definitions are in [mcp-tools.json](mcp-tools.json).
-MCP transport installation is still blocked; the definitions do not imply a running MCP endpoint.
+Authenticated MCP streamable HTTP and the stdio launcher share these tools; see the connection instructions.
 
 | Action / MCP tool | Target | Access | Description |
 | --- | --- | --- | --- |
