@@ -304,3 +304,56 @@ fn history_is_sealed_and_os_services_are_kernel_seams() {
             .any(|i| i.contains("kernel.history is sealed"))
     );
 }
+
+#[test]
+fn file_dialogs_and_drag_out_are_sealed_others_replaceable() {
+    for sealed in ["os.dialogs", "os.dragOut"] {
+        assert!(key_plugin_api::is_sealed(sealed), "{sealed}");
+        let mut value = example("springer-extractor");
+        value["provides"] = json!([{ "seam": sealed, "version": "1.0.0" }]);
+        value["permissions"][0]["permission"]["seams"] = json!([sealed]);
+        assert!(
+            issues(value)
+                .iter()
+                .any(|i| i.contains(&format!("{sealed} is sealed"))),
+            "{sealed}"
+        );
+    }
+    for open in [
+        "os.share",
+        "os.mail",
+        "os.notifications",
+        "os.files",
+        "os.services",
+    ] {
+        assert!(!key_plugin_api::is_sealed(open), "{open}");
+        let mut value = example("springer-extractor");
+        value["provides"] = json!([{ "seam": open, "version": "1.0.0" }]);
+        value["permissions"][0]["permission"]["seams"] = json!([open]);
+        assert_eq!(issues(value), Vec::<String>::new(), "{open}");
+    }
+}
+
+/// The TS package mirrors the sealed set.
+#[test]
+fn ts_sealed_seams_match_rust() {
+    let ts = std::fs::read_to_string(docs().join("ts/src/index.ts")).unwrap();
+    let list = ts
+        .split("export const SEALED_SEAMS = [")
+        .nth(1)
+        .and_then(|r| r.split("] as const").next())
+        .expect("SEALED_SEAMS in index.ts");
+    let mut from_ts: Vec<&str> = list
+        .split(',')
+        .map(|x| x.trim().trim_matches('"'))
+        .filter(|x| !x.is_empty())
+        .collect();
+    let mut from_rust: Vec<&str> = key_plugin_api::SEAMS
+        .iter()
+        .filter(|s| s.sealed)
+        .map(|s| s.id)
+        .collect();
+    from_ts.sort();
+    from_rust.sort();
+    assert_eq!(from_ts, from_rust);
+}

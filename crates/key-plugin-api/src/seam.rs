@@ -71,7 +71,9 @@ use Cardinality::{Chain, Multi, Single};
 /// The user's decision (2026-11-30): sealed seams are secrets and credentials, scheduler and
 /// allocation, plugin and permission manager, store integrity, sync conflict resolution,
 /// signing and updates, and the audit log. Undo and history were added on 2026-11-30 (Q6):
-/// plugins observe them (`history.changed`) but never provide or intercept them.
+/// plugins observe them (`history.changed`) but never provide or intercept them. File and
+/// folder dialogs and drag-out were sealed the same day: a replacement would see every file
+/// the user picks or drags. Plugins still call them with the `os` permission.
 pub const SEAMS: &[SeamDefinition] = &[
     seam("kernel.secrets", Single, true, "kernel"),
     seam("kernel.scheduler", Single, true, "kernel"),
@@ -85,15 +87,16 @@ pub const SEAMS: &[SeamDefinition] = &[
     // Open kernel seams: replaceable, interceptable.
     seam("kernel.sync.transport", Single, false, "kernel"),
     seam("kernel.settings.storage", Single, false, "kernel"),
-    // Native OS interfaces (Q12): kernel services in Rust, the default provider of each;
-    // reached through the `os` permission. Window-bound presentation (sheets, drag sessions)
+    // Native OS interfaces (Q12): kernel services in Rust, reached through the `os`
+    // permission. Dialogs and drag-out are sealed; the others keep the kernel as default
+    // provider and accept replacements. Window-bound presentation (sheets, drag sessions)
     // is drawn by a thin adapter in main; policy, handles and audit stay in Rust.
     seam("os.share", Single, false, "kernel"),
     seam("os.mail", Single, false, "kernel"),
     seam("os.notifications", Single, false, "kernel"),
-    seam("os.dialogs", Single, false, "kernel"),
+    seam("os.dialogs", Single, true, "kernel"),
     seam("os.files", Single, false, "kernel"),
-    seam("os.dragOut", Single, false, "kernel"),
+    seam("os.dragOut", Single, true, "kernel"),
     seam("os.services", Single, false, "kernel"),
     // Core plugin seams.
     seam("pdf.renderer", Single, false, "org.key.pdf"),
