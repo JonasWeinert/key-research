@@ -9,6 +9,7 @@ import { Icon, type IconName } from "./icons";
 import { COVER_COLORS, COVER_GRADIENTS, PAGE_ICONS, coverBackground, type PageAppearance } from "./page-appearance";
 import "./item-page.css";
 import { useDismiss } from "@key-reader/ui/dismiss";
+import { useAnchoredOverlay } from "@key/design-system/anchored";
 
 export type ItemKind = "note" | "source" | "record" | "person" | "venue" | "topic" | "tag";
 
@@ -189,9 +190,18 @@ function PageDetails({ summary, children }: { summary?: ReactNode; children: Rea
 
 /** A popover that closes on an outside press, scrolling away or Escape (ui/dismiss). */
 /** A small popover under its anchor, closed like any other overlay. */
-export function Popover({ onClose, className, children }: { onClose: () => void; className?: string; children: ReactNode }) {
+export function Popover({ onClose, className, children, anchor }: { onClose: () => void; className?: string; children: ReactNode; anchor?: Element | null }) {
   const ref = useRef<HTMLDivElement>(null);
-  useDismiss(true, { refs: [ref], onDismiss: onClose });
+  // Hangs from the button that opened it (it has focus after the click), else its container.
+  const [target, setTarget] = useState<Element | null>(anchor ?? null);
+  useLayoutEffect(() => {
+    if (target) return;
+    const parent = ref.current?.parentElement;
+    const active = document.activeElement;
+    setTarget(active instanceof HTMLElement && parent?.contains(active) && active.matches("button, [role='button']") ? active : (parent ?? null));
+  }, [target]);
+  useAnchoredOverlay(!!target, ref, target);
+  useDismiss(true, { refs: [ref], onDismiss: onClose, anchor: () => target });
   return (
     <div ref={ref} className={`kx-page-popover ${className ?? ""}`} role="dialog">
       {children}

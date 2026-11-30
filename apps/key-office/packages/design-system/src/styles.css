@@ -544,3 +544,16 @@
   gap: var(--key-ui-space-2);
   min-width: 0;
 }
+
+/* Anchored overlays (anchored.ts) are lifted into the top layer with the Popover API. Undo the
+   browser's popover box (centred, bordered, canvas-coloured) at zero specificity, so each
+   overlay's own stylesheet decides how it looks, as it did before it was lifted. */
+:where([data-floating][popover]) {
+  inset: auto;
+  margin: 0;
+  border: 0;
+  padding: 0;
+  overflow: visible;
+  color: inherit;
+  background: none;
+}

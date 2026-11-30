@@ -2,6 +2,7 @@ import React, { lazy, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import "./chrome-tokens.css";
 import { openLayers, trackDetailsMenus } from "@key-reader/ui/dismiss";
+import { anchorDetailsMenus } from "@key/design-system/anchored";
 import App from "./App";
 import { shellUi } from "./actions-shell";
 import { preloadNoteEditorWhenIdle } from "./note-editor";
@@ -38,6 +39,8 @@ if (location.hash !== "#show") installAutoCorrect();
 if (location.hash !== "#capture" && location.hash !== "#show") void registerSandboxedPlugins();
 // <details> menus close like every other overlay (outside press, scrolling away, Escape).
 trackDetailsMenus("details.kx-menu, details.key-library-tools-menu");
+// …and hang from their summary: flipped at the window's edge, kept on screen, following it.
+anchorDetailsMenus();
 (window as unknown as { __keyOpenOverlays?: () => number }).__keyOpenOverlays = openLayers;
 // The note editor is out of the startup bundle; fetch it once the shell has settled so the
 // first note or source page shows its editor at once, without shifting the page.

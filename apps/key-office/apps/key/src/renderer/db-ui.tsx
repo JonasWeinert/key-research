@@ -1,7 +1,8 @@
 // Small pieces the database search screens share: an anchored popover, a menu of choices,
 // counts written for people.
-import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { liveAnchor, useAnchoredOverlay, type Placement } from "@key/design-system/anchored";
 import { useDismiss } from "@key-reader/ui/dismiss";
 import { Icon } from "./icons";
 
@@ -16,17 +17,14 @@ export function countText(n: number | null | undefined, exact = true) {
 export const plural = (n: number, one: string, many = `${one}s`) => `${numberFormat.format(n)} ${n === 1 ? one : many}`;
 
 /** A popover under (or above) an anchor that closes on an outside press, scrolling away or Escape. */
-export function Popover({ anchor, onClose, children, className = "", label, width = 300 }: { anchor: DOMRect; onClose: () => void; children: ReactNode; className?: string; label: string; width?: number }) {
+export function Popover({ anchor, onClose, children, className = "", label, width = 300, placement }: { anchor: DOMRect | Element; onClose: () => void; children: ReactNode; className?: string; label: string; width?: number; placement?: Placement }) {
   const box = useRef<HTMLDivElement>(null);
-  useDismiss(true, { refs: [box], onDismiss: onClose });
-  const [style, setStyle] = useState<CSSProperties>({ left: anchor.left, top: anchor.bottom + 4, width, visibility: "hidden" });
-  useLayoutEffect(() => {
-    const height = box.current?.offsetHeight ?? 0;
-    const below = anchor.bottom + 4 + height < innerHeight - 8;
-    setStyle({ left: Math.max(8, Math.min(anchor.left, innerWidth - width - 8)), top: below ? anchor.bottom + 4 : Math.max(8, anchor.top - height - 4), width });
-  }, [anchor, width]);
+  // Callers keep the trigger's rect; hang from the trigger itself so the popover follows it.
+  const live = useMemo(() => (anchor instanceof Element ? anchor : liveAnchor(anchor)), [anchor]);
+  useDismiss(true, { refs: [box], onDismiss: onClose, anchor: () => (live instanceof Element ? live : null) });
+  useAnchoredOverlay(true, box, live, { placement });
   return createPortal(
-    <div ref={box} className={`kx-menu-popover kx-db-popover ${className}`} role="dialog" aria-label={label} style={style}>
+    <div ref={box} className={`kx-menu-popover kx-db-popover ${className}`} role="dialog" aria-label={label} style={{ width }}>
       {children}
     </div>,
     document.body,

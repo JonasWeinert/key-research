@@ -8,6 +8,7 @@ import { useOverlayFrames } from "./overlay-frames";
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useDismiss } from "@key-reader/ui/dismiss";
+import { useAnchoredOverlay } from "@key/design-system/anchored";
 import "./status-bar.css";
 import { Icon, isIconName, type IconName } from "./icons";
 import { ProgressRing } from "./progress-ring";
@@ -163,16 +164,11 @@ function StatusPopover({ anchor, label, onClose, children }: { anchor: HTMLEleme
   const anchorRef = useRef<HTMLElement | null>(anchor);
   anchorRef.current = anchor;
   useDismiss(true, { refs: [box, anchorRef], onDismiss: onClose, scroll: false });
-  const [left, setLeft] = useState<number>();
   // Native views (a PDF, a web page) draw above the shell: while the popover is open they
   // stand still as pictures, as under the drawer, so it can hang over them.
   const frames = useOverlayFrames("status-popover");
-  useLayoutEffect(() => {
-    const width = box.current?.offsetWidth ?? 0;
-    const rect = anchor.getBoundingClientRect();
-    // Under the item's leading edge, inside the window.
-    setLeft(Math.max(8, Math.min(rect.left, innerWidth - width - 8)));
-  }, [anchor]);
+  // Above the item, its leading edge on the item's, inside the window.
+  useAnchoredOverlay(true, box, anchor, { placement: "top-start", gap: 6 });
   return createPortal(
     <>
       {frames.map((frame) => (
@@ -185,7 +181,7 @@ function StatusPopover({ anchor, label, onClose, children }: { anchor: HTMLEleme
           style={{ left: frame.x, top: frame.y, width: frame.width, height: frame.height }}
         />
       ))}
-      <div ref={box} className="kx-status-popover" role="dialog" aria-label={label} style={{ left: left ?? -9999, bottom: STATUS_BAR_HEIGHT + 6 }}>
+      <div ref={box} className="kx-status-popover" role="dialog" aria-label={label}>
         {children}
       </div>
     </>,

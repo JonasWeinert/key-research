@@ -313,7 +313,13 @@
   position: fixed;
   right: auto;
   z-index: 60;
+  /* As wide as its longest item, never the rest of the window (a hint wraps instead). */
+  width: max-content;
   min-width: 190px;
+  max-width: 320px;
+}
+.kx-context-menu .kx-menu-hint {
+  white-space: normal;
 }
 .kx-menu-popover > button:disabled {
   opacity: 0.4;

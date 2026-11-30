@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useDismiss } from "@key-reader/ui/dismiss";
+import { liveAnchor, useAnchoredOverlay } from "@key/design-system/anchored";
 import { ContextMenu } from "./DatabaseView";
 import { Icon, type IconName } from "./icons";
 import { toast } from "./item-actions";
@@ -256,7 +257,11 @@ function SourcePicker({ invoke, workspaceId, anchor, exclude, onPick, onClose }:
   const [text, setText] = useState("");
   const [found, setFound] = useState<Source[]>([]);
   const [at, setAt] = useState(0);
-  useDismiss(true, { refs: [box], onDismiss: onClose });
+  // Hangs from the "Add related…" button the rect was measured from: flips above it near the
+  // bottom of the page and follows it as the page scrolls.
+  const [target] = useState(() => liveAnchor(anchor));
+  useAnchoredOverlay(true, box, target);
+  useDismiss(true, { refs: [box], onDismiss: onClose, anchor: () => (target instanceof Element ? target : null) });
   useEffect(() => {
     let live = true;
     const timer = setTimeout(
@@ -277,7 +282,7 @@ function SourcePicker({ invoke, workspaceId, anchor, exclude, onPick, onClose }:
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [invoke, workspaceId, text]);
   return createPortal(
-    <div ref={box} className="kx-menu-popover kx-related-picker" role="dialog" aria-label="Add a related source" style={{ left: Math.max(8, Math.min(anchor.left, innerWidth - 368)), top: anchor.bottom + 4 }}>
+    <div ref={box} className="kx-menu-popover kx-related-picker" role="dialog" aria-label="Add a related source">
       <input
         autoFocus
         className="kx-related-picker-field"
