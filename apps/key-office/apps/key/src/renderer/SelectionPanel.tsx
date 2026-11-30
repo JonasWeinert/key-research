@@ -375,7 +375,7 @@ function LibrarySelection({
                   title="Look the selection up in OpenAlex: authors, journal, topics, funding and citations"
                   onClick={() =>
                     void attempt("Looking up…", async () => {
-                      const count = await invoke<number>("store_enrich", { ids }, workspaceId);
+                      const count = await libraryAction("library.source.enrich", { ids, workspaceId });
                       return `Looking up ${plural(count, "source")} in OpenAlex`;
                     })
                   }

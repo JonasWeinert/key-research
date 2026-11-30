@@ -90,7 +90,7 @@ export function createActionSpecimenHost() {
       actionCalls.push(structuredClone({ name, params, options }));
       // Fixture adapter only. Production routes and schemas come from the Rust catalogue.
       const commands: Record<string, string> = {
-        "library.properties.list": "workspace_attributes", "library.source.get": "store_source", "library.source.list": "store_sources", "library.facets": "store_facets",
+        "library.source.graph": "store_source_graph", "library.source.refresh": "store_refresh", "library.source.enrich": "store_enrich", "library.properties.list": "workspace_attributes", "library.source.get": "store_source", "library.source.list": "store_sources", "library.facets": "store_facets",
         "library.source.search": "store_search", "library.source.create": "store_create", "library.source.update": "store_update",
         "library.source.trash": "store_trash", "library.source.delete": "store_delete", "library.index.prioritize": "store_index_priority",
         "library.index.status": "store_status", "library.index.control": "store_index_control", "library.collection.list": "store_collections",
@@ -106,7 +106,7 @@ export function createActionSpecimenHost() {
         unexpected.push(`action:${name}`); throw Error(`Unmocked specimen action: ${name}`);
       }
       const { workspaceId, ...args } = params;
-      return key.invoke<T>(commands[name], args, workspaceId as string);
+      return key.invoke<T>(commands[name], name === "library.source.refresh" ? { ...args, kind: "source" } : args, workspaceId as string);
     },
     on: (event: string, callback: (payload: unknown) => void) => {
       const set = listeners.get(event) ?? new Set(); listeners.set(event, set); set.add(callback);

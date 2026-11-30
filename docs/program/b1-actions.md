@@ -294,6 +294,10 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   Test: real `actions-lookup-views.test.tsx` before/after cached source/graph load,
   explicit lookup/reload and error behavior; selection lookup counts, existing action/
   hygiene/view/specimen regressions, full typecheck/theme/build and reviewer pixel diff.
+  AWAITING DIFF: three real SourcePage cases and the selection lookup case passed on
+  legacy controls, then all 56 focused renderer cases passed after migration. Full
+  typecheck, Electron bundle and static main-view build passed. No CSS, labels or
+  rendered structure changed; cached refresh still schedules its 2.5-second reload.
 - [ ] 12 Migrate remaining shell/library/notes commands and controls to catalogue calls.
   Test: focus/remap/selection/note suites, undo/indexing tests and pixel diff (3b, 11).
 - [ ] 13 Migrate files/terminal/media/import/citation controls, adding their Rust specs.

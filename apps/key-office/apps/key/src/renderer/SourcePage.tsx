@@ -159,7 +159,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
   );
   const loadGraph = useCallback(
     () =>
-      invoke<SourceGraph>("store_source_graph", { id: sourceId }, workspaceId)
+      libraryAction("library.source.graph", { id: sourceId, workspaceId })
         .then(setGraph)
         .catch(() => {}),
     [invoke, workspaceId, sourceId],
@@ -190,7 +190,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
     void loadSource();
     void loadGraph();
     // Cached counts (citations, FWCI) are fetched again when old; the host decides.
-    void invoke<(Source & { refreshing?: boolean }) | null>("store_refresh", { kind: "source", id: sourceId }, workspaceId)
+    void libraryAction("library.source.refresh", { id: sourceId, workspaceId })
       .then((s) => {
         if (!s) return;
         setSource(s);
@@ -405,7 +405,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
   const enrich = async () => {
     setError("");
     try {
-      await invoke("store_enrich", { ids: [sourceId] }, workspaceId);
+      await libraryAction("library.source.enrich", { ids: [sourceId], workspaceId });
       await loadSource();
     } catch (e) {
       setError(String(e));
