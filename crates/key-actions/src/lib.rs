@@ -5,6 +5,8 @@ pub mod analysis;
 pub mod canvases;
 pub mod reviews;
 pub mod source_details;
+pub mod inbox;
+pub mod find;
 mod contract;
 pub use contract::*;
 pub mod control;

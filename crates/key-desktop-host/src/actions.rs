@@ -2211,6 +2211,66 @@ mod tests {
             assert_eq!(missing, json!({"tags":[],"collections":[],"properties":{}}));
         });
     }
+    // Item 12: the selection inbox, search everywhere and the scholarly lookup.
+    #[test]
+    fn actions_inbox_find_and_lookup_answer_like_the_legacy_commands_on_the_real_host() {
+        with_workspace_action_host(false, |_, legacy, reply| {
+            let run = |action: &str, params: Value| {
+                let result = reply(action, params);
+                assert_eq!(result["ok"], true, "{action}: {result}");
+                result["result"].clone()
+            };
+            let work = |n: u32| json!({"provider":"openalex","providerId":format!("W{n}"),"title":format!("Attention over long sequences {n}"),"authors":["A B"],"year":2025,"doi":format!("10.7/long{n}"),"ids":{"openalex":format!("W{n}")},"key":format!("doi:10.7/long{n}"),"foundBy":["openalex"],"rank":0,"landingUrl":null});
+            let works = json!({"works":[work(1),work(2)]});
+            assert_eq!(run("library.inbox.state", works.clone()), legacy("inbox_state", works.clone()));
+            assert_eq!(run("library.inbox.state", works.clone())[0]["state"], "none");
+            // Saving: the typed save and the legacy save keep their works alike.
+            let origin = json!({"kind":"reader","label":"a cited work","sourceId":null});
+            let typed = run("library.inbox.save", json!({"work":work(1),"origin":origin}));
+            let old = legacy("inbox_save", json!({"work":work(2),"origin":origin}));
+            assert_eq!((typed["state"].clone(), typed["existed"].clone()), (old["state"].clone(), old["existed"].clone()));
+            assert_eq!(typed["state"], "inbox", "{typed}");
+            assert_eq!(run("library.inbox.save", json!({"work":work(1)}))["existed"], true);
+            let states = run("library.inbox.state", works.clone());
+            assert_eq!(states, legacy("inbox_state", works));
+            let ids: Vec<String> = states.as_array().unwrap().iter().map(|s| s["itemId"].as_str().unwrap().to_string()).collect();
+            let both = |action: &str, command: &str, args: Value| {
+                let answer = run(action, args.clone());
+                assert_eq!(answer, legacy(command, args), "{action}");
+                answer
+            };
+            both("library.inbox.overview", "inbox_selection_overview", json!({"ids":ids}));
+            assert_eq!(both("library.inbox.works", "inbox_works", json!({"ids":ids})).as_array().unwrap().len(), 2);
+            // Adding into a collection, then taking the add back.
+            let collection = run("library.collection.create", json!({"name":"From the Inbox"}))["id"].as_str().unwrap().to_string();
+            let added = run("library.inbox.add", json!({"ids":[ids[0]],"collections":[collection]}));
+            assert_eq!(added["added"].as_array().unwrap().len(), 1, "{added}");
+            assert_eq!(run("library.inbox.state", json!({"works":[work(1)]}))[0]["state"], "library");
+            assert_eq!(run("library.inbox.addUndo", json!({"added":added["added"]})), json!(1));
+            assert_eq!(run("library.inbox.state", json!({"works":[work(1)]}))[0]["state"], "inbox");
+            let legacy_added = legacy("inbox_add", json!({"ids":[ids[1]]}));
+            assert_eq!(legacy_added["added"].as_array().unwrap().len(), 1);
+            assert_eq!(run("library.inbox.add", json!({"ids":[ids[1]],"collections":[]}))["skipped"][0]["reason"], legacy("inbox_add", json!({"ids":[ids[1]]}))["skipped"][0]["reason"]);
+            // Search everywhere: every caller's shape answers as the legacy command does.
+            run("library.note.save", json!({"title":"Sleep spindles","body":"Spindles and recall"}));
+            run("library.source.create", json!({"source":{"kind":"reference","title":"Sleep and memory","indexStatus":"metadata"}}));
+            for args in [
+                json!({"text":"sleep","kinds":null,"titlesOnly":false,"limit":null,"filters":[],"phase":"titles"}),
+                json!({"text":"sleep","kinds":["note"],"titlesOnly":true,"limit":4,"filters":[]}),
+                json!({"text":"sleep","counted":true,"limit":30,"filters":[],"item":null,"show":[]}),
+                json!({"text":"row","kinds":["record"],"phase":"titles","limit":60}),
+                json!({}),
+            ] {
+                let found = both("library.find", "store_find", args.clone());
+                assert!(found["titles"].is_array(), "{found}");
+            }
+            assert!(both("library.find", "store_find", json!({"text":"sleep","phase":"titles"}))["titles"].to_string().contains("Sleep spindles"));
+            // The lookup fails as the legacy command does for a resource it cannot use.
+            let failed = reply("library.scholarly.lookup", json!({"resource":""}));
+            assert_eq!(failed["error"]["code"], "execution_failed");
+            assert!(failed["error"]["message"].as_str().unwrap().contains("No usable DOI or title"), "{failed}");
+        });
+    }
     // Item 15: reviews keep their handlers, journal and reads, by explicit review id.
     #[test]
     fn actions_reviews_create_import_screen_undo_and_read_like_the_legacy_commands() {

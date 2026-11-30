@@ -134,6 +134,9 @@ fn definitions() -> Vec<Definition> {
     definitions.extend(crate::canvases::definitions());
     definitions.extend(crate::source_details::definitions());
     definitions.extend(crate::reviews::definitions());
+    // Item 12: the selection inbox, search everywhere and scholarly lookups.
+    definitions.extend(crate::inbox::definitions());
+    definitions.extend(crate::find::definitions());
     definitions
 }
 pub fn desktop_catalogue() -> Catalogue {
