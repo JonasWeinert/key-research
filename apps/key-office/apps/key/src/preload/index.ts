@@ -34,6 +34,7 @@ contextBridge.exposeInMainWorld("key", {
     ipcRenderer.invoke("key:import-paths", workspaceId, paths, collectionId),
   choosePath: (request: unknown) => ipcRenderer.invoke("key:choose-path", request),
   choosePaths: (request: unknown) => ipcRenderer.invoke("key:choose-paths", request),
+  fileOpenIn: (path: string, application?: string) => ipcRenderer.invoke("key:file-open-in", path, application),
   openPath: (path: string) => ipcRenderer.invoke("key:open-path", path),
   revealPath: (path: string) => ipcRenderer.invoke("key:reveal-path", path),
   writeClipboard: (data: { text: string; html?: string; rtf?: string }) => ipcRenderer.invoke("key:write-clipboard", data),

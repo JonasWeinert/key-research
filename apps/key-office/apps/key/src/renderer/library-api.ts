@@ -465,6 +465,7 @@ export interface Bridge {
   findPdfState?(workspaceId: string, sourceId: string): Promise<{ busy: boolean }>;
   /** Several files (and folders, when allowed) at once; empty when cancelled. */
   choosePaths?(request: { title?: string; allowFolders?: boolean }): Promise<string[]>;
+  fileOpenIn(path: string, application?: string): Promise<{ apps: { id: string; title: string }[]; preferred: string } | void>;
   openPath(path: string): Promise<void>;
   revealPath(path: string): Promise<void>;
   writeClipboard?(data: { text: string; html?: string; rtf?: string }): Promise<void>;

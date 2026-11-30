@@ -1,3 +1,4 @@
+import { FileOpenIn } from "./file-open-in";
 import { recordShare, testMode, testWindowOptions } from "./test-mode";
 import { routeDatabaseHistory } from "./database-edit-menu";
 import { startupMark } from "./startup-marks";
@@ -4223,6 +4224,15 @@ else
         );
         emit("library-changed");
         return created;
+      });
+      const fileOpenIn = new FileOpenIn({
+        settings: join(app.getPath("userData"), "file-open-in.json"),
+        openDefault: async (path) => { const error = await systemShell.openPath(path); if (error) throw Error(error); },
+        reveal: (path) => systemShell.showItemInFolder(path),
+      });
+      ipcMain.handle("key:file-open-in", (event, path: string, application?: string) => {
+        shell(event.sender.id);
+        return application === undefined ? fileOpenIn.menu(path) : fileOpenIn.open(path, application);
       });
       ipcMain.handle("key:open-path", async (event, path) => {
         shell(event.sender.id);

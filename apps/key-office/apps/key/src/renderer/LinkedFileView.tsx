@@ -8,6 +8,7 @@ import { Icon } from "./icons";
 import { bridge, type Invoke } from "./library-api";
 import LinkedFrom from "./LinkedFrom";
 import { fileShowsAs, formatSize, linkedFile, linkedFolders, openLinkedFile, type LinkedFile } from "./linked-files";
+import OpenIn from "./files/OpenIn";
 import ConnectedTextFile from "./files/ConnectedTextFile";
 import "./linked-folders.css";
 
@@ -62,6 +63,7 @@ export default function LinkedFileView({ invoke, workspaceId, fileId }: { invoke
             {dir && <strong>/ {dir}</strong>}
           </span>
           <span className="kx-spacer" />
+          {!file.missing && <OpenIn path={file.absPath} />}
           <span className="kx-note-saved" aria-live="polite">
             {[formatSize(file.size), file.indexed ? "Searchable" : ""].filter(Boolean).join(" · ")}
           </span>

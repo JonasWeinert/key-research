@@ -77,7 +77,7 @@ Dependency fetch failures are recorded per affected item; no substitute editor/P
   BLOCKED: The offline cache contains CodeMirror core and JS/TS/HTML/CSS modes only. Python, R, Julia, Markdown, YAML, TOML, SQL, TeX and other language packages are unavailable and npm registry DNS fails. Core editing is implemented; two focused configuration tests pass. Find/replace and interaction verification continue in item 14. This item stays open until the remaining language modes and their tests are available.
 - [x] 6 Integrate detected text and lazy paging in linked file tabs — test: file controller tests for stale loads, save queues, external reload and conflicts.
 - [x] 7 Offer bounded CSV/TSV table views alongside source text — test: Rust delimited tests for quotes/newlines and limits; renderer table tests.
-- [ ] 8 Discover Open-in applications and remember choices by type — test: mocked discovery/launch tests, no installed application launched.
+- [x] 8 Discover Open-in applications and remember choices by type — test: mocked discovery/launch tests, no installed application launched.
 - [ ] 9 Implement workspace-scoped Rust PTY lifecycle — test: headless shell input/output, resize, exit, close and session isolation tests.
 - [ ] 10 Add themed xterm pane and folder terminal entry points — test: mocked terminal lifecycle tests and static headless specimen interaction.
 - [ ] 11 Detect cached project interpreters and environment candidates — test: Rust environment fixture tests for venv, uv, Poetry, Pipenv, pyenv, conda/mamba, renv and package.json.
