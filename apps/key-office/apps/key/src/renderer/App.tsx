@@ -857,6 +857,7 @@ export default function App() {
       <TagManagerHost invoke={invoke} />
       <ReviewSheetsHost invoke={invoke} />
       <CommandCenter
+        keyboard={prefs?.settings.keyboard}
         invoke={invoke}
         workspaceId={workspaceId}
         section={section}
