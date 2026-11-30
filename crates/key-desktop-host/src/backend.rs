@@ -2953,9 +2953,12 @@ mod tests {
             return;
         }
         let source = include_str!("backend.rs");
-        let plan = include_str!("../../../docs/databases-plan.md");
+        let docs = include_str!("../../../docs/databases.md");
         let commands = source.split('"').filter(|part| part.starts_with("store_database_") && part.len() > "store_database_".len() && part.chars().all(|c| c.is_ascii_lowercase() || c == '_')).collect::<std::collections::HashSet<_>>();
-        for command in commands { assert!(plan.contains(&format!("`{command}`")), "missing command {command} in plan"); }
+        for command in commands { assert!(docs.contains(&format!("`{command}`")), "missing command {command} in database docs"); }
+        for section in ["## Data model and lifecycle", "## Host commands", "## Adding a column type", "## Memory and scheduling", "## Verification and remaining work", "Open: phase 6c.7"] {
+            assert!(docs.contains(section), "missing database documentation: {section}");
+        }
         struct EventWriter(std::sync::mpsc::Sender<Vec<u8>>);
         impl std::io::Write for EventWriter {
             fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {

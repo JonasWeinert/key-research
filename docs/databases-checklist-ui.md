@@ -1,14 +1,14 @@
 # User databases: interface checklist (phase 6)
 
-The design is in `databases-plan.md`. This file is the queue for the interface half of
-phase 6, worked in the `user-databases-ui` worktree while the store and host half
-(`databases-checklist.md`) is worked in another worktree at the same time.
+This is the historical queue and progress record for the interface half of phase 6,
+which was developed in a separate worktree before the branches were merged. Current
+architecture, verification limits and remaining work are in [databases.md](databases.md).
 
-Rules for this half:
-- Work only under `apps/` and in this file. Never edit `crates/`, `databases-plan.md` or
-  `databases-checklist.md`: the other agent is editing them and the branches get merged.
+Historical rules for that separate worktree (not current worktree restrictions):
+- Work only under `apps/` and in this file; the separate store/host agent owned `crates/`
+  and the original plan and checklist before the branches were merged.
 - The host does not yet have sub-items, layouts, date ranges, formulas or rollups. Build
-  against "Contract for phase 6" in the plan, exactly: put the new shapes in
+  against the then-current phase 6 contract: put the new shapes in
   `database-client.ts` types and make the mocked host of the headless specimen and the
   vitest fakes return them. Do not build or run the Rust host.
 - If the contract is missing something you need or a shape is unworkable, do not invent a

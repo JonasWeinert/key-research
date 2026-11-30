@@ -1,8 +1,8 @@
 # User databases: contract for phase 6, round 2
 
-Answers to the interface agent's contract requests and to the store agent's contract
-change. Both agents build to this file as well as "Contract for phase 6" in the plan. It is
-committed identically on both branches; neither agent edits it.
+Historical answers to the interface and store agents' contract requests. The branches
+have since been merged; [databases.md](databases.md) describes the current implementation
+and remaining work.
 
 1. Dates and time zones. A date cell is either a civil date (`2026-12-01`, no time) or a
    date-time with an offset. Calendars and timelines place rows in the user's local time
