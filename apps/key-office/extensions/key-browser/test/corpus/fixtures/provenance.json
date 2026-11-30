@@ -1,0 +1,297 @@
+[
+  {
+    "name": "acm-article",
+    "sourceSha256": "0dd846721288452cb22a24b62cededf8d998d80f6bc15ac17369ca95aa48ef06",
+    "fixtureSha256": "9db96632605561b94853ef4270ca52417bdef36b5117bb030e036bd1f873b6f9"
+  },
+  {
+    "name": "apa-article",
+    "sourceSha256": "2298b7e55623cbc2bb1fa4643e6571dfaada0fd65fe774c33be25c6a611c4b89",
+    "fixtureSha256": "77b066a0bb4d7946cb507a4d01f70967322dbfb028c3621896549e8577dc3213"
+  },
+  {
+    "name": "arxiv-abs",
+    "sourceSha256": "545d1c335125832d4d0016808877f6be362f908296e4fed5ff4a3f31073b0a99",
+    "fixtureSha256": "b19282cf84f06752836f119add63e92c5cecc541ed3cf9d121f7936a477c324e"
+  },
+  {
+    "name": "arxiv-html",
+    "sourceSha256": "6ab66ae632e3dbccbf65053049d9e4655015d58dc78bb19c15e6835974ec580a",
+    "fixtureSha256": "726e2df285d559875d106128b41c927fa4b8af2e97d5864ab5396ed8aeb34be5"
+  },
+  {
+    "name": "bbc-news",
+    "sourceSha256": "65ba6ec93756e2a8d28194b4ce90ea881814b02b2b9633adde78705932a78d2f",
+    "fixtureSha256": "fd6d00a1522a5f3ad6d9db274c9e10b9a2588d5272087c948e6df027e6ccf643"
+  },
+  {
+    "name": "biorxiv-preprint",
+    "sourceSha256": "4dd4743a282e693497696fb0d3aa62a88795765219a132f8bef5a5e3b2c88036",
+    "fixtureSha256": "6db0575d56c8b950beee240ce212702a700d0c585a3da67979694e8091bd3317"
+  },
+  {
+    "name": "bmj-article",
+    "sourceSha256": "713ea312fa895eb73fa3e6dc36e75b44dfa0f6198b5a06c255e5f39e6a4c2ba7",
+    "fixtureSha256": "8a506e86a04eb848cf2990569d26fdaedb9f87d7009dafd59b89f06472a8100e"
+  },
+  {
+    "name": "cup-book",
+    "sourceSha256": "aa0cfa90580991ccda11d61276afc7de7535a3b8df11fc1102571fef65ae4d32",
+    "fixtureSha256": "ea14abb4256851135af83c317db095520716e8d01ee659468caab07c66f71c36"
+  },
+  {
+    "name": "frontiers-article",
+    "sourceSha256": "e66ed0fee47a16331beadaf2e6abaf58ff59f42202948feca432ab6911b6b44f",
+    "fixtureSha256": "4a78832a6582f1716b7960ea04ee6d69a2ba8331e8276f87b683b35a7023f53b"
+  },
+  {
+    "name": "github-repo",
+    "sourceSha256": "c68bfb87e898bc8a01f55808c6032ce567c35efff6c87ea48e92fa8588726d2d",
+    "fixtureSha256": "d6831f36101090b58cc41e6db9f8cadcc0ea82f4e3cf1b36ce49b6e8a932d6f9"
+  },
+  {
+    "name": "google-books",
+    "sourceSha256": "bc7915f93ac044bff581d3c5d6920e236cf970d013634bfbdb6dd8dbf085c651",
+    "fixtureSha256": "f1e059486d1252fe6c2c9daec398f397c8c8c1e83e6432aa5b9409d8ddc0e464"
+  },
+  {
+    "name": "google-research-blog",
+    "sourceSha256": "154e3b18d273ebf7bb41b76f7f8148670d415a7f8effe2334592a2be42cd30df",
+    "fixtureSha256": "0e7bce90962c14ae9efb43d67a76a282fb2b0dc0e7dbec2dfd176b202d6ce65e"
+  },
+  {
+    "name": "gov-uk-publication",
+    "sourceSha256": "d986087e0e18deb4d7f2b23e54d6af5bfc224ff3e081661ffe100d8d8c02d36c",
+    "fixtureSha256": "6ec613d67c078bcd9d9667514aab86951b68bf7180641c9103dc7eceaf60de08"
+  },
+  {
+    "name": "guardian-news",
+    "sourceSha256": "2b02472a02f886ddc3d875c3c2c98f08a9e30db4e32445326cce207ad76a9b97",
+    "fixtureSha256": "9852f67c1e3632c14d23e7eac69d3c45562ea5ac3525112faea8df2e93ac57b6"
+  },
+  {
+    "name": "ieee-paper",
+    "sourceSha256": "c97791f9c76207227f78bcad5bb60f63ff71da369c43c13751c4dcadfdaddaf8",
+    "fixtureSha256": "9ed5d458a3a7393334ac95d0d87b3cfd99067ec79dcba3a8cac4e5c38e04c6f4"
+  },
+  {
+    "name": "jama-article",
+    "sourceSha256": "48623977b3bc56ecb54e2062208a5880ea193181ca333dfa87c0a5fd07ba132e",
+    "fixtureSha256": "ecfed5136c69bf678ada606bf1fad57bcdb344f79e0384c0f7b9ebde86d68e37"
+  },
+  {
+    "name": "jstor-article",
+    "sourceSha256": "f5b8d42700857a52d87c187cb254223a915c7c3a3ce7d95405b19cae02e3a108",
+    "fixtureSha256": "ef4ee0f607af5241c884435baaef6d070cf961644bf47fcfff396adb89b30482"
+  },
+  {
+    "name": "lancet-elsevier",
+    "sourceSha256": "bfbb8f87de9d41edf0df1fb07169cf9734a9f1dac3c5d9d16a1f4dcac370ea78",
+    "fixtureSha256": "136b68b3fa2f58e2dbb129afe2e736c4c2ed18bfc0f674353a6e6c59e42f56b2"
+  },
+  {
+    "name": "mdpi-article",
+    "sourceSha256": "5c80def8b25008c00bad2a7b08e6418506ff9b26045f0e51d3873489fd60dfca",
+    "fixtureSha256": "8628b321b39ac362ba631ae8ced39bab9ce1247d671e54569374f0d65250660f"
+  },
+  {
+    "name": "medium-post",
+    "sourceSha256": "3dd5468c0e1d6f7ee5bb9137cfd0b8b6bae6a53f79d35b917938e2cfed5539a0",
+    "fixtureSha256": "94c6da7669f2ca078a089fa8e6da4dc2ee193155e31449b756e01d86cffa51f8"
+  },
+  {
+    "name": "nature-article",
+    "sourceSha256": "4187581b83b0a1b4bb292933e3cbef95e9205f2b3ad387ad2dd8c68efd353fbf",
+    "fixtureSha256": "d3bd1910138e73f2ec4395988c4da2e6b15d1491db68dc5be36c375c42cca109"
+  },
+  {
+    "name": "nber-paper",
+    "sourceSha256": "3e88d5879f977365e6ce91d9df4287baa049e942a2c936d76cf0cb49776e6c48",
+    "fixtureSha256": "444e83ded6b6a5c1b6fbd4063d436114c63f0c16bf27a2b422fae885d1b78b35"
+  },
+  {
+    "name": "nejm-article",
+    "sourceSha256": "d0b189f08a304a2f3c60a4506d1fb7938610687eecf4fdb364a0455ea0cbc166",
+    "fixtureSha256": "0fe49740556f295d4f3286d492373ae5e1e3bbc3f2026507ee338fdbc24a7419"
+  },
+  {
+    "name": "news-aljazeera",
+    "sourceSha256": "2cef9dad9325be531062988ad278fee780252d2814830b0f7cd32343617b0249",
+    "fixtureSha256": "5191f61cbddb901fc7c357e72321c7566e11debd18bae82b23584e3d5e71f5d5"
+  },
+  {
+    "name": "news-apnews",
+    "sourceSha256": "1e37342a001660c6f50e363bbf73d4be627f7de4b392ece77c0ddc4fc5a7aca6",
+    "fixtureSha256": "f1949ff831456ffe346edf64ad21be057ac7fb7e24371c7fef5cf4f5eaee9274"
+  },
+  {
+    "name": "news-bbc",
+    "sourceSha256": "69f96a56ef8716f63370c1b84de3aa4b9a63b51773ab1bacb9ea4fcc9c169e0c",
+    "fixtureSha256": "2c989dc3a03248370f01a390bc34c1900a3d667da9e834b6e4328b06ad44b951"
+  },
+  {
+    "name": "news-ft",
+    "sourceSha256": "865dab55cc6d625deeef253f2295bfc4e800c08f6a721ff2fa06d07e252b5dd5",
+    "fixtureSha256": "4112f16a66cd724bd24e8d39119db297e0e7d87780c0198eab8959cb3e287aac"
+  },
+  {
+    "name": "news-guardian",
+    "sourceSha256": "89f7dac06839428399db3f9a760c083f84f1fa88ca4fb9cfa657bf29816be2de",
+    "fixtureSha256": "a647e08f0a35bc2d29da0bcf00e79e70cbbefabedca9b804ae7784cb3c208d92"
+  },
+  {
+    "name": "news-lemonde",
+    "sourceSha256": "c8115949534f00b1b97d895ee9eb6777309a126bea117b566c1be0d2bdb36c05",
+    "fixtureSha256": "486e9166fde3581a2f393986306e53ba6585e4d25be6d6392bd332f4c379ec79"
+  },
+  {
+    "name": "news-npr",
+    "sourceSha256": "9c43662d4c2801d40a627445e7f4c59b8f0c12f0191017c5499acd33ba76e6ca",
+    "fixtureSha256": "ff5e404d6f09036db0e52d6db38d1603042e1f9ebbd86363d64ef693e655aef9"
+  },
+  {
+    "name": "news-quanta",
+    "sourceSha256": "8efff3022bcbf4c9d1879c07311305b6de6e2a1953c469e1af79a4dec15aed1e",
+    "fixtureSha256": "ea2704f19800cfe21cb4a0fcd46f59c0fcb094497c1e69112f65cb4bd4380871"
+  },
+  {
+    "name": "news-scientificamerican",
+    "sourceSha256": "c597401a1537d55b4b197667a659aa28bff8537404832912c82fcc7350e5fef7",
+    "fixtureSha256": "d252319125b0fb8d2afc0de2c2f825bc8ca5ac1f62a397398cb987c86dc1a472"
+  },
+  {
+    "name": "news-spiegel",
+    "sourceSha256": "e7d6f8df5da6596259cf5b971d25d986157705afca610fb081a17d488a45fa57",
+    "fixtureSha256": "2d3660247325c82251fc18f67ac6d256e6636b223964b04186df02b5c0bc365b"
+  },
+  {
+    "name": "news-theconversation",
+    "sourceSha256": "d77799c73a72ac50196eb342b86996a14efb7521b13af783b8a90520e1787760",
+    "fixtureSha256": "ce99d923f551e98df2bed1ecb1d55c5cbbf22f28016271a48bfaecd6bcea8393"
+  },
+  {
+    "name": "news-washingtonpost",
+    "sourceSha256": "5f0fab798b10cbb0febdc83ffd6019621a27a47ccabb22988b79e183d1b7d7e9",
+    "fixtureSha256": "c15f54234641b7d4178a52f87775a5ed70f891e04f312c2d9af3c807ddc977af"
+  },
+  {
+    "name": "news-wired",
+    "sourceSha256": "8375ebdf3f06a402a623b5d9fc7513fb3ee7ceba728448c8f6a7510cb0c37651",
+    "fixtureSha256": "4f8ddf44faf181e9b64437476f900e8ff83a5417378b5c5882ccfd57d7a0dd09"
+  },
+  {
+    "name": "openalex-doi-landing",
+    "sourceSha256": "9a2fda5dc7ae88610a57ecdf684cc4d48acf4db3e70fa4e7f35d7c3f0e4add4e",
+    "fixtureSha256": "6e13d8c74d01e179e6643e41dba22552cb82b9e1c8b4f78cc897775513fd86fd"
+  },
+  {
+    "name": "oup-article",
+    "sourceSha256": "a704a1d3387a6239fe7faf39f294f444796aa81e87138271d36d789615193bf2",
+    "fixtureSha256": "5bba883ae5fe33295987780ade61bea572006e30aafcb4cf87bd54b4549aa809"
+  },
+  {
+    "name": "plos-article",
+    "sourceSha256": "78469085e1d66a2fa13545c29326bfd8ea8cd7b59f3ff92b7b84838607d174f8",
+    "fixtureSha256": "2793656e2fdb3a630e31976a97e0953298fade057381a70994f54ff840750a01"
+  },
+  {
+    "name": "pmc-article",
+    "sourceSha256": "96ef4830bdc8e426a8f36366f8f7f203af5fde7752eef1fd78cf22007770081f",
+    "fixtureSha256": "9aa20f1fbd25c30919994f149eee5622e17c97d88b0296898e738d3e62fc299a"
+  },
+  {
+    "name": "pnas-article",
+    "sourceSha256": "a492c3882d2438797698b50190ca73fffff4850383fb06e4b3c9fcb9803d7489",
+    "fixtureSha256": "c0c904341c6b8b6e3ab8409cf89deb660c314ebd943c85cf6d604b6668f589fc"
+  },
+  {
+    "name": "pubmed-record",
+    "sourceSha256": "85c373112733b07509a77a905cd6d3202906a9a892d26436142aa340fc25fd0a",
+    "fixtureSha256": "1e0d87d5170b72af9567bc9e5db40279724e3db329298b3e1a7470a42a827090"
+  },
+  {
+    "name": "sage-article",
+    "sourceSha256": "6f2f9886a5dc8b9084db80f726a385ef4faffbb8580dc1995fbd8953f9fd1558",
+    "fixtureSha256": "84461aa36cb772c323ece3883a091b8540161bd8ac5a114abf4885661ce8bef2"
+  },
+  {
+    "name": "science-article",
+    "sourceSha256": "fd6bc8f7afa2e9d44ff5995983ae7b66f3f2a50a9e0c9be326a4928f1987efd4",
+    "fixtureSha256": "1d8ee19021ddf008c7d0bf705ffc8730d24526503bbadbf12e6b9190cef72ab0"
+  },
+  {
+    "name": "sciencedirect-article",
+    "sourceSha256": "d20f51ed3227ddb7d3900391faa39214f6dcabb8022ee5b7c5f1aa46bc3f3383",
+    "fixtureSha256": "136b68b3fa2f58e2dbb129afe2e736c4c2ed18bfc0f674353a6e6c59e42f56b2"
+  },
+  {
+    "name": "semantic-scholar",
+    "sourceSha256": "b09f986904654e6c88583249a892241f99d588789e9491929ad7b25743ae536f",
+    "fixtureSha256": "b16890b6f334eda8558dcf1a74dff9563c87a36fe1b997a0e24ec37371fd9a97"
+  },
+  {
+    "name": "springer-article",
+    "sourceSha256": "9922129eadf5e0a99aa0f4e0b33e452a41ce6098cc00c7b94019bd81f4f1bdd8",
+    "fixtureSha256": "c8a466d7a58dc2cc70eb7e1a8631171fbbc8de9f2c49d678e24c21bb91007a57"
+  },
+  {
+    "name": "springer-book",
+    "sourceSha256": "f4c53ed3b45b841f60310ca9e8efd6ac1596c156a955868c784749a73ab0fba0",
+    "fixtureSha256": "2ac0313c9e0b12963ec15dd55cbccf6d6d9b42435bb673e26584ab0830abb112"
+  },
+  {
+    "name": "ssrn-paper",
+    "sourceSha256": "57f3ba5d16e2fba926822ef2bddacf1fcfd0dff4a4b919bef4e83b11c32fc657",
+    "fixtureSha256": "783ad212378ad924c886ca7f0b49c56adf5c89f6a45b61cc82d56116c7fa6d94"
+  },
+  {
+    "name": "stanford-encyclopedia",
+    "sourceSha256": "e1196217e5d2d758f1d44f84106fa38eeeea2a05d199a13ba2b833d68ec541ed",
+    "fixtureSha256": "e5e44afed687f284901779f9de2ebc0784c52eb4d338ed0094eaa6642958550e"
+  },
+  {
+    "name": "substack-post",
+    "sourceSha256": "7087a4e84822ef3322804e3d0b3ff46787fa07194afa87bb9459b6a40c9d3018",
+    "fixtureSha256": "81c5b5ef1fd5ffe7fef6a6c9453bf0bad8ba2aa6028bad460862e3e83489d665"
+  },
+  {
+    "name": "tandf-article",
+    "sourceSha256": "ed462b8179a434d66767a529c7a3659335077104eb24e60d8bed4f54bf3349b9",
+    "fixtureSha256": "423cc7e92be408163ea2221195b8eb77e97997e19827f69f36092dcd07bd3c88"
+  },
+  {
+    "name": "ted-talk",
+    "sourceSha256": "d59b17f5d686bc8865cd7c4c140ef0c20b883fc5fbd1484c10c8236c9e0e8ecc",
+    "fixtureSha256": "0b9dbae42b1ec22dd18ac5fe78c4231f6ee8240cefe0a1320281940d3d209bf9"
+  },
+  {
+    "name": "vimeo-video",
+    "sourceSha256": "4961bc02ac2c1f7da8b22104d1a9f1470bdfca0c49e834725e148554bf1a2c13",
+    "fixtureSha256": "5fbae73dfc84d54b2fc2f0f703a74748a20e5287815ed6e0bd8a39ddfd75a2c5"
+  },
+  {
+    "name": "who-report",
+    "sourceSha256": "fd9e08b4f2142a57b5d4376a396f2a9beb3d080ba223c67a5f8c32b6f7764d06",
+    "fixtureSha256": "2f5c77acfbce943bed5ed6212b7d938264d22bb70aa673f0e0cba06e4fbc28c7"
+  },
+  {
+    "name": "wikipedia-article",
+    "sourceSha256": "de19ca25b4afa8d41e1af3e126674d87bee84cfbb3a0934b8866e4a06adce8e1",
+    "fixtureSha256": "600f7893f80cc95317262eadc1dc70b5bc89033094c817d3d89f3d1ee8352e5b"
+  },
+  {
+    "name": "wiley-article",
+    "sourceSha256": "a0bb0b6a511e40c750a234df54cc837631aef63d0b787c353155fdfe65521fb4",
+    "fixtureSha256": "eb6593531af942df37f00ef2f1b222db3373cce55ac35cd53ad93e997dd6b8ab"
+  },
+  {
+    "name": "youtube-video",
+    "sourceSha256": "70fea39de111cc8000584e3e10a4f5c2a267e17dbf24b1aa5996b2aaf7984128",
+    "fixtureSha256": "736cd80ac588808efed1cc280d13e8a738d43a4294e7f7b6dbccb7c1dfae1758"
+  },
+  {
+    "name": "zenodo-record",
+    "sourceSha256": "5238180f8f3c2d5ef141c8fcb41963846f204f1f82b957ac74dac2a6950c7eae",
+    "fixtureSha256": "1e8e482b7f8194eb58f934f4c35dbc0d8d410c6029a43261a3ec6a738077d9c2"
+  }
+]

@@ -1,0 +1,26 @@
+{
+  "name": "bbc-news",
+  "url": "https://www.bbc.co.uk/news/topics/cmj34zmwm1zt",
+  "originalUrl": "https://www.bbc.co.uk/news/science-environment-56837908",
+  "outcome": "section",
+  "expected": {
+    "fields": {
+      "itemType": "webpage",
+      "title": "Climate | Latest News & Updates | BBC News",
+      "containerTitle": "BBC News",
+      "date": null,
+      "abstract": "Climate change and the environment - get the latest news, video, and in-depth analysis from the experts across the BBC."
+    },
+    "authors": [],
+    "identifiers": {}
+  },
+  "evidence": {
+    "title": "og:title",
+    "containerTitle": "og:site_name",
+    "date": null,
+    "abstract": "og:description",
+    "authors": null,
+    "identifiers": "Highwire/DC/PRISM/schema.org identifier or captured page URL; no registry lookup"
+  },
+  "audit": "Observed page metadata and bylines read on 2026-11-30; null means unavailable in the chosen evidence, not invented from the intended article."
+}

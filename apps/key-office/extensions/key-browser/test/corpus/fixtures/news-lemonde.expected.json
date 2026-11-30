@@ -1,0 +1,28 @@
+{
+  "name": "news-lemonde",
+  "url": "https://www.lemonde.fr/sciences/article/2026/11/23/la-testosterone-hormone-de-tous-les-fantasmes-enquete-sur-ses-effets-reels-et-supposes-sur-la-virilite-la-force-physique-ou-l-agressivite_6814411_1650684.html",
+  "originalUrl": "https://www.lemonde.fr/sciences/article/2026/11/23/la-testosterone-hormone-de-tous-les-fantasmes-enquete-sur-ses-effets-reels-et-supposes-sur-la-virilite-la-force-physique-ou-l-agressivite_6814411_1650684.html",
+  "outcome": "page",
+  "expected": {
+    "fields": {
+      "itemType": "newspaperArticle",
+      "title": "La testostérone, hormone de tous les fantasmes : enquête sur ses effets réels et supposés sur la virilité, la force physique ou l’agressivité",
+      "containerTitle": "Le Monde",
+      "date": "2026-11-23T17:00:08+01:00",
+      "abstract": "Prisée par l’administration Trump et les masculinistes, cette molécule n’est pas seulement une hormone sexuelle. Son rôle est bien plus subtil – et parfois para"
+    },
+    "authors": [
+      "Hervé Morin"
+    ],
+    "identifiers": {}
+  },
+  "evidence": {
+    "title": "@ld:headline",
+    "containerTitle": "@ld:publisher",
+    "date": "@ld:datePublished",
+    "abstract": "@ld:description",
+    "authors": "@ld:author",
+    "identifiers": "Highwire/DC/PRISM/schema.org identifier or captured page URL; no registry lookup"
+  },
+  "audit": "Observed page metadata and bylines read on 2026-11-30; null means unavailable in the chosen evidence, not invented from the intended article."
+}

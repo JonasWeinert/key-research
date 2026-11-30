@@ -1,0 +1,9 @@
+{
+  "name": "news-economist",
+  "url": "https://www.economist.com/topics/science-and-technology",
+  "originalUrl": null,
+  "outcome": "capture-failed",
+  "expected": null,
+  "evidence": {},
+  "audit": "no article link found on https://www.economist.com/science-and-technology"
+}

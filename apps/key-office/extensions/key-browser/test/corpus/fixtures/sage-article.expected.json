@@ -1,0 +1,32 @@
+{
+  "name": "sage-article",
+  "url": "https://journals.sagepub.com/doi/10.1177/0956797611417632",
+  "originalUrl": "https://doi.org/10.1177/0956797611417632",
+  "outcome": "page",
+  "expected": {
+    "fields": {
+      "itemType": "journalArticle",
+      "title": "False-Positive Psychology: Undisclosed Flexibility in Data Collection and Analysis Allows Presenting Anything as Significant",
+      "containerTitle": "Psychological Science",
+      "date": "2011-11",
+      "abstract": "In this article, we accomplish two things. First, we show that despite empirical psychologists’ nominal endorsement of a low rate of false-positive findings (≤ "
+    },
+    "authors": [
+      "Joseph P. Simmons",
+      "Leif D. Nelson",
+      "Uri Simonsohn"
+    ],
+    "identifiers": {
+      "doi": "10.1177/0956797611417632"
+    }
+  },
+  "evidence": {
+    "title": "dc.title",
+    "containerTitle": "citation_journal_title",
+    "date": "dc.date",
+    "abstract": "dc.description",
+    "authors": "dc.creator",
+    "identifiers": "Highwire/DC/PRISM/schema.org identifier or captured page URL; no registry lookup"
+  },
+  "audit": "Observed page metadata and bylines read on 2026-11-30; null means unavailable in the chosen evidence, not invented from the intended article."
+}

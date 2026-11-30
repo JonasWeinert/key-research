@@ -1,0 +1,28 @@
+{
+  "name": "google-research-blog",
+  "url": "https://research.google/blog/transformer-a-novel-neural-network-architecture-for-language-understanding/",
+  "originalUrl": "https://research.google/blog/transformer-a-novel-neural-network-architecture-for-language-understanding/",
+  "outcome": "page",
+  "expected": {
+    "fields": {
+      "itemType": "blogPost",
+      "title": "Transformer: A Novel Neural Network Architecture for Language Understanding",
+      "containerTitle": null,
+      "date": null,
+      "abstract": "Posted by Jakob Uszkoreit, Software Engineer, Natural Language Understanding Neural networks, in particular recurrent neural networks (RNNs), are n..."
+    },
+    "authors": [
+      "Jakob Uszkoreit"
+    ],
+    "identifiers": {}
+  },
+  "evidence": {
+    "title": "og:title",
+    "containerTitle": null,
+    "date": null,
+    "abstract": "og:description",
+    "authors": "description: Posted by Jakob Uszkoreit",
+    "identifiers": "Highwire/DC/PRISM/schema.org identifier or captured page URL; no registry lookup"
+  },
+  "audit": "Observed page metadata and bylines read on 2026-11-30; null means unavailable in the chosen evidence, not invented from the intended article."
+}

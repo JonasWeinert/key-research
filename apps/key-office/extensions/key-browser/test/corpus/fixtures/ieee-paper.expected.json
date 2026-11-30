@@ -1,0 +1,33 @@
+{
+  "name": "ieee-paper",
+  "url": "https://ieeexplore.ieee.org/document/7780459",
+  "originalUrl": "https://doi.org/10.1109/CVPR.2016.90",
+  "outcome": "page",
+  "expected": {
+    "fields": {
+      "itemType": "conferencePaper",
+      "title": "Deep Residual Learning for Image Recognition",
+      "containerTitle": "2016 IEEE Conference on Computer Vision and Pattern Recognition (CVPR)",
+      "date": null,
+      "abstract": "Deeper neural networks are more difficult to train. We present a residual learning framework to ease the training of networks that are substantially deeper than"
+    },
+    "authors": [
+      "Kaiming He",
+      "Xiangyu Zhang",
+      "Shaoqing Ren",
+      "Jian Sun"
+    ],
+    "identifiers": {
+      "doi": "10.1109/cvpr.2016.90"
+    }
+  },
+  "evidence": {
+    "title": "og:title",
+    "containerTitle": ".stats-document-abstract-publishedIn",
+    "date": null,
+    "abstract": "og:description",
+    "authors": ".authors-info",
+    "identifiers": ".stats-document-abstract-doi"
+  },
+  "audit": "Observed page metadata and bylines read on 2026-11-30; null means unavailable in the chosen evidence, not invented from the intended article."
+}
