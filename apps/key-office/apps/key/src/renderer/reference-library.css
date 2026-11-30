@@ -944,15 +944,6 @@
   height: 26px;
   font-size: var(--kx-font-size-small);
 }
-.kx-inspector-actions {
-  display: flex;
-  gap: 8px;
-  margin: 12px 0 16px;
-}
-.kx-inspector-actions > .kx-button-primary {
-  flex: 1;
-  justify-content: center;
-}
 .kx-split-button > button,
 .kx-split-button > .kx-menu > summary {
   display: inline-flex;
