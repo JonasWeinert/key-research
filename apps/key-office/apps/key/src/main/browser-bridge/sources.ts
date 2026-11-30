@@ -108,16 +108,21 @@ export function browserExtensionApi(o: {
         return await o.invoke<{ text: string }>("store_biblio_upsert", { existingPath, incomingPath }, workspace.id);
       } finally { await rm(directory, { recursive: true, force: true }); }
     },
-    async cite(ids, workspaceId) {
+    async styles(workspaceId) {
+      const workspace = o.workspace(workspaceId);
+      const result = await o.invoke<Record<string, unknown>>("store_cite_styles", {}, workspace.id);
+      return { workspace, styles: result.styles, locales: result.locales, style: result.style, locale: result.locale, data: result.data };
+    },
+    async cite(ids, workspaceId, options) {
       const w = o.workspace(workspaceId);
-      const citations = [{ items: ids.map(id => ({ id })) }];
-      const rendered = await o.invoke<{ citations: { text: string }[]; bibliography?: unknown; missing: string[] }>("store_cite_render", { citations, bibliography: true }, w.id);
+      const citations = [{ items: options?.items ?? ids.map(id => ({ id })) }];
+      const rendered = await o.invoke<{ citations: { text: string }[]; bibliography?: unknown; missing: string[] }>("store_cite_render", { citations, bibliography: true, ...(options?.style ? { style: options.style } : {}), ...(options?.locale ? { locale: options.locale } : {}) }, w.id);
       if (rendered.missing?.length) throw Error("One of these sources is no longer in the library");
       const links = await o.invoke<string[]>("store_cite_links", { citations, workspaceId: w.id }, w.id);
       if (!links[0]) throw Error("Key did not return a citation link");
       const bibtex = await o.invoke<string>("store_biblio_copy", { ids, format: "bibtex" }, w.id);
       const keys = await Promise.all(ids.map(id => o.invoke<{ key: string | null }>("store_citation_key", { id }, w.id).then(value => value.key)));
-      return { keys, bibtex, workspace: w, text: rendered.citations[0]?.text ?? "", href: links[0], ids, bibliography: rendered.bibliography };
+      return { keys, bibtex, workspace: w, text: rendered.citations[0]?.text ?? "", href: links[0], ids, items: citations[0].items, bibliography: rendered.bibliography };
     },
   };
 }

@@ -106,3 +106,12 @@ it("preserves selection capture through the new Save route's existing annotation
  await service.save!({...clip,kind:'selection',anchor,draft:{patch:{},tags:[],note:'',savePdf:false}});
  expect(invoke).toHaveBeenCalledWith('library_apply_annotations',{hash:'hash',deleted:[],upserts:[expect.objectContaining({documentId:'s',anchor,text:'evidence'})]},'w');
 });
+
+it("hands citation options and style to Rust unchanged and uses the same group for D1 links",async()=>{
+ const items=[{id:'s',locator:'12',label:'page',prefix:'see',suffix:'for details',suppressAuthor:true}];
+ const invoke=vi.fn(async(c:string)=>c==='store_cite_render'?{citations:[{text:'Rust formatted'}],missing:[]}:c==='store_cite_links'?['https://cite.test/r/-']:c==='store_citation_key'?{key:'doe2024'}:c==='store_cite_styles'?{styles:[{id:'apa'}],locales:[{code:'en-GB'}],folder:'/private/styles'}:'@article{doe2024}');
+ const service=browserExtensionApi({invoke:invoke as any,workspace,changed(){}});
+ expect(await service.cite(['s'],'w',{items,style:'apa',locale:'en-GB'})).toMatchObject({text:'Rust formatted',items});
+ expect(invoke).toHaveBeenCalledWith('store_cite_render',{citations:[{items}],bibliography:true,style:'apa',locale:'en-GB'},'w');expect(invoke).toHaveBeenCalledWith('store_cite_links',{citations:[{items}],workspaceId:'w'},'w');
+ expect(await service.styles!('w')).not.toHaveProperty('folder');expect(invoke).toHaveBeenCalledWith('store_cite_styles',{},'w');
+});

@@ -367,7 +367,7 @@ signed-in service checks are recorded separately, never called passing tests.
   are implemented; panel/controller, worker, bridge, PDF-stream and Rust save
   tests pass. The four Save states at both widths/themes are in the 52-shot
   matrix. Item 10 remains unticked for Claude's capture and visual review.
-- [ ] 11 Support style/locale search and grouped citation options with Rust formatting. Test: narrow bridge cite/style input tests and exact formatting host-call tests.
+- [x] 11 Support style/locale search and grouped citation options with Rust formatting. Test: narrow bridge cite/style input tests and exact formatting host-call tests.
 - [ ] 12 Build keyboard-searchable Cite results, multi-select, per-item options and Mod+Enter insertion. Test: panel Cite DOM tests including stale async search and insert errors.
 - [ ] 13 Replace the large in-page picker with a minimal gesture-safe trigger/button and saved-cursor messaging. Test: content IME/typing/undo/shortcut and cross-frame routing tests.
 - [ ] 14 Verify Overleaf insertion, cite-key scan/reveal and bibliography upsert against real CM6. Test: real-CM6 headless transactions, undo, missing/read-only/concurrent .bib tests.

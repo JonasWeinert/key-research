@@ -111,3 +111,10 @@ it("saves only a validated explicit draft through the authenticated route",async
  expect((await route('/save',input,{origin:'https://evil.test'},service)).status).toBe(403);expect(service.save).not.toHaveBeenCalled();expect((await route('/save',input,{},service)).status).toBe(200);expect(service.save).toHaveBeenCalledWith(input);
  expect((await route('/save',{...input,draft:{patch:{filePath:'/private/secret'}}},{},service)).status).toBe(400);
 });
+
+it("validates grouped citation options and forwards style/locale without enabling a host dispatcher",async()=>{
+ const service=api(),items=[{id:'s',locator:'12–14',label:'page',prefix:'see',suffix:'for details',suppressAuthor:true}];
+ expect((await route('/cite',{items,style:'apa',locale:'en-GB',workspaceId:'w'},{},service)).status).toBe(200);expect(service.cite).toHaveBeenCalledWith(['s'],'w',{items,style:'apa',locale:'en-GB'});
+ for(const input of [{items:[]},{items:[{id:'s',suppressAuthor:'yes'}]},{ids:['other'],items},{items:[{id:'s',locator:42}]},{items,locale:'../../private'}])expect((await route('/cite',input,{},service)).status).toBe(400);
+ const styles={...service,styles:vi.fn(async()=>({styles:[{id:'apa',title:'APA'}],locales:[]}))};expect((await route('/styles?workspaceId=w',undefined,{origin:'https://evil.test'},styles)).status).toBe(403);expect(styles.styles).not.toHaveBeenCalled();expect((await route('/styles?workspaceId=w',undefined,{},styles)).status).toBe(200);expect(styles.styles).toHaveBeenCalledWith('w');
+});

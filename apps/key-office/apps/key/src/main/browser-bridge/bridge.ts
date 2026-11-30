@@ -332,13 +332,14 @@ export class BrowserBridge {
       return void response.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify({ browser: browser.id, ...(await this.options.extension?.info() ?? { canClip: false, canCite: false }) }));
     }
 
-    if (kind === "targets" && request.method === "GET") {
+    if (["targets", "styles"].includes(kind ?? "") && request.method === "GET") {
       const send = (status: number, value: unknown) => response.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify(value));
       try {
         const workspaceId = at.searchParams.get("workspaceId") ?? undefined;
         if (workspaceId !== undefined && workspaceId.length > 200) throw Error("Invalid workspace");
-        if (!this.options.extension?.targets) return void send(503, { error: "Update Key to choose a save destination" });
-        return void send(200, await this.options.extension.targets(workspaceId));
+        const operation = kind === "styles" ? this.options.extension?.styles : this.options.extension?.targets;
+        if (!operation) return void send(503, { error: "Update Key to use this browser panel" });
+        return void send(200, await operation(workspaceId));
       } catch (error) { return void send(400, { error: error instanceof Error ? error.message : "Could not list save destinations" }); }
     }
 
@@ -377,7 +378,7 @@ export class BrowserBridge {
         else if (kind === "clip") result = await api.clip(clipInput(input));
         else if (kind === "search") { const p = searchInput(input); result = await api.search(p.query, p.workspaceId); }
         else if (at.pathname === "/bibtex") { if (!api.bibliography) throw Error("Update Key to edit bibliographies"); const p = bibliographyInput(input); result = await api.bibliography(p.existing, p.incoming, p.workspaceId); }
-        else { const p = citeInput(input); result = await api.cite(p.ids, p.workspaceId); }
+        else { const p = citeInput(input); result = p.items || p.style || p.locale ? await api.cite(p.ids, p.workspaceId, { ...(p.items ? { items: p.items } : {}), ...(p.style ? { style: p.style } : {}), ...(p.locale ? { locale: p.locale } : {}) }) : await api.cite(p.ids, p.workspaceId); }
         return void send(200, result);
       } catch (error) { return void send(400, { error: error instanceof Error ? error.message : "Browser request failed" }); }
     }

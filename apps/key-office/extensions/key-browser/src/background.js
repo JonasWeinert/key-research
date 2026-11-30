@@ -146,6 +146,11 @@ async function uiRequest(message) {
     await api.storage.local.set({ recent: KeyBrowser.recentClips([{ id: result.id, title: result.title || capture.title, savedAt: Date.now() }, ...KeyBrowser.recentClips(recent).filter(c => c.id !== result.id)]) });
     return result;
   }
+  if (message.keyUi === "styles") {
+    const params = new URLSearchParams(message.workspaceId ? { workspaceId: message.workspaceId } : {});
+    const response = await key(`/styles?${params}`), result = await response.json();
+    if (!response.ok) throw Error(result.error || "Could not read Key’s citation styles"); return result;
+  }
   if (message.keyUi === "panelDraft") return panel.draft(await api.tabs.get(message.tabId), message.url, message.draft);
   if (message.keyUi === "targets") {
     const params = new URLSearchParams(message.workspaceId ? { workspaceId: message.workspaceId } : {});
@@ -179,7 +184,7 @@ async function uiRequest(message) {
     return { ...await panel.state(tab.id), tab: { id: tab.id, url: tab.url, title: tab.title, favIconUrl: tab.favIconUrl } };
   }
   if (["search", "cite"].includes(message.keyUi)) {
-    const payload = message.keyUi === "search" ? { query: message.query, workspaceId: message.workspaceId } : { ids: message.ids, workspaceId: message.workspaceId };
+    const payload = message.keyUi === "search" ? { query: message.query, workspaceId: message.workspaceId } : { ids: message.ids, workspaceId: message.workspaceId, ...(message.items ? { items: message.items } : {}), ...(message.style ? { style: message.style } : {}), ...(message.locale ? { locale: message.locale } : {}) };
     const response = await key(`/${message.keyUi}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) });
     const answer = await response.json();
     if (!response.ok) throw Error(answer.error ?? "Key could not complete this citation request");

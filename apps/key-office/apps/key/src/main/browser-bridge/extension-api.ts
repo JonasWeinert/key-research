@@ -13,7 +13,8 @@ export interface ExtensionApi {
   clip(clip: Clip): Promise<{ id: string; title: string }>;
   search(query: string, workspaceId?: string): Promise<unknown>;
   bibliography?(existing: string, incoming: string, workspaceId?: string): Promise<{ text: string }>;
-  cite(ids: string[], workspaceId?: string): Promise<unknown>;
+  cite(ids: string[], workspaceId?: string, options?: CitationOptions): Promise<unknown>;
+  styles?(workspaceId?: string): Promise<unknown>;
 }
 function text(value: unknown, max: number, label: string): string {
   if (typeof value !== "string" || value.length > max) throw Error(`Invalid ${label}`);
@@ -43,10 +44,31 @@ export function searchInput(raw: unknown) {
   const v = raw as Record<string, unknown> | null;
   return { query: text(v?.query, 500, "search"), workspaceId: v?.workspaceId === undefined ? undefined : text(v.workspaceId, 200, "workspace") };
 }
+export interface CitationItem { id: string; locator?: string; label?: string; prefix?: string; suffix?: string; suppressAuthor?: boolean }
+export interface CitationOptions { items?: CitationItem[]; style?: string; locale?: string }
 export function citeInput(raw: unknown) {
   const v = raw as Record<string, unknown> | null;
-  if (!Array.isArray(v?.ids) || !v.ids.length || v.ids.length > 100) throw Error("Choose 1 to 100 sources");
-  return { ids: [...new Set(v.ids.map(id => text(id, 200, "source ID")))], workspaceId: v?.workspaceId === undefined ? undefined : text(v.workspaceId, 200, "workspace") };
+  let items: CitationItem[] | undefined;
+  if (v?.items !== undefined) {
+    if (!Array.isArray(v.items) || !v.items.length || v.items.length > 100) throw Error("Choose 1 to 100 sources");
+    items = v.items.map(raw => {
+      const item = raw as Record<string, unknown> | null;
+      const id = text(item?.id, 200, "source ID"); if (!id.trim()) throw Error("Invalid source ID");
+      const result: CitationItem = { id };
+      for (const key of ["locator","label","prefix","suffix"] as const) if (item?.[key] !== undefined) result[key] = text(item[key], key === "label" ? 40 : 500, key);
+      if (item?.suppressAuthor !== undefined) { if (typeof item.suppressAuthor !== "boolean") throw Error("Invalid suppress-author option"); result.suppressAuthor = item.suppressAuthor; }
+      return result;
+    });
+    if (new Set(items.map(i=>i.id)).size !== items.length) throw Error("Choose each source once per citation group");
+  }
+  const given = v?.ids ?? items?.map(i=>i.id);
+  if (!Array.isArray(given) || !given.length || given.length > 100) throw Error("Choose 1 to 100 sources");
+  const ids = [...new Set(given.map(id => { const value=text(id,200,"source ID"); if (!value.trim()) throw Error("Invalid source ID"); return value; }))];
+  if (items && JSON.stringify(ids) !== JSON.stringify(items.map(i=>i.id))) throw Error("Citation sources and options must agree in order");
+  const style = v?.style === undefined || v.style === "" ? undefined : text(v.style, 500, "citation style");
+  const locale = v?.locale === undefined || v.locale === "" ? undefined : text(v.locale, 40, "citation locale");
+  if (locale && !/^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/i.test(locale)) throw Error("Invalid citation locale");
+  return { ids, workspaceId: v?.workspaceId === undefined ? undefined : text(v.workspaceId, 200, "workspace"), ...(items ? { items } : {}), ...(style ? { style } : {}), ...(locale ? { locale } : {}) };
 }
 
 export function bibliographyInput(raw: unknown) {
