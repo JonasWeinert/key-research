@@ -124,7 +124,8 @@ mod tests {
         store.insert_source(key_store::SourceInput { kind: "reference".into(), fields, collections: vec![collection.id.clone()], ..Default::default() }).unwrap();
         let out = call(&feeds, "feeds_subscribe", json!({ "kind": "citing", "title": "Citing Reading group", "config": { "collectionId": collection.id } }));
         assert_eq!(out["error"], Json::Null);
-        assert_eq!(q(5), "cites:W42");
+        // By what was asked, not where: a background check after a follow may ask in between.
+        assert!(urls.lock().unwrap().iter().any(|u| Recorded::query(u)["filter"] == "cites:W42"));
         // Every work is one item, whichever subscriptions found it.
         let items = call(&feeds, "inbox_items", json!({}));
         assert_eq!(items["total"], 3);
