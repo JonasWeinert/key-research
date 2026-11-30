@@ -66,7 +66,7 @@ work (105 GB available); preserve cargo environment and use no release build.
 - [x] 0 Plan written
   Test: inspect all required source files; plan structure check verifies design, licences,
   headless testing, deviations and 10–25 checklist entries.
-- [ ] 1 Add the command registry, context matching and safe registration lifecycle.
+- [x] 1 Add the command registry, context matching and safe registration lifecycle.
   Test: `commands/registry.test.ts` covers duplicate ids, disposal, enabled/when and subscriptions.
 - [ ] 2 Parse, normalize, display and match portable platform bindings.
   Test: `commands/keys.test.ts` covers macOS/Windows/Linux, punctuation, modifier exactness and invalid bindings.
