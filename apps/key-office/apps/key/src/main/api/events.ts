@@ -1,7 +1,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { ActionReply } from "../../shared/actions";
 import type { ApiCredentials } from "./credentials";
-import { workspaceAllowed } from "./dispatch";
+import { kernel } from "../kernel/client";
 import { rejectRequest } from "./request";
 interface ApiEvent { id: number; event: "change" | "action-result"; workspaceId: string; clientId?: string; data: unknown }
 interface Subscriber { clientId: string; workspaceId: string; response: ServerResponse; close(): void }
@@ -35,7 +35,8 @@ export class ApiEvents {
     const client = await this.credentials.current(clientId);
     if (!client) return rejectRequest(401, "unauthorized", "API client has been revoked");
     if (!workspaceId.trim() || workspaceId === "all") return rejectRequest(400, "invalid_request", "Name one workspaceId");
-    if (!workspaceAllowed(client, workspaceId)) return rejectRequest(403, "scope_denied", "Workspace is outside this client's grant");
+    const verdict = await kernel().scopeWorkspace({ kind: "api", clientId: client.id }, workspaceId, client.grant);
+    if (verdict.verdict === "refuse") return rejectRequest(verdict.status, verdict.code, verdict.message);
     if (this.stopped) return rejectRequest(503, "unavailable", "The local API is stopping");
     if (this.subscribers.size >= 64 || [...this.subscribers].filter(s => s.clientId === clientId).length >= 8) return rejectRequest(429, "too_many_streams", "Too many event streams");
     const cursor = request.headers["last-event-id"];

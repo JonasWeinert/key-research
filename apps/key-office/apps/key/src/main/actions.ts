@@ -1,7 +1,10 @@
 /** Catalogue federation and transport plumbing. Data schemas/logic remain in Rust. */
-import { ActionRunError, unwrapActionReply, type ActionCatalogue, type ActionReply, type ActionSpec, type ActionTransportOptions, type ActionDispatch } from "../shared/actions";
+import { ActionRunError, unwrapActionReply, type ActionErrorCode, type ActionCatalogue, type ActionReply, type ActionSpec, type ActionTransportOptions, type ActionDispatch } from "../shared/actions";
 import type { OfficeActions } from "./office-actions";
 import registerTable from "../../../../../../crates/key-actions/fixtures/register.json";
+import routes from "../../../../../../crates/key-kernel/fixtures/routes.json";
+import { KernelUnavailableError, kernel as processKernel, type KernelClient } from "./kernel/client";
+import { KERNEL_UNAVAILABLE, type Caller, type KernelCall, type KernelDecision, type KernelRoute, type SpecFacts } from "../shared/kernel";
 
 /** Deprecated names (plugins.md §7), from key-actions' register table: old → new, never listed. */
 export const ACTION_ALIASES: Readonly<Record<string, string>> = registerTable.aliases;
@@ -9,30 +12,22 @@ export const ACTION_ALIASES: Readonly<Record<string, string>> = registerTable.al
 export const DESTRUCTIVE_ACTIONS: ReadonlySet<string> = new Set(registerTable.destructive);
 /** The current name for an action: itself unless it is a deprecated alias. */
 export const resolveActionAlias = (name: string): string => ACTION_ALIASES[name] ?? name;
-type Params = Record<string, unknown>;
-/** Old parameters rewritten for merged actions (register `PARAMETER_MAPPED`). Unknown fields
- *  stay at the top level, so the new action's validator still names them. */
-const ALIAS_PARAMETERS: Readonly<Record<string, (old: Params) => Params>> = {
-  "ui.content.open": ({ content, ...rest }) => ({ ...rest, ...(content === undefined ? {} : { target: content }) }),
-  "ui.source.open": ({ sourceId, title, read, pdf, ...rest }) => ({ ...rest, target: Object.fromEntries(Object.entries({ section: "source", sourceId, title, read, pdf }).filter(([, value]) => value !== undefined)) }),
-  "ui.tab.splitRight": (old) => ({ ...old, direction: "right" }),
-};
-if (Object.keys(ALIAS_PARAMETERS).sort().join() !== [...registerTable.parameterMapped].sort().join()) throw Error("Alias parameter mappings differ from the register");
-/** A call under its current name, with a deprecated alias's parameters mapped. */
-export function resolveActionCall(name: string, params: Params): { name: string; params: Params } {
-  const map = Object.hasOwn(ALIAS_PARAMETERS, name) ? ALIAS_PARAMETERS[name] : undefined;
-  return { name: resolveActionAlias(name), params: map && params && typeof params === "object" && !Array.isArray(params) ? map(params) : params };
-}
 /** Office's register names (office.*) ↔ the office host's own command names. */
 const OFFICE_REGISTER = new Map(Object.entries(ACTION_ALIASES).filter(([, current]) => current.startsWith("office.")));
 const OFFICE_HOST = new Map([...OFFICE_REGISTER].map(([host, current]) => [current, host]));
 export const officeRegisterName = (host: string) => OFFICE_REGISTER.get(host) ?? `office.${host}`;
 const officeHostName = (name: string) => OFFICE_HOST.get(name) ?? name.slice("office.".length);
-/** Namespaces the desktop host owns (route by owner, plugins.md §2.4). Main and the UI say
- *  which names they own; Office owns office.*; everything here goes to the workspace's host. */
-const DESKTOP_NAMESPACES = ["library.", "note.", "database.", "fill.", "metadata.", "search.", "history.", "annotation.", "link.", "scheduler.", "workspace.settings.", "workspace.uiState."];
-const isDesktopName = (name: string) => DESKTOP_NAMESPACES.some(prefix => name.startsWith(prefix));
-const isUiName = (name: string) => name.startsWith("ui.") || name.startsWith("os.");
+/** Where a current name executes, from the kernel's register (crates/key-kernel, routes.json).
+ *  The kernel's decision carries the same route; the catalogue's discovery uses this table. */
+export function actionRoute(name: string): KernelRoute | null {
+  if (routes.uiNamespaces.some(prefix => name.startsWith(prefix))) return "ui";
+  if (routes.mainActions.includes(name)) return "main";
+  if (name.startsWith(routes.officePrefix)) return "office";
+  if (routes.desktopNamespaces.some(prefix => name.startsWith(prefix))) return "desktop";
+  return null;
+}
+const isDesktopName = (name: string) => routes.desktopNamespaces.some(prefix => name.startsWith(prefix));
+const isUiName = (name: string) => actionRoute(name) === "ui";
 
 export interface ActionHosts {
   /** The host's actual validated dispatch, used only for existing main UI notifications. */
@@ -41,8 +36,14 @@ export interface ActionHosts {
   office: Pick<OfficeActions, "list" | "run">;
   ui?: { list(): ActionSpec[]; run(name: string, params: Record<string, unknown>): Promise<unknown> };
   main?: { handles(name: string): boolean; list(workspaceId: string): Promise<ActionSpec[]>; run(name: string, params: Record<string, unknown>, options?: ActionTransportOptions): Promise<unknown> };
+  /** A plugin's own runtime (K5 workers, K8 WASM) for `<pluginId>.*` actions. */
+  runtime?: { run(pluginId: string, name: string, params: Record<string, unknown>): Promise<unknown> };
+  /** The kernel that decides every call; the process kernel by default. */
+  kernel?: () => KernelClient;
 }
-const fail = (action: string, code: "invalid_params" | "unknown_action" | "execution_failed", message: string): never => { throw new ActionRunError({ action, code, message }); };
+/** What a call carries to the kernel beyond its caller, name and parameters. */
+export type DecideExtra = Omit<KernelCall, "caller" | "action" | "params">;
+const fail = (action: string, code: ActionErrorCode, message: string): never => { throw new ActionRunError({ action, code, message }); };
 function transportOptions(action: string, value: unknown): ActionTransportOptions | undefined {
   if (value === undefined) return undefined;
   if (!value || typeof value !== "object" || Array.isArray(value)) return fail(action, "invalid_params", "Transport options must be an object");
@@ -82,10 +83,13 @@ export class ActionCatalogueService {
     return pending.catch(error => { if (this.desktopCatalogue === pending) this.desktopCatalogue = undefined; throw error; });
   }
   private async office(): Promise<ActionSpec[]> {
-    return (await this.hosts.office.list()).map(spec => {
+    const specs = (await this.hosts.office.list()).map(spec => {
       if (["library.", "ui.", "os.", "workspace.", "office."].some(prefix => spec.name.startsWith(prefix))) throw Error(`Office action uses a reserved namespace: ${spec.name}`);
       return { ...spec, name: officeRegisterName(spec.name), target: "office" as const, contexts: ["document"] };
     });
+    // Office's facts for the kernel's register (its specs live in the Office host).
+    this.officeFacts = new Map(specs.map(spec => [spec.name, { name: spec.name, mutates: spec.mutates, destructive: DESTRUCTIVE_ACTIONS.has(spec.name), target: "office" as const }]));
+    return specs;
   }
   /** Discovery needs an explicitly chosen workspace host, not the focused window. */
   async list(workspaceId: string): Promise<ActionCatalogue> {
@@ -98,30 +102,81 @@ export class ActionCatalogueService {
     actionWorkspace("actions.describe", workspaceId);
     name = resolveActionAlias(name);
     let spec: ActionSpec | undefined;
-    if (isUiName(name)) spec = this.hosts.ui?.list().find(spec => spec.name === name);
+    const route = actionRoute(name);
+    if (route === "ui") spec = this.hosts.ui?.list().find(spec => spec.name === name);
     else if (this.hosts.main?.handles(name)) spec = (await this.hosts.main.list(workspaceId)).find(spec => spec.name === name);
-    else if (name.startsWith("office.")) spec = (await this.office()).find(spec => spec.name === name);
+    else if (route === "office") spec = (await this.office()).find(spec => spec.name === name);
     else spec = mergeCatalogues(await this.desktop(workspaceId), []).actions.find(spec => spec.name === name);
     return spec && structuredClone(spec);
   }
-  async run<T = unknown>(name: string, params: Record<string, unknown>, transport?: ActionTransportOptions): Promise<T> {
+  /** Where `<pluginId>.*` actions run (K5's worker pool, K8's WASM host). */
+  useRuntime(runtime: ActionHosts["runtime"]): void { this.hosts.runtime = runtime; }
+  private kernel(): KernelClient { return (this.hosts.kernel ?? processKernel)(); }
+  /** Catalogue facts for a name main knows without asking a host (UI specs, Office's once listed). */
+  private officeFacts?: Map<string, SpecFacts>;
+  private factsOf(name: string): SpecFacts | undefined {
+    const ui = actionRoute(name) === "ui" ? this.hosts.ui?.list().find(spec => spec.name === name) : undefined;
+    if (ui) return { name, mutates: ui.mutates, destructive: !!ui.destructive, target: ui.target };
+    return this.officeFacts?.get(name);
+  }
+  /** The kernel's decision for a call. A kernel that is down refuses (fail closed). */
+  async decide(caller: Caller, name: string, params: unknown, extra: DecideExtra = {}): Promise<KernelDecision> {
+    const spec = extra.spec ?? (typeof name === "string" ? this.factsOf(resolveActionAlias(name)) : undefined);
     try {
-      if (typeof name !== "string" || !name) return fail("actions.run", "invalid_params", "Name an action");
+      return await this.kernel().decide({ caller, action: name, params, ...extra, ...(spec ? { spec } : {}) });
+    } catch (error) {
+      const message = error instanceof KernelUnavailableError ? error.message : `Key's kernel could not decide: ${error instanceof Error ? error.message : String(error)}`;
+      return { id: 0, action: name, params, owner: null, route: null, known: false, mutates: false, verdict: "refuse", status: 503, code: KERNEL_UNAVAILABLE, message };
+    }
+  }
+  /** Runs a call the kernel approved, on the decision's route, and records how it ended. */
+  async execute<T = unknown>(decision: KernelDecision, transport?: ActionTransportOptions): Promise<T> {
+    if (decision.verdict !== "allow") return fail(decision.action, decision.verdict === "refuse" ? decision.code as ActionErrorCode : "confirmation_required", decision.verdict === "refuse" ? decision.message : "The person using Key has not approved this action");
+    let outcome: "ok" | "error" = "error", code: string | undefined;
+    try {
+      const result = await this.route<T>(decision, transport);
+      outcome = "ok";
+      return result;
+    } catch (error) {
+      code = error instanceof ActionRunError ? error.failure.code : "execution_failed";
+      throw error;
+    } finally {
+      if (decision.id) void this.kernel().complete(decision.id, outcome, code).catch(() => undefined);
+    }
+  }
+  /** Decide, then execute: the path for the person's windows, main itself and plugins. */
+  async runAs<T = unknown>(caller: Caller, name: string, params: Record<string, unknown>, transport?: ActionTransportOptions, extra: DecideExtra = {}): Promise<T> {
+    if (typeof name !== "string" || !name) return fail("actions.run", "invalid_params", "Name an action");
+    if (!params || typeof params !== "object" || Array.isArray(params)) return fail(name, "invalid_params", "Parameters must be an object");
+    transportOptions(name, transport);
+    return this.execute<T>(await this.decide(caller, name, params, extra), transport);
+  }
+  /** Main's own call (menus, deep links, residency): decided for `main`. */
+  run<T = unknown>(name: string, params: Record<string, unknown>, transport?: ActionTransportOptions): Promise<T> {
+    return this.runAs<T>({ kind: "main" }, name, params, transport);
+  }
+  private async route<T>(decision: KernelDecision, transport?: ActionTransportOptions): Promise<T> {
+    const name = decision.action;
+    const params = decision.params as Record<string, unknown>;
+    try {
       if (!params || typeof params !== "object" || Array.isArray(params)) return fail(name, "invalid_params", "Parameters must be an object");
       const options = transportOptions(name, transport);
-      ({ name, params } = resolveActionCall(name, params));
       // Native OS services (os.*) are presented by main over an explicit window, as UI actions are.
-      if (isUiName(name)) {
+      if (decision.route === "ui") {
         if (!this.hosts.ui) return fail(name, "unknown_action", "No such UI action");
         return await this.hosts.ui.run(name, params) as T;
       }
-      if (this.hosts.main?.handles(name)) return await this.hosts.main.run(name, params, options) as T;
-      if (name.startsWith("workspace.") && !isDesktopName(name)) return fail(name, "unknown_action", "No such workspace action");
+      if (decision.route === "main" && this.hosts.main?.handles(name)) return await this.hosts.main.run(name, params, options) as T;
+      if (decision.route === "plugin" && decision.owner) {
+        if (!this.hosts.runtime) return fail(name, "target_unavailable", "The plugin's runtime is not running");
+        return await this.hosts.runtime.run(decision.owner, name, params) as T;
+      }
+      if (name.startsWith("workspace.") && decision.route !== "desktop") return fail(name, "unknown_action", "No such workspace action");
       // Desktop edits must not start or depend on the Office engines for discovery.
-      if (isDesktopName(name)) return await this.runDesktop<T>(name, params, options);
+      if (decision.route === "desktop") return await this.runDesktop<T>(name, params, options);
       // Office keeps its original schemas/implementation and works without inventing a
       // workspace parameter for engine-only actions (office.document.new, …).
-      if (name.startsWith("office.")) {
+      if (decision.route === "office") {
         const officeSpec = (await this.office()).find(spec => spec.name === name);
         if (!officeSpec) return fail(name, "unknown_action", "No such action");
         if ((officeSpec.params.required as string[] | undefined)?.includes("workspaceId")) actionWorkspace(name, params.workspaceId);
@@ -149,9 +204,18 @@ export class ActionCatalogueService {
     if (reply.ok && reply.dispatch) await this.hosts.completed?.(reply.dispatch, workspaceId, result);
     return result;
   }
-  /** Preserve structured failures across Electron's error serialization boundary. */
-  async reply(name: string, params: Record<string, unknown>, options?: ActionTransportOptions): Promise<ActionReply> {
-    try { return { ok: true, result: await this.run(name, params, options) }; }
+  /** Preserve structured failures across Electron's error serialization boundary. `decision`:
+   *  a call the kernel already approved for its caller (B2's dispatcher decides with the
+   *  client's grant first); otherwise main's own call, decided for `main`. */
+  async reply(name: string, params: Record<string, unknown>, options?: ActionTransportOptions, decision?: KernelDecision): Promise<ActionReply> {
+    return this.settle(name, decision ? this.execute(decision, options) : this.run(name, params, options));
+  }
+  /** `runAs` with failures as data: the IPC, plugin-port and API paths. */
+  replyAs(caller: Caller, name: string, params: Record<string, unknown>, options?: ActionTransportOptions, extra?: DecideExtra): Promise<ActionReply> {
+    return this.settle(name, this.runAs(caller, name, params, options, extra));
+  }
+  private async settle(name: string, pending: Promise<unknown>): Promise<ActionReply> {
+    try { return { ok: true, result: await pending }; }
     catch (error) {
       return { ok: false, error: error instanceof ActionRunError ? error.failure : { action: name, code: "execution_failed", message: String(error) } };
     }
