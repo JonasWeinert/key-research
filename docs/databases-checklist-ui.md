@@ -73,7 +73,7 @@ Rules for this half:
       `doneColumn` and `childDone` fields, relation group values, the rollup field list
       command, formula blocks and preview in `FormulaBuilder`'s database mode, absent
       formula result types, and local-time range bounds with `utcOffsetMinutes`.
-- [ ] 6.22 After everything above: `npm run typecheck`, the vitest files touched,
+- [x] 6.22 After everything above: `npm run typecheck`, the vitest files touched,
       `npm run check:theme-colors`, and "Progress" updated with what is visually unverified.
 
 ## Contract requests
@@ -81,6 +81,8 @@ Rules for this half:
 - For a calendar or timeline move to a local time that does not exist during a daylight-saving transition, specify whether to reject it or normalize it. The unconnected model currently uses JavaScript's local-time normalization; ambiguous local times use the earlier occurrence.
 
 ## Progress
+
+- 6.22: Workspace `npm run typecheck`, the theme-colour check, and 25 focused vitest files (84 tests) passed; the subsequent board sizing follow-up passed its three focused files (7 tests). The headless specimen was rebuilt and passed in light and dark. Native chrome, real-host behavior, accessibility, drag and keyboard behavior outside the exercised tests, other viewport sizes, and the picker and missing-column sheets remain visually unverified. No Rust host was built or run.
 
 - Board follow-up: card height now grows with the configured properties and nested progress line. Three focused board vitest files passed (7 tests).
 
