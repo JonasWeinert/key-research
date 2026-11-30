@@ -223,3 +223,10 @@ it("provides a high-fanout visual fixture with matching cell-ref pages", async (
   expect(page.total).toBe(130); expect(page.refs).toHaveLength(10);
   expect(page.refs[0].id).toBe("reference-121"); expect(page.resolvedRefs[0].title).toBe("Reference 121");
 });
+
+it("resolves group refs sent outside the row preview even when their column is hidden", async () => {
+  const invoke = createDatabaseSpecimen(false, true);
+  const result = await invoke<{ groups: { value: { id: string } | null }[]; resolvedRefs: { id: string }[]; rows: { cells: Record<string, unknown> }[] }>("store_database_window", { view: { group: "relation", hiddenColumns: ["relation"] }, offset: 0, limit: 1 });
+  expect(result.rows[0].cells).not.toHaveProperty("relation");
+  for (const group of result.groups) if (group.value) expect(result.resolvedRefs.some(ref => ref.id === group.value!.id)).toBe(true);
+});

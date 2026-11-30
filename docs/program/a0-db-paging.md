@@ -7,11 +7,15 @@ Read `docs/databases.md` ("Open: phase 6c.7") first.
 The existing snapshot evaluator owns filtering, grouping, sorting and formulas. Keep its
 complete relation arrays for evaluation and storage. At the host window boundary project
 relation cells to `{refs: ItemRef[], more: number}` (eight refs), then resolve only those
-refs and subjects. `ViewSpec.hiddenColumns` omits hidden cells without changing evaluation.
+refs (including group refs) and subjects. `ViewSpec.hiddenColumns` omits hidden cells without changing evaluation.
 Use indexed sibling queries for bounded hierarchy refs and independent child counts;
 never construct all children merely to return eight. Add a store cell-ref page primitive
 and expose it through the lifecycle, dispatch and priority table. The renderer accepts
-stored arrays as well as projected cells; editing must preserve unseen refs.
+stored arrays as well as projected cells; editing must preserve unseen refs. Copy bounded
+stored-relation previews directly from the compact snapshot where evaluation does not need
+the full relation. Rollup inputs remain complete until hydration, and draft formula previews
+read complete inputs for their at-most-twenty selected rows. Layout property/date choices
+remain visible even when the table's column settings hide those fields.
 
 Scope: `crates/key-store/src/databases/`, the people performance test in
 `crates/key-store/src/graph.rs`, `crates/key-desktop-host/src/user_database.rs`, new

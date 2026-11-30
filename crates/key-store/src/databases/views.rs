@@ -250,16 +250,32 @@ impl CompactRow {
         }
     }
     fn to_public(&self, schema: &Schema) -> SnapshotRow {
+        self.to_public_with_projection(schema, None)
+    }
+    fn to_public_with_projection(&self, schema: &Schema, view: Option<&ViewSpec>) -> SnapshotRow {
         let mut cells: Map<String, Json> = self
             .extra
             .as_deref()
             .unwrap_or(&[])
             .iter()
+            .filter(|(key, _)| view.is_none_or(|view| !view.hidden_columns.iter().any(|id| id == key.as_ref())))
             .map(|(key, value)| (key.to_string(), value.clone()))
             .collect();
         for (index, col) in schema.columns.iter().enumerate() {
+            // Rollups still evaluate complete relation inputs before the host's final
+            // projection, even when their source relation is not displayed.
+            let rollup_input = col.kind == "relation" && schema.columns.iter().any(|column|
+                column.kind == "rollup" && column.config.get("relation").and_then(Json::as_str) == Some(col.id.as_str()));
+            if view.is_some_and(|view| view.hidden_columns.contains(&col.id)) && !rollup_input { continue; }
             if !matches!(self.cells[index], StoredCell::Missing) {
-                cells.insert(col.id.clone(), self.stored_value(index, col).into_owned());
+                let value = self.stored_value(index, col);
+                let projected = if view.is_some() && col.kind == "relation" && !rollup_input {
+                    value.as_array().map(|refs| serde_json::json!({
+                        "refs":refs.iter().take(super::RELATION_PREVIEW).collect::<Vec<_>>(),
+                        "more":refs.len().saturating_sub(super::RELATION_PREVIEW)
+                    }))
+                } else { None };
+                cells.insert(col.id.clone(), projected.unwrap_or_else(|| value.into_owned()));
             }
         }
         SnapshotRow {
@@ -306,6 +322,9 @@ pub struct ViewSort {
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct ViewSpec {
+    /// Internal host projection: serde skips this so IPC callers cannot alter evaluation.
+    #[serde(skip)]
+    pub bounded_relations: bool,
     #[serde(default)]
     pub hidden_columns: Vec<String>,
     #[serde(default)]
@@ -1597,7 +1616,7 @@ impl TableSnapshot {
             .take(limit)
             .map(|(position, i)| {
                 let row = &self.rows[*i];
-                let mut public = row.to_public(&self.database.schema);
+                let mut public = row.to_public_with_projection(&self.database.schema, spec.bounded_relations.then_some(spec));
                 if let Some(&(depth, child_count, context)) = index.tree_metadata.get(position) {
                     public.depth = depth;
                     public.child_count = child_count;

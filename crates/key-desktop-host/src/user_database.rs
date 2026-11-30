@@ -278,8 +278,13 @@ impl Lifecycle {
             let generation = crate::events::generation();
             let opened = self.open(store, library, id)?;
             let schema = opened.schema;
-            let mut rows = if row_ids.is_empty() {
-                self.window(store, library, id, &ViewSpec::default(), 0, limit.clamp(1, 20))?.rows
+            let mut rows: Vec<SnapshotRow> = if row_ids.is_empty() {
+                let window = self.window(store, library, id, &ViewSpec::default(), 0, limit.clamp(1, 20))?;
+                // Preview evaluation needs complete stored inputs, not the display's
+                // relation previews. At most twenty rows are read for a draft.
+                let refs: Vec<_> = window.rows.iter().map(|row|
+                    ItemRef::new("record", id, Some(&format!("row:{}", row.id)))).collect();
+                store.database_rollup_rows(&refs)?.into_iter().flatten().collect()
             } else {
                 let refs: Vec<_> = row_ids.iter().take(20)
                     .map(|row| ItemRef::new("record", id, Some(&format!("row:{row}"))))
@@ -801,6 +806,9 @@ impl Lifecycle {
         offset: usize,
         limit: usize,
     ) -> Result<ViewWindow, String> {
+        // Keep large stored arrays in the snapshot: copy only the outgoing preview.
+        let bounded = ViewSpec { bounded_relations: true, ..view.clone() };
+        let view = &bounded;
         let simple = !view.nested && view.filter.is_none()
             && view.sorts.is_empty()
             && view.group.is_none()
@@ -1686,6 +1694,7 @@ pub fn resolve(
 #[cfg(test)]
 mod tests {
     include!("database_fanout_test.rs");
+    include!("database_paging_test.rs");
     use super::*;
     use serde_json::json;
 

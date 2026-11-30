@@ -37,3 +37,10 @@ it("sends the local offset for relative filters and date grouping", () => {
 it("sends hidden columns as projection hints", () => {
   expect(viewSpec({ columns: [{ id: "relation", hidden: true }, { id: "$subitems", hidden: true }, { id: "title" }] }, "").hiddenColumns).toEqual(["relation", "$subitems"]);
 });
+
+it("keeps properties needed by the active layout despite table-column settings", () => {
+  const columns = [{ id: "links", hidden: true }, { id: "start", hidden: true }, { id: "end", hidden: true }];
+  expect(viewSpec({ layout: "board", columns, options: { board: { properties: ["links"] } } }, "").hiddenColumns).toEqual(["start", "end"]);
+  expect(viewSpec({ layout: "calendar", columns, options: { calendar: { dateColumn: "start" } } }, "").hiddenColumns).toEqual(["links", "end"]);
+  expect(viewSpec({ layout: "timeline", columns, options: { timeline: { startColumn: "start", endColumn: "end", properties: ["links"] } } }, "")).not.toHaveProperty("hiddenColumns");
+});

@@ -335,7 +335,7 @@ export function createDatabaseSpecimen(seedFromHost = false, pagingFixture = fal
           return ref && !refs.some(item => item.kind === ref.kind && item.id === ref.id && (item.anchor ?? null) === (ref.anchor ?? null)) ? [{ ...ref, title: ref.id, exists: true }] : [];
         })] : refs,
       };
-      const sent = result.rows.flatMap(row => [...(row.subject ? [row.subject] : []), ...Object.values(row.cells).flatMap(relationItems)]);
+      const sent = [...result.rows.flatMap(row => [...(row.subject ? [row.subject] : []), ...Object.values(row.cells).flatMap(relationItems)]), ...groups.flatMap(group => relationItems([group.value]))];
       result.resolvedRefs = result.resolvedRefs.filter(ref => sent.some(item => item.kind === ref.kind && item.id === ref.id && (item.anchor ?? null) === (ref.anchor ?? null)));
       return result as T;
     }

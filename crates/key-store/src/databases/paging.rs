@@ -72,6 +72,17 @@ mod tests {
         }
         assert_eq!(row.cells["$subitems"]["refs"][7]["anchor"], "row:child-07");
         assert_eq!(window.refs(&schema).len(), 16);
+        let bounded = ViewSpec { bounded_relations: true, ..Default::default() };
+        let bounded_window = snapshot.window(&bounded, 0, 1).unwrap();
+        assert_eq!(bounded_window.rows[0].cells["links"]["refs"].as_array().unwrap().len(), 8);
+        assert_eq!(bounded_window.rows[0].cells["links"]["more"], 4);
+        // Evaluation/storage retain the complete relation when projection is not requested.
+        assert_eq!(snapshot.window(&ViewSpec::default(), 0, 1).unwrap().rows[0].cells["links"].as_array().unwrap().len(),12);
+        let filtered = ViewSpec { bounded_relations: true, hidden_columns:vec!["links".into()],
+            filter:Some(ViewFilter::Condition { column:"links".into(), op:"is".into(), value:json!(refs) }), ..Default::default() };
+        let filtered_window = snapshot.window(&filtered,0,1).unwrap();
+        assert_eq!(filtered_window.total,1);
+        assert!(!filtered_window.rows[0].cells.contains_key("links"));
         let hidden = ViewSpec { hidden_columns: vec!["links".into(), "$subitems".into(), "$parent".into(), "title".into()], ..Default::default() };
         let mut window = snapshot.window(&hidden, 0, 1).unwrap();
         store.project_database_window(&schema, &hidden, &mut window.rows).unwrap();
