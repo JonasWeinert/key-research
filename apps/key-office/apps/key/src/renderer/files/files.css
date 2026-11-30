@@ -13,3 +13,9 @@
 .kx-file-table th { position: sticky; top: 0; background: var(--kx-bg); color: var(--kx-text-2); }
 
 .kx-file-open-in select { font: 12px var(--kx-font); color: var(--kx-text); background: var(--kx-bg); border: 1px solid var(--kx-line-strong); border-radius: 5px; padding: 4px 7px; }
+.kx-terminal { display: flex; flex-direction: column; min-height: 280px; height: min(45vh, 560px); border: 1px solid var(--kx-line-strong); border-radius: 8px; overflow: hidden; background: var(--kx-bg); color: var(--kx-text); margin-top: 12px; }
+.kx-terminal-mount { flex: 1; min-height: 0; padding: 10px; overflow: hidden; }
+.kx-terminal-mount .xterm { height: 100%; }
+.kx-run-control { min-height: 36px; margin-bottom: 8px; }
+.kx-run-control label { display: flex; gap: 8px; align-items: center; }
+.kx-run-control select { max-width: 260px; background: var(--kx-bg); color: var(--kx-text); border: 1px solid var(--kx-line-strong); border-radius: 5px; font: inherit; }

@@ -9,6 +9,7 @@ import LinkedFrom from "./LinkedFrom";
 import { fileShowsAs, formatSize, linkedFile, linkedFolders, openLinkedFile, type LinkedFile } from "./linked-files";
 import { fileCommands } from "./files/commands";
 import { registerSurfaceCommands } from "./commands/surface-commands";
+import { openFolderTerminal } from "./files/folder-terminal";
 import OpenIn from "./files/OpenIn";
 import MarkdownFileEditor from "./files/MarkdownFileEditor";
 import ConnectedTextFile from "./files/ConnectedTextFile";
@@ -59,7 +60,8 @@ export default function LinkedFileView({ invoke, workspaceId, fileId }: { invoke
 
   const commands = useMemo(() => fileCommands(file && !file.missing ? {
     openDefault: () => bridge().openPath(file.absPath), reveal: () => bridge().revealPath(file.absPath),
-  } : {}), [file?.absPath, file?.missing]);
+    terminal: () => openFolderTerminal(workspaceId, file.folderId, file.path.includes("/") ? file.path.slice(0, file.path.lastIndexOf("/")) : "", `Terminal · ${file.name}`),
+  } : {}), [workspaceId, file?.absPath, file?.missing, file?.folderId, file?.path]);
   useEffect(() => root.current ? registerSurfaceCommands("files", root.current, commands) : undefined, [commands]);
   if (file === null) return <p className="kx-note-page-error">This file is no longer in its linked folder.</p>;
   if (!file) return <div className="kx-note-page" aria-busy="true" />;
@@ -75,6 +77,7 @@ export default function LinkedFileView({ invoke, workspaceId, fileId }: { invoke
             {dir && <strong>/ {dir}</strong>}
           </span>
           <span className="kx-spacer" />
+          {!file.missing && <button data-command-id="files.terminal" className="kx-icon-button" onClick={() => void commands.find(c => c.id === "files.terminal")?.run()} title="Open terminal here">Terminal</button>}
           {!file.missing && <OpenIn path={file.absPath} />}
           <span className="kx-note-saved" aria-live="polite">
             {[formatSize(file.size), file.indexed ? "Searchable" : ""].filter(Boolean).join(" · ")}

@@ -96,6 +96,15 @@ mod tests {
             };
             value
         };
+        let unsupported = call("file_run_plan", json!({"id":file.id}), &[]);
+        assert_eq!(unsupported["supported"], false);
+        std::fs::write(files.path().join("script.py"), "print(42)").unwrap();
+        let script = host.library.store.linked_file_at(&folder.id, "script.py").unwrap();
+        let unavailable = call("file_run_plan", json!({"id":script.id,"environmentId":"removed-venv"}), &[]);
+        assert_eq!(unavailable["supported"], true);
+        assert!(unavailable["plan"].is_null());
+        assert!(unavailable["error"].as_str().unwrap().contains("unavailable"));
+        assert!(unavailable["environments"].is_array());
         let read = call("file_text_read", json!({"id":file.id}), &[]);
         assert_eq!(read["text"], "original");
         let text = "large file text\n".repeat(80000);

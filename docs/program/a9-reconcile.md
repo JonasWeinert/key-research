@@ -71,7 +71,7 @@ Preserve supplied Cargo target/profile variables and stop if free space drops be
       Those were not implemented by any merged stream; the assertion that this subset
       closes that whole-app audit is incorrect. Keep both items open for that remaining
       implementation rather than claim it from new-surface tests.
-- [ ] 4 Files and terminal (A2 items 5, 10, 12): language modes for every file type in
+- [x] 4 Files and terminal (A2 items 5, 10, 12): language modes for every file type in
       the A2 brief using the installed packages; the themed xterm pane with folder
       entry points; the play control with the environment chooser and exit status in
       the terminal. Tests as A2's checklist names them.
@@ -172,3 +172,29 @@ remains true; the A9 item's promised closure of that audit is explicitly blocked
 Observed passes: coverage, surface and real NoteEditor suites, 15 tests; extension command/
 package tests, 5 tests; app typecheck. Full Electron production build after item 2 passed,
 including main/preload/renderer. No native app was launched.
+
+### Item 4 — files, terminal and run controls
+
+Added installed Python/Markdown/YAML/JSON/SQL/XML grammars and R/Julia/TOML/shell/TeX
+legacy modes, plus small bounded BibTeX and CSV/TSV tokenizers. Literate Rmd/qmd fences
+select R/Python/Julia modes; extensionless shebangs select Python/shell. Plain text stays
+plain. The installed legacy-mode declarations use an older nominal StringStream type;
+a documented type boundary preserves its compatible public protocol, tested for all modes.
+All newly used installed packages were inspected: CodeMirror modes and xterm/addons are MIT.
+
+The token-themed xterm pane uses the Rust PTY for input/resize/output/exit/close, preserves
+byte chunks, handles StrictMode and late replies, and exposes bounded scrollback/output-loss
+status. Root/nested-folder and file menus open terminal tabs; file runs show a bottom pane
+with the environment and exit status. Closing/replacing a run or its file owns PTY cleanup,
+even before the terminal module loads. Run awaits autosaves and refuses failed saves.
+The chooser loads Rust plans, remembers choices through file_run, refreshes detection and
+recovers when the remembered environment disappeared. Unsupported files hide Run.
+
+Observed passes: 50 renderer tests across ten files, including 21 grammar samples, actual
+CodeMirror edits/find/replace, root/nested folder menus, run choice/save/conflict/orphan
+cleanup, PTY replay and terminal exit; all 23 key-files Rust tests; real host file dispatch
+(round-trip, unavailable-environment recovery, PTY, shutdown); app typecheck; full Electron
+build; enhanced file specimen build; capture-runner syntax; theme and whitespace checks.
+The specimen covers six language choices, CSV, terminal and run/exit. Chrome was not run;
+real font/layout, IME, installed-editor launches and native focus remain visually unverified.
+Disk free: 86 GB. Logs: /tmp/a9-files-*.log and /tmp/a9-key-files.log.

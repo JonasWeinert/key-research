@@ -6,6 +6,7 @@ import { SearchQuery, setSearchQuery, replaceAll } from "@codemirror/search";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import ConnectedTextFile from "./ConnectedTextFile";
 import type { Invoke } from "../library-api";
+vi.mock("./TerminalPane", () => ({ default: () => <div data-terminal /> }));
 vi.mock("../library-api", () => ({ bridge: () => ({ on: () => () => {} }) }));
 let element: HTMLDivElement; let root: ReturnType<typeof createRoot>;
 beforeEach(() => {
@@ -39,10 +40,27 @@ it("edits actual CodeMirror state, searches/replaces and preserves mixed disk ne
   expect(view.contentDOM.getAttribute("contenteditable")).toBe("false");
 });
 it("offers formatted Markdown without dropping the source view", async () => {
-  const invoke = vi.fn(async () => ({ text: "# Title", revision, encoding: "utf8", editable: true, complete: true, offset: 0, nextOffset: 7 }));
+  const invoke = vi.fn(async (command: string) => command === "file_run_plan" ? { supported: false, plan: null, environments: [], refreshing: false } : ({ text: "# Title", revision, encoding: "utf8", editable: true, complete: true, offset: 0, nextOffset: 7 }));
   await act(async () => root.render(<ConnectedTextFile invoke={invoke as Invoke} workspaceId="w" id="m" name="note.md" onBinary={() => {}} formatted={(text) => <div data-formatted>{text}</div>} />));
   await act(async () => (Array.from(element.querySelectorAll("button")).find((b) => b.textContent === "Formatted")!).click());
   expect(element.querySelector("[data-formatted]")?.textContent).toBe("# Title");
   await act(async () => (Array.from(element.querySelectorAll("button")).find((b) => b.textContent === "Source")!).click());
   expect(element.querySelector(".cm-editor")).not.toBeNull();
+});
+
+it("runs the saved file with its chosen environment and owns the PTY until the file closes", async () => {
+  const calls: string[] = [], plan = { environment: { id: "venv", title: "Project .venv" }, argv: ["python", "script.py"] };
+  const invoke = vi.fn(async (command: string, args: Record<string, unknown> = {}) => {
+    if (command === "file_text_read") return { text: "print(1)", revision, encoding: "utf8", editable: true, complete: true, offset: 0, nextOffset: 8 };
+    if (command === "file_run_plan") return { supported: true, plan, environments: [plan.environment], refreshing: false };
+    if (command === "file_text_save") { calls.push("save"); return revision; }
+    if (command === "file_run") { calls.push("run:" + args.environmentId); return { session: 9, plan }; }
+  });
+  await act(async () => root.render(<ConnectedTextFile invoke={invoke as Invoke} workspaceId="w" id="python" name="script.py" onBinary={() => {}} />));
+  const view = EditorView.findFromDOM(element.querySelector(".cm-editor") as HTMLElement)!;
+  await act(async () => view.dispatch({ changes: { from: 6, to: 7, insert: "2" } }));
+  await act(async () => element.querySelector<HTMLButtonElement>('[aria-label="Run file"]')!.click());
+  expect(calls).toEqual(["save", "run:venv"]);
+  await act(async () => root.render(null));
+  expect(invoke).toHaveBeenCalledWith("file_terminal_close", { session: 9 }, "w");
 });

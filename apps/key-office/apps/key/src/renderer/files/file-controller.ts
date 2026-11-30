@@ -49,6 +49,11 @@ export class FileController {
     });
     return this.queue;
   }
+  async flush() {
+    await this.queue;
+    if (this.state.dirty || this.state.conflict || this.state.error) throw Error(this.state.error || "Save this file before running it");
+    if (!this.state.document?.editable || !this.state.document.complete) throw Error("This file cannot be run from a partial or read-only editor");
+  }
   async reload() { await this.queue; return this.load(0, true); }
   dispose() { this.disposed = true; ++this.generation; }
 }

@@ -3,6 +3,7 @@
 // and indexing (searchable) on and off, reveals it in Finder or unlinks it. Files act like
 // any other item: hover previews, right-click actions, dragging onto canvases and notes.
 import { useCallback, useEffect, useState, type MouseEvent } from "react";
+import { openFolderTerminal } from "./files/folder-terminal";
 import { Icon, type IconName } from "./icons";
 import { openItemAt, toast } from "./item-actions";
 import { itemAttrs, itemMenuEntries, showMenu, type MenuEntry } from "./item-ui";
@@ -222,6 +223,7 @@ export default function LinkedFolders({ invoke, workspaceId, tree }: { invoke?: 
       },
       "-",
       { label: "Paste documents", icon: "copy", shortcut: SHORTCUTS.paste, run: () => document.execCommand("paste") },
+      { label: "Open terminal here", icon: "function", disabled: folder.missing, run: () => void openFolderTerminal(workspaceId!, folder.id, "", `Terminal · ${folder.name}`) },
       { label: "Reveal in Finder", icon: "folder", run: () => void bridge().revealPath(folder.path) },
       {
         label: "Unlink folder…",
@@ -348,7 +350,7 @@ function Level(props: LevelContext & { folder: LinkedFolder; dir: string; depth:
         const expanded = open.has(openKey);
         return (
           <div key={sub.path} role="treeitem" aria-expanded={expanded} aria-level={depth + 1} {...(tree?.rowProps(key, sub.name) ?? {})}>
-            <div className="kx-tree-row" style={{ paddingLeft: indent(depth) }} data-selected={tree?.selected.has(key) || undefined} data-drop={dropAt === key ? "inside" : undefined} {...dropProps(key)}>
+            <div className="kx-tree-row" style={{ paddingLeft: indent(depth) }} data-selected={tree?.selected.has(key) || undefined} data-drop={dropAt === key ? "inside" : undefined} {...dropProps(key)} onContextMenu={event => { event.preventDefault(); showMenu({ x: event.clientX, y: event.clientY, entries: [{ label: "Open terminal here", icon: "function", disabled: folder.missing, run: () => void openFolderTerminal(workspaceId, folder.id, sub.path, `Terminal · ${sub.name}`) }] }); }}>
               <button className="kx-tree-disclosure" tabIndex={-1} aria-label={expanded ? `Collapse ${sub.name}` : `Expand ${sub.name}`} onClick={() => toggle(openKey)}>
                 <Icon name="chevronRight" size={10} style={{ transform: expanded ? "rotate(90deg)" : undefined }} />
               </button>
@@ -435,6 +437,7 @@ function FileRow({ invoke, workspaceId, folder, depth, tree, file, siblings, ope
                 { label: "Rename", icon: "pen", shortcut: SHORTCUTS.rename, disabled: folder.missing, run: () => tree?.setRenaming(key) },
                 { label: "Duplicate", icon: "copy", shortcut: SHORTCUTS.duplicate, run: () => void duplicateFiles([withId.absPath]) },
                 { label: "Copy file", icon: "copy", shortcut: SHORTCUTS.copy, run: () => void bridge().tabAction("clipboard-write-files", { paths: [withId.absPath] }).then(() => toast(`Copied “${withId.name}”`)) },
+                { label: "Open terminal here", icon: "function", disabled: folder.missing, run: () => void openFolderTerminal(workspaceId, folder.id, parentDir(file.path), `Terminal · ${file.name}`) },
                 { label: "Open in default app", icon: "external", run: () => void bridge().openPath(withId.absPath) },
                 { label: "Reveal in Finder", icon: "folder", run: () => void bridge().revealPath(withId.absPath) },
                 { label: "Move to Trash", icon: "trash", shortcut: SHORTCUTS.trash, run: () => void trashFiles([withId.absPath]) },

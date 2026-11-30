@@ -1,15 +1,23 @@
 import React, { useState } from "react";
 import { createRoot } from "react-dom/client";
 import ConnectedTextFile from "./ConnectedTextFile";
+import TerminalPane from "./TerminalPane";
 import OpenIn from "./OpenIn";
 import type { Invoke } from "../library-api";
 import "../native.css";
 import "./files.css";
 import "./specimen.css";
 const original = 'interface Result {\n  title: string;\n  count: number;\n}\n\nfunction summarize(results: Result[]) {\n  return results.map(({ title, count }) => ({\n    title: title.trim(),\n    count: Math.max(0, count),\n  }));\n}\n\nconst results = summarize([\n  { title: "Connected files", count: 12 },\n]);\n';
+const languages: Record<string, [string, string]> = { code: ["analysis.ts", original], python: ["analysis.py", "def summarize(values):\n    return sum(values) / len(values)\n"], r: ["analysis.R", "mean <- function(x) sum(x) / length(x)\n"], julia: ["analysis.jl", "function mean(x)\n  sum(x) / length(x)\nend\n"], markdown: ["report.qmd", "# Evidence\n\n```{python}\nprint(42)\n```\n"], yaml: ["project.yaml", "project:\n  name: Research\n  enabled: true\n"] };
+let currentLanguage = "code"; let polls = new Map<number, number>(); let nextSession = 0;
 let text=original; let disk=1; let conflict=false; const saved:string[]=[];
 const revision=()=>({size:text.length,modified:String(disk),identity:"fixture",changed:String(disk),hash:`hash-${disk}`});
 const invoke:Invoke=async <T,>(command:string,args:Record<string,unknown>={}) => {
+  if(command==="file_run_plan") return { supported: !["csv","large"].includes(String(args.id)), plan: { environment: { id: "venv", title: "Project .venv" }, argv: ["python", "analysis.py"] }, environments: [{ id: "venv", title: "Project .venv" }, { id: "system", title: "System interpreter" }], refreshing: false } as T;
+  if(command==="file_run") return { session: ++nextSession, plan: { environment: { id: args.environmentId, title: args.environmentId === "venv" ? "Project .venv" : "System interpreter" }, argv: ["python", "analysis.py"] } } as T;
+  if(command==="file_terminal_open") return { session: ++nextSession } as T;
+  if(command==="file_terminal_poll") { const session=Number(args.session), count=polls.get(session)??0; polls.set(session,count+1); return { data: Array.from(new TextEncoder().encode(count===0 ? "Key · Research\r\n$ python analysis.py\r\nIndexed 128 records\r\nAll checks passed.\r\n" : "")), dropped: 0, exitCode: count>0 ? 0 : null, eof: count>0 } as T; }
+  if(command==="file_terminal_input" || command==="file_terminal_resize" || command==="file_terminal_close") return null as T;
   if(command==="file_text_read") {
     if(args.id==="large") { const offset=Number(args.offset??0); return {text:Array.from({length:120},(_,i)=>`2026-11-30 10:${String(i%60).padStart(2,"0")}:00  INFO  Indexed file ${offset+i}`).join("\n"),encoding:"utf8",revision:{...revision(),size:104857600,hash:null},offset,nextOffset:offset+65536,complete:false,editable:false} as T; }
     return {text:args.id==="csv"?'name,value\n"Quoted, name",12\n"Two\nlines",24\n':text,encoding:"utf8",revision:revision(),offset:0,nextOffset:text.length,complete:true,editable:true} as T;
@@ -22,11 +30,13 @@ Object.assign(window,{key:{on:()=>()=>{},fileOpenIn:async(_path:string,applicati
 function Specimen() {
   const [mode,setMode]=useState("code");
   document.documentElement.dataset.theme=new URLSearchParams(location.search).get("theme")==="dark"?"dark":"light";
-  const name=mode==="csv"?"results.csv":mode==="large"?"pipeline.log":"analysis.ts";
+  const name=mode==="csv"?"results.csv":mode==="large"?"pipeline.log":languages[currentLanguage][0];
   return <main className="kx-files-specimen"><header><span>Workspace / Research / Files</span><OpenIn path={`/project/${name}`} /></header>
-    <nav aria-label="Specimen views">{["code","csv","large"].map(value=><button key={value} aria-pressed={mode===value} onClick={()=>{conflict=false;text=original;setMode(value);}}>{value==="code"?"Source editor":value==="csv"?"CSV file":"100 MB log"}</button>)}<button onClick={()=>{conflict=true;disk++;}}>Simulate external edit</button></nav>
+    <nav aria-label="Specimen views">{["code","csv","large"].map(value=><button key={value} aria-pressed={mode===value} onClick={()=>{conflict=false;text=original;if(value==="code")currentLanguage="code";setMode(value);}}>{value==="code"?"Source editor":value==="csv"?"CSV file":"100 MB log"}</button>)}<button onClick={()=>{conflict=true;disk++;}}>Simulate external edit</button></nav>
+    <label>Language <select aria-label="Specimen language" value={currentLanguage} onChange={event=>{ currentLanguage=event.target.value; text=languages[currentLanguage][1]; conflict=false; setMode(`source-${currentLanguage}`); }}>{Object.entries(languages).map(([id,[name]])=><option value={id} key={id}>{name}</option>)}</select></label>
     <h1>{name}</h1><p className="kx-files-specimen-subtitle">Project files stay in their connected folder.</p>
     <ConnectedTextFile key={mode} invoke={invoke} workspaceId="specimen" id={mode==="code"?"code":mode} name={name} onBinary={()=>{throw Error("Unexpected binary file");}} />
+    <div data-testid="folder-terminal"><TerminalPane invoke={invoke} workspaceId="specimen" folderId="folder" title="Terminal · Research" /></div>
   </main>;
 }
 createRoot(document.getElementById("root")!).render(<Specimen />);

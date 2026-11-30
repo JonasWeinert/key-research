@@ -5,12 +5,23 @@ import { fileCommands } from "./commands";
 import { registerSurfaceCommands } from "../commands/surface-commands";
 import DelimitedTable from "./DelimitedTable";
 import TextEditor from "./TextEditor";
+import RunControl, { useFileRunner } from "./RunControl";
+import { lazyComponent } from "../lazy";
+const TerminalPane = lazyComponent(() => import("./TerminalPane").then(m => m.default));
+import type { RunResult } from "./run-controller";
 
 export default function ConnectedTextFile({ invoke, workspaceId, id, name, onBinary, formatted }: { invoke: Invoke; workspaceId: string; id: string; name: string; onBinary(): void; formatted?(text: string, onChange: (text: string) => void, readOnly: boolean): ReactNode }) {
   const root = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<FileState>();
   const controller = useMemo(() => new FileController(invoke, workspaceId, id, setState), [invoke, workspaceId, id]);
-  const commands = useMemo(() => fileCommands({ reload: () => controller.reload() }), [controller]);
+  const [run, setRun] = useState<RunResult>();
+  const runRef = useRef<RunResult | undefined>(undefined);
+  const closeRun = () => { const previous = runRef.current; runRef.current = undefined; setRun(undefined); if (previous) void invoke("file_terminal_close", { session: previous.session }, workspaceId).catch(() => {}); };
+  const showRun = (next: RunResult) => { closeRun(); runRef.current = next; setRun(next); };
+  useEffect(() => { setRun(undefined); return () => { const previous = runRef.current; runRef.current = undefined; if (previous) void invoke("file_terminal_close", { session: previous.session }, workspaceId).catch(() => {}); }; }, [invoke, workspaceId, id]);
+  const runner = useFileRunner(invoke, workspaceId, id, () => controller.flush(), showRun);
+  const runnerRef = useRef(runner); runnerRef.current = runner;
+  const commands = useMemo(() => fileCommands({ reload: () => controller.reload(), run: () => runnerRef.current.run() }).map(command => ({ ...command, enabled: () => command.id !== "files.run" || (!!runnerRef.current.environment && !!runnerRef.current.plan?.supported && !runnerRef.current.running) })), [controller]);
   useEffect(() => root.current ? registerSurfaceCommands("files", root.current, commands) : undefined, [commands]);
   const [view, setView] = useState<"source" | "table" | "formatted">("source");
   const delimiter = /\.csv$/i.test(name) ? "csv" : /\.tsv$/i.test(name) ? "tsv" : undefined;
@@ -28,6 +39,7 @@ export default function ConnectedTextFile({ invoke, workspaceId, id, name, onBin
   return <div ref={root} className="kx-connected-text">
     {state?.error && <p role="alert" className="kx-file-error">{state.error} {state.conflict && <button onClick={() => void controller.reload()}>Reload from disk</button>}</p>}
     {doc && <>
+      <RunControl runner={runner} />
       {(delimiter || (formatted && doc.editable)) && <div className="kx-file-toolbar" aria-label="File view">
         <button aria-pressed={view === "source"} disabled={state.dirty || state.saving} onClick={() => setView("source")}>Source</button>
         {delimiter && <button aria-pressed={view === "table"} disabled={state.dirty || state.saving} onClick={() => setView("table")}>Table</button>}
@@ -41,5 +53,6 @@ export default function ConnectedTextFile({ invoke, workspaceId, id, name, onBin
         <button disabled={doc.nextOffset >= doc.revision.size} onClick={() => { setPrevious([...previous, doc.offset]); void controller.load(doc.nextOffset); }}>Next window</button>
       </nav>}
     </>}
+    {run && <TerminalPane key={run.session} invoke={invoke} workspaceId={workspaceId} session={run.session} ownsSession={false} title={`Run ${name} · ${run.plan.environment.title}`} onClose={closeRun} />}
   </div>;
 }

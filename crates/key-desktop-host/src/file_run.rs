@@ -19,19 +19,26 @@ pub fn dispatch(library: &Library, command: &str, args: &Value) -> Option<Result
             cwd,
             &home,
             &std::env::var_os("PATH").unwrap_or_default(),
-            false,
+            arg::<Option<bool>>(args, "refresh")?.unwrap_or(false),
         )?;
         let settings = library.store.root().join("file-environments.json");
-        let language = key_files::run::language(&path.to_string_lossy())
-            .ok_or("This file has no supported runner")?;
+        let Some(language) = key_files::run::language(&path.to_string_lossy()) else {
+            if command == "file_run_plan" {
+                return json_output(
+                    json!({"supported":false,"plan":null,"environments":[],"refreshing":false}),
+                );
+            }
+            return Err("This file has no supported runner".into());
+        };
         let choice: Option<String> = arg(args, "environmentId")?;
         let choice = choice.or(key_files::run::preferred(&settings, &root, language)?);
-        let plan = key_files::run::plan(&path, &snapshot, choice.as_deref())?;
+        let plan = key_files::run::plan(&path, &snapshot, choice.as_deref());
         if command == "file_run_plan" {
             return json_output(
-                json!({"plan":plan,"environments":snapshot.environments.into_iter().filter(|e|e.language==language).collect::<Vec<_>>(),"refreshing":snapshot.refreshing}),
+                json!({"supported":true,"plan":plan.as_ref().ok(),"error":plan.as_ref().err(),"environments":snapshot.environments.into_iter().filter(|e|e.language==language).collect::<Vec<_>>(),"refreshing":snapshot.refreshing}),
             );
         }
+        let plan = plan?;
         let owner = library.store.root().to_string_lossy();
         let session = library
             .file_terminals

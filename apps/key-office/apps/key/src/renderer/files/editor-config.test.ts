@@ -32,3 +32,17 @@ it("preserves mixed line endings through multiple edits and inserted lines", () 
   const update = state.update({ changes: [{ from: 0, to: 3, insert: "ONE" }, { from: 14, insert: "new\n" }] });
   expect(applyTextChanges(raw, update.changes)).toBe("ONE\r\ntwo\nthree\rnew\r\nfour");
 });
+
+it.each([
+  ["data.json", '{"value":42}'], ["config.yaml", "enabled: true\n"], ["config.toml", '[project]\nname = "Key"\n'],
+  ["note.md", "# Heading\n\n**Emphasis**\n"], ["report.Rmd", '---\ntitle: Report\n---\n\n```{r}\nx <- 42\n```\n'], ["report.qmd", '# Report\n\n```{python}\nx = 42\n```\n'],
+  ["analysis.py", 'def mean(values):\n    return sum(values) / len(values)\n'], ["analysis.R", "mean <- function(x) sum(x) / length(x)\n"], ["analysis.jl", "function mean(x)\n  sum(x) / length(x)\nend\n"],
+  ["run.sh", '#!/bin/sh\nprintf "%s" "$HOME"\n'], ["query.sql", "SELECT title FROM sources WHERE year > 2020;"], ["paper.tex", "\\section{Methods}\n\\textbf{Evidence}"],
+  ["references.bib", '@article{doe2024,\n title = "Evidence",\n year = 2024\n}\n'], ["index.html", "<h1>Title</h1>"], ["style.css", "body { color: var(--text); }"],
+  ["feed.xml", '<feed><title>Key</title></feed>'], ["table.csv", 'name,value\n"Quoted, name",42\n'], ["table.tsv", "name\tvalue\nKey\t42\n"],
+  ["script", "#!/usr/bin/env python3\nprint(42)\n"], ["script", "#!/bin/bash\nprintf 'hello'\n"], ["app.tsx", "const view = <h1>Title</h1>;"],
+])("parses %s with an installed grammar or a bounded format tokenizer", (name, text) => {
+  const state = EditorState.create({ doc: text, extensions: editorExtensions(name, text, false, false) });
+  expect(ensureSyntaxTree(state, state.doc.length, 1000)).not.toBeNull();
+  const tree = syntaxTree(state); expect(tree.length).toBe(state.doc.length); expect(tree.topNode.firstChild, tree.toString()).not.toBeNull();
+});

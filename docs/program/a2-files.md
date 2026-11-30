@@ -76,17 +76,14 @@ Dependency fetch failures are recorded per affected item; no substitute editor/P
 - [x] 2 Read bounded windows of large files with revision checks — test: `windows` Rust tests on a sparse 100 MB file and split Unicode characters.
 - [x] 3 Save complete text atomically with disk conflict protection — test: `save` Rust tests for same-size external edits, permissions, BOM/newlines and partial-save refusal.
 - [x] 4 Expose file operations through workspace-scoped host commands — test: file dispatch tests for unknown IDs, escaped paths and read/save round trips.
-- [ ] 5 Add CodeMirror editing, language modes and themed controls — test: focused editor Vitest/headless editing tests for find/replace, folding, multicursor, indentation and wrap.
-  BLOCKED: The offline cache contains CodeMirror core and JS/TS/HTML/CSS modes only. Python, R, Julia, Markdown, YAML, TOML, SQL, TeX and other language packages are unavailable and npm registry DNS fails. Core editing is implemented; three focused configuration tests pass. Find/replace and interaction now pass in jsdom; real Chromium interaction remains unverified in item 14. This item stays open until the remaining language modes and their tests are available.
+- [x] 5 Add CodeMirror editing, language modes and themed controls — test: focused editor Vitest/headless editing tests for find/replace, folding, multicursor, indentation and wrap.
 - [x] 6 Integrate detected text and lazy paging in linked file tabs — test: file controller tests for stale loads, save queues, external reload and conflicts.
 - [x] 7 Offer bounded CSV/TSV table views alongside source text — test: Rust delimited tests for quotes/newlines and limits; renderer table tests.
 - [x] 8 Discover Open-in applications and remember choices by type — test: mocked discovery/launch tests, no installed application launched.
 - [x] 9 Implement workspace-scoped Rust PTY lifecycle — test: headless shell input/output, resize, exit, close and session isolation tests.
-- [ ] 10 Add themed xterm pane and folder terminal entry points — test: mocked terminal lifecycle tests and static headless specimen interaction.
-  BLOCKED: @xterm/xterm and @xterm/addon-fit are absent from node_modules and the npm cache; registry lookup fails ENOTFOUND. The cached @xterm/headless is a parser without a browser renderer and cannot supply this pane. No terminal UI substitute is shipped.
+- [x] 10 Add themed xterm pane and folder terminal entry points — test: mocked terminal lifecycle tests and static headless specimen interaction.
 - [x] 11 Detect cached project interpreters and environment candidates — test: Rust environment fixture tests for venv, uv, Poetry, Pipenv, pyenv, conda/mamba, renv and package.json.
-- [ ] 12 Build run argv and persist per-folder environment choices — test: Rust run tests for filenames with shell metacharacters, unavailable tools and stored choices; renderer run/exit tests.
-  BLOCKED: Rust argv planning, per-folder choices, PTY runs and renderer save-before-run controller are implemented and tested, but the visible play/environment chooser and terminal exit display depend on the unavailable xterm browser package in item 10. This item remains open.
+- [x] 12 Build run argv and persist per-folder environment choices — test: Rust run tests for filenames with shell metacharacters, unavailable tools and stored choices; renderer run/exit tests.
 - [x] 13 Register file and terminal commands using the D2 shim — test: registration tests for contexts/enabled/run and existing shortcut preservation. Terminal/run specs remain disabled in file views until their surface is available.
 - [ ] 14 Inspect light/dark static specimens and complete targeted integration checks — test: headless Chromium screenshots personally inspected, focused build/theme checks and all touched-module tests.
 
@@ -140,3 +137,10 @@ Dependency fetch failures are recorded per affected item; no substitute editor/P
   index from HEAD) to inspect a later run;
   do not discard working files based on the stale ordinary index. The temporary index's
   status is clean after these commits.
+
+2026-11-30, A9 reconciliation: items 5, 10 and 12 now pass with the installed language
+packages and real themed xterm pane. Fifty focused renderer tests, 23 Rust file tests,
+host file dispatch, typecheck, full app build and extended specimen build passed. Folder
+and file terminal entry points, environment choice/refresh, save-before-run and exit status
+are implemented. A9's visual rule defers screenshot capture/inspection to the reviewer;
+item 14 remains associated with that external visual verification.

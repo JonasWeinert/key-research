@@ -166,6 +166,8 @@ type OwnedView = {
     sourceId?: string;
     canvasId?: string;
     fileId?: string;
+    folderId?: string;
+    dir?: string;
     /** A person, venue or topic of the library's metadata graph. */
     entityId?: string;
     /** A document (section "document"): its file, none until an untitled one is saved. */
@@ -2893,7 +2895,7 @@ async function saveDocumentReporting(w: ShellWindow, view: OwnedView, saveAs = f
 }
 /** Opens (or focuses) a library list, record, note or source page in `w`. */
 async function openContent(w: ShellWindow, p: any) {
-  if (!["sources", "records", "record", "note", "canvas", "highlights", "search", "inbox", "databases", "file", "webpage", ...ENTITY_SECTIONS].includes(p.section))
+  if (!["sources", "records", "record", "note", "canvas", "highlights", "search", "inbox", "databases", "file", "terminal", "webpage", ...ENTITY_SECTIONS].includes(p.section))
     throw Error("Invalid content view");
   if (p.section === "webpage" && (typeof p.sourceId !== "string" || !p.sourceId))
     throw Error("Choose a saved page");
@@ -2903,6 +2905,7 @@ async function openContent(w: ShellWindow, p: any) {
     throw Error("Choose a note");
   if (p.section === "canvas" && (typeof p.canvasId !== "string" || !p.canvasId))
     throw Error("Choose a canvas");
+  if (p.section === "terminal" && (typeof p.folderId !== "string" || !p.folderId || (p.dir !== undefined && typeof p.dir !== "string"))) throw Error("Choose a connected folder");
   if (p.section === "file" && (typeof p.fileId !== "string" || !p.fileId))
     throw Error("Choose a file");
   if (p.section !== "sources" && !p.workspaceId)
@@ -2914,7 +2917,7 @@ async function openContent(w: ShellWindow, p: any) {
     p.section,
     p.workspaceId,
     p.projectId,
-    p.section === "record" ? p.record?.id || randomUUID() : p.section === "note" ? p.noteId : p.section === "canvas" ? p.canvasId : p.section === "file" ? p.fileId : p.section === "webpage" ? p.sourceId : ENTITY_SECTIONS.includes(p.section) ? p.entityId : null,
+    p.section === "record" ? p.record?.id || randomUUID() : p.section === "note" ? p.noteId : p.section === "canvas" ? p.canvasId : p.section === "file" ? p.fileId : p.section === "terminal" ? `${p.folderId}:${p.dir ?? ""}` : p.section === "webpage" ? p.sourceId : ENTITY_SECTIONS.includes(p.section) ? p.entityId : null,
   );
   const revealRow = (view: OwnedView) => {
     const reveal = databaseRowReveal(view.content?.record, p.reveal, randomUUID);
@@ -2948,8 +2951,8 @@ async function openContent(w: ShellWindow, p: any) {
         ? p.record?.title || `Untitled ${p.record?.kind || "page"}`
         : p.section === "note"
           ? String(p.title || "Untitled note").slice(0, 200)
-          : p.section === "canvas" || p.section === "file" || p.section === "webpage" || ENTITY_SECTIONS.includes(p.section)
-            ? String(p.title || (p.section === "file" ? "File" : p.section === "canvas" ? "Untitled canvas" : p.section === "person" ? "Person" : p.section === "venue" ? "Journal" : p.section === "tag" ? "Tag" : p.section === "review" ? "Systematic review" : "Topic")).slice(0, 200)
+          : p.section === "canvas" || p.section === "file" || p.section === "terminal" || p.section === "webpage" || ENTITY_SECTIONS.includes(p.section)
+            ? String(p.title || (p.section === "terminal" ? "Terminal" : p.section === "file" ? "File" : p.section === "canvas" ? "Untitled canvas" : p.section === "person" ? "Person" : p.section === "venue" ? "Journal" : p.section === "tag" ? "Tag" : p.section === "review" ? "Systematic review" : "Topic")).slice(0, 200)
             : p.section === "highlights"
               ? "Highlights"
               : p.section === "inbox"
@@ -2971,6 +2974,8 @@ async function openContent(w: ShellWindow, p: any) {
       noteId: p.section === "note" ? p.noteId : undefined,
       canvasId: p.section === "canvas" ? p.canvasId : undefined,
       fileId: p.section === "file" ? p.fileId : undefined,
+      folderId: p.section === "terminal" ? p.folderId : undefined,
+      dir: p.section === "terminal" ? p.dir ?? "" : undefined,
       sourceId: p.section === "webpage" ? p.sourceId : undefined,
       entityId: ENTITY_SECTIONS.includes(p.section) ? p.entityId : undefined,
     },

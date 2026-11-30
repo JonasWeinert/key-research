@@ -26,6 +26,7 @@ const HighlightsPage = lazyComponent(() => import("./HighlightsPage").then((m) =
 const InboxPage = lazyComponent(() => import("./InboxPage").then((m) => m.default));
 const DatabaseSearchPage = lazyComponent(() => import("./DatabaseSearchPage").then((m) => m.default));
 const ReviewPage = lazyComponent(() => import("./review/ReviewPage").then((m) => m.default));
+const TerminalPane = lazyComponent(() => import("./files/TerminalPane").then(m => m.default));
 const LinkedFileView = lazyComponent(() => import("./LinkedFileView").then((m) => m.default));
 const DocumentPane = lazyComponent(() => import("./office/DocumentPane").then((m) => m.default));
 const EntityPage = lazyComponent(() => import("./EntityPage").then((m) => m.default));
@@ -227,7 +228,7 @@ function parseFilterValue(value: string): unknown {
 }
 
 export interface ContentSpec {
-  section: "home" | "sources" | "records" | "record" | "note" | "source" | "webpage" | "canvas" | "highlights" | "search" | "inbox" | "databases" | "file" | "person" | "venue" | "topic" | "tag" | "review" | "document";
+  section: "home" | "sources" | "records" | "record" | "note" | "source" | "webpage" | "canvas" | "highlights" | "search" | "inbox" | "databases" | "file" | "terminal" | "person" | "venue" | "topic" | "tag" | "review" | "document";
   workspaceId?: string;
   projectId?: string;
   record?: RecordItem;
@@ -236,6 +237,8 @@ export interface ContentSpec {
   sourceId?: string;
   canvasId?: string;
   fileId?: string;
+  folderId?: string;
+  dir?: string;
   /** The person, venue or topic of an entity page. */
   entityId?: string;
   /** A document tab's file (none while a new one is untitled), and a new one's template. */
@@ -806,6 +809,7 @@ export default function WorkspaceContent({
       {section === "review" && workspaceId && spec.entityId && <ReviewPage invoke={invoke} workspaceId={workspaceId} reviewId={spec.entityId} viewId={viewId} active={visible && tabs.activeViewId === viewId} />}
       {section === "databases" && workspaceId && <DatabaseSearchPage invoke={invoke} workspaceId={workspaceId} viewId={viewId} active={visible && tabs.activeViewId === viewId} />}
       {section === "search" && workspaceId && <SearchPage invoke={invoke} workspaceId={workspaceId} active={visible && tabs.activeViewId === viewId} viewId={viewId} />}
+      {section === "terminal" && workspaceId && spec.folderId && <TerminalPane invoke={invoke} workspaceId={workspaceId} folderId={spec.folderId} dir={spec.dir} />}
       {section === "file" && workspaceId && spec.fileId && <LinkedFileView invoke={invoke} workspaceId={workspaceId} fileId={spec.fileId} />}
       {section === "document" && workspaceId && (
         <DocumentPane

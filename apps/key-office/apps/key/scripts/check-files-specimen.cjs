@@ -27,6 +27,16 @@ const assert = require('node:assert/strict');
       await page.getByRole('alert').waitFor();
       assert.match(await page.getByRole('alert').innerText(), /changed in another app/);
       await page.screenshot({ path: join(shots, `conflict-${theme}.png`) });
+      for (const language of ['python', 'r', 'julia', 'markdown', 'yaml']) {
+        await page.getByLabel('Specimen language').selectOption(language);
+        await page.locator('.cm-editor').waitFor();
+        await page.screenshot({ path: join(shots, `language-${language}-${theme}.png`), fullPage: true });
+      }
+      await page.getByLabel('Run environment').selectOption('system');
+      await page.getByRole('button', { name: 'Run file', exact: true }).click();
+      await page.getByRole('status').filter({ hasText: 'Exited with status 0' }).last().waitFor();
+      await page.screenshot({ path: join(shots, `run-${theme}.png`), fullPage: true });
+      await page.getByTestId('folder-terminal').screenshot({ path: join(shots, `terminal-${theme}.png`) });
       await page.getByRole('button', { name: 'CSV file', exact: true }).click();
       await page.getByRole('button', { name: 'Table', exact: true }).click();
       await page.getByRole('table', { name: 'Delimited file preview' }).waitFor();

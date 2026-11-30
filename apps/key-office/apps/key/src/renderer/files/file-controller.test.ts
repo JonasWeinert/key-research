@@ -54,3 +54,12 @@ it("coalesces edits waiting behind the file writer to the latest text", async ()
   expect(invoke).toHaveBeenCalledTimes(2); expect(invoke).toHaveBeenLastCalledWith("file_text_save",expect.objectContaining({text:"latest"}),"w");
   expect(c.state.dirty).toBe(false);
 });
+
+it("flush refuses a swallowed autosave failure before a run can start", async () => {
+  const invoke = vi.fn(async (command: string) => {
+    if (command === "file_text_read") return { text: "print(1)", encoding: "utf8", revision: { size: 8, modified: "1", identity: "f", changed: "1", hash: "h" }, offset: 0, nextOffset: 8, complete: true, editable: true };
+    throw Error("The file was changed in another app");
+  });
+  const controller = new FileController(invoke as Invoke, "w", "f", () => {}); controller.activate(); await controller.load();
+  await controller.save("print(2)"); await expect(controller.flush()).rejects.toThrow("changed in another app"); controller.dispose();
+});
