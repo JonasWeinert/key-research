@@ -60,5 +60,23 @@
   "shell-inbox": {
     "selector": "[data-content-view=\"v1\"]",
     "text": "Sleep spindles and overnight memory consolidation"
+  },
+  "shell-zotero-sheet": {
+    "selector": "body",
+    "text": "Memory, sleep and learning",
+    "steps": [
+      {
+        "dispatch": [
+          "key:open-zotero",
+          null
+        ]
+      },
+      {
+        "wait": ".kx-zotero-import"
+      },
+      {
+        "settle": 300
+      }
+    ]
   }
 }

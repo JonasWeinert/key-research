@@ -30,4 +30,6 @@ export const shellSpecimens = {
   "shell-onboarding": shell("home", undefined, { onboarded: false }),
   // The Inbox with what two feeds brought and a work saved by the user (org.key.feeds' gate).
   "shell-inbox": shell("inbox"),
+  // The Zotero sheet over the library (org.key.zotero's gate).
+  "shell-zotero-sheet": shell("sources"),
 } satisfies Record<string, ShellSpecimen>;

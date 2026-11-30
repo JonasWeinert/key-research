@@ -60,6 +60,11 @@ export function createActionSpecimenHost(options: { sources?: Source[] } = {}) {
       case "store_duplicates_summary": result = { count: 0 }; break;
       case "store_retractions": result = { flagged: 0, unseen: 0, checked: sources.length, items: [] }; break;
       case "store_zotero_plugin_status": result = null; break;
+      // The reference managers' panels and settings: one EndNote library found, nothing followed yet.
+      case "store_zotero_status": case "store_zotero_location": result = null; break;
+      case "store_endnote_libraries": result = { libraries: [{ path: "/fixture/Documents/Thesis.enl", name: "Thesis", modifiedAt: specimenTime }] }; break;
+      case "store_endnote_status": result = { configured: false }; break;
+      case "store_bib_links": result = { links: [] }; break;
       case "workspace_attributes": result = [{ name: "Status", type: "select", options: ["Reading", "Done"] }]; break;
       case "store_fill_marks": result = { cells: {}, recipes: [] }; break;
       case "store_fill_source_cells": result = {}; break;
@@ -108,7 +113,8 @@ export function createActionSpecimenHost(options: { sources?: Source[] } = {}) {
         "library.source.conflicts": "source_conflicts", "library.cite.citedIn": "store_cited_in",
         "library.cite.render": "store_cite_render", "library.cite.styles": "store_cite_styles", "library.cite.check": "store_cite_check",
         "library.cite.links": "store_cite_links", "library.cite.attribution": "store_cite_attribution", "library.reading.set": "store_set_reading_status",
-        "library.zotero.pluginStatus": "store_zotero_plugin_status",
+        "library.zotero.pluginStatus": "store_zotero_plugin_status", "library.zotero.status": "store_zotero_status", "library.zotero.location": "store_zotero_location",
+        "library.endnote.libraries": "store_endnote_libraries", "library.endnote.status": "store_endnote_status", "library.bibFile.list": "store_bib_links",
         // Item 15: canvases and source details.
         "library.canvas.list": "store_canvases", "library.canvas.get": "store_canvas", "library.canvas.save": "store_canvas_save", "library.canvas.delete": "store_canvas_delete",
         "library.source.details": "library_metadata_details",
