@@ -56,6 +56,144 @@ catalogue design (spec type in Rust and its TS mirror, naming such as `library.s
 migration order (by area, smallest first), the baseline approach, and a checklist of 15 to 25
 concrete items each with its test, under `## Checklist`. Commit it and tick item 0.
 
+## Plan and investigation
+
+Starting tree: clean at `0c856e0d`; reconciled Wave A (`160ce203`) is in `main`.
+Read the program rules, Office actions, app guidance and keyboard coverage inventory.
+
+Existing architecture:
+- `key-desktop-host/src/backend.rs` routes into library, media, files, citations,
+  databases and review modules. `library_store.rs` owns `store_*` operations. Wrappers
+  must retain manual-edit journaling, indexer/OpenAlex wakeups and note indexing by
+  calling existing dispatch, never bypassing it with a second Store implementation.
+- `crates/key-office/actions` and `main/office-actions.ts` already provide document
+  schemas, validation, dispatch and library-backed citation formatting. Preserve them.
+- `main/index.ts`, `workspaces.ts` and preload own IPC and per-workspace/window routing.
+  Writes must name a workspace, never inherit focus or broadcast to multiple libraries.
+- `renderer/commands/registry.ts` owns live command metadata/callbacks; registrations
+  live in shell, selection, notes/Office, media and file modules. `selection-actions.ts`
+  is another extensible registry. `library-api.ts` defines bridge/domain types.
+- Later UI candidates: source/inbox selection panels, inspector fields, empty states,
+  database controls and settings rows. Reuse existing Settings/design-system primitives.
+- Wave A's capture aggregator has 36 surfaces in two themes. The separate database
+  specimen has ten states in two themes. Main library/inspector, PDF toolbar, notes,
+  canvas, settings, sheets and menus need additional coverage. Historical PNGs under
+  `/tmp/key-specimens` have no Git revision; they cannot certify this checkout.
+
+### Design and migration
+
+An independent MIT `crates/key-actions` crate owns version-1 specs, typed serde inputs
+and desktop action preparation. Names: `library.source.get`, `library.source.update`,
+`library.note.save`, `library.collection.create`, `ui.tab.open`. Keep Office names.
+Specs retain `name`, `title`, `description`, `kinds`, `mutates`, `params`, `result`, and
+add `contexts` and `target` (`desktop`, `office`, `renderer`, `main`). The catalogue is
+`{version: 1, actions: [...]}`. A type-only TS mirror shares fixtures with Rust; no
+hand-maintained duplicate desktop catalogue in TS. Breaking schemas require a version bump.
+
+Data functions take explicit `workspaceId`, IDs and payloads. Typed preparation validates
+closed envelopes and returns the existing command/arguments; host dispatch preserves all
+side effects. No arbitrary-command action. Main merges desktop, Office and UI specs,
+rejects duplicate names and routes only to the named workspace/window. Office schema and
+execution paths remain intact. Results stay unchanged JSON; portable errors carry
+`action`, `code`, `message` (unknown action, invalid input, unavailable target, execution).
+The legacy bridge may continue to reject with readable messages.
+
+UI actions require explicit IDs/anchors. Main correlates requests/results, bounds pending
+calls and rejects closed/stale targets. `ui.context` separately reports windows, tabs,
+focus and selection. Commands keep context/enabled/focus checks and resolve explicit
+parameters before catalogue calls. Do not relabel hidden-state closures as typed actions.
+
+Migration order: inventory/visual guard, portable contract, small library reads/edits,
+collections/notes, host integration, Office/main federation, window routing/context,
+shell/library, files/media/citations, databases, canvas/review, rich-text Vim, shared UI,
+completeness audit. Each later area brings its Rust specs and actual controls together.
+No intended pixel differences. Existing UI migrations require captured baselines first.
+
+### Directories and dependencies with licences
+
+Own `crates/key-actions/`, new host `src/actions.rs`, new Electron
+`src/{shared,main,renderer}/actions*`, new renderer `action-specimen*`, renderer shared
+components, B1 scripts/fixtures in `apps/key-office/scripts/` and this plan. Small additive
+edits to host Cargo/dispatch/priority, Electron scripts/main/preload/bridge types and area
+command/control files being migrated. No schema/vendor changes, API, MCP, CLI or deployment.
+
+No new third-party dependency planned. Existing serde/serde_json: MIT OR Apache-2.0;
+React/Vite/Vitest: MIT; TypeScript and Playwright: Apache-2.0. PNG diff reuses Playwright's
+bundled pngjs (MIT) through an isolated tested adapter, without copying its code.
+Keep `CARGO_TARGET_DIR`/profile variables; debug builds only.
+
+### Headless tests and baseline approach
+
+Commit the surface list and reproducible capture/diff commands. Fresh light/dark PNGs go
+under `/tmp/key-baselines/`, with source revision and hashes. Use static Vite builds,
+mocked hosts and headless Chrome route interception, never a local socket or Electron.
+`npm run specimen:diff -w @key/electron` compares separate current captures with immutable
+baselines, failing on missing images, dimensions or any pixel beyond channel tolerance 1;
+no allowed changed-pixel percentage, and diff never refreshes baselines. Unit fixtures
+prove exact match, tolerance, real changes, missing images and size mismatch.
+
+Add behaviour tests before thin-coverage refactors. Run focused Rust/Vitest/Node suites
+and full `npm run typecheck` for TS edits. Inspect PNGs personally when capture is possible.
+Static builds are not visual proof. Screenshots cannot prove native focus/accelerators,
+clipboard permissions, IME, undo ordering or cross-WebContents routing; use behaviour
+tests and explicit reviewer integration checks for those.
+
+## Deviations
+
+- `streams.md` has A0–A5 only, no uppercase B1 section. This existing B1 brief is the scope.
+- The brief explicitly says headless Chrome cannot launch in this sandbox. Capture and
+  inspection are a hard gate for existing UI changes; historical images lack provenance.
+- Desktop/Office are independent Cargo workspaces. Keep the portable crate independent
+  too, avoiding coupling their large dependency graphs.
+
 ## Checklist
 
-- [ ] 0 Investigate and write the plan and checklist above this heading's replacement.
+- [x] 0 Plan written. Test: inspect named architecture sources, clean Git state, main
+  ancestry and disk space; validate checklist structure.
+- [ ] 1 Commit reproducible action inventory with owner paths and invocation counts.
+  Test: `node --test scripts/action-inventory.test.mjs` and regenerate/compare.
+- [ ] 2 Add baseline manifests and fail-closed PNG diff for existing/database surfaces.
+  Test: `node --test scripts/specimen-diff.test.mjs` and static build-only suite.
+- [ ] 3 Add missing main-view specimens and capture/inspect all fresh baselines before
+  UI edits. Test: headless capture/self-diff, no missing surfaces, inspect both themes.
+- [ ] 4 Add versioned Rust spec/error contract and TS mirror with shared fixtures.
+  Test: portable `contract` Cargo tests and TS contract fixture test, full typecheck.
+- [ ] 5 Add typed source get/summary/selection read functions wrapping existing commands.
+  Test: portable read tests for valid/invalid inputs and exact legacy command arguments.
+- [ ] 6 Add typed source edits/trash/tags and collection actions preserving defaults.
+  Test: portable mutation tests for false/null/omitted values and closed input envelopes.
+- [ ] 7 Add typed note list/get/save/metadata/delete functions, preserving stored bodies.
+  Test: portable note tests for null source IDs, create/update, metadata and invalid bodies.
+- [ ] 8 Expose host list/run through existing dispatch and scheduling.
+  Test: focused host action tests with temporary stores, legacy/result/error parity,
+  portable catalogue tests and host compile.
+- [ ] 9 Federate desktop and Office catalogues in main with explicit workspace routing.
+  Test: `src/main/actions.test.ts`, Office regression suite and full workspace typecheck.
+- [ ] 10 Add bounded routing to named renderer windows with lifecycle cleanup.
+  Test: `src/main/actions-routing.test.ts` for concurrency, closure, timeout, stale replies
+  and explicit targets; full typecheck.
+- [ ] 11 Implement real `ui.context`, tab/pane/selection/reveal actions with explicit IDs.
+  Test: renderer/host integration tests and pixel diff (depends on 3, 10).
+- [ ] 12 Migrate shell/library/notes commands and controls to catalogue calls.
+  Test: focus/remap/selection/note suites, undo/indexing tests and pixel diff (3, 11).
+- [ ] 13 Migrate files/terminal/media/import/citation controls, adding their Rust specs.
+  Test: focused area suites, action side-effect tests and pixel diff (3, 11).
+- [ ] 14 Migrate database apply/schema/cell/view controls and remaining commands.
+  Test: database action/keyboard/paging/undo suites and database pixel diff (3, 11).
+- [ ] 15 Migrate canvas/review/source-details/metadata actions and commands.
+  Test: area action/keyboard behaviour tests and light/dark pixel diff (3, 11).
+- [ ] 16 Add notes rich-text Vim adapter through explicit engine operations.
+  Test: movement/operators, IME, single undo, selection and pixel diff (3, 12).
+- [ ] 17 Add Office Vim adapters through its existing queued input path.
+  Test: DOCX/PPTX key/patch ordering, clipboard/IME/undo and pixel diff (3, 11).
+- [ ] 18 Consolidate proven duplicate controls into shared components; derive shortcut
+  labels from effective bindings. Test: interaction suites and zero-pixel diff (3).
+- [ ] 19 Reconcile complete action/command/component coverage and document B2/B3 contracts.
+  Test: inventory completeness, touched suites, full typecheck/theme check/pixel diff
+  (11–18); do not claim complete coverage while any area remains.
+
+## Progress
+
+2026-11-30, run 1: inspected the clean starting tree and architecture, confirmed reconciled
+Wave A is in main and checked 122 GB free. Item 0 complete; no implementation or visual
+equivalence claimed yet.
