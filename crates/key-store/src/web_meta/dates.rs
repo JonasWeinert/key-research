@@ -12,6 +12,14 @@ static NUMERIC: LazyLock<Regex> = LazyLock::new(|| {
 static WORDS: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?i)\b(?:(\d{4})\s+([a-z]+)\s+(\d{1,2})|(\d{1,2})\s+([a-z]+)\s+(\d{4})|([a-z]+)\s+(\d{1,2}),?\s+(\d{4}))\b").unwrap()
 });
+/// A parsed date as ISO 8601 at its own precision: "2021", "2021-08" or "2021-08-03".
+pub(super) fn iso(date: Date) -> String {
+    match (date.month, date.day) {
+        (Some(m), Some(d)) => format!("{:04}-{:02}-{:02}", date.year, m, d),
+        (Some(m), None) => format!("{:04}-{:02}", date.year, m),
+        _ => format!("{:04}", date.year),
+    }
+}
 pub(super) fn parse(raw: &str) -> Option<Date> {
     let raw = raw.trim();
     let date = if let Some(c) = NUMERIC.captures(raw) {

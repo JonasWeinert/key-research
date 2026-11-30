@@ -39,6 +39,26 @@ fn identifier(b: &mut Builder, raw: &str, rank: u8) {
         b.put("isbn", isbn, rank);
     }
 }
+/// Whether one COinS record is this page's own: its title matches the page's, or its link
+/// points at this site. A record with no title or link is taken as the page's.
+fn coins_describe_page(pairs: &BTreeMap<String, Vec<String>>, page: &Url, b: &Builder) -> bool {
+    let simple = |s: &str| s.to_lowercase().chars().filter(|c| c.is_alphanumeric()).collect::<String>();
+    let title = pairs.get("rft.atitle").or_else(|| pairs.get("rft.btitle")).and_then(|v| v.first()).map(|s| simple(s)).filter(|s| !s.is_empty());
+    let host = page.host_str().unwrap_or("").trim_start_matches("www.");
+    let links = pairs.get("rft_id").into_iter().flatten().filter(|id| id.starts_with("http"));
+    let mut linked = false;
+    for id in links {
+        if Url::parse(id).ok().and_then(|u| u.host_str().map(|h| h.trim_start_matches("www.") == host)).unwrap_or(false) {
+            return true;
+        }
+        linked = true;
+    }
+    let Some(title) = title else { return !linked };
+    match b.fields.get("title").and_then(|(_, v)| v.as_str()).map(simple).filter(|s| !s.is_empty()) {
+        Some(page_title) => page_title.contains(&title) || title.contains(&page_title),
+        None => !linked,
+    }
+}
 pub(super) fn extract(dom: &Dom, page: &Url, b: &mut Builder) -> Vec<Hint> {
     let nodes = dom.descendants(ROOT);
     let base = nodes
@@ -48,8 +68,11 @@ pub(super) fn extract(dom: &Dom, page: &Url, b: &mut Builder) -> Vec<Hint> {
         .and_then(|s| Url::parse(&s).ok())
         .unwrap_or_else(|| page.clone());
     let mut hints = Vec::new();
+    // COinS describe this page only when there is one and it agrees with the page. Several, or
+    // one naming another work, are a reference list (Wikipedia's cited sources).
+    let coins = nodes.iter().filter(|&&id| dom.has_class(id, "Z3988")).count();
     for id in nodes {
-        if dom.has_class(id, "Z3988") {
+        if dom.has_class(id, "Z3988") && coins == 1 {
             if let Some(query) = dom.attr(id, "title") {
                 let mut pairs: BTreeMap<String, Vec<String>> = BTreeMap::new();
                 for (k, v) in url::form_urlencoded::parse(query.as_bytes()) {
@@ -57,6 +80,9 @@ pub(super) fn extract(dom: &Dom, page: &Url, b: &mut Builder) -> Vec<Hint> {
                         .entry(k.into_owned())
                         .or_default()
                         .push(v.into_owned());
+                }
+                if !coins_describe_page(&pairs, page, b) {
+                    continue;
                 }
                 if pairs
                     .get("rft.genre")

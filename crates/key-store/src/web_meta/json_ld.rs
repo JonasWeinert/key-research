@@ -121,11 +121,7 @@ fn authors(v: &Value, index: &BTreeMap<String, &Value>, b: &mut Builder, rank: u
             if name.starts_with("http") {
                 continue;
             }
-            Creator {
-                literal: Some(clean(name)),
-                role: "author".into(),
-                ..Default::default()
-            }
+            super::names::person(&clean(name))
         } else if a["familyName"].is_string() {
             Creator {
                 family: text(&a["familyName"]),
@@ -134,10 +130,12 @@ fn authors(v: &Value, index: &BTreeMap<String, &Value>, b: &mut Builder, rank: u
                 ..Default::default()
             }
         } else if let Some(name) = text(&a["name"]) {
-            Creator {
-                literal: Some(name),
-                role: "author".into(),
-                ..Default::default()
+            // A named organisation stays whole; a person's name is split like any byline.
+            let types = a["@type"].as_array().cloned().unwrap_or_else(|| vec![a["@type"].clone()]);
+            if types.iter().any(|t| t.as_str().is_some_and(|t| t != "Person")) {
+                Creator { literal: Some(name), role: "author".into(), ..Default::default() }
+            } else {
+                super::names::person(&name)
             }
         } else {
             continue;

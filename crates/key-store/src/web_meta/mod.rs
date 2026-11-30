@@ -5,6 +5,7 @@ mod heuristics;
 mod identifiers;
 mod json_ld;
 mod microdata;
+mod names;
 mod platforms;
 pub mod preview;
 pub mod save;
@@ -97,17 +98,18 @@ impl Builder {
         Candidate {
             kind: self.kind.or(Some("web".into())),
             properties: self.properties,
+            // Byline strings become creators here, so "Family, Given" and "Given Family" read alike.
             creators: if use_authors {
-                Vec::new()
+                authors
+                    .map(|(_, a)| a)
+                    .unwrap_or_default()
+                    .iter()
+                    .map(|a| crate::ingest::CandidateCreator { creator: names::person(a), orcid: None })
+                    .collect()
             } else {
                 creators.map(|(_, c)| c).unwrap_or_default()
             },
             fields: self.fields.into_iter().map(|(k, (_, v))| (k, v)).collect(),
-            authors: if use_authors {
-                authors.map(|(_, a)| a).unwrap_or_default()
-            } else {
-                Vec::new()
-            },
             ..Default::default()
         }
     }
@@ -152,9 +154,18 @@ pub fn extract(html: &str, url: &str) -> Result<Extracted> {
     let hints = discovery::extract(&dom, &page, &mut b);
     let page_state = heuristics::extract(&dom, &page, &mut b);
     b.fields.retain(|key, _| !key.starts_with('_'));
-    if let Some((_, Value::String(date))) = b.fields.get("date") {
-        if let Some(date) = dates::parse(date) {
+    if let Some((rank, Value::String(raw))) = b.fields.get("date").cloned() {
+        if let Some(date) = dates::parse(&raw) {
             b.put("year", json!(date.year), 50);
+            // Citations carry a date, never a time of day: "2017-10-05T08:11:25-07:00" is
+            // 2017-10-05 as the publisher dated it. News, posts and media keep the full
+            // timestamp in their properties, where a time of publication means something.
+            let normal = dates::iso(date);
+            let item = b.fields.get("itemType").and_then(|(_, v)| v.as_str()).unwrap_or("");
+            if normal != raw.trim() && raw.contains(':') && ["newspaperArticle", "blogPost", "webpage", "videoRecording", "podcast"].contains(&item) {
+                b.properties.insert("publishedAt".into(), json!(raw.trim()));
+            }
+            b.fields.insert("date".into(), (rank, json!(normal)));
         }
     }
 
@@ -182,6 +193,18 @@ pub fn extract(html: &str, url: &str) -> Result<Extracted> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// Creators as they read in a list ("Given Family", or the whole name).
+    fn names(c: &Candidate) -> Vec<String> {
+        c.creators.iter().map(|a| names::display(&a.creator)).collect()
+    }
+    /// The page's raw byline strings, as the extractor must hand them on: the same names in
+    /// the same order, split by the shared byline parser (organisations whole).
+    fn same_authors(c: &Candidate, expected: &Value) -> bool {
+        let raw: Vec<&str> = expected.as_array().unwrap().iter().map(|v| v.as_str().unwrap()).collect();
+        c.authors.is_empty()
+            && c.creators.len() == raw.len()
+            && c.creators.iter().zip(&raw).all(|(a, r)| a.creator.literal.as_deref() == Some(*r) || (a.creator.literal.is_none() && a.creator == names::person(r)))
+    }
     #[test]
     fn primary_work_outranks_recommendations_on_real_book_pages() {
         let c=extract(r#"<meta property=og:title content='Primary book'><script type=application/ld+json>[{"@type":"ScholarlyArticle","name":"Recommended paper","url":"https://e.org/other"},{"@type":"WebPage","url":"https://e.org/book","name":"Wrapper"},{"@type":"Book","name":"Primary book","author":{"name":"Author"},"copyrightYear":"2009"}]</script>"#,"https://e.org/book").unwrap().candidate;
@@ -193,14 +216,14 @@ mod tests {
     fn readable_fallbacks_and_page_states() {
         let c=extract("<title>Browser</title><main><h1>Visible title</h1><div class=byline>By Jane Doe and Alex Smith</div><time datetime=2024-02-29>29 February</time><div class=abstract>An actual abstract with evidence.</div></main><aside><div class=byline>Wrong Author</div></aside><meta name=description content='Read the full article on this site'>","https://e.org/work").unwrap().candidate;
         assert_eq!(c.fields["title"], "Visible title");
-        assert_eq!(c.authors, ["Jane Doe", "Alex Smith"]);
+        assert_eq!(names(&c), ["Jane Doe", "Alex Smith"]);
         assert_eq!(c.fields["abstract"], "An actual abstract with evidence.");
         assert_eq!(c.fields["year"], 2024);
         assert_eq!(
             extract("<meta name=author content='By Staff'>", "https://e.org")
                 .unwrap()
                 .candidate
-                .authors
+                .creators
                 .len(),
             0
         );
@@ -281,27 +304,13 @@ mod tests {
                     failures.push(format!("{name} {key}: {actual} != {value}"));
                 }
             }
-            let authors: Vec<String> = if !c.authors.is_empty() {
-                c.authors
-            } else {
-                c.creators
-                    .iter()
-                    .map(|a| {
-                        a.creator.literal.clone().unwrap_or_else(|| {
-                            [a.creator.given.as_deref(), a.creator.family.as_deref()]
-                                .into_iter()
-                                .flatten()
-                                .collect::<Vec<_>>()
-                                .join(" ")
-                        })
-                    })
-                    .collect()
-            };
-            if json!(authors) != e["expected"]["authors"] {
-                failures.push(format!(
-                    "{name} authors: {:?} != {}",
-                    authors, e["expected"]["authors"]
-                ));
+            if !same_authors(&c, &e["expected"]["authors"]) {
+                failures.push(format!("{name} authors: {:?} != {}", names(&c), e["expected"]["authors"]));
+            }
+            if let Some(date) = c.fields.get("date").and_then(Value::as_str) {
+                if !regex::Regex::new(r"^\d{4}(-\d{2}(-\d{2})?)?$").unwrap().is_match(date) {
+                    failures.push(format!("{name} date is not an ISO date: {date}"));
+                }
             }
             for (key, value) in e["expected"]["identifiers"].as_object().unwrap() {
                 if result.identifiers.get(key).map(String::as_str) != value.as_str() {
@@ -345,7 +354,7 @@ mod tests {
             );
             let c = extract(&html, "https://e.org/work").unwrap().candidate;
             assert_eq!(c.fields["itemType"], expected);
-            assert_eq!(c.creators[0].creator.literal.as_deref(), Some("Jane Doe"));
+            assert_eq!((c.creators[0].creator.given.as_deref(), c.creators[0].creator.family.as_deref()), (Some("Jane"), Some("Doe")));
         }
         let html = r##"<script type="application/ld+json">{"@graph":[
             {"@type":"Organization","@id":"#publisher","name":"Publisher"},
@@ -438,15 +447,7 @@ mod tests {
                 c.fields["itemType"], expected["expected"]["fields"]["itemType"],
                 "{name}"
             );
-            let authors: Vec<String> = if !c.authors.is_empty() {
-                c.authors
-            } else {
-                c.creators
-                    .iter()
-                    .map(|a| a.creator.literal.clone().unwrap_or_default())
-                    .collect()
-            };
-            assert_eq!(json!(authors), expected["expected"]["authors"], "{name}");
+            assert!(same_authors(&c, &expected["expected"]["authors"]), "{name}: {:?}", names(&c));
         }
     }
     #[test]
@@ -471,7 +472,7 @@ mod tests {
         assert_eq!(c.fields["title"], "Title: Subtitle");
         assert_eq!(c.fields["date"], "2024-02-01");
         assert_eq!(c.fields["itemType"], "conferencePaper");
-        assert_eq!(c.authors, ["Jane Doe"]);
+        assert_eq!(names(&c), ["Jane Doe"]);
         assert_eq!(c.properties["authorInstitutions"][0], "University");
         for (tag, ty) in [
             ("citation_isbn", "book"),
@@ -489,7 +490,7 @@ mod tests {
         }
         let c = extract("<meta name=citation_title content='Highwire'><meta name=DC.Title content='DC'><meta property=og:title content='Social'><meta name=dc.contributor content='Contributor'><meta name=dc.creator content='Creator'>", "https://e.org").unwrap().candidate;
         assert_eq!(c.fields["title"], "Highwire");
-        assert_eq!(c.authors, ["Creator"]);
+        assert_eq!(names(&c), ["Creator"]);
     }
     #[test]
     fn extended_identifiers() {
@@ -604,7 +605,7 @@ mod tests {
             result.candidate.fields["url"],
             "https://example.org/article/1"
         );
-        assert_eq!(result.candidate.authors, ["Doe, Jane"]);
+        assert_eq!(names(&result.candidate), ["Jane Doe"]);
         assert_eq!(result.candidate.fields["year"], 2021);
         assert_eq!(result.hints.len(), 3);
         assert_eq!(result.hints[2].kind, "unapi-server");
@@ -640,15 +641,15 @@ mod tests {
             c.creators[1].creator.literal.as_deref(),
             Some("Research Lab")
         );
-        assert_eq!(c.creators[2].creator.literal.as_deref(), Some("Alex Smith"));
+        assert_eq!((c.creators[2].creator.given.as_deref(), c.creators[2].creator.family.as_deref()), (Some("Alex"), Some("Smith")));
         let highwire = extract(
             &format!("{html}<meta name=citation_author content='Other Author'>"),
             "https://e.org",
         )
         .unwrap()
         .candidate;
-        assert!(highwire.creators.is_empty());
-        assert_eq!(highwire.authors, ["Other Author"]);
+        // Highwire's byline outranks JSON-LD's creators.
+        assert_eq!(names(&highwire), ["Other Author"]);
         for (kind, ty) in [("image", "ImageObject"), ("video", "VideoObject")] {
             let c = extract(&format!(r#"<script type='application/ld+json'>[{{"@type":"{ty}","name":"Media","contentUrl":"https://e.org/file","duration":"PT2M","transcript":"Speech"}}]</script>"#), "https://e.org").unwrap().candidate;
             assert_eq!(c.kind.as_deref(), Some(kind));
@@ -677,7 +678,8 @@ mod tests {
         assert_eq!(c.fields["pages"], "10–18");
         assert_eq!(c.fields["abstract"], "An abstract");
         assert_eq!(c.fields["language"], "fr");
-        assert_eq!(c.authors, ["Doe, Jane", "John Smith"]);
+        assert_eq!(names(&c), ["Jane Doe", "John Smith"]);
+        assert_eq!(c.creators[0].creator.family.as_deref(), Some("Doe"));
         assert_eq!(
             extract("<title>Fallback &lt;title&gt;</title>", "https://e.org")
                 .unwrap()

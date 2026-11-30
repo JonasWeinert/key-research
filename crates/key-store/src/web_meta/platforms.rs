@@ -48,6 +48,11 @@ pub(super) fn extract(dom: &Dom, page: &Url, b: &mut Builder) {
             }
         }
     }
+    // Wikipedia articles are encyclopedia entries in Wikipedia, whatever their pages cite.
+    if host_is(host, "wikipedia.org") && page.path().starts_with("/wiki/") {
+        b.put("itemType", "encyclopediaArticle", 8);
+        b.put("containerTitle", "Wikipedia", 8);
+    }
     let platform = if host_is(host, "youtube.com") || host == "youtu.be" {
         Some("YouTube")
     } else if host_is(host, "vimeo.com") {

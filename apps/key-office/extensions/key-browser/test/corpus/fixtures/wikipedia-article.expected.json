@@ -7,7 +7,7 @@
     "fields": {
       "itemType": "encyclopediaArticle",
       "title": "Citation",
-      "containerTitle": null,
+      "containerTitle": "Wikipedia",
       "date": "2002-10-01T18:51:18Z",
       "abstract": null
     },
@@ -18,7 +18,7 @@
   },
   "evidence": {
     "title": "@ld:name",
-    "containerTitle": null,
+    "containerTitle": "host en.wikipedia.org (/wiki/ article); the page's COinS spans describe its cited sources, not the article",
     "date": "@ld:datePublished",
     "abstract": null,
     "authors": "@ld:author",
