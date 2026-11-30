@@ -4107,7 +4107,7 @@ else
             confirm: async (plugin, origin, capabilities) => (await dialog.showMessageBox({
               type: "question", buttons: ["Allow", "Don’t Allow"], defaultId: 0, cancelId: 1,
               message: `Allow “${plugin}” on ${new URL(origin).host}?`,
-              detail: `It can ${capabilityPhrase(capabilities)} on this site. You can withdraw this in Settings › Plugins.`,
+              detail: `It can ${capabilityPhrase(capabilities)} on this site. Key remembers your answer for this site.`,
             })).response === 0,
           })) },
           developmentReload: !app.isPackaged || process.env.KEY_BROWSER_EXTENSION_RELOAD === "1",
