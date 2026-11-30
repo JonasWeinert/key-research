@@ -43,12 +43,13 @@ pub(super) fn sync_row(
 }
 
 pub(super) fn delete_row_links(db: &Connection, database_id: &str, row_id: &str) -> Result<()> {
-    db.execute(
-        "DELETE FROM links WHERE owner_kind='row' AND owner_id=?",
-        [row_id],
-    )
-    .map_err(e)?;
-    db.execute("UPDATE links SET broken_at=?3 WHERE to_kind='record' AND to_id=?1 AND to_anchor=?2 AND broken_at IS NULL", params![database_id, format!("row:{row_id}"), now_ms()]).map_err(e)?;
+    delete_row_links_set(db, database_id, &serde_json::to_string(&[row_id]).map_err(e)?)
+}
+
+/// A subtree is one set operation; per-row prepare/execute work dominates large deletes.
+pub(super) fn delete_row_links_set(db: &Connection, database_id: &str, ids_json: &str) -> Result<()> {
+    db.execute("DELETE FROM links WHERE owner_kind='row' AND owner_id IN (SELECT value FROM json_each(?1))", [ids_json]).map_err(e)?;
+    db.execute("UPDATE links SET broken_at=?3 WHERE to_kind='record' AND to_id=?1 AND to_anchor IN (SELECT 'row:' || value FROM json_each(?2)) AND broken_at IS NULL", params![database_id, ids_json, now_ms()]).map_err(e)?;
     Ok(())
 }
 

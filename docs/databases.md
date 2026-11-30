@@ -199,25 +199,43 @@ that inspection.
 
 The latest handoff inspected the full retired plan at `df2b6956^` and checklist at
 `372a80e3`. All five Phase 7 items are checked; there were no open Phase 7 items to
-implement or test in this run. No product code changed or tests were rerun. Phase 6c.7
-and the outside-sandbox test reruns remain open as described here.
+implement or test in this run. No product code changed or tests were rerun. Phase 6c.7 release-budget verification is now complete, as recorded below. Socket-binding
+checks remain explicit environment exceptions; they have not been represented as passed.
 
-**Open: phase 6c.7 release-budget verification.** Relation paging is implemented:
+**Completed: phase 6c.7 relation paging and release budgets.** Relation paging is implemented:
 window relation cells include eight refs and `more`, hidden cells are omitted, and only
 sent refs and subjects are resolved. The editor and row page show `+N more` and page through
 `store_database_cell_refs`. Saving a replacement relation fetches unread refs first; a
 failed fetch preserves the editor for retry. Board group moves read the complete stored
 relation before editing it. The existing stored/apply/full-row array contract is unchanged.
 
-The 20,000-child, six-level debug test now checks a 200-row payload below 1 MB, eight
-sub-item refs with `more: 19992`, the last child page and its resolved labels, hidden
-hierarchy columns, expansion depth, subtree deletion and undo. The first measured debug
-run returned **82,701 bytes**, with first / collapse / expand **36.25 / 3.62 / 2.90 ms**,
-indent **11.76 ms**, delete **1.20 s**, and undo **2.26 s**. The previous unbounded payload
-was 6.32 MB with first / collapse / expand 335 / 302 / 297 ms. These are isolated debug
-measurements, not release results. The test now enforces the original release budgets
-when compiled in release (windows below 30 ms, delete below 300 ms), but this run's explicit
-**debug builds only** instruction prevents running them. Keep the release check open.
+A9 ran the 20,000-child, six-level host fixture in debug and release. It checks a
+200-row payload below 1 MB, eight sub-item refs with `more: 19992`, the last child page and
+its resolved labels, hidden hierarchy columns, expansion depth, subtree deletion and undo.
+The initial release run missed the first-window budget (30.55 ms) and deletion budget
+(1,138.96 ms). Subtree deletion now removes row-owned links, marks incoming anchors and
+deletes the complete row set with set SQL operations inside the same journal transaction.
+The existing parent foreign-key index remains in use. No constraint or timing limit changed.
+
+Two post-change release runs passed the original limits. The isolated run measured:
+
+| Operation | Release result | Enforced budget |
+| --- | --- | --- |
+| First 200-row window | 29.78 ms | <30 ms |
+| Collapse / expand | 3.94 / 2.75 ms | each <30 ms |
+| Subtree delete, 20,006 rows | 265.24 ms | <300 ms |
+| Undo | 3,117.88 ms | Functional restoration; no time budget |
+| Window payload | 82,701 bytes | <1,000,000 bytes |
+
+The updated debug run measured first/collapse/expand 38.25/4.20/2.84 ms, indent
+11.81 ms, delete 282.15 ms and undo 3,259.24 ms, with the same payload and all hierarchy,
+paging, hidden-column and restoration assertions passing.
+
+The preceding passing release run measured first/collapse/expand 29.68/3.47/2.78 ms,
+delete 265.78 ms and undo 3,107.84 ms. The first-window margin is small; the original
+budget assertion remains enabled. An additional regression checks unrelated databases,
+already-broken incoming links, nonlexical parent/child IDs and repeated undo/redo.
+These are measured local results, not cross-machine latency guarantees.
 
 The people-linking regression test now seeds source text before measurement and calls
 `sync_people` directly, excluding FTS, insertion and merge suggestions. It bounds SQLite
@@ -233,9 +251,11 @@ database tests with one thread, and 248 renderer tests across 63 database files.
 typecheck, theme-colour validation and the static specimen build passed. Follow-up checks
 cover bounded snapshot copies, filtering on hidden complete relations, full rollup inputs
 (including hidden relations), draft formula previews, active-layout field requirements,
-and group refs outside the row preview. No release build or unrelated socket test was run.
+and group refs outside the row preview. Those A0 checks were debug-only; A9 subsequently
+ran the release checks above. The socket-binding exceptions remain unverified outside this
+sandbox, under A9's explicit allowance to note them without failing the product checks.
 
-The new paging specimen is selected with `?paging=1`. Its static build passes, but
+**Open: visual verification.** The new paging specimen is selected with `?paging=1`. Its static build passes, but
 headless Chrome and Chromium headless shell both fail in this sandbox before opening a
 page: macOS `bootstrap_check_in` for the Mach-port rendezvous server returns permission
 denied. No new light/dark screenshots could be captured or inspected; paging controls,

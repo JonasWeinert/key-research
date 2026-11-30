@@ -93,7 +93,7 @@ Preserve supplied Cargo target/profile variables and stop if free space drops be
       formatted reference list at the cursor. Refreshing an existing list is out of scope
       without the Docs API; say so in the picker. Test against a fixture that imitates
       the hidden text event target and records what it received.
-- [ ] 8 A0 item 4: the 20,000-children and six-level measurements in release, recorded
+- [x] 8 A0 item 4: the 20,000-children and six-level measurements in release, recorded
       in `docs/databases.md`, meeting the budgets there or fixed until they do; then A0
       item 6.
 - [ ] 9 Screenshot script and specimens for every new surface: web reader with
@@ -270,3 +270,25 @@ received paste with the extension loaded in new headless mode, when run by the r
 These tests do not establish acceptance of synthetic paste events by signed-in Google Docs,
 its internal canvas caret state, or a future Docs DOM version. No service login/browser was
 opened here, and no refresh capability is claimed.
+
+### Item 8 — release paging budgets and database closeout
+
+The unchanged 20,000-child/six-level test initially failed release: first window 30.55 ms,
+delete 1,138.96 ms. Replaced per-row link/delete SQL with set operations in the existing
+journal transaction; foreign-key enforcement, full journal captures and limits remain.
+An early incomplete-schema probe wrongly suggested a missing parent index; inspection
+confirmed migration 20 and its existing test already supply it, so no index was added.
+
+Two post-change release runs passed: first/collapse/expand 29.68/3.47/2.78 ms and
+29.78/3.94/2.75 ms; deletes 265.78 and 265.24 ms; undo 3.108 and 3.118 s; payload 82,701
+bytes. The isolated run had no compilation running. The first-window margin is narrow;
+its <30 ms assertion stays enabled. Updated debug passed: 38.25/4.20/2.84 ms windows,
+282.15 ms delete, 3.259 s undo. All count/depth/paging/hidden-column/restore assertions pass.
+
+Observed passes: 20 existing store mutation tests plus a new regression for unrelated
+databases, pre-broken links, nonlexical parent/child IDs and undo/redo; debug and two release
+host fanout runs; updated documentation/dispatch contract. docs/databases.md records the
+results and leaves only visual verification as open product work. A0 items 4 and 6 are
+checked. Under A9's explicit rule, socket-binding reruns remain listed as unverified
+environment exceptions, not falsely marked passed. Logs: /tmp/a9-{fanout-*,delete-*,
+database-docs}.log. Supplied Cargo settings retained; disk free 84 GB.

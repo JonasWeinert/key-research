@@ -2968,7 +2968,7 @@ mod tests {
         let docs = include_str!("../../../docs/databases.md");
         let commands = source.split('"').filter(|part| part.starts_with("store_database_") && part.len() > "store_database_".len() && part.chars().all(|c| c.is_ascii_lowercase() || c == '_')).collect::<std::collections::HashSet<_>>();
         for command in commands { assert!(docs.contains(&format!("`{command}`")), "missing command {command} in database docs"); }
-        for section in ["## Data model and lifecycle", "## Host commands", "## Adding a column type", "## Memory and scheduling", "## Verification and remaining work", "Open: phase 6c.7"] {
+        for section in ["## Data model and lifecycle", "## Host commands", "## Adding a column type", "## Memory and scheduling", "## Verification and remaining work", "Completed: phase 6c.7", "Open: visual verification"] {
             assert!(docs.contains(section), "missing database documentation: {section}");
         }
         struct EventWriter(std::sync::mpsc::Sender<Vec<u8>>);

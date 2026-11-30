@@ -509,6 +509,34 @@ mod store_tests {
     }
 
     #[test]
+    fn subtree_delete_preserves_other_databases_broken_links_and_redo() {
+        let root = tempfile::tempdir().unwrap();
+        let store = Store::open(root.path()).unwrap();
+        let mut schema = schema();
+        schema.columns.push(Column { id:"refs".into(), name:"Refs".into(), kind:"relation".into(), config:json!({}) });
+        store.create_database("tree", &schema).unwrap();
+        store.create_database("other", &schema).unwrap();
+        for id in ["z-parent", "a-child"] { store.save_database_row("tree", Some(id), "A", None, json!({"title":id}).as_object().unwrap(), "").unwrap(); }
+        store.db().unwrap().execute("UPDATE db_rows SET parent_id='z-parent' WHERE id='a-child'", []).unwrap();
+        store.save_database_row("other", Some("external"), "A", None, json!({"refs":[{"kind":"record","id":"tree","anchor":"row:a-child"},{"kind":"record","id":"tree","anchor":"row:z-parent"}]}).as_object().unwrap(), "").unwrap();
+        store.db().unwrap().execute("UPDATE links SET broken_at=42 WHERE owner_id='external' AND to_anchor='row:a-child'", []).unwrap();
+        let other_revision = store.database("other").unwrap().unwrap().revision;
+        let revision = store.database("tree").unwrap().unwrap().revision;
+        store.apply_database_ops("tree", revision, &[DatabaseOp::DeleteRow { row_id:"z-parent".into() }]).unwrap();
+        assert!(store.database_row("other", "external").unwrap().is_some());
+        assert_eq!(store.database("other").unwrap().unwrap().revision, other_revision);
+        let broken = || store.db().unwrap().query_row("SELECT broken_at FROM links WHERE owner_id='external' AND to_anchor='row:a-child'", [], |row| row.get::<_, i64>(0)).unwrap();
+        assert_eq!(broken(), 42);
+        store.undo().unwrap();
+        assert_eq!(store.database_row("tree", "a-child").unwrap().unwrap().parent_id.as_deref(), Some("z-parent"));
+        assert_eq!(broken(), 42);
+        store.redo().unwrap();
+        assert!(store.database_row("tree", "a-child").unwrap().is_none());
+        store.undo().unwrap();
+        assert!(store.database_row("tree", "z-parent").unwrap().is_some());
+    }
+
+    #[test]
     fn subtree_delete_uses_parent_foreign_key_index() {
         let root = tempfile::tempdir().unwrap();
         let store = Store::open(root.path()).unwrap();

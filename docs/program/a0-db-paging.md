@@ -32,8 +32,8 @@ specimen screenshots in light/dark inspected under `/tmp`. No Electron launch or
 
 - The supplied checklist already exists and has six work items, so retain it rather than
   replacing it with a new 10–25 item plan.
-- This run explicitly permits debug builds only. Item 4's release timings cannot be
-  verified here; keep that item open with the debug results and a BLOCKED note.
+- The original A0 run permitted debug builds only. A9 subsequently permitted release
+  builds, verified the budgets and resolved that blocker; see Progress.
 
 - Headless screenshots are currently blocked by the sandbox: Chrome and the installed
   headless shell abort on macOS Mach-port registration (`bootstrap_check_in`, permission
@@ -55,22 +55,16 @@ specimen screenshots in light/dark inspected under `/tmp`. No Electron launch or
       `{refs, resolvedRefs, total}` in the host with tests, in the priority table.
 - [x] 3 The interface shows "+N more" in relation and sub-item cells and pages through the
       new command in the relation editor and the row page; vitest.
-- [ ] 4 The 20,000-children and six-level tests run in debug and release, recorded in
+- [x] 4 The 20,000-children and six-level tests run in debug and release, recorded in
       `docs/databases.md`: a 200-row window under 1 MB and under 30 ms in release, collapse
       and expand under 30 ms, subtree delete of 20,000 rows under 300 ms with undo. Fix
       what misses.
-      BLOCKED: this run permits debug builds only; release verification requires a later run.
-      Debug payload/count/hidden-column/paging/undo assertions pass; timings are in docs/databases.md.
 - [x] 5 `graph::tests::people_sync_stays_fast_on_a_bulk_import` takes about 18 s alone in
       debug on main and on this branch against a 25 s limit, and fails in a full parallel
       run. Make it measure what it means (people-linking cost) robustly under load, or
       speed the code up; do not just raise the limit.
-- [ ] 6 `docs/databases.md` no longer lists anything as open except what is visually
+- [x] 6 `docs/databases.md` no longer lists anything as open except what is visually
       unverified.
-      BLOCKED: item 4's release checks and the historically recorded outside-sandbox
-      socket-test reruns remain unverified. Keep those known checks documented rather
-      than removing them to make this item appear complete.
-
 ## Progress
 
 ### 2026-11-30 — A0 paging implementation
@@ -111,3 +105,12 @@ specimen screenshots in light/dark inspected under `/tmp`. No Electron launch or
   unverified visuals. Commits use a temporary index and `commit-tree`/shared-directory
   `update-ref` because the sandbox blocks this worktree's normal index and commit-message
   files; the normal index remains stale, as already described in the database handoff.
+
+2026-11-30 A9 reconciliation: items 4 and 6 completed. The release fanout test initially
+missed the budgets; set-based deletion reduced 20,006-row deletion from 1,139 ms to 265 ms
+without changing journaling or foreign keys. Two release runs passed windows <30 ms,
+delete <300 ms and the 82,701-byte payload/complete restoration checks. Updated debug
+and 21 store mutation tests passed, including a new unrelated-database/broken-link/redo
+regression. docs/databases.md records all measurements; its documentation/dispatch test
+passes with only visual verification left open. A9 explicitly accepts noted socket-binding
+exceptions; those outside-sandbox checks remain listed as unverified, not claimed passed.
