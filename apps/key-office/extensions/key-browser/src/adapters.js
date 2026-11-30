@@ -54,18 +54,22 @@
       const text = K.citationText(args.citation, args.settings);
       const from = s.from - (args.removePrefix ?? 0);
       if (from < 0) throw Error("Invalid citation trigger");
-      v.dispatch({ changes: { from, to: s.to, insert: text }, selection: { anchor: from + text.length }, userEvent: "input" }); v.focus();
+      const to = s.to + (args.consumeBrace && s.value[s.to] === "}" ? 1 : 0);
+      v.dispatch({ changes: { from, to, insert: text }, selection: { anchor: from + text.length }, userEvent: "input" }); v.focus();
     } else if (kind === "cm5") {
       const d = v.getDoc(); if (d.getValue() !== s.value) return changed();
       const text = K.citationText(args.citation, args.settings);
       const from = d.posFromIndex(d.indexFromPos(s.from) - (args.removePrefix ?? 0));
-      v.operation(() => { d.replaceRange(text, from, s.to, "+input"); }); v.focus();
+      const end = d.indexFromPos(s.to), to = d.posFromIndex(end + (args.consumeBrace && s.value[end] === "}" ? 1 : 0));
+      v.operation(() => { d.replaceRange(text, from, to, "+input"); d.setCursor?.(d.posFromIndex(d.indexFromPos(from) + text.length)); }); v.focus();
     } else if (kind === "monaco") {
       if (v.getModel() !== s.model || s.model.getValue() !== s.value) return changed();
       const text = K.citationText(args.citation, args.settings);
       const start = s.model.getPositionAt(s.model.getOffsetAt(s.selection.getStartPosition()) - (args.removePrefix ?? 0));
-      const range = { startLineNumber: start.lineNumber, startColumn: start.column, endLineNumber: s.selection.endLineNumber, endColumn: s.selection.endColumn };
-      v.pushUndoStop(); if (!v.executeEdits("key.citation", [{ range, text, forceMoveMarkers: true }])) throw Error("Monaco refused the citation"); v.pushUndoStop(); v.focus();
+      const oldEnd = s.model.getOffsetAt({ lineNumber: s.selection.endLineNumber, column: s.selection.endColumn });
+      const end = s.model.getPositionAt(oldEnd + (args.consumeBrace && s.value[oldEnd] === "}" ? 1 : 0));
+      const range = { startLineNumber: start.lineNumber, startColumn: start.column, endLineNumber: end.lineNumber, endColumn: end.column };
+      v.pushUndoStop(); if (!v.executeEdits("key.citation", [{ range, text, forceMoveMarkers: true }])) throw Error("Monaco refused the citation"); v.pushUndoStop(); v.setPosition?.(s.model.getPositionAt(s.model.getOffsetAt(start) + text.length)); v.focus();
     } else {
       if (!v.state.doc.eq(s.doc)) return changed();
       const url = new URL(args.citation.href); if (url.protocol !== "https:") throw Error("Invalid citation link");

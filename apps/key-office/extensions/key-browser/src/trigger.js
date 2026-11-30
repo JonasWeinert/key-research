@@ -9,11 +9,11 @@
     const before = saved.range.cloneRange(); before.selectNodeContents(saved.editor); before.setEnd(saved.range.startContainer, saved.range.startOffset);
     return before.toString();
   };
-  K.removeTrigger = function (saved, count) {
+  K.removeTrigger = function (saved, count, consumeBrace = false) {
     if (!count) return saved;
     if ("start" in saved) {
       if (count > saved.start) throw Error("Invalid citation trigger");
-      return { ...saved, start: saved.start - count, end: saved.end + (saved.value[saved.end] === "}" ? 1 : 0) };
+      return { ...saved, start: saved.start - count, end: saved.end + (consumeBrace && saved.value[saved.end] === "}" ? 1 : 0) };
     }
     const start = K.editorPrefix(saved).length - count;
     if (start < 0) throw Error("Invalid citation trigger");

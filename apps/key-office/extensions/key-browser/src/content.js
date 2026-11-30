@@ -53,8 +53,8 @@
         if (event.data.cancelled) return close();
         try {
           const s = { ...event.data.settings, ...(trigger?.command ? { plainFormat: "latex", citeCommand: trigger.command } : {}) };
-          if (saved.handle) await send({ action: "editor", operation: "insert", args: { handle: saved.handle, citation: event.data.citation, settings: s, removePrefix: trigger?.remove ?? 0 } });
-          else K.insertCitation(K.removeTrigger(saved, trigger?.remove ?? 0), event.data.citation, s);
+          if (saved.handle) await send({ action: "editor", operation: "insert", args: { handle: saved.handle, citation: event.data.citation, settings: s, removePrefix: trigger?.remove ?? 0, consumeBrace: !!trigger?.command } });
+          else K.insertCitation(K.removeTrigger(saved, trigger?.remove ?? 0, !!trigger?.command), event.data.citation, s);
           saved = undefined; close();
         } catch (error) { notice(error.message); }
       };
