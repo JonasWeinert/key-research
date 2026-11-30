@@ -532,6 +532,16 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   key-actions library_export; host naming/mirror/Markdown test (real export folder); actions-
   export-views before (B1_LEGACY=1) and after; renderer suite 755 cases; typecheck.
   Gate: /tmp/b1f-shots-3 at 239d4fd9, 110 images, zero changed.
+- [x] 13d Media and web/media imports: 11 typed actions (`library.media.get/save/annotations/
+  parseCaptions/parseAnchor/link/importFile`, `library.source.importUrl`, `library.web.clipImport/
+  metadata/applyMetadata`). The media reader, media links, Add web or media… and dropped or pasted
+  addresses call them. Fixed a real bug: the host sent every `store_media_save` to the note-image
+  path, so a video's imported captions failed with "No image to save"; `{id, media}` now reaches
+  key-store (legacy and typed). A note's pasted image stays a host command (it is binary).
+  Tests: key-actions library_media; host media test (captions saved, note images still stored,
+  anchors, links, annotations, web metadata); media-annotations/media-open/MediaImport before
+  (B1_LEGACY=1) and after, media-routing; renderer suite; typecheck.
+  Gate: /tmp/b1f-shots-4 at 403b56d7, 110 images, zero changed.
 - [ ] 14 Migrate database apply/schema/cell/view controls and remaining commands.
   Test: database action/keyboard/paging/undo suites and database pixel diff (3b, 11).
 - [ ] 15 Migrate canvas/review/source-details/metadata actions and commands.
