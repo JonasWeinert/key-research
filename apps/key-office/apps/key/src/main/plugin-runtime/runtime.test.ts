@@ -138,3 +138,21 @@ describe("plugin runtime", () => {
     expect(window.tree()).toEqual({ component: "Text", props: { text: "alive" } });
   });
 });
+
+describe("plugin runtime and the ledger", () => {
+  it("reports on-demand starts, unloads idle plugins nobody shows and keeps shown ones", async () => {
+    const started: string[] = [];
+    const { runtime } = setup({ "com.example.shown": { surfaces: { View: () => createElement(Text, { text: "x" }) } }, "com.example.hidden": { actions: { go: () => 1 } } });
+    (runtime as unknown as { options: { activated?: (id: string) => void } }).options.activated = (id) => started.push(id);
+    runtime.register({ manifest: manifest("com.example.shown"), tier: "directory", bundle: "" });
+    runtime.register({ manifest: manifest("com.example.hidden"), tier: "directory", bundle: "" });
+    await runtime.mount("v", "com.example.shown", "View", {}, sink());
+    await runtime.runAction("com.example.hidden", "go", {});
+    expect(started).toEqual(["com.example.shown", "com.example.hidden"]);
+    expect(runtime.idle("com.example.hidden")).toBe(true);
+    expect(runtime.running("com.example.hidden")).toBe(false);
+    expect(runtime.idle("com.example.shown")).toBe(false);
+    expect(runtime.running("com.example.shown")).toBe(true);
+    expect(await runtime.runAction("com.example.hidden", "go", {})).toEqual({ ok: true, result: 1 });
+  });
+});

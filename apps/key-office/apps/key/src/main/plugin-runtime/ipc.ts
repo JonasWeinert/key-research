@@ -28,6 +28,8 @@ export interface PluginHostDeps {
   kernel?: KernelBridge;
   log?(pluginId: string, level: string, message: string): void;
   settings?: PluginSettingsStore;
+  /** The kernel's ledger: a worker started on demand. */
+  activated?(pluginId: string): void;
   /** Every plugin call the kernel answered (K1's sealed audit log takes this over). */
   audit?(caller: PluginCaller, action: string, ok: boolean): void;
 }
@@ -85,7 +87,7 @@ export function startPluginHost(deps: PluginHostDeps, plugins: DevPlugin[]) {
       return reply;
     },
   };
-  const runtime: PluginRuntime = new PluginRuntime({ pool, kernel, channel: electronChannel, callBudgetMs: deps.callBudgetMs, stopAfterCrashes: deps.stopAfterCrashes, log: deps.log, settings: deps.settings });
+  const runtime: PluginRuntime = new PluginRuntime({ pool, kernel, channel: electronChannel, callBudgetMs: deps.callBudgetMs, stopAfterCrashes: deps.stopAfterCrashes, activated: deps.activated, log: deps.log, settings: deps.settings });
   const roots = new Map<string, string>();
   for (const plugin of plugins) {
     runtime.register(plugin);

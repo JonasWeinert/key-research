@@ -10,6 +10,10 @@ const { tmpdir } = require("node:os");
 const path = require("node:path");
 
 const app = path.resolve(__dirname, "../..");
+// K1's kernel decides every plugin call when its host is built (build-harness.mjs builds it).
+const kernelHost = process.env.KEY_HARNESS_KERNEL ?? path.resolve(app, "../../../../target/debug/key-kernel-host");
+const kernelEnv = require("node:fs").existsSync(kernelHost) ? { KEY_HARNESS_KERNEL: kernelHost } : {};
+if (!kernelEnv.KEY_HARNESS_KERNEL) console.warn("No key-kernel-host built: plugin calls are decided by the interim kernel.");
 const example = path.resolve(app, "../../../../plugins/examples/reading-time");
 const RUNS = Number(process.env.KEY_MEASURE_RUNS) || 3;
 
@@ -29,7 +33,7 @@ function copies(count) {
 async function run(onePerPlugin, plugins) {
   const electronApp = await electron.launch({
     args: [path.join(app, "out/plugin-harness-main/main.cjs")],
-    env: { ...process.env, KEY_HARNESS_PLUGINS: plugins.join(":"), KEY_HARNESS_TIER: "directory", KEY_HARNESS_WINDOW: "0", KEY_HARNESS_POOL: JSON.stringify({ onePerPlugin }) },
+    env: { ...process.env, ...kernelEnv, KEY_HARNESS_PLUGINS: plugins.join(":"), KEY_HARNESS_TIER: "directory", KEY_HARNESS_WINDOW: "0", KEY_HARNESS_POOL: JSON.stringify({ onePerPlugin }) },
   });
   try {
     await electronApp.evaluate(() => new Promise((r) => setTimeout(r, 1500))); // let the app settle

@@ -10,6 +10,10 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 
 const app = path.resolve(__dirname, "../..");
+// K1's kernel decides every plugin call when its host is built (build-harness.mjs builds it).
+const kernelHost = process.env.KEY_HARNESS_KERNEL ?? path.resolve(app, "../../../../target/debug/key-kernel-host");
+const kernelEnv = require("node:fs").existsSync(kernelHost) ? { KEY_HARNESS_KERNEL: kernelHost } : {};
+if (!kernelEnv.KEY_HARNESS_KERNEL) console.warn("No key-kernel-host built: plugin calls are decided by the interim kernel.");
 const fixture = (name) => path.join(__dirname, "fixtures", name);
 const failures = [];
 const report = {};
@@ -21,7 +25,7 @@ const check = (name, ok, detail) => {
 async function launch(plugins, env = {}) {
   return electron.launch({
     args: [path.join(app, "out/plugin-harness-main/main.cjs")],
-    env: { ...process.env, KEY_HARNESS_PLUGINS: plugins.map(fixture).join(":"), KEY_HARNESS_TIER: "directory", ...env },
+    env: { ...process.env, ...kernelEnv, KEY_HARNESS_PLUGINS: plugins.map(fixture).join(":"), KEY_HARNESS_TIER: "directory", ...env },
   });
 }
 const main = (electronApp, fn, arg) => electronApp.evaluate(fn, arg);

@@ -34,3 +34,8 @@ await build({
   }],
 });
 run(process.execPath, [resolve(app, "../../../../plugins/examples/reading-time/build.mjs"), "--minify"]);
+// K1's kernel host, so the runs decide every plugin call for real (KEY_HARNESS_KERNEL).
+if (!process.argv.includes("--no-kernel")) {
+  const repo = resolve(app, "../../../..");
+  execFileSync("cargo", ["build", "--manifest-path", "crates/key-kernel/Cargo.toml", "--bin", "key-kernel-host"], { cwd: repo, stdio: "inherit", env: { ...process.env, CARGO_TARGET_DIR: process.env.CARGO_TARGET_DIR ?? resolve(repo, "target") } });
+}

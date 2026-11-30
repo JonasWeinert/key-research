@@ -67,6 +67,8 @@ export interface RuntimeOptions {
   settings?: PluginSettingsStore;
   /** Crashes in the window after which a plugin is stopped rather than restarted. */
   stopAfterCrashes?: number;
+  /** A worker started (on demand): the kernel's ledger marks the plugin active. */
+  activated?(pluginId: string): void;
 }
 
 interface Connection {
@@ -84,6 +86,7 @@ export class PluginRuntime {
   private surfaces = new Map<string, MountedSurface>();
   private crashTimes = new Map<string, number[]>();
   private stopped = new Set<string>();
+  private off = new Set<string>();
   private seq = 0;
   private readonly budget: number;
 
@@ -122,7 +125,7 @@ export class PluginRuntime {
       failed(new Error(`${pkg.manifest.name} did not start within ${this.budget} ms`));
       this.overrun(pluginId);
     }, this.budget);
-    main.listen((message) => this.received(connection, message as FromPlugin, () => { clearTimeout(timer); ready(); }));
+    main.listen((message) => this.received(connection, message as FromPlugin, () => { clearTimeout(timer); ready(); this.options.activated?.(pluginId); }));
     renderer.process.load(pluginId, pkg.bundle, remote).then(
       () => main.post({ t: "activate", plugin: { id: pluginId, version: pkg.manifest.version } } satisfies ToPlugin),
       (error) => { clearTimeout(timer); failed(error instanceof Error ? error : new Error(String(error))); this.disconnect(pluginId); this.options.pool.release(pluginId); },
@@ -330,9 +333,37 @@ export class PluginRuntime {
     }
   }
 
+  /** Plugins with a running worker. */
+  runningIds = () => [...this.connections.keys()];
+  /** Whether a window shows one of the plugin's surfaces. */
+  shown = (pluginId: string) => [...this.surfaces.values()].some((s) => s.pluginId === pluginId && s.sink.alive());
+
+  /** The kernel's ledger unloaded the plugin after idling. A plugin a window still shows keeps
+   *  running (and is reported active again); any other is unloaded, to start on demand. */
+  idle(pluginId: string): boolean {
+    if (!this.connections.has(pluginId)) return false;
+    if (this.shown(pluginId)) {
+      this.options.activated?.(pluginId);
+      return false;
+    }
+    this.stop(pluginId);
+    return true;
+  }
+
+  /** The person turned the plugin off: its worker ends and its surfaces say so. */
+  turnedOff(pluginId: string) {
+    this.stop(pluginId);
+    this.stopped.add(pluginId);
+    this.off.add(pluginId);
+    const name = this.packages.get(pluginId)?.manifest.name ?? pluginId;
+    for (const [id, surface] of [...this.surfaces]) if (surface.pluginId === pluginId && surface.sink.alive()) surface.sink.send({ t: "state", surface: id, state: "stopped", message: `${name} is turned off.` });
+  }
+
   /** Lets a stopped plugin start again (the person chose Restart). */
+  isTurnedOff = (pluginId: string) => this.off.has(pluginId);
   restart(pluginId: string) {
     this.stopped.delete(pluginId);
+    this.off.delete(pluginId);
     this.crashTimes.delete(pluginId);
     for (const [id, surface] of [...this.surfaces]) if (surface.pluginId === pluginId) void this.mount(id, pluginId, surface.render, surface.props, surface.sink);
   }

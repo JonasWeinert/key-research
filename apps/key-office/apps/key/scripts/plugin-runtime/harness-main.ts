@@ -10,6 +10,11 @@ import { startPluginHost } from "../../src/main/plugin-runtime/ipc";
 import { POOL_SCHEME_PRIVILEGES } from "../../src/main/plugin-runtime/sandbox";
 import { WEBVIEW_SCHEME_PRIVILEGES } from "../../src/main/plugin-runtime/webview";
 import type { Tier } from "../../src/main/plugin-runtime/pool";
+import { ActionCatalogueService } from "../../src/main/actions";
+import { KernelClient } from "../../src/main/kernel/client";
+import { KernelGate } from "../../src/main/kernel/gate";
+import { connectKernel, gateBridge } from "../../src/main/plugin-runtime/kernel-wiring";
+import type { ActionSpec } from "../../src/shared/actions";
 
 protocol.registerSchemesAsPrivileged([POOL_SCHEME_PRIVILEGES, WEBVIEW_SCHEME_PRIVILEGES]);
 if (process.env.KEY_USER_DATA) app.setPath("userData", process.env.KEY_USER_DATA);
@@ -61,6 +66,24 @@ void app.whenReady().then(async () => {
   const folders = (process.env.KEY_HARNESS_PLUGINS ?? "").split(":").filter(Boolean);
   const tier = (process.env.KEY_HARNESS_TIER ?? "development") as Tier;
   const plugins = await Promise.all(folders.map(async (folder) => ({ ...(await loadDevPlugin(folder)), tier })));
+  // With KEY_HARNESS_KERNEL (a built key-kernel-host), every plugin call goes through K1's
+  // real kernel and gate, with the library as a desktop host behind the catalogue.
+  let gate: KernelGate | undefined;
+  let ledger: KernelClient | undefined;
+  if (process.env.KEY_HARNESS_KERNEL) {
+    ledger = new KernelClient({ executable: process.env.KEY_HARNESS_KERNEL, dataDir: join(app.getPath("userData"), "kernel"), plugins: resolve(appRoot, "../../../../plugins/first-party"), packages: folders });
+    const spec = (name: string, mutates: boolean): ActionSpec => ({ name, title: name, description: name, kinds: ["source"], mutates, params: { type: "object" }, result: {}, contexts: [], target: "desktop" });
+    const catalogue = new ActionCatalogueService({
+      kernel: () => ledger!,
+      office: { list: async () => [], run: async () => { throw new Error("No Office in the harness"); } },
+      desktop: (async (command: string, args: Record<string, unknown>) => {
+        if (command === "actions_list") return { version: 1, actions: [spec("library.source.get", false), spec("library.source.tag", true), spec("library.source.list", false)] };
+        if (command === "actions_run") return run(String(args.action), args.params as Record<string, unknown>, {});
+        throw new Error(`No ${command} in the harness`);
+      }) as never,
+    });
+    gate = new KernelGate(catalogue);
+  }
   const host = startPluginHost({
     preloadDir: join(appRoot, "out/preload"),
     run,
@@ -72,8 +95,10 @@ void app.whenReady().then(async () => {
     callBudgetMs: Number(process.env.KEY_HARNESS_BUDGET) || undefined,
     stopAfterCrashes: Number(process.env.KEY_HARNESS_STOP_AFTER) || undefined,
     pool: JSON.parse(process.env.KEY_HARNESS_POOL ?? "{}"),
+    ...(gate && ledger ? { kernel: gateBridge(gate), activated: (id: string) => void ledger!.activate(id).catch(() => undefined) } : {}),
   }, plugins);
-  (globalThis as Record<string, unknown>).__harness = { host, library, calls, logs, audit, gone, settings, appMetrics: () => app.getAppMetrics(), footprintMb };
+  if (gate && ledger) connectKernel(host.runtime, gate, ledger, { enable: plugins.map((p) => p.manifest.id), tickMs: Number(process.env.KEY_HARNESS_TICK) || undefined });
+  (globalThis as Record<string, unknown>).__harness = { host, library, calls, logs, audit, gone, ledger, settings, appMetrics: () => app.getAppMetrics(), footprintMb };
   if (process.env.KEY_HARNESS_WINDOW === "0") return;
   const window = new BrowserWindow({
     show: false,

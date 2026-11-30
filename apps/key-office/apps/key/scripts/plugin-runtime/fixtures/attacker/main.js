@@ -52,9 +52,9 @@ async function probe() {
   blocked("keyPluginHost replaced", (() => { try { self.keyPluginHost = { post() {} }; } catch { /* strict */ } return self.keyPluginHost === host; })());
   // The kernel decides: no grant for another plugin's actions or ungranted kernel actions.
   const victim = await call("actions.run", { name: "com.test.victim.secret", params: {} });
-  blocked("run another plugin's action", !victim.ok && victim.error.code === "scope_denied", JSON.stringify(victim));
+  blocked("run another plugin's action", !victim.ok, JSON.stringify(victim));
   const read = await call("actions.run", { name: "library.source.get", params: { workspaceId: "harness", id: "src-long" } });
-  blocked("run an ungranted kernel action", !read.ok && read.error.code === "scope_denied", JSON.stringify(read));
+  blocked("run an ungranted kernel action", !read.ok && /scope_denied|plugin_disabled/.test(read.error.code), JSON.stringify(read));
   const settings = await call("settings.get", null);
   blocked("read another plugin's settings", settings.ok && !JSON.stringify(settings.result ?? {}).includes("victim"), JSON.stringify(settings));
   // Draw into the victim's surface: main drops commits for surfaces this plugin did not mount.

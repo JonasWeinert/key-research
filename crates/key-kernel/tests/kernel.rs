@@ -327,3 +327,25 @@ fn the_ledger_follows_lifecycle_and_calls() {
     let activity = serde_json::to_value(k.scheduler.activity(0)).unwrap();
     assert!(activity.to_string().contains("org.key.review"));
 }
+
+/// Developer mode (K5): a plugin package's manifest is declared beside the first-party ones,
+/// starts off (Q10), routes its own actions to its runtime and is granted what it declares.
+#[test]
+fn plugin_packages_are_declared_off_and_routed_to_their_runtime() {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let example = root.join("plugins/examples/reading-time");
+    let registry = Registry::load(&root.join("plugins/first-party"), &[example, root.join("plugins/first-party")]).unwrap();
+    assert_eq!(registry.issues.len(), 1, "a folder without a package manifest is an issue: {:?}", registry.issues);
+    let mut k = Kernel::new(registry, Audit::memory(), None);
+    let id = "com.example.reading-time";
+    assert_ne!(k.registry.state(id), Some(PluginState::Enabled), "third-party plugins start off");
+    let caller = Caller::Plugin { plugin_id: id.into() };
+    let off = k.decide(call(caller.clone(), "library.source.get", json!({"workspaceId": "w1", "id": "s1"})));
+    assert_eq!(code(&off.verdict), "plugin_disabled");
+    k.enable(id).unwrap();
+    let own = k.decide(call(caller.clone(), "com.example.reading-time.tag", json!({"workspaceId": "w1", "ids": []})));
+    assert_eq!(code(&own.verdict), "allow");
+    assert_eq!(own.route, Some(Route::Plugin));
+    assert_eq!(code(&k.decide(call(caller.clone(), "library.source.get", json!({"workspaceId": "w1", "id": "s1"}))).verdict), "allow");
+    assert_eq!(code(&k.decide(call(caller, "library.source.list", json!({"workspaceId": "w1"}))).verdict), "scope_denied");
+}

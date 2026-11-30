@@ -18,6 +18,8 @@ export interface KernelClientOptions {
   dataDir: string;
   /** The first-party manifests (plugins/first-party). */
   plugins: string;
+  /** Third-party plugin package folders in developer mode (K5): declared, off until enabled. */
+  packages?: string[];
   /** Where kernel.secrets keeps its file; secrets commands fail without it. */
   secretsDir?: string;
   secretsBackend?: "local" | "keychain";
@@ -57,7 +59,7 @@ export class KernelClient {
   private process(): RustHost {
     if (this.host) return this.host;
     mkdirSync(this.options.dataDir, { recursive: true });
-    const args = ["--data-dir", this.options.dataDir, "--plugins", this.options.plugins];
+    const args = ["--data-dir", this.options.dataDir, "--plugins", this.options.plugins, ...(this.options.packages ?? []).flatMap((p) => ["--plugin-package", p])];
     if (this.options.secretsDir) args.push("--secrets-dir", this.options.secretsDir, "--secrets-backend", this.options.secretsBackend ?? "local");
     const host: RustHost = new RustHost({
       executable: this.options.executable, args, label: "Key's kernel",
@@ -158,6 +160,8 @@ export class KernelClient {
   async disable(id: string): Promise<string[]> { return (await this.invoke<{ disabled: string[] }>("plugins.disable", { id })).disabled; }
   activate(id: string): Promise<void> { return this.invoke("plugins.activate", { id }); }
   idle(id: string): Promise<void> { return this.invoke("plugins.idle", { id }); }
+  /** The ledger's activity; asking also ticks idle unload (`plugin.stateChanged` events follow). */
+  activity(): Promise<unknown> { return this.invoke("scheduler.activity.list"); }
   register(plugin: string, effect: KernelEffect): Promise<{ effects: KernelEffect[] }> { return this.invoke("plugins.register", { plugin, effect }); }
   seams(): Promise<{ seams: { seam: string; sealed: boolean; providers: { plugin: string }[]; consumers: string[] }[] }> { return this.invoke("seams.list"); }
   chooseProvider(seam: string, plugin: string): Promise<void> { return this.invoke("seams.choose", { seam, plugin }); }

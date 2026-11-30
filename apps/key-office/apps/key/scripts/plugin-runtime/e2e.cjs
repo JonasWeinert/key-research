@@ -11,6 +11,10 @@ const { tmpdir } = require("node:os");
 const path = require("node:path");
 
 const app = path.resolve(__dirname, "../..");
+// K1's kernel decides every plugin call when its host is built (build-harness.mjs builds it).
+const kernelHost = process.env.KEY_HARNESS_KERNEL ?? path.resolve(app, "../../../../target/debug/key-kernel-host");
+const kernelEnv = require("node:fs").existsSync(kernelHost) ? { KEY_HARNESS_KERNEL: kernelHost } : {};
+if (!kernelEnv.KEY_HARNESS_KERNEL) console.warn("No key-kernel-host built: plugin calls are decided by the interim kernel.");
 const plugin = path.resolve(app, "../../../../plugins/examples/reading-time");
 const shots = process.env.KEY_SHOTS || mkdtempSync(path.join(tmpdir(), "key-plugin-shots-"));
 mkdirSync(shots, { recursive: true });
@@ -18,7 +22,7 @@ mkdirSync(shots, { recursive: true });
 async function launch(theme) {
   return electron.launch({
     args: [path.join(app, "out/plugin-harness-main/main.cjs")],
-    env: { ...process.env, KEY_HARNESS_PLUGINS: plugin, KEY_HARNESS_THEME: theme },
+    env: { ...process.env, ...kernelEnv, KEY_HARNESS_PLUGINS: plugin, KEY_HARNESS_THEME: theme },
   });
 }
 const harness = (electronApp, fn) => electronApp.evaluate(fn);
@@ -68,12 +72,19 @@ async function run(theme) {
     assert(audit.some((a) => a.action === "library.source.tag" && a.ok), "the action called a kernel action");
     assert(calls.some((c) => c.name === "library.source.get"), "the section read the source");
     assert.deepEqual(logs.filter((l) => l.level === "error"), []);
+    // With K1's kernel: its own audit log has the decisions, under the plugin caller.
+    const kernelAudit = await harness(electronApp, async () => globalThis.__harness.ledger ? JSON.stringify(await globalThis.__harness.ledger.audit(0, 500)) : null);
+    assert.equal(kernelAudit !== null, !!kernelEnv.KEY_HARNESS_KERNEL, "the real kernel decided the calls");
+    if (kernelAudit !== null) {
+      assert.match(kernelAudit, /plugin:com\.example\.reading-time|"pluginId":"com\.example\.reading-time"/);
+      assert.match(kernelAudit, /library\.source\.tag/);
+    }
     const stats = await harness(electronApp, () => {
       const pool = globalThis.__harness.host.pool;
       return pool.all().map((r) => ({ tier: r.tier, solo: r.solo, plugins: [...r.plugins] }));
     });
     assert.deepEqual(stats, [{ tier: "development", solo: true, plugins: ["com.example.reading-time"] }]);
-    console.log(`ok ${theme}: inspector section, pace control, tag button, context-menu action, caller stamp`);
+    console.log(`ok ${theme}: inspector section, pace control, tag button, context-menu action, caller stamp${kernelAudit ? ", decided by K1's kernel" : ""}`);
   } finally {
     await electronApp.close();
   }

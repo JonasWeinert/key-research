@@ -75,6 +75,8 @@ import { STATUS_BAR_HEIGHT } from "../shared/status-items";
 import { registerMediaScheme, routeEmbeddedMedia, serveNoteMedia } from "./note-media";
 import { devPluginFolders, loadDevPlugin } from "./plugin-runtime/dev-loader";
 import { fileSettingsStore, startPluginHost } from "./plugin-runtime/ipc";
+import { connectKernel, gateBridge } from "./plugin-runtime/kernel-wiring";
+import { KernelGate } from "./kernel/gate";
 import { POOL_SCHEME_PRIVILEGES } from "./plugin-runtime/sandbox";
 import { WEBVIEW_SCHEME_PRIVILEGES } from "./plugin-runtime/webview";
 import { deliverDeepLinks, listenForDeepLinks } from "./deep-links";
@@ -3848,6 +3850,8 @@ else
         executable: process.env.KEY_KERNEL_EXECUTABLE ?? (app.isPackaged ? join(process.resourcesPath, "backend/key-kernel-host") : join(root, "apps/key/src-tauri/target/debug/key-kernel-host")),
         dataDir: join(app.getPath("userData"), "kernel"),
         plugins: app.isPackaged ? join(process.resourcesPath, "plugins") : join(root, "plugins/first-party"),
+        // Developer mode's plugin packages are declared to the kernel (plugin-runtime/dev-loader.ts).
+        packages: devPluginFolders(),
         secretsDir: join(app.getPath("userData"), "kernel"),
         secretsBackend: secretsChoice.backend,
         onDown: (error) => notify("error", "Key's kernel stopped. Actions are paused until it restarts.", error.message),
@@ -3991,14 +3995,21 @@ else
         const loaded = await Promise.allSettled(devFolders.map((folder) => loadDevPlugin(folder)));
         for (const failed of loaded) if (failed.status === "rejected") console.error(`[plugins] ${failed.reason instanceof Error ? failed.reason.message : failed.reason}`);
         const catalogue = actionCatalogue;
+        const ledger = kernelClient;
+        // Every call from a plugin's worker or webview goes through the kernel's decide.
+        const gate = new KernelGate(catalogue);
+        const plugins = loaded.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
         pluginHost = startPluginHost({
           preloadDir: dirname(preload),
           run: (name, params, options) => catalogue.reply(name, params, options),
           destructive: (name) => DESTRUCTIVE_ACTIONS.has(name),
+          kernel: gateBridge(gate),
+          activated: (id) => void ledger.activate(id).catch(() => undefined),
           window: (contents) => BrowserWindow.fromWebContents(contents),
           log: (pluginId, level, message) => console.log(`[plugin ${pluginId}] ${level}: ${message}`),
           settings: fileSettingsStore(join(app.getPath("userData"), "plugin-settings.json")),
-        }, loaded.flatMap((r) => (r.status === "fulfilled" ? [r.value] : [])));
+        }, plugins);
+        connectKernel(pluginHost.runtime, gate, ledger, { enable: plugins.map((p) => p.manifest.id) });
         if (testMode) (globalThis as { __keyPlugins?: unknown }).__keyPlugins = pluginHost;
       } else ipcMain.handle("plugin-ui:plugins", () => []);
       ipcMain.on("key:native-edit-history", (event, undo: unknown) => {
