@@ -79,9 +79,19 @@ it("reproduces the host fixtures when the specimen starts with the same data", a
 
 it("bounds host relation previews and omits hidden refs", () => {
   const row = fixture.paging.rows[0];
-  expect(row.cells.relation.more).toBe(4);
-  expect(row.cells.relation.refs).toHaveLength(8);
+  expect(row.cells.relation!.more).toBe(4);
+  expect(row.cells.relation!.refs).toHaveLength(8);
   expect(fixture.paging.resolvedRefs.some(ref => ref.id === "ref-8")).toBe(false);
   expect(fixture.hidden.rows[0].cells).not.toHaveProperty("relation");
   expect(fixture.hidden.rows[0].cells).not.toHaveProperty("$subitems");
+});
+
+
+it("reads a cell page with labels through the host command surface", async () => {
+  const invoke = vi.fn(async () => fixture.cellRefs) as Invoke;
+  const page = await databaseCommands(invoke, "workspace").cellRefs("fixture-db", "parent", "relation", 8, 3);
+  expect(page.total).toBe(12);
+  expect(page.refs.map(ref => ref.id)).toEqual(["ref-8", "ref-9", "ref-10"]);
+  expect(page.resolvedRefs.map(ref => ref.id).sort()).toEqual(page.refs.map(ref => ref.id).sort());
+  expect(invoke).toHaveBeenCalledWith("store_database_cell_refs", { databaseId: "fixture-db", rowId: "parent", columnId: "relation", offset: 8, limit: 3 }, "workspace");
 });

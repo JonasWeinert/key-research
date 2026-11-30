@@ -187,6 +187,13 @@ fn default_schema() -> Schema {
 }
 
 impl Lifecycle {
+    pub fn cell_refs(&self, store: &Store, library: &key_library::Library, database: &str, row: &str, column: &str, offset: usize, limit: usize) -> Result<serde_json::Value, String> {
+        let _guard = self.0.lifecycle.lock().map_err(|_| "Database lifecycle lock poisoned")?;
+        Self::ensure_schema(store, library, database)?;
+        let page = store.database_cell_refs(database, row, column, offset, limit)?;
+        let ends = resolve(store, library, &page.refs)?;
+        Ok(serde_json::json!({"refs":page.refs,"resolvedRefs":ends,"total":page.total}))
+    }
     /// Query another table for a picker without keeping its snapshot after the last
     /// temporary request, unless a pane has made that table shown or warm meanwhile.
     pub fn suggestions(

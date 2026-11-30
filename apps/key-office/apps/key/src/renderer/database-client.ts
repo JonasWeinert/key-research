@@ -46,6 +46,7 @@ export function databaseCommands(invoke: Invoke, workspaceId: string) {
     apply: (databaseId: string, baseRevision: number, ops: DatabaseOp[]) => invoke<DatabaseApply>("store_database_apply", { databaseId, baseRevision, ops }, workspaceId),
     rowIds: (databaseId: string, view: DatabaseViewSpec, offset: number, limit: number) => invoke<{ revision: number; ids: string[] }>("store_database_row_ids", { databaseId, view, offset, limit }, workspaceId),
     rowPosition: (databaseId: string, rowId: string, view: DatabaseViewSpec) => invoke<number | null>("store_database_row_position", { databaseId, rowId, view }, workspaceId),
+    cellRefs: (databaseId: string, rowId: string, columnId: string, offset: number, limit: number) => invoke<{ refs: DatabaseRef[]; resolvedRefs: ResolvedDatabaseRef[]; total: number }>("store_database_cell_refs", { databaseId, rowId, columnId, offset, limit }, workspaceId),
     row: (databaseId: string, rowId: string) => invoke<DatabasePageRow | null>("store_database_row", { databaseId, rowId }, workspaceId),
     resolve: (refs: DatabaseRef[]) => invoke<ResolvedDatabaseRef[]>("store_database_resolve", { refs }, workspaceId),
     rankBetween: (left: string | null, right: string | null) => invoke<string>("store_database_rank_between", { left, right }, workspaceId),

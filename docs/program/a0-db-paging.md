@@ -38,7 +38,7 @@ specimen screenshots in light/dark inspected under `/tmp`. No Electron launch or
       included, plus `more: number`; hidden columns carry nothing; resolved refs cover only
       the refs sent. Contract recorded in `docs/databases.md` and the fixtures from 6c.2
       updated; the vitest contract test passes against the new fixtures.
-- [ ] 2 `store_database_cell_refs({databaseId, rowId, columnId, offset, limit})` →
+- [x] 2 `store_database_cell_refs({databaseId, rowId, columnId, offset, limit})` →
       `{refs, resolvedRefs, total}` in the host with tests, in the priority table.
 - [ ] 3 The interface shows "+N more" in relation and sub-item cells and pages through the
       new command in the relation editor and the row page; vitest.

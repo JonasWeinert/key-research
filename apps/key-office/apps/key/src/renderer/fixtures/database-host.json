@@ -275,6 +275,43 @@
     ],
     "total": 2
   },
+  "cellRefs": {
+    "refs": [
+      {
+        "id": "ref-8",
+        "kind": "record"
+      },
+      {
+        "id": "ref-9",
+        "kind": "record"
+      },
+      {
+        "id": "ref-10",
+        "kind": "record"
+      }
+    ],
+    "resolvedRefs": [
+      {
+        "exists": false,
+        "id": "ref-10",
+        "kind": "record",
+        "title": "Missing item"
+      },
+      {
+        "exists": false,
+        "id": "ref-8",
+        "kind": "record",
+        "title": "Missing item"
+      },
+      {
+        "exists": false,
+        "id": "ref-9",
+        "kind": "record",
+        "title": "Missing item"
+      }
+    ],
+    "total": 12
+  },
   "check": {
     "blocks": {
       "name": "Title",

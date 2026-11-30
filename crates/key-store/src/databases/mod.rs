@@ -8,6 +8,8 @@ use std::collections::HashSet;
 mod column_types;
 mod relations;
 mod paging;
+mod cell_refs;
+pub use cell_refs::CellRefs;
 pub use paging::RELATION_PREVIEW;
 mod rollup;
 mod row_formula;

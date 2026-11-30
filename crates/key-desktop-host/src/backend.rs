@@ -3210,7 +3210,7 @@ impl Host {
     }
     /// Workspace-library commands and reader commands for sources that live in key-store.
     async fn library_dispatch(&self, command: &str, args: &serde_json::Value) -> Option<Result<Output, String>> {
-        if matches!(command, "store_database_create" | "store_database_open" | "store_database_delete" | "store_database_row" | "store_database_row_position" | "store_database_row_ids" | "store_database_window" | "store_database_suggestions" | "store_database_residency" | "store_database_apply" | "store_database_rank_between" | "store_database_operators" | "store_database_formula_check" | "store_database_formula_preview" | "store_database_rollup_fields") {
+        if matches!(command, "store_database_cell_refs" | "store_database_create" | "store_database_open" | "store_database_delete" | "store_database_row" | "store_database_row_position" | "store_database_row_ids" | "store_database_window" | "store_database_suggestions" | "store_database_residency" | "store_database_apply" | "store_database_rank_between" | "store_database_operators" | "store_database_formula_check" | "store_database_formula_preview" | "store_database_rollup_fields") {
             return Some(tokio::task::block_in_place(|| {
                 let store = &self.library.store;
                 let library = self.search.library();
@@ -3280,6 +3280,14 @@ impl Host {
                         let limit: usize = arg(args, "limit")?;
                         let (revision, ids) = self.user_databases.row_ids(store, library, &id, &view, offset, limit)?;
                         json_output(serde_json::json!({"revision": revision, "ids": ids}))
+                    }
+                    "store_database_cell_refs" => {
+                        let id: String = arg(args, "databaseId")?;
+                        let row: String = arg(args, "rowId")?;
+                        let column: String = arg(args, "columnId")?;
+                        let offset: usize = arg(args, "offset")?;
+                        let limit: usize = arg(args, "limit")?;
+                        json_output(self.user_databases.cell_refs(store, library, &id, &row, &column, offset, limit)?)
                     }
                     "store_database_window" => {
                         let id: String = arg(args, "databaseId")?;

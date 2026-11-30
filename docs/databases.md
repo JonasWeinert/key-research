@@ -89,6 +89,7 @@ from the source-oriented `QueryFilter`, which cannot represent the same typed tr
 | `store_database_create` | `{title}` → marked workspace record. |
 | `store_database_open` | `{databaseId}` → `{schema, revision, rowCount}`; heals a missing schema. |
 | `store_database_window` | `{databaseId, view, offset, limit, group?}` → `{revision, rows, groups, total, resolvedRefs}`. A row has `id`, `parentId`, `depth`, `childCount`, `childDone`, `context`, `rank`, `subject`, `cells`, `revision`, `createdAt`, `updatedAt`; no body. Relation cells (including `$parent` and `$subitems`) are `{refs: ItemRef[], more: number}` with at most eight ordered refs; `more` counts omitted refs. Hidden cells are absent. `resolvedRefs` covers only refs sent and row subjects. Groups are `{key, value, count, offset}`. With `group`, the requested offset and returned total are group-local. |
+| `store_database_cell_refs` | `{databaseId, rowId, columnId, offset, limit}` → `{refs, resolvedRefs, total}`. Stored relations retain their order; `$subitems` uses sibling rank then ID, `$parent` has at most one ref. Limit is capped at 200 (zero returns counts only); missing rows or non-relation columns are errors. No snapshot is retained. |
 | `store_database_row_position` | `{databaseId, rowId, view}` → zero-based evaluated position or null. |
 | `store_database_row_ids` | `{databaseId, view, offset, limit}` → `{revision, ids}` in evaluated order. |
 | `store_database_row` | `{databaseId, rowId}` → full row including `body`, or null. |

@@ -23,7 +23,8 @@ fn advance_generation() {
 fn read_only(command: &str) -> bool {
     matches!(
         command,
-        "store_database_open"
+        "store_database_cell_refs"
+            | "store_database_open"
             | "store_database_window"
             | "store_database_row_position"
             | "store_database_row_ids"
@@ -167,6 +168,7 @@ mod tests {
     fn generation_tracks_writes_and_background_changes() {
         let before = super::generation();
         drop(super::CommandGeneration::new("store_database_window"));
+        drop(super::CommandGeneration::new("store_database_cell_refs"));
         drop(super::CommandGeneration::new("store_database_row_position"));
         drop(super::CommandGeneration::new("store_database_row_ids"));
         drop(super::CommandGeneration::new("store_database_rank_between"));
