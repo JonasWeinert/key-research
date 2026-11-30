@@ -27,9 +27,11 @@ fn high_fanout_database_tree_operations() {
     let first_time = start.elapsed();
     assert_eq!(first.total, 20_006);
     assert_eq!(first.rows[0].child_count, 20_000);
-    assert_eq!(first.rows[0].cells["$subitems"].as_array().unwrap().len(), 20_000);
+    assert_eq!(first.rows[0].cells["$subitems"]["refs"].as_array().unwrap().len(), 8);
+    assert_eq!(first.rows[0].cells["$subitems"]["more"], 19_992);
     assert_eq!(first.rows[6].depth, 6);
     let bytes = serde_json::to_vec(&first).unwrap().len();
+    assert!(bytes < 1_000_000, "window payload grew to {bytes} bytes");
     let start = Instant::now();
     let closed = lifecycle.window(&store, &library, &table.id, &collapsed, 0, 200).unwrap();
     let collapse_time = start.elapsed();
@@ -38,6 +40,16 @@ fn high_fanout_database_tree_operations() {
     let reopened = lifecycle.window(&store, &library, &table.id, &expanded, 0, 200).unwrap();
     let expand_time = start.elapsed();
     assert_eq!(reopened.total, first.total);
+    let tail = lifecycle.cell_refs(&store, &library, &table.id, "root", "$subitems", 19_990, 50).unwrap();
+    assert_eq!(tail["total"], 20_000);
+    assert_eq!(tail["refs"].as_array().unwrap().len(), 10);
+    assert_eq!(tail["refs"][9]["anchor"], "row:child-19999");
+    assert_eq!(tail["resolvedRefs"][9]["anchorLabel"], "Child 19999");
+    let hidden = ViewSpec { hidden_columns:vec!["$parent".into(), "$subitems".into()], ..expanded.clone() };
+    let preview = lifecycle.window(&store, &library, &table.id, &hidden, 0, 200).unwrap();
+    assert_eq!(preview.rows[0].child_count,20_000);
+    assert!(preview.rows.iter().all(|row| !row.cells.contains_key("$subitems")));
+    assert!(preview.resolved_refs.is_empty());
     let start = Instant::now();
     let revision = store.database(&table.id).unwrap().unwrap().revision;
     lifecycle.apply(&store, &library, &table.id, revision, &[DatabaseOp::Indent { row_id:"child-00001".into() }]).unwrap();
@@ -54,5 +66,11 @@ fn high_fanout_database_tree_operations() {
     assert_eq!(store.database_row(&table.id, "child-00001").unwrap().unwrap().parent_id.as_deref(), Some("child-00000"));
     assert!(store.database_row(&table.id, "child-19999").unwrap().is_some());
     println!("Fanout 20,000: first {first_time:?}, collapse {collapse_time:?}, expand {expand_time:?}, indent {indent_time:?}, delete {delete_time:?}, undo {undo_time:?}, window {bytes} bytes");
+    if !cfg!(debug_assertions) {
+        for time in [first_time, collapse_time, expand_time] {
+            assert!(time < Duration::from_millis(30), "release window missed 30 ms: {time:?}");
+        }
+        assert!(delete_time < Duration::from_millis(300), "release subtree delete missed 300 ms: {delete_time:?}");
+    }
     assert!(delete_time < Duration::from_secs(10), "subtree deletion regressed: {delete_time:?}");
 }

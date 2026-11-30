@@ -202,26 +202,28 @@ The latest handoff inspected the full retired plan at `df2b6956^` and checklist 
 implement or test in this run. No product code changed or tests were rerun. Phase 6c.7
 and the outside-sandbox test reruns remain open as described here.
 
-**Open: phase 6c.7, high-fan-out relation paging.** A parent with 20,000 direct children
-and a six-level chain exposed a 6.32 MB window because every `$subitems` ref and label is
-currently projected, even if the column is hidden. The debug test measured first / collapse /
-expand windows at 335 / 302 / 297 ms, indent at 12.0 ms, indexed subtree delete at 1.21 s
-(previously 47.0 s), and undo at 2.32 s. The parent-index query-plan and migration tests
-passed. The row sheet's 50-row pages do not fix this host projection.
+**Open: phase 6c.7 release-budget verification.** Relation paging is implemented:
+window relation cells include eight refs and `more`, hidden cells are omitted, and only
+sent refs and subjects are resolved. The editor and row page show `+N more` and page through
+`store_database_cell_refs`. Saving a replacement relation fetches unread refs first; a
+failed fetch preserves the editor for retry. Board group moves read the complete stored
+relation before editing it. The existing stored/apply/full-row array contract is unchanged.
 
-The agreed next contract is to send at most the first eight refs plus `more: number` for
-every relation cell in a window, including `$subitems`, while retaining `childCount` and
-`childDone`. Add `store_database_cell_refs({databaseId, rowId, columnId, offset, limit})`
-for the rest, resolve only refs sent, and have the cell editor and row page display `+N more`
-and page through that command. Update the host-derived fixture and specimen, run the
-20,000-child and six-level tests in debug and release against the original release budgets
-(50,000 × 12: load under 250 ms, sort/filter under 30 ms, cached 200-row window under
-2 ms; cached formula sort under 60 ms). After the change repeat typecheck, the full
-Electron Vitest run, theme-colour check, and the store, library and host database tests;
-update the progress and visual-verification notes.
-Release tests of key-store and key-desktop-host
-are permitted by the current run's instructions; this is unfinished work, not a completed
-or blocked-by-release item.
+The 20,000-child, six-level debug test now checks a 200-row payload below 1 MB, eight
+sub-item refs with `more: 19992`, the last child page and its resolved labels, hidden
+hierarchy columns, expansion depth, subtree deletion and undo. The first measured debug
+run returned **82,701 bytes**, with first / collapse / expand **36.25 / 3.62 / 2.90 ms**,
+indent **11.76 ms**, delete **1.20 s**, and undo **2.26 s**. The previous unbounded payload
+was 6.32 MB with first / collapse / expand 335 / 302 / 297 ms. These are isolated debug
+measurements, not release results. The test now enforces the original release budgets
+when compiled in release (windows below 30 ms, delete below 300 ms), but this run's explicit
+**debug builds only** instruction prevents running them. Keep the release check open.
+
+The new paging specimen is selected with `?paging=1`. Its static build passes, but
+headless Chrome and Chromium headless shell both fail in this sandbox before opening a
+page: macOS `bootstrap_check_in` for the Mach-port rendezvous server returns permission
+denied. No new light/dark screenshots could be captured or inspected; paging controls,
+scrolling selected links, row-page relations and board moves remain visually unverified.
 
 Headless light/dark screenshots were inspected using a mocked host for the six layouts.
 They do not establish real-host rendering, native chrome or Edit menu, split panes,
