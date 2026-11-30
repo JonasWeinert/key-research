@@ -5,6 +5,6 @@
   "notes-editor": { "selector": ".ProseMirror", "text": "Compare the methods" },
   "canvas": { "selector": ".kx-canvas-world", "text": "Research question" },
   "app-settings": { "selector": ".kx-settings", "text": "Appearance" },
-  "app-sheet": { "selector": "[role=dialog]", "text": "Add to library" },
+  "app-sheet": { "selector": "aside[role=dialog][aria-label=\"Add to library\"]", "text": "Add to library" },
   "app-menu": { "selector": "[role=menu]", "text": "Copy reference" }
 }
