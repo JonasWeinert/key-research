@@ -15,6 +15,7 @@ export interface ExtensionApi {
   bibliography?(existing: string, incoming: string, workspaceId?: string): Promise<{ text: string }>;
   cite(ids: string[], workspaceId?: string, options?: CitationOptions): Promise<unknown>;
   styles?(workspaceId?: string): Promise<unknown>;
+  document?(input: DocumentInput): Promise<unknown>;
 }
 function text(value: unknown, max: number, label: string): string {
   if (typeof value !== "string" || value.length > max) throw Error(`Invalid ${label}`);
@@ -99,4 +100,34 @@ export function draftInput(raw: unknown): SaveDraft {
   if (v.savePdf !== undefined && typeof v.savePdf !== "boolean") throw Error("Invalid PDF selection");
   return { patch, ...(v.authors === undefined ? {} : { authors: list(v.authors, "authors", 200) }), tags: v.tags === undefined ? [] : list(v.tags, "tags", 100), note: text(v.note ?? "", 10000, "note"), savePdf: v.savePdf === true,
     ...(v.collectionId === undefined ? {} : { collectionId: text(v.collectionId, 200, "collection") }), ...(v.updateId === undefined ? {} : { updateId: text(v.updateId, 200, "source") }) };
+}
+
+/** A scanned document: citation groups naming sources by Key id or by cite key. */
+export interface DocumentItem extends Omit<CitationItem, "id"> { id?: string; key?: string }
+export interface DocumentInput { workspaceId?: string; service: "overleaf" | "google-docs" | "editor"; citations: { id: string; text: string; items: DocumentItem[] }[]; bibliography: string[]; style?: string; locale?: string }
+export function documentInput(raw: unknown): DocumentInput {
+  const v = raw as Record<string, unknown> | null;
+  if (!v || typeof v !== "object") throw Error("Invalid document");
+  const service = v.service === "overleaf" || v.service === "google-docs" ? v.service : "editor";
+  if (!Array.isArray(v.citations) || v.citations.length > 5000) throw Error("A document can have up to 5000 citations");
+  const citations = v.citations.map(raw => {
+    const c = raw as Record<string, unknown> | null;
+    if (!Array.isArray(c?.items) || !c.items.length || c.items.length > 64) throw Error("Each citation needs 1 to 64 sources");
+    const items = c.items.map(raw => {
+      const i = raw as Record<string, unknown> | null, item: DocumentItem = {};
+      if (i?.id !== undefined) item.id = text(i.id, 200, "source ID");
+      if (i?.key !== undefined) item.key = text(i.key, 200, "cite key");
+      if (!item.id?.trim() && !item.key?.trim()) throw Error("Each cited item needs a source ID or cite key");
+      for (const key of ["locator", "label", "prefix", "suffix"] as const) if (i?.[key] !== undefined) item[key] = text(i[key], key === "label" ? 40 : 500, key);
+      if (i?.suppressAuthor === true) item.suppressAuthor = true;
+      return item;
+    });
+    return { id: text(c?.id, 200, "citation ID"), text: text(c?.text ?? "", 2000, "citation text"), items };
+  });
+  if (!Array.isArray(v.bibliography ?? []) || ((v.bibliography ?? []) as unknown[]).length > 5000) throw Error("Invalid bibliography");
+  const bibliography = ((v.bibliography ?? []) as unknown[]).map(e => text(e, 4000, "bibliography entry"));
+  const style = v.style === undefined || v.style === "" ? undefined : text(v.style, 500, "citation style");
+  const locale = v.locale === undefined || v.locale === "" ? undefined : text(v.locale, 40, "citation locale");
+  if (locale && !/^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/i.test(locale)) throw Error("Invalid citation locale");
+  return { service, citations, bibliography, ...(v.workspaceId === undefined ? {} : { workspaceId: text(v.workspaceId, 200, "workspace") }), ...(style ? { style } : {}), ...(locale ? { locale } : {}) };
 }

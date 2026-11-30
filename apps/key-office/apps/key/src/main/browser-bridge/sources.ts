@@ -3,6 +3,7 @@ import { mkdtemp, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Clip, ExtensionApi } from "./extension-api";
+import { documentState } from "./document";
 type Invoke = <T>(command: string, args: Record<string, unknown>, workspaceId: string) => Promise<T>;
 type Source = { id: string; kind?: string; title?: string; filePath?: string; fileHash?: string };
 /** Rust owns extraction, matching, merging, formatting and links. Main owns file plumbing. */
@@ -108,6 +109,7 @@ export function browserExtensionApi(o: {
         return await o.invoke<{ text: string }>("store_biblio_upsert", { existingPath, incomingPath }, workspace.id);
       } finally { await rm(directory, { recursive: true, force: true }); }
     },
+    document: (input) => documentState(o.invoke, o.workspace(input.workspaceId), input),
     async styles(workspaceId) {
       const workspace = o.workspace(workspaceId);
       const result = await o.invoke<Record<string, unknown>>("store_cite_styles", {}, workspace.id);

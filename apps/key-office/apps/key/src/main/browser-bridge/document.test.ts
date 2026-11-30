@@ -1,0 +1,47 @@
+import { describe, expect, it, vi } from "vitest";
+import { documentState } from "./document";
+import { documentInput } from "./extension-api";
+const workspace = { id: "w", name: "Library" };
+const sources = [{ id: "s1", title: "Evidence", creators: [{ family: "Doe" }], year: 2024 }, { id: "s2", title: "Methods", creators: [{ literal: "WHO" }] }];
+describe("browser Document view", () => {
+  it("resolves cite keys in Rust, renders Docs citations again and counts what would change", async () => {
+    const invoke = vi.fn(async (command: string, args: any) => {
+      if (command === "store_sources") return { items: sources.filter(s => args.ids.includes(s.id)) };
+      if (command === "store_cite_render") {
+        expect(args.citations).toEqual([{ items: [{ id: "s1", locator: "4" }] }, { items: [{ id: "s2" }] }]);
+        expect(args.style).toBe("apa"); expect(args.workspaceId).toBe("w");
+        return { citations: [{ text: "(Doe, 2024, p. 4)" }, { text: "(WHO, n.d.)" }], hrefs: ["https://cite.test/a", "https://cite.test/b"], bibliography: { entries: [{ id: "s1", text: "Doe. (2024). Evidence." }, { id: "s2", text: "WHO. (n.d.). Methods." }], text: "", html: "" }, missing: [] };
+      }
+      throw Error(command);
+    });
+    const input = documentInput({ service: "google-docs", style: "apa", bibliography: ["Doe. (2024). Evidence."], citations: [
+      { id: "c1", text: "(Doe, 2024, p. 4)", items: [{ id: "s1", locator: "4" }] },
+      { id: "c2", text: "(WHO, 2020)", items: [{ id: "s2" }] },
+      { id: "c3", text: "(Gone, 1999)", items: [{ id: "deleted" }] },
+    ] });
+    const state = await documentState(invoke as any, workspace, input);
+    expect(invoke).not.toHaveBeenCalledWith("store_citation_key_sources", expect.anything(), "w");
+    expect(state.citations.map(c => [c.id, c.changed, c.text])).toEqual([["c1", false, "(Doe, 2024, p. 4)"], ["c2", true, "(WHO, n.d.)"], ["c3", false, "(Gone, 1999)"]]);
+    expect(state.citations[1].href).toBe("https://cite.test/b"); expect(state.citations[2].items[0]).toEqual({ id: "deleted", missing: true });
+    expect(state.missing).toEqual(["deleted"]); expect(state.changes).toEqual({ citations: 1, bibliography: 1 });
+  });
+  it("treats Overleaf's .bib as the bibliography and leaves LaTeX citations to LaTeX", async () => {
+    const invoke = vi.fn(async (command: string, args: any) => {
+      if (command === "store_citation_key_sources") { expect(args.keys).toEqual(["doe2024", "who", "nobody"]); return ["s1", "s2", null]; }
+      if (command === "store_sources") return { items: sources };
+      if (command === "store_biblio_copy") { expect(args).toEqual({ ids: ["s1", "s2"], format: "bibtex" }); return "@article{doe2024}\n@misc{who}"; }
+      throw Error(command);
+    });
+    const state = await documentState(invoke as any, workspace, documentInput({ service: "overleaf", bibliography: ["DOE2024"], citations: [{ id: "a", text: "\\cite{doe2024,who}", items: [{ key: "doe2024" }, { key: "who" }] }, { id: "b", text: "\\cite{nobody}", items: [{ key: "nobody" }] }] }));
+    expect(state.citations[0].items.map(i => "title" in i && i.title)).toEqual(["Evidence", "Methods"]);
+    expect(state.citations[1].items[0]).toEqual({ key: "nobody", missing: true });
+    expect(state.bibliography).toEqual({ text: "@article{doe2024}\n@misc{who}", entries: ["doe2024", "who"] });
+    expect(state.changes).toEqual({ citations: 0, bibliography: 1 }); expect(state.missing).toEqual(["nobody"]);
+  });
+  it("refuses unbounded or sourceless documents before calling Key", () => {
+    expect(() => documentInput({ citations: [{ id: "c", items: [{}] }] })).toThrow(/source ID or cite key/);
+    expect(() => documentInput({ citations: Array(5001).fill({ id: "c", items: [{ id: "s" }] }) })).toThrow(/5000/);
+    expect(() => documentInput({ citations: [], locale: "x y" })).toThrow(/locale/);
+    expect(documentInput({ citations: [], service: "word" }).service).toBe("editor");
+  });
+});
