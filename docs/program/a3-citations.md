@@ -62,7 +62,7 @@ profile environment. Check free disk before work and stop below 25 GB.
 - [x] 3 Supply the outside-Key TypeScript port — test: shared/links.test.ts against the same JSON fixtures.
 - [x] 4 Expose library-backed citation links and host configuration — test: citation link service unit tests.
 - [x] 5 Render safe public references and registry links — test: site model unit tests including malicious input.
-- [ ] 6 Add accessible light/dark page and explanation — test: static document checks and headless page assertions.
+- [x] 6 Add accessible light/dark page and explanation — test: static document checks and headless page assertions.
 - [ ] 7 Build static Worker assets and deployment README — test: build output/config checks (no deploy).
 - [ ] 8 Recognise public citations while retaining legacy links — test: office-kit and note recognition tests.
 - [ ] 9 Use host links in notes, copy-link and Markdown/HTML paths — test: note citation integration/export tests.
