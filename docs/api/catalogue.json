@@ -16364,296 +16364,6 @@
       "contexts": [
         "workspace"
       ],
-      "description": "List the workspace's canvases, most recently changed first, without their documents.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": false,
-      "name": "library.canvas.list",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "items": {
-          "properties": {
-            "createdAt": {
-              "type": "integer"
-            },
-            "id": {
-              "type": "string"
-            },
-            "title": {
-              "type": "string"
-            },
-            "updatedAt": {
-              "type": "integer"
-            }
-          },
-          "required": [
-            "id",
-            "title",
-            "createdAt",
-            "updatedAt"
-          ],
-          "type": "object"
-        },
-        "type": "array"
-      },
-      "target": "desktop",
-      "title": "List canvases"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "Read an explicit canvas with its title and document; null when there is none.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": false,
-      "name": "library.canvas.get",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId",
-          "id"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "properties": {
-          "createdAt": {
-            "type": "integer"
-          },
-          "doc": {},
-          "id": {
-            "type": "string"
-          },
-          "title": {
-            "type": "string"
-          },
-          "updatedAt": {
-            "type": "integer"
-          }
-        },
-        "required": [
-          "id",
-          "title",
-          "doc",
-          "createdAt",
-          "updatedAt"
-        ],
-        "type": [
-          "object",
-          "null"
-        ]
-      },
-      "target": "desktop",
-      "title": "Read a canvas"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "Create an empty canvas (version 1, no cards or connectors) with the given title, or none.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": true,
-      "name": "library.canvas.create",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "title": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "properties": {
-          "createdAt": {
-            "type": "integer"
-          },
-          "doc": {},
-          "id": {
-            "type": "string"
-          },
-          "title": {
-            "type": "string"
-          },
-          "updatedAt": {
-            "type": "integer"
-          }
-        },
-        "required": [
-          "id",
-          "title",
-          "doc",
-          "createdAt",
-          "updatedAt"
-        ],
-        "type": "object"
-      },
-      "target": "desktop",
-      "title": "Create a canvas"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "Create (no id) or replace a canvas. A title or document left out or null keeps what is stored; a saved document rewrites the links its cards and connectors make.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": true,
-      "name": "library.canvas.save",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "doc": {
-            "type": [
-              "object",
-              "null"
-            ]
-          },
-          "id": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "title": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "properties": {
-          "createdAt": {
-            "type": "integer"
-          },
-          "doc": {},
-          "id": {
-            "type": "string"
-          },
-          "title": {
-            "type": "string"
-          },
-          "updatedAt": {
-            "type": "integer"
-          }
-        },
-        "required": [
-          "id",
-          "title",
-          "doc",
-          "createdAt",
-          "updatedAt"
-        ],
-        "type": "object"
-      },
-      "target": "desktop",
-      "title": "Save a canvas"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "Delete an explicit canvas and the links it makes; links to it are kept to mend if it comes back.",
-      "destructive": true,
-      "kinds": [
-        "library"
-      ],
-      "mutates": true,
-      "name": "library.canvas.delete",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId",
-          "id"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "type": "null"
-      },
-      "target": "desktop",
-      "title": "Delete a canvas"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
       "description": "Read the tags, collection names and properties of the source an explicit file content hash names. A hash no source has falls back to the existing legacy-library details.",
       "kinds": [
         "library"
@@ -26526,6 +26236,275 @@
       },
       "target": "desktop",
       "title": "Sweep plugin data"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "List the workspace's canvases, most recently changed first, without their documents.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "name": "library.canvas.list",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "items": {
+          "properties": {
+            "createdAt": {
+              "type": "integer"
+            },
+            "id": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            },
+            "updatedAt": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "id",
+            "title",
+            "createdAt",
+            "updatedAt"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      },
+      "target": "desktop",
+      "title": "List canvases"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Read an explicit canvas with its title and document; null when there is none.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "name": "library.canvas.get",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "id"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "properties": {
+          "createdAt": {
+            "type": "integer"
+          },
+          "doc": {},
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "doc",
+          "createdAt",
+          "updatedAt"
+        ],
+        "type": [
+          "object",
+          "null"
+        ]
+      },
+      "target": "desktop",
+      "title": "Read a canvas"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Create an empty canvas (version 1, no cards or connectors) with the given title, or none.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "library.canvas.create",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "properties": {
+          "createdAt": {
+            "type": "integer"
+          },
+          "doc": {},
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "doc",
+          "createdAt",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Create a canvas"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Create (no id) or replace a canvas. A title or document left out or null keeps what is stored; a saved document rewrites the links its cards and connectors make.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "library.canvas.save",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "doc": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "properties": {
+          "createdAt": {
+            "type": "integer"
+          },
+          "doc": {},
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "doc",
+          "createdAt",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Save a canvas"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Delete an explicit canvas and the links it makes; links to it are kept to mend if it comes back.",
+      "destructive": true,
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "library.canvas.delete",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "id"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "null"
+      },
+      "target": "desktop",
+      "title": "Delete a canvas"
     },
     {
       "contexts": [
