@@ -280,6 +280,11 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   Test: `actions-formula-views.test.tsx` real before/after debounced analysis, ordered
   samples, stale replies, blocks, errors and explicit values; database-builder regression,
   property/action/view/specimen tests, full typecheck/theme/build and reviewer pixel diff.
+  AWAITING DIFF: four real formula-control tests passed before and after migration;
+  40 focused formula/property/database/action/specimen cases, full typecheck, Electron
+  build and static main-view build passed. The next reviewer diff must include this
+  migration. No CSS, labels or rendered structure changed. Database checks/previews
+  retain their own routes; the shared language catalogue/printing use the catalogue.
 - [ ] 12 Migrate remaining shell/library/notes commands and controls to catalogue calls.
   Test: focus/remap/selection/note suites, undo/indexing tests and pixel diff (3b, 11).
 - [ ] 13 Migrate files/terminal/media/import/citation controls, adding their Rust specs.

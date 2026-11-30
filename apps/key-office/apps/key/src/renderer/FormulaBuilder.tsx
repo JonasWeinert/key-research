@@ -1,3 +1,4 @@
+import { libraryAction } from "./actions-library";
 // The formula builder: an empty formula opens on a gallery of examples (reachable again
 // from Examples); the sidebar is only a reference to insert from (the source's properties
 // and the functions, searchable, each described when pointed at); the middle edits the
@@ -711,7 +712,7 @@ export default function FormulaBuilder({
   const area = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
-    void invoke<Catalog>("store_formula_catalog", {}, workspaceId).then((source) => setCatalog(database ? {
+    void libraryAction("library.formula.catalog", { workspaceId: workspaceId ?? "" }).then((source) => setCatalog(database ? {
       ...source, fields: [], properties: database.columns.map((column) => ({ name: column.name, type: column.type === "formula" ? column.resultType ?? "text" : column.type, group: "properties", kind: column.type })), templates: [],
     } : source)).catch((e) => setError(errorText(e)));
     void invoke<{ configured: boolean }>("ai_status", {}, workspaceId).then(setAi).catch(() => setAi({ configured: false }));
@@ -729,7 +730,7 @@ export default function FormulaBuilder({
     const timer = setTimeout(() => {
       const check = database
         ? invoke<import("./database-client").DatabaseFormulaCheck>("store_database_formula_check", { databaseId: database.id, formula, ...(database.columnId ? { columnId: database.columnId } : {}) }, workspaceId).then((result): Analysis => ({ ok: result.ok, resultType: result.resultType ?? "text", highlights: [], warnings: [], blocks: result.blocks ?? undefined, ...(result.error ? { error: { message: result.error.message, start: result.error.from, end: result.error.to } } : {}) }))
-        : invoke<Analysis>("store_formula_analyze", { formula, name: name || null }, workspaceId);
+        : libraryAction("library.formula.analyze", { formula, name: name || null, workspaceId: workspaceId ?? "" });
       void check
         .then((a) => {
           if (!live) return;
@@ -737,7 +738,9 @@ export default function FormulaBuilder({
           if (a.blocks) tree.current = a.blocks;
         })
         .catch((e) => { if (live) { setAnalysis(undefined); setError(errorText(e)); } });
-      void invoke<{ rows: PreviewRow[] }>(database ? "store_database_formula_preview" : "store_formula_preview", database ? { databaseId: database.id, formula, ...(sampleIds?.length ? { rowIds: sampleIds.slice(0, 6) } : {}), limit: 6 } : { formula, ids: sampleIds?.length ? sampleIds.slice(0, 6) : null, limit: 6 }, workspaceId)
+      void (database
+        ? invoke<{ rows: PreviewRow[] }>("store_database_formula_preview", { databaseId: database.id, formula, ...(sampleIds?.length ? { rowIds: sampleIds.slice(0, 6) } : {}), limit: 6 }, workspaceId)
+        : libraryAction("library.formula.preview", { formula, ids: sampleIds?.length ? sampleIds.slice(0, 6) : null, limit: 6, workspaceId: workspaceId ?? "" }))
         .then((r) => live && setRows(r.rows))
         .catch(() => {});
     }, 120);
@@ -754,7 +757,7 @@ export default function FormulaBuilder({
   // Edits build on the newest tree, not on the last analysis (which may lag one edit behind).
   const setBlocks = (next: Block) => {
     tree.current = next;
-    void invoke<{ formula: string }>("store_formula_print", { blocks: next }, workspaceId)
+    void libraryAction("library.formula.print", { blocks: next, workspaceId: workspaceId ?? "" })
       .then((r) => setFormula(r.formula))
       .catch((e) => setError(errorText(e)));
   };
@@ -789,7 +792,7 @@ export default function FormulaBuilder({
     if (!slot || !root) return start(text);
     const piece = database
       ? await invoke<import("./database-client").DatabaseFormulaCheck>("store_database_formula_check", { databaseId: database.id, formula: text }, workspaceId).catch(() => undefined)
-      : await invoke<Analysis>("store_formula_analyze", { formula: text }, workspaceId).catch(() => undefined);
+      : await libraryAction("library.formula.analyze", { formula: text, workspaceId: workspaceId ?? "" }).catch(() => undefined);
     if (piece?.blocks && tree.current) setBlocks(setAt(tree.current, slot, piece.blocks));
   };
 
