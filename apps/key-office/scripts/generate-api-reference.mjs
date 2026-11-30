@@ -1,5 +1,5 @@
 // Build-only debug generator: discovery exports never start an engine, app or server.
-import { mkdtemp, writeFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -18,7 +18,14 @@ try {
   const built = spawnSync('cargo', ['run', '--offline', '--quiet', '--manifest-path', join(temporary, 'Cargo.toml')], { cwd: root, encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 });
   if (built.stderr) process.stderr.write(built.stderr);
   if (built.status !== 0) throw Error('Could not generate the Rust action catalogue');
-  const input = join(temporary, 'rust.json'); await writeFile(input, built.stdout);
+  // Package actions their main part runs (`"target": "main"`) are main's, as main lists them.
+  const rust = JSON.parse(built.stdout);
+  rust.packageMain = [];
+  for (const p of packages(root)) {
+    const manifest = JSON.parse(await readFile(join(root, p.folder, 'manifest.json'), 'utf8'));
+    for (const { target, ...a } of manifest.contributes?.actions ?? []) if (target === 'main') { rust.main.actions.push({ ...a, destructive: a.destructive ?? false, kinds: ['library'], contexts: ['workspace'], target: 'main' }); rust.packageMain.push(a.name); }
+  }
+  const input = join(temporary, 'rust.json'); await writeFile(input, JSON.stringify(rust));
   const bundle = join(temporary, 'assemble.mjs');
   const bundled = spawnSync(join(root, 'apps/key-office/node_modules/esbuild/bin/esbuild'), [fileURLToPath(new URL('./assemble-api-reference.ts', import.meta.url)), '--bundle', '--platform=node', '--format=esm', `--outfile=${bundle}`], { cwd: root, stdio: 'inherit' });
   if (bundled.status !== 0) throw Error('Could not bundle the reference generator');

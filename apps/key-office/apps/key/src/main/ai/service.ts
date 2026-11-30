@@ -52,6 +52,14 @@ interface ActiveRun {
   summary?: any;
 }
 
+/** The AI seam (`org.key.ai.completion`) plugins ask for by name: one request to the configured
+ *  provider, and which provider and model that is (for their own logs). Keys stay here. */
+export interface AiCompletionSeam {
+  ask(request: CompletionRequest, signal?: AbortSignal): Promise<Completion>;
+  status(): { provider?: string; providerName?: string; model?: string; available: boolean };
+}
+export const AI_COMPLETION_SEAM = "org.key.ai.completion";
+
 export class AiService {
   private settings: AiSettingsFile = { version: 2, provider: null, providers: {} };
   private loaded?: Promise<void>;
