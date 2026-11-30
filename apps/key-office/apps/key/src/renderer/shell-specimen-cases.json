@@ -60,5 +60,22 @@
   "shell-inbox": {
     "selector": "[data-content-view=\"v1\"]",
     "text": "Sleep spindles and overnight memory consolidation"
+  },
+  "shell-review": {
+    "selector": "[data-content-view=\"v1\"]",
+    "text": "Example database"
+  },
+  "shell-review-screening": {
+    "selector": "[data-content-view=\"v1\"]",
+    "text": "Example database",
+    "steps": [
+      {
+        "click": "Screen titles and abstracts",
+        "within": "[data-content-view=\"v1\"]"
+      },
+      {
+        "settle": 500
+      }
+    ]
   }
 }
