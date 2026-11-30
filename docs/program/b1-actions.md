@@ -264,38 +264,34 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   closed-input/default/order tests and real-host graph/cached-refresh/duplicate/empty/
   missing/trashed enrichment parity also passed, bringing the portable count to 34.
   Refresh injects constant kind=source; no focused-kind lookup. No view changed here.
-- [ ] 12k Migrate shared property definition hooks, sheets and record-property controls.
+- [x] 12k Migrate shared property definition hooks, sheets and record-property controls.
   Test: `actions-property-views.test.tsx` real controls before/after (create, rename,
   explicit false, option changes, cancellation, errors and retained configuration),
   hygiene/action/view/specimen regressions, full typecheck/theme/build and reviewer diff.
-  AWAITING DIFF: six real-control tests passed before and after migration; 50 focused
-  renderer cases, full typecheck, theme check, Electron build and static main-view build
-  passed. The next reviewer diff must include this property-control migration. No CSS,
-  visible labels or rendered structure changed. TagManager's definition read is included.
-- [ ] 12m Migrate property formula evaluator and builder controls to the catalogue.
+  Verified 2026-11-30: supplied reviewer diff after 90f53613 covers this migration;
+  all 110 light/dark images match, zero changed pixels at channel tolerance 8.
+  Re-ran all four pending control/adapter suites together: 18 cases passed.
+- [x] 12m Migrate property formula evaluator and builder controls to the catalogue.
   Test: `actions-formula-views.test.tsx` real before/after debounced analysis, ordered
   samples, stale replies, blocks, errors and explicit values; database-builder regression,
   property/action/view/specimen tests, full typecheck/theme/build and reviewer pixel diff.
-  AWAITING DIFF: four real formula-control tests passed before and after migration;
-  40 focused formula/property/database/action/specimen cases, full typecheck, Electron
-  build and static main-view build passed. The next reviewer diff must include this
-  migration. No CSS, labels or rendered structure changed. Database checks/previews
-  retain their own routes; the shared language catalogue/printing use the catalogue.
-- [ ] 12n Migrate note picker/source adapters and shared workspace status polling.
+  Verified 2026-11-30: supplied reviewer diff after 90f53613 covers this migration;
+  all 110 light/dark images match, zero changed pixels at channel tolerance 8.
+  Re-ran all four pending control/adapter suites together: 18 cases passed.
+- [x] 12n Migrate note picker/source adapters and shared workspace status polling.
   Test: `actions-library-adapters.test.ts` before/after cache invalidation, restore false,
   query/headings, shared polling, cadence, workspace isolation, visibility and stale/error
   replies; real action/view/specimen/note regressions, full typecheck/theme/build and diff.
-  AWAITING DIFF: five adapter tests passed before/after; 50 focused renderer tests,
-  full typecheck/theme check, Electron build and static main-view build passed. The
-  next reviewer diff must include this adapter migration. No rendered markup changed.
-- [ ] 12p Migrate source graph/refresh/lookup and selection lookup controls.
+  Verified 2026-11-30: supplied reviewer diff after 90f53613 covers this migration;
+  all 110 light/dark images match, zero changed pixels at channel tolerance 8.
+  Re-ran all four pending control/adapter suites together: 18 cases passed.
+- [x] 12p Migrate source graph/refresh/lookup and selection lookup controls.
   Test: real `actions-lookup-views.test.tsx` before/after cached source/graph load,
   explicit lookup/reload and error behavior; selection lookup counts, existing action/
   hygiene/view/specimen regressions, full typecheck/theme/build and reviewer pixel diff.
-  AWAITING DIFF: three real SourcePage cases and the selection lookup case passed on
-  legacy controls, then all 56 focused renderer cases passed after migration. Full
-  typecheck, Electron bundle and static main-view build passed. No CSS, labels or
-  rendered structure changed; cached refresh still schedules its 2.5-second reload.
+  Verified 2026-11-30: supplied reviewer diff after 90f53613 covers this migration;
+  all 110 light/dark images match, zero changed pixels at channel tolerance 8.
+  Re-ran all four pending control/adapter suites together: 18 cases passed.
 - [x] 12q Share successful-command notifications between legacy IPC and catalogue calls.
   Test: `actions-events.test.ts` exact property/note/link/review/tag/file events, silent
   reads/failures, actual catalogue dispatch and out-of-order workspace isolation; Rust
