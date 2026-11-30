@@ -190,3 +190,15 @@ Stayed, on purpose or for a decision:
   started 20 seconds after the host: the first check after launch comes a minute or two later,
   on battery up to about five. A follow, an import or a changed subscription is still checked
   at once. `KEY_FEEDS_TICK_MS` and `KEY_FEEDS_START_DELAY_MS` are gone.
+
+## 10. org.key.literature
+
+Moved whole: `crates/key-connectors` (with the host's database search as `search.rs`), 28
+`literature.*` actions, the update check as the `checkUpdates` job, the Database search tab and
+everything it draws (`ui/`), Settings' connectors group (through a seam Settings draws), and a
+main half that re-sends `db_options` on enable. It reaches the library through the host's
+`library.add` seam and other plugins' UI through `org.key.library.works`, `org.key.pdf.find`,
+`org.key.files.sourceMove` and `org.key.review.searchRuns`; review reaches it through
+`org.key.literature.search` and the host's `Plugins`. A package's bare npm imports other than
+React need the app's tsconfig `paths` and Vite `dedupe` (`@tanstack/react-virtual`); vitest
+compiles package JSX with the automatic runtime (`esbuild.jsx`).

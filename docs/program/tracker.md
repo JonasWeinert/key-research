@@ -135,6 +135,48 @@ Layer baseline 487 → 476 (the 11 feeds violations; none added).
 | `inbox.css` (the library's) is imported by feeds' UI for shared Inbox classes; split the classes when the Inbox decision is made | open |
 | The packaged app's new layout (`plugins/first-party/*.json`, `plugins/org.key.*/manifest.json`) is untested without a `dist:mac` run | verify |
 
+## Phase 2b plugin packages: org.key.literature (wave/p-literature)
+
+Done: literature database search is the package `plugins/org.key.literature`. Rust:
+`crates/key-connectors` moved in whole (engine, specs compiler, `key-connectors` tool, fixtures
+test; its own Cargo workspace, out of the root one) and the host's `databases.rs` became its
+`search.rs`, registered with `key_plugin::register!` (`commands: ["db_"]`); 28 typed actions
+`literature.*` in the manifest (connector list/status/check/rollback, options.set,
+translation.list, estimate.get/cancel, search.start/cancel/resume, result.list/add,
+record.get, saved.list/save/delete/run, report.get, strategy.get, run.get/list,
+query.parse/format/import, term.suggest, problem.report, recall.check). Search results reach the
+library only through the host's new `library.add` seam (`has`, `add`, `tag`; `seams.rs`); review
+reads search runs through the host's `Plugins` (a `Literature` callback in `review_commands.rs`,
+refused while literature is off). The 6-hourly update thread is the manifest job `checkUpdates`
+(`literature.connector.check` without force; `KEY_CONNECTORS_NO_AUTO_CHECK` still honoured).
+UI: DatabaseSearchPage, the query builder, picker, translations, results, report, strategy,
+sample data and Settings' connectors group moved to `ui/`, calling typed actions only
+(`ui/actions.ts`); seams `org.key.literature.entry` (Search page pill, search picker button),
+`.settings` (Settings › Services group) and `.search` (a review's Searches tab). Consumed seams
+added additively by their owners: `org.key.review.searchRuns`, `org.key.library.works`,
+`org.key.pdf.find`, `org.key.files.sourceMove`. Main: `main/plugin.ts` re-sends `db_options` when
+the plugin is turned back on. `db-ui.tsx` (Popover, downloadText …, used by review and user
+databases) stays in the renderer, now owned by the shell. Tests: key-connectors 45 unit, 2
+fixtures, 3 lifecycle (kernel refuses and drops the job; host stops, refuses, keeps saved
+searches, restores; manifest/schema checks); host 253 (1 ignored) incl. 2 in
+`plugins/org.key.literature/tests/host.rs` (routing and switch, `library.add` seam);
+`tests/disable.test.tsx` (5), `tests/db-search-api.test.ts` (3), `tests/db-query.test.ts`;
+vitest 1500 of 1501 pass besides skips (`src/main/agent/host.test.ts` as known); key-actions,
+kernel, key-plugin, scheduler pass; typecheck, ownership, layers, theme/UI checks and build pass.
+Pixels: new specimens `shell-db-search` and `settings-services`; zero changed pixels on all 42
+action/shell shots against the baseline at 7380cc48 (+ the case's wait step), `target/lit-baseline2`
+vs `target/lit-after3` in the p-literature worktree. Layer baseline 450 → 414 (36 removed, none added).
+
+| Item | Status |
+|---|---|
+| `connectors/` (specs, fixtures, schema, trust root) stays at the repository root for tools/connectors and CI; move it into the package? | decide |
+| Review's Searches tab is built from literature's components via `org.key.literature.search`; with literature off it says so and keeps the searches. Coordinate with the review move (p-review touched `review-search.tsx`, `review-sources.tsx`, `review-entry.tsx`, `plugins/review.tsx` here) | merge |
+| `db_options` stays in main's host key requests (`services/setup.ts`, keys are the shell's); the package's main half only re-sends it | open |
+| The host's class tables still name `db_*` commands (`priority.rs`, `scheduler_host.rs`, `events.rs`), and `db_search_cancel`/`db_estimate_cancel` are still answered "at once" by name in `backend.rs` (now through `Plugins`) | open |
+| The update check runs in the host's dispatch thread (was its own background-class thread) and first runs when the ledger wakes it rather than 60 s after start | verify |
+| Action names outside the verb list: `literature.search.resume` (fetch more), `literature.term.suggest`, `literature.problem.report`, `literature.query.parse/import` | decide |
+| Bare `@tanstack/react-virtual` from a package needed tsconfig `paths` and Vite `dedupe` entries | open (convention) |
+
 ## Verify with the user (signed in, real Chrome or real app)
 
 | Item | Status |
