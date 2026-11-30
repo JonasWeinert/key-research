@@ -278,8 +278,33 @@ mod tests {
     fn with_action_host(
         test: impl FnOnce(&dyn Fn(&str, Value) -> Value, &dyn Fn(&str, Value) -> Value),
     ) {
+        with_workspace_action_host(false, |_, legacy, reply| {
+            let run = |action: &str, params: Value| {
+                let result = reply(action, params);
+                assert_eq!(result["ok"], true, "{result}");
+                result["result"].clone()
+            };
+            test(legacy, &run);
+        });
+    }
+
+    // Project folders must live in a real initialized workspace, with its library in .key.
+    // The run closure returns the public reply so tests can inspect execution failures too.
+    fn with_workspace_action_host(
+        initialized: bool,
+        test: impl FnOnce(
+            &std::path::Path,
+            &dyn Fn(&str, Value) -> Value,
+            &dyn Fn(&str, Value) -> Value,
+        ),
+    ) {
         let root = tempfile::tempdir().unwrap();
-        let host = crate::backend::Host::new(root.path().to_path_buf()).unwrap();
+        let host_root = if initialized {
+            root.path().join(".key")
+        } else {
+            root.path().to_path_buf()
+        };
+        let host = crate::backend::Host::new(host_root).unwrap();
         let runtime = tokio::runtime::Builder::new_multi_thread()
             .worker_threads(2)
             .build()
@@ -291,7 +316,13 @@ mod tests {
                     .unwrap(),
             )
         };
-        let run = |action: &str, mut params: Value| {
+        if initialized {
+            legacy(
+                "workspace_initialize",
+                json!({"name":"Action workspace","workspaceRoot":root.path()}),
+            );
+        }
+        let reply = |action: &str, mut params: Value| {
             params["workspaceId"] = json!("one");
             let mut request = envelope(action, params);
             let name = normalize(&mut request, &[]).unwrap();
@@ -301,11 +332,100 @@ mod tests {
                 &[],
                 &http::HeaderMap::new(),
             ));
-            let reply = value(finish(name.as_deref(), result).unwrap());
-            assert_eq!(reply["ok"], true, "{reply}");
-            reply["result"].clone()
+            value(finish(name.as_deref(), result).unwrap())
         };
-        test(&legacy, &run);
+        test(root.path(), &legacy, &reply);
+    }
+
+    #[test]
+    fn actions_projects_keep_folders_order_validation_and_idempotent_membership() {
+        with_workspace_action_host(true, |root, legacy, reply| {
+            let run = |name: &str, args: Value| {
+                let result = reply(name, args);
+                assert_eq!(result["ok"], true, "{result}");
+                result["result"].clone()
+            };
+            assert_eq!(
+                run("library.projects.list", json!({})),
+                legacy("workspace_projects", json!({}))
+            );
+            for name in ["", "  ", &"x".repeat(257)] {
+                let error = reply("library.projects.create", json!({"name":name}));
+                assert_eq!(error["ok"], false);
+                assert_eq!(error["error"]["code"], "execution_failed");
+                assert!(
+                    error["error"]["message"]
+                        .as_str()
+                        .unwrap()
+                        .contains("Name must contain")
+                );
+            }
+            assert_eq!(run("library.projects.list", json!({})), json!([]));
+            let zulu = run(
+                "library.projects.create",
+                json!({"name":"  Zulu Research  "}),
+            );
+            let alpha = run("library.projects.create", json!({"name":"Alpha"}));
+            assert_eq!(zulu["name"], "Zulu Research");
+            let folder = std::path::Path::new(zulu["folder"].as_str().unwrap());
+            assert!(folder.is_dir());
+            assert_eq!(
+                folder.parent().unwrap().canonicalize().unwrap(),
+                root.canonicalize().unwrap()
+            );
+            assert!(
+                folder
+                    .file_name()
+                    .unwrap()
+                    .to_str()
+                    .unwrap()
+                    .starts_with("Zulu-Research-")
+            );
+            let projects = run("library.projects.list", json!({}));
+            assert_eq!(projects, legacy("workspace_projects", json!({})));
+            assert_eq!(projects[0], alpha);
+            assert_eq!(projects[1], zulu);
+            let record = legacy(
+                "workspace_save_record",
+                json!({"kind":"page","title":"Project proof","properties":{},"body":""}),
+            );
+            let args = json!({"projectId":zulu["id"],"recordId":record["id"],"present":true});
+            assert_eq!(
+                run("library.projects.membership", args.clone()),
+                Value::Null
+            );
+            run("library.projects.membership", args);
+            assert_eq!(
+                legacy("workspace_records", json!({"projectId":zulu["id"]})),
+                json!([record.clone()])
+            );
+            assert_eq!(
+                legacy("workspace_records", json!({"projectId":alpha["id"]})),
+                json!([])
+            );
+            for _ in 0..2 {
+                run(
+                    "library.projects.membership",
+                    json!({"projectId":zulu["id"],"recordId":record["id"],"present":false}),
+                );
+            }
+            assert_eq!(
+                legacy("workspace_records", json!({"projectId":zulu["id"]})),
+                json!([])
+            );
+            assert_eq!(
+                legacy("workspace_record", json!({"id":record["id"]})),
+                record
+            );
+            assert_eq!(
+                reply(
+                    "library.projects.membership",
+                    json!({"projectId":"missing","recordId":record["id"],"present":true})
+                )["error"]["code"],
+                "execution_failed"
+            );
+            assert!(folder.is_dir());
+        });
     }
 
     #[test]

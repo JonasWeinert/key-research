@@ -192,6 +192,13 @@ tests and explicit reviewer integration checks for those.
   workspace database rows) rather than calling only key-store’s base link methods. Item
   12x migrates the shared link/highlight adapters; completed 12w is grouped with 12r/s/t
   while its separate commit/test evidence remains recorded.
+- Run 8 isolates workspace projects (12y), workspace record primitives (12z) and
+  analysis configuration/reanalysis (12aa), all nonvisual prerequisites to item 12.
+  Workspace rename/appearance stay in item 12: main intercepts them to update its registry
+  and menus, so a desktop alias would bypass existing behavior. Project/record/analysis
+  adapters call full host dispatch. Existing completed 12a–d, 12e–i and 12j–q entries are
+  grouped with their original evidence retained, keeping 25 checklist entries. The failing
+  native-select diff remains under investigation; no pending UI entry is certified.
 - Item 11 is split into contract (11a), main ownership/routing (11b), renderer transport
   (11c), then real-view integration (11). The first three change no view or control and
   have independent headless tests. Item 11 and all later UI items still require the
@@ -252,12 +259,12 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   main catalogue/IPC/routing, real library/note integration, full typecheck/build and
   reviewer pixel diff. The diff after a03a49bb showed all 110 images match; item 11
   was separately ticked in be2168f6. Run 3 retains detailed behavior and test evidence.
-- [x] 12a–c Preserve action transport scheduling and add Rust list/search/create and
+- [x] 12a–d Preserve action transport scheduling and add Rust list/search/create and
   history/persisted UI/indexing contracts. Completed separately in 14507cf9, 18b3952a
   and 7dcfd3f1. Tests: preload/main action and priority tests, portable library_queries/
   library_control/catalogue/routes tests, real-host query/undo/indexing parity, full
   typecheck and Electron bundle build.
-- [x] 12d Migrate supported source/query/collection/note/history/index data calls in App,
+  Item 12d migrated supported source/query/collection/note/history/index data calls in App,
   WorkspaceSection, ReferenceLibrary, CollectionTree, NoteLibrary, NotePage, SourcePage,
   Inspector and the journal helper to typed catalogue calls, preserving queues/events.
   Test: `src/renderer/actions-views.test.tsx` (real query hints, manual edits, queued note
@@ -266,18 +273,18 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   Verified 2026-11-30: supplied reviewer diff after 249d9434 covers dc4dfddd and reports
   all 110 light/dark images matching, zero changed pixels at channel tolerance 8.
   Re-ran the real action/view and specimen suites: 26 tests passed.
-- [x] 12e/f/h Add portable batch/hygiene/metadata, tag-plan/apply and reading/related
+- [x] 12e–i Add portable batch/hygiene/metadata, tag-plan/apply and reading/related
   contracts. Completed separately in bcc0952a, ae37a1c8 and 519cee16; run 5 records
   their tests. Tests: portable library_hygiene/library_tags/library_reading validation,
   exact JSON/schema/routes and real-host merge/origin/journal/hash/manual-status parity.
-- [x] 12g/i Migrate batch/duplicate/metadata/tag/notice and reading/related controls,
+  Items 12g/i migrated batch/duplicate/metadata/tag/notice and reading/related controls,
   preserving debounce, optimistic updates, undo and explicit workspace/source/hash ids.
   Completed separately in a7a4dfe9 and 1b0d692a. Tests: real before/after
   actions-hygiene-views, main reading-events, tag/selection/commands and specimens,
   full typecheck/theme/build. Verified 2026-11-30: reviewer diff after 28387b67 covers
   both migrations; all 110 light/dark images match, zero changed pixels at tolerance 8.
   Re-ran the real controls and reading reporter: 15 cases passed.
-- [x] 12j/l/o Add Rust workspace property, formula and source lookup contracts. Completed
+- [x] 12j–q Add Rust workspace property, formula and source lookup contracts. Completed
   separately in ddf4f7e2, d8c35d59 and 7a80d290. Tests: portable library_properties/library_formulas exact JSON,
   defaults, invalid envelopes, schema/routes; real-host option merge/count, formula
   reference rename, retained/deleted values, catalogue/analysis/ordered preview/printing/
@@ -286,7 +293,7 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   closed-input/default/order tests and real-host graph/cached-refresh/duplicate/empty/
   missing/trashed enrichment parity also passed, bringing the portable count to 34.
   Refresh injects constant kind=source; no focused-kind lookup. No view changed here.
-- [x] 12k/m/n/p/q Migrate shared property/formula controls, note/status adapters and
+  Items 12k/m/n/p/q migrated shared property/formula controls, note/status adapters and
   source lookup controls, and share legacy notifications with successful catalogue calls.
   Completed separately in c160a6d1, 7b34e9df, b55143aa, 989287d0 and 6e025e98.
   Tests: real before/after actions-property/formula/lookup-views and library-adapters,
@@ -327,6 +334,17 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   adapter calls rejected; 83 focused final cases, full typecheck/theme check, Electron
   bundle and static main-view/web builds passed. Only specimen host adapters changed
   alongside the three data adapters; no CSS, labels or markup changed.
+- [x] 12y Add typed workspace project list/create/membership contracts.
+  Test: library_projects closed/exact-JSON/workspace/schema/routes; real-host initialized
+  folder/name/order/idempotent membership/foreign-key failure parity; full typecheck.
+  Passed: all 49 portable tests, all 17 real-host action tests, 22 main/contract cases
+  and full workspace typecheck. No control or stylesheet changed.
+- [ ] 12z Add typed workspace record get/list/save contracts.
+  Test: library_records closed/exact-JSON/default/schema/routes; real-host revision fences,
+  failed-save atomicity, kinds, FTS/project/paging parity and unchanged bodies; typecheck.
+- [ ] 12aa Add typed analysis-options and source reanalysis contracts.
+  Test: library_analysis closed/default/false/null/schema/routes; real-host layout-engine
+  options/outdated counts/reanalysis queue and missing-source parity; full typecheck.
 - [ ] 12 Migrate remaining shell/library/notes commands and controls to catalogue calls.
   Test: focus/remap/selection/note suites, undo/indexing tests and pixel diff (3b, 11).
 - [ ] 13 Migrate files/terminal/media/import/citation controls, adding their Rust specs.

@@ -32,6 +32,9 @@ type FillCellId = Id & { property: string };
 type FillSummary = import("./FillSheet").RunSummary;
 type FillReview = { accepted: number; rejected: number; changedSince: number; entry: JournalEntry | null };
 export interface LibraryActionContract {
+  "library.projects.list": [Empty, { id: string; name: string; folder: string }[]];
+  "library.projects.create": [{ name: string }, { id: string; name: string; folder: string }];
+  "library.projects.membership": [{ projectId: string; recordId: string; present: boolean }, null];
   "library.links.get": [{ kind: string; id: string }, import("./item-links").ItemLinks];
   "library.links.targets": [{ text?: string | null; kinds?: string[] | null; limit?: number | null }, import("./item-links").LinkTarget[]];
   "library.links.highlightUses": [{ sourceId: string; highlightId: string }, import("./highlight-usage").HighlightUse[]];

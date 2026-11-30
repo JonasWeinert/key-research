@@ -14,6 +14,7 @@ pub mod links;
 pub mod lookups;
 pub mod mutations;
 pub mod notes;
+pub mod projects;
 pub mod properties;
 pub mod queries;
 pub mod reading;
