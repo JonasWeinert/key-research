@@ -4,6 +4,7 @@ import type { CommandMetadata } from "./commands/registry";
 import { activeSurface } from "./commands/surface-commands";
 import { activeEditorKind } from "./commands/editor-commands";
 import { installVim } from "./commands/navigation";
+import { installVimEditing } from "./vim/controller";
 import ShortcutHints from "./commands/ShortcutHints";
 // Answers the Go menu's commands for the window: Open Quickly, Commands, Copy Link,
 // Copy Citation, Send to… and the shortcut list. Commands act on what is selected
@@ -56,6 +57,8 @@ export default function CommandCenter({
   useEffect(() => installVim(document, () => keyboard?.vim === true, id => {
     void commandRegistry.execute(id, context()).catch(error => toast(String(error)));
   }), [keyboard, workspaceId, viewId]);
+  // Vim in notes, documents and decks: modes, operators and motions on the editors' own edits.
+  useEffect(() => installVimEditing(window, { enabled: () => keyboard?.vim === true, keymap: () => keyboard?.keymap ?? {}, platform: currentPlatform() }), [keyboard]);
   useEffect(() => {
     let queued = false, live = true;
     const send = () => {

@@ -19,6 +19,7 @@ import { useMarkdownExportStatus } from "./markdown-export";
 import { inboxStatusItem, openInbox, useFeedCounts } from "./feeds-ui";
 import { useFillStatus } from "./fill-status";
 import FillSheet from "./FillSheet";
+import { VimModeIndicator } from "./vim/VimModeIndicator";
 import { overflowingStatusItems, sanitizeStatusItems, STATUS_BAR_HEIGHT, type StatusItem } from "../shared/status-items";
 
 interface Notice {
@@ -489,6 +490,7 @@ export function StatusBar({
   return (
     <footer ref={bar} className="kx-status-bar" role="contentinfo" aria-label="Status" style={{ height: STATUS_BAR_HEIGHT }}>
       <div className="kx-status-side">
+        <VimModeIndicator />
         {fixed.map(shellItem)}
         <span ref={docStart} className="kx-status-doc kx-status-doc-start" />
         {left.slice(fixed.length).map(shellItem)}

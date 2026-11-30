@@ -59,6 +59,7 @@ pub mod show;
 pub mod slides;
 pub mod spell;
 pub mod states;
+pub mod vim;
 
 pub use extract::{extract, slide_text};
 pub use host::{Core, EXTENSIONS, KIND, start};

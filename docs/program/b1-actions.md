@@ -506,10 +506,16 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   Test: database action/keyboard/paging/undo suites and database pixel diff (3b, 11).
 - [ ] 15 Migrate canvas/review/source-details/metadata actions and commands.
   Test: area action/keyboard behaviour tests and light/dark pixel diff (3b, 11).
-- [ ] 16 Add notes rich-text Vim adapter through explicit engine operations.
+- [x] 16 Add notes rich-text Vim adapter through explicit engine operations.
   Test: movement/operators, IME, single undo, selection and pixel diff (3b, 12).
-- [ ] 17 Add Office Vim adapters through its existing queued input path.
+  Passed: vim/core.test.ts (20), vim/prosemirror.test.ts (8: undo, marks, blocks, visual,
+  insert/dot-repeat, IME, cursor, registry), note-editor/commands/office suites (117), typecheck,
+  theme check, specimen diff (see Progress).
+- [x] 17 Add Office Vim adapters through its existing queued input path.
   Test: DOCX/PPTX key/patch ordering, clipboard/IME/undo and pixel diff (3b, 11).
+  Passed: vim/office.test.ts (9: DOCX/PPTX ordering behind a barrier, lines/paste/open/undo,
+  HTML clipboard, IME), office-kit input-queue tests (5), key-office docx `--test vim` (3) and
+  pptx `--test vim` (1) plus both lib unit tests, specimen diff (see Progress).
 - [ ] 18 Consolidate proven duplicate controls into shared components; derive shortcut
   labels from effective bindings. Test: interaction suites and zero-pixel diff (3b).
 - [ ] 19 Reconcile complete action/command/component coverage and document B2/B3 contracts.
@@ -1458,3 +1464,20 @@ Continue with 12, then 13–19 in order.
 New ticks this run: **12ai, 12aj, 12ak**.
 Implemented and awaiting reviewer pixel diff: **12al, 12am, 12an**.
 Still open: **12al, 12am, 12an, 12–19**.
+
+2026-11-30, items 16 and 17 (Vim, branch wave/b1-vim):
+
+- Notes and Office Vim in `renderer/vim/` (core, session, controller, ProseMirror and office
+  adapters, status-bar indicator); host `vim.text`/`vim.edit` in the DOCX and PPTX back-ends;
+  office-kit input queue barrier ops and per-view input registration. Small hooks only in
+  NoteEditor, DocumentPane, CommandCenter and the status bar. No dependency added; no
+  permissively licensed core fits both engines, so nothing is vendored.
+- Passed: 37 Vim Vitest cases (core 20, ProseMirror 8, office 9), 117 note-editor/commands/
+  office cases, office-kit queue tests (5), key-office `cargo test -p key-office-docx -p
+  key-office-pptx --test vim` (4) and both `vim` lib tests, workspace typecheck, theme check.
+- Zero-visual gate: clean tree at a9e5cd26, fresh `/tmp/b1v-shots-2`, diff against
+  `wave-a-merge/target/key-baselines-recapture`: all 110 images match. The first capture
+  (`/tmp/b1v-shots-1`) showed 6 pixels in `video-player-light` (a video frame); it did not
+  recur on recapture and the area has no Vim code, so it is treated as environmental.
+- Mode indicator and block cursor inspected in light and dark (static page on the real CSS):
+  scratchpad `vimshots/vim-{light,dark}-*.png`.

@@ -17,9 +17,9 @@ synthesizes text-editing defaults in a contenteditable field.
 
 ## Open coverage, requiring further implementation
 
-- Rich-text Vim normal/insert modes and text operators in notes, DOCX/PPTX. The office
-  input sink owns the queued key/patch path and clipboard fallback; an adapter must use
-  that queue and prove ordering, IME, undo granularity and clipboard behavior headlessly.
+- Rich-text Vim in notes, DOCX and PPTX is done (`renderer/vim/`, docs/keyboard.md): the
+  office adapter uses the canvas's input queue (barrier ops), with ordering, IME, undo and
+  clipboard tests. Real-keyboard, non-US-layout and native-focus checks remain manual.
 - Canvas and review commands, source details/import/metadata actions, database toolbar,
   schema and cell actions, and remaining application tab/window/file menu verbs need
   explicit stable specs. Their existing keyboard behavior remains, but those actions
