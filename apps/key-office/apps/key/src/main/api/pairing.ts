@@ -11,6 +11,8 @@ export interface PairingPrompt { message: string; detail: string; buttons: strin
 export interface PairingAnswer { response: number; checked: boolean; workspaceId: string }
 export interface PairingDependencies {
   credentials: Pick<ApiCredentials, "issue">;
+  /** Whether the command line (org.key.cli) is on; pairing is its, so it is refused while off. */
+  enabled?(): Promise<boolean>;
   workspaces(): Promise<PairingWorkspace[]>;
   /** A native sheet on the workspace's window (or the front window); undefined when none is open. */
   ask(workspaceId: string | undefined, prompt: PairingPrompt): Promise<PairingAnswer | undefined>;
@@ -42,6 +44,7 @@ export class ApiPairing {
   /** One request at a time and at most ten a minute, so no local process can flood Key with sheets. */
   async pair(body: unknown, signal: AbortSignal): Promise<PairingResult> {
     const request = validatePairing(body);
+    if (this.deps.enabled && !await this.deps.enabled()) return rejectRequest(403, "plugin_disabled", "Command Line is turned off in Key. Turn it on in Settings › Plugins to pair.");
     const now = this.deps.now?.() ?? Date.now();
     this.recent = this.recent.filter((at) => now - at < 60_000);
     if (this.pending) return rejectRequest(409, "pairing_pending", "Key is already showing a pairing request; answer it first");
@@ -70,7 +73,8 @@ export class ApiPairing {
       if (signal.aborted) return rejectRequest(400, "invalid_request", "The pairing request went away");
       const readOnly = request.readOnly ? answer.response === 0 : answer.response === 1;
       const workspaceIds = answer.checked ? null : [answer.workspaceId];
-      const { token, client } = await this.deps.credentials.issue(request.name, pairingGrant(readOnly, workspaceIds));
+      // A paired client is the CLI's: the kernel stamps its calls `cli:<id>`.
+      const { token, client } = await this.deps.credentials.issue(request.name, pairingGrant(readOnly, workspaceIds), "cli");
       const allowed = workspaces.filter((w) => workspaceIds === null || workspaceIds.includes(w.id));
       return { token, client, workspaces: allowed, workspaceId: answer.workspaceId };
     } finally {

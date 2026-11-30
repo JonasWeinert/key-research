@@ -1,0 +1,144 @@
+// Settings › Appearance (K10): light, dark or automatic as before, the theme from every theme
+// plugin that is on (with previews of both appearances), and density. The kernel keeps the
+// theme and density; main applies them to every window at once (main/themes.ts).
+import { useCallback, useEffect, useState, type CSSProperties } from "react";
+import { Group, Row, ThemePicker } from "../Settings";
+import { bridge, type Theme } from "../library-api";
+import { Icon } from "../icons";
+import type { ActiveTheme, Density, ThemeChoice, ThemeList, ThemeSwatch } from "../../shared/themes";
+import "./appearance.css";
+
+export interface ThemeApi {
+  list(): Promise<ThemeList>;
+  active(): Promise<ActiveTheme>;
+  choose(choice: ThemeChoice): Promise<ActiveTheme>;
+  onChange?(callback: (theme: unknown) => void): () => void;
+}
+
+const DENSITIES: [Density, string][] = [
+  ["compact", "Compact"],
+  ["regular", "Regular"],
+  ["comfortable", "Comfortable"],
+];
+
+/** Key's own colours for the "Key" tile (native.css). */
+const KEY_PREVIEW: Record<"light" | "dark", ThemeSwatch> = {
+  light: { window: "#ffffff", sidebar: "#ececee", raised: "#ffffff", text: "#1d1d1f", secondary: "#6e6e73", accent: "#0a6cff", line: "rgb(0 0 0 / 0.07)" },
+  dark: { window: "#1e1e20", sidebar: "#262628", raised: "#28282b", text: "#f2f2f4", secondary: "#a1a1a8", accent: "#3d8bff", line: "rgb(255 255 255 / 0.07)" },
+};
+
+/** A miniature window in one appearance: sidebar, title, two lines and the accent. Colours
+ *  are the theme's data, passed as custom properties. */
+function Mini({ swatch }: { swatch?: ThemeSwatch }) {
+  const s = swatch ?? KEY_PREVIEW.light;
+  const vars = { "--p-window": s.window, "--p-sidebar": s.sidebar, "--p-raised": s.raised, "--p-text": s.text, "--p-secondary": s.secondary, "--p-accent": s.accent, "--p-line": s.line } as CSSProperties;
+  return (
+    <span className="kx-appearance-mini" style={vars} aria-hidden>
+      <span className="kx-appearance-mini-sidebar">
+        <i />
+        <i />
+        <i />
+      </span>
+      <span className="kx-appearance-mini-main">
+        <b>Aa</b>
+        <i />
+        <i />
+        <em />
+      </span>
+    </span>
+  );
+}
+
+function ThemeTile({ title, detail, preview, selected, problem, onChoose }: { title: string; detail: string; preview: Partial<Record<"light" | "dark", ThemeSwatch>>; selected: boolean; problem?: string | null; onChoose: () => void }) {
+  return (
+    <button type="button" role="radio" aria-checked={selected} className="kx-appearance-tile" disabled={!!problem} title={problem ?? undefined} onClick={onChoose}>
+      <span className="kx-appearance-preview">
+        <Mini swatch={preview.light} />
+        <Mini swatch={preview.dark ?? preview.light} />
+      </span>
+      <span className="kx-appearance-name">{title}</span>
+      <small>{problem ?? detail}</small>
+    </button>
+  );
+}
+
+export default function AppearanceSettings({ api = (window as unknown as { key?: { theme?: ThemeApi } }).key?.theme }: { api?: ThemeApi }) {
+  const [mode, setMode] = useState<Theme>("system");
+  const [list, setList] = useState<ThemeList | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const refresh = useCallback(() => {
+    if (!api) return;
+    void api.list().then(setList, (e: Error) => setError(e.message));
+  }, [api]);
+  useEffect(() => {
+    void bridge()?.appSettings?.().then(({ settings }) => setMode(settings.theme), () => {});
+    refresh();
+    return api?.onChange?.(() => refresh());
+  }, [api, refresh]);
+  const choose = (choice: ThemeChoice) => {
+    if (!api) return;
+    setError(null);
+    // Shown at once; the kernel's answer (or refusal) follows.
+    setList((l) => (l ? { ...l, ...(choice.theme !== undefined ? { active: choice.theme } : {}), ...(choice.density ? { density: choice.density } : {}) } : l));
+    void api.choose(choice).then(refresh, (e: Error) => {
+      setError(e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, ""));
+      refresh();
+    });
+  };
+  const setAppearance = (theme: Theme) => {
+    setMode(theme);
+    void bridge()?.setAppSettings?.({ theme });
+  };
+  const themes = list?.themes ?? [];
+  const active = list?.active ?? null;
+  return (
+    <>
+      <Group title="Light and dark" intro="settings.general.appearance">
+        <div className="kx-settings-row kx-settings-row-wide">
+          <ThemePicker value={mode} onChange={setAppearance} />
+        </div>
+      </Group>
+      <Group title="Theme" footer="Themes change Key’s colours, type and controls. PDFs, highlights, your note and canvas colours and exports keep their own.">
+        <div className="kx-settings-row kx-settings-row-wide">
+          <div className="kx-appearance-themes" role="radiogroup" aria-label="Theme">
+            <ThemeTile title="Key" detail="Built in" preview={KEY_PREVIEW} selected={active === null} onChoose={() => choose({ theme: null })} />
+            {themes.map((t) => (
+              <ThemeTile key={t.id} title={t.title} detail={t.fonts.length ? `Set in ${t.fonts.join(", ")}` : t.appearances.length > 1 ? "Light and dark" : t.appearances[0] === "dark" ? "Dark only" : "Light only"} preview={t.preview} selected={active === t.id} problem={t.problem} onChoose={() => choose({ theme: t.id })} />
+            ))}
+          </div>
+        </div>
+        {error && (
+          <div className="kx-settings-row kx-appearance-notice" role="alert">
+            <Icon name="warning" size={14} />
+            <span>{error}</span>
+          </div>
+        )}
+        {list?.refused.map((r) => (
+          <div key={r.file} className="kx-settings-row kx-appearance-notice">
+            <Icon name="warning" size={14} />
+            <span>
+              <strong>{r.file}</strong> was not loaded: {r.reason.replace(/^contributes\.themes\[\d+\]\.?/, "")}
+            </span>
+          </div>
+        ))}
+        {list?.unavailable && (
+          <div className="kx-settings-row kx-appearance-notice">
+            <Icon name="warning" size={14} />
+            <span>Key’s kernel is not running, so themes can’t be changed right now.</span>
+          </div>
+        )}
+      </Group>
+      <Group title="Density">
+        <Row label="Rows and controls" detail="Compact fits more in lists and the sidebar; Comfortable gives each row more room.">
+          <div className="kx-segmented kx-appearance-density" role="radiogroup" aria-label="Density">
+            {DENSITIES.map(([id, label]) => (
+              <button key={id} type="button" role="radio" aria-checked={(list?.density ?? "regular") === id} aria-pressed={(list?.density ?? "regular") === id} onClick={() => choose({ density: id })}>
+                {label}
+              </button>
+            ))}
+          </div>
+        </Row>
+      </Group>
+    </>
+  );
+}

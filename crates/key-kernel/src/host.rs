@@ -4,6 +4,7 @@
 //! `{id: 0, event, result, binaryLength: 0}`. Only main writes to stdin, so every caller in a
 //! request was stamped by main. See docs/architecture/kernel-api.md for the commands.
 use crate::caller::{Caller, Grant};
+use crate::permissions::{ClientKind, LegacyClient, PluginGrant};
 use crate::policy::{Call, WindowFacts};
 use crate::register::SpecFacts;
 use crate::registry::Effect;
@@ -101,6 +102,11 @@ struct ScopeWorkspace {
     #[serde(default)]
     grant: Option<Grant>,
     workspace_id: String,
+    /// The call this check is for; a refusal is then audited as its decision.
+    #[serde(default)]
+    action: Option<String>,
+    #[serde(default)]
+    via: Option<String>,
 }
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -117,6 +123,60 @@ struct OpenAgent {
     workspace_id: String,
     #[serde(default)]
     folder: Option<String>,
+    #[serde(default)]
+    name: Option<String>,
+    /// A restarted kernel is told when the session first opened.
+    #[serde(default)]
+    opened_at: Option<String>,
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Issue {
+    name: String,
+    grant: Grant,
+    #[serde(default)]
+    kind: ClientKind,
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Token {
+    token: String,
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct UpdateClient {
+    id: String,
+    grant: Grant,
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ImportClients {
+    clients: Vec<LegacyClient>,
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ActivityOf {
+    #[serde(default)]
+    id: Option<String>,
+    #[serde(default)]
+    caller: Option<Caller>,
+    #[serde(default = "fifty")]
+    limit: usize,
+}
+fn fifty() -> usize {
+    50
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct PluginGrantArgs {
+    plugin: String,
+    #[serde(flatten)]
+    grant: PluginGrant,
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Plugin {
+    plugin: String,
 }
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -350,11 +410,52 @@ impl Host {
             }
             "scope.workspace" => {
                 let s: ScopeWorkspace = args(a)?;
-                serde_json::to_value(k.scope_workspace(&s.caller, s.grant, &s.workspace_id)).map_err(|e| e.to_string())?
+                serde_json::to_value(k.scope_workspace_for(&s.caller, s.grant, &s.workspace_id, s.action.as_deref(), s.via.as_deref())).map_err(|e| e.to_string())?
             }
             "callers.openAgent" => {
                 let o: OpenAgent = args(a)?;
-                json!({"grant": k.open_agent(&o.session_id, &o.workspace_id, o.folder.as_deref())})
+                json!({"grant": k.open_agent_session(&o.session_id, &o.workspace_id, o.folder.as_deref(), o.name.as_deref(), o.opened_at.as_deref())?})
+            }
+            "callers.list" => json!({"agents": k.agent_sessions()}),
+            "clients.list" => json!({"clients": k.permissions.list()}),
+            "clients.issue" => {
+                let i: Issue = args(a)?;
+                let (client, token) = k.issue_client(&i.name, i.grant, i.kind)?;
+                json!({"client": client, "token": token})
+            }
+            "clients.authenticate" => {
+                // Main asks with every bearer it receives; the answer names the caller to stamp.
+                let client = k.permissions.authenticate(&args::<Token>(a)?.token);
+                json!({"caller": client.as_ref().map(|c| c.caller()), "client": client})
+            }
+            "clients.get" => json!({"client": k.permissions.client(&args::<Id>(a)?.id)}),
+            "clients.update" => {
+                let u: UpdateClient = args(a)?;
+                json!({"client": k.update_client(&u.id, u.grant)?})
+            }
+            "clients.revoke" => json!({"revoked": k.revoke_client(&args::<Id>(a)?.id)?}),
+            "clients.import" => {
+                let count = k.permissions.import(args::<ImportClients>(a)?.clients)?;
+                if count > 0 {
+                    k.audit.append("caller", "main", "kernel.permissions", None, "imported", Some(format!("{count} clients")));
+                }
+                json!({"imported": count})
+            }
+            "clients.activity" | "callers.activity" => {
+                let r: ActivityOf = args(a)?;
+                let callers = match (r.id, r.caller) {
+                    (Some(id), _) => vec![Caller::Api { client_id: id.clone() }.to_string(), Caller::Cli { client_id: id }.to_string()],
+                    (None, Some(c)) => vec![c.to_string()],
+                    _ => return Err("Name a client id or a caller".into()),
+                };
+                json!({"activity": k.audit.activity(&callers, r.limit.min(500))})
+            }
+            "grants.plugins" => json!({"plugins": k.permissions.plugin_grants()}),
+            "grants.plugin.get" => json!({"grant": k.permissions.plugin_grant(&args::<Plugin>(a)?.plugin)}),
+            "grants.plugin.set" => {
+                let g: PluginGrantArgs = args(a)?;
+                k.set_plugin_grant(&g.plugin, g.grant)?;
+                json!({})
             }
             "callers.close" => {
                 k.close_caller(&args::<Scoped>(a)?.caller);
@@ -368,6 +469,9 @@ impl Host {
                 }
                 activity
             }
+            "themes.list" => k.themes_list(),
+            "themes.active" => k.themes_active(),
+            "themes.choose" => k.themes_choose(args::<crate::themes::Choose>(a)?)?,
             "events.publish" => {
                 let p: Publish = args(a)?;
                 let source = p.source.unwrap_or(Caller::Main);

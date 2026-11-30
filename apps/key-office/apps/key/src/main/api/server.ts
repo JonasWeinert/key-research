@@ -1,8 +1,19 @@
 import { createServer, type Server } from "node:http";
-import { readFile, rm } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { mkdir, open, readFile, rename, rm } from "node:fs/promises";
+import { dirname } from "node:path";
 import type { ApiConfiguration } from "../../shared/local-api";
 import type { ApiHttpHandler } from "./http";
-import { writePrivateJson } from "./credentials";
+/** Commit a settings replacement before exposing it in memory. No swallowed errors. */
+export async function writePrivateJson(file: string, value: unknown): Promise<void> {
+  await mkdir(dirname(file), { recursive: true });
+  const temp = `${file}.${randomUUID()}.tmp`;
+  try {
+    const handle = await open(temp, "wx", 0o600);
+    try { await handle.writeFile(JSON.stringify(value)); await handle.sync(); } finally { await handle.close(); }
+    await rename(temp, file);
+  } finally { await rm(temp, { force: true }); }
+}
 export const DEFAULT_API_CONFIGURATION: ApiConfiguration = { enabled: false, port: 47616 };
 export function validateConfiguration(value: unknown): ApiConfiguration {
   if (!value || typeof value !== "object" || Array.isArray(value) || Object.keys(value).sort().join() !== "enabled,port" ||
