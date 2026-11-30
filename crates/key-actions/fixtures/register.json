@@ -28,6 +28,7 @@
     "engine.commands": "office.engine.commands",
     "engine.query": "office.engine.query",
     "host.capabilities": "office.host.capabilities",
+    "kernel.activity.list": "scheduler.activity.list",
     "library.analysis.options": "search.analysis.options",
     "library.collection.membership": "library.collection.setMembership",
     "library.database.addChoices": "database.addChoices",

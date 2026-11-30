@@ -42,6 +42,7 @@ Main stamps the caller; nothing a renderer, client or plugin sends names one.
 | `plugins.register` | `{plugin, effect}`: a run-time registration, undone with the plugin (`seam`, `consumer`, `actions`, `hook`, `external`) |
 | `plugins.effects` | `{id}` → `{effects}` |
 | `seams.list` / `seams.choose` | → `{seams: [{seam, sealed, cardinality, providers, consumers}]}` / `{seam, plugin}` |
+| `scheduler.activity.list` (alias `kernel.activity.list`) | → the app-wide ledger's activity (`crates/key-scheduler`) plus `jobsDue`; also ticks idle unload |
 | `audit.read` | `{after?, limit?}` → `{entries, last}` |
 | `secrets.status`, `secrets.list`, `secrets.set`, `secrets.delete`, `secrets.clear`, `secrets.unlock`, `secrets.import`, `secrets.values` | `kernel.secrets`; only main sends these; `values` is for host preludes |
 | `os.file.open`, `os.file.reveal`, `os.file.openWith`, `os.file.apps` | `{path, app?, caller?}`: performed through `NSWorkspace` after the decision |
@@ -72,6 +73,11 @@ turned off; third-party ones start off until turned on (Q10); the choice persist
 the plugins that require it (`dependencies` and providers of required `consumes`), then undoes
 its effects in reverse order. Ownership is declared from manifests whether a plugin is on or
 off, so a disabled plugin's actions are refused by name.
+
+The kernel holds the app-wide `kernel.scheduler` ledger: a plugin is registered when it is
+turned on and unregistered when it is turned off; an approved call activates its owner
+(`enabled`/`idle` → `active`, a `plugin.stateChanged` event); a tick unloads idle ones
+(`active` → `idle`).
 
 ## Routing
 

@@ -275,6 +275,7 @@ dependencies = [
  "getrandom 0.3.4",
  "key-actions",
  "key-plugin-api",
+ "key-scheduler",
  "objc2",
  "objc2-app-kit",
  "objc2-foundation",
@@ -291,6 +292,15 @@ version = "0.1.0"
 dependencies = [
  "schemars",
  "semver",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "key-scheduler"
+version = "0.1.0"
+dependencies = [
+ "key-plugin-api",
  "serde",
  "serde_json",
 ]

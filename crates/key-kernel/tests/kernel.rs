@@ -310,3 +310,20 @@ fn the_audit_log_is_append_only_on_disk_and_choices_persist() {
     assert!(lines.windows(2).all(|w| w[0]["seq"].as_u64() < w[1]["seq"].as_u64()));
     assert!(!text.contains("workspaceId\":\"w"), "parameters are never written");
 }
+
+#[test]
+fn the_ledger_follows_lifecycle_and_calls() {
+    let mut k = kernel(vec![]);
+    assert!(k.scheduler.account("org.key.review").is_some(), "plugins that are on are registered");
+    assert!(k.scheduler.account("org.key.kernel").is_none(), "kernel and shell are not scheduled");
+    let d = k.decide(call(Caller::Ui { window_id: 1 }, "library.review.list", json!({"workspaceId": "w1"})));
+    assert_eq!(code(&d.verdict), "allow");
+    assert_eq!(k.registry.state("org.key.review"), Some(PluginState::Active), "a call wakes its owner");
+    assert!(k.scheduler.account("org.key.review").unwrap().loaded);
+    k.disable("org.key.review").unwrap();
+    assert!(k.scheduler.account("org.key.review").is_none(), "a disabled plugin leaves the ledger");
+    k.enable("org.key.review").unwrap();
+    assert!(k.scheduler.account("org.key.review").is_some());
+    let activity = serde_json::to_value(k.scheduler.activity(0)).unwrap();
+    assert!(activity.to_string().contains("org.key.review"));
+}

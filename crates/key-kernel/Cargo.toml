@@ -16,6 +16,7 @@ path = "src/bin/key-kernel-host.rs"
 [dependencies]
 key-actions = { path = "../key-actions" }
 key-plugin-api = { path = "../key-plugin-api" }
+key-scheduler = { path = "../key-scheduler" }
 aes-gcm = "0.11"
 base64 = "0.22"
 getrandom = "0.3"

@@ -78,6 +78,25 @@ pub struct Kernel {
     choices_path: Option<PathBuf>,
     pending: BTreeMap<u64, Pending>,
     events: Vec<KernelEvent>,
+    /// The app-wide `kernel.scheduler` ledger (crates/key-scheduler): every plugin that is on
+    /// is registered, every approved call activates its owner, idle plugins unload.
+    pub scheduler: key_scheduler::Scheduler,
+}
+
+pub(crate) fn now_ms() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
+}
+
+/// The ledger's registration for a plugin, from its manifest.
+fn registration(m: &key_plugin_api::Manifest) -> key_scheduler::Registration {
+    let mut r = key_scheduler::Registration::new(&m.id, &m.name, m.layer);
+    if let Some(request) = &m.scheduling {
+        r.request = request.clone();
+    }
+    r.actions = declared_actions(m);
+    r.events = m.events.iter().map(|e| e.event.clone()).collect();
+    r.sandboxed = matches!(m.runtime, key_plugin_api::Runtime::Wasm { .. } | key_plugin_api::Runtime::JsWorker { .. });
+    r
 }
 
 impl Kernel {
@@ -99,6 +118,7 @@ impl Kernel {
             choices_path,
             pending: BTreeMap::new(),
             events: Vec::new(),
+            scheduler: key_scheduler::Scheduler::new(key_scheduler::Policy::for_machine()),
         };
         for id in kernel.registry.order().to_vec() {
             let m = kernel.registry.manifest(&id).cloned().expect("declared");
@@ -165,6 +185,9 @@ impl Kernel {
         for h in &m.hooks {
             self.registry.push_effect(id, Effect::Hook { hook: h.hook.clone() })?;
         }
+        if !registry::always_on(m.layer) {
+            self.scheduler.register(registration(&m), now_ms());
+        }
         self.audit.append("lifecycle", "kernel", id, None, "enabled", None);
         self.changed(id);
         if failures.is_empty() { Ok(()) } else { Err(failures.join("; ")) }
@@ -176,6 +199,7 @@ impl Kernel {
             self.undo(id, &effect);
         }
         self.registry.set_state(id, PluginState::Disabled);
+        self.scheduler.unregister(id);
         self.callers.remove(&Caller::Plugin { plugin_id: id.into() }.to_string());
         self.audit.append("lifecycle", "kernel", id, None, "disabled", None);
         self.changed(id);
@@ -245,6 +269,7 @@ impl Kernel {
     pub fn activate(&mut self, id: &str) -> Result<(), String> {
         match self.registry.state(id) {
             Some(PluginState::Enabled | PluginState::Idle | PluginState::Active) => {
+                let _ = self.scheduler.activate(id, key_scheduler::Trigger::Work, now_ms());
                 self.registry.set_state(id, PluginState::Active);
                 self.changed(id);
                 Ok(())
@@ -260,6 +285,7 @@ impl Kernel {
             return Err(format!("{id} is not active"));
         }
         self.registry.set_state(id, PluginState::Idle);
+        let _ = self.scheduler.unload(id, now_ms());
         self.changed(id);
         Ok(())
     }
@@ -370,6 +396,13 @@ impl Kernel {
         };
         let id = self.audit.append("decision", &caller, &action, call.workspace_id.as_deref(), outcome, detail);
         if matches!(verdict, Verdict::Allow) {
+            // On-demand activation: the call wakes its owner in the ledger and the registry.
+            if let Some(owner) = self.scheduler.invoke(&action, now_ms())
+                && matches!(self.registry.state(&owner), Some(PluginState::Enabled | PluginState::Idle))
+            {
+                self.registry.set_state(&owner, PluginState::Active);
+                self.changed(&owner);
+            }
             if self.pending.len() > 4096
                 && let Some(first) = self.pending.keys().next().copied()
             {
@@ -444,6 +477,19 @@ impl Kernel {
                 (on && policy::grant_refusal(&grant, &s.name, &facts).is_none()).then(|| (s.name.clone(), facts.mutates))
             })
             .collect())
+    }
+
+    /// The ledger's tick: plugins past their idle timeout unload (registry `idle`); due jobs
+    /// are reported for main to run.
+    pub fn tick(&mut self) -> key_scheduler::Tick {
+        let tick = self.scheduler.tick(now_ms());
+        for id in &tick.unload {
+            if self.registry.state(id) == Some(PluginState::Active) {
+                self.registry.set_state(id, PluginState::Idle);
+                self.changed(id);
+            }
+        }
+        tick
     }
 
     pub fn status(&self) -> Value {

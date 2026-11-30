@@ -223,6 +223,14 @@ impl Host {
                 k.close_caller(&args::<Scoped>(a)?.caller);
                 json!({})
             }
+            "scheduler.activity.list" | "kernel.activity.list" => {
+                let tick = k.tick();
+                let mut activity = serde_json::to_value(k.scheduler.activity(crate::now_ms())).map_err(|e| e.to_string())?;
+                if let Value::Object(map) = &mut activity {
+                    map.insert("jobsDue".into(), json!(tick.jobs.iter().map(|j| json!({"plugin": j.plugin, "job": j.job})).collect::<Vec<_>>()));
+                }
+                activity
+            }
             "seams.list" => json!({"seams": k.seams.list()}),
             "seams.choose" => {
                 let c: Choose = args(a)?;
