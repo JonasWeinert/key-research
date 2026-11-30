@@ -69,7 +69,7 @@ Dependency fetch failures are recorded per affected item; no substitute editor/P
 ## Checklist
 
 - [x] 0 Plan written — test: inspected program rules, linked-folder read/write/view and document autosave code; clean git status and 107 GB free.
-- [ ] 1 Detect text content and preserve UTF-8/UTF-16 encodings — test: `content` Rust tests with extensionless, misleading extensions, BOMs and binary controls.
+- [x] 1 Detect text content and preserve UTF-8/UTF-16 encodings — test: `content` Rust tests with extensionless, misleading extensions, BOMs and binary controls.
 - [ ] 2 Read bounded windows of large files with revision checks — test: `windows` Rust tests on a sparse 100 MB file and split Unicode characters.
 - [ ] 3 Save complete text atomically with disk conflict protection — test: `save` Rust tests for same-size external edits, permissions, BOM/newlines and partial-save refusal.
 - [ ] 4 Expose file operations through workspace-scoped host commands — test: file dispatch tests for unknown IDs, escaped paths and read/save round trips.
