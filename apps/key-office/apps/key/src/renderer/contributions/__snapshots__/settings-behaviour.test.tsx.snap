@@ -24,6 +24,7 @@ exports[`lists Key Settings' pages in groups and finds pages of both windows 1`]
       "command-line:Command Line",
     ],
     [
+      "plugins:Plugins",
       "about:About Key",
     ],
   ],

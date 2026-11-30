@@ -1,0 +1,121 @@
+/* Key Settings › Plugins (PluginsSettings.tsx): the settings form's groups and rows, with a
+   leading glyph per plugin and a page per plugin. */
+.kx-plugins-intro {
+  margin: 0 0 var(--kx-space-4);
+  color: var(--kx-text-2);
+  font-size: var(--kx-font-size-small);
+  line-height: 1.45;
+}
+.kx-plugins-tabs {
+  margin: 0 0 var(--kx-space-4);
+}
+.kx-plugins-failure {
+  margin: 0 0 var(--kx-space-3);
+  padding: var(--kx-space-2) var(--kx-space-3);
+  border-radius: var(--kx-radius-md);
+  background: color-mix(in srgb, var(--kx-red) 10%, transparent);
+  color: var(--kx-red);
+  font-size: var(--kx-font-size-small);
+}
+.kx-plugins-row {
+  gap: var(--kx-space-3);
+}
+.kx-settings-row.kx-plugins-row > .kx-plugins-open {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  gap: var(--kx-space-3);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: default;
+}
+.kx-plugins-open:focus-visible {
+  outline: var(--kx-focus-width) solid var(--kx-accent);
+  outline-offset: var(--kx-focus-offset);
+  border-radius: var(--kx-radius-xs);
+}
+.kx-plugins-text {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: var(--kx-space-0_5);
+}
+.kx-plugins-text > span {
+  font-size: var(--kx-font-size-body);
+}
+.kx-plugins-text > small {
+  overflow: hidden;
+  color: var(--kx-text-2);
+  font-size: var(--kx-font-size-caption);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kx-plugins-row:not([data-enabled]) .kx-plugins-text > span,
+.kx-plugins-row:not([data-enabled]) .kx-plugins-glyph {
+  opacity: 0.55;
+}
+.kx-plugins-chevron {
+  flex: none;
+  color: var(--kx-text-3);
+}
+.kx-plugins-glyph {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: var(--kx-radius-sm);
+  background: var(--kx-indigo);
+  color: var(--kx-accent-ink);
+}
+.kx-plugins-glyph[data-layer="app"] {
+  background: var(--kx-accent);
+}
+.kx-plugins-glyph-large {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--kx-radius-md);
+}
+.kx-plugins-state {
+  color: var(--kx-text-2);
+  font-size: var(--kx-font-size-small);
+}
+.kx-plugins-foot {
+  margin-top: 0;
+}
+.kx-plugins-back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--kx-space-1);
+  margin: 0 0 var(--kx-space-4);
+}
+.kx-plugins-head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--kx-space-3);
+  margin: 0 0 var(--kx-space-6);
+}
+.kx-plugins-head h2 {
+  margin: 0 0 var(--kx-space-1);
+  font-size: var(--kx-font-size-title2);
+  font-weight: var(--kx-weight-semibold);
+}
+.kx-plugins-head p {
+  margin: 0 0 var(--kx-space-1);
+  color: var(--kx-text);
+  font-size: var(--kx-font-size-body);
+  line-height: 1.45;
+}
+.kx-plugins-head small {
+  color: var(--kx-text-2);
+  font-size: var(--kx-font-size-caption);
+}
+.kx-plugins-id {
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+}

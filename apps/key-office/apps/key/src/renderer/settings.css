@@ -136,6 +136,9 @@
 .kx-settings-glyph[data-section="ai"] {
   --glyph: var(--kx-map-tag);
 }
+.kx-settings-glyph[data-section="plugins"] {
+  --glyph: var(--kx-indigo);
+}
 .kx-settings-glyph[data-section="about"] {
   --glyph: var(--kx-text-3);
 }
